@@ -306,6 +306,7 @@ async fn terminal_download_item_is_still_visible(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TerminalDownloadCleanupOutcome {
     NotConfigured,
+    OfferRetained,
     Removed,
     AlreadyGone,
     RetryableFailure,
@@ -452,6 +453,7 @@ impl ClientPayloadDeletion {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CleanupSettlement {
     PolicyRetained,
+    OfferRetained,
     HandedOff,
     SeedingEntryKept,
     SeedingHold,
@@ -483,8 +485,9 @@ pub(crate) enum CleanupSettlement {
 }
 
 impl CleanupSettlement {
-    pub(crate) const ALL: [Self; 21] = [
+    pub(crate) const ALL: [Self; 22] = [
         Self::PolicyRetained,
+        Self::OfferRetained,
         Self::HandedOff,
         Self::SeedingEntryKept,
         Self::SeedingHold,
@@ -510,6 +513,7 @@ impl CleanupSettlement {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::PolicyRetained => "policy_retained",
+            Self::OfferRetained => "offer_retained",
             Self::HandedOff => "handed_off",
             Self::SeedingEntryKept => "seeding_entry_kept",
             Self::SeedingHold => "seeding_hold",
@@ -546,6 +550,7 @@ impl CleanupSettlement {
     fn settled_outcome(self) -> TerminalDownloadCleanupOutcome {
         match self {
             Self::PolicyRetained => TerminalDownloadCleanupOutcome::NotConfigured,
+            Self::OfferRetained => TerminalDownloadCleanupOutcome::OfferRetained,
             Self::HandedOff => TerminalDownloadCleanupOutcome::HandedOff,
             Self::SeedingEntryKept => TerminalDownloadCleanupOutcome::SeedingEntryKept,
             Self::PayloadAndEntryRemoved
@@ -593,6 +598,7 @@ pub(crate) fn terminal_download_cleanup_is_complete(
     matches!(
         outcome,
         TerminalDownloadCleanupOutcome::NotConfigured
+            | TerminalDownloadCleanupOutcome::OfferRetained
             | TerminalDownloadCleanupOutcome::Removed
             | TerminalDownloadCleanupOutcome::AlreadyGone
             | TerminalDownloadCleanupOutcome::SeedingEntryKept
@@ -613,6 +619,7 @@ pub(crate) fn terminal_download_cleanup_leaves_entry_in_client(
     matches!(
         outcome,
         TerminalDownloadCleanupOutcome::NotConfigured
+            | TerminalDownloadCleanupOutcome::OfferRetained
             | TerminalDownloadCleanupOutcome::SeedingEntryKept
             | TerminalDownloadCleanupOutcome::HandedOff
     )
@@ -871,10 +878,13 @@ pub(crate) async fn reconcile_terminal_download_cleanup_for_tracked(
         .await
     {
         Ok(crate::DownloadCleanupClaim::Unmanaged) => {
+            if tracked.completed_source.as_ref().is_some_and(crate::catalog_sources::offer_downloads::is_offer_completion) {
+                return TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::OfferRetained);
+            }
             reconcile_unclaimed_terminal_cleanup(app, tracked, state, cache, None).await
         }
         Ok(crate::DownloadCleanupClaim::Claimed(record)) => {
-            run_claimed_download_cleanup(app, *record, cache)
+            run_claimed_download_cleanup_with_completion(app, *record, cache, tracked.completed_source.as_ref())
                 .await
                 .map(|(_, _, cleanup)| cleanup)
                 .unwrap_or_else(|| {
@@ -967,8 +977,21 @@ async fn reconcile_unclaimed_terminal_cleanup(
 
 pub(crate) async fn run_claimed_download_cleanup(
     app: &AppUseCase,
+    record: crate::DownloadCleanupRecord,
+    cache: Option<&TerminalCleanupTickCache>,
+) -> Option<(
+    scryer_domain::download_identity::DownloadId,
+    Option<crate::tracked_downloads::TrackedDownload>,
+    TerminalDownloadCleanup,
+)> {
+    run_claimed_download_cleanup_with_completion(app, record, cache, None).await
+}
+
+async fn run_claimed_download_cleanup_with_completion(
+    app: &AppUseCase,
     mut record: crate::DownloadCleanupRecord,
     cache: Option<&TerminalCleanupTickCache>,
+    observed_completion: Option<&CompletedDownload>,
 ) -> Option<(
     scryer_domain::download_identity::DownloadId,
     Option<crate::tracked_downloads::TrackedDownload>,
@@ -980,6 +1003,16 @@ pub(crate) async fn run_claimed_download_cleanup(
         &record.item_id,
     );
     let result = async {
+        if stored_cleanup_offer_marker(
+            app, &record.client_type, Some(record.download_id), observed_completion,
+            record.payload_checkpoint.as_deref(), &locator,
+        ).await? {
+            if !finish_cleanup_attempt(app, &record, CleanupSettlement::OfferRetained, true, 0, None).await {
+                return Ok(None);
+            }
+            return Ok(Some((record.download_id, None,
+                TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::OfferRetained))));
+        }
         let sources = app.services.workflow.imports.download_import_sources(&record.download_id).await?;
         record.library_holds_payload = sources.library_holds_payload;
         record.library_file_unsettled = sources.library_file_unsettled;
@@ -1083,6 +1116,13 @@ pub(crate) async fn run_claimed_download_cleanup(
             tracing::debug!(download_id = %record.download_id, "terminal download retained by removal policy");
             return Ok(Some((record.download_id, None,
                 TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::NotConfigured))));
+        }
+        if crate::catalog_sources::offer_downloads::live_offer_marker(app, &locator).await? {
+            if !finish_cleanup_attempt(app, &record, CleanupSettlement::OfferRetained, true, 0, None).await {
+                return Ok(None);
+            }
+            return Ok(Some((record.download_id, None,
+                TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::OfferRetained))));
         }
         let item = match app.services.integrations.download_client
             .observe_download(&locator, record.history_offset).await? {
@@ -1260,6 +1300,7 @@ pub(crate) async fn run_claimed_download_cleanup(
             TerminalDownloadCleanupOutcome::Removed => cleanup.removed_settlement(),
             TerminalDownloadCleanupOutcome::AlreadyGone => CleanupSettlement::EntryAbsent,
             TerminalDownloadCleanupOutcome::NotConfigured => CleanupSettlement::PolicyRetained,
+            TerminalDownloadCleanupOutcome::OfferRetained => CleanupSettlement::OfferRetained,
             TerminalDownloadCleanupOutcome::HeldForSeeding => CleanupSettlement::SeedingHold,
             TerminalDownloadCleanupOutcome::SeedingEntryKept => CleanupSettlement::SeedingEntryKept,
             TerminalDownloadCleanupOutcome::HandedOff => CleanupSettlement::HandedOff,

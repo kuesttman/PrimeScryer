@@ -482,6 +482,10 @@ fn carry_stored_import_result(staged: &DownloadQueueItem, item: &mut DownloadQue
         item.attention_reason.clone_from(&staged.attention_reason);
         item.attention_reason_code.clone_from(&staged.attention_reason_code);
         item.attention_declared_extent.clone_from(&staged.attention_declared_extent);
+    } else if staged.attention_reason_code.as_deref()
+        == Some(crate::error_reasons::import::OFFER_SOURCE_RETAINED)
+    {
+        item.attention_reason_code.clone_from(&staged.attention_reason_code);
     }
 }
 
@@ -3323,7 +3327,9 @@ async fn handle_tracked_download_command(
                 ))));
                 return;
             };
-            if td.state == TrackedDownloadState::ImportPending && td.import_retry_at().is_some() {
+            if (td.state == TrackedDownloadState::ImportPending && td.import_retry_at().is_some())
+                || (td.client_type == "http" && td.state == TrackedDownloadState::CompletedWithoutImport)
+            {
                 let result = retry_waiting_tracked_import_now(app, tracker, &td).await;
                 let _ = reply.send(result);
                 return;
@@ -3406,6 +3412,27 @@ async fn retry_waiting_tracked_import_now(
             crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
             "this download is already being imported",
         ));
+    }
+    if td.state == TrackedDownloadState::CompletedWithoutImport {
+        let mut item = tracked_download_activity_queue_item(td).queue_item();
+        let sources = [(Some(td.client_id.clone()), td.client_type.clone(),
+            td.client_item.download_client_item_id.clone(), true)];
+        if let Some(command) = app.services.workflow.download_queue_commands
+            .list_latest_delete_commands_for_sources(&sources, false).await?.first()
+        {
+            item.delete_status = Some(command.status);
+        }
+        if !download_queue_item_allows_retry_import_now(&item) {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY,
+                "this download's import is not waiting to be retried",
+            ));
+        }
+        if !crate::tracked_downloads::persist_tracked_download_state_marker(
+            app, td, TrackedDownloadState::ImportPending, None, None,
+        ).await {
+            return Err(AppError::Repository("could not persist the requested offer import".into()));
+        }
     }
     let Some(live) = tracker.get_mut_by_download_id(td.download_id) else {
         return Err(AppError::not_found_reason(
@@ -4373,7 +4400,8 @@ async fn apply_terminal_cleanup_outcome(
         // a timer and churn the identity rows behind them.
         if crate::import::import::terminal_download_cleanup_leaves_entry_in_client(cleanup.outcome)
             && let Some(td) = tracker.get_mut_by_download_id(download_id)
-            && crate::seeding_gate::download_job_is_torrent(app, &td.client_type, td.job_protocol)
+            && (cleanup.outcome == crate::import::import::TerminalDownloadCleanupOutcome::OfferRetained
+                || crate::seeding_gate::download_job_is_torrent(app, &td.client_type, td.job_protocol))
         {
             td.completed_source = None;
             td.retained_in_client_after_cleanup = true;

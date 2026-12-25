@@ -115,7 +115,10 @@ async fn import_inner(
         crate::tracked_downloads::publish_runtime_tracked_download_snapshot(app, td).await;
     }
 
-    let (completed, release_evidence) =
+    let offer = crate::catalog_sources::offer_downloads::is_offer_completion(&completed);
+    let (completed, release_evidence) = if offer {
+        (completed, None)
+    } else {
         match resolve_completed_download_origin_for_import(app, &completed, Some(&td.client_item))
             .await
         {
@@ -139,12 +142,13 @@ async fn import_inner(
                 )];
                 return false;
             }
-        };
+        }
+    };
 
     match crate::import_workflow::recent_download_submission_persistence_is_pending(app, &completed)
         .await
     {
-        Ok(true) => {
+        Ok(true) if !offer => {
             tracing::info!(
                 id = %td.id,
                 item_id = %td.client_item.download_client_item_id,
@@ -160,7 +164,7 @@ async fn import_inner(
             )];
             return false;
         }
-        Ok(false) => {}
+        Ok(_) => {}
         Err(_) => {}
     }
 
@@ -200,6 +204,14 @@ async fn import_inner(
     .await;
     match import {
         Ok(result) => {
+            if offer && result.decision == scryer_domain::ImportDecision::Imported {
+                td.title_id = result.title_id.clone();
+                td.clear_import_execution_retry();
+                td.clear_no_video_import_retry();
+                td.state = TrackedDownloadState::Imported;
+                td.clear_warnings();
+                return true;
+            }
             let success_after = match recorded_import_successes(app, td, Some(&completed)).await {
                 Ok(successes) => successes,
                 Err(error) => {

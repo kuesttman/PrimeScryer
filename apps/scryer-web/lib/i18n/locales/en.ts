@@ -7632,6 +7632,16 @@ const en: LocaleDictionary = {
   "queue.state.failed": "Failed",
   "queue.state.ignored": "Ignored",
   "queue.state.unknown": "Unknown",
+  "queue.offer.linkMissing": "The offer's saved target is missing.",
+  "queue.offer.titleMissing": "The offer's title was removed.",
+  "queue.offer.episodeMissing": "An episode linked to the offer was removed.",
+  "queue.offer.facetDisabled": "The offer's facet is disabled.",
+  "queue.offer.mediaRequired": "The offer must contain one media file.",
+  "queue.offer.destinationOccupied":
+    "A library file already exists for this target. Both files were kept.",
+  "queue.offer.destinationUnwritable":
+    "The library destination could not be written.",
+  "queue.offer.sourceRetained": "Imported. Download kept.",
   "queue.retryImportNow": "Retry import now",
   "queue.retryImportNowSuccess": "The import will run shortly.",
   "queue.retryImportNowFailed": "Failed to retry the import.",

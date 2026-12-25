@@ -18,6 +18,7 @@ use crate::queries::sql_runtime::SqlArg;
 on_both_engines!(
     active_entries_follow_the_active_snapshot,
     concurrent_offer_requests_reserve_one_download,
+    closed_offer_transfer_keeps_the_original_import_target,
     history_prunes_only_old_closed_offer_requests,
     startup_reconciles_orphaned_and_terminal_offer_requests,
     the_history_pages_newest_first,
@@ -150,6 +151,115 @@ async fn concurrent_offer_requests_reserve_one_download(harness: &Harness) {
             .unwrap(),
         OfferDownloadAdmission::Existing(download_id)
     );
+}
+
+async fn closed_offer_transfer_keeps_the_original_import_target(harness: &Harness) {
+    let store = &harness.store;
+    let source = harness.source("src-a", "Synthetic source").await;
+    active_with(
+        harness,
+        &source.id,
+        "snapshot-a",
+        &["Example Series S01E03"],
+    )
+    .await;
+    store
+        .configure_source_acquisition(&source.id, true, 1, now())
+        .await
+        .unwrap();
+    let offer = page(harness, request(&source.id, None, None, 1))
+        .await
+        .unwrap()
+        .offers
+        .pop()
+        .unwrap();
+    let target = OfferDownloadTarget::new(
+        "title-a".to_owned(),
+        vec!["episode-b".to_owned(), "episode-a".to_owned()],
+    )
+    .unwrap();
+    let reservation = OfferDownloadReservation::new(offer, target.clone()).unwrap();
+    let download_id = reservation.download_id();
+    assert_eq!(store.offer_import_target(download_id).await.unwrap(), None);
+    assert_eq!(
+        store
+            .reserve_offer_download(reservation, now())
+            .await
+            .unwrap(),
+        OfferDownloadAdmission::Created(download_id)
+    );
+    store
+        .finish_offer_download(download_id, None, later(20))
+        .await
+        .unwrap()
+        .expect("close the transfer reservation");
+    active_with(
+        harness,
+        &source.id,
+        "snapshot-b",
+        &["Another Series S02E04"],
+    )
+    .await;
+
+    assert_eq!(
+        store.offer_import_target(download_id).await.unwrap(),
+        Some(target)
+    );
+}
+
+async fn offer_import_lock_excludes_another_store(
+    first: &super::super::CatalogSourceStore,
+    second: &super::super::CatalogSourceStore,
+) {
+    let id = scryer_domain::download_identity::DownloadId::new();
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let guard = first
+            .try_lock_offer_import(id)
+            .await
+            .unwrap()
+            .expect("first claim");
+        assert!(second.try_lock_offer_import(id).await.unwrap().is_none());
+        guard.release().await;
+        let next_id = scryer_domain::download_identity::DownloadId::new();
+        let next = second
+            .try_lock_offer_import(next_id)
+            .await
+            .unwrap()
+            .expect("the next offer can acquire immediately after release");
+        next.release().await;
+    })
+    .await
+    .expect("the first guard released its claim");
+}
+
+#[tokio::test]
+async fn sqlite_file_offer_import_lock_excludes_another_store() {
+    let directory = tempfile::tempdir().unwrap();
+    let options = sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(directory.path().join("fixture.db"))
+        .create_if_missing(true);
+    let first = sqlx::SqlitePool::connect_with(options.clone())
+        .await
+        .unwrap();
+    let second = sqlx::SqlitePool::connect_with(options).await.unwrap();
+    let store = |pool| {
+        super::super::CatalogSourceStore::new(super::super::StoreDatastore::sqlite(
+            pool,
+            std::sync::Arc::new(tokio::sync::Mutex::new(())),
+        ))
+    };
+    offer_import_lock_excludes_another_store(&store(first), &store(second)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_offer_import_lock_excludes_another_store() {
+    let Some(harness) = Harness::postgres("offer_import_lock").await else {
+        return;
+    };
+    let other = super::super::CatalogSourceStore::new(harness.datastore.clone());
+    offer_import_lock_excludes_another_store(&harness.store, &other).await;
+    harness.finish().await;
 }
 
 async fn history_prunes_only_old_closed_offer_requests(harness: &Harness) {

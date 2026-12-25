@@ -1054,17 +1054,22 @@ async fn catalog_links_wait_for_retry_after_and_publish_safe_movie_and_episode_n
                 .map(String::len),
             Some(64)
         );
-        assert!(client.list_completed_downloads().await.unwrap().is_empty());
+        let completed = client.list_completed_downloads().await.unwrap();
+        let completion = completed
+            .iter()
+            .find(|item| item.download_client_item_id == id)
+            .unwrap();
+        assert!(completion.parameters.iter().any(|(key, value)| {
+            key == scryer_application::catalog_sources::offer_downloads::OFFER_COMPLETION_PARAMETER
+                && value == "1"
+        }));
         let history = client.list_history().await.unwrap();
         assert_eq!(history.len(), index + 1);
         let row = history
             .iter()
             .find(|row| row.download_client_item_id == id)
             .unwrap();
-        assert_eq!(
-            row.tracked_state,
-            Some(scryer_domain::TrackedDownloadState::CompletedWithoutImport)
-        );
+        assert_eq!(row.tracked_state, None);
         assert_eq!(tokio::fs::read(&file.final_path).await.unwrap(), AVI);
     }
     assert!(!contains(&recorded_state(dir.path()), SECRET));

@@ -7846,6 +7846,16 @@ const pl: LocaleDictionary = {
   "queue.state.failed": "Nieudane",
   "queue.state.ignored": "Zignorowane",
   "queue.state.unknown": "Nieznane",
+  "queue.offer.linkMissing": "Brakuje zapisanego celu oferty.",
+  "queue.offer.titleMissing": "Tytuł oferty został usunięty.",
+  "queue.offer.episodeMissing": "Odcinek powiązany z ofertą został usunięty.",
+  "queue.offer.facetDisabled": "Kategoria oferty jest wyłączona.",
+  "queue.offer.mediaRequired": "Oferta musi zawierać jeden plik multimedialny.",
+  "queue.offer.destinationOccupied":
+    "W bibliotece istnieje już plik dla tego celu. Zachowano oba pliki.",
+  "queue.offer.destinationUnwritable":
+    "Nie udało się zapisać pliku w lokalizacji docelowej biblioteki.",
+  "queue.offer.sourceRetained": "Zaimportowano. Zachowano pobrany plik.",
   "queue.retryImportNow": "Ponów import teraz",
   "queue.retryImportNowSuccess": "Import zostanie wkrótce uruchomiony.",
   "queue.retryImportNowFailed": "Nie udało się ponowić importu.",

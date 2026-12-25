@@ -1741,6 +1741,26 @@ mod tests {
     }
 
     #[test]
+    fn a_legacy_native_http_completion_offers_an_explicit_import() {
+        let mut completed = item("legacy-offer", DownloadQueueState::Completed);
+        completed.title_id = Some("title-1".into());
+        completed.client_type = "http".into();
+        completed.tracked_state = Some(TrackedDownloadState::CompletedWithoutImport);
+        assert!(derive_download_queue_import_actions(&completed).retry_import_now);
+        assert!(download_queue_item_allows_retry_import_now(&completed));
+
+        let mut removing = completed.clone();
+        removing.delete_status = Some(scryer_domain::DownloadQueueDeleteStatus::Queued);
+        assert!(!download_queue_item_allows_retry_import_now(&removing));
+        let mut busy = completed.clone();
+        busy.import_status = Some(ImportStatus::Running);
+        assert!(!download_queue_item_allows_retry_import_now(&busy));
+
+        completed.client_type = "sabnzbd".into();
+        assert!(!download_queue_item_allows_retry_import_now(&completed));
+    }
+
+    #[test]
     fn an_import_waiting_out_its_retry_backoff_can_be_imported_by_hand() {
         // The automatic import could not finish; its record went back to
         // pending and the tracker scheduled the next attempt.

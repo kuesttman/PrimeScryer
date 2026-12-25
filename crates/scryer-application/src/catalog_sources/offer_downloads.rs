@@ -19,6 +19,143 @@ pub const MAX_OFFER_TARGET_EPISODES: usize = 50;
 pub const MAX_OFFER_DOWNLOAD_BATCH: usize = 50;
 const OFFER_DOWNLOAD_LINK_PREFIX: &str = "ps:catalog-offer:";
 
+/// Internal native HTTP completion marker, independent of the file name.
+pub const OFFER_COMPLETION_PARAMETER: &str = "*scryer_catalog_offer";
+
+pub(crate) fn is_offer_completion(completed: &scryer_domain::CompletedDownload) -> bool {
+    completed.client_type == "http"
+        && completed
+            .parameters
+            .iter()
+            .any(|(key, value)| key == OFFER_COMPLETION_PARAMETER && value == "1")
+}
+
+pub(crate) fn offer_completion_download_id(
+    completed: &scryer_domain::CompletedDownload,
+) -> Option<DownloadId> {
+    let value = completed.download_id.as_deref()?;
+    DownloadId::from_wire(value).or_else(|| DownloadId::parse(value))
+}
+
+/// Restores the native marker on older import payloads before any placement
+/// or retry policy reads the completion. A storage error never downgrades a
+/// native HTTP download to the ordinary import policy.
+pub(crate) async fn classify_offer_completion(
+    app: &crate::AppUseCase,
+    completed: &mut scryer_domain::CompletedDownload,
+) -> AppResult<()> {
+    if completed.client_type != "http" {
+        return Ok(());
+    }
+    if completed.download_id.is_none()
+        && let Some(binding) = app
+            .services
+            .workflow
+            .download_registry
+            .find_active_binding_by_locator(&crate::ClientJobLocator::new(
+                Some(&completed.client_id),
+                &completed.client_type,
+                &completed.download_client_item_id,
+            ))
+            .await?
+    {
+        completed.download_id = Some(binding.download_id.to_wire());
+    }
+    let locator = crate::ClientJobLocator::new(
+        Some(&completed.client_id),
+        &completed.client_type,
+        &completed.download_client_item_id,
+    );
+    if !is_offer_completion(completed)
+        && (is_catalog_offer_download(
+            app,
+            &completed.client_type,
+            offer_completion_download_id(completed),
+            false,
+        )
+        .await?
+            || live_offer_marker(app, &locator).await?)
+    {
+        completed
+            .parameters
+            .push((OFFER_COMPLETION_PARAMETER.into(), "1".into()));
+    }
+    Ok(())
+}
+
+pub(crate) async fn is_catalog_offer_download(
+    app: &crate::AppUseCase,
+    client_type: &str,
+    id: Option<DownloadId>,
+    marked: bool,
+) -> AppResult<bool> {
+    if client_type != "http" {
+        return Ok(false);
+    }
+    if marked {
+        return Ok(true);
+    }
+    match (
+        id,
+        app.catalog_sources()
+            .and_then(|catalog| catalog.offer_downloads.as_ref()),
+    ) {
+        (Some(id), Some(repository)) => Ok(repository.offer_import_target(id).await?.is_some()),
+        _ => Ok(false),
+    }
+}
+
+/// The native job retains its marker after the durable catalog link is pruned.
+pub(crate) async fn live_offer_marker(
+    app: &crate::AppUseCase,
+    locator: &crate::ClientJobLocator,
+) -> AppResult<bool> {
+    if locator.client_type != "http" {
+        return Ok(false);
+    }
+    Ok(app
+        .services
+        .integrations
+        .download_client
+        .get_cleanup_payload_for_source(
+            locator.client_id.as_deref().unwrap_or_default(),
+            &locator.client_type,
+            &locator.item_id,
+        )
+        .await?
+        .as_ref()
+        .is_some_and(|payload| is_offer_completion(&payload.download)))
+}
+
+pub(crate) fn strip_recovery_parameters(completed: &mut scryer_domain::CompletedDownload) {
+    let offer = is_offer_completion(completed);
+    completed.parameters.clear();
+    if offer {
+        completed
+            .parameters
+            .push((OFFER_COMPLETION_PARAMETER.into(), "1".into()));
+    }
+}
+
+/// Single classification for file-retention rules. A missing saved target
+/// still receives the restrictive policy and is refused by target validation.
+pub(crate) fn retain_offer_files(completed: Option<&scryer_domain::CompletedDownload>) -> bool {
+    completed.is_some_and(is_offer_completion)
+}
+
+pub(crate) fn require_empty_offer_target(
+    completed: Option<&scryer_domain::CompletedDownload>,
+    occupied: bool,
+) -> AppResult<()> {
+    if occupied && retain_offer_files(completed) {
+        return Err(crate::AppError::validation_refused(
+            crate::error_reasons::import::OFFER_DESTINATION_OCCUPIED,
+            "A library file already exists for the offer's target. Both files were kept.",
+        ));
+    }
+    Ok(())
+}
+
 /// A queue link identifier that can be persisted without the offer URL.
 pub fn offer_download_link_key(download_id: DownloadId) -> String {
     format!("{OFFER_DOWNLOAD_LINK_PREFIX}{download_id}")
@@ -305,9 +442,29 @@ pub type CatalogOfferJobs = HashMap<DownloadId, CatalogOfferJobState>;
 /// Called after each committed closure batch with the affected cache keys.
 pub type ClosedOfferBatch<'a> = &'a (dyn Fn(Vec<(String, OfferKey)>) + Send + Sync);
 
+#[async_trait]
+pub trait OfferImportLock: Send {
+    async fn release(self: Box<Self>);
+}
+
+#[async_trait]
+impl OfferImportLock for () {
+    async fn release(self: Box<Self>) {}
+}
+
 /// Persistence boundary for the offer-to-download link.
 #[async_trait]
 pub trait CatalogOfferDownloadRepository: Send + Sync {
+    /// Owns import execution until dropped. A busy lock performs no writes.
+    async fn try_lock_offer_import(
+        &self,
+        _download_id: DownloadId,
+    ) -> AppResult<Option<Box<dyn OfferImportLock>>> {
+        Err(crate::AppError::Repository(
+            "catalog import lock unavailable".into(),
+        ))
+    }
+
     /// Current offers and effective comparison targets, read in one batch.
     async fn offer_download_candidates(
         &self,
@@ -340,6 +497,12 @@ pub trait CatalogOfferDownloadRepository: Send + Sync {
         &self,
         download_id: DownloadId,
     ) -> AppResult<Option<OfferTransferTicket>>;
+
+    /// Reads the original import target even after the transfer reservation closes.
+    async fn offer_import_target(
+        &self,
+        download_id: DownloadId,
+    ) -> AppResult<Option<OfferDownloadTarget>>;
 
     /// Keys awaiting transfer from one source, served by its open-request index.
     async fn pending_offer_transfer_keys(

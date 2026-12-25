@@ -7769,6 +7769,16 @@ const sr: LocaleDictionary = {
   "queue.state.failed": "Неуспело",
   "queue.state.ignored": "Занемарено",
   "queue.state.unknown": "Непознато",
+  "queue.offer.linkMissing": "Недостаје сачувано одредиште понуде.",
+  "queue.offer.titleMissing": "Наслов понуде је уклоњен.",
+  "queue.offer.episodeMissing": "Епизода повезана са понудом је уклоњена.",
+  "queue.offer.facetDisabled": "Категорија понуде је онемогућена.",
+  "queue.offer.mediaRequired": "Понуда мора да садржи једну медијску датотеку.",
+  "queue.offer.destinationOccupied":
+    "У библиотеци већ постоји датотека за ово одредиште. Обе датотеке су сачуване.",
+  "queue.offer.destinationUnwritable":
+    "Упис на одредиште у библиотеци није успео.",
+  "queue.offer.sourceRetained": "Увезено. Преузета датотека је сачувана.",
   "queue.retryImportNow": "Поново покушај увоз сада",
   "queue.retryImportNowSuccess": "Увоз ће се ускоро покренути.",
   "queue.retryImportNowFailed": "Поновни покушај увоза није успео.",

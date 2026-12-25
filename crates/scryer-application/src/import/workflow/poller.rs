@@ -1,3 +1,73 @@
+static OFFER_IMPORT_TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+struct OfferImportGuard {
+    release: tokio::sync::oneshot::Sender<()>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl OfferImportGuard {
+    async fn finish(self) {
+        drop(self.release);
+        let _ = self.task.await;
+    }
+}
+
+/// Callers take the source permit first. The offer gate never takes a source
+/// permit, so waiting for it cannot form a cycle with another import.
+async fn acquire_offer_import_guard(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+    wait_locally: bool,
+) -> AppResult<(Option<OfferImportGuard>, Option<ImportResult>)> {
+    use crate::catalog_sources::offer_downloads::{is_offer_completion, offer_completion_download_id};
+    if !is_offer_completion(completed) {
+        return Ok((None, None));
+    }
+    let Some(id) = offer_completion_download_id(completed) else {
+        // Target validation reports the missing identity before any placement.
+        return Ok((None, None));
+    };
+    let Some(repository) = app.catalog_sources().and_then(|catalog| catalog.offer_downloads.as_ref()) else {
+        // Target validation reports the missing link store before placement.
+        return Ok((None, None));
+    };
+    let busy = || AppError::validation_refused(
+        crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+        "An offer import is already running.",
+    );
+    let turn = if wait_locally {
+        OFFER_IMPORT_TURN.lock().await
+    } else {
+        OFFER_IMPORT_TURN.try_lock().map_err(|_| busy())?
+    };
+    // Keep acquisition and release in an independent task. Dropping the
+    // caller during acquisition, import, or unwinding closes the channel;
+    // the turn still belongs to this task until the repository releases it.
+    let repository = repository.clone();
+    let (ready, acquired) = tokio::sync::oneshot::channel();
+    let (release, released) = tokio::sync::oneshot::channel();
+    let task = tokio::spawn(async move {
+        let _turn = turn;
+        match repository.try_lock_offer_import(id).await {
+            Ok(Some(lock)) => {
+                if ready.send(Ok(())).is_ok() {
+                    let _ = released.await;
+                }
+                lock.release().await;
+            }
+            Ok(None) => { let _ = ready.send(Err(busy())); }
+            Err(error) => { let _ = ready.send(Err(error)); }
+        }
+    });
+    let guard = OfferImportGuard { release, task };
+    acquired.await.map_err(|error| AppError::Repository(error.to_string()))??;
+    let result = app.services.workflow.imports.completed_offer_import_result(&id).await?
+        .map(|json| serde_json::from_str(&json).map_err(|_| {
+            AppError::Repository("the completed offer import result is unreadable".into())
+        })).transpose()?;
+    Ok((Some(guard), result))
+}
+
 pub async fn import_completed_download(
     app: &AppUseCase,
     actor: &User,
@@ -123,6 +193,20 @@ async fn import_completed_download_with_identity_policy_for_download(
     canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
     preparation_permit: Option<tokio::sync::OwnedSemaphorePermit>,
 ) -> AppResult<ImportResult> {
+    let mut classified = completed.clone();
+    if classified.client_type == "http" && classified.download_id.is_none() {
+        classified.download_id = canonical_download_id.map(|id| id.to_wire());
+    }
+    crate::catalog_sources::offer_downloads::classify_offer_completion(app, &mut classified).await?;
+    let completed = &classified;
+    let offer = crate::catalog_sources::offer_downloads::is_offer_completion(completed);
+    // Offer imports take their turn before reserving preparation capacity.
+    let preparation_permit = if offer {
+        drop(preparation_permit);
+        None
+    } else {
+        preparation_permit
+    };
     let _source_permit = app
         .runtime
         .imports
@@ -131,8 +215,13 @@ async fn import_completed_download_with_identity_policy_for_download(
         .await
         .ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED, "this download is already being imported"))?;
     let source = completed_download_identity(completed);
+    let canonical_download_id = if offer {
+        crate::catalog_sources::offer_downloads::offer_completion_download_id(completed)
+    } else {
+        canonical_download_id.copied()
+    };
     let canonical = match canonical_download_id {
-        Some(id) => Some(*id),
+        Some(id) => Some(id),
         None => app
             .services
             .workflow
@@ -141,6 +230,10 @@ async fn import_completed_download_with_identity_policy_for_download(
             .await?
             .map(|binding| binding.download_id),
     };
+    let (_offer_guard, previous) = acquire_offer_import_guard(app, completed, true).await?;
+    if let Some(result) = previous {
+        return Ok(result);
+    }
     if let Some(id) = canonical
         && app
             .services
@@ -412,7 +505,14 @@ async fn resolve_import_provenance(
         && evidence_source == CompletedImportEvidenceSource::Persisted
         && matches!(release_evidence, ReleaseEvidence::ScryerSubmission { .. })
     {
+        let offer = crate::catalog_sources::offer_downloads::is_offer_completion(&completed);
         completed.parameters = payload.completed.parameters.clone();
+        if offer && !crate::catalog_sources::offer_downloads::is_offer_completion(&completed) {
+            completed.parameters.push((
+                crate::catalog_sources::offer_downloads::OFFER_COMPLETION_PARAMETER.into(),
+                "1".into(),
+            ));
+        }
     }
     Ok(ImportProvenance {
         completed,
@@ -588,8 +688,17 @@ async fn validate_completed_import_source_and_mark_processing(
     }
 
     // Mark as processing
-    app.update_import_status_and_notify(&request.import_id, ImportStatus::Processing, None)
-        .await?;
+    if crate::catalog_sources::offer_downloads::is_offer_completion(&request.completed) {
+        if !app.services.workflow.imports.claim_offer_import_processing(&request.import_id).await? {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+                "The offer import request is no longer available for processing.",
+            ));
+        }
+    } else {
+        app.update_import_status_and_notify(&request.import_id, ImportStatus::Processing, None)
+            .await?;
+    }
 
     Ok(CompletedImportProgress::Ready(Box::new(request)))
 }
@@ -665,6 +774,8 @@ async fn finalize_completed_import_error(
     request: &CompletedImportRequest,
     error: AppError,
 ) -> AppResult<ImportResult> {
+    let offer = crate::catalog_sources::offer_downloads::is_offer_completion(&request.completed);
+    let reason = completed_import_result_reason(&request.completed, &error);
     let requires_reconciliation = error.requires_manual_reconciliation();
     let cancelled = matches!(&error, AppError::Canceled(_));
     let skip_reason = completed_import_error_skip_reason(&error);
@@ -682,7 +793,7 @@ async fn finalize_completed_import_error(
         } else {
             error.to_string()
         }),
-        reason_code: error.reason().map(str::to_string),
+        reason_code: reason.map(str::to_string),
         needs_reconciliation: requires_reconciliation,
         disc_copy_end: None,
         release_burned: false,
@@ -707,10 +818,29 @@ async fn finalize_completed_import_error(
     let _ = app
         .update_import_status_and_notify(&request.import_id, status, result_json)
         .await;
-    if requires_reconciliation {
+    if requires_reconciliation && !offer {
         return Err(error);
     }
     Ok(result)
+}
+
+fn completed_import_result_reason(
+    completed: &CompletedDownload,
+    error: &AppError,
+) -> Option<&'static str> {
+    use crate::error_reasons::import as reasons;
+    if !crate::catalog_sources::offer_downloads::is_offer_completion(completed) {
+        return error.reason();
+    }
+    match error.reason() {
+        Some(reasons::PERMISSION_DENIED | crate::disk::reason::DISK_PERMISSION_DENIED) => {
+            Some(reasons::OFFER_DESTINATION_UNWRITABLE)
+        }
+        Some(reasons::DESTINATION_CONTENT_DIFFERS | reasons::DESTINATION_OCCUPIED) => {
+            Some(reasons::OFFER_DESTINATION_OCCUPIED)
+        }
+        reason => reason,
+    }
 }
 
 pub(crate) fn completed_import_error_skip_reason(error: &AppError) -> Option<ImportSkipReason> {

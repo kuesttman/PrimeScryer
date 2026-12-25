@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use scryer_application::catalog_sources::offer_downloads::{
     CatalogOfferDownloadRepository, CatalogOfferJobState, CatalogOfferJobs, ClosedOfferBatch,
     MAX_OFFER_DOWNLOAD_BATCH, OfferDownloadAdmission, OfferDownloadCandidate, OfferDownloadFacts,
-    OfferDownloadReservation, OfferDownloadTarget, OfferTransferTicket,
+    OfferDownloadReservation, OfferDownloadTarget, OfferImportLock, OfferTransferTicket,
 };
 use scryer_application::catalog_sources::{
     CatalogRefusal, OfferKey, SourceOrigin, key::KEY_VERSION, refusal,
@@ -20,6 +20,7 @@ use super::{
     time_arg, unreadable,
 };
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime, SqlTx};
+use scryer_infrastructure_sql::runtime::StoreDatastore;
 
 const TARGET_FIELDS: &str = "CASE WHEN d.decision = 'accept' THEN d.target_title_id
     WHEN d.decision IS NULL THEN m.target_title_id END AS target_title_id,
@@ -245,8 +246,86 @@ fn request_key(row: &RequestRow) -> (String, i64, String, String, String) {
     )
 }
 
+struct PostgresOfferImportLock(sqlx::Transaction<'static, sqlx::Postgres>);
+
+#[async_trait]
+impl OfferImportLock for PostgresOfferImportLock {
+    async fn release(self: Box<Self>) {
+        if let Err(error) = self.0.rollback().await {
+            tracing::warn!(%error, "offer import advisory lock rollback failed");
+        }
+    }
+}
+
+struct SqliteOfferImportLock {
+    _file: std::fs::File,
+}
+
+#[async_trait]
+impl OfferImportLock for SqliteOfferImportLock {
+    async fn release(self: Box<Self>) {}
+}
+
 #[async_trait]
 impl CatalogOfferDownloadRepository for CatalogSourceStore {
+    async fn try_lock_offer_import(
+        &self,
+        _download_id: DownloadId,
+    ) -> AppResult<Option<Box<dyn OfferImportLock>>> {
+        match &self.datastore {
+            StoreDatastore::Postgres { pool } => {
+                // The transaction owns only an advisory lock. Import writes
+                // use the ordinary store connections and are committed normally.
+                let mut tx = pool.begin().await.map_err(offer_lock_error)?;
+                let locked: bool = sqlx::query_scalar(
+                    "SELECT pg_try_advisory_xact_lock(hashtextextended(current_schema() || $1, 0))",
+                )
+                .bind("primescryer.offer-import")
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(offer_lock_error)?;
+                Ok(locked
+                    .then(|| Box::new(PostgresOfferImportLock(tx)) as Box<dyn OfferImportLock>))
+            }
+            StoreDatastore::Sqlite { pool, .. } => {
+                let database = pool.connect_options().get_filename().to_path_buf();
+                if database == std::path::Path::new(":memory:")
+                    || database
+                        .to_string_lossy()
+                        .starts_with("file:sqlx-in-memory-")
+                {
+                    // An in-memory database is private to one process.
+                    return Ok(Some(Box::new(())));
+                }
+                tokio::task::spawn_blocking(move || {
+                    use scryer_application::disk::{Disk, Open};
+                    let disk = Disk::process();
+                    let mut lock_path = disk
+                        .canonicalize_blocking(&database)
+                        .map_err(offer_lock_error)?
+                        .into_os_string();
+                    lock_path.push(".ps-offer-import.lock");
+                    // One stable gate per SQLite database. Keeping the empty
+                    // file prevents two processes from locking different inodes.
+                    let file = disk
+                        .open_blocking(
+                            std::path::Path::new(&lock_path),
+                            Open::create_or_keep().without_following_links(),
+                        )
+                        .map_err(offer_lock_error)?;
+                    match file.try_lock() {
+                        Ok(()) => Ok(Some(Box::new(SqliteOfferImportLock { _file: file })
+                            as Box<dyn OfferImportLock>)),
+                        Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+                        Err(error) => Err(offer_lock_error(error)),
+                    }
+                })
+                .await
+                .map_err(offer_lock_error)?
+            }
+        }
+    }
+
     async fn offer_download_candidates(
         &self,
         ids: &[String],
@@ -378,6 +457,26 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
             offer_key,
             connection_limit,
         }))
+    }
+
+    async fn offer_import_target(
+        &self,
+        download_id: DownloadId,
+    ) -> AppResult<Option<OfferDownloadTarget>> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT target_title_id, target_episode_ids FROM ps_catalog_offer_downloads
+             WHERE download_id = {}",
+            &[SqlArg::Text(download_id.as_str())],
+        )
+        .await?;
+        row.map(|row| {
+            let episodes = serde_json::from_str(&row.text("target_episode_ids")?)
+                .map_err(|_| unreadable("target_episode_ids"))?;
+            OfferDownloadTarget::new(row.text("target_title_id")?, episodes)
+                .map_err(|_| unreadable("offer_import_target"))
+        })
+        .transpose()
     }
 
     async fn pending_offer_transfer_keys(
@@ -628,6 +727,10 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         )
         .await
     }
+}
+
+fn offer_lock_error(_: impl std::fmt::Display) -> AppError {
+    AppError::Repository("could not acquire the catalog offer import lock".into())
 }
 
 fn closed_offer_key(

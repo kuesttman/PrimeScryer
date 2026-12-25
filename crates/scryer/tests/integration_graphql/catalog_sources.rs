@@ -18,10 +18,33 @@ use scryer_domain::{
 use scryer_infrastructure_identity::users::totp_store::TotpStore;
 use scryer_infrastructure_library::catalog_local_facts::CatalogLocalFactsStore;
 use scryer_infrastructure_library::catalog_sources::{CatalogSourceStore, KeyedSourceUrlCipher};
+use scryer_infrastructure_library::media::search::media_file_store::MediaFileStore;
+use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
 use scryer_interface::context::{InteractiveSession, MfaVerification};
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 use tracing_subscriber::layer::SubscriberExt;
+
+use scryer_application::catalog_sources::offer_resolution::OfferUrlResolver;
+use scryer_application::{
+    ClientJobLocator, DownloadClient, DownloadClientConfigRepository, DownloadSubmissionIdentity,
+    DownloadSubmissionRepository, ImportRepository, MediaFileRepository,
+};
+use scryer_domain::{
+    CompletedDownload, DownloadClientConfig, DownloadQueueItem, ImportDecision,
+    download_identity::DownloadId,
+};
+use scryer_infrastructure_acquisition::downloads::{
+    clients::PrioritizedDownloadClientRouter, config_store::DownloadClientConfigStore,
+};
+use scryer_infrastructure_workflow::workflow::{
+    file_importer::FsFileImporter,
+    stores::{DownloadRegistryStore, DownloadSubmissionStore, ImportStore},
+};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
 
 const USER: &str = "synthuser";
 const PASS: &str = "synthpass";
@@ -106,7 +129,10 @@ impl Harness {
 
     /// As [`Harness::new`], with the sync limits given.
     async fn with_limits(list: String, open: bool, limits: SyncLimits) -> Self {
-        let ctx = TestContext::new().await;
+        Self::with_context(TestContext::new().await, list, open, limits).await
+    }
+
+    async fn with_context(ctx: TestContext, list: String, open: bool, limits: SyncLimits) -> Self {
         let list_server = crate::common::GatedHttpServer::start(list, open).await;
         let port = list_server
             .uri()
@@ -2056,6 +2082,2024 @@ async fn housekeeping_applies_history_retention_only_to_closed_offer_downloads()
         .unwrap();
         assert_eq!(ids, expected);
     }
+}
+
+#[tokio::test]
+async fn catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
+    exercise_catalog_http_offer_imports(None, OfferImportScenario::LinkedTargets).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
+    let Some((admin, pool, schema)) = postgres_offer_import_fixture().await else {
+        return;
+    };
+    exercise_catalog_http_offer_imports(Some(pool.clone()), OfferImportScenario::LinkedTargets)
+        .await;
+    close_postgres_offer_import_fixture(admin, pool, &schema).await;
+}
+
+#[tokio::test]
+async fn catalog_http_offer_manual_import_retries() {
+    exercise_catalog_http_offer_imports(None, OfferImportScenario::Manual).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_catalog_http_offer_manual_import_retries() {
+    let Some((admin, pool, schema)) = postgres_offer_import_fixture().await else {
+        return;
+    };
+    exercise_catalog_http_offer_imports(Some(pool.clone()), OfferImportScenario::Manual).await;
+    close_postgres_offer_import_fixture(admin, pool, &schema).await;
+}
+
+#[tokio::test]
+async fn catalog_http_offer_recovers_placement() {
+    exercise_catalog_http_offer_imports(None, OfferImportScenario::PlacementRecovery).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_catalog_http_offer_recovers_placement() {
+    let Some((admin, pool, schema)) = postgres_offer_import_fixture().await else {
+        return;
+    };
+    exercise_catalog_http_offer_imports(Some(pool.clone()), OfferImportScenario::PlacementRecovery)
+        .await;
+    close_postgres_offer_import_fixture(admin, pool, &schema).await;
+}
+
+#[tokio::test]
+async fn catalog_http_offer_recovers_cleanup() {
+    exercise_catalog_http_offer_imports(None, OfferImportScenario::CleanupRecovery).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_catalog_http_offer_recovers_cleanup() {
+    let Some((admin, pool, schema)) = postgres_offer_import_fixture().await else {
+        return;
+    };
+    exercise_catalog_http_offer_imports(Some(pool.clone()), OfferImportScenario::CleanupRecovery)
+        .await;
+    close_postgres_offer_import_fixture(admin, pool, &schema).await;
+}
+
+async fn postgres_offer_import_fixture() -> Option<(sqlx::PgPool, sqlx::PgPool, String)> {
+    let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
+        return None;
+    };
+    let admin = sqlx::PgPool::connect(&url).await.unwrap();
+    let schema = format!("ps_offer_import_{}", uuid::Uuid::new_v4().simple());
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+        .execute(&admin)
+        .await
+        .unwrap();
+    let options: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(8)
+        .connect_with(options.options([("search_path", schema.as_str())]))
+        .await
+        .unwrap();
+    use scryer_infrastructure_datastore::{MigrationMode, postgres, ps_migrations};
+    postgres::replay_source_catalog_for_fresh_install(&pool, None)
+        .await
+        .unwrap();
+    ps_migrations::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
+        .await
+        .unwrap();
+    Some((admin, pool, schema))
+}
+
+async fn close_postgres_offer_import_fixture(
+    admin: sqlx::PgPool,
+    pool: sqlx::PgPool,
+    schema: &str,
+) {
+    pool.close().await;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+        .execute(&admin)
+        .await
+        .unwrap();
+}
+
+async fn configure_postgres_offer_catalog(
+    harness: &mut Harness,
+    datastore: &StoreDatastore,
+    titles: &[(&str, MediaFacet)],
+) {
+    use scryer_infrastructure_library::media::{
+        libraries::store::LibraryStore, shows::store::ShowStore, titles::store::TitleStore,
+    };
+
+    let title_store = Arc::new(TitleStore::new(datastore.clone()));
+    let show_store = Arc::new(ShowStore::new(datastore.clone()));
+    let libraries = Arc::new(LibraryStore::new(datastore.clone()));
+    let mut root_ids = std::collections::HashMap::new();
+    for (title_id, facet) in titles {
+        let library_id = scryer_domain::default_library_id_for_facet(facet);
+        let root_id = if let Some(root_id) = root_ids.get(&library_id) {
+            String::clone(root_id)
+        } else {
+            let fixture = harness
+                .ctx
+                .libraries
+                .get_by_id(&library_id)
+                .await
+                .unwrap()
+                .unwrap();
+            let roots = fixture
+                .roots
+                .into_iter()
+                .map(|root| scryer_application::LibraryRootDraft {
+                    id: None,
+                    path: root.path,
+                    is_default: root.is_default,
+                })
+                .collect::<Vec<_>>();
+            let library = libraries
+                .update(&library_id, fixture.name, fixture.slug, roots)
+                .await
+                .unwrap();
+            let root_id = library.roots[0].id.clone();
+            root_ids.insert(library_id, root_id.clone());
+            root_id
+        };
+        let mut title = harness
+            .ctx
+            .titles
+            .get_by_id(title_id)
+            .await
+            .unwrap()
+            .unwrap();
+        title.root_folder_id = root_id;
+        title_store.create(title).await.unwrap();
+    }
+    let catalog_store = Arc::new(CatalogSourceStore::new(datastore.clone()));
+    let events = Arc::new(DomainCatalogSourceEvents::new());
+    let list_port = reqwest::Url::parse(&harness.list_server.uri())
+        .unwrap()
+        .port()
+        .unwrap();
+    let runtime = Arc::new(
+        CatalogSourcesRuntime::with_sync_limits(
+            catalog_store.clone(),
+            Arc::new(KeyedSourceUrlCipher::new(
+                harness.ctx.db.encryption_key_state(),
+            )),
+            Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+                FetchLimits::default(),
+                &[list_port],
+            )),
+            events.clone(),
+            Arc::new(SystemCatalogClock),
+            Arc::new(CatalogLocalFactsStore::new(datastore.clone())),
+            SyncLimits::default(),
+        )
+        .with_domain_events(events)
+        .with_offer_downloads(catalog_store),
+    );
+    harness.app = harness.app.with_test_overrides(|builder| {
+        builder
+            .with_test_titles(title_store)
+            .with_shows(show_store)
+            .with_libraries(libraries)
+            .with_catalog_sources(runtime.clone())
+    });
+    harness.runtime = runtime;
+    harness.app.recover_catalog_sources().await.unwrap();
+}
+
+const OFFER_FIXTURE_BYTES: &[u8] =
+    include_bytes!("../../../../tests/fixtures/import/h264_720p_aac.mkv");
+
+/// Keep the probed streams and runtime of the short Matroska fixture, but
+/// give the one-minute synthetic movie a plausible container size. The
+/// appended EBML Void is inside the segment and carries no media.
+fn offer_fixture_media() -> Vec<u8> {
+    let mut bytes = OFFER_FIXTURE_BYTES.to_vec();
+    const SEGMENT_SIZE_OFFSET: usize = 44;
+    const PADDING: u32 = 800_000;
+    assert_eq!(&bytes[40..44], &[0x18, 0x53, 0x80, 0x67]);
+    let added = u64::from(PADDING) + 4;
+    let size = u64::from_be_bytes(bytes[SEGMENT_SIZE_OFFSET..52].try_into().unwrap());
+    bytes[SEGMENT_SIZE_OFFSET..52].copy_from_slice(&(size + added).to_be_bytes());
+    bytes.push(0xec);
+    bytes.extend_from_slice(&(0x20_0000 | PADDING).to_be_bytes()[1..]);
+    bytes.resize(bytes.len() + PADDING as usize, 0);
+    bytes
+}
+
+struct OfferImportFixture {
+    harness: Harness,
+    datastore: StoreDatastore,
+    client: Arc<PrioritizedDownloadClientRouter>,
+    media_files: Arc<MediaFileStore>,
+    imports: Arc<ImportStore>,
+    ids: Vec<DownloadId>,
+    completions: Vec<CompletedDownload>,
+    manual_id: DownloadId,
+    manual_source: CompletedDownload,
+    manual_locator: ClientJobLocator,
+    failed_id: DownloadId,
+    failed_job: DownloadQueueItem,
+    foreign_path: std::path::PathBuf,
+    command_rx: Option<
+        tokio::sync::mpsc::Receiver<scryer_application::tracked_downloads::TrackedDownloadCommand>,
+    >,
+    _media: MockServer,
+    library: tempfile::TempDir,
+    _output: tempfile::TempDir,
+}
+
+#[derive(Clone, Copy)]
+enum OfferImportScenario {
+    LinkedTargets,
+    Manual,
+    PlacementRecovery,
+    CleanupRecovery,
+}
+
+async fn exercise_catalog_http_offer_imports(
+    postgres: Option<sqlx::PgPool>,
+    scenario: OfferImportScenario,
+) {
+    let is_postgres = postgres.is_some();
+    let mut fixture = Box::pin(prepare_offer_import_fixture(postgres)).await;
+    let (stop, poller, payload) = Box::pin(complete_automatic_offers(&mut fixture)).await;
+    if matches!(scenario, OfferImportScenario::Manual) {
+        Box::pin(check_queued_manual_offer(&fixture, payload, is_postgres)).await;
+    }
+    stop_offer_poller(stop, poller).await;
+    match scenario {
+        OfferImportScenario::LinkedTargets => Box::pin(check_linked_offer_targets(&fixture)).await,
+        OfferImportScenario::Manual => {}
+        OfferImportScenario::PlacementRecovery => {
+            Box::pin(check_offer_placement_recovery(&fixture)).await
+        }
+        OfferImportScenario::CleanupRecovery => {
+            Box::pin(check_offer_cleanup_recovery(&fixture)).await
+        }
+    }
+}
+
+async fn prepare_offer_import_fixture(postgres: Option<sqlx::PgPool>) -> OfferImportFixture {
+    let bytes = offer_fixture_media();
+    let media = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/download.mkv"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(bytes.to_vec()))
+        .mount(&media)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/missing.mkv"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&media)
+        .await;
+    let media_url = format!("{}/download.mkv", media.uri());
+    let missing_url = format!("{}/missing.mkv", media.uri());
+    let mut harness = Harness::new(
+        format!(
+            "#EXTM3U\n#EXTINF:-1 group-title=\"Movies\",Unrelated Film (2002)\n{media_url}\n\
+         #EXTINF:-1 group-title=\"Series\",Unrelated Show S05E19\n{media_url}\n\
+         #EXTINF:-1 group-title=\"Series\",Other Show S06E12\n{media_url}\n\
+         #EXTINF:-1 group-title=\"Movies\",Missing Film (2003)\n{missing_url}\n"
+        ),
+        true,
+    )
+    .await;
+    let datastore = postgres.as_ref().map_or_else(
+        || harness.ctx.db.datastore(),
+        |pool| StoreDatastore::Postgres { pool: pool.clone() },
+    );
+    // The worker reloads the actor from SQLite and permissions from
+    // the library repository, which follows the fixture backend.
+    if postgres.is_some() {
+        scryer_infrastructure_identity::users::store::UserStore::new(datastore.clone())
+            .create(harness.actor.clone())
+            .await
+            .unwrap();
+    }
+    let libraries = scryer_infrastructure_library::media::libraries::store::LibraryStore::new(
+        datastore.clone(),
+    );
+    scryer_application::LibraryRepository::set_app_permission_mask_for_user(
+        &libraries,
+        &harness.actor.id,
+        harness.actor.authorization.app,
+    )
+    .await
+    .unwrap();
+    seed_typed_settings_definitions(&harness.ctx).await;
+    seed_library_settings_definitions(&harness.ctx).await;
+    for category in ["movie", "series"] {
+        harness
+            .ctx
+            .settings_store
+            .upsert_setting_value(
+                "system",
+                "import.mode",
+                Some(category.to_owned()),
+                "\"move\"",
+                "test",
+                None,
+            )
+            .await
+            .unwrap();
+    }
+    let library = tempfile::tempdir().unwrap();
+    let movie_root = library.path().join("movies");
+    let series_root = library.path().join("series");
+    tokio::fs::create_dir(&movie_root).await.unwrap();
+    tokio::fs::create_dir(&series_root).await.unwrap();
+    configure_default_library_root(&harness.ctx, MediaFacet::Movie, &movie_root).await;
+    configure_default_library_root(&harness.ctx, MediaFacet::Series, &series_root).await;
+    harness.add_movie("linked-movie", "Linked Film", 2001).await;
+    harness.add_movie("failed-movie", "Failed Film", 2003).await;
+    harness
+        .add_title("linked-show", "Linked Show", 2001, MediaFacet::Series)
+        .await;
+    harness.add_episode("linked-episode", "linked-show").await;
+    sqlx::query("UPDATE titles SET runtime_minutes = 1 WHERE id = ?")
+        .bind("linked-movie")
+        .execute(harness.ctx.db.pool())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE episodes SET duration_seconds = 1 WHERE id = ?")
+        .bind("linked-episode")
+        .execute(harness.ctx.db.pool())
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO episodes (id, title_id, episode_type, episode_number, season_number,
+                              created_at, monitored, duration_seconds)
+         VALUES ('manual-episode', 'linked-show', 'standard', '2', '1', '2026-01-01T00:00:00Z', 1, 1)",
+    ).execute(harness.ctx.db.pool()).await.unwrap();
+    if let Some(pool) = &postgres {
+        configure_postgres_offer_catalog(
+            &mut harness,
+            &datastore,
+            &[
+                ("linked-movie", MediaFacet::Movie),
+                ("failed-movie", MediaFacet::Movie),
+                ("linked-show", MediaFacet::Series),
+            ],
+        )
+        .await;
+        sqlx::query(
+            "INSERT INTO episodes (id, title_id, episode_type, episode_number, season_number,
+                      created_at, monitored, duration_seconds)
+                     VALUES ($1, $2, 'standard', '1', '1', CURRENT_TIMESTAMP, true, 1),
+                            ('manual-episode', $2, 'standard', '2', '1', CURRENT_TIMESTAMP, true, 1)",
+        )
+        .bind("linked-episode")
+        .bind("linked-show")
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+    harness
+        .app
+        .save_quality_profile_settings(
+            &harness.actor,
+            scryer_application::SaveQualityProfileSettings {
+                profiles: vec![scryer_application::builtin_default_quality_profile()],
+                replace_existing: true,
+                global_profile_id: Some(
+                    scryer_application::BUILTIN_DEFAULT_QUALITY_PROFILE_ID.into(),
+                ),
+                category_selections: Vec::new(),
+                global_scoring_persona: None,
+                category_persona_selections: Vec::new(),
+            },
+        )
+        .await
+        .unwrap();
+
+    let config_store = Arc::new(DownloadClientConfigStore::new(
+        datastore.clone(),
+        harness.ctx.db.encryption_key_state(),
+    ));
+    let output = tempfile::tempdir().unwrap();
+    let now = chrono::Utc::now();
+    let config = config_store
+        .create(DownloadClientConfig {
+            id: format!("offer-import-{}", uuid::Uuid::new_v4()),
+            name: "Offer import fixture".into(),
+            client_type: "http".into(),
+            config_json: json!({"download_dir": output.path()}).to_string(),
+            client_priority: 1,
+            is_enabled: true,
+            status: Default::default(),
+            last_error: None,
+            last_seen_at: None,
+            proxy_config_id: None,
+            created_at: now,
+            updated_at: now,
+        })
+        .await
+        .unwrap();
+    if postgres.is_some() {
+        // The application harness still resolves client settings in SQLite;
+        // the native router and workflow receipts use the PostgreSQL fixture.
+        DownloadClientConfigStore::new(
+            harness.ctx.db.datastore(),
+            harness.ctx.db.encryption_key_state(),
+        )
+        .create(config.clone())
+        .await
+        .unwrap();
+    }
+    for scope in ["movie", "series"] {
+        harness
+            .app
+            .update_download_client_routing(
+                &harness.actor,
+                scope,
+                vec![scryer_application::DownloadClientRoutingSettingsEntry {
+                    client_id: config.id.clone(),
+                    enabled: true,
+                    category: None,
+                    recent_queue_priority: None,
+                    older_queue_priority: None,
+                    remove_completed: true,
+                    remove_failed: true,
+                    seeding_profile_id: None,
+                }],
+            )
+            .await
+            .unwrap();
+    }
+    let fixture_port = |url: &str| reqwest::Url::parse(url).unwrap().port().unwrap();
+    let list_port = fixture_port(&harness.list_server.uri());
+    let media_port = fixture_port(&media.uri());
+    let repository = harness.runtime.offer_downloads.as_ref().unwrap().clone();
+    let resolver = Arc::new(OfferUrlResolver::new(
+        Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+            FetchLimits::default(),
+            &[list_port],
+        )),
+        Arc::new(KeyedSourceUrlCipher::new(
+            harness.ctx.db.encryption_key_state(),
+        )),
+        SyncLimits::default(),
+    ));
+    let client = Arc::new(
+        PrioritizedDownloadClientRouter::new(
+            config_store,
+            harness.ctx.settings_store.clone(),
+            harness.ctx.staged_nzb_store.clone(),
+            Arc::new(tokio::sync::Semaphore::new(1)),
+            None,
+        )
+        .with_catalog_offer_fixture(repository, resolver, &[media_port]),
+    );
+    let media_files = Arc::new(MediaFileStore::new(datastore.clone()));
+    let imports = Arc::new(ImportStore::new(datastore.clone()));
+    let submissions = Arc::new(DownloadSubmissionStore::new(datastore.clone()));
+    let (commands, command_rx) = tokio::sync::mpsc::channel(4);
+    harness.app = harness.app.with_test_overrides(|builder| {
+        builder
+            .with_download_client(client.clone())
+            .with_file_importer(Arc::new(FsFileImporter::new()))
+            .with_media_files(media_files.clone())
+            .with_import_artifacts(imports.clone())
+            .with_imports(imports.clone())
+            .with_download_registry(Arc::new(DownloadRegistryStore::new(datastore.clone())))
+            .with_download_submissions(submissions.clone())
+            .with_tracked_download_handle(
+                scryer_application::tracked_downloads::TrackedDownloadHandle::new(commands),
+            )
+    });
+    harness.schema =
+        scryer_interface::build_schema(harness.app.clone(), harness.ctx.auth_runtime.clone());
+
+    let source = harness
+        .create(json!({
+            "name": "Offer import fixture", "origin": "URL", "url": harness.source_url()
+        }))
+        .await;
+    let source_id = source["id"].as_str().unwrap();
+    harness.data(
+        "mutation($id: ID!) { configureCatalogSourceAcquisition(id: $id, enabled: true, connections: 1) { id } }",
+        json!({"id": source_id}),
+    ).await;
+    let sync = harness
+        .data(
+            "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId } }",
+            json!({"id": source_id}),
+        )
+        .await;
+    let snapshot = sync["syncCatalogSource"]["snapshotId"].as_str().unwrap();
+    harness
+        .wait_for_snapshot(source_id, snapshot, "ACTIVE")
+        .await;
+    let offers = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        "SELECT id, kind FROM ps_catalog_offers WHERE snapshot_id = {} ORDER BY ordinal LIMIT 4",
+        &[SqlArg::Text(snapshot.to_owned())],
+    )
+    .await
+    .unwrap();
+    assert_eq!(offers.len(), 4);
+    let input = offers.iter().enumerate().map(|(index, row)| {
+        let id = row.text("id").unwrap();
+        let kind = row.text("kind").unwrap();
+        match kind.as_str() {
+            "movie" if index == 3 => json!({"offerId": id, "target": {"titleId": "failed-movie", "episodeIds": []}}),
+            "movie" => json!({"offerId": id, "target": {"titleId": "linked-movie", "episodeIds": []}}),
+            "episode" if index == 2 => json!({"offerId": id, "target": {"titleId": "linked-show", "episodeIds": ["manual-episode"]}}),
+            "episode" => json!({"offerId": id, "target": {"titleId": "linked-show", "episodeIds": ["linked-episode"]}}),
+            kind => panic!("unexpected fixture offer kind {kind}"),
+        }
+    }).collect::<Vec<_>>();
+    let created = harness
+        .data(
+            "mutation($input: [CatalogOfferDownloadInput!]!) {
+            downloadCatalogOffers(input: $input) { status reason downloadId }
+        }",
+            json!({"input": input}),
+        )
+        .await;
+    let mut ids = created["downloadCatalogOffers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            assert_eq!(row["status"], "CREATED", "{row}");
+            DownloadId::from_wire(row["downloadId"].as_str().unwrap()).unwrap()
+        })
+        .collect::<Vec<_>>();
+    let failed_id = ids.pop().unwrap();
+    let failed_job = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            if let Some(job) = client
+                .list_history()
+                .await
+                .unwrap()
+                .into_iter()
+                .find(|job| {
+                    job.state == scryer_domain::DownloadQueueState::Failed
+                        && job.download_id.as_deref().and_then(|id| {
+                            DownloadId::from_wire(id).or_else(|| DownloadId::parse(id))
+                        }) == Some(failed_id)
+                })
+            {
+                break job;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the isolated missing media URL produces a failed offer");
+    assert!(
+        client
+            .get_completed_download_for_source(
+                &failed_job.client_id,
+                &failed_job.client_type,
+                &failed_job.download_client_item_id,
+            )
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let failed_payload = client
+        .get_cleanup_payload_for_source(
+            &failed_job.client_id,
+            &failed_job.client_type,
+            &failed_job.download_client_item_id,
+        )
+        .await
+        .unwrap()
+        .expect("cleanup can still observe the failed catalog offer");
+    let foreign_path = std::path::PathBuf::from(&failed_payload.download.dest_dir);
+    tokio::fs::create_dir_all(foreign_path.parent().unwrap())
+        .await
+        .unwrap();
+    tokio::fs::write(&foreign_path, &bytes).await.unwrap();
+    let mut completions = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let completed = client.list_completed_downloads().await.unwrap();
+            if ids.iter().all(|id| {
+                completed.iter().any(|item| {
+                    item.download_id.as_deref().and_then(|value| {
+                        DownloadId::from_wire(value).or_else(|| DownloadId::parse(value))
+                    }) == Some(*id)
+                })
+            }) {
+                break completed;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the native HTTP transfers finish before the import worker starts");
+    for item in &completions {
+        assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+    }
+
+    let manual_id = ids.pop().unwrap();
+    let manual_index = completions
+        .iter()
+        .position(|item| {
+            item.download_id
+                .as_deref()
+                .and_then(|id| DownloadId::from_wire(id).or_else(|| DownloadId::parse(id)))
+                == Some(manual_id)
+        })
+        .unwrap();
+    let manual_source = completions.remove(manual_index);
+    let legacy = completions
+        .iter()
+        .find(|item| {
+            item.download_id.as_deref().is_some_and(|id| {
+                DownloadId::from_wire(id).or_else(|| DownloadId::parse(id)) == Some(ids[1])
+            })
+        })
+        .unwrap();
+    let legacy_locator = ClientJobLocator::new(
+        Some(legacy.client_id.as_str()),
+        &legacy.client_type,
+        &legacy.download_client_item_id,
+    );
+    let legacy_state = scryer_domain::TrackedDownloadState::CompletedWithoutImport;
+    let manual_locator = ClientJobLocator::new(
+        Some(&manual_source.client_id),
+        &manual_source.client_type,
+        &manual_source.download_client_item_id,
+    );
+    for (id, source, locator) in [
+        (ids[1], legacy, &legacy_locator),
+        (manual_id, &manual_source, &manual_locator),
+    ] {
+        submissions
+            .record_identity_tracked_state_for_download(
+                Some(&id),
+                &DownloadSubmissionIdentity {
+                    download_id: source.download_id.clone(),
+                },
+                Some(locator),
+                legacy_state.as_str(),
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        submissions
+            .update_tracked_state(locator, legacy_state.as_str())
+            .await
+            .unwrap();
+    }
+
+    let failed_locator = ClientJobLocator::new(
+        Some(&failed_job.client_id),
+        &failed_job.client_type,
+        &failed_job.download_client_item_id,
+    );
+    submissions
+        .record_identity_tracked_state_for_download(
+            Some(&failed_id),
+            &DownloadSubmissionIdentity {
+                download_id: failed_job.download_id.clone(),
+            },
+            Some(&failed_locator),
+            "failed",
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+
+    OfferImportFixture {
+        harness,
+        datastore,
+        client,
+        media_files,
+        imports,
+        ids,
+        completions,
+        manual_id,
+        manual_source,
+        manual_locator,
+        failed_id,
+        failed_job,
+        foreign_path,
+        command_rx: Some(command_rx),
+        _media: media,
+        library,
+        _output: output,
+    }
+}
+
+async fn complete_automatic_offers(
+    fixture: &mut OfferImportFixture,
+) -> (
+    tokio_util::sync::CancellationToken,
+    tokio::task::JoinHandle<()>,
+    scryer_application::ManualImportRequestPayload,
+) {
+    let command_rx = fixture.command_rx.take().unwrap();
+    let OfferImportFixture {
+        harness,
+        datastore,
+        client,
+        media_files,
+        ids,
+        completions,
+        failed_id,
+        failed_job,
+        foreign_path,
+        ..
+    } = fixture;
+    let bytes = offer_fixture_media();
+    let legacy = completions
+        .iter()
+        .find(|item| {
+            item.download_id
+                .as_deref()
+                .and_then(|id| DownloadId::from_wire(id).or_else(|| DownloadId::parse(id)))
+                == Some(ids[1])
+        })
+        .unwrap();
+    let legacy_state = scryer_domain::TrackedDownloadState::CompletedWithoutImport;
+    let stop = tokio_util::sync::CancellationToken::new();
+    let poller = tokio::spawn(scryer_application::start_download_queue_poller(
+        harness.app.clone(),
+        stop.child_token(),
+        command_rx,
+    ));
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let queue = harness
+                .app
+                .list_download_queue_snapshot(&harness.actor)
+                .await
+                .unwrap();
+            if queue.iter().any(|item| {
+                item.download_client_item_id == legacy.download_client_item_id
+                    && item.tracked_state == Some(legacy_state)
+            }) {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the legacy item remains eligible for explicit import after startup");
+    assert_eq!(
+        SqlRuntime::fetch_optional(
+            datastore.read_exec(),
+            "SELECT COUNT(*) AS total FROM imports WHERE canonical_download_id = {}",
+            &[SqlArg::Text(ids[1].to_string())],
+        )
+        .await
+        .unwrap()
+        .unwrap()
+        .i64("total")
+        .unwrap(),
+        0,
+        "the legacy offer must not import until the operator asks",
+    );
+    // An explicit episode selection must agree with the saved offer before
+    // either manual entry point can place media.
+    let wrong_mapping = scryer_application::ManualImportFileMapping {
+        file_path: legacy.dest_dir.clone(),
+        episode_id: Some("another-episode".into()),
+        episode_ids: Vec::new(),
+        series_movie_link_id: None,
+        disc_selection: None,
+        profile_slot: None,
+    };
+    let mismatch =
+        Some(scryer_application::error_reasons::import::MANUAL_IMPORT_EPISODE_TARGET_UNAVAILABLE);
+    let direct = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        Box::pin(scryer_application::execute_manual_import(
+            &harness.app,
+            &harness.actor,
+            "fixture-direct-manual",
+            "linked-show",
+            Some(legacy),
+            vec![wrong_mapping.clone()],
+            None,
+        )),
+    )
+    .await
+    .unwrap()
+    .unwrap_err();
+    assert_eq!(direct.reason(), mismatch);
+    let payload: scryer_application::ManualImportRequestPayload = serde_json::from_value(json!({
+        "requested_by_user_id": harness.actor.id,
+        "title_id": "linked-show",
+        "download_client_item_id": legacy.download_client_item_id,
+        "client_id": legacy.client_id,
+        "client_type": legacy.client_type,
+        "files": [wrong_mapping],
+        "requested_at": chrono::Utc::now().to_rfc3339(),
+    }))
+    .unwrap();
+    let queued = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        Box::pin(scryer_application::execute_queued_manual_import(
+            &harness.app,
+            "fixture-queued-manual",
+            &payload,
+        )),
+    )
+    .await
+    .unwrap()
+    .unwrap_err();
+    assert_eq!(queued.reason(), mismatch);
+    let mut failed_manual_payload = payload.clone();
+    failed_manual_payload.title_id = Some("failed-movie".into());
+    failed_manual_payload.download_client_item_id = failed_job.download_client_item_id.clone();
+    failed_manual_payload.client_id = Some(failed_job.client_id.clone());
+    failed_manual_payload.files.clear();
+    let refused = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        Box::pin(scryer_application::execute_queued_manual_import(
+            &harness.app,
+            "fixture-failed-offer-manual",
+            &failed_manual_payload,
+        )),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(refused.0, scryer_domain::ImportStatus::Failed);
+    let refusal: scryer_application::ManualImportExecutionResult =
+        serde_json::from_str(&refused.1.unwrap()).unwrap();
+    assert_eq!(
+        refusal.error_code,
+        Some(scryer_domain::ImportErrorCode::SourceJobFailed)
+    );
+
+    assert_eq!(tokio::fs::read(foreign_path).await.unwrap(), bytes);
+
+    assert!(
+        media_files
+            .list_media_files_for_title("linked-show")
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(tokio::fs::read(&legacy.dest_dir).await.unwrap(), bytes);
+
+    harness
+        .data(
+            "mutation($input: RetryTrackedDownloadImportInput!) {
+            retryTrackedDownloadImport(input: $input) { kind }
+        }",
+            json!({"input": {
+                "clientId": legacy.client_id,
+                "clientType": legacy.client_type,
+                "downloadClientItemId": legacy.download_client_item_id,
+            }}),
+        )
+        .await;
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let complete = SqlRuntime::fetch_optional(datastore.read_exec(),
+                "SELECT COUNT(*) AS total FROM imports WHERE source_system = 'http' AND status = 'completed'", &[],
+            ).await.unwrap().unwrap().i64("total").unwrap();
+            if complete == 2 { break; }
+            tokio::task::yield_now().await;
+        }
+    }).await.expect("the fresh queue poller imports both recorded completions");
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let settled = SqlRuntime::fetch_optional(
+                datastore.read_exec(),
+                "SELECT COUNT(*) AS total FROM download_cleanup WHERE status = 'completed' AND download_id IN ({}, {}, {})",
+                &[SqlArg::Text(ids[0].to_string()), SqlArg::Text(ids[1].to_string()), SqlArg::Text(failed_id.to_string())],
+            )
+            .await.unwrap().unwrap().i64("total").unwrap();
+            if settled == 3 {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    }).await.expect("terminal cleanup settles the offer downloads");
+    let retained = client.list_history().await.unwrap();
+    for item in completions.iter() {
+        assert!(
+            retained
+                .iter()
+                .any(|row| row.download_client_item_id == item.download_client_item_id)
+        );
+        assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+    }
+    let cleanup_rows = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        "SELECT outcome FROM download_cleanup WHERE download_id IN ({}, {})",
+        &[
+            SqlArg::Text(ids[0].to_string()),
+            SqlArg::Text(ids[1].to_string()),
+        ],
+    )
+    .await
+    .unwrap();
+    assert_eq!(cleanup_rows.len(), 2);
+    assert!(
+        cleanup_rows
+            .iter()
+            .all(|row| row.text("outcome").unwrap() == "offer_retained")
+    );
+    (stop, poller, payload)
+}
+
+async fn stop_offer_poller(
+    stop: tokio_util::sync::CancellationToken,
+    poller: tokio::task::JoinHandle<()>,
+) {
+    stop.cancel();
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, poller)
+        .await
+        .unwrap()
+        .unwrap();
+}
+
+async fn check_queued_manual_offer(
+    fixture: &OfferImportFixture,
+    payload: scryer_application::ManualImportRequestPayload,
+    is_postgres: bool,
+) {
+    let OfferImportFixture {
+        harness,
+        imports,
+        manual_id,
+        manual_source,
+        manual_locator,
+        ..
+    } = fixture;
+    let bytes = offer_fixture_media();
+    let mut manual_payload = payload;
+    manual_payload.download_client_item_id = manual_source.download_client_item_id.clone();
+    manual_payload.client_id = Some(manual_source.client_id.clone());
+    manual_payload.files = vec![scryer_application::ManualImportFileMapping {
+        file_path: manual_source.dest_dir.clone(),
+        episode_id: None,
+        episode_ids: vec!["manual-episode".into()],
+        series_movie_link_id: None,
+        disc_selection: None,
+        profile_slot: None,
+    }];
+    let manual_import_id = imports
+        .queue_import_request_with_identity_for_download(
+            manual_locator.clone(),
+            "manual_import".into(),
+            serde_json::to_string(&manual_payload).unwrap(),
+            None,
+            Some(manual_id),
+        )
+        .await
+        .unwrap();
+    let external_lock = if is_postgres {
+        let repository = harness.runtime.offer_downloads.as_ref().unwrap();
+        Some(
+            tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+                loop {
+                    if let Some(lock) = repository.try_lock_offer_import(*manual_id).await.unwrap()
+                    {
+                        break lock;
+                    }
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await
+            .expect("the previous offer releases the advisory lock"),
+        )
+    } else {
+        None
+    };
+    let manual_stop = tokio_util::sync::CancellationToken::new();
+    let before_manual_worker = chrono::Utc::now();
+    let manual_worker = tokio::spawn(scryer_application::start_background_manual_import_poller(
+        harness.app.clone(),
+        manual_stop.child_token(),
+    ));
+    if let Some(lock) = external_lock {
+        let mut deferred = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+            loop {
+                let record = imports
+                    .get_import_by_id(&manual_import_id)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                if let Some(result) = record.result_json {
+                    assert_eq!(record.status, scryer_domain::ImportStatus::Pending);
+                    break serde_json::from_str::<scryer_application::ManualImportExecutionResult>(
+                        &result,
+                    )
+                    .unwrap();
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the manual worker persists its deferral");
+        assert_eq!(deferred.retry_attempts, 1);
+        assert!(deferred.next_retry_at.unwrap() > before_manual_worker);
+        lock.release().await;
+        // Advance only this record's eligibility after observing and testing
+        // its backoff. The real worker still owns the entire second pass.
+        deferred.next_retry_at = Some(chrono::DateTime::<chrono::Utc>::UNIX_EPOCH);
+        imports
+            .update_import_status(
+                &manual_import_id,
+                scryer_domain::ImportStatus::Pending,
+                Some(serde_json::to_string(&deferred).unwrap()),
+            )
+            .await
+            .unwrap();
+    }
+    let manual_result = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let record = imports
+                .get_import_by_id(&manual_import_id)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_ne!(
+                record.status,
+                scryer_domain::ImportStatus::Failed,
+                "{:?}",
+                record.result_json
+            );
+            if record.status == scryer_domain::ImportStatus::Completed {
+                break serde_json::from_str::<scryer_domain::ImportResult>(
+                    &record.result_json.unwrap(),
+                )
+                .unwrap();
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the queued manual offer completes");
+    assert_eq!(manual_result.decision, ImportDecision::Imported);
+    assert_eq!(manual_result.episode_ids, vec!["manual-episode"]);
+    let manual_destination = std::path::PathBuf::from(manual_result.dest_path.unwrap());
+    assert!(
+        manual_destination
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .contains("S01E02")
+    );
+    let mark_path = manual_destination.clone();
+    tokio::task::spawn_blocking(move || {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(mark_path)?
+            .set_modified(std::time::UNIX_EPOCH)
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    let marked_mtime = tokio::fs::metadata(&manual_destination)
+        .await
+        .unwrap()
+        .modified()
+        .unwrap();
+    let replay = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        Box::pin(scryer_application::execute_queued_manual_import(
+            &harness.app,
+            &manual_import_id,
+            &manual_payload,
+        )),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(replay.0, scryer_domain::ImportStatus::Skipped);
+    let replay: scryer_domain::ImportResult = serde_json::from_str(&replay.1.unwrap()).unwrap();
+    assert_eq!(
+        replay.skip_reason,
+        Some(scryer_domain::ImportSkipReason::AlreadyImported)
+    );
+    assert_eq!(
+        tokio::fs::metadata(&manual_destination)
+            .await
+            .unwrap()
+            .modified()
+            .unwrap(),
+        marked_mtime
+    );
+    assert_eq!(tokio::fs::read(&manual_destination).await.unwrap(), bytes);
+    assert_eq!(
+        tokio::fs::read(&manual_source.dest_dir).await.unwrap(),
+        bytes
+    );
+    manual_stop.cancel();
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, manual_worker)
+        .await
+        .unwrap()
+        .unwrap();
+}
+
+async fn check_linked_offer_targets(fixture: &OfferImportFixture) {
+    let media_files = &fixture.media_files;
+    let bytes = offer_fixture_media();
+    for (title, root, expected, episode) in [
+        (
+            "linked-movie",
+            fixture.library.path().join("movies"),
+            "Linked Film",
+            None,
+        ),
+        (
+            "linked-show",
+            fixture.library.path().join("series"),
+            "S01E01",
+            Some("linked-episode"),
+        ),
+    ] {
+        let mut records = media_files.list_media_files_for_title(title).await.unwrap();
+        records.retain(|file| file.episode_id.as_deref() != Some("manual-episode"));
+        assert_eq!(records.len(), 1, "{title}");
+        assert_eq!(records[0].episode_id.as_deref(), episode);
+        let path = std::path::Path::new(&records[0].file_path);
+        assert!(path.starts_with(root));
+        assert!(
+            path.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .contains(expected),
+            "{path:?}"
+        );
+        assert_eq!(tokio::fs::read(path).await.unwrap(), bytes);
+    }
+}
+
+async fn check_offer_placement_recovery(fixture: &OfferImportFixture) {
+    let OfferImportFixture {
+        harness,
+        datastore,
+        media_files,
+        completions,
+        ..
+    } = fixture;
+    let bytes = offer_fixture_media();
+    let mut placements = Vec::new();
+    for item in completions {
+        let replay = tokio::time::timeout(
+            crate::common::WAIT_UNTIL_TIMEOUT,
+            Box::pin(scryer_application::import_completed_download(
+                &harness.app,
+                &harness.actor,
+                item,
+            )),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(replay.decision, ImportDecision::Imported);
+        assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+        placements.push((item, replay));
+    }
+    let attempts = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT COUNT(*) AS total FROM imports WHERE source_system = 'http' AND import_type != 'manual_import'",
+        &[],
+    )
+    .await
+    .unwrap()
+    .unwrap()
+    .i64("total")
+    .unwrap();
+    assert_eq!(
+        attempts, 2,
+        "duplicate notifications must reuse the durable results"
+    );
+
+    // A completed manual record can hold an AlreadyImported result; it
+    // must never shadow the actual placement when the download is replayed.
+    let (completed_item, imported) = &placements[0];
+    let canonical_id = completed_item
+        .download_id
+        .as_deref()
+        .and_then(|id| DownloadId::from_wire(id).or_else(|| DownloadId::parse(id)))
+        .unwrap();
+    let mut skipped = imported.clone();
+    skipped.import_id = "fixture-manual-skip".into();
+    skipped.decision = ImportDecision::Skipped;
+    SqlRuntime::execute_write(
+        datastore, "fixture_manual_skip_beside_placement",
+        "INSERT INTO imports (id, source_system, source_ref, import_type, status, payload_json,
+            result_json, created_at, updated_at, canonical_download_id)
+         VALUES ('fixture-manual-skip', 'http', {}, 'manual_import', 'completed', {}, {}, {}, {}, {})",
+        vec![
+            SqlArg::Text(completed_item.download_client_item_id.clone()),
+            SqlArg::Json(json!({})),
+            SqlArg::Json(serde_json::to_value(&skipped).unwrap()),
+            SqlArg::Timestamp(chrono::Utc::now()),
+            SqlArg::Timestamp(chrono::Utc::now()),
+            SqlArg::Text(canonical_id.to_string()),
+        ],
+    ).await.unwrap();
+    let import_store = ImportStore::new(datastore.clone());
+    let chosen = scryer_application::ImportRepository::completed_offer_import_result(
+        &import_store,
+        &canonical_id,
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let chosen: scryer_domain::ImportResult = serde_json::from_str(&chosen).unwrap();
+    assert_eq!(chosen.import_id, imported.import_id);
+    for status in ["processing", "completed"] {
+        SqlRuntime::execute_write(
+            datastore,
+            "fixture_check_skip_is_not_placement",
+            "UPDATE imports SET status = {} WHERE id = {}",
+            vec![
+                SqlArg::Text(status.into()),
+                SqlArg::Text(imported.import_id.clone()),
+            ],
+        )
+        .await
+        .unwrap();
+        if status == "processing" {
+            assert!(
+                scryer_application::ImportRepository::completed_offer_import_result(
+                    &import_store,
+                    &canonical_id
+                )
+                .await
+                .unwrap()
+                .is_none()
+            );
+        }
+    }
+
+    // A shutdown can leave the placement and catalog row in place before
+    // either import result is written.
+    for (item, original) in placements {
+        let title_id = original.title_id.as_deref().unwrap();
+        let file = media_files
+            .list_media_files_for_title(title_id)
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|file| file.episode_id.as_deref() != Some("manual-episode"))
+            .unwrap();
+        let destination = std::path::PathBuf::from(&file.file_path);
+        let mark_path = destination.clone();
+        tokio::task::spawn_blocking(move || {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .open(mark_path)?
+                .set_modified(std::time::UNIX_EPOCH)
+        })
+        .await
+        .unwrap()
+        .unwrap();
+        let mark = tokio::fs::metadata(&destination)
+            .await
+            .unwrap()
+            .modified()
+            .unwrap();
+        let cataloged = file.episode_id.is_some();
+        if cataloged {
+            assert_eq!(original.dest_path.as_deref(), Some(file.file_path.as_str()));
+        } else {
+            // Identical downloaded bytes do not grant ownership of a path
+            // registered to another title.
+            SqlRuntime::execute_write(
+                datastore,
+                "fixture_catalog_foreign_offer_destination",
+                "UPDATE media_files SET title_id = 'linked-show' WHERE id = {}",
+                vec![SqlArg::Text(file.id.clone())],
+            )
+            .await
+            .unwrap();
+            SqlRuntime::execute_write(
+                datastore,
+                "fixture_retry_foreign_offer_destination",
+                "UPDATE imports SET status = 'processing', result_json = NULL WHERE id = {}",
+                vec![SqlArg::Text(original.import_id.clone())],
+            )
+            .await
+            .unwrap();
+            let refused = tokio::time::timeout(
+                crate::common::WAIT_UNTIL_TIMEOUT,
+                Box::pin(scryer_application::import_completed_download(
+                    &harness.app,
+                    &harness.actor,
+                    item,
+                )),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+            assert_eq!(
+                refused.reason_code.as_deref(),
+                Some(scryer_application::error_reasons::import::OFFER_DESTINATION_OCCUPIED)
+            );
+            assert_eq!(tokio::fs::read(&destination).await.unwrap(), bytes);
+            assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+        }
+        if !cataloged {
+            SqlRuntime::execute_write(
+                datastore,
+                "fixture_restore_offer_destination_owner",
+                "UPDATE media_files SET title_id = 'linked-movie' WHERE id = {}",
+                vec![SqlArg::Text(file.id.clone())],
+            )
+            .await
+            .unwrap();
+        }
+        let recovery_states: &[bool] = if cataloged { &[true] } else { &[true, false] };
+        for &has_row in recovery_states {
+            if !has_row {
+                SqlRuntime::execute_write(
+                    datastore,
+                    "fixture_interruption_before_catalog_insert",
+                    "DELETE FROM media_files WHERE id = {}",
+                    vec![SqlArg::Text(file.id.clone())],
+                )
+                .await
+                .unwrap();
+            }
+            SqlRuntime::execute_write(
+                datastore,
+                "fixture_interrupt_offer_import",
+                "UPDATE imports SET status = 'processing', result_json = NULL WHERE id = {}",
+                vec![SqlArg::Text(original.import_id.clone())],
+            )
+            .await
+            .unwrap();
+
+            let recovered = tokio::time::timeout(
+                crate::common::WAIT_UNTIL_TIMEOUT,
+                Box::pin(scryer_application::import_completed_download(
+                    &harness.app,
+                    &harness.actor,
+                    item,
+                )),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+            assert_eq!(recovered.import_id, original.import_id);
+            assert_eq!(
+                recovered.decision,
+                ImportDecision::Imported,
+                "{title_id}, has_row={has_row}: {recovered:?}"
+            );
+            assert_eq!(
+                tokio::fs::metadata(&destination)
+                    .await
+                    .unwrap()
+                    .modified()
+                    .unwrap(),
+                mark
+            );
+            assert_eq!(tokio::fs::read(&destination).await.unwrap(), bytes);
+            assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+            let mut files = media_files
+                .list_media_files_for_title(title_id)
+                .await
+                .unwrap();
+            files.retain(|file| file.episode_id.as_deref() != Some("manual-episode"));
+            assert_eq!(files.len(), 1);
+            if has_row {
+                assert_eq!(files[0].id, file.id);
+            } else {
+                assert_ne!(files[0].id, file.id);
+            }
+        }
+    }
+}
+
+async fn check_offer_cleanup_recovery(fixture: &OfferImportFixture) {
+    let OfferImportFixture {
+        harness,
+        datastore,
+        client,
+        completions,
+        ids,
+        failed_id,
+        failed_job,
+        foreign_path,
+        ..
+    } = fixture;
+    let bytes = offer_fixture_media();
+    // Prune the actual failed offer's link before re-opening its cleanup
+    // receipt, so only the terminal client job can identify it.
+    let failed_receipt = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT outcome FROM download_cleanup WHERE download_id = {}",
+        &[SqlArg::Text(failed_id.to_string())],
+    )
+    .await
+    .unwrap()
+    .expect("failed offer has a durable cleanup receipt");
+    assert_eq!(failed_receipt.text("outcome").unwrap(), "offer_retained");
+    SqlRuntime::execute_write(
+        datastore,
+        "fixture_prune_failed_offer_link",
+        "DELETE FROM ps_catalog_offer_downloads WHERE download_id = {}",
+        vec![SqlArg::Text(failed_id.to_string())],
+    )
+    .await
+    .unwrap();
+    // Reopen the original receipts as if the previous process stopped before
+    // recording their outcome. Exercise both terminal states in a fresh poller.
+    for (id, state) in ids
+        .iter()
+        .chain(std::iter::once(failed_id))
+        .zip(["imported", "failed", "failed"])
+    {
+        SqlRuntime::execute_write(
+            datastore,
+            "fixture_interrupt_offer_cleanup",
+            "UPDATE download_cleanup SET status = 'pending', outcome = NULL, payload_checkpoint = 'malformed',
+                    next_attempt_at = created_at, tracked_state = {} WHERE download_id = {}",
+            vec![SqlArg::Text(state.into()), SqlArg::Text(id.to_string())],
+        )
+        .await
+        .unwrap();
+    }
+    let stop = tokio_util::sync::CancellationToken::new();
+    let (_commands, command_rx) = tokio::sync::mpsc::channel(1);
+    let poller = tokio::spawn(scryer_application::start_download_queue_poller(
+        harness.app.clone(),
+        stop.child_token(),
+        command_rx,
+    ));
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let rows = SqlRuntime::fetch_all(
+                datastore.read_exec(),
+                "SELECT outcome FROM download_cleanup WHERE status = 'completed' AND download_id IN ({}, {}, {})",
+                &[SqlArg::Text(ids[0].to_string()), SqlArg::Text(ids[1].to_string()), SqlArg::Text(failed_id.to_string())],
+            ).await.unwrap();
+            if rows.len() == 3 {
+                assert!(rows.iter().all(|row| row.text("outcome").unwrap() == "offer_retained"));
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    }).await.expect("a fresh poller reconciles the saved cleanup intents");
+    stop.cancel();
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, poller)
+        .await
+        .unwrap()
+        .unwrap();
+    let retained = client.list_history().await.unwrap();
+    for item in completions {
+        assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+        assert!(
+            retained
+                .iter()
+                .any(|row| row.download_client_item_id == item.download_client_item_id)
+        );
+    }
+    assert!(
+        retained
+            .iter()
+            .any(|row| row.download_client_item_id == failed_job.download_client_item_id)
+    );
+    assert_eq!(tokio::fs::read(foreign_path).await.unwrap(), bytes);
+    // The old import envelope has no marker, and retention has pruned the
+    // catalog link. The remaining HTTP job still identifies the offer.
+    let mut legacy = completions[0].clone();
+    legacy.parameters.clear();
+    let legacy_id = legacy
+        .download_id
+        .as_deref()
+        .and_then(|id| DownloadId::from_wire(id).or_else(|| DownloadId::parse(id)))
+        .unwrap();
+    SqlRuntime::execute_write(
+        datastore,
+        "fixture_pruned_offer_link",
+        "DELETE FROM ps_catalog_offer_downloads WHERE download_id = {}",
+        vec![SqlArg::Text(legacy_id.to_string())],
+    )
+    .await
+    .unwrap();
+    SqlRuntime::execute_write(
+        datastore, "fixture_clear_legacy_offer_result",
+        "UPDATE imports SET status = 'processing', result_json = NULL WHERE canonical_download_id = {}",
+        vec![SqlArg::Text(legacy_id.to_string())],
+    ).await.unwrap();
+    let refused = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        Box::pin(scryer_application::import_completed_download(
+            &harness.app,
+            &harness.actor,
+            &legacy,
+        )),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        refused.reason_code.as_deref(),
+        Some(scryer_application::error_reasons::import::OFFER_LINK_MISSING)
+    );
+    assert_eq!(tokio::fs::read(&legacy.dest_dir).await.unwrap(), bytes);
+}
+
+#[tokio::test]
+async fn offer_import_refusals_keep_the_download_bytes() {
+    exercise_offer_import_refusals(None).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_offer_import_retries_keep_the_download_bytes() {
+    let Some((admin, pool, schema)) = postgres_offer_import_fixture().await else {
+        return;
+    };
+    exercise_offer_import_refusals(Some(pool.clone())).await;
+    close_postgres_offer_import_fixture(admin, pool, &schema).await;
+}
+
+async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
+    use scryer_application::ImportRetryClaim;
+    use scryer_application::catalog_sources::offer_downloads::{
+        OFFER_COMPLETION_PARAMETER, OfferDownloadAdmission, OfferDownloadReservation,
+        OfferDownloadTarget,
+    };
+    use scryer_application::error_reasons::import::{
+        OFFER_DESTINATION_OCCUPIED, OFFER_DESTINATION_UNWRITABLE, OFFER_EPISODE_MISSING,
+        OFFER_FACET_DISABLED, OFFER_LINK_MISSING, OFFER_TITLE_MISSING,
+    };
+
+    let database = tempfile::tempdir().unwrap();
+    let path = database.path().join("offers.sqlite");
+    let mut harness = Harness::with_context(
+        TestContext::new_with_database_path(path.to_str().unwrap()).await,
+        films(1),
+        true,
+        SyncLimits::default(),
+    )
+    .await;
+    let datastore = postgres.as_ref().map_or_else(
+        || harness.ctx.db.datastore(),
+        |pool| StoreDatastore::Postgres { pool: pool.clone() },
+    );
+    seed_typed_settings_definitions(&harness.ctx).await;
+    seed_library_settings_definitions(&harness.ctx).await;
+    let library = tempfile::tempdir().unwrap();
+    configure_default_library_root(&harness.ctx, MediaFacet::Movie, library.path()).await;
+    let recycle = tempfile::tempdir().unwrap();
+    harness
+        .ctx
+        .settings_store
+        .batch_ensure_setting_definitions(vec![
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "media".into(),
+                key_name: "recycle_bin.enabled".into(),
+                data_type: "boolean".into(),
+                default_value_json: "false".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "media".into(),
+                key_name: "recycle_bin.path".into(),
+                data_type: "string".into(),
+                default_value_json: "null".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+        ])
+        .await
+        .unwrap();
+
+    for (key, value) in [
+        ("recycle_bin.enabled", "true".to_string()),
+        ("recycle_bin.path", json!(recycle.path()).to_string()),
+    ] {
+        harness
+            .ctx
+            .settings_store
+            .upsert_setting_value("media", key, None, value, "test", None)
+            .await
+            .unwrap();
+    }
+    harness
+        .ctx
+        .settings_store
+        .upsert_setting_value(
+            "system",
+            "import.mode",
+            Some("movie".to_owned()),
+            "\"move\"",
+            "test",
+            None,
+        )
+        .await
+        .unwrap();
+    harness.add_movie("offer-movie", "Fixture Film", 2001).await;
+    harness
+        .add_movie("offer-occupied", "Occupied Film", 2001)
+        .await;
+    harness
+        .add_movie("offer-readonly", "Read Only Film", 2001)
+        .await;
+    harness
+        .add_movie("offer-rejected", "Rejected Film", 2001)
+        .await;
+    harness
+        .add_movie("offer-truth-blocked", "Fixture Short Film", 2001)
+        .await;
+    sqlx::query("UPDATE titles SET runtime_minutes = 1 WHERE id IN (?, ?, ?, ?)")
+        .bind("offer-occupied")
+        .bind("offer-readonly")
+        .bind("offer-rejected")
+        .bind("offer-truth-blocked")
+        .execute(harness.ctx.db.pool())
+        .await
+        .unwrap();
+    let incumbent = library.path().join("incumbent.mkv");
+    tokio::fs::write(&incumbent, b"incumbent fixture bytes")
+        .await
+        .unwrap();
+    if postgres.is_some() {
+        configure_postgres_offer_catalog(
+            &mut harness,
+            &datastore,
+            &[("offer-occupied", MediaFacet::Movie)],
+        )
+        .await;
+    }
+    SqlRuntime::execute_write(
+        &datastore,
+        "seed_occupied_offer_destination",
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, scan_status,
+            created_at, video_width, video_height)
+         VALUES ('occupied-media', 'offer-occupied', {}, 100, 'scanned', {}, 1280, 720)",
+        vec![
+            SqlArg::Text(incumbent.to_string_lossy().into_owned()),
+            SqlArg::Timestamp(chrono::Utc::now()),
+        ],
+    )
+    .await
+    .unwrap();
+    harness
+        .add_title("offer-show", "Fixture Show", 2001, MediaFacet::Series)
+        .await;
+    let imports = Arc::new(ImportStore::new(datastore.clone()));
+    let submissions = Arc::new(DownloadSubmissionStore::new(datastore.clone()));
+    let media_files = Arc::new(MediaFileStore::new(datastore.clone()));
+    harness.app = harness.app.with_test_overrides(|builder| {
+        builder
+            .with_file_importer(Arc::new(FsFileImporter::new()))
+            .with_media_files(media_files)
+            .with_import_artifacts(imports.clone())
+            .with_imports(imports.clone())
+            .with_download_registry(Arc::new(DownloadRegistryStore::new(datastore.clone())))
+            .with_download_submissions(submissions.clone())
+    });
+    harness.schema =
+        scryer_interface::build_schema(harness.app.clone(), harness.ctx.auth_runtime.clone());
+    let source = harness
+        .create(json!({
+            "name": "Offer import refusal fixture", "origin": "URL", "url": harness.source_url()
+        }))
+        .await;
+    let source_id = source["id"].as_str().unwrap();
+    harness.data(
+        "mutation($id: ID!) { configureCatalogSourceAcquisition(id: $id, enabled: true, connections: 1) { id } }",
+        json!({"id": source_id}),
+    ).await;
+    let sync = harness
+        .data(
+            "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId } }",
+            json!({"id": source_id}),
+        )
+        .await;
+    let snapshot = sync["syncCatalogSource"]["snapshotId"].as_str().unwrap();
+    harness
+        .wait_for_snapshot(source_id, snapshot, "ACTIVE")
+        .await;
+    let offer = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT id FROM ps_catalog_offers WHERE snapshot_id = {} LIMIT 1",
+        &[SqlArg::Text(snapshot.to_owned())],
+    )
+    .await
+    .unwrap()
+    .unwrap()
+    .text("id")
+    .unwrap();
+    let repository = harness.runtime.offer_downloads.as_ref().unwrap();
+    let candidates = repository
+        .offer_download_candidates(&[offer])
+        .await
+        .unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let source_file = directory.path().join("Unrelated.Title.mkv");
+    let padded_bytes = offer_fixture_media();
+
+    for (target, reason) in [
+        (None, OFFER_LINK_MISSING),
+        (Some(("removed-title", Vec::new())), OFFER_TITLE_MISSING),
+        (
+            Some(("offer-show", vec!["removed-episode".to_owned()])),
+            OFFER_EPISODE_MISSING,
+        ),
+        (Some(("offer-movie", Vec::new())), OFFER_FACET_DISABLED),
+        (
+            Some(("offer-occupied", Vec::new())),
+            OFFER_DESTINATION_OCCUPIED,
+        ),
+        (Some(("offer-truth-blocked", Vec::new())), "truth_blocked"),
+        #[cfg(unix)]
+        (
+            Some(("offer-readonly", Vec::new())),
+            OFFER_DESTINATION_UNWRITABLE,
+        ),
+        (
+            Some(("offer-rejected", Vec::new())),
+            "post_download_rule_blocked",
+        ),
+    ] {
+        if postgres.is_some() && !matches!(reason, OFFER_LINK_MISSING | OFFER_DESTINATION_OCCUPIED)
+        {
+            continue;
+        }
+        if reason == OFFER_FACET_DISABLED {
+            harness.set_disabled_facets(r#"["movie"]"#).await;
+        } else if reason == OFFER_DESTINATION_OCCUPIED {
+            harness.set_disabled_facets("[]").await;
+        } else if reason == "post_download_rule_blocked" {
+            harness.app.create_rule_set(
+                &harness.actor, "Fixture import rejection".into(), String::new(),
+                "import rego.v1\nscore_entry[\"fixture_refusal\"] := scryer.block_score() if { input.file != null }".into(),
+                vec![MediaFacet::Movie], 0, None,
+            ).await.unwrap();
+        }
+        let bytes = if reason == "truth_blocked" {
+            OFFER_FIXTURE_BYTES
+        } else {
+            padded_bytes.as_slice()
+        };
+        tokio::fs::write(&source_file, bytes).await.unwrap();
+        let download_id = if let Some((title_id, episodes)) = target {
+            let target = OfferDownloadTarget::new(title_id.to_owned(), episodes).unwrap();
+            let reservation =
+                OfferDownloadReservation::new(candidates[0].offer.clone(), target).unwrap();
+            let OfferDownloadAdmission::Created(id) = repository
+                .reserve_offer_download(reservation, chrono::Utc::now())
+                .await
+                .unwrap()
+            else {
+                panic!("fixture request was not saved");
+            };
+            repository
+                .finish_offer_download(id, None, chrono::Utc::now())
+                .await
+                .unwrap();
+            id
+        } else {
+            DownloadId::new()
+        };
+        // A reservation alone never reaches the network client. Seed the
+        // same durable intent a real grab records before publishing its job.
+        submissions
+            .record_pending_submission(scryer_application::DownloadSubmission {
+                download_id,
+                title_id: "offer-occupied".into(),
+                facet: "movie".into(),
+                download_client_id: None,
+                download_client_type: String::new(),
+                download_client_item_id: String::new(),
+                source_hint: None,
+                source_provider_id: None,
+                source_provider_name: None,
+                source_kind: Some(scryer_application::DownloadSourceKind::HttpResource),
+                source_title: Some("Unrelated Title S05E19".into()),
+                info_hash: None,
+                release_size_bytes: None,
+                release_listing_json: None,
+                request_signature: None,
+                purpose: scryer_application::DownloadSubmissionPurpose::OperatorQueued,
+                scope: scryer_application::SubmissionScope::Title,
+                profile_slot: scryer_domain::ProfileSlot::main(),
+            })
+            .await
+            .unwrap();
+        let completed = CompletedDownload {
+            client_type: "http".into(),
+            client_id: "fixture-http".into(),
+            download_client_item_id: download_id.to_string(),
+            download_id: Some(download_id.to_string()),
+            name: "Unrelated Title".into(),
+            release_name: Some("Unrelated Title S05E19".into()),
+            dest_dir: source_file.to_string_lossy().into_owned(),
+            category: None,
+            size_bytes: None,
+            completed_at: None,
+            parameters: vec![
+                (OFFER_COMPLETION_PARAMETER.into(), "1".into()),
+                ("archive_password".into(), "synthetic-password".into()),
+            ],
+            posted_file_names: Vec::new(),
+            subtitle_paths: Vec::new(),
+            client_job_protocol: None,
+        };
+        #[cfg(unix)]
+        if reason == OFFER_DESTINATION_UNWRITABLE {
+            use std::os::unix::fs::PermissionsExt;
+            tokio::fs::set_permissions(library.path(), std::fs::Permissions::from_mode(0o555))
+                .await
+                .unwrap();
+        }
+        let result = tokio::time::timeout(
+            crate::common::WAIT_UNTIL_TIMEOUT,
+            Box::pin(scryer_application::import_completed_download(
+                &harness.app,
+                &harness.actor,
+                &completed,
+            )),
+        )
+        .await;
+        #[cfg(unix)]
+        if reason == OFFER_DESTINATION_UNWRITABLE {
+            use std::os::unix::fs::PermissionsExt;
+            tokio::fs::set_permissions(library.path(), std::fs::Permissions::from_mode(0o755))
+                .await
+                .unwrap();
+        }
+        let result = result.unwrap().unwrap();
+        assert_eq!(
+            result.reason_code.as_deref(),
+            Some(reason),
+            "{:?}",
+            result.error_message
+        );
+        assert!(!result.release_burned);
+        assert_eq!(tokio::fs::read(&source_file).await.unwrap(), bytes);
+        assert_eq!(
+            tokio::fs::read(&incumbent).await.unwrap(),
+            b"incumbent fixture bytes"
+        );
+        if reason == OFFER_DESTINATION_OCCUPIED {
+            for _ in 0..3 {
+                let retry = tokio::time::timeout(
+                    crate::common::WAIT_UNTIL_TIMEOUT,
+                    scryer_application::retry_failed_import(
+                        &harness.app,
+                        &harness.actor,
+                        &result.import_id,
+                        None,
+                    ),
+                )
+                .await
+                .unwrap()
+                .unwrap();
+                assert_eq!(retry.reason_code.as_deref(), Some(reason));
+                assert!(!retry.release_burned);
+                assert_eq!(tokio::fs::read(&source_file).await.unwrap(), bytes);
+                assert_eq!(
+                    tokio::fs::read(&incumbent).await.unwrap(),
+                    b"incumbent fixture bytes"
+                );
+                let record = imports
+                    .get_import_by_id(&result.import_id)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                assert!(record.payload_json.contains(OFFER_COMPLETION_PARAMETER));
+                assert!(!record.payload_json.contains("synthetic-password"));
+                assert_offer_retry_side_effects_absent(&datastore, recycle.path()).await;
+            }
+            let guard = repository
+                .try_lock_offer_import(download_id)
+                .await
+                .unwrap()
+                .unwrap();
+            let busy = tokio::time::timeout(
+                crate::common::WAIT_UNTIL_TIMEOUT,
+                scryer_application::retry_failed_import(
+                    &harness.app,
+                    &harness.actor,
+                    &result.import_id,
+                    None,
+                ),
+            )
+            .await
+            .unwrap()
+            .unwrap_err();
+            assert_eq!(
+                busy.reason(),
+                Some(scryer_application::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED)
+            );
+            drop(guard);
+            let record = imports
+                .get_import_by_id(&result.import_id)
+                .await
+                .unwrap()
+                .unwrap();
+            let mut old_payload: Value = serde_json::from_str(&record.payload_json).unwrap();
+            old_payload["completed"]["parameters"] = json!([]);
+            let timestamp = chrono::DateTime::parse_from_rfc3339(&record.updated_at)
+                .unwrap()
+                .with_timezone(&chrono::Utc);
+            let claim = ImportRetryClaim {
+                download_id,
+                import_id: record.id.clone(),
+                attempt_id: "fixture-interrupted-offer-retry".into(),
+                started_at: timestamp,
+                source: ClientJobLocator::new(
+                    Some(&completed.client_id),
+                    "http",
+                    &completed.download_client_item_id,
+                ),
+                previous_result_json: record.result_json,
+            };
+            assert!(
+                imports
+                    .claim_import_retry(&claim, timestamp, &old_payload.to_string())
+                    .await
+                    .unwrap()
+                    .is_claimed()
+            );
+            let stop = tokio_util::sync::CancellationToken::new();
+            let (_sender, commands) = tokio::sync::mpsc::channel(1);
+            let poller = tokio::spawn(scryer_application::start_download_queue_poller(
+                harness.app.clone(),
+                stop.child_token(),
+                commands,
+            ));
+            tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+                while imports
+                    .get_import_retry_claim(&download_id)
+                    .await
+                    .unwrap()
+                    .is_some()
+                {
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await
+            .expect("the poller reconciles the interrupted retry");
+            stop.cancel();
+            tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, poller)
+                .await
+                .unwrap()
+                .unwrap();
+            let recovered = imports
+                .get_import_by_id(&claim.import_id)
+                .await
+                .unwrap()
+                .unwrap();
+            let recovered: scryer_domain::ImportResult =
+                serde_json::from_str(&recovered.result_json.unwrap()).unwrap();
+            assert_eq!(recovered.reason_code.as_deref(), Some(reason));
+            assert!(!recovered.release_burned);
+            assert_offer_retry_side_effects_absent(&datastore, recycle.path()).await;
+            assert_eq!(tokio::fs::read(&source_file).await.unwrap(), bytes);
+            assert_eq!(
+                tokio::fs::read(&incumbent).await.unwrap(),
+                b"incumbent fixture bytes"
+            );
+        }
+        assert!(
+            tokio::fs::read_dir(recycle.path())
+                .await
+                .unwrap()
+                .next_entry()
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+}
+
+async fn assert_offer_retry_side_effects_absent(
+    datastore: &StoreDatastore,
+    recycle: &std::path::Path,
+) {
+    let row = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT COUNT(*) AS total FROM blocklist",
+        &[],
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(row.i64("total").unwrap(), 0);
+    assert!(
+        tokio::fs::read_dir(recycle)
+            .await
+            .unwrap()
+            .next_entry()
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]

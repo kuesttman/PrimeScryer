@@ -725,6 +725,11 @@ impl AdmissionSubject {
         self
     }
 
+    pub(crate) fn exclude_incumbent(&mut self, file_id: &str) {
+        self.incumbents
+            .retain(|incumbent| incumbent.file_id != file_id);
+    }
+
     pub(crate) fn is_unoccupied(&self) -> bool {
         self.incumbents.is_empty()
     }

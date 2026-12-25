@@ -8058,6 +8058,16 @@ const ja: LocaleDictionary = {
   "queue.state.failed": "失敗",
   "queue.state.ignored": "無視",
   "queue.state.unknown": "不明",
+  "queue.offer.linkMissing": "オファーに保存された対象が見つかりません。",
+  "queue.offer.titleMissing": "オファーのタイトルは削除されました。",
+  "queue.offer.episodeMissing": "オファーに紐づくエピソードが削除されました。",
+  "queue.offer.facetDisabled": "オファーのカテゴリは無効です。",
+  "queue.offer.mediaRequired": "オファーにはメディアファイルが1つ必要です。",
+  "queue.offer.destinationOccupied":
+    "この対象のファイルは既にライブラリにあります。両方のファイルを保持しました。",
+  "queue.offer.destinationUnwritable":
+    "ライブラリの保存先に書き込めませんでした。",
+  "queue.offer.sourceRetained": "インポート済み・ダウンロードを保持",
   "queue.retryImportNow": "今すぐインポートを再試行",
   "queue.retryImportNowSuccess": "まもなくインポートが実行されます。",
   "queue.retryImportNowFailed": "インポートを再試行できませんでした。",

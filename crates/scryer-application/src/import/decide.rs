@@ -238,6 +238,9 @@ pub(crate) struct ImportDecisionInput<'a> {
     /// episode path. Never a path-filtered list — a renamed incumbent lives at a
     /// path this import would never guess.
     pub incumbent_rows: IncumbentRows<'a>,
+    /// A retained offer may claim this row only through verified placement.
+    /// Its file is never a replacement target.
+    pub retained_offer_file_id: Option<&'a str>,
     /// How to name this scope in an operator-facing message ("this title",
     /// "this series-movie link", "this episode").
     pub scope_label: &'a str,
@@ -364,7 +367,7 @@ pub(crate) async fn decide_import(
     app: &AppUseCase,
     input: &ImportDecisionInput<'_>,
 ) -> ImportDecisionOutcome {
-    let subject = app
+    let mut subject = app
         .admission_subject_for_scope(
             input.title,
             input.scope,
@@ -373,6 +376,10 @@ pub(crate) async fn decide_import(
             crate::quality::canonical_context::SubjectIntent::Import,
         )
         .await;
+
+    if let Some(file_id) = input.retained_offer_file_id {
+        subject.exclude_incumbent(file_id);
+    }
 
     let scored = score_landed(input, input.landed_size_bytes);
 
