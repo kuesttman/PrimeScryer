@@ -561,6 +561,8 @@ pub(super) struct TrackingAcquisitionScopeStateRepo {
     /// The title ids of every `list_grabbed_acquisition_scopes_for_titles`
     /// call, in call order.
     pub(super) grabbed_scopes_for_titles_calls: Arc<Mutex<Vec<Vec<String>>>>,
+    /// The title id of every read of one title's paused scopes, in call order.
+    pub(super) paused_scope_reads: Arc<Mutex<Vec<String>>>,
 }
 
 impl TrackingAcquisitionScopeStateRepo {
@@ -953,6 +955,11 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             library_ids: _,
             skip_total: _,
         } = query;
+        if let Some(title_id) = &title_id
+            && statuses == [AcquisitionScopeStatus::Paused.as_str()]
+        {
+            self.paused_scope_reads.lock().await.push(title_id.clone());
+        }
         let latest_decisions = self.release_decisions.lock().await.clone();
         let normalized_title_search = title_search.as_deref().map(str::to_lowercase);
         let mut store = self.store.lock().await;
