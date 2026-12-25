@@ -453,6 +453,20 @@ impl QualityProfileSlotRepository for QualityProfileSlotStore {
             .collect())
     }
 
+    async fn version_facts_page(
+        &self,
+        request: &scryer_domain::version_slot_plan::VersionFactsRequest,
+    ) -> AppResult<scryer_domain::version_slot_plan::VersionFactsPage> {
+        super::version_facts::read_page(&self.datastore, request).await
+    }
+
+    async fn version_facts_totals(
+        &self,
+        library_id: &str,
+    ) -> AppResult<scryer_domain::version_slot_plan::VersionFactsTotals> {
+        super::version_facts::read_totals(&self.datastore, library_id).await
+    }
+
     async fn list_all_library_profile_slots(&self) -> AppResult<Vec<LibraryProfileSlot>> {
         SqlRuntime::fetch_all(
             self.datastore.read_exec(),
