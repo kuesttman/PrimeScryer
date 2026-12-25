@@ -1,41 +1,120 @@
-//! The sources a hydration pass's numbering changes make due again.
+//! The numbering changes of the catalog, and the sources they make due again.
 //!
-//! A change is turned into the season and episode numbers whose offers it can
-//! move, by the comparison's own rules (`catalog_local_facts`): a created
-//! episode moves the offers of its number and, through a TMDB release bridge,
-//! the offers of the release number it is known by; a changed bridge moves
-//! the offers of the release numbers it translates and the ones it translated
-//! before. A source is affected when its active snapshot has such an offer
-//! under a name of the title, or accepted as the title by the operator.
+//! The store of the shows records here, in the transaction of its own write,
+//! every episode it creates and every numbering bridge it changes, so a change
+//! is on record exactly when it is in the catalog. Without a source to compare
+//! nothing is recorded.
 //!
-//! One read finds the comparable snapshots, and nothing else is read when
-//! there is none. Then each batch of [`TITLES_PER_STATEMENT`] titles costs two
-//! statements, whatever the number of episodes, offers or sources: the bridges
-//! of its titles, and the affected sources. A source found is left out of the
-//! batches after it. Nothing is written.
+//! Settling turns the records into the season and episode numbers whose offers
+//! they can move, by the comparison's own rules (`catalog_local_facts`): a
+//! created episode moves the offers of its number and, through a TMDB release
+//! bridge, the offers of the release number it is known by; a changed bridge
+//! moves the offers of the release numbers it translates and the ones it
+//! translated before. A source is affected when its active snapshot has such
+//! an offer under a name of the title, or accepted as the title by the
+//! operator.
+//!
+//! Records are settled in batches of [`CHANGES_PER_BATCH`]. Each costs the
+//! same few statements, whatever the number of episodes, offers or sources,
+//! and one transaction that sets the affected comparisons to `pending` and
+//! deletes the records. A source already pending is not looked at again, so
+//! no batch asks it twice. Without records, one read is all there is.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use scryer_application::AppResult;
-use scryer_application::catalog_sources::{CatalogNumberingChanges, TitleNumberingChange};
-use scryer_domain::NumberingBridge;
+use scryer_application::catalog_sources::domain::MAX_SOURCES;
+use scryer_domain::{Episode, NumberingBridge};
 use serde_json::json;
 
 use super::CatalogSourceStore;
-use crate::media::catalog_local_facts::{non_standard_episode_types, release_bridges};
-use crate::queries::sql_runtime::{SqlArg, SqlRuntime};
+use crate::media::catalog_local_facts::{
+    non_standard_episode_types, number_spellings_sql, release_bridges, stored_number,
+};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime, SqlTx, repo_err};
 
-/// Titles one batch reads.
-pub(super) const TITLES_PER_STATEMENT: usize = 500;
+/// Records one batch settles.
+pub(super) const CHANGES_PER_BATCH: usize = 500;
 
 /// Past every season and episode number an offer may carry.
 const LAST_NUMBER: i64 = 99_999;
 
-/// The active snapshots whose comparison already read the numbering, served
-/// by `ps_idx_catalog_snapshots_one_active`.
-const COMPARED_SQL: &str = "SELECT id, source_id FROM ps_catalog_source_snapshots
-     WHERE status = 'active' AND comparison_status IN ('complete', 'running')
-     ORDER BY source_id";
+/// The active snapshots whose comparison already read the numbering, at most
+/// one for each of the [`MAX_SOURCES`] an instance may have, served by
+/// `ps_idx_catalog_snapshots_one_active`.
+fn compared_sql() -> String {
+    format!(
+        "SELECT id, source_id, comparison_status = 'running' AS running
+           FROM ps_catalog_source_snapshots
+          WHERE status = 'active' AND comparison_status IN ('complete', 'running')
+          ORDER BY source_id LIMIT {MAX_SOURCES}"
+    )
+}
+
+/// The numbering changes recorded for one title.
+#[derive(Debug, Default)]
+struct TitleChange {
+    /// Season and episode of the episodes created.
+    created_episodes: BTreeSet<(i64, i64)>,
+    /// The stored bridge was written, replaced or cleared.
+    bridge_changed: bool,
+}
+
+/// Records that the title's stored numbering bridge changed, in the
+/// transaction that changes it.
+pub(in crate::media) async fn record_bridge_change_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+) -> AppResult<()> {
+    record_change_tx(tx, title_id, true, &BTreeSet::new()).await
+}
+
+/// Records the episodes created, in the transaction that creates them: one
+/// row per title. An episode without a number moves no offer.
+pub(in crate::media) async fn record_created_episodes_tx<'a>(
+    tx: &mut SqlTx<'_>,
+    episodes: impl IntoIterator<Item = &'a Episode>,
+) -> AppResult<()> {
+    let mut created = BTreeMap::<&str, BTreeSet<(i64, i64)>>::new();
+    for episode in episodes {
+        let number = |text: &Option<String>| text.as_deref().and_then(stored_number);
+        if let (Some(season), Some(number)) = (
+            number(&episode.season_number),
+            number(&episode.episode_number),
+        ) {
+            created
+                .entry(episode.title_id.as_str())
+                .or_default()
+                .insert((season, number));
+        }
+    }
+    for (title_id, numbers) in created {
+        record_change_tx(tx, title_id, false, &numbers).await?;
+    }
+    Ok(())
+}
+
+async fn record_change_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    bridge_changed: bool,
+    created_episodes: &BTreeSet<(i64, i64)>,
+) -> AppResult<()> {
+    tx.execute(
+        "INSERT INTO ps_catalog_numbering_changes
+             (id, title_id, bridge_changed, created_episodes)
+         SELECT {}, {}, {}, {}
+          WHERE EXISTS (SELECT 1 FROM ps_catalog_sources WHERE archived_at IS NULL)",
+        &[
+            SqlArg::Text(uuid::Uuid::new_v4().to_string()),
+            SqlArg::Text(title_id.to_owned()),
+            SqlArg::I64(i64::from(bridge_changed)),
+            SqlArg::Text(serde_json::to_string(created_episodes).map_err(repo_err)?),
+        ],
+    )
+    .await?;
+    Ok(())
+}
 
 /// Which offers of a number range a change can move.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -46,7 +125,9 @@ enum Rule {
     /// regular episode in its season.
     Release,
     /// Offers that point at an episode with another number, so a bridge
-    /// translated them: the pair itself is not in the catalog.
+    /// translated them: the pair itself is not in the catalog. While a round
+    /// runs, its rows are not all written yet, so any offer of the range
+    /// without the pair counts.
     Translated,
 }
 
@@ -122,7 +203,7 @@ fn release_ranges(bridge: &NumberingBridge) -> Vec<ReleaseRange> {
 }
 
 /// The offer numbers `change` can move, given the title's stored bridge.
-fn moved_numbers(change: &TitleNumberingChange, bridge: Option<&NumberingBridge>) -> Vec<Numbers> {
+fn moved_numbers(change: &TitleChange, bridge: Option<&NumberingBridge>) -> Vec<Numbers> {
     let ranges = bridge.map(release_ranges).unwrap_or_default();
     let created = &change.created_episodes;
     let mut numbers = runs(Rule::Literal, created);
@@ -166,7 +247,8 @@ fn moved_numbers(change: &TitleNumberingChange, bridge: Option<&NumberingBridge>
 }
 
 /// The affected sources among the watched ones. Binds, both as JSON, the
-/// watched `[snapshot id, source id]` pairs and the moved numbers, each
+/// watched, each `[snapshot id, source id, 1 while its round runs]`, and the
+/// moved numbers, each
 /// `[title id, rule, first season, last season, first episode, last episode]`.
 ///
 /// The names are the title's own, as the comparison looks them up: a stored
@@ -188,9 +270,14 @@ pub(super) fn affected_sql(postgres: bool) -> String {
         ("json_each", "s.derived = 0")
     };
     let non_standard = non_standard_episode_types();
-    let pair = "ep.title_id = c.title_id \
-         AND ep.season_number = CAST(o.season_number AS TEXT)";
-    let number = "ep.episode_number = CAST(o.episode_number AS TEXT)";
+    let pair = format!(
+        "ep.title_id = c.title_id AND ep.season_number IN ({})",
+        number_spellings_sql("o.season_number")
+    );
+    let number = format!(
+        "ep.episode_number IN ({})",
+        number_spellings_sql("o.episode_number")
+    );
     let moved = format!(
         "o.season_number BETWEEN c.first_season AND c.last_season \
          AND o.episode_number BETWEEN c.first_episode AND c.last_episode \
@@ -199,12 +286,13 @@ pub(super) fn affected_sql(postgres: bool) -> String {
              AND NOT EXISTS (SELECT 1 FROM episodes ep WHERE {pair} \
                  AND ({number} OR ep.episode_type NOT IN ({non_standard})))) \
          OR (c.rule = 'translated' AND o.kind = 'episode' \
-             AND EXISTS (SELECT 1 FROM ps_catalog_matches m \
-                 WHERE m.offer_id = o.id AND m.target_episode_id IS NOT NULL) \
+             AND (w.running = 1 OR EXISTS (SELECT 1 FROM ps_catalog_matches m \
+                 WHERE m.offer_id = o.id AND m.target_episode_id IS NOT NULL)) \
              AND NOT EXISTS (SELECT 1 FROM episodes ep WHERE {pair} AND {number})))"
     );
     format!(
-        "WITH watched AS (SELECT value ->> 0 AS snapshot_id, value ->> 1 AS source_id \
+        "WITH watched AS (SELECT value ->> 0 AS snapshot_id, value ->> 1 AS source_id, \
+             CAST(value ->> 2 AS BIGINT) AS running \
              FROM {expand}({{}})), \
          changed AS MATERIALIZED (SELECT value ->> 0 AS title_id, value ->> 1 AS rule, \
              CAST(value ->> 2 AS BIGINT) AS first_season, \
@@ -241,65 +329,134 @@ pub(super) fn affected_sql(postgres: bool) -> String {
 }
 
 impl CatalogSourceStore {
-    /// See `CatalogComparisonRepository::sources_affected_by_numbering`.
-    pub(super) async fn affected_by_numbering(
+    /// See `CatalogComparisonRepository::has_numbering_changes`.
+    pub(super) async fn numbering_changes_recorded(&self) -> AppResult<bool> {
+        let recorded = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT id FROM ps_catalog_numbering_changes LIMIT 1",
+            &[],
+        )
+        .await?;
+        Ok(recorded.is_some())
+    }
+
+    /// See `CatalogComparisonRepository::settle_numbering_changes`.
+    pub(super) async fn settle_recorded_changes(&self) -> AppResult<Vec<String>> {
+        let sql = format!(
+            "SELECT id, title_id, bridge_changed = 1 AS bridge_changed, created_episodes
+               FROM ps_catalog_numbering_changes ORDER BY id LIMIT {CHANGES_PER_BATCH}"
+        );
+        let mut settled = Vec::new();
+        loop {
+            let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &[]).await?;
+            let mut ids = Vec::with_capacity(rows.len());
+            let mut changes = BTreeMap::<String, TitleChange>::new();
+            for row in &rows {
+                ids.push(row.text("id")?);
+                let change = changes.entry(row.text("title_id")?).or_default();
+                change.bridge_changed |= row.bool("bridge_changed")?;
+                change.created_episodes.extend(
+                    serde_json::from_str::<Vec<(i64, i64)>>(&row.text("created_episodes")?)
+                        .map_err(repo_err)?,
+                );
+            }
+            if !ids.is_empty() {
+                let affected = self.affected_sources(&changes).await?;
+                self.settle_batch(ids, affected.clone()).await?;
+                settled.extend(affected);
+            }
+            // Records written meanwhile settle with the pass that wrote them.
+            if rows.len() < CHANGES_PER_BATCH {
+                return Ok(settled);
+            }
+        }
+    }
+
+    /// Sets the comparisons of `sources` to `pending` and deletes the records
+    /// `ids`, together. A comparison that left `complete` and `running` since
+    /// the read is left as it is.
+    async fn settle_batch(&self, ids: Vec<String>, sources: Vec<String>) -> AppResult<()> {
+        SqlRuntime::run_in_transaction(&self.datastore, "settle_numbering_changes", move |tx| {
+            let (ids, sources) = (ids.clone(), sources.clone());
+            Box::pin(async move {
+                if !sources.is_empty() {
+                    execute_listed(
+                        tx,
+                        "UPDATE ps_catalog_source_snapshots SET comparison_status = 'pending'
+                          WHERE status = 'active'
+                            AND comparison_status IN ('complete', 'running') AND source_id",
+                        &sources,
+                    )
+                    .await?;
+                }
+                execute_listed(
+                    tx,
+                    "DELETE FROM ps_catalog_numbering_changes WHERE id",
+                    &ids,
+                )
+                .await
+            })
+        })
+        .await
+    }
+
+    /// The sources, by id, with an offer `changes` can move. The caller
+    /// bounds the titles.
+    async fn affected_sources(
         &self,
-        changes: &CatalogNumberingChanges,
+        changes: &BTreeMap<String, TitleChange>,
     ) -> AppResult<Vec<String>> {
-        if changes.is_empty() {
+        let mut watched = Vec::new();
+        for row in &SqlRuntime::fetch_all(self.datastore.read_exec(), &compared_sql(), &[]).await? {
+            watched.push(json!([
+                row.text("id")?,
+                row.text("source_id")?,
+                i64::from(row.bool("running")?),
+            ]));
+        }
+        if watched.is_empty() {
             return Ok(Vec::new());
         }
-        // Source id to active snapshot id: one active snapshot per source.
-        let mut watched = BTreeMap::new();
-        for row in &SqlRuntime::fetch_all(self.datastore.read_exec(), COMPARED_SQL, &[]).await? {
-            watched.insert(row.text("source_id")?, row.text("id")?);
-        }
-        let sql = affected_sql(self.postgres());
-        let titles = changes.titles().iter().collect::<Vec<_>>();
-        let mut affected = Vec::new();
-        for batch in titles.chunks(TITLES_PER_STATEMENT) {
-            if watched.is_empty() {
-                break;
-            }
-            let ids = batch
-                .iter()
-                .map(|(id, _)| (*id).clone())
-                .collect::<Vec<_>>();
-            let bridges = release_bridges(&self.datastore, &ids).await?;
-            let moved = batch
-                .iter()
-                .flat_map(|(id, change)| {
-                    moved_numbers(change, bridges.get(*id))
-                        .into_iter()
-                        .map(move |numbers| {
-                            json!([
-                                id,
-                                numbers.rule.as_str(),
-                                numbers.seasons.0,
-                                numbers.seasons.1,
-                                numbers.episodes.0,
-                                numbers.episodes.1,
-                            ])
-                        })
-                })
-                .collect::<Vec<_>>();
-            let snapshots = watched
-                .iter()
-                .map(|(source, snapshot)| json!([snapshot, source]))
-                .collect::<Vec<_>>();
-            let rows = SqlRuntime::fetch_all(
-                self.datastore.read_exec(),
-                &sql,
-                &[SqlArg::Json(snapshots.into()), SqlArg::Json(moved.into())],
-            )
-            .await?;
-            for row in &rows {
-                let source_id = row.text("source_id")?;
-                watched.remove(&source_id);
-                affected.push(source_id);
-            }
-        }
-        affected.sort();
-        Ok(affected)
+        let titles = changes.keys().cloned().collect::<Vec<_>>();
+        let bridges = release_bridges(&self.datastore, &titles).await?;
+        let moved = changes
+            .iter()
+            .flat_map(|(id, change)| {
+                moved_numbers(change, bridges.get(id))
+                    .into_iter()
+                    .map(move |numbers| {
+                        json!([
+                            id,
+                            numbers.rule.as_str(),
+                            numbers.seasons.0,
+                            numbers.seasons.1,
+                            numbers.episodes.0,
+                            numbers.episodes.1,
+                        ])
+                    })
+            })
+            .collect::<Vec<_>>();
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &affected_sql(self.postgres()),
+            &[SqlArg::Json(watched.into()), SqlArg::Json(moved.into())],
+        )
+        .await?
+        .iter()
+        .map(|row| row.text("source_id"))
+        .collect()
     }
+}
+
+/// Runs `sql` followed by `IN (ids)`. The caller bounds the list.
+async fn execute_listed(tx: &mut SqlTx<'_>, sql: &str, ids: &[String]) -> AppResult<()> {
+    let placeholders = vec!["{}"; ids.len()].join(", ");
+    let args = ids.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        &format!("{sql} IN ({placeholders})"),
+        &args,
+    )
+    .await?;
+    Ok(())
 }

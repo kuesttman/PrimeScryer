@@ -708,10 +708,21 @@ fn number_spellings(number: i64) -> [String; NUMBER_SPELLINGS] {
     ]
 }
 
+/// [`number_spellings`] of the SQL integer `number`, as a SQL list.
+pub(super) fn number_spellings_sql(number: &str) -> String {
+    (0..NUMBER_SPELLINGS)
+        .map(|zeros| match "0".repeat(zeros).as_str() {
+            "" => format!("CAST({number} AS TEXT)"),
+            zeros => format!("'{zeros}' || CAST({number} AS TEXT)"),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// The number a stored season or episode number holds: the decimal of an
 /// integer, without a sign or spaces, with at most [`MAX_LEADING_ZEROS`]
 /// leading zeros. Anything else has no number.
-fn stored_number(text: &str) -> Option<i64> {
+pub(super) fn stored_number(text: &str) -> Option<i64> {
     let trimmed = text.trim_start_matches('0');
     // All zeros is the number zero: its last zero is the decimal.
     let decimal = if trimmed.is_empty() && !text.is_empty() {

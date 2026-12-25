@@ -1207,38 +1207,11 @@ async fn tmdb_release_numbering_hydrates_an_existing_title_and_handles_partial_a
     }
 }
 
-// --- recomputing catalog comparisons after a pass (PSC-107) -------------------
-
-/// A TMDB map whose release season 2 is catalog S01E03 and S01E04.
-fn second_release_season() -> scryer_domain::NumberingBridge {
-    scryer_domain::NumberingBridge {
-        source: scryer_domain::NumberingBridgeSource::TmdbRelease,
-        seasons: vec![scryer_domain::AnimeCommunitySeason {
-            index: 2,
-            episode_count: Some(2),
-            ranges: vec![scryer_domain::AnimeCommunitySeasonRange {
-                community_episode_start: 1,
-                community_episode_end: Some(2),
-                tvdb_season: 1,
-                tvdb_episode_start: 3,
-                tvdb_episode_end: Some(4),
-            }],
-            ..Default::default()
-        }],
-        ..Default::default()
-    }
-}
+// --- catalog numbering passes (PSC-107) ---------------------------------------
 
 /// `count` series of two episodes, unhydrated, over a store with two compared
 /// catalog sources.
-async fn recompute_fixture(
-    count: i64,
-) -> (
-    AppUseCase,
-    Arc<SeriesTitleGateway>,
-    Arc<FakeCatalogStore>,
-    Vec<Title>,
-) {
+async fn numbering_pass_fixture(count: i64) -> (AppUseCase, Arc<FakeCatalogStore>, Vec<Title>) {
     let name = |number: i64| format!("Recompute Fixture {number}");
     let gateway = Arc::new(SeriesTitleGateway {
         titles: (0..count)
@@ -1246,7 +1219,7 @@ async fn recompute_fixture(
             .collect(),
         ..Default::default()
     });
-    let (app, user, _) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
+    let (app, user, _) = bootstrap_with_metadata_gateway_and_titles(gateway);
     let store = FakeCatalogStore::two_compared();
     let app = store.installed_in(app);
     let mut titles = Vec::new();
@@ -1259,80 +1232,33 @@ async fn recompute_fixture(
                 .title,
         );
     }
-    store.take_recomputes();
-    (app, gateway, store, titles)
+    store.take_settles();
+    (app, store, titles)
 }
 
 #[tokio::test]
-async fn a_hydration_asks_for_a_recompute_only_when_episodes_or_the_bridge_changed() {
-    let (app, gateway, store, titles) = recompute_fixture(1).await;
-    let hydrated = app
-        .hydrate_title_single_apq(target(&titles[0]))
-        .await
-        .expect("first hydration");
-    let (reads, requested) = store.take_recomputes();
-    let [created] = reads.as_slice() else {
-        panic!("one read per pass, got {reads:?}");
-    };
-    let change = &created.titles()[&hydrated.id];
-    assert_eq!(
-        change.created_episodes.iter().copied().collect::<Vec<_>>(),
-        [(1, 1), (1, 2)]
-    );
-    assert!(!change.bridge_changed);
-    assert_eq!(requested.len(), 2, "one request per source: {requested:?}");
-
-    // The same metadata again, on both surfaces: nothing read or written.
-    let writes = store.write_calls();
-    app.hydrate_title_single_apq_with_language(target(&hydrated), "eng")
-        .await
-        .expect("unchanged single hydration");
-    app.hydrate_titles_bulk(vec![target(&hydrated)])
-        .await
-        .expect("unchanged bulk hydration");
-    let (reads, requested) = store.take_recomputes();
-    assert!(reads.is_empty(), "{reads:?}");
-    assert!(requested.is_empty(), "{requested:?}");
-    assert_eq!(store.write_calls(), writes);
-
-    // The numbering arrives later, with no new episode.
-    *gateway.served_tmdb_numbering.lock().unwrap() =
-        scryer_domain::TmdbReleaseNumbering::Consulted(Some(second_release_season()));
-    app.hydrate_titles_bulk(vec![target(&hydrated)])
-        .await
-        .expect("hydration with a bridge");
-    let (reads, requested) = store.take_recomputes();
-    let [bridged] = reads.as_slice() else {
-        panic!("one read per pass, got {reads:?}");
-    };
-    let change = &bridged.titles()[&hydrated.id];
-    assert!(change.bridge_changed);
-    assert!(change.created_episodes.is_empty());
-    assert_eq!(requested.len(), 2, "{requested:?}");
-}
-
-#[tokio::test]
-async fn a_pass_over_many_titles_asks_once_per_source() {
+async fn every_hydration_surface_is_one_numbering_pass() {
     // More titles than one hydration chunk holds.
     let count = crate::catalog_workflow::HYDRATION_BULK_BATCH_SIZE + 5;
-    let (app, _, store, titles) = recompute_fixture(count as i64).await;
+    let (app, store, titles) = numbering_pass_fixture(count as i64).await;
+
+    app.hydrate_title_single_apq(target(&titles[0]))
+        .await
+        .expect("single hydration");
+    assert_eq!(store.take_settles(), 1);
 
     let outcome = app
         .hydrate_titles_bulk(titles.iter().map(target).collect())
         .await
         .expect("bulk hydration");
-
     assert_eq!(outcome.hydrated_titles.len(), count);
-    let (reads, requested) = store.take_recomputes();
-    assert_eq!(reads.len(), 1, "one read for the whole pass");
-    assert_eq!(reads[0].titles().len(), count);
-    assert_eq!(requested.len(), 2, "one request per source: {requested:?}");
+    assert_eq!(store.take_settles(), 1);
 }
 
 #[tokio::test]
-async fn a_catalog_wide_pass_asks_once_across_its_batches() {
+async fn a_catalog_wide_hydration_is_one_numbering_pass_across_its_pages() {
     // One title more than a page of the catalog-wide rehydration.
-    let (app, _, store, titles) = recompute_fixture(101).await;
+    let (app, store, _) = numbering_pass_fixture(101).await;
 
     let refreshed = app
         .hydrate_all_titles_for_current_language()
@@ -1340,8 +1266,72 @@ async fn a_catalog_wide_pass_asks_once_across_its_batches() {
         .expect("catalog-wide hydration");
 
     assert_eq!(refreshed, 101);
-    let (reads, requested) = store.take_recomputes();
-    assert_eq!(reads.len(), 1, "one read for the whole pass");
-    assert_eq!(reads[0].titles().len(), titles.len());
-    assert_eq!(requested.len(), 2, "one request per source: {requested:?}");
+    assert_eq!(store.take_settles(), 1);
+}
+
+/// The background loop hydrates in batches; a burst of them is one pass.
+#[tokio::test]
+async fn a_background_hydration_burst_is_one_numbering_pass() {
+    let count = crate::catalog_workflow::HYDRATION_BULK_BATCH_SIZE + 5;
+    let (app, store, _) = numbering_pass_fixture(count as i64).await;
+    let mut changes = app.runtime.jobs.service_tracker.subscribe();
+    let token = tokio_util::sync::CancellationToken::new();
+    let handle = tokio::spawn(crate::start_background_title_hydration_loop(
+        app.clone(),
+        token.clone(),
+    ));
+    // The service goes idle only once the burst has ended.
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let mut worked = false;
+        loop {
+            let status = changes.recv().await.expect("service changes");
+            if status.key != crate::ServiceKey::TitleHydration {
+                continue;
+            }
+            match status.state {
+                crate::ServiceState::Working => worked = true,
+                crate::ServiceState::Idle if worked => break,
+                _ => {}
+            }
+        }
+    })
+    .await
+    .expect("the burst ends");
+    token.cancel();
+    tokio::time::timeout(std::time::Duration::from_secs(60), handle)
+        .await
+        .expect("the loop stops")
+        .expect("the loop does not panic");
+    assert_eq!(store.take_settles(), 1);
+}
+
+/// Clearing the stored bridge settles, whether or not a hydration follows.
+#[tokio::test]
+async fn a_release_numbering_change_is_a_numbering_pass_of_its_own() {
+    for numbering in ["official", "dvd"] {
+        let (app, store, titles) = numbering_pass_fixture(1).await;
+        let mut title = titles[0].clone();
+        let shows = &app.services.catalog.shows;
+        let bridge = scryer_domain::NumberingBridge {
+            source: scryer_domain::NumberingBridgeSource::TmdbRelease,
+            ..Default::default()
+        };
+        shows
+            .replace_anime_numbering_bridge(&title.id, Some(&bridge))
+            .await
+            .expect("the stored bridge");
+        // No provider id: no hydration can follow.
+        title.external_ids.clear();
+        title.tags = vec![format!(
+            "{}{numbering}",
+            scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
+        )];
+
+        app.reconcile_numbering_bridge_after_setting_change(&title)
+            .await;
+
+        let stored = shows.get_anime_numbering_bridge(&title.id).await;
+        assert_eq!(stored.expect("the bridge read"), None, "{numbering}");
+        assert_eq!(store.take_settles(), 1, "{numbering}");
+    }
 }

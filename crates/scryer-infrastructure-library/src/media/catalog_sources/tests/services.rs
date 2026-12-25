@@ -38,12 +38,12 @@ use scryer_application::catalog_sources::ports::{
 };
 use scryer_application::catalog_sources::refusal::{self, CatalogRefusal};
 use scryer_application::catalog_sources::{
-    CancellationToken, CatalogClock, CatalogListBody, CatalogListFetcher, CatalogNumberingChanges,
-    CatalogOfferWrite, CatalogSnapshot, CatalogSource, CatalogSourceEvent, CatalogSourceEvents,
-    CatalogSourceJob, CatalogSourcesRuntime, ComparePolicy, EditSourceInput, FetchLimits,
-    HttpCatalogListFetcher, LocalFacts, LocalFactsCollectError, LocalFactsCollector,
-    LocalFactsRequest, MatchVerdict, NewSourceInput, NewSourceOrigin, OfferKey, SourceChange,
-    SourceUrl, SourceUrlInput, SyncInput, SyncLimits, SyncRunOutcome, SyncStart, SyncTrigger,
+    CancellationToken, CatalogClock, CatalogListBody, CatalogListFetcher, CatalogOfferWrite,
+    CatalogSnapshot, CatalogSource, CatalogSourceEvent, CatalogSourceEvents, CatalogSourceJob,
+    CatalogSourcesRuntime, ComparePolicy, EditSourceInput, FetchLimits, HttpCatalogListFetcher,
+    LocalFacts, LocalFactsCollectError, LocalFactsCollector, LocalFactsRequest, MatchVerdict,
+    NewSourceInput, NewSourceOrigin, OfferKey, SourceChange, SourceUrl, SourceUrlInput, SyncInput,
+    SyncLimits, SyncRunOutcome, SyncStart, SyncTrigger,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::MediaFacet;
@@ -635,12 +635,14 @@ impl CatalogComparisonRepository for RecordingStore {
         self.inner.request_recompute(source_id).await
     }
 
-    async fn sources_affected_by_numbering(
-        &self,
-        changes: &CatalogNumberingChanges,
-    ) -> AppResult<Vec<String>> {
-        self.note("sources_affected_by_numbering");
-        self.inner.sources_affected_by_numbering(changes).await
+    async fn has_numbering_changes(&self) -> AppResult<bool> {
+        self.note("has_numbering_changes");
+        self.inner.has_numbering_changes().await
+    }
+
+    async fn settle_numbering_changes(&self) -> AppResult<Vec<String>> {
+        self.note("settle_numbering_changes");
+        self.inner.settle_numbering_changes().await
     }
 }
 
