@@ -108,7 +108,13 @@ act on each quality profile’s files separately:
 - With `keepReplacedFiles` enabled for the library, a lifecycle delete or
   replacement transcode on a movie or episode with a primary and an
   additional version is held with `kept_versions_protected`. A wider
-  action that covers a protected episode is held as well.
+  action that covers a protected episode is held as well. Deleting an
+  entire series or replacing its transcodes is also held for a linked
+  movie with both versions in the same quality profile. When evaluation
+  releases the hold, the rule's grace period starts again. A queued
+  replacement transcode from a rule or quality profile keeps its output
+  beside the source if the library keeps replaced files and the source is
+  now additional or has an additional version.
 - When the whole-title evaluation is in conflict or unknown, every quality
   profile’s evaluation of that title holds too (`actions_conflict`,
   `unknown_at_execution`).
