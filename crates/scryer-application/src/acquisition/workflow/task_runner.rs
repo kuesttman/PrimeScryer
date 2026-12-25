@@ -4254,9 +4254,21 @@ struct BackgroundAcquisitionTitleContext {
     /// convergence coordinates before the coverage gate, and most stages stop
     /// there, so these are read once per walk rather than once per stage.
     convergence_inputs: crate::acquisition::convergence::ConvergenceInputMemo,
+    /// The title's paused scopes, read by the first release pack that needs
+    /// them and shared by every season and quality profile of this walk.
+    /// Admission reads them again before anything is submitted.
+    paused_scopes: tokio::sync::OnceCell<Vec<SubmissionScope>>,
 }
 
 impl BackgroundAcquisitionTitleContext {
+    /// A failed read is not kept: the next caller asks the store again.
+    async fn paused_scopes(&self, app: &AppUseCase) -> AppResult<&[SubmissionScope]> {
+        self.paused_scopes
+            .get_or_try_init(|| app.paused_acquisition_scopes(&self.title.id))
+            .await
+            .map(Vec::as_slice)
+    }
+
     async fn load(app: &AppUseCase, title: scryer_domain::Title) -> AppResult<Self> {
         let episodes = app
             .services
@@ -4327,6 +4339,7 @@ impl BackgroundAcquisitionTitleContext {
             submissions,
             tracked_states,
             convergence_inputs: Default::default(),
+            paused_scopes: Default::default(),
         })
     }
 }
@@ -5005,7 +5018,7 @@ async fn propose_tmdb_release_packs(
         return Ok(());
     }
     // Pauses are respected even for operator searches, just as in admission.
-    let paused_scopes = app.paused_acquisition_scopes(&title.id).await?;
+    let paused_scopes = context.paused_scopes(app).await?;
     for (season, episode_ids) in projections {
         if !blocking_scopes.is_empty() || !paused_scopes.is_empty() {
             let collection_ids = episode_ids.iter()
@@ -5016,7 +5029,7 @@ async fn propose_tmdb_release_packs(
                 collection_ids: &collection_ids,
                 series_movie_link_id: None,
             };
-            if blocking_scopes.iter().copied().chain(&paused_scopes)
+            if blocking_scopes.iter().copied().chain(paused_scopes)
                 .any(|scope| submission_scope_intersects(scope, &membership))
             {
                 continue;

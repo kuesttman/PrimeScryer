@@ -3432,6 +3432,69 @@ async fn an_already_active_release_pack_suppresses_only_its_episodes() {
     );
 }
 
+/// Two catalog seasons, each with a release season projected into it, wanted
+/// under two quality profiles.
+async fn two_season_release_pack_fixture() -> SeriesPackFixture {
+    let wants = whole_series(2);
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Mapped Reef",
+        main_profile: cutoff_projection_test_profile("p1080", "1080P"),
+        added_profile: Some(cutoff_projection_test_profile("added1080", "1080P")),
+        seasons: 2,
+        main_wants: &wants,
+        added_wants: &wants,
+        indexer: TrackingIndexerClient {
+            scripted_season_packs: Some(Arc::new(Mutex::new(HashMap::new()))),
+            ..TrackingIndexerClient::default().reporting_routed_indexers_fired()
+        },
+    })
+    .await;
+    // The release seasons must be outside the two literal catalog seasons.
+    let mut bridge = four_episode_release_bridge();
+    for (season, index) in bridge.seasons.iter_mut().zip([3, 4]) {
+        season.index = index;
+        season.ranges[0].tvdb_season = index - 2;
+        season.ranges[0].tvdb_episode_start = 3;
+        season.ranges[0].tvdb_episode_end = Some(4);
+    }
+    fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .replace_anime_numbering_bridge(&fixture.title.id, Some(&bridge))
+        .await
+        .unwrap();
+    fixture
+}
+
+/// Every season and quality profile of a walk shares one read of the title's
+/// pauses. The converged cycle is the one measured: it judges no indexer
+/// answer and submits nothing, so nothing else asks for them.
+#[tokio::test]
+async fn a_walk_reads_the_titles_pauses_once_for_all_its_release_packs() {
+    let fixture = two_season_release_pack_fixture().await;
+    let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+    let app = fixture
+        .app
+        .with_test_overrides(|builder| builder.with_scope_indexer_coverage_store(coverage));
+    app.run_background_acquisition_cycle_once().await;
+    let calls = query_scopes(&fixture.indexer).await;
+    for season in [3, 4] {
+        assert!(calls.contains(&(Some(season), None)), "{calls:?}");
+    }
+
+    fixture.indexer.searches.lock().await.clear();
+    fixture.wanted.paused_scope_reads.lock().await.clear();
+    app.run_background_acquisition_cycle_once().await;
+
+    assert!(query_scopes(&fixture.indexer).await.is_empty());
+    assert_eq!(
+        *fixture.wanted.paused_scope_reads.lock().await,
+        [fixture.title.id.clone()]
+    );
+}
+
 /// Another edition of a release pack that is already downloading is not
 /// grabbed beside it, however eligible it is on its own.
 #[tokio::test]
