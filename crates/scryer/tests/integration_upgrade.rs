@@ -432,6 +432,31 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
             .await
     }
 
+    async fn keep_replaced_media_file_for_upgrade(
+        &self,
+        old_file_id: &str,
+        replacement_file_id: &str,
+        superseded_file_ids: &[String],
+    ) -> AppResult<()> {
+        let replacement_path = self
+            .inner
+            .get_media_file_by_id(replacement_file_id)
+            .await?
+            .map(|file| file.file_path);
+        if replacement_path.as_deref() == Some(self.fail_path.as_str()) {
+            return Err(AppError::Repository(format!(
+                "injected kept-upgrade role failure for {old_file_id} -> {replacement_file_id}"
+            )));
+        }
+        self.inner
+            .keep_replaced_media_file_for_upgrade(
+                old_file_id,
+                replacement_file_id,
+                superseded_file_ids,
+            )
+            .await
+    }
+
     async fn mark_scan_failed(&self, file_id: &str, error: &str) -> AppResult<()> {
         self.inner.mark_scan_failed(file_id, error).await
     }
@@ -2891,5 +2916,526 @@ async fn upgrade_into_a_linked_title_folder_is_refused_until_it_is_converted() {
         tree_of(&fixture.target),
         before,
         "the link's target keeps its file"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Libraries that keep the files an upgrade replaces
+// ---------------------------------------------------------------------------
+
+/// Store the library's "keep replaced files" choice as the library settings
+/// save does.
+async fn set_keep_replaced_files(ctx: &TestContext, library_id: &str, keep: bool) {
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![
+            scryer_infrastructure_sql::types::SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "system".into(),
+                key_name: scryer_application::IMPORT_KEEP_REPLACED_FILES_KEY.into(),
+                data_type: "boolean".into(),
+                default_value_json: "false".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+        ])
+        .await
+        .expect("seed the keep-replaced-files definition");
+    ctx.settings_store
+        .upsert_setting_value(
+            "system",
+            scryer_application::IMPORT_KEEP_REPLACED_FILES_KEY,
+            Some(library_id.to_string()),
+            if keep { "true" } else { "false" },
+            "test",
+            None,
+        )
+        .await
+        .expect("store the keep-replaced-files choice");
+}
+
+/// A library folder with the file an upgrade replaces and files that are
+/// none of its business: a sidecar, a note, another title's folder and a
+/// file no catalog row names.
+#[cfg(unix)]
+struct KeptUpgradeLibrary {
+    media: tempfile::TempDir,
+    recycle: tempfile::TempDir,
+    sources: tempfile::TempDir,
+    folder: PathBuf,
+}
+
+#[cfg(unix)]
+impl KeptUpgradeLibrary {
+    fn new() -> Self {
+        let media = tempfile::tempdir().expect("media dir");
+        let folder = media.path().join("Fixture Film (2024)");
+        std::fs::create_dir_all(&folder).expect("title folder");
+        std::fs::write(folder.join("Fixture Film (2024).en.srt"), b"1\nsubtitle\n")
+            .expect("sidecar");
+        std::fs::write(folder.join("notes.txt"), b"the operator's own note").expect("note");
+        std::fs::write(folder.join("Uncataloged.Copy.mkv"), b"a file no row names")
+            .expect("uncataloged file");
+        let other = media.path().join("Another Film (1999)");
+        std::fs::create_dir_all(&other).expect("other title folder");
+        std::fs::write(
+            other.join("Another Film (1999).mkv"),
+            b"another title's film",
+        )
+        .expect("other title's file");
+        Self {
+            media,
+            recycle: tempfile::tempdir().expect("recycle dir"),
+            sources: tempfile::tempdir().expect("source dir"),
+            folder,
+        }
+    }
+
+    fn root(&self) -> String {
+        self.media.path().to_string_lossy().into_owned()
+    }
+
+    fn recycle_config(&self) -> RecycleBinConfig {
+        make_recycle_config(self.recycle.path(), self.media.path())
+    }
+
+    /// A library file with `bytes`, with no catalog row yet.
+    fn library_file(&self, name: &str, bytes: &[u8]) -> PathBuf {
+        let path = self.folder.join(name);
+        std::fs::write(&path, bytes).expect("library file");
+        path
+    }
+
+    /// A completed download's file with `bytes`.
+    fn source(&self, name: &str, bytes: &[u8]) -> PathBuf {
+        let path = self.sources.path().join(name);
+        std::fs::write(&path, bytes).expect("source file");
+        path
+    }
+
+    fn tree(&self) -> Vec<(PathBuf, Option<Vec<u8>>)> {
+        tree_of(self.media.path())
+    }
+
+    fn recycled_entries(&self) -> usize {
+        std::fs::read_dir(self.recycle.path())
+            .expect("read recycle dir")
+            .count()
+    }
+
+    /// Every entry of `before` is still there with the same bytes, `added`
+    /// is the only new file an upgrade's own names could explain, and no
+    /// upgrade staging or backup name was written.
+    fn assert_only_added(
+        &self,
+        before: &[(PathBuf, Option<Vec<u8>>)],
+        added: &Path,
+        added_bytes: &[u8],
+    ) {
+        let after = self.tree();
+        for entry in before {
+            assert!(
+                after.contains(entry),
+                "{} changed or left the library",
+                entry.0.display()
+            );
+        }
+        let new_entries = after
+            .iter()
+            .filter(|entry| !before.contains(entry))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            new_entries,
+            vec![&(added.to_path_buf(), Some(added_bytes.to_vec()))],
+            "only the replacement was added"
+        );
+        assert!(
+            after.iter().all(|(path, _)| !path
+                .file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with(".scry"))),
+            "a kept upgrade stages and backs up nothing"
+        );
+    }
+}
+
+async fn roles_by_path(ctx: &TestContext, title_id: &str) -> Vec<(String, bool)> {
+    let mut roles = ctx
+        .media_files
+        .list_media_files_for_title(title_id)
+        .await
+        .expect("list media files")
+        .into_iter()
+        .map(|file| (file.file_path, file.role.is_primary()))
+        .collect::<Vec<_>>();
+    roles.sort();
+    roles
+}
+
+/// With the library keeping replaced files, an upgrade leaves both files on
+/// disk and in the catalog: the new one primary, the old one additional.
+/// Nothing is recycled, deleted, renamed or staged, and no other file in the
+/// library changes.
+#[cfg(unix)]
+#[tokio::test]
+async fn kept_upgrade_leaves_both_files_and_only_the_new_one_primary() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_fs(&ctx);
+    let title = seed_title(&ctx, "title-kept-upgrade").await;
+    set_keep_replaced_files(&ctx, &title.library_id, true).await;
+    let actor = test_actor();
+    let library = KeptUpgradeLibrary::new();
+    let old_path = library.library_file("Fixture.Film.720p.mkv", b"old film, 720p");
+    let existing = seed_media_file(&ctx, &title.id, &old_path, 14, 400).await;
+    let new_source = library.source("Fixture.Film.1080p.mkv", b"new film, 1080p, better");
+    let new_dest = library.folder.join("Fixture.Film.1080p.mkv");
+    let before = library.tree();
+
+    let outcome = execute_upgrade_for_test(
+        &app,
+        UpgradeForTestInput {
+            actor: &actor,
+            title: &title,
+            existing_file: &existing,
+            source_path: &new_source,
+            dest_path: &new_dest,
+            parsed: scryer_application::parse_release_metadata("Fixture.Film.1080p.WEB-DL.x264"),
+            final_score: 650,
+            target_episode_ids: &[],
+            media_root: Some(&library.root()),
+            recycle_config: &library.recycle_config(),
+        },
+    )
+    .await
+    .expect("execute_upgrade");
+    let UpgradeResult::Upgraded(outcome) = outcome else {
+        panic!("expected the upgrade to succeed");
+    };
+
+    assert!(outcome.replaced_file_kept);
+    assert!(!outcome.recycle_entry_committed, "nothing is recycled");
+    assert_eq!(outcome.previous_path, None, "the old file left no path");
+    assert_eq!(outcome.final_path_string, new_dest.to_string_lossy());
+    library.assert_only_added(&before, &new_dest, b"new film, 1080p, better");
+    assert_eq!(library.recycled_entries(), 0, "the recycle bin is not used");
+    assert_eq!(
+        std::fs::read(&new_source).expect("the download's file stays"),
+        b"new film, 1080p, better"
+    );
+
+    assert_eq!(
+        roles_by_path(&ctx, &title.id).await,
+        vec![
+            (new_dest.to_string_lossy().into_owned(), true),
+            (old_path.to_string_lossy().into_owned(), false),
+        ],
+        "the new file is the only primary; the old one is additional"
+    );
+    let kept = ctx
+        .media_files
+        .get_media_file_by_id(&existing.id)
+        .await
+        .expect("read the kept row")
+        .expect("the kept file keeps its row");
+    assert_eq!(kept.file_path, existing.file_path);
+    assert_eq!(kept.acquisition_score, Some(400));
+    assert_eq!(kept.profile_slot, existing.profile_slot);
+
+    // One upgraded event that creates the new path, and no deletion.
+    let events = upgrade_audit_events(&app, &actor, &title.id).await;
+    assert_eq!(events.len(), 1, "{events:#?}");
+    match &events[0].payload {
+        DomainEventPayload::MediaFileUpgraded(data) => {
+            assert_eq!(data.previous_file_id.as_deref(), Some(existing.id.as_str()));
+            assert_eq!(
+                data.current_file_id.as_deref(),
+                Some(outcome.new_file_id.as_str())
+            );
+            assert_eq!(
+                data.media_updates,
+                vec![scryer_domain::MediaPathUpdate {
+                    path: new_dest.to_string_lossy().into_owned(),
+                    update_type: scryer_domain::MediaUpdateType::Created,
+                }]
+            );
+        }
+        other => panic!("expected MediaFileUpgraded, got {other:?}"),
+    }
+}
+
+/// The choice is the library's: stored as off, an upgrade recycles the old
+/// file exactly as it does for a library that never set it.
+#[tokio::test]
+async fn upgrade_recycles_the_old_file_when_the_library_does_not_keep_replaced_files() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_fs(&ctx);
+    let title = seed_title(&ctx, "title-kept-upgrade-off").await;
+    set_keep_replaced_files(&ctx, &title.library_id, false).await;
+    let actor = test_actor();
+    let media_dir = tempfile::tempdir().expect("media dir");
+    let recycle_dir = tempfile::tempdir().expect("recycle dir");
+    let source_dir = tempfile::tempdir().expect("source dir");
+    let old_path = media_dir.path().join("Movie.720p.mkv");
+    std::fs::write(&old_path, b"old video content 720p").expect("write old");
+    let new_source = source_dir.path().join("Movie.1080p.mkv");
+    std::fs::write(&new_source, b"new video content 1080p").expect("write new");
+    let new_dest = media_dir.path().join("Movie.1080p.mkv");
+    let existing = seed_media_file(&ctx, &title.id, &old_path, 22, 400).await;
+    let recycle_config = make_recycle_config(recycle_dir.path(), media_dir.path());
+
+    let outcome = execute_upgrade_for_test(
+        &app,
+        UpgradeForTestInput {
+            actor: &actor,
+            title: &title,
+            existing_file: &existing,
+            source_path: &new_source,
+            dest_path: &new_dest,
+            parsed: scryer_application::parse_release_metadata("Movie.1080p.WEB-DL.x264"),
+            final_score: 650,
+            target_episode_ids: &[],
+            media_root: Some(media_dir.path().to_string_lossy().as_ref()),
+            recycle_config: &recycle_config,
+        },
+    )
+    .await
+    .expect("execute_upgrade");
+    let UpgradeResult::Upgraded(outcome) = outcome else {
+        panic!("expected the upgrade to succeed");
+    };
+
+    assert!(!outcome.replaced_file_kept);
+    assert!(outcome.recycle_entry_committed);
+    assert_eq!(
+        outcome.previous_path.as_deref(),
+        Some(old_path.to_string_lossy().as_ref())
+    );
+    assert!(!old_path.exists(), "the old file is recycled");
+    assert!(new_dest.exists());
+    assert_eq!(
+        roles_by_path(&ctx, &title.id).await,
+        vec![(new_dest.to_string_lossy().into_owned(), true)]
+    );
+    let audit_events = upgrade_audit_events(&app, &actor, &title.id).await;
+    assert_upgrade_recycle_audit_trail(
+        &audit_events,
+        &actor,
+        existing.id.as_str(),
+        Some(outcome.new_file_id.as_str()),
+    );
+}
+
+/// A replacement whose computed destination is the old file's own path never
+/// writes over it: it takes a name of its own beside it, named after its
+/// release, and the old file keeps its name and its bytes.
+#[cfg(unix)]
+#[tokio::test]
+async fn kept_upgrade_onto_the_old_files_path_takes_its_own_name() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_fs(&ctx);
+    let title = seed_title(&ctx, "title-kept-upgrade-same-path").await;
+    set_keep_replaced_files(&ctx, &title.library_id, true).await;
+    let actor = test_actor();
+    let library = KeptUpgradeLibrary::new();
+    let old_path = library.library_file("Fixture Film (2024).mkv", b"old film under the name");
+    let existing = seed_media_file(&ctx, &title.id, &old_path, 23, 400).await;
+    let new_source = library.source("Fixture.Film.1080p.mkv", b"new film for the same name");
+    let before = library.tree();
+
+    let outcome = execute_upgrade_for_test(
+        &app,
+        UpgradeForTestInput {
+            actor: &actor,
+            title: &title,
+            existing_file: &existing,
+            source_path: &new_source,
+            // The renamer gives the replacement the name the old file has.
+            dest_path: &old_path,
+            parsed: scryer_application::parse_release_metadata("Fixture.Film.1080p.WEB-DL.x264"),
+            final_score: 650,
+            target_episode_ids: &[],
+            media_root: Some(&library.root()),
+            recycle_config: &library.recycle_config(),
+        },
+    )
+    .await
+    .expect("execute_upgrade");
+    let UpgradeResult::Upgraded(outcome) = outcome else {
+        panic!("expected the upgrade to succeed");
+    };
+
+    assert!(outcome.replaced_file_kept);
+    let landed = PathBuf::from(&outcome.final_path_string);
+    assert_ne!(landed, old_path, "the replacement has a path of its own");
+    assert_eq!(landed.parent(), old_path.parent());
+    let landed_name = landed.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(
+        landed_name.starts_with("Fixture Film (2024) - Fixture.Film.1080p.WEB-DL.x264 ")
+            && landed_name.ends_with(".mkv"),
+        "{landed_name}"
+    );
+    assert_eq!(
+        std::fs::read(&old_path).expect("the old file keeps its name"),
+        b"old film under the name"
+    );
+    library.assert_only_added(&before, &landed, b"new film for the same name");
+    assert_eq!(library.recycled_entries(), 0);
+    assert_eq!(
+        roles_by_path(&ctx, &title.id).await,
+        vec![
+            (outcome.final_path_string.clone(), true),
+            (old_path.to_string_lossy().into_owned(), false),
+        ]
+    );
+}
+
+/// The same holds for a destination another catalog file holds: the file a
+/// first kept upgrade left under the title's name is not written over by the
+/// next one.
+#[cfg(unix)]
+#[tokio::test]
+async fn kept_upgrade_never_takes_a_name_another_catalog_file_holds() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_fs(&ctx);
+    let title = seed_title(&ctx, "title-kept-upgrade-held-name").await;
+    set_keep_replaced_files(&ctx, &title.library_id, true).await;
+    let actor = test_actor();
+    let library = KeptUpgradeLibrary::new();
+    // An earlier kept upgrade's result: the first file kept under the
+    // title's name as additional, the second primary under its own name.
+    let first_path = library.library_file("Fixture Film (2024).mkv", b"first film, kept");
+    ctx.media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: first_path.to_string_lossy().to_string(),
+            size_bytes: 16,
+            role: scryer_application::MediaFileRole::Additional,
+            ..Default::default()
+        })
+        .await
+        .expect("insert the kept first file");
+    let second_path = library.library_file("Fixture Film (2024) - second.mkv", b"second film");
+    let second = seed_media_file(&ctx, &title.id, &second_path, 11, 500).await;
+    let new_source = library.source("Fixture.Film.2160p.mkv", b"third film, best");
+    let before = library.tree();
+
+    let outcome = execute_upgrade_for_test(
+        &app,
+        UpgradeForTestInput {
+            actor: &actor,
+            title: &title,
+            existing_file: &second,
+            source_path: &new_source,
+            dest_path: &first_path,
+            parsed: scryer_application::parse_release_metadata("Fixture.Film.2160p.WEB-DL.x265"),
+            final_score: 900,
+            target_episode_ids: &[],
+            media_root: Some(&library.root()),
+            recycle_config: &library.recycle_config(),
+        },
+    )
+    .await
+    .expect("execute_upgrade");
+    let UpgradeResult::Upgraded(outcome) = outcome else {
+        panic!("expected the upgrade to succeed");
+    };
+
+    let landed = PathBuf::from(&outcome.final_path_string);
+    assert_ne!(landed, first_path);
+    assert_ne!(landed, second_path);
+    library.assert_only_added(&before, &landed, b"third film, best");
+    assert_eq!(library.recycled_entries(), 0);
+    let mut expected = vec![
+        (outcome.final_path_string.clone(), true),
+        (first_path.to_string_lossy().into_owned(), false),
+        (second_path.to_string_lossy().into_owned(), false),
+    ];
+    expected.sort();
+    assert_eq!(roles_by_path(&ctx, &title.id).await, expected);
+}
+
+/// A kept upgrade whose role change fails loses neither file: the old one
+/// stays primary where it is, the new one stays on disk as the additional
+/// file it was imported as, and the download's file is not cleaned up. The
+/// retry adopts the file already placed and finishes.
+#[cfg(unix)]
+#[tokio::test]
+async fn kept_upgrade_that_fails_at_the_role_change_loses_neither_file() {
+    let ctx = TestContext::new().await;
+    let title = seed_title(&ctx, "title-kept-upgrade-failure").await;
+    set_keep_replaced_files(&ctx, &title.library_id, true).await;
+    let actor = test_actor();
+    let library = KeptUpgradeLibrary::new();
+    let old_path = library.library_file("Fixture.Film.720p.mkv", b"old film, 720p");
+    let existing = seed_media_file(&ctx, &title.id, &old_path, 14, 400).await;
+    let new_source = library.source("Fixture.Film.1080p.mkv", b"new film, 1080p, better");
+    let new_dest = library.folder.join("Fixture.Film.1080p.mkv");
+    let before = library.tree();
+    let recycle_config = library.recycle_config();
+    let root = library.root();
+    let upgrade = |app: scryer_application::AppUseCase| {
+        let (actor, title, existing) = (&actor, &title, &existing);
+        let (new_source, new_dest) = (&new_source, &new_dest);
+        let (root, recycle_config) = (&root, &recycle_config);
+        async move {
+            execute_upgrade_for_test(
+                &app,
+                UpgradeForTestInput {
+                    actor,
+                    title,
+                    existing_file: existing,
+                    source_path: new_source,
+                    dest_path: new_dest,
+                    parsed: scryer_application::parse_release_metadata(
+                        "Fixture.Film.1080p.WEB-DL.x264",
+                    ),
+                    final_score: 650,
+                    target_episode_ids: &[],
+                    media_root: Some(root),
+                    recycle_config,
+                },
+            )
+            .await
+        }
+    };
+
+    let failed = upgrade(app_with_failing_media_path_update(
+        &ctx,
+        new_dest.to_string_lossy().to_string(),
+    ))
+    .await;
+
+    assert!(
+        failed.is_err(),
+        "the role change failure aborts the upgrade"
+    );
+    library.assert_only_added(&before, &new_dest, b"new film, 1080p, better");
+    assert_eq!(library.recycled_entries(), 0);
+    assert_eq!(
+        std::fs::read(&new_source).expect("the download's file is not cleaned up"),
+        b"new film, 1080p, better"
+    );
+    assert_eq!(
+        roles_by_path(&ctx, &title.id).await,
+        vec![
+            (new_dest.to_string_lossy().into_owned(), false),
+            (old_path.to_string_lossy().into_owned(), true),
+        ],
+        "the old file is still the primary"
+    );
+
+    let retried = upgrade(app_with_real_fs(&ctx))
+        .await
+        .expect("the retry finishes the upgrade");
+    let UpgradeResult::Upgraded(outcome) = retried else {
+        panic!("expected the retry to succeed");
+    };
+    assert_eq!(outcome.final_path_string, new_dest.to_string_lossy());
+    library.assert_only_added(&before, &new_dest, b"new film, 1080p, better");
+    assert_eq!(
+        roles_by_path(&ctx, &title.id).await,
+        vec![
+            (new_dest.to_string_lossy().into_owned(), true),
+            (old_path.to_string_lossy().into_owned(), false),
+        ],
+        "the retry adopted the placed file: two rows, the new one primary"
     );
 }

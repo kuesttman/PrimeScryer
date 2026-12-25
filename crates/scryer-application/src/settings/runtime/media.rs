@@ -311,6 +311,22 @@ fn parse_import_mode_setting(raw: Option<String>) -> AppResult<Option<ImportMode
     .transpose()
 }
 
+/// A stored keep-replaced-files value. Anything but a boolean is refused: a
+/// value that cannot be read must not turn into "replace".
+fn parse_keep_replaced_files_setting(raw: Option<String>) -> AppResult<Option<bool>> {
+    raw.map(|value| match value.trim().to_ascii_lowercase().as_str() {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        other => Err(AppError::validation_refused(
+            crate::error_reasons::settings::SETTING_VALUE_INVALID,
+            format!(
+                "invalid {IMPORT_KEEP_REPLACED_FILES_KEY} setting value '{other}': expected true or false"
+            ),
+        )),
+    })
+    .transpose()
+}
+
 fn normalize_chmod_setting(raw: Option<String>, key_name: &str) -> AppResult<Option<String>> {
     let Some(value) = normalize_optional_string(raw) else {
         return Ok(None);
@@ -911,6 +927,23 @@ impl AppUseCase {
         }
 
         Ok(ImportMode::HardlinkOrCopy)
+    }
+
+    /// Whether an upgrade in `library_id` keeps the file it replaces as an
+    /// additional file. The library's own setting, off until it is turned on;
+    /// there is no facet or instance default to inherit.
+    pub(crate) async fn resolve_keep_replaced_files(&self, library_id: &str) -> AppResult<bool> {
+        if library_id.trim().is_empty() {
+            return Ok(false);
+        }
+        Ok(parse_keep_replaced_files_setting(
+            self.read_setting_string_value_explicit(
+                IMPORT_KEEP_REPLACED_FILES_KEY,
+                Some(library_id),
+            )
+            .await?,
+        )?
+        .unwrap_or(false))
     }
 
     async fn resolve_import_permission_string_setting(

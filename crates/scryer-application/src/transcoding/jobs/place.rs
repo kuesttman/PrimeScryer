@@ -747,6 +747,9 @@ pub(crate) async fn place_transcode_output(
             None,
             None,
             &bad_files,
+            // This job was told to replace its original; a job told to keep
+            // it places the encode beside it instead, below.
+            crate::upgrade::ReplacedFile::Retire,
         )
         .await
         .map_err(PlacementFailure::placement)?;

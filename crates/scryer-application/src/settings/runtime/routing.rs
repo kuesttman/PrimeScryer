@@ -40,6 +40,10 @@ pub struct LibrarySettingsOverrideDraft {
     pub nfo_write_on_import: Option<bool>,
     pub plexmatch_write_on_import: Option<bool>,
     pub import_mode: Option<ImportMode>,
+    /// Whether an upgrade keeps the file it replaces as an additional file.
+    /// `None` leaves the saved choice as it is, so a save that does not name
+    /// it never turns it off.
+    pub keep_replaced_files: Option<bool>,
     pub set_permissions_linux: Option<bool>,
     pub file_chmod: Option<String>,
     pub folder_chmod: Option<String>,
@@ -116,6 +120,9 @@ pub struct LibrarySettings {
     pub plexmatch_write_on_import: Option<bool>,
     pub import_mode_override: Option<ImportMode>,
     pub import_mode: ImportMode,
+    /// An upgrade in this library keeps the file it replaces as an
+    /// additional file of the same quality profile.
+    pub keep_replaced_files: bool,
     pub set_permissions_linux_override: Option<bool>,
     pub set_permissions_linux: bool,
     pub file_chmod_override: Option<String>,

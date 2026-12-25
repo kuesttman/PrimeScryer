@@ -1415,6 +1415,7 @@ impl AppUseCase {
         let import_mode = self
             .resolve_import_mode(Some(&library.id), &library.facet)
             .await?;
+        let keep_replaced_files = self.resolve_keep_replaced_files(&library.id).await?;
         let set_permissions_linux_override = self
             .read_setting_bool_value_explicit(SET_PERMISSIONS_LINUX_KEY, Some(&library.id))
             .await?;
@@ -1501,6 +1502,7 @@ impl AppUseCase {
             plexmatch_write_on_import,
             import_mode_override,
             import_mode,
+            keep_replaced_files,
             set_permissions_linux_override,
             set_permissions_linux: import_permissions.set_permissions_linux,
             file_chmod_override,
@@ -2290,6 +2292,19 @@ impl AppUseCase {
                 .await?;
         }
 
+        // Written only when the save names it: a client that does not know
+        // the setting leaves the library's choice as it is.
+        let keep_replaced_files_named = settings.keep_replaced_files.is_some();
+        if let Some(value) = settings.keep_replaced_files {
+            self.upsert_scoped_system_setting_json(
+                IMPORT_KEEP_REPLACED_FILES_KEY,
+                &library.id,
+                &value,
+                Some(actor.id.clone()),
+            )
+            .await?;
+        }
+
         if let Some(value) = settings.set_permissions_linux {
             self.upsert_scoped_system_setting_json(
                 SET_PERMISSIONS_LINUX_KEY,
@@ -2414,6 +2429,9 @@ impl AppUseCase {
         ];
         if let Some(key_name) = plexmatch_write_on_import_key(&library.facet) {
             changed_keys.push(key_name.to_string());
+        }
+        if keep_replaced_files_named {
+            changed_keys.push(IMPORT_KEEP_REPLACED_FILES_KEY.to_string());
         }
         changed_keys.extend(movie_availability_keys);
 

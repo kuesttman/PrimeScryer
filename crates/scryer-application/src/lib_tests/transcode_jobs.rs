@@ -2760,6 +2760,7 @@ fn upgrade_details<'a>(
         episode_ids,
         import_id: "import-synthetic",
         source_ref: None,
+        replaced_file_kept: false,
     }
 }
 
