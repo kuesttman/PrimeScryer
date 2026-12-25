@@ -10946,6 +10946,12 @@ mod tests {
         )
         .await
         .expect("migrate test schema");
+        scryer_infrastructure_datastore::ps_migrations::postgres::run_ps_migrations(
+            &pool,
+            scryer_infrastructure_datastore::MigrationMode::Apply,
+        )
+        .await
+        .expect("apply the fork's migrations");
         exercise_episode_link_move_transaction(StoreDatastore::Postgres { pool: pool.clone() })
             .await;
         pool.close().await;
