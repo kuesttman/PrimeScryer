@@ -809,6 +809,82 @@ async fn catalog_link_retry_ignores_time_paused() {
     catalog_link_retry_scenario(RetryScenario::Paused).await;
 }
 
+#[derive(Default)]
+struct PausedLookup {
+    calls: AtomicUsize,
+    resolving: tokio::sync::Notify,
+}
+
+#[async_trait]
+impl LinkSource for PausedLookup {
+    async fn resolve(&self, _: &LinkRequest<'_>) -> LinkOutcome {
+        match self.calls.fetch_add(1, Ordering::Relaxed) {
+            0 | 2 => LinkOutcome::RetryAfter {
+                wait: Some(Duration::from_secs(5)),
+                message: "fixture unavailable".into(),
+            },
+            _ => {
+                self.resolving.notify_one();
+                std::future::pending().await
+            }
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn catalog_pause_during_lookup_keeps_attempts_and_charges_only_active_time() {
+    let scenario = async {
+        let dir = tempfile::tempdir().unwrap();
+        let source = Arc::new(PausedLookup::default());
+        let engine = engine_named(dir.path(), "pause-catalog-lookup", Some(source.clone()));
+        let offer = DownloadId::new();
+        let key = offer_download_link_key(offer);
+        let mut request = job_request("fixture", vec![media("fixture.avi", &key)]);
+        request.download_id = Some(offer.to_wire());
+        let job = engine.add_linked_job(request).await.unwrap();
+
+        wait_for(&engine, &job, |job| {
+            job.catalog_retry.as_ref().is_some_and(|retry| retry.waits == 1)
+        }).await;
+        tokio::time::advance(Duration::from_secs(5)).await;
+        source.resolving.notified().await;
+        tokio::time::advance(Duration::from_secs(7)).await;
+        engine.pause(&job).await.unwrap();
+        let paused = engine
+            .job(&job)
+            .await
+            .unwrap()
+            .unwrap()
+            .catalog_retry
+            .unwrap();
+        assert_eq!(paused.waits, 1);
+        assert_eq!(paused.spent, Duration::from_secs(12));
+        assert_eq!(paused.cooldown, Duration::ZERO);
+
+        tokio::time::advance(Duration::from_hours(3)).await;
+        engine.resume(&job).await.unwrap();
+        let resumed = wait_for(&engine, &job, |job| {
+            job.catalog_retry
+                .as_ref()
+                .is_some_and(|retry| retry.waits == 2)
+        })
+        .await;
+        assert_eq!(resumed.catalog_retry.unwrap().spent, paused.spent);
+        engine.begin_shutdown();
+        engine.workers().wait().await;
+    };
+    tokio::pin!(scenario);
+    let deadline = std::time::Instant::now() + WAIT_BOUND;
+    loop {
+        tokio::select! {
+            () = &mut scenario => break,
+            () = tokio::task::yield_now() => {
+                assert!(std::time::Instant::now() < deadline, "pause scenario timed out");
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 enum RetryScenario {
     Exhausted,

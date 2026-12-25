@@ -79,9 +79,29 @@ struct CatalogLinkRetry {
     next_attempt: tokio::time::Instant,
     retry_at: Option<DateTime<Utc>>,
     waits: u32,
+    lookup_started: Option<tokio::time::Instant>,
 }
 
 impl CatalogLinkRetry {
+    fn new(now: tokio::time::Instant) -> Self {
+        Self {
+            spent: Duration::ZERO,
+            wait_started: now,
+            next_attempt: now,
+            retry_at: None,
+            waits: 0,
+            lookup_started: None,
+        }
+    }
+
+    fn charge_lookup(&mut self, now: tokio::time::Instant) {
+        if let Some(started) = self.lookup_started.take() {
+            self.spent = self
+                .spent
+                .saturating_add(now.saturating_duration_since(started));
+        }
+    }
+
     fn restore(
         checkpoint: &CatalogRetryCheckpoint,
         now: tokio::time::Instant,
@@ -101,6 +121,7 @@ impl CatalogLinkRetry {
             next_attempt: now + remaining,
             retry_at: checkpoint.retry_at,
             waits: checkpoint.waits,
+            lookup_started: None,
         }
     }
 
@@ -843,7 +864,9 @@ impl HttpEngine {
                 }
             }
             if let Some(retry) = inner.catalog_retries.get_mut(id) {
-                retry.charge_cooldown(tokio::time::Instant::now());
+                let now = tokio::time::Instant::now();
+                retry.charge_cooldown(now);
+                retry.charge_lookup(now);
                 let checkpoint = retry.checkpoint();
                 find_job_mut(&mut inner.document, id)?.catalog_retry = Some(checkpoint);
             }
@@ -1149,18 +1172,10 @@ impl HttpEngine {
                 } else {
                     let now = tokio::time::Instant::now();
                     let wall = self.clock()();
-                    let retry = inner.catalog_retries.entry(id.clone()).or_insert_with(|| {
-                        CatalogLinkRetry::restore(
-                            &CatalogRetryCheckpoint {
-                                spent: Duration::ZERO,
-                                waits: 0,
-                                cooldown: Duration::ZERO,
-                                retry_at: None,
-                            },
-                            now,
-                            wall,
-                        )
-                    });
+                    let retry = inner
+                        .catalog_retries
+                        .entry(id.clone())
+                        .or_insert_with(|| CatalogLinkRetry::new(now));
                     retry.defer(now, wall, *delay, *work).and_then(|deadline| {
                         let checkpoint = retry.checkpoint();
                         let job = find_job_mut(&mut inner.document, &id)
@@ -1194,48 +1209,55 @@ impl HttpEngine {
         let (found, finished_link) = {
             let mut inner = self.inner.lock().await;
             inner.running.remove(&id);
-            inner.catalog_retries.remove(&id);
-            match inner.document.jobs.iter_mut().find(|job| job.id == id) {
-                None => (false, None),
-                Some(job) => {
-                    match &outcome {
-                        Ok(()) => {
-                            job.state = HttpJobState::Completed;
-                            job.error = None;
-                            job.error_reason = None;
-                            job.completed_at = Some(Utc::now());
-                            info!(item_id = id.as_str(), "HTTP download completed");
+            let (found, finished_link) =
+                match inner.document.jobs.iter_mut().find(|job| job.id == id) {
+                    None => (false, None),
+                    Some(job) => {
+                        match &outcome {
+                            Err(_) if cancel.is_cancelled() && super::catalog_job(job) => {}
+                            Ok(()) => {
+                                job.state = HttpJobState::Completed;
+                                job.error = None;
+                                job.error_reason = None;
+                                job.completed_at = Some(Utc::now());
+                                info!(item_id = id.as_str(), "HTTP download completed");
+                            }
+                            // Paused, removed or shutting down: the control
+                            // operation already recorded the job's state.
+                            Err(
+                                TransferError::Cancelled | TransferError::DeferCatalogLink { .. },
+                            ) => {}
+                            Err(error) => {
+                                let message = error.message();
+                                warn!(
+                                    item_id = id.as_str(),
+                                    error = message.as_str(),
+                                    "HTTP download failed"
+                                );
+                                job.state = HttpJobState::Failed;
+                                job.error = Some(message);
+                                job.error_reason = error.reason().map(str::to_owned);
+                            }
                         }
-                        // Paused, removed or shutting down: the control
-                        // operation already recorded the job's state.
-                        Err(TransferError::Cancelled | TransferError::DeferCatalogLink { .. }) => {}
-                        Err(error) => {
-                            let message = error.message();
-                            warn!(
-                                item_id = id.as_str(),
-                                error = message.as_str(),
-                                "HTTP download failed"
-                            );
-                            job.state = HttpJobState::Failed;
-                            job.error = Some(message);
-                            job.error_reason = error.reason().map(str::to_owned);
+                        if job.state.is_terminal() {
+                            // Never tried again; only the refusals stay, for the
+                            // record.
+                            job.media_fallbacks = Vec::new();
+                            job.catalog_retry = None;
                         }
+                        job.updated_at = Utc::now();
+                        let link = if job.state.is_terminal() {
+                            job.files.iter().find_map(|file| file.link_key.clone())
+                        } else {
+                            None
+                        };
+                        (true, link)
                     }
-                    if job.state.is_terminal() {
-                        // Never tried again; only the refusals stay, for the
-                        // record.
-                        job.media_fallbacks = Vec::new();
-                        job.catalog_retry = None;
-                    }
-                    job.updated_at = Utc::now();
-                    let link = if job.state.is_terminal() {
-                        job.files.iter().find_map(|file| file.link_key.clone())
-                    } else {
-                        None
-                    };
-                    (true, link)
-                }
+                };
+            if !found || finished_link.is_some() {
+                inner.catalog_retries.remove(&id);
             }
+            (found, finished_link)
         };
         if found && !self.shutdown.is_cancelled() {
             match self.persist().await {
@@ -1489,13 +1511,16 @@ impl HttpEngine {
             let started = tokio::time::Instant::now();
             let remaining = if catalog {
                 let mut inner = self.inner.lock().await;
-                inner
+                if cancel.is_cancelled() {
+                    return Err(TransferError::Cancelled);
+                }
+                let retry = inner
                     .catalog_retries
-                    .get_mut(job_id)
-                    .map_or(MAX_CATALOG_RETRY_TIME, |retry| {
-                        retry.charge_cooldown(started);
-                        MAX_CATALOG_RETRY_TIME.saturating_sub(retry.spent)
-                    })
+                    .entry(job_id.to_owned())
+                    .or_insert_with(|| CatalogLinkRetry::new(started));
+                retry.charge_cooldown(started);
+                retry.lookup_started = Some(started);
+                MAX_CATALOG_RETRY_TIME.saturating_sub(retry.spent)
             } else {
                 Duration::MAX
             };
@@ -1513,15 +1538,17 @@ impl HttpEngine {
                     }
                 } => outcome?,
             };
-            match outcome {
-                LinkOutcome::Ready(link) => {
-                    if catalog
-                        && let Some(retry) = self.inner.lock().await.catalog_retries.get_mut(job_id)
-                    {
-                        retry.spent = retry.spent.saturating_add(started.elapsed());
-                    }
-                    return Ok(link);
+            if catalog {
+                let mut inner = self.inner.lock().await;
+                if cancel.is_cancelled() {
+                    return Err(TransferError::Cancelled);
                 }
+                if let Some(retry) = inner.catalog_retries.get_mut(job_id) {
+                    retry.charge_lookup(tokio::time::Instant::now());
+                }
+            }
+            match outcome {
+                LinkOutcome::Ready(link) => return Ok(link),
                 LinkOutcome::Refused { reason, message } => {
                     return Err(TransferError::Refused(reason, message));
                 }
@@ -1529,7 +1556,7 @@ impl HttpEngine {
                     if catalog {
                         return Err(TransferError::DeferCatalogLink {
                             delay: wait,
-                            work: started.elapsed(),
+                            work: Duration::ZERO,
                         });
                     }
                     waits += 1;
