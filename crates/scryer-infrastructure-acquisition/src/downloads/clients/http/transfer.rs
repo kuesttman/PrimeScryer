@@ -100,7 +100,6 @@ impl Egress {
     async fn client_for(
         &self,
         url: &reqwest::Url,
-        is_redirect: bool,
         allow_credentials: bool,
     ) -> Result<reqwest::Client, TransferError> {
         match self {
@@ -134,7 +133,7 @@ impl Egress {
                 Ok(client.clone())
             }
             #[cfg(test)]
-            Self::CatalogFixture(_) => self.catalog_client_for(url, is_redirect).await,
+            Self::CatalogFixture(_) => self.catalog_client_for(url, !allow_credentials).await,
         }
     }
 
@@ -1558,10 +1557,7 @@ async fn open_resource<'a>(
                 if catalog_offer {
                     context.egress.catalog_client_for(&url, hop != 0).await
                 } else {
-                    context
-                        .egress
-                        .client_for(&url, hop != 0, allow_credentials)
-                        .await
+                    context.egress.client_for(&url, allow_credentials).await
                 }
             } => client?,
         };
