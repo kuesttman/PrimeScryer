@@ -18,6 +18,8 @@ use scryer_domain::{
 use scryer_infrastructure_identity::users::totp_store::TotpStore;
 use scryer_infrastructure_library::catalog_local_facts::CatalogLocalFactsStore;
 use scryer_infrastructure_library::catalog_sources::{CatalogSourceStore, KeyedSourceUrlCipher};
+use scryer_infrastructure_library::media::search::media_file_store::MediaFileStore;
+use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
 use scryer_interface::context::{InteractiveSession, MfaVerification};
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
@@ -2069,8 +2071,16 @@ async fn catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
 #[tokio::test]
 #[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
 async fn postgres_catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
-    let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
+    let Some((admin, pool, schema)) = postgres_offer_import_fixture().await else {
         return;
+    };
+    exercise_catalog_http_offer_imports(Some(pool.clone())).await;
+    close_postgres_offer_import_fixture(admin, pool, &schema).await;
+}
+
+async fn postgres_offer_import_fixture() -> Option<(sqlx::PgPool, sqlx::PgPool, String)> {
+    let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
+        return None;
     };
     let admin = sqlx::PgPool::connect(&url).await.unwrap();
     let schema = format!("ps_offer_import_{}", uuid::Uuid::new_v4().simple());
@@ -2091,12 +2101,98 @@ async fn postgres_catalog_http_offer_imports_films_and_episodes_to_the_linked_ta
     ps_migrations::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
         .await
         .unwrap();
-    exercise_catalog_http_offer_imports(Some(pool.clone())).await;
+    Some((admin, pool, schema))
+}
+
+async fn close_postgres_offer_import_fixture(
+    admin: sqlx::PgPool,
+    pool: sqlx::PgPool,
+    schema: &str,
+) {
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
         .execute(&admin)
         .await
         .unwrap();
+}
+
+async fn configure_postgres_offer_catalog(
+    harness: &mut Harness,
+    datastore: &StoreDatastore,
+    titles: &[(&str, MediaFacet)],
+) {
+    use scryer_infrastructure_library::media::{
+        libraries::store::LibraryStore, shows::store::ShowStore, titles::store::TitleStore,
+    };
+
+    let title_store = Arc::new(TitleStore::new(datastore.clone()));
+    let show_store = Arc::new(ShowStore::new(datastore.clone()));
+    let libraries = Arc::new(LibraryStore::new(datastore.clone()));
+    for (title_id, facet) in titles {
+        let library_id = scryer_domain::default_library_id_for_facet(facet);
+        let fixture = harness
+            .ctx
+            .libraries
+            .get_by_id(&library_id)
+            .await
+            .unwrap()
+            .unwrap();
+        let roots = fixture
+            .roots
+            .into_iter()
+            .map(|root| scryer_application::LibraryRootDraft {
+                id: None,
+                path: root.path,
+                is_default: root.is_default,
+            })
+            .collect::<Vec<_>>();
+        let library = libraries
+            .update(&library_id, fixture.name, fixture.slug, roots)
+            .await
+            .unwrap();
+        let mut title = harness
+            .ctx
+            .titles
+            .get_by_id(title_id)
+            .await
+            .unwrap()
+            .unwrap();
+        title.root_folder_id = library.roots[0].id.clone();
+        title_store.create(title).await.unwrap();
+    }
+    let catalog_store = Arc::new(CatalogSourceStore::new(datastore.clone()));
+    let events = Arc::new(DomainCatalogSourceEvents::new());
+    let list_port = reqwest::Url::parse(&harness.list_server.uri())
+        .unwrap()
+        .port()
+        .unwrap();
+    let runtime = Arc::new(
+        CatalogSourcesRuntime::with_sync_limits(
+            catalog_store.clone(),
+            Arc::new(KeyedSourceUrlCipher::new(
+                harness.ctx.db.encryption_key_state(),
+            )),
+            Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+                FetchLimits::default(),
+                &[list_port],
+            )),
+            events.clone(),
+            Arc::new(SystemCatalogClock),
+            Arc::new(CatalogLocalFactsStore::new(datastore.clone())),
+            SyncLimits::default(),
+        )
+        .with_domain_events(events)
+        .with_offer_downloads(catalog_store),
+    );
+    harness.app = harness.app.with_test_overrides(|builder| {
+        builder
+            .with_test_titles(title_store)
+            .with_shows(show_store)
+            .with_libraries(libraries)
+            .with_catalog_sources(runtime.clone())
+    });
+    harness.runtime = runtime;
+    harness.app.recover_catalog_sources().await.unwrap();
 }
 
 async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
@@ -2109,11 +2205,6 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
     use scryer_infrastructure_acquisition::downloads::{
         clients::PrioritizedDownloadClientRouter, config_store::DownloadClientConfigStore,
     };
-    use scryer_infrastructure_library::media::{
-        libraries::store::LibraryStore, search::media_file_store::MediaFileStore,
-        shows::store::ShowStore, titles::store::TitleStore,
-    };
-    use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
     use scryer_infrastructure_workflow::workflow::{
         file_importer::FsFileImporter,
         stores::{DownloadRegistryStore, DownloadSubmissionStore, ImportStore},
@@ -2182,44 +2273,15 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         .await
         .unwrap();
     if let Some(pool) = &postgres {
-        let title_store = Arc::new(TitleStore::new(datastore.clone()));
-        let show_store = Arc::new(ShowStore::new(datastore.clone()));
-        let libraries = Arc::new(LibraryStore::new(datastore.clone()));
-        for (title_id, facet) in [
-            ("linked-movie", MediaFacet::Movie),
-            ("linked-show", MediaFacet::Series),
-        ] {
-            let library_id = scryer_domain::default_library_id_for_facet(&facet);
-            let fixture = harness
-                .ctx
-                .libraries
-                .get_by_id(&library_id)
-                .await
-                .unwrap()
-                .unwrap();
-            let roots = fixture
-                .roots
-                .into_iter()
-                .map(|root| scryer_application::LibraryRootDraft {
-                    id: None,
-                    path: root.path,
-                    is_default: root.is_default,
-                })
-                .collect::<Vec<_>>();
-            let library = libraries
-                .update(&library_id, fixture.name, fixture.slug, roots)
-                .await
-                .unwrap();
-            let mut title = harness
-                .ctx
-                .titles
-                .get_by_id(title_id)
-                .await
-                .unwrap()
-                .unwrap();
-            title.root_folder_id = library.roots[0].id.clone();
-            title_store.create(title).await.unwrap();
-        }
+        configure_postgres_offer_catalog(
+            &mut harness,
+            &datastore,
+            &[
+                ("linked-movie", MediaFacet::Movie),
+                ("linked-show", MediaFacet::Series),
+            ],
+        )
+        .await;
         sqlx::query(
             "INSERT INTO episodes (id, title_id, episode_type, episode_number, season_number,
                       created_at, monitored, duration_seconds)
@@ -2230,39 +2292,6 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         .execute(pool)
         .await
         .unwrap();
-        let catalog_store = Arc::new(CatalogSourceStore::new(datastore.clone()));
-        let events = Arc::new(DomainCatalogSourceEvents::new());
-        let list_port = reqwest::Url::parse(&harness.list_server.uri())
-            .unwrap()
-            .port()
-            .unwrap();
-        let runtime = Arc::new(
-            CatalogSourcesRuntime::with_sync_limits(
-                catalog_store.clone(),
-                Arc::new(KeyedSourceUrlCipher::new(
-                    harness.ctx.db.encryption_key_state(),
-                )),
-                Arc::new(HttpCatalogListFetcher::for_fixture_ports(
-                    FetchLimits::default(),
-                    &[list_port],
-                )),
-                events.clone(),
-                Arc::new(SystemCatalogClock),
-                Arc::new(CatalogLocalFactsStore::new(datastore.clone())),
-                SyncLimits::default(),
-            )
-            .with_domain_events(events)
-            .with_offer_downloads(catalog_store),
-        );
-        harness.app = harness.app.with_test_overrides(|builder| {
-            builder
-                .with_test_titles(title_store)
-                .with_shows(show_store)
-                .with_libraries(libraries)
-                .with_catalog_sources(runtime.clone())
-        });
-        harness.runtime = runtime;
-        harness.app.recover_catalog_sources().await.unwrap();
     }
     harness
         .app
@@ -2732,6 +2761,20 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
 
 #[tokio::test]
 async fn offer_import_refusals_keep_the_download_bytes() {
+    exercise_offer_import_refusals(None).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_offer_import_retries_keep_the_download_bytes() {
+    let Some((admin, pool, schema)) = postgres_offer_import_fixture().await else {
+        return;
+    };
+    exercise_offer_import_refusals(Some(pool.clone())).await;
+    close_postgres_offer_import_fixture(admin, pool, &schema).await;
+}
+
+async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
     use scryer_application::catalog_sources::offer_downloads::{
         OFFER_COMPLETION_PARAMETER, OfferDownloadAdmission, OfferDownloadReservation,
         OfferDownloadTarget,
@@ -2743,7 +2786,8 @@ async fn offer_import_refusals_keep_the_download_bytes() {
     use scryer_application::{ClientJobLocator, ImportRepository, ImportRetryClaim};
     use scryer_domain::{CompletedDownload, download_identity::DownloadId};
     use scryer_infrastructure_workflow::workflow::{
-        file_importer::FsFileImporter, stores::ImportStore,
+        file_importer::FsFileImporter,
+        stores::{DownloadRegistryStore, DownloadSubmissionStore, ImportStore},
     };
 
     let database = tempfile::tempdir().unwrap();
@@ -2755,6 +2799,10 @@ async fn offer_import_refusals_keep_the_download_bytes() {
         SyncLimits::default(),
     )
     .await;
+    let datastore = postgres.as_ref().map_or_else(
+        || harness.ctx.db.datastore(),
+        |pool| StoreDatastore::Postgres { pool: pool.clone() },
+    );
     seed_typed_settings_definitions(&harness.ctx).await;
     let library = tempfile::tempdir().unwrap();
     configure_default_library_root(&harness.ctx, MediaFacet::Movie, library.path()).await;
@@ -2800,25 +2848,47 @@ async fn offer_import_refusals_keep_the_download_bytes() {
         .execute(harness.ctx.db.pool())
         .await
         .unwrap();
-    harness.app = harness
-        .app
-        .with_test_overrides(|builder| builder.with_file_importer(Arc::new(FsFileImporter::new())));
     let incumbent = library.path().join("incumbent.mkv");
     tokio::fs::write(&incumbent, b"incumbent fixture bytes")
         .await
         .unwrap();
-    harness
-        .add_file("occupied-media", "offer-occupied", 1280, 720)
+    if postgres.is_some() {
+        configure_postgres_offer_catalog(
+            &mut harness,
+            &datastore,
+            &[("offer-occupied", MediaFacet::Movie)],
+        )
         .await;
-    sqlx::query("UPDATE media_files SET file_path = ? WHERE id = ?")
-        .bind(incumbent.to_string_lossy().into_owned())
-        .bind("occupied-media")
-        .execute(harness.ctx.db.pool())
-        .await
-        .unwrap();
+    }
+    SqlRuntime::execute_write(
+        &datastore,
+        "seed_occupied_offer_destination",
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, scan_status,
+            created_at, video_width, video_height)
+         VALUES ('occupied-media', 'offer-occupied', {}, 100, 'scanned', {}, 1280, 720)",
+        vec![
+            SqlArg::Text(incumbent.to_string_lossy().into_owned()),
+            SqlArg::Timestamp(chrono::Utc::now()),
+        ],
+    )
+    .await
+    .unwrap();
     harness
         .add_title("offer-show", "Fixture Show", 2001, MediaFacet::Series)
         .await;
+    let imports = Arc::new(ImportStore::new(datastore.clone()));
+    let media_files = Arc::new(MediaFileStore::new(datastore.clone()));
+    harness.app = harness.app.with_test_overrides(|builder| {
+        builder
+            .with_file_importer(Arc::new(FsFileImporter::new()))
+            .with_media_files(media_files)
+            .with_import_artifacts(imports.clone())
+            .with_imports(imports.clone())
+            .with_download_registry(Arc::new(DownloadRegistryStore::new(datastore.clone())))
+            .with_download_submissions(Arc::new(DownloadSubmissionStore::new(datastore.clone())))
+    });
+    harness.schema =
+        scryer_interface::build_schema(harness.app.clone(), harness.ctx.auth_runtime.clone());
     let source = harness
         .create(json!({
             "name": "Offer import refusal fixture", "origin": "URL", "url": harness.source_url()
@@ -2839,12 +2909,15 @@ async fn offer_import_refusals_keep_the_download_bytes() {
     harness
         .wait_for_snapshot(source_id, snapshot, "ACTIVE")
         .await;
-    let offer = sqlx::query_scalar::<_, String>(
-        "SELECT id FROM ps_catalog_offers WHERE snapshot_id = ? LIMIT 1",
+    let offer = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT id FROM ps_catalog_offers WHERE snapshot_id = {} LIMIT 1",
+        &[SqlArg::Text(snapshot.to_owned())],
     )
-    .bind(snapshot)
-    .fetch_one(harness.ctx.db.pool())
     .await
+    .unwrap()
+    .unwrap()
+    .text("id")
     .unwrap();
     let repository = harness.runtime.offer_downloads.as_ref().unwrap();
     let candidates = repository
@@ -2878,6 +2951,9 @@ async fn offer_import_refusals_keep_the_download_bytes() {
             "post_download_rule_blocked",
         ),
     ] {
+        if postgres.is_some() && reason != OFFER_DESTINATION_OCCUPIED {
+            continue;
+        }
         if reason == OFFER_FACET_DISABLED {
             harness.set_disabled_facets(r#"["movie"]"#).await;
         } else if reason == OFFER_DESTINATION_OCCUPIED {
@@ -2975,22 +3051,14 @@ async fn offer_import_refusals_keep_the_download_bytes() {
                     tokio::fs::read(&incumbent).await.unwrap(),
                     b"incumbent fixture bytes"
                 );
-                let payload = sqlx::query_scalar::<_, String>(
-                    "SELECT payload_json FROM imports WHERE id = ?",
-                )
-                .bind(&result.import_id)
-                .fetch_one(harness.ctx.db.pool())
-                .await
-                .unwrap();
-                assert!(payload.contains(OFFER_COMPLETION_PARAMETER));
-                assert!(!payload.contains("synthetic-password"));
-                assert_eq!(
-                    sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM blocklist")
-                        .fetch_one(harness.ctx.db.pool())
-                        .await
-                        .unwrap(),
-                    0
-                );
+                let record = imports
+                    .get_import_by_id(&result.import_id)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                assert!(record.payload_json.contains(OFFER_COMPLETION_PARAMETER));
+                assert!(!record.payload_json.contains("synthetic-password"));
+                assert_offer_retry_side_effects_absent(&datastore, recycle.path()).await;
             }
             let guard = repository
                 .try_lock_offer_import(download_id)
@@ -3014,7 +3082,6 @@ async fn offer_import_refusals_keep_the_download_bytes() {
                 Some(scryer_application::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED)
             );
             drop(guard);
-            let imports = ImportStore::new(harness.ctx.db.datastore());
             let record = imports
                 .get_import_by_id(&result.import_id)
                 .await
@@ -3077,13 +3144,7 @@ async fn offer_import_refusals_keep_the_download_bytes() {
                 serde_json::from_str(&recovered.result_json.unwrap()).unwrap();
             assert_eq!(recovered.reason_code.as_deref(), Some(reason));
             assert!(!recovered.release_burned);
-            assert_eq!(
-                sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM blocklist")
-                    .fetch_one(harness.ctx.db.pool())
-                    .await
-                    .unwrap(),
-                0
-            );
+            assert_offer_retry_side_effects_absent(&datastore, recycle.path()).await;
             assert_eq!(tokio::fs::read(&source_file).await.unwrap(), bytes);
             assert_eq!(
                 tokio::fs::read(&incumbent).await.unwrap(),
@@ -3100,6 +3161,30 @@ async fn offer_import_refusals_keep_the_download_bytes() {
                 .is_none()
         );
     }
+}
+
+async fn assert_offer_retry_side_effects_absent(
+    datastore: &StoreDatastore,
+    recycle: &std::path::Path,
+) {
+    let row = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT COUNT(*) AS total FROM blocklist",
+        &[],
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(row.i64("total").unwrap(), 0);
+    assert!(
+        tokio::fs::read_dir(recycle)
+            .await
+            .unwrap()
+            .next_entry()
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]
