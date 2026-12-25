@@ -135,11 +135,31 @@ async fn fetch_plugin_bytes_with_redirect_policy(
     }
     let outbound_http = plugin_http_client(PluginHttpClientProfile::DefaultFetch)?;
     let scope = scope.into();
+    let target = scryer_outbound_http::prepare_untrusted_public_http_target(url, "plugin artifact")
+        .await
+        .map_err(map_artifact_destination_error)?;
+    fetch_plugin_bytes_loop(
+        outbound_http,
+        target.client().clone(),
+        target.url().clone(),
+        label,
+        scope,
+        redirect_policy,
+        max_bytes,
+    )
+    .await
+}
+
+async fn fetch_plugin_bytes_loop(
+    outbound_http: &OutboundHttpClient,
+    mut client: reqwest::Client,
+    mut current_url: reqwest::Url,
+    label: &str,
+    scope: String,
+    redirect_policy: PluginRedirectPolicy,
+    max_bytes: u64,
+) -> AppResult<FetchedPluginBytes> {
     let mut redirects_followed = 0;
-    let mut target =
-        scryer_outbound_http::prepare_untrusted_public_http_target(url, "plugin artifact")
-            .await
-            .map_err(map_artifact_destination_error)?;
     loop {
         let request_scope = if redirects_followed == 0 {
             scope.clone()
@@ -148,20 +168,22 @@ async fn fetch_plugin_bytes_with_redirect_policy(
         };
         let response = outbound_http
             .send(plugin_request_policy(request_scope, label), || {
-                target.client().get(target.url().clone())
+                client.get(current_url.clone())
             })
             .await
             .map_err(|error| map_plugin_outbound_error(label, error))?;
         if response.status().is_redirection() {
             if redirect_policy == PluginRedirectPolicy::Reject {
-                return Err(AppError::validation_refused(crate::error_reasons::plugins::ARTIFACT_REDIRECTS_NOT_ALLOWED, format!(
-                    "plugin artifact redirects are not allowed for {label}"
-                )));
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::plugins::ARTIFACT_REDIRECTS_NOT_ALLOWED,
+                    format!("plugin artifact redirects are not allowed for {label}"),
+                ));
             }
             if redirects_followed >= PLUGIN_HTTP_MAX_VALIDATED_REDIRECTS {
-                return Err(AppError::validation_refused(crate::error_reasons::plugins::ARTIFACT_REDIRECT_LIMIT_EXCEEDED, format!(
-                    "plugin artifact redirect limit exceeded for {label}"
-                )));
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::plugins::ARTIFACT_REDIRECT_LIMIT_EXCEEDED,
+                    format!("plugin artifact redirect limit exceeded for {label}"),
+                ));
             }
             let location = response
                 .headers()
@@ -171,13 +193,15 @@ async fn fetch_plugin_bytes_with_redirect_policy(
                         "plugin artifact redirect for {label} did not include a Location header"
                     ))
                 })?;
-            let redirect_url = plugin_redirect_location_url(target.url(), location, label)?;
-            target = scryer_outbound_http::prepare_untrusted_public_http_target_from_url(
+            let redirect_url = plugin_redirect_location_url(&current_url, location, label)?;
+            let target = scryer_outbound_http::prepare_untrusted_public_http_target_from_url(
                 redirect_url,
                 "plugin artifact",
             )
             .await
             .map_err(map_artifact_destination_error)?;
+            client = target.client().clone();
+            current_url = target.url().clone();
             redirects_followed += 1;
             continue;
         }
@@ -187,7 +211,7 @@ async fn fetch_plugin_bytes_with_redirect_policy(
         let bytes = read_plugin_body_bounded(response, max_bytes, label).await?;
         return Ok(FetchedPluginBytes {
             bytes,
-            actual_url: target.url().to_string(),
+            actual_url: current_url.to_string(),
         });
     }
 }
@@ -236,24 +260,39 @@ fn plugin_redirect_location_url(
     label: &str,
 ) -> AppResult<reqwest::Url> {
     let location = location.to_str().map_err(|error| {
-        AppError::validation_refused(crate::error_reasons::plugins::ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_HEADER, format!(
-            "plugin artifact redirect for {label} included an invalid Location header: {error}"
-        ))
+        AppError::validation_refused(
+            crate::error_reasons::plugins::ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_HEADER,
+            format!(
+                "plugin artifact redirect for {label} included an invalid Location header: {error}"
+            ),
+        )
     })?;
     current_url.join(location).map_err(|error| {
-        AppError::validation_refused(crate::error_reasons::plugins::ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_URL, format!(
-            "plugin artifact redirect for {label} included an invalid Location URL: {error}"
-        ))
+        AppError::validation_refused(
+            crate::error_reasons::plugins::ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_URL,
+            format!(
+                "plugin artifact redirect for {label} included an invalid Location URL: {error}"
+            ),
+        )
     })
 }
 
-fn map_artifact_destination_error(error: scryer_outbound_http::OutboundDestinationError) -> AppError {
-    use scryer_outbound_http::OutboundDestinationError as Error;
+fn map_artifact_destination_error(
+    error: scryer_outbound_http::OutboundDestinationError,
+) -> AppError {
     use crate::error_reasons::plugins as reason;
+    use scryer_outbound_http::OutboundDestinationError as Error;
     let code = match &error {
-        Error::InvalidUrl { .. } | Error::UnsupportedScheme { .. } | Error::MissingHost { .. } | Error::EmbeddedCredentials { .. } => reason::URL_INVALID,
-        Error::ForbiddenAddress { .. } | Error::BlockedLinkLocalOrMetadata { .. } => reason::ARTIFACT_DESTINATION_FORBIDDEN,
-        Error::ResolveFailed { .. } | Error::NoResolvedAddresses { .. } => reason::ARTIFACT_HOST_UNAVAILABLE,
+        Error::InvalidUrl { .. }
+        | Error::UnsupportedScheme { .. }
+        | Error::MissingHost { .. }
+        | Error::EmbeddedCredentials { .. } => reason::URL_INVALID,
+        Error::ForbiddenAddress { .. } | Error::BlockedLinkLocalOrMetadata { .. } => {
+            reason::ARTIFACT_DESTINATION_FORBIDDEN
+        }
+        Error::ResolveFailed { .. } | Error::NoResolvedAddresses { .. } => {
+            reason::ARTIFACT_HOST_UNAVAILABLE
+        }
         Error::TrustBundle { .. } => reason::ARTIFACT_UNTRUSTED,
         // A reqwest builder failure is an internal transport invariant. Keep its
         // diagnostic without inventing a client-actionable cause.

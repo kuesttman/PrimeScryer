@@ -13,6 +13,11 @@ use super::{MigrationMode, PgScratch, memory_pool};
 
 const HASH: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
+// Exact multiple of the pairwise-coprime branch moduli (11 * 3 * 5 * 7 = 1,155),
+// kept within PostgreSQL's default ANALYZE sample size (300 * 100 = 30,000) so
+// statistics cover the whole table and every queried range holds > 10 pages of 19 rows.
+const SEED_ROWS: usize = 27_720;
+
 async fn exec(db: &StoreDatastore, sql: &str, args: Vec<SqlArg>) -> AppResult<u64> {
     SqlRuntime::execute_write(db, "identify_test_seed", sql, args).await
 }
@@ -98,18 +103,38 @@ async fn exercise(db: &StoreDatastore) {
         .is_err()
     );
 
-    // At least 5,000 queue rows across all score, decision and library branches.
-    exec(db, "WITH RECURSIVE seed(n) AS (
-        SELECT 1 UNION ALL SELECT n + 1 FROM seed WHERE n < 6000
-    ) INSERT INTO ps_identify_suggestions (
-        id, dossier_id, library_id, item_key, logical_item_key, dossier_hash, source_manifest_hash,
-        status, operator_decision, agent_tier, confidence_bp, verifier_status, created_at, updated_at
-    ) SELECT 'suggestion-' || CAST(n AS TEXT), 'dossier', 'lib' || CAST(n % 53 AS TEXT),
-        {}, 'movie-a', {}, {},
-        CASE WHEN n % 5 = 0 THEN 'suggested_review' ELSE 'suggested_high' END,
-        CASE WHEN n % 7 = 0 THEN 'accepted' ELSE 'pending' END,
-        'deterministic', n % 11, 'passed', {}, {} FROM seed",
-        vec![hash(), hash(), hash(), time(), time()]).await.unwrap();
+    let postgres = matches!(db, StoreDatastore::Postgres { .. });
+    // Bulk-insert across all score, decision and library branches so every
+    // queried range is much larger than one page (19 rows).
+    let seed_sql = if postgres {
+        format!(
+            "INSERT INTO ps_identify_suggestions (
+                id, dossier_id, library_id, item_key, logical_item_key, dossier_hash, source_manifest_hash,
+                status, operator_decision, agent_tier, confidence_bp, verifier_status, created_at, updated_at
+            ) SELECT 'suggestion-' || CAST(n AS TEXT), 'dossier', 'lib' || CAST(n % 11 AS TEXT),
+                {{}}, 'movie-a', {{}}, {{}},
+                CASE WHEN n % 3 = 0 THEN 'suggested_review' ELSE 'suggested_high' END,
+                CASE WHEN n % 5 = 0 THEN 'accepted' ELSE 'pending' END,
+                'deterministic', n % 7, 'passed', {{}}, {{}}
+            FROM generate_series(1, {SEED_ROWS}) AS n"
+        )
+    } else {
+        format!(
+            "WITH RECURSIVE seed(n) AS (
+                SELECT 1 UNION ALL SELECT n + 1 FROM seed WHERE n < {SEED_ROWS}
+            ) INSERT INTO ps_identify_suggestions (
+                id, dossier_id, library_id, item_key, logical_item_key, dossier_hash, source_manifest_hash,
+                status, operator_decision, agent_tier, confidence_bp, verifier_status, created_at, updated_at
+            ) SELECT 'suggestion-' || CAST(n AS TEXT), 'dossier', 'lib' || CAST(n % 11 AS TEXT),
+                {{}}, 'movie-a', {{}}, {{}},
+                CASE WHEN n % 3 = 0 THEN 'suggested_review' ELSE 'suggested_high' END,
+                CASE WHEN n % 5 = 0 THEN 'accepted' ELSE 'pending' END,
+                'deterministic', n % 7, 'passed', {{}}, {{}} FROM seed"
+        )
+    };
+    exec(db, &seed_sql, vec![hash(), hash(), hash(), time(), time()])
+        .await
+        .unwrap();
 
     assert!(
         exec(
@@ -179,7 +204,6 @@ async fn exercise(db: &StoreDatastore) {
         );
     }
 
-    let postgres = matches!(db, StoreDatastore::Postgres { .. });
     if let StoreDatastore::Postgres { pool } = db {
         // Model a maintained queue: the covering indexes can answer from the
         // visibility map once the fixture's freshly inserted rows are visible.
@@ -249,10 +273,10 @@ async fn exercise(db: &StoreDatastore) {
         }
         cursor = page.last().map(|row| row.cursor.clone());
         seen.extend(page.into_iter().map(|row| row.cursor.id));
-        assert!(seen.len() <= 6000, "queue pagination repeats rows");
+        assert!(seen.len() <= SEED_ROWS, "queue pagination repeats rows");
     }
     let sql = format!(
-        "SELECT id FROM ps_identify_suggestions WHERE {library_filter} ORDER BY confidence_bp DESC, id LIMIT 6000"
+        "SELECT id FROM ps_identify_suggestions WHERE {library_filter} ORDER BY confidence_bp DESC, id LIMIT {SEED_ROWS}"
     );
     let expected = SqlRuntime::fetch_all(db.read_exec(), &sql, &[])
         .await
