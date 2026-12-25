@@ -928,6 +928,10 @@ async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClie
             submission.download_client_id.as_deref(),
             &submission.download_client_item_id,
         ).is_some()
+            && !(submission.download_client_type == "http"
+                && submission.request_signature.as_deref()
+                    .and_then(crate::catalog_sources::offer_downloads::parse_offer_download_link_key)
+                    .is_some())
     });
     let http_download_ids = submissions.iter()
         .filter(|submission| submission.download_client_type == "http")

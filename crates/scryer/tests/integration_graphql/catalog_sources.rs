@@ -2541,6 +2541,16 @@ impl DownloadClient for GrabbedFailureHistory {
 
 #[tokio::test]
 async fn grabbed_scope_failure_scan_skips_failed_offers_but_handles_ordinary_http() {
+    Box::pin(check_grabbed_scope_failure_scan(false)).await;
+}
+
+#[tokio::test]
+async fn grabbed_scope_failure_scan_skips_failed_offers_after_link_is_pruned() {
+    Box::pin(check_grabbed_scope_failure_scan(true)).await;
+}
+
+async fn check_grabbed_scope_failure_scan(prune_offer_link: bool) {
+    use scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key;
     use scryer_application::{
         AcquisitionScopeState, AcquisitionScopeStateRepository, AcquisitionScopeStatus,
     };
@@ -2554,6 +2564,34 @@ async fn grabbed_scope_failure_scan_skips_failed_offers_but_handles_ordinary_htt
         .await
         .unwrap()
         .unwrap();
+    assert_eq!(
+        downloaded
+            .request_signature
+            .as_deref()
+            .and_then(parse_offer_download_link_key),
+        Some(fixture.failed_id),
+    );
+    if prune_offer_link {
+        let removed = SqlRuntime::execute_write(
+            &fixture.datastore,
+            "fixture_prune_offer_link_before_failure_scan",
+            "DELETE FROM ps_catalog_offer_downloads WHERE download_id = {}",
+            vec![SqlArg::Text(fixture.failed_id.to_string())],
+        )
+        .await
+        .unwrap();
+        assert_eq!(removed, 1);
+    } else {
+        // A legacy submission without a signature still uses the batched lookup.
+        SqlRuntime::execute_write(
+            &fixture.datastore,
+            "fixture_clear_offer_signature_before_failure_scan",
+            "UPDATE download_submissions SET request_signature = NULL WHERE id = {}",
+            vec![SqlArg::Text(fixture.failed_id.to_string())],
+        )
+        .await
+        .unwrap();
+    }
     let ordinary_id = DownloadId::new();
     downloaded.download_id = ordinary_id;
     downloaded.download_client_item_id = "fixture-grabbed-http".into();
