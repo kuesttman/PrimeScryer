@@ -5388,6 +5388,7 @@ type HeldSourceReads = usize;
 /// client removals asked for, the client id and the held-source reads.
 async fn run_unclaimed_failed_tracked_cleanup(
     case: HeldSourceCase,
+    client_type: &str,
 ) -> (
     crate::import::import::TerminalDownloadCleanup,
     Vec<(Option<String>, Option<String>, String, bool, bool)>,
@@ -5407,7 +5408,7 @@ async fn run_unclaimed_failed_tracked_cleanup(
     let app = base_app.with_test_overrides(|services| services.with_imports(import_repo.clone()));
 
     let config =
-        create_enabled_download_client_config(&app, &user, "Series NZBGet", "nzbget").await;
+        create_enabled_download_client_config(&app, &user, "Cleanup fixture", client_type).await;
     set_download_client_cleanup_routing(&app, &user, "movie", &config.id, false, true).await;
 
     let title = app
@@ -5432,7 +5433,7 @@ async fn run_unclaimed_failed_tracked_cleanup(
         import_repo.records.lock().await.push(ImportRecord {
             id: "held-import".to_string(),
             source_client_id: Some(config.id.clone()),
-            source_system: "nzbget".to_string(),
+            source_system: client_type.to_string(),
             source_ref: item_id.to_string(),
             import_type: ImportType::MovieDownload,
             status: ImportStatus::Completed,
@@ -5464,6 +5465,7 @@ async fn run_unclaimed_failed_tracked_cleanup(
         &absent_payload.to_string_lossy(),
     );
     completed.client_id = config.id.clone();
+    completed.client_type = client_type.to_string();
     completed.download_id = Some(download_id.to_string());
     download_client.cleanup_payloads.lock().await.insert(
         item_id.to_string(),
@@ -5474,6 +5476,7 @@ async fn run_unclaimed_failed_tracked_cleanup(
     );
     let mut history_item = queue_history_fixture_item(item_id, DownloadQueueState::Failed, 40);
     history_item.client_id = config.id.clone();
+    history_item.client_type = client_type.to_string();
     history_item.client_name = config.name.clone();
     history_item.title_id = Some(title.id.clone());
     history_item.title_name = title.name.clone();
@@ -5482,11 +5485,11 @@ async fn run_unclaimed_failed_tracked_cleanup(
         download_id,
         id: crate::tracked_downloads::tracked_download_id(
             Some(config.id.as_str()),
-            "nzbget",
+            client_type,
             item_id,
         ),
         client_id: config.id.clone(),
-        client_type: "nzbget".to_string(),
+        client_type: client_type.to_string(),
         client_item: history_item,
         completed_source: None,
         state: TrackedDownloadState::Failed,
@@ -5538,7 +5541,7 @@ async fn run_unclaimed_failed_tracked_cleanup(
 #[tokio::test]
 async fn failed_tracked_cleanup_uses_facet_routing_and_exact_client_id() {
     let (outcome, deleted, client_id, _) =
-        run_unclaimed_failed_tracked_cleanup(HeldSourceCase::default()).await;
+        run_unclaimed_failed_tracked_cleanup(HeldSourceCase::default(), "nzbget").await;
 
     assert_eq!(
         outcome,
@@ -5547,6 +5550,27 @@ async fn failed_tracked_cleanup_uses_facet_routing_and_exact_client_id() {
     assert_eq!(
         deleted,
         // Usenet: the entry goes, the data stays the client's business.
+        vec![(
+            Some(client_id),
+            None,
+            "failed-cleanup-1".to_string(),
+            true,
+            false,
+        )]
+    );
+}
+
+#[tokio::test]
+async fn ordinary_http_failed_cleanup_removes_the_entry_when_payload_is_already_gone() {
+    let (outcome, deleted, client_id, _) =
+        run_unclaimed_failed_tracked_cleanup(HeldSourceCase::default(), "http").await;
+
+    assert_eq!(
+        outcome,
+        crate::import::import::TerminalDownloadCleanupOutcome::Removed
+    );
+    assert_eq!(
+        deleted,
         vec![(
             Some(client_id),
             None,
@@ -5567,13 +5591,15 @@ async fn unclaimed_tracked_cleanup_waits_while_an_import_holds_the_sources() {
 
     for tick in [false, true] {
         let (outcome, deleted, _, reads) =
-            run_unclaimed_failed_tracked_cleanup(HeldSourceCase { held: true, tick }).await;
+            run_unclaimed_failed_tracked_cleanup(HeldSourceCase { held: true, tick }, "nzbget")
+                .await;
         assert_eq!(outcome, RetryableFailure);
         assert!(deleted.is_empty(), "{deleted:?}");
         assert_eq!(reads, 1);
 
         let (outcome, _, _, reads) =
-            run_unclaimed_failed_tracked_cleanup(HeldSourceCase { held: false, tick }).await;
+            run_unclaimed_failed_tracked_cleanup(HeldSourceCase { held: false, tick }, "nzbget")
+                .await;
         assert_eq!(outcome, Removed);
         assert_eq!(reads, 1);
     }

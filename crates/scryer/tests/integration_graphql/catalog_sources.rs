@@ -2144,6 +2144,21 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         |pool| StoreDatastore::Postgres { pool: pool.clone() },
     );
     seed_typed_settings_definitions(&harness.ctx).await;
+    for category in ["movie", "series"] {
+        harness
+            .ctx
+            .settings_store
+            .upsert_setting_value(
+                "system",
+                "import.mode",
+                Some(category.to_owned()),
+                "\"move\"",
+                "test",
+                None,
+            )
+            .await
+            .unwrap();
+    }
     let library = tempfile::tempdir().unwrap();
     let movie_root = library.path().join("movies");
     let series_root = library.path().join("series");
@@ -2504,7 +2519,7 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         loop {
             let settled = SqlRuntime::fetch_optional(
                 datastore.read_exec(),
-                "SELECT COUNT(*) AS total FROM download_cleanup WHERE outcome = 'offer_retained' AND status = 'completed' AND download_id IN ({}, {})",
+                "SELECT COUNT(*) AS total FROM download_cleanup WHERE status = 'completed' AND download_id IN ({}, {})",
                 &[SqlArg::Text(ids[0].to_string()), SqlArg::Text(ids[1].to_string())],
             )
             .await.unwrap().unwrap().i64("total").unwrap();
@@ -2513,7 +2528,7 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             }
             tokio::task::yield_now().await;
         }
-    }).await.expect("terminal cleanup settles both offer downloads as retained");
+    }).await.expect("terminal cleanup settles both offer downloads");
     let retained = client.list_history().await.unwrap();
     for item in &completions {
         assert!(
@@ -2523,6 +2538,22 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         );
         assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
     }
+    let cleanup_rows = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        "SELECT outcome FROM download_cleanup WHERE download_id IN ({}, {})",
+        &[
+            SqlArg::Text(ids[0].to_string()),
+            SqlArg::Text(ids[1].to_string()),
+        ],
+    )
+    .await
+    .unwrap();
+    assert_eq!(cleanup_rows.len(), 2);
+    assert!(
+        cleanup_rows
+            .iter()
+            .all(|row| row.text("outcome").unwrap() == "offer_retained")
+    );
     stop.cancel();
     tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, poller)
         .await
@@ -2546,6 +2577,7 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         );
         assert_eq!(tokio::fs::read(path).await.unwrap(), bytes);
     }
+    let mut placements = Vec::new();
     for item in &completions {
         let replay = tokio::time::timeout(
             crate::common::WAIT_UNTIL_TIMEOUT,
@@ -2556,6 +2588,7 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         .unwrap();
         assert_eq!(replay.decision, ImportDecision::Imported);
         assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+        placements.push((item, replay));
     }
     let attempts = SqlRuntime::fetch_optional(
         datastore.read_exec(),
@@ -2571,6 +2604,130 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         attempts, 2,
         "duplicate notifications must reuse the durable results"
     );
+
+    // Leave the two durable states a shutdown can expose after placement.
+    // The movie has reached disk only, and the episode also has its catalog row.
+    for (item, original) in placements {
+        let title_id = original.title_id.as_deref().unwrap();
+        let file = media_files
+            .list_media_files_for_title(title_id)
+            .await
+            .unwrap()
+            .pop()
+            .unwrap();
+        let destination = std::path::PathBuf::from(&file.file_path);
+        let mark_path = destination.clone();
+        tokio::task::spawn_blocking(move || {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .open(mark_path)?
+                .set_modified(std::time::UNIX_EPOCH)
+        })
+        .await
+        .unwrap()
+        .unwrap();
+        let mark = tokio::fs::metadata(&destination)
+            .await
+            .unwrap()
+            .modified()
+            .unwrap();
+        let cataloged = file.episode_id.is_some();
+        if !cataloged {
+            SqlRuntime::execute_write(
+                &datastore,
+                "fixture_interrupt_before_media_file",
+                "DELETE FROM media_files WHERE id = {}",
+                vec![SqlArg::Text(file.id.clone())],
+            )
+            .await
+            .unwrap();
+        }
+        SqlRuntime::execute_write(
+            &datastore,
+            "fixture_interrupt_offer_import",
+            "UPDATE imports SET status = 'processing', result_json = NULL WHERE id = {}",
+            vec![SqlArg::Text(original.import_id.clone())],
+        )
+        .await
+        .unwrap();
+
+        let recovered = tokio::time::timeout(
+            crate::common::WAIT_UNTIL_TIMEOUT,
+            scryer_application::import_completed_download(&harness.app, &harness.actor, item),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(recovered.import_id, original.import_id);
+        assert_eq!(recovered.decision, ImportDecision::Imported);
+        assert_eq!(
+            tokio::fs::metadata(&destination)
+                .await
+                .unwrap()
+                .modified()
+                .unwrap(),
+            mark
+        );
+        assert_eq!(tokio::fs::read(&destination).await.unwrap(), bytes);
+        assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+        let files = media_files
+            .list_media_files_for_title(title_id)
+            .await
+            .unwrap();
+        assert_eq!(files.len(), 1);
+        if cataloged {
+            assert_eq!(files[0].id, file.id);
+        }
+    }
+
+    // Reopen the original receipts as if the previous process stopped before
+    // recording their outcome. Exercise both terminal states in a fresh poller.
+    for (id, state) in ids.iter().zip(["imported", "failed"]) {
+        SqlRuntime::execute_write(
+            &datastore,
+            "fixture_interrupt_offer_cleanup",
+            "UPDATE download_cleanup SET status = 'pending', outcome = NULL,
+                    next_attempt_at = created_at, tracked_state = {} WHERE download_id = {}",
+            vec![SqlArg::Text(state.into()), SqlArg::Text(id.to_string())],
+        )
+        .await
+        .unwrap();
+    }
+    let stop = tokio_util::sync::CancellationToken::new();
+    let (_commands, command_rx) = tokio::sync::mpsc::channel(1);
+    let poller = tokio::spawn(scryer_application::start_download_queue_poller(
+        harness.app.clone(),
+        stop.child_token(),
+        command_rx,
+    ));
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let rows = SqlRuntime::fetch_all(
+                datastore.read_exec(),
+                "SELECT outcome FROM download_cleanup WHERE status = 'completed' AND download_id IN ({}, {})",
+                &[SqlArg::Text(ids[0].to_string()), SqlArg::Text(ids[1].to_string())],
+            ).await.unwrap();
+            if rows.len() == 2 {
+                assert!(rows.iter().all(|row| row.text("outcome").unwrap() == "offer_retained"));
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    }).await.expect("a fresh poller reconciles both saved cleanup intents");
+    stop.cancel();
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, poller)
+        .await
+        .unwrap()
+        .unwrap();
+    let retained = client.list_history().await.unwrap();
+    for item in &completions {
+        assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+        assert!(
+            retained
+                .iter()
+                .any(|row| row.download_client_item_id == item.download_client_item_id)
+        );
+    }
 }
 
 #[tokio::test]
@@ -2601,14 +2758,26 @@ async fn offer_import_refusals_keep_the_download_bytes() {
     seed_typed_settings_definitions(&harness.ctx).await;
     let library = tempfile::tempdir().unwrap();
     configure_default_library_root(&harness.ctx, MediaFacet::Movie, library.path()).await;
+    let recycle = tempfile::tempdir().unwrap();
+    for (key, value) in [
+        ("recycle_bin.enabled", "true".to_string()),
+        ("recycle_bin.path", json!(recycle.path()).to_string()),
+    ] {
+        harness
+            .ctx
+            .settings_store
+            .upsert_setting_value("media", key, None, value, "test", None)
+            .await
+            .unwrap();
+    }
     harness
         .ctx
         .settings_store
         .upsert_setting_value(
             "system",
             "import.mode",
-            Some("movie"),
-            "\"move\"".into(),
+            Some("movie".to_owned()),
+            "\"move\"",
             "test",
             None,
         )
@@ -2786,28 +2955,6 @@ async fn offer_import_refusals_keep_the_download_bytes() {
             b"incumbent fixture bytes"
         );
         if reason == OFFER_DESTINATION_OCCUPIED {
-            let guard = repository
-                .try_lock_offer_import(download_id)
-                .await
-                .unwrap()
-                .unwrap();
-            let busy = tokio::time::timeout(
-                crate::common::WAIT_UNTIL_TIMEOUT,
-                scryer_application::retry_failed_import(
-                    &harness.app,
-                    &harness.actor,
-                    &result.import_id,
-                    None,
-                ),
-            )
-            .await
-            .unwrap()
-            .unwrap_err();
-            assert_eq!(
-                busy.reason(),
-                Some(scryer_application::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED)
-            );
-            drop(guard);
             for _ in 0..3 {
                 let retry = tokio::time::timeout(
                     crate::common::WAIT_UNTIL_TIMEOUT,
@@ -2845,6 +2992,28 @@ async fn offer_import_refusals_keep_the_download_bytes() {
                     0
                 );
             }
+            let guard = repository
+                .try_lock_offer_import(download_id)
+                .await
+                .unwrap()
+                .unwrap();
+            let busy = tokio::time::timeout(
+                crate::common::WAIT_UNTIL_TIMEOUT,
+                scryer_application::retry_failed_import(
+                    &harness.app,
+                    &harness.actor,
+                    &result.import_id,
+                    None,
+                ),
+            )
+            .await
+            .unwrap()
+            .unwrap_err();
+            assert_eq!(
+                busy.reason(),
+                Some(scryer_application::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED)
+            );
+            drop(guard);
             let imports = ImportStore::new(harness.ctx.db.datastore());
             let record = imports
                 .get_import_by_id(&result.import_id)
@@ -2908,12 +3077,28 @@ async fn offer_import_refusals_keep_the_download_bytes() {
                 serde_json::from_str(&recovered.result_json.unwrap()).unwrap();
             assert_eq!(recovered.reason_code.as_deref(), Some(reason));
             assert!(!recovered.release_burned);
+            assert_eq!(
+                sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM blocklist")
+                    .fetch_one(harness.ctx.db.pool())
+                    .await
+                    .unwrap(),
+                0
+            );
             assert_eq!(tokio::fs::read(&source_file).await.unwrap(), bytes);
             assert_eq!(
                 tokio::fs::read(&incumbent).await.unwrap(),
                 b"incumbent fixture bytes"
             );
         }
+        assert!(
+            tokio::fs::read_dir(recycle.path())
+                .await
+                .unwrap()
+                .next_entry()
+                .await
+                .unwrap()
+                .is_none()
+        );
     }
 }
 
