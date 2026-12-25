@@ -1771,6 +1771,21 @@ impl AnimeNumberingBridge {
         self.seasons.iter().find(|season| season.index == index)
     }
 
+    /// Map a TMDB release pair when every matching range agrees on the
+    /// catalog pair. The caller checks the title's policy and catalog first.
+    pub fn tmdb_release_catalog_pair(&self, season: i32, episode: i32) -> Option<(i32, i32)> {
+        if self.source != NumberingBridgeSource::TmdbRelease || season <= 0 || episode <= 0 {
+            return None;
+        }
+        let mut pairs = self
+            .seasons
+            .iter()
+            .filter(|entry| entry.index == season)
+            .flat_map(|entry| entry.catalog_pairs_for_community_episode(episode));
+        let pair = pairs.next()?;
+        pairs.all(|other| other == pair).then_some(pair)
+    }
+
     /// The community season covering a TVDB (season, episode), with the
     /// episode's number inside that season. `None` when no season covers it.
     pub fn community_season_for_tvdb_episode(
@@ -1967,25 +1982,29 @@ impl AnimeCommunitySeason {
     /// The TVDB (season, episode) a community episode number lands on, or
     /// `None` when no range of this season covers it.
     pub fn tvdb_for_community_episode(&self, community_episode: i32) -> Option<(i32, i32)> {
-        for range in &self.ranges {
-            if community_episode < range.community_episode_start {
-                continue;
-            }
-            if let Some(end) = range.community_episode_end
-                && community_episode > end
+        self.catalog_pairs_for_community_episode(community_episode)
+            .next()
+    }
+
+    fn catalog_pairs_for_community_episode(
+        &self,
+        community_episode: i32,
+    ) -> impl Iterator<Item = (i32, i32)> + '_ {
+        self.ranges.iter().filter_map(move |range| {
+            if community_episode < range.community_episode_start
+                || range
+                    .community_episode_end
+                    .is_some_and(|end| community_episode > end)
             {
-                continue;
+                return None;
             }
-            let offset = community_episode - range.community_episode_start;
-            let tvdb_episode = range.tvdb_episode_start + offset;
-            if let Some(end) = range.tvdb_episode_end
-                && tvdb_episode > end
-            {
-                continue;
+            let offset = community_episode.checked_sub(range.community_episode_start)?;
+            let tvdb_episode = range.tvdb_episode_start.checked_add(offset)?;
+            if range.tvdb_episode_end.is_some_and(|end| tvdb_episode > end) {
+                return None;
             }
-            return Some((range.tvdb_season, tvdb_episode));
-        }
-        None
+            Some((range.tvdb_season, tvdb_episode))
+        })
     }
 
     /// The inverse: the community episode number a TVDB (season, episode) maps
@@ -2447,7 +2466,7 @@ pub struct Collection {
     pub created_at: DateTime<Utc>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(strum::EnumIter, Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EpisodeType {
     #[default]
@@ -2460,6 +2479,11 @@ pub enum EpisodeType {
 }
 
 impl EpisodeType {
+    /// Every persisted episode type.
+    pub fn iter() -> impl Iterator<Item = Self> {
+        <Self as strum::IntoEnumIterator>::iter()
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Standard => "standard",

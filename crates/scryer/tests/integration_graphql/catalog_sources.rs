@@ -5277,6 +5277,7 @@ async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservatio
             name: "Unused HTTP fixture".into(),
             config_json: json!({"download_dir": unused_output.path()}).to_string(),
             client_priority: 2,
+            is_enabled: false,
             ..config
         })
         .await
@@ -5387,6 +5388,39 @@ async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservatio
     let existing = &existing["downloadCatalogOffers"][0];
     assert_eq!(existing["status"], "EXISTING", "{existing}");
     assert_eq!(existing["downloadId"], created["downloadId"]);
+
+    // The first queue now exists. The unused second client still prevents
+    // automatic recovery from inferring absence from just the first queue.
+    harness.app.recover_catalog_offer_downloads().await.unwrap();
+    let still_open = sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM ps_catalog_offer_downloads WHERE download_id = ? AND closed_at IS NULL)"
+    ).bind(orphan.as_str()).fetch_one(harness.ctx.db.pool()).await.unwrap();
+    assert!(still_open);
+
+    // A directory at the queue path is a read error, even on explicit
+    // resubmission. Move the synthetic directory aside before testing absence.
+    let unreadable = unused_output
+        .path()
+        .join(".scryer-http/queue-unused-catalog-http-fixture.json");
+    tokio::fs::create_dir_all(&unreadable).await.unwrap();
+    let refused = harness
+        .data(DOWNLOAD, input(&offers[1], "second-film"))
+        .await;
+    assert_eq!(refused["downloadCatalogOffers"][0]["status"], "REFUSED");
+    assert_eq!(
+        refused["downloadCatalogOffers"][0]["reason"],
+        "HTTP_RELEASE_LINK_UNAVAILABLE"
+    );
+    let still_open = sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM ps_catalog_offer_downloads WHERE download_id = ? AND closed_at IS NULL)"
+    ).bind(orphan.as_str()).fetch_one(harness.ctx.db.pool()).await.unwrap();
+    assert!(still_open);
+    tokio::fs::rename(
+        &unreadable,
+        unused_output.path().join("synthetic-queue-directory"),
+    )
+    .await
+    .unwrap();
 
     let replacement = harness
         .data(DOWNLOAD, input(&offers[1], "second-film"))

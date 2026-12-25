@@ -44,7 +44,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use chrono::{DateTime, Utc};
 use tokio_util::sync::CancellationToken;
 
-use super::compare::{CATALOG_COMPARE_V2, LocalFacts, compare};
+use super::compare::{CATALOG_COMPARE_V3, LocalFacts, compare};
 use super::comparison_ports::{
     BatchDecision, BatchWriteOutcome, COMPARISON_BATCH, CatalogComparisonRepository,
     ComparisonBatch, ComparisonBatchWrite, ComparisonRound, PendingComparison, RoundCompletion,
@@ -159,9 +159,9 @@ fn compare_batch(
             .map(BatchDecision::offer_decision)
             .transpose()
             .map_err(|_| BatchStop::Fail(refusal::COMPARISON_DECISION_INVALID))?;
-        let outcome = compare(&offer.compare_offer(), facts, decision, &CATALOG_COMPARE_V2);
+        let outcome = compare(&offer.compare_offer(), facts, decision, &CATALOG_COMPARE_V3);
         let row = offer
-            .match_row(outcome, run, &CATALOG_COMPARE_V2, computed_at)
+            .match_row(outcome, run, &CATALOG_COMPARE_V3, computed_at)
             .map_err(|_| BatchStop::Fail(refusal::COMPARISON_ROW_INVALID))?;
         rows.push(row);
     }
@@ -510,7 +510,7 @@ impl CatalogComparisonPhase {
         let completion = self
             .ports
             .comparisons
-            .complete_comparison_round(round, &CATALOG_COMPARE_V2, self.ports.clock.now())
+            .complete_comparison_round(round, &CATALOG_COMPARE_V3, self.ports.clock.now())
             .await;
         match completion {
             Ok(RoundCompletion::Completed(counts)) => {
