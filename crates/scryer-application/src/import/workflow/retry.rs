@@ -316,7 +316,7 @@ pub(crate) async fn recover_import_retry(
     let payload: StoredCompletedImportRequestPayload =
         serde_json::from_str(&record.payload_json)
             .map_err(|e| AppError::Repository(format!("invalid completed import payload: {e}")))?;
-    let (completed, evidence, target_title_id) = match payload {
+    let (mut completed, evidence, target_title_id) = match payload {
         StoredCompletedImportRequestPayload::Current(payload) => (
             payload.completed,
             payload.release_evidence,
@@ -343,6 +343,10 @@ pub(crate) async fn recover_import_retry(
             )
         }
     };
+    if completed.client_type == "http" && completed.download_id.is_none() {
+        completed.download_id = Some(claim.download_id.to_wire());
+    }
+    crate::catalog_sources::offer_downloads::classify_offer_completion(app, &mut completed).await?;
     let Some(_permit) = app
         .runtime
         .imports

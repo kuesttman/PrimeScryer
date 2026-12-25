@@ -1120,8 +1120,17 @@ async fn resolve_completed_import_target(
     workspace_reader: Option<&crate::import::archive_extraction::WorkspaceReader>,
 ) -> AppResult<CompletedImportTargetResolution> {
     if crate::catalog_sources::offer_downloads::is_offer_completion(completed) {
-        return resolve_catalog_offer_import_target(app, completed, resolved_title_authorization)
-            .await;
+        let target = resolve_catalog_offer_import_target(app, completed, resolved_title_authorization)
+            .await?;
+        if let CompletedImportTargetResolution::Ready(target) = &target
+            && manual_title_id.is_some_and(|id| id != target.title.id)
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::import::MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE,
+                "The requested title differs from the saved offer target.",
+            ));
+        }
+        return Ok(target);
     }
     // 2. TITLE MATCHING
     let mut title = None;

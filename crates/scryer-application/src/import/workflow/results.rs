@@ -34,6 +34,10 @@ pub async fn retry_failed_import(
     remap_completed_download_for_client(app, &mut completed).await;
 
     let download_id = validate_import_retry_source(app, &record, &completed).await?;
+    if completed.client_type == "http" && completed.download_id.is_none() {
+        completed.download_id = Some(download_id.to_wire());
+    }
+    crate::catalog_sources::offer_downloads::classify_offer_completion(app, &mut completed).await?;
 
     // A live submission row is authoritative over what the failed attempt
     // persisted (an operator may have reassigned the download since). Lookup
@@ -181,7 +185,7 @@ pub async fn retry_failed_import(
             };
             let mut recovery_source = completed.clone();
             // Recovery uses resolved evidence; client parameters can contain archive passwords.
-            recovery_source.parameters.clear();
+            crate::catalog_sources::offer_downloads::strip_recovery_parameters(&mut recovery_source);
             let recovery_payload = serde_json::to_string(&CompletedImportRequestPayload {
                 completed: recovery_source,
                 release_evidence: release_evidence.clone(),

@@ -125,6 +125,9 @@ async fn import_completed_download_with_identity_policy_for_download(
     canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
     preparation_permit: Option<tokio::sync::OwnedSemaphorePermit>,
 ) -> AppResult<ImportResult> {
+    let mut classified = completed.clone();
+    crate::catalog_sources::offer_downloads::classify_offer_completion(app, &mut classified).await?;
+    let completed = &classified;
     let _source_permit = app
         .runtime
         .imports
@@ -445,7 +448,14 @@ async fn resolve_import_provenance(
         && evidence_source == CompletedImportEvidenceSource::Persisted
         && matches!(release_evidence, ReleaseEvidence::ScryerSubmission { .. })
     {
+        let offer = crate::catalog_sources::offer_downloads::is_offer_completion(&completed);
         completed.parameters = payload.completed.parameters.clone();
+        if offer && !crate::catalog_sources::offer_downloads::is_offer_completion(&completed) {
+            completed.parameters.push((
+                crate::catalog_sources::offer_downloads::OFFER_COMPLETION_PARAMETER.into(),
+                "1".into(),
+            ));
+        }
     }
     Ok(ImportProvenance {
         completed,

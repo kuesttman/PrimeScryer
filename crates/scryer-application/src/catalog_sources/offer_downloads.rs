@@ -37,6 +37,33 @@ pub(crate) fn offer_completion_download_id(
     DownloadId::from_wire(value).or_else(|| DownloadId::parse(value))
 }
 
+/// Restores the native marker on older import payloads before any placement
+/// or retry policy reads the completion. A storage error never downgrades a
+/// native HTTP download to the ordinary import policy.
+pub(crate) async fn classify_offer_completion(
+    app: &crate::AppUseCase,
+    completed: &mut scryer_domain::CompletedDownload,
+) -> AppResult<()> {
+    if completed.client_type != "http" || is_offer_completion(completed) {
+        return Ok(());
+    }
+    if let Some(id) = offer_completion_download_id(completed)
+        && let Some(repository) = app.catalog_sources().and_then(|catalog| catalog.offer_downloads.as_ref())
+        && repository.offer_import_target(id).await?.is_some()
+    {
+        completed.parameters.push((OFFER_COMPLETION_PARAMETER.into(), "1".into()));
+    }
+    Ok(())
+}
+
+pub(crate) fn strip_recovery_parameters(completed: &mut scryer_domain::CompletedDownload) {
+    let offer = is_offer_completion(completed);
+    completed.parameters.clear();
+    if offer {
+        completed.parameters.push((OFFER_COMPLETION_PARAMETER.into(), "1".into()));
+    }
+}
+
 /// Single classification for file-retention rules. A missing saved target
 /// still receives the restrictive policy and is refused by target validation.
 pub(crate) fn retain_offer_files(completed: Option<&scryer_domain::CompletedDownload>) -> bool {

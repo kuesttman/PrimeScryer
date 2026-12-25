@@ -805,8 +805,9 @@ async fn resolve_authorized_manual_import_source(
 ) -> AppResult<CompletedDownload> {
     if let Some(handle) = app.runtime.acquisition.tracked_download_handle.as_ref() {
         match handle.completed_source(identity.clone()).await {
-            Ok(Some(completed)) if completed_download_matches_source(&completed, identity) => {
+            Ok(Some(mut completed)) if completed_download_matches_source(&completed, identity) => {
                 if retained_manual_import_source_is_admitted(app, identity, &completed).await? {
+                    crate::catalog_sources::offer_downloads::classify_offer_completion(app, &mut completed).await?;
                     return Ok(completed);
                 }
                 return Err(manual_import_source_unavailable());
@@ -824,7 +825,9 @@ async fn resolve_authorized_manual_import_source(
         }
     }
 
-    resolve_live_manual_import_source(app, identity).await
+    let mut completed = resolve_live_manual_import_source(app, identity).await?;
+    crate::catalog_sources::offer_downloads::classify_offer_completion(app, &mut completed).await?;
+    Ok(completed)
 }
 
 async fn retained_manual_import_source_is_admitted(
@@ -4053,6 +4056,33 @@ pub(crate) async fn run_manual_import_with_release_evidence(
     files: Vec<ManualImportFileMapping>,
     trusted_source_root: Option<PathBuf>,
 ) -> AppResult<ManualImportRun> {
+    if let Some(completed) = completed {
+        let mut completed = completed.clone();
+        crate::catalog_sources::offer_downloads::classify_offer_completion(app, &mut completed).await?;
+        if crate::catalog_sources::offer_downloads::is_offer_completion(&completed) {
+            let result = run_import(
+                app, actor, import_id, &completed, release_evidence, Some(title_id),
+                Utc::now(), None, None, Some(actor),
+            ).await?;
+            let success = result.decision == ImportDecision::Imported;
+            return Ok(ManualImportRun {
+                results: vec![ManualImportFileResult {
+                    file_path: result.source_path,
+                    episode_id: result.episode_ids.first().cloned(),
+                    episode_ids: result.episode_ids,
+                    series_movie_link_id: None,
+                    success,
+                    skipped: false,
+                    dest_path: result.dest_path,
+                    error_code: (!success).then(|| manual_import_error_from_skip_reason(result.skip_reason)),
+                    error_message: result.error_message,
+                    reason_code: result.reason_code,
+                    declared_extent: result.declared_extent,
+                }],
+                cleanup_retry: None,
+            });
+        }
+    }
     let archive_source = trusted_source_root
         .as_deref()
         .is_some_and(crate::archive_extractor::is_owned_archive_workspace);
@@ -5693,6 +5723,24 @@ async fn execute_queued_manual_import_with_outcome_inner(
         Some(release_evidence) => release_evidence,
         None => resolve_release_evidence_for_completed_download(app, &completed, None).await?,
     };
+    if crate::catalog_sources::offer_downloads::is_offer_completion(&completed) {
+        drop(preparation_permit);
+        let result = run_import(
+            app, &actor, import_id, &completed, &release_evidence, Some(title_id),
+            Utc::now(), None, None, Some(&actor),
+        ).await?;
+        let imported = result.decision == ImportDecision::Imported;
+        return Ok(QueuedManualImportOutcome {
+            status: if imported { ImportStatus::Completed } else { ImportStatus::Failed },
+            result_json: serde_json::to_string(&result).unwrap_or_default(),
+            files_imported_this_pass: usize::from(imported),
+            completed: Some(completed),
+            title_id: result.title_id,
+            expected_mapping_count: Some(1),
+            prior_import_proven: imported,
+            cleanup_retry: None,
+        });
+    }
     if let Some(submission_title_id) = release_evidence.title_id()
         && submission_title_id != title_id
     {
