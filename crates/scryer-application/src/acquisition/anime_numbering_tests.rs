@@ -179,6 +179,7 @@ fn resolve(
         title,
         episodes,
         parsed,
+        release_text: None,
         parsed_title_variants: variants,
         reference_date,
         forced_alternate_numbering: false,
@@ -270,7 +271,7 @@ fn translation_rebuilds_complete_absolute_coordinates() {
     let episodes = official_episodes(true);
     let mut parsed = parsed(Some(4), &[20, 19]);
 
-    translate_parsed_episode_numbering(
+    translate_episode_fixture(
         &bridge(),
         &title(SERIES_NAME),
         &episodes,
@@ -296,7 +297,7 @@ fn translation_clears_incomplete_absolute_coordinates() {
     parsed.absolute_episode_numbers = vec![20, 19];
     parsed.special_absolute_episode_numbers = vec![20];
 
-    translate_parsed_episode_numbering(
+    translate_episode_fixture(
         &bridge(),
         &title(SERIES_NAME),
         &episodes,
@@ -319,7 +320,7 @@ fn translation_clears_inconsistent_absolute_coordinates() {
     episodes[55].absolute_number = Some("55".to_string());
     let mut parsed = parsed(Some(4), &[20, 19]);
 
-    translate_parsed_episode_numbering(
+    translate_episode_fixture(
         &bridge(),
         &title(SERIES_NAME),
         &episodes,
@@ -1345,7 +1346,7 @@ fn explicit_bounds_outrank_completion_flags() {
 
     let mut translated = whole_pack(Some(3), &[1, 2]);
     translated.release_type = ParsedEpisodeReleaseType::MultiEpisode;
-    translate_parsed_episode_numbering(
+    translate_episode_fixture(
         &bridge(),
         &title(SERIES_NAME),
         &official_episodes(true),
@@ -1790,6 +1791,7 @@ mod alternate_order {
             title,
             episodes: &episodes,
             parsed,
+            release_text: None,
             parsed_title_variants: &[ALT_SERIES_NAME.to_string()],
             reference_date: None,
             forced_alternate_numbering: forced,
@@ -1918,6 +1920,7 @@ mod alternate_order {
             title: &anime,
             episodes: &episodes,
             parsed: &parsed,
+            release_text: None,
             parsed_title_variants: &[SERIES_NAME.to_string()],
             reference_date: None,
             forced_alternate_numbering: false,
@@ -2039,6 +2042,7 @@ fn anchored_index(
         title: series,
         episodes: &episodes,
         parsed,
+        release_text: None,
         parsed_title_variants: variants,
         reference_date: None,
         forced_alternate_numbering: false,
@@ -2317,6 +2321,7 @@ fn a_season_token_matching_the_named_cours_tvdb_season_keeps_the_anchor() {
         title: &series,
         episodes: &episodes,
         parsed: &parse,
+        release_text: None,
         parsed_title_variants: &variants,
         reference_date: None,
         forced_alternate_numbering: false,
@@ -2341,6 +2346,7 @@ fn a_season_token_matching_the_named_cours_tvdb_season_keeps_the_anchor() {
         title: &series,
         episodes: &catalog,
         parsed: &parse,
+        release_text: None,
         parsed_title_variants: &["Lantern Verge Mein Star".to_string()],
         reference_date: None,
         forced_alternate_numbering: false,
@@ -2599,7 +2605,7 @@ mod contested_community_index {
         assert_eq!(resolution, NumberingResolution::Unchanged);
 
         // Through the lane entry point the parse is left exactly as released.
-        let resolution = translate_parsed_episode_numbering(
+        let resolution = translate_episode_fixture(
             &contested_bridge(),
             &title(CONTESTED_SERIES_NAME),
             &episodes,
@@ -2866,6 +2872,7 @@ mod contested_community_index {
             title: &series,
             episodes: &episodes,
             parsed: &parsed,
+            release_text: None,
             parsed_title_variants: &[CONTESTED_SERIES_NAME.to_string()],
             reference_date: Some(date(2019, 2, 5)),
             forced_alternate_numbering: false,
@@ -3018,7 +3025,7 @@ fn tmdb_release_order_keeps_a_literal_collision_without_distinct_episode_evidenc
     let mut episodes = vec![candidate, literal];
     let posted = NaiveDate::from_ymd_opt(2026, 1, 2);
     assert!(matches!(
-        translate_parsed_episode_numbering(&bridge, &title, &episodes, &mut release, &[], posted),
+        translate_episode_fixture(&bridge, &title, &episodes, &mut release, &[], posted),
         NumberingResolution::Unchanged
     ));
     assert_eq!(release.season, Some(2));
@@ -3038,14 +3045,7 @@ fn tmdb_release_order_keeps_a_literal_collision_without_distinct_episode_evidenc
         episodes[0].title = Some(episode_title.into());
         release.raw = Some(format!("{series_name} S02E01"));
         assert_matches!(
-            translate_parsed_episode_numbering(
-                &bridge,
-                &title,
-                &episodes,
-                &mut release,
-                &[],
-                posted
-            ),
+            translate_episode_fixture(&bridge, &title, &episodes, &mut release, &[], posted),
             NumberingResolution::Unchanged
         );
     }
@@ -3054,15 +3054,15 @@ fn tmdb_release_order_keeps_a_literal_collision_without_distinct_episode_evidenc
     episodes[1].title = Some("Lantern".into());
     release.raw = Some(format!("{SERIES_NAME} S02E01 The Lantern Returns"));
     assert_matches!(
-        translate_parsed_episode_numbering(&bridge, &title, &episodes, &mut release, &[], posted),
+        translate_episode_fixture(&bridge, &title, &episodes, &mut release, &[], posted),
         NumberingResolution::Unchanged
     );
-    episodes[1].title = None;
+    episodes[1].title = Some("The Other Path".into());
 
     episodes[0].title = Some("The Lantern Returns".into());
     release.raw = Some(format!("{SERIES_NAME} S02E01 The Lantern Returns"));
     assert_eq!(
-        translate_parsed_episode_numbering(&bridge, &title, &episodes, &mut release, &[], posted)
+        translate_episode_fixture(&bridge, &title, &episodes, &mut release, &[], posted)
             .resolved()
             .unwrap()
             .episode_ids,
@@ -3153,4 +3153,134 @@ fn community_and_alternate_orders_translate_missing_literal_episodes() {
             (1, &[17][..])
         );
     }
+}
+
+#[test]
+fn psc77_tmdb_literal_without_a_title_cannot_be_disambiguated_by_name() {
+    let mut series = title(SERIES_NAME);
+    series.facet = MediaFacet::Series;
+    let bridge = crate::lib_tests::psc77_release_bridge();
+    let mut translated = episode("translated", 1, 18, None, "");
+    translated.title = Some("The Amber Gate".into());
+    let literal = episode("literal", 2, 5, None, "");
+    let catalog = [translated, literal];
+    let mut release =
+        crate::parse_release_metadata(&format!("{SERIES_NAME}.S02E05.The.Amber.Gate.1080p.WEB-DL"));
+    assert_matches!(
+        translate_release_numbering(Some(&bridge), &series, &catalog, &mut release, None),
+        NumberingResolution::Unchanged
+    );
+    assert_eq!(release.episode.unwrap().season, Some(2));
+}
+
+#[test]
+fn psc77_tmdb_revision_edition_source_audio_part_and_group_are_not_episode_titles() {
+    let mut series = title(SERIES_NAME);
+    series.facet = MediaFacet::Series;
+    let bridge = crate::lib_tests::psc77_release_bridge();
+    let mut literal = episode("literal", 2, 5, None, "");
+    literal.title = Some("The Other Path".into());
+    for (name, tail) in [
+        ("Proper", "PROPER.1080p.WEB-DL"),
+        ("Repack", "REPACK.1080p.WEB-DL"),
+        ("Extended", "EXTENDED.1080p.WEB-DL"),
+        ("Bluray", "BLURAY.1080p"),
+        ("Atmos", "ATMOS.1080p.WEB-DL"),
+        ("Part 1", "Part.1.1080p.WEB-DL"),
+        ("Karma", "1080p.WEB-DL-KARMA"),
+        ("Limited", "LIMITED.1080p"),
+        ("Final", "FINAL.1080p"),
+        ("Homecoming Part 2", "Homecoming.Part.2.1080p"),
+        ("Studio 54", "Studio.54.1080p"),
+    ] {
+        let mut translated = episode("translated", 1, 18, None, "");
+        translated.title = Some(name.into());
+        let catalog = [translated, literal.clone()];
+        let mut release = crate::ParsedReleaseMetadata {
+            raw_title: format!("{SERIES_NAME}.S02E05.{tail}"),
+            episode: Some(parsed(Some(2), &[5])),
+            ..Default::default()
+        };
+        assert_matches!(
+            translate_release_numbering(Some(&bridge), &series, &catalog, &mut release, None),
+            NumberingResolution::Unchanged,
+            "{tail}"
+        );
+        assert_eq!(release.episode.unwrap().season, Some(2), "{tail}");
+    }
+}
+
+#[test]
+fn psc77_tmdb_collision_checks_the_full_literal_episode_title() {
+    let mut series = title(SERIES_NAME);
+    series.facet = MediaFacet::Series;
+    let bridge = crate::lib_tests::psc77_release_bridge();
+    for (candidate_title, literal_title, tail) in [
+        ("Homecoming", "Homecoming Part 2", "Homecoming.Part.2"),
+        ("Catch", "Catch-22", "Catch-22"),
+        ("The Return", "The Return Part 2", "The.Return.Part.2"),
+        ("The Return", "The Return (2)", "The.Return.Part.2"),
+        ("The Return", "The Return (2)", "The.Return.Part.II"),
+        ("The Return", "The Return (2)", "The.Return.Part.Two"),
+        ("The Return", "The Return (2)", "The.Return.II"),
+        ("The Return", "The Return (2)", "The.Return.Two"),
+        ("The Return", "The Return (2)", "The.Return-Second"),
+        ("The Return", "The Return (2)", "The.Return.3"),
+        ("Night", "Night-Shift", "Night-Shift"),
+    ] {
+        let mut candidate = episode("translated", 1, 18, None, "");
+        candidate.title = Some(candidate_title.into());
+        let mut literal = episode("literal", 2, 5, None, "");
+        literal.title = Some(literal_title.into());
+        let mut release = crate::ParsedReleaseMetadata {
+            raw_title: format!("{SERIES_NAME}.S02E05.{tail}.1080p.WEB-DL"),
+            episode: Some(parsed(Some(2), &[5])),
+            ..Default::default()
+        };
+        assert_matches!(
+            translate_release_numbering(
+                Some(&bridge),
+                &series,
+                &[candidate, literal],
+                &mut release,
+                None
+            ),
+            NumberingResolution::Unchanged,
+            "{tail}"
+        );
+        assert_eq!(release.episode.unwrap().season, Some(2), "{tail}");
+    }
+}
+
+#[test]
+fn psc77_tmdb_distinct_multiword_episode_title_can_override_literal_numbering() {
+    let mut series = title(SERIES_NAME);
+    series.facet = MediaFacet::Series;
+    let bridge = crate::lib_tests::psc77_release_bridge();
+    let mut candidate = episode("translated", 1, 18, None, "");
+    candidate.title = Some("The Amber Gate".into());
+    let mut literal = episode("literal", 2, 5, None, "");
+    literal.title = Some("The Other Path".into());
+    let mut release = crate::ParsedReleaseMetadata {
+        raw_title: format!("{SERIES_NAME}.S02E05.The.Amber.Gate.1080p.WEB-DL"),
+        episode: Some(parsed(Some(2), &[5])),
+        ..Default::default()
+    };
+    assert_matches!(
+        translate_release_numbering(Some(&bridge), &series, &[candidate, literal], &mut release, None),
+        NumberingResolution::Resolved(ref candidate) if candidate.episode_ids == ["translated"]
+    );
+}
+
+// These hand-built identities carry their fixture text in the raw field.
+fn translate_episode_fixture(
+    bridge: &AnimeNumberingBridge,
+    title: &Title,
+    episodes: &[Episode],
+    parsed: &mut ParsedEpisodeMetadata,
+    variants: &[String],
+    date: Option<NaiveDate>,
+) -> NumberingResolution {
+    let raw = parsed.raw.clone().unwrap_or_default();
+    translate_parsed_episode_numbering(bridge, title, episodes, parsed, &raw, variants, date)
 }

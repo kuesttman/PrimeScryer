@@ -8088,24 +8088,64 @@ fn split_season_bridge() -> scryer_domain::AnimeNumberingBridge {
 }
 
 #[tokio::test]
-async fn tmdb_release_search_skips_the_community_collision_catalog_read() {
-    use scryer_domain::NumberingBridgeSource;
+async fn psc77_tmdb_release_search_reads_collision_catalog_once_per_title_walk() {
     use std::sync::atomic::Ordering;
 
-    for (source, expected_reads) in [
-        (NumberingBridgeSource::TmdbRelease, 0),
-        (NumberingBridgeSource::AnimeCommunity, 1),
-    ] {
-        let mut bridge = split_season_bridge();
-        bridge.source = source;
-        let fixture = AnidbSelectionFixture::new(MediaFacet::Series, Some(bridge)).await;
-        let episode = fixture.episode(14).await;
-        let before = fixture.shows.title_episode_reads.load(Ordering::SeqCst);
-        fixture.walk_subject(&episode, None).await;
-        assert_eq!(
-            fixture.shows.title_episode_reads.load(Ordering::SeqCst) - before,
-            expected_reads,
-            "{source:?}"
+    let fixture =
+        AnidbSelectionFixture::new(MediaFacet::Series, Some(psc77_release_bridge())).await;
+    let episode = fixture.episode(18).await;
+    let before = fixture.shows.title_episode_reads.load(Ordering::SeqCst);
+    let reads = crate::acquisition::title_reads::TitleCatalogReads::new(&fixture.title.id);
+    for _ in 0..2 {
+        let subject = fixture.walk_subject(&episode, Some(&reads)).await;
+        assert!(
+            subject
+                .queries
+                .iter()
+                .any(|query| query.ends_with(" S02E05"))
+        );
+    }
+    assert_eq!(
+        fixture.shows.title_episode_reads.load(Ordering::SeqCst) - before,
+        1
+    );
+}
+
+#[tokio::test]
+async fn psc77_tmdb_release_search_does_not_admit_a_new_literal_catalog_episode() {
+    let fixture =
+        AnidbSelectionFixture::new(MediaFacet::Series, Some(psc77_release_bridge())).await;
+    let wanted = fixture.episode(18).await;
+    let mut literal = wanted.clone();
+    literal.id = scryer_domain::Id::new().0;
+    literal.season_number = Some("2".into());
+    literal.episode_number = Some("5".into());
+    fixture.shows.episodes.lock().await.push(literal);
+
+    let automatic = fixture.walk_subject(&wanted, None).await;
+    let interactive = fixture
+        .app
+        .resolve_release_search_subject_for_episode(&fixture.title, "1", "18")
+        .await
+        .unwrap();
+    for subject in [automatic, interactive] {
+        assert!(
+            subject
+                .queries
+                .iter()
+                .any(|query| query.ends_with(" S01E18"))
+        );
+        assert!(
+            !subject
+                .queries
+                .iter()
+                .any(|query| query.ends_with(" S02E05"))
+        );
+        assert!(
+            !subject
+                .numbering_context
+                .admissible_episode_numberings
+                .contains(&(2, 5))
         );
     }
 }

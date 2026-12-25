@@ -3995,6 +3995,7 @@ impl AppUseCase {
                         &dl_snapshot,
                         &catalog_episodes,
                         &catalog_collections,
+                        reads,
                     )
                     .await;
             }
@@ -4137,6 +4138,7 @@ impl AppUseCase {
                         &dl_snapshot,
                         &catalog_episodes,
                         &catalog_collections,
+                        reads,
                     )
                     .await;
                 let queued = self
@@ -4909,18 +4911,15 @@ impl AppUseCase {
     /// The title's catalog episodes for the community-numbering collision
     /// check, read only for non-empty bridges that can widen indexer searches.
     ///
-    /// When the read fails, the bridge's own
-    /// ranges still stand in as the oracle of real episodes, so a failed read
-    /// narrows the check rather than failing the search.
+    /// A TMDB release bridge needs this catalog snapshot before widening a
+    /// query. Other bridges can fall back to their own ranges on a read error.
     async fn community_numbering_catalog_episodes(
         &self,
         title: &Title,
         bridge: Option<&scryer_domain::AnimeNumberingBridge>,
         reads: Option<&crate::acquisition::title_reads::TitleCatalogReads>,
     ) -> Option<std::sync::Arc<Vec<Episode>>> {
-        if bridge.is_none_or(|bridge| {
-            bridge.is_empty() || bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
-        }) {
+        if bridge.is_none_or(scryer_domain::AnimeNumberingBridge::is_empty) {
             return None;
         }
         let episodes = match reads.filter(|reads| reads.covers(&title.id)) {
@@ -4939,7 +4938,7 @@ impl AppUseCase {
                 tracing::debug!(
                     title_id = %title.id,
                     error = %error,
-                    "community numbering: catalog episodes unavailable; checking against the bridge only"
+                    "community numbering: catalog episodes unavailable for collision check"
                 );
                 None
             }

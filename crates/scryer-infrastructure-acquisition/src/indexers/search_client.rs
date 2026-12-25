@@ -4042,6 +4042,33 @@ fn split_auto_strategy_tiers(
     (primary, fallback)
 }
 
+/// Keep one release-order query beside the normal automatic series plan.
+fn split_auto_series_release_tiers(
+    strategies: Vec<SearchStrategy>,
+    official: Option<(u32, u32)>,
+    admitted: &[(u32, u32)],
+) -> (Vec<SearchStrategy>, Vec<SearchStrategy>) {
+    let (mut translated, ordinary): (Vec<_>, Vec<_>) =
+        strategies.into_iter().partition(|strategy| {
+            strategy.label == ANIME_COUR_TEXT_LABEL
+                && terminal_query_coordinates(&strategy.request_query)
+                    .and_then(|(season, episode)| episode.map(|episode| (season, episode)))
+                    .is_some_and(|pair| Some(pair) != official && admitted.contains(&pair))
+        });
+    let (mut primary, mut fallback) = split_auto_strategy_tiers("series", ordinary);
+    if let Some(alternate) = take_best_auto_strategy(&mut translated) {
+        if primary
+            .iter()
+            .any(|strategy| !is_title_query_strategy_label(&strategy.label))
+        {
+            fallback.push(alternate);
+        } else {
+            primary.push(alternate);
+        }
+    }
+    (primary, fallback)
+}
+
 /// The best strategy of each distinct numbering form, ordered by rank so the
 /// best-ranked query (the absolute ID query, or the plain title query) still
 /// leads.
@@ -8134,8 +8161,21 @@ impl IndexerClient for MultiIndexerSearchClient {
                 );
                 continue;
             }
-            let (primary_strategies, fallback_strategies) =
-                split_strategy_tiers(mode, &facet, strategies);
+            // TVDB and anime community contexts include cour evidence.
+            // TMDB release order supplies only the admitted coordinate pairs.
+            let (primary_strategies, fallback_strategies) = if mode == SearchMode::Auto
+                && facet == "series"
+                && numbering_context.anime.is_none()
+                && !numbering_context.admissible_episode_numberings.is_empty()
+            {
+                split_auto_series_release_tiers(
+                    strategies,
+                    season.zip(episode),
+                    &numbering_context.admissible_episode_numberings,
+                )
+            } else {
+                split_strategy_tiers(mode, &facet, strategies)
+            };
             if mode == SearchMode::Auto {
                 record_auto_strategy_selection(
                     config.name.as_str(),
@@ -10201,6 +10241,30 @@ fn bare_title_for_absolute_only_indexer<'a>(
     (numbered && !title.is_empty()).then_some(title)
 }
 
+fn terminal_query_coordinates(query: &str) -> Option<(u32, Option<u32>)> {
+    query.split_whitespace().last().and_then(|token| {
+        let token = token
+            .trim_matches(|ch: char| !ch.is_ascii_alphanumeric())
+            .to_ascii_uppercase();
+        let rest = token.strip_prefix('S')?;
+        let (season, episode) = rest
+            .split_once('E')
+            .map_or((rest, None), |(s, e)| (s, Some(e)));
+        if season.is_empty() || !season.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let season = season.parse::<u32>().ok()?;
+        let episode = match episode {
+            Some(episode) if !episode.is_empty() && episode.bytes().all(|b| b.is_ascii_digit()) => {
+                Some(episode.parse::<u32>().ok()?)
+            }
+            Some(_) => return None,
+            None => None,
+        };
+        Some((season, episode))
+    })
+}
+
 /// The query facet controls text-search endpoint shape. The ID facet controls
 /// which provider IDs are valid for ID-backed strategies.
 fn build_strategies(p: &StrategyParams<'_>) -> Vec<SearchStrategy> {
@@ -10283,27 +10347,8 @@ fn build_strategies(p: &StrategyParams<'_>) -> Vec<SearchStrategy> {
     let generic_query_only = text_dispatch_mode.is_generic_only();
     // Community-numbered text queries must not carry the official coordinates.
     // ID strategies above still refer to the official metadata identity.
-    let terminal_coordinates = query.split_whitespace().last().and_then(|token| {
-        let token = token
-            .trim_matches(|ch: char| !ch.is_ascii_alphanumeric())
-            .to_ascii_uppercase();
-        let rest = token.strip_prefix('S')?;
-        let (season, episode) = rest
-            .split_once('E')
-            .map_or((rest, None), |(s, e)| (s, Some(e)));
-        if season.is_empty() || !season.bytes().all(|b| b.is_ascii_digit()) {
-            return None;
-        }
-        let season = season.parse::<u32>().ok()?;
-        let episode = match episode {
-            Some(episode) if !episode.is_empty() && episode.bytes().all(|b| b.is_ascii_digit()) => {
-                Some(episode.parse::<u32>().ok()?)
-            }
-            Some(_) => return None,
-            None => None,
-        };
-        Some((Some(season), episode, None))
-    });
+    let terminal_coordinates =
+        terminal_query_coordinates(query).map(|(season, episode)| (Some(season), episode, None));
     // A dashed anime episode can be cour-relative or absolute. Keep it in
     // the text query without adding coordinates from a different numbering.
     let dashed_anime_title = query
@@ -14384,6 +14429,90 @@ mod tests {
             grab_current: None,
             grab_max: None,
         })
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn psc77_auto_series_dispatches_and_admits_only_authorized_release_coordinates() {
+        const RELEASE: &str = "Glass.Harbor.S02E05.1080p.WEB-DL-GRP";
+        for has_release_order in [false, true] {
+            let (client, calls) = scripted_search_client(series_caps(), |call| {
+                if (call.season, call.episode) == (Some(2), Some(5)) {
+                    response_with_titles(&[RELEASE])
+                } else {
+                    response_with_titles(&[])
+                }
+            });
+            let numbering = IndexerSearchNumberingContext {
+                admissible_episode_numberings: if has_release_order {
+                    vec![(1, 18), (2, 5)]
+                } else {
+                    Vec::new()
+                },
+                ..Default::default()
+            };
+            let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+            let search = client.search_queries_stream(
+                vec![
+                    "Glass Harbor S01E18".into(),
+                    "Glass Harbor S01".into(),
+                    "Glass Harbor S03E04".into(),
+                    "Glass Harbor S02E05".into(),
+                ],
+                HashMap::new(),
+                Some("series".into()),
+                Some("series".into()),
+                None,
+                None,
+                None,
+                SearchMode::Auto,
+                IndexerErrorOperation::AutomaticSearch,
+                Some(1),
+                Some(18),
+                numbering,
+                None,
+                None,
+                vec![],
+                None,
+                CancellationToken::new(),
+                IndexerSearchPageSink::new(tx, 8),
+            );
+            let collect_pages = async {
+                let mut titles = Vec::new();
+                while let Some(page) = rx.recv().await {
+                    titles.extend(page.results.into_iter().map(|row| row.title));
+                }
+                titles
+            };
+            let (response, mut titles) =
+                tokio::time::timeout(std::time::Duration::from_secs(30), async {
+                    tokio::join!(search, collect_pages)
+                })
+                .await
+                .expect("indexer search finishes");
+            titles.extend(
+                response
+                    .expect("automatic series search")
+                    .results
+                    .into_iter()
+                    .map(|row| row.title),
+            );
+
+            let mut pairs = calls
+                .lock()
+                .unwrap()
+                .iter()
+                .map(|call| (call.season, call.episode))
+                .collect::<Vec<_>>();
+            pairs.sort_unstable();
+            let mut expected = vec![(Some(1), Some(18))];
+            if has_release_order {
+                expected.push((Some(2), Some(5)));
+                assert_eq!(titles, [RELEASE]);
+            } else {
+                assert!(titles.is_empty());
+            }
+            assert_eq!(pairs, expected);
+        }
     }
 
     fn rss_only_caps() -> IndexerProviderCapabilities {

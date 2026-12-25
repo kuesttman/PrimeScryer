@@ -24,7 +24,10 @@
 //! other title keeps exactly today's behaviour.
 
 use chrono::NaiveDate;
-use scryer_domain::{AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, Episode, Title};
+use scryer_domain::{
+    AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, Episode, NumberingBridgeSource,
+    Title,
+};
 
 use crate::ParsedEpisodeMetadata;
 use crate::release_parser::ParsedEpisodeReleaseType;
@@ -157,6 +160,9 @@ pub(crate) struct NumberingInput<'a> {
     pub(crate) title: &'a Title,
     pub(crate) episodes: &'a [Episode],
     pub(crate) parsed: &'a ParsedEpisodeMetadata,
+    /// Full release text when the caller has it. The episode parse's raw field
+    /// can contain only the rendered coordinates.
+    pub(crate) release_text: Option<&'a str>,
     /// The parsed release's normalized title variants (falling back to its
     /// single normalized title). Used only for the title-anchored rule.
     pub(crate) parsed_title_variants: &'a [String],
@@ -614,7 +620,6 @@ fn uniquely_indexed_community_seasons<'a>(
 /// bridge keeps `Community`, so anime ranking is untouched; a bridge Scryer
 /// derived from a TVDB alternate order is weaker and says so.
 fn bridge_candidate_kind(bridge: &AnimeNumberingBridge) -> NumberingCandidateKind {
-    use scryer_domain::NumberingBridgeSource;
     match bridge.source {
         NumberingBridgeSource::TvdbAlternate | NumberingBridgeSource::TvdbDvd => {
             NumberingCandidateKind::Alternate
@@ -1497,7 +1502,36 @@ fn bridge_reading_is_corroborated(
     if input.forced_alternate_numbering {
         return true;
     }
-    let named = |candidate: &NumberingCandidate| {
+    let tmdb = input.bridge.source == NumberingBridgeSource::TmdbRelease;
+    let full_text = input.release_text.or(input.parsed.raw.as_deref());
+    let title_text;
+    let raw = if tmdb {
+        if let Some(official) = official {
+            let ids: std::collections::HashSet<_> =
+                official.episode_ids.iter().map(String::as_str).collect();
+            if input.episodes.iter().any(|episode| {
+                ids.contains(episode.id.as_str())
+                    && episode
+                        .title
+                        .as_deref()
+                        .is_none_or(|title| title.trim().is_empty())
+            }) {
+                return false;
+            }
+        }
+        title_text = full_text
+            .zip(input.parsed.season)
+            .and_then(|(raw, season)| {
+                let [episode] = input.parsed.episode_numbers.as_slice() else {
+                    return None;
+                };
+                scryer_release_parser::explicit_episode_title_text(raw, season, *episode)
+            });
+        title_text.as_deref()
+    } else {
+        input.parsed.raw.as_deref()
+    };
+    let named = |candidate: &NumberingCandidate, raw: Option<&str>| {
         candidate.episode_ids.iter().any(|episode_id| {
             input
                 .episodes
@@ -1505,18 +1539,25 @@ fn bridge_reading_is_corroborated(
                 .find(|episode| &episode.id == episode_id)
                 .and_then(|episode| episode.title.as_deref())
                 .is_some_and(|name| {
-                    release_text_names(input.parsed, name)
-                        && (candidate.kind != NumberingCandidateKind::TmdbRelease
-                            || !std::iter::once(input.title.name.as_str())
-                                .chain(input.title.aliases.iter().map(String::as_str))
-                                .chain(
-                                    input
-                                        .title
-                                        .tagged_aliases
-                                        .iter()
-                                        .map(|alias| alias.name.as_str()),
-                                )
-                                .any(|title| text_names_episode(title, name)))
+                    if candidate.kind != NumberingCandidateKind::TmdbRelease {
+                        return raw.is_some_and(|raw| text_names_episode(raw, name));
+                    }
+                    let normalized_name = crate::app_usecase_rss::normalize_for_matching(name);
+                    normalized_name.chars().count() >= 5
+                        && raw.is_some_and(|raw| {
+                            crate::app_usecase_rss::normalize_for_matching(raw) == normalized_name
+                        })
+                        && has_distinct_episode_title_words(name)
+                        && !std::iter::once(input.title.name.as_str())
+                            .chain(input.title.aliases.iter().map(String::as_str))
+                            .chain(
+                                input
+                                    .title
+                                    .tagged_aliases
+                                    .iter()
+                                    .map(|alias| alias.name.as_str()),
+                            )
+                            .any(|title| text_names_episode(title, name))
                 })
         })
     };
@@ -1528,11 +1569,12 @@ fn bridge_reading_is_corroborated(
                         && parse_u32(episode.season_number.as_deref()) == Some(season)
                 })
             })
-            || named(candidate);
+            || named(candidate, raw);
     };
     // A series name repeated as an episode title does not distinguish
     // numbering orders. Match only genuinely episode-specific text here.
-    if named(candidate) && !named(official) {
+    let literal_text = if tmdb { full_text } else { raw };
+    if named(candidate, raw) && !named(official, literal_text) {
         return true;
     }
     candidate.kind == NumberingCandidateKind::Community
@@ -1542,13 +1584,25 @@ fn bridge_reading_is_corroborated(
         })
 }
 
-/// Whether the release's own text carries an episode title, as a whole run of
-/// words rather than an incidental substring.
-fn release_text_names(parsed: &ParsedEpisodeMetadata, episode_title: &str) -> bool {
-    parsed
-        .raw
-        .as_deref()
-        .is_some_and(|raw| text_names_episode(raw, episode_title))
+fn has_distinct_episode_title_words(title: &str) -> bool {
+    let normalized = crate::app_usecase_rss::normalize_for_matching(title);
+    let mut words = normalized.split_whitespace().peekable();
+    let mut word_count = 0;
+    while let Some(word) = words.next() {
+        if word == "part"
+            && words
+                .peek()
+                .is_some_and(|next| next.chars().all(|ch| ch.is_ascii_digit()))
+        {
+            words.next();
+        } else if word.chars().any(char::is_alphabetic) {
+            word_count += 1;
+            if word_count == 2 {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn text_names_episode(text: &str, episode_title: &str) -> bool {
@@ -1761,6 +1815,7 @@ pub(crate) fn translate_release_numbering(
             title,
             episodes,
             parsed_episode,
+            &parsed.raw_title,
             &variants,
             reference_date,
         )
@@ -1787,18 +1842,14 @@ pub(crate) fn translate_release_numbering(
     resolution
 }
 
-/// The same translation against a bare episode parse, for the import lane —
-/// which resolves identity from an episode metadata block (a file stem's or a
-/// release name's) rather than from a whole parsed release.
-///
-/// The facet gate lives in the caller here: import resolves the bridge from
-/// the title first and only reaches this function for an anime title that has
-/// one.
+/// Translate an episode identity with the text of the file or release from
+/// which that identity was parsed.
 pub(crate) fn translate_parsed_episode_numbering(
     bridge: &AnimeNumberingBridge,
     title: &Title,
     episodes: &[Episode],
     parsed: &mut ParsedEpisodeMetadata,
+    release_text: &str,
     parsed_title_variants: &[String],
     reference_date: Option<NaiveDate>,
 ) -> NumberingResolution {
@@ -1810,6 +1861,7 @@ pub(crate) fn translate_parsed_episode_numbering(
         title,
         episodes,
         parsed,
+        release_text: Some(release_text),
         parsed_title_variants,
         reference_date,
         forced_alternate_numbering: title_forces_alternate_numbering(title),
@@ -1923,10 +1975,11 @@ pub(crate) struct CommunityCoordinates {
 /// title is dropped from the coordinates: asking for it, or admitting results
 /// labelled with it, would fetch that other episode. The real episodes are the
 /// catalog's together with every TVDB episode the bridge's own ranges span, so
-/// a caller without the catalog still has the bridge as the oracle. Only an
-/// anime community bridge is checked: a TVDB alternate or DVD order the
-/// operator pinned is how the releases are numbered, and that order overlaps
-/// the official one by construction.
+/// for an anime community bridge a caller without the catalog still has the
+/// bridge as the oracle. A TMDB release bridge may predate a new season, so
+/// without the catalog its season number is dropped. A TVDB alternate or DVD
+/// order is not checked: the operator pinned it as how the releases are
+/// numbered, and it overlaps the official order by construction.
 pub(crate) fn community_coordinates_for_tvdb_episode(
     bridge: &AnimeNumberingBridge,
     tvdb_season: i32,
@@ -1936,6 +1989,10 @@ pub(crate) fn community_coordinates_for_tvdb_episode(
     let (season, community_episode) =
         bridge.community_season_for_tvdb_episode(tvdb_season, tvdb_episode)?;
     let community_season = bridge.community_season_number(season).filter(|&number| {
+        // A stale TMDB map may be missing a new season with these numbers.
+        if bridge.source == NumberingBridgeSource::TmdbRelease && catalog_episodes.is_none() {
+            return false;
+        }
         bridge.source.is_tvdb_alternate_order()
             || (number, community_episode) == (tvdb_season, tvdb_episode)
             || !names_a_real_episode(bridge, catalog_episodes, number, community_episode)

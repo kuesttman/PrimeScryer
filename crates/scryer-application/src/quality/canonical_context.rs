@@ -219,6 +219,20 @@ pub(crate) struct ParkedReleaseFacts {
     pub language: crate::AudioLanguageRank,
 }
 
+async fn scoring_numbering_bridge(
+    app: &AppUseCase,
+    title: &Title,
+    reads: &crate::acquisition::title_reads::TitleCatalogReads,
+) -> Option<scryer_domain::NumberingBridge> {
+    if title.facet == scryer_domain::MediaFacet::Movie
+        || !scryer_domain::ReleaseNumbering::from_title_tags(&title.tags)
+            .admits_bridge_source(scryer_domain::NumberingBridgeSource::TmdbRelease)
+    {
+        return None;
+    }
+    reads.anime_numbering_bridge(app).await.unwrap_or_default()
+}
+
 /// Score a release Scryer knows only as a title and a size.
 ///
 /// Pure and synchronous: the caller supplies the catalog rows and the resolved
@@ -232,7 +246,12 @@ pub(crate) struct ParkedReleaseFacts {
 /// parked row is aged at the lane's `now`, a queued submission or a ledger
 /// claim at its grab.
 /// `None` scores with every listing fact unknown.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "release scoring shares the prepared catalog and numbering snapshot"
+)]
 pub(crate) fn score_parked_release_title(
+    numbering_bridge: Option<&scryer_domain::NumberingBridge>,
     title: &Title,
     release_title: &str,
     size_bytes: Option<i64>,
@@ -246,15 +265,22 @@ pub(crate) fn score_parked_release_title(
         catalog_episodes,
         Some(title.facet.as_str()),
     );
-    let raw_parsed =
+    let mut parsed =
         crate::release_parser::parse_release_metadata_for_target(release_title, &parse_context);
+    crate::anime_numbering::translate_release_numbering(
+        numbering_bridge
+            .filter(|bridge| bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease),
+        title,
+        catalog_episodes,
+        &mut parsed,
+        None,
+    );
     let coverage = crate::acquisition_coverage::resolve_release_coverage(
-        &raw_parsed,
+        &parsed,
         catalog_episodes,
         catalog_collections,
         None,
     );
-    let parsed = raw_parsed.clone();
     let size_basis = crate::acquisition_coverage::coverage_size_basis(
         &coverage,
         &parsed,
@@ -900,8 +926,11 @@ impl AppUseCase {
         dl_snapshot: &crate::acquisition_workflow::DownloadClientSnapshot,
         catalog_episodes: &[scryer_domain::Episode],
         catalog_collections: &[scryer_domain::Collection],
+        reads: &crate::acquisition::title_reads::TitleCatalogReads,
     ) -> Vec<crate::admission::QueuedRelease> {
-        submissions
+        // Collected before the await: an iterator adapter held across it keeps
+        // its closures in the future, which then stops being `Send`.
+        let claims = submissions
             .iter()
             .filter(|submission| {
                 crate::acquisition::acquisition::submission_scope_intersects(
@@ -922,11 +951,22 @@ impl AppUseCase {
                     .source_title
                     .as_deref()
                     .map(str::trim)
-                    .filter(|value| !value.is_empty())
-                    .map(str::to_string)?;
+                    .filter(|value| !value.is_empty())?;
+                Some((submission, release_title))
+            })
+            .collect::<Vec<_>>();
+        let numbering_bridge = if claims.is_empty() {
+            None
+        } else {
+            scoring_numbering_bridge(self, title, reads).await
+        };
+        claims
+            .into_iter()
+            .map(|(submission, release_title)| {
                 let facts = score_parked_release_title(
+                    numbering_bridge.as_ref(),
                     title,
-                    &release_title,
+                    release_title,
                     // The size the release announced at grab time. A queued
                     // release scored without it carries no size term while the
                     // candidate beside it does, so any candidate in a larger
@@ -946,7 +986,7 @@ impl AppUseCase {
                 // same release being fetched twice.
                 let held_for_profile = (submission.profile_slot != context.profile_slot)
                     .then(|| submission.profile_slot.clone());
-                Some(crate::admission::QueuedRelease {
+                crate::admission::QueuedRelease {
                     held_for_profile,
                     missing_history: false,
                     // The job is still in the client's working queue, the same
@@ -957,8 +997,8 @@ impl AppUseCase {
                     ),
                     history_cutoff_reached: false,
                     release_group: facts.release_group.clone(),
-                    release_key: crate::admission::release_key(&release_title),
-                    title: release_title,
+                    release_key: crate::admission::release_key(release_title),
+                    title: release_title.to_string(),
                     covers: match &submission.scope {
                         crate::SubmissionScope::Episode { episode_id } => vec![episode_id.clone()],
                         crate::SubmissionScope::EpisodeSet { episode_ids } => episode_ids.clone(),
@@ -973,7 +1013,7 @@ impl AppUseCase {
                     revision: facts.revision,
                     language: facts.language,
                     score: facts.score,
-                })
+                }
             })
             .collect()
     }
@@ -1094,6 +1134,11 @@ impl AppUseCase {
                 claims.push((state, record));
             }
         }
+        let numbering_bridge = if claims.is_empty() {
+            None
+        } else {
+            scoring_numbering_bridge(self, title, reads).await
+        };
         Ok(claims
             .into_iter()
             .map(|(state, record)| {
@@ -1104,6 +1149,7 @@ impl AppUseCase {
                     record.release_listing_json.as_deref(),
                 );
                 let facts = score_parked_release_title(
+                    numbering_bridge.as_ref(),
                     title,
                     &record.title,
                     None,
@@ -1306,6 +1352,12 @@ impl AppUseCase {
         // Membership must not silently collapse when a catalog read fails.
         let episodes = reads.episodes(self).await?;
         let collections = reads.collections(self).await?;
+        if title.facet != scryer_domain::MediaFacet::Movie
+            && scryer_domain::ReleaseNumbering::from_title_tags(&title.tags)
+                .admits_bridge_source(scryer_domain::NumberingBridgeSource::TmdbRelease)
+        {
+            let _ = reads.anime_numbering_bridge(self).await;
+        }
         let membership = self
             .scope_membership_for_with_reads(title, &intent.scope, &reads)
             .await;
@@ -1350,6 +1402,7 @@ impl AppUseCase {
                 scryer_domain::download_reason::CLIENT_ITEM_MISSING,
                 "A recent download is missing and this candidate has no comparable release title"))?;
         let facts = score_parked_release_title(
+            reads.cached_anime_numbering_bridge(),
             title,
             release_title,
             intent.release_size_bytes,
@@ -2110,6 +2163,7 @@ score_entry["seen_subtotal"] := 1 if {
         };
         for (release, size) in RELEASES {
             let fresh = facts(score_parked_release_title(
+                None,
                 &title,
                 release,
                 Some(*size),
@@ -2119,6 +2173,7 @@ score_entry["seen_subtotal"] := 1 if {
                 &context(&title, fresh_engine.clone()),
             ));
             let reused = facts(score_parked_release_title(
+                None,
                 &title,
                 release,
                 Some(*size),

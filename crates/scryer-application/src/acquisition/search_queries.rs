@@ -214,10 +214,7 @@ fn community_numbering_scope(
         return None;
     }
     let bridge = bridge.filter(|bridge| {
-        // TMDB ranges can interpret a release without widening indexer requests.
-        bridge.source != scryer_domain::NumberingBridgeSource::TmdbRelease
-            && !bridge.is_empty()
-            && crate::anime_numbering::title_admits_bridge(title, bridge)
+        !bridge.is_empty() && crate::anime_numbering::title_admits_bridge(title, bridge)
     })?;
     // A TVDB alternate/DVD order widens the search only for a title the
     // operator pinned to it. Release groups numbering by a published alternate
@@ -251,6 +248,8 @@ pub(crate) fn community_cour_anidb_id(
     episode_num: i32,
     bridge: Option<&AnimeNumberingBridge>,
 ) -> Option<String> {
+    let bridge =
+        bridge.filter(|bridge| bridge.source != scryer_domain::NumberingBridgeSource::TmdbRelease);
     community_numbering_scope(title, season_num, episode_num, bridge, None)?
         .anidb_id
         .map(|id| id.to_string())
@@ -283,6 +282,12 @@ pub(crate) fn community_numbering_queries(
             "{} S{:0>2}E{:0>2}",
             query_title, season, coordinates.episode
         ));
+    }
+    // A TMDB release map provides season/episode aliases only.
+    if bridge
+        .is_some_and(|bridge| bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease)
+    {
+        return queries;
     }
     // A cour with its own name is posted under that name with a bare episode
     // number; using the series name there would find nothing.
@@ -358,12 +363,15 @@ pub(crate) fn community_numbering_context(
 
     IndexerSearchNumberingContext {
         admissible_episode_numberings,
-        anime: bridge.cloned().map(|bridge| AnimeSearchNumberingContext {
-            canonical_title: title.name.clone(),
-            bridge,
-            official_season: season_num as u32,
-            official_episode: episode_num as u32,
-        }),
+        anime: bridge
+            .filter(|bridge| bridge.source != scryer_domain::NumberingBridgeSource::TmdbRelease)
+            .cloned()
+            .map(|bridge| AnimeSearchNumberingContext {
+                canonical_title: title.name.clone(),
+                bridge,
+                official_season: season_num as u32,
+                official_episode: episode_num as u32,
+            }),
     }
 }
 
@@ -971,15 +979,20 @@ mod tests {
     }
 
     #[test]
-    fn a_tmdb_release_bridge_does_not_widen_indexer_searches() {
+    fn psc77_wanted_episode_has_literal_and_release_order_indexer_queries() {
         let mut series = anime_title();
         series.facet = scryer_domain::MediaFacet::Series;
-        let mut tmdb = bridge();
-        tmdb.source = scryer_domain::NumberingBridgeSource::TmdbRelease;
-        let episode = official_episode(56, None);
+        let mut bridge = crate::lib_tests::psc77_release_bridge();
+        bridge.seasons[1].titles.push("The Amber Gate".into());
+        bridge.seasons[1].anidb_id = Some(701);
+        bridge.seasons[1].absolute_start = Some(90);
+        let episode = official_episode(18, None);
         let item = wanted_episode_item(&episode);
         let facets = FacetRegistry::new();
-        let search = |bridge| {
+        let catalog = (1..=28)
+            .map(|number| official_episode(number, None))
+            .collect::<Vec<_>>();
+        let search = |bridge, catalog| {
             build_search_queries(
                 &series,
                 &item,
@@ -987,24 +1000,31 @@ mod tests {
                 &facets,
                 bridge,
                 AbsoluteScale::Raw,
-                None,
+                catalog,
             )
         };
 
-        let without = search(None);
-        let with = search(Some(&tmdb));
-        assert_eq!(with.queries, without.queries);
-        assert_eq!(
-            (with.season, with.episode),
-            (without.season, without.episode)
-        );
+        let without = search(None, None);
+        let with = search(Some(&bridge), Some(catalog.as_slice()));
+        assert_eq!(search(Some(&bridge), None).queries, without.queries);
+        let mut expected_queries = without.queries.clone();
+        expected_queries.push(format!("{} S02E05", indexer_search_title(&series.name)));
+        assert_eq!(with.queries, expected_queries);
         assert!(
-            with.numbering_context
-                .admissible_episode_numberings
-                .is_empty()
+            !without
+                .queries
+                .iter()
+                .any(|query| query.ends_with(" S02E05"))
+        );
+        assert!(with.queries.iter().any(|query| query.ends_with(" S02E05")));
+        assert!(with.queries.iter().any(|query| query.ends_with(" S01E18")));
+        assert_eq!((with.season, with.episode), (Some(1), Some(18)));
+        assert_eq!(
+            with.numbering_context.admissible_episode_numberings,
+            [(1, 18), (2, 5)]
         );
         assert!(with.numbering_context.anime.is_none());
-        assert_eq!(community_cour_anidb_id(&series, 1, 56, Some(&tmdb)), None);
+        assert_eq!(community_cour_anidb_id(&series, 1, 18, Some(&bridge)), None);
     }
 
     /// A bridge Scryer derived from a TVDB alternate/DVD order widens the

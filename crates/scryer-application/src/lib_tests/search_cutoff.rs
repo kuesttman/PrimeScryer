@@ -2583,6 +2583,7 @@ async fn a_queued_releases_announced_size_affects_fit_without_creating_score_upg
     let release = "Sized.Queue.2024.1080p.WEB-DL.H.264-GRP";
     let facts_at = |size: Option<i64>| {
         crate::quality::canonical_context::score_parked_release_title(
+            None,
             &title,
             release,
             size,
@@ -2613,6 +2614,7 @@ async fn a_queued_releases_announced_size_affects_fit_without_creating_score_upg
         evaluate_admission,
     };
     let queued_facts = crate::quality::canonical_context::score_parked_release_title(
+        None,
         &title,
         release,
         Some(7_000_000_000),
@@ -2622,6 +2624,7 @@ async fn a_queued_releases_announced_size_affects_fit_without_creating_score_upg
         &context,
     );
     let candidate_facts = crate::quality::canonical_context::score_parked_release_title(
+        None,
         &title,
         release,
         Some(9_000_000_000),
@@ -2672,6 +2675,7 @@ async fn a_queued_releases_announced_size_affects_fit_without_creating_score_upg
 
     // A genuinely better tier still gets through.
     let better_tier = crate::quality::canonical_context::score_parked_release_title(
+        None,
         &title,
         "Sized.Queue.2024.2160p.WEB-DL.H.265-GRP",
         Some(20_000_000_000),
@@ -2733,6 +2737,7 @@ async fn a_queued_release_the_profile_now_vetoes_still_holds_its_scope() {
         .await;
     let release = "Vetoed.Queue.2024.1080p.WEB-DL.H.264-GRP";
     let facts = crate::quality::canonical_context::score_parked_release_title(
+        None,
         &title,
         release,
         Some(7_000_000_000),

@@ -307,10 +307,21 @@ fn verified_episode_pack(
 }
 
 /// Completion verification prefers monitored members of a proven exact pack.
+#[cfg(test)]
 pub(crate) async fn expected_episode_ids_from_verified_pack(
     app: &AppUseCase,
     title: &scryer_domain::Title,
     release_evidence: &ReleaseEvidence,
+) -> AppResult<Option<HashSet<String>>> {
+    let reads = crate::acquisition::title_reads::TitleCatalogReads::new(&title.id);
+    expected_episode_ids_from_verified_pack_with_reads(app, title, release_evidence, &reads).await
+}
+
+pub(crate) async fn expected_episode_ids_from_verified_pack_with_reads(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    release_evidence: &ReleaseEvidence,
+    reads: &crate::acquisition::title_reads::TitleCatalogReads,
 ) -> AppResult<Option<HashSet<String>>> {
     if !matches!(
         release_evidence.scope(),
@@ -326,18 +337,8 @@ pub(crate) async fn expected_episode_ids_from_verified_pack(
     {
         return Ok(None);
     }
-    let catalog = app
-        .services
-        .catalog
-        .shows
-        .list_episodes_for_title(&title.id)
-        .await?;
-    let bridge = app
-        .services
-        .catalog
-        .shows
-        .get_anime_numbering_bridge(&title.id)
-        .await?;
+    let catalog = reads.episodes(app).await?;
+    let bridge = reads.anime_numbering_bridge(app).await?;
     let EpisodePackVerification::Verified(pack) = verified_episode_pack(
         release_evidence,
         title,
@@ -367,41 +368,26 @@ pub(crate) async fn expected_episode_ids_from_verified_pack(
     }))
 }
 
-async fn build_episode_pack_import_plan(
-    app: &AppUseCase,
+fn build_episode_pack_import_plan(
+    numbering_catalog: &ImportNumberingCatalog,
     title: &scryer_domain::Title,
     release_evidence: &ReleaseEvidence,
     source_root: &Path,
     video_files: &[ImportVideoFile],
     expected_episode_ids: Option<&HashSet<String>>,
     reference_date: Option<chrono::NaiveDate>,
-) -> AppResult<Option<EpisodePackImportPlan>> {
-    let catalog_episodes = app
-        .services
-        .catalog
-        .shows
-        .list_episodes_for_title(&title.id)
-        .await?;
-    // Members of a pack are frequently named in a numbering the catalog does
-    // not follow — the community's per-cour numbering for anime, a TVDB
-    // alternate order for an ordinary series. Loaded once for the whole pack;
-    // `None` for every title the catalog stores no bridge for, which leaves
-    // pack planning byte-for-byte as it was.
-    let anime_numbering_bridge = app
-        .services
-        .catalog
-        .shows
-        .get_anime_numbering_bridge(&title.id)
-        .await?;
+) -> Option<EpisodePackImportPlan> {
+    let catalog_episodes = &numbering_catalog.episodes;
+    let anime_numbering_bridge = numbering_catalog.bridge.as_ref();
     let pack = match verified_episode_pack(
         release_evidence,
         title,
-        &catalog_episodes,
-        anime_numbering_bridge.as_ref(),
+        catalog_episodes,
+        anime_numbering_bridge,
         expected_episode_ids,
         reference_date,
     ) {
-        EpisodePackVerification::NotPack => return Ok(None),
+        EpisodePackVerification::NotPack => return None,
         EpisodePackVerification::Verified(pack) => pack,
         EpisodePackVerification::Unresolved => {
             let mut plan = EpisodePackImportPlan::default();
@@ -416,7 +402,7 @@ async fn build_episode_pack_import_plan(
                     },
                 );
             }
-            return Ok(Some(plan));
+            return Some(plan);
         }
     };
     let expected_episode_ids = pack.exact_episode_ids.as_ref().or(expected_episode_ids);
@@ -438,8 +424,8 @@ async fn build_episode_pack_import_plan(
                 title,
                 source_root,
                 source_path,
-                &catalog_episodes,
-                anime_numbering_bridge.as_ref(),
+                catalog_episodes,
+                anime_numbering_bridge,
                 reference_date,
                 Some(&pack),
             )
@@ -455,7 +441,7 @@ async fn build_episode_pack_import_plan(
                 title,
                 &pack,
                 source_path,
-                &catalog_episodes,
+                catalog_episodes,
                 expected_episode_ids,
             ) {
                 ScopedPackMemberReconciliation::Resolved(episode_id) => catalog_episodes
@@ -478,7 +464,7 @@ async fn build_episode_pack_import_plan(
         drafts.push(draft);
     }
 
-    resolve_ambiguous_pack_numbering(&mut drafts, &catalog_episodes, expected_episode_ids);
+    resolve_ambiguous_pack_numbering(&mut drafts, catalog_episodes, expected_episode_ids);
     hold_duplicate_pack_episode_mappings(&mut drafts);
 
     let mut plan = EpisodePackImportPlan::default();
@@ -487,7 +473,7 @@ async fn build_episode_pack_import_plan(
         plan.members
             .insert(video_file.physical.clone(), disposition);
     }
-    Ok(Some(plan))
+    Some(plan)
 }
 
 enum ScopedPackMemberReconciliation {
@@ -977,10 +963,12 @@ fn translate_pack_member_numbering(
     let Some(bridge) = anime_numbering_bridge else {
         return Ok(None);
     };
+    let single_title;
     let variants = if parsed_stem.normalized_title_variants.is_empty() {
-        vec![parsed_stem.normalized_title.clone()]
+        single_title = [parsed_stem.normalized_title.clone()];
+        &single_title[..]
     } else {
-        parsed_stem.normalized_title_variants.clone()
+        &parsed_stem.normalized_title_variants
     };
     let mut translated = identity.clone();
     let resolution = crate::anime_numbering::translate_parsed_episode_numbering(
@@ -988,7 +976,8 @@ fn translate_pack_member_numbering(
         title,
         catalog,
         &mut translated,
-        &variants,
+        &parsed_stem.raw_title,
+        variants,
         reference_date,
     );
     match resolution {
@@ -3229,6 +3218,40 @@ mod series_plan_tests {
             is_extras_release: false,
             allows_leading_numbers: true,
         }
+    }
+
+    #[test]
+    fn psc77_import_pack_verifies_only_the_15_members_of_release_season_two() {
+        let title = scene_pack_title();
+        let mut bridge = crate::lib_tests::psc77_release_bridge();
+        let catalog: Vec<_> = (1..=28)
+            .map(|number| catalog_episode(&format!("ep-{number}"), number, number))
+            .collect();
+        let evidence = ReleaseEvidence::ScryerSubmission {
+            title_id: title.id.clone(),
+            facet: "series".into(),
+            source_title: Some("Quiet Meridian S02 Complete 1080p WEB-DL-FIXTUREGRP".into()),
+            observed_release_name: None,
+            release_size_bytes: None,
+            release_listing_json: None,
+            purpose: crate::DownloadSubmissionPurpose::Standard,
+            scope: SubmissionScope::Collection { collection_id: "season-1".into() },
+            profile_slot: scryer_domain::ProfileSlot::main(),
+        };
+        let EpisodePackVerification::Verified(pack) =
+            verified_episode_pack(&evidence, &title, &catalog, Some(&bridge), None, None)
+        else {
+            panic!("closed release season should verify");
+        };
+        for (index, episode) in catalog.iter().enumerate() {
+            assert_eq!(pack.vouches_for(episode), index >= 13);
+        }
+
+        bridge.seasons[1].episode_count = None;
+        assert!(matches!(
+            verified_episode_pack(&evidence, &title, &catalog, Some(&bridge), None, None),
+            EpisodePackVerification::Unresolved
+        ));
     }
 
     #[test]

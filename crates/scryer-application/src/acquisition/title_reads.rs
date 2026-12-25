@@ -160,6 +160,11 @@ impl TitleCatalogReads {
             .cloned()
     }
 
+    /// The bridge already read by the title walk, without retrying a failed read.
+    pub(crate) fn cached_anime_numbering_bridge(&self) -> Option<&scryer_domain::NumberingBridge> {
+        self.anime_numbering_bridge.get().and_then(Option::as_ref)
+    }
+
     /// Compact ownership and cutoff facts shared across scopes. Full incumbent
     /// payloads are loaded separately for the episode sets being scored.
     pub(crate) async fn primary_file_cutoffs(

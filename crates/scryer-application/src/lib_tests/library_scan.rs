@@ -12507,6 +12507,92 @@ async fn resolve_pending_import_creating_series_title_from_folder_claims_folder_
 }
 
 #[tokio::test]
+async fn psc77_library_pending_preview_suggests_translated_episode() {
+    let tempdir = tempfile::tempdir().unwrap();
+    let name = "Fixture.Drama.S02E05.The.Amber.Gate.1080p.mkv";
+    let path = tempdir.path().join(name);
+    std::fs::write(&path, b"fixture video").unwrap();
+    let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
+    let (app, user) = bootstrap_with_scan_unmatched_tracking(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MutableLibraryScanner::default()),
+        unmatched_items.clone(),
+    );
+    let title = app
+        .create_title_without_hydration(
+            &user,
+            NewTitle {
+                name: "Fixture Drama".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .title;
+    let mut episode_ids = Vec::new();
+    for (season, number, name) in [(1, 18, "The Amber Gate"), (2, 5, "The Other Path")] {
+        let collection = app
+            .create_collection(
+                &user,
+                title.id.clone(),
+                "season".into(),
+                season.to_string(),
+                None,
+                None,
+                Some(season.to_string()),
+                None,
+            )
+            .await
+            .unwrap();
+        let episode = app
+            .create_episode(
+                &user,
+                title.id.clone(),
+                Some(collection.id),
+                "standard".into(),
+                Some(number.to_string()),
+                Some(season.to_string()),
+                None,
+                Some(name.into()),
+                None,
+                None,
+                false,
+                false,
+            )
+            .await
+            .unwrap();
+        episode_ids.push(episode.id);
+    }
+    app.services
+        .catalog
+        .shows
+        .replace_anime_numbering_bridge(&title.id, Some(&psc77_release_bridge()))
+        .await
+        .unwrap();
+    let mut item = build_test_unmatched_item(
+        "psc77-preview",
+        MediaFacet::Series,
+        tempdir.path().to_str().unwrap(),
+        path.to_str().unwrap(),
+        name,
+        "Fixture Drama",
+        None,
+    );
+    item.title_id = Some(title.id);
+    unmatched_items
+        .upsert_library_scan_unmatched_item(&item)
+        .await
+        .unwrap();
+    let preview = app
+        .preview_title_bound_pending_import(&user, &item.id)
+        .await
+        .unwrap();
+    assert_eq!(preview.file.suggested_episode_ids, [episode_ids[0].clone()]);
+}
+
+#[tokio::test]
 async fn title_bound_directory_pending_import_releases_its_stale_title_link() {
     let tempdir = tempfile::tempdir().expect("tempdir");
     let series_folder = tempdir.path().join("Fixture Drama (2026)");
@@ -13914,6 +14000,7 @@ enum RelinkRow {
 enum RelinkCatalog {
     /// A series with three season-one episodes.
     SeriesOneSeason,
+    SeriesTmdbRelease,
     /// An anime with two seasons of three episodes each, absolute numbers 1-6
     /// running across both, and no numbering bridge.
     AnimeTwoSeasonsWithoutBridge,
@@ -13985,8 +14072,23 @@ async fn episode_relink_fixture_in(
         )
         .await;
     let library_scanner = Arc::new(MutableLibraryScanner::default());
+    let mut paths = vec![episode_path.clone()];
+    if catalog == RelinkCatalog::SeriesTmdbRelease {
+        for (season, count) in [(1, 13), (2, 15)] {
+            let folder = title_dir.join(format!("Season {season:02}"));
+            std::fs::create_dir_all(&folder).expect("create release season folder");
+            for number in 1..=count {
+                let path = folder.join(format!("Relink Harbor - S{season:02}E{number:02}.mkv"));
+                if path != episode_path {
+                    std::fs::write(&path, [0_u8; 256]).expect("write episode file");
+                    paths.push(path);
+                }
+            }
+        }
+    }
+    let files = paths.iter().map(PathBuf::as_path).collect::<Vec<_>>();
     library_scanner
-        .set_library_files(build_test_library_files(&[episode_path.as_path()]))
+        .set_library_files(build_test_library_files(&files))
         .await;
     let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
     let (app, user, _, shows, media_files) =
@@ -14028,6 +14130,17 @@ async fn episode_relink_fixture_in(
     } else {
         1
     };
+    let episode_count = if catalog == RelinkCatalog::SeriesTmdbRelease {
+        28
+    } else {
+        3
+    };
+    if catalog == RelinkCatalog::SeriesTmdbRelease {
+        shows
+            .replace_anime_numbering_bridge(&title.id, Some(&psc77_release_bridge()))
+            .await
+            .expect("store release numbering");
+    }
     let mut episode_ids = Vec::new();
     for season_number in 1..=season_count {
         let season = app
@@ -14043,13 +14156,13 @@ async fn episode_relink_fixture_in(
                 ordered_path: None,
                 narrative_order: Some(season_number.to_string()),
                 first_episode_number: Some("1".to_string()),
-                last_episode_number: Some("3".to_string()),
+                last_episode_number: Some(episode_count.to_string()),
                 monitored: true,
                 created_at: Utc::now(),
             })
             .await
             .expect("create season");
-        for number in 1..=3 {
+        for number in 1..=episode_count {
             let absolute_number = (season_number - 1) * 3 + number;
             let episode = app
                 .services
@@ -14217,6 +14330,53 @@ impl EpisodeRelinkFixture {
             })
             .collect()
     }
+}
+
+#[tokio::test]
+async fn psc77_title_scan_links_28_release_numbered_files_and_preserves_them_without_a_bridge() {
+    let fixture = episode_relink_fixture_in(
+        RelinkCatalog::SeriesTmdbRelease,
+        "Season 01",
+        "Relink Harbor - S01E01.mkv",
+        None,
+        RelinkRow::Absent,
+    )
+    .await;
+    assert_eq!(fixture.rescan().await.matched, 28);
+    let links = || async {
+        let rows = fixture
+            .media_files
+            .list_media_files_for_title(&fixture.title_id)
+            .await
+            .unwrap();
+        rows.into_iter()
+            .map(|row| (row.file_path, row.episode_id))
+            .collect::<HashMap<_, _>>()
+    };
+    let actual = links().await;
+    let mut expected = HashMap::new();
+    for (season, count, offset) in [(1, 13, 0), (2, 15, 13)] {
+        for number in 1..=count {
+            let path = fixture.library_root.join(format!(
+                "Relink Harbor (2026)/Season {season:02}/Relink Harbor - S{season:02}E{number:02}.mkv"
+            ));
+            expected.insert(
+                path.to_string_lossy().into_owned(),
+                Some(fixture.episode_ids[offset + number - 1].clone()),
+            );
+        }
+    }
+    assert_eq!(actual, expected);
+
+    // Consumers see the stored snapshot only. When none is available they
+    // must never use the conflicting filename to rewrite existing links.
+    fixture
+        .shows
+        .replace_anime_numbering_bridge(&fixture.title_id, None)
+        .await
+        .unwrap();
+    fixture.rescan().await;
+    assert_eq!(links().await, expected);
 }
 
 #[tokio::test]

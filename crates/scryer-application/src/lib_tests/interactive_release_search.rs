@@ -3415,3 +3415,178 @@ async fn download_enrichment_unlinked_grab_invalidates_before_filename_persisten
         .unwrap()
         .unwrap();
 }
+
+#[tokio::test]
+async fn psc77_wanted_and_interactive_search_dispatch_release_numbers_and_score_catalog_coverage() {
+    let release_title = "Glass.Harbor.S02E05.1080p.WEB-DL.H264-GRP";
+    let mut release = nzb_release(release_title, "psc77-release-episode");
+    release.source_kind = None;
+    let client = ScriptedIndexerClient::default()
+        .with_releases("idx-a", vec![release])
+        .await;
+    let (app, user) = bootstrap_search(
+        Arc::new(StoredSettingsRepo::default()),
+        client.clone(),
+        vec![synthetic_direct_nab_indexer_config("idx-a", "newznab")],
+    );
+    let scope_states = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let app =
+        app.with_test_overrides(|services| services.with_acquisition_scope_states(scope_states));
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Glass Harbor".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let season = app
+        .create_collection(
+            &user,
+            title.id.clone(),
+            "season".into(),
+            "1".into(),
+            Some("Season 1".into()),
+            None,
+            Some("1".into()),
+            Some("28".into()),
+        )
+        .await
+        .unwrap();
+    let mut wanted_episode = None;
+    for number in 1..=28 {
+        let episode = app
+            .create_episode(
+                &user,
+                title.id.clone(),
+                Some(season.id.clone()),
+                "standard".into(),
+                Some(number.to_string()),
+                Some("1".into()),
+                Some(format!("S01E{number:02}")),
+                Some(format!("Tide {number}")),
+                None,
+                Some(1_440),
+                false,
+                false,
+            )
+            .await
+            .unwrap();
+        if number == 18 {
+            wanted_episode = Some(episode);
+        }
+    }
+    app.services
+        .catalog
+        .shows
+        .replace_anime_numbering_bridge(&title.id, Some(&psc77_release_bridge()))
+        .await
+        .unwrap();
+    let wanted_episode = wanted_episode.unwrap();
+    let mut wanted = app.new_wanted_state_view(
+        &title,
+        "episode",
+        Some(wanted_episode.id.clone()),
+        wanted_episode.collection_id.clone(),
+        None,
+        wanted_episode.season_number.clone(),
+    );
+    let search_title = app
+        .release_search_title_for_wanted_item(&title, &wanted, Some(&wanted_episode), None)
+        .await;
+    let subject = app
+        .resolve_release_search_subject_for_wanted_item(
+            &title,
+            &search_title,
+            &wanted,
+            Some(&wanted_episode),
+        )
+        .await
+        .unwrap();
+    app.search_and_evaluate_subject_restricted(
+        &title,
+        &subject,
+        &user.id,
+        SearchMode::Auto,
+        tokio_util::sync::CancellationToken::new(),
+        Some(HashSet::from(["idx-a".into()])),
+        None,
+        chrono::Utc::now(),
+    )
+    .await
+    .unwrap();
+    assert!(
+        client
+            .calls()
+            .await
+            .iter()
+            .any(|call| call.query == "Glass Harbor S02E05")
+    );
+    client.calls.lock().await.clear();
+
+    wanted.status = AcquisitionScopeStatus::Grabbed;
+    wanted.grabbed_release = Some(
+        serde_json::json!({
+            "title": release_title,
+            "grabbed_at": "2026-12-01T00:00:00Z"
+        })
+        .to_string(),
+    );
+    app.services
+        .workflow
+        .acquisition_scope_states
+        .upsert_acquisition_scope_state(&wanted)
+        .await
+        .unwrap();
+
+    let start = app
+        .start_interactive_release_search(
+            &user,
+            InteractiveReleaseSearchRequest {
+                season: Some("1".into()),
+                episode: Some("18".into()),
+                ..title_request(&title.id)
+            },
+        )
+        .await
+        .unwrap();
+    let done = await_completion(&app, &user, &start.id).await;
+    assert!(
+        client
+            .calls()
+            .await
+            .iter()
+            .any(|call| call.query == "Glass Harbor S02E05")
+    );
+    let result = done
+        .results
+        .iter()
+        .find(|row| row.title == release_title)
+        .expect("scored release");
+    assert_eq!(
+        result.coverage_scope,
+        Some(SubmissionScope::Episode {
+            episode_id: wanted_episode.id.clone()
+        })
+    );
+    let reads = crate::acquisition::title_reads::TitleCatalogReads::new(&title.id);
+    app.evaluate_search_results_for_subject_with_reads(
+        &title,
+        &subject,
+        vec![result.clone()],
+        true,
+        &reads,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        reads
+            .cached_anime_numbering_bridge()
+            .map(|bridge| bridge.source),
+        Some(scryer_domain::NumberingBridgeSource::TmdbRelease),
+    );
+}

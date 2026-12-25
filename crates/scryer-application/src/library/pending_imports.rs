@@ -1407,10 +1407,34 @@ impl AppUseCase {
         let parse_raw_name = pending_import_parse_raw_name(&item);
         let parse_context =
             crate::build_release_parse_context_for_title(&title, &available_episodes, None);
-        let parsed =
+        let mut parsed =
             crate::parse_release_metadata_for_target(parse_raw_name.as_str(), &parse_context);
-        let suggested_episode_ids =
-            pending_import_suggested_episode_ids(&parsed, &available_episodes);
+        let bridge = if parsed.episode.is_some() {
+            self.services
+                .catalog
+                .shows
+                .get_anime_numbering_bridge(&title.id)
+                .await?
+        } else {
+            None
+        };
+        let numbering = crate::anime_numbering::translate_release_numbering(
+            bridge.as_ref(),
+            &title,
+            &available_episodes,
+            &mut parsed,
+            None,
+        );
+        let suggested_episode_ids = match numbering {
+            crate::anime_numbering::NumberingResolution::Resolved(candidate) => {
+                candidate.episode_ids
+            }
+            crate::anime_numbering::NumberingResolution::Ambiguous(_)
+            | crate::anime_numbering::NumberingResolution::UnresolvedPack => Vec::new(),
+            crate::anime_numbering::NumberingResolution::Unchanged => {
+                pending_import_suggested_episode_ids(&parsed, &available_episodes)
+            }
+        };
         let file = build_pending_import_library_file(&item).await?;
 
         Ok(PendingImportBindingPreview {

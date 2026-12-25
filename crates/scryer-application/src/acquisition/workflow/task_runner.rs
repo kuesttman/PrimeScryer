@@ -3325,6 +3325,7 @@ async fn commit_series_pack_proposal(
         episodes,
         blocklist,
     } = commit;
+    let reads = crate::acquisition::title_reads::TitleCatalogReads::new(&title.id);
     let failed_routes = cycle.failed_routes();
     let claimed_episode_ids = &cycle.claimed_episode_ids(profile_slot);
     let failed_routes = failed_routes.as_slice();
@@ -3414,6 +3415,7 @@ async fn commit_series_pack_proposal(
                 super::pending::PendingGrabTrigger::InteractiveSearch
             },
             release_holds.as_deref_mut(),
+            Some(&reads),
         )
         .await;
         let (scope, standby_start, recovered) = match outcome {
@@ -5016,6 +5018,7 @@ async fn process_single_target(
                 super::pending::PendingGrabTrigger::Automatic
             },
             session.release_holds.as_mut(),
+            Some(&context.reads),
         )
         .await
         {
