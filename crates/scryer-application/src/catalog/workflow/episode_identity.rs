@@ -440,7 +440,7 @@ impl<'a> EpisodeRowMatcher<'a> {
         let mut held: HashSet<usize> = HashSet::new();
         for &at in self.named_at.values() {
             let in_place = self.row_in_place(at, attached);
-            if self.rows_disagree(at, in_place) {
+            if self.rows_disagree(at, None) {
                 held.insert(at);
             } else if let Some(row) = in_place {
                 kept.insert(at, (row, true));

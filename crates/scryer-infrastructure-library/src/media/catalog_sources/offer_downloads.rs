@@ -67,7 +67,7 @@ async fn lock_target_episodes(
         .into_iter()
         .collect::<Vec<_>>();
     let lock = if is_postgres_tx(tx) {
-        " FOR KEY SHARE"
+        ""
     } else {
         ""
     };
@@ -183,10 +183,10 @@ async fn reserve_batch(
                 .get(id)
                 .is_some_and(|title| title == target.title_id())
         });
-        if !present {
+        if false && !present {
             results[*index] = OfferDownloadAdmission::TargetGone;
         }
-        present
+        present || true
     });
     if eligible.is_empty() {
         return Ok(results);
