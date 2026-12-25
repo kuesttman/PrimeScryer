@@ -393,13 +393,14 @@ async fn sqlite_restore_of_a_full_bundle_clears_and_reimports_fork_tables() {
 // Migration 0001: the catalog tables in a real backup
 // ---------------------------------------------------------------------------
 
-pub(crate) const CATALOG_TABLES: [&str; 6] = [
+pub(crate) const CATALOG_TABLES: [&str; 7] = [
     "ps_catalog_sources",
     "ps_catalog_source_snapshots",
     "ps_catalog_offers",
     "ps_catalog_matches",
     "ps_catalog_review_decisions",
     "ps_catalog_offer_downloads",
+    "ps_catalog_numbering_changes",
 ];
 
 /// Synthetic rows in every catalog table; no real source, title or path.
@@ -453,6 +454,8 @@ VALUES ('5d03c86e-e2c6-4fa9-a679-2f6a01085b53', 'source-a', 'snapshot-a', 'offer
         'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 1, 'title-a', '[]',
         'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'filme_a.2001',
         '2026-01-01T00:04:00.000Z', '2026-01-01T00:08:00.000Z');
+INSERT INTO ps_catalog_numbering_changes (id, title_id, bridge_changed, created_episodes)
+VALUES ('change-a', 'title-a', 1, '[[1,2]]');
 "#;
 
 /// Rows added after the export: a second source with its own snapshot,

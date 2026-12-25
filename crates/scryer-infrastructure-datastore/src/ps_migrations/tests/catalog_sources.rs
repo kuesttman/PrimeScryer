@@ -14,18 +14,19 @@ use super::{PgScratch, memory_pool, ps_sql_check};
 use crate::MigrationMode;
 use crate::ps_migrations::PS_MIGRATIONS;
 
-const CATALOG_TABLES: [&str; 6] = [
+const CATALOG_TABLES: [&str; 7] = [
     "ps_catalog_sources",
     "ps_catalog_source_snapshots",
     "ps_catalog_offers",
     "ps_catalog_matches",
     "ps_catalog_review_decisions",
     "ps_catalog_offer_downloads",
+    "ps_catalog_numbering_changes",
 ];
 
 /// The indexes the migration creates by name, with the predicate of each
 /// partial one exactly as the migration writes it (whitespace collapsed).
-const NAMED_INDEXES: [(&str, Option<&str>); 13] = [
+const NAMED_INDEXES: [(&str, Option<&str>); 14] = [
     ("ps_idx_catalog_sources_name", None),
     (
         "ps_idx_catalog_sources_due",
@@ -49,6 +50,10 @@ const NAMED_INDEXES: [(&str, Option<&str>); 13] = [
     ("ps_idx_catalog_matches_review", Some("in_review = 1")),
     ("ps_idx_catalog_decisions_recent", None),
     (
+        "ps_idx_catalog_decisions_target",
+        Some("decision = 'accept' AND target_episode_id IS NULL"),
+    ),
+    (
         "ps_idx_offer_downloads_open_target",
         Some("closed_at IS NULL"),
     ),
@@ -68,7 +73,9 @@ fn migration_0001_creates_the_five_catalog_tables() {
     assert_eq!(first.key(), "ps_0001_catalog_sources");
     let expected = CATALOG_TABLES
         .into_iter()
-        .filter(|table| *table != "ps_catalog_offer_downloads")
+        .filter(|table| {
+            !["ps_catalog_offer_downloads", "ps_catalog_numbering_changes"].contains(table)
+        })
         .map(str::to_owned)
         .collect::<BTreeSet<_>>();
     for ddl in [first.sqlite, first.postgres] {
@@ -496,6 +503,12 @@ async fn sqlite_shape_check_refuses_a_wrong_or_missing_index_predicate() {
             .execute(&pool)
             .await
             .expect("the acquisition DDL applies");
+        for migration in &PS_MIGRATIONS[3..=4] {
+            sqlx::raw_sql(migration.sqlite)
+                .execute(&pool)
+                .await
+                .expect("the numbering DDL applies");
+        }
         let mismatches = predicate_mismatches(&sqlite_shapes(&pool).await);
         assert_eq!(mismatches.len(), 1, "{index}: {mismatches:?}");
         assert!(
@@ -526,6 +539,12 @@ async fn postgres_shape_check_refuses_a_wrong_or_missing_index_predicate() {
         .execute(&pg)
         .await
         .expect("the acquisition DDL applies");
+    for migration in &PS_MIGRATIONS[3..=4] {
+        sqlx::raw_sql(migration.postgres)
+            .execute(&pg)
+            .await
+            .expect("the numbering DDL applies");
+    }
     let mut shapes = postgres_shapes(&pg).await;
     postgres_predicates_as_declared(&pg, &mut shapes).await;
     let mismatches = predicate_mismatches(&shapes);

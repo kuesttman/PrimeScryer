@@ -62,6 +62,12 @@ async fn seeded_catalogue() -> TitleStore {
     )
     .await
     .expect("fresh migrations should apply");
+    scryer_infrastructure_datastore::ps_migrations::sqlite::run_ps_migrations(
+        &pool,
+        scryer_infrastructure_datastore::MigrationMode::Apply,
+    )
+    .await
+    .expect("the fork's migration track applies");
     let datastore = StoreDatastore::Sqlite {
         pool,
         writer_gate: std::sync::Arc::new(tokio::sync::Mutex::new(())),

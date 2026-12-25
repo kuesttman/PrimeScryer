@@ -6,19 +6,22 @@
 //!    succeeds, the tick does not sync.
 //! 2. **Sync** up to five due sources, through the single entry point
 //!    [`CatalogSourceSyncService::run`] with the `schedule` trigger.
-//! 3. **Compare** the active snapshots with a due comparison, up to 50 000
+//! 3. **Settle** the numbering changes no pass settled
+//!    ([`CatalogNumberingPasses`]), which makes the comparisons they affect
+//!    due.
+//! 4. **Compare** the active snapshots with a due comparison, up to 50 000
 //!    offers per tick ([`CatalogComparisonPhase`]); a larger round goes on in
 //!    the next tick. Like the sync, it runs only once the recovery is done.
-//! 4. **Prune** offers of terminal snapshots, round robin by source, within
+//! 5. **Prune** offers of terminal snapshots, round robin by source, within
 //!    a budget of 50 000 offers, and the summaries beyond the 30 most recent
 //!    snapshots of each source served. Then the summaries on their own,
 //!    round robin by source, whether or not offers were left to purge: a
 //!    source with more than 30 summaries keeps its turn until it converges,
 //!    even when an earlier pass marked its last snapshot and then failed.
 //!
-//! A tick with nothing to do only reads: the due sources, the due
-//! comparisons, the next snapshot to prune and the next source with
-//! summaries to prune. The report carries ids' counts and reason codes,
+//! A tick with nothing to do only reads: the due sources, the numbering
+//! changes, the due comparisons, the next snapshot to prune and the next
+//! source with summaries to prune. The report carries ids' counts and reason codes,
 //! never an error's text, a URL, a source name or a title.
 
 use std::collections::HashSet;
@@ -29,6 +32,7 @@ use tokio_util::sync::CancellationToken;
 use super::compare_phase::CatalogComparisonPhase;
 use super::domain::PURGE_BATCH_SIZE;
 use super::domain::SyncTrigger;
+use super::numbering_passes::CatalogNumberingPasses;
 use super::ports::{
     CatalogSnapshotPruneRepository, CatalogSourceRepository, MAX_DUE_SOURCES, PurgeOutcome,
     PurgeTarget,
@@ -135,6 +139,8 @@ pub struct CatalogSourceJob {
     clock: Arc<dyn CatalogClock>,
     /// The compare phase; without it, the job compares nothing.
     comparison: Option<CatalogComparisonPhase>,
+    /// The recorded numbering changes; without it, the job settles none.
+    numbering: Option<Arc<CatalogNumberingPasses>>,
     /// The last source the pruning served; in memory, as the model says.
     prune_cursor: tokio::sync::Mutex<Option<String>>,
     /// The last source the summary pass served; in memory too.
@@ -165,6 +171,7 @@ impl CatalogSourceJob {
             prune,
             clock,
             comparison: None,
+            numbering: None,
             prune_cursor: tokio::sync::Mutex::new(None),
             summary_cursor: tokio::sync::Mutex::new(None),
             prune_budget: PRUNE_OFFER_BUDGET,
@@ -184,6 +191,12 @@ impl CatalogSourceJob {
         self
     }
 
+    /// The same job settling the numbering changes `passes` left recorded.
+    pub fn with_numbering(mut self, passes: Arc<CatalogNumberingPasses>) -> Self {
+        self.numbering = Some(passes);
+        self
+    }
+
     /// Whether a tick has anything to do. Reads only.
     pub async fn has_work(&self) -> AppResult<bool> {
         if self.sync.recovery_pending() {
@@ -194,6 +207,11 @@ impl CatalogSourceJob {
             .sources_due(self.clock.now(), 1)
             .await?
             .is_empty()
+        {
+            return Ok(true);
+        }
+        if let Some(numbering) = &self.numbering
+            && numbering.has_due().await?
         {
             return Ok(true);
         }
@@ -224,7 +242,7 @@ impl CatalogSourceJob {
         }
     }
 
-    /// One tick: recover, sync, compare, prune.
+    /// One tick: recover, sync, settle, compare, prune.
     pub async fn tick(&self) -> AppResult<CatalogSourceJobReport> {
         self.tick_until(None).await
     }
@@ -242,6 +260,9 @@ impl CatalogSourceJob {
         if self.recover_phase(&mut report).await {
             if !stop.is_some_and(CancellationToken::is_cancelled) {
                 self.sync_phase(&mut report, stop).await;
+            }
+            if !stop.is_some_and(CancellationToken::is_cancelled) {
+                self.numbering_phase(&mut report).await;
             }
             // The recovery sets running rounds back to pending; until it
             // succeeds, no round continues.
@@ -351,7 +372,18 @@ impl CatalogSourceJob {
         }
     }
 
-    /// Phase 4: round robin by source; a batch runs only while it fits the
+    /// Phase 3. A failure leaves the changes for the next tick.
+    async fn numbering_phase(&self, report: &mut CatalogSourceJobReport) {
+        let Some(numbering) = &self.numbering else {
+            return;
+        };
+        if let Err(error) = numbering.settle_due().await {
+            report.errors += 1;
+            tracing::warn!(%error, "catalog source job: numbering changes could not be settled");
+        }
+    }
+
+    /// Phase 5: round robin by source; a batch runs only while it fits the
     /// remaining budget. A source whose pruning fails is counted and passed
     /// over, so it never holds back the sources after it.
     async fn prune_phase(&self, report: &mut CatalogSourceJobReport) {
@@ -394,7 +426,7 @@ impl CatalogSourceJob {
         }
     }
 
-    /// Phase 4, summaries: one batch per source with summaries to prune,
+    /// Phase 5, summaries: one batch per source with summaries to prune,
     /// round robin, independent of the offers. A source whose pruning fails
     /// is counted and passed over, like in the offers' round.
     async fn summary_phase(&self, report: &mut CatalogSourceJobReport) {

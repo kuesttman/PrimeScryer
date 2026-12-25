@@ -13865,6 +13865,58 @@ const en: LocaleDictionary = {
   "pendingImports.layoutChoice.official": "Files use official seasons",
   "pendingImports.layoutChoice.community": "Files use community seasons",
   "pendingImports.layoutChoice.failed": "Failed to save the library numbering.",
+  "pendingImports.review.start": "Review one by one",
+  "pendingImports.review.backToList": "Back to list",
+  "pendingImports.review.position": "Reviewing {{current}} of {{total}}",
+  "pendingImports.review.skip": "Skip",
+  "pendingImports.review.dossierTitle": "File dossier",
+  "pendingImports.review.queuedSince": "In queue since",
+  "pendingImports.review.scannerRead": "What the scan read",
+  "pendingImports.review.readQuery": "Search text",
+  "pendingImports.review.readPathId": "Id in the path",
+  "pendingImports.review.scannerSearches": "Searches made by the scan",
+  "pendingImports.review.attemptNoResults": "no results",
+  "pendingImports.review.attemptResultsOne": "1 result",
+  "pendingImports.review.attemptResultsOther": "{{count}} results",
+  "pendingImports.review.titleQuestion": "Which title is this?",
+  "pendingImports.review.episodeQuestion": "Which episode is this?",
+  "pendingImports.review.otherQuestion": "Another kind of decision",
+  "pendingImports.review.otherHelp":
+    "This item needs a folder or numbering decision, not an identity one. Resolve it in the list.",
+  "pendingImports.review.showInList": "Show in list",
+  "pendingImports.review.scannerSuggestion": "Scan suggestion",
+  "pendingImports.review.noSuggestion":
+    "The scan has no suggestion for this file.",
+  "pendingImports.review.acceptSuggestion": "Accept suggestion",
+  "pendingImports.review.chooseOther": "Choose other episodes",
+  "pendingImports.review.markUnknown": "Mark as unknown",
+  "pendingImports.review.unknownConfirmTitle": "Mark as unknown?",
+  "pendingImports.review.unknownConfirmDescription":
+    "The item moves to Ignored Imports. No file is moved, renamed or deleted, and you can still match it later.",
+  "pendingImports.review.resolvedElsewhere":
+    "Someone else already resolved this item. The queue was refreshed.",
+  "pendingImports.review.shortcuts": "Keyboard shortcuts",
+  "pendingImports.review.shortcutItem": "Skip / previous",
+  "pendingImports.review.shortcutCandidate": "Candidate",
+  "pendingImports.review.shortcutAccept": "Accept",
+  "pendingImports.review.shortcutUnknown": "Unknown",
+  "pendingImports.review.candidateAnnouncement":
+    "Candidate {{current}} of {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Matching this item to a title needs the “{{permission}}” permission in this library. You can skip it or mark it as unknown.",
+  "pendingImports.review.evidence.pathId": "Path id matches: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Year matches: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Year differs: {{candidate}}, file says {{file}}",
+  "pendingImports.review.evidence.scanResult": "Found by the scan",
+  "pendingImports.reason.episode_lookup_failed":
+    "The title is known, but the episode could not be identified",
+  "pendingImports.reason.no_metadata_search_results":
+    "The metadata search returned no results",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "The metadata search returned candidates, but none could be accepted automatically",
+  "pendingImports.reason.metadata_search_failed":
+    "The metadata search failed during the scan",
   "settings.lifecycleExecutionReason.playbackHold":
     "Held: this title is playing on a media server.",
   "settings.lifecycleExecutionReason.playbackUnknown":

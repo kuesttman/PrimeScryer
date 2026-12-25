@@ -13783,6 +13783,58 @@ const ja: LocaleDictionary = {
     "ファイルはコミュニティのシーズンを使用",
   "pendingImports.layoutChoice.failed":
     "ライブラリの番号付けを保存できませんでした。",
+  "pendingImports.review.start": "1 件ずつ確認",
+  "pendingImports.review.backToList": "一覧に戻る",
+  "pendingImports.review.position": "{{total}} 件中 {{current}} 件目を確認中",
+  "pendingImports.review.skip": "スキップ",
+  "pendingImports.review.dossierTitle": "ファイルの詳細資料",
+  "pendingImports.review.queuedSince": "キューに入った日時",
+  "pendingImports.review.scannerRead": "スキャンが読み取った内容",
+  "pendingImports.review.readQuery": "検索テキスト",
+  "pendingImports.review.readPathId": "パス内の ID",
+  "pendingImports.review.scannerSearches": "スキャンが行った検索",
+  "pendingImports.review.attemptNoResults": "結果なし",
+  "pendingImports.review.attemptResultsOne": "1 件の結果",
+  "pendingImports.review.attemptResultsOther": "{{count}} 件の結果",
+  "pendingImports.review.titleQuestion": "これはどのタイトルですか？",
+  "pendingImports.review.episodeQuestion": "これはどのエピソードですか？",
+  "pendingImports.review.otherQuestion": "別の種類の判断",
+  "pendingImports.review.otherHelp":
+    "この項目に必要なのはフォルダーまたは番号付けの判断で、識別の判断ではありません。一覧で解決します。",
+  "pendingImports.review.showInList": "一覧で表示",
+  "pendingImports.review.scannerSuggestion": "スキャンの候補",
+  "pendingImports.review.noSuggestion":
+    "このファイルに対するスキャンの候補はありません。",
+  "pendingImports.review.acceptSuggestion": "候補を採用",
+  "pendingImports.review.chooseOther": "別のエピソードを選択",
+  "pendingImports.review.markUnknown": "不明としてマーク",
+  "pendingImports.review.unknownConfirmTitle": "不明としてマークしますか？",
+  "pendingImports.review.unknownConfirmDescription":
+    "この項目は「無視したインポート」に移動します。ファイルの移動、名前変更、削除は行われず、後から一致させることもできます。",
+  "pendingImports.review.resolvedElsewhere":
+    "この項目は他のユーザーがすでに解決しました。キューを更新しました。",
+  "pendingImports.review.shortcuts": "キーボードショートカット",
+  "pendingImports.review.shortcutItem": "スキップ / 前へ",
+  "pendingImports.review.shortcutCandidate": "候補",
+  "pendingImports.review.shortcutAccept": "採用",
+  "pendingImports.review.shortcutUnknown": "不明",
+  "pendingImports.review.candidateAnnouncement":
+    "候補 {{current}}/{{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "この項目をタイトルに関連付けるには、このライブラリで「{{permission}}」の権限が必要です。スキップするか、不明としてマークできます。",
+  "pendingImports.review.evidence.pathId": "パス内の ID が一致: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "年が一致: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "年が異なります: {{candidate}}（ファイルでは {{file}}）",
+  "pendingImports.review.evidence.scanResult": "スキャンで検出",
+  "pendingImports.reason.episode_lookup_failed":
+    "タイトルは判明していますが、エピソードを特定できませんでした",
+  "pendingImports.reason.no_metadata_search_results":
+    "メタデータ検索で結果が見つかりませんでした",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "メタデータ検索で候補が見つかりましたが、自動的に採用できるものはありませんでした",
+  "pendingImports.reason.metadata_search_failed":
+    "スキャン中のメタデータ検索に失敗しました",
   "settings.lifecycleExecutionReason.playbackHold":
     "保留: このタイトルはメディアサーバーで再生中です。",
   "settings.lifecycleExecutionReason.playbackUnknown":

@@ -14147,6 +14147,58 @@ const da: LocaleDictionary = {
     "Filerne bruger fællesskabets sæsoner",
   "pendingImports.layoutChoice.failed":
     "Biblioteksnummereringen kunne ikke gemmes.",
+  "pendingImports.review.start": "Gennemgå én ad gangen",
+  "pendingImports.review.backToList": "Tilbage til listen",
+  "pendingImports.review.position": "Gennemgår {{current}} af {{total}}",
+  "pendingImports.review.skip": "Spring over",
+  "pendingImports.review.dossierTitle": "Filens dossier",
+  "pendingImports.review.queuedSince": "I køen siden",
+  "pendingImports.review.scannerRead": "Hvad scanningen læste",
+  "pendingImports.review.readQuery": "Søgetekst",
+  "pendingImports.review.readPathId": "Id i stien",
+  "pendingImports.review.scannerSearches": "Scanningens søgninger",
+  "pendingImports.review.attemptNoResults": "ingen resultater",
+  "pendingImports.review.attemptResultsOne": "1 resultat",
+  "pendingImports.review.attemptResultsOther": "{{count}} resultater",
+  "pendingImports.review.titleQuestion": "Hvilken titel er det?",
+  "pendingImports.review.episodeQuestion": "Hvilket afsnit er det?",
+  "pendingImports.review.otherQuestion": "En anden slags beslutning",
+  "pendingImports.review.otherHelp":
+    "Dette element kræver en beslutning om mappe eller nummerering, ikke om identitet. Det løses i listen.",
+  "pendingImports.review.showInList": "Vis i listen",
+  "pendingImports.review.scannerSuggestion": "Scanningens forslag",
+  "pendingImports.review.noSuggestion":
+    "Scanningen har intet forslag til denne fil.",
+  "pendingImports.review.acceptSuggestion": "Acceptér forslaget",
+  "pendingImports.review.chooseOther": "Vælg andre afsnit",
+  "pendingImports.review.markUnknown": "Markér som ukendt",
+  "pendingImports.review.unknownConfirmTitle": "Markér som ukendt?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Elementet flyttes til Ignorerede importer. Ingen fil flyttes, omdøbes eller slettes, og det kan stadig matches senere.",
+  "pendingImports.review.resolvedElsewhere":
+    "En anden har allerede løst dette element. Køen er opdateret.",
+  "pendingImports.review.shortcuts": "Tastaturgenveje",
+  "pendingImports.review.shortcutItem": "Spring over / forrige",
+  "pendingImports.review.shortcutCandidate": "Kandidat",
+  "pendingImports.review.shortcutAccept": "Acceptér",
+  "pendingImports.review.shortcutUnknown": "Ukendt",
+  "pendingImports.review.candidateAnnouncement":
+    "Kandidat {{current}} af {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "At knytte dette element til en titel kræver tilladelsen “{{permission}}” i dette bibliotek. Du kan springe det over eller markere det som ukendt.",
+  "pendingImports.review.evidence.pathId": "Id i stien passer: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Årstallet passer: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Årstallet afviger: {{candidate}}, filen siger {{file}}",
+  "pendingImports.review.evidence.scanResult": "Fundet af scanningen",
+  "pendingImports.reason.episode_lookup_failed":
+    "Titlen er kendt, men afsnittet kunne ikke identificeres",
+  "pendingImports.reason.no_metadata_search_results":
+    "Metadatasøgningen gav ingen resultater",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Metadatasøgningen gav kandidater, men ingen kunne accepteres automatisk",
+  "pendingImports.reason.metadata_search_failed":
+    "Metadatasøgningen mislykkedes under scanningen",
   "settings.lifecycleExecutionReason.playbackHold":
     "Tilbageholdt: denne titel afspilles på en medieserver.",
   "settings.lifecycleExecutionReason.playbackUnknown":

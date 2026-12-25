@@ -327,9 +327,18 @@ struct HydrationBurst {
     failed: usize,
     /// The latest retry this burst scheduled.
     retry_until: Option<chrono::DateTime<chrono::Utc>>,
+    /// The batches since the last empty due list are one numbering pass. It
+    /// does not wait for retries, which may be minutes away.
+    numbering_pass: Option<crate::catalog_sources::NumberingPass>,
 }
 
 impl HydrationBurst {
+    /// Nothing is due right now: settle what the batches changed.
+    async fn finish_numbering_pass(&mut self, app: &AppUseCase) {
+        app.finish_catalog_numbering_pass(self.numbering_pass.take())
+            .await;
+    }
+
     /// A failed title of this burst will be retried at `at`.
     fn retry_scheduled(&mut self, at: chrono::DateTime<chrono::Utc>) {
         if self.open && self.retry_until.is_none_or(|until| until < at) {
@@ -349,6 +358,9 @@ impl HydrationBurst {
 
     /// A batch with work is about to go out.
     async fn begin_batch(&mut self, app: &AppUseCase) {
+        if self.numbering_pass.is_none() {
+            self.numbering_pass = app.begin_catalog_numbering_pass();
+        }
         if !self.open {
             self.open = true;
             self.run = crate::jobs::services::start_service_run(
@@ -384,6 +396,7 @@ impl HydrationBurst {
     /// Nothing more is due, or the loop stopped: end the burst's run, if one
     /// is open, and leave the service idle.
     async fn end(&mut self, app: &AppUseCase) {
+        self.finish_numbering_pass(app).await;
         if !std::mem::take(&mut self.open) {
             return;
         }
@@ -473,6 +486,7 @@ async fn title_hydration_loop(
         metrics::gauge!("scryer_title_metadata_hydration_pending").set(due_titles.len() as f64);
 
         if due_titles.is_empty() {
+            burst.finish_numbering_pass(&app).await;
             let idle_poll = Duration::from_secs(
                 TITLE_HYDRATION_IDLE_POLL_SECONDS
                     .load(Some(app.services.config.settings.as_ref()))

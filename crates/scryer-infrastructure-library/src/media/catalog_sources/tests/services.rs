@@ -634,6 +634,16 @@ impl CatalogComparisonRepository for RecordingStore {
         self.note("request_recompute");
         self.inner.request_recompute(source_id).await
     }
+
+    async fn has_numbering_changes(&self) -> AppResult<bool> {
+        self.note("has_numbering_changes");
+        self.inner.has_numbering_changes().await
+    }
+
+    async fn settle_numbering_changes(&self) -> AppResult<Vec<String>> {
+        self.note("settle_numbering_changes");
+        self.inner.settle_numbering_changes().await
+    }
 }
 
 #[async_trait]
