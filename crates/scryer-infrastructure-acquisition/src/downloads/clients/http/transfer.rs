@@ -613,6 +613,11 @@ pub(crate) fn scoped_headers(
 pub(crate) trait Checkpoint: Send + Sync {
     async fn record(&self, file: &HttpJobFile) -> AppResult<()>;
 
+    #[cfg(test)]
+    fn catalog_file_numbers_available(&self) -> bool {
+        true
+    }
+
     /// Records progress after the partial has been flushed and synced.
     async fn record_written(&self, file: &HttpJobFile) -> AppResult<()> {
         self.record(file).await
@@ -1125,8 +1130,9 @@ pub(crate) async fn transfer_file_from(
             && file.bytes_done == total
             && part_len == total
             && total > 0
+            && (!catalog_offer || has_catalog_partial_identity(file))
         {
-            return finish_file(context, file).await;
+            return finish_file(context, file, None).await;
         }
 
         let range = resume_range(file, part_len);
@@ -1134,7 +1140,7 @@ pub(crate) async fn transfer_file_from(
         // opens it and proves ownership. Its on-disk bytes alone do not
         // start a second attempt after the first reset the checkpoint.
         let retained_catalog_partial =
-            catalog_offer && file.catalog_partial_identity.is_some() && file.partial_path.is_some();
+            catalog_offer && has_catalog_partial_identity(file) && file.partial_path.is_some();
         if range == RangeRequest::Whole
             && (file.bytes_done > 0 || (part_len > 0 && !retained_catalog_partial))
         {
@@ -1273,7 +1279,7 @@ pub(crate) async fn transfer_file_from(
         let streamed = stream_body(context, file, response, offset).await;
         drop(permit);
         match streamed {
-            Ok(()) => return finish_file(context, file).await,
+            Ok(fresh) => return finish_file(context, file, fresh).await,
             Err(StreamError::Cancelled) => return Err(TransferError::Cancelled),
             Err(StreamError::Permanent(message)) => return Err(TransferError::Permanent(message)),
             Err(StreamError::Refused(reason, message)) => {
@@ -1355,7 +1361,11 @@ async fn already_in_place(
     file: &HttpJobFile,
 ) -> Result<bool, TransferError> {
     let disk = Disk::process();
-    if may_exist(disk.follow(file.part_path()).await) {
+    // An identityless publication can be proven by the final digest even
+    // when interrupted between linking its private stage and removing it.
+    let identityless_publication =
+        is_catalog_offer(file) && !has_catalog_partial_identity(file) && file.publication.is_some();
+    if !identityless_publication && may_exist(disk.follow(file.part_path()).await) {
         return Ok(false);
     }
     match disk.uncached(&file.final_path).await {
@@ -1404,7 +1414,7 @@ fn cannot_inspect(path: &Path) -> TransferError {
 /// strong validator, and the indexer has not said the server ignores ranges.
 pub(crate) fn resume_range(file: &HttpJobFile, part_len: u64) -> RangeRequest {
     if file.bytes_done == 0
-        || (is_catalog_offer(file) && file.catalog_partial_identity.is_none())
+        || (is_catalog_offer(file) && !has_catalog_partial_identity(file))
         || file.resource.range_support == scryer_plugin_sdk::HttpRangeSupport::KnownNo
     {
         return RangeRequest::Whole;
@@ -1427,7 +1437,7 @@ pub(crate) fn resume_range(file: &HttpJobFile, part_len: u64) -> RangeRequest {
 }
 
 fn restart_transfer(file: &mut HttpJobFile, catalog_offer: bool) {
-    let owned_partial = if catalog_offer && file.catalog_partial_identity.is_some() {
+    let owned_partial = if catalog_offer && has_catalog_partial_identity(file) {
         file.partial_path.clone()
     } else {
         None
@@ -1691,7 +1701,7 @@ async fn stream_body(
     file: &mut HttpJobFile,
     mut response: reqwest::Response,
     offset: u64,
-) -> Result<(), StreamError> {
+) -> Result<Option<tokio::fs::File>, StreamError> {
     let part_path = file.part_path();
     let disk = Disk::process();
     if let Some(parent) = part_path.parent() {
@@ -1701,7 +1711,7 @@ async fn stream_body(
     }
     let mut opened = if offset == 0 {
         if is_catalog_offer(file)
-            && file.catalog_partial_identity.is_some()
+            && has_catalog_partial_identity(file)
             && file.partial_path.is_some()
         {
             match disk
@@ -1838,16 +1848,26 @@ async fn stream_body(
         ))),
         Some(_) => Ok(()),
         None => {
-            // No stated length: what arrived is the representation. It cannot
-            // be resumed, so a broken body would have restarted instead.
+            // Without a stated length, what arrived is the representation.
             file.total_bytes = Some(written);
             Ok(())
         }
-    }
+    }?;
+    // With no stable file number, only the handle created exclusively for
+    // this body can vouch for its bytes. Never reopen it by its partial name.
+    Ok(
+        (is_catalog_offer(file) && !has_catalog_partial_identity(file))
+            .then(|| output.into_inner()),
+    )
+}
+
+fn has_catalog_partial_identity(file: &HttpJobFile) -> bool {
+    file.catalog_partial_identity
+        .is_some_and(|identity| identity.inode != 0)
 }
 
 async fn verified_catalog_partial(file: &HttpJobFile, opened: &tokio::fs::File) -> bool {
-    file.catalog_partial_identity.is_some()
+    has_catalog_partial_identity(file)
         && file.catalog_partial_identity == catalog_partial_identity(opened).await
 }
 
@@ -1897,11 +1917,21 @@ async fn open_fresh_part(
 ) -> Result<tokio::fs::File, StreamError> {
     for _ in 0..MAX_PART_NAME_PROBES {
         let part_path = file.part_path();
-        match Disk::process().open(&part_path, Open::create_new()).await {
+        let catalog = is_catalog_offer(file);
+        let open = if catalog {
+            Open::create_new().with_read_back()
+        } else {
+            Open::create_new()
+        };
+        match Disk::process().open(&part_path, open).await {
             Ok(opened) => {
                 file.partial_path = Some(part_path);
-                if is_catalog_offer(file) {
+                if catalog {
                     file.catalog_partial_identity = catalog_partial_identity(&opened).await;
+                    #[cfg(test)]
+                    if !context.checkpoint.catalog_file_numbers_available() {
+                        file.catalog_partial_identity = None;
+                    }
                 }
                 context
                     .checkpoint
@@ -1957,14 +1987,55 @@ async fn checkpoint_written(
         .map_err(|error| StreamError::Permanent(error.to_string()))
 }
 
+/// Copy from the exclusive handle into a fresh, unpublished name. The
+/// original partial path may now point at a different file and stays untouched.
+async fn stage_catalog_bytes(
+    context: &TransferContext<'_>,
+    mut original: tokio::fs::File,
+    part_path: &Path,
+    total: u64,
+) -> Result<(std::path::PathBuf, u64), TransferError> {
+    let disk = Disk::process();
+    let staged = part_path.with_file_name(format!(".scryer-http-{}.part", uuid::Uuid::new_v4()));
+    let failed = |_| {
+        TransferError::Refused(
+            http_release_refusal::PUBLICATION_FAILED,
+            "could not stage the completed catalog bytes; the partial was preserved".into(),
+        )
+    };
+    original
+        .seek(std::io::SeekFrom::Start(0))
+        .await
+        .map_err(failed)?;
+    let mut output = disk
+        .open(&staged, Open::create_new())
+        .await
+        .map_err(|error| failed(error.into()))?;
+    let mut bounded = original.take(total.saturating_add(1));
+    let copied = tokio::select! {
+        () = context.cancel.cancelled() => return Err(TransferError::Cancelled),
+        result = tokio::io::copy(&mut bounded, &mut output) => result.map_err(failed)?,
+    };
+    output.flush().await.map_err(failed)?;
+    output.sync_data().await.map_err(failed)?;
+    Ok((staged, copied))
+}
+
 /// Check the finished partial and move it to its final name.
 async fn finish_file(
     context: &TransferContext<'_>,
     file: &mut HttpJobFile,
+    fresh: Option<tokio::fs::File>,
 ) -> Result<(), TransferError> {
     let part_path = file.part_path();
-    let on_disk = existing_len(&part_path).await?;
     let total = file.total_bytes.unwrap_or(file.bytes_done);
+    let staged = fresh.is_some();
+    let (part_path, on_disk) = if let Some(opened) = fresh {
+        stage_catalog_bytes(context, opened, &part_path, total).await?
+    } else {
+        let len = existing_len(&part_path).await?;
+        (part_path, len)
+    };
     check_final_size(on_disk, total, &file.resource)?;
     if let Some(expected) = file
         .resource
@@ -2004,7 +2075,8 @@ async fn finish_file(
             .open(&part_path, Open::read().without_following_links())
             .await
             .map_err(|_| TransferError::Permanent("could not read the completed partial".into()))?;
-        if !verified_catalog_partial(file, &opened).await
+        if !staged
+            && !verified_catalog_partial(file, &opened).await
             && !verified_catalog_publication(file, &opened).await
         {
             return Err(TransferError::Permanent(

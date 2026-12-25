@@ -2991,10 +2991,15 @@ struct RecordingCheckpoint {
     changed: tokio::sync::Notify,
     crash_on_complete: bool,
     crash_on_publication: bool,
+    no_catalog_file_numbers: bool,
 }
 
 #[async_trait::async_trait]
 impl super::transfer::Checkpoint for RecordingCheckpoint {
+    fn catalog_file_numbers_available(&self) -> bool {
+        !self.no_catalog_file_numbers
+    }
+
     async fn record(&self, file: &HttpJobFile) -> scryer_application::AppResult<()> {
         if self.crash_on_complete && file.complete {
             return Err(scryer_application::AppError::Repository(
@@ -3127,6 +3132,80 @@ async fn catalog_publication_recovers_two_names_and_preserves_a_foreign_partial(
                 assert_eq!(std::fs::read(file.final_path).unwrap(), AVI);
             }
         }
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn catalog_with_no_file_number_starts_fresh_and_publishes_from_its_handle() {
+    tokio::time::timeout(WAIT_BOUND, async {
+        use scryer_application::catalog_sources::HttpCatalogListFetcher;
+        use scryer_application::catalog_sources::offer_downloads::offer_download_link_key;
+        use scryer_domain::download_identity::DownloadId;
+
+        const AVI: &[u8] = b"RIFF\x04\0\0\0AVI ";
+        const PREVIOUS: &[u8] = b"older bytes!";
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(AVI))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let url = reqwest::Url::parse(&server.uri()).unwrap();
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut file = fresh_file(dir.path(), "");
+        file.link_key = Some(offer_download_link_key(DownloadId::new()));
+        file.catalog_partial_identity = Some(super::state::CatalogPartialIdentity {
+            device: 1,
+            inode: 0,
+        });
+        file.bytes_done = PREVIOUS.len() as u64;
+        file.total_bytes = Some(file.bytes_done);
+        file.validator = Some(RecordedValidator {
+            etag: Some(ETAG.into()),
+            last_modified: None,
+        });
+        let original_part = file.part_path();
+        tokio::fs::create_dir_all(original_part.parent().unwrap())
+            .await
+            .unwrap();
+        tokio::fs::write(&original_part, PREVIOUS).await.unwrap();
+        file.partial_path = Some(original_part.clone());
+        let checkpoint = RecordingCheckpoint {
+            no_catalog_file_numbers: true,
+            ..Default::default()
+        };
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let context = super::transfer::TransferContext {
+            egress: super::transfer::Egress::CatalogFixture(Arc::new(
+                HttpCatalogListFetcher::for_fixture_ports(
+                    Default::default(),
+                    &[server.address().port()],
+                ),
+            )),
+            checkpoint: &checkpoint,
+            cancel: &cancel,
+            live_bytes: &Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            limiter: None,
+            host_limiter: None,
+            backoff_unit: Duration::ZERO,
+            timeouts: Default::default(),
+            cadence: super::transfer::CheckpointCadence {
+                bytes: u64::MAX,
+                interval: Duration::from_hours(1),
+            },
+            clock: super::transfer::system_clock(),
+            media_check: None,
+        };
+        super::transfer::transfer_file_from(&context, &mut file, Some(&url))
+            .await
+            .unwrap();
+        assert!(file.complete);
+        assert_eq!(file.attempt, 2);
+        assert_eq!(tokio::fs::read(&original_part).await.unwrap(), PREVIOUS);
+        assert_eq!(tokio::fs::read(&file.final_path).await.unwrap(), AVI);
     })
     .await
     .unwrap();
