@@ -161,29 +161,58 @@ fn replace_legacy_ranges(legacy: &mut NumberingBridge, tmdb: &NumberingBridge) -
             // must not make differently numbered entries look interchangeable.
             let season = entry.index;
             let target = by_season.get(&season)?;
-            let count = entry.episode_count.or_else(|| {
-                entry.ranges.iter().try_fold(0i32, |sum, range| {
-                    let width = range
-                        .community_episode_end?
-                        .checked_sub(range.community_episode_start)?
-                        .checked_add(1)?;
-                    (width > 0).then_some(())?;
-                    sum.checked_add(width)
-                })
-            });
-            (matched.insert(season) && count.is_some() && count == target.episode_count)
-                .then_some(&target.ranges)
+            (matched.insert(season) && legacy_season_matches(entry, target.episode_count?))
+                .then_some(target)
         })
         .collect::<Option<Vec<_>>>();
     if let Some(replacements) = replacements
         && replacements.len() == by_season.len()
     {
-        for (entry, ranges) in legacy.seasons.iter_mut().zip(replacements) {
-            entry.ranges.clone_from(ranges);
+        for (entry, target) in legacy.seasons.iter_mut().zip(replacements) {
+            if entry.ranges.last().is_some_and(legacy_range_is_open) {
+                entry.episode_count = target.episode_count;
+            }
+            entry.ranges.clone_from(&target.ranges);
         }
         return true;
     }
     false
+}
+
+fn legacy_range_is_open(range: &AnimeCommunitySeasonRange) -> bool {
+    range.community_episode_end.is_none() || range.tvdb_episode_end.is_none()
+}
+
+fn legacy_season_matches(entry: &AnimeCommunitySeason, tmdb_count: i32) -> bool {
+    let Some((last, preceding)) = entry.ranges.split_last() else {
+        return false;
+    };
+    let open_tail = legacy_range_is_open(last);
+    let closed = if open_tail { preceding } else { &entry.ranges };
+    let count = closed.iter().try_fold(0i32, |sum, range| {
+        let _ = range.tvdb_episode_end?;
+        let width = range
+            .community_episode_end?
+            .checked_sub(range.community_episode_start)?
+            .checked_add(1)?;
+        (width > 0).then_some(())?;
+        sum.checked_add(width)
+    });
+    let Some(closed_count) = count else {
+        return false;
+    };
+    if open_tail {
+        entry.episode_count.is_none()
+            && (1..=tmdb_count).contains(&last.community_episode_start)
+            && closed_count < tmdb_count
+            && closed.iter().all(|range| {
+                range
+                    .community_episode_end
+                    .is_some_and(|end| end <= tmdb_count)
+            })
+    } else {
+        entry.episode_count.unwrap_or(closed_count) == tmdb_count
+    }
 }
 
 fn legacy_destinations_exist(legacy: &NumberingBridge, catalog: &CatalogCoordinates) -> bool {
@@ -371,7 +400,7 @@ mod tests {
     }
 
     #[test]
-    fn legacy_open_last_range_rebases_when_episode_count_closes_the_entry() {
+    fn legacy_open_last_range_rebases_and_gains_the_tmdb_episode_count() {
         let mut series = series();
         let mut expected = read(payload(), &series).unwrap();
         expected.source = NumberingBridgeSource::AnimeCommunity;
@@ -379,6 +408,7 @@ mod tests {
             .titles
             .push("Harbor Lights Second Cour".into());
         let mut legacy = expected.clone();
+        legacy.seasons[1].episode_count = None;
         let range = legacy.seasons[1].ranges.last_mut().unwrap();
         range.community_episode_end = None;
         range.tvdb_season = 2;
@@ -391,6 +421,48 @@ mod tests {
             None,
         );
         assert_eq!(series.anime_numbering_bridge, Some(expected));
+    }
+
+    #[test]
+    fn a_legacy_open_tail_must_follow_closed_ranges_that_fit_the_tmdb_season() {
+        let tmdb = read(payload(), &series()).unwrap();
+        let mut legacy = tmdb.clone();
+        legacy.source = NumberingBridgeSource::AnimeCommunity;
+        legacy.seasons[1].episode_count = None;
+        legacy.seasons[1].ranges = vec![
+            AnimeCommunitySeasonRange {
+                community_episode_start: 1,
+                community_episode_end: Some(16),
+                tvdb_season: 2,
+                tvdb_episode_start: 1,
+                tvdb_episode_end: Some(16),
+            },
+            AnimeCommunitySeasonRange {
+                community_episode_start: 17,
+                community_episode_end: None,
+                tvdb_season: 2,
+                tvdb_episode_start: 17,
+                tvdb_episode_end: None,
+            },
+        ];
+        let original = legacy.clone();
+        assert!(!replace_legacy_ranges(&mut legacy, &tmdb));
+        assert_eq!(legacy, original);
+
+        let ranges = &mut legacy.seasons[1].ranges;
+        ranges[0].community_episode_end = Some(4);
+        ranges[0].tvdb_episode_end = Some(4);
+        ranges[1].community_episode_start = 5;
+        ranges[1].tvdb_episode_start = 5;
+        ranges.swap(0, 1);
+        let original = legacy.clone();
+        assert!(!replace_legacy_ranges(&mut legacy, &tmdb));
+        assert_eq!(legacy, original);
+
+        legacy.seasons[1].ranges.swap(0, 1);
+        assert!(replace_legacy_ranges(&mut legacy, &tmdb));
+        assert_eq!(legacy.seasons[1].episode_count, Some(15));
+        assert_eq!(legacy.seasons[1].ranges, tmdb.seasons[1].ranges);
     }
 
     #[test]
