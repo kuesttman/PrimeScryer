@@ -14,7 +14,7 @@
 //! any translation. Everything else is refused with a reason and left alone.
 //! Each run is recorded in the title's history and can be reverted.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::Path;
 
 use super::*;
@@ -28,7 +28,13 @@ use crate::{
     EpisodeLinkRepairPreview, EpisodeLinkRepairRefusalCount, EpisodeLinkRepairRun, MediaFileRole,
     RefusalFact, TitleMediaFile,
 };
-use scryer_domain::{AnimeNumberingBridge, EpisodeLinkRepairFileChange, EpisodeLinkRepairLink};
+use scryer_domain::{
+    AnimeNumberingBridge, EpisodeLinkRepairFileChange, EpisodeLinkRepairLink,
+    episode_link_repair_block_id, record_episode_link_repair,
+};
+
+type PrimaryScope = (String, String);
+type BatchRefusal = (&'static str, Option<String>);
 
 /// Preview items returned when the caller names no limit.
 const DEFAULT_ITEM_LIMIT: usize = 200;
@@ -98,6 +104,9 @@ impl EpisodeLinkRepairPlan {
         for (item, link_move) in moves {
             hash_field(&mut hasher, &link_move.file_id);
             hash_field(&mut hasher, &item.file_path);
+            if let Some(slot) = &link_move.expected_profile_slot {
+                hash_field(&mut hasher, slot.as_str());
+            }
             for links in [&link_move.expected_links, &link_move.links] {
                 hasher.update(&(links.len() as u64).to_le_bytes());
                 for (episode_id, role) in links {
@@ -123,7 +132,8 @@ impl EpisodeLinkRepairPlan {
 struct StoredLinks<'a> {
     by_file: BTreeMap<&'a str, FileLinks<'a>>,
     by_episode: HashMap<&'a str, Vec<(&'a str, MediaFileRole)>>,
-    primaries: HashMap<(String, String), String>,
+    primaries: HashMap<PrimaryScope, String>,
+    inactive_primaries: HashMap<PrimaryScope, String>,
 }
 
 struct FileLinks<'a> {
@@ -133,7 +143,7 @@ struct FileLinks<'a> {
 
 impl<'a> StoredLinks<'a> {
     /// `rows` is the title listing: one row per link, carrying that link's role.
-    fn read(rows: &'a [TitleMediaFile]) -> Self {
+    fn read(rows: &'a [TitleMediaFile], inactive: &[crate::FileEpisodeLinkRecord]) -> Self {
         let mut by_file = BTreeMap::<&str, FileLinks<'_>>::new();
         let mut by_episode = HashMap::<&str, Vec<(&str, MediaFileRole)>>::new();
         let mut primaries = HashMap::new();
@@ -167,35 +177,37 @@ impl<'a> StoredLinks<'a> {
             by_file,
             by_episode,
             primaries,
+            inactive_primaries: inactive
+                .iter()
+                .map(|link| {
+                    (
+                        (
+                            link.episode_id.clone(),
+                            link.profile_slot.as_str().to_string(),
+                        ),
+                        link.file_id.clone(),
+                    )
+                })
+                .collect(),
         }
     }
 
-    /// The links `file` has once it serves exactly `targets`. A link that
-    /// stays keeps its role. A new link is primary only when every link the
-    /// file gives up was primary, so no file is ever promoted; a primary file
-    /// already on a target in the same quality profile refuses the move.
-    fn settle(
-        &mut self,
-        file_id: &str,
-        targets: &BTreeSet<String>,
-    ) -> Result<Vec<(String, MediaFileRole)>, String> {
-        let Some(file) = self.by_file.get(file_id) else {
-            return Ok(Vec::new());
-        };
+    /// Retained links keep their roles. New links inherit primary only when
+    /// the file gives up at least one primary and no additional links.
+    fn settle(&self, file_id: &str, targets: &BTreeSet<String>) -> Vec<(String, MediaFileRole)> {
+        let file = &self.by_file[file_id];
         let mut given_up = file
             .links
             .iter()
             .filter(|(episode_id, _)| !targets.contains(*episode_id))
             .map(|(_, role)| *role)
             .peekable();
-        let arriving_role =
-            if given_up.peek().is_some() && given_up.all(|role| role == MediaFileRole::Primary) {
-                MediaFileRole::Primary
-            } else {
-                MediaFileRole::Additional
-            };
-        let slot = file.row.profile_slot.as_str().to_string();
-        let links = targets
+        let arriving_role = if given_up.peek().is_some() && given_up.all(|role| role.is_primary()) {
+            MediaFileRole::Primary
+        } else {
+            MediaFileRole::Additional
+        };
+        targets
             .iter()
             .map(|episode_id| {
                 (
@@ -203,30 +215,121 @@ impl<'a> StoredLinks<'a> {
                     file.links.get(episode_id).copied().unwrap_or(arriving_role),
                 )
             })
-            .collect::<Vec<_>>();
-        self.reserve_primaries(file_id, &slot, &links)?;
-        Ok(links)
+            .collect()
     }
 
-    fn reserve_primaries(
-        &mut self,
-        file_id: &str,
-        slot: &str,
-        links: &[(String, MediaFileRole)],
-    ) -> Result<(), String> {
-        let primaries = links.iter().filter(|(_, role)| role.is_primary());
-        for (episode_id, _) in primaries.clone() {
-            if let Some(other) = self.primaries.get(&(episode_id.clone(), slot.to_string()))
-                && other != file_id
-            {
-                return Err(other.clone());
+    /// Evaluate the final set, then propagate rejected moves through their
+    /// primary dependencies. A rejection restores the file's old slots and
+    /// withdraws its new claims. Each rejected move is processed once.
+    fn batch_refusals<'b>(
+        &self,
+        moves: impl Iterator<Item = &'b EpisodeLinkMove>,
+        protects: impl Fn(&PrimaryScope) -> bool,
+    ) -> Vec<Option<BatchRefusal>> {
+        let candidates = moves
+            .map(|link_move| {
+                let slot = self.by_file[link_move.file_id.as_str()]
+                    .row
+                    .profile_slot
+                    .as_str();
+                let primaries = |links: &[(String, MediaFileRole)]| {
+                    links
+                        .iter()
+                        .filter(|(_, role)| role.is_primary())
+                        .map(|(id, _)| (id.clone(), slot.to_string()))
+                        .collect::<Vec<_>>()
+                };
+                (
+                    link_move.file_id.as_str(),
+                    primaries(&link_move.expected_links),
+                    primaries(&link_move.links),
+                )
+            })
+            .collect::<Vec<_>>();
+        let by_file = candidates
+            .iter()
+            .enumerate()
+            .map(|(index, (id, _, _))| (*id, index))
+            .collect::<HashMap<_, _>>();
+        let mut holders = self
+            .primaries
+            .iter()
+            .filter(|(_, id)| !by_file.contains_key(id.as_str()))
+            .chain(&self.inactive_primaries)
+            .map(|(scope, id)| (scope, id.as_str()))
+            .collect::<HashMap<_, _>>();
+        // A candidate that retains a primary has priority over an arrival.
+        for (id, _, after) in &candidates {
+            for scope in after {
+                if self
+                    .primaries
+                    .get(scope)
+                    .is_some_and(|holder| holder == *id)
+                {
+                    holders.insert(scope, id);
+                }
             }
         }
-        for (episode_id, _) in primaries {
-            self.primaries
-                .insert((episode_id.clone(), slot.to_string()), file_id.to_string());
+        let mut refused = vec![None; candidates.len()];
+        let mut pending = VecDeque::new();
+        let mut reject = |index: usize, reason, refused: &mut Vec<Option<BatchRefusal>>| {
+            if refused[index].is_none() {
+                refused[index] = Some(reason);
+                pending.push_back(index);
+            }
+        };
+        for (index, (id, _, after)) in candidates.iter().enumerate() {
+            for scope in after {
+                let holder = *holders.entry(scope).or_insert(id);
+                if holder != *id {
+                    reject(
+                        index,
+                        (refusal::PRIMARY_CONFLICT, Some(holder.into())),
+                        &mut refused,
+                    );
+                }
+            }
         }
-        Ok(())
+        for (index, (_, before, _)) in candidates.iter().enumerate() {
+            for scope in before {
+                if protects(scope) && !holders.contains_key(scope) {
+                    reject(index, (refusal::SOURCE_NEEDS_PRIMARY, None), &mut refused);
+                }
+            }
+        }
+        while let Some(index) = pending.pop_front() {
+            let (id, before, after) = &candidates[index];
+            for scope in before {
+                if let Some(other) = holders.insert(scope, id)
+                    && other != *id
+                    && let Some(&other_index) = by_file.get(other)
+                    && refused[other_index].is_none()
+                {
+                    refused[other_index] = Some((refusal::PRIMARY_CONFLICT, Some((*id).into())));
+                    pending.push_back(other_index);
+                }
+            }
+            for scope in after {
+                if holders.get(scope).copied() != Some(*id)
+                    || self
+                        .primaries
+                        .get(scope)
+                        .is_some_and(|holder| holder == *id)
+                {
+                    continue;
+                }
+                holders.remove(scope);
+                if protects(scope)
+                    && let Some(old) = self.primaries.get(scope)
+                    && let Some(&old_index) = by_file.get(old.as_str())
+                    && refused[old_index].is_none()
+                {
+                    refused[old_index] = Some((refusal::SOURCE_NEEDS_PRIMARY, None));
+                    pending.push_back(old_index);
+                }
+            }
+        }
+        refused
     }
 
     /// Episodes `moves` take a file from or bring one to that have files but
@@ -246,9 +349,6 @@ impl<'a> StoredLinks<'a> {
         let mut touched = BTreeSet::new();
         for link_move in moves {
             for (episode_id, _) in &link_move.expected_links {
-                if link_move.links.iter().any(|(kept, _)| kept == episode_id) {
-                    continue;
-                }
                 if let Some(links) = after.get_mut(episode_id.as_str()) {
                     links.remove(link_move.file_id.as_str());
                 }
@@ -311,8 +411,9 @@ pub(crate) fn plan_episode_link_repair(
     episodes: &[Episode],
     bridge: Option<&AnimeNumberingBridge>,
     rows: &[TitleMediaFile],
+    inactive: &[crate::FileEpisodeLinkRecord],
 ) -> EpisodeLinkRepairPlan {
-    let mut stored = StoredLinks::read(rows);
+    let stored = StoredLinks::read(rows, inactive);
     let mut by_position = HashMap::<(u32, u32), Vec<&Episode>>::new();
     let mut provider_ids = HashMap::<(&str, &str), usize>::new();
     let episodes_by_id = episodes
@@ -424,8 +525,6 @@ pub(crate) fn plan_episode_link_repair(
                 .filter_map(move |id| by_id.get(id.as_str()).copied())
         };
         let anime_first_season = title.facet == MediaFacet::Anime && season == 1;
-        let mut conflicting_file_id = None;
-        let mut links = Vec::new();
         let reason = if row.original_file_path.is_some() {
             Some(refusal::IMPORTED_FILE)
         } else if !row.series_movie_link_ids.is_empty() {
@@ -450,25 +549,8 @@ pub(crate) fn plan_episode_link_repair(
             Some(refusal::ABSOLUTE_NUMBER_DISAGREES)
         } else if literal_episodes().any(shares_provider_id) {
             Some(refusal::DUPLICATE_EPISODE_ROW)
-        } else if takes_the_primary_file_of_a_monitored_episode(
-            title,
-            &stored,
-            &episodes_by_id,
-            file_id,
-            &literal_ids,
-        ) {
-            Some(refusal::SOURCE_NEEDS_PRIMARY)
         } else {
-            match stored.settle(file_id, &literal_ids) {
-                Ok(settled) => {
-                    links = settled;
-                    None
-                }
-                Err(other) => {
-                    conflicting_file_id = Some(other);
-                    Some(refusal::PRIMARY_CONFLICT)
-                }
-            }
+            None
         };
         let item = EpisodeLinkRepairItem {
             file_id: file_id.to_string(),
@@ -482,7 +564,7 @@ pub(crate) fn plan_episode_link_repair(
                 Vec::new()
             },
             refusal: reason,
-            conflicting_file_id,
+            conflicting_file_id: None,
         };
         if reason.is_some() {
             refused.push(PlannedFile {
@@ -500,11 +582,36 @@ pub(crate) fn plan_episode_link_repair(
             item,
             link_move: Some(EpisodeLinkMove {
                 file_id: file_id.to_string(),
+                expected_profile_slot: Some(row.profile_slot.clone()),
                 expected_links,
-                links,
+                links: stored.settle(file_id, &literal_ids),
             }),
         });
     }
+    let batch_refusals = stored.batch_refusals(
+        moved.iter().filter_map(|file| file.link_move.as_ref()),
+        |(episode_id, _)| {
+            title.monitored
+                && episodes_by_id
+                    .get(episode_id.as_str())
+                    .is_some_and(|episode| episode.monitored)
+        },
+    );
+    let mut accepted = Vec::new();
+    for (mut file, refusal) in moved.into_iter().zip(batch_refusals) {
+        if let Some((reason, conflict)) = refusal {
+            file.item.refusal = Some(reason);
+            file.item.conflicting_file_id = conflict;
+            file.link_move = None;
+            refused.push(file);
+        } else {
+            accepted.push(file);
+        }
+    }
+    refused.sort_unstable_by(|a, b| {
+        (&a.item.file_path, &a.item.file_id).cmp(&(&b.item.file_path, &b.item.file_id))
+    });
+    let moved = accepted;
     for file in &moved {
         if let Some(link_move) = &file.link_move {
             for (episode_id, _) in link_move.expected_links.iter().chain(&link_move.links) {
@@ -525,42 +632,6 @@ pub(crate) fn plan_episode_link_repair(
     plan.files.append(&mut refused);
     plan.episodes_left_without_primary = stored.episodes_left_without_primary(&plan.moves());
     plan
-}
-
-/// Whether moving `file_id` to `targets` leaves a monitored episode without a
-/// primary file. Acquisition reads such an episode as missing and would fetch
-/// it again, so the repair leaves that choice to the operator: another file is
-/// made primary there, or the episode stops being monitored, first.
-fn takes_the_primary_file_of_a_monitored_episode(
-    title: &Title,
-    stored: &StoredLinks<'_>,
-    episodes_by_id: &HashMap<&str, &Episode>,
-    file_id: &str,
-    targets: &BTreeSet<String>,
-) -> bool {
-    if !title.monitored {
-        return false;
-    }
-    let Some(file) = stored.by_file.get(file_id) else {
-        return false;
-    };
-    file.links
-        .iter()
-        .filter(|(episode_id, role)| {
-            **role == MediaFileRole::Primary && !targets.contains(*episode_id)
-        })
-        .any(|(episode_id, _)| {
-            episodes_by_id
-                .get(episode_id.as_str())
-                .is_some_and(|episode| episode.monitored)
-                && stored
-                    .primaries
-                    .get(&(
-                        episode_id.to_string(),
-                        file.row.profile_slot.as_str().to_string(),
-                    ))
-                    .is_some_and(|primary| primary == file_id)
-        })
 }
 
 fn count_refusals(reasons: &[&'static str]) -> Vec<EpisodeLinkRepairRefusalCount> {
@@ -653,6 +724,7 @@ impl AppUseCase {
             actor,
             &title,
             plan.moves(),
+            None,
             moved,
             files_refused,
             refusals,
@@ -703,25 +775,46 @@ impl AppUseCase {
             .media_files
             .list_media_files_for_title(&title.id)
             .await?;
-        let mut stored = StoredLinks::read(&rows);
-        let mut moves = Vec::new();
-        let mut moved = Vec::new();
+        let inactive = self
+            .services
+            .library
+            .media_files
+            .list_inactive_episode_primaries(&title.id)
+            .await?;
+        let stored = StoredLinks::read(&rows, &inactive);
+        let mut protected = HashSet::new();
+        let mut candidates = Vec::new();
         let mut refused = Vec::new();
         for change in run {
-            let file_id = change.file_id;
-            let left_by_run = roles_from_history(change.after);
+            let file = stored.by_file.get(change.file_id.as_str());
+            let original_slot = change
+                .profile_slot
+                .as_deref()
+                .or_else(|| file.map(|file| file.row.profile_slot.as_str()));
             let before_run = roles_from_history(change.before);
-            let Some(file) = stored.by_file.get(file_id.as_str()) else {
+            if let Some(slot) = original_slot {
+                protected.extend(
+                    before_run
+                        .iter()
+                        .filter(|(_, role)| role.is_primary())
+                        .map(|(id, _)| (id.clone(), slot.to_string())),
+                );
+            }
+            let Some(file) = file else {
                 refused.push(refusal::LINKS_CHANGED);
                 continue;
             };
-            let file_path = file.row.file_path.clone();
+            let left_by_run = roles_from_history(change.after);
             let expected_links = file
                 .links
                 .iter()
                 .map(|(episode_id, role)| (episode_id.clone(), *role))
                 .collect::<Vec<_>>();
-            if expected_links != left_by_run {
+            if expected_links != left_by_run
+                || file.row.original_file_path.is_some()
+                || !file.row.series_movie_link_ids.is_empty()
+                || original_slot != Some(file.row.profile_slot.as_str())
+            {
                 refused.push(refusal::LINKS_CHANGED);
                 continue;
             }
@@ -732,43 +825,43 @@ impl AppUseCase {
                 refused.push(refusal::EPISODE_GONE);
                 continue;
             }
-            if takes_the_primary_file_of_a_monitored_episode(
-                &title,
-                &stored,
-                &episodes_by_id,
-                &file_id,
-                &before_run
-                    .iter()
-                    .filter(|(_, role)| role.is_primary())
-                    .map(|(episode_id, _)| episode_id.clone())
-                    .collect(),
-            ) {
-                refused.push(refusal::SOURCE_NEEDS_PRIMARY);
+            candidates.push(EpisodeLinkMove {
+                file_id: change.file_id,
+                expected_profile_slot: Some(file.row.profile_slot.clone()),
+                expected_links,
+                links: before_run,
+            });
+        }
+        let batch_refusals =
+            stored.batch_refusals(candidates.iter(), |scope| protected.contains(scope));
+        let mut moves = Vec::new();
+        let mut moved = Vec::new();
+        for (link_move, refusal) in candidates.into_iter().zip(batch_refusals) {
+            if let Some((reason, _)) = refusal {
+                refused.push(reason);
                 continue;
             }
-            let slot = file.row.profile_slot.as_str().to_string();
-            match stored.reserve_primaries(&file_id, &slot, &before_run) {
-                Ok(()) => {
-                    moved.push((
-                        file_id.clone(),
-                        file_path,
-                        left_by_run.into_iter().map(|(id, _)| id).collect(),
-                        before_run.iter().map(|(id, _)| id.clone()).collect(),
-                    ));
-                    moves.push(EpisodeLinkMove {
-                        file_id,
-                        expected_links,
-                        links: before_run,
-                    });
-                }
-                Err(_) => refused.push(refusal::PRIMARY_CONFLICT),
-            }
+            moved.push((
+                link_move.file_id.clone(),
+                stored.by_file[link_move.file_id.as_str()]
+                    .row
+                    .file_path
+                    .clone(),
+                link_move
+                    .expected_links
+                    .iter()
+                    .map(|(id, _)| id.clone())
+                    .collect(),
+                link_move.links.iter().map(|(id, _)| id.clone()).collect(),
+            ));
+            moves.push(link_move);
         }
         let left_without_primary = stored.episodes_left_without_primary(&moves);
         self.write_episode_link_moves(
             actor,
             &title,
             moves,
+            Some(protected),
             moved,
             refused.len(),
             count_refusals(&refused),
@@ -838,6 +931,12 @@ impl AppUseCase {
             .media_files
             .list_media_files_for_title(&title.id)
             .await?;
+        let inactive = self
+            .services
+            .library
+            .media_files
+            .list_inactive_episode_primaries(&title.id)
+            .await?;
         let title = title.clone();
         tokio::task::spawn_blocking(move || {
             plan_episode_link_repair(
@@ -847,34 +946,70 @@ impl AppUseCase {
                 &episodes,
                 bridge.as_ref(),
                 &rows,
+                &inactive,
             )
         })
         .await
         .map_err(|error| AppError::Repository(format!("episode link repair plan: {error}")))
     }
 
-    /// Read the full run from the first event's unique key. The history is
-    /// all in this record, even if retention later removes another event.
+    /// Read the header and all of its blocks through the unique event ID.
     async fn episode_link_repair_run_events(
         &self,
         title_id: &str,
         repair_id: &str,
     ) -> AppResult<Vec<EpisodeLinkRepairFileChange>> {
         let correlation = repair_correlation_id(repair_id);
-        let event = self
-            .services
-            .events
-            .domain_events
-            .get_by_event_id(&correlation)
-            .await?;
-        if let Some(event) = event
-            && event.title_id.as_deref() == Some(title_id)
-            && event.correlation_id.as_deref() == Some(correlation.as_str())
-            && let DomainEventPayload::MediaFileReassigned(data) = event.payload
-        {
-            return Ok(data.episode_link_repair.unwrap_or_default());
+        let repo = &self.services.events.domain_events;
+        let payload = |event: scryer_domain::DomainEvent| {
+            if event.title_id.as_deref() == Some(title_id)
+                && event.correlation_id.as_deref() == Some(correlation.as_str())
+                && let DomainEventPayload::MediaFileReassigned(data) = event.payload
+            {
+                return Some(data);
+            }
+            None
+        };
+        let Some(header) = repo.get_by_event_id(&correlation).await?.and_then(payload) else {
+            return Ok(Vec::new());
+        };
+        let mut changes = header.episode_link_repair.unwrap_or_default();
+        let Some(count) = header.episode_link_repair_blocks else {
+            return Ok(changes);
+        };
+        let incomplete = || {
+            AppError::validation_refused(
+                refusal::RUN_NOT_FOUND,
+                "the episode link repair history is incomplete",
+            )
+        };
+        if count == 0 || changes.len() != 1 || changes[0].file_id != header.file_id {
+            return Err(incomplete());
         }
-        Ok(Vec::new())
+        // Read bounded pages by ID and restore their logical order.
+        for start in (1..count).step_by(1000) {
+            let ids = (start..count.min(start.saturating_add(1000)))
+                .map(|index| episode_link_repair_block_id(&correlation, index))
+                .collect::<Vec<_>>();
+            let mut blocks = repo
+                .get_by_event_ids(&ids)
+                .await?
+                .into_iter()
+                .map(|event| (event.event_id.clone(), event))
+                .collect::<HashMap<_, _>>();
+            for id in ids {
+                let block = blocks
+                    .remove(&id)
+                    .and_then(payload)
+                    .ok_or_else(incomplete)?;
+                let part = block.episode_link_repair.ok_or_else(incomplete)?;
+                if part.len() != 1 || part[0].file_id != block.file_id {
+                    return Err(incomplete());
+                }
+                changes.extend(part);
+            }
+        }
+        Ok(changes)
     }
 
     /// Write `moves` and record one history event per moved file. Does not
@@ -885,6 +1020,7 @@ impl AppUseCase {
         actor: &User,
         title: &Title,
         moves: Vec<EpisodeLinkMove>,
+        revert_primary_scopes: Option<HashSet<PrimaryScope>>,
         moved: Vec<(String, String, Vec<String>, Vec<String>)>,
         files_refused: usize,
         refusals: Vec<EpisodeLinkRepairRefusalCount>,
@@ -906,7 +1042,7 @@ impl AppUseCase {
         let mut events = moved
             .into_iter()
             .map(|(file_id, file_path, previous_episode_ids, episode_ids)| {
-                let mut event = new_title_domain_event(
+                new_title_domain_event(
                     actor,
                     title,
                     super::episode_file_reassign::media_file_reassigned_payload(
@@ -918,25 +1054,22 @@ impl AppUseCase {
                         episode_ids,
                         Vec::new(),
                     ),
-                );
-                event.correlation_id = Some(correlation.clone());
-                event
+                )
             })
             .collect::<Vec<_>>();
-        let first = &mut events[0];
-        first.event_id = correlation;
-        if let DomainEventPayload::MediaFileReassigned(data) = &mut first.payload {
-            data.episode_link_repair = Some(
-                moves
-                    .iter()
-                    .map(|link_move| EpisodeLinkRepairFileChange {
-                        file_id: link_move.file_id.clone(),
-                        before: roles_for_history(&link_move.expected_links),
-                        after: roles_for_history(&link_move.links),
-                    })
-                    .collect(),
-            );
-        }
+        record_episode_link_repair(
+            &mut events,
+            &correlation,
+            moves.iter().map(|link_move| EpisodeLinkRepairFileChange {
+                file_id: link_move.file_id.clone(),
+                profile_slot: link_move
+                    .expected_profile_slot
+                    .as_ref()
+                    .map(|slot| slot.as_str().to_string()),
+                before: roles_for_history(&link_move.expected_links),
+                after: roles_for_history(&link_move.links),
+            }),
+        );
         events
             .iter_mut()
             .for_each(crate::url_redaction::redact_new_domain_event);
@@ -946,6 +1079,7 @@ impl AppUseCase {
             .media_files
             .move_file_episode_links(&EpisodeLinkMoveRequest {
                 title_id: title.id.clone(),
+                revert_primary_scopes,
                 moves,
                 events,
             })

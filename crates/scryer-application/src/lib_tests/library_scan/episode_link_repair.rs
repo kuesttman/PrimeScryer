@@ -683,3 +683,188 @@ async fn episode_link_repair_protects_the_primary_in_each_profile() {
         Some(refusal::SOURCE_NEEDS_PRIMARY)
     );
 }
+
+#[tokio::test]
+async fn episode_link_repair_swaps_monitored_primaries() {
+    let fixture = episode_relink_fixture("Relink Harbor - S01E02 - Tide 2.mkv", None).await;
+    let first = &fixture.episode_ids[0];
+    let second = &fixture.episode_ids[1];
+    set_stored_links(
+        &fixture,
+        fixture.file_id(),
+        &[(first, MediaFileRole::Primary)],
+    )
+    .await;
+    let sibling = seed_tracked_sibling(
+        &fixture,
+        "Relink Harbor - S01E01 - Tide 1.mkv",
+        &[(second, MediaFileRole::Primary)],
+    )
+    .await;
+    let shown = preview(&fixture).await;
+    assert_eq!(shown.files_to_move, 2, "{:?}", shown.items);
+    let run = fixture
+        .app
+        .apply_episode_link_repair(&fixture.user, &fixture.title_id, &shown.fingerprint)
+        .await
+        .expect("swap both files");
+    assert_eq!(
+        stored_links(&fixture, fixture.file_id()).await,
+        vec![(second.clone(), MediaFileRole::Primary)]
+    );
+    assert_eq!(
+        stored_links(&fixture, &sibling).await,
+        vec![(first.clone(), MediaFileRole::Primary)]
+    );
+    let reverted = fixture
+        .app
+        .revert_episode_link_repair(&fixture.user, &fixture.title_id, &run.repair_id.unwrap())
+        .await
+        .expect("reverse the swap");
+    assert_eq!(reverted.files_moved, 2);
+}
+
+#[tokio::test]
+async fn episode_link_repair_moves_a_chain_and_reverts_to_an_empty_monitored_destination() {
+    let fixture = episode_relink_fixture("Relink Harbor - S01E02 - Tide 2.mkv", None).await;
+    stop_monitoring_the_title(&fixture).await;
+    let mut episodes = fixture.episode_ids.clone();
+    for number in 4..=12 {
+        episodes.push(seed_episode_row(&fixture, 1, number, None, None).await);
+    }
+    set_stored_links(
+        &fixture,
+        fixture.file_id(),
+        &[(&episodes[0], MediaFileRole::Primary)],
+    )
+    .await;
+    for (index, source) in episodes[..11].iter().enumerate().skip(1) {
+        let number = index + 2;
+        seed_tracked_sibling(
+            &fixture,
+            &format!("Relink Harbor - S01E{number:02}.mkv"),
+            &[(source, MediaFileRole::Primary)],
+        )
+        .await;
+    }
+    let shown = preview(&fixture).await;
+    assert_eq!(shown.files_to_move, 11, "{:?}", shown.items);
+    let run = fixture
+        .app
+        .apply_episode_link_repair(&fixture.user, &fixture.title_id, &shown.fingerprint)
+        .await
+        .expect("move the chain in one run");
+    fixture
+        .app
+        .services
+        .catalog
+        .titles
+        .update_monitored(&fixture.title_id, true)
+        .await
+        .unwrap();
+
+    let reverted = fixture
+        .app
+        .revert_episode_link_repair(&fixture.user, &fixture.title_id, &run.repair_id.unwrap())
+        .await
+        .expect("restore the chain's prior coverage");
+    assert_eq!(reverted.files_moved, 11, "{:?}", reverted.refusals);
+}
+
+#[tokio::test]
+async fn episode_link_repair_revert_skips_only_the_file_with_new_import_provenance() {
+    let fixture = episode_relink_fixture("Relink Harbor - S01E02 - Tide 2.mkv", None).await;
+    stop_monitoring_the_title(&fixture).await;
+    let first = &fixture.episode_ids[0];
+    set_stored_links(
+        &fixture,
+        fixture.file_id(),
+        &[(first, MediaFileRole::Primary)],
+    )
+    .await;
+    let imported = seed_tracked_sibling(
+        &fixture,
+        "alt/Relink Harbor - S01E02 - Tide 2.mkv",
+        &[(first, MediaFileRole::Additional)],
+    )
+    .await;
+    let shown = preview(&fixture).await;
+    let run = fixture
+        .app
+        .apply_episode_link_repair(&fixture.user, &fixture.title_id, &shown.fingerprint)
+        .await
+        .expect("apply both repairs");
+    for row in fixture
+        .media_files
+        .store
+        .lock()
+        .await
+        .iter_mut()
+        .filter(|row| row.id == imported)
+    {
+        row.original_file_path = Some("/synthetic/import.mkv".into());
+    }
+    let reverted = fixture
+        .app
+        .revert_episode_link_repair(&fixture.user, &fixture.title_id, &run.repair_id.unwrap())
+        .await
+        .expect("revert the independent file");
+    assert_eq!((reverted.files_moved, reverted.files_refused), (1, 1));
+    assert_eq!(reverted.refusals[0].reason, refusal::LINKS_CHANGED);
+    assert_eq!(
+        stored_links(&fixture, fixture.file_id()).await,
+        vec![(first.clone(), MediaFileRole::Primary)]
+    );
+    assert_eq!(
+        stored_links(&fixture, &imported).await,
+        vec![(fixture.episode_ids[1].clone(), MediaFileRole::Additional)]
+    );
+}
+
+#[tokio::test]
+async fn episode_link_repair_rejects_incomplete_history() {
+    let fixture = episode_relink_fixture("Relink Harbor - S01E02 - Tide 2.mkv", None).await;
+    stop_monitoring_the_title(&fixture).await;
+    let first = &fixture.episode_ids[0];
+    set_stored_links(
+        &fixture,
+        fixture.file_id(),
+        &[(first, MediaFileRole::Primary)],
+    )
+    .await;
+    let sibling = seed_tracked_sibling(
+        &fixture,
+        "alt/Relink Harbor - S01E02 - Tide 2.mkv",
+        &[(first, MediaFileRole::Additional)],
+    )
+    .await;
+    let shown = preview(&fixture).await;
+    let run = fixture
+        .app
+        .apply_episode_link_repair(&fixture.user, &fixture.title_id, &shown.fingerprint)
+        .await
+        .expect("apply both repairs");
+    let repair_id = run.repair_id.unwrap();
+    let root = format!("episode-link-repair:{repair_id}");
+    fixture
+        .media_files
+        .episode_link_repair_events
+        .as_ref()
+        .unwrap()
+        .events
+        .lock()
+        .await
+        .retain(|event| {
+            event.correlation_id.as_deref() != Some(root.as_str()) || event.event_id == root
+        });
+    let error = fixture
+        .app
+        .revert_episode_link_repair(&fixture.user, &fixture.title_id, &repair_id)
+        .await
+        .expect_err("missing history must abort the revert");
+    assert_eq!(error.validation_reason(), Some(refusal::RUN_NOT_FOUND));
+    assert_eq!(
+        stored_links(&fixture, &sibling).await,
+        vec![(fixture.episode_ids[1].clone(), MediaFileRole::Additional)]
+    );
+}

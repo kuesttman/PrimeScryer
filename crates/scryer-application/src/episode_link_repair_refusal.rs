@@ -15,7 +15,7 @@ pub const NOT_EPISODIC_TITLE: &str = "EPISODE_LINK_REPAIR_NOT_EPISODIC_TITLE";
 /// so nothing was written. Carries [`FILE_ID_FACT`] when one file is known.
 pub const PREVIEW_STALE: &str = "EPISODE_LINK_REPAIR_PREVIEW_STALE";
 /// No repair of this title carries the id the revert names, or its history
-/// was already pruned.
+/// is incomplete or was already pruned.
 pub const RUN_NOT_FOUND: &str = "EPISODE_LINK_REPAIR_RUN_NOT_FOUND";
 
 /// The link came from an import or a bind made by hand, which may disagree

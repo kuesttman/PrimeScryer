@@ -289,6 +289,18 @@ impl DomainEventRepository for MockDomainEventRepo {
             .cloned())
     }
 
+    async fn get_by_event_ids(&self, event_ids: &[String]) -> AppResult<Vec<DomainEvent>> {
+        let ids = event_ids.iter().collect::<std::collections::HashSet<_>>();
+        Ok(self
+            .events
+            .lock()
+            .await
+            .iter()
+            .filter(|event| ids.contains(&event.event_id))
+            .cloned()
+            .collect())
+    }
+
     async fn reconcile_import_space_incidents(&self) -> AppResult<()> {
         Ok(())
     }

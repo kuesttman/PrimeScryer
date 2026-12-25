@@ -6567,6 +6567,12 @@ pub trait DomainEventRepository: Send + Sync {
             "domain event lookup is not configured".into(),
         ))
     }
+    /// Read a batch of durable events by their unique IDs.
+    async fn get_by_event_ids(&self, _event_ids: &[String]) -> AppResult<Vec<DomainEvent>> {
+        Err(AppError::Repository(
+            "batched domain event lookup is not configured".into(),
+        ))
+    }
     async fn list(&self, filter: &DomainEventFilter) -> AppResult<Vec<DomainEvent>>;
     /// `title_scope` scopes the page to those catalog titles. `include_titleless`
     /// additionally admits rows that have no catalog title at all - an unlinked
@@ -11533,6 +11539,14 @@ pub trait MediaFileRepository: Send + Sync {
     ) -> AppResult<()>;
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>>;
+
+    /// Primary link slots still reserved by recycled or superseded files.
+    async fn list_inactive_episode_primaries(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Vec<FileEpisodeLinkRecord>> {
+        Ok(Vec::new())
+    }
 
     /// The volume each of `file_ids` was last seen alive on, as the disk
     /// service's opaque token, for the files that have one recorded.
