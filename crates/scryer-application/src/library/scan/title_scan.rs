@@ -17,8 +17,9 @@ use crate::library_filename_parser::{
 };
 use crate::library_scan_unmatched::{
     ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,
-    LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED, LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
-    build_title_bound_unmatched_scan_item, persist_ignored_library_scan_item,
+    LIBRARY_SCAN_EPISODE_LOOKUP_FAILED, LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED,
+    LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE, build_title_bound_unmatched_scan_item,
+    persist_ignored_library_scan_item,
 };
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 
@@ -1985,6 +1986,14 @@ impl LibraryScanMediaAnalysisPool {
         }
         self.in_flight.clear();
         Ok(())
+    }
+
+    /// Whether a walk that included this file ended without an error. A failed
+    /// walk is only logged, so the summary does not tell the two apart.
+    pub(super) fn walked(&self, title_id: &str, path: &str) -> bool {
+        self.completed
+            .get(title_id)
+            .is_some_and(|coverage| coverage.full_folder || coverage.scoped_paths.contains(path))
     }
 
     fn scoped_path_already_covered(&self, title_id: &str, path: &str) -> bool {
@@ -4061,7 +4070,7 @@ impl AppUseCase {
                 if !is_disc_image && target_episodes.is_empty() && series_movie_link_id.is_none() {
                     let reason = filename_parse.unmatched_reason().unwrap_or_else(|| {
                         if filename_parse.episode_identity.is_some() {
-                            "episode_lookup_failed"
+                            LIBRARY_SCAN_EPISODE_LOOKUP_FAILED
                         } else {
                             "episode_identity_missing"
                         }

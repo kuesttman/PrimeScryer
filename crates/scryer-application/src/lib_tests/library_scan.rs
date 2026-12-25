@@ -16333,6 +16333,335 @@ async fn an_unchanged_refresh_probe_writes_nothing() {
     );
 }
 
+/// A series whose folder holds episodes 1, 2 and 9 while the catalog only has
+/// the first, after one background refresh: 2 and 9 are parked.
+struct ParkedEpisodesFixture {
+    _tempdir: tempfile::TempDir,
+    app: AppUseCase,
+    user: User,
+    titles: Arc<MockTitleRepo>,
+    shows: Arc<MockShowRepo>,
+    unmatched_items: Arc<TrackingLibraryScanUnmatchedItemRepo>,
+    media_files: Arc<MockMediaFileRepo>,
+    title_id: String,
+    second_path: String,
+    ninth_path: String,
+}
+
+impl ParkedEpisodesFixture {
+    async fn new() -> Self {
+        let tempdir = tempfile::tempdir().expect("tempdir");
+        let root = tempdir.path().join("series");
+        let folder = root.join("Harbor Lights (2026)");
+        std::fs::create_dir_all(&folder).expect("create title folder");
+        let paths = [1, 2, 9].map(|number| {
+            let path = folder.join(format!("Harbor Lights - S01E{number:02} - WEBDL-1080p.mkv"));
+            std::fs::write(&path, vec![0_u8; 128]).expect("write episode file");
+            path
+        });
+
+        let settings = Arc::new(StoredSettingsRepo::default());
+        settings
+            .set_value(
+                SETTINGS_SCOPE_MEDIA,
+                "series.path",
+                root.to_string_lossy().as_ref(),
+            )
+            .await;
+        let scanner = Arc::new(MutableLibraryScanner::default());
+        scanner
+            .set_library_files(build_test_library_files(
+                &paths.iter().map(PathBuf::as_path).collect::<Vec<_>>(),
+            ))
+            .await;
+        let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
+        let (app, user, titles, shows, media_files) =
+            bootstrap_with_scan_unmatched_and_metadata_tracking_and_repos(
+                settings,
+                scanner.clone(),
+                unmatched_items.clone(),
+                Arc::new(EmptySearchMetadataGateway),
+            );
+        let app = app.with_test_overrides(|services| {
+            services.with_library_probe_signatures(Arc::new(RecordingProbeRepo::default()))
+        });
+        app.reconcile_default_library_roots()
+            .await
+            .expect("reconcile series root");
+
+        let title = app
+            .create_title_without_hydration(
+                &user,
+                NewTitle {
+                    name: "Harbor Lights".to_string(),
+                    facet: MediaFacet::Series,
+                    monitored: true,
+                    year: Some(2026),
+                    external_ids: vec![ExternalId::new("tvdb".to_string(), "778900".to_string())],
+                    ..NewTitle::default()
+                },
+            )
+            .await
+            .expect("create title")
+            .title;
+        app.services
+            .catalog
+            .titles
+            .set_folder_path(&title.id, &folder.to_string_lossy())
+            .await
+            .expect("record the title folder");
+        app.services
+            .catalog
+            .shows
+            .create_collection(Collection {
+                id: "harbor-lights-s1".to_string(),
+                title_id: title.id.clone(),
+                collection_type: CollectionType::Season,
+                collection_index: "1".to_string(),
+                label: Some("Season 1".to_string()),
+                ordered_path: None,
+                narrative_order: Some("1".to_string()),
+                first_episode_number: Some("1".to_string()),
+                last_episode_number: Some("1".to_string()),
+                monitored: true,
+                created_at: Utc::now(),
+            })
+            .await
+            .expect("create season");
+
+        let [_, second_path, ninth_path] = paths.map(|path| path.to_string_lossy().into_owned());
+        let fixture = Self {
+            _tempdir: tempdir,
+            app,
+            user,
+            titles,
+            shows,
+            unmatched_items,
+            media_files,
+            title_id: title.id,
+            second_path,
+            ninth_path,
+        };
+        fixture.add_episode(1).await;
+        fixture.hydrate_at(Utc::now()).await;
+        fixture.refresh("refresh-one").await;
+
+        let parked = fixture.unmatched_items.items().await;
+        assert_eq!(parked.len(), 2, "{parked:?}");
+        assert!(
+            parked
+                .iter()
+                .all(|item| item.reason_code == "episode_lookup_failed"
+                    && item.title_id.as_deref() == Some(fixture.title_id.as_str())),
+            "{parked:?}"
+        );
+        // A walk of the folder would now find nothing at all.
+        scanner.set_library_files(Vec::new()).await;
+        fixture
+    }
+
+    async fn add_episode(&self, number: u32) {
+        self.app
+            .services
+            .catalog
+            .shows
+            .create_episode(Episode {
+                layout: None,
+                id: format!("harbor-lights-s1e{number}"),
+                title_id: self.title_id.clone(),
+                collection_id: Some("harbor-lights-s1".to_string()),
+                episode_type: scryer_domain::EpisodeType::Standard,
+                episode_number: Some(number.to_string()),
+                season_number: Some("1".to_string()),
+                episode_label: Some(format!("S01E{number:02}")),
+                title: None,
+                air_date: Some("2026-01-01".to_string()),
+                duration_seconds: Some(420),
+                has_multi_audio: false,
+                has_subtitle: false,
+                is_filler: false,
+                is_recap: false,
+                absolute_number: None,
+                contiguous_absolute_number: None,
+                overview: None,
+                tvdb_id: None,
+                tmdb_id: None,
+                image_url: None,
+                monitored: true,
+                created_at: Utc::now(),
+            })
+            .await
+            .expect("create episode");
+    }
+
+    async fn hydrate_at(&self, at: chrono::DateTime<Utc>) {
+        let mut store = self.titles.store.lock().await;
+        let title = store
+            .iter_mut()
+            .find(|title| title.id == self.title_id)
+            .expect("stored title");
+        title.metadata_fetched_at = Some(at);
+        title.metadata_language = Some("eng".to_string());
+    }
+
+    /// Hydrate one second after the last hydration, whatever the clock reads.
+    async fn hydrate_again(&self) {
+        let last = {
+            let store = self.titles.store.lock().await;
+            store
+                .iter()
+                .find(|title| title.id == self.title_id)
+                .and_then(|title| title.metadata_fetched_at)
+                .expect("a hydrated title")
+        };
+        self.hydrate_at(last + chrono::Duration::seconds(1)).await;
+    }
+
+    async fn refresh(&self, session_id: &str) {
+        self.app
+            .background_library_refresh_with_tracking(&self.user, MediaFacet::Series, session_id)
+            .await
+            .expect("background refresh");
+    }
+
+    async fn parked(&self, path: &str) -> Option<LibraryScanUnmatchedItem> {
+        self.unmatched_items
+            .items()
+            .await
+            .into_iter()
+            .find(|item| item.item_path == path)
+    }
+
+    async fn placed(&self, path: &str) -> bool {
+        self.media_files
+            .store
+            .lock()
+            .await
+            .iter()
+            .any(|file| file.title_id == self.title_id && file.file_path == path)
+    }
+
+    fn batch_episode_reads(&self) -> usize {
+        self.shows
+            .titles_episode_reads
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+/// The folder has not changed since the file was parked, so only the catalog
+/// can say that its episode exists now.
+#[tokio::test]
+async fn a_refresh_places_a_parked_episode_once_hydration_brings_it() {
+    let fixture = ParkedEpisodesFixture::new().await;
+    let ninth = fixture.parked(&fixture.ninth_path).await;
+    assert!(ninth.is_some());
+    fixture.add_episode(2).await;
+    fixture.hydrate_again().await;
+
+    fixture.refresh("refresh-two").await;
+
+    assert!(fixture.placed(&fixture.second_path).await);
+    assert!(fixture.parked(&fixture.second_path).await.is_none());
+    assert_eq!(
+        fixture.parked(&fixture.ninth_path).await,
+        ninth,
+        "a file that still has no episode is neither read nor rewritten"
+    );
+}
+
+/// Only a hydration that changes the title's episodes asks again, and no
+/// answer is written to the pending rows.
+#[tokio::test]
+async fn parked_episodes_are_judged_again_only_when_the_episodes_change() {
+    let fixture = ParkedEpisodesFixture::new().await;
+    let second = fixture.parked(&fixture.second_path).await.expect("parked");
+    let lookup_reads = || {
+        fixture
+            .unmatched_items
+            .episode_lookup_reads
+            .load(std::sync::atomic::Ordering::SeqCst)
+    };
+    fixture.add_episode(2).await;
+    fixture.hydrate_again().await;
+    fixture.refresh("refresh-places").await;
+    assert!(fixture.parked(&fixture.second_path).await.is_none());
+
+    // The same row again, against the catalog it was just judged by: only a
+    // new judgement could take it away.
+    fixture
+        .unmatched_items
+        .items
+        .lock()
+        .await
+        .push(second.clone());
+    let rows = fixture.unmatched_items.items().await;
+    let (reads, episode_reads) = (lookup_reads(), fixture.batch_episode_reads());
+
+    fixture.refresh("refresh-idle").await;
+    assert_eq!(lookup_reads(), reads + 1, "one read for every parked row");
+    assert_eq!(fixture.batch_episode_reads(), episode_reads);
+    assert_eq!(fixture.unmatched_items.items().await, rows);
+
+    fixture.hydrate_again().await;
+    fixture.refresh("refresh-same-episodes").await;
+    assert_eq!(fixture.batch_episode_reads(), episode_reads + 1);
+    assert_eq!(fixture.unmatched_items.items().await, rows);
+
+    fixture.refresh("refresh-idle-again").await;
+    assert_eq!(fixture.batch_episode_reads(), episode_reads + 1);
+
+    fixture.add_episode(3).await;
+    fixture.hydrate_again().await;
+    fixture.refresh("refresh-new-episode").await;
+    assert!(fixture.parked(&fixture.second_path).await.is_none());
+}
+
+/// A walk that fails is only logged, so its file was never tried: the next
+/// refresh tries it again without waiting for another hydration.
+#[tokio::test]
+async fn a_parked_episode_whose_walk_failed_is_tried_again() {
+    let fixture = ParkedEpisodesFixture::new().await;
+    fixture.add_episode(2).await;
+    fixture.hydrate_again().await;
+    fixture
+        .media_files
+        .fail_list_media_files_for_title("injected store failure")
+        .await;
+
+    fixture.refresh("refresh-fails").await;
+    assert!(!fixture.placed(&fixture.second_path).await);
+    assert!(fixture.parked(&fixture.second_path).await.is_some());
+
+    *fixture
+        .media_files
+        .list_media_files_for_title_error
+        .lock()
+        .await = None;
+    fixture.refresh("refresh-recovers").await;
+    assert!(fixture.placed(&fixture.second_path).await);
+    assert!(fixture.parked(&fixture.second_path).await.is_none());
+}
+
+#[tokio::test]
+async fn a_refresh_leaves_an_ignored_parked_episode_alone() {
+    let fixture = ParkedEpisodesFixture::new().await;
+    fixture
+        .unmatched_items
+        .items
+        .lock()
+        .await
+        .iter_mut()
+        .for_each(|item| item.status = PendingImportStatus::Ignored);
+    let rows = fixture.unmatched_items.items().await;
+    fixture.add_episode(2).await;
+    fixture.hydrate_again().await;
+
+    fixture.refresh("refresh-two").await;
+
+    assert_eq!(fixture.unmatched_items.items().await, rows);
+    assert!(!fixture.placed(&fixture.second_path).await);
+}
+
 /// A background refresh that finds the same refused title boundary as the
 /// last one leaves its row as it was: same scan session, same `updated_at`.
 #[tokio::test]
