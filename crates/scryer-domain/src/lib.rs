@@ -1512,6 +1512,14 @@ pub enum TmdbReleaseNumbering {
     Unavailable(Option<NumberingBridge>),
     /// An authoritative answer, including the absence of a usable map.
     Consulted(Option<NumberingBridge>),
+    /// The bridge to use in Auto instead of the legacy community bridge.
+    /// It can be a rebased community bridge, a TMDB release bridge, or absent
+    /// when TMDB already uses release coordinates. Pinned layouts still use
+    /// the legacy bridge.
+    LegacyOverride {
+        bridge: Option<NumberingBridge>,
+        unavailable: bool,
+    },
 }
 
 impl AnimeNumberingBridge {

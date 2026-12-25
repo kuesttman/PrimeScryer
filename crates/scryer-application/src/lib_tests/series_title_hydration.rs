@@ -534,7 +534,7 @@ async fn a_series_missing_from_smg_without_a_tvdb_id_fails_clearly() {
 }
 
 #[tokio::test]
-async fn bulk_series_hydration_serves_both_surfaces_and_skips_episode_orders() {
+async fn bulk_series_hydration_requests_episode_orders_for_both_surfaces() {
     let tmdb_smg_id = 3_500_001;
     let tmdb_id = 71_005;
     let tvdb_id = 81_005;
@@ -605,10 +605,7 @@ async fn bulk_series_hydration_serves_both_surfaces_and_skips_episode_orders() {
     let title_calls = gateway.title_calls.lock().await;
     assert_eq!(title_calls.len(), 1, "one titles request for the chunk");
     assert!(title_calls[0].1, "bulk hydration asks for episodes");
-    assert!(
-        !title_calls[0].2,
-        "bulk hydration never asks for episode orders"
-    );
+    assert!(title_calls[0].2, "bulk hydration asks for episode orders");
     assert!(gateway.metadata_bulk_calls.lock().await.is_empty());
 }
 
@@ -813,6 +810,112 @@ async fn bulk_hydration_lays_out_a_community_title() {
 }
 
 #[tokio::test]
+async fn bulk_hydration_keeps_the_same_rebased_ranges_as_single_hydration() {
+    use scryer_domain::TmdbReleaseNumbering;
+
+    let (app, gateway, shows, created) = layout_hydration_fixture(82_021, vec![]).await;
+    let mut corrected = split_cour_bridge(Some(2));
+    corrected.seasons[0].episode_count = Some(2);
+    corrected.seasons[1].index = 2;
+    corrected.seasons[1].episode_count = Some(2);
+    let mut legacy = corrected.clone();
+    let range = &mut legacy.seasons[1].ranges[0];
+    range.tvdb_season = 2;
+    range.tvdb_episode_start = 1;
+    range.tvdb_episode_end = Some(2);
+    *gateway.served_bridge.lock().unwrap() = Some(legacy);
+    *gateway.served_tmdb_numbering.lock().unwrap() = TmdbReleaseNumbering::LegacyOverride {
+        bridge: Some(corrected.clone()),
+        unavailable: false,
+    };
+
+    let hydrated = app
+        .hydrate_title_single_apq_with_language(target(&created), "eng")
+        .await
+        .unwrap();
+    let single = shows.get_anime_numbering_bridge(&created.id).await.unwrap();
+    assert_eq!(single.as_ref(), Some(&corrected));
+
+    let bulk = app
+        .hydrate_titles_bulk(vec![target(&hydrated)])
+        .await
+        .unwrap();
+    assert!(bulk.hydrated_titles.contains_key(&created.id));
+    assert_eq!(
+        shows.get_anime_numbering_bridge(&created.id).await.unwrap(),
+        single
+    );
+}
+
+#[tokio::test]
+async fn a_bulk_tmdb_identity_map_removes_the_stored_community_bridge_in_auto() {
+    use scryer_domain::TmdbReleaseNumbering;
+
+    let (app, gateway, shows, created) = layout_hydration_fixture(82_022, vec![]).await;
+    let legacy = split_cour_bridge(Some(2));
+    shows
+        .replace_anime_numbering_bridge(&created.id, Some(&legacy))
+        .await
+        .unwrap();
+    *gateway.served_tmdb_numbering.lock().unwrap() = TmdbReleaseNumbering::LegacyOverride {
+        bridge: None,
+        unavailable: false,
+    };
+
+    let bulk = app
+        .hydrate_titles_bulk(vec![target(&created)])
+        .await
+        .unwrap();
+    assert!(bulk.hydrated_titles.contains_key(&created.id));
+    assert_eq!(
+        shows.get_anime_numbering_bridge(&created.id).await.unwrap(),
+        None
+    );
+}
+
+#[tokio::test]
+async fn a_pinned_order_keeps_the_legacy_library_layout_despite_a_tmdb_identity_map() {
+    use scryer_domain::TmdbReleaseNumbering;
+
+    for (id, preference) in [(82_023, "official"), (82_024, "alternate"), (82_025, "dvd")] {
+        let (app, gateway, shows, created) = layout_hydration_fixture(
+            id,
+            vec![
+                COMMUNITY_NUMBERING_TAG.into(),
+                format!(
+                    "{}{preference}",
+                    scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
+                ),
+            ],
+        )
+        .await;
+        *gateway.served_tmdb_numbering.lock().unwrap() = TmdbReleaseNumbering::LegacyOverride {
+            bridge: None,
+            unavailable: false,
+        };
+
+        let outcome = app
+            .hydrate_titles_bulk(vec![target(&created)])
+            .await
+            .unwrap();
+        assert!(has_tag(
+            &outcome.hydrated_titles[&created.id],
+            LAYOUT_AVAILABLE_TAG
+        ));
+        assert_eq!(
+            episode_layouts(&shows).await,
+            vec![
+                ("1".into(), None),
+                ("2".into(), None),
+                ("3".into(), Some((2, 1))),
+                ("4".into(), Some((2, 2))),
+            ],
+            "{preference}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn an_official_title_is_marked_available_and_never_laid_out() {
     let (app, gateway, shows, created) = layout_hydration_fixture(82_003, vec![]).await;
 
@@ -996,6 +1099,17 @@ async fn tmdb_release_numbering_hydrates_an_existing_title_and_handles_partial_a
         .unwrap();
     let mut fallback = bridge.clone();
     fallback.generated_on = "different payload".into();
+    *gateway.served_tmdb_numbering.lock().unwrap() =
+        TmdbReleaseNumbering::Unavailable(Some(fallback.clone()));
+    let outcome = app
+        .hydrate_titles_bulk(vec![target(&hydrated)])
+        .await
+        .unwrap();
+    assert!(outcome.hydrated_titles.contains_key(&old.id));
+    assert_eq!(
+        shows.get_anime_numbering_bridge(&old.id).await.unwrap(),
+        Some(bridge.clone())
+    );
     for state in [
         TmdbReleaseNumbering::NotRequested,
         TmdbReleaseNumbering::Unavailable(None),

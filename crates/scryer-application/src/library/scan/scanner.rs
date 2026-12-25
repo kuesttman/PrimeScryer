@@ -871,9 +871,8 @@ pub struct SeriesMetadata {
     /// numbering matches TVDB's.
     pub anime_numbering_bridge: Option<scryer_domain::AnimeNumberingBridge>,
     pub tmdb_release_numbering: scryer_domain::TmdbReleaseNumbering,
-    /// TVDB's published episode orders for this series, when the caller asked
-    /// for them. Single-series hydration does; bulk hydration cannot, because
-    /// SMG's `metadataBulk` has no argument for them.
+    /// TVDB's published episode orders for this series, when requested.
+    /// Both single-title and bulk hydration ask for them on SMG's titles surface.
     pub episode_orders: Vec<scryer_domain::EpisodeOrderSet>,
     pub ratings: crate::TitleRatingSummary,
     pub credits: Vec<crate::TitleCredit>,
