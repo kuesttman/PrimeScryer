@@ -2184,6 +2184,16 @@ async fn check_queued_http_import_with_evidence_failure(
     let item_id = "manual-evidence-item";
     harness.add_movie(title_id, "Fixture Film", 2001).await;
     let datastore = harness.ctx.db.datastore();
+    // The worker reloads the actor's permissions from the library repository.
+    scryer_application::LibraryRepository::set_app_permission_mask_for_user(
+        &scryer_infrastructure_library::media::libraries::store::LibraryStore::new(
+            datastore.clone(),
+        ),
+        &harness.actor.id,
+        harness.actor.authorization.app,
+    )
+    .await
+    .unwrap();
     let imports = Arc::new(ImportStore::new(datastore.clone()));
     let submissions = Arc::new(DownloadSubmissionStore::new(datastore.clone()));
     let locator = ClientJobLocator::new(Some(client_id), "http", item_id);
@@ -2234,7 +2244,7 @@ async fn check_queued_http_import_with_evidence_failure(
             submissions
                 .list_by_download_id(Some(client_id), "http", &observed_id)
                 .await,
-            Err(scryer_application::AppError::Repository(_))
+            Err(scryer_application::AppError::RepositoryFailure { .. })
         ));
         Some(CompletedDownload {
             client_type: "http".into(),
@@ -2331,21 +2341,21 @@ async fn check_queued_http_import_with_evidence_failure(
         .unwrap();
 
     if prior_import {
-        assert_eq!(status, ImportStatus::Skipped);
+        assert_eq!(status, ImportStatus::Skipped, "{json}");
         let result: scryer_domain::ImportResult = serde_json::from_str(&json).unwrap();
         assert_eq!(result.skip_reason, Some(ImportSkipReason::AlreadyImported));
     } else {
         let result: scryer_application::ManualImportExecutionResult =
             serde_json::from_str(&json).unwrap();
         if previous_evidence_retries == 20 {
-            assert_eq!(status, ImportStatus::Failed);
+            assert_eq!(status, ImportStatus::Failed, "{json}");
             assert_eq!(
                 result.error_code,
                 Some(scryer_domain::ImportErrorCode::IoFailed)
             );
             assert!(result.next_retry_at.is_none());
         } else {
-            assert_eq!(status, ImportStatus::Pending);
+            assert_eq!(status, ImportStatus::Pending, "{json}");
             assert_eq!(result.retry_attempts, previous_evidence_retries + 1);
             assert_eq!(
                 result.evidence_retry_attempts,
@@ -2759,7 +2769,7 @@ async fn check_queued_offer_with_unreadable_evidence(prior_import: bool) {
         submissions
             .list_by_download_id(Some(&source.client_id), "http", observed_id)
             .await,
-        Err(scryer_application::AppError::Repository(_))
+        Err(scryer_application::AppError::RepositoryFailure { .. })
     ));
     let payload = json!({
         "requested_by_user_id": actor.id,
@@ -2810,14 +2820,14 @@ async fn check_queued_offer_with_unreadable_evidence(prior_import: bool) {
     .expect("the offer's queued manual import records its outcome");
     stop_offer_poller(stop, worker).await;
     if prior_import {
-        assert_eq!(status, ImportStatus::Skipped);
+        assert_eq!(status, ImportStatus::Skipped, "{json}");
         let result: scryer_domain::ImportResult = serde_json::from_str(&json).unwrap();
         assert_eq!(
             result.skip_reason,
             Some(scryer_domain::ImportSkipReason::AlreadyImported)
         );
     } else {
-        assert_eq!(status, ImportStatus::Pending);
+        assert_eq!(status, ImportStatus::Pending, "{json}");
         let result: scryer_application::ManualImportExecutionResult =
             serde_json::from_str(&json).unwrap();
         assert_eq!(result.evidence_retry_attempts, 1);

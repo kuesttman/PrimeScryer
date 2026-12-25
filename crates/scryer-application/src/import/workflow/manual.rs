@@ -1005,15 +1005,26 @@ async fn queued_http_import_was_already_imported(
         .map_err(|error| defer_manual_import_evidence_error(error, evidence_retry_attempts))
 }
 
+/// Whether reading the evidence itself failed. The stores report a database
+/// error as [`AppError::RepositoryFailure`]. A repository error with its own
+/// reason code is a verdict about a file, not a failed read.
+fn is_manual_import_evidence_read_failure(error: &AppError) -> bool {
+    matches!(
+        error,
+        AppError::Repository(_)
+            | AppError::RepositoryFailure { .. }
+            | AppError::TemporaryUnavailable { .. }
+    )
+}
+
 fn defer_manual_import_evidence_error(error: AppError, attempts: &mut u32) -> AppError {
-    match error {
-        AppError::Repository(_) | AppError::TemporaryUnavailable { .. }
-            if *attempts < MANUAL_IMPORT_EVIDENCE_RETRY_LIMIT =>
-        {
-            *attempts += 1;
-            AppError::ImportEvidenceUnavailable(error.to_string())
-        }
-        other => other,
+    if *attempts < MANUAL_IMPORT_EVIDENCE_RETRY_LIMIT
+        && is_manual_import_evidence_read_failure(&error)
+    {
+        *attempts += 1;
+        AppError::ImportEvidenceUnavailable(error.to_string())
+    } else {
+        error
     }
 }
 
@@ -5879,8 +5890,8 @@ async fn execute_queued_manual_import_with_outcome_inner(
     .await
     {
         Ok(source) => source,
-        Err(error @ (AppError::Repository(_) | AppError::TemporaryUnavailable { .. }))
-            if client_type == "http" =>
+        Err(error)
+            if client_type == "http" && is_manual_import_evidence_read_failure(&error) =>
         {
             return Err(defer_manual_import_evidence_error(error, evidence_retry_attempts));
         }
@@ -5903,12 +5914,9 @@ async fn execute_queued_manual_import_with_outcome_inner(
                 {
                     return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
                 }
-                if matches!(
-                    &error,
-                    AppError::Repository(_)
-                        | AppError::TemporaryUnavailable { .. }
-                        | AppError::ImportEvidenceUnavailable(_)
-                ) {
+                if is_manual_import_evidence_read_failure(&error)
+                    || matches!(&error, AppError::ImportEvidenceUnavailable(_))
+                {
                     return Err(defer_manual_import_evidence_error(error, evidence_retry_attempts));
                 }
             }
@@ -6465,6 +6473,39 @@ mod manual_import_recovery_tests {
         old["error_message"] = serde_json::json!("Import evidence is temporarily unavailable");
         record.result_json = Some(old.to_string());
         assert!(!manual_import_record_requires_reconciliation(&record));
+    }
+
+    #[test]
+    fn a_failed_evidence_read_is_deferred_up_to_the_limit() {
+        for error in [
+            AppError::Repository("synthetic".into()),
+            AppError::repository_failure(crate::RepositoryErrorKind::Busy, "synthetic"),
+            AppError::repository_failure(crate::RepositoryErrorKind::Other, "synthetic"),
+        ] {
+            let mut attempts = MANUAL_IMPORT_EVIDENCE_RETRY_LIMIT - 1;
+            assert!(matches!(
+                defer_manual_import_evidence_error(error.clone(), &mut attempts),
+                AppError::ImportEvidenceUnavailable(_)
+            ));
+            assert_eq!(attempts, MANUAL_IMPORT_EVIDENCE_RETRY_LIMIT);
+            assert!(!matches!(
+                defer_manual_import_evidence_error(error, &mut attempts),
+                AppError::ImportEvidenceUnavailable(_)
+            ));
+            assert_eq!(attempts, MANUAL_IMPORT_EVIDENCE_RETRY_LIMIT);
+        }
+    }
+
+    #[test]
+    fn a_repository_error_with_its_own_reason_is_not_deferred() {
+        let mut attempts = 0;
+        let error = AppError::RepositoryFailed {
+            message: "synthetic".into(),
+            reason: "IMPORT_DISK_FULL",
+        };
+        let kept = defer_manual_import_evidence_error(error, &mut attempts);
+        assert_eq!(kept.reason(), Some("IMPORT_DISK_FULL"));
+        assert_eq!(attempts, 0);
     }
 
     /// Every result the poller writes for a reconciliation sets the flag, so
