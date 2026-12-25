@@ -1058,8 +1058,14 @@ impl Disk {
         let turn = self
             .turn_on_fuse(dest)
             .map_err(|error| DiskError::new(DiskVerb::Move, staged, error))?;
-        match self.link_blocking(staged, dest, Link::Hard) {
-            Ok(LinkOutcome::Linked) => {
+        let linked = self
+            .judge_write(dest.parent(), DiskVerb::Link, dest)
+            .and_then(|()| {
+                self.hard_link_in_turn(staged, dest)
+                    .map_err(|error| DiskError::new(DiskVerb::Link, dest, error))
+            });
+        match linked {
+            Ok(()) => {
                 // The destination now holds the file. Failing to unlink the
                 // staging name leaves a stray link, not a lost file.
                 if !matches!(
@@ -1075,7 +1081,7 @@ impl Disk {
                 return Ok(());
             }
             Err(error) if error.reason() == reason::DISK_DESTINATION_EXISTS => return Err(error),
-            Ok(LinkOutcome::NotPossible) | Err(_) => {}
+            Err(_) => {}
         }
         // The empty reservation exists only for the length of a rename.
         self.move_claimed_in_turn(staged, dest, turn.as_ref())

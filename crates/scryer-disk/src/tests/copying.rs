@@ -1069,7 +1069,9 @@ impl DiskBackend for Lacking {
     fn fuse_device(&self, dir: &Path) -> io::Result<Option<u64>> {
         // The folder itself is read, so every spelling of it answers alike.
         SystemBackend.stat(dir)?;
-        Ok(self.cloud.as_ref().and_then(|cloud| cloud.fuse_device))
+        self.cloud
+            .as_ref()
+            .map_or(Ok(None), |cloud| cloud.device_of(dir))
     }
     fn rename(&self, source: &Path, dest: &Path) -> io::Result<()> {
         if let Some(cloud) = &self.cloud {

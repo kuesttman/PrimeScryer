@@ -14,7 +14,7 @@ use std::time::Duration;
 #[derive(Default)]
 pub(super) struct Cloud {
     /// The device the mount says it is FUSE on; it does not when absent.
-    pub(super) fuse_device: Option<u64>,
+    fuse_device: Option<u64>,
     reserved: Mutex<Vec<PathBuf>>,
     doomed: Mutex<Vec<PathBuf>>,
     replaced: Mutex<Vec<PathBuf>>,
@@ -22,7 +22,18 @@ pub(super) struct Cloud {
     before_rename: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
+/// A folder the model has on another filesystem, and one on a filesystem that
+/// does not say what it is.
+const LOCAL: &str = "local";
+const UNREAD: &str = "unread";
+
 impl Cloud {
+    pub(super) fn device_of(&self, dir: &Path) -> io::Result<Option<u64>> {
+        if dir.ends_with(UNREAD) {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        Ok(self.fuse_device.filter(|_| !dir.ends_with(LOCAL)))
+    }
     pub(super) fn reserved(&self, at: &Path) {
         self.reserved.lock().unwrap().push(at.to_path_buf());
     }
@@ -252,37 +263,60 @@ fn moves_of_this_process_to_one_name_never_replace_each_other() {
     assert!(mount.cloud.replaced.lock().unwrap().is_empty());
 }
 
-/// Starts `other` while a move onto `Show/one.mkv` is between its read of
-/// that name and its rename, and lets the move go on once `other` waits for
-/// its turn or has made `goes_on` more calls. `other` is refused, and the
-/// file that was there first stays.
-fn loses_to_a_move_under_way(
+/// Starts `other` when `under_way` makes its rename, just before that takes
+/// effect, and lets the rename go on once `other` waits for its turn or has
+/// ended. Answers what each came to.
+fn meets<T>(
     mount: &Mount,
-    goes_on: (&'static str, u64),
+    under_way: impl FnOnce(&Disk) -> T,
     other: impl FnOnce(&Disk) -> Result<(), DiskError> + Send + 'static,
-) {
-    let first = mount.holds("in/first.mkv", b"first");
-    let (answer, answered) = std::sync::mpsc::channel();
+) -> (T, Result<(), DiskError>) {
+    let bound = Duration::from_secs(60);
+    let (started, starts) = std::sync::mpsc::channel();
     let disk = mount.disk.clone();
     *mount.cloud.before_rename.lock().unwrap() = Some(Box::new(move || {
-        let (call, more) = goes_on;
-        let enough = disk.calls(call) + more;
-        let moving = disk.clone();
-        std::thread::spawn(move || answer.send(other(&moving)));
-        let bound = std::time::Instant::now() + Duration::from_secs(60);
-        while disk.calls("fuse_turn_wait") == 0 && disk.calls(call) < enough {
-            assert!(std::time::Instant::now() < bound, "the other never came");
+        let on = disk.clone();
+        let running = std::thread::spawn(move || other(&on));
+        let since = std::time::Instant::now();
+        while disk.calls("fuse_turn_wait") == 0 && !running.is_finished() {
+            assert!(since.elapsed() < bound, "the other neither waits nor ends");
             std::thread::yield_now();
         }
+        started.send(running).unwrap();
     }));
-    mount
-        .disk
-        .move_exclusive_blocking(&first, &mount.path("Show/one.mkv"))
-        .expect("the name is free");
-    let refused = answered
-        .recv_timeout(Duration::from_secs(60))
-        .expect("the other ends")
-        .expect_err("the name is held by the first");
+    let first = under_way(&mount.disk);
+    let running = starts.recv_timeout(bound).expect("a rename was made");
+    let since = std::time::Instant::now();
+    while !running.is_finished() {
+        assert!(since.elapsed() < bound, "the other never ends");
+        std::thread::yield_now();
+    }
+    (first, running.join().unwrap())
+}
+
+/// What `other` comes to when it starts while a move onto the free name
+/// `Show/one.mkv` is between its read of that name and its rename.
+fn during_a_move(
+    mount: &Mount,
+    other: impl FnOnce(&Disk) -> Result<(), DiskError> + Send + 'static,
+) -> Result<(), DiskError> {
+    let first = mount.holds("in/first.mkv", b"first");
+    let dest = mount.path("Show/one.mkv");
+    let (moved, other) = meets(
+        mount,
+        |disk| disk.move_exclusive_blocking(&first, &dest),
+        other,
+    );
+    moved.expect("the name is free");
+    other
+}
+
+/// `other` is refused, and the file that was there first stays.
+fn loses_to_a_move_under_way(
+    mount: &Mount,
+    other: impl FnOnce(&Disk) -> Result<(), DiskError> + Send + 'static,
+) {
+    let refused = during_a_move(mount, other).expect_err("the name is held by the first");
     assert_eq!(refused.reason(), reason::DISK_DESTINATION_EXISTS);
     assert_eq!(std::fs::read(mount.path("Show/one.mkv")).unwrap(), b"first");
 }
@@ -297,8 +331,7 @@ fn moves_to_one_name_through_a_link_never_replace_each_other() {
     std::os::unix::fs::symlink(mount.path("Show"), mount.path("alias")).unwrap();
     let source = mount.holds("in/other.mkv", b"other");
     let (from, to) = (source.clone(), mount.path("alias/one.mkv"));
-    // Unhindered it reads its source and then the free name.
-    loses_to_a_move_under_way(&mount, ("lstat", 2), move |disk| {
+    loses_to_a_move_under_way(&mount, move |disk| {
         disk.move_exclusive_blocking(&from, &to).map(|_| ())
     });
     assert_eq!(std::fs::read(&source).unwrap(), b"other");
@@ -312,11 +345,212 @@ fn a_staged_file_is_not_linked_onto_a_name_a_move_is_taking() {
     std::fs::create_dir(mount.path("Show")).unwrap();
     let staged = mount.holds("Show/.staged.partial", b"staged");
     let (from, to) = (staged.clone(), mount.path("Show/one.mkv"));
-    // Unhindered it removes the staged name once the link is made.
-    loses_to_a_move_under_way(&mount, ("remove_file", 1), move |disk| {
-        disk.promote_staged_blocking(&from, &to)
-    });
+    loses_to_a_move_under_way(&mount, move |disk| disk.promote_staged_blocking(&from, &to));
     assert_eq!(std::fs::read(&staged).unwrap(), b"staged");
+}
+
+type Puts = fn(&Disk, &Path, &Path) -> Result<(), DiskError>;
+
+const REPLACE: Placement = Placement {
+    replace: Replace::Allowed,
+    ..RENAME
+};
+
+/// Every way to put `other` at a name that may already be held. Made while a
+/// move has read the name as missing, each would be replaced by that move.
+#[test]
+fn what_may_replace_is_never_replaced_by_a_move_under_way() {
+    let every: [(&str, Puts); 7] = [
+        ("move_replacing", |disk, from, to| {
+            disk.move_replacing_blocking(from, to).map(drop)
+        }),
+        ("place", |disk, from, to| {
+            let placed = disk.place_blocking(from, to, REPLACE);
+            placed.map(drop).map_err(|refusal| panic!("{refusal:?}"))
+        }),
+        ("copy", |disk, from, to| {
+            let copy = Placement {
+                method: Method::Copy,
+                ..REPLACE
+            };
+            let placed = disk.place_blocking(from, to, copy);
+            placed.map(drop).map_err(|refusal| panic!("{refusal:?}"))
+        }),
+        ("write_atomic", |disk, _, to| {
+            disk.write_atomic_blocking(to, b"other", Replace::Allowed, Access::Default)
+                .map(drop)
+        }),
+        ("stage", |disk, _, to| {
+            let mut staged = disk.stage_blocking(to, Parents::MustExist, Access::Default)?;
+            std::io::Write::write_all(&mut staged, b"other").unwrap();
+            staged.commit_blocking(Replace::Allowed).map(drop)
+        }),
+        ("write", |disk, _, to| {
+            disk.write_blocking(to, b"other", Replace::Allowed, Access::Default)
+        }),
+        ("open", |disk, _, to| {
+            let mut file = disk.open_blocking(to, Open::create())?;
+            std::io::Write::write_all(&mut file, b"other").unwrap();
+            Ok(())
+        }),
+    ];
+    let mut lost = Vec::new();
+    for (what, put) in every {
+        let mount = Mount::new(true);
+        std::fs::create_dir(mount.path("Show")).unwrap();
+        let from = mount.holds("in/other.mkv", b"other");
+        let to = mount.path("Show/one.mkv");
+        during_a_move(&mount, move |disk| put(disk, &from, &to))
+            .unwrap_or_else(|error| panic!("{what}: {error:?}"));
+        if std::fs::read(mount.path("Show/one.mkv")).unwrap() != b"other" {
+            lost.push(what);
+        }
+    }
+    assert_eq!(lost, Vec::<&str>::new());
+}
+
+/// Every way to make a name that refuses one already held.
+#[test]
+fn what_takes_a_free_name_loses_to_a_move_under_way() {
+    let every: [(&str, Puts); 5] = [
+        ("hard link", |disk, from, to| {
+            disk.link_blocking(from, to, Link::Hard).map(drop)
+        }),
+        ("placed hard link", |disk, from, to| {
+            let link = Placement {
+                method: Method::HardLink,
+                fallback: Fallback::None,
+                ..RENAME
+            };
+            let placed = disk.place_blocking(from, to, link);
+            placed.map(drop).map_err(|refusal| {
+                assert_eq!(refusal.refused, Refused::DestinationExists);
+                let held = io::ErrorKind::AlreadyExists.into();
+                DiskError::new(DiskVerb::Link, to, held)
+            })
+        }),
+        ("symlink", |disk, from, to| {
+            disk.link_blocking(from, to, Link::Symbolic).map(drop)
+        }),
+        ("write", |disk, _, to| {
+            disk.write_blocking(to, b"other", Replace::Never, Access::Default)
+        }),
+        ("open", |disk, _, to| {
+            disk.open_blocking(to, Open::create_new()).map(drop)
+        }),
+    ];
+    let mut replaced = Vec::new();
+    for (what, put) in every {
+        if cfg!(windows) && what == "symlink" {
+            continue;
+        }
+        let mount = Mount::with_links(true, true);
+        std::fs::create_dir(mount.path("Show")).unwrap();
+        let from = mount.holds("in/other.mkv", b"other");
+        let (source, to) = (from.clone(), mount.path("Show/one.mkv"));
+        match during_a_move(&mount, move |disk| put(disk, &source, &to)) {
+            Ok(()) => replaced.push(what),
+            Err(refused) => {
+                assert_eq!(refused.reason(), reason::DISK_DESTINATION_EXISTS, "{what}");
+            }
+        }
+        assert_eq!(std::fs::read(&from).unwrap(), b"other", "{what}");
+        let there = std::fs::read(mount.path("Show/one.mkv")).unwrap();
+        assert_eq!(there, b"first", "{what}");
+    }
+    assert_eq!(replaced, Vec::<&str>::new());
+}
+
+/// The two renames an upgrade in place makes: the old file goes aside, which
+/// frees its name, and the new one takes that name. A move that read the name
+/// as free in between must not replace the new file.
+#[test]
+fn an_upgrade_in_place_is_never_replaced_by_a_move_under_way() {
+    let mount = Mount::new(true);
+    let library = mount.holds("Show/one.mkv", b"old");
+    let backup = mount.path("Show/.old.one.mkv");
+    let upgrade = mount.holds("Show/.new.one.mkv", b"upgrade");
+    mount
+        .disk
+        .move_replacing_blocking(&library, &backup)
+        .unwrap();
+    let to = library.clone();
+    during_a_move(&mount, move |disk| {
+        disk.move_replacing_blocking(&upgrade, &to).map(drop)
+    })
+    .unwrap();
+    assert_eq!(std::fs::read(&library).unwrap(), b"upgrade");
+    assert_eq!(std::fs::read(&backup).unwrap(), b"old");
+}
+
+/// The other way round: a move that starts while a rename that may replace is
+/// under way finds the name held.
+#[test]
+fn a_move_waits_for_a_rename_already_under_way() {
+    let mount = Mount::new(true);
+    let first = mount.holds("in/first.mkv", b"first");
+    let source = mount.holds("in/other.mkv", b"other");
+    let to = mount.path("Show/one.mkv");
+    std::fs::create_dir(mount.path("Show")).unwrap();
+    let (from, dest) = (source.clone(), to.clone());
+    let (renamed, moved) = meets(
+        &mount,
+        |disk| disk.move_replacing_blocking(&first, &to),
+        move |disk| disk.move_exclusive_blocking(&from, &dest).map(drop),
+    );
+    renamed.unwrap();
+    let refused = moved.expect_err("the name is held by the first");
+    assert_eq!(refused.reason(), reason::DISK_DESTINATION_EXISTS);
+    assert_eq!(std::fs::read(&to).unwrap(), b"first");
+    assert_eq!(std::fs::read(&source).unwrap(), b"other");
+}
+
+/// Another filesystem is not held up by a move on a cloud mount, and one
+/// whose type cannot be read is left as it is.
+#[test]
+fn only_the_mount_being_moved_on_is_held_up() {
+    for (folder, replaced) in [(LOCAL, true), (UNREAD, false)] {
+        let mount = Mount::new(true);
+        std::fs::create_dir(mount.path("Show")).unwrap();
+        let held = mount.holds(&format!("{folder}/one.mkv"), b"held");
+        let from = mount.holds("in/other.mkv", b"other");
+        let to = held.clone();
+        let answer = during_a_move(&mount, move |disk| {
+            disk.move_replacing_blocking(&from, &to).map(drop)
+        });
+        assert_eq!(mount.disk.calls("fuse_turn_wait"), 0, "{folder}");
+        let there = std::fs::read(&held).unwrap();
+        match replaced {
+            true => {
+                answer.unwrap();
+                assert_eq!(there, b"other");
+            }
+            false => {
+                let refused = answer.expect_err("the type is unknown");
+                assert_eq!(refused.reason(), reason::DISK_TIMED_OUT);
+                assert_eq!(there, b"held");
+            }
+        }
+    }
+}
+
+/// With no move under way on a cloud mount, nothing asks what any filesystem
+/// is.
+#[test]
+fn a_name_is_taken_without_asking_what_the_filesystem_is() {
+    let mount = Mount::with_links(false, true);
+    let disk = &mount.disk;
+    let source = mount.holds("in/one.mkv", b"one");
+    let at = |name: &str| mount.path(&format!("in/{name}"));
+    disk.link_blocking(&source, &at("linked"), Link::Hard)
+        .unwrap();
+    disk.move_replacing_blocking(&source, &at("moved")).unwrap();
+    disk.write_blocking(&at("written"), b"", Replace::Never, Access::Default)
+        .unwrap();
+    disk.write_atomic_blocking(&at("atomic"), b"", Replace::Allowed, Access::Default)
+        .unwrap();
+    disk.open_blocking(&at("opened"), Open::create()).unwrap();
+    assert_eq!(disk.calls("fuse_device"), 0);
 }
 
 const SOURCE: &str = "/srv/fixture-media/in/sample.mkv";

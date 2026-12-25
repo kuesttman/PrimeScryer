@@ -504,6 +504,11 @@ impl Open {
         self.mode != OpenMode::Read
     }
 
+    /// Whether it may make a file at a name that has none.
+    fn creates(self) -> bool {
+        self.writes() && self.mode != OpenMode::WriteExisting
+    }
+
     fn verb(self) -> DiskVerb {
         if self.writes() {
             DiskVerb::Write
@@ -1533,7 +1538,7 @@ impl Disk {
         dest: &Path,
     ) -> Result<MoveOutcome, DiskError> {
         self.judge_write(dest.parent(), DiskVerb::Move, dest)?;
-        let result = self.call("rename", || self.inner.backend.rename(source, dest));
+        let result = self.take_name("rename", dest, || self.inner.backend.rename(source, dest));
         self.inner.cache.evict_subtree(&key_of(source));
         self.inner.cache.evict_subtree(&key_of(dest));
         result
@@ -1639,14 +1644,10 @@ impl Disk {
         self.judge_write(dest.parent(), DiskVerb::Link, dest)?;
         let backend = &self.inner.backend;
         let result = match link {
-            Link::Hard => self.call("hard_link", || backend.hard_link(source, dest)),
-            Link::Symbolic => self.call("symlink", || backend.symlink(source, dest)),
+            Link::Hard => self.hard_link_unclassified(source, dest),
+            Link::Symbolic => self.take_name("symlink", dest, || backend.symlink(source, dest)),
         };
         self.inner.cache.evict(&key_of(dest));
-        if link == Link::Hard && result.is_ok() {
-            // A new hard link changed the source's link count.
-            self.inner.cache.evict(&key_of(source));
-        }
         match result {
             Ok(()) => Ok(LinkOutcome::Linked),
             Err(error) if link_not_possible(&error) => Ok(LinkOutcome::NotPossible),
@@ -1937,7 +1938,11 @@ impl Disk {
     /// too long-lived for one buffer. Opening for writing evicts `path` and
     /// its parent; call [`Self::finish_blocking`] when done writing.
     pub fn open_blocking(&self, path: &Path, open: Open) -> Result<std::fs::File, DiskError> {
-        let result = self.call("open", || self.inner.backend.open(path, open));
+        let opened = || self.inner.backend.open(path, open);
+        let result = match open.creates() {
+            true => self.take_name("open", path, opened),
+            false => self.call("open", opened),
+        };
         if open.writes() {
             self.inner.cache.evict(&key_of(path));
         }
@@ -2136,7 +2141,7 @@ impl Disk {
         access: Access,
     ) -> Result<(), DiskError> {
         self.judge_write(path.parent(), DiskVerb::Write, path)?;
-        let result = self.call("write", || {
+        let result = self.take_name("write", path, || {
             self.inner.backend.write(path, bytes, replace, access)
         });
         self.inner.cache.evict(&key_of(path));
@@ -2313,7 +2318,7 @@ impl Disk {
     fn land(&self, staged: &Path, dest: &Path, replace: Replace) -> Result<(), Unmoved> {
         match replace {
             Replace::Allowed => {
-                Ok(self.call("rename", || self.inner.backend.rename(staged, dest))?)
+                Ok(self.take_name("rename", dest, || self.inner.backend.rename(staged, dest))?)
             }
             Replace::Never => self.rename_exclusive(staged, dest),
         }
@@ -2322,13 +2327,26 @@ impl Disk {
     /// A hard link with the platform's own refusal, for the one caller that
     /// tells a different volume from a filesystem without links.
     fn hard_link_unclassified(&self, source: &Path, dest: &Path) -> io::Result<()> {
+        let linked = || self.inner.backend.hard_link(source, dest);
+        let result = self.take_name("hard_link", dest, linked);
+        self.note_hard_link(source, dest, &result);
+        result
+    }
+
+    /// [`Self::hard_link_unclassified`] for a caller that has asked for the
+    /// turn at `dest`, and holds it if it is on a mount that has one.
+    pub(crate) fn hard_link_in_turn(&self, source: &Path, dest: &Path) -> io::Result<()> {
         let result = self.call("hard_link", || self.inner.backend.hard_link(source, dest));
+        self.note_hard_link(source, dest, &result);
+        result
+    }
+
+    fn note_hard_link(&self, source: &Path, dest: &Path, result: &io::Result<()>) {
         self.inner.cache.evict(&key_of(dest));
         if result.is_ok() {
             // A new hard link changed the source's link count.
             self.inner.cache.evict(&key_of(source));
         }
-        result
     }
 
     /// An exclusive rename where the filesystem offers one, else a claim of
@@ -2372,7 +2390,7 @@ impl Disk {
         if read(&self.inner.volumes).lacks_exclusive_rename(dest) {
             return None;
         }
-        match self.call("rename_no_replace", || {
+        match self.take_name("rename_no_replace", dest, || {
             self.inner.backend.rename_no_replace(source, dest)
         }) {
             Err(error) if error.kind() == io::ErrorKind::Unsupported => {
