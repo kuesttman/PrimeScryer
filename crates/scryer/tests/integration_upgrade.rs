@@ -186,6 +186,13 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
             .await
     }
 
+    async fn move_file_episode_links(
+        &self,
+        request: &scryer_application::EpisodeLinkMoveRequest,
+    ) -> AppResult<scryer_application::EpisodeLinkMoveOutcome> {
+        self.inner.move_file_episode_links(request).await
+    }
+
     async fn reassign_file_episode_links(
         &self,
         request: &scryer_application::EpisodeFileReassignRequest,

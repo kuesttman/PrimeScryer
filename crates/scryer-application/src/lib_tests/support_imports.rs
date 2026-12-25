@@ -795,6 +795,57 @@ impl MediaFileRepository for MockMediaFileRepo {
         Ok(crate::EpisodeLinkReplacement::Replaced)
     }
 
+    /// Like the store: every move is checked against what the caller read
+    /// before any of them is written.
+    async fn move_file_episode_links(
+        &self,
+        request: &crate::EpisodeLinkMoveRequest,
+    ) -> AppResult<crate::EpisodeLinkMoveOutcome> {
+        // One row per link, like the store's title listing.
+        let mut list = self.store.lock().await;
+        let mut templates = Vec::with_capacity(request.moves.len());
+        for link_move in &request.moves {
+            let stale = crate::EpisodeLinkMoveOutcome::Stale {
+                file_id: link_move.file_id.clone(),
+            };
+            let rows = list
+                .iter()
+                .filter(|entry| entry.id == link_move.file_id)
+                .collect::<Vec<_>>();
+            let Some(template) = rows.first().map(|entry| (*entry).clone()) else {
+                return Ok(stale);
+            };
+            let mut current = rows
+                .iter()
+                .filter_map(|entry| Some((entry.episode_id.clone()?, entry.role)))
+                .collect::<Vec<_>>();
+            current.sort_by(|left, right| left.0.cmp(&right.0));
+            let mut expected = link_move.expected_links.clone();
+            expected.sort_by(|left, right| left.0.cmp(&right.0));
+            if template.title_id != request.title_id
+                || template.original_file_path.is_some()
+                || rows
+                    .iter()
+                    .any(|entry| !entry.series_movie_link_ids.is_empty())
+                || current != expected
+            {
+                return Ok(stale);
+            }
+            templates.push(template);
+        }
+        for (link_move, template) in request.moves.iter().zip(templates) {
+            list.retain(|entry| entry.id != link_move.file_id);
+            for (episode_id, role) in &link_move.links {
+                list.push(TitleMediaFile {
+                    episode_id: Some(episode_id.clone()),
+                    role: *role,
+                    ..template.clone()
+                });
+            }
+        }
+        Ok(crate::EpisodeLinkMoveOutcome::Moved)
+    }
+
     async fn link_file_to_series_movie(
         &self,
         file_id: &str,

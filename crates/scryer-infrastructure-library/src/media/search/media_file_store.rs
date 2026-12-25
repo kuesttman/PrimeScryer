@@ -3,15 +3,16 @@ use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, ClaimedMediaFile, CollectionEpisodeProgressSummary,
     CollectionMediaSizeSummary, CutoffUnmetQualitySummary, EpisodeFileReassignOutcome,
-    EpisodeFileReassignRequest, EpisodeFileReassignment, EpisodeLinkReplacement,
-    EpisodeMediaAvailability, EpisodeMediaAvailabilityState, EpisodeMediaSizeSummary,
-    EpisodeScopedMediaFile, FileEpisodeLinkRecord, InsertMediaFileInput, MediaFileAnalysis,
-    MediaFileAssociations, MediaFileCatalogDisposition, MediaFileHashCandidate,
-    MediaFileProfileMove, MediaFileProfileMoveOutcome, MediaFileProfileMoveRequest,
-    MediaFileProfileRestore, MediaFileRepository, MediaFileRole, MissingEpisodeCandidate,
-    MissingScopeCandidates, MissingSeriesMovieLinkCandidate, MissingTitleCandidate,
-    TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary,
-    TitleQualitySummary, derive_primary_quality_label,
+    EpisodeFileReassignRequest, EpisodeFileReassignment, EpisodeLinkMove, EpisodeLinkMoveOutcome,
+    EpisodeLinkMoveRequest, EpisodeLinkReplacement, EpisodeMediaAvailability,
+    EpisodeMediaAvailabilityState, EpisodeMediaSizeSummary, EpisodeScopedMediaFile,
+    FileEpisodeLinkRecord, InsertMediaFileInput, MediaFileAnalysis, MediaFileAssociations,
+    MediaFileCatalogDisposition, MediaFileHashCandidate, MediaFileProfileMove,
+    MediaFileProfileMoveOutcome, MediaFileProfileMoveRequest, MediaFileProfileRestore,
+    MediaFileRepository, MediaFileRole, MissingEpisodeCandidate, MissingScopeCandidates,
+    MissingSeriesMovieLinkCandidate, MissingTitleCandidate, TitleEpisodeProgressSummary,
+    TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary,
+    derive_primary_quality_label,
 };
 use scryer_domain::{Id, ProfileSlot};
 use serde::Deserialize;
@@ -647,6 +648,244 @@ async fn reassign_file_episode_links_tx(
             demoted_links: contested,
         },
     ))
+}
+
+/// Ids one statement of an episode link move binds when the files of a title
+/// do not fit in a single statement.
+const EPISODE_LINK_MOVE_ID_CHUNK: usize = 500;
+
+fn stale_episode_link_move(file_id: &str) -> AppResult<EpisodeLinkMoveOutcome> {
+    Ok(EpisodeLinkMoveOutcome::Stale {
+        file_id: file_id.to_string(),
+    })
+}
+
+/// The store half of an episode link repair. See
+/// [`MediaFileRepository::move_file_episode_links`]. Every check runs before
+/// the first write, and each statement covers a chunk of files or episodes,
+/// never a single one.
+async fn move_file_episode_links_tx(
+    tx: &mut SqlTx<'_>,
+    dialect: SqlDialect,
+    request: &EpisodeLinkMoveRequest,
+) -> AppResult<EpisodeLinkMoveOutcome> {
+    let lock = if matches!(dialect, SqlDialect::Postgres) {
+        " FOR UPDATE"
+    } else {
+        ""
+    };
+    let limit = max_binds(&SqlExec::Tx(tx));
+    let mut moves_by_file = HashMap::<&str, &EpisodeLinkMove>::with_capacity(request.moves.len());
+    let mut moved_ids = Vec::with_capacity(request.moves.len());
+    for link_move in &request.moves {
+        if moves_by_file
+            .insert(link_move.file_id.as_str(), link_move)
+            .is_some()
+        {
+            return Err(AppError::Repository(format!(
+                "episode link move names media file {} twice",
+                link_move.file_id
+            )));
+        }
+        moved_ids.push(link_move.file_id.clone());
+    }
+    let (file_ids, files_per_statement) =
+        id_list_statements(&moved_ids, 1, 1, limit, EPISODE_LINK_MOVE_ID_CHUNK);
+
+    // The files: still this title's, and still without an import source.
+    let mut profile_slots = HashMap::<String, String>::with_capacity(moved_ids.len());
+    for chunk in file_ids.chunks(files_per_statement) {
+        let mut args = vec![SqlArg::Text(request.title_id.clone())];
+        args.extend(chunk.iter().cloned().map(SqlArg::Text));
+        let rows = SqlRuntime::fetch_all(
+            SqlExec::Tx(tx),
+            &format!(
+                "SELECT id, profile_slot, original_file_path FROM media_files
+                  WHERE title_id = {{}} AND id IN ({}){lock}",
+                placeholders(chunk.len())
+            ),
+            &args,
+        )
+        .await?;
+        for row in rows {
+            let file_id = row.text("id")?;
+            if row.opt_text("original_file_path")?.is_some() {
+                return stale_episode_link_move(&file_id);
+            }
+            profile_slots.insert(file_id, row.text("profile_slot")?);
+        }
+    }
+    if let Some(link_move) = request
+        .moves
+        .iter()
+        .find(|link_move| !profile_slots.contains_key(&link_move.file_id))
+    {
+        return stale_episode_link_move(&link_move.file_id);
+    }
+    for chunk in file_ids.chunks(files_per_statement) {
+        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+        if let Some(row) = SqlRuntime::fetch_optional(
+            SqlExec::Tx(tx),
+            &format!(
+                "SELECT file_id FROM file_series_movie_link_map WHERE file_id IN ({}) LIMIT 1",
+                placeholders(chunk.len())
+            ),
+            &args,
+        )
+        .await?
+        {
+            return stale_episode_link_move(&row.text("file_id")?);
+        }
+    }
+
+    // Their links: exactly the ones the caller read, role included.
+    let mut stored_links = HashMap::<String, Vec<FileEpisodeLinkRecord>>::new();
+    for chunk in file_ids.chunks(files_per_statement) {
+        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+        let rows = SqlRuntime::fetch_all(
+            SqlExec::Tx(tx),
+            &format!(
+                "SELECT {FILE_EPISODE_LINK_COLUMNS} FROM file_episode_map
+                  WHERE file_id IN ({}){lock}",
+                placeholders(chunk.len())
+            ),
+            &args,
+        )
+        .await?;
+        for row in &rows {
+            let link = row_to_file_episode_link(row)?;
+            stored_links
+                .entry(link.file_id.clone())
+                .or_default()
+                .push(link);
+        }
+    }
+    for link_move in &request.moves {
+        // Compared in Rust's byte order; database collation must not decide.
+        let mut stored = stored_links
+            .get(&link_move.file_id)
+            .map(|links| {
+                links
+                    .iter()
+                    .map(|link| (link.episode_id.as_str(), link.role))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        stored.sort_by(|left, right| left.0.cmp(right.0));
+        let mut expected = link_move
+            .expected_links
+            .iter()
+            .map(|(episode_id, role)| (episode_id.as_str(), *role))
+            .collect::<Vec<_>>();
+        expected.sort_by(|left, right| left.0.cmp(right.0));
+        if stored != expected {
+            return stale_episode_link_move(&link_move.file_id);
+        }
+    }
+
+    // The targets: episodes of this title, with no other file primary where
+    // a moved file arrives primary.
+    let mut target_ids = request
+        .moves
+        .iter()
+        .flat_map(|link_move| link_move.links.iter().map(|(episode_id, _)| episode_id))
+        .cloned()
+        .collect::<Vec<_>>();
+    target_ids.sort();
+    target_ids.dedup();
+    let (episode_ids, episodes_per_statement) =
+        id_list_statements(&target_ids, 1, 1, limit, EPISODE_LINK_MOVE_ID_CHUNK);
+    let mut episode_filler = HashMap::<String, bool>::with_capacity(target_ids.len());
+    let mut primary_holders = HashMap::<(String, String), String>::new();
+    for chunk in episode_ids.chunks(episodes_per_statement) {
+        let mut args = vec![SqlArg::Text(request.title_id.clone())];
+        args.extend(chunk.iter().cloned().map(SqlArg::Text));
+        let rows = SqlRuntime::fetch_all(
+            SqlExec::Tx(tx),
+            &format!(
+                "SELECT id, is_filler FROM episodes WHERE title_id = {{}} AND id IN ({})",
+                placeholders(chunk.len())
+            ),
+            &args,
+        )
+        .await?;
+        for row in rows {
+            episode_filler.insert(row.text("id")?, row.opt_bool("is_filler")?.unwrap_or(false));
+        }
+        let rows = SqlRuntime::fetch_all(
+            SqlExec::Tx(tx),
+            &format!(
+                "SELECT file_id, episode_id, profile_slot FROM file_episode_map
+                  WHERE role = 'primary' AND episode_id IN ({}){lock}",
+                placeholders(chunk.len())
+            ),
+            &args[1..],
+        )
+        .await?;
+        for row in rows {
+            let file_id = row.text("file_id")?;
+            if !moves_by_file.contains_key(file_id.as_str()) {
+                primary_holders.insert(
+                    (row.text("episode_id")?, row.text("profile_slot")?),
+                    file_id,
+                );
+            }
+        }
+    }
+    let mut rows = Vec::new();
+    for link_move in &request.moves {
+        let profile_slot = &profile_slots[&link_move.file_id];
+        for (episode_id, role) in &link_move.links {
+            let Some(episode_is_filler) = episode_filler.get(episode_id) else {
+                return stale_episode_link_move(&link_move.file_id);
+            };
+            if role.is_primary()
+                && primary_holders
+                    .insert(
+                        (episode_id.clone(), profile_slot.clone()),
+                        link_move.file_id.clone(),
+                    )
+                    .is_some()
+            {
+                return stale_episode_link_move(&link_move.file_id);
+            }
+            // A link that stays keeps the filler flag its row had.
+            let is_filler = stored_links
+                .get(&link_move.file_id)
+                .and_then(|links| links.iter().find(|link| &link.episode_id == episode_id))
+                .map(|link| link.is_filler)
+                .unwrap_or(*episode_is_filler);
+            rows.push(vec![
+                SqlArg::Text(link_move.file_id.clone()),
+                SqlArg::Text(episode_id.clone()),
+                SqlArg::Text(role.as_str().to_string()),
+                SqlArg::Text(profile_slot.clone()),
+                SqlArg::Bool(is_filler),
+            ]);
+        }
+    }
+
+    for chunk in file_ids.chunks(files_per_statement) {
+        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+        SqlRuntime::execute(
+            SqlExec::Tx(tx),
+            &format!(
+                "DELETE FROM file_episode_map WHERE file_id IN ({})",
+                placeholders(chunk.len())
+            ),
+            &args,
+        )
+        .await?;
+    }
+    SqlRuntime::execute_batch_insert(
+        tx,
+        &format!("INSERT INTO file_episode_map ({FILE_EPISODE_LINK_COLUMNS})"),
+        5,
+        rows,
+        "",
+    )
+    .await?;
+    Ok(EpisodeLinkMoveOutcome::Moved)
 }
 
 /// Undo [`reassign_file_episode_links_tx`]. Roles go back in the order the
@@ -2001,6 +2240,22 @@ impl MediaFileRepository for MediaFileStore {
         SqlRuntime::run_in_transaction(&self.datastore, "restore_file_episode_links", move |tx| {
             let reassignment = reassignment.clone();
             Box::pin(async move { restore_file_episode_links_tx(tx, &reassignment).await })
+        })
+        .await
+    }
+
+    async fn move_file_episode_links(
+        &self,
+        request: &EpisodeLinkMoveRequest,
+    ) -> AppResult<EpisodeLinkMoveOutcome> {
+        if request.moves.is_empty() {
+            return Ok(EpisodeLinkMoveOutcome::Moved);
+        }
+        let request = request.clone();
+        let dialect = dialect_for_datastore(&self.datastore);
+        SqlRuntime::run_in_transaction(&self.datastore, "move_file_episode_links", move |tx| {
+            let request = request.clone();
+            Box::pin(async move { move_file_episode_links_tx(tx, dialect, &request).await })
         })
         .await
     }
@@ -10564,6 +10819,222 @@ mod tests {
             .await
             .expect("a missing file is not an error");
         assert_eq!(outcome, EpisodeFileReassignOutcome::FileNotFound);
+    }
+
+    #[tokio::test]
+    async fn moving_episode_links_writes_every_move_or_none_against_what_was_read() {
+        use scryer_application::{EpisodeLinkMove, EpisodeLinkMoveOutcome, EpisodeLinkMoveRequest};
+        let services = SqliteServices::new(":memory:")
+            .await
+            .expect("db should initialize");
+        let titles = title_store(&services);
+        let shows = show_store(&services);
+        let media_files = media_file_store(&services);
+        for title_id in ["title-move", "title-apart"] {
+            titles
+                .create(make_test_series_title(title_id))
+                .await
+                .expect("title should insert");
+            ShowRepository::create_collection(
+                &shows,
+                Collection {
+                    id: format!("{title_id}-season-1"),
+                    title_id: title_id.to_string(),
+                    collection_type: CollectionType::Season,
+                    collection_index: "1".to_string(),
+                    label: Some("Season 1".to_string()),
+                    ordered_path: None,
+                    narrative_order: None,
+                    first_episode_number: Some("1".to_string()),
+                    last_episode_number: Some("3".to_string()),
+                    monitored: true,
+                    created_at: Utc::now(),
+                },
+            )
+            .await
+            .expect("collection should insert");
+        }
+        for number in 1..=3 {
+            ShowRepository::create_episode(
+                &shows,
+                synthetic_episode(
+                    "title-move",
+                    "title-move-season-1",
+                    &format!("episode-move-{number}"),
+                    number,
+                ),
+            )
+            .await
+            .expect("episode should insert");
+        }
+        ShowRepository::create_episode(
+            &shows,
+            synthetic_episode("title-apart", "title-apart-season-1", "episode-apart-1", 1),
+        )
+        .await
+        .expect("episode should insert");
+        let insert = |path: &str| InsertMediaFileInput {
+            title_id: "title-move".to_string(),
+            file_path: path.to_string(),
+            size_bytes: 1_000,
+            ..Default::default()
+        };
+        let first_id = media_files
+            .insert_media_file(&insert("/synthetic/Move Show/Move Show - S01E02.mkv"))
+            .await
+            .expect("first file should insert");
+        let second_id = media_files
+            .insert_media_file(&insert("/synthetic/Move Show/alt/Move Show - S01E02.mkv"))
+            .await
+            .expect("second file should insert");
+        let holder_id = media_files
+            .insert_media_file(&insert("/synthetic/Move Show/Move Show - S01E03.mkv"))
+            .await
+            .expect("holder file should insert");
+        for (file_id, episode_id) in [
+            (&first_id, "episode-move-1"),
+            (&second_id, "episode-move-1"),
+            (&holder_id, "episode-move-3"),
+        ] {
+            media_files
+                .link_file_to_episode(file_id, episode_id)
+                .await
+                .expect("seed link should insert");
+        }
+        for file_id in [&first_id, &holder_id] {
+            sqlx::query("UPDATE file_episode_map SET role = 'primary' WHERE file_id = ?")
+                .bind(file_id)
+                .execute(services.pool())
+                .await
+                .expect("seed role should update");
+        }
+        let rows_now = || async {
+            [
+                episode_link_rows(&services, &first_id).await,
+                episode_link_rows(&services, &second_id).await,
+                episode_link_rows(&services, &holder_id).await,
+            ]
+        };
+        let before = rows_now().await;
+        // Both files of the first episode go to `target`, each in its role.
+        let request = |target: &str| EpisodeLinkMoveRequest {
+            title_id: "title-move".to_string(),
+            moves: vec![
+                EpisodeLinkMove {
+                    file_id: first_id.clone(),
+                    expected_links: vec![("episode-move-1".to_string(), MediaFileRole::Primary)],
+                    links: vec![(target.to_string(), MediaFileRole::Primary)],
+                },
+                EpisodeLinkMove {
+                    file_id: second_id.clone(),
+                    expected_links: vec![("episode-move-1".to_string(), MediaFileRole::Additional)],
+                    links: vec![(target.to_string(), MediaFileRole::Additional)],
+                },
+            ],
+        };
+        let stale = |file_id: &String| EpisodeLinkMoveOutcome::Stale {
+            file_id: file_id.clone(),
+        };
+
+        // An episode of another title.
+        let outcome = media_files
+            .move_file_episode_links(&request("episode-apart-1"))
+            .await
+            .expect("a stale move is not an error");
+        assert_eq!(outcome, stale(&first_id));
+        assert_eq!(rows_now().await, before);
+
+        // An episode another file is primary for.
+        let outcome = media_files
+            .move_file_episode_links(&request("episode-move-3"))
+            .await
+            .expect("a stale move is not an error");
+        assert_eq!(outcome, stale(&first_id));
+        assert_eq!(rows_now().await, before);
+
+        // A link whose role is not the one the caller read. The first file's
+        // move is sound, and is not written either.
+        let mut changed = request("episode-move-2");
+        changed.moves[1].expected_links[0].1 = MediaFileRole::Primary;
+        let outcome = media_files
+            .move_file_episode_links(&changed)
+            .await
+            .expect("a stale move is not an error");
+        assert_eq!(outcome, stale(&second_id));
+        assert_eq!(rows_now().await, before);
+
+        // Files that are not this title's.
+        let mut elsewhere = request("episode-move-2");
+        elsewhere.title_id = "title-apart".to_string();
+        let outcome = media_files
+            .move_file_episode_links(&elsewhere)
+            .await
+            .expect("a stale move is not an error");
+        assert_eq!(outcome, stale(&first_id));
+        assert_eq!(rows_now().await, before);
+
+        // A file that came from an import.
+        for (path, outcome) in [
+            (
+                Some("/synthetic/downloads/Move.Show.S01E02.mkv"),
+                Some(stale(&second_id)),
+            ),
+            (None, None),
+        ] {
+            sqlx::query("UPDATE media_files SET original_file_path = ? WHERE id = ?")
+                .bind(path)
+                .bind(&second_id)
+                .execute(services.pool())
+                .await
+                .expect("import path should update");
+            let Some(expected) = outcome else {
+                continue;
+            };
+            let outcome = media_files
+                .move_file_episode_links(&request("episode-move-2"))
+                .await
+                .expect("a stale move is not an error");
+            assert_eq!(outcome, expected);
+            assert_eq!(rows_now().await, before);
+        }
+
+        // Sound: both files move in one write and keep their roles; the
+        // holder's link is not touched.
+        let outcome = media_files
+            .move_file_episode_links(&request("episode-move-2"))
+            .await
+            .expect("the move should commit");
+        assert_eq!(outcome, EpisodeLinkMoveOutcome::Moved);
+        let primary = |episode: &str| (episode.to_string(), "primary".to_string(), false);
+        let additional = |episode: &str| (episode.to_string(), "additional".to_string(), false);
+        assert_eq!(
+            rows_now().await,
+            [
+                vec![primary("episode-move-2")],
+                vec![additional("episode-move-2")],
+                vec![primary("episode-move-3")],
+            ]
+        );
+
+        // The same request again finds other links than it expects.
+        let outcome = media_files
+            .move_file_episode_links(&request("episode-move-2"))
+            .await
+            .expect("a stale move is not an error");
+        assert_eq!(outcome, stale(&first_id));
+
+        // The inverse puts every link and role back.
+        let mut inverse = request("episode-move-2");
+        for link_move in &mut inverse.moves {
+            std::mem::swap(&mut link_move.expected_links, &mut link_move.links);
+            link_move.links[0].0 = "episode-move-1".to_string();
+        }
+        let outcome = media_files
+            .move_file_episode_links(&inverse)
+            .await
+            .expect("the inverse should commit");
+        assert_eq!(outcome, EpisodeLinkMoveOutcome::Moved);
+        assert_eq!(rows_now().await, before);
     }
 
     async fn seed_series_movie_link(

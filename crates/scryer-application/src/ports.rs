@@ -11471,6 +11471,25 @@ pub trait MediaFileRepository: Send + Sync {
         ))
     }
 
+    /// Write the episode link moves of one title's files, in one transaction:
+    /// all of them or none. Each file's links become exactly `links`, with the
+    /// roles given there. A link that stays keeps its filler flag. Links of
+    /// other files, file rows and the files on disk are never touched.
+    ///
+    /// The write is a compare-and-set against what the caller read. Every
+    /// file must still belong to the title, have no import source path and no
+    /// series movie link, and have exactly `expected_links`; every target
+    /// episode must belong to the title. Otherwise nothing is written and the
+    /// result is [`EpisodeLinkMoveOutcome::Stale`].
+    async fn move_file_episode_links(
+        &self,
+        _request: &EpisodeLinkMoveRequest,
+    ) -> AppResult<EpisodeLinkMoveOutcome> {
+        Err(AppError::Repository(
+            "episode link repair is unavailable".into(),
+        ))
+    }
+
     /// Keep `request.file_id` under `request.to_profile_slot`, in one
     /// transaction. The file and each of its episode links arrive primary
     /// where the new quality profile has no primary file for that scope, and
