@@ -658,6 +658,7 @@ impl ShowRepository for ShowStore {
                     Box::pin(async move {
                         let mut applied = Vec::with_capacity(chunk.len());
                         let mut numbers = EpisodeNumberChanges::default();
+                        let mut locked = false;
                         for write in chunk.iter() {
                             applied.push(match write {
                                 EpisodeWrite::Create(episode) => {
@@ -666,6 +667,10 @@ impl ShowRepository for ShowStore {
                                     episode.clone()
                                 }
                                 EpisodeWrite::Update { episode_id, update } => {
+                                    if !locked {
+                                        lock_updated_episodes_tx(tx, &chunk).await?;
+                                        locked = true;
+                                    }
                                     update_episode_tx(tx, episode_id, update.clone(), &mut numbers)
                                         .await?
                                 }
@@ -723,7 +728,9 @@ impl ShowRepository for ShowStore {
         if updates.is_empty() {
             return Ok(0);
         }
-        let updates = updates.to_vec();
+        let mut updates = updates.to_vec();
+        // The order `lock_updated_episodes_tx` takes the rows in.
+        updates.sort_by(|a, b| a.episode_id.cmp(&b.episode_id));
         SqlRuntime::run_in_transaction(&self.datastore, "update_episode_image_urls", move |tx| {
             let updates = updates.clone();
             Box::pin(async move {
@@ -2438,8 +2445,47 @@ async fn delete_collections_for_title_tx(tx: &mut SqlTx<'_>, title_id: &str) -> 
     Ok(())
 }
 
+/// The lock a read takes on the episodes the transaction is about to write
+/// back. PostgreSQL lets another writer commit between the read and the write,
+/// which would then restore the values of the older read, a number included.
+/// It is the lock the `UPDATE` itself takes, so rows that only reference the
+/// episode do not wait for it. SQLite has one writer at a time.
+fn episode_write_lock(tx: &SqlTx<'_>) -> &'static str {
+    if matches!(tx, SqlTx::Postgres(_)) {
+        " FOR NO KEY UPDATE"
+    } else {
+        ""
+    }
+}
+
+/// Locks every episode the chunk updates, in id order, so two chunks that
+/// share episodes wait for each other instead of deadlocking.
+async fn lock_updated_episodes_tx(tx: &mut SqlTx<'_>, chunk: &[EpisodeWrite]) -> AppResult<()> {
+    if !matches!(tx, SqlTx::Postgres(_)) {
+        return Ok(());
+    }
+    let ids: Vec<SqlArg> = chunk
+        .iter()
+        .filter_map(|write| match write {
+            EpisodeWrite::Update { episode_id, .. } => Some(SqlArg::Text(episode_id.clone())),
+            EpisodeWrite::Create(_) => None,
+        })
+        .collect();
+    let sql = format!(
+        "SELECT id FROM episodes WHERE id IN ({}) ORDER BY id COLLATE \"C\"{}",
+        bind_placeholders(ids.len()),
+        episode_write_lock(tx)
+    );
+    SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &ids).await?;
+    Ok(())
+}
+
+/// Reads an episode to write it back; see [`episode_write_lock`].
 async fn load_episode_tx(tx: &mut SqlTx<'_>, episode_id: &str) -> AppResult<Option<Episode>> {
-    let sql = format!("SELECT {EPISODE_COLUMNS} FROM episodes WHERE id = {{}}");
+    let sql = format!(
+        "SELECT {EPISODE_COLUMNS} FROM episodes WHERE id = {{}}{}",
+        episode_write_lock(tx)
+    );
     let row = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
         &sql,

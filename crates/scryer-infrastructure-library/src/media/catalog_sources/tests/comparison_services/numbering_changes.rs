@@ -816,3 +816,190 @@ async fn the_affected_read_is_served_by_indexes(harness: &Harness) {
         );
     }
 }
+
+/// Another transaction that holds rows, and proof that a write waits for it.
+struct Holder {
+    pool: sqlx::PgPool,
+    tx: sqlx::Transaction<'static, sqlx::Postgres>,
+    pid: i32,
+}
+
+impl Holder {
+    async fn begin(harness: &Harness) -> Self {
+        let StoreDatastore::Postgres { pool } = &harness.datastore else {
+            panic!("only PostgreSQL has concurrent writers");
+        };
+        let mut tx = pool.begin().await.expect("the holder begins");
+        let pid = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *tx)
+            .await
+            .expect("the holder has a backend");
+        Self {
+            pool: pool.clone(),
+            tx,
+            pid,
+        }
+    }
+
+    async fn run(&mut self, sql: &'static str) -> u64 {
+        sqlx::query(sql)
+            .execute(&mut *self.tx)
+            .await
+            .expect("the holder's statement runs")
+            .rows_affected()
+    }
+
+    /// Returns once PostgreSQL reports a backend blocked by this transaction.
+    async fn blocks_another(&self) {
+        tokio::time::timeout(std::time::Duration::from_secs(120), async {
+            loop {
+                let blocked: bool = sqlx::query_scalar(
+                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+                                     WHERE $1 = ANY(pg_blocking_pids(pid)))",
+                )
+                .bind(self.pid)
+                .fetch_one(&self.pool)
+                .await
+                .expect("the activity reads");
+                if blocked {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the write waits for the holder");
+    }
+}
+
+fn synopsis(text: &str) -> EpisodeUpdate {
+    EpisodeUpdate {
+        overview: Some(Some(text.to_owned())),
+        ..Default::default()
+    }
+}
+
+/// An edit that starts while a renumbering is uncommitted keeps the new
+/// number: writing back the number it had read would undo the renumbering with
+/// nothing recorded, and leave the comparisons on a number no episode has.
+async fn an_edit_keeps_a_concurrent_renumbering(harness: &Harness, batched: bool) {
+    seed_series(harness, &[1, 3]).await;
+    let area = area_over(harness).await;
+    let (source, snapshot) = source_of(&area, "New number", &["Signal Fire S01E04"]).await;
+    tick(&area).await;
+    let key = key_at(harness, &snapshot, 1).await;
+    let before = match_of(harness, &snapshot, &key).await;
+    assert_eq!(before.target_episode_id, None);
+
+    let mut renumbering = Holder::begin(harness).await;
+    let renumbered = renumbering
+        .run("UPDATE episodes SET episode_number = '4' WHERE id = 'ep-1-3'")
+        .await;
+    assert_eq!(renumbered, 1);
+    renumbering
+        .run(
+            "INSERT INTO ps_catalog_numbering_changes
+                 (id, title_id, bridge_changed, created_episodes)
+             VALUES ('renumbering', 'series-signal', 0, '[[1,3],[1,4]]')",
+        )
+        .await;
+    let store = shows(harness);
+    let edit = tokio::spawn(async move {
+        let update = synopsis("Edited meanwhile");
+        if batched {
+            let episode_id = "ep-1-3".to_owned();
+            store
+                .apply_episode_writes(vec![EpisodeWrite::Update { episode_id, update }])
+                .await
+                .remove(0)
+        } else {
+            store.update_episode("ep-1-3", update).await
+        }
+    });
+    renumbering.blocks_another().await;
+    renumbering.tx.commit().await.expect("the number commits");
+
+    let edited = edit.await.expect("the edit ends").expect("the edit lands");
+    assert_eq!(edited.episode_number.as_deref(), Some("4"));
+    let stored = shows(harness)
+        .get_episode_by_id("ep-1-3")
+        .await
+        .expect("the episode reads")
+        .expect("the episode exists");
+    assert_eq!(stored.episode_number.as_deref(), Some("4"));
+    assert_eq!(stored.overview.as_deref(), Some("Edited meanwhile"));
+    assert_eq!(settle(harness, &area).await, [source]);
+    tick(&area).await;
+    let after = match_of(harness, &snapshot, &key).await;
+    assert_eq!(after.target_episode_id.as_deref(), Some("ep-1-3"));
+}
+
+#[tokio::test]
+async fn postgres_an_edit_keeps_a_concurrent_renumbering() {
+    let Some(harness) = Harness::postgres_with_catalog("edit_keeps_renumbering").await else {
+        return;
+    };
+    an_edit_keeps_a_concurrent_renumbering(&harness, false).await;
+    harness.finish().await;
+}
+
+#[tokio::test]
+async fn postgres_a_batched_edit_keeps_a_concurrent_renumbering() {
+    let Some(harness) = Harness::postgres_with_catalog("batch_keeps_renumbering").await else {
+        return;
+    };
+    an_edit_keeps_a_concurrent_renumbering(&harness, true).await;
+    harness.finish().await;
+}
+
+/// A batch takes its episodes in id order whatever order it lists them in, so
+/// two batches that share episodes cannot deadlock. While it waits for the
+/// first id it holds none of the others.
+#[tokio::test]
+async fn postgres_a_batch_locks_its_episodes_in_id_order() {
+    let Some(harness) = Harness::postgres_with_catalog("batch_lock_order").await else {
+        return;
+    };
+    seed_series(&harness, &[1, 2, 3]).await;
+    let mut first = Holder::begin(&harness).await;
+    first
+        .run("SELECT id FROM episodes WHERE id = 'ep-1-1' FOR UPDATE")
+        .await;
+    let store = shows(&harness);
+    let ids = ["ep-1-3", "ep-1-1", "ep-1-2", "ep-1-3"];
+    let batch = tokio::spawn(async move {
+        let writes = ids
+            .iter()
+            .enumerate()
+            .map(|(n, id)| EpisodeWrite::Update {
+                episode_id: (*id).to_owned(),
+                update: synopsis(&format!("Write {n}")),
+            })
+            .collect();
+        store.apply_episode_writes(writes).await
+    });
+    first.blocks_another().await;
+    let free = first
+        .run(
+            "SELECT id FROM episodes WHERE id IN ('ep-1-2', 'ep-1-3')
+                FOR UPDATE SKIP LOCKED",
+        )
+        .await;
+    assert_eq!(free, 2, "the batch holds no later episode while it waits");
+    first.tx.commit().await.expect("the holder ends");
+
+    let written: Vec<_> = batch
+        .await
+        .expect("the batch ends")
+        .into_iter()
+        .map(|written| written.expect("the write lands"))
+        .map(|episode| (episode.id, episode.overview.unwrap_or_default()))
+        .collect();
+    let expected: Vec<_> = ids
+        .iter()
+        .enumerate()
+        .map(|(n, id)| ((*id).to_owned(), format!("Write {n}")))
+        .collect();
+    assert_eq!(written, expected, "results follow the order of the writes");
+    harness.finish().await;
+}
