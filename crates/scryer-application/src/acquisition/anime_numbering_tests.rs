@@ -3188,6 +3188,10 @@ fn psc77_tmdb_revision_edition_source_audio_part_and_group_are_not_episode_title
         ("Atmos", "ATMOS.1080p.WEB-DL"),
         ("Part 1", "Part.1.1080p.WEB-DL"),
         ("Karma", "1080p.WEB-DL-KARMA"),
+        ("Limited", "LIMITED.1080p"),
+        ("Final", "FINAL.1080p"),
+        ("Homecoming Part 2", "Homecoming.Part.2.1080p"),
+        ("Studio 54", "Studio.54.1080p"),
     ] {
         let mut translated = episode("translated", 1, 18, None, "");
         translated.title = Some(name.into());
@@ -3214,6 +3218,8 @@ fn psc77_tmdb_collision_checks_the_full_literal_episode_title() {
     for (candidate_title, literal_title, tail) in [
         ("Homecoming", "Homecoming Part 2", "Homecoming.Part.2"),
         ("Catch", "Catch-22", "Catch-22"),
+        ("The Return", "The Return Part 2", "The.Return.Part.2"),
+        ("Night", "Night-Shift", "Night-Shift"),
     ] {
         let mut candidate = episode("translated", 1, 18, None, "");
         candidate.title = Some(candidate_title.into());
@@ -3237,6 +3243,26 @@ fn psc77_tmdb_collision_checks_the_full_literal_episode_title() {
         );
         assert_eq!(release.episode.unwrap().season, Some(2), "{tail}");
     }
+}
+
+#[test]
+fn psc77_tmdb_distinct_multiword_episode_title_can_override_literal_numbering() {
+    let mut series = title(SERIES_NAME);
+    series.facet = MediaFacet::Series;
+    let bridge = crate::lib_tests::psc77_release_bridge();
+    let mut candidate = episode("translated", 1, 18, None, "");
+    candidate.title = Some("The Amber Gate".into());
+    let mut literal = episode("literal", 2, 5, None, "");
+    literal.title = Some("The Other Path".into());
+    let mut release = crate::ParsedReleaseMetadata {
+        raw_title: format!("{SERIES_NAME}.S02E05.The.Amber.Gate.1080p.WEB-DL"),
+        episode: Some(parsed(Some(2), &[5])),
+        ..Default::default()
+    };
+    assert_matches!(
+        translate_release_numbering(Some(&bridge), &series, &[candidate, literal], &mut release, None),
+        NumberingResolution::Resolved(ref candidate) if candidate.episode_ids == ["translated"]
+    );
 }
 
 // These hand-built identities carry their fixture text in the raw field.

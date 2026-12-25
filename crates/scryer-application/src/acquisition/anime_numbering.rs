@@ -1541,16 +1541,17 @@ fn bridge_reading_is_corroborated(
                 .is_some_and(|name| {
                     raw.is_some_and(|raw| text_names_episode(raw, name))
                         && (candidate.kind != NumberingCandidateKind::TmdbRelease
-                            || !std::iter::once(input.title.name.as_str())
-                                .chain(input.title.aliases.iter().map(String::as_str))
-                                .chain(
-                                    input
-                                        .title
-                                        .tagged_aliases
-                                        .iter()
-                                        .map(|alias| alias.name.as_str()),
-                                )
-                                .any(|title| text_names_episode(title, name)))
+                            || (has_distinct_episode_title_words(name)
+                                && !std::iter::once(input.title.name.as_str())
+                                    .chain(input.title.aliases.iter().map(String::as_str))
+                                    .chain(
+                                        input
+                                            .title
+                                            .tagged_aliases
+                                            .iter()
+                                            .map(|alias| alias.name.as_str()),
+                                    )
+                                    .any(|title| text_names_episode(title, name))))
                 })
         })
     };
@@ -1575,6 +1576,27 @@ fn bridge_reading_is_corroborated(
             candidate_airs_near(candidate, input.episodes, reference_date)
                 && !candidate_airs_near(official, input.episodes, reference_date)
         })
+}
+
+fn has_distinct_episode_title_words(title: &str) -> bool {
+    let normalized = crate::app_usecase_rss::normalize_for_matching(title);
+    let mut words = normalized.split_whitespace().peekable();
+    let mut word_count = 0;
+    while let Some(word) = words.next() {
+        if word == "part"
+            && words
+                .peek()
+                .is_some_and(|next| next.chars().all(|ch| ch.is_ascii_digit()))
+        {
+            words.next();
+        } else if word.chars().any(char::is_alphabetic) {
+            word_count += 1;
+            if word_count == 2 {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn text_names_episode(text: &str, episode_title: &str) -> bool {
