@@ -41,7 +41,7 @@ on_both_engines_with_catalog!(
     a_tick_compares_the_active_snapshot_end_to_end,
     decisions_end_a_running_round_and_apply_in_the_next,
     service_refusals_are_coded,
-    v1_comparisons_recompute_within_budget_preserving_user_decisions,
+    psc77d_v2_comparisons_recompute_within_budget_preserving_user_decisions,
 );
 
 on_both_engines!(
@@ -645,7 +645,7 @@ async fn a_tick_compares_the_active_snapshot_end_to_end(harness: &Harness) {
     assert_eq!(state.status, "complete");
     assert_eq!(state.run, 1);
     assert_eq!(state.cursor, 7);
-    assert_eq!(state.policy_version.as_deref(), Some("catalog-compare-v2"));
+    assert_eq!(state.policy_version.as_deref(), Some("catalog-compare-v3"));
     assert_eq!(state.failure_reason, None);
     // owned, missing, version_differs, not_in_catalog, uncertain.
     assert_eq!(state.counts, [2, 2, 1, 1, 1]);
@@ -675,7 +675,7 @@ async fn a_tick_compares_the_active_snapshot_end_to_end(harness: &Harness) {
         assert_eq!(row.verdict, verdict, "{offer_key}");
         assert_eq!(row.target_title_id.as_deref(), target, "{offer_key}");
         assert_eq!(row.run, 1);
-        assert_eq!(row.policy_version, "catalog-compare-v2");
+        assert_eq!(row.policy_version, "catalog-compare-v3");
     }
     let twin_row = match_of(harness, &snapshot, &twin).await;
     assert_eq!(
@@ -1538,7 +1538,9 @@ async fn an_idle_tick_writes_nothing(harness: &Harness) {
     assert_eq!(completed_stamp(harness, &snapshot).await, completed_at);
 }
 
-async fn v1_comparisons_recompute_within_budget_preserving_user_decisions(harness: &Harness) {
+async fn psc77d_v2_comparisons_recompute_within_budget_preserving_user_decisions(
+    harness: &Harness,
+) {
     seed_catalog(harness).await;
     let collector = Arc::new(CatalogLocalFactsStore::new(harness.datastore.clone()));
     let area = Area::with_collector(harness, collector.clone())
@@ -1597,13 +1599,13 @@ async fn v1_comparisons_recompute_within_budget_preserving_user_decisions(harnes
         .expect("ignore stored");
 
     // Run a full round with the current job, then stamp it as completed under
-    // catalog-compare-v1 (simulating rows persisted before upgrading to v2).
+    // catalog-compare-v2 (simulating rows persisted before upgrading to v2).
     area.runtime.job.tick().await.expect("initial round runs");
     assert_eq!(comparison_of(harness, &snapshot).await.status, "complete");
     harness
         .exec(
             "UPDATE ps_catalog_source_snapshots
-                SET comparison_policy_version = 'catalog-compare-v1'
+                SET comparison_policy_version = 'catalog-compare-v2'
               WHERE id = {}",
             vec![SqlArg::Text(snapshot.clone())],
         )
@@ -1611,7 +1613,7 @@ async fn v1_comparisons_recompute_within_budget_preserving_user_decisions(harnes
     harness
         .exec(
             "UPDATE ps_catalog_matches
-                SET policy_version = 'catalog-compare-v1',
+                SET policy_version = 'catalog-compare-v2',
                     verdict = 'uncertain',
                     reason_code = 'CATALOG_SOURCE_COMPARE_LOW_CONFIDENCE',
                     in_review = 1,
@@ -1625,7 +1627,7 @@ async fn v1_comparisons_recompute_within_budget_preserving_user_decisions(harnes
         )
         .await;
 
-    // A job with a 1 000-offer budget picks up the stale v1 snapshot and
+    // A job with a 1 000-offer budget picks up the stale v2 snapshot and
     // recomputes it across two bounded ticks.
     let job = job_with_budget(&area, collector, 1_000);
     assert!(job.has_work().await.expect("reads"));
@@ -1647,7 +1649,7 @@ async fn v1_comparisons_recompute_within_budget_preserving_user_decisions(harnes
         (done.status.as_str(), done.run, done.cursor),
         ("complete", 2, 1_500)
     );
-    assert_eq!(done.policy_version.as_deref(), Some("catalog-compare-v2"));
+    assert_eq!(done.policy_version.as_deref(), Some("catalog-compare-v3"));
 
     // Hard conflicts moved out of review and became not_in_catalog under v2.
     for key in [&year_conflict, &kind_conflict] {
@@ -1655,7 +1657,7 @@ async fn v1_comparisons_recompute_within_budget_preserving_user_decisions(harnes
         assert_eq!(row.verdict, "not_in_catalog", "{key}");
         assert_eq!(row.reason_code, None, "{key}");
         assert_eq!(row.in_review, 0, "{key}");
-        assert_eq!(row.policy_version, "catalog-compare-v2", "{key}");
+        assert_eq!(row.policy_version, "catalog-compare-v3", "{key}");
     }
 
     // Every stored user decision survived and stayed applied in v2.
@@ -1664,19 +1666,19 @@ async fn v1_comparisons_recompute_within_budget_preserving_user_decisions(harnes
     assert_eq!(accepted.target_title_id.as_deref(), Some("movie-twin-a"));
     assert_eq!(accepted.decision.as_deref(), Some("accept"));
     assert_eq!((accepted.in_plan, accepted.in_review), (1, 0));
-    assert_eq!(accepted.policy_version, "catalog-compare-v2");
+    assert_eq!(accepted.policy_version, "catalog-compare-v3");
 
     let rejected = match_of(harness, &snapshot, &missing).await;
     assert_eq!(rejected.verdict, "not_in_catalog");
     assert_eq!(rejected.decision.as_deref(), Some("reject"));
     assert_eq!((rejected.in_plan, rejected.in_review), (0, 0));
-    assert_eq!(rejected.policy_version, "catalog-compare-v2");
+    assert_eq!(rejected.policy_version, "catalog-compare-v3");
 
     let ignored = match_of(harness, &snapshot, &differs).await;
     assert_eq!(ignored.verdict, "version_differs");
     assert_eq!(ignored.decision.as_deref(), Some("ignore"));
     assert_eq!((ignored.in_plan, ignored.in_review), (0, 0));
-    assert_eq!(ignored.policy_version, "catalog-compare-v2");
+    assert_eq!(ignored.policy_version, "catalog-compare-v3");
 
     let decisions = area
         .runtime

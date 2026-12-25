@@ -144,6 +144,7 @@ fn episode(id: &str, season: i64, number: i64, possession: Possession) -> LocalE
         episode_id: id.into(),
         season_number: season,
         episode_number: number,
+        release_numbers: None,
         possession,
     }
 }
@@ -203,7 +204,7 @@ fn case(name: &'static str, offer: CatalogOffer, facts: LocalFacts, expect: Expe
         offer,
         facts,
         decision: None,
-        policy: CATALOG_COMPARE_V2,
+        policy: CATALOG_COMPARE_V3,
         expect,
     }
 }
@@ -1497,10 +1498,10 @@ fn a_row_the_table_refuses_is_an_error() {
         &CompareOffer::from_offer(&offer),
         &facts,
         None,
-        &CATALOG_COMPARE_V2,
+        &CATALOG_COMPARE_V3,
     );
     assert_eq!(
-        outcome.into_row(&offer, 0, &CATALOG_COMPARE_V2, at()),
+        outcome.into_row(&offer, 0, &CATALOG_COMPARE_V3, at()),
         Err(DomainViolation::OutOfRange {
             field: "comparison_run"
         })
@@ -1552,7 +1553,7 @@ fn candidates_order_ties_by_title_id_and_keep_five() {
         &CompareOffer::from_offer(&offer),
         &facts,
         None,
-        &CATALOG_COMPARE_V2,
+        &CATALOG_COMPARE_V3,
     );
     assert_eq!(
         candidate_triples(&outcome),
@@ -1572,10 +1573,10 @@ fn candidates_order_ties_by_title_id_and_keep_five() {
 fn a_policy_never_keeps_more_than_the_column_allows() {
     let offer = film_offer();
     let facts = listed(five_films_under_the_form());
-    let wide = with(CATALOG_COMPARE_V2, |p| p.max_candidates = 50);
+    let wide = with(CATALOG_COMPARE_V3, |p| p.max_candidates = 50);
     let outcome = compare(&CompareOffer::from_offer(&offer), &facts, None, &wide);
     assert_eq!(outcome.candidates.len(), MAX_CANDIDATES);
-    let narrow = with(CATALOG_COMPARE_V2, |p| p.max_candidates = 2);
+    let narrow = with(CATALOG_COMPARE_V3, |p| p.max_candidates = 2);
     let outcome = compare(&CompareOffer::from_offer(&offer), &facts, None, &narrow);
     assert_eq!(
         candidate_triples(&outcome),
@@ -1628,8 +1629,8 @@ fn the_same_input_gives_the_same_outcome() {
 
 #[test]
 fn policy_v2_holds_the_numbers_of_the_model() {
-    let policy = CATALOG_COMPARE_V2;
-    assert_eq!(policy.version(), "catalog-compare-v2");
+    let policy = CATALOG_COMPARE_V3;
+    assert_eq!(policy.version(), "catalog-compare-v3");
     assert_eq!(CATALOG_COMPARE_V1.version(), "catalog-compare-v1");
     assert_eq!(policy.imdb.get(), 100);
     assert_eq!(policy.title_year.get(), 95);

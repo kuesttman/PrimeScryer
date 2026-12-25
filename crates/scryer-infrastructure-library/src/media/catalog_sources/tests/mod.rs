@@ -20,7 +20,7 @@ use scryer_application::catalog_sources::ports::{
     SnapshotCounts,
 };
 use scryer_application::catalog_sources::{
-    CATALOG_COMPARE_V2, CatalogMatch, CatalogOfferWrite, CatalogSource, MatchCandidate,
+    CATALOG_COMPARE_V3, CatalogMatch, CatalogOfferWrite, CatalogSource, MatchCandidate,
     MatchOutcome, MatchVerdict, NetworkPolicy, RejectionCounts, SnapshotBuilder, SourceAdapter,
     SourceName, SourceOrigin, SyncInterval, SyncTrigger, refusal,
 };
@@ -524,7 +524,7 @@ pub(super) fn comparison_row(
         in_review: verdict == MatchVerdict::Uncertain,
     };
     offer
-        .match_row(outcome, run, &CATALOG_COMPARE_V2, now())
+        .match_row(outcome, run, &CATALOG_COMPARE_V3, now())
         .expect("a valid comparison row")
 }
 
@@ -571,7 +571,7 @@ pub(super) async fn compared(
     };
     harness
         .store
-        .complete_comparison_round(&round, &CATALOG_COMPARE_V2, now())
+        .complete_comparison_round(&round, &CATALOG_COMPARE_V3, now())
         .await
         .expect("the round completes");
     round

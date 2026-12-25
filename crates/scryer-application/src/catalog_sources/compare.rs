@@ -2,7 +2,7 @@
 //! operator's decision on its key → one comparison row. Pure, with no I/O,
 //! clock or randomness, so every verdict and every branch of the decision
 //! precedence is a unit test over synthetic facts. Policy
-//! `catalog-compare-v2`, `docs/primescryer/DOMAIN-MODEL.md` sections 8.1 and
+//! `catalog-compare-v3`, `docs/primescryer/DOMAIN-MODEL.md` sections 8.1 and
 //! 12 (amendment 3.4) and ADR 0003; the model is `evaluate` in Lists.
 //!
 //! Precedence, first match wins:
@@ -64,7 +64,7 @@ use super::key::canonical_tvg_id;
 use super::refusal;
 
 /// Version of the current comparison policy, stored on every row and snapshot.
-pub const POLICY_VERSION: &str = "catalog-compare-v2";
+pub const POLICY_VERSION: &str = "catalog-compare-v3";
 
 /// Distinct titles the collector counts per lookup form and per IMDb id; a
 /// count this high makes the offer `uncertain`.
@@ -86,11 +86,12 @@ impl Score {
 }
 
 /// The numbers of a comparison policy. Outside this module only
-/// [`CATALOG_COMPARE_V2`] (current) and [`CATALOG_COMPARE_V1`] (previous)
+/// [`CATALOG_COMPARE_V3`] (current), [`CATALOG_COMPARE_V2`] and [`CATALOG_COMPARE_V1`]
 /// exist.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ComparePolicy {
     version: &'static str,
+    tmdb_release_fallback: bool,
     /// Film: the IMDb id of the `tvg-id` is the title's.
     imdb: Score,
     /// Film: same lookup form and same year.
@@ -150,6 +151,7 @@ impl ComparePolicy {
 /// Policy `catalog-compare-v1` (superseded by [`CATALOG_COMPARE_V2`]).
 pub const CATALOG_COMPARE_V1: ComparePolicy = ComparePolicy {
     version: "catalog-compare-v1",
+    tmdb_release_fallback: false,
     imdb: Score::new(100),
     title_year: Score::new(95),
     title_year_missing: Score::new(85),
@@ -162,10 +164,17 @@ pub const CATALOG_COMPARE_V1: ComparePolicy = ComparePolicy {
     too_many_titles: TITLES_PER_KEY_CAP,
 };
 
-/// Current policy `catalog-compare-v2`.
+/// Policy `catalog-compare-v2` (superseded by [`CATALOG_COMPARE_V3`]).
 pub const CATALOG_COMPARE_V2: ComparePolicy = ComparePolicy {
-    version: POLICY_VERSION,
+    version: "catalog-compare-v2",
     ..CATALOG_COMPARE_V1
+};
+
+/// Current policy, with TMDB release numbering as a fallback for episodes.
+pub const CATALOG_COMPARE_V3: ComparePolicy = ComparePolicy {
+    version: POLICY_VERSION,
+    tmdb_release_fallback: true,
+    ..CATALOG_COMPARE_V2
 };
 
 /// The fields of an offer the comparison reads.
@@ -319,6 +328,8 @@ pub struct LocalEpisode {
     pub season_number: i64,
     /// Episode number in the season.
     pub episode_number: i64,
+    /// The offer's release pair when a TMDB bridge resolved it to this episode.
+    pub release_numbers: Option<(i64, i64)>,
     /// Linked files now.
     pub possession: Possession,
 }
@@ -589,7 +600,14 @@ pub fn compare(
         Some(OfferDecision::Accept {
             title_id,
             episode_id,
-        }) => accepted(offer, facts, title_id, episode_id, assessment.candidates),
+        }) => accepted(
+            offer,
+            facts,
+            title_id,
+            episode_id,
+            assessment.candidates,
+            policy,
+        ),
         Some(OfferDecision::Reject) => Verdict {
             verdict: MatchVerdict::NotInCatalog,
             reason_code: None,
@@ -821,7 +839,7 @@ fn score<'f>(
             })
         }
         OfferKind::Episode if title.under_form => Some(
-            match episode_by_number(title, offer.season_number, offer.episode_number) {
+            match episode_by_number(title, offer.season_number, offer.episode_number, policy) {
                 Some(episode) => entry(
                     policy.series_episode,
                     refusal::EVIDENCE_SERIES_EPISODE,
@@ -840,18 +858,30 @@ fn score<'f>(
 
 /// The one episode of `title` with the season and episode numbers; none when
 /// a number is missing or the facts hold no such episode or more than one.
-fn episode_by_number(
-    title: &LocalTitle,
+fn episode_by_number<'f>(
+    title: &'f LocalTitle,
     season: Option<i64>,
     episode: Option<i64>,
-) -> Option<&LocalEpisode> {
+    policy: &ComparePolicy,
+) -> Option<&'f LocalEpisode> {
     let (season, episode) = (season?, episode?);
-    let mut found = title
+    let mut literal = title
         .episodes
         .iter()
         .filter(|e| e.season_number == season && e.episode_number == episode);
-    let first = found.next()?;
-    found.next().is_none().then_some(first)
+    if let Some(first) = literal.next() {
+        return literal.next().is_none().then_some(first);
+    }
+
+    if !policy.tmdb_release_fallback {
+        return None;
+    }
+    let mut translated = title
+        .episodes
+        .iter()
+        .filter(|e| e.release_numbers == Some((season, episode)));
+    let first = translated.next()?;
+    translated.next().is_none().then_some(first)
 }
 
 /// The episode of `title` with `episode_id`, when the facts hold it once.
@@ -948,6 +978,7 @@ fn accepted<'f>(
     title_id: &str,
     episode_id: Option<&str>,
     candidates: Vec<MatchCandidate>,
+    policy: &ComparePolicy,
 ) -> Verdict<'f> {
     let Some(title) = facts.title(title_id) else {
         return Verdict::uncertain(refusal::COMPARE_TARGET_REMOVED, MAX_CONFIDENCE, candidates);
@@ -970,7 +1001,7 @@ fn accepted<'f>(
             }
         },
         (LocalTitleKind::Series, None) => {
-            match episode_by_number(title, offer.season_number, offer.episode_number) {
+            match episode_by_number(title, offer.season_number, offer.episode_number, policy) {
                 Some(episode) => Some(episode),
                 None => {
                     return Verdict {

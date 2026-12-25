@@ -11,17 +11,21 @@ use std::sync::Arc;
 use chrono::{TimeZone, Utc};
 use scryer_application::TitleRepository;
 use scryer_application::catalog_sources::{
-    AcceptedTarget, CATALOG_COMPARE_V2, CompareOffer, ImdbRelation, LocalEpisode, LocalFacts,
-    LocalFactsCollectError, LocalFactsCollector, LocalFactsError, LocalFactsRequest, LocalTitle,
-    LocalTitleKind, MatchVerdict, OfferKind, Possession, Resolution, UNNUMBERED_EPISODE, compare,
-    refusal,
+    AcceptedTarget, CATALOG_COMPARE_V2, CATALOG_COMPARE_V3, CompareOffer, ImdbRelation,
+    LocalEpisode, LocalFacts, LocalFactsCollectError, LocalFactsCollector, LocalFactsError,
+    LocalFactsRequest, LocalTitle, LocalTitleKind, MatchVerdict, OfferDecision, OfferKind,
+    Possession, Resolution, UNNUMBERED_EPISODE, compare, refusal,
 };
 use scryer_domain::title_spelling::title_lookup_form;
-use scryer_domain::{ExternalId, MediaFacet, Title};
+use scryer_domain::{
+    AnimeCommunitySeason, AnimeCommunitySeasonRange, ExternalId, MediaFacet, NumberingBridgeSource,
+    Title,
+};
 
 use super::{
     CatalogLocalFactsStore, accepted_episodes_sql, episode_files_sql, form_candidates_sql,
-    form_sql, imdb_sql, movie_files_sql, numbered_episodes_sql, title_imdb_sql, titles_sql,
+    form_sql, imdb_sql, movie_files_sql, numbered_episodes_sql, release_bridges_sql,
+    title_imdb_sql, titles_sql, translated_episodes_sql,
 };
 use crate::media::titles::store::TitleStore;
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
@@ -168,6 +172,10 @@ on_both_engines!(
     statements_do_not_grow_with_the_batch,
     id_lists_split_across_statements_read_the_same_facts,
     every_read_uses_its_index,
+    psc77d_release_pairs_use_catalog_ids_and_literal_priority,
+    psc77d_unusable_bridges_keep_the_previous_outcome,
+    psc77d_bridge_reads_are_batched,
+    psc77d_unreadable_bridge_fails_the_batch,
 );
 
 /// The batch reads in one transaction: a title removed by another connection
@@ -1048,7 +1056,7 @@ async fn saturated_selection_ranks_missing_year_above_adjacent_and_prefers_imdb(
         "missing-year 7th title must be selected ahead of 6th adjacent-year title: {:?}",
         ids(&facts[0])
     );
-    let peak_outcome = compare(&peak_offer, &facts[0], None, &CATALOG_COMPARE_V2);
+    let peak_outcome = compare(&peak_offer, &facts[0], None, &CATALOG_COMPARE_V3);
     assert_eq!(peak_outcome.verdict, MatchVerdict::Uncertain);
     assert_eq!(
         peak_outcome.reason_code,
@@ -1072,7 +1080,7 @@ async fn saturated_selection_ranks_missing_year_above_adjacent_and_prefers_imdb(
         "title without IMDb must be selected ahead of conflicting-IMDb homonyms: {:?}",
         ids(&facts[1])
     );
-    let slate_outcome = compare(&slate_offer, &facts[1], None, &CATALOG_COMPARE_V2);
+    let slate_outcome = compare(&slate_offer, &facts[1], None, &CATALOG_COMPARE_V3);
     assert_eq!(slate_outcome.verdict, MatchVerdict::Uncertain);
     assert_eq!(
         slate_outcome.reason_code,
@@ -1104,7 +1112,7 @@ async fn saturated_selection_ranks_missing_year_above_adjacent_and_prefers_imdb(
     )
     .await;
     let with_same = collect(&datastore, &[plain(slate_offer)]).await;
-    let same_outcome = compare(&slate_offer, &with_same[0], None, &CATALOG_COMPARE_V2);
+    let same_outcome = compare(&slate_offer, &with_same[0], None, &CATALOG_COMPARE_V3);
     assert_eq!(
         same_outcome
             .candidates
@@ -1700,6 +1708,7 @@ async fn episodes_match_by_number(datastore: StoreDatastore) {
             episode_id: "ep-1-3".into(),
             season_number: 1,
             episode_number: 3,
+            release_numbers: None,
             possession: Possession::NoLinkedFile,
         }]
     );
@@ -1734,6 +1743,7 @@ async fn episodes_match_by_number(datastore: StoreDatastore) {
             episode_id: "ep-padded".into(),
             season_number: 1,
             episode_number: 6,
+            release_numbers: None,
             possession: Possession::NoLinkedFile,
         }]
     );
@@ -1743,6 +1753,7 @@ async fn episodes_match_by_number(datastore: StoreDatastore) {
             episode_id: "ep-padded-twice".into(),
             season_number: 1,
             episode_number: 7,
+            release_numbers: None,
             possession: Possession::NoLinkedFile,
         }]
     );
@@ -1757,6 +1768,231 @@ async fn episodes_match_by_number(datastore: StoreDatastore) {
     assert_eq!(
         (overpadded[0].season_number, overpadded[0].episode_number),
         (1, UNNUMBERED_EPISODE)
+    );
+}
+
+fn psc77d_season() -> AnimeCommunitySeason {
+    AnimeCommunitySeason {
+        index: 2,
+        episode_count: Some(15),
+        ranges: vec![AnimeCommunitySeasonRange {
+            community_episode_start: 1,
+            community_episode_end: Some(15),
+            tvdb_season: 1,
+            tvdb_episode_start: 14,
+            tvdb_episode_end: Some(28),
+        }],
+        ..Default::default()
+    }
+}
+
+async fn psc77d_write_bridge(
+    datastore: &StoreDatastore,
+    id: &str,
+    source: NumberingBridgeSource,
+    seasons: String,
+) {
+    run(
+        datastore,
+        "INSERT INTO title_anime_numbering_bridges
+         (title_id, generated_on, updated_at, source, seasons_json)
+         VALUES ({}, 'fixture', '2026-01-01T00:00:00Z', {}, {})",
+        vec![
+            SqlArg::Text(id.into()),
+            SqlArg::Text(source.as_str().into()),
+            SqlArg::Text(seasons),
+        ],
+    )
+    .await;
+}
+
+async fn psc77d_release_pairs_use_catalog_ids_and_literal_priority(datastore: StoreDatastore) {
+    let id = "series-harbor";
+    seed_every_read(&datastore).await;
+    add_episode(&datastore, "ep-1-18", id, "1", "18").await;
+    add_episode(&datastore, "ep-1-19", id, "1", "19").await;
+    add_episode(&datastore, "ep-1-20", id, "1", "20").await;
+    add_episode(&datastore, "ep-2-7", id, "02", "007").await;
+    link_file(&datastore, "file-harbor", "ep-1-18").await;
+    link_file(&datastore, "file-harbor", "ep-1-20").await;
+    psc77d_write_bridge(
+        &datastore,
+        id,
+        NumberingBridgeSource::TmdbRelease,
+        serde_json::to_string(&[psc77d_season()]).unwrap(),
+    )
+    .await;
+
+    let harbor = form("Harbor Lights");
+    let requests = [
+        plain(episode(&harbor, 2, 5, None)),
+        plain(episode(&harbor, 2, 6, None)),
+        plain(episode(&harbor, 2, 7, None)),
+        accepted(episode(&harbor, 2, 5, None), id, Some("ep-1-3")),
+    ];
+    let facts = collect(&datastore, &requests).await;
+    let decision = OfferDecision::Accept {
+        title_id: id,
+        episode_id: Some("ep-1-3"),
+    };
+    for ((request, facts), (verdict, target, decision)) in requests.iter().zip(&facts).zip([
+        (MatchVerdict::Owned, "ep-1-18", None),
+        (MatchVerdict::Missing, "ep-1-19", None),
+        (MatchVerdict::Missing, "ep-2-7", None),
+        (MatchVerdict::Missing, "ep-1-3", Some(decision)),
+    ]) {
+        let outcome = compare(&request.offer, facts, decision, &CATALOG_COMPARE_V3);
+        assert_eq!(outcome.verdict, verdict);
+        assert_eq!(outcome.target_episode_id.as_deref(), Some(target));
+    }
+    let old_outcome = compare(&requests[0].offer, &facts[0], None, &CATALOG_COMPARE_V2);
+    assert_eq!(old_outcome.verdict, MatchVerdict::Uncertain);
+    assert_eq!(old_outcome.target_episode_id, None);
+    let translated = &title(&facts[0], id).episodes[0];
+    assert_eq!(
+        (translated.season_number, translated.episode_number),
+        (1, 18)
+    );
+    assert_eq!(translated.release_numbers, Some((2, 5)));
+}
+
+async fn psc77d_unusable_bridges_keep_the_previous_outcome(datastore: StoreDatastore) {
+    let harbor = form("Harbor Lights");
+    let requests = [
+        plain(episode(&harbor, 2, 5, None)), // Mapped to ambiguous or absent.
+        plain(episode(&harbor, 2, 6, None)), // Mapped to absent.
+        plain(episode(&harbor, 2, 16, None)), // Outside the bridge.
+    ];
+    seed_every_read(&datastore).await;
+    add_episode(&datastore, "ep-1-18", "series-harbor", "1", "18").await;
+    let baseline = collect(&datastore, &requests).await;
+    assert!(
+        baseline
+            .iter()
+            .all(|facts| title(facts, "series-harbor").episodes.is_empty())
+    );
+
+    let mut conflicting = psc77d_season();
+    conflicting.ranges.push(AnimeCommunitySeasonRange {
+        community_episode_start: 5,
+        community_episode_end: Some(5),
+        tvdb_season: 1,
+        tvdb_episode_start: 25,
+        tvdb_episode_end: Some(25),
+    });
+    psc77d_write_bridge(
+        &datastore,
+        "series-harbor",
+        NumberingBridgeSource::TmdbRelease,
+        serde_json::to_string(&[conflicting]).unwrap(),
+    )
+    .await;
+    assert_eq!(collect(&datastore, &requests).await, baseline);
+
+    run(
+        &datastore,
+        "UPDATE title_anime_numbering_bridges SET source = 'tvdb_alternate', seasons_json = {}
+         WHERE title_id = 'series-harbor'",
+        vec![SqlArg::Text(
+            serde_json::to_string(&[psc77d_season()]).unwrap(),
+        )],
+    )
+    .await;
+    assert_eq!(collect(&datastore, &requests).await, baseline);
+
+    run(
+        &datastore,
+        "UPDATE title_anime_numbering_bridges SET source = 'tmdb_release'
+         WHERE title_id = 'series-harbor'",
+        Vec::new(),
+    )
+    .await;
+    run(
+        &datastore,
+        r#"UPDATE titles SET tags = '["scryer:release-numbering:official"]'
+           WHERE id = 'series-harbor'"#,
+        Vec::new(),
+    )
+    .await;
+    assert_eq!(collect(&datastore, &requests).await, baseline);
+}
+
+async fn psc77d_bridge_reads_are_batched(datastore: StoreDatastore) {
+    seed_every_read(&datastore).await;
+    add_title(
+        &datastore,
+        "series-beacon",
+        "Beacon Signal",
+        MediaFacet::Series,
+        None,
+    )
+    .await;
+    for (id, episode_id) in [
+        ("series-harbor", "ep-1-18"),
+        ("series-beacon", "ep-beacon-18"),
+    ] {
+        add_episode(&datastore, episode_id, id, "1", "18").await;
+        psc77d_write_bridge(
+            &datastore,
+            id,
+            NumberingBridgeSource::TmdbRelease,
+            serde_json::to_string(&[psc77d_season()]).unwrap(),
+        )
+        .await;
+    }
+    let amber = form("Amber Road");
+    let harbor = form("Harbor Lights");
+    let beacon = form("Beacon Signal");
+    let nothing = form("Nothing Like It");
+    let baseline = every_read(&amber, &harbor, &nothing);
+    let store = CatalogLocalFactsStore::new(datastore);
+    let (_, count) = store.collect_counted(&baseline).await.unwrap();
+    assert_eq!(count, STATEMENTS_PER_BATCH);
+
+    let mut small = baseline;
+    small.extend([
+        plain(episode(&harbor, 2, 5, None)),
+        plain(episode(&beacon, 2, 5, None)),
+    ]);
+    let (small_facts, small_count) = store.collect_counted(&small).await.unwrap();
+    let mut full = small;
+    full.extend((full.len()..1_000).map(|index| {
+        let name = if index % 2 == 0 { &harbor } else { &beacon };
+        plain(episode(name, 2, 5 + (index % 10) as i64, None))
+    }));
+    let (full_facts, full_count) = store.collect_counted(&full).await.unwrap();
+    assert_eq!(small_count, STATEMENTS_PER_BATCH + 2);
+    assert_eq!(full_count, small_count);
+    assert_eq!(full_facts[..small_facts.len()], small_facts);
+    assert_eq!(
+        episode_ids(title(&full_facts[5], "series-harbor")),
+        ["ep-1-18"]
+    );
+    assert_eq!(
+        episode_ids(title(&full_facts[6], "series-beacon")),
+        ["ep-beacon-18"]
+    );
+}
+
+async fn psc77d_unreadable_bridge_fails_the_batch(datastore: StoreDatastore) {
+    seed_every_read(&datastore).await;
+    psc77d_write_bridge(
+        &datastore,
+        "series-harbor",
+        NumberingBridgeSource::TmdbRelease,
+        "invalid json".into(),
+    )
+    .await;
+    let harbor = form("Harbor Lights");
+    let store = CatalogLocalFactsStore::new(datastore);
+    let literal = plain(episode(&harbor, 1, 2, None));
+    assert!(store.collect(&[literal]).await.is_ok());
+    let outcome = store
+        .collect(&[literal, plain(episode(&harbor, 2, 5, None))])
+        .await;
+    assert!(
+        matches!(outcome, Err(LocalFactsCollectError::Read(_))),
+        "{outcome:?}"
     );
 }
 
@@ -2019,6 +2255,7 @@ async fn a_batch_reads_one_view_of_the_catalog(datastore: StoreDatastore) {
             episode_id: "ep-linked".into(),
             season_number: 1,
             episode_number: 1,
+            release_numbers: None,
             possession: Possession::Linked {
                 max_resolution: Some(Resolution::P720)
             },
@@ -2341,7 +2578,7 @@ async fn explain(datastore: &StoreDatastore, sql: &str, settings: &str) -> Vec<S
 
 /// The catalog tables the reads touch, and the aliases the reads give them.
 /// None of them may be scanned whole.
-const SQLITE_NEVER_SCANNED: [&str; 19] = [
+const SQLITE_NEVER_SCANNED: [&str; 20] = [
     "titles",
     "title_search_terms",
     "title_external_ids",
@@ -2352,6 +2589,7 @@ const SQLITE_NEVER_SCANNED: [&str; 19] = [
     "e",
     "t",
     "l",
+    "b",
     "x",
     "ep",
     "ev",
@@ -2362,7 +2600,8 @@ const SQLITE_NEVER_SCANNED: [&str; 19] = [
     "m",
     "f",
 ];
-const POSTGRES_NEVER_SCANNED: [&str; 6] = [
+const POSTGRES_NEVER_SCANNED: [&str; 7] = [
+    "title_anime_numbering_bridges",
     "titles",
     "title_search_terms",
     "title_external_ids",
@@ -2610,6 +2849,40 @@ async fn every_read_uses_its_index(datastore: StoreDatastore) {
         &Expected {
             sqlite: &[("x", "idx_title_external_ids_title_id (title_id=?)")],
             postgres: &[("idx_title_external_ids_title_id", "title_id")],
+        },
+    )
+    .await;
+    assert_plan(
+        ds,
+        "translated episodes by number",
+        &translated_episodes_sql(2, matches!(datastore, StoreDatastore::Postgres { .. })),
+        &[
+            r#"[["series-harbor","1","01","001","18","018","0018"],["series-beacon","1","01","001","19","019","0019"]]"#,
+            "series-harbor", "series-beacon",
+            "1", "1", "01", "01", "001", "001",
+        ],
+        &Expected {
+            sqlite: &[("ep", "idx_episodes_title (title_id=? AND season_number=?)")],
+            postgres: &[("idx_episodes_title", "season_number")],
+        },
+    )
+    .await;
+    assert_plan(
+        ds,
+        "TMDB release bridges and title tags",
+        &release_bridges_sql(2),
+        &[
+            "series-harbor",
+            "series-beacon",
+            "series-harbor",
+            "series-beacon",
+        ],
+        &Expected {
+            sqlite: &[("b", "(title_id=?)"), ("t", "(id=?)")],
+            postgres: &[
+                ("title_anime_numbering_bridges_pkey", "title_id"),
+                ("titles_pkey", "id"),
+            ],
         },
     )
     .await;

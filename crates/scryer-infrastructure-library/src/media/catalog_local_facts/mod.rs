@@ -11,8 +11,8 @@
 //! files it had, instead of an episode whose links are already gone.
 //!
 //! A batch costs a fixed number of statements, whatever the number of offers
-//! in it (one more per slice of binds when a list is longer than one statement
-//! accepts):
+//! in it (one more per slice of binds when a base read's list is longer than
+//! one statement accepts):
 //!
 //! 1. the lookup keys, once per facet, by `idx_title_search_terms_facet_match_term`;
 //! 2. the IMDb id of film offers, by `idx_title_external_ids_source_value_nocase`
@@ -21,12 +21,15 @@
 //! 4. the IMDb ids those titles hold, by `idx_title_external_ids_title_id`;
 //! 5. the episodes of the offers' season and episode, by `idx_episodes_title`
 //!    on both its columns, and the episodes an `accept` names, by the primary
-//!    key of `episodes`;
+//!    key of `episodes`. For listed series with missing literal pairs, up
+//!    to two additional reads: TMDB release bridges by title primary key,
+//!    then translated episodes using the same indexed number lookup;
 //! 6. the files of film titles, by `idx_media_files_title_path_size`;
 //! 7. the files of those episodes, by `idx_file_episode_map_episode`.
 //!
 //! A read that is empty for the batch is not issued, so a batch may cost
-//! fewer statements, never more.
+//! fewer statements. Up to 12 base statements include the bridge fallback,
+//! with the existing saturated-key reads and bind slicing counted separately.
 //!
 //! The lookup keys of an offer are the keys the upstream's own projection
 //! stores for a name (`title_spelling::title_match_form`): the offer's lookup
@@ -64,14 +67,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use async_trait::async_trait;
 use scryer_application::catalog_sources::{
-    AcceptedTarget, CATALOG_COMPARE_V2, CompareOffer, ImdbKeys, ImdbRelation,
+    AcceptedTarget, CATALOG_COMPARE_V3, CompareOffer, ImdbKeys, ImdbRelation,
     LOCAL_FACTS_BATCH_MAX, LocalEpisode, LocalFacts, LocalFactsCollectError, LocalFactsCollector,
     LocalFactsRequest, LocalTitle, LocalTitleKind, OfferKind, Possession, Resolution,
     TITLES_PER_KEY_CAP, UNNUMBERED_EPISODE, resolution_class,
 };
 use scryer_application::{AppError, AppResult};
-use scryer_domain::MediaFacet;
 use scryer_domain::title_spelling::{strip_trailing_year, title_match_form};
+use scryer_domain::{MediaFacet, NumberingBridge, NumberingBridgeSource, ReleaseNumbering};
 
 use crate::media::id_list_statements::max_binds;
 use crate::queries::sql_runtime::{
@@ -352,7 +355,7 @@ fn form_sql(keys: usize, postgres: bool) -> String {
 }
 
 /// Read 1b: eligible candidate selection for saturated lookup keys in one
-/// facet, scored with the same weights as [`CATALOG_COMPARE_V2`] (IMDb match
+/// facet, scored with the same weights as [`CATALOG_COMPARE_V3`] (IMDb match
 /// first, then non-conflicting candidates by exact year > missing year >
 /// adjacent year, then conflicting IMDb last, tie-broken by title id), cut at
 /// [`TITLES_PER_KEY_CAP`] per `(key, scope, offer_year, imdb)`.
@@ -380,11 +383,11 @@ fn form_candidates_sql(keys: usize, facet: &MediaFacet, postgres: bool) -> Strin
     } else {
         String::new()
     };
-    let imdb_score = CATALOG_COMPARE_V2.imdb_score();
-    let exact_year_score = CATALOG_COMPARE_V2.title_year_score();
-    let missing_year_score = CATALOG_COMPARE_V2.title_year_missing_score();
-    let adjacent_year_score = CATALOG_COMPARE_V2.title_year_adjacent_score();
-    let episode_score = CATALOG_COMPARE_V2.series_episode_score();
+    let imdb_score = CATALOG_COMPARE_V3.imdb_score();
+    let exact_year_score = CATALOG_COMPARE_V3.title_year_score();
+    let missing_year_score = CATALOG_COMPARE_V3.title_year_missing_score();
+    let adjacent_year_score = CATALOG_COMPARE_V3.title_year_adjacent_score();
+    let episode_score = CATALOG_COMPARE_V3.series_episode_score();
     let year_score_sql = format!(
         "CASE WHEN w.candidate_scope = 'episode' THEN {episode_score} \
          WHEN w.offer_year IS NOT NULL AND t.year = w.offer_year THEN {exact_year_score} \
@@ -516,16 +519,42 @@ fn title_imdb_sql(ids: usize) -> String {
 /// the title ids and every season spelling again for the `IN` lists (see
 /// [`Reader::fetch_listed`]).
 fn numbered_episodes_sql(wanted: usize) -> String {
+    numbered_episode_lookup_sql(
+        &format!(
+            "VALUES {}",
+            values_rows(wanted, "({}, {}, {}, {}, {}, {}, {})")
+        ),
+        wanted,
+    )
+}
+
+/// Read 5d: the same indexed lookup as 5a, with its wanted rows packed into
+/// one bind so even a full batch fits in one statement on both engines.
+fn translated_episodes_sql(wanted: usize, postgres: bool) -> String {
+    let expand = if postgres {
+        "jsonb_array_elements"
+    } else {
+        "json_each"
+    };
+    numbered_episode_lookup_sql(
+        &format!(
+            "SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3, \
+             value ->> 4, value ->> 5, value ->> 6 FROM {expand}({{}})"
+        ),
+        wanted,
+    )
+}
+
+fn numbered_episode_lookup_sql(wanted_rows: &str, wanted: usize) -> String {
     format!(
         "WITH wanted(title_id, season_0, season_1, season_2, \
-         episode_0, episode_1, episode_2) AS (VALUES {}) \
+         episode_0, episode_1, episode_2) AS ({wanted_rows}) \
          SELECT ep.id, ep.title_id, ep.season_number, ep.episode_number \
          FROM wanted w CROSS JOIN episodes ep \
          WHERE ep.title_id IN ({}) AND ep.season_number IN ({}) \
          AND ep.title_id = w.title_id \
          AND ep.season_number IN (w.season_0, w.season_1, w.season_2) \
          AND ep.episode_number IN (w.episode_0, w.episode_1, w.episode_2)",
-        values_rows(wanted, "({}, {}, {}, {}, {}, {}, {})"),
         placeholders(wanted),
         placeholders(wanted * NUMBER_SPELLINGS)
     )
@@ -536,6 +565,19 @@ fn accepted_episodes_sql(ids: usize) -> String {
     format!(
         "SELECT id, title_id, season_number, episode_number FROM episodes WHERE id IN ({})",
         placeholders(ids)
+    )
+}
+
+/// Read 5c: bridges (and their title's release-numbering tags) for series
+/// whose literal pairs are absent. Binds the title ids for both lookups.
+fn release_bridges_sql(ids: usize) -> String {
+    format!(
+        "SELECT b.title_id, b.seasons_json, t.tags \
+         FROM title_anime_numbering_bridges b JOIN titles t ON t.id = b.title_id \
+         WHERE b.title_id IN ({}) AND t.id IN ({}) AND b.source = '{}'",
+        placeholders(ids),
+        placeholders(ids),
+        NumberingBridgeSource::TmdbRelease.as_str(),
     )
 }
 
@@ -1064,6 +1106,146 @@ fn sorted<T: Ord>(values: impl IntoIterator<Item = T>) -> Vec<T> {
         .collect()
 }
 
+type EpisodeKey = (String, i64, i64);
+
+async fn read_numbered_episodes(
+    reader: &mut Reader,
+    wanted: &BTreeSet<EpisodeKey>,
+) -> AppResult<BTreeMap<EpisodeKey, Vec<EpisodeRow>>> {
+    let wanted_rows = wanted
+        .iter()
+        .map(|(title_id, season, episode)| {
+            let mut row = vec![SqlArg::Text(title_id.clone())];
+            row.extend(number_spellings(*season).map(SqlArg::Text));
+            row.extend(number_spellings(*episode).map(SqlArg::Text));
+            row
+        })
+        .collect::<Vec<_>>();
+    let rows = reader
+        .fetch_listed(&wanted_rows, &[], &[0, 1, 2, 3], numbered_episodes_sql)
+        .await?;
+    group_numbered_episodes(&rows)
+}
+
+// At most the listed form candidates plus one accepted title per episode
+// offer. One JSON bind plus the title and season spellings for the index.
+const _: () = assert!(
+    1 + LOCAL_FACTS_BATCH_MAX * (TITLES_PER_KEY_CAP + 1) * (1 + NUMBER_SPELLINGS) <= 32_766
+);
+
+async fn read_translated_episode_rows(
+    reader: &mut Reader,
+    keys: &BTreeSet<EpisodeKey>,
+) -> AppResult<BTreeMap<EpisodeKey, Vec<EpisodeRow>>> {
+    if keys.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let spellings = keys
+        .iter()
+        .map(|(title_id, season, episode)| {
+            let [s0, s1, s2] = number_spellings(*season);
+            let [e0, e1, e2] = number_spellings(*episode);
+            [title_id.clone(), s0, s1, s2, e0, e1, e2]
+        })
+        .collect::<Vec<_>>();
+    let mut args = vec![SqlArg::Json(
+        serde_json::to_value(&spellings).map_err(repo_err)?,
+    )];
+    args.extend(spellings.iter().map(|row| SqlArg::Text(row[0].clone())));
+    args.extend((1..=NUMBER_SPELLINGS).flat_map(|column| {
+        spellings
+            .iter()
+            .map(move |row| SqlArg::Text(row[column].clone()))
+    }));
+    let sql = translated_episodes_sql(keys.len(), reader.is_postgres());
+    group_numbered_episodes(&reader.fetch(&sql, &args).await?)
+}
+
+fn group_numbered_episodes(rows: &[SqlRow]) -> AppResult<BTreeMap<EpisodeKey, Vec<EpisodeRow>>> {
+    let mut numbered = BTreeMap::<EpisodeKey, Vec<EpisodeRow>>::new();
+    for row in rows {
+        let episode = EpisodeRow::read(row)?;
+        if let (Some(season), Some(number)) = (episode.season_number, episode.episode_number) {
+            numbered
+                .entry((episode.title_id.clone(), season, number))
+                .or_default()
+                .push(episode);
+        }
+    }
+    Ok(numbered)
+}
+
+async fn read_translated_episodes(
+    reader: &mut Reader,
+    wanted: &BTreeSet<EpisodeKey>,
+    numbered: &BTreeMap<EpisodeKey, Vec<EpisodeRow>>,
+) -> AppResult<BTreeMap<EpisodeKey, EpisodeRow>> {
+    let missing = wanted
+        .iter()
+        .filter(|key| !numbered.contains_key(*key))
+        .collect::<Vec<_>>();
+    let bridge_ids = sorted(missing.iter().map(|(id, _, _)| id.clone()));
+    let mut bridges = BTreeMap::new();
+    for row in &reader
+        .fetch_ids_listed(&bridge_ids, &[0], release_bridges_sql)
+        .await?
+    {
+        let tags: Vec<String> = row
+            .opt_json("tags")?
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(repo_err)?
+            .unwrap_or_default();
+        let source = NumberingBridgeSource::TmdbRelease;
+        if ReleaseNumbering::from_title_tags(&tags).admits_bridge_source(source) {
+            let bridge = NumberingBridge {
+                source,
+                seasons: serde_json::from_str(&row.text("seasons_json")?).map_err(repo_err)?,
+                ..NumberingBridge::default()
+            };
+            bridges.insert(row.text("title_id")?, bridge);
+        }
+    }
+
+    let pairs = missing
+        .into_iter()
+        .filter_map(|key @ (id, season, episode)| {
+            let (catalog_season, catalog_episode) = bridges.get(id)?.tmdb_release_catalog_pair(
+                i32::try_from(*season).ok()?,
+                i32::try_from(*episode).ok()?,
+            )?;
+            Some((
+                key,
+                (
+                    id.clone(),
+                    i64::from(catalog_season),
+                    i64::from(catalog_episode),
+                ),
+            ))
+        })
+        .collect::<Vec<_>>();
+    let translated_keys = pairs
+        .iter()
+        .map(|(_, key)| key)
+        .filter(|key| !numbered.contains_key(*key))
+        .cloned()
+        .collect();
+    let translated_rows = read_translated_episode_rows(reader, &translated_keys).await?;
+    Ok(pairs
+        .into_iter()
+        .filter_map(|(release, catalog)| {
+            match numbered
+                .get(&catalog)
+                .or_else(|| translated_rows.get(&catalog))?
+                .as_slice()
+            {
+                [episode] => Some((release.clone(), episode.clone())),
+                _ => None,
+            }
+        })
+        .collect())
+}
+
 async fn gather(
     reader: &mut Reader,
     requests: &[LocalFactsRequest<'_>],
@@ -1123,36 +1305,21 @@ async fn gather(
     // 5: each listed series title with the offer's own numbers, and the
     // accepted episodes.
     let mut wanted = BTreeSet::new();
-    for (plan, found) in plans.iter().zip(&found) {
+    let mut release_pairs = BTreeSet::new();
+    for ((plan, found), request) in plans.iter().zip(&found).zip(requests) {
         let Some((season, episode)) = plan.numbers else {
             continue;
         };
         for id in found.listed.iter().filter(|id| is_series(&titles, id)) {
-            wanted.insert((id.clone(), season, episode));
+            let key = (id.clone(), season, episode);
+            if request.offer.kind == OfferKind::Episode {
+                release_pairs.insert(key.clone());
+            }
+            wanted.insert(key);
         }
     }
-    let wanted_rows = wanted
-        .iter()
-        .map(|(title_id, season, episode)| {
-            let mut row = vec![SqlArg::Text(title_id.clone())];
-            row.extend(number_spellings(*season).map(SqlArg::Text));
-            row.extend(number_spellings(*episode).map(SqlArg::Text));
-            row
-        })
-        .collect::<Vec<_>>();
-    let mut numbered = BTreeMap::<(String, i64, i64), Vec<EpisodeRow>>::new();
-    for row in &reader
-        .fetch_listed(&wanted_rows, &[], &[0, 1, 2, 3], numbered_episodes_sql)
-        .await?
-    {
-        let episode = EpisodeRow::read(row)?;
-        if let (Some(season), Some(number)) = (episode.season_number, episode.episode_number) {
-            numbered
-                .entry((episode.title_id.clone(), season, number))
-                .or_default()
-                .push(episode);
-        }
-    }
+    let numbered = read_numbered_episodes(reader, &wanted).await?;
+    let translated = read_translated_episodes(reader, &release_pairs, &numbered).await?;
     let accepted_episode_ids = sorted(
         plans
             .iter()
@@ -1172,7 +1339,8 @@ async fn gather(
     let offer_episodes = plans
         .iter()
         .zip(&found)
-        .map(|(plan, found)| {
+        .zip(requests)
+        .map(|((plan, found), request)| {
             let mut by_title = BTreeMap::<String, BTreeMap<String, EpisodeRow>>::new();
             for title_id in found.listed.iter().filter(|id| is_series(&titles, id)) {
                 let mut episodes = BTreeMap::new();
@@ -1182,6 +1350,11 @@ async fn gather(
                     for row in rows {
                         episodes.insert(row.id.clone(), row.clone());
                     }
+                } else if request.offer.kind == OfferKind::Episode
+                    && let Some((season, number)) = plan.numbers
+                    && let Some(row) = translated.get(&(title_id.clone(), season, number))
+                {
+                    episodes.insert(row.id.clone(), row.clone());
                 }
                 if let Some(target) = plan.accepted
                     && target.title_id == title_id.as_str()
@@ -1234,6 +1407,10 @@ async fn gather(
                     own.map(String::as_str).chain(title.legacy_imdb.as_deref()),
                 )
             });
+            let translation = (requests[offer].offer.kind == OfferKind::Episode)
+                .then_some(plan.numbers)
+                .flatten()
+                .and_then(|(season, number)| translated.get(&(title_id.clone(), season, number)));
             let (possession, title_episodes) = match title.kind {
                 LocalTitleKind::Movie if title.possession_known => {
                     (possession_of(&movie_files, title_id), Vec::new())
@@ -1249,6 +1426,9 @@ async fn gather(
                             episode_id: episode.id.clone(),
                             season_number: episode.season_number.unwrap_or(UNNUMBERED_EPISODE),
                             episode_number: episode.episode_number.unwrap_or(UNNUMBERED_EPISODE),
+                            release_numbers: plan
+                                .numbers
+                                .filter(|_| translation.is_some_and(|row| row.id == episode.id)),
                             possession: possession_of(&episode_files, &episode.id),
                         })
                         .collect(),
