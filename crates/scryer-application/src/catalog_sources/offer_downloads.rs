@@ -341,6 +341,12 @@ pub trait CatalogOfferDownloadRepository: Send + Sync {
         download_id: DownloadId,
     ) -> AppResult<Option<OfferTransferTicket>>;
 
+    /// Reads the original import target even after the transfer reservation closes.
+    async fn offer_import_target(
+        &self,
+        download_id: DownloadId,
+    ) -> AppResult<Option<OfferDownloadTarget>>;
+
     /// Keys awaiting transfer from one source, served by its open-request index.
     async fn pending_offer_transfer_keys(
         &self,

@@ -18,6 +18,7 @@ use crate::queries::sql_runtime::SqlArg;
 on_both_engines!(
     active_entries_follow_the_active_snapshot,
     concurrent_offer_requests_reserve_one_download,
+    closed_offer_transfer_keeps_the_original_import_target,
     history_prunes_only_old_closed_offer_requests,
     startup_reconciles_orphaned_and_terminal_offer_requests,
     the_history_pages_newest_first,
@@ -149,6 +150,60 @@ async fn concurrent_offer_requests_reserve_one_download(harness: &Harness) {
             .await
             .unwrap(),
         OfferDownloadAdmission::Existing(download_id)
+    );
+}
+
+async fn closed_offer_transfer_keeps_the_original_import_target(harness: &Harness) {
+    let store = &harness.store;
+    let source = harness.source("src-a", "Synthetic source").await;
+    active_with(
+        harness,
+        &source.id,
+        "snapshot-a",
+        &["Example Series S01E03"],
+    )
+    .await;
+    store
+        .configure_source_acquisition(&source.id, true, 1, now())
+        .await
+        .unwrap();
+    let offer = page(harness, request(&source.id, None, None, 1))
+        .await
+        .unwrap()
+        .offers
+        .pop()
+        .unwrap();
+    let target = OfferDownloadTarget::new(
+        "title-a".to_owned(),
+        vec!["episode-b".to_owned(), "episode-a".to_owned()],
+    )
+    .unwrap();
+    let reservation = OfferDownloadReservation::new(offer, target.clone()).unwrap();
+    let download_id = reservation.download_id();
+    assert_eq!(store.offer_import_target(download_id).await.unwrap(), None);
+    assert_eq!(
+        store
+            .reserve_offer_download(reservation, now())
+            .await
+            .unwrap(),
+        OfferDownloadAdmission::Created(download_id)
+    );
+    store
+        .finish_offer_download(download_id, None, later(20))
+        .await
+        .unwrap()
+        .expect("close the transfer reservation");
+    active_with(
+        harness,
+        &source.id,
+        "snapshot-b",
+        &["Another Series S02E04"],
+    )
+    .await;
+
+    assert_eq!(
+        store.offer_import_target(download_id).await.unwrap(),
+        Some(target)
     );
 }
 

@@ -271,7 +271,8 @@ mod tests {
             HttpCatalogListFetcher, OfferKey, SourceUrl, SourceUrlCipher, SyncLimits,
             offer_downloads::{
                 CatalogOfferJobs, OfferDownloadAdmission, OfferDownloadCandidate,
-                OfferDownloadReservation, OfferTransferTicket, offer_download_link_key,
+                OfferDownloadReservation, OfferDownloadTarget, OfferTransferTicket,
+                offer_download_link_key,
             },
             ports::EncryptedSourceUrl,
         },
@@ -325,6 +326,13 @@ mod tests {
                 connection_limit: 1,
             }))
         }
+        async fn offer_import_target(
+            &self,
+            _: DownloadId,
+        ) -> AppResult<Option<OfferDownloadTarget>> {
+            unreachable!("not an import fixture")
+        }
+
         async fn pending_offer_transfer_keys(
             &self,
             _: &str,

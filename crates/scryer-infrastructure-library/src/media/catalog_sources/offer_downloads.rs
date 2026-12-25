@@ -380,6 +380,26 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         }))
     }
 
+    async fn offer_import_target(
+        &self,
+        download_id: DownloadId,
+    ) -> AppResult<Option<OfferDownloadTarget>> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT target_title_id, target_episode_ids FROM ps_catalog_offer_downloads
+             WHERE download_id = {}",
+            &[SqlArg::Text(download_id.as_str())],
+        )
+        .await?;
+        row.map(|row| {
+            let episodes = serde_json::from_str(&row.text("target_episode_ids")?)
+                .map_err(|_| unreadable("target_episode_ids"))?;
+            OfferDownloadTarget::new(row.text("target_title_id")?, episodes)
+                .map_err(|_| unreadable("offer_import_target"))
+        })
+        .transpose()
+    }
+
     async fn pending_offer_transfer_keys(
         &self,
         source_id: &str,
