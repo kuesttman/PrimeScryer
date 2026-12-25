@@ -3497,6 +3497,12 @@ impl MediaFileRepository for MediaFileStore {
         file_id: &str,
         source_path: &str,
     ) -> AppResult<()> {
+        let mut episode_ids = episode_ids.to_vec();
+        episode_ids.sort_unstable();
+        episode_ids.dedup();
+        if episode_ids.is_empty() {
+            return Ok(());
+        }
         let mut args = episode_ids
             .iter()
             .cloned()
