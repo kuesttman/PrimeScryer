@@ -3406,3 +3406,62 @@ async fn an_already_active_release_pack_suppresses_only_its_episodes() {
         "{decisions:?}"
     );
 }
+
+/// An operator's search may override the title's monitoring, never an
+/// episode's: a pack reaching into an unmonitored episode is not asked for.
+#[tokio::test]
+async fn interactive_release_pack_never_takes_an_unmonitored_episode() {
+    for respect_title_monitoring in [true, false] {
+        let fixture = mapped_release_pack_fixture(
+            Arc::new(Mutex::new(HashMap::from([(2, RELEASE_PACK_S02.into())]))),
+            false,
+        )
+        .await;
+        let mut bridge = four_episode_release_bridge();
+        bridge.seasons.remove(0);
+        let season = &mut bridge.seasons[0];
+        season.episode_count = Some(3);
+        season.ranges[0].community_episode_end = Some(3);
+        season.ranges[0].tvdb_episode_start = 2;
+        let shows = &fixture.app.services.catalog.shows;
+        shows
+            .replace_anime_numbering_bridge(&fixture.title.id, Some(&bridge))
+            .await
+            .unwrap();
+        let unmonitored = &fixture.episode_ids[2];
+        shows
+            .set_episodes_monitored(std::slice::from_ref(unmonitored), false)
+            .await
+            .unwrap();
+        let walk = || {
+            crate::acquisition::workflow::run_interactive_title_acquisition_walk_with_monitoring(
+                &fixture.app,
+                &fixture.title.id,
+                None,
+                None,
+                respect_title_monitoring,
+                crate::domain_events::DomainEventActor::system(),
+                tokio_util::sync::CancellationToken::new(),
+                |_| {},
+            )
+        };
+
+        walk().await.unwrap();
+        assert!(
+            !query_scopes(&fixture.indexer)
+                .await
+                .contains(&(Some(2), None))
+        );
+        assert!(fixture.submissions.store.lock().await.is_empty());
+
+        shows
+            .set_episodes_monitored(std::slice::from_ref(unmonitored), true)
+            .await
+            .unwrap();
+        walk().await.unwrap();
+        assert_eq!(
+            submitted_titles(&fixture.submissions, &ProfileSlot::main()).await,
+            [RELEASE_PACK_S02]
+        );
+    }
+}

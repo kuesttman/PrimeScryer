@@ -4402,9 +4402,7 @@ where
         if matches!(work.kind, BackgroundAcquisitionWorkKind::Scope)
             && !target.occupied
             && let Some(id) = target.episode_id.as_deref()
-            && context.episodes_by_id.get(id).is_some_and(|episode| {
-                episode.monitored || intent.is_interactive()
-            })
+            && context.episodes_by_id.get(id).is_some_and(|episode| episode.monitored)
         {
             due_by_slot.entry(target.profile_slot.clone()).or_default().insert(id);
         }
@@ -4990,8 +4988,9 @@ async fn propose_tmdb_release_packs(
                 occupied.contains(id.as_str())
                     || claimed.contains(id)
                     || cooled.translated_episode_ids.contains(id)
-                    || (!intent.is_interactive()
-                        && context.episodes_by_id.get(id).is_some_and(|episode| !episode.monitored))
+                    // An operator's search may override the title's
+                    // monitoring, never an episode's.
+                    || context.episodes_by_id.get(id).is_some_and(|episode| !episode.monitored)
             })
             || projection.episode_ids.iter().filter(|id| due.contains(id.as_str())).count() < minimum
         {
