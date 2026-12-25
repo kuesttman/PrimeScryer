@@ -591,6 +591,26 @@ async fn episode_link_repair_reverts_mixed_roles_and_refuses_later_role_changes(
 }
 
 #[tokio::test]
+async fn episode_link_repair_accepts_an_explicit_double_episode() {
+    let fixture = episode_relink_fixture("Relink Harbor - S01E02E03.mkv", None).await;
+    stop_monitoring_the_title(&fixture).await;
+    let shown = preview(&fixture).await;
+    assert_eq!(shown.files_to_move, 1, "{:?}", shown.items);
+    assert_eq!(shown.items[0].target_episode_ids, fixture.episodes(&[2, 3]));
+}
+
+#[tokio::test]
+async fn episode_link_repair_refuses_season_zero_in_series() {
+    let fixture = episode_relink_fixture("Relink Harbor - S00E02.mkv", None).await;
+    stop_monitoring_the_title(&fixture).await;
+    seed_episode_row(&fixture, 0, 2, None, None).await;
+    assert_eq!(
+        refused_repair_reason(&fixture).await,
+        Some("EPISODE_LINK_REPAIR_SERIES_SPECIAL")
+    );
+}
+
+#[tokio::test]
 async fn episode_link_repair_refuses_preview_after_the_path_changes() {
     let fixture = episode_relink_fixture("Relink Harbor - S01E02.mkv", None).await;
     stop_monitoring_the_title(&fixture).await;

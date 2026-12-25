@@ -23,6 +23,8 @@ pub const RUN_NOT_FOUND: &str = "EPISODE_LINK_REPAIR_RUN_NOT_FOUND";
 pub const IMPORTED_FILE: &str = "EPISODE_LINK_REPAIR_IMPORTED_FILE";
 /// The file serves a series movie.
 pub const UNSUPPORTED_FILE: &str = "EPISODE_LINK_REPAIR_UNSUPPORTED_FILE";
+/// An ordinary series repair never reassigns a season-zero special.
+pub const SERIES_SPECIAL: &str = "EPISODE_LINK_REPAIR_SERIES_SPECIAL";
 /// The name states a season and episode the catalog does not have.
 pub const LITERAL_EPISODE_MISSING: &str = "EPISODE_LINK_REPAIR_LITERAL_EPISODE_MISSING";
 /// The name does not resolve to one exact set of episodes: a pack, a range the
@@ -61,6 +63,7 @@ pub const ALL_REQUEST: &[&str] = &[NOT_EPISODIC_TITLE, PREVIEW_STALE, RUN_NOT_FO
 pub const ALL_FILE: &[&str] = &[
     IMPORTED_FILE,
     UNSUPPORTED_FILE,
+    SERIES_SPECIAL,
     LITERAL_EPISODE_MISSING,
     NAME_AMBIGUOUS,
     SEASON_NUMBERING_UNPROVEN,
@@ -86,7 +89,7 @@ mod tests {
         let all = ALL_REQUEST.iter().chain(ALL_FILE).collect::<Vec<_>>();
         let distinct = all.iter().collect::<BTreeSet<_>>();
         assert_eq!(distinct.len(), all.len(), "a reason is listed twice");
-        assert_eq!(all.len(), 15, "a reason is missing from its list");
+        assert_eq!(all.len(), 16, "a reason is missing from its list");
         for reason in all {
             assert!(reason.starts_with("EPISODE_LINK_REPAIR_"), "{reason}");
             assert!(

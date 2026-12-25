@@ -430,6 +430,8 @@ pub(crate) fn plan_episode_link_repair(
             Some(refusal::IMPORTED_FILE)
         } else if !row.series_movie_link_ids.is_empty() {
             Some(refusal::UNSUPPORTED_FILE)
+        } else if title.facet == MediaFacet::Series && season == 0 {
+            Some(refusal::SERIES_SPECIAL)
         } else if literal_missing {
             Some(refusal::LITERAL_EPISODE_MISSING)
         } else if literal_shared || fresh.confident_episode_target().is_none() {
