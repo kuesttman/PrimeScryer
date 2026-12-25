@@ -70,7 +70,7 @@ fn validate_episode_coverage(
     accepted: &crate::post_download_gate::ImportedFileAcceptance,
     translated: bool,
 ) -> Result<(), CoverageValidationIssue> {
-    if (!translated && title.facet == MediaFacet::Anime)
+    if title.facet == MediaFacet::Anime
         || accepted.scan_error.is_some()
         || target_episodes.is_empty()
     {
@@ -466,6 +466,36 @@ mod tests {
             audio_language_warning: None,
             container_truncation: None,
         }
+    }
+
+    #[test]
+    fn psc106_translated_anime_coverage_skips_runtime_validation() {
+        let parsed = parsed_episode_range(&[5, 6, 7], crate::ParsedEpisodeReleaseType::RangePack);
+        let episodes = vec![
+            episode("ep-18", Some("season-1"), 18, Some(1_440)),
+            episode("ep-19", Some("season-1"), 19, Some(1_440)),
+            episode("ep-20", Some("season-1"), 20, Some(1_440)),
+        ];
+        let short = acceptance(Some(1_440), None);
+
+        assert!(
+            validate_translated_episode_coverage(
+                &title(MediaFacet::Anime),
+                &parsed,
+                &episodes,
+                &short,
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_translated_episode_coverage(
+                &title(MediaFacet::Series),
+                &parsed,
+                &episodes,
+                &short,
+            )
+            .is_err()
+        );
     }
 
     #[test]
