@@ -13524,6 +13524,10 @@ input LibrarySettingsInput {
 	"""
 	importMode: ImportModeValue
 	"""
+	Whether an upgrade keeps the file it replaces as an additional file; null or omitted leaves the saved choice unchanged.
+	"""
+	keepReplacedFiles: Boolean
+	"""
 	Whether Linux ownership and mode changes are applied.
 	"""
 	setPermissionsLinux: Boolean
@@ -13724,6 +13728,10 @@ type LibrarySettingsPayload {
 	Effective import mode.
 	"""
 	importMode: ImportModeValue!
+	"""
+	Whether an upgrade keeps the file it replaces as an additional file instead of recycling or deleting it.
+	"""
+	keepReplacedFiles: Boolean!
 	"""
 	Library override for Linux permission updates; null means inherit.
 	"""
