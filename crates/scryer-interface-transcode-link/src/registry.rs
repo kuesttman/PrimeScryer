@@ -45,6 +45,14 @@ struct Connection {
     trials: Option<bool>,
 }
 
+impl Connection {
+    fn has_open_control(&self) -> bool {
+        self.control
+            .as_ref()
+            .is_some_and(|control| !control.is_closed())
+    }
+}
+
 /// A trial pushed down a connection, waiting for its end.
 struct TrialWaiter {
     worker_id: String,
@@ -336,6 +344,18 @@ impl Registry {
         live
     }
 
+    /// Whether a live connection has checked in with trial support and has
+    /// an open control stream.
+    pub fn trial_connection_ready(&self, worker_id: &str) -> bool {
+        let inner = self.lock();
+        !inner.ended.contains(worker_id)
+            && inner.connections.values().any(|connection| {
+                connection.worker_id == worker_id
+                    && connection.trials == Some(true)
+                    && connection.has_open_control()
+            })
+    }
+
     /// Push a trial down the newest connection of the worker whose check-in
     /// said it runs trials and whose control stream is open, and keep a
     /// waiter for its end. The waiter goes when the end arrives, when that
@@ -379,11 +399,9 @@ impl Registry {
                 }
                 Some(true) => (checked_in, runs_trials) = (true, true),
             }
-            let open = connection
-                .control
-                .as_ref()
-                .is_some_and(|control| !control.is_closed());
-            if open && chosen.is_none_or(|(_, seen)| connection.last_seen > seen) {
+            if connection.has_open_control()
+                && chosen.is_none_or(|(_, seen)| connection.last_seen > seen)
+            {
                 chosen = Some((*id, connection.last_seen));
             }
         }
@@ -755,6 +773,7 @@ mod tests {
         registry.remember("fp-a", known("worker-a"));
         registry.open(1, "fp-a", Closer::default(), now).unwrap();
         // Connected, not checked in yet.
+        assert!(!registry.trial_connection_ready("worker-a"));
         assert_eq!(unavailable(&registry), TrialUnavailable::NotConnected);
         registry.check_in(
             1,
@@ -764,11 +783,16 @@ mod tests {
             now,
         );
         // Checked in, no control stream.
+        assert!(!registry.trial_connection_ready("worker-a"));
         assert_eq!(unavailable(&registry), TrialUnavailable::NotConnected);
-        // A control stream whose other end has gone.
+
         let (control, pushed) = mpsc::channel(4);
         registry.set_control(1, control);
+        assert!(registry.trial_connection_ready("worker-a"));
+
+        // A control stream whose other end has gone.
         drop(pushed);
+        assert!(!registry.trial_connection_ready("worker-a"));
         assert_eq!(unavailable(&registry), TrialUnavailable::NotConnected);
         assert_eq!(registry.waiting_trials(), 0);
     }
