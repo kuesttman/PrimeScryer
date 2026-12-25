@@ -211,8 +211,9 @@ async fn execute_resolved_episode_import(
         .media_files
         .list_live_media_files_for_episode_ids(&title.id, &target_episode_ids)
         .await?;
+    let retain_offer_files = crate::catalog_sources::offer_downloads::retain_offer_files(completed);
     let retained_incumbent =
-        if crate::catalog_sources::offer_downloads::retain_offer_files(completed) {
+        if retain_offer_files {
             crate::catalog_sources::offer_downloads::require_empty_offer_target(
                 completed, all_profile_incumbents.len() > 1,
             )?;
@@ -1259,7 +1260,9 @@ async fn execute_resolved_episode_import(
     // One write for every episode of the file. If it fails nothing was kept,
     // and each episode is written on its own, so the end state is the one
     // per-episode writes leave.
-    let roles_batched = target_episodes.len() > 1
+    // Completing a recovered offer keeps the roles its catalog row already has.
+    let assign_roles = retained_incumbent.is_none();
+    let roles_batched = assign_roles && target_episodes.len() > 1
         && app
             .services
             .library
@@ -1267,7 +1270,7 @@ async fn execute_resolved_episode_import(
             .set_primary_media_file_for_episodes(&title.id, &target_episode_ids, &media_file_id)
             .await
             .is_ok();
-    for episode in target_episodes.iter().filter(|_| !roles_batched) {
+    for episode in target_episodes.iter().filter(|_| assign_roles && !roles_batched) {
         if let Err(err) = app
             .services
             .library
@@ -1291,7 +1294,7 @@ async fn execute_resolved_episode_import(
         )));
     }
 
-    let link_type = if import_mode == scryer_domain::ImportMode::Move {
+    let link_type = if import_mode == scryer_domain::ImportMode::Move && !retain_offer_files {
         scryer_domain::ImportStrategy::Move
     } else {
         file_result.strategy
