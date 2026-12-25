@@ -125,12 +125,8 @@ fn validate(
                 .entry(range.community_season)
                 .or_insert_with(|| AnimeCommunitySeason {
                     index: range.community_season,
-                    episode_count: Some(0),
                     ..Default::default()
                 });
-        season.episode_count = season
-            .episode_count
-            .and_then(|count| count.checked_add(range.community_end - range.community_start + 1));
         season.ranges.push(AnimeCommunitySeasonRange {
             community_episode_start: range.community_start,
             community_episode_end: Some(range.community_end),
@@ -141,9 +137,31 @@ fn validate(
     }
     Ok(changed.then(|| NumberingBridge {
         source: NumberingBridgeSource::TmdbRelease,
-        seasons: seasons.into_values().collect(),
+        seasons: seasons
+            .into_values()
+            .map(|mut season| {
+                season
+                    .ranges
+                    .sort_unstable_by_key(|range| range.community_episode_start);
+                season.episode_count = contiguous_closed_end(&season.ranges);
+                season
+            })
+            .collect(),
         ..Default::default()
     }))
+}
+
+fn contiguous_closed_end(ranges: &[AnimeCommunitySeasonRange]) -> Option<i32> {
+    ranges.iter().try_fold(0i32, |previous_end, range| {
+        let end = range.community_episode_end?;
+        if previous_end.checked_add(1)? != range.community_episode_start
+            || end < range.community_episode_start
+            || range.tvdb_episode_end.is_none()
+        {
+            return None;
+        }
+        Some(end)
+    })
 }
 
 fn replace_legacy_ranges(legacy: &mut NumberingBridge, tmdb: &NumberingBridge) -> bool {
@@ -180,16 +198,21 @@ fn replace_legacy_ranges(legacy: &mut NumberingBridge, tmdb: &NumberingBridge) -
 }
 
 fn legacy_range_is_open(range: &AnimeCommunitySeasonRange) -> bool {
-    range.community_episode_end.is_none() || range.tvdb_episode_end.is_none()
+    range.community_episode_end.is_none() && range.tvdb_episode_end.is_none()
 }
 
 fn legacy_season_matches(entry: &AnimeCommunitySeason, tmdb_count: i32) -> bool {
     let Some((last, preceding)) = entry.ranges.split_last() else {
         return false;
     };
-    let open_tail = legacy_range_is_open(last);
-    let closed = if open_tail { preceding } else { &entry.ranges };
-    let count = closed.iter().try_fold(0i32, |sum, range| {
+    if legacy_range_is_open(last) {
+        return entry.episode_count.is_none()
+            && contiguous_closed_end(preceding).is_some_and(|end| {
+                end <= tmdb_count && end.checked_add(1) == Some(last.community_episode_start)
+            });
+    }
+
+    let count = entry.ranges.iter().try_fold(0i32, |sum, range| {
         let _ = range.tvdb_episode_end?;
         let width = range
             .community_episode_end?
@@ -198,21 +221,7 @@ fn legacy_season_matches(entry: &AnimeCommunitySeason, tmdb_count: i32) -> bool 
         (width > 0).then_some(())?;
         sum.checked_add(width)
     });
-    let Some(closed_count) = count else {
-        return false;
-    };
-    if open_tail {
-        entry.episode_count.is_none()
-            && (1..=tmdb_count).contains(&last.community_episode_start)
-            && closed_count < tmdb_count
-            && closed.iter().all(|range| {
-                range
-                    .community_episode_end
-                    .is_some_and(|end| end <= tmdb_count)
-            })
-    } else {
-        entry.episode_count.unwrap_or(closed_count) == tmdb_count
-    }
+    count.is_some_and(|count| entry.episode_count.unwrap_or(count) == tmdb_count)
 }
 
 fn legacy_destinations_exist(legacy: &NumberingBridge, catalog: &CatalogCoordinates) -> bool {
@@ -463,6 +472,71 @@ mod tests {
         assert!(replace_legacy_ranges(&mut legacy, &tmdb));
         assert_eq!(legacy.seasons[1].episode_count, Some(15));
         assert_eq!(legacy.seasons[1].ranges, tmdb.seasons[1].ranges);
+    }
+
+    #[test]
+    fn a_contiguous_open_tail_can_start_after_the_last_tmdb_episode() {
+        let mut entry = read(payload(), &series()).unwrap().seasons.remove(1);
+        entry.episode_count = None;
+        let mut closed = entry.ranges[0].clone();
+        let mut tail = closed.clone();
+        tail.community_episode_start = 16;
+        tail.community_episode_end = None;
+        tail.tvdb_episode_end = None;
+        entry.ranges.push(tail.clone());
+        assert!(legacy_season_matches(&entry, 15));
+
+        entry.ranges[1].community_episode_start = 17;
+        assert!(!legacy_season_matches(&entry, 15));
+        entry.ranges[1] = tail.clone();
+        closed.community_episode_start = 2;
+        entry.ranges[0] = closed;
+        assert!(!legacy_season_matches(&entry, 15));
+
+        entry.ranges[0].community_episode_start = 1;
+        entry.ranges[0].community_episode_end = Some(14);
+        entry.ranges[0].tvdb_episode_end = Some(27);
+        assert!(!legacy_season_matches(&entry, 15));
+        entry.ranges[1].community_episode_start = 14;
+        assert!(!legacy_season_matches(&entry, 15));
+        entry.ranges[1].community_episode_start = 15;
+        assert!(legacy_season_matches(&entry, 15));
+    }
+
+    #[test]
+    fn a_semi_open_legacy_range_never_matches() {
+        let mut entry = read(payload(), &series()).unwrap().seasons.remove(1);
+        entry.episode_count = None;
+        for (community_end, tvdb_end) in [(None, Some(28)), (Some(15), None)] {
+            entry.ranges[0].community_episode_end = community_end;
+            entry.ranges[0].tvdb_episode_end = tvdb_end;
+            assert!(!legacy_season_matches(&entry, 15));
+        }
+    }
+
+    #[test]
+    fn only_contiguous_release_ranges_have_an_episode_count() {
+        let mut value = payload();
+        value["ranges"] = json!([
+            { "community_season": 2, "community_start": 4, "community_end": 5,
+              "tmdb_season": 1, "tmdb_start": 17, "tmdb_end": 18 },
+            { "community_season": 2, "community_start": 1, "community_end": 2,
+              "tmdb_season": 1, "tmdb_start": 14, "tmdb_end": 15 }
+        ]);
+        let bridge = read(value.clone(), &series()).unwrap();
+        let entry = bridge.season(2).unwrap();
+        assert_eq!(entry.episode_count, None);
+        assert_eq!(entry.tvdb_for_community_episode(4), Some((1, 17)));
+        assert_eq!(entry.tvdb_for_community_episode(3), None);
+
+        value["ranges"][0]["community_start"] = json!(3);
+        value["ranges"][0]["tmdb_start"] = json!(16);
+        let bridge = read(value.clone(), &series()).unwrap();
+        assert_eq!(bridge.season(2).unwrap().episode_count, Some(5));
+
+        value["ranges"].as_array_mut().unwrap().pop();
+        let bridge = read(value, &series()).unwrap();
+        assert_eq!(bridge.season(2).unwrap().episode_count, None);
     }
 
     #[test]

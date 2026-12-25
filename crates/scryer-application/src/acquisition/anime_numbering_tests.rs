@@ -2970,6 +2970,42 @@ fn tmdb_release_pack_requires_literal_coverage_at_least_as_large_as_its_projecti
 }
 
 #[test]
+fn tmdb_release_season_with_a_gap_translates_singles_but_not_packs() {
+    let mut title = title(SERIES_NAME);
+    title.facet = MediaFacet::Series;
+    let mut bridge = tmdb_release_bridge();
+    let entry = &mut bridge.seasons[0];
+    entry.episode_count = None;
+    let mut last_range = entry.ranges[0].clone();
+    last_range.community_episode_start = 5;
+    last_range.tvdb_episode_start = 18;
+    entry.ranges[0].community_episode_end = Some(3);
+    entry.ranges[0].tvdb_episode_end = Some(16);
+    entry.ranges.push(last_range);
+    let catalog = official_episodes(false);
+
+    let single = resolve(&bridge, &title, &catalog, &parsed(Some(2), &[5]), &[], None);
+    let candidate = single.resolved().unwrap();
+    assert_eq!(candidate.kind, NumberingCandidateKind::TmdbRelease);
+    assert_eq!(
+        (candidate.season, candidate.episode_numbers.as_slice()),
+        (1, &[18][..])
+    );
+
+    assert_matches!(
+        resolve(
+            &bridge,
+            &title,
+            &catalog,
+            &whole_pack(Some(2), &[]),
+            &[],
+            None
+        ),
+        NumberingResolution::UnresolvedPack
+    );
+}
+
+#[test]
 fn tmdb_release_order_keeps_a_literal_collision_without_distinct_episode_evidence() {
     let mut title = title(SERIES_NAME);
     title.facet = MediaFacet::Series;
