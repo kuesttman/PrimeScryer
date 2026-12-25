@@ -1083,6 +1083,8 @@ pub enum NumberingBridgeSource {
     TvdbAlternate,
     /// TVDB's `dvd` episode order.
     TvdbDvd,
+    /// Release-season ranges whose destinations use canonical TMDB numbers.
+    TmdbRelease,
 }
 
 impl NumberingBridgeSource {
@@ -1092,6 +1094,7 @@ impl NumberingBridgeSource {
             Self::AnimeCommunity => "anime_community",
             Self::TvdbAlternate => "tvdb_alternate",
             Self::TvdbDvd => "tvdb_dvd",
+            Self::TmdbRelease => "tmdb_release",
         }
     }
 
@@ -1102,6 +1105,7 @@ impl NumberingBridgeSource {
         match value.trim() {
             "tvdb_alternate" => Self::TvdbAlternate,
             "tvdb_dvd" => Self::TvdbDvd,
+            "tmdb_release" => Self::TmdbRelease,
             _ => Self::AnimeCommunity,
         }
     }
@@ -1499,14 +1503,27 @@ impl AnimeCommunitySeason {
     }
 }
 
+/// Whether the gateway answered the TMDB release-order part of hydration.
+#[derive(Clone, Debug, Default)]
+pub enum TmdbReleaseNumbering {
+    #[default]
+    NotRequested,
+    /// A temporary failure may still return usable ranges from another source.
+    Unavailable(Option<NumberingBridge>),
+    /// An authoritative answer, including the absence of a usable map.
+    Consulted(Option<NumberingBridge>),
+}
+
 impl AnimeNumberingBridge {
     /// Whether SMG numbered at least one entry, which is what makes a
     /// community layout exist for the title.
     #[must_use]
     pub fn has_community_layout(&self) -> bool {
-        self.seasons
-            .iter()
-            .any(|season| season.season_number.is_some())
+        self.source == NumberingBridgeSource::AnimeCommunity
+            && self
+                .seasons
+                .iter()
+                .any(|season| season.season_number.is_some())
     }
 }
 
@@ -1582,7 +1599,7 @@ pub fn plan_community_layout(
     // (entry, layout season, frozen key) for every entry that is laid out.
     let mut numbered: Vec<(&AnimeCommunitySeason, i32, String)> = Vec::new();
     let entries: Vec<(&AnimeCommunitySeason, String)> = bridge
-        .filter(|bridge| !bridge.source.is_tvdb_alternate_order())
+        .filter(|bridge| bridge.source == NumberingBridgeSource::AnimeCommunity)
         .map_or_default(|bridge| {
             bridge
                 .seasons
@@ -1787,7 +1804,7 @@ impl AnimeNumberingBridge {
     /// A bridge built from a TVDB alternate or DVD order numbers its entries
     /// by that order's own seasons, so its index is the season number.
     pub fn community_season_number(&self, entry: &AnimeCommunitySeason) -> Option<i32> {
-        if self.source.is_tvdb_alternate_order() {
+        if self.source != NumberingBridgeSource::AnimeCommunity {
             return (entry.index > 0).then_some(entry.index);
         }
         if let Some(ordinal) = entry.title_season_ordinal() {
@@ -2038,7 +2055,7 @@ pub fn numbering_bridge_from_episode_orders(
     alternate: &[EpisodeOrderEntry],
     source: NumberingBridgeSource,
 ) -> Option<AnimeNumberingBridge> {
-    if official.is_empty() || alternate.is_empty() {
+    if official.is_empty() || alternate.is_empty() || source == NumberingBridgeSource::TmdbRelease {
         return None;
     }
     let mut official_by_tvdb_id = std::collections::HashMap::new();
@@ -2158,6 +2175,7 @@ fn source_season_type(source: NumberingBridgeSource) -> &'static str {
     match source {
         NumberingBridgeSource::TvdbDvd => "dvd",
         NumberingBridgeSource::TvdbAlternate | NumberingBridgeSource::AnimeCommunity => "alternate",
+        NumberingBridgeSource::TmdbRelease => unreachable!("TMDB numbering is not a TVDB order"),
     }
 }
 
