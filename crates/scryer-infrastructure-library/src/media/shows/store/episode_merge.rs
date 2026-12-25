@@ -668,14 +668,17 @@ async fn rewrite_media_issues(
 /// `ps_idx_offer_downloads_open_title`. A pending intent still needs its
 /// episode: acceptance can persist the scope again when binding the client job.
 /// Recovery can also end the binding after proving the intent abandoned.
+///
+/// Counts, not `EXISTS`: Postgres may answer an `EXISTS` here by hashing the
+/// whole table, and both tables grow with activity.
 pub(super) const OPEN_OFFERS: &str =
     "SELECT d.download_id, d.source_id, d.offer_key_version, d.offer_key,
             d.target_episode_ids, d.target_scope_key,
-            NOT EXISTS (SELECT 1 FROM download_submissions s
-                         WHERE s.id = d.download_id AND s.title_id = d.target_title_id
-                           AND NULLIF(TRIM(s.download_client_item_id), '') IS NOT NULL)
-            AND NOT EXISTS (SELECT 1 FROM download_client_bindings b
-                             WHERE b.download_id = d.download_id AND b.ended_at IS NOT NULL)
+            (SELECT COUNT(*) FROM download_submissions s
+              WHERE s.id = d.download_id AND s.title_id = d.target_title_id
+                AND NULLIF(TRIM(s.download_client_item_id), '') IS NOT NULL) = 0
+            AND (SELECT COUNT(*) FROM download_client_bindings b
+                  WHERE b.download_id = d.download_id AND b.ended_at IS NOT NULL) = 0
             AS blocks_merge
        FROM ps_catalog_offer_downloads d WHERE d.closed_at IS NULL AND d.target_title_id = {}";
 
@@ -686,8 +689,8 @@ pub(super) const CLOSED_OFFERS: &str =
     "SELECT d.download_id, d.source_id, d.offer_key_version, d.offer_key,
             d.target_episode_ids, d.target_scope_key,
             NULLIF(TRIM(s.download_client_item_id), '') IS NULL
-            AND EXISTS (SELECT 1 FROM download_client_bindings b
-                         WHERE b.download_id = d.download_id AND b.ended_at IS NULL) AS blocks_merge
+            AND (SELECT COUNT(*) FROM download_client_bindings b
+                  WHERE b.download_id = d.download_id AND b.ended_at IS NULL) > 0 AS blocks_merge
        FROM download_submissions s
        JOIN ps_catalog_offer_downloads d ON d.download_id = s.id
       WHERE s.title_id = {} AND d.closed_at IS NOT NULL";
