@@ -866,9 +866,10 @@ pub struct SeriesMetadata {
     pub episodes: Vec<EpisodeMetadata>,
     pub anime_mappings: Vec<AnimeMapping>,
     pub anime_movies: Vec<AnimeMovie>,
-    /// Community (AniDB/AniList/MAL) season layout for this series, when SMG
-    /// could build one. `None` for non-anime and for anime whose community
-    /// numbering matches TVDB's.
+    /// Community (AniDB/AniList/MAL) season layout supplied by SMG, when present.
+    /// The titles client checks catalog applicability when an episode map or a
+    /// known incomplete-numbering reason is present. Otherwise it passes
+    /// through the legacy bridge as supplied.
     pub anime_numbering_bridge: Option<scryer_domain::AnimeNumberingBridge>,
     pub tmdb_release_numbering: scryer_domain::TmdbReleaseNumbering,
     /// TVDB's published episode orders for this series, when requested.

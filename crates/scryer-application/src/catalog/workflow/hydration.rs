@@ -2002,8 +2002,8 @@ impl AppUseCase {
         // Whether a community layout exists is read off the bridge this
         // hydration carried, so the Library numbering choice can be offered
         // whatever Release numbering did to the stored bridge row. Frozen
-        // seasons keep it available after SMG stops numbering the entries:
-        // the library is still laid out by them.
+        // seasons keep it available after SMG stops numbering the entries.
+        // An incomplete answer cannot withdraw availability.
         if has_episodes {
             if result
                 .anime_numbering_bridge
@@ -2016,6 +2016,10 @@ impl AppUseCase {
                     scryer_domain::COMMUNITY_LAYOUT_AVAILABLE
                 ));
             } else if scryer_domain::title_has_community_layout(&title.tags)
+                && !matches!(
+                    result.tmdb_release_numbering,
+                    scryer_domain::TmdbReleaseNumbering::Unavailable(_)
+                )
                 && !self.title_holds_frozen_community_layout(&title.id).await
             {
                 metadata_update
