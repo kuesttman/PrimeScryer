@@ -13,6 +13,22 @@ fn candidate_is_season_pack_for_season(candidate: &IndexerSearchResult, season_n
 
     parsed_release_season_pack_season(parsed) == Some(season_num)
 }
+fn literal_season_pack_is_available(
+    candidate: &IndexerSearchResult,
+    season: u32,
+    cooled_episode_ids: &HashSet<String>,
+    season_has_cooled_episodes: bool,
+) -> bool {
+    candidate_is_season_pack_for_season(candidate, season)
+        && !match &candidate.coverage_scope {
+            Some(SubmissionScope::EpisodeSet { episode_ids }) => {
+                episode_ids.iter().any(|id| cooled_episode_ids.contains(id))
+            }
+            Some(SubmissionScope::Episode { episode_id }) => cooled_episode_ids.contains(episode_id),
+            Some(SubmissionScope::Title) => !cooled_episode_ids.is_empty(),
+            _ => season_has_cooled_episodes,
+        }
+}
 fn release_pack_matches_exact_scope(
     candidate: &IndexerSearchResult,
     release_season: u32,

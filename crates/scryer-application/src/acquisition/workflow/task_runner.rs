@@ -5673,11 +5673,18 @@ async fn process_single_target(
                     }
                 }
 
-                let literal_pack_cooled = !recent_failed_seasons.translated_episode_ids.is_empty()
-                    && context.episodes_by_id.values().any(|episode| {
-                        recent_failed_seasons.translated_episode_ids.contains(&episode.id)
-                            && episode.season_number.as_deref().and_then(|season| season.parse::<u32>().ok()) == Some(season_num)
-                    });
+                let cooled_episode_ids = &recent_failed_seasons.translated_episode_ids;
+                let season_has_cooled_episodes = cooled_episode_ids.iter().any(|id| {
+                    context.episodes_by_id.get(id).is_some_and(|episode| {
+                        episode.season_number.as_deref().and_then(|season| season.parse().ok())
+                            == Some(season_num)
+                    })
+                });
+                let literal_pack_available = |candidate: &IndexerSearchResult| {
+                    literal_season_pack_is_available(
+                        candidate, season_num, cooled_episode_ids, season_has_cooled_episodes,
+                    )
+                };
                 // The season query can surface episode-shaped releases the
                 // narrower episode query never returns. Keep them for the
                 // episode scopes; only the *substitution* was the defect.
@@ -5698,10 +5705,18 @@ async fn process_single_target(
 
                 let pack_decisions = pack_results
                     .iter()
-                    .filter(|candidate| !literal_pack_cooled && candidate_is_season_pack_for_season(candidate, season_num))
+                    .filter(|candidate| literal_pack_available(candidate))
                     // Recorded before any gate ran for these packs, so there is
                     // no bar to name.
                     .map(|candidate| (candidate, annotated_auto_decision_code(candidate), None))
+                    .collect::<Vec<_>>();
+                let eligible = pack_results
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, candidate)| {
+                        literal_pack_available(candidate) && candidate.auto_eligible == Some(true)
+                    })
+                    .map(|(index, _)| index)
                     .collect::<Vec<_>>();
                 record_release_decisions(app, item, title, &pack_decisions, now).await;
                 for (_, decision_code, _) in pack_decisions {
@@ -5722,15 +5737,6 @@ async fn process_single_target(
                 // above stays: the query, the decision rows, and the
                 // `AlreadyActive` suppression are facts about the world, not
                 // preferences waiting on an arbitration.
-                let eligible = pack_results
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, candidate)| {
-                        !literal_pack_cooled && candidate_is_season_pack_for_season(candidate, season_num)
-                            && candidate.auto_eligible == Some(true)
-                    })
-                    .map(|(index, _)| index)
-                    .collect::<Vec<_>>();
                 if !eligible.is_empty() {
                     let mut episode_ids = recovered_scope_episode_ids(
                         app,
@@ -10476,6 +10482,24 @@ mod task_runner_tests {
             auto_decision_summary: None,
             release_listing_json: None,
         }
+    }
+
+    #[test]
+    fn psc106_pack_cooldown_allows_disjoint_release_coverage() {
+        let cooled = (14..=28).map(|number| format!("ep-{number}")).collect();
+        let mut candidate = arbitration_candidate("Synthetic.Show.S01.Complete.1080p.WEB-DL", None);
+        candidate.coverage_scope = Some(SubmissionScope::EpisodeSet {
+            episode_ids: (1..=13).map(|number| format!("ep-{number}")).collect(),
+        });
+        assert!(literal_season_pack_is_available(&candidate, 1, &cooled, true));
+        candidate.coverage_scope = Some(SubmissionScope::EpisodeSet {
+            episode_ids: (1..=28).map(|number| format!("ep-{number}")).collect(),
+        });
+        assert!(!literal_season_pack_is_available(&candidate, 1, &cooled, true));
+        candidate.coverage_scope = Some(SubmissionScope::Collection {
+            collection_id: "season-1".into(),
+        });
+        assert!(!literal_season_pack_is_available(&candidate, 1, &cooled, true));
     }
 
     #[test]
