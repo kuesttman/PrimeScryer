@@ -2685,19 +2685,16 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
     .unwrap()
     .unwrap_err();
     assert_eq!(direct.reason(), mismatch);
-    let payload = scryer_application::ManualImportRequestPayload {
-        requested_by_user_id: Some(harness.actor.id.clone()),
-        title_id: Some("linked-show".into()),
-        download_client_item_id: legacy.download_client_item_id.clone(),
-        client_id: Some(legacy.client_id.clone()),
-        client_type: legacy.client_type.clone(),
-        files: vec![wrong_mapping],
-        selection_id: None,
-        release_evidence: None,
-        trusted_source_root: None,
-        archive_workspace_root: None,
-        requested_at: chrono::Utc::now().to_rfc3339(),
-    };
+    let payload: scryer_application::ManualImportRequestPayload = serde_json::from_value(json!({
+        "requested_by_user_id": harness.actor.id,
+        "title_id": "linked-show",
+        "download_client_item_id": legacy.download_client_item_id,
+        "client_id": legacy.client_id,
+        "client_type": legacy.client_type,
+        "files": [wrong_mapping],
+        "requested_at": chrono::Utc::now().to_rfc3339(),
+    }))
+    .unwrap();
     let queued = tokio::time::timeout(
         crate::common::WAIT_UNTIL_TIMEOUT,
         scryer_application::execute_queued_manual_import(
@@ -2710,13 +2707,11 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
     .unwrap()
     .unwrap_err();
     assert_eq!(queued.reason(), mismatch);
-    let failed_manual_payload = scryer_application::ManualImportRequestPayload {
-        title_id: Some("linked-movie".into()),
-        download_client_item_id: failed_job.download_client_item_id.clone(),
-        client_id: Some(failed_job.client_id.clone()),
-        files: Vec::new(),
-        ..payload.clone()
-    };
+    let mut failed_manual_payload = payload.clone();
+    failed_manual_payload.title_id = Some("linked-movie".into());
+    failed_manual_payload.download_client_item_id = failed_job.download_client_item_id.clone();
+    failed_manual_payload.client_id = Some(failed_job.client_id.clone());
+    failed_manual_payload.files.clear();
     let refused = tokio::time::timeout(
         crate::common::WAIT_UNTIL_TIMEOUT,
         scryer_application::execute_queued_manual_import(
@@ -2807,19 +2802,17 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             .iter()
             .all(|row| row.text("outcome").unwrap() == "offer_retained")
     );
-    let manual_payload = scryer_application::ManualImportRequestPayload {
-        download_client_item_id: manual_source.download_client_item_id.clone(),
-        client_id: Some(manual_source.client_id.clone()),
-        files: vec![scryer_application::ManualImportFileMapping {
-            file_path: manual_source.dest_dir.clone(),
-            episode_id: None,
-            episode_ids: vec!["manual-episode".into()],
-            series_movie_link_id: None,
-            disc_selection: None,
-            profile_slot: None,
-        }],
-        ..payload
-    };
+    let mut manual_payload = payload;
+    manual_payload.download_client_item_id = manual_source.download_client_item_id.clone();
+    manual_payload.client_id = Some(manual_source.client_id.clone());
+    manual_payload.files = vec![scryer_application::ManualImportFileMapping {
+        file_path: manual_source.dest_dir.clone(),
+        episode_id: None,
+        episode_ids: vec!["manual-episode".into()],
+        series_movie_link_id: None,
+        disc_selection: None,
+        profile_slot: None,
+    }];
     let manual_import_id = imports
         .queue_import_request_with_identity_for_download(
             manual_locator,
