@@ -1297,14 +1297,10 @@ pub enum OutboundDestinationError {
     },
 }
 
-pub fn validate_operator_http_url(
-    raw: &str,
+fn validate_parsed_http_url(
+    url: &reqwest::Url,
     label: &'static str,
-) -> Result<reqwest::Url, OutboundDestinationError> {
-    let url = reqwest::Url::parse(raw).map_err(|source| OutboundDestinationError::InvalidUrl {
-        label,
-        message: source.to_string(),
-    })?;
+) -> Result<(), OutboundDestinationError> {
     if !matches!(url.scheme(), "http" | "https") {
         return Err(OutboundDestinationError::UnsupportedScheme { label });
     }
@@ -1314,6 +1310,18 @@ pub fn validate_operator_http_url(
     if !url.username().is_empty() || url.password().is_some() {
         return Err(OutboundDestinationError::EmbeddedCredentials { label });
     }
+    Ok(())
+}
+
+pub fn validate_operator_http_url(
+    raw: &str,
+    label: &'static str,
+) -> Result<reqwest::Url, OutboundDestinationError> {
+    let url = reqwest::Url::parse(raw).map_err(|source| OutboundDestinationError::InvalidUrl {
+        label,
+        message: source.to_string(),
+    })?;
+    validate_parsed_http_url(&url, label)?;
     Ok(url)
 }
 
@@ -1369,6 +1377,7 @@ pub async fn prepare_untrusted_public_http_target_from_url(
     url: reqwest::Url,
     label: &'static str,
 ) -> Result<PinnedPublicHttpTarget, OutboundDestinationError> {
+    validate_parsed_http_url(&url, label)?;
     let resolved_addrs = resolve_public_http_destination(&url, label).await?;
     let host = url
         .host_str()
@@ -1483,11 +1492,10 @@ fn parse_host_ip_literal(host: &str) -> Option<IpAddr> {
     })
 }
 
-/// Destination policy for untrusted public HTTP requests. IPv4-mapped IPv6
-/// (RFC 4291) and the well-known NAT64 prefix (RFC 6052) are classified
-/// using the embedded IPv4 address.
-pub fn is_public_http_ip(ip: IpAddr) -> bool {
-    let ip = match ip.to_canonical() {
+/// Unwraps IPv4-mapped IPv6 addresses (RFC 4291) and the well-known NAT64
+/// prefix `64:ff9b::/96` (RFC 6052) into their embedded IPv4 address.
+fn unwrap_embedded_ipv4(ip: IpAddr) -> IpAddr {
+    match ip.to_canonical() {
         IpAddr::V6(ip) => match ip.segments() {
             [0x64, 0xff9b, 0, 0, 0, 0, high, low] => IpAddr::V4(std::net::Ipv4Addr::from_bits(
                 (u32::from(high) << 16) | u32::from(low),
@@ -1495,8 +1503,14 @@ pub fn is_public_http_ip(ip: IpAddr) -> bool {
             _ => IpAddr::V6(ip),
         },
         ip => ip,
-    };
-    match ip {
+    }
+}
+
+/// Destination policy for untrusted public HTTP requests. IPv4-mapped IPv6
+/// (RFC 4291) and the well-known NAT64 prefix (RFC 6052) are classified
+/// using the embedded IPv4 address.
+pub fn is_public_http_ip(ip: IpAddr) -> bool {
+    match unwrap_embedded_ipv4(ip) {
         IpAddr::V4(ip) => {
             let [a, b, c, _] = ip.octets();
             !matches!(
@@ -1643,21 +1657,29 @@ fn normalize_plugin_host(host: &str) -> String {
     host.trim_end_matches('.').to_ascii_lowercase()
 }
 
+/// AWS EC2 IPv6 instance metadata service endpoint (`fd00:ec2::254`).
+const AWS_IPV6_METADATA_ADDR: std::net::Ipv6Addr =
+    std::net::Ipv6Addr::new(0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0254);
+
 /// Returns true when `ip` is forbidden by the plugin-egress policy. Known cloud
 /// instance-metadata endpoints are always forbidden; link-local addresses are
-/// forbidden unless the destination carries operator authority.
+/// forbidden unless the destination carries operator authority. IPv4-mapped
+/// IPv6 (RFC 4291) and the well-known NAT64 prefix (RFC 6052) follow the same
+/// rules as their embedded IPv4 address.
 fn plugin_egress_ip_is_forbidden(ip: IpAddr, allow_link_local: bool) -> bool {
-    match ip.to_canonical() {
+    match unwrap_embedded_ipv4(ip) {
         IpAddr::V4(ip) => {
             let octets = ip.octets();
             // 169.254.169.254 fronts AWS/Azure/GCP/DO IMDS; 100.100.100.200 is
             // Alibaba Cloud IMDS.
             octets == [169, 254, 169, 254]
                 || octets == [100, 100, 100, 200]
-                || ip.is_link_local() && !allow_link_local
+                || (ip.is_link_local() && !allow_link_local)
         }
-        // fe80::/10 link-local.
-        IpAddr::V6(ip) => ip.is_unicast_link_local() && !allow_link_local,
+        // fd00:ec2::254 is AWS EC2 IPv6 IMDS; fe80::/10 is link-local.
+        IpAddr::V6(ip) => {
+            ip == AWS_IPV6_METADATA_ADDR || (ip.is_unicast_link_local() && !allow_link_local)
+        }
     }
 }
 
@@ -4473,11 +4495,177 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn untrusted_public_http_target_from_url_validates_scheme_and_credentials() {
+        enum Expect {
+            Ok,
+            UnsupportedScheme,
+            EmbeddedCredentials,
+            ForbiddenAddress,
+        }
+
+        for (raw, expected) in [
+            (
+                "ftp://93.184.216.34/artifact.wasm",
+                Expect::UnsupportedScheme,
+            ),
+            (
+                "ws://93.184.216.34/artifact.wasm",
+                Expect::UnsupportedScheme,
+            ),
+            (
+                "wss://93.184.216.34/artifact.wasm",
+                Expect::UnsupportedScheme,
+            ),
+            ("file:///etc/passwd", Expect::UnsupportedScheme),
+            ("gopher://93.184.216.34/1", Expect::UnsupportedScheme),
+            ("data:text/plain,hello", Expect::UnsupportedScheme),
+            ("ftp://127.0.0.1/artifact.wasm", Expect::UnsupportedScheme),
+            (
+                "http://user:pass@93.184.216.34/artifact.wasm",
+                Expect::EmbeddedCredentials,
+            ),
+            (
+                "https://user@93.184.216.34/artifact.wasm",
+                Expect::EmbeddedCredentials,
+            ),
+            (
+                "https://:pass@93.184.216.34/artifact.wasm",
+                Expect::EmbeddedCredentials,
+            ),
+            (
+                "http://user:pass@127.0.0.1/artifact.wasm",
+                Expect::EmbeddedCredentials,
+            ),
+            ("http://127.0.0.1/artifact.wasm", Expect::ForbiddenAddress),
+            ("http://93.184.216.34/artifact.wasm", Expect::Ok),
+            ("https://93.184.216.34/artifact.wasm", Expect::Ok),
+            (
+                "https://93.184.216.34:8443/artifact.wasm?token=ok",
+                Expect::Ok,
+            ),
+            ("http://[64:ff9b::93.184.216.34]/artifact.wasm", Expect::Ok),
+        ] {
+            let url = reqwest::Url::parse(raw).expect("test URL should parse");
+            let result =
+                prepare_untrusted_public_http_target_from_url(url, "plugin artifact").await;
+            match expected {
+                Expect::Ok => {
+                    result.unwrap_or_else(|error| panic!("{raw} should be accepted: {error}"));
+                }
+                Expect::UnsupportedScheme => {
+                    assert!(
+                        matches!(
+                            result,
+                            Err(OutboundDestinationError::UnsupportedScheme { .. })
+                        ),
+                        "{raw} must be rejected with UnsupportedScheme"
+                    );
+                }
+                Expect::EmbeddedCredentials => {
+                    assert!(
+                        matches!(
+                            result,
+                            Err(OutboundDestinationError::EmbeddedCredentials { .. })
+                        ),
+                        "{raw} must be rejected with EmbeddedCredentials"
+                    );
+                }
+                Expect::ForbiddenAddress => {
+                    assert!(
+                        matches!(
+                            result,
+                            Err(OutboundDestinationError::ForbiddenAddress { .. })
+                        ),
+                        "{raw} must be rejected with ForbiddenAddress"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn plugin_egress_ip_policy_blocks_cloud_metadata_and_allows_neighbors() {
+        // (ip, forbidden_without_operator_authority, forbidden_with_operator_authority)
+        for (address, forbidden_default, forbidden_operator) in [
+            // Cloud metadata endpoints are always forbidden, including IPv6 AWS IMDS,
+            // IPv4-mapped IPv6, and the well-known NAT64 prefix 64:ff9b::/96.
+            ("169.254.169.254", true, true),
+            ("100.100.100.200", true, true),
+            ("::ffff:169.254.169.254", true, true),
+            ("::ffff:100.100.100.200", true, true),
+            ("64:ff9b::169.254.169.254", true, true),
+            ("64:ff9b::a9fe:a9fe", true, true),
+            ("64:ff9b::100.100.100.200", true, true),
+            ("fd00:ec2::254", true, true),
+            // Link-local addresses (direct, mapped, and NAT64-embedded) are forbidden
+            // by default and allowed only under operator authority.
+            ("169.254.1.2", true, false),
+            ("::ffff:169.254.1.2", true, false),
+            ("64:ff9b::169.254.1.2", true, false),
+            ("64:ff9b::169.254.169.253", true, false),
+            ("64:ff9b::169.254.169.255", true, false),
+            ("fe80::1", true, false),
+            // Neighbors of fd00:ec2::254 and other ULA fd00::/8 addresses remain allowed.
+            ("fd00:ec2::253", false, false),
+            ("fd00:ec2::255", false, false),
+            ("fd00:ec2::fe", false, false),
+            ("fd00:ec2:1::254", false, false),
+            ("fd00:ec1::254", false, false),
+            ("fd00:ec3::254", false, false),
+            ("fd00::1", false, false),
+            ("fd12:3456:789a::1", false, false),
+            ("fc00::1", false, false),
+            // Neighbors of metadata and link-local in IPv4, IPv4-mapped, and NAT64 remain allowed.
+            ("169.253.255.255", false, false),
+            ("169.255.0.0", false, false),
+            ("100.100.100.199", false, false),
+            ("100.100.100.201", false, false),
+            ("::ffff:169.253.255.255", false, false),
+            ("::ffff:100.100.100.199", false, false),
+            ("::ffff:10.0.0.1", false, false),
+            ("::ffff:127.0.0.1", false, false),
+            ("64:ff9b::169.253.255.255", false, false),
+            ("64:ff9b::169.255.0.0", false, false),
+            ("64:ff9b::100.100.100.199", false, false),
+            ("64:ff9b::100.100.100.201", false, false),
+            ("64:ff9b::10.0.0.1", false, false),
+            ("64:ff9b::127.0.0.1", false, false),
+            ("64:ff9b::93.184.216.34", false, false),
+            ("64:ff9b::1:a9fe:a9fe", false, false),
+            // Self-hosted LAN, loopback, and public destinations remain allowed.
+            ("127.0.0.1", false, false),
+            ("10.0.0.1", false, false),
+            ("172.16.0.1", false, false),
+            ("192.168.1.1", false, false),
+            ("::1", false, false),
+            ("93.184.216.34", false, false),
+            ("2001:db9::1", false, false),
+        ] {
+            let ip: IpAddr = address.parse().expect("test IP should parse");
+            assert_eq!(
+                plugin_egress_ip_is_forbidden(ip, false),
+                forbidden_default,
+                "{address} without operator authority"
+            );
+            assert_eq!(
+                plugin_egress_ip_is_forbidden(ip, true),
+                forbidden_operator,
+                "{address} with operator authority"
+            );
+        }
+    }
+
     const PLUGIN_EGRESS_BLOCKED_TARGETS: &[&str] = &[
         "http://169.254.169.254/latest/meta-data/",
         "http://169.254.1.1/",
         "http://100.100.100.200/latest/meta-data/",
         "http://[::ffff:169.254.169.254]/latest/meta-data/",
+        "http://[::ffff:100.100.100.200]/latest/meta-data/",
+        "http://[64:ff9b::169.254.169.254]/latest/meta-data/",
+        "http://[64:ff9b::100.100.100.200]/latest/meta-data/",
+        "http://[64:ff9b::169.254.1.1]/",
+        "http://[fd00:ec2::254]/latest/meta-data/",
         "http://[fe80::1]/",
         "http://metadata.google.internal/computeMetadata/v1/",
     ];
@@ -4489,6 +4677,11 @@ mod tests {
         "http://192.168.1.1/",
         "http://[::1]/",
         "http://[fc00::1]/",
+        "http://[fd00::1]/",
+        "http://[fd00:ec2::253]/",
+        "http://[fd00:ec2::255]/",
+        "http://[64:ff9b::10.0.0.1]/",
+        "http://[::ffff:10.0.0.1]/",
     ];
 
     #[tokio::test]
@@ -4767,6 +4960,10 @@ mod tests {
             "169.254.169.254",
             "100.100.100.200",
             "::ffff:169.254.169.254",
+            "::ffff:100.100.100.200",
+            "64:ff9b::169.254.169.254",
+            "64:ff9b::100.100.100.200",
+            "fd00:ec2::254",
         ] {
             assert_matches!(
                 validate_plugin_policy_ip(&policy, raw, ip.parse().expect("test IP should parse")),
