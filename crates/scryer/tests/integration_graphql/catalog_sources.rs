@@ -2831,21 +2831,24 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         .await
         .unwrap();
     let external_lock = if postgres.is_some() {
+        let repository = harness.runtime.offer_downloads.as_ref().unwrap();
         Some(
-            harness
-                .runtime
-                .offer_downloads
-                .as_ref()
-                .unwrap()
-                .try_lock_offer_import(manual_id)
-                .await
-                .unwrap()
-                .expect("hold the advisory lock from another import"),
+            tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+                loop {
+                    if let Some(lock) = repository.try_lock_offer_import(manual_id).await.unwrap() {
+                        break lock;
+                    }
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await
+            .expect("the previous offer releases the advisory lock"),
         )
     } else {
         None
     };
     let manual_stop = tokio_util::sync::CancellationToken::new();
+    let before_manual_worker = chrono::Utc::now();
     let manual_worker = tokio::spawn(scryer_application::start_background_manual_import_poller(
         harness.app.clone(),
         manual_stop.child_token(),
@@ -2871,7 +2874,7 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         .await
         .expect("the manual worker persists its deferral");
         assert_eq!(deferred.retry_attempts, 1);
-        assert!(deferred.next_retry_at.unwrap() > chrono::Utc::now());
+        assert!(deferred.next_retry_at.unwrap() > before_manual_worker);
         lock.release().await;
         // Advance only this record's eligibility after observing and testing
         // its backoff. The real worker still owns the entire second pass.
@@ -3155,41 +3158,58 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             .await
             .unwrap();
         }
-        SqlRuntime::execute_write(
-            &datastore,
-            "fixture_interrupt_offer_import",
-            "UPDATE imports SET status = 'processing', result_json = NULL WHERE id = {}",
-            vec![SqlArg::Text(original.import_id.clone())],
-        )
-        .await
-        .unwrap();
-
-        let recovered = tokio::time::timeout(
-            crate::common::WAIT_UNTIL_TIMEOUT,
-            scryer_application::import_completed_download(&harness.app, &harness.actor, item),
-        )
-        .await
-        .unwrap()
-        .unwrap();
-        assert_eq!(recovered.import_id, original.import_id);
-        assert_eq!(recovered.decision, ImportDecision::Imported);
-        assert_eq!(
-            tokio::fs::metadata(&destination)
+        let recovery_states: &[bool] = if cataloged { &[true] } else { &[true, false] };
+        for &has_row in recovery_states {
+            if !has_row {
+                SqlRuntime::execute_write(
+                    &datastore,
+                    "fixture_interruption_before_catalog_insert",
+                    "DELETE FROM media_files WHERE id = {}",
+                    vec![SqlArg::Text(file.id.clone())],
+                )
                 .await
-                .unwrap()
-                .modified()
-                .unwrap(),
-            mark
-        );
-        assert_eq!(tokio::fs::read(&destination).await.unwrap(), bytes);
-        assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
-        let mut files = media_files
-            .list_media_files_for_title(title_id)
+                .unwrap();
+            }
+            SqlRuntime::execute_write(
+                &datastore,
+                "fixture_interrupt_offer_import",
+                "UPDATE imports SET status = 'processing', result_json = NULL WHERE id = {}",
+                vec![SqlArg::Text(original.import_id.clone())],
+            )
             .await
             .unwrap();
-        files.retain(|file| file.episode_id.as_deref() != Some("manual-episode"));
-        assert_eq!(files.len(), 1);
-        assert_eq!(files[0].id, file.id);
+
+            let recovered = tokio::time::timeout(
+                crate::common::WAIT_UNTIL_TIMEOUT,
+                scryer_application::import_completed_download(&harness.app, &harness.actor, item),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+            assert_eq!(recovered.import_id, original.import_id);
+            assert_eq!(recovered.decision, ImportDecision::Imported);
+            assert_eq!(
+                tokio::fs::metadata(&destination)
+                    .await
+                    .unwrap()
+                    .modified()
+                    .unwrap(),
+                mark
+            );
+            assert_eq!(tokio::fs::read(&destination).await.unwrap(), bytes);
+            assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+            let mut files = media_files
+                .list_media_files_for_title(title_id)
+                .await
+                .unwrap();
+            files.retain(|file| file.episode_id.as_deref() != Some("manual-episode"));
+            assert_eq!(files.len(), 1);
+            if has_row {
+                assert_eq!(files[0].id, file.id);
+            } else {
+                assert_ne!(files[0].id, file.id);
+            }
+        }
     }
 
     // Prune the actual failed offer's link before re-opening its cleanup
