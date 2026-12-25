@@ -722,27 +722,7 @@ impl JobRunRepository for WorkflowOperationStore {
         if job_keys.is_empty() {
             return Ok(Vec::new());
         }
-        // Each arm walks `(job_key, started_at DESC)` from the newest run of
-        // its key and stops at the first one that finished with a summary, so
-        // it passes only the runs started after that one.
-        let finished = format!(
-            "'{}', '{}'",
-            JobRunStatus::Completed.as_str(),
-            JobRunStatus::Warning.as_str()
-        );
-        let arms = Vec::from_fn(job_keys.len(), |arm| {
-            format!(
-                "SELECT {arm} AS latest_arm, newest.* FROM (
-                         SELECT * FROM workflow_operations
-                         WHERE job_key = {{}}
-                           AND status IN ({finished})
-                           AND summary_json IS NOT NULL
-                         ORDER BY started_at DESC LIMIT 1
-                     ) newest"
-            )
-        })
-        .join(" UNION ALL ");
-        let sql = format!("SELECT * FROM ({arms}) latest ORDER BY latest_arm");
+        let sql = latest_completed_job_runs_sql(job_keys.len());
         let args = job_keys
             .iter()
             .map(|job_key| SqlArg::Text(job_key.as_str().to_string()))
@@ -950,4 +930,138 @@ fn lifecycle_search_receipt_from_row(row: &SqlRow) -> AppResult<LifecycleActionJ
         .validate_schema()
         .map_err(|error| AppError::Repository(error.to_string()))?;
     Ok(receipt)
+}
+
+/// Maximum history read per scan job on a dashboard refresh. Coverage is
+/// unavailable when none of these recent runs finished with a summary.
+const COMPLETED_SCAN_LOOKBACK: usize = 50;
+
+fn latest_completed_job_runs_sql(key_count: usize) -> String {
+    let finished = format!(
+        "'{}', '{}'",
+        JobRunStatus::Completed.as_str(),
+        JobRunStatus::Warning.as_str()
+    );
+    let arms = Vec::from_fn(key_count, |arm| {
+        format!(
+            "SELECT {arm} AS latest_arm, newest.* FROM (
+                     SELECT * FROM (
+                         SELECT * FROM workflow_operations WHERE job_key = {{}}
+                         ORDER BY started_at DESC LIMIT {COMPLETED_SCAN_LOOKBACK}
+                     ) recent
+                     WHERE status IN ({finished}) AND summary_json IS NOT NULL
+                     ORDER BY started_at DESC LIMIT 1
+                 ) newest"
+        )
+    })
+    .join(" UNION ALL ");
+    format!("SELECT * FROM ({arms}) latest ORDER BY latest_arm")
+}
+
+#[cfg(test)]
+mod completed_scan_window_tests {
+    use super::*;
+
+    const HISTORY: &str = "
+        CREATE TEMP TABLE workflow_operations (
+            id TEXT NOT NULL, job_key TEXT NOT NULL, started_at BIGINT NOT NULL,
+            status TEXT NOT NULL, summary_json TEXT
+        );
+        CREATE INDEX idx_workflow_operations_job_key_started
+            ON workflow_operations (job_key, started_at DESC);
+        WITH RECURSIVE history(n) AS (
+            SELECT 1 UNION ALL SELECT n + 1 FROM history WHERE n < 5000
+        )
+        INSERT INTO workflow_operations
+        SELECT CASE WHEN n = 4950 THEN 'out-of-window' ELSE 'failed' END,
+               'scan', n, CASE WHEN n = 4950 THEN 'completed' ELSE 'failed' END,
+               CASE WHEN n = 4950 THEN '{}' ELSE NULL END
+          FROM history;
+        INSERT INTO workflow_operations VALUES ('unrelated', 'other', 6000, 'completed', '{}');
+        ANALYZE workflow_operations;
+    ";
+
+    async fn assert_window(datastore: StoreDatastore, explain: &str, column: &str) {
+        let sql = latest_completed_job_runs_sql(1);
+        let args = [SqlArg::Text("scan".into())];
+        let read_ids = || async {
+            SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
+                .await
+                .expect("read coverage")
+                .iter()
+                .map(|row| row.text("id").expect("id"))
+                .collect::<Vec<_>>()
+        };
+        assert!(
+            read_ids().await.is_empty(),
+            "50 failures hide the older run"
+        );
+        let plan: Vec<_> =
+            SqlRuntime::fetch_all(datastore.read_exec(), &format!("{explain} {sql}"), &args)
+                .await
+                .expect("read plan")
+                .iter()
+                .map(|row| row.text(column).expect("plan line"))
+                .collect();
+        assert!(
+            plan.iter()
+                .any(|line| line.contains("idx_workflow_operations_job_key_started")),
+            "{plan:#?}"
+        );
+        assert!(
+            sql.contains("ORDER BY started_at DESC LIMIT 50")
+                && sql.find("LIMIT 50") < sql.find("status IN"),
+            "the inner index walk must stop before eligibility is tested: {sql}"
+        );
+        SqlRuntime::run_in_transaction(&datastore, "seed_coverage_run", |tx| {
+            Box::pin(async move {
+                tx.execute(
+                    "UPDATE workflow_operations SET id = 'in-window', status = 'warning', summary_json = {}
+                      WHERE job_key = 'scan' AND started_at = 4951",
+                    &[SqlArg::Text("{\"scanned\":100,\"unmatched\":10}".into())],
+                )
+                .await?;
+                Ok(())
+            })
+        })
+        .await
+        .expect("seed the 50th run");
+        assert_eq!(read_ids().await, ["in-window"]);
+    }
+
+    #[tokio::test]
+    async fn sqlite_completed_scan_read_is_bounded_by_the_recent_window() {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("open test database");
+        sqlx::raw_sql(HISTORY)
+            .execute(&pool)
+            .await
+            .expect("seed history");
+        assert_window(
+            StoreDatastore::sqlite(pool, Default::default()),
+            "EXPLAIN QUERY PLAN",
+            "detail",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn postgres_completed_scan_read_is_bounded_by_the_recent_window() {
+        let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
+            return;
+        };
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&url)
+            .await
+            .expect("open test database");
+        sqlx::raw_sql(HISTORY)
+            .execute(&pool)
+            .await
+            .expect("seed history");
+        assert_window(StoreDatastore::Postgres { pool }, "EXPLAIN", "QUERY PLAN").await;
+    }
 }

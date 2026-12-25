@@ -1275,9 +1275,8 @@ impl AppUseCase {
     }
 
     /// The newest run of each library scan and background refresh that
-    /// finished and stored its counts. A scan now running, or a newer one
-    /// that failed or was cancelled, does not hide it, so the counts of the
-    /// last finished scan stay readable while the next one works.
+    /// finished and stored its counts within the recent history window.
+    /// A newer unfinished run does not hide a finished run within that window.
     pub async fn list_latest_completed_library_scan_runs(
         &self,
         actor: &User,

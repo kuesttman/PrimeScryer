@@ -31686,8 +31686,8 @@ type QueryRoot {
 	latestJobRuns: [JobRunPayload!]!
 	"""
 	List the newest finished run of each library scan and background refresh
-	job that stored its counts. A newer run that is still active, failed or
-	was cancelled does not hide it; a job with no such run is absent.
+	job that stored its counts, among the 50 most recent runs per job.
+	A job is absent when none of those runs finished with counts.
 	Requires system settings management.
 	"""
 	latestCompletedLibraryScanRuns: [JobRunPayload!]!
