@@ -614,7 +614,10 @@ async fn must_keep_automated_original(
     let files = &app.services.library.media_files;
     if !episode_ids.is_empty() && original.series_movie_link_ids.is_empty() {
         let scoped = files
-            .list_live_media_files_for_titles_episode_ids(&[(title.id.clone(), episode_ids.to_vec())])
+            .list_live_media_files_for_titles_episode_ids(&[(
+                title.id.clone(),
+                episode_ids.to_vec(),
+            )])
             .await
             .map_err(PlacementFailure::placement)?;
         let target: HashSet<&str> = episode_ids.iter().map(String::as_str).collect();
@@ -624,11 +627,21 @@ async fn must_keep_automated_original(
             {
                 return false;
             }
-            let primary: HashSet<&str> = file.primary_episode_ids.iter().map(String::as_str).collect();
-            file.episode_ids.iter().any(|id| target.contains(id.as_str()) && !primary.contains(id.as_str()))
+            let primary: HashSet<&str> = file
+                .primary_episode_ids
+                .iter()
+                .map(String::as_str)
+                .collect();
+            file.episode_ids
+                .iter()
+                .any(|id| target.contains(id.as_str()) && !primary.contains(id.as_str()))
         }));
     }
-    let links: HashSet<&str> = original.series_movie_link_ids.iter().map(String::as_str).collect();
+    let links: HashSet<&str> = original
+        .series_movie_link_ids
+        .iter()
+        .map(String::as_str)
+        .collect();
     let siblings = files
         .list_media_files_for_title(&title.id)
         .await
