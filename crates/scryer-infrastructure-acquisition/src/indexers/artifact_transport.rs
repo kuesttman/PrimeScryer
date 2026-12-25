@@ -4044,7 +4044,13 @@ mod tests {
             url::Url::parse("http://operator-user:super-secret@api.example.invalid/a")
                 .expect("valid URL");
         let initial_error = transport
-            .hop_target(&initial_creds, Duration::from_secs(5), &policy, egress, false)
+            .hop_target(
+                &initial_creds,
+                Duration::from_secs(5),
+                &policy,
+                egress,
+                false,
+            )
             .await
             .err()
             .expect("proxied initial URL with credentials must be rejected");
