@@ -1111,6 +1111,11 @@ pub(crate) async fn resolve_seeding_safe_import_mode(
     facet: &MediaFacet,
     completed: Option<&CompletedDownload>,
 ) -> AppResult<ImportMode> {
+    // A loose file is only ever renamed into place, whatever the library's
+    // own import mode is.
+    if crate::import_workflow::loose_import::loose_import_active() {
+        return Ok(ImportMode::Move);
+    }
     let configured = app.resolve_import_mode(library_id, facet).await?;
     if crate::catalog_sources::offer_downloads::retain_offer_files(completed) {
         return Ok(ImportMode::HardlinkOrCopy);
