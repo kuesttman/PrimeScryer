@@ -5094,15 +5094,18 @@ async fn propose_tmdb_release_packs(
             .map(|candidate| (candidate, annotated_auto_decision_code(candidate), None))
             .collect::<Vec<_>>();
         record_release_decisions(app, &item, title, &decisions, now).await;
+        // One edition of the pack is already downloading: another edition, or a
+        // search of its episodes, would duplicate it. The literal stage holds
+        // its whole season; this pack speaks only for the episodes it projects
+        // to.
+        if decisions
+            .iter()
+            .any(|(_, code, _)| matches!(code, ReleaseAutoDecisionCode::AlreadyActive))
+        {
+            cycle.claim_episode_ids(slot, episode_ids);
+            continue;
+        }
         if eligible.is_empty() {
-            // The pack is already downloading: searching its episodes would
-            // duplicate it. The literal stage holds its whole season; this
-            // pack speaks only for the episodes it projects to.
-            if decisions.iter()
-                .any(|(_, code, _)| matches!(code, ReleaseAutoDecisionCode::AlreadyActive))
-            {
-                cycle.claim_episode_ids(slot, episode_ids);
-            }
             continue;
         }
         session.proposals.push(GrabProposal {

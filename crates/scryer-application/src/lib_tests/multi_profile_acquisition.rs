@@ -2726,7 +2726,7 @@ fn four_episode_release_bridge() -> scryer_domain::NumberingBridge {
 }
 
 async fn mapped_release_pack_fixture(
-    script: Arc<Mutex<HashMap<u32, String>>>,
+    script: Arc<Mutex<HashMap<u32, Vec<String>>>>,
     added: bool,
 ) -> SeriesPackFixture {
     series_profiles_fixture(SeriesProfilesSetup {
@@ -2756,7 +2756,10 @@ async fn install_release_bridge(app: &AppUseCase, title_id: &str) {
 #[tokio::test]
 async fn release_season_pack_submits_only_the_projected_missing_episodes() {
     let fixture = mapped_release_pack_fixture(
-        Arc::new(Mutex::new(HashMap::from([(2, RELEASE_PACK_S02.into())]))),
+        Arc::new(Mutex::new(HashMap::from([(
+            2,
+            vec![RELEASE_PACK_S02.into()],
+        )]))),
         false,
     )
     .await;
@@ -2786,7 +2789,10 @@ async fn release_season_pack_submits_only_the_projected_missing_episodes() {
 #[tokio::test]
 async fn release_season_pack_ignores_an_unmonitored_projection() {
     let fixture = mapped_release_pack_fixture(
-        Arc::new(Mutex::new(HashMap::from([(2, RELEASE_PACK_S02.into())]))),
+        Arc::new(Mutex::new(HashMap::from([(
+            2,
+            vec![RELEASE_PACK_S02.into()],
+        )]))),
         false,
     )
     .await;
@@ -2892,8 +2898,8 @@ async fn failed_release_pack_cooldown_does_not_cover_the_release_scope() {
 #[tokio::test]
 async fn literal_season_pack_gets_the_first_attempt_before_release_season_pack() {
     let scripts = Arc::new(Mutex::new(HashMap::from([
-        (1, RELEASE_PACK_S01.into()),
-        (2, RELEASE_PACK_S02.into()),
+        (1, vec![RELEASE_PACK_S01.into()]),
+        (2, vec![RELEASE_PACK_S02.into()]),
     ])));
     let fixture = mapped_release_pack_fixture(scripts, false).await;
     install_release_bridge(&fixture.app, &fixture.title.id).await;
@@ -2931,7 +2937,10 @@ async fn literal_season_pack_gets_the_first_attempt_before_release_season_pack()
 #[tokio::test]
 async fn release_season_pack_occupancy_is_local_to_the_profile() {
     let fixture = mapped_release_pack_fixture(
-        Arc::new(Mutex::new(HashMap::from([(2, RELEASE_PACK_S02.into())]))),
+        Arc::new(Mutex::new(HashMap::from([(
+            2,
+            vec![RELEASE_PACK_S02.into()],
+        )]))),
         true,
     )
     .await;
@@ -3105,8 +3114,8 @@ async fn mark_release_pack_download(
 #[tokio::test]
 async fn active_literal_pack_does_not_converge_the_release_pack() {
     let scripts = Arc::new(Mutex::new(HashMap::from([
-        (1, RELEASE_PACK_S01.into()),
-        (2, RELEASE_PACK_S02.into()),
+        (1, vec![RELEASE_PACK_S01.into()]),
+        (2, vec![RELEASE_PACK_S02.into()]),
     ])));
     let fixture = mapped_release_pack_fixture(scripts, false).await;
     install_release_bridge(&fixture.app, &fixture.title.id).await;
@@ -3170,7 +3179,10 @@ async fn active_literal_pack_does_not_converge_the_release_pack() {
 #[tokio::test]
 async fn active_single_episode_blocks_the_release_pack_until_failure() {
     let fixture = mapped_release_pack_fixture(
-        Arc::new(Mutex::new(HashMap::from([(2, RELEASE_PACK_S02.into())]))),
+        Arc::new(Mutex::new(HashMap::from([(
+            2,
+            vec![RELEASE_PACK_S02.into()],
+        )]))),
         false,
     )
     .await;
@@ -3328,7 +3340,10 @@ async fn whole_series_pack_skips_the_release_pack_in_the_same_cycle() {
 /// judges the answer: a pack main refuses still reaches the added profile.
 #[tokio::test]
 async fn both_profiles_judge_one_release_season_pack_answer() {
-    let script = Arc::new(Mutex::new(HashMap::from([(2, RELEASE_PACK_S02.into())])));
+    let script = Arc::new(Mutex::new(HashMap::from([(
+        2,
+        vec![RELEASE_PACK_S02.into()],
+    )])));
     let fixture = series_profiles_fixture(SeriesProfilesSetup {
         name: "Mapped Reef",
         main_profile: single_tier_profile("p720", "720P"),
@@ -3368,7 +3383,10 @@ async fn both_profiles_judge_one_release_season_pack_answer() {
 #[tokio::test]
 async fn an_already_active_release_pack_suppresses_only_its_episodes() {
     let fixture = mapped_release_pack_fixture(
-        Arc::new(Mutex::new(HashMap::from([(2, RELEASE_PACK_S02.into())]))),
+        Arc::new(Mutex::new(HashMap::from([(
+            2,
+            vec![RELEASE_PACK_S02.into()],
+        )]))),
         false,
     )
     .await;
@@ -3414,13 +3432,75 @@ async fn an_already_active_release_pack_suppresses_only_its_episodes() {
     );
 }
 
+/// Another edition of a release pack that is already downloading is not
+/// grabbed beside it, however eligible it is on its own.
+#[tokio::test]
+async fn an_already_active_release_pack_holds_its_other_editions() {
+    let other_edition = "Mapped.Reef.S02.COMPLETE.1080p.WEB-DL-ALT";
+    let fixture = mapped_release_pack_fixture(
+        Arc::new(Mutex::new(HashMap::from([(
+            2,
+            vec![RELEASE_PACK_S02.into(), other_edition.into()],
+        )]))),
+        false,
+    )
+    .await;
+    install_release_bridge(&fixture.app, &fixture.title.id).await;
+    let mut active = queue_history_fixture_item(
+        "added-outside-scryer",
+        DownloadQueueState::Downloading,
+        Utc::now().timestamp(),
+    );
+    active.title_name = RELEASE_PACK_S02.into();
+    active.is_scryer_origin = false;
+    fixture
+        .download_client
+        .queue_items
+        .lock()
+        .await
+        .push(active);
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let decisions = fixture.wanted.release_decisions.lock().await;
+    for (release, code) in [
+        (
+            RELEASE_PACK_S02,
+            crate::acquisition_release_search::ReleaseAutoDecisionCode::AlreadyActive,
+        ),
+        (
+            other_edition,
+            crate::acquisition_release_search::ReleaseAutoDecisionCode::Eligible,
+        ),
+    ] {
+        assert!(
+            decisions.iter().any(|decision| {
+                decision.release_title == release && decision.decision_code == code.as_str()
+            }),
+            "{release}: {decisions:?}"
+        );
+    }
+    assert!(fixture.submissions.store.lock().await.is_empty());
+    let calls = query_scopes(&fixture.indexer).await;
+    assert!(calls.contains(&(Some(1), Some(2))), "{calls:?}");
+    assert!(
+        !calls
+            .iter()
+            .any(|(_, episode)| matches!(episode, Some(3 | 4))),
+        "{calls:?}"
+    );
+}
+
 /// An operator's search may override the title's monitoring, never an
 /// episode's: a pack reaching into an unmonitored episode is not asked for.
 #[tokio::test]
 async fn interactive_release_pack_never_takes_an_unmonitored_episode() {
     for respect_title_monitoring in [true, false] {
         let fixture = mapped_release_pack_fixture(
-            Arc::new(Mutex::new(HashMap::from([(2, RELEASE_PACK_S02.into())]))),
+            Arc::new(Mutex::new(HashMap::from([(
+                2,
+                vec![RELEASE_PACK_S02.into()],
+            )]))),
             false,
         )
         .await;
