@@ -116,6 +116,50 @@ fn stores(datastore: &StoreDatastore) -> (ShowStore, TitleStore) {
     (shows, titles)
 }
 
+/// A batch reads the titles the cache does not hold, caches them, absent ones
+/// included, and leaves out the one whose row does not parse.
+#[tokio::test]
+async fn a_batch_read_fills_the_cache_and_leaves_out_an_unreadable_row() {
+    let datastore = datastore().await;
+    for id in ["cached", "stored", "none", "broken"] {
+        insert_title(&datastore, id).await;
+    }
+    write_row_behind_the_store(&datastore, "cached", &bridge("cached")).await;
+    write_row_behind_the_store(&datastore, "stored", &bridge("stored")).await;
+    write_row_behind_the_store(&datastore, "broken", &bridge("broken")).await;
+    run(
+        &datastore,
+        "UPDATE title_anime_numbering_bridges SET seasons_json = {} WHERE title_id = {}",
+        vec![
+            SqlArg::Text("{".to_string()),
+            SqlArg::Text("broken".to_string()),
+        ],
+    )
+    .await;
+    let (shows, _) = stores(&datastore);
+    assert_eq!(read(&shows, "cached").await, Some(bridge("cached")));
+    write_row_behind_the_store(&datastore, "cached", &bridge("behind")).await;
+
+    let ids = ["cached", "stored", "none", "broken"].map(str::to_string);
+    let bridges = shows
+        .list_anime_numbering_bridges(&ids)
+        .await
+        .expect("batch bridge read");
+    assert_eq!(
+        bridges,
+        std::collections::HashMap::from([
+            ("cached".to_string(), Some(bridge("cached"))),
+            ("stored".to_string(), Some(bridge("stored"))),
+            ("none".to_string(), None),
+        ])
+    );
+
+    write_row_behind_the_store(&datastore, "stored", &bridge("behind")).await;
+    write_row_behind_the_store(&datastore, "none", &bridge("behind")).await;
+    assert_eq!(read(&shows, "stored").await, Some(bridge("stored")));
+    assert_eq!(read(&shows, "none").await, None);
+}
+
 #[tokio::test]
 async fn repeated_reads_are_served_without_the_database() {
     let datastore = datastore().await;

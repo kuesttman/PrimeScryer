@@ -549,6 +549,36 @@ impl ShowRepository for ShowStore {
             .await
     }
 
+    async fn list_anime_numbering_bridges(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, Option<AnimeNumberingBridge>>> {
+        let mut bridges = HashMap::with_capacity(title_ids.len());
+        let mut missing = Vec::new();
+        for title_id in title_ids {
+            if let Some(cached) = self.bridge_cache.lookup(title_id) {
+                bridges.insert(title_id.clone(), cached);
+            } else {
+                missing.push(title_id.clone());
+            }
+        }
+        if missing.is_empty() {
+            return Ok(bridges);
+        }
+        let ticket = self.bridge_cache.begin_fill();
+        let mut stored = list_anime_numbering_bridges_query(self.read_target(), &missing).await?;
+        for title_id in missing {
+            // An unreadable row was logged; it is neither cached nor listed.
+            let Ok(bridge) = stored.remove(&title_id).unwrap_or(Ok(None)) else {
+                continue;
+            };
+            self.bridge_cache
+                .complete_fill(ticket, &title_id, bridge.as_ref());
+            bridges.insert(title_id, bridge);
+        }
+        Ok(bridges)
+    }
+
     async fn replace_numbering_bridge_unless(
         &self,
         title_id: &str,
@@ -2329,9 +2359,45 @@ async fn get_anime_numbering_bridge_query(
         &[SqlArg::Text(title_id.to_string())],
     )
     .await?;
-    let Some(row) = row else {
-        return Ok(None);
-    };
+    row.map_or(Ok(None), |row| {
+        row_to_anime_numbering_bridge(title_id, &row)
+    })
+}
+
+/// The stored bridges among `title_ids`, each with its own reading so one
+/// unreadable row does not hide the others.
+async fn list_anime_numbering_bridges_query(
+    target: SqlTarget<'_>,
+    title_ids: &[String],
+) -> AppResult<HashMap<String, AppResult<Option<AnimeNumberingBridge>>>> {
+    let (title_ids, per_statement) = id_list_statements(
+        title_ids,
+        1,
+        0,
+        max_binds_for_target(target),
+        SQL_BIND_CHUNK,
+    );
+    let mut bridges = HashMap::new();
+    for chunk in title_ids.chunks(per_statement) {
+        let placeholders = bind_placeholders(chunk.len());
+        let sql = format!(
+            "SELECT title_id, generated_on, corroborating_order, source, seasons_json \
+             FROM title_anime_numbering_bridges WHERE title_id IN ({placeholders})"
+        );
+        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+        for row in &SqlRuntime::fetch_all(SqlExec::Target(target), &sql, &args).await? {
+            let title_id = row.text("title_id")?;
+            let bridge = row_to_anime_numbering_bridge(&title_id, row);
+            bridges.insert(title_id, bridge);
+        }
+    }
+    Ok(bridges)
+}
+
+fn row_to_anime_numbering_bridge(
+    title_id: &str,
+    row: &SqlRow,
+) -> AppResult<Option<AnimeNumberingBridge>> {
     let seasons_json = row.text("seasons_json")?;
     // A row whose payload no longer parses is an error, not an absent bridge.
     // Readers that can live without one (search, RSS, imports) already fall
