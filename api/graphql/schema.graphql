@@ -24936,7 +24936,7 @@ type MutationRoot {
 	"""
 	Move the stored episode links of one title's files to the episodes
 	their own names state, exactly as `episodeLinkRepairPreview` listed.
-	
+
 	Only the links change. No file is moved, renamed or deleted, no file is
 	promoted to primary, and nothing is searched or grabbed. Files the
 	preview refused stay as they are. The run is recorded in the title's
@@ -24950,7 +24950,7 @@ type MutationRoot {
 	): EpisodeLinkRepairRunPayload!
 	"""
 	Put back the episode links one repair run moved.
-	
+
 	A file goes back only while it still has exactly the links that run
 	left; any other file is refused with a reason and stays as it is. No
 	file is moved, renamed or deleted. The revert is recorded as a run of
