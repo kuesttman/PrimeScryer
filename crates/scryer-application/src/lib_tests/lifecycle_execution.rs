@@ -1679,11 +1679,10 @@ async fn kept_versions_hold_destructive_work_at_planning_and_execution() {
                 "kept_versions_protected"
             );
             fixture.evaluate().await;
-            let candidates = fixture.evaluation.all_candidates().await;
-            let observing = candidates
-                .iter()
-                .find(|row| row.state == LifecycleCandidateState::Observing)
-                .expect("the rule resumes observing");
+            let observing = fixture.only_candidate().await;
+            assert_eq!(observing.state, LifecycleCandidateState::Observing);
+            assert_eq!(observing.id, candidate.id);
+            assert_eq!(observing.match_generation, candidate.match_generation);
             assert!(observing.due_at > Utc::now(), "{observing:?}");
             assert_eq!(
                 observing.due_at - observing.first_matched_at,

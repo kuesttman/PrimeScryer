@@ -2120,7 +2120,11 @@ impl AppUseCase {
                 )
             })
             && subject.has_kept_versions(sequence.steps.iter().any(|step| {
-                matches!(step.kind, LifecycleActionStepKind::DeleteTitleAndFiles | LifecycleActionStepKind::TranscodeReplace)
+                matches!(
+                    step.kind,
+                    LifecycleActionStepKind::DeleteTitleAndFiles
+                        | LifecycleActionStepKind::TranscodeReplace
+                )
             }))
         {
             return SafetyDecision::Hold(execution_reason::KEPT_VERSIONS_PROTECTED);

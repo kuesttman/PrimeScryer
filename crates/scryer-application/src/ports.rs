@@ -13727,6 +13727,20 @@ pub trait LifecycleCandidateRepository: Send + Sync {
         updated_at: DateTime<Utc>,
     ) -> AppResult<bool>;
 
+    /// Reopen a blocked candidate with a fresh grace period, keeping its
+    /// generation, attempts and completed action steps.
+    async fn resume_candidate_with_fresh_grace(
+        &self,
+        _candidate: &scryer_domain::LifecycleCandidate,
+        _state_reason: &str,
+        _now: DateTime<Utc>,
+        _due_at: DateTime<Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "restarting lifecycle grace is unavailable".into(),
+        ))
+    }
+
     /// Compare-and-set, for each `(candidate id, marker)` pair, the
     /// conflicting action the rule decided for an enclosing or contained
     /// subject, or clear it with `None`. All pairs are written in one

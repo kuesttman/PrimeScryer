@@ -3087,7 +3087,8 @@ impl AppUseCase {
                         || decision.actions.delete_title
                         || decision.actions.transcode_replace.is_some())
                     && subject.has_kept_versions(
-                        decision.actions.delete_title || decision.actions.transcode_replace.is_some(),
+                        decision.actions.delete_title
+                            || decision.actions.transcode_replace.is_some(),
                     );
                 let protected_reason = super::execution_reason::KEPT_VERSIONS_PROTECTED;
                 let mut carried_clock = None;
@@ -3099,7 +3100,33 @@ impl AppUseCase {
                     let restart_grace = !protected_versions
                         && candidate.state == LifecycleCandidateState::Blocked
                         && candidate.state_reason == protected_reason;
-                    if restart_grace || stored.as_ref() != Some(&decision.actions) {
+                    if restart_grace && stored.as_ref() == Some(&decision.actions) {
+                        let mut resumed = candidate.clone();
+                        resumed.state = LifecycleCandidateState::Observing;
+                        resumed.state_reason = candidate_reason::FIRST_MATCH.to_string();
+                        resumed.state_cause_code = None;
+                        resumed.first_matched_at = evaluation_time;
+                        resumed.last_matched_at = evaluation_time;
+                        resumed.last_evaluated_at = evaluation_time;
+                        resumed.updated_at = evaluation_time;
+                        resumed.held_since = None;
+                        resumed.due_at =
+                            evaluation_time + chrono::Duration::days(candidate.grace_days);
+                        if !candidates
+                            .resume_candidate_with_fresh_grace(
+                                candidate,
+                                candidate_reason::FIRST_MATCH,
+                                evaluation_time,
+                                resumed.due_at,
+                            )
+                            .await?
+                        {
+                            *incomplete = true;
+                            return Ok(None);
+                        }
+                        counts.changes.record(&title.library_id, &title.id);
+                        active = Some(resumed);
+                    } else if stored.as_ref() != Some(&decision.actions) {
                         let newly_destructive =
                             decision_deletes_more(stored.as_ref(), &decision.actions);
                         if candidates
