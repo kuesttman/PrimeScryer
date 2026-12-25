@@ -32644,7 +32644,10 @@ async fn psc77_import_collision_uses_the_file_title_and_the_release_scope() {
         }
         let completed =
             series_pack_completed_download(item, &fixture.title.id, release, source_dir.path());
-        let _probe = probe_agrees_with_the_name(1920, 1080);
+        // One probe per file: with the media runtime compiled in, a file with
+        // no override left is probed for real and rejected as a sample.
+        let files = if pack { 2 } else { 1 };
+        let _probe = probe_sequence_agrees_with_the_names(std::iter::repeat_n((1920, 1080), files));
         let result = crate::import::import::import_completed_download(
             &fixture.app,
             &fixture.user,
