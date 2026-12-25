@@ -10993,6 +10993,7 @@ pub struct ImportFileExecutionContext {
     retain_existing_files: bool,
     require_existing_destination: bool,
     verified_copy_only: bool,
+    rename_only: bool,
 }
 
 impl ImportFileExecutionContext {
@@ -11010,6 +11011,7 @@ impl ImportFileExecutionContext {
             retain_existing_files: false,
             require_existing_destination: false,
             verified_copy_only: false,
+            rename_only: false,
         }
     }
 
@@ -11052,6 +11054,18 @@ impl ImportFileExecutionContext {
 
     pub fn verified_copy_only(&self) -> bool {
         self.verified_copy_only
+    }
+
+    /// Places the file by a single rename onto a free name, or not at all:
+    /// never a link, a copy or a removal, and never onto a name that holds
+    /// anything, not even the same file.
+    pub fn with_rename_only(mut self, rename_only: bool) -> Self {
+        self.rename_only = rename_only;
+        self
+    }
+
+    pub fn rename_only(&self) -> bool {
+        self.rename_only
     }
 
     pub fn with_active_import_stream(
