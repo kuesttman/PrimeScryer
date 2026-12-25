@@ -1178,9 +1178,8 @@ async fn read_numbered_episodes(
 // At most the listed form candidates plus one accepted title per episode
 // offer. One JSON bind (including the literal season) plus the title and
 // destination season spellings for the index.
-const _: () = assert!(
-    1 + LOCAL_FACTS_BATCH_MAX * (TITLES_PER_KEY_CAP + 1) * (1 + NUMBER_SPELLINGS) <= 32_766
-);
+const _: () =
+    assert!(LOCAL_FACTS_BATCH_MAX * (TITLES_PER_KEY_CAP + 1) * (1 + NUMBER_SPELLINGS) < 32_766);
 
 async fn read_translated_episode_rows(
     reader: &mut Reader,
