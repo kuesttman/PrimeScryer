@@ -32808,3 +32808,82 @@ async fn psc77_parked_release_scoring_uses_translated_catalog_coverage() {
         );
     }
 }
+
+/// `S02E18` of a series whose second season holds twelve episodes: the import
+/// links the file where scan and scoring place it, on absolute 18.
+#[tokio::test]
+async fn a_release_season_with_an_absolute_number_imports_and_scores_alike() {
+    let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        facet: MediaFacet::Anime,
+        anime_root_at_library_dir: true,
+        ..Default::default()
+    })
+    .await;
+    let mut episodes = vec![fixture.episode.clone()];
+    for (season, number) in (2..=12).map(|n| (1, n)).chain((1..=12).map(|n| (2, n))) {
+        episodes.push(
+            create_pack_episode_in_season(
+                &fixture.app,
+                &fixture.user,
+                &fixture.title.id,
+                season,
+                number,
+                Some((season - 1) * 12 + number),
+                "standard",
+            )
+            .await,
+        );
+    }
+    let expected = episodes[17].id.clone();
+    assert_eq!(episodes[17].episode_label.as_deref(), Some("S02E06"));
+
+    let release = "Fail.Closed.Pack.S02E18.1080p.WEB-DL.H264-GRP";
+    let profile = fixture
+        .app
+        .resolve_quality_profile_for_title(&fixture.title)
+        .await
+        .unwrap();
+    let context = fixture
+        .app
+        .resolve_canonical_scoring_context_without_rules(&fixture.title, &profile)
+        .await;
+    let mut other_order = psc77_release_bridge();
+    other_order.source = scryer_domain::NumberingBridgeSource::AnimeCommunity;
+    other_order.seasons.retain(|season| season.index != 2);
+    for bridge in [None, Some(&other_order)] {
+        let facts = crate::quality::canonical_context::score_parked_release_title(
+            bridge,
+            &fixture.title,
+            release,
+            None,
+            None,
+            &episodes,
+            &[],
+            &context,
+        );
+        assert_eq!(
+            facts.coverage,
+            crate::acquisition_coverage::ReleaseCoverage::SingleEpisode(expected.clone())
+        );
+    }
+
+    let source_dir = tempfile::tempdir().unwrap();
+    write_pack_video(source_dir.path(), &format!("{release}.mkv"));
+    let completed = series_pack_completed_download(
+        "season-absolute-completed",
+        &fixture.title.id,
+        release,
+        source_dir.path(),
+    );
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let result =
+        crate::import::import::import_completed_download(&fixture.app, &fixture.user, &completed)
+            .await
+            .unwrap();
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+    assert_eq!(result.episode_ids, [expected]);
+}
