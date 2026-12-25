@@ -3094,6 +3094,7 @@ pub(super) struct StubDownloadClient {
     pub(super) completed_download_calls: Arc<Mutex<usize>>,
     pub(super) recent_completed_download_calls: Arc<Mutex<Vec<usize>>>,
     pub(super) targeted_completed_downloads: Arc<Mutex<HashMap<String, CompletedDownload>>>,
+    pub(super) targeted_completed_download_error: Option<AppError>,
     pub(super) targeted_completed_download_calls: Arc<Mutex<Vec<String>>>,
     pub(super) client_status: Arc<Mutex<Option<crate::DownloadClientStatus>>>,
     /// `(client_id, item_id)` for every pause the caller issued. Pause is how a
@@ -3546,6 +3547,9 @@ impl DownloadClient for StubDownloadClient {
             .lock()
             .await
             .push(download_client_item_id.to_string());
+        if let Some(error) = &self.targeted_completed_download_error {
+            return Err(error.clone());
+        }
         if let Some(found) = self
             .targeted_completed_downloads
             .lock()

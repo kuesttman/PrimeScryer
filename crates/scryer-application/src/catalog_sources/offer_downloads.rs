@@ -61,14 +61,20 @@ pub(crate) async fn classify_offer_completion(
     {
         completed.download_id = Some(binding.download_id.to_wire());
     }
-    if is_catalog_offer_download(
-        app,
+    let locator = crate::ClientJobLocator::new(
+        Some(&completed.client_id),
         &completed.client_type,
-        offer_completion_download_id(completed),
-        is_offer_completion(completed),
-    )
-    .await?
-        && !is_offer_completion(completed)
+        &completed.download_client_item_id,
+    );
+    if !is_offer_completion(completed)
+        && (is_catalog_offer_download(
+            app,
+            &completed.client_type,
+            offer_completion_download_id(completed),
+            false,
+        )
+        .await?
+            || live_offer_marker(app, &locator).await?)
     {
         completed
             .parameters
@@ -97,6 +103,28 @@ pub(crate) async fn is_catalog_offer_download(
         (Some(id), Some(repository)) => Ok(repository.offer_import_target(id).await?.is_some()),
         _ => Ok(false),
     }
+}
+
+/// The native job retains its marker after the durable catalog link is pruned.
+pub(crate) async fn live_offer_marker(
+    app: &crate::AppUseCase,
+    locator: &crate::ClientJobLocator,
+) -> AppResult<bool> {
+    if locator.client_type != "http" {
+        return Ok(false);
+    }
+    Ok(app
+        .services
+        .integrations
+        .download_client
+        .get_completed_download_for_source(
+            locator.client_id.as_deref().unwrap_or_default(),
+            &locator.client_type,
+            &locator.item_id,
+        )
+        .await?
+        .as_ref()
+        .is_some_and(is_offer_completion))
 }
 
 pub(crate) fn strip_recovery_parameters(completed: &mut scryer_domain::CompletedDownload) {
@@ -414,6 +442,16 @@ pub type CatalogOfferJobs = HashMap<DownloadId, CatalogOfferJobState>;
 /// Called after each committed closure batch with the affected cache keys.
 pub type ClosedOfferBatch<'a> = &'a (dyn Fn(Vec<(String, OfferKey)>) + Send + Sync);
 
+#[async_trait]
+pub trait OfferImportLock: Send {
+    async fn release(self: Box<Self>);
+}
+
+#[async_trait]
+impl OfferImportLock for () {
+    async fn release(self: Box<Self>) {}
+}
+
 /// Persistence boundary for the offer-to-download link.
 #[async_trait]
 pub trait CatalogOfferDownloadRepository: Send + Sync {
@@ -421,7 +459,7 @@ pub trait CatalogOfferDownloadRepository: Send + Sync {
     async fn try_lock_offer_import(
         &self,
         _download_id: DownloadId,
-    ) -> AppResult<Option<Box<dyn Send>>> {
+    ) -> AppResult<Option<Box<dyn OfferImportLock>>> {
         Err(crate::AppError::Repository(
             "catalog import lock unavailable".into(),
         ))

@@ -219,15 +219,14 @@ async fn offer_import_lock_excludes_another_store(
             .unwrap()
             .expect("first claim");
         assert!(second.try_lock_offer_import(id).await.unwrap().is_none());
-        drop(guard);
-        // PostgreSQL rolls back a dropped transaction on its connection.
-        // Wait on the lock itself so the test works before and after rollback.
-        loop {
-            if let Some(_guard) = second.try_lock_offer_import(id).await.unwrap() {
-                break;
-            }
-            tokio::task::yield_now().await;
-        }
+        guard.release().await;
+        let next_id = scryer_domain::download_identity::DownloadId::new();
+        let next = second
+            .try_lock_offer_import(next_id)
+            .await
+            .unwrap()
+            .expect("the next offer can acquire immediately after release");
+        next.release().await;
     })
     .await
     .expect("the first guard released its claim");

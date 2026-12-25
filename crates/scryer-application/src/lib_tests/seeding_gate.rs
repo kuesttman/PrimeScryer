@@ -2298,6 +2298,47 @@ async fn ordinary_http_completed_cleanup_removes_the_owned_file_and_entry() {
     );
 }
 
+#[tokio::test]
+async fn disabled_http_cleanup_does_not_require_reading_the_live_job() {
+    let client = Arc::new(StubDownloadClient {
+        targeted_completed_download_error: Some(AppError::Repository(
+            "fixture client unavailable".into(),
+        )),
+        ..Default::default()
+    });
+    let (app, user, _) = bootstrap_with_torrent_clients(client.clone());
+    let config = create_enabled_download_client_config(&app, &user, "Fixture HTTP", "http").await;
+    let title = movie_title(&app, &user, "Fixture Film").await;
+    set_download_client_cleanup_routing(&app, &user, "movie", &config.id, false, false).await;
+    let tracked = tracked_for(
+        &config.id,
+        "http",
+        "ordinary-http-job",
+        &title,
+        TrackedDownloadState::Imported,
+        true,
+    );
+    let cleanup = crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
+        &app,
+        &tracked,
+        tracked.state,
+        None,
+    )
+    .await;
+    assert_eq!(
+        cleanup.outcome,
+        TerminalDownloadCleanupOutcome::NotConfigured
+    );
+    assert!(
+        client
+            .targeted_completed_download_calls
+            .lock()
+            .await
+            .is_empty()
+    );
+    assert!(client.deleted_requests.lock().await.is_empty());
+}
+
 // Native deletion intent is checkpointed before the request goes out. Only a
 // request that actually reached the client (marker written after it answered)
 // lets a later entry absence count as a completed native deletion; a crash in

@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use scryer_application::catalog_sources::offer_downloads::{
     CatalogOfferDownloadRepository, CatalogOfferJobState, CatalogOfferJobs, ClosedOfferBatch,
     MAX_OFFER_DOWNLOAD_BATCH, OfferDownloadAdmission, OfferDownloadCandidate, OfferDownloadFacts,
-    OfferDownloadReservation, OfferDownloadTarget, OfferTransferTicket,
+    OfferDownloadReservation, OfferDownloadTarget, OfferImportLock, OfferTransferTicket,
 };
 use scryer_application::catalog_sources::{
     CatalogRefusal, OfferKey, SourceOrigin, key::KEY_VERSION, refusal,
@@ -246,12 +246,32 @@ fn request_key(row: &RequestRow) -> (String, i64, String, String, String) {
     )
 }
 
+struct PostgresOfferImportLock(sqlx::Transaction<'static, sqlx::Postgres>);
+
+#[async_trait]
+impl OfferImportLock for PostgresOfferImportLock {
+    async fn release(self: Box<Self>) {
+        if let Err(error) = self.0.rollback().await {
+            tracing::warn!(%error, "offer import advisory lock rollback failed");
+        }
+    }
+}
+
+struct SqliteOfferImportLock {
+    _file: std::fs::File,
+}
+
+#[async_trait]
+impl OfferImportLock for SqliteOfferImportLock {
+    async fn release(self: Box<Self>) {}
+}
+
 #[async_trait]
 impl CatalogOfferDownloadRepository for CatalogSourceStore {
     async fn try_lock_offer_import(
         &self,
         _download_id: DownloadId,
-    ) -> AppResult<Option<Box<dyn Send>>> {
+    ) -> AppResult<Option<Box<dyn OfferImportLock>>> {
         match &self.datastore {
             StoreDatastore::Postgres { pool } => {
                 // The transaction owns only an advisory lock. Import writes
@@ -264,7 +284,8 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                 .fetch_one(&mut *tx)
                 .await
                 .map_err(offer_lock_error)?;
-                Ok(locked.then(|| Box::new(tx) as Box<dyn Send>))
+                Ok(locked
+                    .then(|| Box::new(PostgresOfferImportLock(tx)) as Box<dyn OfferImportLock>))
             }
             StoreDatastore::Sqlite { pool, .. } => {
                 let database = pool.connect_options().get_filename().to_path_buf();
@@ -293,7 +314,8 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                         )
                         .map_err(offer_lock_error)?;
                     match file.try_lock() {
-                        Ok(()) => Ok(Some(Box::new(file) as Box<dyn Send>)),
+                        Ok(()) => Ok(Some(Box::new(SqliteOfferImportLock { _file: file })
+                            as Box<dyn OfferImportLock>)),
                         Err(std::fs::TryLockError::WouldBlock) => Ok(None),
                         Err(error) => Err(offer_lock_error(error)),
                     }

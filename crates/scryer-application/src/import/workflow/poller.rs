@@ -1,6 +1,16 @@
 static OFFER_IMPORT_TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-type OfferImportGuard = (tokio::sync::MutexGuard<'static, ()>, Box<dyn Send>);
+struct OfferImportGuard {
+    release: tokio::sync::oneshot::Sender<()>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl OfferImportGuard {
+    async fn finish(self) {
+        drop(self.release);
+        let _ = self.task.await;
+    }
+}
 
 /// Callers take the source permit first. The offer gate never takes a source
 /// permit, so waiting for it cannot form a cycle with another import.
@@ -30,12 +40,32 @@ async fn acquire_offer_import_guard(
     } else {
         OFFER_IMPORT_TURN.try_lock().map_err(|_| busy())?
     };
-    let guard = repository.try_lock_offer_import(id).await?.ok_or_else(busy)?;
+    // Keep acquisition and release in an independent task. Dropping the
+    // caller during acquisition, import, or unwinding closes the channel;
+    // the turn still belongs to this task until the repository releases it.
+    let repository = repository.clone();
+    let (ready, acquired) = tokio::sync::oneshot::channel();
+    let (release, released) = tokio::sync::oneshot::channel();
+    let task = tokio::spawn(async move {
+        let _turn = turn;
+        match repository.try_lock_offer_import(id).await {
+            Ok(Some(lock)) => {
+                if ready.send(Ok(())).is_ok() {
+                    let _ = released.await;
+                }
+                lock.release().await;
+            }
+            Ok(None) => { let _ = ready.send(Err(busy())); }
+            Err(error) => { let _ = ready.send(Err(error)); }
+        }
+    });
+    let guard = OfferImportGuard { release, task };
+    acquired.await.map_err(|error| AppError::Repository(error.to_string()))??;
     let result = app.services.workflow.imports.completed_offer_import_result(&id).await?
         .map(|json| serde_json::from_str(&json).map_err(|_| {
             AppError::Repository("the completed offer import result is unreadable".into())
         })).transpose()?;
-    Ok((Some((turn, guard)), result))
+    Ok((Some(guard), result))
 }
 
 pub async fn import_completed_download(

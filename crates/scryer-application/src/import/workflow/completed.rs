@@ -1003,7 +1003,7 @@ async fn run_claimed_download_cleanup_with_completion(
         &record.item_id,
     );
     let result = async {
-        if automatic_cleanup_keeps_offer(
+        if stored_cleanup_offer_marker(
             app, &record.client_type, Some(record.download_id), observed_completion,
             record.payload_checkpoint.as_deref(), &locator,
         ).await? {
@@ -1116,6 +1116,13 @@ async fn run_claimed_download_cleanup_with_completion(
             tracing::debug!(download_id = %record.download_id, "terminal download retained by removal policy");
             return Ok(Some((record.download_id, None,
                 TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::NotConfigured))));
+        }
+        if crate::catalog_sources::offer_downloads::live_offer_marker(app, &locator).await? {
+            if !finish_cleanup_attempt(app, &record, CleanupSettlement::OfferRetained, true, 0, None).await {
+                return Ok(None);
+            }
+            return Ok(Some((record.download_id, None,
+                TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::OfferRetained))));
         }
         let item = match app.services.integrations.download_client
             .observe_download(&locator, record.history_offset).await? {

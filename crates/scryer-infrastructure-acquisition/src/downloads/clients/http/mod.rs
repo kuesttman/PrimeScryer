@@ -739,6 +739,24 @@ impl DownloadClient for HttpDownloadClient {
         Ok(jobs.iter().filter_map(job_to_completed_download).collect())
     }
 
+    async fn get_completed_download_for_source(
+        &self,
+        _client_id: &str,
+        _client_type: &str,
+        download_client_item_id: &str,
+    ) -> AppResult<Option<CompletedDownload>> {
+        Ok(self
+            .engine
+            .job(download_client_item_id)
+            .await?
+            .filter(|job| {
+                job.state == HttpJobState::Completed
+                    || (job.state.is_terminal() && catalog_job(job))
+            })
+            .as_ref()
+            .and_then(job_to_completed_download))
+    }
+
     async fn pause_queue_item(&self, id: &str) -> AppResult<()> {
         self.engine.pause(id).await
     }
