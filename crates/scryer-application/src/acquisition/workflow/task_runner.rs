@@ -1472,18 +1472,10 @@ impl BackgroundAcquisitionCycleCoordinator {
             .unwrap_or_default()
     }
 
-    fn reserve_release_pack_queries(&self, title_id: &str, seasons: impl IntoIterator<Item = u32>) -> Vec<u32> {
+    fn reserve_release_pack_query(&self, title_id: &str, season: u32) -> bool {
         let mut state = self.lock();
-        let mut reserved = Vec::new();
-        for season in seasons {
-            if state.release_pack_queries.len() == MAX_RELEASE_PACK_QUERIES_PER_CYCLE {
-                break;
-            }
-            if state.release_pack_queries.insert((title_id.to_owned(), season)) {
-                reserved.push(season);
-            }
-        }
-        reserved
+        state.release_pack_queries.len() < MAX_RELEASE_PACK_QUERIES_PER_CYCLE
+            && state.release_pack_queries.insert((title_id.to_owned(), season))
     }
 
     fn season_pack_grabbed(&self, key: &(String, u32)) -> bool {
@@ -2253,6 +2245,7 @@ struct TitleWalkSession {
     options: TitleWalkOptions,
     search: crate::catalog::release_search::WalkSearchContext,
     proposals: Vec<GrabProposal>,
+    failed_season_packs: Option<FailedSeasonPackCoverage>,
     stats: TitleWalkStats,
     /// Indexer answers this walk already holds per scope (the scope key
     /// without its profile suffix). `Some` only for a title with an added
@@ -2300,10 +2293,25 @@ impl TitleWalkSession {
             options,
             search: Default::default(),
             proposals: Vec::new(),
+            failed_season_packs: None,
             stats: TitleWalkStats::default(),
             shared_scope_searches: None,
             release_holds: None,
         }
+    }
+
+    async fn failed_season_packs(
+        &mut self,
+        app: &AppUseCase,
+        context: &BackgroundAcquisitionTitleContext,
+        now: &DateTime<Utc>,
+    ) -> AppResult<&FailedSeasonPackCoverage> {
+        if self.failed_season_packs.is_none() {
+            self.failed_season_packs = Some(load_recent_failed_season_pack_seasons_for_title(
+                app, &context.title, &context.reads, now,
+            ).await?);
+        }
+        Ok(self.failed_season_packs.as_ref().expect("failed packs loaded above"))
     }
 
     fn intent(&self) -> AcquisitionWalkIntent {
@@ -4365,6 +4373,17 @@ where
     // its pack stages and the backlog keeps moving.
     let mut scopes_walked = 0usize;
 
+    let mut due_by_slot = HashMap::<_, HashSet<_>>::new();
+    for work in &title_work.ready {
+        let target = &targets[work.target_index];
+        if matches!(work.kind, BackgroundAcquisitionWorkKind::Scope)
+            && !target.occupied
+            && let Some(id) = target.episode_id.as_deref()
+        {
+            due_by_slot.entry(target.profile_slot.clone()).or_default().insert(id);
+        }
+    }
+
     while let Some(work) = title_work.ready.pop_front() {
         if session.options.cancellation.is_cancelled() {
             debug!(
@@ -4435,6 +4454,14 @@ where
             metrics::counter!("scryer_background_acquisition_target_work_total", "outcome" => "failed")
                 .increment(1);
         } else {
+            if pack_stage_only
+                && let Some(due) = due_by_slot.get(&target.profile_slot)
+                && let Err(error) = propose_tmdb_release_packs(
+                    app, &context, target, due, cycle, availability, indexer_hosts, now, &mut session,
+                ).await
+            {
+                warn!(title_id = context.title.id.as_str(), %error, "release season pack search failed");
+            }
             metrics::counter!("scryer_background_acquisition_target_work_total", "outcome" => "completed")
                 .increment(1);
         }
@@ -4859,6 +4886,163 @@ async fn prune_stale_standby_coverage(
         app.prune_scope_key_coverage(&convergence.scope_key, Some(indexer_id))
             .await;
     }
+}
+
+#[expect(clippy::too_many_arguments, reason = "pack search uses the same walk inputs as the literal season stage")]
+async fn propose_tmdb_release_packs(
+    app: &AppUseCase,
+    context: &BackgroundAcquisitionTitleContext,
+    target: &crate::acquisition::targets::AcquisitionTarget,
+    due: &HashSet<&str>,
+    cycle: &BackgroundAcquisitionCycleCoordinator,
+    availability: &crate::acquisition::convergence::SchedulerAvailability,
+    indexer_hosts: &HashMap<String, String>,
+    now: &DateTime<Utc>,
+    session: &mut TitleWalkSession,
+) -> AppResult<()> {
+    let Some(catalog_season) = packable_season_for_target(target) else {
+        return Ok(());
+    };
+    let title = &context.title;
+    let slot = &target.profile_slot;
+    let season_key = (profile_title_key(&title.id, slot), catalog_season);
+    if cycle.season_pack_viable(&season_key)
+        || cycle.season_pack_grabbed(&season_key)
+        || session.proposals.iter().any(|pack| pack.owns_season(&season_key))
+        || session.search.interrupted
+        || session.options.cancellation.is_cancelled()
+    {
+        return Ok(());
+    }
+    let Some(bridge) = context.reads.anime_numbering_bridge(app).await?.filter(|bridge| {
+        bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
+            && crate::anime_numbering::title_admits_bridge(title, bridge)
+    }) else {
+        return Ok(());
+    };
+    let category = app.release_search_category_for_facet(&title.facet);
+    let minimum = app
+        .pack_thresholds_for_walk(title, Some(&category), slot, &context.convergence_inputs)
+        .await?
+        .min_missing_episodes_for_pack as usize;
+    if due.len() < minimum {
+        return Ok(());
+    }
+    let catalog = context.reads.episodes(app).await?;
+    let cutoffs = context.reads.primary_file_cutoffs(app).await?;
+    let occupied = cutoffs.iter()
+        .filter(|cutoff| cutoff.profile_slot == *slot)
+        .filter_map(|cutoff| cutoff.episode_id.as_deref())
+        .collect::<HashSet<_>>();
+    let cooled = session.failed_season_packs(app, context, now).await?;
+    let mut projections = bridge.seasons.iter().filter_map(|season| {
+        let season_num = u32::try_from(season.index).ok()?;
+        if season_num == catalog_season
+            || !season.ranges.iter().any(|range| u32::try_from(range.tvdb_season).ok() == Some(catalog_season))
+        {
+            return None;
+        }
+        let mut projection =
+            crate::anime_numbering::tmdb_release_season_pack(&bridge, title, &catalog, season_num)?;
+        if projection.season != catalog_season
+            || projection.episode_ids.iter().any(|id| {
+                occupied.contains(id.as_str()) || cooled.translated_episode_ids.contains(id)
+            })
+            || projection.episode_ids.iter().filter(|id| due.contains(id.as_str())).count() < minimum
+        {
+            return None;
+        }
+        projection.episode_ids.sort_unstable();
+        Some((season_num, projection.episode_ids))
+    }).collect::<Vec<_>>();
+    projections.sort_unstable_by_key(|(season, _)| *season);
+
+    let intent = session.intent();
+    for (season, episode_ids) in projections {
+        if session.proposals.iter().any(|proposal| {
+            proposal.profile_slot == *slot && episode_ids.iter().any(|id| proposal.covers_episode(id))
+        }) {
+            continue;
+        }
+        let Some(anchor) = episode_ids.iter()
+            .filter(|id| due.contains(id.as_str()))
+            .find_map(|id| context.episodes_by_id.get(id))
+        else {
+            continue;
+        };
+        let subject = app.resolve_tmdb_release_pack_subject(title, slot, season, episode_ids.clone()).await?;
+        let Some(convergence) = app.resolve_scope_convergence_memoized(
+            title, subject.for_convergence(), &context.convergence_inputs,
+        ).await else {
+            continue;
+        };
+        let indexers = if intent.is_interactive() {
+            convergence.routed_indexer_ids.clone()
+        } else {
+            app.uncovered_indexers_for_scope_memoized(&convergence, &context.convergence_inputs).await?
+        };
+        if indexers.is_empty() {
+            continue;
+        }
+        let holds = if intent.is_interactive() {
+            HashMap::new()
+        } else {
+            app.contained_indexer_holds(
+                &convergence.scope_key, &convergence.facet, &indexers, *now,
+            ).await
+        };
+        let indexers = indexers.into_iter().filter(|id| {
+            !holds.contains_key(id)
+                && availability.indexer_available(indexer_hosts.get(id).map(String::as_str), id)
+        }).collect::<HashSet<_>>();
+        if indexers.is_empty() {
+            continue;
+        }
+        let subject = subject.resolve(app).await?;
+        if session.options.cancellation.is_cancelled() || session.search.interrupted {
+            break;
+        }
+        if !cycle.reserve_release_pack_query(&title.id, season) {
+            continue;
+        }
+        session.stats.queries += 1;
+        let results = app.search_and_evaluate_subject_with_context(
+            title, &subject, "background_acquisition_release_season_pack", SearchMode::Auto,
+            session.options.search_cancellation(), Some(indexers), intent.background_value(target),
+            *now, &mut session.search,
+        ).await?.results;
+        let ranked_candidates = results.into_iter()
+            .filter(|candidate| release_pack_matches_exact_scope(candidate, season, &episode_ids))
+            .collect::<Vec<_>>();
+        let eligible = ranked_candidates.iter().enumerate()
+            .filter_map(|(index, candidate)| (candidate.auto_eligible == Some(true)).then_some(index))
+            .collect::<Vec<_>>();
+        if eligible.is_empty() {
+            continue;
+        }
+        let mut item = app.new_wanted_state_view(
+            title, "episode", Some(anchor.id.clone()), anchor.collection_id.clone(),
+            None, anchor.season_number.clone(),
+        );
+        item.profile_slot = slot.clone();
+        session.proposals.push(GrabProposal {
+            stage: BackgroundAcquisitionWorkKind::SeasonPack { season: catalog_season },
+            profile_slot: slot.clone(),
+            episode_ids: episode_ids.clone(),
+            season_key: None,
+            ranked_candidates,
+            eligible,
+            commit: GrabProposalCommit::SeasonPack(Box::new(SeasonPackCommit {
+                season,
+                season_key: season_key.clone(),
+                item,
+                episode: Some(anchor.clone()),
+                season_episode_ids: episode_ids,
+                exact_release_scope: true,
+            })),
+        });
+    }
+    Ok(())
 }
 
 #[expect(
@@ -5405,8 +5589,7 @@ async fn process_single_target(
 
         if season_pack_due && cycle.begin_season_pack(&season_key) {
             let recent_failed_seasons =
-                load_recent_failed_season_pack_seasons_for_title(app, title, &context.reads, now)
-                    .await?;
+                session.failed_season_packs(app, context, now).await?;
 
             if recent_failed_seasons.literal_seasons.contains(&season_num) {
                 tracing::debug!(
@@ -5434,7 +5617,7 @@ async fn process_single_target(
                     season_episodes.len(),
                 );
 
-                let mut pack_subject = app
+                let pack_subject = app
                     .resolve_release_search_subject_for_season_pack(
                         &search_title,
                         item,
@@ -5444,57 +5627,6 @@ async fn process_single_target(
                         Some(&context.reads),
                     )
                     .await?;
-
-                let tmdb_bridge = context
-                    .reads
-                    .cached_anime_numbering_bridge()
-                    .filter(|bridge| {
-                        bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
-                            && crate::anime_numbering::title_admits_bridge(title, bridge)
-                    });
-                let release_pack_projections = if let Some(bridge) = tmdb_bridge {
-                    let catalog = context.reads.episodes(app).await?;
-                    let primary_cutoffs = context.reads.primary_file_cutoffs(app).await?;
-                    let seasons = bridge
-                        .seasons
-                        .iter()
-                        .filter_map(|release_season| {
-                            let number = u32::try_from(release_season.index).ok()?;
-                            (number != season_num
-                                && release_season.ranges.iter().any(|range| {
-                                    u32::try_from(range.tvdb_season).ok() == Some(season_num)
-                                }))
-                            .then_some(number)
-                        })
-                        .collect::<BTreeSet<_>>();
-                    // The additional query fills gaps. A pack that would target
-                    // an existing file stays on the established acquisition paths.
-                    let occupied = primary_cutoffs
-                        .iter()
-                        .filter_map(|cutoff| cutoff.episode_id.as_deref())
-                        .collect::<HashSet<_>>();
-                    seasons
-                        .into_iter()
-                        .take(MAX_RELEASE_PACK_QUERIES_PER_CYCLE)
-                        .filter_map(|season| {
-                            let mut projection = crate::anime_numbering::tmdb_release_season_pack(
-                                bridge, &search_title, &catalog, season,
-                            )?;
-                            if projection.season != season_num
-                                || projection.episode_ids.iter().any(|id| {
-                                    occupied.contains(id.as_str())
-                                        || recent_failed_seasons.translated_episode_ids.contains(id)
-                                })
-                            {
-                                return None;
-                            }
-                            projection.episode_ids.sort();
-                            Some((season, projection.episode_ids))
-                        })
-                        .collect::<BTreeMap<_, _>>()
-                } else {
-                    BTreeMap::new()
-                };
 
                 // The pack is its own convergence unit: a
                 // converged pack scope rides RSS, an unconverged one is searched
@@ -5559,14 +5691,6 @@ async fn process_single_target(
                 let pack_restriction = (!intent.is_interactive())
                     .then_some(pack_uncovered)
                     .flatten();
-                if !pack_converged {
-                    let query_seasons = cycle.reserve_release_pack_queries(
-                        &title.id, release_pack_projections.keys().copied(),
-                    );
-                    if !query_seasons.is_empty() {
-                        pack_subject.add_release_pack_queries(&search_title, query_seasons);
-                    }
-                }
                 let pack_results = if pack_converged {
                     debug!(
                         title_id = title.id.as_str(),
@@ -5638,53 +5762,6 @@ async fn process_single_target(
                     }
                 };
 
-                for (&release_season, episode_ids) in &release_pack_projections {
-                    let ranked_candidates = pack_results.iter().filter(|candidate|
-                        release_pack_matches_exact_scope(candidate, release_season, episode_ids)
-                    ).cloned().collect::<Vec<_>>();
-                    let eligible = ranked_candidates.iter().enumerate()
-                        .filter_map(|(index, candidate)| (candidate.auto_eligible == Some(true)).then_some(index))
-                        .collect::<Vec<_>>();
-                    if !eligible.is_empty()
-                        && let Some(anchor_episode) = episode_ids.first().and_then(|id| context.episodes_by_id.get(id))
-                    {
-                        let mut anchor = app.new_wanted_state_view(
-                            title, "episode", Some(anchor_episode.id.clone()),
-                            anchor_episode.collection_id.clone(), None,
-                            anchor_episode.season_number.clone(),
-                        );
-                        anchor.profile_slot = profile_slot.clone();
-                        session.proposals.push(GrabProposal {
-                            stage: BackgroundAcquisitionWorkKind::SeasonPack { season: season_num },
-                            profile_slot: profile_slot.clone(),
-                            episode_ids: episode_ids.clone(),
-                            season_key: None,
-                            ranked_candidates,
-                            eligible,
-                            commit: GrabProposalCommit::SeasonPack(Box::new(SeasonPackCommit {
-                                season: release_season,
-                                season_key: season_key.clone(),
-                                item: anchor,
-                                episode: Some(anchor_episode.clone()),
-                                season_episode_ids: episode_ids.clone(),
-                                exact_release_scope: true,
-                            })),
-                        });
-                    }
-                }
-
-                let cooled_episode_ids = &recent_failed_seasons.translated_episode_ids;
-                let season_has_cooled_episodes = cooled_episode_ids.iter().any(|id| {
-                    context.episodes_by_id.get(id).is_some_and(|episode| {
-                        episode.season_number.as_deref().and_then(|season| season.parse().ok())
-                            == Some(season_num)
-                    })
-                });
-                let literal_pack_available = |candidate: &IndexerSearchResult| {
-                    literal_season_pack_is_available(
-                        candidate, season_num, cooled_episode_ids, season_has_cooled_episodes,
-                    )
-                };
                 // The season query can surface episode-shaped releases the
                 // narrower episode query never returns. Keep them for the
                 // episode scopes; only the *substitution* was the defect.
@@ -5692,15 +5769,13 @@ async fn process_single_target(
                     &season_key,
                     pack_results
                         .iter()
-                        .filter(|candidate| {
-                            candidate_is_season_evidence(candidate, season_num, tmdb_bridge.is_some())
-                        })
+                        .filter(|candidate| !candidate_is_season_pack_for_season(candidate, season_num))
                         .cloned(),
                 );
 
                 let pack_decisions = pack_results
                     .iter()
-                    .filter(|candidate| literal_pack_available(candidate))
+                    .filter(|candidate| candidate_is_season_pack_for_season(candidate, season_num))
                     // Recorded before any gate ran for these packs, so there is
                     // no bar to name.
                     .map(|candidate| (candidate, annotated_auto_decision_code(candidate), None))
@@ -5709,7 +5784,7 @@ async fn process_single_target(
                     .iter()
                     .enumerate()
                     .filter(|(_, candidate)| {
-                        literal_pack_available(candidate) && candidate.auto_eligible == Some(true)
+                        candidate_is_season_pack_for_season(candidate, season_num) && candidate.auto_eligible == Some(true)
                     })
                     .map(|(index, _)| index)
                     .collect::<Vec<_>>();
@@ -8739,16 +8814,6 @@ fn discovery_sync_delay_until(next_run_at: DateTime<Utc>) -> std::time::Duration
 
 #[cfg(test)]
 mod task_runner_tests {
-    #[test]
-    fn release_pack_queries_are_unique_and_bounded_per_cycle() {
-        let cycle = super::BackgroundAcquisitionCycleCoordinator::default();
-        assert!(cycle.reserve_release_pack_queries("unbridged", []).is_empty());
-        assert_eq!(cycle.reserve_release_pack_queries("one", [2, 2, 3]), [2, 3]);
-        assert_eq!(cycle.reserve_release_pack_queries("one", [2, 3, 4]), [4]);
-        assert_eq!(cycle.reserve_release_pack_queries("two", 2..=20), [2, 3, 4, 5, 6]);
-        assert!(cycle.reserve_release_pack_queries("three", [2]).is_empty());
-    }
-
     use super::*;
     use crate::acquisition::targets::AcquisitionTarget;
     use std::assert_matches;
@@ -10477,38 +10542,6 @@ mod task_runner_tests {
             auto_decision_summary: None,
             release_listing_json: None,
         }
-    }
-
-    #[test]
-    fn psc106_pack_cooldown_allows_disjoint_release_coverage() {
-        let cooled = (14..=28).map(|number| format!("ep-{number}")).collect();
-        let mut candidate = arbitration_candidate("Synthetic.Show.S01.Complete.1080p.WEB-DL", None);
-        candidate.coverage_scope = Some(SubmissionScope::EpisodeSet {
-            episode_ids: (1..=13).map(|number| format!("ep-{number}")).collect(),
-        });
-        assert!(literal_season_pack_is_available(&candidate, 1, &cooled, true));
-        candidate.coverage_scope = Some(SubmissionScope::EpisodeSet {
-            episode_ids: (1..=28).map(|number| format!("ep-{number}")).collect(),
-        });
-        assert!(!literal_season_pack_is_available(&candidate, 1, &cooled, true));
-        candidate.coverage_scope = Some(SubmissionScope::Collection {
-            collection_id: "season-1".into(),
-        });
-        assert!(!literal_season_pack_is_available(&candidate, 1, &cooled, true));
-    }
-
-    #[test]
-    fn psc106_season_evidence_keeps_translated_single_episodes() {
-        let mut episode = arbitration_candidate("Synthetic.Show.S02E05.1080p.WEB-DL", None);
-        episode.parsed_release_metadata.as_mut().unwrap().episode.as_mut().unwrap().season = Some(1);
-        let mut pack = arbitration_candidate("Synthetic.Show.S02.Complete.1080p.WEB-DL", None);
-        pack.parsed_release_metadata = Some(crate::parse_release_metadata(
-            "Synthetic.Show.S01E14-E28.1080p.WEB-DL",
-        ));
-
-        assert!(candidate_is_season_evidence(&episode, 1, true));
-        assert!(!candidate_is_season_evidence(&pack, 1, true));
-        assert!(candidate_is_season_evidence(&pack, 1, false));
     }
 
     #[test]

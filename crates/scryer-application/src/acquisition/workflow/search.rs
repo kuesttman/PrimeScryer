@@ -1,4 +1,4 @@
-fn parsed_release_season_pack_season(parsed: &crate::ParsedReleaseMetadata) -> Option<u32> {
+pub(crate) fn parsed_release_season_pack_season(parsed: &crate::ParsedReleaseMetadata) -> Option<u32> {
     parsed.episode.as_ref().and_then(|episode| {
         (episode.release_type == crate::ParsedEpisodeReleaseType::SeasonPack
             && !episode.is_season_extra)
@@ -13,33 +13,7 @@ fn candidate_is_season_pack_for_season(candidate: &IndexerSearchResult, season_n
 
     parsed_release_season_pack_season(parsed) == Some(season_num)
 }
-fn literal_season_pack_is_available(
-    candidate: &IndexerSearchResult,
-    season: u32,
-    cooled_episode_ids: &HashSet<String>,
-    season_has_cooled_episodes: bool,
-) -> bool {
-    candidate_is_season_pack_for_season(candidate, season)
-        && !match &candidate.coverage_scope {
-            Some(SubmissionScope::EpisodeSet { episode_ids }) => {
-                episode_ids.iter().any(|id| cooled_episode_ids.contains(id))
-            }
-            Some(SubmissionScope::Episode { episode_id }) => cooled_episode_ids.contains(episode_id),
-            Some(SubmissionScope::Title) => !cooled_episode_ids.is_empty(),
-            _ => season_has_cooled_episodes,
-        }
-}
-fn candidate_is_season_evidence(
-    candidate: &IndexerSearchResult,
-    season: u32,
-    has_tmdb_bridge: bool,
-) -> bool {
-    !candidate_is_season_pack_for_season(candidate, season)
-        && !(has_tmdb_bridge
-            && parsed_release_season_pack_season(&crate::parse_release_metadata(&candidate.title))
-                .is_some_and(|literal_season| literal_season != season))
-}
-fn release_pack_matches_exact_scope(
+pub(crate) fn release_pack_matches_exact_scope(
     candidate: &IndexerSearchResult,
     release_season: u32,
     episode_ids: &[String],

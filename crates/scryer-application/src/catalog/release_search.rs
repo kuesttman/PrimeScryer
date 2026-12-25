@@ -269,6 +269,7 @@ struct ParsedCandidate {
     result: IndexerSearchResult,
     metadata: ParsedReleaseMetadata,
     numbering_ambiguous: bool,
+    tmdb_release_pack_season: Option<u32>,
     is_series_pack: bool,
 }
 
@@ -298,6 +299,8 @@ fn parse_candidate(
     result: IndexerSearchResult,
 ) -> ParsedCandidate {
     let parsed_release_metadata = parse_release_metadata_for_target(&result.title, parse_context);
+    let literal_pack_season =
+        crate::acquisition::workflow::parsed_release_season_pack_season(&parsed_release_metadata);
     let mut scored_release_metadata = parsed_release_metadata;
 
     // Anime released in community (per-cour) numbering is rewritten
@@ -316,6 +319,14 @@ fn parse_candidate(
             .and_then(crate::quality_profile::parse_published_at)
             .map(|published| published.date_naive()),
     );
+    let tmdb_release_pack_season = match &numbering {
+        crate::anime_numbering::NumberingResolution::Resolved(candidate)
+            if candidate.kind == crate::anime_numbering::NumberingCandidateKind::TmdbRelease =>
+        {
+            literal_pack_season
+        }
+        _ => None,
+    };
     let numbering_ambiguous = numbering.is_ambiguous();
     if let Some(summary) = numbering.ambiguity_summary() {
         tracing::info!(
@@ -334,6 +345,7 @@ fn parse_candidate(
         result,
         metadata: scored_release_metadata,
         numbering_ambiguous,
+        tmdb_release_pack_season,
         is_series_pack,
     }
 }
@@ -355,6 +367,7 @@ fn evaluate_candidate(
         result,
         metadata: scored_release_metadata,
         numbering_ambiguous,
+        tmdb_release_pack_season,
         is_series_pack,
     } = candidate;
     let key = release_search_key(&result);
@@ -410,6 +423,7 @@ fn evaluate_candidate(
         && let Some(wanted_season) = season
         && let Some(parsed_season) = ep_meta.season
         && parsed_season != wanted_season
+        && tmdb_release_pack_season != Some(wanted_season)
     {
         return None;
     }
@@ -3025,14 +3039,7 @@ impl AppUseCase {
                 }
             }
             let mut localized = subject.clone();
-            // Explicit release-season pack queries are budgeted for the base round.
-            let base_count = subject
-                .queries
-                .len()
-                .saturating_sub(subject.numbering_context.release_pack_seasons.len());
-            localized.queries =
-                localized_search_queries(&title.name, &name, &subject.queries[..base_count]);
-            localized.numbering_context.release_pack_seasons.clear();
+            localized.queries = localized_search_queries(&title.name, &name, &subject.queries);
             if localized.queries.is_empty() {
                 continue;
             }

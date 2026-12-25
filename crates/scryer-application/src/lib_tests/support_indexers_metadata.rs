@@ -185,6 +185,7 @@ pub(super) struct TrackingIndexerClient {
     /// lane from it (search semaphore, corpus reuse, request pacing).
     pub(super) learning_contexts: Arc<Mutex<Vec<Option<crate::IndexerSearchLearningContext>>>>,
     pub(super) season_pack_titles: Vec<String>,
+    pub(super) scripted_season_packs: Option<Arc<Mutex<std::collections::HashMap<u32, String>>>>,
     pub(super) title_pack_titles: Vec<String>,
     pub(super) fail_scoped_queries: bool,
     /// Answer every query with no results at all (see [`returning_no_results`]).
@@ -392,7 +393,14 @@ impl IndexerClient for TrackingIndexerClient {
             (Some(season), None) => format!("{query}.S{season:02}.1080p.WEB-DL"),
             (None, _) => format!("{query}.2024.1080p.WEB-DL"),
         };
-        let release_titles = if self.empty_results {
+        let release_titles = if let Some(script) = &self.scripted_season_packs {
+            let script = script.lock().await;
+            season
+                .filter(|_| episode.is_none())
+                .and_then(|season| script.get(&season).cloned())
+                .into_iter()
+                .collect()
+        } else if self.empty_results {
             Vec::new()
         } else if season.is_none() && episode.is_none() && !self.title_pack_titles.is_empty() {
             self.title_pack_titles.clone()

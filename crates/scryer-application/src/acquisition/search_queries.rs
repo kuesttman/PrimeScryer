@@ -363,7 +363,6 @@ pub(crate) fn community_numbering_context(
 
     IndexerSearchNumberingContext {
         admissible_episode_numberings,
-        release_pack_seasons: Vec::new(),
         anime: bridge
             .filter(|bridge| bridge.source != scryer_domain::NumberingBridgeSource::TmdbRelease)
             .cloned()

@@ -2723,6 +2723,16 @@ fn candidate_numbering_contradicts_subject(
     if subject.season.is_none() && subject.episode.is_none() && subject.absolute_episode.is_none() {
         return false;
     }
+    if subject.subject_kind == ReleaseSearchSubjectKind::Season
+        && let Some(season) = subject.season
+        && let SubmissionScope::EpisodeSet { episode_ids } = &subject.submission_scope
+    {
+        return !crate::acquisition::workflow::release_pack_matches_exact_scope(
+            candidate,
+            season,
+            episode_ids,
+        );
+    }
     let Some(parsed) = candidate.parsed_release_metadata.as_ref() else {
         return false;
     };
@@ -3589,7 +3599,7 @@ impl AppUseCase {
             .await
     }
 
-    fn release_search_category_for_facet(&self, facet: &MediaFacet) -> String {
+    pub(crate) fn release_search_category_for_facet(&self, facet: &MediaFacet) -> String {
         self.facet_registry
             .get(facet)
             .map(|handler| handler.search_category().to_string())
@@ -4561,6 +4571,28 @@ impl AppUseCase {
         Ok(pending)
     }
 
+    pub(crate) async fn resolve_tmdb_release_pack_subject(
+        &self,
+        title: &Title,
+        profile_slot: &scryer_domain::ProfileSlot,
+        season: u32,
+        episode_ids: Vec<String>,
+    ) -> AppResult<PendingReleaseSearchSubject> {
+        let runtime = season_pack_runtime_minutes(title, episode_ids.len());
+        let mut pending = self
+            .season_pack_search_subject(
+                title,
+                None,
+                SubmissionScope::EpisodeSet { episode_ids },
+                season,
+                runtime,
+                None,
+            )
+            .await?;
+        pending.subject.profile_slot = profile_slot.clone();
+        Ok(pending)
+    }
+
     /// An operator's search for a whole season: the same season-pack subject
     /// the automatic walk searches, anchored on the title's collection for
     /// that season instead of a wanted item.
@@ -5053,15 +5085,6 @@ impl PendingReleaseSearchSubject {
     /// unfinished, so nothing may match a release against it.
     pub(crate) fn for_convergence(&self) -> &ResolvedReleaseSearchSubject {
         &self.subject
-    }
-
-    pub(crate) fn add_release_pack_queries(&mut self, title: &Title, seasons: Vec<u32>) {
-        self.subject.queries.extend(
-            seasons
-                .iter()
-                .map(|season| format!("{} S{season:02}", title.name.trim())),
-        );
-        self.subject.numbering_context.release_pack_seasons = seasons;
     }
 
     /// The finished subject, identical to the one the one-step builder returns.
