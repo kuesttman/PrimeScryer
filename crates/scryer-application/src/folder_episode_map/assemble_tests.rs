@@ -266,3 +266,111 @@ fn a_title_with_accents_is_known_under_the_unaccented_name_a_file_carries() {
     assert_eq!(coordinates(file(&map, &paths[1])), vec![(1, 2)]);
     assert_eq!(map.summary.refused, 0);
 }
+
+#[test]
+fn bridge_cannot_choose_one_of_two_catalog_rows_by_input_order() {
+    let mut episodes = one_season_aired_as_two_cours(false);
+    let mut duplicate = episodes[15].clone();
+    duplicate.id = "ep-16-duplicate".into();
+    episodes.push(duplicate);
+    let title = title(MediaFacet::Anime);
+    let bridge = release_order_bridge();
+    for _ in 0..2 {
+        let map = propose(&title, &episodes, Some(&bridge), &[release_name(2, 3)]);
+        assert!(map.files[0].refusal.is_some());
+        episodes.reverse();
+    }
+}
+
+#[test]
+fn parent_folder_can_contradict_an_otherwise_matching_file() {
+    let map = propose(
+        &title(MediaFacet::Anime),
+        &one_plain_season(),
+        None,
+        &["Iron Kestrel (2024) Live Action/[Grp] Iron Kestrel - 05 [1080p].mkv".into()],
+    );
+    assert!(map.files[0].refusal.is_some());
+}
+
+#[test]
+fn public_map_indexes_catalog_and_bridge_once_for_twenty_thousand_files() {
+    use super::assemble::FOLDER_INDEX_WORK;
+    use crate::anime_numbering::FOLDER_NUMBERING_WORK;
+
+    let mut catalog = Vec::new();
+    let mut paths = Vec::new();
+    let mut bridge = release_order_bridge();
+    bridge.seasons.clear();
+    for season in 1..=200 {
+        let release_season = season + 200;
+        bridge.seasons.push(AnimeCommunitySeason {
+            index: release_season,
+            episode_count: Some(100),
+            ranges: vec![AnimeCommunitySeasonRange {
+                community_episode_start: 1,
+                community_episode_end: Some(100),
+                tvdb_season: season,
+                tvdb_episode_start: 1,
+                tvdb_episode_end: Some(100),
+            }],
+            ..Default::default()
+        });
+        for number in 1..=100 {
+            let mut entry = episode(number, None, day(2020, 1, 5));
+            entry.id = format!("s{season}e{number}");
+            entry.season_number = Some(season.to_string());
+            entry.title = Some(format!("Invented story {season} part {number}"));
+            catalog.push(entry);
+            paths.push(release_name(release_season.try_into().unwrap(), number));
+        }
+    }
+
+    FOLDER_INDEX_WORK.set([0; 5]);
+    FOLDER_NUMBERING_WORK.set([0; 3]);
+    let map = propose(&title(MediaFacet::Anime), &catalog, Some(&bridge), &paths);
+    assert_eq!(map.summary.decided, 20_000);
+    assert!(
+        map.files
+            .iter()
+            .all(|file| file.reading == Some(Reading::Bridge))
+    );
+    assert_eq!(FOLDER_INDEX_WORK.get(), [1, 20_000, 1, 200, 20_000]);
+    assert_eq!(FOLDER_NUMBERING_WORK.get(), [20_000, 40_000, 20_000]);
+}
+
+#[test]
+fn bridge_pointing_at_an_absent_row_cannot_fall_back_to_a_literal() {
+    let mut episodes = one_plain_season();
+    let mut literal = episode(3, Some(15), day(2020, 10, 1));
+    literal.id = "s2e3".into();
+    literal.season_number = Some("2".into());
+    episodes.push(literal);
+    let map = propose(
+        &title(MediaFacet::Anime),
+        &episodes,
+        Some(&release_order_bridge()),
+        &[release_name(2, 3)],
+    );
+    assert_eq!(map.files[0].refusal, Some(refusal::BRIDGE_AMBIGUOUS));
+}
+
+#[test]
+fn only_file_name_can_explicitly_assign_an_ova_to_season_zero() {
+    let mut episodes = one_plain_season();
+    let mut special = episode(2, None, day(2021, 1, 5));
+    special.id = "ova-2".into();
+    special.season_number = Some("0".into());
+    special.episode_type = EpisodeType::Ova;
+    episodes.push(special);
+    let loose = "Season 01/Iron Kestrel OVA 2.mkv".to_string();
+    let explicit = "Specials/Iron.Kestrel.S00E02.1080p.mkv".to_string();
+    let map = propose(
+        &title(MediaFacet::Anime),
+        &episodes,
+        None,
+        &[loose.clone(), explicit.clone()],
+    );
+    assert!(file(&map, &loose).refusal.is_some());
+    assert_eq!(coordinates(file(&map, &explicit)), vec![(0, 2)]);
+}

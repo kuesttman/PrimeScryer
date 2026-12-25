@@ -45,6 +45,30 @@ impl KnownTitleNames {
         Self { canonical, keys }
     }
 
+    /// Recognize explicit identity conflicts in a named directory. Generic
+    /// organizational labels and numeric season folders carry no title.
+    pub fn folder_contradicts(&self, folder: &str, title_year: Option<i32>) -> bool {
+        let key = title_key(folder);
+        if self.knows(&key) {
+            return false;
+        }
+        let derivative = ["liveaction", "remake", "spinoff"];
+        if derivative.iter().any(|marker| key.contains(marker)) {
+            return true;
+        }
+        self.keys.iter().any(|known| {
+            key.strip_prefix(known).is_some_and(|suffix| {
+                suffix
+                    .get(..4)
+                    .and_then(|year| year.parse::<i32>().ok())
+                    .zip(title_year)
+                    .is_some_and(|(written, expected)| {
+                        (1900..=2099).contains(&written) && written != expected
+                    })
+            })
+        })
+    }
+
     fn knows(&self, key: &str) -> bool {
         self.keys.contains(key)
     }
@@ -55,10 +79,41 @@ impl KnownTitleNames {
 pub struct FileFacts {
     /// The season the enclosing folder names (`Season 2`), if any.
     pub folder_season: Option<u32>,
+    pub folder_contradicts_title: bool,
     pub duration_seconds: Option<u32>,
     /// The day the release appeared, on the engine's day scale.
     pub dated: Option<i32>,
     pub bridge: BridgeReading,
+}
+
+fn writes_special_season(key: &str) -> bool {
+    let name = key.rsplit(['/', '\\']).next().unwrap_or(key);
+    let mut explicit = false;
+    for token in name.split(|ch: char| !ch.is_alphanumeric()) {
+        if token.eq_ignore_ascii_case("season") {
+            explicit = true;
+            continue;
+        }
+        if explicit && matches!(token, "0" | "00") {
+            return true;
+        }
+        explicit = false;
+        let token = token.to_ascii_lowercase();
+        if token == "s00"
+            || token == "s0"
+            || token
+                .strip_prefix("s00e")
+                .or_else(|| token.strip_prefix("s0e"))
+                .is_some_and(|rest| rest.as_bytes().first().is_some_and(u8::is_ascii_digit))
+            || token
+                .strip_prefix("00x")
+                .or_else(|| token.strip_prefix("0x"))
+                .is_some_and(|rest| rest.as_bytes().first().is_some_and(u8::is_ascii_digit))
+        {
+            return true;
+        }
+    }
+    false
 }
 
 /// Evidence for one file from its parsed name.
@@ -118,7 +173,10 @@ pub fn file_evidence_from_parse(
         key: key.to_string(),
         title_key,
         names_catalog_title,
-        season: episode.and_then(|episode| episode.season),
+        folder_contradicts_title: facts.folder_contradicts_title,
+        season: episode.and_then(|episode| episode.season).filter(|season| {
+            kind != FolderFileKind::Special || *season != 0 || writes_special_season(key)
+        }),
         folder_season: facts.folder_season,
         episodes,
         absolutes,
