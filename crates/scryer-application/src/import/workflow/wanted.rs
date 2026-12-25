@@ -105,6 +105,62 @@ pub(crate) fn expected_runtime_seconds_for_episode_import(
         })
 }
 
+/// The numbering an imported episode file is placed and named by.
+struct EpisodeFileNaming {
+    season: u32,
+    episode: String,
+    absolute_episode: Option<String>,
+    episode_title: Option<String>,
+    season_name: Option<String>,
+}
+
+/// Works out [`EpisodeFileNaming`] from the target episodes; `season` and the
+/// values after it are the ones a single-episode file under the official
+/// numbers keeps.
+async fn resolve_episode_file_naming(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    target_episodes: &[scryer_domain::Episode],
+    season: u32,
+    episode: &str,
+    absolute_episode: Option<&str>,
+    episode_title: Option<&str>,
+) -> AppResult<EpisodeFileNaming> {
+    // One file for several episodes is named the way rename names a file
+    // linked to all of them, so a rename right after the import changes
+    // nothing. A single-episode file keeps the caller's tokens.
+    let span_collections =
+        crate::library::rename::multi_episode_rename_collections(app, target_episodes).await?;
+    let span =
+        crate::library::rename::multi_episode_rename_tokens(target_episodes, &span_collections);
+    let (span_episode, span_absolute, span_title) = span.map_or((None, None, None), |span| {
+        (span.episode, span.absolute_episode, span.episode_title)
+    });
+    // A Community title names and places the file by the library layout when
+    // every target episode has one; matching above still used the official
+    // numbers.
+    let layout_targets = target_episodes.iter().collect::<Vec<_>>();
+    let layout = scryer_domain::layout_placement(
+        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+        &layout_targets,
+    );
+    Ok(EpisodeFileNaming {
+        season: layout
+            .as_ref()
+            .map_or(season, |placement| placement.season_number),
+        episode: layout
+            .as_ref()
+            .map(crate::library::rename::layout_episode_token)
+            .or(span_episode)
+            .unwrap_or_else(|| episode.to_string()),
+        absolute_episode: span_absolute.or_else(|| absolute_episode.map(str::to_string)),
+        episode_title: span_title.or_else(|| episode_title.map(str::to_string)),
+        season_name: layout
+            .and_then(|placement| placement.season_name)
+            .map(str::to_string),
+    })
+}
+
 #[expect(
     clippy::too_many_arguments,
     reason = "resolved episode imports coordinate rename tokens, coverage, and scoring in one step"
@@ -150,43 +206,23 @@ async fn execute_resolved_episode_import(
     // kept for it are incumbents, replaced or completed.
     profile_slot: &scryer_domain::ProfileSlot,
 ) -> AppResult<EpisodeImportOutcome> {
-    // One file for several episodes is named the way rename names a file
-    // linked to all of them, so a rename right after the import changes
-    // nothing. A single-episode file keeps the caller's tokens.
-    let span_collections =
-        crate::library::rename::multi_episode_rename_collections(app, target_episodes).await?;
-    let span =
-        crate::library::rename::multi_episode_rename_tokens(target_episodes, &span_collections);
-    let span = span.as_ref();
+    let naming = resolve_episode_file_naming(
+        app,
+        title,
+        target_episodes,
+        rename_season,
+        rename_episode_number,
+        rename_absolute_number,
+        rename_episode_title,
+    )
+    .await?;
     let quality_profile_token =
         crate::library::rename::quality_profile_rename_token(profile_slot, &quality_profile.name);
-    let rename_episode_number = span
-        .and_then(|span| span.episode.as_deref())
-        .unwrap_or(rename_episode_number);
-    let rename_absolute_number = span
-        .and_then(|span| span.absolute_episode.as_deref())
-        .or(rename_absolute_number);
-    let rename_episode_title = span
-        .and_then(|span| span.episode_title.as_deref())
-        .or(rename_episode_title);
-    // A Community title names and places the file by the library layout when
-    // every target episode has one; matching above still used the official
-    // numbers.
-    let layout_targets = target_episodes.iter().collect::<Vec<_>>();
-    let layout = scryer_domain::layout_placement(
-        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
-        &layout_targets,
-    );
-    let layout_episode_token = layout
-        .as_ref()
-        .map(crate::library::rename::layout_episode_token);
-    let rename_season = layout
-        .as_ref()
-        .map_or(rename_season, |placement| placement.season_number);
-    let rename_episode_number = layout_episode_token
-        .as_deref()
-        .unwrap_or(rename_episode_number);
-    let rename_season_name = layout.as_ref().and_then(|placement| placement.season_name);
+    let rename_season = naming.season;
+    let rename_episode_number = naming.episode.as_str();
+    let rename_absolute_number = naming.absolute_episode.as_deref();
+    let rename_episode_title = naming.episode_title.as_deref();
+    let rename_season_name = naming.season_name.as_deref();
     let use_season_folders = app.resolve_use_season_folders(title).await?;
     let source_size = import_source_size(source_video).await?;
     let target_episode_ids = target_episodes
