@@ -164,6 +164,9 @@ async fn import_completed_download_with_identity_policy_for_download(
     preparation_permit: Option<tokio::sync::OwnedSemaphorePermit>,
 ) -> AppResult<ImportResult> {
     let mut classified = completed.clone();
+    if classified.client_type == "http" && classified.download_id.is_none() {
+        classified.download_id = canonical_download_id.map(|id| id.to_wire());
+    }
     crate::catalog_sources::offer_downloads::classify_offer_completion(app, &mut classified).await?;
     let completed = &classified;
     let _source_permit = app

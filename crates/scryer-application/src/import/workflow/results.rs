@@ -677,6 +677,43 @@ async fn unclaimed_cleanup_sources(
     clippy::too_many_arguments,
     reason = "terminal cleanup carries client identity, routing scope, state, and the seeding gate's view of the client entry"
 )]
+async fn automatic_cleanup_keeps_offer(
+    app: &AppUseCase,
+    client_type: &str,
+    canonical_id: Option<scryer_domain::download_identity::DownloadId>,
+    observed: Option<&CompletedDownload>,
+    checkpoint: Option<&str>,
+    locator: &ClientJobLocator,
+) -> AppResult<bool> {
+    use crate::catalog_sources::offer_downloads::{
+        is_catalog_offer_download, is_offer_completion, offer_completion_download_id,
+    };
+    if client_type != "http" {
+        return Ok(false);
+    }
+    let saved = checkpoint
+        .map(serde_json::from_str::<serde_json::Value>)
+        .transpose().map_err(|_| AppError::Repository("unreadable HTTP cleanup checkpoint".into()))?
+        .and_then(|mut payload| payload.get_mut("completed").map(serde_json::Value::take))
+        .filter(|completed| !completed.is_null())
+        .map(serde_json::from_value::<CompletedDownload>).transpose()
+        .map_err(|_| AppError::Repository("unreadable HTTP cleanup completion".into()))?;
+    let completion = observed.or(saved.as_ref());
+    let id = canonical_id.or_else(|| completion.and_then(offer_completion_download_id));
+    let marked = observed.is_some_and(is_offer_completion) || saved.as_ref().is_some_and(is_offer_completion);
+    if is_catalog_offer_download(app, client_type, id, marked).await? {
+        return Ok(true);
+    }
+    // A live native marker can survive pruning of a closed catalog link.
+    let current = app.services.integrations.download_client.get_completed_download_for_source(
+        locator.client_id.as_deref().unwrap_or_default(), client_type, &locator.item_id,
+    ).await?;
+    is_catalog_offer_download(
+        app, client_type, current.as_ref().and_then(offer_completion_download_id).filter(|current_id| Some(*current_id) != id),
+        current.as_ref().is_some_and(is_offer_completion),
+    ).await
+}
+
 async fn reconcile_terminal_download_cleanup(
     app: &AppUseCase,
     canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
@@ -708,6 +745,14 @@ async fn reconcile_terminal_download_cleanup(
     library_file_unsettled: &[crate::UnsettledLibraryFile],
 ) -> TerminalDownloadCleanup {
     let client_id = client_id.trim();
+    if record.is_none() && client_type == "http" {
+        let source = ClientJobLocator::new(Some(client_id), client_type, download_client_item_id);
+        match automatic_cleanup_keeps_offer(app, client_type, canonical_download_id.copied(), None, None, &source).await {
+            Ok(true) => return TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::OfferRetained),
+            Err(_) => return TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::RetryableFailure),
+            Ok(false) => {}
+        }
+    }
     let manual_cleanup = state == TrackedDownloadState::Failed
         && failure_origin == TerminalFailureOrigin::ManualBlocklist;
     if manual_cleanup && client_type.trim().eq_ignore_ascii_case(crate::seeding_gate::TORRENT_BLACKHOLE_CLIENT_TYPE) {

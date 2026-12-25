@@ -514,7 +514,7 @@ pub(crate) async fn maybe_remove_completed_manual_import_download(
                 .claim_download_cleanup(&binding.download_id)
                 .await?
             {
-                run_claimed_download_cleanup(app, *record, None).await;
+                run_claimed_download_cleanup_with_completion(app, *record, None, Some(completed)).await;
             }
             Ok::<(), AppError>(())
         }

@@ -44,23 +44,68 @@ pub(crate) async fn classify_offer_completion(
     app: &crate::AppUseCase,
     completed: &mut scryer_domain::CompletedDownload,
 ) -> AppResult<()> {
-    if completed.client_type != "http" || is_offer_completion(completed) {
+    if completed.client_type != "http" {
         return Ok(());
     }
-    if let Some(id) = offer_completion_download_id(completed)
-        && let Some(repository) = app.catalog_sources().and_then(|catalog| catalog.offer_downloads.as_ref())
-        && repository.offer_import_target(id).await?.is_some()
+    if completed.download_id.is_none()
+        && let Some(binding) = app
+            .services
+            .workflow
+            .download_registry
+            .find_active_binding_by_locator(&crate::ClientJobLocator::new(
+                Some(&completed.client_id),
+                &completed.client_type,
+                &completed.download_client_item_id,
+            ))
+            .await?
     {
-        completed.parameters.push((OFFER_COMPLETION_PARAMETER.into(), "1".into()));
+        completed.download_id = Some(binding.download_id.to_wire());
+    }
+    if is_catalog_offer_download(
+        app,
+        &completed.client_type,
+        offer_completion_download_id(completed),
+        is_offer_completion(completed),
+    )
+    .await?
+        && !is_offer_completion(completed)
+    {
+        completed
+            .parameters
+            .push((OFFER_COMPLETION_PARAMETER.into(), "1".into()));
     }
     Ok(())
+}
+
+pub(crate) async fn is_catalog_offer_download(
+    app: &crate::AppUseCase,
+    client_type: &str,
+    id: Option<DownloadId>,
+    marked: bool,
+) -> AppResult<bool> {
+    if client_type != "http" {
+        return Ok(false);
+    }
+    if marked {
+        return Ok(true);
+    }
+    match (
+        id,
+        app.catalog_sources()
+            .and_then(|catalog| catalog.offer_downloads.as_ref()),
+    ) {
+        (Some(id), Some(repository)) => Ok(repository.offer_import_target(id).await?.is_some()),
+        _ => Ok(false),
+    }
 }
 
 pub(crate) fn strip_recovery_parameters(completed: &mut scryer_domain::CompletedDownload) {
     let offer = is_offer_completion(completed);
     completed.parameters.clear();
     if offer {
-        completed.parameters.push((OFFER_COMPLETION_PARAMETER.into(), "1".into()));
+        completed
+            .parameters
+            .push((OFFER_COMPLETION_PARAMETER.into(), "1".into()));
     }
 }
 

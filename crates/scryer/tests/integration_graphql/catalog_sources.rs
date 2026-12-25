@@ -2497,6 +2497,29 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             tokio::task::yield_now().await;
         }
     }).await.expect("the fresh queue poller imports both recorded completions");
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let settled = SqlRuntime::fetch_optional(
+                datastore.read_exec(),
+                "SELECT COUNT(*) AS total FROM download_cleanup WHERE outcome = 'offer_retained' AND status = 'completed' AND download_id IN ({}, {})",
+                &[SqlArg::Text(ids[0].to_string()), SqlArg::Text(ids[1].to_string())],
+            )
+            .await.unwrap().unwrap().i64("total").unwrap();
+            if settled == 2 {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    }).await.expect("terminal cleanup settles both offer downloads as retained");
+    let retained = client.list_history().await.unwrap();
+    for item in &completions {
+        assert!(
+            retained
+                .iter()
+                .any(|row| row.download_client_item_id == item.download_client_item_id)
+        );
+        assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+    }
     stop.cancel();
     tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, poller)
         .await
