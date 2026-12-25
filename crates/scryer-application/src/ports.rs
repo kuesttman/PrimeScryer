@@ -10962,6 +10962,7 @@ pub struct ImportFileExecutionContext {
     client_lane_key: String,
     active_import_stream: Option<crate::ActiveImportStreamHandle>,
     archive_workspace_source: bool,
+    verified_copy_only: bool,
 }
 
 impl ImportFileExecutionContext {
@@ -10976,6 +10977,7 @@ impl ImportFileExecutionContext {
             client_lane_key,
             active_import_stream: None,
             archive_workspace_source: false,
+            verified_copy_only: false,
         }
     }
 
@@ -10993,6 +10995,16 @@ impl ImportFileExecutionContext {
 
     pub fn archive_workspace_source(&self) -> bool {
         self.archive_workspace_source
+    }
+
+    /// Requires the copy lane and retains the source after placement.
+    pub fn with_verified_copy_only(mut self) -> Self {
+        self.verified_copy_only = true;
+        self
+    }
+
+    pub fn verified_copy_only(&self) -> bool {
+        self.verified_copy_only
     }
 
     pub fn with_active_import_stream(

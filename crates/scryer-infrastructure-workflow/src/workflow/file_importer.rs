@@ -3198,6 +3198,8 @@ struct PreparedImportPlacement {
     /// workspace, which is Scryer's scratch and may be placed by rename.
     #[serde(default)]
     archive_workspace_source: bool,
+    #[serde(default)]
+    verified_copy_only: bool,
     /// A hard link to this destination volume already proved unverifiable in
     /// this process, so the fast lane hands straight to the copy lane.
     #[serde(default)]
@@ -3257,6 +3259,7 @@ fn prepare_import_placement_blocking(
         destination_guard,
         volume_key,
         archive_workspace_source: false,
+        verified_copy_only: false,
         hard_link_identity_unverifiable: false,
         source_mark: None,
         gate_proof,
@@ -3354,6 +3357,15 @@ fn try_fast_import_placement_in(
         prepared.verification_depth,
     )? {
         return Ok(FastPlacementResult::Finished(existing));
+    }
+
+    if prepared.verified_copy_only {
+        prepared.source_mark = Some(source_mark.to_stored());
+        return Ok(FastPlacementResult::CopyRequired {
+            prepared,
+            hard_link_identity_mismatch: None,
+            link_fallback: None,
+        });
     }
 
     if let ImportSourceKind::Symlink { .. } = &prepared.source_fingerprint.kind {
@@ -5478,6 +5490,12 @@ impl FsFileImporter {
         verification_depth: VerificationDepth,
     ) -> AppResult<ImportFileResult> {
         let cancellation = context.cancellation_token();
+        let verified_copy_only = context.verified_copy_only();
+        let mode = if verified_copy_only {
+            ImportMode::HardlinkOrCopy
+        } else {
+            mode
+        };
         // Before any lane permit, as a cleanup takes it.
         let _turn = wait_for_import_operation_or_cancel(
             cancellation.as_ref(),
@@ -5524,6 +5542,7 @@ impl FsFileImporter {
             drop(preparation_permit);
             self.placement
                 .ready_fast_placement(&mut prepared, context.archive_workspace_source());
+            prepared.verified_copy_only = verified_copy_only;
 
             let client_key = context.client_lane_key().to_string();
             let mut fast_permit = Some(
@@ -5688,6 +5707,7 @@ impl FsFileImporter {
         prepared.cancellation = cancellation.clone();
         self.placement
             .ready_fast_placement(&mut prepared, context.archive_workspace_source());
+        prepared.verified_copy_only = verified_copy_only;
         let fast_result =
             tokio::task::spawn_blocking(move || try_fast_import_placement_blocking(prepared))
                 .await
@@ -6986,6 +7006,36 @@ mod tests {
         let logs = String::from_utf8(buffer.lock().expect("lock log buffer").clone())
             .expect("logs should be UTF-8");
         (result, logs)
+    }
+
+    #[tokio::test]
+    async fn verified_copy_context_preserves_source_even_in_move_mode() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let source = dir.path().join("download.mkv");
+        let dest = dir.path().join("library").join("Imported.Movie.mkv");
+        let bytes = b"synthetic media bytes";
+        std::fs::write(&source, bytes).expect("write source");
+        let context = ImportFileExecutionContext::new("", "fixture").with_verified_copy_only();
+
+        let result = FsFileImporter::new()
+            .import_file_verified_with_execution_context(
+                &source,
+                &dest,
+                ImportMode::Move,
+                None,
+                None,
+                &ImportFilePermissions::default(),
+                &context,
+                VerificationDepth::Full,
+            )
+            .await
+            .expect("copy file");
+
+        assert_eq!(result.strategy, ImportStrategy::Copy);
+        assert!(result.verification.is_some());
+        assert!(result.source_cleanup.is_none());
+        assert_eq!(std::fs::read(&source).expect("read source"), bytes);
+        assert_eq!(std::fs::read(&dest).expect("read destination"), bytes);
     }
 
     #[tokio::test]
