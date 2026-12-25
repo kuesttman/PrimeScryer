@@ -1631,6 +1631,370 @@ async fn automated_replacement_keeps_original_when_an_additional_version_arrived
     assert_eq!(movie_files(&placement.fixture).await.len(), 3);
 }
 
+/// Where an upgrade ends while an automated transcode is being placed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum UpgradeEnds {
+    /// After the output was copied, before the original is moved.
+    BeforeTheOriginalMoves,
+    /// After the original left its place, as the swap begins.
+    AsTheSwapBegins,
+}
+
+/// What the original serves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Serves {
+    Film,
+    Episode,
+    LinkedFilm,
+}
+
+const RACED_EPISODE: &str = "synthetic-raced-episode";
+const UPGRADE_ID: &str = "synthetic-upgrade";
+const UPGRADE_BYTES: &[u8] = b"synthetic upgrade";
+
+/// A quality profile's replace, with an upgrade that ends at `ends` and keeps
+/// the file it replaces: the upgrade is the primary file on disk and in the
+/// catalog, and the original an additional version. The library starts to
+/// keep replaced files only then: the choice read before the copy was off.
+async fn raced_placement(
+    name: &str,
+    original_name: &str,
+    serves: Serves,
+    bin_on: bool,
+    ends: UpgradeEnds,
+) -> Placement {
+    let mut placement = scenario_with(name, Some(TranscodeOriginal::Delete), original_name).await;
+    queued_by_the_quality_profile(&mut placement).await;
+    if !bin_on {
+        switch_the_recycle_bin_off(&placement.fixture.app).await;
+    }
+    let media_files = &placement.fixture.media_files;
+    match serves {
+        Serves::Film => {}
+        Serves::Episode => {
+            let catalog = &placement.fixture.app.services.library.media_files;
+            catalog
+                .link_file_to_episode(&placement.original_id, RACED_EPISODE)
+                .await
+                .expect("link episode");
+            catalog
+                .set_media_file_roles_for_episode(
+                    &placement.fixture.title.id,
+                    RACED_EPISODE,
+                    &placement.original_id,
+                    &[],
+                )
+                .await
+                .expect("the original is the episode's primary");
+            placement.request.episode_id = Some(RACED_EPISODE.to_string());
+        }
+        Serves::LinkedFilm => {
+            for row in media_files.store.lock().await.iter_mut() {
+                row.series_movie_link_ids = vec!["synthetic-film-link".to_string()];
+            }
+        }
+    }
+    let hook = match ends {
+        UpgradeEnds::BeforeTheOriginalMoves => &media_files.before_only_version_check,
+        UpgradeEnds::AsTheSwapBegins => &media_files.before_only_version_swap,
+    };
+    let original_id = placement.original_id.clone();
+    let original = placement.original.clone();
+    let upgrade = upgrade_path(&placement);
+    let setting = media_files.keeps_replaced_files.clone();
+    *hook.lock().unwrap() = Some(Box::new(move |rows: &mut Vec<crate::TitleMediaFile>| {
+        assert_eq!(
+            original.exists(),
+            ends == UpgradeEnds::BeforeTheOriginalMoves
+                // A replacement of the same name already sits there.
+                || original.extension().is_some_and(|extension| extension == "mkv"),
+            "the upgrade ends where the test says"
+        );
+        setting.store(true, std::sync::atomic::Ordering::SeqCst);
+        std::fs::write(&upgrade, UPGRADE_BYTES).expect("write the upgrade");
+        let mut upgraded = None;
+        for row in rows.iter_mut().filter(|row| row.id == original_id) {
+            let mut taken_over = row.clone();
+            taken_over.id = UPGRADE_ID.to_string();
+            taken_over.file_path = upgrade.to_string_lossy().into_owned();
+            taken_over.size_bytes = UPGRADE_BYTES.len() as i64;
+            upgraded = Some(taken_over);
+            row.role = crate::MediaFileRole::Additional;
+        }
+        rows.push(upgraded.expect("the original's row"));
+    }));
+    placement
+}
+
+fn upgrade_path(placement: &Placement) -> PathBuf {
+    placement
+        .fixture
+        .title_folder
+        .join("synthetic.upgrade.2160p.mkv")
+}
+
+/// Neither the original, the upgrade nor the unrelated file was lost, the
+/// roles are the upgrade's, and no guard or recycle entry is left.
+async fn assert_every_version_kept(placement: &Placement, case: &str) {
+    assert_eq!(
+        digest(&placement.original),
+        placement.original_digest,
+        "{case}"
+    );
+    assert_eq!(
+        std::fs::read(upgrade_path(placement)).expect("the upgrade stays"),
+        UPGRADE_BYTES,
+        "{case}"
+    );
+    assert_eq!(
+        std::fs::read(&placement.neighbour).expect("neighbour kept"),
+        b"unrelated neighbour",
+        "{case}"
+    );
+    // A bin the original passed through keeps its marker and nothing else.
+    let recycled: Vec<_> = recycle_bin_beside(&placement.original)
+        .map(|bin| {
+            std::fs::read_dir(bin)
+                .expect("read bin")
+                .map(|entry| entry.expect("bin entry").file_name())
+                .filter(|name| name != ".scryer-recycle-root")
+                .collect()
+        })
+        .unwrap_or_default();
+    assert!(recycled.is_empty(), "{case}: {recycled:?}");
+    let leftovers: Vec<_> = std::fs::read_dir(&placement.fixture.title_folder)
+        .expect("read title folder")
+        .map(|entry| entry.expect("entry").file_name())
+        .filter(|name| name.to_string_lossy().starts_with(".scry-"))
+        .collect();
+    assert!(leftovers.is_empty(), "{case}: {leftovers:?}");
+    let files = movie_files(&placement.fixture).await;
+    let role = |id: &str| {
+        files
+            .iter()
+            .find(|file| file.id == id)
+            .unwrap_or_else(|| panic!("{case}: {id} has no row"))
+            .role
+    };
+    assert_eq!(
+        role(&placement.original_id),
+        crate::MediaFileRole::Additional,
+        "{case}"
+    );
+    assert_eq!(role(UPGRADE_ID), crate::MediaFileRole::Primary, "{case}");
+}
+
+/// The upgrade ends during the placement at `ends`, with the bin on and off:
+/// every version stays and the transcode goes beside its original.
+async fn an_upgrade_that_ends_meanwhile_is_never_undone(
+    original_name: &str,
+    serves: Serves,
+    ends: UpgradeEnds,
+) {
+    for bin_on in [true, false] {
+        let case = format!("{serves:?} {ends:?} {original_name} bin {bin_on}");
+        let placement = raced_placement(
+            &format!("Synthetic Raced {serves:?} {bin_on}"),
+            original_name,
+            serves,
+            bin_on,
+            ends,
+        )
+        .await;
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+
+        let placed = place(&placement).await.expect("placed beside the original");
+
+        assert!(!placed.original_removed, "{case}");
+        assert_every_version_kept(&placement, &case).await;
+        let files = movie_files(&placement.fixture).await;
+        assert_eq!(files.len(), 3, "{case}: {files:?}");
+        let transcode = files
+            .iter()
+            .find(|file| file.id == placed.media_file_id)
+            .expect("the transcode's row");
+        assert_eq!(transcode.role, crate::MediaFileRole::Additional, "{case}");
+        assert!(
+            crate::library::rename::is_kept_transcode(transcode),
+            "{case}"
+        );
+        assert!(transcode.file_path.ends_with(".enc.mkv"), "{case}");
+        assert_eq!(
+            Some(digest(Path::new(&transcode.file_path)).to_hex().to_string()),
+            placement.request.output_blake3,
+            "{case}"
+        );
+        if serves == Serves::Episode {
+            assert_eq!(
+                episode_links_of(&placement, &placed.media_file_id).await,
+                vec![RACED_EPISODE],
+                "{case}"
+            );
+        }
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn an_upgrade_of_a_film_that_ends_during_the_copy_keeps_the_original() {
+    an_upgrade_that_ends_meanwhile_is_never_undone(
+        ORIGINAL_NAME,
+        Serves::Film,
+        UpgradeEnds::BeforeTheOriginalMoves,
+    )
+    .await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn an_upgrade_of_a_film_that_ends_as_the_swap_begins_puts_the_original_back() {
+    an_upgrade_that_ends_meanwhile_is_never_undone(
+        ORIGINAL_NAME,
+        Serves::Film,
+        UpgradeEnds::AsTheSwapBegins,
+    )
+    .await;
+}
+
+/// The transcode takes its original's own name, so the original waits under a
+/// guard name while the rows are swapped.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_upgrade_that_ends_as_a_same_name_swap_begins_puts_the_original_back() {
+    an_upgrade_that_ends_meanwhile_is_never_undone(
+        "synthetic.placement.original.1080p.mkv",
+        Serves::Film,
+        UpgradeEnds::AsTheSwapBegins,
+    )
+    .await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn an_upgrade_of_an_episode_that_ends_during_the_copy_keeps_the_original() {
+    an_upgrade_that_ends_meanwhile_is_never_undone(
+        ORIGINAL_NAME,
+        Serves::Episode,
+        UpgradeEnds::BeforeTheOriginalMoves,
+    )
+    .await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn an_upgrade_of_an_episode_that_ends_as_the_swap_begins_puts_the_original_back() {
+    an_upgrade_that_ends_meanwhile_is_never_undone(
+        ORIGINAL_NAME,
+        Serves::Episode,
+        UpgradeEnds::AsTheSwapBegins,
+    )
+    .await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn an_upgrade_of_a_linked_film_that_ends_as_the_swap_begins_puts_the_original_back() {
+    an_upgrade_that_ends_meanwhile_is_never_undone(
+        ORIGINAL_NAME,
+        Serves::LinkedFilm,
+        UpgradeEnds::AsTheSwapBegins,
+    )
+    .await;
+}
+
+/// The swap is refused and the transcode cannot go beside its original
+/// either: the job fails with that step's code, and every file, the joined
+/// output included, stays.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_refused_swap_with_no_place_beside_the_original_loses_no_file() {
+    for bin_on in [true, false] {
+        let case = format!("bin {bin_on}");
+        let placement = raced_placement(
+            &format!("Synthetic Raced Taken {bin_on}"),
+            ORIGINAL_NAME,
+            Serves::Film,
+            bin_on,
+            UpgradeEnds::AsTheSwapBegins,
+        )
+        .await;
+        let taken = placement.original.with_extension("enc.mkv");
+        std::fs::write(&taken, b"unrelated encode").expect("take the kept name");
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+
+        let failure = place(&placement).await.expect_err("not placed");
+
+        assert_eq!(failure.code, job_refusal::DESTINATION_TAKEN, "{case}");
+        assert_every_version_kept(&placement, &case).await;
+        assert_eq!(movie_files(&placement.fixture).await.len(), 2, "{case}");
+        assert_eq!(
+            std::fs::read(&taken).expect("the unrelated encode stays"),
+            b"unrelated encode",
+            "{case}"
+        );
+        let output = PathBuf::from(placement.request.output_path.as_deref().expect("output"));
+        assert_eq!(
+            Some(digest(&output).to_hex().to_string()),
+            placement.request.output_blake3,
+            "{case}"
+        );
+    }
+}
+
+/// The condition is only for what nobody asked for by hand, and only while
+/// the library keeps replaced files: a person's replace, and an automated one
+/// with the setting off, replace the original as before.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_replace_by_hand_or_without_the_setting_ignores_other_versions() {
+    for (name, started_by, keeps) in [
+        ("Synthetic By Hand", crate::JobTriggerSource::Manual, true),
+        (
+            "Synthetic Setting Off",
+            crate::JobTriggerSource::QualityProfile,
+            false,
+        ),
+    ] {
+        let mut placement = scenario(name, Some(TranscodeOriginal::Delete)).await;
+        queued_by_the_quality_profile(&mut placement).await;
+        placement.request.started_by = started_by;
+        placement
+            .fixture
+            .media_files
+            .keeps_replaced_files
+            .store(keeps, std::sync::atomic::Ordering::SeqCst);
+        let additional = placement.fixture.title_folder.join("additional.mkv");
+        std::fs::write(&additional, b"additional version").expect("write version");
+        placement
+            .fixture
+            .app
+            .services
+            .library
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: placement.fixture.title.id.clone(),
+                file_path: additional.to_string_lossy().into_owned(),
+                size_bytes: 18,
+                role: crate::MediaFileRole::Additional,
+                ..Default::default()
+            })
+            .await
+            .expect("record version");
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+
+        let placed = place(&placement).await.expect("placed");
+
+        assert!(placed.original_removed, "{name}");
+        assert!(!placement.original.exists(), "{name}");
+        assert_eq!(
+            std::fs::read(&additional).expect("the other version stays"),
+            b"additional version",
+            "{name}"
+        );
+        assert_eq!(movie_files(&placement.fixture).await.len(), 2, "{name}");
+    }
+}
+
 /// With the recycle bin on or off, a replace removes the original library
 /// file and nothing else: the download's hard-linked copy, a neighbour and
 /// another file's subtitle stay as they were.
