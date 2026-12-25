@@ -11,6 +11,7 @@ pub mod lists;
 pub mod publish_time;
 pub mod title_naming;
 pub mod title_normalization;
+pub mod version_slot_plan;
 pub use catalog_source_events::*;
 pub use lists::*;
 mod profile_slot;
