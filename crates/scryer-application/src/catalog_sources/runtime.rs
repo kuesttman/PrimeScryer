@@ -14,6 +14,7 @@ use super::events::DomainCatalogSourceEvents;
 use super::fetch::CatalogListFetcher;
 use super::job::{CatalogSourceJob, CatalogSourceJobReport};
 use super::local_facts::LocalFactsCollector;
+use super::numbering_passes::{CatalogNumberingPasses, NumberingPass};
 use super::offer_downloads::CatalogOfferDownloadRepository;
 use super::ports::{
     CatalogSnapshotPruneRepository, CatalogSnapshotSyncRepository, CatalogSourceReadRepository,
@@ -34,6 +35,8 @@ pub struct CatalogSourcesRuntime {
     pub job: CatalogSourceJob,
     /// Recompute, decisions, and the review, verdict and plan reads.
     pub comparison: CatalogComparisonService,
+    /// Numbering changes of the catalog waiting for a recompute.
+    pub(crate) numbering: Arc<CatalogNumberingPasses>,
     /// Durable reservations of catalog offer transfers.
     pub offer_downloads: Option<Arc<dyn CatalogOfferDownloadRepository>>,
     pub(crate) offer_submission_lock: tokio::sync::Mutex<()>,
@@ -124,6 +127,7 @@ impl CatalogSourcesRuntime {
             events: events.clone(),
             clock: clock.clone(),
         });
+        let numbering = Arc::new(CatalogNumberingPasses::new(comparisons.clone()));
         let phase = CatalogComparisonPhase::new(ComparisonPhasePorts {
             comparisons,
             collector,
@@ -132,12 +136,14 @@ impl CatalogSourcesRuntime {
         });
         let reads: Arc<dyn CatalogSourceReadRepository> = store.clone();
         let job = CatalogSourceJob::new(sync.clone(), sources_port.clone(), store, clock.clone())
-            .with_comparison(phase);
+            .with_comparison(phase)
+            .with_numbering(numbering.clone());
         Self {
             sources: CatalogSourceService::new(sources_port, reads, cipher, events, clock),
             sync,
             job,
             comparison,
+            numbering,
             offer_downloads: None,
             offer_submission_lock: tokio::sync::Mutex::new(()),
             domain_events: None,
@@ -204,6 +210,43 @@ impl crate::AppUseCase {
                 .integrations
                 .download_client
                 .forget_catalog_offer_urls(keys);
+        }
+    }
+
+    /// Runs `work`, which may write many titles, as one numbering pass: its
+    /// episode and bridge changes ask each affected catalog source for one
+    /// comparison, once `work` and every pass around it have ended. Without a
+    /// runtime it only runs `work`.
+    pub(crate) async fn in_catalog_numbering_pass<T>(&self, work: impl Future<Output = T>) -> T {
+        let pass = self.begin_catalog_numbering_pass();
+        let done = work.await;
+        self.finish_catalog_numbering_pass(pass).await;
+        done
+    }
+
+    /// Opens a numbering pass for work that is not one future.
+    pub(crate) fn begin_catalog_numbering_pass(&self) -> Option<NumberingPass> {
+        self.catalog_sources()
+            .map(|runtime| runtime.numbering.begin())
+    }
+
+    /// Closes a pass of [`Self::begin_catalog_numbering_pass`]. The titles are
+    /// already written, so a failure is logged; the changes stay recorded and
+    /// the job's next tick settles them.
+    pub(crate) async fn finish_catalog_numbering_pass(&self, pass: Option<NumberingPass>) {
+        let Some(pass) = pass else {
+            return;
+        };
+        match pass.finish().await {
+            Ok(sources) if sources.is_empty() => {}
+            Ok(sources) => tracing::info!(
+                sources = sources.len(),
+                "catalog comparison requested after numbering changes"
+            ),
+            Err(error) => tracing::warn!(
+                %error,
+                "could not settle numbering changes; the catalog source job will"
+            ),
         }
     }
 
