@@ -207,6 +207,32 @@ impl crate::AppUseCase {
         }
     }
 
+    /// The end of a hydration pass: asks for one comparison of each source
+    /// with an offer `changes` can move. Without a runtime or a change,
+    /// nothing is read. The titles are already hydrated, so a failure is
+    /// logged and the offers wait for the next snapshot or change.
+    pub(crate) async fn recompute_catalog_sources_after_hydration(
+        &self,
+        changes: &super::CatalogNumberingChanges,
+    ) {
+        let Some(runtime) = self.catalog_sources() else {
+            return;
+        };
+        match runtime.comparison.recompute_affected(changes).await {
+            Ok(sources) if sources.is_empty() => {}
+            Ok(sources) => tracing::info!(
+                sources = sources.len(),
+                titles = changes.titles().len(),
+                "catalog comparison requested after numbering changes"
+            ),
+            Err(error) => tracing::warn!(
+                %error,
+                titles = changes.titles().len(),
+                "could not request the catalog comparison after numbering changes"
+            ),
+        }
+    }
+
     /// The startup recovery of the area. Without a runtime there is nothing
     /// to recover.
     pub async fn recover_catalog_sources(&self) -> AppResult<RecoveryReport> {

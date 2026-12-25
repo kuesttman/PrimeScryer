@@ -36,11 +36,11 @@ use crate::catalog_sources::ports::{
     SnapshotFailure, SourceWriteOutcome,
 };
 use crate::catalog_sources::{
-    CatalogClock, CatalogComparisonPhase, CatalogListBody, CatalogListFetcher, CatalogOfferWrite,
-    CatalogRefusal, CatalogSnapshot, CatalogSource, CatalogSourcesRuntime, ComparePolicy,
-    ComparisonPhasePorts, ComparisonStatus, LocalFacts, LocalFactsCollectError,
-    LocalFactsCollector, LocalFactsRequest, MatchVerdict, NullCatalogSourceEvents, OfferKey,
-    OfferKind, SourceUrl, SourceUrlCipher,
+    CatalogClock, CatalogComparisonPhase, CatalogListBody, CatalogListFetcher,
+    CatalogNumberingChanges, CatalogOfferWrite, CatalogRefusal, CatalogSnapshot, CatalogSource,
+    CatalogSourcesRuntime, ComparePolicy, ComparisonPhasePorts, ComparisonStatus, LocalFacts,
+    LocalFactsCollectError, LocalFactsCollector, LocalFactsRequest, MatchVerdict,
+    NullCatalogSourceEvents, OfferKey, OfferKind, SourceUrl, SourceUrlCipher,
 };
 use crate::{AppError, AppResult, AppUseCase, JobKey, JobRun, JobRunStatus};
 
@@ -180,7 +180,11 @@ impl FakeSourceState {
     }
 }
 
-struct FakeCatalogStore {
+pub(super) struct FakeCatalogStore {
+    /// Every numbering change set a hydration pass asked about.
+    numbering_reads: StdMutex<Vec<CatalogNumberingChanges>>,
+    /// Every source a recompute was requested for, in order.
+    recompute_requests: StdMutex<Vec<String>>,
     sources: StdMutex<BTreeMap<String, FakeSourceState>>,
     write_calls: AtomicUsize,
     /// Calls of the pruning read, which only a full pass makes while a
@@ -207,6 +211,8 @@ impl FakeCatalogStore {
             .map(|(id, state)| (id.to_owned(), state))
             .collect();
         Arc::new(Self {
+            numbering_reads: StdMutex::default(),
+            recompute_requests: StdMutex::default(),
             sources: StdMutex::new(sources),
             write_calls: AtomicUsize::new(0),
             prune_reads: AtomicUsize::new(0),
@@ -215,7 +221,41 @@ impl FakeCatalogStore {
         })
     }
 
-    fn write_calls(&self) -> usize {
+    /// Two sources whose comparison is complete: every numbering change
+    /// affects both.
+    pub(super) fn two_compared() -> Arc<Self> {
+        Self::with_sources([
+            (SOURCE_A, FakeSourceState::new(SNAPSHOT_A, 0, None)),
+            (SOURCE_B, FakeSourceState::new(SNAPSHOT_B, 0, None)),
+        ])
+    }
+
+    /// The change sets asked about and the sources requested since the last
+    /// call; every comparison is complete again afterwards.
+    pub(super) fn take_recomputes(&self) -> (Vec<CatalogNumberingChanges>, Vec<String>) {
+        for state in self.sources.lock().expect("sources lock").values_mut() {
+            state.status = ComparisonStatus::Complete;
+        }
+        (
+            std::mem::take(&mut *self.numbering_reads.lock().expect("reads lock")),
+            std::mem::take(&mut *self.recompute_requests.lock().expect("requests lock")),
+        )
+    }
+
+    /// `app` with a catalog source runtime over this store.
+    pub(super) fn installed_in(self: &Arc<Self>, app: AppUseCase) -> AppUseCase {
+        let runtime = CatalogSourcesRuntime::new(
+            self.clone(),
+            Arc::new(UnusedCipher),
+            Arc::new(UnusedFetcher),
+            Arc::new(NullCatalogSourceEvents),
+            Arc::new(FixedClock),
+            Arc::new(EmptyFactsCollector),
+        );
+        app.with_test_overrides(|services| services.with_catalog_sources(Arc::new(runtime)))
+    }
+
+    pub(super) fn write_calls(&self) -> usize {
         self.write_calls.load(Ordering::SeqCst)
     }
 
@@ -602,15 +642,34 @@ impl CatalogComparisonRepository for FakeCatalogStore {
         Ok(RoundFailure::Failed)
     }
 
-    async fn request_recompute(&self, _source_id: &str) -> AppResult<RecomputeOutcome> {
-        unimplemented!("unused by comparison worker tests")
+    async fn request_recompute(&self, source_id: &str) -> AppResult<RecomputeOutcome> {
+        self.write_calls.fetch_add(1, Ordering::SeqCst);
+        self.recompute_requests
+            .lock()
+            .expect("requests lock")
+            .push(source_id.to_owned());
+        let mut sources = self.sources.lock().expect("sources lock");
+        let Some(state) = sources.get_mut(source_id) else {
+            return Ok(RecomputeOutcome::NotFound);
+        };
+        state.status = ComparisonStatus::Pending;
+        Ok(RecomputeOutcome::Requested)
     }
 
     async fn sources_affected_by_numbering(
         &self,
-        _changes: &crate::catalog_sources::CatalogNumberingChanges,
+        changes: &CatalogNumberingChanges,
     ) -> AppResult<Vec<String>> {
-        unimplemented!("unused by comparison worker tests")
+        self.numbering_reads
+            .lock()
+            .expect("reads lock")
+            .push(changes.clone());
+        let sources = self.sources.lock().expect("sources lock");
+        Ok(sources
+            .iter()
+            .filter(|(_, state)| state.status == ComparisonStatus::Complete)
+            .map(|(source_id, _)| source_id.clone())
+            .collect())
     }
 }
 

@@ -13,6 +13,7 @@ use crate::catalog_helpers::{
     parse_download_client_routing_map, release_is_recent_for_queue_priority,
     series_movie_link_from_anime_movie, strip_derived_match_tags,
 };
+use crate::catalog_sources::CatalogNumberingChanges;
 use crate::contracts::{
     QueueDownloadOutcome, QueuedDownloadResult, SubmissionConflictPolicy, SubmissionScopeConflict,
 };
