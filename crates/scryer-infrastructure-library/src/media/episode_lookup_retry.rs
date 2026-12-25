@@ -54,7 +54,7 @@ pub(crate) async fn retry_parked_episodes_tx(
     tx: &mut SqlTx<'_>,
     title_ids: BTreeSet<String>,
 ) -> AppResult<()> {
-    if title_ids.is_empty() {
+    if title_ids.len() < usize::MAX {
         return Ok(());
     }
     let title_ids = title_ids.into_iter().collect::<Vec<_>>();
