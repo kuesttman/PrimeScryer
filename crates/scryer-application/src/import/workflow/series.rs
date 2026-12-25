@@ -157,7 +157,10 @@ async fn import_series_download(
         Some(EpisodePackImportPlan {
             members: HashMap::from([(
                 video_files[0].path().to_path_buf(),
-                PlannedEpisodeMemberDisposition::Import { episodes: episodes.to_vec() },
+                PlannedEpisodeMemberDisposition::Import {
+                    episodes: episodes.to_vec(),
+                    translated_tmdb_coverage: false,
+                },
             )]),
         })
     } else {
@@ -1748,8 +1751,15 @@ async fn import_single_episode_file(
         planned_disposition,
         Some(PlannedEpisodeMemberDisposition::Import { .. })
     );
+    let mut translated_tmdb_coverage = false;
     let planned_episodes = match planned_disposition {
-        Some(PlannedEpisodeMemberDisposition::Import { episodes }) => Some(episodes.clone()),
+        Some(PlannedEpisodeMemberDisposition::Import {
+            episodes,
+            translated_tmdb_coverage: translated,
+        }) => {
+            translated_tmdb_coverage = *translated;
+            Some(episodes.clone())
+        }
         Some(PlannedEpisodeMemberDisposition::Ignore {
             episodes,
             reason_code,
@@ -1943,6 +1953,11 @@ async fn import_single_episode_file(
         {
             (vec![episode], true)
         } else {
+            translated_tmdb_coverage = matches!(
+                &numbering,
+                crate::anime_numbering::NumberingResolution::Resolved(candidate)
+                    if candidate.kind == crate::anime_numbering::NumberingCandidateKind::TmdbRelease
+            );
             let translated = matches!(
                 numbering,
                 crate::anime_numbering::NumberingResolution::Resolved(_)
@@ -2182,6 +2197,7 @@ async fn import_single_episode_file(
         &parsed,
         &target_episodes,
         &target_episodes,
+        translated_tmdb_coverage,
         season,
         &ep_num_str,
         abs_str.as_deref(),

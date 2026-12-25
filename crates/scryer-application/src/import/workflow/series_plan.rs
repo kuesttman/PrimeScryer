@@ -2,6 +2,7 @@
 enum PlannedEpisodeMemberDisposition {
     Import {
         episodes: Vec<scryer_domain::Episode>,
+        translated_tmdb_coverage: bool,
     },
     Ignore {
         episodes: Vec<scryer_domain::Episode>,
@@ -34,6 +35,7 @@ struct VerifiedEpisodePack {
     exact_episode_ids: Option<HashSet<String>>,
     is_extras_release: bool,
     translated_release_season: Option<u32>,
+    translated_tmdb_coverage: bool,
     /// Stored same-title, single-season evidence corroborated by the grab.
     allows_leading_numbers: bool,
 }
@@ -181,6 +183,11 @@ fn verified_episode_pack(
             literal_season.filter(|season| *season != candidate.season),
         _ => None,
     };
+    let translated_tmdb_coverage = matches!(
+        &numbering,
+        crate::anime_numbering::NumberingResolution::Resolved(candidate)
+            if candidate.kind == crate::anime_numbering::NumberingCandidateKind::TmdbRelease
+    );
     let exact_episode_ids = match numbering {
         crate::anime_numbering::NumberingResolution::Resolved(candidate) => {
             let mut episode_ids: HashSet<_> = candidate.episode_ids.into_iter().collect();
@@ -311,6 +318,7 @@ fn verified_episode_pack(
         exact_episode_ids,
         is_extras_release: episode.is_season_extra,
         translated_release_season,
+        translated_tmdb_coverage,
         allows_leading_numbers,
     })
 }
@@ -1549,7 +1557,10 @@ fn finalize_pack_member_disposition(
             // Monitoring decides what Scryer goes and gets, never what it
             // keeps: like Sonarr, a resolved pack member imports even when
             // its episodes are unmonitored — the bytes are already here.
-            PlannedEpisodeMemberDisposition::Import { episodes }
+            PlannedEpisodeMemberDisposition::Import {
+                episodes,
+                translated_tmdb_coverage: pack.translated_tmdb_coverage,
+            }
         }
         PlannedMemberDraft::Ignore {
             reason_code,
@@ -2214,7 +2225,7 @@ mod series_plan_tests {
                 None,
                 Some(&pack),
             );
-            let PlannedEpisodeMemberDisposition::Import { episodes } =
+            let PlannedEpisodeMemberDisposition::Import { episodes, .. } =
                 finalize_pack_member_disposition(draft, &pack)
             else {
                 panic!("declared member should import: {member}");
@@ -2382,6 +2393,7 @@ mod series_plan_tests {
                 exact_episode_ids: None,
                 is_extras_release: false,
                 translated_release_season: None,
+                translated_tmdb_coverage: false,
                 allows_leading_numbers: true,
             },
             VerifiedEpisodePack {
@@ -2389,6 +2401,7 @@ mod series_plan_tests {
                 exact_episode_ids: Some(HashSet::from(["ep-1".into()])),
                 is_extras_release: false,
                 translated_release_season: None,
+                translated_tmdb_coverage: false,
                 allows_leading_numbers: true,
             },
         ] {
@@ -3238,7 +3251,8 @@ mod series_plan_tests {
             declared_seasons: season.map(|season| HashSet::from([season])),
             exact_episode_ids: None,
             is_extras_release: false,
-                translated_release_season: None,
+            translated_release_season: None,
+            translated_tmdb_coverage: false,
             allows_leading_numbers: true,
         }
     }
@@ -3375,7 +3389,8 @@ mod series_plan_tests {
             declared_seasons: Some(HashSet::from([3])),
             exact_episode_ids: Some(HashSet::from([in_scope.id.clone()])),
             is_extras_release: false,
-                translated_release_season: None,
+            translated_release_season: None,
+            translated_tmdb_coverage: false,
             allows_leading_numbers: true,
         };
 
