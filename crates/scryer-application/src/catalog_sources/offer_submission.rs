@@ -228,7 +228,7 @@ impl AppUseCase {
                     .services
                     .integrations
                     .download_client
-                    .catalog_offer_jobs(None)
+                    .catalog_offer_jobs(None, true)
                     .await;
                 for (id, (index, title, reservation)) in existing {
                     results[index] = unavailable;
@@ -348,7 +348,7 @@ impl AppUseCase {
                     .services
                     .integrations
                     .download_client
-                    .catalog_offer_jobs(owner)
+                    .catalog_offer_jobs(owner, false)
                     .await;
                 match jobs {
                     Ok(Some(jobs)) if jobs.contains_key(&download_id) => {

@@ -226,7 +226,7 @@ impl crate::AppUseCase {
                 .services
                 .integrations
                 .download_client
-                .catalog_offer_jobs(None)
+                .catalog_offer_jobs(None, false)
                 .await?
             {
                 repository
