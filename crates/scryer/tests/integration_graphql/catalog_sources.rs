@@ -2661,6 +2661,243 @@ async fn grabbed_scope_failure_scan_skips_failed_offers_but_handles_ordinary_htt
 }
 
 #[tokio::test]
+async fn queued_catalog_offer_reuses_durable_result_before_unreadable_release_evidence() {
+    Box::pin(check_queued_offer_with_unreadable_evidence(true)).await;
+}
+
+#[tokio::test]
+async fn queued_catalog_offer_defers_unreadable_release_evidence_without_durable_result() {
+    Box::pin(check_queued_offer_with_unreadable_evidence(false)).await;
+}
+
+async fn check_queued_offer_with_unreadable_evidence(prior_import: bool) {
+    use scryer_application::catalog_sources::offer_downloads::OFFER_COMPLETION_PARAMETER;
+    use scryer_domain::ImportStatus;
+
+    let fixture = Box::pin(prepare_offer_import_fixture(None, true)).await;
+    let source = &fixture.manual_source;
+    let app = &fixture.harness.app;
+    let actor = &fixture.harness.actor;
+    assert!(
+        source
+            .parameters
+            .iter()
+            .any(|(key, value)| { key == OFFER_COMPLETION_PARAMETER && value == "1" })
+    );
+    if prior_import {
+        let result = Box::pin(scryer_application::import_completed_download(
+            app, actor, source,
+        ))
+        .await
+        .unwrap();
+        assert_eq!(result.decision, ImportDecision::Imported);
+    }
+
+    let submissions = DownloadSubmissionStore::new(fixture.datastore.clone());
+    let mut shadow = submissions
+        .find_by_canonical_download_id(&fixture.manual_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let shadow_id = DownloadId::new();
+    shadow.download_id = shadow_id;
+    shadow.download_client_item_id = "fixture-unreadable-offer-evidence".into();
+    shadow.request_signature = None;
+    submissions.record_submission(shadow).await.unwrap();
+    let observed_id = source.download_id.as_deref().unwrap();
+    SqlRuntime::execute_write(
+        &fixture.datastore,
+        "fixture_unreadable_offer_release_evidence",
+        "UPDATE download_submissions SET download_id = {}, release_size_bytes = {} WHERE id = {}",
+        vec![
+            SqlArg::Text(observed_id.into()),
+            SqlArg::Text("synthetic unreadable size".into()),
+            SqlArg::Text(shadow_id.to_string()),
+        ],
+    )
+    .await
+    .unwrap();
+    assert!(matches!(
+        submissions
+            .list_by_download_id(Some(&source.client_id), "http", observed_id)
+            .await,
+        Err(scryer_application::AppError::Repository(_))
+    ));
+    let payload = json!({
+        "requested_by_user_id": actor.id,
+        "title_id": "linked-show",
+        "download_client_item_id": source.download_client_item_id,
+        "client_id": source.client_id,
+        "client_type": "http",
+        "files": [{
+            "file_path": source.dest_dir,
+            "episode_ids": ["manual-episode"],
+        }],
+        "requested_at": chrono::DateTime::<chrono::Utc>::UNIX_EPOCH.to_rfc3339(),
+    });
+    let import_id = fixture
+        .imports
+        .queue_import_request_with_identity_for_download(
+            fixture.manual_locator.clone(),
+            "manual_import".into(),
+            payload.to_string(),
+            None,
+            Some(&fixture.manual_id),
+        )
+        .await
+        .unwrap();
+    let stop = tokio_util::sync::CancellationToken::new();
+    let worker = tokio::spawn(
+        scryer_application::start_background_manual_import_poller_with_clock(
+            app.clone(),
+            stop.child_token(),
+            || chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+        ),
+    );
+    let (status, json) = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let record = fixture
+                .imports
+                .get_import_by_id(&import_id)
+                .await
+                .unwrap()
+                .unwrap();
+            if let Some(result) = record.result_json {
+                break (record.status, result);
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the offer's queued manual import records its outcome");
+    stop_offer_poller(stop, worker).await;
+    if prior_import {
+        assert_eq!(status, ImportStatus::Skipped);
+        let result: scryer_domain::ImportResult = serde_json::from_str(&json).unwrap();
+        assert_eq!(
+            result.skip_reason,
+            Some(scryer_domain::ImportSkipReason::AlreadyImported)
+        );
+    } else {
+        assert_eq!(status, ImportStatus::Pending);
+        let result: scryer_application::ManualImportExecutionResult =
+            serde_json::from_str(&json).unwrap();
+        assert_eq!(result.evidence_retry_attempts, 1);
+        assert!(result.next_retry_at.is_some());
+    }
+}
+
+#[tokio::test]
+async fn guarded_episode_promotion_is_atomic_in_sqlite() {
+    Box::pin(check_atomic_episode_promotion(None)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated PostgreSQL test database"]
+async fn guarded_episode_promotion_is_atomic_in_postgres() {
+    let Some((admin, pool, schema)) = postgres_offer_import_fixture().await else {
+        return;
+    };
+    Box::pin(check_atomic_episode_promotion(Some(pool.clone()))).await;
+    close_postgres_offer_import_fixture(admin, pool, &schema).await;
+}
+
+async fn check_atomic_episode_promotion(postgres: Option<sqlx::PgPool>) {
+    let fixture = Box::pin(prepare_offer_import_fixture(postgres, true)).await;
+    let store = &fixture.media_files;
+    let title_id = "linked-show";
+    let source = "fixture-episode-source.mkv";
+    let file = |name| scryer_application::InsertMediaFileInput {
+        title_id: title_id.into(),
+        file_path: fixture
+            .library
+            .path()
+            .join(name)
+            .to_string_lossy()
+            .into_owned(),
+        original_file_path: Some(source.into()),
+        size_bytes: 10,
+        ..Default::default()
+    };
+    let offered = store
+        .insert_media_file(&file("fixture-episode-offer.mkv"))
+        .await
+        .unwrap();
+    let competing = store
+        .insert_media_file(&file("fixture-episode-primary.mkv"))
+        .await
+        .unwrap();
+    SqlRuntime::execute_write(
+        &fixture.datastore,
+        "fixture_episode_roles",
+        "INSERT INTO file_episode_map (file_id, episode_id, role)
+         VALUES ({}, 'linked-episode', 'additional'), ({}, 'manual-episode', 'additional'),
+                ({}, 'manual-episode', 'primary')",
+        vec![
+            SqlArg::Text(offered.clone()),
+            SqlArg::Text(offered.clone()),
+            SqlArg::Text(competing.clone()),
+        ],
+    )
+    .await
+    .unwrap();
+    let episodes = ["linked-episode".to_owned(), "manual-episode".to_owned()];
+    store
+        .promote_episode_file_without_replacement(title_id, &[], &offered, source)
+        .await
+        .unwrap();
+    let refusal = store
+        .promote_episode_file_without_replacement(title_id, &episodes, &offered, source)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refusal.reason(),
+        Some(scryer_application::error_reasons::import::OFFER_DESTINATION_OCCUPIED)
+    );
+    let after_refusal = store
+        .list_live_media_files_for_episode_ids(title_id, &episodes)
+        .await
+        .unwrap();
+    let offered_row = after_refusal
+        .iter()
+        .find(|row| row.media_file.id == offered)
+        .unwrap();
+    assert!(offered_row.primary_episode_ids.is_empty());
+    let competing_row = after_refusal
+        .iter()
+        .find(|row| row.media_file.id == competing)
+        .unwrap();
+    assert_eq!(competing_row.primary_episode_ids, ["manual-episode"]);
+
+    SqlRuntime::execute_write(
+        &fixture.datastore,
+        "fixture_release_episode_primary",
+        "UPDATE file_episode_map SET role = 'additional' WHERE file_id = {}",
+        vec![SqlArg::Text(competing)],
+    )
+    .await
+    .unwrap();
+    let duplicated = [
+        episodes[0].clone(),
+        episodes[1].clone(),
+        episodes[0].clone(),
+    ];
+    store
+        .promote_episode_file_without_replacement(title_id, &duplicated, &offered, source)
+        .await
+        .unwrap();
+    let after_promotion = store
+        .list_live_media_files_for_episode_ids(title_id, &episodes)
+        .await
+        .unwrap();
+    let offered_row = after_promotion
+        .iter()
+        .find(|row| row.media_file.id == offered)
+        .unwrap();
+    assert_eq!(offered_row.primary_episode_ids.as_slice(), &episodes);
+}
+
+#[tokio::test]
 async fn catalog_http_offer_recovers_cleanup() {
     exercise_catalog_http_offer_imports(None, OfferImportScenario::CleanupRecovery).await;
 }
