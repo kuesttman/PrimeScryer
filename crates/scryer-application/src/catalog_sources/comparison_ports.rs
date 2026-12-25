@@ -23,6 +23,7 @@ use super::domain::{
     MAX_SOURCES, MatchCandidate, MatchVerdict, OfferKey, OfferKind, Resolution, ReviewDecision,
     VideoCodec, check_id,
 };
+use super::numbering_changes::CatalogNumberingChanges;
 use super::refusal;
 use crate::AppResult;
 
@@ -732,6 +733,16 @@ pub trait CatalogComparisonRepository: Send + Sync {
     /// Sets the active snapshot's comparison to `pending`; a running round
     /// ends at its next compare-and-set.
     async fn request_recompute(&self, source_id: &str) -> AppResult<RecomputeOutcome>;
+
+    /// The sources, by id, whose active snapshot has an offer the numbering
+    /// changes can move, read in batches of titles. Only comparisons that are
+    /// `complete` or `running` count: a `pending` one reads the new numbering
+    /// anyway, and a `failed` one waits for the operator or a new snapshot.
+    /// Reads only.
+    async fn sources_affected_by_numbering(
+        &self,
+        changes: &CatalogNumberingChanges,
+    ) -> AppResult<Vec<String>>;
 }
 
 /// The operator's decisions (DOMAIN-MODEL section 8, "Decidir").
