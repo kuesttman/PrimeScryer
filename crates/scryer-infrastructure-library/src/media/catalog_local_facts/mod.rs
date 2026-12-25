@@ -544,16 +544,21 @@ const NON_STANDARD_EPISODE_TYPES: [EpisodeType; 5] = [
     EpisodeType::Alternate,
 ];
 
+/// The episode types that do not make a season a regular one, as a SQL list.
+pub(super) fn non_standard_episode_types() -> String {
+    NON_STANDARD_EPISODE_TYPES
+        .iter()
+        .map(|kind| format!("'{}'", kind.as_str()))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Read 5d: seek the translated pair while ruling out a regular literal season.
 /// Both sets of spellings travel in the same JSON bind. PostgreSQL keeps the
 /// existence test as an indexed probe instead of planning a catalog-wide
 /// anti-join. The literal-season predicate uses both episode index columns.
 fn translated_episodes_sql(titles: usize, seasons: usize, postgres: bool) -> String {
-    let non_standard = NON_STANDARD_EPISODE_TYPES
-        .iter()
-        .map(|kind| format!("'{}'", kind.as_str()))
-        .collect::<Vec<_>>()
-        .join(", ");
+    let non_standard = non_standard_episode_types();
     let (expand, literal_season, subquery_end) = if postgres {
         (
             "jsonb_array_elements",
@@ -626,6 +631,45 @@ fn release_bridges_sql(ids: usize) -> String {
         placeholders(ids),
         NumberingBridgeSource::TmdbRelease.as_str(),
     )
+}
+
+/// The bridges of [`release_bridges_sql`] each title's release-numbering
+/// setting admits, by title id.
+fn admitted_bridges(rows: &[SqlRow]) -> AppResult<BTreeMap<String, NumberingBridge>> {
+    let source = NumberingBridgeSource::TmdbRelease;
+    let mut bridges = BTreeMap::new();
+    for row in rows {
+        let tags: Vec<String> = row
+            .opt_json("tags")?
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(repo_err)?
+            .unwrap_or_default();
+        if ReleaseNumbering::from_title_tags(&tags).admits_bridge_source(source) {
+            let bridge = NumberingBridge {
+                source,
+                seasons: serde_json::from_str(&row.text("seasons_json")?).map_err(repo_err)?,
+                ..NumberingBridge::default()
+            };
+            bridges.insert(row.text("title_id")?, bridge);
+        }
+    }
+    Ok(bridges)
+}
+
+/// The bridges the comparison translates `title_ids` through, by title id, in
+/// one statement. The caller bounds the list.
+pub(super) async fn release_bridges(
+    datastore: &StoreDatastore,
+    title_ids: &[String],
+) -> AppResult<BTreeMap<String, NumberingBridge>> {
+    if title_ids.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let ids = title_ids.iter().cloned().map(SqlArg::Text);
+    let args = ids.clone().chain(ids).collect::<Vec<_>>();
+    let sql = release_bridges_sql(title_ids.len());
+    admitted_bridges(&SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await?)
 }
 
 /// Read 6: the files of film titles. Binds the title ids.
@@ -1247,27 +1291,11 @@ async fn read_translated_episodes(
         .filter(|key| !numbered.contains_key(*key))
         .collect::<Vec<_>>();
     let bridge_ids = sorted(missing.iter().map(|(id, _, _)| id.clone()));
-    let mut bridges = BTreeMap::new();
-    for row in &reader
-        .fetch_ids_listed(&bridge_ids, &[0], release_bridges_sql)
-        .await?
-    {
-        let tags: Vec<String> = row
-            .opt_json("tags")?
-            .map(serde_json::from_value)
-            .transpose()
-            .map_err(repo_err)?
-            .unwrap_or_default();
-        let source = NumberingBridgeSource::TmdbRelease;
-        if ReleaseNumbering::from_title_tags(&tags).admits_bridge_source(source) {
-            let bridge = NumberingBridge {
-                source,
-                seasons: serde_json::from_str(&row.text("seasons_json")?).map_err(repo_err)?,
-                ..NumberingBridge::default()
-            };
-            bridges.insert(row.text("title_id")?, bridge);
-        }
-    }
+    let bridges = admitted_bridges(
+        &reader
+            .fetch_ids_listed(&bridge_ids, &[0], release_bridges_sql)
+            .await?,
+    )?;
 
     let pairs = missing
         .into_iter()

@@ -38,12 +38,12 @@ use scryer_application::catalog_sources::ports::{
 };
 use scryer_application::catalog_sources::refusal::{self, CatalogRefusal};
 use scryer_application::catalog_sources::{
-    CancellationToken, CatalogClock, CatalogListBody, CatalogListFetcher, CatalogOfferWrite,
-    CatalogSnapshot, CatalogSource, CatalogSourceEvent, CatalogSourceEvents, CatalogSourceJob,
-    CatalogSourcesRuntime, ComparePolicy, EditSourceInput, FetchLimits, HttpCatalogListFetcher,
-    LocalFacts, LocalFactsCollectError, LocalFactsCollector, LocalFactsRequest, MatchVerdict,
-    NewSourceInput, NewSourceOrigin, OfferKey, SourceChange, SourceUrl, SourceUrlInput, SyncInput,
-    SyncLimits, SyncRunOutcome, SyncStart, SyncTrigger,
+    CancellationToken, CatalogClock, CatalogListBody, CatalogListFetcher, CatalogNumberingChanges,
+    CatalogOfferWrite, CatalogSnapshot, CatalogSource, CatalogSourceEvent, CatalogSourceEvents,
+    CatalogSourceJob, CatalogSourcesRuntime, ComparePolicy, EditSourceInput, FetchLimits,
+    HttpCatalogListFetcher, LocalFacts, LocalFactsCollectError, LocalFactsCollector,
+    LocalFactsRequest, MatchVerdict, NewSourceInput, NewSourceOrigin, OfferKey, SourceChange,
+    SourceUrl, SourceUrlInput, SyncInput, SyncLimits, SyncRunOutcome, SyncStart, SyncTrigger,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::MediaFacet;
@@ -633,6 +633,14 @@ impl CatalogComparisonRepository for RecordingStore {
     async fn request_recompute(&self, source_id: &str) -> AppResult<RecomputeOutcome> {
         self.note("request_recompute");
         self.inner.request_recompute(source_id).await
+    }
+
+    async fn sources_affected_by_numbering(
+        &self,
+        changes: &CatalogNumberingChanges,
+    ) -> AppResult<Vec<String>> {
+        self.note("sources_affected_by_numbering");
+        self.inner.sources_affected_by_numbering(changes).await
     }
 }
 

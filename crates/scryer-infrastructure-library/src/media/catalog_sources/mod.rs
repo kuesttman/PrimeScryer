@@ -19,6 +19,7 @@
 mod cipher;
 mod comparison;
 mod decisions;
+mod numbering_changes;
 mod offer_downloads;
 mod prune;
 mod reads;
