@@ -21,9 +21,12 @@ pub(crate) fn release_pack_matches_exact_scope(
     let Some(SubmissionScope::EpisodeSet { episode_ids: covered }) = &candidate.coverage_scope else {
         return false;
     };
-    let mut covered = covered.iter().map(String::as_str).collect::<Vec<_>>();
-    covered.sort_unstable();
-    covered.iter().copied().eq(episode_ids.iter().map(String::as_str))
+    let sorted = |ids: &[String]| {
+        let mut ids = ids.to_vec();
+        ids.sort_unstable();
+        ids
+    };
+    sorted(covered) == sorted(episode_ids)
         && parsed_release_season_pack_season(&crate::parse_release_metadata(&candidate.title))
             == Some(release_season)
 }

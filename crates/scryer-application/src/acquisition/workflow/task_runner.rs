@@ -10730,6 +10730,8 @@ mod task_runner_tests {
         });
         assert!(release_pack_matches_exact_scope(&pack, 2, &expected));
         assert!(!release_pack_matches_exact_scope(&pack, 1, &expected));
+        let [first, second] = expected;
+        assert!(release_pack_matches_exact_scope(&pack, 2, &[second, first]));
     }
 
     /// Three proposals of equal worth — E01, E02 and the pack that contains
