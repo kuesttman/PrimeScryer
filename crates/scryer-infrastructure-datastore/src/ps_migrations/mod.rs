@@ -115,6 +115,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0003_catalog_offer_downloads.sql"
         ),
     },
+    PsMigration {
+        version: 7,
+        description: "storage_inventory",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0007_storage_inventory.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0007_storage_inventory.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

@@ -477,6 +477,33 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "ps_identify_artifact_refs",
         classification: BackupTableClassification::ResetOnRestore,
     },
+    // Storage travels whole. The inventory could be listed again, but the
+    // links and the owner's decisions on discrepancies could not, and both
+    // name the generation and the binding they were made against.
+    BackupTableCatalogEntry {
+        table: "ps_storage_connections",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_storage_root_bindings",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_storage_inventory_runs",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_storage_objects",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_storage_file_links",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_storage_discrepancies",
+        classification: BackupTableClassification::Export,
+    },
     // PrimeScryer: end.
     // Legacy: no current migration creates this table, but installs that
     // upgraded through the pre-0122 schema may still carry it. The entry is
@@ -2182,6 +2209,42 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_identify_artifact_refs",
         references: &["ps_identify_working_blobs", "ps_identify_dossiers"],
         instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_storage_connections",
+        references: &[],
+        instants: &["last_verified_at", "created_at", "updated_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_storage_root_bindings",
+        references: &["ps_storage_connections"],
+        instants: &["created_at", "updated_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_storage_inventory_runs",
+        references: &["ps_storage_root_bindings"],
+        instants: &[
+            "objects_purged_at",
+            "started_at",
+            "completed_at",
+            "activated_at",
+            "superseded_at",
+        ],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_storage_objects",
+        references: &["ps_storage_inventory_runs"],
+        instants: &["remote_modified_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_storage_file_links",
+        references: &["ps_storage_root_bindings"],
+        instants: &["verified_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_storage_discrepancies",
+        references: &["ps_storage_root_bindings"],
+        instants: &["decided_at", "resolved_at", "created_at", "updated_at"],
     },
 ];
 // PrimeScryer: end.
