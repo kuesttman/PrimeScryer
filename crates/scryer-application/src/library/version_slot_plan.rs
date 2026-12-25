@@ -21,7 +21,24 @@ use scryer_domain::version_slot_plan::{
 };
 use scryer_domain::{EffectiveProfileSlot, MediaFacet, ProfileSlot, ProfileSlotPlacement, User};
 
-use crate::{AppResult, AppUseCase, QualityProfile};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+
+use crate::{AppError, AppResult, AppUseCase, QualityProfile};
+
+/// Stable names for the conditions a versions report request is refused on.
+///
+/// A name states the condition, never the wording, and is API once released.
+pub mod refusal {
+    /// The page cursor is not one the versions report returned.
+    pub const CURSOR_INVALID: &str = "VERSION_PLAN_CURSOR_INVALID";
+
+    /// Every reason a versions report request is refused on.
+    pub const ALL: &[&str] = &[CURSOR_INVALID];
+}
+
+/// Longest cursor the versions report reads. A cursor holds a title id and
+/// a title name, so a longer one is not the report's.
+const VERSION_SLOT_PLAN_CURSOR_MAX_LEN: usize = 4096;
 
 /// Titles in a page of the versions report when the caller names no size.
 pub const VERSION_SLOT_PLAN_DEFAULT_TITLES: usize = 25;
@@ -77,6 +94,41 @@ pub struct VersionSlotPlanPage {
     pub titles: Vec<TitleVersionSlotPlan>,
     /// Where the next page starts; `None` after the last one.
     pub next: Option<VersionFactsCursor>,
+}
+
+/// The opaque form of a page cursor: the length of the title id, the title
+/// id, then the name the page is ordered by. A name can hold any character,
+/// so the id is told apart by its length rather than by a separator.
+pub fn encode_version_slot_plan_cursor(cursor: &VersionFactsCursor) -> String {
+    URL_SAFE_NO_PAD.encode(format!(
+        "{}.{}{}",
+        cursor.title_id.len(),
+        cursor.title_id,
+        cursor.name_key
+    ))
+}
+
+/// The page cursor a client sent back, or `VERSION_PLAN_CURSOR_INVALID`.
+pub fn decode_version_slot_plan_cursor(cursor: &str) -> AppResult<VersionFactsCursor> {
+    fn parts(cursor: &str) -> Option<VersionFactsCursor> {
+        if cursor.len() > VERSION_SLOT_PLAN_CURSOR_MAX_LEN {
+            return None;
+        }
+        let text = String::from_utf8(URL_SAFE_NO_PAD.decode(cursor).ok()?).ok()?;
+        let (id_len, rest) = text.split_once('.')?;
+        let id_len = id_len.parse::<usize>().ok()?;
+        if id_len == 0 || id_len > rest.len() || !rest.is_char_boundary(id_len) {
+            return None;
+        }
+        let (title_id, name_key) = rest.split_at(id_len);
+        Some(VersionFactsCursor {
+            name_key: name_key.to_string(),
+            title_id: title_id.to_string(),
+        })
+    }
+    parts(cursor).ok_or_else(|| {
+        AppError::validation_refused(refusal::CURSOR_INVALID, "the page cursor is not valid")
+    })
 }
 
 fn non_blank(value: Option<&str>) -> Option<&str> {
@@ -428,6 +480,73 @@ mod tests {
                 files,
             }],
             outside_folders: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_cursor_round_trips_whatever_the_name_holds() {
+        for (name_key, title_id) in [
+            ("tide chart", "title-1"),
+            ("", "t"),
+            (
+                "3.10 to yuma. part 2",
+                "0193f0a2-7c1e-7b0a-9a51-6f3a8c2d4e5f",
+            ),
+            ("o.5 açaí 東京", "id.with.dots"),
+        ] {
+            let cursor = VersionFactsCursor {
+                name_key: name_key.to_string(),
+                title_id: title_id.to_string(),
+            };
+            let opaque = encode_version_slot_plan_cursor(&cursor);
+            assert_eq!(decode_version_slot_plan_cursor(&opaque).unwrap(), cursor);
+        }
+    }
+
+    #[test]
+    fn a_cursor_the_report_did_not_return_is_refused_with_its_code() {
+        let long = "A".repeat(VERSION_SLOT_PLAN_CURSOR_MAX_LEN + 1);
+        for cursor in [
+            "",
+            "not base64 !",
+            // "tide chart": no id length.
+            "dGlkZSBjaGFydA",
+            // "0.title": an empty id.
+            "MC50aXRsZQ",
+            // "99.title": an id longer than the text.
+            "OTkudGl0bGU",
+            // "x.title": a length that is not a number.
+            "eC50aXRsZQ",
+            // "1.é": a length that cuts a character in two.
+            "MS7DqQ",
+            long.as_str(),
+        ] {
+            let error = decode_version_slot_plan_cursor(cursor).unwrap_err();
+            assert_eq!(
+                error.validation_reason(),
+                Some(refusal::CURSOR_INVALID),
+                "cursor {cursor:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_reason_of_the_report_is_distinct_and_named_for_its_area() {
+        let all = reasons::ALL
+            .iter()
+            .chain(refusal::ALL)
+            .copied()
+            .collect::<Vec<_>>();
+        let distinct = all.iter().collect::<std::collections::HashSet<_>>();
+        assert_eq!(distinct.len(), all.len());
+        for reason in all {
+            assert!(reason.starts_with("VERSION_PLAN_"), "{reason}");
+            assert!(
+                reason
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'),
+                "{reason}"
+            );
         }
     }
 

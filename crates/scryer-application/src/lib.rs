@@ -1733,6 +1733,8 @@ pub use library::profile_slots::{
 pub use library::version_slot_plan::{
     TitleVersionSlotPlan, VERSION_OUTSIDE_FOLDER_SCAN_REASON, VERSION_SLOT_PLAN_DEFAULT_TITLES,
     VERSION_SLOT_PLAN_MAX_TITLES, VersionSlotPlanFile, VersionSlotPlanPage, VersionSlotPlanSlot,
+    decode_version_slot_plan_cursor, encode_version_slot_plan_cursor,
+    refusal as version_slot_plan_refusal,
 };
 pub use ports::TitleCounts;
 pub use ports::TitleEpisodeShape;
