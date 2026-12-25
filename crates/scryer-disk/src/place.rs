@@ -1327,13 +1327,9 @@ impl Job<'_> {
             });
         }
         let (disk, dest) = (self.disk, self.dest);
-        // A symlinked media file is a pointer, not the payload: copying it
-        // would silently duplicate the whole file and drop the link.
-        if self.source_kind()? == EntryKind::Symlink {
-            return self.relink_across_volumes();
-        }
-        // The source would go on the word of a mount that has yet to store
-        // the copy; see [`super::fuse`].
+        let source_kind = self.source_kind()?;
+        // The source, a symlink included, would go on the word of a mount
+        // that has yet to store what was put there; see [`super::fuse`].
         if self.dest_is_on_fuse()? {
             return Err(Fail::new(
                 Refused::NeedsCopy,
@@ -1344,6 +1340,11 @@ impl Job<'_> {
                     self.source.display()
                 ),
             ));
+        }
+        // A symlinked media file is a pointer, not the payload: copying it
+        // would silently duplicate the whole file and drop the link.
+        if source_kind == EntryKind::Symlink {
+            return self.relink_across_volumes();
         }
 
         if !self.replaces() {

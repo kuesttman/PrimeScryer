@@ -466,25 +466,36 @@ fn a_failed_rename_on_a_cloud_mount_removes_nothing() {
     }
 }
 
-/// A move from another volume needs a copy, and the source would go on the
-/// word of a mount that has yet to store it: it is refused and nothing is made.
+/// A move from another volume needs a copy, or a symlink made again, and the
+/// source would go on the word of a mount that has yet to store it: it is
+/// refused, and nothing is made there or removed, a file it may replace
+/// included.
 #[test]
 fn a_move_from_another_volume_to_a_cloud_mount_is_refused_and_keeps_the_source() {
-    for replace in [Replace::Never, Replace::Allowed] {
+    let link = RawStat {
+        kind: EntryKind::Symlink,
+        ..file(7)
+    };
+    for (source, replace) in [
+        (file(7), Replace::Never),
+        (file(7), Replace::Allowed),
+        (link, Replace::Never),
+        (link, Replace::Allowed),
+    ] {
         let (disk, backend) = scripted_fuse();
+        backend.stats_in_turn(&p(SOURCE), &[Ok(source), Ok(source)]);
         for rename in ["rename_no_replace", "rename"] {
             backend.fails(rename, SOURCE, io::ErrorKind::CrossesDevices);
         }
-        let refusal = disk
-            .place_blocking(&p(SOURCE), &p(DEST), Placement { replace, ..RENAME })
-            .expect_err("a copy there cannot be proven");
-        assert_eq!(refusal.refused, Refused::NeedsCopy);
+        let answer = disk.place_blocking(&p(SOURCE), &p(DEST), Placement { replace, ..RENAME });
+        let what = format!("{:?}, {replace:?}", source.kind);
+        for changed in ["open", "symlink", "remove_file"] {
+            assert_eq!(backend.calls_of(changed), 0, "{what}: {changed}");
+        }
+        let refusal = answer.expect_err("what lands there cannot be proven");
+        assert_eq!(refusal.refused, Refused::NeedsCopy, "{what}");
         assert_eq!(refusal.refused.reason(), reason::DISK_MOVE_NEEDS_COPY);
-        assert_eq!(refusal.left, []);
-        assert_eq!(
-            backend.calls_of("open") + backend.calls_of("remove_file"),
-            0
-        );
+        assert_eq!(refusal.left, [], "{what}");
     }
 }
 

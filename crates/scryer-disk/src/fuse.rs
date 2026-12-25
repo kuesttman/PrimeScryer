@@ -14,7 +14,8 @@
 //!
 //! A copy into such a mount cannot be proven either: what is read back comes
 //! from the mount, not from the storage it uploads to later. A move that
-//! needs a copy into one is therefore refused, and its source stays.
+//! needs a copy into one, or a symlink made again there, is therefore
+//! refused, and its source stays.
 //!
 //! Told apart on Linux alone. Anywhere else, and where a FUSE mount is
 //! reached as something else, as through an NFS or SMB export of it, the name
@@ -38,8 +39,8 @@ pub(crate) struct FuseTurns {
 /// The one turn at taking a name on a FUSE mount. It covers the whole mount
 /// rather than the name: a folder can be spelled more than one way, by a
 /// link, a bind mount or its case, and its device is the same by all of them.
-/// Held through the rename, so one the mount is slow to answer
-/// keeps the others on that mount waiting.
+/// Held through the rename, so one the mount is slow to answer keeps the
+/// others on that mount waiting.
 #[must_use]
 pub(crate) struct MountTurn<'a> {
     turns: &'a FuseTurns,
@@ -105,13 +106,18 @@ impl Disk {
     /// file that was there:
     /// - A file made at `dest` between its read and the rename by another
     ///   process on the mount, by this one other than by a move, or through a
-    ///   second mount of the same storage.
+    ///   second mount of the same storage. A hard link a placement makes
+    ///   straight at its destination is such a file: it takes no turn, as
+    ///   asking would cost every hard link on every filesystem a `statfs`.
+    ///   The file it was made from stays.
     /// - A file another client of the storage wrote *before* the move began.
     ///   The mount answers from its own listing, which it refreshes by asking
     ///   the storage for changes at an interval (rclone's `--poll-interval`,
     ///   a minute unless set) and otherwise keeps for as long as it is told
-    ///   to (`--dir-cache-time`). Until the change is noticed `dest` reads as
-    ///   missing, and nothing here can make the mount look again.
+    ///   to (`--dir-cache-time`). The interval is no bound: a change reported
+    ///   late, or a poll that fails, takes longer. Until the change is
+    ///   noticed `dest` reads as missing, and nothing here can make the mount
+    ///   look again.
     ///
     /// Afterwards `dest` must read as the kind of entry that was moved, a
     /// file with the length it had, and `source` as missing. That shows the
