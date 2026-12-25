@@ -261,6 +261,87 @@ fn seeded_job(download_dir: &Path, url: &str, bytes_done: u64) -> HttpJob {
     }
 }
 
+#[tokio::test]
+async fn http_cleanup_extends_the_recent_window_only_for_catalog_offers() {
+    use scryer_application::catalog_sources::offer_downloads::{
+        OFFER_COMPLETION_PARAMETER, offer_download_link_key,
+    };
+    use scryer_domain::download_identity::DownloadId;
+
+    let dir = tempfile::tempdir().unwrap();
+    let config = config(dir.path(), serde_json::json!({}));
+    let now = Utc::now();
+    let mut oldest = seeded_job(
+        dir.path(),
+        "https://example.invalid/media.mp4",
+        BODY.len() as u64,
+    );
+    oldest.id = "old-http".into();
+    oldest.state = HttpJobState::Completed;
+    oldest.files[0].complete = true;
+    oldest.completed_at = Some(now - chrono::Duration::minutes(5));
+
+    let mut offer = oldest.clone();
+    offer.id = "old-offer".into();
+    let offer_id = DownloadId::new();
+    offer.download_id = Some(offer_id.to_wire());
+    offer.files[0].link_key = Some(offer_download_link_key(offer_id));
+    let mut jobs = vec![oldest, offer];
+    for index in 0..101 {
+        let mut recent = jobs[0].clone();
+        recent.id = format!("recent-http-{index}");
+        recent.download_id = Some(DownloadId::new().to_wire());
+        recent.completed_at = Some(now + chrono::Duration::seconds(index));
+        jobs.push(recent);
+    }
+    HttpStateStore::for_client(dir.path(), &config.id)
+        .save(&HttpQueueDocument { version: 1, jobs })
+        .await
+        .unwrap();
+    let client = client(&config);
+
+    tokio::time::timeout(WAIT_BOUND, async {
+        for id in ["old-http", "old-offer"] {
+            assert!(
+                client
+                    .get_completed_download_for_source(&config.id, CLIENT_TYPE, id)
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+        }
+        assert!(
+            client
+                .get_cleanup_payload_for_source(&config.id, CLIENT_TYPE, "old-http")
+                .await
+                .unwrap()
+                .is_none()
+        );
+
+        let recent = client
+            .get_cleanup_payload_for_source(&config.id, CLIENT_TYPE, "recent-http-100")
+            .await
+            .unwrap()
+            .expect("a recent HTTP job remains visible");
+        assert_eq!(recent.download.download_client_item_id, "recent-http-100");
+        let retained = client
+            .get_cleanup_payload_for_source(&config.id, CLIENT_TYPE, "old-offer")
+            .await
+            .unwrap()
+            .expect("the cleanup lookup can classify an older offer");
+        assert_eq!(retained.download.download_client_item_id, "old-offer");
+        assert!(
+            retained
+                .download
+                .parameters
+                .iter()
+                .any(|(key, value)| { key == OFFER_COMPLETION_PARAMETER && value == "1" })
+        );
+    })
+    .await
+    .unwrap();
+}
+
 /// Write the queue document and the partial file an interrupted transfer
 /// leaves behind.
 async fn seed_interrupted(config: &DownloadClientConfig, download_dir: &Path, job: &HttpJob) {

@@ -739,41 +739,38 @@ impl DownloadClient for HttpDownloadClient {
         Ok(jobs.iter().filter_map(job_to_completed_download).collect())
     }
 
-    async fn get_completed_download_for_source(
-        &self,
-        _client_id: &str,
-        _client_type: &str,
-        download_client_item_id: &str,
-    ) -> AppResult<Option<CompletedDownload>> {
-        Ok(self
-            .engine
-            .job(download_client_item_id)
-            .await?
-            .filter(|job| job.state == HttpJobState::Completed)
-            .as_ref()
-            .and_then(job_to_completed_download))
-    }
-
     async fn get_cleanup_payload_for_source(
         &self,
-        _client_id: &str,
-        _client_type: &str,
+        client_id: &str,
+        client_type: &str,
         download_client_item_id: &str,
     ) -> AppResult<Option<scryer_application::DownloadCleanupPayload>> {
-        Ok(self
+        let catalog_completion = self
             .engine
-            .job(download_client_item_id)
+            .job(download_client_item_id.trim())
             .await?
-            .filter(|job| {
-                job.state == HttpJobState::Completed
-                    || (job.state.is_terminal() && catalog_job(job))
-            })
+            .filter(|job| job.state.is_terminal() && catalog_job(job))
             .as_ref()
-            .and_then(job_to_completed_download)
-            .map(|download| scryer_application::DownloadCleanupPayload {
+            .and_then(job_to_completed_download);
+        // The direct lookup carries the offer's retention marker. Ordinary
+        // HTTP cleanup keeps the same eligibility as completed discovery.
+        let download = match catalog_completion {
+            Some(download) => Some(download),
+            None => {
+                self.get_completed_download_for_source(
+                    client_id,
+                    client_type,
+                    download_client_item_id,
+                )
+                .await?
+            }
+        };
+        Ok(
+            download.map(|download| scryer_application::DownloadCleanupPayload {
                 download,
                 native_delete_paths: Vec::new(),
-            }))
+            }),
+        )
     }
 
     async fn pause_queue_item(&self, id: &str) -> AppResult<()> {
