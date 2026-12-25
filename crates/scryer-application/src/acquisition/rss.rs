@@ -600,15 +600,40 @@ fn rss_pending_submission_scope(
     title: &Title,
     episodes: &[Episode],
     collections: &[Collection],
+    bridge: Option<&scryer_domain::NumberingBridge>,
 ) -> SubmissionScope {
     let context = crate::release_parser::build_release_parse_context_for_title(
         title,
         episodes,
         Some(title.facet.as_str()),
     );
-    let parsed = parse_release_metadata_for_target(&pending.release_title, &context);
-    crate::acquisition_coverage::resolve_release_coverage(&parsed, episodes, collections, None)
-        .submission_scope_or(&SubmissionScope::Title)
+    use crate::acquisition_coverage::ReleaseCoverage;
+
+    let mut parsed = parse_release_metadata_for_target(&pending.release_title, &context);
+    let tmdb_bridge = bridge.filter(|bridge| {
+        bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
+            && crate::anime_numbering::title_admits_bridge(title, bridge)
+    });
+    if let Some(bridge) = tmdb_bridge {
+        let numbering = crate::acquisition::pending::translate_pending_release_numbering(
+            Some(bridge),
+            title,
+            episodes,
+            &mut parsed,
+            pending.published_at.as_deref(),
+        );
+        if numbering.is_ambiguous() {
+            return SubmissionScope::Orphan;
+        }
+    }
+    let coverage =
+        crate::acquisition_coverage::resolve_release_coverage(&parsed, episodes, collections, None);
+    // A partial map cannot turn unknown episode coverage into a claim on
+    // the whole title when RSS compares a pending row with a new listing.
+    if tmdb_bridge.is_some() && matches!(coverage, ReleaseCoverage::Unknown) {
+        return SubmissionScope::Orphan;
+    }
+    coverage.submission_scope_or(&SubmissionScope::Title)
 }
 
 fn rss_categories_for_routing_entry(scope_id: &str, entry: &IndexerRoutingEntry) -> Vec<String> {
@@ -5527,6 +5552,7 @@ impl AppUseCase {
             .list_active_pending_releases_for_title(&title.id, &replay_ids)
             .await
             .unwrap_or_default();
+        let pending_bridge = reads.cached_anime_numbering_bridge();
         let pending_scopes = title_pending
             .iter()
             .map(|pending| {
@@ -5537,6 +5563,7 @@ impl AppUseCase {
                         title,
                         &catalog_episodes,
                         &catalog_collections,
+                        pending_bridge,
                     ),
                 )
             })
@@ -8765,6 +8792,75 @@ mod tests {
             &SubmissionScope::Title,
             &[],
         ));
+    }
+
+    #[test]
+    fn psc77_rss_pending_scope_uses_release_numbering_for_episode_and_pack() {
+        let title = make_series_title("title-1", "Glass Harbor", None);
+        let episodes: Vec<_> = (1..=28)
+            .map(|number| Episode {
+                layout: None,
+                id: format!("ep-{number:02}"),
+                title_id: title.id.clone(),
+                collection_id: Some("season-1".into()),
+                episode_type: scryer_domain::EpisodeType::Standard,
+                episode_number: Some(number.to_string()),
+                season_number: Some("1".into()),
+                episode_label: None,
+                title: None,
+                air_date: None,
+                duration_seconds: Some(1_440),
+                has_multi_audio: false,
+                has_subtitle: false,
+                is_filler: false,
+                is_recap: false,
+                absolute_number: None,
+                contiguous_absolute_number: None,
+                overview: None,
+                tvdb_id: None,
+                tmdb_id: None,
+                image_url: None,
+                monitored: true,
+                created_at: chrono::DateTime::<Utc>::UNIX_EPOCH,
+            })
+            .collect();
+        let bridge = crate::lib_tests::psc77_release_bridge();
+        let mut pending = listing_pending(None);
+        pending.release_title = "Glass.Harbor.S02E05.1080p.WEB-DL.H264-GRP".into();
+        assert_eq!(
+            rss_pending_submission_scope(&pending, &title, &episodes, &[], Some(&bridge)),
+            SubmissionScope::Episode {
+                episode_id: "ep-18".into()
+            },
+        );
+        pending.release_title = "Glass.Harbor.S02.Complete.1080p.WEB-DL.H264-GRP".into();
+        let SubmissionScope::EpisodeSet { mut episode_ids } =
+            rss_pending_submission_scope(&pending, &title, &episodes, &[], Some(&bridge))
+        else {
+            panic!("season 2 should resolve to an exact episode set");
+        };
+        episode_ids.sort_unstable();
+        assert_eq!(
+            episode_ids,
+            (14..=28)
+                .map(|number| format!("ep-{number:02}"))
+                .collect::<Vec<_>>()
+        );
+
+        let mut partial = bridge.clone();
+        partial.seasons[1].episode_count = None;
+        assert_eq!(
+            rss_pending_submission_scope(&pending, &title, &episodes, &[], Some(&partial)),
+            SubmissionScope::Orphan,
+        );
+
+        pending.release_title = "Glass.Harbor.S01E18.1080p.WEB-DL.H264-GRP".into();
+        assert_eq!(
+            rss_pending_submission_scope(&pending, &title, &episodes, &[], None),
+            SubmissionScope::Episode {
+                episode_id: "ep-18".into()
+            },
+        );
     }
 
     // Sonarr 465b5192, Download/Pending/PendingReleaseService.cs retains
