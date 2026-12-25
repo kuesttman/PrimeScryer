@@ -428,12 +428,20 @@ impl ShowRepository for MockShowRepo {
             .cloned())
     }
 
-    async fn replace_anime_numbering_bridge(
+    async fn replace_numbering_bridge_unless(
         &self,
         title_id: &str,
         bridge: Option<&scryer_domain::AnimeNumberingBridge>,
-    ) -> AppResult<()> {
+        preserve: &[scryer_domain::NumberingBridgeSource],
+    ) -> AppResult<bool> {
         let mut bridges = self.anime_numbering_bridges.lock().await;
+        if bridges
+            .get(title_id)
+            .is_some_and(|stored| preserve.contains(&stored.source))
+            || (bridge.is_none() && !bridges.contains_key(title_id))
+        {
+            return Ok(false);
+        }
         if let Some(bridge) = bridge {
             bridges.insert(title_id.to_string(), bridge.clone());
         } else {
@@ -456,7 +464,7 @@ impl ShowRepository for MockShowRepo {
                 index_only_names.insert(title_id.to_string(), aliases);
             }
         }
-        Ok(())
+        Ok(true)
     }
 
     async fn list_series_movie_links_for_title(

@@ -2920,3 +2920,49 @@ mod contested_community_index {
         );
     }
 }
+
+#[test]
+fn tmdb_release_order_keeps_a_literal_collision_without_distinct_episode_evidence() {
+    let mut title = title(SERIES_NAME);
+    title.facet = MediaFacet::Series;
+    let bridge = AnimeNumberingBridge {
+        source: scryer_domain::NumberingBridgeSource::TmdbRelease,
+        seasons: vec![AnimeCommunitySeason {
+            index: 2,
+            ranges: vec![AnimeCommunitySeasonRange {
+                community_episode_start: 1,
+                community_episode_end: Some(15),
+                tvdb_season: 1,
+                tvdb_episode_start: 14,
+                tvdb_episode_end: Some(28),
+            }],
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let mut candidate = episode("translated", 1, 14, None, "2026-01-01");
+    candidate.title = Some(SERIES_NAME.into());
+    let literal = episode("literal", 2, 1, None, "2020-01-01");
+    let mut release = parsed(Some(2), &[1]);
+    release.raw = Some(format!("{SERIES_NAME} S02E01"));
+    let mut episodes = vec![candidate, literal];
+    let posted = NaiveDate::from_ymd_opt(2026, 1, 2);
+    assert!(matches!(
+        translate_parsed_episode_numbering(&bridge, &title, &episodes, &mut release, &[], posted),
+        NumberingResolution::Unchanged
+    ));
+    assert_eq!(release.season, Some(2));
+    assert_eq!(release.episode_numbers, vec![1]);
+
+    episodes[0].title = Some("The Lantern Returns".into());
+    release.raw = Some(format!("{SERIES_NAME} S02E01 The Lantern Returns"));
+    assert_eq!(
+        translate_parsed_episode_numbering(&bridge, &title, &episodes, &mut release, &[], posted)
+            .resolved()
+            .unwrap()
+            .episode_ids,
+        vec!["translated".to_string()]
+    );
+    assert_eq!(release.season, Some(1));
+    assert_eq!(release.episode_numbers, vec![14]);
+}

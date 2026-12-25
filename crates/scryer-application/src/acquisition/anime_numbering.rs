@@ -43,6 +43,8 @@ pub(crate) enum NumberingCandidateKind {
     /// and a reading that disagrees with a valid literal one has to be
     /// corroborated before `select` will resolve it.
     Alternate,
+    /// A season token read through a TMDB release order.
+    TmdbRelease,
     /// The parsed season read as a community season index. Like `Alternate`,
     /// a reading that disagrees with a literal reading the catalog holds has
     /// to be corroborated before it may win: a community index that is also a
@@ -62,6 +64,7 @@ impl NumberingCandidateKind {
             Self::Absolute => "absolute",
             Self::Official => "official",
             Self::Alternate => "alternate",
+            Self::TmdbRelease => "tmdb_release",
             Self::Community => "community",
             Self::TitleAnchored => "title_anchored",
         }
@@ -348,7 +351,9 @@ fn resolve_whole_pack_numbering(input: &NumberingInput<'_>) -> NumberingResoluti
         community_ids.sort();
         // Identical official coverage needs no translated representation, even
         // when that official pack spans several seasons.
-        return if official == community_ids {
+        return if official == community_ids
+            || input.bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
+        {
             NumberingResolution::Unchanged
         } else {
             NumberingResolution::UnresolvedPack
@@ -604,19 +609,22 @@ fn uniquely_indexed_community_seasons<'a>(
 /// bridge keeps `Community`, so anime ranking is untouched; a bridge Scryer
 /// derived from a TVDB alternate order is weaker and says so.
 fn bridge_candidate_kind(bridge: &AnimeNumberingBridge) -> NumberingCandidateKind {
-    if bridge.source.is_tvdb_alternate_order() {
-        NumberingCandidateKind::Alternate
-    } else {
-        NumberingCandidateKind::Community
+    use scryer_domain::NumberingBridgeSource;
+    match bridge.source {
+        NumberingBridgeSource::TvdbAlternate | NumberingBridgeSource::TvdbDvd => {
+            NumberingCandidateKind::Alternate
+        }
+        NumberingBridgeSource::AnimeCommunity => NumberingCandidateKind::Community,
+        NumberingBridgeSource::TmdbRelease => NumberingCandidateKind::TmdbRelease,
     }
 }
 
 /// The word a candidate explanation uses for the bridge's own numbering.
 fn bridge_numbering_noun(bridge: &AnimeNumberingBridge) -> &'static str {
-    if bridge.source.is_tvdb_alternate_order() {
-        "alternate order season"
-    } else {
-        "community season"
+    match bridge_candidate_kind(bridge) {
+        NumberingCandidateKind::Alternate => "alternate order season",
+        NumberingCandidateKind::TmdbRelease => "release order season",
+        _ => "community season",
     }
 }
 
@@ -1421,7 +1429,9 @@ fn select(
                 NumberingResolution::Unchanged
             } else if matches!(
                 candidate.kind,
-                NumberingCandidateKind::Alternate | NumberingCandidateKind::Community
+                NumberingCandidateKind::Alternate
+                    | NumberingCandidateKind::TmdbRelease
+                    | NumberingCandidateKind::Community
             ) && !bridge_reading_is_corroborated(input, &candidate, official)
             {
                 // A TVDB alternate order is a plausible reading of the release,
@@ -1491,9 +1501,21 @@ fn bridge_reading_is_corroborated(
                 .iter()
                 .find(|episode| &episode.id == episode_id)
                 .and_then(|episode| episode.title.as_deref())
+                .filter(|name| {
+                    if candidate.kind != NumberingCandidateKind::TmdbRelease {
+                        return true;
+                    }
+                    let normalize = crate::app_usecase_rss::normalize_for_matching;
+                    let name = normalize(name);
+                    std::iter::once(&input.title.name)
+                        .chain(&input.title.aliases)
+                        .all(|title| normalize(title) != name)
+                })
                 .is_some_and(|name| release_text_names(input.parsed, name))
         })
     };
+    // A series name repeated as an episode title does not distinguish
+    // numbering orders. Match only genuinely episode-specific text here.
     if named(candidate) && !named(official) {
         return true;
     }

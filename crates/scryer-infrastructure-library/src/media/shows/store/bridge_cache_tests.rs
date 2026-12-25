@@ -44,7 +44,7 @@ async fn insert_title(datastore: &StoreDatastore, id: &str) {
         datastore,
         "INSERT INTO titles (id, name, name_normalized, facet, monitored, status, tags,
                              external_ids, created_at, library_id, root_folder_id)
-         VALUES ({}, {}, {}, 'anime', 1, 'active', '[]', '[]', '2026-01-01T00:00:00Z',
+         VALUES ({}, {}, {}, 'anime', TRUE, 'active', '[]', '[]', '2026-01-01T00:00:00Z',
                  'library-synthetic', 'root-synthetic')",
         vec![
             SqlArg::Text(id.to_string()),
@@ -361,4 +361,116 @@ async fn numbering_bridge_replace_with_the_same_cour_names_does_not_claim_the_ti
         vec![TITLE.to_string(), TITLE.to_string()],
         "a changed cour name is claimed again"
     );
+}
+
+async fn tmdb_release_bridge_round_trip(datastore: StoreDatastore) {
+    insert_title(&datastore, TITLE).await;
+    let mut tmdb = scryer_domain::NumberingBridge {
+        source: scryer_domain::NumberingBridgeSource::TmdbRelease,
+        seasons: vec![AnimeCommunitySeason {
+            index: 2,
+            episode_count: Some(15),
+            ranges: vec![scryer_domain::AnimeCommunitySeasonRange {
+                community_episode_start: 1,
+                community_episode_end: Some(15),
+                tvdb_season: 1,
+                tvdb_episode_start: 14,
+                tvdb_episode_end: Some(28),
+            }],
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let shows = ShowStore::new(datastore.clone());
+    shows
+        .replace_anime_numbering_bridge(TITLE, Some(&tmdb))
+        .await
+        .unwrap();
+    // A new store forces a database read, independent of the writer's cache.
+    let reader = ShowStore::new(datastore.clone());
+    assert_eq!(read(&reader, TITLE).await, Some(tmdb.clone()));
+    let preserve = [scryer_domain::NumberingBridgeSource::TmdbRelease];
+    assert!(
+        !shows
+            .replace_numbering_bridge_unless(TITLE, None, &preserve)
+            .await
+            .unwrap()
+    );
+    let mut fallback = tmdb.clone();
+    fallback.generated_on = "incomplete response".into();
+    assert!(
+        !shows
+            .replace_numbering_bridge_unless(TITLE, Some(&fallback), &preserve)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        read(&ShowStore::new(datastore.clone()), TITLE).await,
+        Some(tmdb.clone())
+    );
+    tmdb.seasons[0].ranges[0].tvdb_episode_start = 13;
+    tmdb.seasons[0].ranges[0].tvdb_episode_end = Some(27);
+    shows
+        .replace_anime_numbering_bridge(TITLE, Some(&tmdb))
+        .await
+        .unwrap();
+    assert_eq!(
+        read(&ShowStore::new(datastore.clone()), TITLE).await,
+        Some(tmdb)
+    );
+    shows
+        .replace_anime_numbering_bridge(TITLE, None)
+        .await
+        .unwrap();
+    assert_eq!(read(&shows, TITLE).await, None);
+    assert_eq!(read(&ShowStore::new(datastore.clone()), TITLE).await, None);
+    assert!(
+        shows
+            .replace_numbering_bridge_unless(TITLE, Some(&fallback), &preserve)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        read(&ShowStore::new(datastore), TITLE).await,
+        Some(fallback)
+    );
+}
+
+#[tokio::test]
+async fn tmdb_release_bridge_round_trips_on_sqlite() {
+    tmdb_release_bridge_round_trip(datastore().await).await;
+}
+
+#[tokio::test]
+async fn tmdb_release_bridge_round_trips_on_postgres() {
+    use scryer_infrastructure_datastore::{MigrationMode, postgres::PostgresServices};
+    let Some(admin_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+        .ok()
+        .filter(|url| !url.trim().is_empty())
+    else {
+        eprintln!("skipping PostgreSQL bridge test without SCRYER_TEST_POSTGRES_URL");
+        return;
+    };
+    let database = format!("scryer_bridge_{}", uuid::Uuid::new_v4().simple());
+    let admin = sqlx::PgPool::connect(&admin_url)
+        .await
+        .expect("postgres admin");
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {database}")))
+        .execute(&admin)
+        .await
+        .expect("create test database");
+    let mut url = url::Url::parse(&admin_url).expect("postgres url");
+    url.set_path(&format!("/{database}"));
+    {
+        let services = PostgresServices::new_with_mode(url.as_str(), MigrationMode::Apply)
+            .await
+            .expect("postgres services");
+        tmdb_release_bridge_round_trip(services.datastore()).await;
+    }
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE {database} WITH (FORCE)"
+    )))
+    .execute(&admin)
+    .await
+    .expect("drop test database");
 }
