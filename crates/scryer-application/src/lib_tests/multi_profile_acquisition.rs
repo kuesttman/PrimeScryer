@@ -3093,6 +3093,13 @@ async fn mark_release_pack_download(
         download_submission_key(submission),
         state.as_str().to_string(),
     );
+    // The next cycle must read this state, not the previous cycle's cached view.
+    fixture
+        .app
+        .runtime
+        .acquisition
+        .download_submission_guards
+        .invalidate_client_snapshots();
 }
 
 #[tokio::test]
