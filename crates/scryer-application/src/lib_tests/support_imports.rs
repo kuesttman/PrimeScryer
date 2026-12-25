@@ -305,6 +305,7 @@ pub(crate) struct MockMediaFileRepo {
     pub(super) pending_analysis_ids: Arc<Mutex<Vec<String>>>,
     pub(super) analysis_attempts: Arc<Mutex<Vec<(String, MediaFileAnalysis)>>>,
     pub(super) delete_media_file_error: Arc<Mutex<Option<String>>>,
+    pub(super) fail_next_kept_role_swap: Arc<AtomicBool>,
     pub(super) fail_verified_scan_insert: Arc<AtomicBool>,
     /// Stands in for a store failure while replacing a file's episode links.
     pub(super) replace_file_episode_links_error: Arc<Mutex<Option<String>>>,
@@ -1428,6 +1429,29 @@ impl MediaFileRepository for MockMediaFileRepo {
             .find(|entry| entry.id == file_id)
             .ok_or_else(|| AppError::NotFound(format!("media file {}", file_id)))?;
         entry.scan_status = "failed".to_string();
+        Ok(())
+    }
+
+    async fn keep_replaced_media_file_for_upgrade(
+        &self,
+        old_file_id: &str,
+        replacement_file_id: &str,
+        superseded_file_ids: &[String],
+    ) -> AppResult<()> {
+        if self
+            .fail_next_kept_role_swap
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository("injected role swap failure".into()));
+        }
+        let mut rows = self.store.lock().await;
+        for row in rows.iter_mut() {
+            if row.id == replacement_file_id {
+                row.role = MediaFileRole::Primary;
+            } else if row.id == old_file_id || superseded_file_ids.contains(&row.id) {
+                row.role = MediaFileRole::Additional;
+            }
+        }
         Ok(())
     }
 

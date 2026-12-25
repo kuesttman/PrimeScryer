@@ -18641,6 +18641,75 @@ async fn a_movie_upgrade_finds_its_incumbent_at_another_path() {
     assert!(completed.episode_ids.is_empty());
 }
 
+#[tokio::test]
+async fn a_movie_download_retries_a_kept_upgrade_after_role_swap_failure() {
+    let release_title = "Synthetic Kept Retry.2026.1080p.WEB-DL-GRP";
+    let mut fixture = disposition_fixture("Synthetic Kept Retry", release_title).await;
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_scoped_value(
+            SETTINGS_SCOPE_SYSTEM,
+            crate::IMPORT_KEEP_REPLACED_FILES_KEY,
+            &fixture.title.library_id,
+            "true",
+        )
+        .await;
+    fixture.app.services.config.settings = settings;
+    let old_name = "synthetic.incumbent.720p.mp4";
+    let old_id = seed_primary_movie_file(&fixture, old_name, "720p").await;
+    let source = PathBuf::from(&fixture.completed.dest_dir).join(format!("{release_title}.mkv"));
+    let old_path = fixture.title_folder.join(old_name);
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+
+    fixture
+        .media_files
+        .fail_next_kept_role_swap
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let first = crate::import_workflow::import_completed_download(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed,
+    )
+    .await;
+    assert!(first.is_err(), "{first:?}");
+    let rows = fixture
+        .media_files
+        .list_media_files_for_title(&fixture.title.id)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    let new = rows.iter().find(|file| file.id != old_id).unwrap();
+    assert_eq!(new.role, MediaFileRole::Additional);
+    assert_eq!(primary_movie_files(&fixture).await[0].id, old_id);
+    assert!(source.is_file());
+    assert!(old_path.is_file());
+    assert!(Path::new(&new.file_path).is_file());
+
+    let retried = crate::import_workflow::import_completed_download(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        retried.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{retried:?}"
+    );
+    assert!(retried.upgrade);
+    let rows = fixture
+        .media_files
+        .list_media_files_for_title(&fixture.title.id)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    assert_eq!(primary_movie_files(&fixture).await[0].id, new.id);
+    assert!(old_path.is_file());
+    assert!(Path::new(&new.file_path).is_file());
+    assert_no_recycle_bin_beside(&old_path);
+}
+
 /// A movie incumbent linked into a mount, upgraded over. `payload_kept` false
 /// has the mount drop the payload before the upgrade.
 #[cfg(unix)]
