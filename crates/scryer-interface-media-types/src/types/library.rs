@@ -1794,6 +1794,36 @@ pub struct ReassignEpisodeFileInput {
     pub replace: Option<bool>,
 }
 
+#[derive(InputObject)]
+/// Request to preview an episode link repair of one series or anime title.
+pub struct EpisodeLinkRepairPreviewInput {
+    /// Title whose stored episode links are compared with its file names.
+    pub title_id: ID,
+    /// Most files returned in `items`. Omitted means 200; the maximum is 1000.
+    pub limit: Option<i32>,
+    /// Files skipped before `items` starts. Omitted means none.
+    pub offset: Option<i32>,
+}
+
+#[derive(InputObject)]
+/// Request to apply the episode link repair a preview described.
+pub struct ApplyEpisodeLinkRepairInput {
+    /// Title whose episode links are repaired.
+    pub title_id: ID,
+    /// `fingerprint` of the preview being applied. The request is refused with
+    /// `EPISODE_LINK_REPAIR_PREVIEW_STALE` when the title no longer matches it.
+    pub fingerprint: String,
+}
+
+#[derive(InputObject)]
+/// Request to put back the episode links one repair run moved.
+pub struct RevertEpisodeLinkRepairInput {
+    /// Title the repair ran on.
+    pub title_id: ID,
+    /// `repairId` the run returned.
+    pub repair_id: ID,
+}
+
 #[derive(SimpleObject, Clone)]
 /// Result of a media-file deletion request.
 pub struct DeleteMediaFilePayload {
