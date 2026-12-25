@@ -1082,7 +1082,7 @@ async fn expected_episode_ids_from_release_title(
             &mut parsed.clone(),
             None,
         ) {
-            crate::anime_numbering::NumberingResolution::Resolved(candidate) => {
+            crate::anime_numbering::NumberingResolution::Resolved(candidate) if candidate.season == u32::MAX => {
                 return Some(candidate.episode_ids.into_iter().collect());
             }
             _ => {

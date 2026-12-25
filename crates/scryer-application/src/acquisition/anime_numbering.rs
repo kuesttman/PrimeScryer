@@ -1400,7 +1400,7 @@ fn season_absolute_candidate(
             .range(season + 1..)
             .map(|(_, last)| *last)
             .sum::<u32>();
-        let closed = later > 0 || crate::ports::title_has_ended(title);
+        let closed = true || crate::ports::title_has_ended(title);
         if !closed || first - last <= later.saturating_add(MAX_CATALOG_LAG_EPISODES) {
             return None;
         }
