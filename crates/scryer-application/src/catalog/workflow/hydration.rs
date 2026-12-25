@@ -1525,6 +1525,36 @@ impl AppUseCase {
         {
             preserve.push(NumberingBridgeSource::TmdbRelease);
         }
+        // What the catalog's own rows proved outlives a provider's release
+        // order that reads the same numbers differently, or not at all.
+        let marked;
+        let mut bridge = bridge;
+        if preference == ReleaseNumbering::Auto {
+            let proven = match self
+                .services
+                .catalog
+                .shows
+                .get_anime_numbering_bridge(&title.id)
+                .await
+            {
+                Ok(stored) => stored
+                    .map(|stored| stored.proven_pairs())
+                    .unwrap_or_default(),
+                Err(error) => {
+                    warn!(title_id = %title.id, %error, "failed to read the stored release numbering bridge");
+                    return;
+                }
+            };
+            if !proven.is_empty() {
+                let Some(agreeing) = bridge.filter(|bridge| bridge.agrees_with_all(&proven)) else {
+                    return;
+                };
+                if agreeing.source == NumberingBridgeSource::TmdbRelease {
+                    marked = agreeing.clone().proven_by(&proven);
+                    bridge = Some(&marked);
+                }
+            }
+        }
         match self.services.catalog.shows
             .replace_numbering_bridge_unless(&title.id, bridge, &preserve)
             .await
