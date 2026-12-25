@@ -1468,8 +1468,7 @@ fn select(
     }
 }
 
-/// Whether a bridge reading (an alternate-order or a community one) may
-/// override the literal reading on its own.
+/// Whether a bridge reading may override the literal reading on its own.
 ///
 /// These things license it, in the order they are cheapest to establish:
 ///
@@ -1477,7 +1476,9 @@ fn select(
 ///   (`release_numbering`), which is a standing statement that its releases
 ///   are numbered that way;
 /// - the literal reading lands on no catalog episode at all, so the bridge
-///   reading is not competing with a valid answer — it is the only answer;
+///   reading is not competing with a valid answer. A TMDB release-order reading
+///   still requires episode-title evidence if the literal season already has
+///   regular episodes: the catalog may simply be missing the new episode;
 /// - the release names one of the episodes the bridge reading lands on, and
 ///   names none of the ones the literal reading lands on;
 /// - for a community reading only: the lane has a reference date (the posted
@@ -1496,9 +1497,6 @@ fn bridge_reading_is_corroborated(
     if input.forced_alternate_numbering {
         return true;
     }
-    let Some(official) = official else {
-        return true;
-    };
     let named = |candidate: &NumberingCandidate| {
         candidate.episode_ids.iter().any(|episode_id| {
             input
@@ -1521,6 +1519,16 @@ fn bridge_reading_is_corroborated(
                                 .any(|title| text_names_episode(title, name)))
                 })
         })
+    };
+    let Some(official) = official else {
+        return candidate.kind != NumberingCandidateKind::TmdbRelease
+            || !input.parsed.season.is_some_and(|season| {
+                input.episodes.iter().any(|episode| {
+                    episode.episode_type == scryer_domain::EpisodeType::Standard
+                        && parse_u32(episode.season_number.as_deref()) == Some(season)
+                })
+            })
+            || named(candidate);
     };
     // A series name repeated as an episode title does not distinguish
     // numbering orders. Match only genuinely episode-specific text here.

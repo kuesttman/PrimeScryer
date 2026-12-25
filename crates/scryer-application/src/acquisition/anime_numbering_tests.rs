@@ -3035,3 +3035,86 @@ fn tmdb_release_order_keeps_a_literal_collision_without_distinct_episode_evidenc
     assert_eq!(release.season, Some(1));
     assert_eq!(release.episode_numbers, vec![14]);
 }
+
+#[test]
+fn tmdb_release_order_requires_episode_title_when_literal_season_exists() {
+    let mut title = title(SERIES_NAME);
+    title.facet = MediaFacet::Series;
+    let bridge = tmdb_release_bridge();
+    let mut translated = episode("translated", 1, 17, None, "");
+    translated.title = Some("The Lantern Returns".into());
+    let mut catalog = vec![translated];
+    catalog
+        .extend((1..=3).map(|number| episode(&format!("literal-{number}"), 2, number, None, "")));
+    let mut release = parsed(Some(2), &[4]);
+    release.raw = Some(format!("{SERIES_NAME} S02E04"));
+
+    assert_matches!(
+        resolve(&bridge, &title, &catalog, &release, &[], None),
+        NumberingResolution::Unchanged
+    );
+
+    release.raw = Some(format!("{SERIES_NAME} S02E04 The Lantern Returns"));
+    let resolution = resolve(&bridge, &title, &catalog, &release, &[], None);
+    let candidate = resolution.resolved().unwrap();
+    assert_eq!(candidate.kind, NumberingCandidateKind::TmdbRelease);
+    assert_eq!(
+        (candidate.season, candidate.episode_numbers.as_slice()),
+        (1, &[17][..])
+    );
+}
+
+#[test]
+fn tmdb_release_order_translates_when_literal_season_has_no_regular_episodes() {
+    let mut title = title(SERIES_NAME);
+    title.facet = MediaFacet::Series;
+    let bridge = tmdb_release_bridge();
+    let mut catalog = official_episodes(false);
+    let release = parsed(Some(2), &[5]);
+    for with_special in [false, true] {
+        if with_special {
+            let mut special = episode("special", 2, 1, None, "");
+            special.episode_type = EpisodeType::Special;
+            catalog.push(special);
+        }
+        let resolution = resolve(&bridge, &title, &catalog, &release, &[], None);
+        let candidate = resolution.resolved().unwrap();
+        assert_eq!(candidate.kind, NumberingCandidateKind::TmdbRelease);
+        assert_eq!(
+            (candidate.season, candidate.episode_numbers.as_slice()),
+            (1, &[18][..])
+        );
+    }
+}
+
+#[test]
+fn community_and_alternate_orders_translate_missing_literal_episodes() {
+    use scryer_domain::NumberingBridgeSource;
+
+    let title = title(SERIES_NAME);
+    let mut bridge = tmdb_release_bridge();
+    let catalog = [
+        episode("translated", 1, 17, None, ""),
+        episode("literal", 2, 1, None, ""),
+    ];
+    let release = parsed(Some(2), &[4]);
+    for (source, kind) in [
+        (
+            NumberingBridgeSource::AnimeCommunity,
+            NumberingCandidateKind::Community,
+        ),
+        (
+            NumberingBridgeSource::TvdbAlternate,
+            NumberingCandidateKind::Alternate,
+        ),
+    ] {
+        bridge.source = source;
+        let resolution = resolve(&bridge, &title, &catalog, &release, &[], None);
+        let candidate = resolution.resolved().unwrap();
+        assert_eq!(candidate.kind, kind);
+        assert_eq!(
+            (candidate.season, candidate.episode_numbers.as_slice()),
+            (1, &[17][..])
+        );
+    }
+}
