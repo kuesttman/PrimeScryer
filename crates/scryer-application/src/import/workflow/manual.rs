@@ -3113,6 +3113,18 @@ fn with_container_truncation(
     result
 }
 
+/// Keeps the stable reason a loose file was refused for, which that import
+/// reports as it is. Any other import leaves the result unchanged.
+fn with_loose_import_reason(
+    mut result: ManualImportFileResult,
+    reason_code: Option<&str>,
+) -> ManualImportFileResult {
+    if loose_import::loose_import_active() && result.reason_code.is_none() {
+        result.reason_code = reason_code.map(str::to_string);
+    }
+    result
+}
+
 /// [`with_container_truncation`] for a movie file the canonical movie import
 /// judged, which also keeps any other import reason this release knows on a
 /// file that did not land: a disc hold's code, or `IMPORT_DISC_REMUX_QUEUED`
@@ -5079,16 +5091,19 @@ async fn execute_manual_import_with_release_evidence_inner(
                     ));
                     continue;
                 }
-                results.push(with_container_truncation(
-                    manual_import_file_result(
-                        mapping,
-                        false,
-                        None,
-                        Some(manual_import_error_from_skip_reason(skip_reason.clone())),
-                        Some(message),
+                results.push(with_loose_import_reason(
+                    with_container_truncation(
+                        manual_import_file_result(
+                            mapping,
+                            false,
+                            None,
+                            Some(manual_import_error_from_skip_reason(skip_reason.clone())),
+                            Some(message),
+                        ),
+                        reason_code.as_deref(),
+                        declared_extent,
                     ),
                     reason_code.as_deref(),
-                    declared_extent,
                 ));
             }
             Ok(EpisodeImportOutcome::Ignored { message, .. }) => {
@@ -5118,12 +5133,15 @@ async fn execute_manual_import_with_release_evidence_inner(
             Err(error) if error.requires_manual_reconciliation() => return Err(error),
             Err(err) => {
                 let error_message = err.to_string();
-                results.push(manual_import_file_result(
-                    mapping,
-                    false,
-                    None,
-                    Some(classify_manual_import_error(&err)),
-                    Some(error_message),
+                results.push(with_loose_import_reason(
+                    manual_import_file_result(
+                        mapping,
+                        false,
+                        None,
+                        Some(classify_manual_import_error(&err)),
+                        Some(error_message),
+                    ),
+                    err.reason(),
                 ));
             }
         }
