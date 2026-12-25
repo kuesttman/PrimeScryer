@@ -8253,14 +8253,19 @@ async fn reconcile_library_numbering_change_tx(
     // The title before its episodes, as a layout that moves a filed episode
     // takes them.
     crate::media::episode_lookup_retry::lock_title_numbering_tx(tx, title_id).await?;
-    tx.execute(
-        "UPDATE episodes \
-            SET layout_season_number = NULL, layout_episode_number = NULL, \
-                layout_season_name = NULL \
-          WHERE title_id = {} \
+    let laid_out = "title_id = {} \
             AND (layout_season_number IS NOT NULL OR layout_episode_number IS NOT NULL \
-                 OR layout_season_name IS NOT NULL)",
-        &[SqlArg::Text(title_id.to_string())],
+                 OR layout_season_name IS NOT NULL)";
+    let args = [SqlArg::Text(title_id.to_string())];
+    crate::media::shows::store::lock_episodes_where_tx(tx, laid_out, &args).await?;
+    tx.execute(
+        &format!(
+            "UPDATE episodes \
+                SET layout_season_number = NULL, layout_episode_number = NULL, \
+                    layout_season_name = NULL \
+              WHERE {laid_out}"
+        ),
+        &args,
     )
     .await?;
     Ok(())

@@ -1047,3 +1047,6 @@ async fn postgres_numbering_writes_retry_only_the_waiting_title() {
 
     schema.drop_schema().await;
 }
+
+#[path = "episode_row_lock_tests.rs"]
+mod episode_row_locks;
