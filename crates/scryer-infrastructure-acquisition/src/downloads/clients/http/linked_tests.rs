@@ -844,8 +844,11 @@ async fn catalog_pause_during_lookup_keeps_attempts_and_charges_only_active_time
         let job = engine.add_linked_job(request).await.unwrap();
 
         wait_for(&engine, &job, |job| {
-            job.catalog_retry.as_ref().is_some_and(|retry| retry.waits == 1)
-        }).await;
+            job.catalog_retry
+                .as_ref()
+                .is_some_and(|retry| retry.waits == 1)
+        })
+        .await;
         tokio::time::advance(Duration::from_secs(5)).await;
         source.resolving.notified().await;
         tokio::time::advance(Duration::from_secs(7)).await;
@@ -1429,6 +1432,15 @@ async fn catalog_transfer_refuses_forbidden_redirect_and_unrecognized_bytes() {
         .expect(1)
         .mount(&server)
         .await;
+    Mock::given(method("GET"))
+        .and(path("/redirect-loop"))
+        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/redirect-loop"))
+        .expect(scryer_application::catalog_sources::fetch::MAX_REDIRECTS as u64 + 1)
+        .mount(&server)
+        .await;
+    let loop_id = DownloadId::new();
+    let loop_key = offer_download_link_key(loop_id);
+    let looping = loop_key.clone();
     let redirect = DownloadId::new();
     let invalid = DownloadId::new();
     let redirect_key = offer_download_link_key(redirect);
@@ -1437,6 +1449,8 @@ async fn catalog_transfer_refuses_forbidden_redirect_and_unrecognized_bytes() {
     let links = ScriptedLinks::new(move |request, _| {
         let path = if request.key == first_key {
             "redirect"
+        } else if request.key == looping {
+            "redirect-loop"
         } else {
             "invalid"
         };
@@ -1460,6 +1474,11 @@ async fn catalog_transfer_refuses_forbidden_redirect_and_unrecognized_bytes() {
         Some(links),
     );
     for (download_id, key, reason) in [
+        (
+            loop_id,
+            loop_key,
+            scryer_application::catalog_sources::refusal::REDIRECT_LIMIT_EXCEEDED,
+        ),
         (
             redirect,
             redirect_key,

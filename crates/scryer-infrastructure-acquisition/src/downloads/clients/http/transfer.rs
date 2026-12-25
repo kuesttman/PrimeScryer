@@ -1620,18 +1620,43 @@ async fn open_resource<'a>(
         let next = url.join(location).map_err(|error| {
             TransferError::Permanent(format!("the redirect location is invalid: {error}"))
         })?;
-        if url.scheme() == "https" && next.scheme() != "https" {
-            return Err(TransferError::Permanent(
-                "refusing a redirect from https to an insecure URL".into(),
-            ));
-        }
+        check_redirect_scheme(url.scheme(), next.scheme(), catalog_offer)?;
         allow_credentials =
             scryer_outbound_http::redirect_preserves_same_origin_credentials(&url, &next);
         url = next;
     }
-    Err(TransferError::Permanent(format!(
-        "more than {max_redirects} redirects"
-    )))
+    let message = format!("more than {max_redirects} redirects");
+    Err(if catalog_offer {
+        TransferError::Refused(catalog_refusal::REDIRECT_LIMIT_EXCEEDED, message)
+    } else {
+        TransferError::Permanent(message)
+    })
+}
+
+fn check_redirect_scheme(
+    previous: &str,
+    next: &str,
+    catalog_offer: bool,
+) -> Result<(), TransferError> {
+    if previous == "https" && next != "https" {
+        let message = "refusing a redirect from https to an insecure URL".into();
+        return Err(if catalog_offer {
+            TransferError::Refused(catalog_refusal::REDIRECT_INVALID, message)
+        } else {
+            TransferError::Permanent(message)
+        });
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn downgrade_redirect_is_coded_only_for_catalog_offers() {
+    let error = check_redirect_scheme("https", "http", true).unwrap_err();
+    assert_eq!(error.reason(), Some(catalog_refusal::REDIRECT_INVALID));
+    let error = check_redirect_scheme("https", "http", false).unwrap_err();
+    assert!(matches!(error, TransferError::Permanent(_)));
+    assert!(check_redirect_scheme("https", "https", true).is_ok());
 }
 
 enum StreamError {
