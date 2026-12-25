@@ -1,16 +1,18 @@
 //! The numbering changes of the catalog, and the sources they make due again.
 //!
 //! The store of the shows records here, in the transaction of its own write,
-//! every episode it creates and every numbering bridge it changes, so a change
-//! is on record exactly when it is in the catalog. Without a source to compare
-//! nothing is recorded.
+//! every episode it creates, renumbers or folds into another and every
+//! numbering bridge it changes, so a change is on record exactly when it is in
+//! the catalog. Without a source to compare nothing is recorded.
 //!
 //! Settling turns the records into the season and episode numbers whose offers
 //! they can move, by the comparison's own rules (`catalog_local_facts`): a
 //! created episode moves the offers of its number and, through a TMDB release
 //! bridge, the offers of the release number it is known by; a changed bridge
 //! moves the offers of the release numbers it translates and the ones it
-//! translated before. A source is affected when its active snapshot has such
+//! translated before. An episode that left its number moves the offers of the
+//! old and the new one, and what the bridge translates with them: a number
+//! nothing carries any more is the bridge's to answer. A source is affected when its active snapshot has such
 //! an offer under a name of the title, or accepted as the title by the
 //! operator.
 //!
@@ -54,9 +56,11 @@ fn compared_sql() -> String {
 /// The numbering changes recorded for one title.
 #[derive(Debug, Default)]
 struct TitleChange {
-    /// Season and episode of the episodes created.
+    /// Season and episode of the episodes created, and the numbers episodes
+    /// left or moved to.
     created_episodes: BTreeSet<(i64, i64)>,
-    /// The stored bridge was written, replaced or cleared.
+    /// The stored bridge was written, replaced or cleared, or an episode left
+    /// its number, which changes what the bridge translates.
     bridge_changed: bool,
 }
 
@@ -77,19 +81,82 @@ pub(in crate::media) async fn record_created_episodes_tx<'a>(
 ) -> AppResult<()> {
     let mut created = BTreeMap::<&str, BTreeSet<(i64, i64)>>::new();
     for episode in episodes {
-        let number = |text: &Option<String>| text.as_deref().and_then(stored_number);
-        if let (Some(season), Some(number)) = (
-            number(&episode.season_number),
-            number(&episode.episode_number),
+        if let Some(number) = number_of(
+            episode.season_number.as_deref(),
+            episode.episode_number.as_deref(),
         ) {
             created
                 .entry(episode.title_id.as_str())
                 .or_default()
-                .insert((season, number));
+                .insert(number);
         }
     }
     for (title_id, numbers) in created {
         record_change_tx(tx, title_id, false, &numbers).await?;
+    }
+    Ok(())
+}
+
+/// The season and episode an offer can name; none without both numbers.
+fn number_of(season: Option<&str>, episode: Option<&str>) -> Option<(i64, i64)> {
+    Some((
+        season.and_then(stored_number)?,
+        episode.and_then(stored_number)?,
+    ))
+}
+
+/// The numbers one transaction takes from or gives to episodes that already
+/// existed, by title.
+#[derive(Debug, Default)]
+pub(in crate::media) struct MovedNumbers(BTreeMap<String, BTreeSet<(i64, i64)>>);
+
+impl MovedNumbers {
+    /// Adds the old and the new number of an episode, when they differ: the
+    /// same number spelled another way moves no offer.
+    pub(in crate::media) fn renumbered(&mut self, before: &Episode, after: &Episode) {
+        let number = |episode: &Episode| {
+            number_of(
+                episode.season_number.as_deref(),
+                episode.episode_number.as_deref(),
+            )
+        };
+        if number(before) != number(after) {
+            self.add(&after.title_id, [number(before), number(after)]);
+        }
+    }
+
+    /// Adds the numbers of a row that goes and of the row that takes it in,
+    /// each as stored `(season, episode)`.
+    pub(in crate::media) fn folded(
+        &mut self,
+        title_id: &str,
+        rows: [&(Option<String>, Option<String>); 2],
+    ) {
+        self.add(
+            title_id,
+            rows.map(|(season, episode)| number_of(season.as_deref(), episode.as_deref())),
+        );
+    }
+
+    fn add(&mut self, title_id: &str, numbers: [Option<(i64, i64)>; 2]) {
+        let mut numbers = numbers.into_iter().flatten().peekable();
+        if numbers.peek().is_some() {
+            self.0
+                .entry(title_id.to_owned())
+                .or_default()
+                .extend(numbers);
+        }
+    }
+}
+
+/// Records the numbers moved, in the transaction that moves them: one row per
+/// title, and none when nothing moved.
+pub(in crate::media) async fn record_moved_numbers_tx(
+    tx: &mut SqlTx<'_>,
+    moved: &MovedNumbers,
+) -> AppResult<()> {
+    for (title_id, numbers) in &moved.0 {
+        record_change_tx(tx, title_id, true, numbers).await?;
     }
     Ok(())
 }

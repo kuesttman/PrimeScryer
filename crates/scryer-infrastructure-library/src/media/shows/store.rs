@@ -20,7 +20,9 @@ use super::bridge_cache::AnimeNumberingBridgeCache;
 use crate::media::canonical_tags::{
     load_movie_entity_metadata_ratings, replace_movie_entity_metadata_ratings_tx,
 };
-use crate::media::catalog_sources::{record_bridge_change_tx, record_created_episodes_tx};
+use crate::media::catalog_sources::{
+    MovedNumbers, record_bridge_change_tx, record_created_episodes_tx, record_moved_numbers_tx,
+};
 use crate::media::id_list_statements::{id_list_statements, max_binds_for_target};
 use crate::media::title_credits::{load_movie_entity_credits, replace_movie_entity_credits_tx};
 // Series-movie tags are the same bag with the same rules as a title's, so the
@@ -636,7 +638,12 @@ impl ShowRepository for ShowStore {
         SqlRuntime::run_in_transaction(&self.datastore, "update_episode", move |tx| {
             let episode_id = episode_id.clone();
             let update = update.clone();
-            Box::pin(async move { update_episode_tx(tx, &episode_id, update).await })
+            Box::pin(async move {
+                let mut moved = MovedNumbers::default();
+                let episode = update_episode_tx(tx, &episode_id, update, &mut moved).await?;
+                record_moved_numbers_tx(tx, &moved).await?;
+                Ok(episode)
+            })
         })
         .await
     }
@@ -653,6 +660,7 @@ impl ShowRepository for ShowStore {
                     Box::pin(async move {
                         let mut applied = Vec::with_capacity(chunk.len());
                         let mut created = Vec::new();
+                        let mut moved = MovedNumbers::default();
                         for write in chunk.iter() {
                             applied.push(match write {
                                 EpisodeWrite::Create(episode) => {
@@ -661,11 +669,13 @@ impl ShowRepository for ShowStore {
                                     episode.clone()
                                 }
                                 EpisodeWrite::Update { episode_id, update } => {
-                                    update_episode_tx(tx, episode_id, update.clone()).await?
+                                    update_episode_tx(tx, episode_id, update.clone(), &mut moved)
+                                        .await?
                                 }
                             });
                         }
                         record_created_episodes_tx(tx, created).await?;
+                        record_moved_numbers_tx(tx, &moved).await?;
                         Ok(applied)
                     })
                 },
@@ -2505,10 +2515,13 @@ async fn insert_episode_tx(tx: &mut SqlTx<'_>, episode: &Episode) -> AppResult<(
 /// refresh holds the writer gate at a time.
 const EPISODE_WRITE_CHUNK: usize = 100;
 
+/// `moved` takes the numbers the episode left and got, for the caller to
+/// record with its transaction.
 async fn update_episode_tx(
     tx: &mut SqlTx<'_>,
     episode_id: &str,
     update: EpisodeUpdate,
+    moved: &mut MovedNumbers,
 ) -> AppResult<Episode> {
     if !update.has_changes() {
         return Err(AppError::validation_refused(
@@ -2517,15 +2530,17 @@ async fn update_episode_tx(
         ));
     }
 
-    let mut episode = load_episode_tx(tx, episode_id).await?.ok_or_else(|| {
+    let before = load_episode_tx(tx, episode_id).await?.ok_or_else(|| {
         AppError::not_found_reason(
             crate::error_reasons::MEDIA_EPISODE_NOT_FOUND,
             format!("episode {episode_id}"),
         )
     })?;
 
+    let mut episode = before.clone();
     apply_episode_update(&mut episode, update);
     persist_episode_tx(tx, &episode).await?;
+    moved.renumbered(&before, &episode);
     Ok(episode)
 }
 

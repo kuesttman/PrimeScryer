@@ -20,8 +20,9 @@
 //! * a disc's own map of its titles to episodes, inside its stored analysis:
 //!   its file links do move. Saving that map again is refused with
 //!   `MEDIA_DISC_EPISODE_TITLE_MISMATCH` until the disc is mapped anew.
-//! * `ps_catalog_matches`: the next comparison computes them again, and until
-//!   then a download whose episode is gone is refused.
+//! * `ps_catalog_matches`: the numbers of both rows are recorded, so the next
+//!   comparison computes them again, and until then a download whose episode
+//!   is gone is refused.
 
 use std::collections::{HashMap, HashSet};
 
@@ -33,6 +34,7 @@ use scryer_infrastructure_sql::domain_event_payload::{
 use serde_json::Value;
 
 use super::{SQL_BIND_CHUNK, bind_placeholders};
+use crate::media::catalog_sources::{MovedNumbers, record_moved_numbers_tx};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTarget, SqlTx};
 
 /// Merges one statement carries. Each binds two ids.
@@ -266,7 +268,7 @@ pub(super) async fn merge_episodes_tx(
     title_id: &str,
     merges: &[EpisodeMerge],
 ) -> AppResult<Vec<String>> {
-    let merges = lock_present_rows(tx, title_id, merges).await?;
+    let (merges, numbers) = lock_present_rows(tx, title_id, merges).await?;
     if merges.is_empty() {
         return Ok(Vec::new());
     }
@@ -275,6 +277,11 @@ pub(super) async fn merge_episodes_tx(
     if merges.is_empty() {
         return Ok(Vec::new());
     }
+    let mut moved = MovedNumbers::default();
+    for merge in &merges {
+        moved.folded(title_id, [&numbers[&merge.from], &numbers[&merge.into]]);
+    }
+    record_moved_numbers_tx(tx, &moved).await?;
     let kept_by_old = kept_by_old(&merges);
     let retired = merges
         .iter()
@@ -331,15 +338,19 @@ fn kept_by_old(merges: &[EpisodeMerge]) -> HashMap<String, String> {
         .collect()
 }
 
+/// The stored season and episode of each row, by id.
+type StoredNumbers = HashMap<String, (Option<String>, Option<String>)>;
+
 /// The merges whose two rows still belong to the title, with both rows held
 /// until the transaction ends. A row another writer removed since the plan was
 /// made leaves its merge out. On PostgreSQL the lock also keeps a new file
-/// link or wanted item from landing on a row that is about to go.
+/// link or wanted item from landing on a row that is about to go. Also answers
+/// the season and episode each row carries, by id.
 async fn lock_present_rows(
     tx: &mut SqlTx<'_>,
     title_id: &str,
     merges: &[EpisodeMerge],
-) -> AppResult<Vec<EpisodeMerge>> {
+) -> AppResult<(Vec<EpisodeMerge>, StoredNumbers)> {
     let old = merges
         .iter()
         .map(|merge| merge.from.as_str())
@@ -359,23 +370,29 @@ async fn lock_present_rows(
         SqlTx::Postgres(_) => " FOR UPDATE",
         SqlTx::Sqlite(_) => "",
     };
-    let mut present = HashSet::new();
+    let mut present = StoredNumbers::new();
     for chunk in ids.chunks(SQL_BIND_CHUNK) {
         let mut args = vec![SqlArg::Text(title_id.to_string())];
         args.extend(text_args(chunk));
         let sql = format!(
-            "SELECT id FROM episodes WHERE title_id = {{}} AND id IN ({}) ORDER BY id{lock}",
+            "SELECT id, season_number, episode_number FROM episodes
+              WHERE title_id = {{}} AND id IN ({}) ORDER BY id{lock}",
             bind_placeholders(chunk.len())
         );
         for row in fetch(tx, &sql, &args).await? {
-            present.insert(row.text("id")?);
+            let numbers = (
+                row.opt_text("season_number")?,
+                row.opt_text("episode_number")?,
+            );
+            present.insert(row.text("id")?, numbers);
         }
     }
-    Ok(merges
+    let merges = merges
         .iter()
-        .filter(|merge| present.contains(&merge.from) && present.contains(&merge.into))
+        .filter(|merge| present.contains_key(&merge.from) && present.contains_key(&merge.into))
         .cloned()
-        .collect())
+        .collect();
+    Ok((merges, present))
 }
 
 /// Split into rounds that name each kept row at most once.
