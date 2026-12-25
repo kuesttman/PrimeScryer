@@ -1874,19 +1874,17 @@ impl AppUseCase {
             mode,
         )
         .await
-        .map(|(summary, _)| summary)
     }
 
     /// Scan one concrete library end to end under a tracked session, the way
-    /// a scheduled per-library scan run does. Also reports whether the scan
-    /// was canceled before completing.
+    /// a scheduled per-library scan run does.
     pub(crate) async fn scan_library_by_id_with_tracking(
         &self,
         actor: &User,
         library_id: &str,
         session_id_override: Option<String>,
         mode: LibraryScanMode,
-    ) -> AppResult<(LibraryScanSummary, bool)> {
+    ) -> AppResult<LibraryScanSummary> {
         let library = self
             .services
             .catalog
@@ -1921,7 +1919,7 @@ impl AppUseCase {
         library_paths: Vec<String>,
         session_id_override: Option<String>,
         mode: LibraryScanMode,
-    ) -> AppResult<(LibraryScanSummary, bool)> {
+    ) -> AppResult<LibraryScanSummary> {
         let (_coordinator, session) = LibraryScanCoordinator::start_for_library(
             self.clone(),
             facet.clone(),
@@ -1954,7 +1952,6 @@ impl AppUseCase {
 
         session_guard.disarm();
 
-        let canceled = matches!(&result, Ok(StartedLibraryScanOutcome::Canceled(_)));
         match result {
             Ok(StartedLibraryScanOutcome::Completed(summary))
             | Ok(StartedLibraryScanOutcome::Canceled(summary)) => {
@@ -1965,7 +1962,7 @@ impl AppUseCase {
                     return Err(AppError::Repository("library scan failed".into()));
                 }
 
-                Ok((projected_session.summary.unwrap_or(summary), canceled))
+                Ok(projected_session.summary.unwrap_or(summary))
             }
             Err(error) => Err(error),
         }

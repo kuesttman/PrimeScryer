@@ -1002,10 +1002,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // Merged with release 0.24.0: the seven catalog source and comparison
     // queries on top of its 254 make 261.
-    // The dashboard reads library scan coverage and failures by facet.
-    assert!(query_field_names.contains(&"libraryScanDashboard"));
     assert_eq!(
-        query_field_count, 263,
+        query_field_count, 262,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys

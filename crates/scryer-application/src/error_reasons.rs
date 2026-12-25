@@ -5565,8 +5565,6 @@ pub mod jobs {
     pub const ONLY_RUN_CONFIGURED_SCHEDULE: &str = "JOB_ONLY_RUN_CONFIGURED_SCHEDULE";
     /// This job has no libraries to run on.
     pub const NO_LIBRARIES: &str = "JOB_NO_LIBRARIES";
-    /// A scheduled library run skipped a missing sole root.
-    pub const LIBRARY_ROOT_MISSING: &str = "JOB_LIBRARY_ROOT_MISSING";
     /// Background library refresh is temporarily disabled.
     pub const BACKGROUND_LIBRARY_REFRESH_TEMPORARILY_DISABLED: &str =
         "JOB_BACKGROUND_LIBRARY_REFRESH_TEMPORARILY_DISABLED";
@@ -5681,7 +5679,6 @@ pub mod jobs {
         ARTWORK_ENCODING_SHUTTING_DOWN,
         ONLY_RUN_CONFIGURED_SCHEDULE,
         NO_LIBRARIES,
-        LIBRARY_ROOT_MISSING,
         BACKGROUND_LIBRARY_REFRESH_TEMPORARILY_DISABLED,
         TITLE_DELETION_JOBS_INVALID,
         TITLE_RENAME_JOBS_INVALID,

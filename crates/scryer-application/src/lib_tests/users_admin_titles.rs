@@ -1077,24 +1077,6 @@ async fn latest_job_runs_report_each_job_even_when_another_fills_the_recent_wind
 }
 
 #[tokio::test]
-async fn dashboard_library_scans_require_system_settings() {
-    let (app, admin) = bootstrap();
-    let mut member = admin.clone();
-    member.id = "member".to_string();
-    member.authorization.app = AppPermissionMask::from_permissions([AppPermission::ManageUsers]);
-    assert!(
-        app.library_scan_dashboard(&admin, true, true)
-            .await
-            .unwrap()
-            .is_empty()
-    );
-    assert!(matches!(
-        app.library_scan_dashboard(&member, true, true).await,
-        Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
-}
-
-#[tokio::test]
 async fn actor_scoped_job_history_reads_do_not_replay_domain_events() {
     let job_runs = Arc::new(RecordingJobRunRepo::default());
     let domain_events = Arc::new(MockDomainEventRepo::default());

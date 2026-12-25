@@ -9582,15 +9582,6 @@ pub trait JobRunRepository: Send + Sync {
         Ok(runs)
     }
 
-    /// Recent per-library scan runs, newest first, with the
-    /// current library count for each run's facet.
-    async fn list_recent_library_scan_runs(
-        &self,
-        _job_keys: &[JobKey],
-    ) -> AppResult<Vec<crate::LibraryScanRunSample>> {
-        Ok(Vec::new())
-    }
-
     async fn list_active_job_runs(&self) -> AppResult<Vec<JobRunRecord>>;
 
     /// Fail every persisted run still in a non-terminal state and return the
