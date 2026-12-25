@@ -1064,3 +1064,76 @@ test("crossing a page boundary in either direction never shows or queries the ol
     ["p1", "p2", "p51", "p2"],
   );
 });
+
+test("an empty last review page with a stale count returns to the previous page without reading it twice", async (t) => {
+  const screen = mountContainer({ review: true });
+  t.after(screen.unmount);
+
+  screen.render();
+  await screen.answer(screen.libraryRequests()[0], twoLibraries);
+  const [pending, ignored] = screen.queueReads();
+  await screen.answer(pending, queuePage(["p50"], 51));
+  await screen.answer(ignored, queuePage([]));
+  (review(screen.render()).props.onSkip as () => void)();
+  screen.render();
+
+  const lastPage = screen.queueReads().at(-1)!;
+  assert.equal(lastPage.variables.offset, 50);
+  await screen.answer(lastPage, queuePage([], 51));
+  const loading = screen.render();
+  assert.equal(reviewedId(loading), null);
+  assert.equal(review(loading).props.isBusy, true);
+  assert.deepEqual(statuses(screen.queueReads()), [
+    "PENDING@0",
+    "IGNORED@0",
+    "PENDING@50",
+    "PENDING@0",
+  ]);
+
+  await screen.answer(
+    screen.queueReads().at(-1)!,
+    queuePage(["p49", "p50"], 50),
+  );
+  const recovered = screen.render();
+  assert.equal(reviewedId(recovered), "p50");
+  assert.equal(review(recovered).props.isBusy, false);
+  assert.equal(screen.queueReads().length, 4);
+});
+
+test("an empty first review page with a stale count completes after at most one reread", async (t) => {
+  const host = globalThis as { document?: unknown };
+  const previousDocument = host.document;
+  host.document = { getElementById: () => null };
+  t.after(() => {
+    host.document = previousDocument;
+  });
+  const screen = mountContainer({ review: true });
+  t.after(screen.unmount);
+
+  screen.render();
+  await screen.answer(screen.libraryRequests()[0], twoLibraries);
+  const [pending, ignored] = screen.queueReads();
+  await screen.answer(ignored, queuePage([]));
+  await screen.answer(pending, queuePage([], 1));
+  const loading = screen.render();
+  assert.equal(reviewedId(loading), null);
+  assert.equal(review(loading).props.isBusy, true);
+  assert.deepEqual(statuses(screen.queueReads()), [
+    "PENDING@0",
+    "IGNORED@0",
+    "PENDING@0",
+  ]);
+
+  await screen.answer(screen.queueReads().at(-1)!, queuePage([], 1));
+  const completed = screen.render();
+  assert.ok(
+    !elements(completed).some(
+      (element) => element.type === "PendingImportReview",
+    ),
+  );
+  only(
+    completed,
+    (element) => element.props.children === "pendingImports.empty",
+  );
+  assert.equal(screen.queueReads().length, 3);
+});

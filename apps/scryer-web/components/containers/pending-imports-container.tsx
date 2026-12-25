@@ -706,6 +706,11 @@ export const PendingImportsContainer = React.memo(
       [client, selectedLibraryIds, view],
     );
 
+    const correctedPendingPageRef = React.useRef<{
+      offset: number;
+      fetchPage: typeof fetchPendingImportsPage;
+    } | null>(null);
+
     const refresh = React.useCallback(
       async (
         status: PendingImportStatus,
@@ -741,12 +746,17 @@ export const PendingImportsContainer = React.memo(
 
           if (
             nextConnection.totalCount > 0 &&
-            nextOffset >= nextConnection.totalCount
+            (nextOffset >= nextConnection.totalCount ||
+              (status === "PENDING" && nextConnection.items.length === 0))
           ) {
-            nextOffset = Math.max(
-              0,
+            const lastOffset =
               Math.floor((nextConnection.totalCount - 1) / PAGE_SIZE) *
-                PAGE_SIZE,
+              PAGE_SIZE;
+            // A stale count can still include the vanished page. In that
+            // case read the previous page, or recheck offset zero once.
+            nextOffset = Math.min(
+              lastOffset,
+              Math.max(0, nextOffset - PAGE_SIZE),
             );
             nextConnection = await fetchPendingImportsPage(status, nextOffset);
             if (!isCurrent()) {
@@ -754,6 +764,26 @@ export const PendingImportsContainer = React.memo(
             }
           }
 
+          if (status === "PENDING" && nextConnection.items.length === 0) {
+            if (nextOffset > 0 && nextConnection.totalCount > 0) {
+              // Another concurrent change can empty the fallback page too.
+              // Let the operator retry rather than chase the moving queue.
+              setError(t("pendingImports.loadFailed"));
+              return null;
+            }
+            nextOffset = 0;
+            nextConnection = { ...nextConnection, totalCount: 0 };
+          }
+
+          if (status === "PENDING" && nextOffset !== pageOffset) {
+            // The corrected page is already loaded. Do not fetch it again
+            // when updating the cursor triggers the page effect.
+            correctedPendingPageRef.current = {
+              offset: nextOffset,
+              fetchPage: fetchPendingImportsPage,
+            };
+            setReviewIndex(PAGE_SIZE - 1);
+          }
           setOffset(nextOffset);
           setConnection(nextConnection);
           if (status === "PENDING") {
@@ -856,8 +886,16 @@ export const PendingImportsContainer = React.memo(
     }, [fetchPendingImportsPage, t]);
 
     React.useEffect(() => {
+      const corrected = correctedPendingPageRef.current;
+      correctedPendingPageRef.current = null;
+      if (
+        corrected?.offset === pendingOffset &&
+        corrected.fetchPage === fetchPendingImportsPage
+      ) {
+        return;
+      }
       void refresh("PENDING", pendingOffset);
-    }, [pendingOffset, refresh]);
+    }, [fetchPendingImportsPage, pendingOffset, refresh]);
 
     React.useEffect(() => {
       void refresh("IGNORED", ignoredOffset);
