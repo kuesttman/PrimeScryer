@@ -12507,6 +12507,92 @@ async fn resolve_pending_import_creating_series_title_from_folder_claims_folder_
 }
 
 #[tokio::test]
+async fn psc77_library_pending_preview_suggests_translated_episode() {
+    let tempdir = tempfile::tempdir().unwrap();
+    let name = "Fixture.Drama.S02E05.The.Amber.Gate.1080p.mkv";
+    let path = tempdir.path().join(name);
+    std::fs::write(&path, b"fixture video").unwrap();
+    let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
+    let (app, user) = bootstrap_with_scan_unmatched_tracking(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MutableLibraryScanner::default()),
+        unmatched_items.clone(),
+    );
+    let title = app
+        .create_title_without_hydration(
+            &user,
+            NewTitle {
+                name: "Fixture Drama".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .title;
+    let mut episode_ids = Vec::new();
+    for (season, number, name) in [(1, 18, "The Amber Gate"), (2, 5, "The Other Path")] {
+        let collection = app
+            .create_collection(
+                &user,
+                title.id.clone(),
+                "season".into(),
+                season.to_string(),
+                None,
+                None,
+                Some(season.to_string()),
+                None,
+            )
+            .await
+            .unwrap();
+        let episode = app
+            .create_episode(
+                &user,
+                title.id.clone(),
+                Some(collection.id),
+                "standard".into(),
+                Some(number.to_string()),
+                Some(season.to_string()),
+                None,
+                Some(name.into()),
+                None,
+                None,
+                false,
+                false,
+            )
+            .await
+            .unwrap();
+        episode_ids.push(episode.id);
+    }
+    app.services
+        .catalog
+        .shows
+        .replace_anime_numbering_bridge(&title.id, Some(&psc77_release_bridge()))
+        .await
+        .unwrap();
+    let mut item = build_test_unmatched_item(
+        "psc77-preview",
+        MediaFacet::Series,
+        tempdir.path().to_str().unwrap(),
+        path.to_str().unwrap(),
+        name,
+        "Fixture Drama",
+        None,
+    );
+    item.title_id = Some(title.id);
+    unmatched_items
+        .upsert_library_scan_unmatched_item(&item)
+        .await
+        .unwrap();
+    let preview = app
+        .preview_title_bound_pending_import(&user, &item.id)
+        .await
+        .unwrap();
+    assert_eq!(preview.file.suggested_episode_ids, [episode_ids[0].clone()]);
+}
+
+#[tokio::test]
 async fn title_bound_directory_pending_import_releases_its_stale_title_link() {
     let tempdir = tempfile::tempdir().expect("tempdir");
     let series_folder = tempdir.path().join("Fixture Drama (2026)");
