@@ -73,6 +73,12 @@ export type DashboardOverview = {
   pendingRequestCount: number;
   /** Items in the Activity → Imports list: downloads that could not auto-import. */
   activityImportCount: number;
+  /** Items a scan could not link to a title, per facet, awaiting a decision. */
+  pendingImports: {
+    movie: number;
+    series: number;
+    anime: number;
+  };
   library: {
     movies: number;
     series: number;

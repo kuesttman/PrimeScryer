@@ -4832,6 +4832,49 @@ const fr: LocaleDictionary = {
   "dashboard.sourceImports": "importations",
   "dashboard.sourcePlugins": "plugins",
   "dashboard.sourceIndexers": "indexeurs",
+  "dashboard.sourceJobs": "tâches",
+  "dashboard.sourceCatalogSources": "sources de catalogue",
+  "dashboard.sourceSystem": "système",
+  "dashboard.ops.queueTitle": "Demande votre attention",
+  "dashboard.ops.queueEmpty": "Rien ne vous attend.",
+  "dashboard.ops.groupBroken": "En panne",
+  "dashboard.ops.groupWaiting": "En attente d'une décision",
+  "dashboard.ops.servicesFailing": "Services d'arrière-plan en échec",
+  "dashboard.ops.servicesFailingHint":
+    "Leur dernier passage a échoué. Ils réessaient d'eux-mêmes.",
+  "dashboard.ops.rootsUnreachable": "Dossiers racine qui ne répondent pas",
+  "dashboard.ops.rootsUnreachableHint":
+    "L'espace libre n'a pas pu être lu. Le montage est peut-être hors service.",
+  "dashboard.ops.sourcesFailing": "Sources de catalogue en échec",
+  "dashboard.ops.sourcesFailingHint":
+    "La dernière synchronisation ou comparaison a échoué.",
+  "dashboard.ops.jobsFailed": "Tâches en échec",
+  "dashboard.ops.jobsFailedHint":
+    "Tâches de longue durée qui ont échoué et que personne n'a fermées.",
+  "dashboard.ops.scansFailed": "Analyses de bibliothèque en échec",
+  "dashboard.ops.scansFailedHint":
+    "L'analyse la plus récente s'est terminée par un échec.",
+  "dashboard.ops.jobsPaused": "Tâches en pause",
+  "dashboard.ops.jobsPausedHint": "Elles attendent que quelqu'un les reprenne.",
+  "dashboard.ops.pendingImportsHint":
+    "Dossiers et fichiers qu'une analyse n'a pas pu rattacher à un titre.",
+  "dashboard.ops.uncertainOffers": "Offres incertaines",
+  "dashboard.ops.uncertainOffersHint":
+    "Offres que la comparaison n'a pas pu apparier avec certitude, sur {{total}} comparées.",
+  "dashboard.ops.runningTitle": "En cours actuellement",
+  "dashboard.ops.runningEmpty": "Rien n'est en cours.",
+  "dashboard.ops.progressOf": "{{done}} sur {{total}}",
+  "dashboard.ops.stalled": "Aucune progression depuis {{age}}",
+  "dashboard.ops.queuedJobs": "Tâches en file d'attente",
+  "dashboard.ops.coverageTitle": "Identifié lors de la dernière analyse",
+  "dashboard.ops.coverageLine":
+    "{{unmatched}} éléments analysés sur {{scanned}} sont restés non appariés",
+  "dashboard.ops.coverageHint":
+    "Part des éléments lus par la dernière analyse qui ne sont pas restés non appariés.",
+  "dashboard.ops.coverageNone": "Aucune analyse terminée pour l'instant.",
+  "dashboard.ops.partialError": "Cette partie n'a pas pu être lue.",
+  "dashboard.ops.sourcesCapped":
+    "Seules les {{count}} premières sources de catalogue sont vérifiées.",
   "dashboard.pluginUpdateCount": "{{count}} mises à jour de plugins",
   "dashboard.pluginUpdateCountOne": "1 mise à jour de plugin",
   "dashboard.pluginBreaking": "Rupture",

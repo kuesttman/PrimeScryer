@@ -5056,6 +5056,48 @@ const sr: LocaleDictionary = {
   "dashboard.sourceImports": "увози",
   "dashboard.sourcePlugins": "додаци",
   "dashboard.sourceIndexers": "индексери",
+  "dashboard.sourceJobs": "послови",
+  "dashboard.sourceCatalogSources": "извори каталога",
+  "dashboard.sourceSystem": "систем",
+  "dashboard.ops.queueTitle": "Чека на вас",
+  "dashboard.ops.queueEmpty": "Ништа не чека на вас.",
+  "dashboard.ops.groupBroken": "Не ради",
+  "dashboard.ops.groupWaiting": "Чека одлуку",
+  "dashboard.ops.servicesFailing": "Позадински сервиси са грешкама",
+  "dashboard.ops.servicesFailingHint":
+    "Њихов последњи пролаз није успео. Сами покушавају поново.",
+  "dashboard.ops.rootsUnreachable": "Коренске фасцикле не одговарају",
+  "dashboard.ops.rootsUnreachableHint":
+    "Слободан простор није могао да се прочита. Могуће је да монтирање није доступно.",
+  "dashboard.ops.sourcesFailing": "Извори каталога са грешкама",
+  "dashboard.ops.sourcesFailingHint":
+    "Последња синхронизација или поређење није успело.",
+  "dashboard.ops.jobsFailed": "Неуспели послови",
+  "dashboard.ops.jobsFailedHint":
+    "Дуготрајни послови који нису успели и које нико није одбацио.",
+  "dashboard.ops.scansFailed": "Неуспела скенирања библиотеке",
+  "dashboard.ops.scansFailedHint": "Последње скенирање се завршило неуспехом.",
+  "dashboard.ops.jobsPaused": "Паузирани послови",
+  "dashboard.ops.jobsPausedHint": "Чекају док их неко не настави.",
+  "dashboard.ops.pendingImportsHint":
+    "Фасцикле и датотеке које скенирање није могло да повеже са насловом.",
+  "dashboard.ops.uncertainOffers": "Неизвесне понуде",
+  "dashboard.ops.uncertainOffersHint":
+    "Понуде које поређење није могло поуздано да упари. Укупно упоређено: {{total}}.",
+  "dashboard.ops.runningTitle": "Тренутно у току",
+  "dashboard.ops.runningEmpty": "Ништа није у току.",
+  "dashboard.ops.progressOf": "{{done}} од {{total}}",
+  "dashboard.ops.stalled": "Без напретка већ {{age}}",
+  "dashboard.ops.queuedJobs": "Послови у реду чекања",
+  "dashboard.ops.coverageTitle": "Препознато у последњем скенирању",
+  "dashboard.ops.coverageLine":
+    "Скенирано: {{scanned}}, остало неупарено: {{unmatched}}",
+  "dashboard.ops.coverageHint":
+    "Удео ставки које је последње скенирање прочитало и које нису остале неупарене.",
+  "dashboard.ops.coverageNone": "Још нема завршеног скенирања.",
+  "dashboard.ops.partialError": "Овај део није могао да се прочита.",
+  "dashboard.ops.sourcesCapped":
+    "Проверавају се само први извори каталога (највише {{count}}).",
   "dashboard.pluginUpdateCount": "{{count}} ажурирања додатака",
   "dashboard.pluginUpdateCount.one": "{{count}} ажурирање додатака",
   "dashboard.pluginUpdateCount.few": "{{count}} ажурирања додатака",

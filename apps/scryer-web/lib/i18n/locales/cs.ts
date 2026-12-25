@@ -1954,6 +1954,48 @@ const cs: LocaleDictionary = {
   "dashboard.sourceImports": "importy",
   "dashboard.sourcePlugins": "pluginy",
   "dashboard.sourceIndexers": "indexery",
+  "dashboard.sourceJobs": "úlohy",
+  "dashboard.sourceCatalogSources": "zdroje katalogu",
+  "dashboard.sourceSystem": "systém",
+  "dashboard.ops.queueTitle": "Čeká na vás",
+  "dashboard.ops.queueEmpty": "Nic na vás nečeká.",
+  "dashboard.ops.groupBroken": "Nefunguje",
+  "dashboard.ops.groupWaiting": "Čeká na rozhodnutí",
+  "dashboard.ops.servicesFailing": "Služby na pozadí s chybou",
+  "dashboard.ops.servicesFailingHint":
+    "Jejich poslední průchod selhal. Zkoušejí to znovu samy.",
+  "dashboard.ops.rootsUnreachable": "Kořenové složky neodpovídají",
+  "dashboard.ops.rootsUnreachableHint":
+    "Volné místo se nepodařilo přečíst. Připojení může být nedostupné.",
+  "dashboard.ops.sourcesFailing": "Zdroje katalogu s chybou",
+  "dashboard.ops.sourcesFailingHint":
+    "Poslední synchronizace nebo porovnání selhalo.",
+  "dashboard.ops.jobsFailed": "Neúspěšné úlohy",
+  "dashboard.ops.jobsFailedHint":
+    "Dlouho běžící úlohy, které selhaly a nikdo je nezavřel.",
+  "dashboard.ops.scansFailed": "Neúspěšná prohledání knihovny",
+  "dashboard.ops.scansFailedHint": "Poslední prohledání skončilo chybou.",
+  "dashboard.ops.jobsPaused": "Pozastavené úlohy",
+  "dashboard.ops.jobsPausedHint": "Čekají, až je někdo obnoví.",
+  "dashboard.ops.pendingImportsHint":
+    "Složky a soubory, které se při prohledání nepodařilo přiřadit k titulu.",
+  "dashboard.ops.uncertainOffers": "Nejisté nabídky",
+  "dashboard.ops.uncertainOffersHint":
+    "Nabídky, které porovnání nedokázalo spolehlivě přiřadit. Porovnáno celkem: {{total}}.",
+  "dashboard.ops.runningTitle": "Právě běží",
+  "dashboard.ops.runningEmpty": "Nic neběží.",
+  "dashboard.ops.progressOf": "{{done}} z {{total}}",
+  "dashboard.ops.stalled": "Bez pokroku už {{age}}",
+  "dashboard.ops.queuedJobs": "Úlohy ve frontě",
+  "dashboard.ops.coverageTitle": "Rozpoznáno při posledním prohledání",
+  "dashboard.ops.coverageLine":
+    "Prohledáno: {{scanned}}, nepřiřazeno: {{unmatched}}",
+  "dashboard.ops.coverageHint":
+    "Podíl položek, které poslední prohledání přečetlo a nenechalo nepřiřazené.",
+  "dashboard.ops.coverageNone": "Zatím žádné dokončené prohledání.",
+  "dashboard.ops.partialError": "Tuto část se nepodařilo načíst.",
+  "dashboard.ops.sourcesCapped":
+    "Kontrolují se jen první zdroje katalogu (nejvýše {{count}}).",
   "dashboard.pluginUpdateCount": "Aktualizací pluginů: {{count}}",
   "dashboard.pluginUpdateCountOne": "1 aktualizace pluginu",
   "dashboard.pluginBreaking": "Nekompatibilní",

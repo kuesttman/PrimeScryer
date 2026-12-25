@@ -4819,6 +4819,47 @@ const ja: LocaleDictionary = {
   "dashboard.sourceImports": "インポート",
   "dashboard.sourcePlugins": "プラグイン",
   "dashboard.sourceIndexers": "インデクサー",
+  "dashboard.sourceJobs": "ジョブ",
+  "dashboard.sourceCatalogSources": "カタログソース",
+  "dashboard.sourceSystem": "システム",
+  "dashboard.ops.queueTitle": "対応が必要",
+  "dashboard.ops.queueEmpty": "対応待ちの項目はありません。",
+  "dashboard.ops.groupBroken": "故障中",
+  "dashboard.ops.groupWaiting": "判断待ち",
+  "dashboard.ops.servicesFailing": "失敗しているバックグラウンドサービス",
+  "dashboard.ops.servicesFailingHint":
+    "前回の実行に失敗しました。自動で再試行されます。",
+  "dashboard.ops.rootsUnreachable": "応答しないルートフォルダ",
+  "dashboard.ops.rootsUnreachableHint":
+    "空き容量を読み取れませんでした。マウントが切れている可能性があります。",
+  "dashboard.ops.sourcesFailing": "失敗しているカタログソース",
+  "dashboard.ops.sourcesFailingHint": "前回の同期または比較に失敗しました。",
+  "dashboard.ops.jobsFailed": "失敗したジョブ",
+  "dashboard.ops.jobsFailedHint":
+    "失敗したまま誰も閉じていない長時間ジョブです。",
+  "dashboard.ops.scansFailed": "失敗したライブラリスキャン",
+  "dashboard.ops.scansFailedHint": "直近のスキャンが失敗で終わりました。",
+  "dashboard.ops.jobsPaused": "一時停止中のジョブ",
+  "dashboard.ops.jobsPausedHint": "誰かが再開するまで待機します。",
+  "dashboard.ops.pendingImportsHint":
+    "スキャンでタイトルに紐付けられなかったフォルダとファイルです。",
+  "dashboard.ops.uncertainOffers": "不確定なオファー",
+  "dashboard.ops.uncertainOffersHint":
+    "比較した {{total}} 件のうち、確実に一致させられなかったオファーです。",
+  "dashboard.ops.runningTitle": "実行中",
+  "dashboard.ops.runningEmpty": "実行中のものはありません。",
+  "dashboard.ops.progressOf": "{{done}} / {{total}}",
+  "dashboard.ops.stalled": "{{age}} の間、進捗がありません",
+  "dashboard.ops.queuedJobs": "順番待ちのジョブ",
+  "dashboard.ops.coverageTitle": "前回のスキャンで識別済み",
+  "dashboard.ops.coverageLine":
+    "スキャンした {{scanned}} 件のうち {{unmatched}} 件が未一致",
+  "dashboard.ops.coverageHint":
+    "前回のスキャンで読み取った項目のうち、未一致にならなかったものの割合です。",
+  "dashboard.ops.coverageNone": "完了したスキャンはまだありません。",
+  "dashboard.ops.partialError": "この部分を読み込めませんでした。",
+  "dashboard.ops.sourcesCapped":
+    "カタログソースは最初の {{count}} 件のみ確認されます。",
   "dashboard.pluginUpdateCount": "{{count}} 件のプラグイン更新",
   "dashboard.pluginUpdateCountOne": "1 件のプラグイン更新",
   "dashboard.pluginBreaking": "互換性なし",

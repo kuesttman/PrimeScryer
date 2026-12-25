@@ -4724,6 +4724,48 @@ const nl: LocaleDictionary = {
   "dashboard.sourceImports": "imports",
   "dashboard.sourcePlugins": "plugins",
   "dashboard.sourceIndexers": "indexers",
+  "dashboard.sourceJobs": "taken",
+  "dashboard.sourceCatalogSources": "catalogusbronnen",
+  "dashboard.sourceSystem": "systeem",
+  "dashboard.ops.queueTitle": "Heeft jou nodig",
+  "dashboard.ops.queueEmpty": "Er wacht niets op jou.",
+  "dashboard.ops.groupBroken": "Defect",
+  "dashboard.ops.groupWaiting": "Wacht op een beslissing",
+  "dashboard.ops.servicesFailing": "Achtergronddiensten met fouten",
+  "dashboard.ops.servicesFailingHint":
+    "Hun laatste ronde is mislukt. Ze proberen het vanzelf opnieuw.",
+  "dashboard.ops.rootsUnreachable": "Rootmappen die niet reageren",
+  "dashboard.ops.rootsUnreachableHint":
+    "De vrije ruimte kon niet worden gelezen. Mogelijk is de koppeling weggevallen.",
+  "dashboard.ops.sourcesFailing": "Catalogusbronnen met fouten",
+  "dashboard.ops.sourcesFailingHint":
+    "De laatste synchronisatie of vergelijking is mislukt.",
+  "dashboard.ops.jobsFailed": "Mislukte taken",
+  "dashboard.ops.jobsFailedHint":
+    "Langlopende taken die zijn mislukt en die niemand heeft gesloten.",
+  "dashboard.ops.scansFailed": "Mislukte bibliotheekscans",
+  "dashboard.ops.scansFailedHint": "De meest recente scan is mislukt.",
+  "dashboard.ops.jobsPaused": "Gepauzeerde taken",
+  "dashboard.ops.jobsPausedHint": "Ze wachten tot iemand ze hervat.",
+  "dashboard.ops.pendingImportsHint":
+    "Mappen en bestanden die een scan niet aan een titel kon koppelen.",
+  "dashboard.ops.uncertainOffers": "Onzeker aanbod",
+  "dashboard.ops.uncertainOffersHint":
+    "Aanbod dat de vergelijking niet met zekerheid kon koppelen, van {{total}} vergeleken.",
+  "dashboard.ops.runningTitle": "Nu bezig",
+  "dashboard.ops.runningEmpty": "Er loopt nu niets.",
+  "dashboard.ops.progressOf": "{{done}} van {{total}}",
+  "dashboard.ops.stalled": "Geen voortgang sinds {{age}}",
+  "dashboard.ops.queuedJobs": "Taken in de wachtrij",
+  "dashboard.ops.coverageTitle": "Herkend bij de laatste scan",
+  "dashboard.ops.coverageLine":
+    "{{unmatched}} van {{scanned}} gescande items bleven zonder koppeling",
+  "dashboard.ops.coverageHint":
+    "Aandeel van de items die de laatste scan heeft gelezen en niet zonder koppeling liet.",
+  "dashboard.ops.coverageNone": "Nog geen voltooide scan.",
+  "dashboard.ops.partialError": "Dit onderdeel kon niet worden gelezen.",
+  "dashboard.ops.sourcesCapped":
+    "Alleen de eerste {{count}} catalogusbronnen worden gecontroleerd.",
   "dashboard.pluginUpdateCount": "{{count}} plugin-updates",
   "dashboard.pluginUpdateCountOne": "1 plugin-update",
   "dashboard.pluginBreaking": "Incompatibel",

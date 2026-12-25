@@ -5085,6 +5085,49 @@ const hu: LocaleDictionary = {
   "dashboard.sourceImports": "importálás",
   "dashboard.sourcePlugins": "bővítmény",
   "dashboard.sourceIndexers": "indexelő",
+  "dashboard.sourceJobs": "feladat",
+  "dashboard.sourceCatalogSources": "katalógusforrás",
+  "dashboard.sourceSystem": "rendszer",
+  "dashboard.ops.queueTitle": "Önre vár",
+  "dashboard.ops.queueEmpty": "Semmi sem vár Önre.",
+  "dashboard.ops.groupBroken": "Hibás",
+  "dashboard.ops.groupWaiting": "Döntésre vár",
+  "dashboard.ops.servicesFailing": "Hibás háttérszolgáltatások",
+  "dashboard.ops.servicesFailingHint":
+    "A legutóbbi futásuk sikertelen volt. Maguktól újrapróbálkoznak.",
+  "dashboard.ops.rootsUnreachable": "Nem válaszoló gyökérmappák",
+  "dashboard.ops.rootsUnreachableHint":
+    "A szabad terület nem olvasható. Lehet, hogy a csatolás nem érhető el.",
+  "dashboard.ops.sourcesFailing": "Hibás katalógusforrások",
+  "dashboard.ops.sourcesFailingHint":
+    "A legutóbbi szinkronizálás vagy összevetés sikertelen volt.",
+  "dashboard.ops.jobsFailed": "Sikertelen feladatok",
+  "dashboard.ops.jobsFailedHint":
+    "Hosszan futó feladatok, amelyek sikertelenek voltak, és senki sem zárta le őket.",
+  "dashboard.ops.scansFailed": "Sikertelen könyvtár-átvizsgálások",
+  "dashboard.ops.scansFailedHint": "A legutóbbi átvizsgálás hibával végződött.",
+  "dashboard.ops.jobsPaused": "Szüneteltetett feladatok",
+  "dashboard.ops.jobsPausedHint":
+    "Addig várnak, amíg valaki nem folytatja őket.",
+  "dashboard.ops.pendingImportsHint":
+    "Mappák és fájlok, amelyeket az átvizsgálás nem tudott címhez kapcsolni.",
+  "dashboard.ops.uncertainOffers": "Bizonytalan ajánlatok",
+  "dashboard.ops.uncertainOffersHint":
+    "Ajánlatok, amelyeket az összevetés nem tudott biztosan párosítani. Összevetve összesen: {{total}}.",
+  "dashboard.ops.runningTitle": "Most fut",
+  "dashboard.ops.runningEmpty": "Semmi sem fut.",
+  "dashboard.ops.progressOf": "{{done}} / {{total}}",
+  "dashboard.ops.stalled": "Nincs előrehaladás {{age}} óta",
+  "dashboard.ops.queuedJobs": "Sorban álló feladatok",
+  "dashboard.ops.coverageTitle": "Azonosítva a legutóbbi átvizsgáláskor",
+  "dashboard.ops.coverageLine":
+    "Átvizsgálva: {{scanned}}, párosítatlan maradt: {{unmatched}}",
+  "dashboard.ops.coverageHint":
+    "A legutóbbi átvizsgálás által beolvasott elemek azon hányada, amely nem maradt párosítatlan.",
+  "dashboard.ops.coverageNone": "Még nincs befejezett átvizsgálás.",
+  "dashboard.ops.partialError": "Ezt a részt nem sikerült beolvasni.",
+  "dashboard.ops.sourcesCapped":
+    "A rendszer csak az első {{count}} katalógusforrást ellenőrzi.",
   "dashboard.pluginUpdateCount": "{{count}} bővítményfrissítés",
   "dashboard.pluginUpdateCountOne": "1 bővítményfrissítés",
   "dashboard.pluginBreaking": "Inkompatibilis",

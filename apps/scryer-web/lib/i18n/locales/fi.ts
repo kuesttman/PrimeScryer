@@ -5061,6 +5061,48 @@ const fi: LocaleDictionary = {
   "dashboard.sourceImports": "tuonnit",
   "dashboard.sourcePlugins": "liitännäiset",
   "dashboard.sourceIndexers": "hakupalvelut",
+  "dashboard.sourceJobs": "tehtävät",
+  "dashboard.sourceCatalogSources": "luettelolähteet",
+  "dashboard.sourceSystem": "järjestelmä",
+  "dashboard.ops.queueTitle": "Tarvitsee sinua",
+  "dashboard.ops.queueEmpty": "Mikään ei odota sinua.",
+  "dashboard.ops.groupBroken": "Rikki",
+  "dashboard.ops.groupWaiting": "Odottaa päätöstä",
+  "dashboard.ops.servicesFailing": "Taustapalveluissa virheitä",
+  "dashboard.ops.servicesFailingHint":
+    "Viimeisin kierros epäonnistui. Ne yrittävät itse uudelleen.",
+  "dashboard.ops.rootsUnreachable": "Juurikansiot eivät vastaa",
+  "dashboard.ops.rootsUnreachableHint":
+    "Vapaata tilaa ei voitu lukea. Liitos voi olla alhaalla.",
+  "dashboard.ops.sourcesFailing": "Luettelolähteissä virheitä",
+  "dashboard.ops.sourcesFailingHint":
+    "Viimeisin synkronointi tai vertailu epäonnistui.",
+  "dashboard.ops.jobsFailed": "Epäonnistuneet tehtävät",
+  "dashboard.ops.jobsFailedHint":
+    "Pitkäkestoiset tehtävät, jotka epäonnistuivat ja joita kukaan ei ole kuitannut.",
+  "dashboard.ops.scansFailed": "Epäonnistuneet kirjaston tarkistukset",
+  "dashboard.ops.scansFailedHint": "Viimeisin tarkistus päättyi virheeseen.",
+  "dashboard.ops.jobsPaused": "Keskeytetyt tehtävät",
+  "dashboard.ops.jobsPausedHint": "Ne odottavat, kunnes joku jatkaa niitä.",
+  "dashboard.ops.pendingImportsHint":
+    "Kansiot ja tiedostot, joita tarkistus ei voinut liittää nimikkeeseen.",
+  "dashboard.ops.uncertainOffers": "Epävarmat tarjoukset",
+  "dashboard.ops.uncertainOffersHint":
+    "Tarjoukset, joita vertailu ei voinut yhdistää varmasti. Verrattu yhteensä: {{total}}.",
+  "dashboard.ops.runningTitle": "Käynnissä nyt",
+  "dashboard.ops.runningEmpty": "Mikään ei ole käynnissä.",
+  "dashboard.ops.progressOf": "{{done}} / {{total}}",
+  "dashboard.ops.stalled": "Ei edistystä: {{age}}",
+  "dashboard.ops.queuedJobs": "Jonossa olevat tehtävät",
+  "dashboard.ops.coverageTitle": "Tunnistettu viimeisimmässä tarkistuksessa",
+  "dashboard.ops.coverageLine":
+    "Tarkistettu: {{scanned}}, täsmäämättä jäi: {{unmatched}}",
+  "dashboard.ops.coverageHint":
+    "Osuus viimeisimmän tarkistuksen lukemista kohteista, jotka eivät jääneet täsmäämättä.",
+  "dashboard.ops.coverageNone": "Ei vielä valmista tarkistusta.",
+  "dashboard.ops.partialError": "Tätä osaa ei voitu lukea.",
+  "dashboard.ops.sourcesCapped":
+    "Vain ensimmäiset luettelolähteet tarkistetaan (enintään {{count}}).",
   "dashboard.pluginUpdateCount": "{{count}} liitännäisen päivitystä",
   "dashboard.pluginUpdateCountOne": "1 liitännäisen päivitys",
   "dashboard.pluginBreaking": "Rikkova",

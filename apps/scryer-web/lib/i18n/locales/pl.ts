@@ -5105,6 +5105,49 @@ const pl: LocaleDictionary = {
   "dashboard.sourceImports": "importy",
   "dashboard.sourcePlugins": "wtyczki",
   "dashboard.sourceIndexers": "indeksery",
+  "dashboard.sourceJobs": "zadania",
+  "dashboard.sourceCatalogSources": "źródła katalogu",
+  "dashboard.sourceSystem": "system",
+  "dashboard.ops.queueTitle": "Czeka na ciebie",
+  "dashboard.ops.queueEmpty": "Nic na ciebie nie czeka.",
+  "dashboard.ops.groupBroken": "Nie działa",
+  "dashboard.ops.groupWaiting": "Czeka na decyzję",
+  "dashboard.ops.servicesFailing": "Usługi w tle z błędami",
+  "dashboard.ops.servicesFailingHint":
+    "Ich ostatni przebieg się nie powiódł. Same ponawiają próbę.",
+  "dashboard.ops.rootsUnreachable": "Foldery główne nie odpowiadają",
+  "dashboard.ops.rootsUnreachableHint":
+    "Nie udało się odczytać wolnego miejsca. Zasób może być odmontowany.",
+  "dashboard.ops.sourcesFailing": "Źródła katalogu z błędami",
+  "dashboard.ops.sourcesFailingHint":
+    "Ostatnia synchronizacja lub porównanie nie powiodło się.",
+  "dashboard.ops.jobsFailed": "Nieudane zadania",
+  "dashboard.ops.jobsFailedHint":
+    "Długotrwałe zadania, które się nie powiodły i których nikt nie zamknął.",
+  "dashboard.ops.scansFailed": "Nieudane skanowania biblioteki",
+  "dashboard.ops.scansFailedHint":
+    "Ostatnie skanowanie zakończyło się niepowodzeniem.",
+  "dashboard.ops.jobsPaused": "Wstrzymane zadania",
+  "dashboard.ops.jobsPausedHint": "Czekają, aż ktoś je wznowi.",
+  "dashboard.ops.pendingImportsHint":
+    "Foldery i pliki, których skanowanie nie zdołało powiązać z tytułem.",
+  "dashboard.ops.uncertainOffers": "Niepewne oferty",
+  "dashboard.ops.uncertainOffersHint":
+    "Oferty, których porównanie nie zdołało pewnie dopasować. Porównano łącznie: {{total}}.",
+  "dashboard.ops.runningTitle": "Trwa teraz",
+  "dashboard.ops.runningEmpty": "Nic teraz nie trwa.",
+  "dashboard.ops.progressOf": "{{done}} z {{total}}",
+  "dashboard.ops.stalled": "Brak postępu od {{age}}",
+  "dashboard.ops.queuedJobs": "Zadania w kolejce",
+  "dashboard.ops.coverageTitle": "Rozpoznano w ostatnim skanowaniu",
+  "dashboard.ops.coverageLine":
+    "Przeskanowano: {{scanned}}, bez dopasowania: {{unmatched}}",
+  "dashboard.ops.coverageHint":
+    "Odsetek elementów odczytanych przez ostatnie skanowanie, które nie zostały bez dopasowania.",
+  "dashboard.ops.coverageNone": "Brak ukończonego skanowania.",
+  "dashboard.ops.partialError": "Nie udało się odczytać tej części.",
+  "dashboard.ops.sourcesCapped":
+    "Sprawdzane są tylko pierwsze źródła katalogu (maksymalnie {{count}}).",
   "dashboard.pluginUpdateCount": "{{count}} aktualizacji wtyczek",
   "dashboard.pluginUpdateCount.one": "{{count}} aktualizacja wtyczki",
   "dashboard.pluginUpdateCount.few": "{{count}} aktualizacje wtyczek",

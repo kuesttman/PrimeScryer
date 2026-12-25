@@ -4835,6 +4835,49 @@ const es: LocaleDictionary = {
   "dashboard.sourceImports": "importaciones",
   "dashboard.sourcePlugins": "complementos",
   "dashboard.sourceIndexers": "indexadores",
+  "dashboard.sourceJobs": "tareas",
+  "dashboard.sourceCatalogSources": "fuentes de catálogo",
+  "dashboard.sourceSystem": "sistema",
+  "dashboard.ops.queueTitle": "Requiere tu atención",
+  "dashboard.ops.queueEmpty": "No hay nada esperándote.",
+  "dashboard.ops.groupBroken": "Averiado",
+  "dashboard.ops.groupWaiting": "A la espera de una decisión",
+  "dashboard.ops.servicesFailing": "Servicios en segundo plano con fallos",
+  "dashboard.ops.servicesFailingHint":
+    "Su última pasada falló. Lo reintentan por su cuenta.",
+  "dashboard.ops.rootsUnreachable": "Carpetas raíz que no responden",
+  "dashboard.ops.rootsUnreachableHint":
+    "No se pudo leer el espacio libre. Puede que el montaje esté caído.",
+  "dashboard.ops.sourcesFailing": "Fuentes de catálogo con fallos",
+  "dashboard.ops.sourcesFailingHint":
+    "La última sincronización o comparación falló.",
+  "dashboard.ops.jobsFailed": "Tareas fallidas",
+  "dashboard.ops.jobsFailedHint":
+    "Tareas de larga duración que fallaron y nadie descartó.",
+  "dashboard.ops.scansFailed": "Escaneos de biblioteca fallidos",
+  "dashboard.ops.scansFailedHint":
+    "El escaneo más reciente terminó con un fallo.",
+  "dashboard.ops.jobsPaused": "Tareas en pausa",
+  "dashboard.ops.jobsPausedHint": "Esperan hasta que alguien las reanude.",
+  "dashboard.ops.pendingImportsHint":
+    "Carpetas y archivos que un escaneo no pudo vincular a un título.",
+  "dashboard.ops.uncertainOffers": "Ofertas inciertas",
+  "dashboard.ops.uncertainOffersHint":
+    "Ofertas que la comparación no pudo emparejar con seguridad, de {{total}} comparadas.",
+  "dashboard.ops.runningTitle": "En curso ahora",
+  "dashboard.ops.runningEmpty": "No hay nada en curso.",
+  "dashboard.ops.progressOf": "{{done}} de {{total}}",
+  "dashboard.ops.stalled": "Sin avance desde hace {{age}}",
+  "dashboard.ops.queuedJobs": "Tareas en cola",
+  "dashboard.ops.coverageTitle": "Identificado en el último escaneo",
+  "dashboard.ops.coverageLine":
+    "{{unmatched}} de {{scanned}} elementos escaneados quedaron sin emparejar",
+  "dashboard.ops.coverageHint":
+    "Proporción de los elementos que leyó el último escaneo y que no quedaron sin emparejar.",
+  "dashboard.ops.coverageNone": "Aún no hay ningún escaneo terminado.",
+  "dashboard.ops.partialError": "No se pudo leer esta parte.",
+  "dashboard.ops.sourcesCapped":
+    "Solo se comprueban las primeras {{count}} fuentes de catálogo.",
   "dashboard.pluginUpdateCount": "{{count}} actualizaciones de complementos",
   "dashboard.pluginUpdateCountOne": "1 actualización de complemento",
   "dashboard.pluginBreaking": "Incompatible",

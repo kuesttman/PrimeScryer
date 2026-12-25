@@ -5056,6 +5056,48 @@ const sv: LocaleDictionary = {
   "dashboard.sourceImports": "importer",
   "dashboard.sourcePlugins": "plugin",
   "dashboard.sourceIndexers": "indexerare",
+  "dashboard.sourceJobs": "jobb",
+  "dashboard.sourceCatalogSources": "katalogkällor",
+  "dashboard.sourceSystem": "system",
+  "dashboard.ops.queueTitle": "Behöver dig",
+  "dashboard.ops.queueEmpty": "Inget väntar på dig.",
+  "dashboard.ops.groupBroken": "Ur funktion",
+  "dashboard.ops.groupWaiting": "Väntar på ett beslut",
+  "dashboard.ops.servicesFailing": "Bakgrundstjänster med fel",
+  "dashboard.ops.servicesFailingHint":
+    "Deras senaste körning misslyckades. De försöker igen på egen hand.",
+  "dashboard.ops.rootsUnreachable": "Rotmappar som inte svarar",
+  "dashboard.ops.rootsUnreachableHint":
+    "Ledigt utrymme kunde inte läsas. Monteringen kan ligga nere.",
+  "dashboard.ops.sourcesFailing": "Katalogkällor med fel",
+  "dashboard.ops.sourcesFailingHint":
+    "Den senaste synkroniseringen eller jämförelsen misslyckades.",
+  "dashboard.ops.jobsFailed": "Misslyckade jobb",
+  "dashboard.ops.jobsFailedHint":
+    "Långvariga jobb som misslyckades och som ingen har avfärdat.",
+  "dashboard.ops.scansFailed": "Misslyckade biblioteksgenomsökningar",
+  "dashboard.ops.scansFailedHint": "Den senaste genomsökningen misslyckades.",
+  "dashboard.ops.jobsPaused": "Pausade jobb",
+  "dashboard.ops.jobsPausedHint": "De väntar tills någon återupptar dem.",
+  "dashboard.ops.pendingImportsHint":
+    "Mappar och filer som en genomsökning inte kunde koppla till en titel.",
+  "dashboard.ops.uncertainOffers": "Osäkra erbjudanden",
+  "dashboard.ops.uncertainOffersHint":
+    "Erbjudanden som jämförelsen inte kunde matcha med säkerhet, av {{total}} jämförda.",
+  "dashboard.ops.runningTitle": "Körs nu",
+  "dashboard.ops.runningEmpty": "Inget körs.",
+  "dashboard.ops.progressOf": "{{done}} av {{total}}",
+  "dashboard.ops.stalled": "Inga framsteg på {{age}}",
+  "dashboard.ops.queuedJobs": "Jobb i kö",
+  "dashboard.ops.coverageTitle": "Identifierat vid senaste genomsökningen",
+  "dashboard.ops.coverageLine":
+    "{{unmatched}} av {{scanned}} genomsökta objekt blev omatchade",
+  "dashboard.ops.coverageHint":
+    "Andel av objekten som den senaste genomsökningen läste och inte lämnade omatchade.",
+  "dashboard.ops.coverageNone": "Ingen slutförd genomsökning än.",
+  "dashboard.ops.partialError": "Den här delen kunde inte läsas.",
+  "dashboard.ops.sourcesCapped":
+    "Endast de första {{count}} katalogkällorna kontrolleras.",
   "dashboard.pluginUpdateCount": "{{count}} pluginuppdateringar",
   "dashboard.pluginUpdateCountOne": "1 pluginuppdatering",
   "dashboard.pluginBreaking": "Bryter kompatibilitet",

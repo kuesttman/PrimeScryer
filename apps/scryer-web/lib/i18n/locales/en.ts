@@ -5008,6 +5008,47 @@ const en: LocaleDictionary = {
   "dashboard.sourceImports": "imports",
   "dashboard.sourcePlugins": "plugins",
   "dashboard.sourceIndexers": "indexers",
+  "dashboard.sourceJobs": "jobs",
+  "dashboard.sourceCatalogSources": "catalog sources",
+  "dashboard.sourceSystem": "system",
+  "dashboard.ops.queueTitle": "Needs you",
+  "dashboard.ops.queueEmpty": "Nothing is waiting on you.",
+  "dashboard.ops.groupBroken": "Broken",
+  "dashboard.ops.groupWaiting": "Waiting for a decision",
+  "dashboard.ops.servicesFailing": "Background services failing",
+  "dashboard.ops.servicesFailingHint":
+    "Their last pass failed. They retry on their own.",
+  "dashboard.ops.rootsUnreachable": "Root folders not answering",
+  "dashboard.ops.rootsUnreachableHint":
+    "Free space could not be read. The mount may be down.",
+  "dashboard.ops.sourcesFailing": "Catalog sources failing",
+  "dashboard.ops.sourcesFailingHint": "The last sync or comparison failed.",
+  "dashboard.ops.jobsFailed": "Failed jobs",
+  "dashboard.ops.jobsFailedHint":
+    "Long-running jobs that failed and nobody dismissed.",
+  "dashboard.ops.scansFailed": "Library scans that failed",
+  "dashboard.ops.scansFailedHint": "The most recent scan ended in failure.",
+  "dashboard.ops.jobsPaused": "Paused jobs",
+  "dashboard.ops.jobsPausedHint": "They wait until someone resumes them.",
+  "dashboard.ops.pendingImportsHint":
+    "Folders and files a scan could not link to a title.",
+  "dashboard.ops.uncertainOffers": "Uncertain offers",
+  "dashboard.ops.uncertainOffersHint":
+    "Offers the comparison could not match with confidence, out of {{total}} compared.",
+  "dashboard.ops.runningTitle": "Running now",
+  "dashboard.ops.runningEmpty": "Nothing is running.",
+  "dashboard.ops.progressOf": "{{done}} of {{total}}",
+  "dashboard.ops.stalled": "No progress for {{age}}",
+  "dashboard.ops.queuedJobs": "Jobs waiting in line",
+  "dashboard.ops.coverageTitle": "Identified in the last scan",
+  "dashboard.ops.coverageLine":
+    "{{unmatched}} of {{scanned}} scanned items left unmatched",
+  "dashboard.ops.coverageHint":
+    "Share of the items the last scan read that it did not leave unmatched.",
+  "dashboard.ops.coverageNone": "No finished scan yet.",
+  "dashboard.ops.partialError": "This part could not be read.",
+  "dashboard.ops.sourcesCapped":
+    "Only the first {{count}} catalog sources are checked.",
   "dashboard.pluginUpdateCount": "{{count}} plugin updates",
   "dashboard.pluginUpdateCountOne": "1 plugin update",
   "dashboard.pluginBreaking": "Breaking",

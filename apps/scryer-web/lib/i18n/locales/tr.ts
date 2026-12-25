@@ -4974,6 +4974,48 @@ const tr: LocaleDictionary = {
   "dashboard.sourceImports": "içe aktarmalar",
   "dashboard.sourcePlugins": "eklentiler",
   "dashboard.sourceIndexers": "indeksleyiciler",
+  "dashboard.sourceJobs": "işler",
+  "dashboard.sourceCatalogSources": "katalog kaynakları",
+  "dashboard.sourceSystem": "sistem",
+  "dashboard.ops.queueTitle": "Sizi bekliyor",
+  "dashboard.ops.queueEmpty": "Sizi bekleyen bir şey yok.",
+  "dashboard.ops.groupBroken": "Bozuk",
+  "dashboard.ops.groupWaiting": "Karar bekliyor",
+  "dashboard.ops.servicesFailing": "Hata veren arka plan hizmetleri",
+  "dashboard.ops.servicesFailingHint":
+    "Son geçişleri başarısız oldu. Kendiliğinden yeniden denerler.",
+  "dashboard.ops.rootsUnreachable": "Yanıt vermeyen kök klasörler",
+  "dashboard.ops.rootsUnreachableHint":
+    "Boş alan okunamadı. Bağlama noktası devre dışı olabilir.",
+  "dashboard.ops.sourcesFailing": "Hata veren katalog kaynakları",
+  "dashboard.ops.sourcesFailingHint":
+    "Son eşitleme veya karşılaştırma başarısız oldu.",
+  "dashboard.ops.jobsFailed": "Başarısız işler",
+  "dashboard.ops.jobsFailedHint":
+    "Başarısız olan ve kimsenin kapatmadığı uzun süreli işler.",
+  "dashboard.ops.scansFailed": "Başarısız kitaplık taramaları",
+  "dashboard.ops.scansFailedHint": "En son tarama başarısız oldu.",
+  "dashboard.ops.jobsPaused": "Duraklatılan işler",
+  "dashboard.ops.jobsPausedHint": "Biri devam ettirene kadar beklerler.",
+  "dashboard.ops.pendingImportsHint":
+    "Bir taramanın bir başlığa bağlayamadığı klasörler ve dosyalar.",
+  "dashboard.ops.uncertainOffers": "Belirsiz teklifler",
+  "dashboard.ops.uncertainOffersHint":
+    "Karşılaştırmanın güvenle eşleştiremediği teklifler. Toplam karşılaştırılan: {{total}}.",
+  "dashboard.ops.runningTitle": "Şu anda çalışıyor",
+  "dashboard.ops.runningEmpty": "Çalışan bir şey yok.",
+  "dashboard.ops.progressOf": "{{done}} / {{total}}",
+  "dashboard.ops.stalled": "{{age}} süredir ilerleme yok",
+  "dashboard.ops.queuedJobs": "Sırada bekleyen işler",
+  "dashboard.ops.coverageTitle": "Son taramada tanımlanan",
+  "dashboard.ops.coverageLine":
+    "Taranan {{scanned}} öğeden {{unmatched}} tanesi eşleşmedi",
+  "dashboard.ops.coverageHint":
+    "Son taramanın okuduğu öğelerden eşleşmemiş bırakmadıklarının oranı.",
+  "dashboard.ops.coverageNone": "Henüz tamamlanmış tarama yok.",
+  "dashboard.ops.partialError": "Bu bölüm okunamadı.",
+  "dashboard.ops.sourcesCapped":
+    "Yalnızca ilk {{count}} katalog kaynağı denetlenir.",
   "dashboard.pluginUpdateCount": "{{count}} eklenti güncellemesi",
   "dashboard.pluginUpdateCountOne": "1 eklenti güncellemesi",
   "dashboard.pluginBreaking": "Uyumsuz değişiklik",
