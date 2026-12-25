@@ -3329,6 +3329,81 @@ mod series_plan_tests {
         );
     }
 
+    /// A pack of a release season the catalog lacks, whose files count from
+    /// the start of the series: each lands by its absolute number, and only
+    /// inside the episodes the release order gives the pack.
+    #[test]
+    fn a_translated_release_pack_places_members_numbered_absolutely() {
+        let title = anime_pack_title();
+        let mut bridge = crate::lib_tests::psc77_release_bridge();
+        bridge.seasons.remove(0);
+        let season = &mut bridge.seasons[0];
+        season.index = 5;
+        season.episode_count = Some(24);
+        season.ranges[0].community_episode_end = Some(24);
+        season.ranges[0].tvdb_season = 2;
+        season.ranges[0].tvdb_episode_start = 1;
+        season.ranges[0].tvdb_episode_end = Some(24);
+        let mut catalog = (1..=170)
+            .map(|number| catalog_episode(&format!("s1e{number}"), number, number))
+            .collect::<Vec<_>>();
+        catalog.extend((1..=26).map(|number| scryer_domain::Episode {
+            season_number: Some("2".to_string()),
+            collection_id: Some("season-2".to_string()),
+            ..catalog_episode(&format!("s2e{number}"), number, 170 + number)
+        }));
+        let release = format!("{} S05 Complete 1080p WEB-DL-FIXTUREGRP", title.name);
+        let evidence = ReleaseEvidence::ScryerSubmission {
+            title_id: title.id.clone(),
+            facet: "anime".to_string(),
+            source_title: Some(release.clone()),
+            observed_release_name: None,
+            release_size_bytes: None,
+            release_listing_json: None,
+            purpose: crate::DownloadSubmissionPurpose::Standard,
+            scope: SubmissionScope::EpisodeSet {
+                episode_ids: (1..=24).map(|number| format!("s2e{number}")).collect(),
+            },
+            profile_slot: scryer_domain::ProfileSlot::main(),
+        };
+        let EpisodePackVerification::Verified(pack) =
+            verified_episode_pack(&evidence, &title, &catalog, Some(&bridge), None, None)
+        else {
+            panic!("the release order places the whole season");
+        };
+        let root = Path::new("/downloads").join(&release);
+        let place = |number: u32| {
+            let draft = plan_episode_pack_member(
+                &title,
+                &root,
+                &root.join(format!("{} S05E{number:02} 1080p WEB-DL.mkv", title.name)),
+                &catalog,
+                Some(&bridge),
+                None,
+                Some(&pack),
+            );
+            finalize_pack_member_disposition(draft, &pack)
+        };
+
+        for (number, expected) in [(4, "s2e4"), (173, "s2e3")] {
+            let PlannedEpisodeMemberDisposition::Import { episodes, .. } = place(number) else {
+                panic!("S05E{number} belongs to the pack");
+            };
+            assert_eq!(
+                episodes.iter().map(|episode| episode.id.as_str()).collect::<Vec<_>>(),
+                [expected]
+            );
+        }
+        // Absolute 196 is the catalog's S02E26, past the pack's 24 episodes.
+        assert_matches!(
+            place(196),
+            PlannedEpisodeMemberDisposition::Hold {
+                reason_code: "episode_outside_declared_pack_seasons",
+                ..
+            }
+        );
+    }
+
     #[test]
     fn translated_cour_pack_verification_intersects_the_acquired_scope() {
         let title = anime_pack_title();
