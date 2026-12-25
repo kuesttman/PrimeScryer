@@ -8477,6 +8477,59 @@ fn parse_standard_episode_token(token: &str) -> Option<(Option<u32>, Vec<u32>)> 
     None
 }
 
+/// Candidate episode-title words after one exact season/episode marker,
+/// bounded by the first token with a technical or structural role.
+pub fn explicit_episode_title_text(raw: &str, season: u32, episode: u32) -> Option<String> {
+    let sanitized = crate::sanitize::sanitize_input(
+        crate::convention::groups::strip_media_extension(raw.trim()),
+    );
+    let tokens = crate::lex::lex_lossless(&sanitized.value).tokens;
+    let mut markers = tokens.iter().enumerate().filter_map(|(index, token)| {
+        let (season_number, numbers, end) = parse_standard_episode_token(&token.normalized)
+            .filter(|_| !is_resolution_dimension(&token.normalized))
+            .map(|(season, numbers)| (season, numbers, index))
+            .or_else(|| {
+                let (season, numbers, consumed) = parse_split_standard_episode_at(&tokens, index)?;
+                Some((season, numbers, *consumed.last()?))
+            })?;
+        (season_number == Some(season)
+            && numbers == [episode]
+            && !is_standard_episode_range_endpoint_at(&tokens, index))
+        .then_some(end)
+    });
+    let start = markers.next()? + 1;
+    if markers.next().is_some() {
+        return None;
+    }
+    let first = tokens.get(start)?;
+    let mut last = None;
+    for (index, token) in tokens.iter().enumerate().skip(start) {
+        if token.bracket_depth > 0
+            || group_file_tail(token)
+            || parse_part_marker_at(&tokens, index).is_some()
+            || (token.separator_before == SeparatorKind::Hyphen
+                && token.span.start.saturating_sub(tokens[index - 1].span.end) == 1)
+            || classify_token(token, tokens.get(index + 1), true)
+                .iter()
+                .any(|role| {
+                    !matches!(
+                        role.role,
+                        TokenRole::TitleWord | TokenRole::ReleaseGroupCandidate
+                    )
+                })
+        {
+            break;
+        }
+        last = Some(token);
+    }
+    Some(
+        sanitized
+            .value
+            .get(first.span.start..last?.span.end)?
+            .to_string(),
+    )
+}
+
 fn has_explicit_single_standard_episode_marker(tokens: &[Token]) -> bool {
     tokens.iter().enumerate().any(|(index, token)| {
         matches!(

@@ -3057,7 +3057,7 @@ fn tmdb_release_order_keeps_a_literal_collision_without_distinct_episode_evidenc
         translate_episode_fixture(&bridge, &title, &episodes, &mut release, &[], posted),
         NumberingResolution::Unchanged
     );
-    episodes[1].title = None;
+    episodes[1].title = Some("The Other Path".into());
 
     episodes[0].title = Some("The Lantern Returns".into());
     release.raw = Some(format!("{SERIES_NAME} S02E01 The Lantern Returns"));
@@ -3152,6 +3152,57 @@ fn community_and_alternate_orders_translate_missing_literal_episodes() {
             (candidate.season, candidate.episode_numbers.as_slice()),
             (1, &[17][..])
         );
+    }
+}
+
+#[test]
+fn psc77_tmdb_literal_without_a_title_cannot_be_disambiguated_by_name() {
+    let mut series = title(SERIES_NAME);
+    series.facet = MediaFacet::Series;
+    let bridge = crate::lib_tests::psc77_release_bridge();
+    let mut translated = episode("translated", 1, 18, None, "");
+    translated.title = Some("The Amber Gate".into());
+    let literal = episode("literal", 2, 5, None, "");
+    let catalog = [translated, literal];
+    let mut release =
+        crate::parse_release_metadata(&format!("{SERIES_NAME}.S02E05.The.Amber.Gate.1080p.WEB-DL"));
+    assert_matches!(
+        translate_release_numbering(Some(&bridge), &series, &catalog, &mut release, None),
+        NumberingResolution::Unchanged
+    );
+    assert_eq!(release.episode.unwrap().season, Some(2));
+}
+
+#[test]
+fn psc77_tmdb_revision_edition_source_audio_part_and_group_are_not_episode_titles() {
+    let mut series = title(SERIES_NAME);
+    series.facet = MediaFacet::Series;
+    let bridge = crate::lib_tests::psc77_release_bridge();
+    let mut literal = episode("literal", 2, 5, None, "");
+    literal.title = Some("The Other Path".into());
+    for (name, tail) in [
+        ("Proper", "PROPER.1080p.WEB-DL"),
+        ("Repack", "REPACK.1080p.WEB-DL"),
+        ("Extended", "EXTENDED.1080p.WEB-DL"),
+        ("Bluray", "BLURAY.1080p"),
+        ("Atmos", "ATMOS.1080p.WEB-DL"),
+        ("Part 1", "Part.1.1080p.WEB-DL"),
+        ("Karma", "1080p.WEB-DL-KARMA"),
+    ] {
+        let mut translated = episode("translated", 1, 18, None, "");
+        translated.title = Some(name.into());
+        let catalog = [translated, literal.clone()];
+        let mut release = crate::ParsedReleaseMetadata {
+            raw_title: format!("{SERIES_NAME}.S02E05.{tail}"),
+            episode: Some(parsed(Some(2), &[5])),
+            ..Default::default()
+        };
+        assert_matches!(
+            translate_release_numbering(Some(&bridge), &series, &catalog, &mut release, None),
+            NumberingResolution::Unchanged,
+            "{tail}"
+        );
+        assert_eq!(release.episode.unwrap().season, Some(2), "{tail}");
     }
 }
 

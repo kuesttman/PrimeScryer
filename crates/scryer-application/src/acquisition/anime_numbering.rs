@@ -1502,8 +1502,33 @@ fn bridge_reading_is_corroborated(
     if input.forced_alternate_numbering {
         return true;
     }
-    let raw = if input.bridge.source == NumberingBridgeSource::TmdbRelease {
-        input.release_text.or(input.parsed.raw.as_deref())
+    let tmdb = input.bridge.source == NumberingBridgeSource::TmdbRelease;
+    let title_text;
+    let raw = if tmdb {
+        if let Some(official) = official {
+            let ids: std::collections::HashSet<_> =
+                official.episode_ids.iter().map(String::as_str).collect();
+            if input.episodes.iter().any(|episode| {
+                ids.contains(episode.id.as_str())
+                    && episode
+                        .title
+                        .as_deref()
+                        .is_none_or(|title| title.trim().is_empty())
+            }) {
+                return false;
+            }
+        }
+        title_text = input
+            .release_text
+            .or(input.parsed.raw.as_deref())
+            .zip(input.parsed.season)
+            .and_then(|(raw, season)| {
+                let [episode] = input.parsed.episode_numbers.as_slice() else {
+                    return None;
+                };
+                scryer_release_parser::explicit_episode_title_text(raw, season, *episode)
+            });
+        title_text.as_deref()
     } else {
         input.parsed.raw.as_deref()
     };
