@@ -1198,7 +1198,11 @@ async fn catalog_links_wait_for_retry_after_and_publish_safe_movie_and_episode_n
         assert_eq!(tokio::fs::read(&file.final_path).await.unwrap(), AVI);
     }
     assert!(!contains(&recorded_state(dir.path()), SECRET));
-    assert!(!contains(&captured.0.lock().unwrap(), SECRET));
+    let log = captured.0.lock().unwrap();
+    assert!(contains(&log, "HTTP catalog download deferred"));
+    assert!(contains(&log, "retry_after"));
+    assert!(contains(&log, "429"));
+    assert!(!contains(&log, SECRET));
 }
 
 #[tokio::test]

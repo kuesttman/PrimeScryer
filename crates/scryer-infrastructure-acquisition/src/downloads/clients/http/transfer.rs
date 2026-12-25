@@ -1176,14 +1176,16 @@ pub(crate) async fn transfer_file_from(
                     transient_failures,
                     catalog_offer,
                     request_started.elapsed(),
+                    None,
                 )
                 .await?;
                 continue;
             }
         };
 
+        let status = response.status();
         let offset = match judge_response_at(
-            response.status(),
+            status,
             response.headers(),
             &range,
             (context.clock)(),
@@ -1275,6 +1277,7 @@ pub(crate) async fn transfer_file_from(
                     transient_failures,
                     catalog_offer,
                     request_started.elapsed(),
+                    Some(status),
                 )
                 .await?;
                 continue;
@@ -1308,6 +1311,7 @@ pub(crate) async fn transfer_file_from(
                     transient_failures,
                     catalog_offer,
                     context.checkpoint.retry_work_since(request_started),
+                    Some(status),
                 )
                 .await?;
             }
@@ -1487,13 +1491,19 @@ async fn wait_before_retry(
     failures: u32,
     catalog_offer: bool,
     work: Duration,
+    status: Option<StatusCode>,
 ) -> Result<(), TransferError> {
     if catalog_offer {
-        let delay = match error {
-            TransferError::RetryAfter(wait, _) => Some(*wait),
-            TransferError::Transient(_) => None,
+        let (delay, failure_class) = match error {
+            TransferError::RetryAfter(wait, _) => (Some(*wait), "retry_after"),
+            TransferError::Transient(_) => (None, "transient"),
             other => return Err(other.clone()),
         };
+        warn!(
+            failure_class,
+            http_status = status.map(|status| status.as_u16()),
+            "HTTP catalog download deferred"
+        );
         return Err(TransferError::DeferCatalogLink { delay, work });
     }
     let (wait, message) = match error {
