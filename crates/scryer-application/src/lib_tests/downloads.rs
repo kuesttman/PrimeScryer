@@ -18670,8 +18670,13 @@ async fn a_movie_download_retries_a_kept_upgrade_after_role_swap_failure() {
         &fixture.user,
         &fixture.completed,
     )
-    .await;
-    assert!(first.is_err(), "{first:?}");
+    .await
+    .expect("the workflow records the failed upgrade");
+    assert_eq!(first.decision, scryer_domain::ImportDecision::Failed);
+    assert_eq!(
+        first.reason_code.as_deref(),
+        Some(crate::error_reasons::import::UPGRADE_PREPARATION_FAILED)
+    );
     let rows = fixture
         .media_files
         .list_media_files_for_title(&fixture.title.id)
