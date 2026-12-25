@@ -870,6 +870,7 @@ pub struct SeriesMetadata {
     /// could build one. `None` for non-anime and for anime whose community
     /// numbering matches TVDB's.
     pub anime_numbering_bridge: Option<scryer_domain::AnimeNumberingBridge>,
+    pub tmdb_release_numbering: scryer_domain::TmdbReleaseNumbering,
     /// TVDB's published episode orders for this series, when the caller asked
     /// for them. Single-series hydration does; bulk hydration cannot, because
     /// SMG's `metadataBulk` has no argument for them.

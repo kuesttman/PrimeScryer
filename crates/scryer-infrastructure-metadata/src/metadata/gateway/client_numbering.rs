@@ -1,0 +1,361 @@
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use scryer_application::{EpisodeMetadata, SeriesMetadata};
+use scryer_domain::{
+    AnimeCommunitySeason, AnimeCommunitySeasonRange, NumberingBridge, NumberingBridgeSource,
+    TmdbReleaseNumbering,
+};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+pub(super) struct EpisodeNumberingItem {
+    #[serde(rename = "source")]
+    _source: String,
+    ranges: Vec<NumberingRange>,
+}
+
+#[derive(Deserialize)]
+struct NumberingRange {
+    community_season: i32,
+    community_start: i32,
+    community_end: i32,
+    tmdb_season: i32,
+    tmdb_start: i32,
+    tmdb_end: i32,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub(super) enum NumberingIssue {
+    NumberingGroupsUnavailable,
+    #[serde(other)]
+    Other,
+}
+
+pub(super) fn apply_numbering(
+    metadata: &mut SeriesMetadata,
+    item: Option<EpisodeNumberingItem>,
+    issue: Option<NumberingIssue>,
+) {
+    let bridge = item.and_then(|item| {
+        let catalog = CatalogCoordinates::from_episodes(&metadata.episodes);
+        let tmdb = validate(item, &catalog)?;
+        if let Some(legacy) = &mut metadata.anime_numbering_bridge {
+            if replace_legacy_ranges(legacy, &tmdb) {
+                return None;
+            }
+            if legacy_destinations_exist(legacy, &catalog) {
+                tracing::debug!("keeping an applicable anime bridge with a different season shape");
+                return None;
+            }
+            metadata.anime_numbering_bridge = Some(tmdb);
+            return None;
+        }
+        Some(tmdb)
+    });
+    metadata.tmdb_release_numbering =
+        if matches!(issue, Some(NumberingIssue::NumberingGroupsUnavailable)) {
+            TmdbReleaseNumbering::Unavailable(bridge)
+        } else {
+            TmdbReleaseNumbering::Consulted(bridge)
+        };
+}
+
+struct CatalogCoordinates {
+    episodes: HashSet<(i32, i32)>,
+    last_episode: HashMap<i32, i32>,
+}
+
+impl CatalogCoordinates {
+    fn from_episodes(episodes: &[EpisodeMetadata]) -> Self {
+        let mut catalog = Self {
+            episodes: HashSet::with_capacity(episodes.len()),
+            last_episode: HashMap::new(),
+        };
+        for episode in episodes {
+            let (season, number) = (episode.season_number, episode.episode_number);
+            catalog.episodes.insert((season, number));
+            let last = catalog.last_episode.entry(season).or_insert(number);
+            *last = (*last).max(number);
+        }
+        catalog
+    }
+}
+
+fn validate(item: EpisodeNumberingItem, catalog: &CatalogCoordinates) -> Option<NumberingBridge> {
+    let mut seasons = BTreeMap::new();
+    let mut community = HashSet::new();
+    let mut destinations = HashSet::new();
+    let mut changed = false;
+    for range in item.ranges {
+        if range.community_season <= 0
+            || range.tmdb_season <= 0
+            || range.community_start <= 0
+            || range.tmdb_start <= 0
+            || range.community_end < range.community_start
+            || range.tmdb_end < range.tmdb_start
+            || range.community_end - range.community_start != range.tmdb_end - range.tmdb_start
+        {
+            return None;
+        }
+        for (episode, tmdb_episode) in
+            (range.community_start..=range.community_end).zip(range.tmdb_start..=range.tmdb_end)
+        {
+            let target = (range.tmdb_season, tmdb_episode);
+            if !catalog.episodes.contains(&target)
+                || !destinations.insert(target)
+                || !community.insert((range.community_season, episode))
+            {
+                return None;
+            }
+        }
+        changed |= range.community_season != range.tmdb_season
+            || range.community_start != range.tmdb_start;
+        let season =
+            seasons
+                .entry(range.community_season)
+                .or_insert_with(|| AnimeCommunitySeason {
+                    index: range.community_season,
+                    episode_count: Some(0),
+                    ..Default::default()
+                });
+        season.episode_count = season
+            .episode_count
+            .and_then(|count| count.checked_add(range.community_end - range.community_start + 1));
+        season.ranges.push(AnimeCommunitySeasonRange {
+            community_episode_start: range.community_start,
+            community_episode_end: Some(range.community_end),
+            tvdb_season: range.tmdb_season,
+            tvdb_episode_start: range.tmdb_start,
+            tvdb_episode_end: Some(range.tmdb_end),
+        });
+    }
+    changed.then(|| NumberingBridge {
+        source: NumberingBridgeSource::TmdbRelease,
+        seasons: seasons.into_values().collect(),
+        ..Default::default()
+    })
+}
+
+fn replace_legacy_ranges(legacy: &mut NumberingBridge, tmdb: &NumberingBridge) -> bool {
+    let by_season: HashMap<_, _> = tmdb
+        .seasons
+        .iter()
+        .map(|entry| (entry.index, entry))
+        .collect();
+    let mut matched = HashSet::new();
+    let replacements = legacy
+        .seasons
+        .iter()
+        .map(|entry| {
+            // The release reader keys by index. The optional layout season
+            // must not make differently numbered entries look interchangeable.
+            let season = entry.index;
+            let target = by_season.get(&season)?;
+            let count = entry.episode_count.or_else(|| {
+                entry.ranges.iter().try_fold(0i32, |sum, range| {
+                    let width = range
+                        .community_episode_end?
+                        .checked_sub(range.community_episode_start)?
+                        .checked_add(1)?;
+                    (width > 0).then_some(())?;
+                    sum.checked_add(width)
+                })
+            });
+            (matched.insert(season) && count.is_some() && count == target.episode_count)
+                .then_some(&target.ranges)
+        })
+        .collect::<Option<Vec<_>>>();
+    if let Some(replacements) = replacements
+        && replacements.len() == by_season.len()
+    {
+        for (entry, ranges) in legacy.seasons.iter_mut().zip(replacements) {
+            entry.ranges.clone_from(ranges);
+        }
+        return true;
+    }
+    false
+}
+
+fn legacy_destinations_exist(legacy: &NumberingBridge, catalog: &CatalogCoordinates) -> bool {
+    legacy
+        .seasons
+        .iter()
+        .flat_map(|entry| &entry.ranges)
+        .all(|range| {
+            let community_end = range.community_episode_end.and_then(|end| {
+                range
+                    .tvdb_episode_start
+                    .checked_add(end.checked_sub(range.community_episode_start)?)
+            });
+            let end = match (community_end, range.tvdb_episode_end) {
+                (Some(left), Some(right)) => left.min(right),
+                (Some(end), None) | (None, Some(end)) => end,
+                (None, None) => catalog
+                    .last_episode
+                    .get(&range.tvdb_season)
+                    .copied()
+                    .unwrap_or(0),
+            };
+            range.tvdb_episode_start <= end
+                && (range.tvdb_episode_start..=end)
+                    .all(|episode| catalog.episodes.contains(&(range.tvdb_season, episode)))
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn series() -> SeriesMetadata {
+        SeriesMetadata {
+            episodes: (1..=28)
+                .map(|episode_number| EpisodeMetadata {
+                    tvdb_id: 0,
+                    tmdb_id: Some(i64::from(episode_number)),
+                    season_number: 1,
+                    episode_number,
+                    name: String::new(),
+                    aired: String::new(),
+                    runtime_minutes: 0,
+                    is_filler: false,
+                    is_recap: false,
+                    overview: String::new(),
+                    absolute_number: String::new(),
+                    contiguous_absolute_number: None,
+                    image_url: String::new(),
+                })
+                .collect(),
+            ..Default::default()
+        }
+    }
+
+    fn payload() -> serde_json::Value {
+        json!({
+            "source": "new_pmdb_source",
+            "ranges": [
+                { "community_season": 1, "community_start": 1, "community_end": 13,
+                  "tmdb_season": 1, "tmdb_start": 1, "tmdb_end": 13 },
+                { "community_season": 2, "community_start": 1, "community_end": 15,
+                  "tmdb_season": 1, "tmdb_start": 14, "tmdb_end": 28 }
+            ]
+        })
+    }
+
+    fn read(value: serde_json::Value, series: &SeriesMetadata) -> Option<NumberingBridge> {
+        validate(
+            serde_json::from_value(value).unwrap(),
+            &CatalogCoordinates::from_episodes(&series.episodes),
+        )
+    }
+
+    #[test]
+    fn tmdb_numbering_covers_all_28_coordinates_and_has_no_anime_layout() {
+        let bridge = read(payload(), &series()).expect("release ranges");
+        assert_eq!(bridge.source, NumberingBridgeSource::TmdbRelease);
+        assert!(!bridge.has_community_layout());
+        for (season, last, offset) in [(1, 13, 0), (2, 15, 13)] {
+            let entry = bridge.season(season).unwrap();
+            assert_eq!(entry.episode_count, Some(last));
+            assert_eq!(entry.anidb_id, None);
+            assert!(entry.titles.is_empty());
+            for episode in 1..=last {
+                let canonical = (1, offset + episode);
+                assert_eq!(entry.tvdb_for_community_episode(episode), Some(canonical));
+                assert_eq!(
+                    entry.community_for_tvdb_episode(canonical.0, canonical.1),
+                    Some(episode)
+                );
+            }
+        }
+        assert_eq!(
+            bridge.season(2).unwrap().tvdb_for_community_episode(5),
+            Some((1, 18))
+        );
+    }
+
+    #[test]
+    fn a_single_bad_range_rejects_the_entire_map_and_identity_is_inert() {
+        for changes in [
+            json!({"community_season": 0}),
+            json!({"tmdb_season": 0}),
+            json!({"community_start": 0}),
+            json!({"tmdb_start": 0}),
+            json!({"community_end": 0}),
+            json!({"tmdb_end": 13}),
+            json!({"community_end": 16}),
+            json!({"community_season": 1}),
+            json!({"tmdb_start": 13, "tmdb_end": 27}),
+            json!({"tmdb_start": 15, "tmdb_end": 29}),
+            json!({"community_season": 1, "community_start": 14, "community_end": 28}),
+        ] {
+            let mut value = payload();
+            for (field, change) in changes.as_object().unwrap() {
+                value["ranges"][1][field] = change.clone();
+            }
+            assert!(read(value, &series()).is_none(), "{changes}");
+        }
+    }
+
+    #[test]
+    fn legacy_shapes_rebase_keep_or_yield_to_tmdb() {
+        for (same_shape, legacy_exists) in [(true, false), (false, true), (false, false)] {
+            let mut series = series();
+            let mut old = read(payload(), &series).unwrap();
+            old.source = NumberingBridgeSource::AnimeCommunity;
+            let entry = &mut old.seasons[1];
+            entry.titles.push("Harbor Lights Second Cour".into());
+            entry.anidb_id = Some(24);
+            entry.absolute_start = Some(14);
+            if !same_shape {
+                entry.episode_count = Some(16);
+            }
+            if !legacy_exists {
+                entry.ranges[0].tvdb_season = 2;
+            }
+            series.anime_numbering_bridge = Some(old.clone());
+            apply_numbering(
+                &mut series,
+                serde_json::from_value(payload()).unwrap(),
+                None,
+            );
+            let bridge = series.anime_numbering_bridge.unwrap();
+            if same_shape {
+                old.seasons[1].ranges[0].tvdb_season = 1;
+                assert_eq!(bridge, old);
+            } else if legacy_exists {
+                assert_eq!(bridge, old);
+            } else {
+                assert_eq!(bridge.source, NumberingBridgeSource::TmdbRelease);
+            }
+        }
+    }
+
+    #[test]
+    fn numbering_issue_controls_whether_absence_is_authoritative() {
+        let mut series = series();
+        apply_numbering(&mut series, None, None);
+        assert!(matches!(
+            series.tmdb_release_numbering,
+            TmdbReleaseNumbering::Consulted(None)
+        ));
+        for (raw, is_unavailable) in [
+            ("NUMBERING_GROUPS_UNAVAILABLE", true),
+            ("NUMBERING_ORDER_AMBIGUOUS", false),
+        ] {
+            apply_numbering(
+                &mut series,
+                None,
+                serde_json::from_value(json!(raw)).unwrap(),
+            );
+            assert_eq!(
+                matches!(
+                    series.tmdb_release_numbering,
+                    TmdbReleaseNumbering::Unavailable(None)
+                ),
+                is_unavailable
+            );
+        }
+    }
+}
