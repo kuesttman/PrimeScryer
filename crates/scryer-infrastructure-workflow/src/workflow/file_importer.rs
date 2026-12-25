@@ -3199,6 +3199,8 @@ struct PreparedImportPlacement {
     #[serde(default)]
     archive_workspace_source: bool,
     #[serde(default)]
+    retain_existing_files: bool,
+    #[serde(default)]
     verified_copy_only: bool,
     /// A hard link to this destination volume already proved unverifiable in
     /// this process, so the fast lane hands straight to the copy lane.
@@ -3259,6 +3261,7 @@ fn prepare_import_placement_blocking(
         destination_guard,
         volume_key,
         archive_workspace_source: false,
+        retain_existing_files: false,
         verified_copy_only: false,
         hard_link_identity_unverifiable: false,
         source_mark: None,
@@ -3355,6 +3358,7 @@ fn try_fast_import_placement_in(
         &prepared.destination_guard,
         prepared.source_cleanup_required,
         prepared.verification_depth,
+        prepared.retain_existing_files,
     )? {
         return Ok(FastPlacementResult::Finished(existing));
     }
@@ -3388,6 +3392,7 @@ fn try_fast_import_placement_in(
     let hardlink_uid_safe =
         source_uid_matches_scryer(&prepared.source_fingerprint, &prepared.options);
     if prepared.archive_workspace_source
+        && !prepared.retain_existing_files
         && hardlink_uid_safe
         && rename_archive_workspace_output(&prepared)?
     {
@@ -3659,6 +3664,10 @@ fn is_abandoned_empty_file(mark: &disk::Mark) -> bool {
         .is_some_and(|age| age >= ABANDONED_EMPTY_FILE_AGE)
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "existing-destination reconciliation receives the placement evidence and retention policy"
+)]
 fn reconcile_existing_destination(
     source: &Path,
     dest: &Path,
@@ -3667,6 +3676,7 @@ fn reconcile_existing_destination(
     destination_guard: &ImportDestinationGuard,
     source_cleanup_required: bool,
     depth: VerificationDepth,
+    retain_existing_files: bool,
 ) -> AppResult<Option<ImportFileResult>> {
     let existing = match Disk::process().fingerprint_blocking(dest) {
         Ok(mark) => mark,
@@ -3745,6 +3755,7 @@ fn reconcile_existing_destination(
     // file stops the import below, as any differing destination does.
     // Probes: one more stat of the name, and only on this path.
     if kind == EntryKind::File
+        && !retain_existing_files
         && existing.is_len(0)
         && size > 0
         && is_abandoned_empty_file(&existing)
@@ -4023,6 +4034,7 @@ fn import_hardlink_or_copy_blocking(
             &destination_guard,
             source_cleanup_required,
             verification_depth,
+            false,
         )? {
             return Ok(existing);
         }
@@ -5490,8 +5502,9 @@ impl FsFileImporter {
         verification_depth: VerificationDepth,
     ) -> AppResult<ImportFileResult> {
         let cancellation = context.cancellation_token();
+        let retain_existing_files = context.retain_existing_files();
         let verified_copy_only = context.verified_copy_only();
-        let mode = if verified_copy_only {
+        let mode = if retain_existing_files {
             ImportMode::HardlinkOrCopy
         } else {
             mode
@@ -5542,6 +5555,7 @@ impl FsFileImporter {
             drop(preparation_permit);
             self.placement
                 .ready_fast_placement(&mut prepared, context.archive_workspace_source());
+            prepared.retain_existing_files = retain_existing_files;
             prepared.verified_copy_only = verified_copy_only;
 
             let client_key = context.client_lane_key().to_string();
@@ -5707,6 +5721,7 @@ impl FsFileImporter {
         prepared.cancellation = cancellation.clone();
         self.placement
             .ready_fast_placement(&mut prepared, context.archive_workspace_source());
+        prepared.retain_existing_files = retain_existing_files;
         prepared.verified_copy_only = verified_copy_only;
         let fast_result =
             tokio::task::spawn_blocking(move || try_fast_import_placement_blocking(prepared))
@@ -7015,7 +7030,7 @@ mod tests {
         let dest = dir.path().join("library").join("Imported.Movie.mkv");
         let bytes = b"synthetic media bytes";
         std::fs::write(&source, bytes).expect("write source");
-        let context = ImportFileExecutionContext::new("", "fixture").with_verified_copy_only();
+        let context = ImportFileExecutionContext::new("", "fixture").with_retained_files(true);
 
         let result = FsFileImporter::new()
             .import_file_verified_with_execution_context(
@@ -7955,6 +7970,41 @@ mod tests {
                 b"source video bytes"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn retention_keeps_even_an_old_empty_destination() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let source = dir.path().join("download.mkv");
+        let dest = dir.path().join("library.mkv");
+        let bytes = b"synthetic media bytes";
+        std::fs::write(&source, bytes).expect("write source");
+        std::fs::File::create(&dest)
+            .and_then(|file| file.set_modified(std::time::UNIX_EPOCH))
+            .expect("create an old empty destination");
+        let importer = FsFileImporter::new();
+        let context = ImportFileExecutionContext::new("", "fixture").with_retained_files(false);
+
+        let error = importer
+            .import_file_verified_with_execution_context(
+                &source,
+                &dest,
+                ImportMode::HardlinkOrCopy,
+                None,
+                None,
+                &ImportFilePermissions::default(),
+                &context,
+                VerificationDepth::Full,
+            )
+            .await
+            .expect_err("retention protects the existing destination");
+
+        assert_eq!(
+            error.reason(),
+            Some(scryer_application::error_reasons::import::DESTINATION_CONTENT_DIFFERS)
+        );
+        assert_eq!(std::fs::read(&source).expect("read source"), bytes);
+        assert!(std::fs::read(&dest).expect("read destination").is_empty());
     }
 
     #[test]
