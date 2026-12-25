@@ -370,6 +370,24 @@ impl<'a> Catalog<'a> {
             .map(Vec::as_slice)
     }
 
+    /// The most episodes a count restarted from one could cover anywhere but
+    /// at the catalog's first episode: from the start of a later season, or of
+    /// a later stretch between air-date pauses, to the end of that season.
+    /// Zero when the catalog is one unbroken season.
+    fn restart_capacity(&self) -> usize {
+        let first_season = self.seasons.keys().next().copied();
+        self.segments
+            .iter()
+            .filter(|segment| Some(segment.season) != first_season || segment.first_position > 0)
+            .filter_map(|segment| {
+                self.seasons
+                    .get(&segment.season)
+                    .map(|members| members.len().saturating_sub(segment.first_position))
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
     /// The air-date pauses split at least one season.
     fn has_cours(&self) -> bool {
         self.segments.len() != self.seasons.len()
@@ -560,16 +578,19 @@ pub fn propose_folder_episode_map(input: &FolderEpisodeMapInput) -> FolderEpisod
         }
     }
 
+    // Seasonless numbers are weighed first: a reading dismissed here holds no
+    // episode against the readings that follow.
+    for ((_, token), members) in &blocks {
+        if token.is_none() {
+            let numbers = block_numbers(members, &states);
+            weigh_seasonless_block(&catalog, members, &numbers, &mut states);
+        }
+    }
+
     let held = held_claims(&states);
     let tilings = plan_tilings(&catalog, &blocks, &states);
     for ((title_key, token), members) in &blocks {
-        // A special numbered in the run (`13 (OVA)`) is no episode thirteen:
-        // it counts only as a number past the season's end.
-        let numbers = members
-            .iter()
-            .filter(|index| !states[**index].is_loose_special())
-            .flat_map(|index| states[*index].numbers.iter().copied())
-            .collect::<BTreeSet<_>>();
+        let numbers = block_numbers(members, &states);
         if let Some(season) = *token {
             read_block_as_cour(&catalog, season, members, &numbers, &held, &mut states);
             if let Some(plan) = tilings.get(&(*title_key, *token)) {
@@ -590,20 +611,30 @@ pub fn propose_folder_episode_map(input: &FolderEpisodeMapInput) -> FolderEpisod
     summarize(&catalog, &states, &blocks, decisions)
 }
 
+/// The numbers a block writes. A special numbered in the run (`13 (OVA)`) is
+/// no episode thirteen: it counts only as a number past the season's end.
+fn block_numbers(members: &[usize], states: &[FileState<'_>]) -> BTreeSet<u32> {
+    members
+        .iter()
+        .filter(|index| !states[**index].is_loose_special())
+        .flat_map(|index| states[*index].numbers.iter().copied())
+        .collect()
+}
+
 // ── screening ─────────────────────────────────────────────────────────────
 
-/// A folder that carries several titles is not one series. When one of them
-/// is a known name of the catalog title, the others are intruders; when none
-/// is, nothing says which files belong.
+/// A file is only ever placed under a name the catalog title is known by: a
+/// sequel, a spin-off or another series numbers its own episodes from one
+/// under its own name, and nothing in a number tells them apart. A folder
+/// that carries several titles is not one series; when one of them is a
+/// known name the others are intruders, and when none is, nothing says which
+/// files belong. A name that carries no title at all is left to the folder.
 fn screen_titles(states: &mut [FileState<'_>]) {
     let titles = states
         .iter()
         .filter(|state| state.screened.is_none())
         .filter_map(|state| state.title_key())
         .collect::<BTreeSet<_>>();
-    if titles.len() < 2 {
-        return;
-    }
     let any_known = states
         .iter()
         .any(|state| state.screened.is_none() && state.file.names_catalog_title);
@@ -611,10 +642,14 @@ fn screen_titles(states: &mut [FileState<'_>]) {
         if state.screened.is_some() || state.title_key().is_none() {
             continue;
         }
-        if !any_known {
+        if titles.len() > 1 && !any_known {
             state.screened = Some(refusal::MIXED_TITLES);
         } else if !state.file.names_catalog_title {
-            state.screened = Some(refusal::FOREIGN_TITLE);
+            state.screened = Some(if titles.len() > 1 {
+                refusal::FOREIGN_TITLE
+            } else {
+                refusal::NAME_NOT_KNOWN
+            });
         }
     }
 }
@@ -729,6 +764,43 @@ fn read_directly(catalog: &Catalog<'_>, state: &mut FileState<'_>) {
         candidate.dismiss(reason);
     }
     state.direct = direct;
+}
+
+/// Numbers written without a season count from the catalog's first episode
+/// only when they cannot count from anywhere else. A release of a later
+/// season or cour under a bare number restarts at one, so a block whose
+/// numbers all fit between the start of a later season or cour and that
+/// season's end reads both ways, and the absolute reading is dismissed for
+/// the whole block. A block that reaches past every such stretch can only be
+/// counting straight through.
+fn weigh_seasonless_block(
+    catalog: &Catalog<'_>,
+    members: &[usize],
+    numbers: &BTreeSet<u32>,
+    states: &mut [FileState<'_>],
+) {
+    let capacity = catalog.restart_capacity();
+    if capacity == 0 {
+        return;
+    }
+    let reaches_past = numbers
+        .last()
+        .and_then(|highest| usize::try_from(*highest).ok())
+        .is_some_and(|highest| highest > capacity);
+    for member in members {
+        let Some(direct) = states[*member]
+            .direct
+            .as_mut()
+            .filter(|direct| direct.reading == Reading::Absolute)
+        else {
+            continue;
+        };
+        if reaches_past {
+            direct.evidence.push(evidence::BLOCK_TOO_LONG_TO_RESTART);
+        } else {
+            direct.dismiss(refusal::BARE_NUMBER_MAY_RESTART);
+        }
+    }
 }
 
 /// A file cannot hold an episode that has not aired, nor one that aired after
@@ -1336,6 +1408,7 @@ fn dismissal_rank(reason: &'static str) -> usize {
         refusal::DATED_BEFORE_AIRING,
         refusal::DURATION_MISMATCH,
         refusal::SPECIAL_UNPLACED,
+        refusal::BARE_NUMBER_MAY_RESTART,
         refusal::READING_UNCORROBORATED,
         refusal::EXTRA_EPISODE_UNPLACED,
     ]

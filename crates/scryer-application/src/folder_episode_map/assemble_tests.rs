@@ -251,3 +251,18 @@ fn a_season_folder_yields_versions_a_folder_season_and_named_intruders() {
     );
     assert_eq!(map.summary.decided, 3);
 }
+
+#[test]
+fn a_title_with_accents_is_known_under_the_unaccented_name_a_file_carries() {
+    let mut title = title(MediaFacet::Anime);
+    title.name = "Diário de Ferro".to_string();
+    let paths = vec![
+        "Diario.de.Ferro.S01E01.1080p.WEB-DL.AAC2.0.H.264-GRP.mkv".to_string(),
+        "Diário de Ferro (2020) S01E02 - [1080p, x264, AAC 2.0].mkv".to_string(),
+    ];
+    let map = propose(&title, &one_plain_season(), None, &paths);
+
+    assert_eq!(coordinates(file(&map, &paths[0])), vec![(1, 1)]);
+    assert_eq!(coordinates(file(&map, &paths[1])), vec![(1, 2)]);
+    assert_eq!(map.summary.refused, 0);
+}

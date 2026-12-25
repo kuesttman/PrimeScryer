@@ -812,14 +812,82 @@ fn a_folder_with_two_series_and_no_known_name_places_nothing() {
 }
 
 #[test]
-fn a_single_unknown_spelling_is_the_folder_s_own_title() {
+fn a_name_the_catalog_title_is_not_known_by_is_never_placed() {
+    // A sequel or a spin-off numbers its own episodes from one under its own
+    // name; sitting in this title's folder does not make it this title.
     let mut files = run_of(1, 1..=3);
     for file in &mut files {
         file.title_key = Some("romaji".to_string());
         file.names_catalog_title = false;
     }
     let map = propose(files, season(1, 12, 1_000, 1));
+    assert_eq!(
+        map.summary.refusals,
+        vec![ReasonCount {
+            reason: refusal::NAME_NOT_KNOWN,
+            files: 3,
+        }]
+    );
+}
+
+#[test]
+fn seasonless_numbers_that_fit_a_later_season_are_not_read_as_absolute() {
+    let mut catalog = season(1, 12, 1_000, 1);
+    catalog.extend(season(2, 12, 2_000, 13));
+
+    // Twelve bare numbers are season one counted through, or season two
+    // counted from one: the numbers do not say which.
+    let map = propose((1..=12).map(bare).collect(), catalog.clone());
+    assert_eq!(
+        map.summary.refusals,
+        vec![ReasonCount {
+            reason: refusal::BARE_NUMBER_MAY_RESTART,
+            files: 12,
+        }]
+    );
+    assert!(
+        file(&map, "Show - 005.mkv")
+            .alternatives
+            .contains(&Alternative {
+                reading: Reading::Absolute,
+                episodes: vec![EpisodeRef {
+                    season: 1,
+                    episode: 5,
+                    id: "s1e5".to_string(),
+                }],
+                dismissed: Some(refusal::BARE_NUMBER_MAY_RESTART),
+            })
+    );
+
+    // Twenty-four of them cannot restart anywhere: they count straight
+    // through both seasons.
+    let map = propose((1..=24).map(bare).collect(), catalog);
     assert_eq!(refusals(&map), Vec::new());
+    assert_eq!(placed(&map, "Show - 017.mkv"), vec![(2, 5)]);
+    assert_eq!(
+        file_evidence(&map, "Show - 017.mkv"),
+        vec![
+            evidence::ABSOLUTE_IN_CATALOG,
+            evidence::BLOCK_TOO_LONG_TO_RESTART,
+        ]
+    );
+}
+
+#[test]
+fn seasonless_numbers_that_fit_a_later_cour_are_not_read_as_absolute() {
+    // Thirteen bare numbers fit the fifteen of the second stretch as well.
+    let map = propose((1..=13).map(bare).collect(), two_cours_in_one_season());
+    assert_eq!(
+        map.summary.refusals,
+        vec![ReasonCount {
+            reason: refusal::BARE_NUMBER_MAY_RESTART,
+            files: 13,
+        }]
+    );
+
+    let map = propose((1..=28).map(bare).collect(), two_cours_in_one_season());
+    assert_eq!(refusals(&map), Vec::new());
+    assert_eq!(placed(&map, "Show - 020.mkv"), vec![(1, 20)]);
 }
 
 #[test]

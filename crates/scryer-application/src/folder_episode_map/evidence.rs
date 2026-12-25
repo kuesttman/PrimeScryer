@@ -8,13 +8,16 @@
 use std::collections::BTreeSet;
 
 use scryer_release_parser::{ParsedEpisodeReleaseType, ParsedReleaseMetadata, ParsedSpecialKind};
+use unicode_normalization::UnicodeNormalization;
 
 use super::engine::{BridgeReading, FolderFileEvidence, FolderFileKind};
 
 /// The form two spellings of one title share: letters and digits only,
-/// lowercased. Punctuation, spacing and case are how release names differ.
+/// lowercased, with diacritics folded away. Punctuation, spacing, case and
+/// accents are how release names differ from the catalog's, and the parser
+/// folds accents out of the title it reads.
 pub fn title_key(name: &str) -> String {
-    name.chars()
+    name.nfkd()
         .filter(|ch| ch.is_alphanumeric())
         .flat_map(char::to_lowercase)
         .collect()

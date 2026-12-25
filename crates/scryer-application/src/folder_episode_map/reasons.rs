@@ -47,6 +47,10 @@ pub mod evidence {
     pub const OVERFLOW_MATCHES_SPECIALS: &str = "FOLDER_MAP_OVERFLOW_MATCHES_SPECIALS";
     /// The file's known duration agrees with the catalog episode's.
     pub const DURATION_COMPATIBLE: &str = "FOLDER_MAP_DURATION_COMPATIBLE";
+    /// The block's seasonless numbers reach past what any later season or
+    /// cour could hold counted from its own start, so they count from the
+    /// catalog's first episode.
+    pub const BLOCK_TOO_LONG_TO_RESTART: &str = "FOLDER_MAP_BLOCK_TOO_LONG_TO_RESTART";
 
     pub const ALL: &[&str] = &[
         LITERAL_IN_CATALOG,
@@ -66,6 +70,7 @@ pub mod evidence {
         BLOCK_FILLS_SEASON,
         OVERFLOW_MATCHES_SPECIALS,
         DURATION_COMPATIBLE,
+        BLOCK_TOO_LONG_TO_RESTART,
     ];
 }
 
@@ -84,6 +89,11 @@ pub mod refusal {
     /// The folder holds several titles and none is a known name of the
     /// catalog title.
     pub const MIXED_TITLES: &str = "FOLDER_MAP_MIXED_TITLES";
+    /// The file is written under a name the catalog title is not known by.
+    pub const NAME_NOT_KNOWN: &str = "FOLDER_MAP_NAME_NOT_KNOWN";
+    /// The number is written without a season and could as well count from
+    /// the start of a later season or cour of the catalog.
+    pub const BARE_NUMBER_MAY_RESTART: &str = "FOLDER_MAP_BARE_NUMBER_MAY_RESTART";
     /// No reading lands the written number on a catalog episode.
     pub const EPISODE_NOT_IN_CATALOG: &str = "FOLDER_MAP_EPISODE_NOT_IN_CATALOG";
     /// The catalog holds the written season and episode more than once.
@@ -128,6 +138,8 @@ pub mod refusal {
         PACK_NOT_A_FILE,
         FOREIGN_TITLE,
         MIXED_TITLES,
+        NAME_NOT_KNOWN,
+        BARE_NUMBER_MAY_RESTART,
         EPISODE_NOT_IN_CATALOG,
         CATALOG_NUMBER_REPEATED,
         EPISODE_LISTED_TWICE,

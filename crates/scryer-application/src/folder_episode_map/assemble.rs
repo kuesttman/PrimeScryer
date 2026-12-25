@@ -44,13 +44,15 @@ pub fn propose_title_folder_episode_map(
     today: NaiveDate,
 ) -> FolderEpisodeMap {
     let catalog = catalog_entries(episodes);
+    // Names the operator added count as much as the catalog's own.
+    let named = title.with_custom_search_aliases();
     let known_names = KnownTitleNames::new(
-        &title.name,
-        title
+        &named.name,
+        named
             .aliases
             .iter()
             .map(String::as_str)
-            .chain(title.tagged_aliases.iter().map(|alias| alias.name.as_str()))
+            .chain(named.tagged_aliases.iter().map(|alias| alias.name.as_str()))
             .chain(bridge.iter().flat_map(|bridge| {
                 bridge
                     .seasons
