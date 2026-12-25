@@ -13,8 +13,7 @@ use std::collections::BTreeSet;
 
 use scryer_application::{AppResult, content_status_has_ended};
 use scryer_domain::{
-    AnimeCommunitySeason, Episode, ImportErrorCode, LibraryNumbering, MediaFacet, ReleaseNumbering,
-    Title,
+    Episode, ImportErrorCode, LibraryNumbering, MediaFacet, ReleaseNumbering, Title,
 };
 
 use crate::media::id_list_statements::{id_list_statements, max_binds};
@@ -89,43 +88,6 @@ pub(crate) fn episode_numbering_changed(before: &Episode, after: &Episode) -> bo
         || before.absolute_number != after.absolute_number
         || before.contiguous_absolute_number != after.contiguous_absolute_number
         || before.air_date != after.air_date
-}
-
-/// Whether a release name can be read differently through `after` than through
-/// `before`. An entry's catalogue ids and its display name only describe it.
-pub(crate) fn bridge_translation_changed(
-    before: &[AnimeCommunitySeason],
-    after: &[AnimeCommunitySeason],
-) -> bool {
-    // Spelled out so that a new field has to be placed on one side.
-    let translation = |season: &AnimeCommunitySeason| {
-        let AnimeCommunitySeason {
-            index,
-            anidb_id: _,
-            anilist_id: _,
-            mal_id: _,
-            titles,
-            ranges,
-            absolute_start,
-            contiguous_absolute_start,
-            episode_count,
-            season_number,
-            display_title: _,
-        } = season.clone();
-        (
-            index,
-            titles,
-            ranges,
-            absolute_start,
-            contiguous_absolute_start,
-            episode_count,
-            season_number,
-        )
-    };
-    !before
-        .iter()
-        .map(translation)
-        .eq(after.iter().map(translation))
 }
 
 /// Call before `title` is written over its stored row. Its numbering settings
