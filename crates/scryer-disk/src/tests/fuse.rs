@@ -9,6 +9,8 @@ use std::time::Duration;
 /// upload, sent some seconds later by name. A file renamed onto that name in
 /// the meantime does not cancel it, so the upload empties the file that
 /// arrived. Observed with rclone 1.73.3 in its `writes` and `full` cache modes.
+/// In `minimal` and `off` each handle uploads as it closes: an empty one kept
+/// open while another writes the file closes last and stores it empty.
 #[derive(Default)]
 pub(super) struct Cloud {
     /// The device the mount says it is FUSE on; it does not when absent.
@@ -23,6 +25,13 @@ pub(super) struct Cloud {
 impl Cloud {
     pub(super) fn reserved(&self, at: &Path) {
         self.reserved.lock().unwrap().push(at.to_path_buf());
+    }
+    /// A name opened for writing by a second handle, the empty one that made
+    /// it still open.
+    pub(super) fn opened_again(&self, at: &Path) {
+        if self.reserved.lock().unwrap().contains(&at.to_path_buf()) {
+            self.doomed.lock().unwrap().push(at.to_path_buf());
+        }
     }
     pub(super) fn renamed(&self, source: &Path, dest: &Path) {
         let before = self.before_rename.lock().unwrap().take();
@@ -120,6 +129,17 @@ fn every_move(mount: &Mount) -> Vec<(&'static str, PathBuf, Vec<u8>)> {
     disk.move_claimed_blocking(&source, &mount.path("Show/claimed.mkv"))
         .unwrap();
     check("move_claimed", "Show/claimed.mkv", b"claimed");
+
+    let copy = Placement {
+        method: Method::Copy,
+        fallback: Fallback::None,
+        ..RENAME
+    };
+    let source = mount.holds("copied.mkv", b"copied");
+    disk.place_blocking(&source, &mount.path("Show/copied.mkv"), copy)
+        .unwrap();
+    assert!(source.exists());
+    check("copy", "Show/copied.mkv", b"copied");
 
     disk.write_atomic_blocking(
         &mount.path("Show/tvshow.nfo"),
@@ -443,6 +463,28 @@ fn a_failed_rename_on_a_cloud_mount_removes_nothing() {
         assert_eq!(refusal.refused, Refused::TimedOut(Side::Either));
         assert_eq!(refusal.left, left);
         assert_eq!(backend.calls_of("remove_file"), 0);
+    }
+}
+
+/// A move from another volume needs a copy, and the source would go on the
+/// word of a mount that has yet to store it: it is refused and nothing is made.
+#[test]
+fn a_move_from_another_volume_to_a_cloud_mount_is_refused_and_keeps_the_source() {
+    for replace in [Replace::Never, Replace::Allowed] {
+        let (disk, backend) = scripted_fuse();
+        for rename in ["rename_no_replace", "rename"] {
+            backend.fails(rename, SOURCE, io::ErrorKind::CrossesDevices);
+        }
+        let refusal = disk
+            .place_blocking(&p(SOURCE), &p(DEST), Placement { replace, ..RENAME })
+            .expect_err("a copy there cannot be proven");
+        assert_eq!(refusal.refused, Refused::NeedsCopy);
+        assert_eq!(refusal.refused.reason(), reason::DISK_MOVE_NEEDS_COPY);
+        assert_eq!(refusal.left, []);
+        assert_eq!(
+            backend.calls_of("open") + backend.calls_of("remove_file"),
+            0
+        );
     }
 }
 

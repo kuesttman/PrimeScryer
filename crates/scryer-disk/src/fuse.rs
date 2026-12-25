@@ -12,6 +12,10 @@
 //! What that gives up is the one step that both refuses a held name and takes
 //! a free one. [`Disk::rename_onto_free_name`] says what is left.
 //!
+//! A copy into such a mount cannot be proven either: what is read back comes
+//! from the mount, not from the storage it uploads to later. A move that
+//! needs a copy into one is therefore refused, and its source stays.
+//!
 //! Told apart on Linux alone. Anywhere else, and where a FUSE mount is
 //! reached as something else, as through an NFS or SMB export of it, the name
 //! is reserved as before and the file moved there can still be lost.
@@ -59,7 +63,8 @@ impl Disk {
     /// taken for the mount it used to be would be given a reservation.
     ///
     /// Probes: one `statfs` of the folder, and on a FUSE mount one read of
-    /// it. Callers ask only after a rename found no exclusive one there.
+    /// it. Callers ask only after a rename found no exclusive one there, or
+    /// before a copy that stands in for a move.
     pub(crate) fn fuse_mount_of(&self, path: &Path) -> io::Result<Option<u64>> {
         let folder = match path.parent() {
             Some(parent) if !parent.is_empty() => parent,

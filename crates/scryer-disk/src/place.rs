@@ -1332,16 +1332,38 @@ impl Job<'_> {
         if self.source_kind()? == EntryKind::Symlink {
             return self.relink_across_volumes();
         }
+        // The source would go on the word of a mount that has yet to store
+        // the copy; see [`super::fuse`].
+        if self.dest_is_on_fuse()? {
+            return Err(Fail::new(
+                Refused::NeedsCopy,
+                io::ErrorKind::CrossesDevices,
+                format!(
+                    "{} is on a FUSE mount, where a copy cannot be proven to be stored, so {} was left in place",
+                    dest.display(),
+                    self.source.display()
+                ),
+            ));
+        }
+
         if !self.replaces() {
             let staged = staging_path_for(dest);
             self.claim(&staged)?;
             return self.copy_through_staging(&staged);
         }
-        if let Err(fail) = self.copy_into(dest) {
+        if let Err(fail) = self.copy_into(dest, Opening::Held) {
             let _ = disk.remove_blocking(dest, Remove::File);
             return Err(fail);
         }
         self.unlink_moved_source(Done::CopiedThenRemovedSource)
+    }
+
+    fn dest_is_on_fuse(&self) -> Result<bool, Fail> {
+        let mount = self.disk.fuse_mount_of(self.dest);
+        mount.map(|mount| mount.is_some()).map_err(|error| {
+            let error = DiskError::new(DiskVerb::Move, self.dest, error);
+            Fail::of(error, Side::Destination)
+        })
     }
 
     /// What the source is, for a move a rename cannot make. The look made
@@ -1389,7 +1411,7 @@ impl Job<'_> {
     /// Nothing is under the real name while the copy is unproven, and a
     /// failure before the unlink leaves the source as it was.
     fn copy_through_staging(&self, staged: &Path) -> Result<Done, Fail> {
-        let (fail, proven) = match self.copy_into(staged) {
+        let (fail, proven) = match self.copy_into(staged, Opening::Held) {
             Ok(()) => match self.promote(staged, self.dest) {
                 Ok(()) => return self.unlink_moved_source(Done::CopiedThenRemovedSource),
                 Err(fail) => (fail, true),
@@ -1410,17 +1432,32 @@ impl Job<'_> {
             return self.recorded_copy(evidence).map(|()| Done::Copied);
         }
         let staged = staging_path_for(self.dest);
-        self.claim(&staged)?;
-        let placed = self
-            .copy_into(&staged)
-            .and_then(|()| match self.replaces() {
-                true => self
-                    .disk
-                    .move_replacing_blocking(&staged, self.dest)
-                    .map(|_| ())
-                    .map_err(|error| Fail::of(error, Side::Destination)),
-                false => self.promote(&staged, self.dest),
-            });
+        // A claim is a second handle, held open and empty until this job
+        // ends. A mount that uploads a file as each handle closes would then
+        // store it empty, so there the copy makes the name itself.
+        let opening = match self.dest_is_on_fuse()? {
+            true => Opening::Claim,
+            false => {
+                self.claim(&staged)?;
+                Opening::Held
+            }
+        };
+        let copied = self.copy_into(&staged, opening);
+        if opening == Opening::Claim
+            && let Err(fail) = &copied
+            && fail.refused == Refused::DestinationExists
+        {
+            // The staging name is someone else's; this job made nothing.
+            return copied.map(|()| Done::Copied);
+        }
+        let placed = copied.and_then(|()| match self.replaces() {
+            true => self
+                .disk
+                .move_replacing_blocking(&staged, self.dest)
+                .map(|_| ())
+                .map_err(|error| Fail::of(error, Side::Destination)),
+            false => self.promote(&staged, self.dest),
+        });
         if let Err(fail) = placed {
             // The source was never touched, so the staged copy this job
             // created, and gave to nobody, is worth nothing.
@@ -1926,12 +1963,12 @@ impl Job<'_> {
         }
     }
 
-    /// Copies into a name this job already holds and proves the copy. The
-    /// handle is opened for writing without creating, so the reservation is
+    /// Copies into `target` and proves the copy. A name this job already
+    /// holds is opened for writing without creating, so the reservation is
     /// what decided the file may be written.
-    fn copy_into(&self, target: &Path) -> Result<(), Fail> {
+    fn copy_into(&self, target: &Path, opening: Opening) -> Result<(), Fail> {
         let writing = Writing {
-            opening: Opening::Held,
+            opening,
             hash: false,
             sync_folder: false,
             carry_permissions: true,

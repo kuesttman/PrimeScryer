@@ -1126,8 +1126,10 @@ impl DiskBackend for Lacking {
     }
     fn open(&self, path: &Path, open: Open) -> io::Result<std::fs::File> {
         let file = SystemBackend.open(path, open)?;
-        if let (Some(cloud), crate::OpenMode::CreateNew) = (&self.cloud, open.mode) {
-            cloud.reserved(path);
+        match (&self.cloud, open.mode) {
+            (Some(cloud), crate::OpenMode::CreateNew) => cloud.reserved(path),
+            (Some(cloud), crate::OpenMode::WriteExisting) => cloud.opened_again(path),
+            _ => {}
         }
         Ok(file)
     }
