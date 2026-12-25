@@ -5094,8 +5094,7 @@ const da: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Andel af de elementer, den seneste scanning læste, som den ikke efterlod uden match.",
   "dashboard.ops.coverageNone": "Ingen afsluttet scanning endnu.",
-  "dashboard.ops.coverageUnmatchedOnly":
-    "{{unmatched}} elementer blev ikke matchet",
+  "dashboard.ops.coverageUnmatchedOnly": "Uden match: {{unmatched}}",
   "dashboard.ops.partialError": "Denne del kunne ikke læses.",
   "dashboard.ops.retryPart": "Prøv igen: {{part}}",
   "dashboard.ops.sourcesCapped":

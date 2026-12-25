@@ -4623,7 +4623,7 @@ const zh_CN: LocaleDictionary = {
     "已扫描 {{scanned}} 个，其中 {{unmatched}} 个未匹配",
   "dashboard.ops.coverageHint": "上次扫描读取的项目中，没有成为未匹配的比例。",
   "dashboard.ops.coverageNone": "尚无已完成的扫描。",
-  "dashboard.ops.coverageUnmatchedOnly": "{{unmatched}} 个未匹配",
+  "dashboard.ops.coverageUnmatchedOnly": "未匹配: {{unmatched}}",
   "dashboard.ops.partialError": "无法读取此部分。",
   "dashboard.ops.retryPart": "重试：{{part}}",
   "dashboard.ops.sourcesCapped": "仅检查前 {{count}} 个目录源。",

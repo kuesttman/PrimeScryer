@@ -4875,8 +4875,7 @@ const es: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Proporción de los elementos que leyó el último escaneo y que no quedaron sin emparejar.",
   "dashboard.ops.coverageNone": "Aún no hay ningún escaneo terminado.",
-  "dashboard.ops.coverageUnmatchedOnly":
-    "{{unmatched}} elementos quedaron sin emparejar",
+  "dashboard.ops.coverageUnmatchedOnly": "Sin coincidencia: {{unmatched}}",
   "dashboard.ops.partialError": "No se pudo leer esta parte.",
   "dashboard.ops.retryPart": "Reintentar: {{part}}",
   "dashboard.ops.sourcesCapped":

@@ -4763,8 +4763,7 @@ const nl: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Aandeel van de items die de laatste scan heeft gelezen en niet zonder koppeling liet.",
   "dashboard.ops.coverageNone": "Nog geen voltooide scan.",
-  "dashboard.ops.coverageUnmatchedOnly":
-    "{{unmatched}} items bleven zonder koppeling",
+  "dashboard.ops.coverageUnmatchedOnly": "Zonder overeenkomst: {{unmatched}}",
   "dashboard.ops.partialError": "Dit onderdeel kon niet worden gelezen.",
   "dashboard.ops.retryPart": "Opnieuw proberen: {{part}}",
   "dashboard.ops.sourcesCapped":

@@ -5100,8 +5100,7 @@ const nb: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Andel av elementene den siste skanningen leste, som den ikke lot stå uten treff.",
   "dashboard.ops.coverageNone": "Ingen fullført skanning ennå.",
-  "dashboard.ops.coverageUnmatchedOnly":
-    "{{unmatched}} elementer ble ikke matchet",
+  "dashboard.ops.coverageUnmatchedOnly": "Uten treff: {{unmatched}}",
   "dashboard.ops.partialError": "Denne delen kunne ikke leses.",
   "dashboard.ops.retryPart": "Prøv på nytt: {{part}}",
   "dashboard.ops.sourcesCapped":

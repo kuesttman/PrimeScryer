@@ -4872,8 +4872,7 @@ const fr: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Part des éléments lus par la dernière analyse qui ne sont pas restés non appariés.",
   "dashboard.ops.coverageNone": "Aucune analyse terminée pour l'instant.",
-  "dashboard.ops.coverageUnmatchedOnly":
-    "{{unmatched}} éléments sont restés non appariés",
+  "dashboard.ops.coverageUnmatchedOnly": "Sans correspondance: {{unmatched}}",
   "dashboard.ops.partialError": "Cette partie n'a pas pu être lue.",
   "dashboard.ops.retryPart": "Réessayer : {{part}}",
   "dashboard.ops.sourcesCapped":

@@ -1655,7 +1655,7 @@ const zh_TW: LocaleDictionary = {
     "已掃描 {{scanned}} 個，其中 {{unmatched}} 個未匹配",
   "dashboard.ops.coverageHint": "上次掃描讀取的項目中，沒有成為未匹配的比例。",
   "dashboard.ops.coverageNone": "尚無已完成的掃描。",
-  "dashboard.ops.coverageUnmatchedOnly": "{{unmatched}} 個未匹配",
+  "dashboard.ops.coverageUnmatchedOnly": "未配對: {{unmatched}}",
   "dashboard.ops.partialError": "無法讀取此部分。",
   "dashboard.ops.retryPart": "重試：{{part}}",
   "dashboard.ops.sourcesCapped": "僅檢查前 {{count}} 個目錄來源。",

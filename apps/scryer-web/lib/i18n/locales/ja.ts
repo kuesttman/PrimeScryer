@@ -4857,7 +4857,7 @@ const ja: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "前回のスキャンで読み取った項目のうち、未一致にならなかったものの割合です。",
   "dashboard.ops.coverageNone": "完了したスキャンはまだありません。",
-  "dashboard.ops.coverageUnmatchedOnly": "{{unmatched}} 件が未一致",
+  "dashboard.ops.coverageUnmatchedOnly": "未一致: {{unmatched}}",
   "dashboard.ops.partialError": "この部分を読み込めませんでした。",
   "dashboard.ops.retryPart": "再試行: {{part}}",
   "dashboard.ops.sourcesCapped":
