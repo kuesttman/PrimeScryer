@@ -4115,7 +4115,9 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         client_type: &str,
         download_client_item_id: &str,
     ) -> AppResult<Option<scryer_application::DownloadCleanupPayload>> {
-        if !client_type.trim().eq_ignore_ascii_case("nzbget") {
+        let client_type = client_type.trim();
+        if !client_type.eq_ignore_ascii_case("nzbget") && !client_type.eq_ignore_ascii_case("http")
+        {
             return Ok(self
                 .get_completed_download_for_source(client_id, client_type, download_client_item_id)
                 .await?
@@ -4130,7 +4132,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         }
         let clients = self.list_enabled_clients_by_priority_excluding(&[]).await?;
         let Some(config) = clients.iter().find(|config| {
-            config.id == client_id.trim() && config.client_type.eq_ignore_ascii_case("nzbget")
+            config.id == client_id.trim() && config.client_type.eq_ignore_ascii_case(client_type)
         }) else {
             return Ok(None);
         };

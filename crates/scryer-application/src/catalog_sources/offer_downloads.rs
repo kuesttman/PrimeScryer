@@ -117,14 +117,14 @@ pub(crate) async fn live_offer_marker(
         .services
         .integrations
         .download_client
-        .get_completed_download_for_source(
+        .get_cleanup_payload_for_source(
             locator.client_id.as_deref().unwrap_or_default(),
             &locator.client_type,
             &locator.item_id,
         )
         .await?
         .as_ref()
-        .is_some_and(is_offer_completion))
+        .is_some_and(|payload| is_offer_completion(&payload.download)))
 }
 
 pub(crate) fn strip_recovery_parameters(completed: &mut scryer_domain::CompletedDownload) {

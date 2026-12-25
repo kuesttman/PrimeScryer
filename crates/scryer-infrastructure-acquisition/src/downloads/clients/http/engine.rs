@@ -622,7 +622,7 @@ impl HttpEngine {
             .collect())
     }
 
-    #[cfg(test)]
+    /// Read one job by its native ID without collecting live progress.
     pub(crate) async fn job(self: &Arc<Self>, id: &str) -> AppResult<Option<HttpJob>> {
         self.ensure_started().await?;
         let inner = self.inner.lock().await;

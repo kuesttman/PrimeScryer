@@ -2222,12 +2222,19 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         .respond_with(ResponseTemplate::new(200).set_body_bytes(bytes.to_vec()))
         .mount(&media)
         .await;
+    Mock::given(method("GET"))
+        .and(path("/missing.mkv"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&media)
+        .await;
     let media_url = format!("{}/download.mkv", media.uri());
+    let missing_url = format!("{}/missing.mkv", media.uri());
     let mut harness = Harness::new(
         format!(
             "#EXTM3U\n#EXTINF:-1 group-title=\"Movies\",Unrelated Film (2002)\n{media_url}\n\
          #EXTINF:-1 group-title=\"Series\",Unrelated Show S05E19\n{media_url}\n\
-         #EXTINF:-1 group-title=\"Series\",Other Show S06E12\n{media_url}\n"
+         #EXTINF:-1 group-title=\"Series\",Other Show S06E12\n{media_url}\n\
+         #EXTINF:-1 group-title=\"Movies\",Missing Film (2003)\n{missing_url}\n"
         ),
         true,
     )
@@ -2342,6 +2349,17 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         })
         .await
         .unwrap();
+    if postgres.is_some() {
+        // The application harness still resolves client settings in SQLite;
+        // the native router and workflow receipts use the PostgreSQL fixture.
+        DownloadClientConfigStore::new(
+            harness.ctx.db.datastore(),
+            harness.ctx.db.encryption_key_state(),
+        )
+        .create(config.clone())
+        .await
+        .unwrap();
+    }
     for scope in ["movie", "series"] {
         harness
             .app
@@ -2428,12 +2446,12 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         .await;
     let offers = SqlRuntime::fetch_all(
         datastore.read_exec(),
-        "SELECT id, kind FROM ps_catalog_offers WHERE snapshot_id = {} ORDER BY ordinal LIMIT 3",
+        "SELECT id, kind FROM ps_catalog_offers WHERE snapshot_id = {} ORDER BY ordinal LIMIT 4",
         &[SqlArg::Text(snapshot.to_owned())],
     )
     .await
     .unwrap();
-    assert_eq!(offers.len(), 3);
+    assert_eq!(offers.len(), 4);
     let input = offers.iter().enumerate().map(|(index, row)| {
         let id = row.text("id").unwrap();
         let kind = row.text("kind").unwrap();
@@ -2461,6 +2479,53 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             DownloadId::from_wire(row["downloadId"].as_str().unwrap()).unwrap()
         })
         .collect::<Vec<_>>();
+    let failed_id = ids.pop().unwrap();
+    let failed_job = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            if let Some(job) = client
+                .list_history()
+                .await
+                .unwrap()
+                .into_iter()
+                .find(|job| {
+                    job.state == scryer_domain::DownloadQueueState::Failed
+                        && job.download_id.as_deref().and_then(|id| {
+                            DownloadId::from_wire(id).or_else(|| DownloadId::parse(id))
+                        }) == Some(failed_id)
+                })
+            {
+                break job;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the isolated missing media URL produces a failed offer");
+    assert!(
+        client
+            .get_completed_download_for_source(
+                &failed_job.client_id,
+                &failed_job.client_type,
+                &failed_job.download_client_item_id,
+            )
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let failed_payload = client
+        .get_cleanup_payload_for_source(
+            &failed_job.client_id,
+            &failed_job.client_type,
+            &failed_job.download_client_item_id,
+        )
+        .await
+        .unwrap()
+        .expect("cleanup can still observe the failed catalog offer");
+    let foreign_path = std::path::PathBuf::from(&failed_payload.download.dest_dir);
+    tokio::fs::create_dir_all(foreign_path.parent().unwrap())
+        .await
+        .unwrap();
+    tokio::fs::write(&foreign_path, bytes).await.unwrap();
     let mut completions = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
         loop {
             let completed = client.list_completed_downloads().await.unwrap();
@@ -2534,6 +2599,25 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             .await
             .unwrap();
     }
+
+    let failed_locator = ClientJobLocator::new(
+        Some(&failed_job.client_id),
+        &failed_job.client_type,
+        &failed_job.download_client_item_id,
+    );
+    submissions
+        .record_identity_tracked_state_for_download(
+            Some(&failed_id),
+            &DownloadSubmissionIdentity {
+                download_id: failed_job.download_id.clone(),
+            },
+            Some(&failed_locator),
+            "failed",
+            None,
+            None,
+        )
+        .await
+        .unwrap();
 
     let stop = tokio_util::sync::CancellationToken::new();
     let poller = tokio::spawn(scryer_application::start_download_queue_poller(
@@ -2626,6 +2710,33 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
     .unwrap()
     .unwrap_err();
     assert_eq!(queued.reason(), mismatch);
+    let failed_manual_payload = scryer_application::ManualImportRequestPayload {
+        title_id: Some("linked-movie".into()),
+        download_client_item_id: failed_job.download_client_item_id.clone(),
+        client_id: Some(failed_job.client_id.clone()),
+        files: Vec::new(),
+        ..payload.clone()
+    };
+    let refused = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        scryer_application::execute_queued_manual_import(
+            &harness.app,
+            "fixture-failed-offer-manual",
+            &failed_manual_payload,
+        ),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(refused.0, scryer_domain::ImportStatus::Failed);
+    let refusal: scryer_application::ManualImportExecutionResult =
+        serde_json::from_str(&refused.1.unwrap()).unwrap();
+    assert_eq!(
+        refusal.error_code,
+        Some(scryer_domain::ImportErrorCode::SourceJobFailed)
+    );
+
+    assert_eq!(tokio::fs::read(&foreign_path).await.unwrap(), bytes);
 
     assert!(
         media_files
@@ -2661,16 +2772,16 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         loop {
             let settled = SqlRuntime::fetch_optional(
                 datastore.read_exec(),
-                "SELECT COUNT(*) AS total FROM download_cleanup WHERE status = 'completed' AND download_id IN ({}, {})",
-                &[SqlArg::Text(ids[0].to_string()), SqlArg::Text(ids[1].to_string())],
+                "SELECT COUNT(*) AS total FROM download_cleanup WHERE status = 'completed' AND download_id IN ({}, {}, {})",
+                &[SqlArg::Text(ids[0].to_string()), SqlArg::Text(ids[1].to_string()), SqlArg::Text(failed_id.to_string())],
             )
             .await.unwrap().unwrap().i64("total").unwrap();
-            if settled == 2 {
+            if settled == 3 {
                 break;
             }
             tokio::task::yield_now().await;
         }
-    }).await.expect("terminal cleanup settles both offer downloads");
+    }).await.expect("terminal cleanup settles the offer downloads");
     let retained = client.list_history().await.unwrap();
     for item in &completions {
         assert!(
@@ -3081,9 +3192,32 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         assert_eq!(files[0].id, file.id);
     }
 
+    // Prune the actual failed offer's link before re-opening its cleanup
+    // receipt, so only the terminal client job can identify it.
+    let failed_receipt = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT outcome FROM download_cleanup WHERE download_id = {}",
+        &[SqlArg::Text(failed_id.to_string())],
+    )
+    .await
+    .unwrap()
+    .expect("failed offer has a durable cleanup receipt");
+    assert_eq!(failed_receipt.text("outcome").unwrap(), "offer_retained");
+    SqlRuntime::execute_write(
+        &datastore,
+        "fixture_prune_failed_offer_link",
+        "DELETE FROM ps_catalog_offer_downloads WHERE download_id = {}",
+        vec![SqlArg::Text(failed_id.to_string())],
+    )
+    .await
+    .unwrap();
     // Reopen the original receipts as if the previous process stopped before
     // recording their outcome. Exercise both terminal states in a fresh poller.
-    for (id, state) in ids.iter().zip(["imported", "failed"]) {
+    for (id, state) in ids
+        .iter()
+        .chain(std::iter::once(&failed_id))
+        .zip(["imported", "failed", "failed"])
+    {
         SqlRuntime::execute_write(
             &datastore,
             "fixture_interrupt_offer_cleanup",
@@ -3105,16 +3239,16 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         loop {
             let rows = SqlRuntime::fetch_all(
                 datastore.read_exec(),
-                "SELECT outcome FROM download_cleanup WHERE status = 'completed' AND download_id IN ({}, {})",
-                &[SqlArg::Text(ids[0].to_string()), SqlArg::Text(ids[1].to_string())],
+                "SELECT outcome FROM download_cleanup WHERE status = 'completed' AND download_id IN ({}, {}, {})",
+                &[SqlArg::Text(ids[0].to_string()), SqlArg::Text(ids[1].to_string()), SqlArg::Text(failed_id.to_string())],
             ).await.unwrap();
-            if rows.len() == 2 {
+            if rows.len() == 3 {
                 assert!(rows.iter().all(|row| row.text("outcome").unwrap() == "offer_retained"));
                 break;
             }
             tokio::task::yield_now().await;
         }
-    }).await.expect("a fresh poller reconciles both saved cleanup intents");
+    }).await.expect("a fresh poller reconciles the saved cleanup intents");
     stop.cancel();
     tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, poller)
         .await
@@ -3129,6 +3263,12 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
                 .any(|row| row.download_client_item_id == item.download_client_item_id)
         );
     }
+    assert!(
+        retained
+            .iter()
+            .any(|row| row.download_client_item_id == failed_job.download_client_item_id)
+    );
+    assert_eq!(tokio::fs::read(&foreign_path).await.unwrap(), bytes);
     // The old import envelope has no marker, and retention has pruned the
     // catalog link. The remaining HTTP job still identifies the offer.
     let mut legacy = completions[0].clone();

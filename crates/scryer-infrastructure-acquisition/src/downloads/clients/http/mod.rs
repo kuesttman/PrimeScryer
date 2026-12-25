@@ -749,12 +749,31 @@ impl DownloadClient for HttpDownloadClient {
             .engine
             .job(download_client_item_id)
             .await?
+            .filter(|job| job.state == HttpJobState::Completed)
+            .as_ref()
+            .and_then(job_to_completed_download))
+    }
+
+    async fn get_cleanup_payload_for_source(
+        &self,
+        _client_id: &str,
+        _client_type: &str,
+        download_client_item_id: &str,
+    ) -> AppResult<Option<scryer_application::DownloadCleanupPayload>> {
+        Ok(self
+            .engine
+            .job(download_client_item_id)
+            .await?
             .filter(|job| {
                 job.state == HttpJobState::Completed
                     || (job.state.is_terminal() && catalog_job(job))
             })
             .as_ref()
-            .and_then(job_to_completed_download))
+            .and_then(job_to_completed_download)
+            .map(|download| scryer_application::DownloadCleanupPayload {
+                download,
+                native_delete_paths: Vec::new(),
+            }))
     }
 
     async fn pause_queue_item(&self, id: &str) -> AppResult<()> {

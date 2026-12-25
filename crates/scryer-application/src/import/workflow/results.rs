@@ -1122,6 +1122,9 @@ async fn reconcile_terminal_download_cleanup(
                 stored_checkpoint = Some(report.stored_checkpoint);
                 report.filesystem_checkpoint
             }
+            Err(error) if error.reason() == Some(crate::error_reasons::import::OFFER_SOURCE_RETAINED) => {
+                return TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::OfferRetained);
+            }
             other => {
                 let error = other.err().unwrap_or_else(|| {
                     AppError::not_found_reason(crate::error_reasons::import::DOWNLOAD_CLIENT_COMPLETED_DOWNLOAD_NOT_FOUND, format!(
@@ -2380,6 +2383,14 @@ async fn run_host_payload_cleanup(
             None => return Ok(None),
         }
     };
+    // The native cleanup lookup can identify failed catalog jobs. A marker
+    // is a reason to retain the payload, even if it appeared after the claim.
+    if crate::catalog_sources::offer_downloads::is_offer_completion(&completed) {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::import::OFFER_SOURCE_RETAINED,
+            "Catalog offer payloads are retained.",
+        ));
+    }
     if client_type == "nzbget" {
         verify_nzbget_cleanup_identity(&completed, canonical_download_id, download_client_item_id)?;
     }
