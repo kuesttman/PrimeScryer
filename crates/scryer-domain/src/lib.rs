@@ -18,6 +18,8 @@ pub use profile_slot::{
     EffectiveProfileSlot, LibraryProfileSlot, LifecycleEvaluationKey, ProfileSlot,
     ProfileSlotPlacement, TitleProfileSlotOverride, effective_profile_slots,
 };
+mod proven_numbering;
+pub use proven_numbering::ReleasePairs;
 mod season_numbering;
 pub use season_numbering::season_ordinal_from_title;
 mod title_sort;
