@@ -3355,3 +3355,54 @@ async fn both_profiles_judge_one_release_season_pack_answer() {
     assert_eq!(rows[0].source_title.as_deref(), Some(RELEASE_PACK_S02));
     assert_eq!(rows[0].scope, SubmissionScope::EpisodeSet { episode_ids });
 }
+
+/// A release pack already in the download client, whoever added it, keeps its
+/// own episodes from being searched one by one, and only those.
+#[tokio::test]
+async fn an_already_active_release_pack_suppresses_only_its_episodes() {
+    let fixture = mapped_release_pack_fixture(
+        Arc::new(Mutex::new(HashMap::from([(2, RELEASE_PACK_S02.into())]))),
+        false,
+    )
+    .await;
+    install_release_bridge(&fixture.app, &fixture.title.id).await;
+    let mut active = queue_history_fixture_item(
+        "added-outside-scryer",
+        DownloadQueueState::Downloading,
+        Utc::now().timestamp(),
+    );
+    active.title_name = RELEASE_PACK_S02.into();
+    active.is_scryer_origin = false;
+    fixture
+        .download_client
+        .queue_items
+        .lock()
+        .await
+        .push(active);
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let mut calls = query_scopes(&fixture.indexer).await;
+    calls.dedup();
+    assert_eq!(
+        calls,
+        [
+            (None, None),
+            (Some(1), None),
+            (Some(2), None),
+            (Some(1), Some(1)),
+            (Some(1), Some(2)),
+        ]
+    );
+    assert!(fixture.submissions.store.lock().await.is_empty());
+    let decisions = fixture.wanted.release_decisions.lock().await;
+    assert!(
+        decisions.iter().any(|decision| {
+            decision.release_title == RELEASE_PACK_S02
+                && decision.decision_code
+                    == crate::acquisition_release_search::ReleaseAutoDecisionCode::AlreadyActive
+                        .as_str()
+        }),
+        "{decisions:?}"
+    );
+}

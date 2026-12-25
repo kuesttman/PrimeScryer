@@ -3540,12 +3540,7 @@ async fn commit_season_pack_proposal(
 ) -> AppResult<Vec<String>> {
     let season_num = commit.season;
     let season_key = commit.season_key.clone();
-    let mut item = commit.item.clone();
-    if commit.exact_release_scope {
-        item.id = app.services.workflow.acquisition_scope_states
-            .ensure_acquisition_scope_state(&item).await?;
-    }
-    let item = &item;
+    let item = &commit.item;
     let episode = &commit.episode;
     let mut failed_routes = cycle.failed_routes();
 
@@ -5086,7 +5081,7 @@ async fn propose_tmdb_release_packs(
         let eligible = ranked_candidates.iter().enumerate()
             .filter_map(|(index, candidate)| (candidate.auto_eligible == Some(true)).then_some(index))
             .collect::<Vec<_>>();
-        if eligible.is_empty() {
+        if ranked_candidates.is_empty() {
             continue;
         }
         let mut item = app.new_wanted_state_view(
@@ -5094,6 +5089,23 @@ async fn propose_tmdb_release_packs(
             None, anchor.season_number.clone(),
         );
         item.profile_slot = slot.clone();
+        item.id = app.services.workflow.acquisition_scope_states
+            .ensure_acquisition_scope_state(&item).await?;
+        let decisions = ranked_candidates.iter()
+            .map(|candidate| (candidate, annotated_auto_decision_code(candidate), None))
+            .collect::<Vec<_>>();
+        record_release_decisions(app, &item, title, &decisions, now).await;
+        if eligible.is_empty() {
+            // The pack is already downloading: searching its episodes would
+            // duplicate it. The literal stage holds its whole season; this
+            // pack speaks only for the episodes it projects to.
+            if decisions.iter()
+                .any(|(_, code, _)| matches!(code, ReleaseAutoDecisionCode::AlreadyActive))
+            {
+                cycle.claim_episode_ids(slot, episode_ids);
+            }
+            continue;
+        }
         session.proposals.push(GrabProposal {
             stage: BackgroundAcquisitionWorkKind::SeasonPack { season: catalog_season },
             profile_slot: slot.clone(),
