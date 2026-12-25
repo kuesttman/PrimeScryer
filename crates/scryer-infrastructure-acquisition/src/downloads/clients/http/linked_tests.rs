@@ -192,8 +192,16 @@ fn plan(request: LinkedJobRequest) -> Result<HttpJob, AppError> {
     )
 }
 
-/// Every byte the downloader recorded under its state directory.
-fn recorded_state(dir: &Path) -> Vec<u8> {
+/// Every byte the downloader recorded under its state directory once its
+/// workers ended. A job reads as finished before its last queue document is
+/// written, so reading earlier races that write and misses what it records.
+/// The workers end by themselves: a shutdown would skip that document.
+async fn recorded_state(engine: &HttpEngine, dir: &Path) -> Vec<u8> {
+    let workers = engine.workers();
+    workers.close();
+    tokio::time::timeout(WAIT_BOUND, workers.wait())
+        .await
+        .expect("the engine's workers end");
     let mut bytes = Vec::new();
     let mut pending = vec![dir.join(super::state::STATE_DIR_NAME)];
     while let Some(next) = pending.pop() {
@@ -206,6 +214,11 @@ fn recorded_state(dir: &Path) -> Vec<u8> {
             }
         }
     }
+    assert!(contains(&bytes, "\"jobs\""), "the queue was recorded");
+    assert!(
+        !contains(&bytes, "\"downloading\""),
+        "the last queue document was recorded"
+    );
     bytes
 }
 
@@ -531,7 +544,7 @@ async fn a_multi_file_job_completes_into_its_folder_one_connection_at_a_time() {
     // Progress was recorded while the links were in use, yet no link
     // reached the queue document or a progress file.
     assert!(engine.progress_writes() >= 3);
-    let recorded = recorded_state(dir.path());
+    let recorded = recorded_state(&engine, dir.path()).await;
     assert!(!contains(&recorded, "secret-"));
     assert!(!contains(&recorded, "/dl/"));
 }
@@ -621,7 +634,10 @@ async fn a_restart_mid_job_resumes_the_unfinished_file_with_a_fresh_link() {
     );
     assert_eq!(done.files[1].attempt, 1);
     assert_eq!(std::fs::read(&done.files[1].final_path).unwrap(), BODY);
-    assert!(!contains(&recorded_state(dir.path()), "resume-secret"));
+    assert!(!contains(
+        &recorded_state(&engine, dir.path()).await,
+        "resume-secret"
+    ));
 }
 
 #[tokio::test]
@@ -706,7 +722,10 @@ async fn links_refused_past_the_bound_fail_the_job_with_a_code() {
         Some(http_release_refusal::LINK_REFUSED)
     );
     assert_eq!(links.calls().len(), MAX_LINK_REFRESHES as usize + 1);
-    assert!(!contains(&recorded_state(dir.path()), "attempt-"));
+    assert!(!contains(
+        &recorded_state(&engine, dir.path()).await,
+        "attempt-"
+    ));
 }
 
 #[tokio::test]
@@ -1197,7 +1216,10 @@ async fn catalog_links_wait_for_retry_after_and_publish_safe_movie_and_episode_n
         assert_eq!(row.tracked_state, None);
         assert_eq!(tokio::fs::read(&file.final_path).await.unwrap(), AVI);
     }
-    assert!(!contains(&recorded_state(dir.path()), SECRET));
+    assert!(!contains(
+        &recorded_state(&engine, dir.path()).await,
+        SECRET
+    ));
     let log = captured.0.lock().unwrap();
     assert!(contains(&log, "HTTP catalog download deferred"));
     assert!(contains(&log, "retry_after"));
