@@ -211,6 +211,9 @@ async fn execute_resolved_episode_import(
         .media_files
         .list_live_media_files_for_episode_ids(&title.id, &target_episode_ids)
         .await?;
+    crate::catalog_sources::offer_downloads::require_empty_offer_target(
+        completed, !all_profile_incumbents.is_empty(),
+    )?;
     // Another quality profile's files are never this import's incumbents.
     let (existing_incumbents, other_profile_incumbents): (Vec<_>, Vec<_>) =
         all_profile_incumbents

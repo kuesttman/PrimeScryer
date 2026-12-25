@@ -5878,6 +5878,12 @@ pub mod import {
     pub const OFFER_FACET_DISABLED: &str = "IMPORT_OFFER_FACET_DISABLED";
     /// Native offer downloads must supply one media file.
     pub const OFFER_MEDIA_REQUIRED: &str = "IMPORT_OFFER_MEDIA_REQUIRED";
+    /// An offer cannot replace an existing library file.
+    pub const OFFER_DESTINATION_OCCUPIED: &str = "IMPORT_OFFER_DESTINATION_OCCUPIED";
+    /// The offer's library destination could not be written.
+    pub const OFFER_DESTINATION_UNWRITABLE: &str = "IMPORT_OFFER_DESTINATION_UNWRITABLE";
+    /// An offer was imported and its download was retained.
+    pub const OFFER_SOURCE_RETAINED: &str = "IMPORT_OFFER_SOURCE_RETAINED";
     /// Cannot safely upgrade this file because no configured media root could be resolved.
     pub const MEDIA_ROOT_REQUIRED: &str = "IMPORT_MEDIA_ROOT_REQUIRED";
     /// Refusing to upgrade because the old file is outside the current media roots; keep the old root configured until existing files are moved, replaced, or deleted.
@@ -6431,6 +6437,9 @@ pub mod import {
         OFFER_EPISODE_MISSING,
         OFFER_FACET_DISABLED,
         OFFER_MEDIA_REQUIRED,
+        OFFER_DESTINATION_OCCUPIED,
+        OFFER_DESTINATION_UNWRITABLE,
+        OFFER_SOURCE_RETAINED,
         MEDIA_ROOT_REQUIRED,
         PATH_OUTSIDE_LIBRARY_ROOT,
         RECYCLE_BIN_CONFIG_REQUIRED,

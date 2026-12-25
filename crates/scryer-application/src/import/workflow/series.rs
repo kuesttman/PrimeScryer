@@ -80,6 +80,7 @@ async fn import_series_download(
     offer_episodes: Option<&[scryer_domain::Episode]>,
 ) -> AppResult<ImportResult> {
     let title = &app.title_for_naming(title).await;
+    let retain = crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed));
     let ImportPathSettings {
         media_root,
         rename_enabled,
@@ -297,6 +298,9 @@ async fn import_series_download(
                     disposition,
                     crate::import_decide::RejectionDisposition::Blocklist
                 );
+                if retain {
+                    last_failure_code = Some(rejection.recycle_reason.to_string());
+                }
                 append_unique_episode_ids(&mut attributed_episode_ids, &episode_ids);
                 *rejection_reasons
                     .entry(rejection.message.clone())
@@ -311,7 +315,14 @@ async fn import_series_download(
                     title = %title.name,
                     "failed to import episode file"
                 );
-                let code = err.reason().map(str::to_string);
+                use crate::error_reasons::import as reasons;
+                let code = match err.reason() {
+                    Some(reasons::PERMISSION_DENIED | crate::disk::reason::DISK_PERMISSION_DENIED)
+                        if retain => Some(reasons::OFFER_DESTINATION_UNWRITABLE),
+                    Some(reasons::DESTINATION_CONTENT_DIFFERS | reasons::DESTINATION_OCCUPIED)
+                        if retain => Some(reasons::OFFER_DESTINATION_OCCUPIED),
+                    code => code,
+                }.map(str::to_string);
                 if err.requires_manual_reconciliation() {
                     needs_reconciliation = true;
                     reconciliation_code = code.or(reconciliation_code);
@@ -324,7 +335,9 @@ async fn import_series_download(
         }
     }
 
-    blocklist_ledger.finalize(app, actor, title).await;
+    if !retain {
+        blocklist_ledger.finalize(app, actor, title).await;
+    }
 
     if imported_count > 0 {
         persist_title_folder_path_if_missing(app, title, &full_folder_path).await?;
@@ -341,7 +354,7 @@ async fn import_series_download(
         last_rejection_skip_reason,
         last_skipped_skip_reason,
     );
-    let release_burned = matches!(&decision, ImportDecision::Rejected) && release_burned;
+    let release_burned = matches!(&decision, ImportDecision::Rejected) && release_burned && !retain;
     // Nothing imported, nothing failed, and every member that was not an
     // ignored extra lost to the library.
     let release_refused = imported_count == 0
@@ -376,7 +389,11 @@ async fn import_series_download(
     // single file's; then a truncation hold, then the last failure's code.
     let reason_code = reconciliation_code
         .or(truncation_code)
-        .or(last_failure_code);
+        .or(last_failure_code)
+        .or_else(|| {
+            (retain && decision == ImportDecision::Imported)
+                .then(|| crate::error_reasons::import::OFFER_SOURCE_RETAINED.to_string())
+        });
     let result = ImportResult {
         import_id: import_id.to_string(),
         decision,

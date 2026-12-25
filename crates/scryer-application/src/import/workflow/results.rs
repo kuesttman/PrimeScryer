@@ -3491,6 +3491,15 @@ async fn finalize_deferred_import_source_cleanup(
 /// disk-full / permission-denied skips are environmental and clear on their own.
 /// Source-change races carry their own skip reasons, regardless of wording.
 pub(crate) fn completed_import_result_is_retryable(result: &ImportResult) -> bool {
+    use crate::error_reasons::import as reasons;
+    if matches!(result.reason_code.as_deref(), Some(
+        reasons::OFFER_LINK_MISSING | reasons::OFFER_TITLE_MISSING
+        | reasons::OFFER_EPISODE_MISSING | reasons::OFFER_FACET_DISABLED
+        | reasons::OFFER_MEDIA_REQUIRED | reasons::OFFER_DESTINATION_OCCUPIED
+        | reasons::OFFER_DESTINATION_UNWRITABLE
+    )) {
+        return false;
+    }
     // Its files are placed; only the removal of their sources is left, and
     // that is retried whatever else the attempt says.
     if result.source_cleanup_failed {

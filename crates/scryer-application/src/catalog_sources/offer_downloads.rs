@@ -30,6 +30,25 @@ pub(crate) fn is_offer_completion(completed: &scryer_domain::CompletedDownload) 
             .any(|(key, value)| key == OFFER_COMPLETION_PARAMETER && value == "1")
 }
 
+/// Single classification for file-retention rules. A missing saved target
+/// still receives the restrictive policy and is refused by target validation.
+pub(crate) fn retain_offer_files(completed: Option<&scryer_domain::CompletedDownload>) -> bool {
+    completed.is_some_and(is_offer_completion)
+}
+
+pub(crate) fn require_empty_offer_target(
+    completed: Option<&scryer_domain::CompletedDownload>,
+    occupied: bool,
+) -> AppResult<()> {
+    if occupied && retain_offer_files(completed) {
+        return Err(crate::AppError::validation_refused(
+            crate::error_reasons::import::OFFER_DESTINATION_OCCUPIED,
+            "A library file already exists for the offer's target. Both files were kept.",
+        ));
+    }
+    Ok(())
+}
+
 /// A queue link identifier that can be persisted without the offer URL.
 pub fn offer_download_link_key(download_id: DownloadId) -> String {
     format!("{OFFER_DOWNLOAD_LINK_PREFIX}{download_id}")

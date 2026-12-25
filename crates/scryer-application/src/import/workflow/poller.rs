@@ -665,6 +665,17 @@ async fn finalize_completed_import_error(
     request: &CompletedImportRequest,
     error: AppError,
 ) -> AppResult<ImportResult> {
+    use crate::error_reasons::import as reasons;
+    let offer = crate::catalog_sources::offer_downloads::is_offer_completion(&request.completed);
+    let reason = match error.reason() {
+        Some(reasons::PERMISSION_DENIED | crate::disk::reason::DISK_PERMISSION_DENIED) if offer => {
+            Some(reasons::OFFER_DESTINATION_UNWRITABLE)
+        }
+        Some(reasons::DESTINATION_CONTENT_DIFFERS | reasons::DESTINATION_OCCUPIED) if offer => {
+            Some(reasons::OFFER_DESTINATION_OCCUPIED)
+        }
+        reason => reason,
+    };
     let requires_reconciliation = error.requires_manual_reconciliation();
     let cancelled = matches!(&error, AppError::Canceled(_));
     let skip_reason = completed_import_error_skip_reason(&error);
@@ -682,7 +693,7 @@ async fn finalize_completed_import_error(
         } else {
             error.to_string()
         }),
-        reason_code: error.reason().map(str::to_string),
+        reason_code: reason.map(str::to_string),
         needs_reconciliation: requires_reconciliation,
         disc_copy_end: None,
         release_burned: false,

@@ -183,6 +183,13 @@ pub(crate) async fn import_file_with_record_progress(
     let permissions = app
         .resolve_import_file_permissions(Some(library_id), facet)
         .await?;
+    let offer_copy_only = if crate::catalog_sources::offer_downloads::retain_offer_files(completed)
+    {
+        let configured = app.resolve_import_mode(Some(library_id), facet).await?;
+        Some(configured == scryer_domain::ImportMode::Move)
+    } else {
+        None
+    };
     let active_stream = app
         .runtime
         .imports
@@ -290,6 +297,10 @@ pub(crate) async fn import_file_with_record_progress(
     .with_archive_workspace_source(crate::archive_extractor::is_archive_workspace_output(
         source, dest,
     ));
+    let execution_context = match offer_copy_only {
+        Some(copy_only) => execution_context.with_retained_files(copy_only),
+        None => execution_context,
+    };
     // FR-045: the depth is resolved *at import time*, not at process start, so
     // a preference change takes effect on the next import rather than the next
     // restart.

@@ -344,7 +344,11 @@ async fn carry_out_import_rejection(
         rejection.message
     );
 
+    let retain = crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed));
     let (artifact_result, decision) = match disposition {
+        crate::import_decide::RejectionDisposition::Blocklist if retain => {
+            ("rejected", ImportDecision::Rejected)
+        }
         crate::import_decide::RejectionDisposition::Blocklist => {
             crate::post_download_gate::reject_source_file_before_import(
                 app,
@@ -391,7 +395,7 @@ async fn carry_out_import_rejection(
         episode_artifacts,
     )
     .await?;
-    let release_burned = decision == ImportDecision::Rejected;
+    let release_burned = decision == ImportDecision::Rejected && !retain;
     let release_refused = disposition == crate::import_decide::RejectionDisposition::Skip;
     let result = ImportResult {
         import_id: import_id.to_string(),
@@ -417,7 +421,7 @@ async fn carry_out_import_rejection(
         completed_at: Utc::now(),
         upgrade: false,
         upgrade_previous_path: None,
-        reason_code: None,
+        reason_code: retain.then(|| rejection.recycle_reason.to_string()),
         needs_reconciliation: false,
         disc_copy_end: None,
         source_cleanup_failed: false,
@@ -2537,6 +2541,9 @@ async fn import_movie_download(
         .media_files
         .list_media_files_for_title(&title.id)
         .await?;
+    crate::catalog_sources::offer_downloads::require_empty_offer_target(
+        Some(completed), !all_title_files.is_empty(),
+    )?;
     // Only files kept for this import's quality profile are its incumbents;
     // another profile's files are never scored against, replaced or
     // completed by it.
@@ -2703,7 +2710,9 @@ async fn import_movie_download(
                 )
                 .await;
             }
-            if origin.is_operator_grab() {
+            if origin.is_operator_grab()
+                || crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed))
+            {
                 return hold_replacement_for_manual_resolution(
                     app,
                     title,
@@ -3469,7 +3478,10 @@ async fn import_movie_download(
         completed_at: Utc::now(),
         upgrade: false,
         upgrade_previous_path: None,
-        reason_code: truncation_reason.map(str::to_string),
+        reason_code: truncation_reason.map(str::to_string).or_else(|| {
+            crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed))
+                .then(|| crate::error_reasons::import::OFFER_SOURCE_RETAINED.to_string())
+        }),
         needs_reconciliation: false,
         disc_copy_end: None,
         source_cleanup_failed: false,
