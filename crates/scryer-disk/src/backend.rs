@@ -433,18 +433,11 @@ pub(crate) trait DiskBackend: Send + Sync + 'static {
         let _ = dir;
         Ok(false)
     }
-    /// The device the folder `dir` is on, links followed; `None` where the
-    /// platform gives none, or has no filesystem [`Self::is_fuse`] tells.
-    fn device_of(&self, dir: &Path) -> io::Result<Option<u64>> {
+    /// The device of the FUSE mount the folder `dir` is on, links followed;
+    /// `None` when it is on none, or where the platform does not say.
+    fn fuse_device(&self, dir: &Path) -> io::Result<Option<u64>> {
         let _ = dir;
         Ok(None)
-    }
-    /// Whether the filesystem the folder `dir` is on is a FUSE mount. Asked
-    /// once per device and [`super::fuse::TYPE_REUSE`], only when a rename
-    /// found no exclusive rename there.
-    fn is_fuse(&self, dir: &Path) -> io::Result<bool> {
-        let _ = dir;
-        Ok(false)
     }
     fn canonicalize(&self, path: &Path) -> io::Result<PathBuf>;
     fn read_link(&self, path: &Path) -> io::Result<PathBuf>;
@@ -681,14 +674,8 @@ impl DiskBackend for SystemBackend {
     }
 
     #[cfg(target_os = "linux")]
-    fn device_of(&self, dir: &Path) -> io::Result<Option<u64>> {
-        use std::os::unix::fs::MetadataExt;
-        std::fs::metadata(dir).map(|metadata| Some(metadata.dev()))
-    }
-
-    #[cfg(target_os = "linux")]
-    fn is_fuse(&self, dir: &Path) -> io::Result<bool> {
-        use std::os::unix::ffi::OsStrExt;
+    fn fuse_device(&self, dir: &Path) -> io::Result<Option<u64>> {
+        use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
         /// `FUSE_SUPER_MAGIC` of `linux/magic.h`, shared by every FUSE mount.
         const FUSE: u32 = 0x6573_5546;
         let c_path = std::ffi::CString::new(dir.as_os_str().as_bytes())
@@ -704,7 +691,10 @@ impl DiskBackend for SystemBackend {
         };
         // The field's width and sign differ between C libraries; every magic
         // number is 32 bits.
-        Ok(buf.f_type as u32 == FUSE)
+        if buf.f_type as u32 != FUSE {
+            return Ok(None);
+        }
+        std::fs::metadata(dir).map(|metadata| Some(metadata.dev()))
     }
 
     fn list(&self, path: &Path) -> io::Result<Listing> {
@@ -1617,6 +1607,19 @@ mod tests {
         SystemBackend.rename_claimed(&staged, &free).unwrap();
         assert_eq!(std::fs::read(&free).unwrap(), b"staged");
         assert!(!staged.exists());
+    }
+
+    /// The real question, asked of an ordinary filesystem: this only shows
+    /// that one is not taken for FUSE, which a test cannot count on having.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn an_ordinary_filesystem_is_not_taken_for_a_fuse_mount() {
+        let directory = tempfile::tempdir().unwrap();
+        assert_eq!(SystemBackend.fuse_device(directory.path()).unwrap(), None);
+        // A pseudo filesystem every Linux has, of a type of its own.
+        assert_eq!(SystemBackend.fuse_device(Path::new("/proc")).unwrap(), None);
+        let missing = SystemBackend.fuse_device(&directory.path().join("missing"));
+        assert_eq!(missing.unwrap_err().kind(), io::ErrorKind::NotFound);
     }
 
     #[test]

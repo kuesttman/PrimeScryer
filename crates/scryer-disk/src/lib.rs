@@ -746,7 +746,7 @@ struct Inner {
     hash_turns: hashed::HashTurns,
     /// Whole-file reads by path, once a test asked for the count.
     whole_reads: std::sync::OnceLock<Mutex<std::collections::HashMap<PathBuf, usize>>>,
-    fuse_renames: fuse::FuseRenames,
+    fuse_turns: fuse::FuseTurns,
     #[cfg(test)]
     calls: Mutex<std::collections::HashMap<&'static str, u64>>,
     /// Every call by name, in the order made.
@@ -813,7 +813,7 @@ impl Disk {
                 hash_store: std::sync::OnceLock::new(),
                 hash_turns: hashed::HashTurns::default(),
                 whole_reads: std::sync::OnceLock::new(),
-                fuse_renames: fuse::FuseRenames::default(),
+                fuse_turns: fuse::FuseTurns::default(),
                 #[cfg(test)]
                 calls: Mutex::default(),
                 #[cfg(test)]
@@ -1591,7 +1591,21 @@ impl Disk {
         dest: &Path,
     ) -> Result<MoveOutcome, DiskError> {
         self.judge_write(dest.parent(), DiskVerb::Move, dest)?;
-        let result = self.rename_reserving(source, dest);
+        let turn = self
+            .turn_on_fuse(dest)
+            .map_err(|error| DiskError::new(DiskVerb::Move, source, error))?;
+        self.move_claimed_in_turn(source, dest, turn.as_ref())
+    }
+
+    /// [`Self::move_claimed_blocking`] for a caller that judged the write and
+    /// holds the turn at `dest`, if it is on a mount that has one.
+    fn move_claimed_in_turn(
+        &self,
+        source: &Path,
+        dest: &Path,
+        turn: Option<&fuse::MountTurn<'_>>,
+    ) -> Result<MoveOutcome, DiskError> {
+        let result = self.rename_reserving(source, dest, turn);
         self.inner.cache.evict_subtree(&key_of(source));
         self.inner.cache.evict_subtree(&key_of(dest));
         result.map(|()| MoveOutcome::Renamed).map_err(|unmoved| {
@@ -2322,15 +2336,23 @@ impl Disk {
     fn rename_exclusive(&self, source: &Path, dest: &Path) -> Result<(), Unmoved> {
         match self.try_rename_no_replace(source, dest) {
             Some(result) => Ok(result?),
-            None => self.rename_reserving(source, dest),
+            None => {
+                let turn = self.turn_on_fuse(dest)?;
+                self.rename_reserving(source, dest, turn.as_ref())
+            }
         }
     }
 
-    /// A claim of the destination and a rename over it, except on a FUSE
-    /// mount, which may upload the claim over the file later.
-    fn rename_reserving(&self, source: &Path, dest: &Path) -> Result<(), Unmoved> {
-        if let Some(result) = self.rename_unreserved(source, dest) {
-            return result;
+    /// A claim of the destination and a rename over it, except in a `turn` on
+    /// a FUSE mount, which may upload the claim over the file later.
+    fn rename_reserving(
+        &self,
+        source: &Path,
+        dest: &Path,
+        turn: Option<&fuse::MountTurn<'_>>,
+    ) -> Result<(), Unmoved> {
+        if let Some(turn) = turn {
+            return self.rename_onto_free_name(turn, source, dest);
         }
         self.call("rename_claimed", || {
             self.inner.backend.rename_claimed(source, dest)

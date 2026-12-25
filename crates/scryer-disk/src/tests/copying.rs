@@ -1066,14 +1066,10 @@ impl DiskBackend for Lacking {
     fn remove_tree(&self, path: &Path) -> io::Result<()> {
         SystemBackend.remove_tree(path)
     }
-    fn device_of(&self, dir: &Path) -> io::Result<Option<u64>> {
-        match &self.cloud {
-            Some(_) => SystemBackend.device_of(dir),
-            None => Ok(None),
-        }
-    }
-    fn is_fuse(&self, _dir: &Path) -> io::Result<bool> {
-        Ok(self.cloud.as_ref().is_some_and(|cloud| cloud.says_fuse))
+    fn fuse_device(&self, dir: &Path) -> io::Result<Option<u64>> {
+        // The folder itself is read, so every spelling of it answers alike.
+        SystemBackend.stat(dir)?;
+        Ok(self.cloud.as_ref().and_then(|cloud| cloud.fuse_device))
     }
     fn rename(&self, source: &Path, dest: &Path) -> io::Result<()> {
         if let Some(cloud) = &self.cloud {

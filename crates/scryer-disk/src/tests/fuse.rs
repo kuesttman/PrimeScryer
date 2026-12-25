@@ -3,18 +3,21 @@
 
 use super::copying::Lacking;
 use super::*;
+use std::time::Duration;
 
 /// What such a mount does with an empty file made at a name: it is a write to
 /// upload, sent some seconds later by name. A file renamed onto that name in
 /// the meantime does not cancel it, so the upload empties the file that
 /// arrived. Observed with rclone 1.73.3 in its `writes` and `full` cache modes.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(super) struct Cloud {
-    /// Whether the mount tells it is FUSE.
-    pub(super) says_fuse: bool,
+    /// The device the mount says it is FUSE on; it does not when absent.
+    pub(super) fuse_device: Option<u64>,
     reserved: Mutex<Vec<PathBuf>>,
     doomed: Mutex<Vec<PathBuf>>,
     replaced: Mutex<Vec<PathBuf>>,
+    /// Run once, by the next rename, before it takes effect.
+    before_rename: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl Cloud {
@@ -22,6 +25,10 @@ impl Cloud {
         self.reserved.lock().unwrap().push(at.to_path_buf());
     }
     pub(super) fn renamed(&self, source: &Path, dest: &Path) {
+        let before = self.before_rename.lock().unwrap().take();
+        if let Some(before) = before {
+            before();
+        }
         let reserved = self.reserved.lock().unwrap().contains(&dest.to_path_buf());
         if reserved {
             self.doomed.lock().unwrap().push(dest.to_path_buf());
@@ -50,12 +57,16 @@ struct Mount {
 
 impl Mount {
     fn new(says_fuse: bool) -> Self {
+        Self::with_links(says_fuse, false)
+    }
+    fn with_links(says_fuse: bool, hard_link: bool) -> Self {
         let temp = tempfile::tempdir().unwrap();
         let cloud = Arc::new(Cloud {
-            says_fuse,
+            fuse_device: says_fuse.then_some(41),
             ..Cloud::default()
         });
         let backend = Lacking {
+            hard_link,
             cloud: Some(cloud.clone()),
             ..Lacking::default()
         };
@@ -221,6 +232,73 @@ fn moves_of_this_process_to_one_name_never_replace_each_other() {
     assert!(mount.cloud.replaced.lock().unwrap().is_empty());
 }
 
+/// Starts `other` while a move onto `Show/one.mkv` is between its read of
+/// that name and its rename, and lets the move go on once `other` waits for
+/// its turn or has made `goes_on` more calls. `other` is refused, and the
+/// file that was there first stays.
+fn loses_to_a_move_under_way(
+    mount: &Mount,
+    goes_on: (&'static str, u64),
+    other: impl FnOnce(&Disk) -> Result<(), DiskError> + Send + 'static,
+) {
+    let first = mount.holds("in/first.mkv", b"first");
+    let (answer, answered) = std::sync::mpsc::channel();
+    let disk = mount.disk.clone();
+    *mount.cloud.before_rename.lock().unwrap() = Some(Box::new(move || {
+        let (call, more) = goes_on;
+        let enough = disk.calls(call) + more;
+        let moving = disk.clone();
+        std::thread::spawn(move || answer.send(other(&moving)));
+        let bound = std::time::Instant::now() + Duration::from_secs(60);
+        while disk.calls("fuse_turn_wait") == 0 && disk.calls(call) < enough {
+            assert!(std::time::Instant::now() < bound, "the other never came");
+            std::thread::yield_now();
+        }
+    }));
+    mount
+        .disk
+        .move_exclusive_blocking(&first, &mount.path("Show/one.mkv"))
+        .expect("the name is free");
+    let refused = answered
+        .recv_timeout(Duration::from_secs(60))
+        .expect("the other ends")
+        .expect_err("the name is held by the first");
+    assert_eq!(refused.reason(), reason::DISK_DESTINATION_EXISTS);
+    assert_eq!(std::fs::read(mount.path("Show/one.mkv")).unwrap(), b"first");
+}
+
+/// The turn is the mount's, not the name's: one folder can be spelled more
+/// than one way, by a link, a bind mount or its case.
+#[cfg(unix)]
+#[test]
+fn moves_to_one_name_through_a_link_never_replace_each_other() {
+    let mount = Mount::new(true);
+    std::fs::create_dir(mount.path("Show")).unwrap();
+    std::os::unix::fs::symlink(mount.path("Show"), mount.path("alias")).unwrap();
+    let source = mount.holds("in/other.mkv", b"other");
+    let (from, to) = (source.clone(), mount.path("alias/one.mkv"));
+    // Unhindered it reads its source and then the free name.
+    loses_to_a_move_under_way(&mount, ("lstat", 2), move |disk| {
+        disk.move_exclusive_blocking(&from, &to).map(|_| ())
+    });
+    assert_eq!(std::fs::read(&source).unwrap(), b"other");
+}
+
+/// Where the mount has hard links a staged file is linked onto its name,
+/// which takes the same turn.
+#[test]
+fn a_staged_file_is_not_linked_onto_a_name_a_move_is_taking() {
+    let mount = Mount::with_links(true, true);
+    std::fs::create_dir(mount.path("Show")).unwrap();
+    let staged = mount.holds("Show/.staged.partial", b"staged");
+    let (from, to) = (staged.clone(), mount.path("Show/one.mkv"));
+    // Unhindered it removes the staged name once the link is made.
+    loses_to_a_move_under_way(&mount, ("remove_file", 1), move |disk| {
+        disk.promote_staged_blocking(&from, &to)
+    });
+    assert_eq!(std::fs::read(&staged).unwrap(), b"staged");
+}
+
 const SOURCE: &str = "/srv/fixture-media/in/sample.mkv";
 const DEST: &str = "/srv/fixture-media/Fixture Show/sample.mkv";
 const MISSING: Result<RawStat, io::ErrorKind> = Err(io::ErrorKind::NotFound);
@@ -234,56 +312,57 @@ fn folder() -> RawStat {
 
 /// A scripted FUSE mount without the exclusive rename; the source is a file
 /// of 7 bytes.
-fn scripted_fuse() -> (Disk, Arc<Scripted>, Arc<ManualClock>) {
-    let clock = ManualClock::at(at(0));
-    let (disk, backend) = owner(&clock);
-    *backend.device.lock().unwrap() = Some(41);
-    *backend.fuse.lock().unwrap() = true;
+fn scripted_fuse() -> (Disk, Arc<Scripted>) {
+    let (disk, backend) = owner(&ManualClock::at(at(0)));
+    *backend.fuse_device.lock().unwrap() = Some(41);
     let refused = vec![p(SOURCE), p(DEST)];
     *backend.ambiguous_renames.lock().unwrap() = refused;
     backend.stats_in_turn(&p(SOURCE), &[Ok(file(7)), MISSING]);
     backend.stats_in_turn(&p(DEST), &[MISSING, Ok(file(7))]);
-    (disk, backend, clock)
+    (disk, backend)
 }
 
-/// One read of each name before the rename and one after, and the type of
-/// the mount asked once for all its files, until the answer is old: a device
-/// number can come back as another mount.
+/// One read of each name before the rename and one after, and one of what
+/// the mount is.
 #[test]
-fn the_type_of_a_mount_is_asked_once_for_all_its_files() {
-    let (disk, backend, clock) = scripted_fuse();
-    for _ in 0..3 {
-        backend.stats_in_turn(&p(SOURCE), &[Ok(file(7)), MISSING]);
-        backend.stats_in_turn(&p(DEST), &[MISSING, Ok(file(7))]);
-        disk.move_exclusive_blocking(&p(SOURCE), &p(DEST)).unwrap();
-    }
+fn a_move_on_a_cloud_mount_reads_each_name_twice_and_the_mount_once() {
+    let (disk, backend) = scripted_fuse();
+    disk.move_exclusive_blocking(&p(SOURCE), &p(DEST)).unwrap();
     assert_eq!(
-        backend.paths_of("is_fuse"),
+        backend.paths_of("fuse_device"),
         [p("/srv/fixture-media/Fixture Show")]
     );
     assert_eq!(
-        backend.paths_of("lstat")[..4],
+        backend.paths_of("lstat"),
         [p(SOURCE), p(DEST), p(DEST), p(SOURCE)]
     );
-    assert_eq!(backend.calls_of("lstat"), 12);
-    assert_eq!(backend.calls_of("rename"), 3);
+    assert_eq!(backend.calls_of("rename"), 1);
     assert_eq!(
         backend.calls_of("rename_claimed") + backend.calls_of("open"),
         0
     );
+}
 
-    clock.set(at(61));
-    backend.stats_in_turn(&p(SOURCE), &[Ok(file(7)), MISSING]);
-    backend.stats_in_turn(&p(DEST), &[MISSING, Ok(file(7))]);
+/// A device number can come back as another mount at any moment, so what an
+/// earlier move learned of it never lets a later one reserve a name.
+#[test]
+fn a_cloud_mount_on_a_device_number_used_before_is_given_no_reservation() {
+    let (disk, backend) = scripted_fuse();
+    let device = backend.fuse_device.lock().unwrap().take();
     disk.move_exclusive_blocking(&p(SOURCE), &p(DEST)).unwrap();
-    assert_eq!(backend.calls_of("is_fuse"), 2);
+    assert_eq!(backend.calls_of("rename_claimed"), 1);
+
+    *backend.fuse_device.lock().unwrap() = device;
+    disk.move_exclusive_blocking(&p(SOURCE), &p(DEST)).unwrap();
+    assert_eq!(backend.calls_of("rename_claimed"), 1);
+    assert_eq!(backend.calls_of("rename"), 1);
 }
 
 /// Any other filesystem without an exclusive rename still reserves the name.
 #[test]
 fn a_share_that_is_not_fuse_still_reserves_the_name() {
-    let (disk, backend, _) = scripted_fuse();
-    *backend.fuse.lock().unwrap() = false;
+    let (disk, backend) = scripted_fuse();
+    *backend.fuse_device.lock().unwrap() = None;
     disk.move_exclusive_blocking(&p(SOURCE), &p(DEST)).unwrap();
     assert_eq!(backend.paths_of("rename_claimed"), [p(SOURCE)]);
     assert_eq!(backend.calls_of("rename") + backend.calls_of("lstat"), 0);
@@ -293,25 +372,23 @@ fn a_share_that_is_not_fuse_still_reserves_the_name() {
 /// nothing is reserved.
 #[test]
 fn a_mount_whose_type_is_unknown_moves_nothing() {
-    for asked in ["device_of", "is_fuse"] {
-        let (disk, backend, _) = scripted_fuse();
-        backend.always_fails(asked, io::ErrorKind::TimedOut);
-        let error = disk
-            .move_exclusive_blocking(&p(SOURCE), &p(DEST))
-            .expect_err("the type is unknown");
-        assert_eq!(error.reason(), reason::DISK_TIMED_OUT, "{asked}");
-        assert_eq!(error.left(), None, "{asked}");
-        assert_eq!(
-            backend.calls_of("rename") + backend.calls_of("rename_claimed"),
-            0
-        );
-    }
+    let (disk, backend) = scripted_fuse();
+    backend.always_fails("fuse_device", io::ErrorKind::TimedOut);
+    let error = disk
+        .move_exclusive_blocking(&p(SOURCE), &p(DEST))
+        .expect_err("the type is unknown");
+    assert_eq!(error.reason(), reason::DISK_TIMED_OUT);
+    assert_eq!(error.left(), None);
+    assert_eq!(
+        backend.calls_of("rename") + backend.calls_of("rename_claimed"),
+        0
+    );
 }
 
 /// Only a destination that reads as missing is free.
 #[test]
 fn a_destination_that_cannot_be_read_is_not_taken_for_free() {
-    let (disk, backend, _) = scripted_fuse();
+    let (disk, backend) = scripted_fuse();
     backend.stats_in_turn(&p(DEST), &[Err(io::ErrorKind::TimedOut)]);
     let error = disk
         .move_exclusive_blocking(&p(SOURCE), &p(DEST))
@@ -332,7 +409,7 @@ fn a_rename_that_does_not_read_as_done_is_an_error_and_removes_nothing() {
         ("source still there", Ok(file(7)), Ok(file(7))),
         ("source unread", Err(io::ErrorKind::TimedOut), Ok(file(7))),
     ] {
-        let (disk, backend, _) = scripted_fuse();
+        let (disk, backend) = scripted_fuse();
         backend.stats_in_turn(&p(SOURCE), &[Ok(file(7)), source_after]);
         backend.stats_in_turn(&p(DEST), &[MISSING, dest_after]);
         let refusal = disk
@@ -357,7 +434,7 @@ fn a_failed_rename_on_a_cloud_mount_removes_nothing() {
         (MISSING, vec![]),
         (Ok(file(7)), vec![Leftover::AtReservedName { at: p(DEST) }]),
     ] {
-        let (disk, backend, _) = scripted_fuse();
+        let (disk, backend) = scripted_fuse();
         backend.fails("rename", SOURCE, io::ErrorKind::TimedOut);
         backend.stats_in_turn(&p(DEST), &[MISSING, dest_after]);
         let refusal = disk
@@ -369,11 +446,10 @@ fn a_failed_rename_on_a_cloud_mount_removes_nothing() {
     }
 }
 
-/// The rename of a move this build falls back from: the same filesystem
-/// never becomes a copy, and only a rename refused across volumes does.
+/// A move within the mount is never a copy.
 #[test]
 fn a_move_on_a_cloud_mount_is_a_rename_and_never_a_copy() {
-    let (disk, backend, _) = scripted_fuse();
+    let (disk, backend) = scripted_fuse();
     let placed = disk.place_blocking(&p(SOURCE), &p(DEST), RENAME).unwrap();
     assert_eq!(placed.done, Done::Renamed);
     assert_eq!(backend.paths_of("rename"), [p(SOURCE)]);

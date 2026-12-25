@@ -1045,6 +1045,8 @@ impl Disk {
     /// place, which refuses an existing destination in the same call, and
     /// only a volume with neither reserves the name and renames over the
     /// reservation, or on a FUSE mount renames once the name reads as missing.
+    /// There the link is made in the same turn as that rename: a name linked
+    /// after another move read it as missing would be replaced.
     pub(crate) fn promote_staged_blocking(
         &self,
         staged: &Path,
@@ -1053,6 +1055,9 @@ impl Disk {
         if let Some(result) = self.exclusive_rename_blocking(staged, dest) {
             return result;
         }
+        let turn = self
+            .turn_on_fuse(dest)
+            .map_err(|error| DiskError::new(DiskVerb::Move, staged, error))?;
         match self.link_blocking(staged, dest, Link::Hard) {
             Ok(LinkOutcome::Linked) => {
                 // The destination now holds the file. Failing to unlink the
@@ -1073,7 +1078,8 @@ impl Disk {
             Ok(LinkOutcome::NotPossible) | Err(_) => {}
         }
         // The empty reservation exists only for the length of a rename.
-        self.move_claimed_blocking(staged, dest).map(|_| ())
+        self.move_claimed_in_turn(staged, dest, turn.as_ref())
+            .map(|_| ())
     }
 }
 
@@ -1291,11 +1297,14 @@ impl Job<'_> {
     }
 
     /// Renames the source to `name` without reserving it, where the name is
-    /// on a mount that must not be given a reservation; see
-    /// [`Disk::rename_unreserved`].
+    /// on a FUSE mount, which must not be given a reservation; `None`
+    /// anywhere else.
     fn rename_unreserved(&self, name: &Path) -> Option<Result<(), DiskError>> {
         let (disk, source) = (self.disk, self.source);
-        let renamed = disk.rename_unreserved(source, name)?;
+        let renamed = match disk.turn_on_fuse(name) {
+            Ok(turn) => disk.rename_onto_free_name(&turn?, source, name),
+            Err(error) => Err(error.into()),
+        };
         disk.inner.cache.evict_subtree(&key_of(source));
         disk.inner.cache.evict_subtree(&key_of(name));
         Some(renamed.map_err(|unmoved| {
@@ -1323,7 +1332,6 @@ impl Job<'_> {
         if self.source_kind()? == EntryKind::Symlink {
             return self.relink_across_volumes();
         }
-
         if !self.replaces() {
             let staged = staging_path_for(dest);
             self.claim(&staged)?;
@@ -2023,6 +2031,7 @@ impl Job<'_> {
             let intermediate = parent.join(format!(".scryer-move-{}", &id[..8]));
             let moved = match self.rename_unreserved(&intermediate) {
                 Some(Ok(())) => Ok(()),
+                Some(Err(error)) if error.reason() == reason::DISK_DESTINATION_EXISTS => continue,
                 // Nothing was reserved, so there is nothing to release.
                 Some(Err(error)) => {
                     self.note_left(&error);
