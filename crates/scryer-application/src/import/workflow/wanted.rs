@@ -832,6 +832,8 @@ async fn execute_resolved_episode_import(
         retained_incumbent.as_ref().is_some_and(|incumbent| {
             stored_path_to_path_buf(&incumbent.media_file.file_path) != dest_path
                 || incumbent.media_file.profile_slot != *profile_slot
+                || !incumbent.media_file.role.is_primary()
+                || incumbent.primary_episode_ids.len() != target_episode_ids.len()
                 || incumbent.episode_ids.len() != target_episode_ids.len()
                 || incumbent.episode_ids.iter().any(|id| !target_episode_ids.contains(id))
         }),

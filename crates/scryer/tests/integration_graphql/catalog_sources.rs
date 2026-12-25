@@ -2132,6 +2132,11 @@ async fn postgres_catalog_http_offer_recovers_placement() {
 }
 
 #[tokio::test]
+async fn catalog_http_offer_cannot_reuse_an_additional_episode_file() {
+    exercise_catalog_http_offer_imports(None, OfferImportScenario::AdditionalEpisodeFile).await;
+}
+
+#[tokio::test]
 async fn catalog_http_offer_recovers_cleanup() {
     exercise_catalog_http_offer_imports(None, OfferImportScenario::CleanupRecovery).await;
 }
@@ -2319,6 +2324,7 @@ enum OfferImportScenario {
     LinkedTargets,
     Manual,
     PlacementRecovery,
+    AdditionalEpisodeFile,
     CleanupRecovery,
 }
 
@@ -2338,6 +2344,9 @@ async fn exercise_catalog_http_offer_imports(
         OfferImportScenario::Manual => {}
         OfferImportScenario::PlacementRecovery => {
             Box::pin(check_offer_placement_recovery(&fixture)).await
+        }
+        OfferImportScenario::AdditionalEpisodeFile => {
+            Box::pin(check_occupied_offer_destination(&fixture)).await
         }
         OfferImportScenario::CleanupRecovery => {
             Box::pin(check_offer_cleanup_recovery(&fixture)).await
@@ -3474,6 +3483,59 @@ async fn check_offer_placement_recovery(fixture: &OfferImportFixture) {
             }
         }
     }
+}
+
+async fn check_occupied_offer_destination(fixture: &OfferImportFixture) {
+    let item = fixture.completions.iter().find(|item| {
+        item.download_id.as_deref().and_then(|id| {
+            DownloadId::from_wire(id).or_else(|| DownloadId::parse(id))
+        }) == Some(fixture.ids[1])
+    }).unwrap();
+    let app = &fixture.harness.app;
+    let actor = &fixture.harness.actor;
+    let previous = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        Box::pin(scryer_application::import_completed_download(app, actor, item)),
+    ).await.unwrap().unwrap();
+    assert_eq!(previous.decision, ImportDecision::Imported);
+    let file = fixture.media_files.list_media_files_for_title("linked-show")
+        .await.unwrap().into_iter()
+        .find(|file| file.episode_id.as_deref() == Some("linked-episode"))
+        .unwrap();
+    assert_eq!(previous.dest_path.as_deref(), Some(file.file_path.as_str()));
+    SqlRuntime::execute_write(
+        &fixture.datastore,
+        "fixture_additional_episode_file",
+        "UPDATE file_episode_map SET role = 'additional' WHERE file_id = {} AND episode_id = 'linked-episode'",
+        vec![SqlArg::Text(file.id.clone())],
+    ).await.unwrap();
+    SqlRuntime::execute_write(
+        &fixture.datastore,
+        "fixture_interrupt_occupied_offer_import",
+        "UPDATE imports SET status = 'processing', result_json = NULL WHERE id = {}",
+        vec![SqlArg::Text(previous.import_id.clone())],
+    ).await.unwrap();
+
+    let refused = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        Box::pin(scryer_application::import_completed_download(app, actor, item)),
+    ).await.unwrap().unwrap();
+    assert_eq!(refused.import_id, previous.import_id);
+    assert_eq!(refused.decision, ImportDecision::Failed);
+    assert_eq!(
+        refused.reason_code.as_deref(),
+        Some(scryer_application::error_reasons::import::OFFER_DESTINATION_OCCUPIED)
+    );
+    assert!(!refused.release_burned);
+    let bytes = offer_fixture_media();
+    assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+    assert_eq!(tokio::fs::read(&file.file_path).await.unwrap(), bytes);
+    let record = fixture.imports.get_import_by_id(&refused.import_id).await.unwrap().unwrap();
+    assert_eq!(record.status, scryer_domain::ImportStatus::Failed);
+    let saved: scryer_domain::ImportResult =
+        serde_json::from_str(&record.result_json.unwrap()).unwrap();
+    assert_eq!(saved.decision, refused.decision);
+    assert_eq!(saved.reason_code, refused.reason_code);
 }
 
 async fn check_offer_cleanup_recovery(fixture: &OfferImportFixture) {
