@@ -1,17 +1,15 @@
 import * as React from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { Link } from "react-router";
 
-import { TitlePoster } from "@/components/title-poster";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { PendingImportEpisodeBinding } from "@/components/containers/pending-import-episode-binding";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { Input } from "@/components/ui/input";
+  PendingImportTitleSearch,
+  type MetadataSearchResult,
+} from "@/components/containers/pending-import-title-search";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   PendingImportBindingEpisode,
@@ -22,27 +20,6 @@ import {
   canFixConflictMatch,
   isResolvableConflict,
 } from "@/lib/pending-import-conflicts";
-import { LoadingMark } from "@/components/common/loading-mark";
-
-type MetadataSearchResult = {
-  tvdbId: string;
-  smgId?: number | null;
-  tmdbId?: number | null;
-  externalIds?: Array<{ source: string; value: string }>;
-  name: string;
-  imdbId: string | null;
-  slug: string | null;
-  type: string | null;
-  year: number | null;
-  status: string | null;
-  overview: string | null;
-  popularity: number | null;
-  posterUrl: string | null;
-  language: string | null;
-  runtimeMinutes: number | null;
-  sortTitle: string | null;
-  existingTitleId?: string | null;
-};
 
 export type PendingImportCardProps = {
   item: PendingImportItem;
@@ -360,393 +337,35 @@ export const PendingImportCard = React.memo(function PendingImportCard({
         {isActive && (canSearchOrBind || canFixMatch) ? (
           <div className="space-y-3 rounded-lg border border-border/80 bg-background/60 p-3">
             {!showsTitleSearch ? (
-              <>
-                {bindingLoading ? (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <LoadingMark className="h-4 w-4" />
-                    {t("pendingImports.loadingEpisodeBindings")}
-                  </div>
-                ) : null}
-                {bindingError ? (
-                  <div className="text-sm text-destructive">{bindingError}</div>
-                ) : null}
-                {bindingPreview ? (
-                  <div className="space-y-4">
-                    <div className="space-y-1">
-                      <div className="text-sm font-medium text-foreground">
-                        {bindingPreview.title.name}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {bindingPreview.file.fileName}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {t("pendingImports.parsedHints")}
-                        {bindingPreview.file.parsedSeason != null
-                          ? t("pendingImports.parsedHintSeason", {
-                              season: bindingPreview.file.parsedSeason,
-                            })
-                          : ""}
-                        {bindingPreview.file.parsedEpisodes.length > 0
-                          ? t("pendingImports.parsedHintEpisodes", {
-                              episodes:
-                                bindingPreview.file.parsedEpisodes.join(", "),
-                            })
-                          : ""}
-                        {bindingPreview.file.parsedAbsoluteNumbers.length > 0
-                          ? t("pendingImports.parsedHintAbsolute", {
-                              absolute:
-                                bindingPreview.file.parsedAbsoluteNumbers.join(
-                                  ", ",
-                                ),
-                            })
-                          : ""}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={isBusy}
-                        onClick={() => {
-                          const suggestedEpisodeIds =
-                            bindingPreview.file.suggestedEpisodeIds;
-                          onSetSelectedEpisodeIds(suggestedEpisodeIds);
-                          onSetExpandedBindingSeasonKeys(
-                            bindingSeasonKeysForSelection(
-                              bindingPreview.availableEpisodes,
-                              suggestedEpisodeIds,
-                            ),
-                          );
-                        }}
-                      >
-                        {t("pendingImports.useSuggested")}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={isBusy}
-                        onClick={() => {
-                          onSetSelectedEpisodeIds([]);
-                          onSetExpandedBindingSeasonKeys([]);
-                        }}
-                      >
-                        {t("label.clear")}
-                      </Button>
-                    </div>
-
-                    <div className="space-y-4">
-                      {bindingGroups.map(([seasonKey, episodes]) => {
-                        const seasonOpen =
-                          expandedBindingSeasonKeys.includes(seasonKey);
-                        return (
-                          <Collapsible
-                            key={seasonKey}
-                            open={seasonOpen}
-                            onOpenChange={(open) =>
-                              onSetExpandedBindingSeasonKeys((current) =>
-                                open
-                                  ? current.includes(seasonKey)
-                                    ? current
-                                    : [...current, seasonKey]
-                                  : current.filter((key) => key !== seasonKey),
-                              )
-                            }
-                            className="space-y-2"
-                          >
-                            <div className="flex items-center justify-between gap-3">
-                              <CollapsibleTrigger asChild>
-                                <button
-                                  type="button"
-                                  className="flex min-w-0 items-center gap-2 text-left text-sm font-medium text-foreground"
-                                >
-                                  <ChevronDown
-                                    className={`h-4 w-4 shrink-0 transition-transform ${
-                                      seasonOpen ? "rotate-0" : "-rotate-90"
-                                    }`}
-                                  />
-                                  <span>
-                                    {seasonKey === "specials"
-                                      ? t("pendingImports.specials")
-                                      : t("pendingImports.seasonNumber", {
-                                          number: seasonKey,
-                                        })}
-                                  </span>
-                                </button>
-                              </CollapsibleTrigger>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                disabled={isBusy}
-                                onClick={() => {
-                                  onSetSelectedEpisodeIds((current) => {
-                                    const next = new Set(current);
-                                    for (const episode of episodes) {
-                                      next.add(episode.id);
-                                    }
-                                    return Array.from(next);
-                                  });
-                                  onSetExpandedBindingSeasonKeys((current) =>
-                                    current.includes(seasonKey)
-                                      ? current
-                                      : [...current, seasonKey],
-                                  );
-                                }}
-                              >
-                                {t("pendingImports.selectSeason")}
-                              </Button>
-                            </div>
-                            <CollapsibleContent>
-                              <div className="space-y-2 rounded-md border border-border/70 p-3">
-                                {episodes.map((episode) => {
-                                  const episodeDisplay =
-                                    formatBindingEpisodeDisplay(episode);
-                                  return (
-                                    <label
-                                      key={episode.id}
-                                      className="flex items-start gap-3 text-sm text-foreground"
-                                    >
-                                      <Checkbox
-                                        checked={selectedEpisodeIds.includes(
-                                          episode.id,
-                                        )}
-                                        onCheckedChange={(checked) =>
-                                          onToggleEpisodeSelection(
-                                            episode.id,
-                                            Boolean(checked),
-                                          )
-                                        }
-                                        disabled={isBusy}
-                                      />
-                                      <span className="min-w-0">
-                                        {episodeDisplay.showSeparateLabel ? (
-                                          <>
-                                            <span className="font-medium">
-                                              {episodeDisplay.key}
-                                            </span>
-                                            <span className="ml-2 text-muted-foreground">
-                                              {episodeDisplay.label}
-                                            </span>
-                                          </>
-                                        ) : (
-                                          <span>
-                                            {episodeDisplay.key ??
-                                              episodeDisplay.label}
-                                          </span>
-                                        )}
-                                      </span>
-                                    </label>
-                                  );
-                                })}
-                              </div>
-                            </CollapsibleContent>
-                          </Collapsible>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex justify-end">
-                      <Button
-                        type="button"
-                        id={`pending-import-bind-selected-${item.id}`}
-                        disabled={isBusy || selectedEpisodeIds.length === 0}
-                        onClick={() => void onBind()}
-                      >
-                        {isResolving ? (
-                          <LoadingMark className="mr-2 h-4 w-4" />
-                        ) : null}
-                        {t("pendingImports.bindSelectedEpisodes")}
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
-              </>
+              <PendingImportEpisodeBinding
+                item={item}
+                isBusy={isBusy}
+                isResolving={isResolving}
+                bindingLoading={bindingLoading}
+                bindingError={bindingError}
+                bindingPreview={bindingPreview}
+                bindingGroups={bindingGroups}
+                expandedBindingSeasonKeys={expandedBindingSeasonKeys}
+                selectedEpisodeIds={selectedEpisodeIds}
+                formatBindingEpisodeDisplay={formatBindingEpisodeDisplay}
+                onBind={onBind}
+                onToggleEpisodeSelection={onToggleEpisodeSelection}
+                onSetSelectedEpisodeIds={onSetSelectedEpisodeIds}
+                onSetExpandedBindingSeasonKeys={onSetExpandedBindingSeasonKeys}
+              />
             ) : (
-              <>
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <Input
-                    id={`pending-import-search-query-${item.id}`}
-                    className="min-w-0 flex-1"
-                    value={searchQuery}
-                    onChange={(event) =>
-                      onSearchQueryChange(event.target.value)
-                    }
-                    placeholder={t("pendingImports.searchPlaceholder")}
-                    disabled={isBusy}
-                  />
-                  <div className="flex items-center gap-2">
-                    <Input
-                      id={`pending-import-search-year-${item.id}`}
-                      type="number"
-                      inputMode="numeric"
-                      min={1888}
-                      max={2100}
-                      className="w-28"
-                      value={searchYear == null ? "" : String(searchYear)}
-                      onChange={(event) => {
-                        const raw = event.target.value.trim();
-                        if (!raw) {
-                          onSearchYearChange(null);
-                          return;
-                        }
-                        const parsed = Number.parseInt(raw, 10);
-                        onSearchYearChange(
-                          Number.isNaN(parsed) ? null : parsed,
-                        );
-                      }}
-                      placeholder={t("pendingImports.searchYearPlaceholder")}
-                      aria-label={t("pendingImports.searchYearLabel")}
-                      disabled={isBusy}
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      id={`pending-import-search-year-clear-${item.id}`}
-                      onClick={() => onSearchYearChange(null)}
-                      disabled={isBusy || searchYear == null}
-                    >
-                      {t("pendingImports.searchYearClear")}
-                    </Button>
-                  </div>
-                </div>
-
-                <p
-                  className="text-xs text-muted-foreground"
-                  data-ui="pending-import-search-year-hint"
-                >
-                  {t("pendingImports.searchYearHint")}
-                </p>
-
-                {searching ? (
-                  <div
-                    className="flex items-center gap-2 text-sm text-muted-foreground"
-                    data-ui="pending-import-search-pending"
-                  >
-                    <LoadingMark className="h-4 w-4" />
-                    {t("pendingImports.searching")}
-                  </div>
-                ) : null}
-
-                {!searching && searchError ? (
-                  <div
-                    className="text-sm text-destructive"
-                    data-ui="pending-import-search-error"
-                  >
-                    {t("pendingImports.searchRequestFailed", {
-                      error: searchError,
-                    })}
-                  </div>
-                ) : null}
-
-                {!searching &&
-                !searchError &&
-                searchQuery.trim() &&
-                searchResults.length === 0 ? (
-                  <div
-                    className="text-sm text-muted-foreground"
-                    data-ui="pending-import-search-empty"
-                  >
-                    {t("pendingImports.noSearchResults")}
-                  </div>
-                ) : null}
-
-                <div className="space-y-3">
-                  {searchResults.map((result) => {
-                    const alreadyInLibrary = Boolean(result.existingTitleId);
-
-                    return (
-                      <div
-                        key={`${item.id}-${result.smgId ?? result.tvdbId ?? result.name}`}
-                        className="flex gap-3 rounded-lg border border-border bg-card/40 p-3"
-                        data-ui="pending-import-search-result"
-                        data-pending-import-id={item.id}
-                        data-tvdb-id={result.tvdbId ?? ""}
-                        data-smg-id={
-                          result.smgId == null ? "" : String(result.smgId)
-                        }
-                        data-title-name={result.name}
-                        data-existing-title-id={result.existingTitleId ?? ""}
-                      >
-                        <div className="h-24 w-16 flex-none overflow-hidden rounded-md border border-border bg-muted">
-                          {result.posterUrl ? (
-                            <TitlePoster
-                              src={result.posterUrl}
-                              alt={result.name}
-                            />
-                          ) : null}
-                        </div>
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-foreground">
-                              {result.name}
-                            </span>
-                            {result.year ? (
-                              <span className="text-xs text-muted-foreground">
-                                {result.year}
-                              </span>
-                            ) : null}
-                            <span className="text-xs text-muted-foreground">
-                              {result.smgId != null
-                                ? `SMG ${result.smgId}`
-                                : `TVDB ${result.tvdbId}`}
-                            </span>
-                            {alreadyInLibrary ? (
-                              <span
-                                className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs text-muted-foreground"
-                                data-ui="pending-import-already-in-library"
-                              >
-                                {t("pendingImports.alreadyInLibrary")}
-                              </span>
-                            ) : null}
-                          </div>
-                          {result.status ? (
-                            <div className="text-xs text-muted-foreground">
-                              {result.status}
-                            </div>
-                          ) : null}
-                          {result.overview ? (
-                            <p className="line-clamp-3 text-sm text-muted-foreground">
-                              {result.overview}
-                            </p>
-                          ) : null}
-                        </div>
-                        <div className="flex flex-none items-start">
-                          <Button
-                            type="button"
-                            size="sm"
-                            id={`pending-import-search-${
-                              alreadyInLibrary ? "attach" : "match"
-                            }-${item.id}-${result.smgId ?? result.tvdbId}`}
-                            data-ui={
-                              alreadyInLibrary
-                                ? "pending-import-search-attach"
-                                : "pending-import-search-match"
-                            }
-                            variant={alreadyInLibrary ? "secondary" : "default"}
-                            onClick={() =>
-                              void onResolve(
-                                result,
-                                alreadyInLibrary
-                                  ? { attachToExistingTitle: true }
-                                  : undefined,
-                              )
-                            }
-                            disabled={isBusy}
-                          >
-                            {alreadyInLibrary
-                              ? t("pendingImports.attachToExistingTitle")
-                              : t("pendingImports.match")}
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
+              <PendingImportTitleSearch
+                item={item}
+                isBusy={isBusy}
+                searchQuery={searchQuery}
+                searchYear={searchYear}
+                searchResults={searchResults}
+                searchError={searchError}
+                searching={searching}
+                onSearchQueryChange={onSearchQueryChange}
+                onSearchYearChange={onSearchYearChange}
+                onResolve={onResolve}
+              />
             )}
 
             <div className="flex justify-end">
@@ -765,27 +384,3 @@ export const PendingImportCard = React.memo(function PendingImportCard({
     </Card>
   );
 });
-
-function bindingSeasonKeyForEpisode(
-  episode: PendingImportBindingEpisode,
-): string {
-  return episode.seasonNumber?.trim() || "specials";
-}
-
-function bindingSeasonKeysForSelection(
-  episodes: PendingImportBindingEpisode[],
-  selectedEpisodeIds: string[],
-): string[] {
-  if (selectedEpisodeIds.length === 0) {
-    return [];
-  }
-
-  const selectedIds = new Set(selectedEpisodeIds);
-  const expandedKeys = new Set<string>();
-  for (const episode of episodes) {
-    if (selectedIds.has(episode.id)) {
-      expandedKeys.add(bindingSeasonKeyForEpisode(episode));
-    }
-  }
-  return Array.from(expandedKeys);
-}
