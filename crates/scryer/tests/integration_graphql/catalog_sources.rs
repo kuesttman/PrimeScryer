@@ -2199,7 +2199,8 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
     use scryer_application::catalog_sources::offer_resolution::OfferUrlResolver;
     use scryer_application::{
         ClientJobLocator, DownloadClient, DownloadClientConfigRepository,
-        DownloadSubmissionIdentity, DownloadSubmissionRepository, MediaFileRepository,
+        DownloadSubmissionIdentity, DownloadSubmissionRepository, ImportRepository,
+        MediaFileRepository,
     };
     use scryer_domain::{DownloadClientConfig, ImportDecision, download_identity::DownloadId};
     use scryer_infrastructure_acquisition::downloads::{
@@ -2225,7 +2226,8 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
     let mut harness = Harness::new(
         format!(
             "#EXTM3U\n#EXTINF:-1 group-title=\"Movies\",Unrelated Film (2002)\n{media_url}\n\
-         #EXTINF:-1 group-title=\"Series\",Unrelated Show S05E19\n{media_url}\n"
+         #EXTINF:-1 group-title=\"Series\",Unrelated Show S05E19\n{media_url}\n\
+         #EXTINF:-1 group-title=\"Series\",Other Show S06E12\n{media_url}\n"
         ),
         true,
     )
@@ -2272,6 +2274,11 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         .execute(harness.ctx.db.pool())
         .await
         .unwrap();
+    sqlx::query(
+        "INSERT INTO episodes (id, title_id, episode_type, episode_number, season_number,
+                              created_at, monitored, duration_seconds)
+         VALUES ('manual-episode', 'linked-show', 'standard', '2', '1', '2026-01-01T00:00:00Z', 1, 1)",
+    ).execute(harness.ctx.db.pool()).await.unwrap();
     if let Some(pool) = &postgres {
         configure_postgres_offer_catalog(
             &mut harness,
@@ -2285,7 +2292,8 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         sqlx::query(
             "INSERT INTO episodes (id, title_id, episode_type, episode_number, season_number,
                       created_at, monitored, duration_seconds)
-                     VALUES ($1, $2, 'standard', '1', '1', CURRENT_TIMESTAMP, true, 1)",
+                     VALUES ($1, $2, 'standard', '1', '1', CURRENT_TIMESTAMP, true, 1),
+                            ('manual-episode', $2, 'standard', '2', '1', CURRENT_TIMESTAMP, true, 1)",
         )
         .bind("linked-episode")
         .bind("linked-show")
@@ -2388,7 +2396,7 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             .with_file_importer(Arc::new(FsFileImporter::new()))
             .with_media_files(media_files.clone())
             .with_import_artifacts(imports.clone())
-            .with_imports(imports)
+            .with_imports(imports.clone())
             .with_download_registry(Arc::new(DownloadRegistryStore::new(datastore.clone())))
             .with_download_submissions(submissions.clone())
             .with_tracked_download_handle(
@@ -2420,17 +2428,18 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         .await;
     let offers = SqlRuntime::fetch_all(
         datastore.read_exec(),
-        "SELECT id, kind FROM ps_catalog_offers WHERE snapshot_id = {} ORDER BY ordinal LIMIT 2",
+        "SELECT id, kind FROM ps_catalog_offers WHERE snapshot_id = {} ORDER BY ordinal LIMIT 3",
         &[SqlArg::Text(snapshot.to_owned())],
     )
     .await
     .unwrap();
-    assert_eq!(offers.len(), 2);
-    let input = offers.iter().map(|row| {
+    assert_eq!(offers.len(), 3);
+    let input = offers.iter().enumerate().map(|(index, row)| {
         let id = row.text("id").unwrap();
         let kind = row.text("kind").unwrap();
         match kind.as_str() {
             "movie" => json!({"offerId": id, "target": {"titleId": "linked-movie", "episodeIds": []}}),
+            "episode" if index == 2 => json!({"offerId": id, "target": {"titleId": "linked-show", "episodeIds": ["manual-episode"]}}),
             "episode" => json!({"offerId": id, "target": {"titleId": "linked-show", "episodeIds": ["linked-episode"]}}),
             kind => panic!("unexpected fixture offer kind {kind}"),
         }
@@ -2443,7 +2452,7 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             json!({"input": input}),
         )
         .await;
-    let ids = created["downloadCatalogOffers"]
+    let mut ids = created["downloadCatalogOffers"]
         .as_array()
         .unwrap()
         .iter()
@@ -2452,7 +2461,7 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             DownloadId::from_wire(row["downloadId"].as_str().unwrap()).unwrap()
         })
         .collect::<Vec<_>>();
-    let completions = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+    let mut completions = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
         loop {
             let completed = client.list_completed_downloads().await.unwrap();
             if ids.iter().all(|id| {
@@ -2468,11 +2477,22 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         }
     })
     .await
-    .expect("both native HTTP transfers finish before the import worker starts");
+    .expect("the native HTTP transfers finish before the import worker starts");
     for item in &completions {
         assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
     }
 
+    let manual_id = ids.pop().unwrap();
+    let manual_index = completions
+        .iter()
+        .position(|item| {
+            item.download_id
+                .as_deref()
+                .and_then(|id| DownloadId::from_wire(id).or_else(|| DownloadId::parse(id)))
+                == Some(manual_id)
+        })
+        .unwrap();
+    let manual_source = completions.remove(manual_index);
     let legacy = completions
         .iter()
         .find(|item| {
@@ -2487,23 +2507,33 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         &legacy.download_client_item_id,
     );
     let legacy_state = scryer_domain::TrackedDownloadState::CompletedWithoutImport;
-    submissions
-        .record_identity_tracked_state_for_download(
-            Some(&ids[1]),
-            &DownloadSubmissionIdentity {
-                download_id: legacy.download_id.clone(),
-            },
-            Some(&legacy_locator),
-            legacy_state.as_str(),
-            None,
-            None,
-        )
-        .await
-        .unwrap();
-    submissions
-        .update_tracked_state(&legacy_locator, legacy_state.as_str())
-        .await
-        .unwrap();
+    let manual_locator = ClientJobLocator::new(
+        Some(&manual_source.client_id),
+        &manual_source.client_type,
+        &manual_source.download_client_item_id,
+    );
+    for (id, source, locator) in [
+        (ids[1], legacy, &legacy_locator),
+        (manual_id, &manual_source, &manual_locator),
+    ] {
+        submissions
+            .record_identity_tracked_state_for_download(
+                Some(&id),
+                &DownloadSubmissionIdentity {
+                    download_id: source.download_id.clone(),
+                },
+                Some(locator),
+                legacy_state.as_str(),
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        submissions
+            .update_tracked_state(locator, legacy_state.as_str())
+            .await
+            .unwrap();
+    }
 
     let stop = tokio_util::sync::CancellationToken::new();
     let poller = tokio::spawn(scryer_application::start_download_queue_poller(
@@ -2596,31 +2626,6 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
     .unwrap()
     .unwrap_err();
     assert_eq!(queued.reason(), mismatch);
-    if postgres.is_some() {
-        let pending_payload = scryer_application::ManualImportRequestPayload {
-            files: Vec::new(),
-            ..payload
-        };
-        let repository = harness.runtime.offer_downloads.as_ref().unwrap();
-        let external = repository
-            .try_lock_offer_import(ids[1])
-            .await
-            .unwrap()
-            .unwrap();
-        let pending = tokio::time::timeout(
-            crate::common::WAIT_UNTIL_TIMEOUT,
-            scryer_application::execute_queued_manual_import(
-                &harness.app,
-                "fixture-queued-lock",
-                &pending_payload,
-            ),
-        )
-        .await
-        .unwrap()
-        .unwrap();
-        assert_eq!(pending.0, scryer_domain::ImportStatus::Pending);
-        external.release().await;
-    }
 
     assert!(
         media_files
@@ -2691,6 +2696,169 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             .iter()
             .all(|row| row.text("outcome").unwrap() == "offer_retained")
     );
+    let manual_payload = scryer_application::ManualImportRequestPayload {
+        download_client_item_id: manual_source.download_client_item_id.clone(),
+        client_id: Some(manual_source.client_id.clone()),
+        files: vec![scryer_application::ManualImportFileMapping {
+            file_path: manual_source.dest_dir.clone(),
+            episode_id: None,
+            episode_ids: vec!["manual-episode".into()],
+            series_movie_link_id: None,
+            disc_selection: None,
+            profile_slot: None,
+        }],
+        ..payload
+    };
+    let manual_import_id = imports
+        .queue_import_request_with_identity_for_download(
+            manual_locator,
+            "manual_import".into(),
+            serde_json::to_string(&manual_payload).unwrap(),
+            None,
+            Some(&manual_id),
+        )
+        .await
+        .unwrap();
+    let external_lock = if postgres.is_some() {
+        Some(
+            harness
+                .runtime
+                .offer_downloads
+                .as_ref()
+                .unwrap()
+                .try_lock_offer_import(manual_id)
+                .await
+                .unwrap()
+                .expect("hold the advisory lock from another import"),
+        )
+    } else {
+        None
+    };
+    let manual_stop = tokio_util::sync::CancellationToken::new();
+    let manual_worker = tokio::spawn(scryer_application::start_background_manual_import_poller(
+        harness.app.clone(),
+        manual_stop.child_token(),
+    ));
+    if let Some(lock) = external_lock {
+        let mut deferred = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+            loop {
+                let record = imports
+                    .get_import_by_id(&manual_import_id)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                if let Some(result) = record.result_json {
+                    assert_eq!(record.status, scryer_domain::ImportStatus::Pending);
+                    break serde_json::from_str::<scryer_application::ManualImportExecutionResult>(
+                        &result,
+                    )
+                    .unwrap();
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the manual worker persists its deferral");
+        assert_eq!(deferred.retry_attempts, 1);
+        assert!(deferred.next_retry_at.unwrap() > chrono::Utc::now());
+        lock.release().await;
+        // Advance only this record's eligibility after observing and testing
+        // its backoff. The real worker still owns the entire second pass.
+        deferred.next_retry_at = Some(chrono::DateTime::<chrono::Utc>::UNIX_EPOCH);
+        imports
+            .update_import_status(
+                &manual_import_id,
+                scryer_domain::ImportStatus::Pending,
+                Some(serde_json::to_string(&deferred).unwrap()),
+            )
+            .await
+            .unwrap();
+    }
+    let manual_result = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let record = imports
+                .get_import_by_id(&manual_import_id)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_ne!(
+                record.status,
+                scryer_domain::ImportStatus::Failed,
+                "{:?}",
+                record.result_json
+            );
+            if record.status == scryer_domain::ImportStatus::Completed {
+                break serde_json::from_str::<scryer_domain::ImportResult>(
+                    &record.result_json.unwrap(),
+                )
+                .unwrap();
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the queued manual offer completes");
+    assert_eq!(manual_result.decision, ImportDecision::Imported);
+    assert_eq!(manual_result.episode_ids, vec!["manual-episode"]);
+    let manual_destination = std::path::PathBuf::from(manual_result.dest_path.unwrap());
+    assert!(
+        manual_destination
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .contains("S01E02")
+    );
+    let mark_path = manual_destination.clone();
+    tokio::task::spawn_blocking(move || {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(mark_path)?
+            .set_modified(std::time::UNIX_EPOCH)
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    let marked_mtime = tokio::fs::metadata(&manual_destination)
+        .await
+        .unwrap()
+        .modified()
+        .unwrap();
+    let replay = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        scryer_application::execute_queued_manual_import(
+            &harness.app,
+            &manual_import_id,
+            &manual_payload,
+        ),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(replay.0, scryer_domain::ImportStatus::Skipped);
+    let replay: scryer_domain::ImportResult = serde_json::from_str(&replay.1.unwrap()).unwrap();
+    assert_eq!(
+        replay.skip_reason,
+        Some(scryer_domain::ImportSkipReason::AlreadyImported)
+    );
+    assert_eq!(
+        tokio::fs::metadata(&manual_destination)
+            .await
+            .unwrap()
+            .modified()
+            .unwrap(),
+        marked_mtime
+    );
+    assert_eq!(tokio::fs::read(&manual_destination).await.unwrap(), bytes);
+    assert_eq!(
+        tokio::fs::read(&manual_source.dest_dir).await.unwrap(),
+        bytes
+    );
+    manual_stop.cancel();
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, manual_worker)
+        .await
+        .unwrap()
+        .unwrap();
+
     stop.cancel();
     tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, poller)
         .await
@@ -2700,7 +2868,8 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         ("linked-movie", movie_root, "Linked Film", None),
         ("linked-show", series_root, "S01E01", Some("linked-episode")),
     ] {
-        let records = media_files.list_media_files_for_title(title).await.unwrap();
+        let mut records = media_files.list_media_files_for_title(title).await.unwrap();
+        records.retain(|file| file.episode_id.as_deref() != Some("manual-episode"));
         assert_eq!(records.len(), 1, "{title}");
         assert_eq!(records[0].episode_id.as_deref(), episode);
         let path = std::path::Path::new(&records[0].file_path);
@@ -2729,7 +2898,7 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
     }
     let attempts = SqlRuntime::fetch_optional(
         datastore.read_exec(),
-        "SELECT COUNT(*) AS total FROM imports WHERE source_system = 'http'",
+        "SELECT COUNT(*) AS total FROM imports WHERE source_system = 'http' AND import_type != 'manual_import'",
         &[],
     )
     .await
@@ -2810,7 +2979,8 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             .list_media_files_for_title(title_id)
             .await
             .unwrap()
-            .pop()
+            .into_iter()
+            .find(|file| file.episode_id.as_deref() != Some("manual-episode"))
             .unwrap();
         let destination = std::path::PathBuf::from(&file.file_path);
         let mark_path = destination.clone();
@@ -2902,10 +3072,11 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         );
         assert_eq!(tokio::fs::read(&destination).await.unwrap(), bytes);
         assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
-        let files = media_files
+        let mut files = media_files
             .list_media_files_for_title(title_id)
             .await
             .unwrap();
+        files.retain(|file| file.episode_id.as_deref() != Some("manual-episode"));
         assert_eq!(files.len(), 1);
         assert_eq!(files[0].id, file.id);
     }

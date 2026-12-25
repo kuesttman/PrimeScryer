@@ -5816,16 +5816,9 @@ async fn execute_queued_manual_import_with_outcome_inner(
         validate_manual_offer_mapping(app, &completed, title_id, &payload.files).await?;
         let (_offer_guard, previous) = match acquire_offer_import_guard(app, &completed, true).await {
             Err(error) if error.reason() == Some(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED) => {
-                return Ok(QueuedManualImportOutcome {
-                    status: ImportStatus::Pending,
-                    result_json: None,
-                    files_imported_this_pass: 0,
-                    completed: None,
-                    title_id: payload.title_id.clone(),
-                    expected_mapping_count: None,
-                    prior_import_proven: false,
-                    cleanup_retry: None,
-                });
+                return Err(AppError::ImportEvidenceUnavailable(
+                    "another process holds the offer import lock".into(),
+                ));
             }
             result => result?,
         };
