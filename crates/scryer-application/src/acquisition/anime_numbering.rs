@@ -25,7 +25,8 @@
 
 use chrono::NaiveDate;
 use scryer_domain::{
-    AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, Episode, NumberingBridgeSource, Title,
+    AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, Episode, NumberingBridgeSource,
+    Title,
 };
 
 use crate::ParsedEpisodeMetadata;
@@ -1924,10 +1925,11 @@ pub(crate) struct CommunityCoordinates {
 /// title is dropped from the coordinates: asking for it, or admitting results
 /// labelled with it, would fetch that other episode. The real episodes are the
 /// catalog's together with every TVDB episode the bridge's own ranges span, so
-/// a caller without the catalog still has the bridge as the oracle. Only an
-/// anime community bridge is checked: a TVDB alternate or DVD order the
-/// operator pinned is how the releases are numbered, and that order overlaps
-/// the official one by construction.
+/// for an anime community bridge a caller without the catalog still has the
+/// bridge as the oracle. A TMDB release bridge may predate a new season, so
+/// without the catalog its season number is dropped. A TVDB alternate or DVD
+/// order is not checked: the operator pinned it as how the releases are
+/// numbered, and it overlaps the official order by construction.
 pub(crate) fn community_coordinates_for_tvdb_episode(
     bridge: &AnimeNumberingBridge,
     tvdb_season: i32,
