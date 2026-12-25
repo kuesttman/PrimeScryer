@@ -5437,13 +5437,32 @@ async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservatio
     let probe = || resolver.resolve(request(second_ticket.offer_key.clone(), false));
     warm().await.unwrap();
 
-    let deletion = harness.data(
+    use tracing::instrument::WithSubscriber as _;
+    use tracing_subscriber::Layer as _;
+
+    let logs = CapturedLogs::default();
+    let repository_errors = logs
+        .clone()
+        .with_filter(tracing_subscriber::filter::filter_fn(|metadata| {
+            metadata.is_event()
+                && metadata.fields().field("error_id").is_some()
+                && metadata.fields().field("error_kind").is_some()
+                && metadata.fields().field("error").is_some()
+        }));
+    let deletion = harness.execute(harness.request(
         "mutation($input: DeleteDownloadInput!) { deleteDownload(input: $input) { commandId } }",
         json!({"input": {
             "clientId": CLIENT_ID, "clientType": "http",
             "downloadClientItemId": second_id.as_str(), "isHistory": false, "removeData": false
         }}),
-    ).await;
+    )).with_subscriber(tracing_subscriber::registry().with(repository_errors)).await;
+    assert!(
+        deletion.errors.is_empty(),
+        "deleteDownload for {second_id} returned {:?}; server diagnostics: {}",
+        deletion.errors,
+        scryer_application::url_redaction::redact_url_credentials(&logs.0.lock().unwrap()),
+    );
+    let deletion = deletion.data.into_json().unwrap();
     let command_id = deletion["deleteDownload"]["commandId"].as_str().unwrap();
     let stop = tokio_util::sync::CancellationToken::new();
     let worker = tokio::spawn(scryer_application::start_background_download_delete_poller(
