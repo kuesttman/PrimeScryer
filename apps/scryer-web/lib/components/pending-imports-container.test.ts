@@ -207,6 +207,13 @@ function mountContainer(
   const searchParams = new URLSearchParams(options.review ? "review=1" : "");
   const setSearchParams = () => {};
   const statusLevels: Array<string | undefined> = [];
+  const reviewSnapshots: Array<{
+    itemId: string | null;
+    position: number;
+    isBusy: boolean;
+    hasNext: boolean;
+    hasPrevious: boolean;
+  }> = [];
   const setGlobalStatus = (_message: string, shown?: { level?: string }) => {
     statusLevels.push(shown?.level);
   };
@@ -316,6 +323,17 @@ function mountContainer(
       cursor = 0;
       pendingEffects = [];
       const tree = container(props);
+      for (const element of elements(tree)) {
+        if (element.type === "PendingImportReview") {
+          reviewSnapshots.push({
+            itemId: (element.props.item as { id: string } | null)?.id ?? null,
+            position: element.props.position as number,
+            isBusy: element.props.isBusy as boolean,
+            hasNext: element.props.hasNext as boolean,
+            hasPrevious: element.props.hasPrevious as boolean,
+          });
+        }
+      }
       const effects = pendingEffects;
       pendingEffects = [];
       effects.forEach((effect) => effect());
@@ -340,6 +358,7 @@ function mountContainer(
     answer,
     mutations,
     statusLevels,
+    reviewSnapshots,
     libraryRequests: () =>
       requests.filter((request) => request.query === "librariesQuery"),
     previewRequests: () =>
@@ -633,7 +652,7 @@ test("the queue of a filter left behind does not come back when its answer is la
   );
 });
 
-test("the review discards a page that arrives after returning to the previous page", async (t) => {
+test("the review discards a page that arrives after switching libraries while loading", async (t) => {
   const screen = mountContainer({ review: true });
   t.after(screen.unmount);
 
@@ -646,18 +665,25 @@ test("the review discards a page that arrives after returning to the previous pa
   let tree = screen.render();
   (review(tree).props.onSkip as (detail?: number) => void)(1);
   tree = screen.render();
-  (review(tree).props.onPrevious as (detail?: number) => void)(1);
+  selectLibrary(tree, "library-1");
   screen.render();
-  const pages = screen.queueReads().slice(2);
-  assert.deepEqual(statuses(pages), ["PENDING@50", "PENDING@0"]);
+  const pendingPages = screen
+    .queueReads()
+    .slice(2)
+    .filter((read) => read.variables.status === "PENDING");
+  assert.deepEqual(statuses(pendingPages), ["PENDING@50", "PENDING@0"]);
 
-  await screen.answer(pages[1], queuePage(["first-page"], 51));
+  await screen.answer(pendingPages[1], queuePage(["first-page"], 51));
   assert.equal(reviewedId(screen.render()), "first-page");
-  await screen.answer(pages[0], queuePage(["last-page"], 51));
+  await screen.answer(pendingPages[0], queuePage(["last-page"], 51));
   tree = screen.render();
   assert.equal(reviewedId(tree), "first-page");
   assert.equal(review(tree).props.position, 1);
-  assert.equal(screen.queueReads().length, 4);
+  assert.equal(
+    screen.queueReads().filter((read) => read.variables.status === "PENDING")
+      .length,
+    3,
+  );
 });
 
 test("a decision that ends after the filter changed re-reads with the new filter and leaves the new item alone", async (t) => {
@@ -899,4 +925,142 @@ test("leaving the review hands the focus back to the button that opened it", asy
   );
   screen.render();
   assert.deepEqual(focused.at(-1), "pending-import-card-a");
+});
+
+test("crossing a page boundary in either direction never shows or queries the old page and locks actions while loading", async (t) => {
+  const screen = mountContainer({ review: true });
+  t.after(screen.unmount);
+
+  const dialog = (from: Element) =>
+    only(from, (element) => element.type === "ConfirmDialog");
+
+  screen.render();
+  await screen.answer(screen.libraryRequests()[0], twoLibraries);
+  const [initialPending, initialIgnored] = screen.queueReads();
+  await screen.answer(initialPending, queuePage(["p1", "p2"], 52));
+  await screen.answer(initialIgnored, queuePage([]));
+
+  let tree = screen.render();
+  assert.equal(reviewedId(tree), "p1");
+  await screen.answer(screen.previewRequests()[0], preview("ep-p1"));
+
+  // Move to the last item on page 1.
+  (review(tree).props.onSkip as (detail?: number) => void)(1);
+  tree = screen.render();
+  assert.equal(reviewedId(tree), "p2");
+  const itemP2 = review(tree).props.item;
+  await screen.answer(screen.previewRequests()[1], preview("ep-p2"));
+  assert.deepEqual(
+    screen.previewRequests().map((req) => req.variables.pendingImportId),
+    ["p1", "p2"],
+  );
+
+  // Cross forward from page 1 to page 2; hold the page-2 promise open.
+  screen.reviewSnapshots.length = 0;
+  (review(tree).props.onSkip as (detail?: number) => void)(1);
+  tree = screen.render();
+
+  // Not even an intermediate render may show p1 at position 51, nor query p1 again.
+  assert.ok(
+    screen.reviewSnapshots.every((snapshot) => snapshot.itemId === null),
+    `stale item rendered while moving to page 2: ${JSON.stringify(screen.reviewSnapshots)}`,
+  );
+  assert.deepEqual(
+    screen.previewRequests().map((req) => req.variables.pendingImportId),
+    ["p1", "p2"],
+  );
+  assert.equal(reviewedId(tree), null);
+  assert.equal(review(tree).props.isBusy, true);
+  assert.equal(review(tree).props.hasNext, false);
+  assert.equal(review(tree).props.hasPrevious, false);
+
+  // Navigation and decisions stay locked while page 2 is still loading.
+  const readsWhileLoadingForward = screen.queueReads().length;
+  (review(tree).props.onSkip as (detail?: number) => void)(1);
+  (review(tree).props.onPrevious as (detail?: number) => void)(1);
+  (review(tree).props.onAcceptSuggestion as (id: string) => void)("p2");
+  (review(tree).props.onBind as () => void)();
+  (review(tree).props.onResolve as (result: unknown) => void)({
+    name: "Example",
+    tvdbId: "1",
+    imdbId: null,
+    slug: null,
+    type: null,
+    year: 2020,
+    status: null,
+    overview: null,
+    popularity: null,
+    posterUrl: null,
+    language: null,
+    runtimeMinutes: null,
+    sortTitle: null,
+  });
+  (review(tree).props.onMarkUnknown as (item: unknown) => void)(itemP2);
+  await settle();
+  tree = screen.render();
+  assert.equal(screen.queueReads().length, readsWhileLoadingForward);
+  assert.equal(screen.mutations.length, 0);
+  assert.equal(dialog(tree).props.open, false);
+
+  // Page 2 arrives: opens on p51 (not p52), and only then queries p51's preview.
+  const page2Read = screen.queueReads().at(-1)!;
+  assert.equal(page2Read.variables.offset, 50);
+  await screen.answer(page2Read, queuePage(["p51", "p52"], 52));
+  tree = screen.render();
+  assert.equal(reviewedId(tree), "p51");
+  assert.equal(review(tree).props.position, 51);
+  assert.equal(review(tree).props.isBusy, false);
+  assert.equal(review(tree).props.hasPrevious, true);
+  assert.equal(review(tree).props.hasNext, true);
+  const itemP51 = review(tree).props.item;
+  assert.deepEqual(
+    screen.previewRequests().map((req) => req.variables.pendingImportId),
+    ["p1", "p2", "p51"],
+  );
+  await screen.answer(screen.previewRequests()[2], preview("ep-p51"));
+
+  // Cross backward from page 2 to page 1; hold the page-1 promise open.
+  screen.reviewSnapshots.length = 0;
+  (review(tree).props.onPrevious as (detail?: number) => void)(1);
+  tree = screen.render();
+
+  // Not even an intermediate render may show p52 at position 50, nor query p52.
+  assert.ok(
+    screen.reviewSnapshots.every((snapshot) => snapshot.itemId === null),
+    `stale item rendered while moving back to page 1: ${JSON.stringify(screen.reviewSnapshots)}`,
+  );
+  assert.deepEqual(
+    screen.previewRequests().map((req) => req.variables.pendingImportId),
+    ["p1", "p2", "p51"],
+  );
+  assert.equal(reviewedId(tree), null);
+  assert.equal(review(tree).props.isBusy, true);
+  assert.equal(review(tree).props.hasNext, false);
+  assert.equal(review(tree).props.hasPrevious, false);
+
+  // Navigation and decisions stay locked while page 1 is loading back.
+  const readsWhileLoadingBack = screen.queueReads().length;
+  (review(tree).props.onSkip as (detail?: number) => void)(1);
+  (review(tree).props.onPrevious as (detail?: number) => void)(1);
+  (review(tree).props.onAcceptSuggestion as (id: string) => void)("p51");
+  (review(tree).props.onBind as () => void)();
+  (review(tree).props.onMarkUnknown as (item: unknown) => void)(itemP51);
+  await settle();
+  tree = screen.render();
+  assert.equal(screen.queueReads().length, readsWhileLoadingBack);
+  assert.equal(screen.mutations.length, 0);
+  assert.equal(dialog(tree).props.open, false);
+
+  // Page 1 arrives: lands on its last item (p2) and queries p2's preview.
+  const page1Again = screen.queueReads().at(-1)!;
+  assert.equal(page1Again.variables.offset, 0);
+  await screen.answer(page1Again, queuePage(["p1", "p2"], 52));
+  tree = screen.render();
+  assert.equal(reviewedId(tree), "p2");
+  assert.equal(review(tree).props.position, 2);
+  assert.equal(review(tree).props.isBusy, false);
+  assert.deepEqual(
+    screen.previewRequests().map((req) => req.variables.pendingImportId),
+    ["p1", "p2", "p51", "p2"],
+  );
 });

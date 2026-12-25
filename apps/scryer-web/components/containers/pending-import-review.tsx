@@ -140,6 +140,7 @@ export function PendingImportReview({
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const itemId = item?.id ?? null;
+  const controlsBusy = isBusy || item === null;
   const decision = item ? describePendingImportDecision(item) : null;
   const kind = decision?.kind ?? null;
   const titleDecidable = kind === "title" && canDecideTitle;
@@ -240,7 +241,12 @@ export function PendingImportReview({
           );
           return true;
         }
-        if (kind === "episode" && item && suggestedEpisodes.length > 0) {
+        if (
+          kind === "episode" &&
+          item &&
+          suggestedEpisodes.length > 0 &&
+          !pickerOpen
+        ) {
           onAcceptSuggestion(item.id);
           return true;
         }
@@ -258,7 +264,7 @@ export function PendingImportReview({
       typing: Boolean(target?.closest(EDITABLE_SELECTOR)),
       onControl: Boolean(target?.closest(CONTROL_SELECTOR)),
       overlayOpen: document.querySelector(OVERLAY_SELECTOR) !== null,
-      busy: isBusy,
+      busy: controlsBusy,
     });
     if (action && runAction(action)) {
       event.preventDefault();
@@ -351,7 +357,7 @@ export function PendingImportReview({
             variant="outline"
             className="h-11 flex-1 sm:h-8 sm:flex-none"
             aria-keyshortcuts="K"
-            disabled={!hasPrevious || isBusy}
+            disabled={!hasPrevious || controlsBusy}
             onClick={(event) => onPrevious(event.detail)}
           >
             {t("pendingImports.prev")}
@@ -363,7 +369,7 @@ export function PendingImportReview({
             variant="outline"
             className="h-11 flex-1 sm:h-8 sm:flex-none"
             aria-keyshortcuts="J"
-            disabled={!hasNext || isBusy}
+            disabled={!hasNext || controlsBusy}
             onClick={(event) => onSkip(event.detail)}
           >
             {t("pendingImports.review.skip")}
@@ -457,51 +463,62 @@ export function PendingImportReview({
                 ) : null}
               </div>
 
-              <div className="space-y-2" data-ui="pending-import-review-read">
-                <h3 className={SECTION_LABEL_CLASS}>
-                  {t("pendingImports.review.scannerRead")}
-                </h3>
-                <dl className={`${INSET_CLASS} space-y-1.5 text-xs`}>
-                  {item.query.trim() ? (
-                    <div className="flex gap-2">
-                      <dt className="shrink-0 text-[var(--scry-muted3)]">
-                        {t("pendingImports.review.readQuery")}
-                      </dt>
-                      <dd className="min-w-0 break-words text-[var(--scry-ink2)]">
-                        {item.query.trim()}
-                      </dd>
-                    </div>
-                  ) : null}
-                  {typeof item.yearHint === "number" ? (
-                    <div className="flex gap-2">
-                      <dt className="shrink-0 text-[var(--scry-muted3)]">
-                        {t("pendingImports.searchYearLabel")}
-                      </dt>
-                      <dd className="tabular-nums text-[var(--scry-ink2)]">
-                        {item.yearHint}
-                      </dd>
-                    </div>
-                  ) : null}
-                  {pathIds.length > 0 ? (
-                    <div className="flex gap-2">
-                      <dt className="shrink-0 text-[var(--scry-muted3)]">
-                        {t("pendingImports.review.readPathId")}
-                      </dt>
-                      <dd className="min-w-0 break-words font-[family-name:var(--font-code)] text-[var(--scry-ink2)]">
-                        {pathIds
-                          .map((id) => `${id.source.toUpperCase()} ${id.value}`)
-                          .join(" · ")}
-                      </dd>
-                    </div>
-                  ) : null}
-                  {parsedHints ? (
-                    <div className="text-[var(--scry-ink2)]">
-                      {t("pendingImports.parsedHints")}
-                      {parsedHints}
-                    </div>
-                  ) : null}
-                </dl>
-              </div>
+              {item.query.trim() ||
+              typeof item.yearHint === "number" ||
+              pathIds.length > 0 ||
+              parsedHints ? (
+                <div className="space-y-2" data-ui="pending-import-review-read">
+                  <h3 className={SECTION_LABEL_CLASS}>
+                    {t("pendingImports.review.scannerRead")}
+                  </h3>
+                  <dl className={`${INSET_CLASS} space-y-1.5 text-xs`}>
+                    {item.query.trim() ? (
+                      <div className="flex gap-2">
+                        <dt className="shrink-0 text-[var(--scry-muted3)]">
+                          {t("pendingImports.review.readQuery")}
+                        </dt>
+                        <dd className="min-w-0 break-words text-[var(--scry-ink2)]">
+                          {item.query.trim()}
+                        </dd>
+                      </div>
+                    ) : null}
+                    {typeof item.yearHint === "number" ? (
+                      <div className="flex gap-2">
+                        <dt className="shrink-0 text-[var(--scry-muted3)]">
+                          {t("pendingImports.searchYearLabel")}
+                        </dt>
+                        <dd className="tabular-nums text-[var(--scry-ink2)]">
+                          {item.yearHint}
+                        </dd>
+                      </div>
+                    ) : null}
+                    {pathIds.length > 0 ? (
+                      <div className="flex gap-2">
+                        <dt className="shrink-0 text-[var(--scry-muted3)]">
+                          {t("pendingImports.review.readPathId")}
+                        </dt>
+                        <dd className="min-w-0 break-words font-[family-name:var(--font-code)] text-[var(--scry-ink2)]">
+                          {pathIds
+                            .map(
+                              (id) => `${id.source.toUpperCase()} ${id.value}`,
+                            )
+                            .join(" · ")}
+                        </dd>
+                      </div>
+                    ) : null}
+                    {parsedHints ? (
+                      <div className="flex gap-2">
+                        <dt className="shrink-0 text-[var(--scry-muted3)]">
+                          {t("pendingImports.parsedHints")}
+                        </dt>
+                        <dd className="min-w-0 break-words text-[var(--scry-ink2)]">
+                          {parsedHints.trim()}
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                </div>
+              ) : null}
 
               {item.searchAttempts.length > 0 ? (
                 <div
@@ -648,7 +665,9 @@ export function PendingImportReview({
                               type="button"
                               id={`pending-import-review-accept-${item.id}`}
                               className="h-11 w-full sm:h-9 sm:w-auto"
-                              aria-keyshortcuts="Enter"
+                              aria-keyshortcuts={
+                                pickerOpen ? undefined : "Enter"
+                              }
                               disabled={isBusy}
                               onClick={() => onAcceptSuggestion(item.id)}
                             >

@@ -291,4 +291,6 @@ test("the review holds its place while the queue page loads", async () => {
   assert.match(html, /data-ui="pending-import-review-loading"/);
   assert.doesNotMatch(html, /data-ui="pending-import-review-dossier"/);
   assert.match(html, /id="pending-import-review-exit"/);
+  assert.match(html, /id="pending-import-review-previous"[^>]*disabled=""/);
+  assert.match(html, /id="pending-import-review-skip"[^>]*disabled=""/);
 });

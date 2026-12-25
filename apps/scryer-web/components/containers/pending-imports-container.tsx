@@ -419,6 +419,12 @@ export const PendingImportsContainer = React.memo(
         totalCount: 0,
         items: [],
       });
+    // Which view, library filter and offset `pendingConnection` belongs to, so
+    // switching pages or filters never renders the previous page under the new
+    // cursor before the next read starts.
+    const [pendingConnectionKey, setPendingConnectionKey] = React.useState<
+      string | null
+    >(null);
     const [ignoredConnection, setIgnoredConnection] =
       React.useState<PendingImportConnection>({
         totalCount: 0,
@@ -666,6 +672,11 @@ export const PendingImportsContainer = React.memo(
       ignoredConnection.totalCount,
     );
 
+    const pendingFilterKey = `${view}:${
+      selectedLibraryIdsToQueryValue(selectedLibraryIds)?.join(",") ?? ""
+    }`;
+    const pendingPageKey = `${pendingFilterKey}@${pendingOffset}`;
+
     const fetchPendingImportsPage = React.useCallback(
       async (
         status: PendingImportStatus,
@@ -745,6 +756,9 @@ export const PendingImportsContainer = React.memo(
 
           setOffset(nextOffset);
           setConnection(nextConnection);
+          if (status === "PENDING") {
+            setPendingConnectionKey(`${pendingFilterKey}@${nextOffset}`);
+          }
           const refreshedItems = new Map(
             nextConnection.items.map((item) => [item.id, item]),
           );
@@ -773,7 +787,7 @@ export const PendingImportsContainer = React.memo(
           }
         }
       },
-      [fetchPendingImportsPage, t],
+      [fetchPendingImportsPage, pendingFilterKey, t],
     );
 
     // Work that finishes later (a decision, a dialog) re-reads the queue as it
@@ -1669,12 +1683,14 @@ export const PendingImportsContainer = React.memo(
       focusable?.focus({ preventScroll: true });
     }, [reviewing]);
 
+    const pendingPageReady =
+      !pendingLoading && pendingConnectionKey === pendingPageKey;
     const reviewItemIndex = clampReviewIndex(
       reviewIndex,
       pendingConnection.items.length,
     );
     const reviewItem =
-      reviewing && !pendingLoading && reviewItemIndex >= 0
+      reviewing && pendingPageReady && reviewItemIndex >= 0
         ? (pendingConnection.items[reviewItemIndex] ?? null)
         : null;
     const reviewItemKind = reviewItem
@@ -1709,16 +1725,23 @@ export const PendingImportsContainer = React.memo(
       itemCount: pendingConnection.items.length,
       totalCount: pendingConnection.totalCount,
     };
-    const reviewNextCursor = nextReviewCursor(reviewCursor, reviewPage);
-    const reviewPreviousCursor = previousReviewCursor(reviewCursor, reviewPage);
+    const reviewNextCursor = pendingPageReady
+      ? nextReviewCursor(reviewCursor, reviewPage)
+      : null;
+    const reviewPreviousCursor = pendingPageReady
+      ? previousReviewCursor(reviewCursor, reviewPage)
+      : null;
     const moveReview = (
       cursor: typeof reviewCursor | null,
       clickDetail?: number,
     ) => {
       // The second click of a double-click lands on the same button after the
       // next item is already up, and would skip it unseen.
-      if (!cursor || isRepeatedClick(clickDetail)) {
+      if (!cursor || !pendingPageReady || isRepeatedClick(clickDetail)) {
         return;
+      }
+      if (cursor.offset !== pendingOffset) {
+        clearActiveItem();
       }
       setReviewIndex(cursor.index);
       setPendingOffset(cursor.offset);
@@ -2083,7 +2106,11 @@ export const PendingImportsContainer = React.memo(
                 onExit={() => setReviewMode(false)}
                 canDecideTitle={reviewCanDecideTitle}
                 onMarkUnknown={(item) => {
-                  if (inFlightPendingImportActionsRef.current.has(item.id)) {
+                  if (
+                    !pendingPageReady ||
+                    reviewItem?.id !== item.id ||
+                    inFlightPendingImportActionsRef.current.has(item.id)
+                  ) {
                     return;
                   }
                   setIgnoreAsUnknown(true);
@@ -2092,14 +2119,15 @@ export const PendingImportsContainer = React.memo(
                 onShowInList={handleShowInList}
                 onAcceptSuggestion={handleAcceptSuggestion}
                 isBusy={
+                  !pendingPageReady ||
                   ignoringItemId !== null ||
                   (reviewItem !== null && resolvingItemId === reviewItem.id)
                 }
                 isResolving={
                   reviewItem !== null && resolvingItemId === reviewItem.id
                 }
-                searchQuery={searchQuery}
-                searchYear={searchYear}
+                searchQuery={reviewDecisionReady ? searchQuery : ""}
+                searchYear={reviewDecisionReady ? searchYear : null}
                 searchResults={
                   reviewDecisionReady ? searchResults : NO_SEARCH_RESULTS
                 }
