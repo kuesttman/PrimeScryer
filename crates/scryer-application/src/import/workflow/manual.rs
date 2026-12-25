@@ -532,6 +532,14 @@ pub(crate) async fn maybe_remove_completed_manual_import_download(
     // working off its goal is left alone; the tracked poller picks it up and
     // parks it in `ImportedSeeding`. While an archive or subtitle delivery of
     // the same download still holds its sources, nothing is removed yet.
+    if crate::catalog_sources::offer_downloads::is_offer_completion(completed) {
+        return;
+    }
+    let canonical_id = if completed.client_type == "http" {
+        crate::catalog_sources::offer_downloads::offer_completion_download_id(completed)
+    } else {
+        None
+    };
     let mut library_holds_payload = false;
     let mut library_file_unsettled = Vec::new();
     if let Some(download_id) = completed
@@ -567,7 +575,7 @@ pub(crate) async fn maybe_remove_completed_manual_import_download(
     .await;
     let _ = reconcile_terminal_download_cleanup(
         app,
-        None,
+        canonical_id.as_ref(),
         &completed.client_id,
         &completed.client_type,
         &completed.download_client_item_id,

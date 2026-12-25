@@ -169,6 +169,14 @@ async fn import_completed_download_with_identity_policy_for_download(
     }
     crate::catalog_sources::offer_downloads::classify_offer_completion(app, &mut classified).await?;
     let completed = &classified;
+    let offer = crate::catalog_sources::offer_downloads::is_offer_completion(completed);
+    // Offer imports take their turn before reserving preparation capacity.
+    let preparation_permit = if offer {
+        drop(preparation_permit);
+        None
+    } else {
+        preparation_permit
+    };
     let _source_permit = app
         .runtime
         .imports
@@ -177,7 +185,6 @@ async fn import_completed_download_with_identity_policy_for_download(
         .await
         .ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED, "this download is already being imported"))?;
     let source = completed_download_identity(completed);
-    let offer = crate::catalog_sources::offer_downloads::is_offer_completion(completed);
     let canonical_download_id = if offer {
         crate::catalog_sources::offer_downloads::offer_completion_download_id(completed)
     } else {

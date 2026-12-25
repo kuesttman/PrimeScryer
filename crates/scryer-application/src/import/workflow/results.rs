@@ -660,23 +660,6 @@ async fn unclaimed_cleanup_sources(
     }
 }
 
-/// Remove a terminal download's entry from its client, subject to the
-/// seeding-aware gate.
-///
-/// Removing a torrent's entry stops it seeding even with `remove_data: false`,
-/// so for torrent-protocol items an `Imported` state is no longer sufficient
-/// on its own — the gate has to agree that the seeding obligation is
-/// discharged. Automatic failed-torrent cleanup also honors frozen profile
-/// obligations and requires the client's removal verdict. An ignored download
-/// is never removed; blocklisting remains independent.
-///
-/// Once a removal is agreed, the payload goes with the entry (`remove_data`,
-/// Sonarr's `deleteData: true`) the same way for completed and failed
-/// downloads; see the call site for which states qualify.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "terminal cleanup carries client identity, routing scope, state, and the seeding gate's view of the client entry"
-)]
 async fn automatic_cleanup_keeps_offer(
     app: &AppUseCase,
     client_type: &str,
@@ -701,6 +684,12 @@ async fn automatic_cleanup_keeps_offer(
     let completion = observed.or(saved.as_ref());
     let id = canonical_id.or_else(|| completion.and_then(offer_completion_download_id));
     let marked = observed.is_some_and(is_offer_completion) || saved.as_ref().is_some_and(is_offer_completion);
+    let id = if id.is_none() && !marked {
+        app.services.workflow.download_registry.find_active_binding_by_locator(locator)
+            .await?.map(|binding| binding.download_id)
+    } else {
+        id
+    };
     if is_catalog_offer_download(app, client_type, id, marked).await? {
         return Ok(true);
     }
@@ -714,6 +703,23 @@ async fn automatic_cleanup_keeps_offer(
     ).await
 }
 
+/// Remove a terminal download's entry from its client, subject to the
+/// seeding-aware gate.
+///
+/// Removing a torrent's entry stops it seeding even with `remove_data: false`,
+/// so for torrent-protocol items an `Imported` state is no longer sufficient
+/// on its own — the gate has to agree that the seeding obligation is
+/// discharged. Automatic failed-torrent cleanup also honors frozen profile
+/// obligations and requires the client's removal verdict. An ignored download
+/// is never removed; blocklisting remains independent.
+///
+/// Once a removal is agreed, the payload goes with the entry (`remove_data`,
+/// Sonarr's `deleteData: true`) the same way for completed and failed
+/// downloads; see the call site for which states qualify.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "terminal cleanup carries client identity, routing scope, state, and the seeding gate's view of the client entry"
+)]
 async fn reconcile_terminal_download_cleanup(
     app: &AppUseCase,
     canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
