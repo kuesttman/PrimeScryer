@@ -58,6 +58,7 @@ pub(crate) struct EpisodeLinkRepairPlan {
     /// Files to move first, then refused files, each by path.
     pub(crate) files: Vec<PlannedFile>,
     pub(crate) episodes_left_without_primary: Vec<String>,
+    coordinates: BTreeMap<String, (Option<String>, Option<String>)>,
 }
 
 impl EpisodeLinkRepairPlan {
@@ -84,21 +85,32 @@ impl EpisodeLinkRepairPlan {
     fn fingerprint(&self, title_id: &str) -> String {
         let mut hasher = blake3::Hasher::new();
         hasher.update(title_id.as_bytes());
-        let mut moves = self.moves();
-        moves.sort_by(|left, right| left.file_id.cmp(&right.file_id));
-        for link_move in &moves {
-            hasher.update(b"\nfile\0");
-            hasher.update(link_move.file_id.as_bytes());
-            for (label, links) in [
-                (&b"\0from"[..], &link_move.expected_links),
-                (&b"\0to"[..], &link_move.links),
-            ] {
-                hasher.update(label);
+        let hash_field = |hasher: &mut blake3::Hasher, text: &str| {
+            hasher.update(&(text.len() as u64).to_le_bytes());
+            hasher.update(text.as_bytes());
+        };
+        let mut moves = self
+            .files
+            .iter()
+            .filter_map(|file| Some((&file.item, file.link_move.as_ref()?)))
+            .collect::<Vec<_>>();
+        moves.sort_unstable_by(|(_, left), (_, right)| left.file_id.cmp(&right.file_id));
+        for (item, link_move) in moves {
+            hash_field(&mut hasher, &link_move.file_id);
+            hash_field(&mut hasher, &item.file_path);
+            for links in [&link_move.expected_links, &link_move.links] {
+                hasher.update(&(links.len() as u64).to_le_bytes());
                 for (episode_id, role) in links {
-                    hasher.update(b"\0");
-                    hasher.update(episode_id.as_bytes());
-                    hasher.update(b"=");
-                    hasher.update(role.as_str().as_bytes());
+                    hash_field(&mut hasher, episode_id);
+                    hash_field(&mut hasher, role.as_str());
+                    let coordinate = self.coordinates.get(episode_id);
+                    for field in [
+                        coordinate.and_then(|c| c.0.as_deref()),
+                        coordinate.and_then(|c| c.1.as_deref()),
+                    ] {
+                        hasher.update(&[u8::from(field.is_some())]);
+                        hash_field(&mut hasher, field.unwrap_or_default());
+                    }
                 }
             }
         }
@@ -490,6 +502,22 @@ pub(crate) fn plan_episode_link_repair(
                 links,
             }),
         });
+    }
+    for file in &moved {
+        if let Some(link_move) = &file.link_move {
+            for (episode_id, _) in link_move.expected_links.iter().chain(&link_move.links) {
+                if let Some(episode) = episodes_by_id.get(episode_id.as_str()) {
+                    plan.coordinates
+                        .entry(episode_id.clone())
+                        .or_insert_with(|| {
+                            (
+                                episode.season_number.clone(),
+                                episode.episode_number.clone(),
+                            )
+                        });
+                }
+            }
+        }
     }
     plan.files = moved;
     plan.files.append(&mut refused);

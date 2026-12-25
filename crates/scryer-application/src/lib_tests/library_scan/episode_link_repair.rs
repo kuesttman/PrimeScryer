@@ -591,6 +591,54 @@ async fn episode_link_repair_reverts_mixed_roles_and_refuses_later_role_changes(
 }
 
 #[tokio::test]
+async fn episode_link_repair_refuses_preview_after_the_path_changes() {
+    let fixture = episode_relink_fixture("Relink Harbor - S01E02.mkv", None).await;
+    stop_monitoring_the_title(&fixture).await;
+    let shown = preview(&fixture).await;
+    let file_id = fixture.file_id();
+    for row in fixture
+        .media_files
+        .store
+        .lock()
+        .await
+        .iter_mut()
+        .filter(|row| row.id == file_id)
+    {
+        row.file_path = "/synthetic/Other Folder/Relink Harbor - S01E02.mkv".into();
+    }
+    let error = fixture
+        .app
+        .apply_episode_link_repair(&fixture.user, &fixture.title_id, &shown.fingerprint)
+        .await
+        .expect_err("the displayed path changed");
+    assert_eq!(error.validation_reason(), Some(refusal::PREVIEW_STALE));
+}
+
+#[tokio::test]
+async fn episode_link_repair_refuses_preview_after_source_coordinates_change() {
+    let fixture = episode_relink_fixture("Relink Harbor - S01E02.mkv", None).await;
+    stop_monitoring_the_title(&fixture).await;
+    let shown = preview(&fixture).await;
+    let source = &fixture.episode_ids[0];
+    for episode in fixture
+        .shows
+        .episodes
+        .lock()
+        .await
+        .iter_mut()
+        .filter(|ep| &ep.id == source)
+    {
+        episode.episode_number = Some("10".into());
+    }
+    let error = fixture
+        .app
+        .apply_episode_link_repair(&fixture.user, &fixture.title_id, &shown.fingerprint)
+        .await
+        .expect_err("the source episode changed coordinates");
+    assert_eq!(error.validation_reason(), Some(refusal::PREVIEW_STALE));
+}
+
+#[tokio::test]
 async fn episode_link_repair_protects_the_primary_in_each_profile() {
     let fixture = episode_relink_fixture("Relink Harbor - S01E02.mkv", None).await;
     let episode = &fixture.episode_ids[0];
