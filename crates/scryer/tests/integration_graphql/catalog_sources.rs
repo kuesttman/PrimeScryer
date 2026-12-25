@@ -2370,18 +2370,28 @@ async fn prepare_offer_import_fixture(postgres: Option<sqlx::PgPool>) -> OfferIm
         true,
     )
     .await;
-    // The queued worker reloads the actor and its permissions from storage.
+    let datastore = postgres.as_ref().map_or_else(
+        || harness.ctx.db.datastore(),
+        |pool| StoreDatastore::Postgres { pool: pool.clone() },
+    );
+    // The worker reloads the actor from SQLite and permissions from
+    // the library repository, which follows the fixture backend.
+    if postgres.is_some() {
+        scryer_infrastructure_identity::users::store::UserStore::new(datastore.clone())
+            .create(harness.actor.clone())
+            .await
+            .unwrap();
+    }
+    let libraries = scryer_infrastructure_library::media::libraries::store::LibraryStore::new(
+        datastore.clone(),
+    );
     scryer_application::LibraryRepository::set_app_permission_mask_for_user(
-        &harness.ctx.libraries,
+        &libraries,
         &harness.actor.id,
         harness.actor.authorization.app,
     )
     .await
     .unwrap();
-    let datastore = postgres.as_ref().map_or_else(
-        || harness.ctx.db.datastore(),
-        |pool| StoreDatastore::Postgres { pool: pool.clone() },
-    );
     seed_typed_settings_definitions(&harness.ctx).await;
     seed_library_settings_definitions(&harness.ctx).await;
     for category in ["movie", "series"] {
@@ -3436,7 +3446,11 @@ async fn check_offer_placement_recovery(fixture: &OfferImportFixture) {
             .unwrap()
             .unwrap();
             assert_eq!(recovered.import_id, original.import_id);
-            assert_eq!(recovered.decision, ImportDecision::Imported);
+            assert_eq!(
+                recovered.decision,
+                ImportDecision::Imported,
+                "{title_id}, has_row={has_row}: {recovered:?}"
+            );
             assert_eq!(
                 tokio::fs::metadata(&destination)
                     .await
