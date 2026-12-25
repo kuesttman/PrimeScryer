@@ -38,6 +38,42 @@ pub enum ArtifactFetchResponse {
     Resolved(ResolvedDownloadArtifact),
 }
 
+fn map_artifact_hop_destination_error(
+    error: OutboundDestinationError,
+    is_redirect: bool,
+) -> AppError {
+    match error {
+        OutboundDestinationError::EmbeddedCredentials { .. } => AppError::validation_refused(
+            if is_redirect {
+                crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID
+            } else {
+                crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID
+            },
+            if is_redirect {
+                "Download artifact redirect location must not include embedded credentials."
+            } else {
+                "Download artifact URL must not include embedded credentials."
+            },
+        ),
+        OutboundDestinationError::UnsupportedScheme { .. } => AppError::validation_refused(
+            crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED,
+            "Download artifact redirects must use HTTP(S) or magnet URLs.",
+        ),
+        OutboundDestinationError::MissingHost { .. }
+        | OutboundDestinationError::InvalidUrl { .. } => AppError::validation_refused(
+            if is_redirect {
+                crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID
+            } else {
+                crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID
+            },
+            "Download artifact URL must include a host.",
+        ),
+        _ => AppError::DownloadSubmitUnavailable(
+            "Scryer refused an unsafe download artifact destination.".into(),
+        ),
+    }
+}
+
 /// Indexer-owned artifact transport. It intentionally owns solver selection and
 /// artifact HTTP so download-client routing never acquires indexer credentials.
 #[derive(Clone)]
@@ -290,46 +326,30 @@ impl IndexerArtifactTransport {
                             "The download artifact fetch timed out.".into(),
                         )
                     })?
-                    .map_err(|error| match error {
-                        OutboundDestinationError::EmbeddedCredentials { .. } => {
-                            AppError::validation_refused(
-                                crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID,
-                                "Download artifact redirect location must not include embedded credentials.",
-                            )
-                        }
-                        OutboundDestinationError::UnsupportedScheme { .. } => {
-                            AppError::validation_refused(
-                                crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED,
-                                "Download artifact redirects must use HTTP(S) or magnet URLs.",
-                            )
-                        }
-                        OutboundDestinationError::MissingHost { .. } => {
-                            AppError::validation_refused(
-                                if is_redirect {
-                                    crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID
-                                } else {
-                                    crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID
-                                },
-                                "Download artifact URL must include a host.",
-                            )
-                        }
-                        _ => AppError::DownloadSubmitUnavailable(
-                            "Scryer refused an unsafe download artifact destination.".into(),
-                        ),
-                    })?;
+                    .map_err(|error| map_artifact_hop_destination_error(error, is_redirect))?;
                 Ok((target.client().clone(), target.url().clone()))
             }
             ArtifactEgress::TransportProxy(proxy) => {
-                let url = scryer_outbound_http::validate_operator_http_url(
-                    current.as_str(),
-                    "indexer download artifact",
-                )
-                .map_err(|error| {
-                    tracing::warn!(error = %error, "blocked unsafe indexer download artifact URL");
-                    AppError::DownloadSubmitUnavailable(
-                        "Scryer refused an unsafe download artifact destination.".into(),
+                let url = if is_redirect && allow_inherited_credentials {
+                    scryer_outbound_http::validate_http_url_allowing_credentials(
+                        current,
+                        "indexer download artifact",
                     )
-                })?;
+                    .map_err(|error| {
+                        tracing::warn!(error = %error, "blocked unsafe indexer download artifact URL");
+                        map_artifact_hop_destination_error(error, is_redirect)
+                    })?;
+                    current.clone()
+                } else {
+                    scryer_outbound_http::validate_operator_http_url(
+                        current.as_str(),
+                        "indexer download artifact",
+                    )
+                    .map_err(|error| {
+                        tracing::warn!(error = %error, "blocked unsafe indexer download artifact URL");
+                        map_artifact_hop_destination_error(error, is_redirect)
+                    })?
+                };
                 let client = self.proxy_client(proxy).map_err(|message| {
                     transport_proxy::record_transport_proxy_failure(proxy, &message);
                     AppError::DownloadSubmitUnavailable(message)
@@ -4129,5 +4149,102 @@ mod tests {
                 .is_some_and(|value| value.starts_with("Basic ")),
             "second request in fetch_response must carry Authorization"
         );
+    }
+
+    #[tokio::test]
+    async fn proxied_artifact_hop_target_shares_reason_codes_and_inherited_credential_rule() {
+        let mut proxy = test_proxy("http://127.0.0.1:8888", true);
+        proxy.provider_type = scryer_domain::ProxyProviderType::Http;
+        proxy.protocol = None;
+        let transport = transport_with_config_and_proxy(
+            Arc::new(CountingStats::default()),
+            test_config("https://api.example.invalid/api", Some("solver")),
+            proxy.clone(),
+        );
+        let policy = PluginEgressPolicy::default();
+        let egress = ArtifactEgress::TransportProxy(&proxy);
+
+        // Initial URL with embedded credentials remains rejected on the proxied path,
+        // now with the shared validation reason code and without leaking credentials.
+        let initial_creds =
+            url::Url::parse("http://operator-user:super-secret@api.example.invalid/a")
+                .expect("valid URL");
+        let initial_error = transport
+            .hop_target(
+                &initial_creds,
+                Duration::from_secs(5),
+                &policy,
+                egress,
+                false,
+                false,
+            )
+            .await
+            .err()
+            .expect("proxied initial URL with credentials must be rejected");
+        assert_eq!(
+            initial_error.validation_reason(),
+            Some(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID)
+        );
+        assert!(!initial_error.to_string().contains("operator-user"));
+        assert!(!initial_error.to_string().contains("super-secret"));
+
+        // Redirect with non-inherited credentials returns the redirect location reason code.
+        let redirect_creds =
+            url::Url::parse("http://operator-user:super-secret@api.example.invalid/b")
+                .expect("valid URL");
+        let redirect_error = transport
+            .hop_target(
+                &redirect_creds,
+                Duration::from_secs(5),
+                &policy,
+                egress,
+                true,
+                false,
+            )
+            .await
+            .err()
+            .expect("proxied redirect with new credentials must be rejected");
+        assert_eq!(
+            redirect_error.validation_reason(),
+            Some(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID)
+        );
+        assert!(!redirect_error.to_string().contains("operator-user"));
+        assert!(!redirect_error.to_string().contains("super-secret"));
+
+        // Redirect with inherited same-origin credentials is allowed on the proxied path.
+        let (_, prepared_url) = transport
+            .hop_target(
+                &redirect_creds,
+                Duration::from_secs(5),
+                &policy,
+                egress,
+                true,
+                true,
+            )
+            .await
+            .expect("proxied redirect with inherited same-origin credentials should succeed");
+        assert_eq!(prepared_url, redirect_creds);
+
+        // Non-HTTP(S) scheme stays rejected even when inherited credentials are flagged.
+        let bad_scheme = url::Url::parse("ftp://operator-user:super-secret@api.example.invalid/b")
+            .expect("valid ftp URL");
+        let scheme_error = transport
+            .hop_target(
+                &bad_scheme,
+                Duration::from_secs(5),
+                &policy,
+                egress,
+                true,
+                true,
+            )
+            .await
+            .err()
+            .expect("proxied redirect with non-HTTP scheme must be rejected");
+        assert_eq!(
+            scheme_error.validation_reason(),
+            Some(crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED)
+        );
+        assert!(!scheme_error.to_string().contains("operator-user"));
+        assert!(!scheme_error.to_string().contains("super-secret"));
     }
 }
