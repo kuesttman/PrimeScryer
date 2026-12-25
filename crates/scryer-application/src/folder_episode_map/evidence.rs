@@ -5,81 +5,18 @@
 //! is the set of names the title is known by, to tell a file of this title
 //! from an intruder.
 
-use std::collections::BTreeSet;
-
 use scryer_release_parser::{ParsedEpisodeReleaseType, ParsedReleaseMetadata, ParsedSpecialKind};
-use unicode_normalization::UnicodeNormalization;
 
 use super::engine::{BridgeReading, FolderFileEvidence, FolderFileKind};
-
-/// The form two spellings of one title share: letters and digits only,
-/// lowercased, with diacritics folded away. Punctuation, spacing, case and
-/// accents are how release names differ from the catalog's, and the parser
-/// folds accents out of the title it reads.
-pub fn title_key(name: &str) -> String {
-    name.nfkd()
-        .filter(|ch| ch.is_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect()
-}
-
-/// The names a title is known by, as [`title_key`]s, with the key every known
-/// spelling collapses to.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct KnownTitleNames {
-    canonical: String,
-    keys: BTreeSet<String>,
-}
-
-impl KnownTitleNames {
-    pub fn new<'a>(name: &str, other_names: impl IntoIterator<Item = &'a str>) -> Self {
-        let canonical = title_key(name);
-        let mut keys = other_names
-            .into_iter()
-            .map(title_key)
-            .filter(|key| !key.is_empty())
-            .collect::<BTreeSet<_>>();
-        if !canonical.is_empty() {
-            keys.insert(canonical.clone());
-        }
-        Self { canonical, keys }
-    }
-
-    /// Recognize explicit identity conflicts in a named directory. Generic
-    /// organizational labels and numeric season folders carry no title.
-    pub fn folder_contradicts(&self, folder: &str, title_year: Option<i32>) -> bool {
-        let key = title_key(folder);
-        if self.knows(&key) {
-            return false;
-        }
-        let derivative = ["liveaction", "remake", "spinoff"];
-        if derivative.iter().any(|marker| key.contains(marker)) {
-            return true;
-        }
-        self.keys.iter().any(|known| {
-            key.strip_prefix(known).is_some_and(|suffix| {
-                suffix
-                    .get(..4)
-                    .and_then(|year| year.parse::<i32>().ok())
-                    .zip(title_year)
-                    .is_some_and(|(written, expected)| {
-                        (1900..=2099).contains(&written) && written != expected
-                    })
-            })
-        })
-    }
-
-    fn knows(&self, key: &str) -> bool {
-        self.keys.contains(key)
-    }
-}
+use super::names::{
+    FolderFacts, Holds, KnownTitleNames, NameReading, Named, bracketed_holds, read_file_titles,
+    title_key,
+};
+use super::reasons::refusal;
 
 /// What the caller already knows about a file beyond its name.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileFacts {
-    /// The season the enclosing folder names (`Season 2`), if any.
-    pub folder_season: Option<u32>,
-    pub folder_contradicts_title: bool,
     pub duration_seconds: Option<u32>,
     /// The day the release appeared, on the engine's day scale.
     pub dated: Option<i32>,
@@ -116,28 +53,25 @@ fn writes_special_season(key: &str) -> bool {
     false
 }
 
-/// Evidence for one file from its parsed name.
-pub fn file_evidence_from_parse(
-    key: &str,
-    parsed: &ParsedReleaseMetadata,
-    known_names: &KnownTitleNames,
-    facts: FileFacts,
-) -> FolderFileEvidence {
-    let own_key = title_key(&parsed.normalized_title);
-    let names_catalog_title = known_names.knows(&own_key)
-        || parsed
-            .normalized_title_variants
-            .iter()
-            .any(|variant| known_names.knows(&title_key(variant)));
-    let title_key = if names_catalog_title {
-        Some(known_names.canonical.clone())
-    } else {
-        Some(own_key)
-    }
-    .filter(|key| !key.is_empty());
+/// What the title a file name carries says beyond the names it is known by.
+pub fn file_title(parsed: &ParsedReleaseMetadata, known_names: &KnownTitleNames) -> NameReading {
+    read_file_titles(
+        std::iter::once(parsed.normalized_title.as_str())
+            .chain(parsed.normalized_title_variants.iter().map(String::as_str)),
+        known_names,
+    )
+}
 
+/// What kind of file the parser, the words it set aside and the folders
+/// describe together. Season zero written in the name outranks a folder: it
+/// says which special the file is.
+fn file_kind(
+    parsed: &ParsedReleaseMetadata,
+    words: Option<Holds>,
+    folders: Option<Holds>,
+    writes_season_zero: bool,
+) -> FolderFileKind {
     let episode = parsed.episode.as_ref();
-    let special = episode.and_then(|episode| episode.special_kind);
     let is_pack = episode.is_some_and(|episode| {
         episode.full_season
             || episode.is_multi_season
@@ -145,7 +79,7 @@ pub fn file_evidence_from_parse(
             || episode.is_partial_season
             || episode.release_type == ParsedEpisodeReleaseType::SeasonPack
     });
-    let kind = match special {
+    let kind = match episode.and_then(|episode| episode.special_kind) {
         _ if episode.is_some_and(|episode| episode.is_season_extra) => FolderFileKind::Extra,
         Some(ParsedSpecialKind::Ncop | ParsedSpecialKind::Nced | ParsedSpecialKind::Extra) => {
             FolderFileKind::Extra
@@ -156,6 +90,109 @@ pub fn file_evidence_from_parse(
         None if is_pack => FolderFileKind::Pack,
         None => FolderFileKind::Episode,
     };
+    match words.max(folders.filter(|_| !writes_season_zero)) {
+        Some(Holds::Extra) if kind != FolderFileKind::Pack => FolderFileKind::Extra,
+        Some(Holds::Outside) if kind == FolderFileKind::Episode => FolderFileKind::Special,
+        _ => kind,
+    }
+}
+
+/// What the names around a file say against reading its number at all.
+fn names_doubt(
+    parsed: &ParsedReleaseMetadata,
+    title: &NameReading,
+    folders: &FolderFacts,
+    bridge: &BridgeReading,
+    numbers: &[u32],
+) -> Option<&'static str> {
+    let episode = parsed.episode.as_ref();
+    let writes_season =
+        title.season.is_some() || episode.is_some_and(|episode| episode.season.is_some());
+    if folders.other_work
+        || folders
+            .numbers
+            .iter()
+            .any(|number| !numbers.contains(number))
+    {
+        return Some(refusal::FOLDER_NAMES_OTHER_WORK);
+    }
+    if folders.seasons_disagree {
+        return Some(refusal::READINGS_DISAGREE);
+    }
+    // A cour the file itself names, translated by the bridge, says where its
+    // numbers start; nothing else does.
+    let cour_placed = title.named == Named::Cour && matches!(bridge, BridgeReading::Resolved(_));
+    let later_part = episode
+        .and_then(|episode| episode.season_part)
+        .is_some_and(|part| part > 1)
+        || (!writes_season
+            && (title.later_part || folders.later_part || title.named == Named::Cour));
+    if later_part && !cour_placed && !matches!(bridge, BridgeReading::Unplaceable) {
+        return Some(refusal::PART_MAY_RESTART);
+    }
+    let group = parsed.release_group.as_deref().map(title_key);
+    let unfamiliar = folders
+        .unfamiliar
+        .iter()
+        .any(|folder| Some(folder) != group.as_ref());
+    if unfamiliar && (!writes_season || title.named == Named::Nothing) {
+        return Some(refusal::FOLDER_NAME_NOT_KNOWN);
+    }
+    None
+}
+
+/// Evidence for one file from its parsed name and the folders above it.
+pub fn file_evidence_from_parse(
+    key: &str,
+    parsed: &ParsedReleaseMetadata,
+    known_names: &KnownTitleNames,
+    title: &NameReading,
+    folders: &FolderFacts,
+    facts: FileFacts,
+    title_year: Option<i32>,
+) -> FolderFileEvidence {
+    let another_year = title.season.is_none()
+        && parsed
+            .episode
+            .as_ref()
+            .is_none_or(|episode| episode.season.is_none())
+        && parsed
+            .year
+            .zip(title_year)
+            .is_some_and(|(written, expected)| written != expected);
+    let names_catalog_title = title.named != Named::Nothing
+        && title.unknown.is_empty()
+        && title.number.is_none()
+        && !title.derived
+        && !another_year;
+    let title_key = if names_catalog_title {
+        Some(known_names.canonical().to_string())
+    } else {
+        // The longest form says what the title is not.
+        parsed
+            .normalized_title_variants
+            .iter()
+            .chain([&parsed.normalized_title])
+            .map(|variant| title_key(variant))
+            .max_by_key(String::len)
+            .map(|key| match parsed.year {
+                Some(year) if another_year => format!("{key}{year}"),
+                _ => key,
+            })
+    }
+    .filter(|key| !key.is_empty());
+
+    let episode = parsed.episode.as_ref();
+    let numbered_as_special = episode.is_some_and(|episode| episode.special_kind.is_some());
+    let writes_season_zero = episode.is_some_and(|episode| episode.season == Some(0))
+        && (!numbered_as_special || writes_special_season(key));
+    let name = key.rsplit(['/', '\\']).next().unwrap_or(key);
+    let kind = file_kind(
+        parsed,
+        title.holds.max(bracketed_holds(name)),
+        folders.holds,
+        writes_season_zero,
+    );
     let episodes = episode
         .map(|episode| episode.episode_numbers.clone())
         .unwrap_or_default();
@@ -168,16 +205,22 @@ pub fn file_evidence_from_parse(
             }
         })
         .unwrap_or_default();
+    let numbers = if episodes.is_empty() {
+        &absolutes
+    } else {
+        &episodes
+    };
 
     FolderFileEvidence {
         key: key.to_string(),
         title_key,
         names_catalog_title,
-        folder_contradicts_title: facts.folder_contradicts_title,
-        season: episode.and_then(|episode| episode.season).filter(|season| {
-            kind != FolderFileKind::Special || *season != 0 || writes_special_season(key)
-        }),
-        folder_season: facts.folder_season,
+        names_doubt: names_doubt(parsed, title, folders, &facts.bridge, numbers),
+        season: episode
+            .and_then(|episode| episode.season)
+            .or(title.season)
+            .filter(|season| *season != 0 || writes_season_zero),
+        folder_season: folders.season,
         episodes,
         absolutes,
         kind,
