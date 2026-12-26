@@ -49,6 +49,10 @@ async fn services() -> (SqliteServices, MediaFileStore) {
         .await
         .expect("episode should insert");
     }
+    let datastore = services.datastore();
+    super::only_version_tests::define_the_setting(&datastore).await;
+    super::only_version_tests::save_keep_setting(&datastore, "series_default_library", true).await;
+    super::only_version_tests::save_keep_setting(&datastore, "movie_default_library", true).await;
     let store = MediaFileStore::new(services.datastore());
     (services, store)
 }

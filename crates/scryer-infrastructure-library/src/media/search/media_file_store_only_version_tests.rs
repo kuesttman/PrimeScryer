@@ -40,7 +40,7 @@ fn text(value: impl Into<String>) -> SqlArg {
     SqlArg::Text(value.into())
 }
 
-async fn define_the_setting(datastore: &StoreDatastore) {
+pub(super) async fn define_the_setting(datastore: &StoreDatastore) {
     run(
         datastore,
         "INSERT INTO settings_definitions
@@ -52,6 +52,25 @@ async fn define_the_setting(datastore: &StoreDatastore) {
             text(SETTINGS_SCOPE_SYSTEM),
             text(IMPORT_KEEP_REPLACED_FILES_KEY),
             SqlArg::Json(serde_json::json!(false)),
+        ],
+    )
+    .await;
+}
+
+pub(super) async fn save_keep_setting(datastore: &StoreDatastore, library_id: &str, keeps: bool) {
+    run(
+        datastore,
+        "INSERT INTO settings_values
+             (id, setting_definition_id, scope, scope_id, value_json, source,
+              created_at, updated_at)
+         VALUES ({}, {}, {}, {}, {}, 'test',
+                 '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        vec![
+            text(format!("setting-{library_id}")),
+            text(DEFINITION),
+            text(SETTINGS_SCOPE_SYSTEM),
+            text(library_id),
+            SqlArg::Json(serde_json::json!(keeps)),
         ],
     )
     .await;
@@ -201,22 +220,7 @@ impl Case {
     }
 
     async fn library_keeps_replaced_files(&self, keeps: bool) {
-        run(
-            &self.datastore,
-            "INSERT INTO settings_values
-                 (id, setting_definition_id, scope, scope_id, value_json, source,
-                  created_at, updated_at)
-             VALUES ({}, {}, {}, {}, {}, 'test',
-                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
-            vec![
-                text(format!("setting-{}", self.name)),
-                text(DEFINITION),
-                text(SETTINGS_SCOPE_SYSTEM),
-                text(format!("library-{}", self.name)),
-                SqlArg::Json(serde_json::json!(keeps)),
-            ],
-        )
-        .await;
+        save_keep_setting(&self.datastore, &format!("library-{}", self.name), keeps).await;
     }
 
     async fn ensure(&self) -> AppResult<()> {
@@ -331,6 +335,33 @@ async fn an_automated_swap_takes_only_the_only_version(datastore: StoreDatastore
         case.add("version", MediaFileRole::Additional, &main, &[2])
             .await;
         case.assert_refused("primary with another version").await;
+
+        let case = Case::new(&datastore, "keep-disabled-before-swap", serves).await;
+        case.library_keeps_replaced_files(true).await;
+        run(
+            &datastore,
+            "UPDATE settings_values SET value_json = {} WHERE scope_id = {}",
+            vec![
+                SqlArg::Json(serde_json::json!(false)),
+                text(format!("library-{}", case.name)),
+            ],
+        )
+        .await;
+        let before = case.rows().await;
+        let refusal = case
+            .store
+            .keep_replaced_media_file_for_upgrade(&case.old, &case.replacement, &[])
+            .await
+            .expect_err("disabled retention refuses a kept upgrade");
+        assert_eq!(
+            refusal.validation_reason(),
+            Some(scryer_application::error_reasons::import::UPGRADE_PREPARATION_FAILED)
+        );
+        assert_eq!(
+            case.rows().await,
+            before,
+            "both roles and paths stay intact"
+        );
 
         // A file of another quality profile is not a version of this one.
         let case = Case::new(&datastore, "other-profile", serves).await;
@@ -484,7 +515,7 @@ async fn an_automated_swap_waits_for_an_upgrade_in_progress_on_postgres() {
                   created_at, updated_at)
              VALUES ($1, $2, $3, $4, 'true'::jsonb, 'test', now(), now())",
         )
-        .bind(format!("setting-{}", case.name))
+        .bind(format!("setting-library-{}", case.name))
         .bind(DEFINITION)
         .bind(SETTINGS_SCOPE_SYSTEM)
         .bind(format!("library-{}", case.name))
@@ -532,6 +563,265 @@ async fn an_automated_swap_waits_for_an_upgrade_in_progress_on_postgres() {
             "{serves:?}: {refused}"
         );
         case.assert_refused("after the upgrade").await;
+    }
+    drop(pool);
+    drop(datastore);
+    database.finish().await;
+}
+
+async fn waits_for_backend(pool: &sqlx::PgPool, blocker: i32) {
+    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        loop {
+            let blocked: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+                                 WHERE $1 = ANY(pg_blocking_pids(pid)))",
+            )
+            .bind(blocker)
+            .fetch_one(pool)
+            .await
+            .expect("read waiting backends");
+            if blocked {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the operation must wait for the title lock");
+}
+
+#[tokio::test]
+async fn a_swap_observes_the_new_version_under_the_title_lock_on_postgres() {
+    let Some(database) = PostgresDatabase::create().await else {
+        return;
+    };
+    let datastore = database.services.datastore();
+    define_the_setting(&datastore).await;
+    let StoreDatastore::Postgres { pool } = datastore.clone() else {
+        panic!("expected PostgreSQL");
+    };
+    let case = std::sync::Arc::new(Case::new(&datastore, "published", Serves::Film).await);
+    case.library_keeps_replaced_files(true).await;
+    case.ensure()
+        .await
+        .expect("the early check sees no additional version");
+
+    let mut publication = pool.begin().await.expect("publication begins");
+    let pid = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *publication)
+        .await
+        .expect("publication backend");
+    sqlx::query("SELECT id FROM titles WHERE id = $1 FOR NO KEY UPDATE")
+        .bind(&case.name)
+        .execute(&mut *publication)
+        .await
+        .expect("publication takes the title first");
+    sqlx::query(
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, role, created_at)
+         SELECT $1, title_id, $2, size_bytes, 'additional', created_at FROM media_files WHERE id = $3",
+    )
+    .bind("new-additional-version")
+    .bind(case.path("new-additional-version"))
+    .bind(&case.old)
+    .execute(&mut *publication)
+    .await
+    .expect("publication writes a distinct version");
+
+    let swap = tokio::spawn({
+        let case = case.clone();
+        async move { case.swap().await }
+    });
+    waits_for_backend(&pool, pid).await;
+    publication.commit().await.expect("publication commits");
+    let refusal = tokio::time::timeout(std::time::Duration::from_secs(120), swap)
+        .await
+        .expect("swap terminates")
+        .expect("swap task")
+        .expect_err("the published version prevents the swap");
+    assert_eq!(
+        refusal.validation_reason(),
+        Some(REPLACED_FILE_HAS_KEPT_VERSIONS)
+    );
+    case.assert_refused("version published after the early check")
+        .await;
+    let pending =
+        std::sync::Arc::new(Case::new(&datastore, "pending-publication", Serves::Film).await);
+    pending.library_keeps_replaced_files(true).await;
+    let mut decision = pool.begin().await.expect("decision begins");
+    let pid = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *decision)
+        .await
+        .expect("decision backend");
+    let mut decision = SqlTx::Postgres(decision);
+    ensure_only_version_tx(
+        &mut decision,
+        SqlDialect::Postgres,
+        &pending.old,
+        &pending.replacement,
+    )
+    .await
+    .expect("the condition sees only the original");
+    let publish = tokio::spawn({
+        let case = pending.clone();
+        async move {
+            case.store
+                .insert_scanned_media_file_if_missing(
+                    &InsertMediaFileInput {
+                        title_id: case.name.clone(),
+                        file_path: case.path("new-additional-version"),
+                        size_bytes: 1_000,
+                        role: MediaFileRole::Additional,
+                        ..Default::default()
+                    },
+                    &[],
+                )
+                .await
+                .expect("scan publishes after the decision")
+                .expect("additional version is new")
+        }
+    });
+    waits_for_backend(&pool, pid).await;
+    decision
+        .commit()
+        .await
+        .expect("decision releases the title");
+    tokio::time::timeout(std::time::Duration::from_secs(120), publish)
+        .await
+        .expect("publication terminates")
+        .expect("publication task");
+    pending
+        .assert_refused("the next swap sees the published version")
+        .await;
+    drop(pending);
+    drop(case);
+    drop(pool);
+    drop(datastore);
+    database.finish().await;
+}
+
+#[tokio::test]
+async fn link_repair_and_swap_take_the_title_first_in_both_orders_on_postgres() {
+    let Some(database) = PostgresDatabase::create().await else {
+        return;
+    };
+    let datastore = database.services.datastore();
+    define_the_setting(&datastore).await;
+    let StoreDatastore::Postgres { pool } = datastore.clone() else {
+        panic!("expected PostgreSQL");
+    };
+    for repair_first in [true, false] {
+        let name = if repair_first {
+            "repair-first"
+        } else {
+            "swap-first"
+        };
+        let case = std::sync::Arc::new(Case::new(&datastore, name, Serves::Episodes).await);
+        case.library_keeps_replaced_files(true).await;
+        let links = vec![
+            (case.episode(1), MediaFileRole::Primary),
+            (case.episode(2), MediaFileRole::Primary),
+        ];
+        let request = EpisodeLinkMoveRequest {
+            title_id: case.name.clone(),
+            revert_primary_scopes: None,
+            events: Vec::new(),
+            moves: vec![EpisodeLinkMove {
+                file_id: case.old.clone(),
+                expected_profile_slot: Some(ProfileSlot::main()),
+                expected_links: links.clone(),
+                links,
+            }],
+        };
+        let mut first = pool.begin().await.expect("first operation begins");
+        let pid = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *first)
+            .await
+            .expect("first backend");
+        sqlx::query("SELECT id FROM titles WHERE id = $1 FOR NO KEY UPDATE")
+            .bind(&case.name)
+            .execute(&mut *first)
+            .await
+            .expect("the first operation takes the title");
+        let second = tokio::spawn({
+            let case = case.clone();
+            let request = request.clone();
+            async move {
+                if repair_first {
+                    case.swap().await.expect("swap after repair");
+                } else {
+                    assert_eq!(
+                        case.store
+                            .move_file_episode_links(&request)
+                            .await
+                            .expect("repair after swap"),
+                        EpisodeLinkMoveOutcome::Stale {
+                            file_id: case.old.clone()
+                        },
+                    );
+                }
+            }
+        });
+        waits_for_backend(&pool, pid).await;
+
+        for sql in [
+            "SELECT id FROM media_files WHERE id = $1 FOR UPDATE NOWAIT",
+            "SELECT episode_id FROM file_episode_map WHERE file_id = $1 FOR UPDATE NOWAIT",
+        ] {
+            sqlx::query(sql)
+                .bind(&case.old)
+                .execute(&mut *first)
+                .await
+                .expect("while waiting for the title, the second operation holds no descendants");
+        }
+
+        let mut first = SqlTx::Postgres(first);
+        if repair_first {
+            assert!(matches!(
+                move_file_episode_links_tx(&mut first, SqlDialect::Postgres, &request, &[])
+                    .await
+                    .expect("repair first"),
+                EpisodeLinkMoveOutcome::Moved { .. }
+            ));
+        } else {
+            ensure_only_version_tx(
+                &mut first,
+                SqlDialect::Postgres,
+                &case.old,
+                &case.replacement,
+            )
+            .await
+            .expect("only version before swap");
+            replace_media_file_for_upgrade_tx(
+                &mut first,
+                case.old.clone(),
+                case.replacement.clone(),
+                case.path("placed"),
+                vec![case.old.clone()],
+            )
+            .await
+            .expect("swap first");
+        }
+        first.commit().await.expect("the first operation commits");
+        tokio::time::timeout(std::time::Duration::from_secs(120), second)
+            .await
+            .expect("second operation terminates")
+            .expect("second task");
+        assert!(
+            case.store
+                .get_media_file_by_id(&case.old)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(
+            case.store
+                .get_media_file_by_id(&case.replacement)
+                .await
+                .unwrap()
+                .unwrap()
+                .file_path,
+            case.path("placed")
+        );
     }
     drop(pool);
     drop(datastore);

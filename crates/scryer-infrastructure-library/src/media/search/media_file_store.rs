@@ -24,6 +24,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::media::episode_air::episode_aired_by_sql;
+use crate::media::episode_lookup_retry::lock_title_numbering_tx;
 use crate::media::id_list_statements::{id_list_statements, max_binds};
 use crate::media::shows::store::{EpisodeLock, lock_episodes_tx};
 use crate::queries::sql_runtime::{
@@ -76,7 +77,8 @@ macro_rules! hash_column_kept_while_unchanged {
 }
 
 macro_rules! insert_media_file_values {
-    () => {
+    ($title:literal) => {
+        concat!(
         "INSERT INTO media_files
      (id, title_id, file_path, size_bytes, announced_size_bytes, role, profile_slot, quality_id, scan_status, created_at,
       source_signature_scheme, source_signature_value,
@@ -85,23 +87,32 @@ macro_rules! insert_media_file_values {
       acquisition_score, scoring_log,
       indexer_source, grabbed_release_title, grabbed_at,
       edition, original_file_path, release_hash, release_listing_json, arr_file_evidence)
-     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, 'imported', {},
+     VALUES ({}, ", $title, ", {}, {}, {}, {}, {}, {}, 'imported', {},
              {}, {},
              {}, {}, {}, {},
              {}, {}, {},
              {}, {},
              {}, {}, {},
              {}, {}, {}, {}, {})"
+        )
     };
 }
 
 const INSERT_MEDIA_FILE_IF_MISSING_SQL: &str = concat!(
-    insert_media_file_values!(),
+    insert_media_file_values!("{}"),
     " ON CONFLICT(file_path) DO NOTHING RETURNING id",
 );
 
-const INSERT_MEDIA_FILE_SQL: &str = concat!(
-    insert_media_file_values!(),
+// Take the title lock within the existing scan insert statement. The fallback
+// keeps the original foreign-key check when the title no longer exists.
+const POSTGRES_INSERT_SCANNED_MEDIA_FILE_SQL: &str = concat!(
+    "WITH owner AS MATERIALIZED (SELECT id FROM titles WHERE id = {} FOR NO KEY UPDATE) ",
+    insert_media_file_values!("COALESCE((SELECT id FROM owner), {})"),
+    " ON CONFLICT(file_path) DO NOTHING RETURNING id",
+);
+
+macro_rules! update_media_file_on_path_conflict {
+    () => { concat!(
     " ON CONFLICT(file_path) DO UPDATE SET
         title_id = excluded.title_id,
         size_bytes = excluded.size_bytes,
@@ -137,6 +148,23 @@ const INSERT_MEDIA_FILE_SQL: &str = concat!(
     hash_column_kept_while_unchanged!("hash_computed_at"),
     ",",
     hash_column_kept_while_unchanged!("full_hash_mark"),
+    ) };
+}
+
+const INSERT_MEDIA_FILE_SQL: &str = concat!(
+    insert_media_file_values!("{}"),
+    update_media_file_on_path_conflict!(),
+);
+
+const POSTGRES_UPSERT_SCANNED_MEDIA_FILE_SQL: &str = concat!(
+    r#"WITH owners AS MATERIALIZED (
+         SELECT id FROM titles
+          WHERE id = {} OR id = (SELECT title_id FROM media_files WHERE file_path = {})
+          ORDER BY id COLLATE "C" FOR NO KEY UPDATE
+     ) "#,
+    // Count all owners so a path reassignment takes both title locks in order.
+    insert_media_file_values!("(SELECT CAST({} AS TEXT) FROM owners HAVING COUNT(*) >= 0)"),
+    update_media_file_on_path_conflict!(),
 );
 
 /// Clear one row's stored hash unless the size and signature it is about to
@@ -269,9 +297,10 @@ async fn record_claimed_source_tx(
 async fn insert_media_file_tx(
     tx: &mut SqlTx<'_>,
     file_path: &str,
+    query: &str,
     args: &[SqlArg],
 ) -> AppResult<(String, String)> {
-    SqlRuntime::execute(SqlExec::Tx(tx), INSERT_MEDIA_FILE_SQL, args).await?;
+    SqlRuntime::execute(SqlExec::Tx(tx), query, args).await?;
     let row = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
         "SELECT id, profile_slot FROM media_files WHERE file_path = {} LIMIT 1",
@@ -346,8 +375,9 @@ async fn replace_file_episode_links_tx(
     expected_episode_ids: &[String],
     episode_ids: &[String],
 ) -> AppResult<EpisodeLinkReplacement> {
+    let locked_title = lock_media_file_title_tx(tx, file_id).await?;
     let file_query = format!(
-        "SELECT original_file_path, profile_slot FROM media_files WHERE id = {{}}{}",
+        "SELECT title_id, original_file_path, profile_slot FROM media_files WHERE id = {{}}{}",
         if matches!(dialect, SqlDialect::Postgres) {
             " FOR UPDATE"
         } else {
@@ -363,6 +393,11 @@ async fn replace_file_episode_links_tx(
     else {
         return Ok(EpisodeLinkReplacement::Skipped);
     };
+    check_locked_file_title(
+        dialect,
+        locked_title.as_deref(),
+        &file_row.text("title_id")?,
+    )?;
     if file_row.opt_text("original_file_path")?.is_some() {
         return Ok(EpisodeLinkReplacement::Skipped);
     }
@@ -545,6 +580,7 @@ async fn reassign_file_episode_links_tx(
     dialect: SqlDialect,
     request: &EpisodeFileReassignRequest,
 ) -> AppResult<EpisodeFileReassignOutcome> {
+    lock_title_numbering_tx(tx, &request.title_id).await?;
     let lock = if matches!(dialect, SqlDialect::Postgres) {
         " FOR UPDATE"
     } else {
@@ -1003,6 +1039,7 @@ async fn restore_file_episode_links_tx(
     tx: &mut SqlTx<'_>,
     reassignment: &EpisodeFileReassignment,
 ) -> AppResult<()> {
+    lock_media_file_title_tx(tx, &reassignment.file_id).await?;
     let restored = reassignment
         .previous_links
         .iter()
@@ -1080,6 +1117,7 @@ async fn move_media_file_profile_slot_tx(
     dialect: SqlDialect,
     request: &MediaFileProfileMoveRequest,
 ) -> AppResult<MediaFileProfileMoveOutcome> {
+    lock_title_numbering_tx(tx, &request.title_id).await?;
     let lock = if matches!(dialect, SqlDialect::Postgres) {
         " FOR UPDATE"
     } else {
@@ -1378,37 +1416,57 @@ async fn replace_media_file_for_upgrade_tx(
     Ok(())
 }
 
+/// Read the file owner without a file lock and lock just the title. A file
+/// operation must check the owner it actually finds after this lock.
+async fn lock_media_file_title_tx(tx: &mut SqlTx<'_>, file_id: &str) -> AppResult<Option<String>> {
+    if !matches!(tx, SqlTx::Postgres(_)) {
+        return Ok(None);
+    }
+    SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT t.id FROM titles t
+           JOIN media_files mf ON mf.title_id = t.id
+          WHERE mf.id = {} FOR NO KEY UPDATE OF t",
+        &[SqlArg::Text(file_id.to_string())],
+    )
+    .await?
+    .map(|row| row.text("id"))
+    .transpose()
+}
+
+fn check_locked_file_title(
+    dialect: SqlDialect,
+    locked_title: Option<&str>,
+    actual_title: &str,
+) -> AppResult<()> {
+    if matches!(dialect, SqlDialect::Postgres) && locked_title != Some(actual_title) {
+        return Err(AppError::not_found_reason(
+            crate::error_reasons::MEDIA_FILE_OWNERSHIP_CHANGED,
+            "media file ownership changed before the title was locked",
+        ));
+    }
+    Ok(())
+}
+
 /// Refuse to replace `old_file_id` while its library keeps replaced files
 /// and it is no longer the only version. See
 /// [`MediaFileRepository::replace_only_version_for_upgrade`].
 ///
-/// On PostgreSQL the old file's links and row are locked before anything is
-/// decided, links first as a kept upgrade writes them. A kept upgrade changes
-/// both, so one that began earlier is waited for and seen, and one that
-/// begins later waits for this transaction. The setting is read after the
-/// locks for the same reason. SQLite has one writer at a time.
+/// PostgreSQL takes the title before its files and links. Additional file
+/// publication and link repair use the same title lock. SQLite serializes
+/// writers. The setting read under the lock governs this operation.
 async fn ensure_only_version_tx(
     tx: &mut SqlTx<'_>,
     dialect: SqlDialect,
     old_file_id: &str,
     replacement_file_id: &str,
 ) -> AppResult<()> {
+    let locked_title = lock_media_file_title_tx(tx, old_file_id).await?;
     let lock = if matches!(dialect, SqlDialect::Postgres) {
         " FOR UPDATE"
     } else {
         ""
     };
-    let link_roles = SqlRuntime::fetch_all(
-        SqlExec::Tx(tx),
-        &format!(
-            "SELECT role FROM file_episode_map WHERE file_id = {{}} ORDER BY episode_id{lock}"
-        ),
-        &[SqlArg::Text(old_file_id.to_string())],
-    )
-    .await?
-    .iter()
-    .map(|row| Ok(MediaFileRole::from_label(&row.text("role")?)))
-    .collect::<AppResult<Vec<_>>>()?;
     let Some(old_file) = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
         &format!("SELECT title_id, profile_slot, role FROM media_files WHERE id = {{}}{lock}"),
@@ -1421,30 +1479,22 @@ async fn ensure_only_version_tx(
     };
     let title_id = old_file.text("title_id")?;
 
-    let settings = SqlRuntime::fetch_all(
-        SqlExec::Tx(tx),
-        "SELECT CAST(sv.value_json AS TEXT) AS value_json
-           FROM titles t
-           JOIN settings_values sv ON sv.scope_id = t.library_id
-           JOIN settings_definitions d
-             ON d.id = sv.setting_definition_id AND d.scope = sv.scope
-          WHERE t.id = {} AND d.scope = {} AND d.key_name = {} AND sv.scope = {}",
-        &[
-            SqlArg::Text(title_id.clone()),
-            SqlArg::Text(SETTINGS_SCOPE_SYSTEM.to_string()),
-            SqlArg::Text(IMPORT_KEEP_REPLACED_FILES_KEY.to_string()),
-            SqlArg::Text(SETTINGS_SCOPE_SYSTEM.to_string()),
-        ],
-    )
-    .await?;
-    let mut keeps_replaced_files = false;
-    for row in &settings {
-        keeps_replaced_files |= keep_replaced_files_is_on(&row.text("value_json")?)?;
-    }
-    if !keeps_replaced_files {
+    check_locked_file_title(dialect, locked_title.as_deref(), &title_id)?;
+    if !library_keeps_replaced_files_tx(tx, &title_id).await? {
         return Ok(());
     }
 
+    let link_roles = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        &format!(
+            "SELECT role FROM file_episode_map WHERE file_id = {{}} ORDER BY episode_id{lock}"
+        ),
+        &[SqlArg::Text(old_file_id.to_string())],
+    )
+    .await?
+    .iter()
+    .map(|row| Ok(MediaFileRole::from_label(&row.text("role")?)))
+    .collect::<AppResult<Vec<_>>>()?;
     let is_primary = MediaFileRole::from_label(&old_file.text("role")?).is_primary()
         && link_roles.iter().all(|role| role.is_primary());
     if is_primary
@@ -1465,6 +1515,30 @@ async fn ensure_only_version_tx(
         scryer_application::error_reasons::import::REPLACED_FILE_HAS_KEPT_VERSIONS,
         "The library keeps replaced files, and the file to replace is no longer the only version.",
     ))
+}
+
+async fn library_keeps_replaced_files_tx(tx: &mut SqlTx<'_>, title_id: &str) -> AppResult<bool> {
+    let settings = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        "SELECT CAST(sv.value_json AS TEXT) AS value_json
+           FROM titles t
+           JOIN settings_values sv ON sv.scope_id = t.library_id
+           JOIN settings_definitions d
+             ON d.id = sv.setting_definition_id AND d.scope = sv.scope
+          WHERE t.id = {} AND d.scope = {} AND d.key_name = {} AND sv.scope = {}",
+        &[
+            SqlArg::Text(title_id.to_string()),
+            SqlArg::Text(SETTINGS_SCOPE_SYSTEM.to_string()),
+            SqlArg::Text(IMPORT_KEEP_REPLACED_FILES_KEY.to_string()),
+            SqlArg::Text(SETTINGS_SCOPE_SYSTEM.to_string()),
+        ],
+    )
+    .await?;
+    let mut keeps_replaced_files = false;
+    for row in &settings {
+        keeps_replaced_files |= keep_replaced_files_is_on(&row.text("value_json")?)?;
+    }
+    Ok(keeps_replaced_files)
 }
 
 /// Whether a live file of `profile_slot`, other than the old file and its
@@ -1551,6 +1625,7 @@ async fn restore_media_file_profile_slot_tx(
             moved.file_id
         ))
     };
+    let locked_title = lock_media_file_title_tx(tx, &moved.file_id).await?;
     let Some(file_row) = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
         "SELECT title_id FROM media_files WHERE id = {} AND profile_slot = {}",
@@ -1564,6 +1639,9 @@ async fn restore_media_file_profile_slot_tx(
         return Err(not_kept_there());
     };
     let title_id = file_row.text("title_id")?;
+    if matches!(tx, SqlTx::Postgres(_)) {
+        check_locked_file_title(SqlDialect::Postgres, locked_title.as_deref(), &title_id)?;
+    }
 
     let mut returned_as_additional = false;
     let role = if moved.previous_links.is_empty()
@@ -2299,11 +2377,22 @@ impl MediaFileRepository for MediaFileStore {
         let id = Id::new().0;
         let args = media_file_insert_args(&self.datastore, input, &id)?;
         let file_path = input.file_path.clone();
+        let title_id = input.title_id.clone();
         SqlRuntime::run_in_transaction(&self.datastore, "insert_media_file", move |tx| {
             let args = args.clone();
             let file_path = file_path.clone();
+            let title_id = title_id.clone();
             Box::pin(async move {
-                insert_media_file_tx(tx, &file_path, &args)
+                let (query, args) = if matches!(tx, SqlTx::Postgres(_)) {
+                    let mut locked_args = Vec::with_capacity(args.len() + 2);
+                    locked_args.push(SqlArg::Text(title_id));
+                    locked_args.push(SqlArg::Text(file_path.clone()));
+                    locked_args.extend(args);
+                    (POSTGRES_UPSERT_SCANNED_MEDIA_FILE_SQL, locked_args)
+                } else {
+                    (INSERT_MEDIA_FILE_SQL, args)
+                };
+                insert_media_file_tx(tx, &file_path, query, &args)
                     .await
                     .map(|(id, _)| id)
             })
@@ -2332,12 +2421,16 @@ impl MediaFileRepository for MediaFileStore {
                 let profile_slot = profile_slot.clone();
                 let episode_ids = episode_ids.clone();
                 Box::pin(async move {
-                    let Some(row) = SqlRuntime::fetch_optional(
-                        SqlExec::Tx(tx),
-                        INSERT_MEDIA_FILE_IF_MISSING_SQL,
-                        &args,
-                    )
-                    .await?
+                    let (query, args) = if matches!(tx, SqlTx::Postgres(_)) {
+                        let mut locked_args = Vec::with_capacity(args.len() + 1);
+                        locked_args.push(SqlArg::Text(title_id.clone()));
+                        locked_args.extend(args);
+                        (POSTGRES_INSERT_SCANNED_MEDIA_FILE_SQL, locked_args)
+                    } else {
+                        (INSERT_MEDIA_FILE_IF_MISSING_SQL, args)
+                    };
+                    let Some(row) =
+                        SqlRuntime::fetch_optional(SqlExec::Tx(tx), query, &args).await?
                     else {
                         return Ok(None);
                     };
@@ -2511,6 +2604,7 @@ impl MediaFileRepository for MediaFileStore {
                 let associations = associations.clone();
                 let hashes = hashes.clone();
                 Box::pin(async move {
+                    lock_title_numbering_tx(tx, &input.title_id).await?;
                     if let Some(existing) = load_media_file_ownership_tx(tx, &file_path).await? {
                         if !import_destination_ownership_matches(
                             &input,
@@ -2577,7 +2671,7 @@ impl MediaFileRepository for MediaFileStore {
                         });
                     }
                     let (file_id, profile_slot) =
-                        insert_media_file_tx(tx, &file_path, &args).await?;
+                        insert_media_file_tx(tx, &file_path, INSERT_MEDIA_FILE_SQL, &args).await?;
                     reconcile_media_file_associations_tx(
                         tx,
                         &file_id,
@@ -2605,6 +2699,27 @@ impl MediaFileRepository for MediaFileStore {
     }
 
     async fn link_file_to_episode(&self, file_id: &str, episode_id: &str) -> AppResult<()> {
+        if matches!(self.datastore, StoreDatastore::Postgres { .. }) {
+            execute_write(
+                &self.datastore,
+                "link_file_to_episode",
+                "WITH owner AS MATERIALIZED (
+                     SELECT mf.id, mf.profile_slot FROM media_files mf
+                       JOIN titles t ON t.id = mf.title_id
+                      WHERE mf.id = {} FOR NO KEY UPDATE OF t
+                 )
+                 INSERT INTO file_episode_map (file_id, episode_id, profile_slot)
+                 VALUES ({}, {}, COALESCE((SELECT profile_slot FROM owner), ''))
+                 ON CONFLICT(file_id, episode_id) DO NOTHING",
+                vec![
+                    SqlArg::Text(file_id.to_string()),
+                    SqlArg::Text(file_id.to_string()),
+                    SqlArg::Text(episode_id.to_string()),
+                ],
+            )
+            .await?;
+            return Ok(());
+        }
         execute_write(
             &self.datastore,
             "link_file_to_episode",
@@ -2741,6 +2856,26 @@ impl MediaFileRepository for MediaFileStore {
         file_id: &str,
         series_movie_link_id: &str,
     ) -> AppResult<()> {
+        if matches!(self.datastore, StoreDatastore::Postgres { .. }) {
+            execute_write(
+                &self.datastore,
+                "link_file_to_series_movie",
+                "WITH owner AS MATERIALIZED (
+                     SELECT mf.id FROM media_files mf JOIN titles t ON t.id = mf.title_id
+                      WHERE mf.id = {} FOR NO KEY UPDATE OF t
+                 )
+                 INSERT INTO file_series_movie_link_map (file_id, series_movie_link_id)
+                 VALUES (COALESCE((SELECT id FROM owner), {}), {})
+                 ON CONFLICT(file_id, series_movie_link_id) DO NOTHING",
+                vec![
+                    SqlArg::Text(file_id.to_string()),
+                    SqlArg::Text(file_id.to_string()),
+                    SqlArg::Text(series_movie_link_id.to_string()),
+                ],
+            )
+            .await?;
+            return Ok(());
+        }
         execute_write(
             &self.datastore,
             "link_file_to_series_movie",
@@ -4078,13 +4213,16 @@ impl MediaFileRepository for MediaFileStore {
         args.extend(ids.iter().cloned().map(SqlArg::Text));
         let expected = ids.len() as u64;
 
+        let title_id = title_id.to_string();
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "set_media_file_roles_for_title",
             move |tx| {
+                let title_id = title_id.clone();
                 let sql = sql.clone();
                 let args = args.clone();
                 Box::pin(async move {
+                    lock_title_numbering_tx(tx, &title_id).await?;
                     let updated = SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
                     if updated != expected {
                         return Err(AppError::Repository(format!(
@@ -4125,6 +4263,7 @@ impl MediaFileRepository for MediaFileStore {
                 let primary_file_id = primary_file_id.clone();
                 let ids = ids.clone();
                 Box::pin(async move {
+                    lock_title_numbering_tx(tx, &title_id).await?;
                     // Every statement keeps to the primary's quality profile:
                     // an id from another one fails the count, and that
                     // profile's primary keeps its role.
@@ -4308,6 +4447,7 @@ impl MediaFileRepository for MediaFileStore {
                 let primary_file_id = primary_file_id.clone();
                 let episodes = episodes.clone();
                 Box::pin(async move {
+                    lock_title_numbering_tx(tx, &title_id).await?;
                     let episode_placeholders = placeholders(episodes.len());
                     let episode_args = episodes.iter().cloned().map(SqlArg::Text);
                     let owned_args = || {
@@ -4416,6 +4556,7 @@ impl MediaFileRepository for MediaFileStore {
                 let replacement_file_path = replacement_file_path.clone();
                 let replaced_file_ids = replaced_file_ids.clone();
                 Box::pin(async move {
+                    lock_media_file_title_tx(tx, &old_file_id).await?;
                     replace_media_file_for_upgrade_tx(
                         tx,
                         old_file_id,
@@ -4500,6 +4641,7 @@ impl MediaFileRepository for MediaFileStore {
         replacement_file_id: &str,
         superseded_file_ids: &[String],
     ) -> AppResult<()> {
+        let dialect = dialect_for_datastore(&self.datastore);
         let old_file_id = old_file_id.to_string();
         let replacement_file_id = replacement_file_id.to_string();
         // The old file and every other file the upgrade replaces. One
@@ -4519,6 +4661,7 @@ impl MediaFileRepository for MediaFileStore {
                 let replacement_file_id = replacement_file_id.clone();
                 let replaced_file_ids = replaced_file_ids.clone();
                 Box::pin(async move {
+                    let locked_title = lock_media_file_title_tx(tx, &old_file_id).await?;
                     // Both rows stay, so both must be there, of one title and
                     // of one quality profile, before any role moves.
                     let rows = SqlRuntime::fetch_all(
@@ -4564,6 +4707,14 @@ impl MediaFileRepository for MediaFileStore {
                         return Err(AppError::Repository(format!(
                             "a kept upgrade's files belong to different titles: old={old_file_id} replacement={replacement_file_id}"
                         )));
+                    }
+
+                    check_locked_file_title(dialect, locked_title.as_deref(), &old_title)?;
+                    if !library_keeps_replaced_files_tx(tx, &old_title).await? {
+                        return Err(AppError::validation_refused(
+                            scryer_application::error_reasons::import::UPGRADE_PREPARATION_FAILED,
+                            "The library no longer keeps replaced files. Both files were kept.",
+                        ));
                     }
 
                     // The episodes the replacement takes over: each one it is

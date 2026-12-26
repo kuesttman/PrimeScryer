@@ -273,6 +273,7 @@ pub(super) async fn merge_episodes_tx(
     title_id: &str,
     merges: &[EpisodeMerge],
 ) -> AppResult<Vec<String>> {
+    crate::media::episode_lookup_retry::lock_title_numbering_tx(tx, title_id).await?;
     let mut merges = lock_present_rows(tx, title_id, merges).await?;
     if merges.is_empty() {
         return Ok(Vec::new());
