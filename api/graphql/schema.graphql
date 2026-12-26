@@ -7953,10 +7953,6 @@ type DurationSuspectPayload {
 	"""
 	year: Int
 	"""
-	Folder of the title.
-	"""
-	folderPath: String
-	"""
 	The most serious reason among the files.
 	"""
 	reason: DurationSuspectReasonValue!

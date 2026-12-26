@@ -954,9 +954,10 @@ impl TitleRepository for TitleStore {
 
     async fn list_duration_files(
         &self,
+        library_id: &str,
         title_ids: &[String],
     ) -> AppResult<Vec<scryer_application::identify::duration_page::DurationTitleFile>> {
-        duration_reads::files(&self.datastore, title_ids).await
+        duration_reads::files(&self.datastore, library_id, title_ids).await
     }
 
     async fn discovery_affinity_revision(&self) -> AppResult<Option<String>> {

@@ -153,6 +153,49 @@ fn each_version_split_into_parts_adds_up_on_its_own() {
 }
 
 #[test]
+fn only_files_of_one_version_are_parts_of_a_set() {
+    // Another movie's half never completes this one.
+    let mixed = [
+        minutes("a", "Other CD1.mkv", 60),
+        minutes("b", "Film CD2.mkv", 60),
+    ];
+    assert_eq!(reason(120, &["Film"], &mixed), Some(FileIncomplete));
+    // The same half twice is not a whole.
+    let twice = [
+        minutes("a", "Film CD1.avi", 60),
+        minutes("b", "Film CD1.mkv", 60),
+    ];
+    assert_eq!(reason(120, &["Film"], &twice), Some(FileIncomplete));
+    // Another version's unmeasured part excuses nothing.
+    let unmeasured = [
+        minutes("a", "Film 720p CD1.avi", 60),
+        file("b", "Film 1080p CD2.mkv", None, None),
+    ];
+    assert_eq!(reason(120, &["Film"], &unmeasured), Some(FileIncomplete));
+    // The bitrate differs between the parts of one version.
+    let bitrates = [
+        minutes("a", "Film [1080p, 8.3 Mbps] - CD1.mkv", 60),
+        minutes("b", "Film [1080p, 7 Mbps] - CD2.mkv", 60),
+    ];
+    assert_eq!(reason(120, &["Film"], &bitrates), None);
+}
+
+#[test]
+fn a_movie_named_part_seven_can_itself_be_split_into_parts() {
+    let names = ["Film Parte VII"];
+    let split = [
+        minutes("a", "Film Parte VII - Parte I.mkv", 60),
+        minutes("b", "Film Parte 7 - Parte II.mkv", 60),
+    ];
+    assert_eq!(reason(120, &names, &split[..1]), Some(FileIncomplete));
+    let split = [
+        split[0].clone(),
+        minutes("b", "Film Parte VII - Parte II.mkv", 60),
+    ];
+    assert_eq!(reason(120, &names, &split), None);
+}
+
+#[test]
 fn an_unmeasured_part_leaves_its_set_without_comparison() {
     let files = [
         minutes("a", "Film CD1.avi", 60),

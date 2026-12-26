@@ -20,7 +20,6 @@ pub struct DurationSuspect {
     pub title_id: String,
     pub title_name: String,
     pub year: Option<i32>,
-    pub folder_path: Option<String>,
     pub verdict: DurationVerdict,
     pub fingerprint: String,
 }
@@ -75,7 +74,7 @@ impl AppUseCase {
             .map(|candidate| candidate.cursor.title_id.clone())
             .collect::<Vec<_>>();
         let mut files = HashMap::<String, Vec<_>>::new();
-        for row in titles.list_duration_files(&ids).await? {
+        for row in titles.list_duration_files(library_id, &ids).await? {
             files.entry(row.title_id).or_default().push(row.file);
         }
         let items = candidates
@@ -97,7 +96,6 @@ impl AppUseCase {
                     title_id,
                     title_name: candidate.title_name,
                     year,
-                    folder_path: candidate.folder_path,
                     verdict,
                     fingerprint,
                 })

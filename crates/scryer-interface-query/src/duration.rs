@@ -81,8 +81,6 @@ pub(crate) struct DurationSuspectPayload {
     title: String,
     /// Release year.
     year: Option<i32>,
-    /// Folder of the title.
-    folder_path: Option<String>,
     /// The most serious reason among the files.
     reason: DurationSuspectReasonValue,
     /// Official runtime in minutes.
@@ -100,7 +98,6 @@ impl From<DurationSuspect> for DurationSuspectPayload {
             title_id: suspect.title_id.into(),
             title: suspect.title_name,
             year: suspect.year,
-            folder_path: suspect.folder_path,
             reason: suspect.verdict.reason.into(),
             official_minutes: suspect.verdict.official_minutes,
             files: suspect.verdict.files.into_iter().map(Into::into).collect(),

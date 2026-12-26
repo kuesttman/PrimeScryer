@@ -117,7 +117,10 @@ fn part_kind(keyword: &str) -> Option<PartKind> {
 }
 
 fn part_number(word: &str) -> Option<u32> {
-    const ROMAN: [&str; 10] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+    const ROMAN: [&str; MAX_PART_NUMBER as usize] = [
+        "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV",
+        "XV", "XVI", "XVII", "XVIII", "XIX", "XX",
+    ];
     word.parse::<u32>()
         .ok()
         .or_else(|| {
@@ -127,6 +130,27 @@ fn part_number(word: &str) -> Option<u32> {
                 .and_then(|index| u32::try_from(index + 1).ok())
         })
         .filter(|number| (1..=MAX_PART_NUMBER).contains(number))
+}
+
+/// The words joined, less any bitrate (`8.3 Mbps`): it differs between the
+/// parts of one version.
+fn without_bitrate<'a>(words: impl Iterator<Item = &'a String>) -> String {
+    let mut kept: Vec<&str> = Vec::new();
+    for word in words {
+        if !matches!(word.as_str(), "MBPS" | "KBPS") {
+            kept.push(word);
+            continue;
+        }
+        for _ in 0..2 {
+            if kept
+                .last()
+                .is_some_and(|word| word.chars().all(|c| c.is_ascii_digit()))
+            {
+                kept.pop();
+            }
+        }
+    }
+    kept.join(" ")
 }
 
 /// Every `Part 2`, `Parte II`, `pt2`, `CD1` or `Disc 1` of a name.
@@ -147,12 +171,7 @@ fn part_markers(name: &str) -> Vec<PartMarker> {
         let Some((kind, number)) = marker else {
             continue;
         };
-        let rest = words[..index]
-            .iter()
-            .chain(&words[index + length..])
-            .cloned()
-            .collect::<Vec<_>>()
-            .join(" ");
+        let rest = without_bitrate(words[..index].iter().chain(&words[index + length..]));
         markers.push(PartMarker { kind, number, rest });
     }
     markers
@@ -184,7 +203,7 @@ fn with_edition(file: &DurationFile) -> DurationFile {
 
 /// Judges the live files of one movie against its official runtime.
 ///
-/// `names` are the title's official name and aliases: a part marker that one
+/// `names` are the title's official name and aliases: a part number that one
 /// of them carries belongs to the movie's name, not to the file. Returns
 /// `None` when nothing is suspect, including when there is no official
 /// runtime.
@@ -195,10 +214,10 @@ pub fn duration_verdict(
 ) -> Option<DurationVerdict> {
     let official_minutes = official_minutes.filter(|minutes| *minutes > 0)?;
     let official = i64::from(official_minutes) * 60;
-    let named_kinds = names
+    let named_parts = names
         .iter()
         .flat_map(|name| part_markers(name))
-        .map(|marker| marker.kind)
+        .map(|marker| (marker.kind, marker.number))
         .collect::<Vec<_>>();
 
     let files = files.iter().map(with_edition).collect::<Vec<_>>();
@@ -225,36 +244,32 @@ pub fn duration_verdict(
         .filter_map(|(index, file)| {
             part_markers(stem(&file.file_name))
                 .into_iter()
-                .find(|marker| !named_kinds.contains(&marker.kind))
+                .find(|marker| !named_parts.contains(&(marker.kind, marker.number)))
                 .map(|marker| (index, marker))
         })
         .collect::<Vec<_>>();
-    // Distinct numbers are one set of parts. A repeated number means several
-    // sets, one per version, told apart by the rest of the file name.
-    let mut numbers = parts
-        .iter()
-        .map(|(_, marker)| (marker.kind == PartKind::Disc, marker.number))
-        .collect::<Vec<_>>();
-    numbers.sort_unstable();
-    let one_set = numbers.windows(2).all(|pair| pair[0] != pair[1]);
-    let mut sets: HashMap<&str, Vec<usize>> = HashMap::new();
+    // Only files whose names differ in nothing but the number are parts of
+    // one version. Two files with the same number prove no set.
+    let mut sets: HashMap<(PartKind, &str), Vec<(u32, usize)>> = HashMap::new();
     for (index, marker) in &parts {
-        let key = if one_set { "" } else { marker.rest.as_str() };
-        sets.entry(key).or_default().push(*index);
+        sets.entry((marker.kind, marker.rest.as_str()))
+            .or_default()
+            .push((marker.number, *index));
     }
-    for members in sets.values() {
-        let total = members
-            .iter()
-            .map(|index| measured(&files[*index]))
-            .sum::<Option<i64>>();
-        for index in members {
+    for members in sets.values_mut() {
+        members.sort_unstable();
+        let distinct = members.windows(2).all(|pair| pair[0].0 != pair[1].0);
+        let total = members.iter().try_fold(0_i64, |total, (_, index)| {
+            measured(&files[*index]).map(|seconds| total.saturating_add(seconds))
+        });
+        for (_, index) in members {
             if matches!(states[*index], FileState::Accepted) {
                 continue;
             }
             states[*index] = match total {
-                None => FileState::NotComparable,
-                Some(total) if within_tolerance(total, official) => FileState::Accepted,
-                Some(_) => FileState::Incomplete,
+                None if distinct || measured(&files[*index]).is_none() => FileState::NotComparable,
+                Some(total) if distinct && within_tolerance(total, official) => FileState::Accepted,
+                _ => FileState::Incomplete,
             };
         }
     }

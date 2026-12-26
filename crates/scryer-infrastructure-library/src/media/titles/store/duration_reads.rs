@@ -11,7 +11,8 @@ use super::*;
 
 /// Candidates walk `idx_titles_library_catalog_order_asc`, so a page stops at
 /// its limit without sorting the library. The tolerance test uses whole
-/// numbers only, so both engines keep the same rows. It is the rule's first
+/// numbers only, so both engines keep the same rows, and does no arithmetic on
+/// the measured value, which a damaged file can make enormous. It is the rule's first
 /// acceptance test: every suspect file passes it.
 pub(super) fn candidates_sql(
     dialect: TitleCatalogSqlDialect,
@@ -61,9 +62,10 @@ pub(super) fn candidates_sql(
     args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
 
     let live = title_catalog_live_media_file_predicate_estimable(dialect, "mf");
-    let difference = "ABS(mf.duration_seconds - CAST(titles.runtime_minutes AS BIGINT) * 60)";
+    let official = "CAST(titles.runtime_minutes AS BIGINT) * 60";
+    let share = format!("{official} * {DURATION_TOLERANCE_PERCENT} / 100");
     let sql = format!(
-        "SELECT titles.id, titles.name, titles.year, titles.folder_path, titles.runtime_minutes,
+        "SELECT titles.id, titles.name, titles.year, titles.runtime_minutes,
                 titles.aliases, titles.tagged_aliases_json,
                 titles.catalog_sort_key, titles.catalog_name_tie_key
            FROM titles
@@ -75,9 +77,10 @@ pub(super) fn candidates_sql(
                 SELECT 1 FROM media_files mf
                  WHERE mf.title_id = titles.id
                    AND mf.duration_seconds > 0
-                   AND {difference} > {DURATION_MIN_TOLERANCE_SECONDS}
-                   AND {difference} * 100
-                       > CAST(titles.runtime_minutes AS BIGINT) * 60 * {DURATION_TOLERANCE_PERCENT}
+                   AND ((mf.duration_seconds > {official} + {DURATION_MIN_TOLERANCE_SECONDS}
+                         AND mf.duration_seconds > {official} + {share})
+                     OR (mf.duration_seconds < {official} - {DURATION_MIN_TOLERANCE_SECONDS}
+                         AND mf.duration_seconds < {official} - {share}))
                    AND {live})
           ORDER BY {sort_key} ASC, {tie_key} ASC, {year_missing} ASC, titles.year ASC, {id} ASC
           LIMIT {{}}"
@@ -87,6 +90,7 @@ pub(super) fn candidates_sql(
 
 pub(super) fn files_sql(
     dialect: TitleCatalogSqlDialect,
+    library_id: &str,
     title_ids: &[String],
 ) -> (String, Vec<SqlArg>) {
     let placeholders = std::iter::repeat_n("{}", title_ids.len())
@@ -96,11 +100,18 @@ pub(super) fn files_sql(
     let sql = format!(
         "SELECT mf.title_id, mf.id, mf.file_path, mf.duration_seconds, mf.edition
            FROM media_files mf
+           JOIN titles ON titles.id = mf.title_id
           WHERE mf.title_id IN ({placeholders})
+            AND titles.library_id = {{}}
             AND {live}
           ORDER BY mf.title_id, mf.file_path"
     );
-    let args = title_ids.iter().cloned().map(SqlArg::Text).collect();
+    let args = title_ids
+        .iter()
+        .cloned()
+        .chain([library_id.to_string()])
+        .map(SqlArg::Text)
+        .collect();
     (sql, args)
 }
 
@@ -139,7 +150,6 @@ pub(super) async fn candidates(
                 },
                 title_name: row.text("name")?,
                 aliases,
-                folder_path: row.opt_text("folder_path")?,
                 runtime_minutes: row.opt_i32("runtime_minutes")?.unwrap_or_default(),
             })
         })
@@ -148,13 +158,18 @@ pub(super) async fn candidates(
 
 pub(super) async fn files(
     datastore: &StoreDatastore,
+    library_id: &str,
     title_ids: &[String],
 ) -> AppResult<Vec<DurationTitleFile>> {
     if title_ids.is_empty() {
         return Ok(Vec::new());
     }
     // A page holds at most a hundred titles, far below every bind limit.
-    let (sql, args) = files_sql(title_catalog_dialect_for_datastore(datastore), title_ids);
+    let (sql, args) = files_sql(
+        title_catalog_dialect_for_datastore(datastore),
+        library_id,
+        title_ids,
+    );
     SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
         .await?
         .iter()

@@ -99,13 +99,15 @@ async fn assert_duration_reads(datastore: StoreDatastore) {
         ("t-b5", "Basalt", None),
         ("t-c", "The Cobalt", Some(2001)),
     ];
+    // One suspect carries a damaged, enormous measurement.
+    let seconds = |id: &str| if id == "t-c" { i64::MAX } else { 140 * 60 };
     for (id, name, year) in suspects.iter().rev() {
         seed.title(id, name, *year, Some(100)).await;
         seed.file(
             &format!("f-{id}"),
             id,
             &format!("/library/{id}/movie.mkv"),
-            Some(140 * 60),
+            Some(seconds(id)),
         )
         .await;
     }
@@ -166,9 +168,10 @@ async fn assert_duration_reads(datastore: StoreDatastore) {
         Some(60),
     )
     .await;
+    let library = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
     let files = seed
         .store
-        .list_duration_files(&["t-a".to_string(), "t-b1".to_string()])
+        .list_duration_files(&library, &["t-a".to_string(), "t-b1".to_string()])
         .await
         .unwrap();
     assert_eq!(files.len(), 2);
@@ -179,7 +182,15 @@ async fn assert_duration_reads(datastore: StoreDatastore) {
     assert_eq!(files[0].file.edition.as_deref(), Some("Extended"));
     assert!(
         seed.store
-            .list_duration_files(&[])
+            .list_duration_files(&library, &[])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    // A title that left the library between the two reads shows nothing.
+    assert!(
+        seed.store
+            .list_duration_files("another-library", &["t-a".to_string()])
             .await
             .unwrap()
             .is_empty()
@@ -273,7 +284,7 @@ async fn sqlite_duration_reads_use_the_catalog_and_file_indexes() {
             "{plan:?}"
         );
     }
-    let (sql, args) = files_sql(TitleCatalogSqlDialect::Sqlite, &["t".to_string()]);
+    let (sql, args) = files_sql(TitleCatalogSqlDialect::Sqlite, &library, &["t".to_string()]);
     let plan = sqlite_plan(&datastore, &sql, &args).await;
     assert!(
         plan.iter()

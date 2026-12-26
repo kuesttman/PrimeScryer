@@ -2105,10 +2105,11 @@ pub trait TitleRepository: Send + Sync {
         ))
     }
 
-    /// The live files of the given titles, with the facts the duration rule
-    /// reads.
+    /// The live files of those given titles that are still in the library,
+    /// with the facts the duration rule reads.
     async fn list_duration_files(
         &self,
+        _library_id: &str,
         _title_ids: &[String],
     ) -> AppResult<Vec<crate::identify::duration_page::DurationTitleFile>> {
         Err(AppError::Repository(
