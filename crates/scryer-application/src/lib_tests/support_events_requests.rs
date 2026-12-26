@@ -279,6 +279,28 @@ pub(super) async fn append_series_monitor_snapshot_chunk(
 
 #[async_trait]
 impl DomainEventRepository for MockDomainEventRepo {
+    async fn get_by_event_id(&self, event_id: &str) -> AppResult<Option<DomainEvent>> {
+        Ok(self
+            .events
+            .lock()
+            .await
+            .iter()
+            .find(|event| event.event_id == event_id)
+            .cloned())
+    }
+
+    async fn get_by_event_ids(&self, event_ids: &[String]) -> AppResult<Vec<DomainEvent>> {
+        let ids = event_ids.iter().collect::<std::collections::HashSet<_>>();
+        Ok(self
+            .events
+            .lock()
+            .await
+            .iter()
+            .filter(|event| ids.contains(&event.event_id))
+            .cloned()
+            .collect())
+    }
+
     async fn reconcile_import_space_incidents(&self) -> AppResult<()> {
         Ok(())
     }

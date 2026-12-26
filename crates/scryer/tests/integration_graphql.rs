@@ -581,6 +581,13 @@ impl MediaFileRepository for FailingMediaFileRepo {
             .await
     }
 
+    async fn move_file_episode_links(
+        &self,
+        request: &scryer_application::EpisodeLinkMoveRequest,
+    ) -> AppResult<scryer_application::EpisodeLinkMoveOutcome> {
+        self.inner.move_file_episode_links(request).await
+    }
+
     async fn reassign_file_episode_links(
         &self,
         request: &scryer_application::EpisodeFileReassignRequest,
@@ -937,6 +944,13 @@ impl MediaFileRepository for CountingMediaFileRepo {
         self.inner
             .replace_file_episode_links(file_id, expected_episode_ids, episode_ids)
             .await
+    }
+
+    async fn move_file_episode_links(
+        &self,
+        request: &scryer_application::EpisodeLinkMoveRequest,
+    ) -> AppResult<scryer_application::EpisodeLinkMoveOutcome> {
+        self.inner.move_file_episode_links(request).await
     }
 
     async fn reassign_file_episode_links(

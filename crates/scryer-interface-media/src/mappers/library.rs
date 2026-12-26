@@ -1092,6 +1092,71 @@ pub fn from_reassign_episode_file_result(
     }
 }
 
+fn from_episode_link_repair_refusals(
+    refusals: Vec<scryer_application::EpisodeLinkRepairRefusalCount>,
+) -> Vec<crate::types::EpisodeLinkRepairRefusalCountPayload> {
+    refusals
+        .into_iter()
+        .map(|count| crate::types::EpisodeLinkRepairRefusalCountPayload {
+            reason: count.reason.to_string(),
+            files: count.files as i32,
+        })
+        .collect()
+}
+
+pub fn from_episode_link_repair_preview(
+    preview: scryer_application::EpisodeLinkRepairPreview,
+) -> crate::types::EpisodeLinkRepairPreviewPayload {
+    let ids = |ids: Vec<String>| ids.into_iter().map(Into::into).collect::<Vec<ID>>();
+    crate::types::EpisodeLinkRepairPreviewPayload {
+        title_id: preview.title_id.into(),
+        fingerprint: preview.fingerprint,
+        files_examined: preview.files_examined as i32,
+        files_consistent: preview.files_consistent as i32,
+        files_not_judged: preview.files_not_judged as i32,
+        files_to_move: preview.files_to_move as i32,
+        files_refused: preview.files_refused as i32,
+        refusals: from_episode_link_repair_refusals(preview.refusals),
+        episodes_left_without_primary: ids(preview.episodes_left_without_primary),
+        total_items: preview.total_items as i32,
+        items: preview
+            .items
+            .into_iter()
+            .map(|item| crate::types::EpisodeLinkRepairItemPayload {
+                file_id: item.file_id.into(),
+                file_path: item.file_path,
+                named_season: item.named_season as i32,
+                named_episodes: item
+                    .named_episodes
+                    .into_iter()
+                    .map(|episode| episode as i32)
+                    .collect(),
+                linked_episode_ids: ids(item.linked_episode_ids),
+                target_episode_ids: ids(item.target_episode_ids),
+                refusal: item.refusal.map(str::to_string),
+                conflicting_file_id: item.conflicting_file_id.map(Into::into),
+            })
+            .collect(),
+    }
+}
+
+pub fn from_episode_link_repair_run(
+    run: scryer_application::EpisodeLinkRepairRun,
+) -> crate::types::EpisodeLinkRepairRunPayload {
+    crate::types::EpisodeLinkRepairRunPayload {
+        title_id: run.title_id.into(),
+        repair_id: run.repair_id.map(Into::into),
+        files_moved: run.files_moved as i32,
+        files_refused: run.files_refused as i32,
+        refusals: from_episode_link_repair_refusals(run.refusals),
+        episodes_left_without_primary: run
+            .episodes_left_without_primary
+            .into_iter()
+            .map(Into::into)
+            .collect(),
+    }
+}
+
 pub fn from_title_media_file(file: scryer_application::TitleMediaFile) -> TitleMediaFilePayload {
     TitleMediaFilePayload {
         profile_slot: file.profile_slot,

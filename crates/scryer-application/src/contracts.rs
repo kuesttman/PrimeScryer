@@ -1602,6 +1602,48 @@ pub struct ClaimedMediaFile {
     pub disposition: MediaFileCatalogDisposition,
 }
 
+/// The episode links one file has, as an episode link repair read them, and
+/// the ones it is to have. Both lists are sorted by episode id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeLinkMove {
+    pub file_id: String,
+    pub expected_profile_slot: Option<ProfileSlot>,
+    /// Every link the file must still have for the move to be written.
+    pub expected_links: Vec<(String, MediaFileRole)>,
+    /// Every link the file has afterwards.
+    pub links: Vec<(String, MediaFileRole)>,
+}
+
+/// The moves of one title's files, written together or not at all.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EpisodeLinkMoveRequest {
+    pub title_id: String,
+    /// Undo protects the primary scopes present before the original run.
+    /// Apply instead protects currently monitored scopes.
+    pub revert_primary_scopes: Option<std::collections::HashSet<(String, String)>>,
+    pub moves: Vec<EpisodeLinkMove>,
+    /// History written in the same transaction as the links.
+    pub events: Vec<scryer_domain::NewDomainEvent>,
+}
+
+/// What a batch of episode link moves did.
+#[derive(Clone, Debug, PartialEq)]
+pub enum EpisodeLinkMoveOutcome {
+    /// Every move and its history were committed.
+    Moved {
+        events: Vec<scryer_domain::DomainEvent>,
+    },
+    /// An episode would lose its last primary link in a monitored profile.
+    SourceNeedsPrimary {
+        episode_id: String,
+        profile_slot: String,
+    },
+    /// A file is gone, belongs to another title, came from an import, serves
+    /// a series movie, no longer has the expected links, or names an episode
+    /// the title does not have. Nothing was written.
+    Stale { file_id: String },
+}
+
 /// One stored link of a media file to an episode, exactly as the row held it,
 /// so a reassignment that has to be undone can put it back.
 #[derive(Clone, Debug, PartialEq, Eq)]

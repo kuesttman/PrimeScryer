@@ -315,5 +315,7 @@ pub(crate) fn media_file_reassigned_payload(
         previous_episode_ids,
         episode_ids,
         demoted_file_ids,
+        episode_link_repair: None,
+        episode_link_repair_blocks: None,
     })
 }
