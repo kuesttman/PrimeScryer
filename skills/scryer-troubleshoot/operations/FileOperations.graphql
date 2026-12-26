@@ -1,0 +1,21 @@
+query FileOperations($filter: FileOperationFilterInput!) {
+  fileOperations(filter: $filter) {
+    items {
+      id
+      batchId
+      sequence
+      titleId
+      fileId
+      primaryOperationId
+      kind
+      state
+      sourcePath
+      destinationPath
+      intermediatePath
+      reasonCode
+      createdAt
+      closedAt
+    }
+    hasMore
+  }
+}

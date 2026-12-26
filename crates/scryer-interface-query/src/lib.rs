@@ -989,6 +989,42 @@ struct IndexerErrorConnectionPayload {
     next_cursor: Option<String>,
 }
 
+#[derive(async_graphql::InputObject)]
+struct FileOperationFilterInput {
+    from: Option<DateTime<Utc>>,
+    until: Option<DateTime<Utc>>,
+    title_id: Option<ID>,
+    batch_id: Option<ID>,
+    kind: Option<String>,
+    state: Option<String>,
+    limit: Option<i32>,
+    offset: Option<i32>,
+}
+
+#[derive(SimpleObject)]
+struct FileOperationPayload {
+    id: ID,
+    batch_id: ID,
+    sequence: i32,
+    title_id: ID,
+    file_id: Option<ID>,
+    primary_operation_id: Option<ID>,
+    kind: String,
+    state: String,
+    source_path: String,
+    destination_path: String,
+    intermediate_path: Option<String>,
+    reason_code: Option<String>,
+    created_at: String,
+    closed_at: Option<String>,
+}
+
+#[derive(SimpleObject)]
+struct FileOperationPagePayload {
+    items: Vec<FileOperationPayload>,
+    has_more: bool,
+}
+
 #[derive(MergedObject, Default)]
 /// Read-only GraphQL query root for authenticated HTTP requests.
 pub struct QueryRoot(
@@ -2883,6 +2919,54 @@ impl CatalogQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(snapshot.map(from_interactive_release_search_snapshot))
+    }
+
+    /// List journaled local rename operations. Imports, upgrades and the recycle bin are outside this history.
+    async fn file_operations(
+        &self,
+        ctx: &Context<'_>,
+        filter: FileOperationFilterInput,
+    ) -> GqlResult<FileOperationPagePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let (items, has_more) = app
+            .list_file_operations(
+                &actor,
+                scryer_application::file_journal::FileOperationFilter {
+                    from: filter.from,
+                    until: filter.until,
+                    title_id: filter.title_id.map(String::from),
+                    batch_id: filter.batch_id.map(String::from),
+                    kind: filter.kind,
+                    state: filter.state,
+                    limit: filter.limit.map(|value| value.max(1) as usize),
+                    offset: filter.offset.unwrap_or(0).max(0) as usize,
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(FileOperationPagePayload {
+            items: items
+                .into_iter()
+                .map(|item| FileOperationPayload {
+                    id: ID(item.id),
+                    batch_id: ID(item.batch_id),
+                    sequence: item.sequence,
+                    title_id: ID(item.title_id),
+                    file_id: item.file_id.map(ID),
+                    primary_operation_id: item.primary_operation_id.map(ID),
+                    kind: item.kind,
+                    state: item.state,
+                    source_path: item.source_path,
+                    destination_path: item.destination_path,
+                    intermediate_path: item.intermediate_path,
+                    reason_code: item.reason_code,
+                    created_at: item.created_at,
+                    closed_at: item.closed_at,
+                })
+                .collect(),
+            has_more,
+        })
     }
 
     /// List title history events with optional identity, event, grouping, and offset filters.

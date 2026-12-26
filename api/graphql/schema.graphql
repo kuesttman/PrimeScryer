@@ -9756,6 +9756,39 @@ type FacetScoringPersonaSelectionPayload {
 	inheritsGlobal: Boolean!
 }
 
+input FileOperationFilterInput {
+	from: DateTime
+	until: DateTime
+	titleId: ID
+	batchId: ID
+	kind: String
+	state: String
+	limit: Int
+	offset: Int
+}
+
+type FileOperationPagePayload {
+	items: [FileOperationPayload!]!
+	hasMore: Boolean!
+}
+
+type FileOperationPayload {
+	id: ID!
+	batchId: ID!
+	sequence: Int!
+	titleId: ID!
+	fileId: ID
+	primaryOperationId: ID
+	kind: String!
+	state: String!
+	sourcePath: String!
+	destinationPath: String!
+	intermediatePath: String
+	reasonCode: String
+	createdAt: String!
+	closedAt: String
+}
+
 """
 Current-rule evaluation, separate from the score recorded on acquisition.
 """
@@ -31609,6 +31642,10 @@ type QueryRoot {
 		"""
 		id: ID!
 	): InteractiveReleaseSearchPayload
+	"""
+	List journaled local rename operations. Imports, upgrades and the recycle bin are outside this history.
+	"""
+	fileOperations(filter: FileOperationFilterInput!): FileOperationPagePayload!
 	"""
 	List title history events with optional identity, event, grouping, and offset filters.
 	"""

@@ -117,6 +117,21 @@ not run them.
    error and both paths; search for it with
    `log-search.sh $B 'hard link is not possible' INFO`. Imports recorded before placements were kept have no `filePlacements`.
 
+## Local rename interrupted
+
+Run `FileOperations.graphql` with `titleId` or `batchId` in `filter`. Use
+`limit` and `offset` to continue while `hasMore` is true. History is newest
+first and follows the same library permissions as title history. The journal
+covers local renames and their companions. Imports, upgrades and the recycle
+bin have their own histories.
+
+Read `reasonCode` for an interrupted move. Case-only renames also expose
+`intermediatePath`. When only that name exists and recovery can verify the
+file, it returns the file to its original spelling without replacing an
+occupant. An unreadable listing or an intermediate that cannot be restored
+keeps the operation `open`. Ambiguous results preserve the files and appear
+in the journal.
+
 ## Wrong release chosen
 
 1. `FindTitle.graphql`, then `TitleDecisions.graphql`. Compare
