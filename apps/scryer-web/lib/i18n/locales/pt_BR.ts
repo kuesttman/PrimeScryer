@@ -1716,6 +1716,7 @@ const pt_BR: LocaleDictionary = {
     "O modelo de nomenclatura contém uma chave sem par.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "O modelo de nomenclatura deve incluir um token de identidade.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "O modelo tem um bloco inválido. Escreva tokens e separadores entre {[ e ]}, apenas em modelo de nome de arquivo.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "O grupo opcional do modelo é inválido.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED":
@@ -6341,7 +6342,16 @@ const pt_BR: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Codec de vídeo (ex: x265)",
   "settings.renameTokenAudioCodec": "Codec de áudio (ex: DTS)",
   "settings.renameTokenAudioChannels": "Canais de áudio (ex: 5.1)",
-  "settings.renameTokenReleaseTags": "Dados da mídia entre colchetes: resolução e bitrate, edição, fonte, HDR, áudio e codecs",
+  "settings.renameTokenQualityLabel": "Rótulo de resolução: 4K, 1080p",
+  "settings.renameTokenBitrate": "Bitrate, ex.: 8.3 Mbps",
+  "settings.renameTokenStreamingService": "Serviço de streaming: AMZN, CR",
+  "settings.renameTokenSourceLabel": "Rótulo da fonte: WEB-DL, BluRay, Remux",
+  "settings.renameTokenDynamicRangeLabel": "Rótulo de faixa dinâmica: Dolby Vision, HDR10; vazio em SDR",
+  "settings.renameTokenAudioLabel": "Rótulo de áudio: Dual, LEG, MULTi",
+  "settings.renameTokenVideoCodecLabel": "Rótulo do codec de vídeo: x264, x265",
+  "settings.renameFunctionBlockTitle": "Bloco",
+  "settings.renameBlockDescription": "Tokens dentro de um par de colchetes ou parênteses. O texto entre dois tokens é o separador, escrito só entre partes com valor. Um bloco vazio some.",
+  "settings.renameValidationInvalidBlock": "Bloco inválido",
   "settings.renameTokenEpisodeCode": "Código do episódio, ex.: S01E05 ou S01E02-E03",
   "settings.renameTokenAudioLanguages":
     "Idiomas das faixas de áudio (ex: JPN+ENG)",

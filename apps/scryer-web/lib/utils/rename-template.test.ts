@@ -428,3 +428,79 @@ test("a template writes a token only where it would be rendered", () => {
   assert.equal(renameTemplateWritesToken("{title}{?ext: file}", "ext"), false);
   assert.equal(renameTemplateWritesToken("{title}.{extra}", "ext"), false);
 });
+
+const BLOCK_TOKENS = new Set([
+  "title",
+  "quality_label",
+  "bitrate",
+  "edition",
+  "source_label",
+  "audio_label",
+  "audio_codec",
+  "audio_channels",
+  "ext",
+]);
+
+test("blocks write separators only between present parts", () => {
+  const preview = (template: string, values: Record<string, string>) =>
+    applyRenameTemplatePreview(template, BLOCK_TOKENS, values);
+  assert.equal(
+    preview("{[quality_label, bitrate]}", {
+      quality_label: "1080p",
+      bitrate: "8.3 Mbps",
+    }),
+    "[1080p, 8.3 Mbps]",
+  );
+  assert.equal(
+    preview("{(audio_label, source_label, audio_codec audio_channels)}", {
+      audio_label: "Dual",
+      audio_channels: "2.0",
+    }),
+    "(Dual, 2.0)",
+  );
+});
+
+test("empty blocks leave no brackets, double space or dangling dash", () => {
+  const template =
+    "{title} - {[quality_label]} {[edition]} {[source_label]}.{ext}";
+  const preview = (values: Record<string, string>) =>
+    applyRenameTemplatePreview(template, BLOCK_TOKENS, {
+      title: "Dune",
+      ext: "mkv",
+      ...values,
+    });
+  assert.equal(preview({}), "Dune.mkv");
+  assert.equal(preview({ edition: "IMAX" }), "Dune - [IMAX].mkv");
+  assert.equal(
+    preview({ quality_label: "4K", source_label: "Remux" }),
+    "Dune - [4K] [Remux].mkv",
+  );
+});
+
+test("blocks are validated like the server does", () => {
+  for (const template of [
+    "{title} {[}",
+    "{title} {[]}",
+    "{title} {[quality_label, ]}",
+    "{title} {[, quality_label]}",
+    "{title} {[quality_label)}",
+    "{title} {[quality_label]",
+    "{title} {[quality_label|truncate:2]}",
+  ]) {
+    assert.ok(
+      ["invalidBlock", "unmatchedOpen"].includes(
+        validateRenameTemplateSyntax(template, BLOCK_TOKENS)?.kind ?? "",
+      ),
+      template,
+    );
+  }
+  assert.deepEqual(
+    validateRenameTemplateSyntax("{title} {[nope]}", BLOCK_TOKENS),
+    { kind: "unknownToken", token: "nope" },
+  );
+  assert.equal(
+    validateFolderTemplateSyntax("{title} {[edition]}", BLOCK_TOKENS)?.kind,
+    "invalidBlock",
+  );
+  assert.ok(renameTemplateWritesToken("{[quality_label, ext]}", "ext"));
+});

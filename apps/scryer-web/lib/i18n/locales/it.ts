@@ -1712,6 +1712,7 @@ const it: LocaleDictionary = {
     "Il modello di denominazione contiene una parentesi graffa non chiusa.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Il modello di denominazione deve includere un token di identità.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "Il modello contiene un blocco non valido. Scrivi token e separatori tra {[ e ]}, solo in un modello di nome file.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Il gruppo facoltativo del modello non è valido.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED":
@@ -6330,7 +6331,16 @@ const it: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Codec video (es. x265)",
   "settings.renameTokenAudioCodec": "Codec audio (es. DTS)",
   "settings.renameTokenAudioChannels": "Canali audio (es. 5.1)",
-  "settings.renameTokenReleaseTags": "Dati del file tra parentesi quadre: risoluzione e bitrate, edizione, sorgente, HDR, audio e codec",
+  "settings.renameTokenQualityLabel": "Etichetta di risoluzione: 4K, 1080p",
+  "settings.renameTokenBitrate": "Bitrate, ad es. 8.3 Mbps",
+  "settings.renameTokenStreamingService": "Servizio di streaming: AMZN, CR",
+  "settings.renameTokenSourceLabel": "Etichetta della sorgente: WEB-DL, BluRay, Remux",
+  "settings.renameTokenDynamicRangeLabel": "Etichetta della gamma dinamica: Dolby Vision, HDR10; vuota in SDR",
+  "settings.renameTokenAudioLabel": "Etichetta audio: Dual, LEG, MULTi",
+  "settings.renameTokenVideoCodecLabel": "Etichetta del codec video: x264, x265",
+  "settings.renameFunctionBlockTitle": "Blocco",
+  "settings.renameBlockDescription": "Token dentro una coppia di parentesi quadre o tonde. Il testo tra due token è il separatore, scritto solo tra parti con un valore. Un blocco vuoto scompare.",
+  "settings.renameValidationInvalidBlock": "Blocco non valido",
   "settings.renameTokenEpisodeCode": "Codice episodio, ad es. S01E05 o S01E02-E03",
   "settings.renameTokenAudioLanguages":
     "Lingue delle tracce audio (es. JPN+ENG)",

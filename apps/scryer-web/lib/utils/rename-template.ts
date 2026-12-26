@@ -6,6 +6,7 @@ export type RenameTemplateValidationIssue =
   | { kind: "invalidPadding"; padding: string }
   | { kind: "invalidFilter"; filter: string }
   | { kind: "invalidOptionalGroup" }
+  | { kind: "invalidBlock" }
   | { kind: "nestedOptionalGroup" }
   | { kind: "unsupportedOptionalFallback" };
 
@@ -84,6 +85,8 @@ type RenameTemplateValidationState = {
   /** An unconditional title or external-ID token, outside any optional group. */
   sawIdentityToken?: boolean;
   optionalDepth?: number;
+  /** Blocks are only for file name templates. */
+  allowBlocks?: boolean;
 };
 
 const TITLE_IDENTITY_FOLDER_TOKENS = new Set([
@@ -187,6 +190,86 @@ function parseOptionalRenameTemplateGroup(
   return { ok: false, kind: "unmatchedOpen" };
 }
 
+type RenameTemplateBlock = {
+  open: string;
+  close: string;
+  parts: { separator: string; name: string }[];
+  endIndex: number;
+};
+
+/** Stands for a block without a value until the whole name is rendered. */
+const EMPTY_BLOCK = "\uE002";
+
+/**
+ * A block, `{[quality_label, bitrate]}`: tokens inside one pair of brackets.
+ * `undefined` when no block opens at `start`, `null` when a malformed one does.
+ */
+function parseRenameTemplateBlock(
+  template: string,
+  start: number,
+): RenameTemplateBlock | null | undefined {
+  const open = template[start + 1];
+  if (template[start] !== "{" || (open !== "[" && open !== "(")) {
+    return undefined;
+  }
+  const close = open === "[" ? "]" : ")";
+  const parts: RenameTemplateBlock["parts"] = [];
+  const pattern = /([A-Za-z0-9_]+)([^A-Za-z0-9_{}[\]()|:<>"/\\?*]*)/y;
+  pattern.lastIndex = start + 2;
+  let separator = "";
+  for (;;) {
+    const match = pattern.exec(template);
+    if (!match) return null;
+    parts.push({ separator, name: match[1].toLowerCase() });
+    separator = match[2];
+    const end = pattern.lastIndex;
+    if (template[end] === close && !separator) {
+      return template[end + 1] === "}"
+        ? { open, close, parts, endIndex: end + 1 }
+        : null;
+    }
+    if (!separator) return null;
+  }
+}
+
+function renderBlock(
+  block: RenameTemplateBlock,
+  values: Record<string, string>,
+): string {
+  let text = "";
+  let previous = -1;
+  block.parts.forEach(({ name }, index) => {
+    const part = (values[name] ?? "").replace(/[[\]]/g, "").trim();
+    if (!part) return;
+    if (previous >= 0) text += block.parts[previous + 1].separator;
+    text += part;
+    previous = index;
+  });
+  return text ? `${block.open}${text}${block.close}` : EMPTY_BLOCK;
+}
+
+/**
+ * Remove the empty blocks with the space each would leave behind, and the
+ * ` -` that only introduced them.
+ */
+function stripEmptyBlocks(rendered: string): string {
+  const [first, ...pieces] = rendered.split(EMPTY_BLOCK);
+  const dropDash = (text: string) =>
+    text.endsWith(" -") ? text.slice(0, -2).trimEnd() : text;
+  let out = first;
+  let trailingEmpty = false;
+  for (const raw of pieces) {
+    out = out.trimEnd();
+    const piece = raw.trimStart();
+    trailingEmpty = !piece;
+    if (trailingEmpty) continue;
+    if (piece.startsWith(".")) out = dropDash(out);
+    else if (out) out += " ";
+    out += piece;
+  }
+  return trailingEmpty ? dropDash(out) : out;
+}
+
 function validateTemplateFragment(
   template: string,
   validTokens: ReadonlySet<string>,
@@ -207,6 +290,18 @@ function validateTemplateFragment(
         escapedLiteralOpenCount--;
       }
       i += 2;
+      continue;
+    }
+    const block = parseRenameTemplateBlock(template, i);
+    if (block !== undefined) {
+      if (!block || !state.allowBlocks) {
+        return { kind: "invalidBlock" };
+      }
+      const unknown = block.parts.find(({ name }) => !validTokens.has(name));
+      if (unknown) {
+        return { kind: "unknownToken", token: unknown.name };
+      }
+      i = block.endIndex + 1;
       continue;
     }
     if (template.startsWith("{?", i)) {
@@ -364,10 +459,20 @@ export function validateRenameTemplateSyntax(
 
   return validateTemplateFragment(template, validTokens, {
     sawRequiredToken: true,
+    allowBlocks: true,
   }) as RenameTemplateValidationIssue | null;
 }
 
 export function applyRenameTemplatePreview(
+  template: string,
+  validTokens: ReadonlySet<string>,
+  sampleValues: Record<string, string>,
+): string | null {
+  const rendered = renderTemplatePreview(template, validTokens, sampleValues);
+  return rendered === null ? null : stripEmptyBlocks(rendered);
+}
+
+function renderTemplatePreview(
   template: string,
   validTokens: ReadonlySet<string>,
   sampleValues: Record<string, string>,
@@ -394,13 +499,22 @@ export function applyRenameTemplatePreview(
       i += 2;
       continue;
     }
+    const block = parseRenameTemplateBlock(template, i);
+    if (block !== undefined) {
+      if (!block || block.parts.some(({ name }) => !validTokens.has(name))) {
+        return null;
+      }
+      result += renderBlock(block, sampleValues);
+      i = block.endIndex + 1;
+      continue;
+    }
     if (template.startsWith("{?", i)) {
       const parsedGroup = parseOptionalRenameTemplateGroup(template, i);
       if (!parsedGroup.ok) return null;
       const { guard, body, endIndex } = parsedGroup.group;
       if (!validTokens.has(guard.lookupName)) return null;
       if ((sampleValues[guard.lookupName] ?? "").trim()) {
-        const renderedBody = applyRenameTemplatePreview(
+        const renderedBody = renderTemplatePreview(
           body,
           validTokens,
           sampleValues,
@@ -459,6 +573,12 @@ export function renameTemplateWritesToken(
       cursor++;
       continue;
     }
+    const block = parseRenameTemplateBlock(template, cursor);
+    if (block) {
+      if (block.parts.some(({ name }) => name === wanted)) return true;
+      cursor = block.endIndex + 1;
+      continue;
+    }
     const closeIndex = template.indexOf("}", cursor + 1);
     if (closeIndex === -1) {
       return false;
@@ -509,6 +629,16 @@ export function splitRenameTemplateSegments(
     }
 
     if (template[cursor] === "{") {
+      const block = parseRenameTemplateBlock(template, cursor);
+      if (block?.parts.every(({ name }) => validTokens.has(name))) {
+        pushPlain();
+        segments.push({
+          text: template.slice(cursor, block.endIndex + 1),
+          isToken: true,
+        });
+        cursor = block.endIndex + 1;
+        continue;
+      }
       if (template.startsWith("{?", cursor)) {
         const parsedGroup = parseOptionalRenameTemplateGroup(template, cursor);
         if (
