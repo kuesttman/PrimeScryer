@@ -1,0 +1,134 @@
+//! Google Drive connection changes, for users who manage system settings,
+//! with a recent second-factor check where form login is on. Key files are
+//! accepted on input and never returned. Nothing here writes to Drive.
+
+use async_graphql::{Context, ID, Object, Result as GqlResult};
+use scryer_application::drive_connections::{DriveConnections, SecretText};
+use scryer_domain::AppPermission;
+
+use crate::context::{app_from_ctx, require_config_app_permission, to_gql_error};
+use crate::types::{DriveAccountTestPayload, DriveKeyUploadPayload, DriveRootPayload};
+
+/// Google Drive connection changes.
+#[derive(Default)]
+pub struct DriveConnectionMutations;
+
+async fn connections(
+    ctx: &Context<'_>,
+) -> GqlResult<(std::sync::Arc<DriveConnections>, scryer_domain::User)> {
+    let actor = require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+    let app = app_from_ctx(ctx)?;
+    let connections = app.drive_connections().map_err(to_gql_error)?.clone();
+    Ok((connections, actor))
+}
+
+#[Object]
+impl DriveConnectionMutations {
+    /// Connects service accounts from their JSON key files. One result per
+    /// file, in order; a refused file does not stop the others.
+    async fn add_drive_service_accounts(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(secret, desc = "The text of each service account JSON key file.")] key_files: Vec<
+            String,
+        >,
+    ) -> GqlResult<Vec<DriveKeyUploadPayload>> {
+        let (connections, actor) = connections(ctx).await?;
+        let outcomes = connections
+            .add_service_accounts(
+                key_files.into_iter().map(SecretText::new).collect(),
+                Some(actor.id),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(outcomes.into_iter().map(Into::into).collect())
+    }
+
+    /// Replaces the stored key of an account with another key of the same
+    /// account.
+    async fn replace_drive_account_key(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected account.")] account_id: ID,
+        #[graphql(secret, desc = "The text of the new JSON key file. Never returned.")]
+        key_file: String,
+    ) -> GqlResult<bool> {
+        let (connections, _) = connections(ctx).await?;
+        connections
+            .replace_key(&account_id, SecretText::new(key_file))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
+    }
+
+    /// Makes an account the one the instance uses.
+    async fn set_primary_drive_account(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected account.")] account_id: ID,
+    ) -> GqlResult<bool> {
+        let (connections, _) = connections(ctx).await?;
+        connections
+            .set_primary(&account_id)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
+    }
+
+    /// Forgets the stored credential of an account. No Drive file changes.
+    async fn remove_drive_account(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected account.")] account_id: ID,
+    ) -> GqlResult<bool> {
+        let (connections, _) = connections(ctx).await?;
+        connections
+            .remove_account(&account_id)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
+    }
+
+    /// Signs in with an account and lists what it can do in each shared drive.
+    async fn test_drive_account(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected account.")] account_id: ID,
+    ) -> GqlResult<DriveAccountTestPayload> {
+        let (connections, _) = connections(ctx).await?;
+        let test = connections
+            .test_account(&account_id)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(test.into())
+    }
+
+    /// Chooses the folder the instance may work in for one shared drive.
+    async fn save_drive_root(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The shared drive.")] drive_id: ID,
+        #[graphql(desc = "The folder to work in; it must be in that shared drive.")] folder_id: ID,
+    ) -> GqlResult<DriveRootPayload> {
+        let (connections, _) = connections(ctx).await?;
+        let root = connections
+            .save_root(&drive_id, &folder_id)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(root.into())
+    }
+
+    /// Forgets the chosen folder of a shared drive. No Drive file changes.
+    async fn remove_drive_root(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The shared drive.")] drive_id: ID,
+    ) -> GqlResult<bool> {
+        let (connections, _) = connections(ctx).await?;
+        connections
+            .remove_root(&drive_id)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
+    }
+}
