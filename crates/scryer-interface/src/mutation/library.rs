@@ -7,9 +7,9 @@ use std::sync::{LazyLock, Mutex};
 use crate::context::{actor_from_ctx, app_from_ctx, require_config_app_permission, to_gql_error};
 use crate::mappers::{
     from_cancel_library_scan_result, from_delete_episode_files_job_accepted,
-    from_episode_link_repair_run, from_ignore_pending_import_result, from_job_run, from_library,
-    from_library_scan_session, from_library_scan_summary, from_media_rename_apply,
-    from_reassign_episode_file_result, from_resolve_pending_import_result,
+    from_episode_link_repair_run, from_episode_merge_run, from_ignore_pending_import_result,
+    from_job_run, from_library, from_library_scan_session, from_library_scan_summary,
+    from_media_rename_apply, from_reassign_episode_file_result, from_resolve_pending_import_result,
 };
 use crate::types::*;
 use crate::utils::map_add_input;
@@ -805,6 +805,29 @@ impl LibraryMutations {
             .await
             .map_err(to_gql_error)?;
         Ok(from_episode_link_repair_run(run))
+    }
+
+    /// Merge the doubled episode rows of one title, exactly as
+    /// `episodeMergePreview` listed, without waiting for its next metadata
+    /// refresh.
+    ///
+    /// The same union a refresh does: what refers to a doubled row moves to the
+    /// kept one and the emptied row is removed. No file is moved, renamed or
+    /// deleted, nothing is searched or grabbed, and there is no undo. With no
+    /// pair to fold, nothing is written.
+    async fn apply_episode_merge(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title to merge and the fingerprint of the preview being applied.")]
+        input: ApplyEpisodeMergeInput,
+    ) -> GqlResult<EpisodeMergeRunPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let run = app
+            .apply_episode_merge(&actor, input.title_id.as_str(), &input.fingerprint)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_episode_merge_run(run))
     }
 
     /// Put back the episode links one repair run moved.

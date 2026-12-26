@@ -1820,6 +1820,28 @@ pub struct ApplyEpisodeLinkRepairInput {
 }
 
 #[derive(InputObject)]
+/// Request to preview the merge of one title's doubled episode rows.
+pub struct EpisodeMergePreviewInput {
+    /// Series or anime title whose metadata provider is asked for its episodes.
+    pub title_id: ID,
+    /// Most entries of each of `pairs`, `fileChanges` and `renumbered`. Omitted
+    /// means 200; the maximum is 1000.
+    pub limit: Option<i32>,
+    /// Entries skipped in each of those lists. Omitted means none.
+    pub offset: Option<i32>,
+}
+
+#[derive(InputObject)]
+/// Request to carry out the episode merge a preview described.
+pub struct ApplyEpisodeMergeInput {
+    /// Title whose doubled episode rows are merged.
+    pub title_id: ID,
+    /// `fingerprint` of the preview being applied. The request is refused with
+    /// `EPISODE_MERGE_PREVIEW_STALE` when the merge is no longer that one.
+    pub fingerprint: String,
+}
+
+#[derive(InputObject)]
 /// Request to put back the episode links one repair run moved.
 pub struct RevertEpisodeLinkRepairInput {
     /// Title the repair ran on.

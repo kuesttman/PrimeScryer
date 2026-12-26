@@ -1,0 +1,739 @@
+//! Doubled episode merge through GraphQL, against the real stores of both
+//! engines, with a synthetic provider answer.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+use async_graphql::{Request, Variables};
+use scryer_application::testing::AppUseCaseTestExt;
+use scryer_application::{
+    InsertMediaFileInput, LibraryRepository, MediaFileRepository, ShowRepository, TitleRepository,
+};
+use scryer_domain::{
+    AppPermissionMask, Collection, CollectionType, Episode, ExternalId, Id, MediaFacet, Title, User,
+};
+use scryer_infrastructure_library::media::libraries::store::LibraryStore;
+use scryer_infrastructure_library::media::search::media_file_store::MediaFileStore;
+use scryer_infrastructure_library::media::shows::store::ShowStore;
+use scryer_infrastructure_library::media::titles::store::TitleStore;
+use scryer_infrastructure_sql::runtime::StoreDatastore;
+use sqlx::Row;
+
+use super::*;
+
+const PREVIEW: &str = r#"
+    query Preview($input: EpisodeMergePreviewInput!) {
+      episodeMergePreview(input: $input) {
+        fingerprint totalPairs pairsToMerge pairsRefused refusals { reason pairs }
+        totalFileChanges totalRenumbered
+        pairs { fromEpisodeId intoEpisodeId fromSeason fromEpisode intoSeason intoEpisode refusal }
+        fileChanges { fileId fromEpisodeId intoEpisodeId roleBefore roleAfter }
+        renumbered { episodeId fromSeason fromEpisode toSeason toEpisode }
+        emptiedSeasons { collectionId seasonNumber }
+      }
+    }
+"#;
+
+const APPLY: &str = r#"
+    mutation Apply($input: ApplyEpisodeMergeInput!) {
+      applyEpisodeMerge(input: $input) {
+        pairsMerged rowsRenumbered refusals { reason pairs }
+      }
+    }
+"#;
+
+const REPAIR_PREVIEW: &str = r#"
+    query Repair($input: EpisodeLinkRepairPreviewInput!) {
+      episodeLinkRepairPreview(input: $input) {
+        filesExamined filesConsistent filesToMove refusals { reason files }
+      }
+    }
+"#;
+
+#[derive(Clone)]
+enum Database {
+    Sqlite(sqlx::SqlitePool),
+    Postgres {
+        admin: sqlx::PgPool,
+        pool: sqlx::PgPool,
+        schema: String,
+    },
+}
+
+/// The app over one engine's catalog stores.
+struct World {
+    ctx: TestContext,
+    schema: scryer_interface::context::ApiSchema,
+    actor: User,
+    database: Database,
+    shows: ShowStore,
+    media_files: MediaFileStore,
+    title: Title,
+}
+
+/// One episode the synthetic provider names: season, number, TMDB id.
+type Named = (i32, i32, i64);
+
+impl World {
+    async fn sqlite(facet: MediaFacet) -> Self {
+        let ctx = TestContext::new().await;
+        let title = prepare(&ctx, facet).await;
+        let database = Database::Sqlite(ctx.db.pool().clone());
+        let app = ctx.app.clone();
+        let (shows, media_files) = (ctx.shows.clone(), ctx.media_files.clone());
+        Self::build(ctx, app, database, shows, media_files, title).await
+    }
+
+    /// `None` without a PostgreSQL test database.
+    async fn postgres(facet: MediaFacet) -> Option<Self> {
+        let url = std::env::var("SCRYER_TEST_POSTGRES_URL").ok()?;
+        let admin = sqlx::PgPool::connect(&url).await.unwrap();
+        let schema = format!("ps_episode_merge_{}", uuid::Uuid::new_v4().simple());
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+            .execute(&admin)
+            .await
+            .unwrap();
+        let options: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(8)
+            .connect_with(options.options([("search_path", schema.as_str())]))
+            .await
+            .unwrap();
+        use scryer_infrastructure_datastore::{MigrationMode, postgres, ps_migrations};
+        postgres::replay_source_catalog_for_fresh_install(&pool, None)
+            .await
+            .unwrap();
+        ps_migrations::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
+            .await
+            .unwrap();
+        let datastore = StoreDatastore::Postgres { pool: pool.clone() };
+
+        let ctx = TestContext::new().await;
+        let mut title = prepare(&ctx, facet).await;
+        let titles = TitleStore::new(datastore.clone());
+        let libraries = LibraryStore::new(datastore.clone());
+        // The fresh database seeds the default libraries with a root of its own.
+        let library = libraries
+            .get_by_id(&title.library_id)
+            .await
+            .unwrap()
+            .unwrap();
+        title.root_folder_id = library.roots[0].id.clone();
+        titles.create(title.clone()).await.unwrap();
+
+        let shows = ShowStore::new(datastore.clone());
+        let media_files = MediaFileStore::new(datastore.clone());
+        let app = ctx.app.with_test_overrides(|builder| {
+            builder
+                .with_test_titles(Arc::new(titles))
+                .with_shows(Arc::new(shows.clone()))
+                .with_libraries(Arc::new(libraries))
+                .with_media_files(Arc::new(media_files.clone()))
+        });
+        let database = Database::Postgres {
+            admin,
+            pool,
+            schema,
+        };
+        Some(Self::build(ctx, app, database, shows, media_files, title).await)
+    }
+
+    async fn build(
+        ctx: TestContext,
+        app: scryer_application::AppUseCase,
+        database: Database,
+        shows: ShowStore,
+        media_files: MediaFileStore,
+        title: Title,
+    ) -> Self {
+        let schema = scryer_interface::build_schema(app, ctx.auth_runtime.clone());
+        let mut actor = User::new_admin("merge-operator");
+        actor.authorization.app = AppPermissionMask::ALL;
+        actor.authorization.loaded = true;
+        ctx.users.create(actor.clone()).await.unwrap();
+        Self {
+            ctx,
+            schema,
+            actor,
+            database,
+            shows,
+            media_files,
+            title,
+        }
+    }
+
+    async fn close(self) {
+        if let Database::Postgres {
+            admin,
+            pool,
+            schema,
+        } = self.database
+        {
+            pool.close().await;
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+                .execute(&admin)
+                .await
+                .unwrap();
+        }
+    }
+
+    async fn run(&self, query: &str, input: Value) -> Value {
+        let request = Request::new(query)
+            .variables(Variables::from_json(json!({ "input": input })))
+            .data(self.actor.clone());
+        serde_json::to_value(self.schema.execute(request).await).unwrap()
+    }
+
+    async fn preview(&self) -> Value {
+        let body = self
+            .run(PREVIEW, json!({ "titleId": self.title.id, "limit": 1000 }))
+            .await;
+        assert!(body["errors"].is_null(), "{body}");
+        body["data"]["episodeMergePreview"].clone()
+    }
+
+    async fn apply(&self, fingerprint: &Value) -> Value {
+        self.run(
+            APPLY,
+            json!({ "titleId": self.title.id, "fingerprint": fingerprint }),
+        )
+        .await
+    }
+
+    async fn exec(&self, sql: String) {
+        let sql = sqlx::AssertSqlSafe(sql);
+        match &self.database {
+            Database::Sqlite(pool) => {
+                sqlx::raw_sql(sql).execute(pool).await.unwrap();
+            }
+            Database::Postgres { pool, .. } => {
+                sqlx::raw_sql(sql).execute(pool).await.unwrap();
+            }
+        }
+    }
+
+    /// Every row of every table of the catalog database, as text.
+    async fn dump(&self) -> BTreeMap<String, Vec<String>> {
+        let mut dump = BTreeMap::new();
+        match &self.database {
+            Database::Sqlite(pool) => {
+                let tables: Vec<String> = sqlx::query_scalar(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'
+                       AND name NOT LIKE 'sqlite_%' AND sql NOT LIKE 'CREATE VIRTUAL%'",
+                )
+                .fetch_all(pool)
+                .await
+                .unwrap();
+                for table in tables {
+                    let columns: Vec<String> =
+                        sqlx::query_scalar("SELECT name FROM pragma_table_info(?)")
+                            .bind(&table)
+                            .fetch_all(pool)
+                            .await
+                            .unwrap();
+                    let row = columns
+                        .iter()
+                        .map(|column| format!("quote(\"{column}\")"))
+                        .collect::<Vec<_>>()
+                        .join(" || ',' || ");
+                    let sql = format!("SELECT {row} AS v FROM \"{table}\" ORDER BY 1");
+                    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+                        .fetch_all(pool)
+                        .await
+                        .unwrap();
+                    dump.insert(table, rows.iter().map(|row| row.get("v")).collect());
+                }
+            }
+            Database::Postgres { pool, .. } => {
+                let tables: Vec<String> = sqlx::query_scalar(
+                    "SELECT tablename::text FROM pg_tables WHERE schemaname = current_schema()",
+                )
+                .fetch_all(pool)
+                .await
+                .unwrap();
+                for table in tables {
+                    let sql =
+                        format!("SELECT row_to_json(t)::text AS v FROM \"{table}\" t ORDER BY 1");
+                    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+                        .fetch_all(pool)
+                        .await
+                        .unwrap();
+                    dump.insert(table, rows.iter().map(|row| row.get("v")).collect());
+                }
+            }
+        }
+        dump
+    }
+
+    async fn season(&self, number: i32) -> String {
+        let collection = Collection {
+            id: Id::new().0,
+            title_id: self.title.id.clone(),
+            collection_type: if number == 0 {
+                CollectionType::Specials
+            } else {
+                CollectionType::Season
+            },
+            collection_index: number.to_string(),
+            label: Some(format!("Season {number}")),
+            ordered_path: None,
+            narrative_order: None,
+            first_episode_number: None,
+            last_episode_number: None,
+            monitored: false,
+            created_at: chrono::Utc::now(),
+        };
+        self.shows.create_collection(collection).await.unwrap().id
+    }
+
+    async fn episode(
+        &self,
+        collection: &str,
+        season: i32,
+        number: i32,
+        tmdb: i64,
+        tvdb: Option<i64>,
+        absolute: i64,
+    ) -> String {
+        let episode = Episode {
+            layout: None,
+            id: Id::new().0,
+            title_id: self.title.id.clone(),
+            collection_id: Some(collection.to_string()),
+            episode_type: scryer_domain::EpisodeType::Standard,
+            episode_number: Some(number.to_string()),
+            season_number: Some(season.to_string()),
+            episode_label: None,
+            title: Some(format!("Synthetic {tmdb}")),
+            air_date: None,
+            duration_seconds: None,
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: Some(absolute.to_string()),
+            contiguous_absolute_number: None,
+            overview: None,
+            tvdb_id: tvdb.map(|id| id.to_string()),
+            tmdb_id: Some(tmdb.to_string()),
+            image_url: None,
+            monitored: false,
+            created_at: chrono::Utc::now(),
+        };
+        self.shows.create_episode(episode).await.unwrap().id
+    }
+
+    /// A file row, never on disk, linked to `episode`.
+    async fn file(&self, name: &str, episode: &str) -> String {
+        let id = self
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: self.title.id.clone(),
+                file_path: format!("/synthetic/{}/{name}", self.title.id),
+                size_bytes: 100,
+                quality_label: Some("1080p".to_string()),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        self.media_files
+            .link_file_to_episode(&id, episode)
+            .await
+            .unwrap();
+        id
+    }
+
+    async fn primary(&self, file: &str, episode: &str) {
+        self.media_files
+            .set_media_file_roles_for_episode(&self.title.id, episode, file, &[])
+            .await
+            .unwrap();
+    }
+
+    /// `(file, episode) -> role` of every link of the title.
+    async fn links(&self) -> BTreeMap<(String, String), String> {
+        self.media_files
+            .list_media_files_for_title(&self.title.id)
+            .await
+            .unwrap()
+            .into_iter()
+            .filter_map(|row| Some(((row.id, row.episode_id?), row.role.as_str().to_string())))
+            .collect()
+    }
+
+    /// Answer the provider's title surface with `named`.
+    async fn serve(&self, named: &[Named]) {
+        let seasons = named.iter().map(|n| n.0).collect::<BTreeSet<_>>();
+        let fixture = json!({ "data": { "metadataBulk": { "series": [{
+            "tvdb_id": 97149, "name": "Synthetic Merge", "sort_name": "Synthetic Merge",
+            "slug": "synthetic-merge", "status": "Ended", "year": 2004,
+            "first_aired": "2004-10-05", "overview": "Synthetic.", "network": "Synthetic",
+            "runtime_minutes": 24, "poster_url": "", "country": "jpn",
+            "canonical_tags": [], "credits": [], "aliases": [], "tagged_aliases": [],
+            "anime_mappings": [], "anime_movies": [],
+            "seasons": seasons.iter().map(|number| json!({
+                "tvdb_id": null, "number": number, "label": format!("Season {number}"),
+                "episode_type": "default",
+            })).collect::<Vec<_>>(),
+            "episodes": named.iter().enumerate().map(|(at, (season, number, tmdb))| json!({
+                "tmdb_id": tmdb, "season_number": season, "episode_number": number,
+                "name": format!("Synthetic {tmdb}"), "aired": "2004-10-05",
+                "runtime_minutes": 24, "is_filler": false, "is_recap": false,
+                "overview": "", "absolute_number": (at + 1).to_string(), "image_url": "",
+            })).collect::<Vec<_>>(),
+        }] } } });
+        mount_series_title_surface(&self.ctx, 9_149, &fixture.to_string()).await;
+    }
+}
+
+async fn prepare(ctx: &TestContext, facet: MediaFacet) -> Title {
+    seed_typed_settings_definitions(ctx).await;
+    create_catalog_title(
+        ctx,
+        "Synthetic Merge",
+        facet,
+        vec![ExternalId::new("tvdb".to_string(), "97149".to_string())],
+        vec![],
+        false,
+    )
+    .await
+}
+
+fn reason(body: &Value) -> &str {
+    body["errors"][0]["extensions"]["reason"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no refusal: {body}"))
+}
+
+fn duplicate_refusals(repair: &Value) -> i64 {
+    repair["refusals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|count| count["reason"] == "EPISODE_LINK_REPAIR_DUPLICATE_EPISODE_ROW")
+        .map(|count| count["files"].as_i64().unwrap())
+        .sum()
+}
+
+/// Seasons 3 to 17 of an older numbering beside the 375 episodes the provider
+/// names in seasons 1 and 2, with files on both sides.
+async fn exercise_long_anime(world: World) {
+    const OLD_PRIMARY: i64 = 354;
+    const OLD_ADDITIONAL: i64 = 296;
+    let position = |g: i64| {
+        if g <= 366 {
+            (1, g as i32)
+        } else {
+            (2, (g - 366) as i32)
+        }
+    };
+    let named = (1..=375)
+        .map(|g| (position(g).0, position(g).1, 1_000 + g))
+        .collect::<Vec<Named>>();
+    let mut seasons = BTreeMap::new();
+    for number in 1..=17 {
+        seasons.insert(number, world.season(number).await);
+    }
+    let file_name = |g: i64, version: &str| {
+        let (season, number) = position(g);
+        format!("Synthetic.Merge.S{season:02}E{number:02}.{version}.WEB-DL.mkv")
+    };
+    for g in 1..=375_i64 {
+        let (season, number) = position(g);
+        let kept = world
+            .episode(&seasons[&season], season, number, 1_000 + g, None, g)
+            .await;
+        let (old_season, old_number) = (3 + ((g - 1) / 25) as i32, ((g - 1) % 25) as i32 + 1);
+        let old = world
+            .episode(
+                &seasons[&old_season],
+                old_season,
+                old_number,
+                1_000 + g,
+                Some(500_000 + g),
+                g,
+            )
+            .await;
+        if g <= OLD_PRIMARY {
+            let file = world.file(&file_name(g, "1080p"), &old).await;
+            world.primary(&file, &old).await;
+        } else {
+            let file = world.file(&file_name(g, "1080p"), &kept).await;
+            world.primary(&file, &kept).await;
+        }
+        if g <= OLD_ADDITIONAL {
+            world.file(&file_name(g, "720p"), &old).await;
+        }
+    }
+    world.serve(&named).await;
+    // Ended, and refreshed just now: the refresh itself would wait 14 days.
+    world
+        .exec(format!(
+            "UPDATE titles SET metadata_fetched_at = '{}' WHERE id = '{}'",
+            chrono::Utc::now().to_rfc3339(),
+            world.title.id
+        ))
+        .await;
+
+    assert_eq!(world.links().await.len(), 671);
+    let repair_input = json!({ "titleId": world.title.id });
+    let repair = world.run(REPAIR_PREVIEW, repair_input.clone()).await;
+    assert!(
+        duplicate_refusals(&repair["data"]["episodeLinkRepairPreview"]) > 0,
+        "{repair}"
+    );
+
+    let before = world.dump().await;
+    let preview = world.preview().await;
+    assert_eq!(world.dump().await, before, "a preview writes nothing");
+    assert_eq!(preview["totalPairs"], 375);
+    assert_eq!(preview["pairsToMerge"], 375, "{}", preview["refusals"]);
+    assert_eq!(preview["pairsRefused"], 0);
+    assert_eq!(preview["totalFileChanges"], 650);
+    assert_eq!(preview["totalRenumbered"], 0);
+    let emptied = preview["emptiedSeasons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|season| season["seasonNumber"].as_str().unwrap().to_string())
+        .collect::<Vec<_>>();
+    assert_eq!(emptied, (3..=17).map(|n| n.to_string()).collect::<Vec<_>>());
+
+    // A fingerprint the title no longer matches writes nothing: one that was
+    // never previewed, and the real one after a file lands on an old row.
+    let unchanged = world.dump().await;
+    let stale = world.apply(&json!("another-preview")).await;
+    assert_eq!(reason(&stale), "EPISODE_MERGE_PREVIEW_STALE");
+    assert_eq!(world.dump().await, unchanged);
+    let old = preview["pairs"][0]["fromEpisodeId"].as_str().unwrap();
+    world.file(&file_name(1, "480p"), old).await;
+    let changed = world.dump().await;
+    let stale = world.apply(&preview["fingerprint"]).await;
+    assert_eq!(reason(&stale), "EPISODE_MERGE_PREVIEW_STALE");
+    assert_eq!(world.dump().await, changed, "a stale apply writes nothing");
+
+    let links_before = world.links().await;
+    let preview = world.preview().await;
+    let body = world.apply(&preview["fingerprint"]).await;
+    assert!(body["errors"].is_null(), "{body}");
+    let run = &body["data"]["applyEpisodeMerge"];
+    assert_eq!(run["pairsMerged"], 375, "{run}");
+    assert_eq!(run["refusals"], json!([]));
+
+    // Every file keeps a link, moved exactly as the preview listed.
+    let mut expected = links_before.clone();
+    for change in preview["fileChanges"].as_array().unwrap() {
+        let text = |key: &str| change[key].as_str().unwrap().to_string();
+        expected.remove(&(text("fileId"), text("fromEpisodeId")));
+        expected.insert((text("fileId"), text("intoEpisodeId")), text("roleAfter"));
+    }
+    let links_after = world.links().await;
+    assert_eq!(links_after, expected);
+    assert_eq!(links_after.len(), links_before.len());
+    assert_eq!(
+        world
+            .shows
+            .list_episodes_for_title(&world.title.id)
+            .await
+            .unwrap()
+            .len(),
+        375
+    );
+
+    let repair = world.run(REPAIR_PREVIEW, repair_input).await;
+    let repair = &repair["data"]["episodeLinkRepairPreview"];
+    assert_eq!(duplicate_refusals(repair), 0, "{repair}");
+    assert_eq!(repair["filesToMove"], 0, "{repair}");
+
+    let before = world.dump().await;
+    let again = world.preview().await;
+    assert_eq!(again["pairsToMerge"], 0);
+    let body = world.apply(&again["fingerprint"]).await;
+    assert_eq!(
+        body["data"]["applyEpisodeMerge"]["pairsMerged"], 0,
+        "{body}"
+    );
+    assert_eq!(world.dump().await, before, "a second apply writes nothing");
+    world.close().await;
+}
+
+/// No row stands at the named position, so the oldest takes its number; roles
+/// follow the store's rules; a special stays with its reason.
+async fn exercise_renumbering_and_roles(world: World) {
+    let named: [Named; 3] = [(1, 1, 11), (1, 2, 12), (0, 1, 13)];
+    let s0 = world.season(0).await;
+    let s1 = world.season(1).await;
+    let s2 = world.season(2).await;
+    let s3 = world.season(3).await;
+    let moved = world.episode(&s2, 2, 1, 11, None, 1).await;
+    let folded = world.episode(&s3, 3, 1, 11, None, 1).await;
+    let kept = world.episode(&s1, 1, 2, 12, None, 2).await;
+    let old = world.episode(&s2, 2, 2, 12, None, 2).await;
+    let special = world.episode(&s0, 0, 1, 13, None, 0).await;
+    let special_old = world.episode(&s3, 3, 3, 13, None, 0).await;
+    // The same file: primary of the old row, additional of the kept one.
+    let shared = world.file("shared.mkv", &old).await;
+    world.primary(&shared, &old).await;
+    world
+        .media_files
+        .link_file_to_episode(&shared, &kept)
+        .await
+        .unwrap();
+    // Two primaries: the kept row's stays.
+    let leaving = world.file("leaving.mkv", &folded).await;
+    world.primary(&leaving, &folded).await;
+    let staying = world.file("staying.mkv", &moved).await;
+    world.primary(&staying, &moved).await;
+    world.serve(&named).await;
+
+    let preview = world.preview().await;
+    assert_eq!(preview["pairsToMerge"], 2, "{preview}");
+    assert_eq!(preview["totalRenumbered"], 1, "{preview}");
+    assert_eq!(preview["renumbered"][0]["episodeId"], json!(moved));
+    assert_eq!(
+        preview["refusals"],
+        json!([{ "reason": "EPISODE_MERGE_SPECIAL", "pairs": 1 }])
+    );
+    let body = world.apply(&preview["fingerprint"]).await;
+    assert!(body["errors"].is_null(), "{body}");
+    assert_eq!(
+        body["data"]["applyEpisodeMerge"]["pairsMerged"], 2,
+        "{body}"
+    );
+    assert_eq!(body["data"]["applyEpisodeMerge"]["rowsRenumbered"], 1);
+
+    let links = world.links().await;
+    let expected = BTreeMap::from([
+        ((shared, kept.clone()), "primary".to_string()),
+        ((leaving, moved.clone()), "additional".to_string()),
+        ((staying, moved.clone()), "primary".to_string()),
+    ]);
+    assert_eq!(links, expected);
+    let rows = world
+        .shows
+        .list_episodes_for_title(&world.title.id)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|row| {
+            (
+                row.id,
+                (row.season_number.unwrap(), row.episode_number.unwrap()),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+    let at = |s: &str, n: &str| (s.to_string(), n.to_string());
+    assert_eq!(
+        rows,
+        BTreeMap::from([
+            (moved, at("1", "1")),
+            (kept, at("1", "2")),
+            (special, at("0", "1")),
+            (special_old, at("3", "3")),
+        ])
+    );
+    world.close().await;
+}
+
+#[tokio::test]
+async fn graphql_episode_merge_folds_a_long_renumbering() {
+    exercise_long_anime(World::sqlite(MediaFacet::Anime).await).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_graphql_episode_merge_folds_a_long_renumbering() {
+    let Some(world) = World::postgres(MediaFacet::Anime).await else {
+        return;
+    };
+    exercise_long_anime(world).await;
+}
+
+#[tokio::test]
+async fn graphql_episode_merge_renumbers_the_kept_row_and_keeps_roles() {
+    exercise_renumbering_and_roles(World::sqlite(MediaFacet::Series).await).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_graphql_episode_merge_renumbers_the_kept_row_and_keeps_roles() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    exercise_renumbering_and_roles(world).await;
+}
+
+#[tokio::test]
+async fn graphql_episode_merge_refuses_with_a_code() {
+    let world = World::sqlite(MediaFacet::Series).await;
+    let input = json!({ "titleId": world.title.id });
+    let season = world.season(1).await;
+    for number in 1..=4 {
+        world
+            .episode(
+                &season,
+                1,
+                number,
+                i64::from(number),
+                None,
+                i64::from(number),
+            )
+            .await;
+    }
+    // Nothing answers for the title.
+    let body = world.run(PREVIEW, input.clone()).await;
+    assert_eq!(reason(&body), "EPISODE_MERGE_PROVIDER_UNAVAILABLE");
+    // An answer that lacks most of what the catalog knows.
+    world.serve(&[(1, 1, 1)]).await;
+    let before = world.dump().await;
+    for body in [
+        world.run(PREVIEW, input.clone()).await,
+        world.apply(&json!("any")).await,
+    ] {
+        assert_eq!(reason(&body), "EPISODE_MERGE_ANSWER_INCOMPLETE");
+    }
+    assert_eq!(world.dump().await, before);
+
+    let movie = create_catalog_title(
+        &world.ctx,
+        "Synthetic Film",
+        MediaFacet::Movie,
+        vec![],
+        vec![],
+        false,
+    )
+    .await;
+    let body = world.run(PREVIEW, json!({ "titleId": movie.id })).await;
+    assert_eq!(reason(&body), "EPISODE_MERGE_NOT_EPISODIC_TITLE");
+
+    // Viewing the library does not allow merging in it, nor previewing.
+    let mut viewer = world.actor.clone();
+    viewer.authorization = scryer_domain::UserAuthorization {
+        app: AppPermissionMask::NONE,
+        libraries: std::collections::HashMap::from([(
+            world.title.library_id.clone(),
+            scryer_domain::LibraryPermissionMask::from_permissions([
+                scryer_domain::LibraryPermission::View,
+            ]),
+        )]),
+        loaded: true,
+        ..Default::default()
+    };
+    for (query, input) in [
+        (PREVIEW, input),
+        (
+            APPLY,
+            json!({ "titleId": world.title.id, "fingerprint": "any" }),
+        ),
+    ] {
+        let request = Request::new(query)
+            .variables(Variables::from_json(json!({ "input": input })))
+            .data(viewer.clone());
+        let denied = serde_json::to_value(world.schema.execute(request).await).unwrap();
+        assert_eq!(
+            denied["errors"][0]["extensions"]["reason"],
+            scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+            "{denied}"
+        );
+    }
+}

@@ -1004,8 +1004,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // queries on top of its 254 make 261.
     // Episode link repair adds its preview, episodeLinkRepairPreview: 263.
     assert!(query_field_names.contains(&"episodeLinkRepairPreview"));
+    // The episode merge adds its preview, episodeMergePreview: 264.
+    assert!(query_field_names.contains(&"episodeMergePreview"));
     assert_eq!(
-        query_field_count, 263,
+        query_field_count, 264,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1319,8 +1321,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
+    // The episode merge adds applyEpisodeMerge: 389.
+    assert!(mutation_field_names.contains(&"applyEpisodeMerge"));
     assert_eq!(
-        mutation_field_count, 388,
+        mutation_field_count, 389,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2257,7 +2261,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     assert_eq!(
         public_types.len(),
-        1376,
+        // The episode merge adds seven objects and two inputs: 1376->1385.
+        1385,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2426,7 +2431,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // make 715.
     // CatalogSourceComparisonPayload: 717->718.
     // Episode link repair adds four payloads: 718->722.
-    assert_eq!(kind_count("OBJECT"), 722);
+    // The episode merge adds seven payload objects: 722->729.
+    assert_eq!(kind_count("OBJECT"), 729);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2473,7 +2479,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the two catalog source inputs on top of
     // its 309 make 311.
     // Episode link repair adds three inputs: 314->317.
-    assert_eq!(kind_count("INPUT_OBJECT"), 317);
+    // The episode merge adds its preview and apply inputs: 317->319.
+    assert_eq!(kind_count("INPUT_OBJECT"), 319);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule

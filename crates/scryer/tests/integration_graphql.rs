@@ -26,6 +26,8 @@ mod downloads_housekeeping_system;
 mod emby_contract;
 #[path = "integration_graphql/episode_file_reassign.rs"]
 mod episode_file_reassign;
+#[path = "integration_graphql/episode_merge.rs"]
+mod episode_merge;
 #[path = "integration_graphql/external_import_finalize.rs"]
 mod external_import_finalize;
 #[path = "integration_graphql/external_import_secret_drafts.rs"]

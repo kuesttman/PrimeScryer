@@ -964,6 +964,21 @@ input ApplyEpisodeLinkRepairInput {
 }
 
 """
+Request to carry out the episode merge a preview described.
+"""
+input ApplyEpisodeMergeInput {
+	"""
+	Title whose doubled episode rows are merged.
+	"""
+	titleId: ID!
+	"""
+	`fingerprint` of the preview being applied. The request is refused with
+	`EPISODE_MERGE_PREVIEW_STALE` when the merge is no longer that one.
+	"""
+	fingerprint: String!
+}
+
+"""
 Request applying a folder-match correction.
 """
 input ApplyTitleFolderChangeInput {
@@ -8209,6 +8224,222 @@ enum EpisodeMediaAvailabilityStateValue {
 	The episode is not monitored and is excluded from acquisition.
 	"""
 	UNMONITORED
+}
+
+"""
+A file link that changes episode row or role. No file on disk changes.
+"""
+type EpisodeMergeFileChangePayload {
+	"""
+	Media-file identity.
+	"""
+	fileId: ID!
+	"""
+	Absolute path of the file.
+	"""
+	filePath: String!
+	"""
+	Row the link is on now. Equals `intoEpisodeId` when only the role of the
+	kept row's link changes.
+	"""
+	fromEpisodeId: ID!
+	"""
+	Row the link is on afterwards.
+	"""
+	intoEpisodeId: ID!
+	"""
+	`primary` or `additional`, before.
+	"""
+	roleBefore: String!
+	"""
+	`primary` or `additional`, after.
+	"""
+	roleAfter: String!
+}
+
+"""
+One doubled episode: a row that goes into another one, or stays.
+"""
+type EpisodeMergePairPayload {
+	"""
+	Row that goes away when the pair is merged.
+	"""
+	fromEpisodeId: ID!
+	"""
+	Row that stays.
+	"""
+	intoEpisodeId: ID!
+	"""
+	Season of the row that goes, as stored now.
+	"""
+	fromSeason: String!
+	"""
+	Number of the row that goes, as stored now.
+	"""
+	fromEpisode: String!
+	"""
+	Season of the row that stays, once the merge is done.
+	"""
+	intoSeason: String!
+	"""
+	Number of the row that stays, once the merge is done.
+	"""
+	intoEpisode: String!
+	"""
+	`EPISODE_MERGE_*` reason the pair is left as it is. Null on a pair the
+	merge folds.
+	"""
+	refusal: String
+}
+
+"""
+Request to preview the merge of one title's doubled episode rows.
+"""
+input EpisodeMergePreviewInput {
+	"""
+	Series or anime title whose metadata provider is asked for its episodes.
+	"""
+	titleId: ID!
+	"""
+	Most entries of each of `pairs`, `fileChanges` and `renumbered`. Omitted
+	means 200; the maximum is 1000.
+	"""
+	limit: Int
+	"""
+	Entries skipped in each of those lists. Omitted means none.
+	"""
+	offset: Int
+}
+
+"""
+What merging the doubled episode rows of one title would do. Nothing is
+changed. Rows no provider id ties to another are not listed.
+"""
+type EpisodeMergePreviewPayload {
+	"""
+	Title the preview describes.
+	"""
+	titleId: ID!
+	"""
+	Names exactly what this preview lists. `applyEpisodeMerge` needs it.
+	"""
+	fingerprint: String!
+	"""
+	Doubled pairs found.
+	"""
+	totalPairs: Int!
+	"""
+	Pairs the merge folds.
+	"""
+	pairsToMerge: Int!
+	"""
+	Pairs left as they are.
+	"""
+	pairsRefused: Int!
+	"""
+	Refused pairs counted by reason.
+	"""
+	refusals: [EpisodeMergeRefusalCountPayload!]!
+	"""
+	File links that change, in all.
+	"""
+	totalFileChanges: Int!
+	"""
+	Rows that take another number, in all.
+	"""
+	totalRenumbered: Int!
+	"""
+	The requested page of pairs, by the old season and number.
+	"""
+	pairs: [EpisodeMergePairPayload!]!
+	"""
+	The requested page of file link changes.
+	"""
+	fileChanges: [EpisodeMergeFileChangePayload!]!
+	"""
+	The requested page of renumbered rows.
+	"""
+	renumbered: [EpisodeMergeRenumberingPayload!]!
+	"""
+	Seasons left without episodes.
+	"""
+	emptiedSeasons: [EpisodeMergeSeasonPayload!]!
+}
+
+"""
+Number of pairs an episode merge leaves as they are for one reason.
+"""
+type EpisodeMergeRefusalCountPayload {
+	"""
+	`EPISODE_MERGE_*` reason.
+	"""
+	reason: String!
+	"""
+	Pairs left for that reason.
+	"""
+	pairs: Int!
+}
+
+"""
+A kept row that takes the number the provider names.
+"""
+type EpisodeMergeRenumberingPayload {
+	"""
+	Row renumbered.
+	"""
+	episodeId: ID!
+	"""
+	Season before.
+	"""
+	fromSeason: String!
+	"""
+	Number before.
+	"""
+	fromEpisode: String!
+	"""
+	Season afterwards.
+	"""
+	toSeason: String!
+	"""
+	Number afterwards.
+	"""
+	toEpisode: String!
+}
+
+"""
+What applying an episode merge did.
+"""
+type EpisodeMergeRunPayload {
+	"""
+	Title merged.
+	"""
+	titleId: ID!
+	"""
+	Doubled rows folded and removed. Zero when nothing was written.
+	"""
+	pairsMerged: Int!
+	"""
+	Kept rows that took another number.
+	"""
+	rowsRenumbered: Int!
+	"""
+	Pairs left as they are, counted by reason.
+	"""
+	refusals: [EpisodeMergeRefusalCountPayload!]!
+}
+
+"""
+A season that has episodes now and none after the merge. It stays listed.
+"""
+type EpisodeMergeSeasonPayload {
+	"""
+	Season identity.
+	"""
+	collectionId: ID!
+	"""
+	Season number.
+	"""
+	seasonNumber: String!
 }
 
 """
@@ -24978,6 +25209,22 @@ type MutationRoot {
 		input: ApplyEpisodeLinkRepairInput!
 	): EpisodeLinkRepairRunPayload!
 	"""
+	Merge the doubled episode rows of one title, exactly as
+	`episodeMergePreview` listed, without waiting for its next metadata
+	refresh.
+	
+	The same union a refresh does: what refers to a doubled row moves to the
+	kept one and the emptied row is removed. No file is moved, renamed or
+	deleted, nothing is searched or grabbed, and there is no undo. With no
+	pair to fold, nothing is written.
+	"""
+	applyEpisodeMerge(
+		"""
+		Title to merge and the fingerprint of the preview being applied.
+		"""
+		input: ApplyEpisodeMergeInput!
+	): EpisodeMergeRunPayload!
+	"""
 	Put back the episode links one repair run moved.
 	
 	A file goes back only while it still has exactly the links that run
@@ -31508,6 +31755,18 @@ type QueryRoot {
 		"""
 		input: EpisodeLinkRepairPreviewInput!
 	): EpisodeLinkRepairPreviewPayload!
+	"""
+	Preview merging the doubled episode rows of one series or anime title:
+	asks the metadata provider for this title and reports the pairs, the
+	file links that would change and the seasons left empty. Changes
+	nothing and reads no disk.
+	"""
+	episodeMergePreview(
+		"""
+		Title to examine and the page of entries to return.
+		"""
+		input: EpisodeMergePreviewInput!
+	): EpisodeMergePreviewPayload!
 	"""
 	Preview deleting one media file without changing files.
 	"""
