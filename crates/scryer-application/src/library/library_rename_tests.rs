@@ -1818,7 +1818,14 @@ fn library_series_tokens(
         parsed,
         scryer_domain::LibraryNumbering::Official,
     );
-    series_media_file_rename_tokens(title, media_file, parsed, "mkv", &rename_metadata, "")
+    series_media_file_rename_tokens(
+        title,
+        media_file,
+        parsed,
+        "mkv",
+        &rename_metadata,
+        &FileNameTemplate::new(""),
+    )
 }
 
 #[test]

@@ -1,7 +1,7 @@
 use super::library_rename_tests::{test_media_file, test_movie_collection, test_movie_title};
 use super::rename_labels::{
-    audio_label, bitrate_label, episode_code, names_4k_beside_bitrate, parse_block_group,
-    streaming_service_label, version_label_cut_inside_block,
+    audio_label, bitrate_label, episode_code, names_4k, parse_block_group, streaming_service_label,
+    version_label_cut_inside_block,
 };
 use super::*;
 use scryer_domain::{ExternalId, MediaFacet, Title};
@@ -133,29 +133,21 @@ fn label_values() {
     assert_eq!(episode_code("1", "02-03"), "S01E02-E03");
     assert_eq!(episode_code("0", "1"), "S00E01");
     assert_eq!(episode_code("", "1"), "");
-    assert!(names_4k_beside_bitrate("Film - [4K, 21 Mbps] [x265]"));
-    assert!(names_4k_beside_bitrate("Film (4K 478 kbps)"));
-    assert!(!names_4k_beside_bitrate("Film 4K, 21 Mbps"));
-    assert!(!names_4k_beside_bitrate("Film [4KIDS Mbps]"));
-
-    let codes = |codes: &[&str]| codes.iter().map(|c| c.to_string()).collect::<Vec<_>>();
-    let none = Vec::new();
-    assert_eq!(
-        audio_label(&codes(&["por", "eng"]), 1, &none, false),
-        "Dual"
-    );
-    assert_eq!(audio_label(&codes(&["por"]), 1, &none, false), "");
-    assert_eq!(audio_label(&codes(&["jpn"]), 0, &none, true), "LEG");
-    assert_eq!(
-        audio_label(&codes(&["por", "jpn"]), 2, &none, true),
-        "MULTi"
-    );
-    assert_eq!(
-        audio_label(&none, 0, &codes(&["por", "eng"]), false),
-        "Dual"
-    );
-    assert_eq!(audio_label(&none, 0, &codes(&["eng", "jpn"]), false), "");
-    assert_eq!(audio_label(&none, 0, &codes(&["por"]), false), "");
+    for name in [
+        "Film - [4K, 21 Mbps] [x265]",
+        "Film (4K 478 kbps)",
+        "Film - [4K, WEB-DL]",
+        "Film - (4K)",
+        "Film - [WEB-DL.4K]",
+        "Film - 4K",
+        "Film.4K.WEB-DL",
+    ] {
+        assert!(names_4k(name, "Film"), "{name}");
+    }
+    assert!(!names_4k("Film [4KIDS Mbps]", "Film"));
+    assert!(!names_4k("Film 4K Remaster", "Film"));
+    assert!(!names_4k("The 4K Story (2021)", "The 4K Story"));
+    assert!(names_4k("The 4K Story - 4K", "The 4K Story"));
 }
 
 #[test]
@@ -548,7 +540,7 @@ fn long_names_keep_whole_blocks_the_extension_and_room_for_the_mark() {
         ]
         .map(|(name, value)| (name.to_string(), value))
         .into();
-        let name = render_rename_template(template, &values);
+        let name = render_rename_file_name(template, &values);
         let stem = name.strip_suffix(".mkv").unwrap_or(&name);
         assert!(stem.ends_with("[1080p, 8.3 Mbps]"), "{name}");
         assert!(stem.len() + ".enc.mkv".len() <= 216, "{}", stem.len());
@@ -595,4 +587,120 @@ fn episode_model_renders_double_and_special() {
         );
         assert_eq!(render_rename_template(EPISODE, &tokens), expected);
     }
+}
+
+#[test]
+fn every_resolution_reads_back_from_every_format_a_template_writes() {
+    let templates = [
+        "{title} - {[quality_label, source_label]}.{ext}",
+        "{title} - {[source_label, quality_label]}.{ext}",
+        "{title} - {[quality_label.source_label]}.{ext}",
+        "{title} - {(quality_label)}.{ext}",
+        "{title} - {quality_label}.{ext}",
+        "{title}.{quality_label}.{source_label}.{ext}",
+        "{title} {quality_label} {source_label}.{ext}",
+        "{title}_{quality_label}.{ext}",
+    ];
+    for resolution in ["2160p", "1080p", "720p", "576p", "480p"] {
+        for template in templates {
+            let path = format!("/media/Movies/Film/Dune.2021.{resolution}.WEB-DL.mkv");
+            let mut file = bare_file("a", &path);
+            let first = names(&plan(vec![file.clone()], template)).remove(0);
+            let label = if resolution == "2160p" {
+                "4K"
+            } else {
+                resolution
+            };
+            assert!(first.contains(label), "{template} {resolution}: {first}");
+            file.file_path = format!("/media/Movies/Film/{first}");
+            let second = names(&plan(vec![file], template)).remove(0);
+            assert_eq!(second, first, "{template} {resolution}");
+        }
+    }
+}
+
+#[test]
+fn import_and_rename_end_a_name_with_the_extension() {
+    let tokens = [("title", "Dune"), ("quality_label", "4K"), ("ext", "mkv")]
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .into();
+    for template in [
+        "{title} - {[quality_label]}",
+        "{title} - {[quality_label]}.{ext}",
+        "{title} - {[quality_label]}.{EXT}",
+    ] {
+        assert_eq!(
+            render_rename_file_name(template, &tokens),
+            "Dune - [4K].mkv",
+            "{template}"
+        );
+        let file = analyzed("a", "/media/Movies/Film/x.mkv", 8_000);
+        let renamed = names(&plan(vec![file], template)).remove(0);
+        assert_eq!(renamed, "Dune - [1080p].mkv", "{template}");
+    }
+}
+
+#[test]
+fn private_use_characters_in_a_template_are_kept() {
+    assert_eq!(
+        render(
+            "{title} \u{E002} {year}.{ext}",
+            &[("title", "A\u{E002}B"), ("year", "2021"), ("ext", "mkv")]
+        ),
+        "A\u{E002}B \u{E002} 2021.mkv"
+    );
+}
+
+#[test]
+fn punctuation_that_introduces_an_empty_block_goes_with_it() {
+    let values = [("title", "Dune"), ("year", "2021"), ("ext", "mkv")];
+    for (template, expected) in [
+        ("{title}, {[edition]}.{ext}", "Dune.mkv"),
+        ("{title}; {[edition]}", "Dune"),
+        ("{title} - {[edition]}, {[source]}.{ext}", "Dune.mkv"),
+        ("{title}, {[edition]} {[year]}.{ext}", "Dune, [2021].mkv"),
+        ("{title} - {[edition]} - {year}.{ext}", "Dune - 2021.mkv"),
+        ("{[edition]}, {title}.{ext}", "Dune.mkv"),
+    ] {
+        assert_eq!(render(template, &values), expected, "{template}");
+    }
+}
+
+#[test]
+fn an_upper_case_extension_token_and_a_trailing_group_keep_blocks_whole() {
+    for template in [
+        "{title} - {[quality_label, bitrate]}.{EXT}",
+        "{title} - {[quality_label, bitrate]}{?quality_profile: - {quality_profile}}.{ext}",
+    ] {
+        let values = [
+            ("title", "a".repeat(230)),
+            ("quality_label", "1080p".to_string()),
+            ("bitrate", "8.3 Mbps".to_string()),
+            ("quality_profile", "HD".to_string()),
+            ("ext", "mkv".to_string()),
+        ]
+        .map(|(name, value)| (name.to_string(), value))
+        .into();
+        let name = render_rename_template(template, &values);
+        assert!(name.contains("[1080p, 8.3 Mbps]"), "{template}: {name}");
+        assert!(name.ends_with(".mkv"), "{name}");
+    }
+}
+
+#[test]
+fn truncate_limits_have_a_maximum() {
+    validate_rename_template("{title|truncate:65535}.{ext}").expect("the maximum");
+    for limit in ["65536", "18446744073709551616"] {
+        assert!(validate_rename_template(&format!("{{title|truncate:{limit}}}.{{ext}}")).is_err());
+    }
+}
+
+#[test]
+fn a_quality_profile_block_after_a_dot_is_refused_like_the_token() {
+    assert!(rename_template_quality_profile_follows_dot(
+        "{title}.{[quality_profile]}.{ext}"
+    ));
+    assert!(!rename_template_quality_profile_follows_dot(
+        "{title} {[quality_profile]}.{ext}"
+    ));
 }

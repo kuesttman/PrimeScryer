@@ -2673,7 +2673,7 @@ pub(crate) fn episode_import_dest_path(
             crate::library::rename::QUALITY_PROFILE_RENAME_TOKEN.to_string(),
             quality_profile_token.to_string(),
         );
-        render_rename_template(rename_template, &tokens)
+        render_rename_file_name(rename_template, &tokens)
     } else {
         preserved_import_filename(source_path)
     };

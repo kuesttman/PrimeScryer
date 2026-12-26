@@ -2120,7 +2120,7 @@ async fn import_additional_movie_download(
             crate::library::rename::quality_profile_rename_token(&profile_slot, &quality_profile.name),
         );
         let rendered_filename = if rename_enabled {
-            render_rename_template(rename_template, &tokens)
+            render_rename_file_name(rename_template, &tokens)
         } else {
             preserved_import_filename(source_video)
         };
@@ -2826,7 +2826,7 @@ async fn import_movie_download(
         crate::library::rename::quality_profile_rename_token(&profile_slot, &quality_profile.name),
     );
     let rendered_filename = if rename_enabled {
-        render_rename_template(&rename_template, &tokens)
+        render_rename_file_name(&rename_template, &tokens)
     } else {
         preserved_import_filename(&source_video)
     };
