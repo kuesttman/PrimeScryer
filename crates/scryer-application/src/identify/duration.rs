@@ -22,7 +22,7 @@ const MAX_PART_NUMBER: u32 = 20;
 /// A bitrate in a name (`8.3 Mbps`): it differs between the parts of one
 /// version.
 static BITRATE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(?:\d{1,3}(?:[.,]\d{1,2})?\s?mbps|\d{1,5}\s?kbps)\b")
+    Regex::new(r"(?i)(?:\b|_)(?:\d{1,3}(?:[.,]\d{1,2})?[\s_]?mbps|\d{1,5}[\s_]?kbps)(?:\b|_)")
         .expect("the bitrate pattern is valid")
 });
 

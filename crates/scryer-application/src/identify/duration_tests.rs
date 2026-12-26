@@ -178,6 +178,11 @@ fn only_files_of_one_version_are_parts_of_a_set() {
         minutes("b", "Film [1080p, 7 Mbps] - CD2.mkv", 60),
     ];
     assert_eq!(reason(120, &["Film"], &bitrates), None);
+    let underscores = [
+        minutes("a", "Film_1999_8Mbps_CD1.mkv", 60),
+        minutes("b", "Film_1999_9Mbps_CD2.mkv", 60),
+    ];
+    assert_eq!(reason(120, &["Film"], &underscores), None);
     // The year does not, even beside a bitrate.
     let years = [
         minutes("a", "Film (1999) [8 Mbps] CD1.mkv", 60),
