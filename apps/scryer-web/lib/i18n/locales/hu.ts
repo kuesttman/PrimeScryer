@@ -2241,6 +2241,8 @@ const hu: LocaleDictionary = {
     "Az elnevezési sablon páratlan kapcsos zárójelet tartalmaz.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Az elnevezési sablonnak tartalmaznia kell egy azonosító tokent.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "A sablonban érvénytelen blokk van. A tokeneket és elválasztókat a {[ és ]} közé írja, csak fájlnévsablonban.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "A sablon opcionális csoportja érvénytelen.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED": "Az átnevezési sablon kötelező.",
@@ -6520,6 +6522,26 @@ const hu: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Videokodek (pl. x265)",
   "settings.renameTokenAudioCodec": "Hangkodek (pl. DTS)",
   "settings.renameTokenAudioChannels": "Hangcsatornák (pl. 5.1)",
+  "settings.renameTokenQualityLabel": "Felbontás címkéje: 4K, 1080p",
+  "settings.renameTokenBitrate": "Bitráta, pl. 8.3 Mbps",
+  "settings.renameTokenStreamingService": "Streamingszolgáltatás: AMZN, CR",
+  "settings.renameTokenSourceLabel": "Forrás címkéje: WEB-DL, BluRay, Remux",
+  "settings.renameTokenDynamicRangeLabel":
+    "Dinamikatartomány címkéje: Dolby Vision, HDR10; SDR esetén üres",
+  "settings.renameTokenAudioLabel": "Hang címkéje: Dual, LEG, MULTi",
+  "settings.renameTokenVideoCodecLabel": "Videokodek címkéje: x264, x265",
+  "settings.renameModelLabel": "Kész minta használata",
+  "settings.renameModelPlaceholder": "Válasszon mintát",
+  "settings.renameModelHelp":
+    "Mentés nélkül kitölti a mezőket. Szerkessze, ellenőrizze a példát, majd mentse.",
+  "settings.renameModelDetailed": "Jellyfin: részletes verziók",
+  "settings.renameModelDefault": "Alapértelmezett sablonok",
+  "settings.renameModelUndo": "Visszavonás",
+  "settings.renameFunctionBlockTitle": "Blokk",
+  "settings.renameBlockDescription":
+    "Tokenek egy szögletes vagy kerek zárójelpáron belül. A két token közötti szöveg az elválasztó, amely csak értékkel bíró részek között jelenik meg. Az üres blokk eltűnik.",
+  "settings.renameValidationInvalidBlock": "Érvénytelen blokk",
+  "settings.renameTokenEpisodeCode": "Epizódkód, pl. S01E05 vagy S01E02-E03",
   "settings.renameTokenAudioLanguages": "Hangsávok nyelvei (pl. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Videó bitmélysége (pl. 10)",
   "settings.renameTokenSeason": "Évad száma",

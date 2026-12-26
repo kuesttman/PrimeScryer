@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   applyRenameTemplatePreview,
+  previewRenameFileName,
   renameTemplateWritesToken,
   splitRenameTemplateSegments,
   validateFolderTemplateSyntax,
@@ -427,4 +428,118 @@ test("a template writes a token only where it would be rendered", () => {
   assert.equal(renameTemplateWritesToken("{title}.{{ext}}", "ext"), false);
   assert.equal(renameTemplateWritesToken("{title}{?ext: file}", "ext"), false);
   assert.equal(renameTemplateWritesToken("{title}.{extra}", "ext"), false);
+});
+
+const BLOCK_TOKENS = new Set([
+  "title",
+  "quality_label",
+  "bitrate",
+  "edition",
+  "source_label",
+  "audio_label",
+  "audio_codec",
+  "audio_channels",
+  "ext",
+]);
+
+test("blocks write separators only between present parts", () => {
+  const preview = (template: string, values: Record<string, string>) =>
+    applyRenameTemplatePreview(template, BLOCK_TOKENS, values);
+  assert.equal(
+    preview("{[quality_label, bitrate]}", {
+      quality_label: "1080p",
+      bitrate: "8.3 Mbps",
+    }),
+    "[1080p, 8.3 Mbps]",
+  );
+  assert.equal(
+    preview("{(audio_label, source_label, audio_codec audio_channels)}", {
+      audio_label: "Dual",
+      audio_channels: "2.0",
+    }),
+    "(Dual, 2.0)",
+  );
+});
+
+test("empty blocks leave no brackets, double space or dangling dash", () => {
+  const template =
+    "{title} - {[quality_label]} {[edition]} {[source_label]}.{ext}";
+  const preview = (values: Record<string, string>) =>
+    applyRenameTemplatePreview(template, BLOCK_TOKENS, {
+      title: "Dune",
+      ext: "mkv",
+      ...values,
+    });
+  assert.equal(preview({}), "Dune.mkv");
+  assert.equal(preview({ edition: "IMAX" }), "Dune - [IMAX].mkv");
+  assert.equal(
+    preview({ quality_label: "4K", source_label: "Remux" }),
+    "Dune - [4K] [Remux].mkv",
+  );
+});
+
+test("blocks are validated like the server does", () => {
+  for (const template of [
+    "{title} {[}",
+    "{title} {[]}",
+    "{title} {[quality_label, ]}",
+    "{title} {[, quality_label]}",
+    "{title} {[quality_label)}",
+    "{title} {[quality_label]",
+    "{title} {[quality_label|truncate:2]}",
+  ]) {
+    assert.ok(
+      ["invalidBlock", "unmatchedOpen"].includes(
+        validateRenameTemplateSyntax(template, BLOCK_TOKENS)?.kind ?? "",
+      ),
+      template,
+    );
+  }
+  assert.deepEqual(
+    validateRenameTemplateSyntax("{title} {[nope]}", BLOCK_TOKENS),
+    { kind: "unknownToken", token: "nope" },
+  );
+  assert.equal(
+    validateFolderTemplateSyntax("{title} {[edition]}", BLOCK_TOKENS)?.kind,
+    "invalidBlock",
+  );
+  assert.ok(renameTemplateWritesToken("{[quality_label, ext]}", "ext"));
+});
+
+test("the preview ends a file name the way the server does", () => {
+  const tokens = new Set(["title", "edition", "quality_label", "year", "ext"]);
+  const sample = {
+    title: "Dune",
+    quality_label: "4K",
+    year: "2021",
+    ext: "mkv",
+  };
+  for (const [template, expected] of [
+    ["{title}:{[quality_label]}", "Dune [4K].mkv"],
+    ["{title}: {[quality_label]}.{ext}", "Dune [4K].mkv"],
+    ["{title}, {[edition]}.{ext}", "Dune.mkv"],
+    ["{title} - {[edition]} - {year}.{ext}", "Dune - 2021.mkv"],
+    ["{[edition]}, {title}.{ext}", "Dune.mkv"],
+    ["{title} \uE002 {year}.{ext}", "Dune \uE002 2021.mkv"],
+  ]) {
+    assert.equal(
+      previewRenameFileName(template, tokens, sample),
+      expected,
+      template,
+    );
+  }
+});
+
+test("a truncate limit of any size is accepted, as on the server", () => {
+  const tokens = new Set(["title", "ext"]);
+  for (const limit of ["65536", "18446744073709551616"]) {
+    const template = `{title|truncate:${limit}}.{ext}`;
+    assert.equal(validateRenameTemplateSyntax(template, tokens), null);
+  }
+  for (const limit of ["", "0", "-1", "x"]) {
+    assert.deepEqual(
+      validateRenameTemplateSyntax(`{title|truncate:${limit}}.{ext}`, tokens),
+      { kind: "invalidFilter", filter: `truncate:${limit}` },
+    );
+  }
 });

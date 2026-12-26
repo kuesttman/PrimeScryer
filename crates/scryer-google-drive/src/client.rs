@@ -1,0 +1,476 @@
+//! The HTTP side: access token, retries and the read calls.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+use reqwest::{Client, StatusCode, Url};
+use scryer_outbound_http::{BoundedBodyError, no_redirect_reqwest_client, read_body_bounded};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use tokio::sync::Mutex;
+
+use crate::credential::ServiceAccountCredential;
+use crate::error::{DriveError, Failure, Source, classify};
+use crate::model::{
+    DRIVE_FIELDS, DriveItem, DriveItemKind, FolderPage, ITEM_FIELDS, SharedDrive, StartPageToken,
+};
+use crate::runtime::{Clock, Jitter, RandomJitter, SystemClock};
+
+pub(crate) const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
+pub(crate) const API_BASE_URL: &str = "https://www.googleapis.com/drive/v3";
+
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// A page of 1000 items with the fields above stays well below this.
+const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
+const TOKEN_RENEW_MARGIN: Duration = Duration::from_secs(300);
+/// The longest a caller waits for a token, queueing for a renewal included.
+const TOKEN_DEADLINE: Duration = Duration::from_secs(60);
+/// Google issues one hour; anything past a day is not a token lifetime.
+const MAX_TOKEN_LIFETIME_SECONDS: u64 = 24 * 3600;
+const MAX_ATTEMPTS: u32 = 8;
+const MAX_BACKOFF: Duration = Duration::from_secs(64);
+pub(crate) const MAX_PAGE_SIZE: u32 = 1000;
+
+/// OAuth scopes a caller may ask for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DriveScope {
+    /// `drive.metadata.readonly`: list and read metadata, never content.
+    #[default]
+    MetadataReadonly,
+    /// `drive.readonly`: also required by `drives.get`.
+    Readonly,
+    /// `drive.metadata`
+    Metadata,
+    /// `drive.file`
+    File,
+    /// `drive`
+    Full,
+}
+
+impl DriveScope {
+    fn url(self) -> &'static str {
+        match self {
+            Self::MetadataReadonly => "https://www.googleapis.com/auth/drive.metadata.readonly",
+            Self::Readonly => "https://www.googleapis.com/auth/drive.readonly",
+            Self::Metadata => "https://www.googleapis.com/auth/drive.metadata",
+            Self::File => "https://www.googleapis.com/auth/drive.file",
+            Self::Full => "https://www.googleapis.com/auth/drive",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct DriveClientConfig {
+    pub scopes: Vec<DriveScope>,
+}
+
+impl Default for DriveClientConfig {
+    fn default() -> Self {
+        Self {
+            scopes: vec![DriveScope::default()],
+        }
+    }
+}
+
+/// Where requests go and how time passes. Only tests change these.
+pub(crate) struct Environment {
+    pub(crate) http: Client,
+    pub(crate) token_url: String,
+    pub(crate) api_base_url: String,
+    pub(crate) clock: Arc<dyn Clock>,
+    pub(crate) jitter: Arc<dyn Jitter>,
+}
+
+impl Environment {
+    pub(crate) fn official() -> Self {
+        Self {
+            http: no_redirect_reqwest_client(),
+            token_url: TOKEN_URL.to_string(),
+            api_base_url: API_BASE_URL.to_string(),
+            clock: Arc::new(SystemClock),
+            jitter: Arc::new(RandomJitter),
+        }
+    }
+}
+
+/// An access token. It lives only in memory and has no `Debug`.
+struct AccessToken {
+    value: String,
+    renew_at: Instant,
+    generation: u64,
+}
+
+#[derive(Default)]
+struct TokenSlot {
+    current: Option<AccessToken>,
+    issued: u64,
+    /// How the latest failed renewal ended, for those who waited on it.
+    last_failure: Option<DriveError>,
+}
+
+#[derive(Deserialize)]
+struct TokenAnswer {
+    access_token: String,
+    expires_in: u64,
+}
+
+#[derive(Deserialize)]
+struct ErrorAnswer {
+    error: ErrorDetail,
+}
+
+#[derive(Deserialize)]
+struct ErrorDetail {
+    #[serde(default)]
+    errors: Vec<ErrorReason>,
+}
+
+#[derive(Deserialize)]
+struct ErrorReason {
+    reason: Option<String>,
+}
+
+/// One failed attempt.
+enum Attempt {
+    Network,
+    Answered { status: u16, reason: Option<String> },
+    BadBody,
+}
+
+/// A read-only Drive client for one service account.
+pub struct DriveClient {
+    credential: ServiceAccountCredential,
+    scope: String,
+    environment: Environment,
+    token: Mutex<TokenSlot>,
+    /// Read before queueing: a change means the renewal waited on failed.
+    failed_renewals: AtomicU64,
+}
+
+impl DriveClient {
+    pub fn new(
+        credential: ServiceAccountCredential,
+        config: DriveClientConfig,
+    ) -> Result<Self, DriveError> {
+        Self::with_environment(credential, config, Environment::official())
+    }
+
+    pub(crate) fn with_environment(
+        credential: ServiceAccountCredential,
+        config: DriveClientConfig,
+        environment: Environment,
+    ) -> Result<Self, DriveError> {
+        if config.scopes.is_empty() {
+            return Err(DriveError::RequestInvalid);
+        }
+        let scope = config
+            .scopes
+            .iter()
+            .map(|scope| scope.url())
+            .collect::<Vec<_>>()
+            .join(" ");
+        Ok(Self {
+            credential,
+            scope,
+            environment,
+            token: Mutex::default(),
+            failed_renewals: AtomicU64::new(0),
+        })
+    }
+
+    /// `files.get`.
+    pub async fn get_item(&self, item_id: &str) -> Result<DriveItem, DriveError> {
+        checked_id(item_id)?;
+        let url = self.url(
+            &format!("files/{item_id}"),
+            &[("fields", ITEM_FIELDS), ("supportsAllDrives", "true")],
+        )?;
+        self.get_json(url).await
+    }
+
+    /// One page of `files.list` over the children of a folder, trash excluded.
+    /// Takes the folder as read, which says which shared drive holds it.
+    pub async fn list_folder_page(
+        &self,
+        folder: &DriveItem,
+        page_token: Option<&str>,
+        page_size: u32,
+    ) -> Result<FolderPage, DriveError> {
+        checked_id(&folder.id)?;
+        if folder.kind() != DriveItemKind::Folder {
+            return Err(DriveError::RequestInvalid);
+        }
+        // Without this permission Drive answers an empty list, not a refusal.
+        if !folder.capabilities.can_list_children {
+            return Err(DriveError::FolderNotListable);
+        }
+        let query = format!("'{}' in parents and trashed = false", folder.id);
+        self.search_page(&query, folder.drive_id.as_deref(), page_token, page_size)
+            .await
+    }
+
+    pub(crate) async fn search_page(
+        &self,
+        query: &str,
+        drive_id: Option<&str>,
+        page_token: Option<&str>,
+        page_size: u32,
+    ) -> Result<FolderPage, DriveError> {
+        let fields = format!("nextPageToken,incompleteSearch,files({ITEM_FIELDS})");
+        let page_size = page_size.clamp(1, MAX_PAGE_SIZE).to_string();
+        let mut parameters = vec![
+            ("q", query),
+            ("fields", fields.as_str()),
+            ("pageSize", page_size.as_str()),
+            ("supportsAllDrives", "true"),
+            ("includeItemsFromAllDrives", "true"),
+        ];
+        // The default corpus is what the account has touched, so a shared
+        // drive is asked for by name: otherwise a homonym could be missed.
+        if let Some(drive_id) = drive_id {
+            checked_id(drive_id)?;
+            parameters.extend([("corpora", "drive"), ("driveId", drive_id)]);
+        }
+        if let Some(token) = page_token {
+            parameters.push(("pageToken", token));
+        }
+        let page: FolderPage = self.get_json(self.url("files", &parameters)?).await?;
+        if page.incomplete_search {
+            return Err(DriveError::ListingIncomplete);
+        }
+        Ok(page)
+    }
+
+    /// `drives.get`. Google accepts it only with [`DriveScope::Readonly`] or
+    /// [`DriveScope::Full`].
+    pub async fn get_shared_drive(&self, drive_id: &str) -> Result<SharedDrive, DriveError> {
+        checked_id(drive_id)?;
+        let url = self.url(&format!("drives/{drive_id}"), &[("fields", DRIVE_FIELDS)])?;
+        self.get_json(url).await
+    }
+
+    /// `changes.getStartPageToken`, for a shared drive when one is given.
+    pub async fn start_page_token(&self, drive_id: Option<&str>) -> Result<String, DriveError> {
+        let mut parameters = vec![("supportsAllDrives", "true")];
+        if let Some(drive_id) = drive_id {
+            checked_id(drive_id)?;
+            parameters.push(("driveId", drive_id));
+        }
+        let url = self.url("changes/startPageToken", &parameters)?;
+        let answer: StartPageToken = self.get_json(url).await?;
+        Ok(answer.start_page_token)
+    }
+
+    fn url(&self, path: &str, parameters: &[(&str, &str)]) -> Result<Url, DriveError> {
+        let base = &self.environment.api_base_url;
+        let mut url =
+            Url::parse(&format!("{base}/{path}")).map_err(|_| DriveError::RequestInvalid)?;
+        url.query_pairs_mut().extend_pairs(parameters);
+        Ok(url)
+    }
+
+    /// A GET with token renewal and retries. Safe to repeat: it only reads.
+    async fn get_json<T: DeserializeOwned>(&self, url: Url) -> Result<T, DriveError> {
+        let mut attempts = 0;
+        let mut renewed = false;
+        let mut refused_generation = None;
+        loop {
+            let (token, generation) = self.access_token(refused_generation).await?;
+            attempts += 1;
+            let request = self.environment.http.get(url.clone()).bearer_auth(token);
+            let failed = match self.send(request, REQUEST_TIMEOUT).await {
+                Ok(answer) => return Ok(answer),
+                Err(failed) => failed,
+            };
+            match self.judge(Source::Api, failed) {
+                Failure::TokenRefused if !renewed => {
+                    renewed = true;
+                    refused_generation = Some(generation);
+                    // A renewal is not a retry of a failing service.
+                    attempts -= 1;
+                }
+                Failure::TokenRefused => return Err(DriveError::AuthFailed),
+                failure => self.wait_or_give_up(failure, attempts, None).await?,
+            }
+        }
+    }
+
+    /// The cached token, renewed before it expires or when the caller says the
+    /// generation it used was refused. The lock is held while renewing, so
+    /// simultaneous callers share one renewal and its outcome, good or bad.
+    async fn access_token(&self, refused: Option<u64>) -> Result<(String, u64), DriveError> {
+        let deadline = self.environment.clock.now() + TOKEN_DEADLINE;
+        let failed_before = self.failed_renewals.load(Ordering::Acquire);
+        let mut slot = self.token.lock().await;
+        if let Some(token) = &slot.current
+            && refused != Some(token.generation)
+            && self.environment.clock.now() < token.renew_at
+        {
+            return Ok((token.value.clone(), token.generation));
+        }
+        if self.failed_renewals.load(Ordering::Acquire) != failed_before
+            && let Some(error) = slot.last_failure
+        {
+            return Err(error);
+        }
+        if self.environment.clock.now() >= deadline {
+            return Err(DriveError::Unavailable { attempts: 0 });
+        }
+        slot.current = None;
+        let (answer, requested_at) = match self.request_token(deadline).await {
+            Ok(answer) => answer,
+            Err(error) => {
+                slot.last_failure = Some(error);
+                self.failed_renewals.fetch_add(1, Ordering::Release);
+                return Err(error);
+            }
+        };
+        let renew_at = renew_at(requested_at, answer.expires_in);
+        let Some(renew_at) = renew_at else {
+            slot.last_failure = Some(DriveError::ResponseInvalid);
+            self.failed_renewals.fetch_add(1, Ordering::Release);
+            return Err(DriveError::ResponseInvalid);
+        };
+        slot.issued += 1;
+        let generation = slot.issued;
+        let value = answer.access_token.clone();
+        slot.current = Some(AccessToken {
+            value: answer.access_token,
+            renew_at,
+            generation,
+        });
+        Ok((value, generation))
+    }
+
+    async fn request_token(&self, deadline: Instant) -> Result<(TokenAnswer, Instant), DriveError> {
+        let token_url = &self.environment.token_url;
+        let mut attempts = 0;
+        loop {
+            attempts += 1;
+            let requested_at = self.environment.clock.now();
+            let assertion = self.credential.signed_assertion(
+                token_url,
+                &self.scope,
+                self.environment.clock.unix_seconds(),
+            )?;
+            // The assertion is base64url and dots: nothing needs escaping.
+            let request = self
+                .environment
+                .http
+                .post(token_url)
+                .header(
+                    reqwest::header::CONTENT_TYPE,
+                    "application/x-www-form-urlencoded",
+                )
+                .body(format!(
+                    "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion={assertion}"
+                ));
+            let remaining = deadline.saturating_duration_since(requested_at);
+            match self
+                .send::<TokenAnswer>(request, remaining.min(REQUEST_TIMEOUT))
+                .await
+            {
+                Ok(answer) => return Ok((answer, requested_at)),
+                Err(failed) => {
+                    let failure = self.judge(Source::Token, failed);
+                    self.wait_or_give_up(failure, attempts, Some(deadline))
+                        .await?;
+                }
+            }
+        }
+    }
+
+    async fn send<T: DeserializeOwned>(
+        &self,
+        request: reqwest::RequestBuilder,
+        timeout: Duration,
+    ) -> Result<T, Attempt> {
+        // Transport errors carry the URL, and with it file names: drop them.
+        let response = request
+            .timeout(timeout)
+            .send()
+            .await
+            .map_err(|_| Attempt::Network)?;
+        let status = response.status();
+        let body = match read_body_bounded(response, MAX_BODY_BYTES).await {
+            Ok(body) => body,
+            // Asking again would get the same oversized answer.
+            Err(BoundedBodyError::TooLarge { .. }) => return Err(Attempt::BadBody),
+            // Without the body the answer cannot be classified, so it is
+            // treated like a connection that failed.
+            Err(BoundedBodyError::Read(_)) => return Err(Attempt::Network),
+        };
+        if status == StatusCode::OK {
+            return serde_json::from_slice(&body).map_err(|_| Attempt::BadBody);
+        }
+        let reason = serde_json::from_slice::<ErrorAnswer>(&body)
+            .ok()
+            .and_then(|answer| answer.error.errors.into_iter().find_map(|e| e.reason));
+        Err(Attempt::Answered {
+            status: status.as_u16(),
+            reason,
+        })
+    }
+
+    fn judge(&self, source: Source, failed: Attempt) -> Failure {
+        match failed {
+            Attempt::Network => Failure::Transient,
+            Attempt::BadBody => Failure::Final(DriveError::ResponseInvalid),
+            Attempt::Answered { status, reason } => {
+                tracing::debug!(status, ?source, "Google Drive refused a request");
+                classify(source, status, reason.as_deref())
+            }
+        }
+    }
+
+    /// Exponential backoff with jitter for the retryable failures. Gives up
+    /// after the last attempt, or before a wait that would pass the deadline.
+    async fn wait_or_give_up(
+        &self,
+        failure: Failure,
+        attempts: u32,
+        deadline: Option<Instant>,
+    ) -> Result<(), DriveError> {
+        let exhausted = match failure {
+            Failure::Quota => DriveError::RateLimited { attempts },
+            Failure::Transient => DriveError::Unavailable { attempts },
+            Failure::TokenRefused => return Err(DriveError::AuthFailed),
+            Failure::Final(error) => return Err(error),
+        };
+        let step = Duration::from_secs(1 << (attempts - 1)) + self.environment.jitter.jitter();
+        let step = step.min(MAX_BACKOFF);
+        let too_late =
+            deadline.is_some_and(|deadline| self.environment.clock.now() + step >= deadline);
+        if attempts >= MAX_ATTEMPTS || too_late {
+            tracing::warn!(
+                code = exhausted.code(),
+                attempts,
+                "giving up on Google Drive"
+            );
+            return Err(exhausted);
+        }
+        self.environment.clock.sleep(step).await;
+        Ok(())
+    }
+}
+
+/// When to replace a token issued at `requested_at`, or `None` when the
+/// lifetime Google sent is not usable.
+fn renew_at(requested_at: Instant, expires_in: u64) -> Option<Instant> {
+    if expires_in == 0 || expires_in > MAX_TOKEN_LIFETIME_SECONDS {
+        return None;
+    }
+    let lifetime = Duration::from_secs(expires_in);
+    requested_at.checked_add(lifetime - TOKEN_RENEW_MARGIN.min(lifetime / 2))
+}
+
+/// Ids go into the URL path and into queries, so only the characters Drive
+/// uses are accepted.
+pub(crate) fn checked_id(id: &str) -> Result<(), DriveError> {
+    let valid = !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    valid.then_some(()).ok_or(DriveError::RequestInvalid)
+}

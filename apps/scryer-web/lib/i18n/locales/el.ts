@@ -2263,6 +2263,8 @@ const el: LocaleDictionary = {
     "Το πρότυπο ονομασίας περιέχει άγκιστρο χωρίς αντίστοιχο.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Το πρότυπο ονομασίας πρέπει να περιέχει διακριτικό ταυτότητας.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "Το πρότυπο έχει μη έγκυρο μπλοκ. Γράψτε διακριτικά και διαχωριστικά ανάμεσα σε {[ και ]}, μόνο σε πρότυπο ονόματος αρχείου.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Η προαιρετική ομάδα του προτύπου δεν είναι έγκυρη.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED": "Απαιτείται πρότυπο μετονομασίας.",
@@ -6619,6 +6621,28 @@ const el: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Codec βίντεο (π.χ. x265)",
   "settings.renameTokenAudioCodec": "Codec ήχου (π.χ. DTS)",
   "settings.renameTokenAudioChannels": "Κανάλια ήχου (π.χ. 5.1)",
+  "settings.renameTokenQualityLabel": "Ετικέτα ανάλυσης: 4K, 1080p",
+  "settings.renameTokenBitrate": "Ρυθμός bit, π.χ. 8.3 Mbps",
+  "settings.renameTokenStreamingService": "Υπηρεσία ροής: AMZN, CR",
+  "settings.renameTokenSourceLabel": "Ετικέτα πηγής: WEB-DL, BluRay, Remux",
+  "settings.renameTokenDynamicRangeLabel":
+    "Ετικέτα δυναμικού εύρους: Dolby Vision, HDR10· κενή σε SDR",
+  "settings.renameTokenAudioLabel": "Ετικέτα ήχου: Dual, LEG, MULTi",
+  "settings.renameTokenVideoCodecLabel":
+    "Ετικέτα κωδικοποιητή βίντεο: x264, x265",
+  "settings.renameModelLabel": "Χρήση έτοιμου προτύπου",
+  "settings.renameModelPlaceholder": "Επιλέξτε πρότυπο",
+  "settings.renameModelHelp":
+    "Συμπληρώνει τα πεδία χωρίς αποθήκευση. Επεξεργαστείτε, ελέγξτε το παράδειγμα και αποθηκεύστε.",
+  "settings.renameModelDetailed": "Jellyfin: αναλυτικές εκδόσεις",
+  "settings.renameModelDefault": "Προεπιλεγμένα πρότυπα",
+  "settings.renameModelUndo": "Αναίρεση",
+  "settings.renameFunctionBlockTitle": "Μπλοκ",
+  "settings.renameBlockDescription":
+    "Διακριτικά μέσα σε ένα ζεύγος αγκυλών ή παρενθέσεων. Το κείμενο ανάμεσα σε δύο διακριτικά είναι το διαχωριστικό και γράφεται μόνο ανάμεσα σε μέρη με τιμή. Ένα κενό μπλοκ εξαφανίζεται.",
+  "settings.renameValidationInvalidBlock": "Μη έγκυρο μπλοκ",
+  "settings.renameTokenEpisodeCode":
+    "Κωδικός επεισοδίου, π.χ. S01E05 ή S01E02-E03",
   "settings.renameTokenAudioLanguages": "Γλώσσες κομματιών ήχου (π.χ. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Βάθος bit βίντεο (π.χ. 10)",
   "settings.renameTokenSeason": "Αριθμός σεζόν",

@@ -2493,7 +2493,7 @@ mod episode_number_token_for_import_tests {
         ]);
 
         assert_eq!(
-            render_rename_template("S{season:2}E{episode:2}", &tokens),
+            crate::render_rename_template("S{season:2}E{episode:2}", &tokens),
             "S01E01"
         );
     }
@@ -2673,7 +2673,7 @@ pub(crate) fn episode_import_dest_path(
             crate::library::rename::QUALITY_PROFILE_RENAME_TOKEN.to_string(),
             quality_profile_token.to_string(),
         );
-        render_rename_template(rename_template, &tokens)
+        render_rename_file_name(rename_template, &tokens)
     } else {
         preserved_import_filename(source_path)
     };

@@ -2203,6 +2203,8 @@ const en: LocaleDictionary = {
     "The naming template contains an unmatched brace.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "The naming template must include an identity token.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "The template has an invalid block. Write tokens and separators between {[ and ]}, in a file name template only.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "The template optional group is invalid.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED": "Rename template is required.",
@@ -6400,6 +6402,26 @@ const en: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Video codec (e.g. x265)",
   "settings.renameTokenAudioCodec": "Audio codec (e.g. DTS)",
   "settings.renameTokenAudioChannels": "Audio channels (e.g. 5.1)",
+  "settings.renameTokenQualityLabel": "Resolution label: 4K, 1080p",
+  "settings.renameTokenBitrate": "Bitrate, e.g. 8.3 Mbps",
+  "settings.renameTokenStreamingService": "Streaming service: AMZN, CR",
+  "settings.renameTokenSourceLabel": "Source label: WEB-DL, BluRay, Remux",
+  "settings.renameTokenDynamicRangeLabel":
+    "Dynamic range label: Dolby Vision, HDR10; empty for SDR",
+  "settings.renameTokenAudioLabel": "Audio label: Dual, LEG, MULTi",
+  "settings.renameTokenVideoCodecLabel": "Video codec label: x264, x265",
+  "settings.renameModelLabel": "Use a ready-made model",
+  "settings.renameModelPlaceholder": "Choose a model",
+  "settings.renameModelHelp":
+    "Fills the fields without saving. Edit, check the example, then save.",
+  "settings.renameModelDetailed": "Jellyfin: detailed versions",
+  "settings.renameModelDefault": "Default templates",
+  "settings.renameModelUndo": "Undo",
+  "settings.renameFunctionBlockTitle": "Block",
+  "settings.renameBlockDescription":
+    "Tokens inside one pair of brackets or parentheses. Text between two tokens is the separator, written only between parts that have a value. An empty block disappears.",
+  "settings.renameValidationInvalidBlock": "Invalid block",
+  "settings.renameTokenEpisodeCode": "Episode code, e.g. S01E05 or S01E02-E03",
   "settings.renameTokenAudioLanguages": "Audio track languages (e.g. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Video bit depth (e.g. 10)",
   "settings.renameTokenSeason": "Season number",
