@@ -236,7 +236,7 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
                 {
                     cleanup
                         .stale_collection_paths
-                        .insert(collection.id, ordered_path.to_owned());
+                        .insert(collection.id.clone(), ordered_path.to_owned());
                 }
             }
 
