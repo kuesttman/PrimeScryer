@@ -6364,6 +6364,9 @@ async fn file_journal_refuses_only_the_title_with_an_open_batch() {
         .unwrap()
         .remove(0);
     let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    // With a file at both paths no reconciliation can settle the operation.
+    let pending = held_folder.join("pending.mkv");
+    std::fs::write(&pending, b"unidentified").unwrap();
     ctx.media_files
         .open_file_move_batch(&FileMoveBatch {
             id: Id::new().0,
@@ -6380,10 +6383,7 @@ async fn file_journal_refuses_only_the_title_with_an_open_batch() {
                 collection_id: None,
                 primary_operation_id: None,
                 source_path: held_file.file_path,
-                destination_path: held_folder
-                    .join("pending.mkv")
-                    .to_string_lossy()
-                    .into_owned(),
+                destination_path: pending.to_string_lossy().into_owned(),
                 intermediate_path: None,
                 size_bytes: None,
                 previous_reason: None,
@@ -6753,7 +6753,8 @@ async fn file_journal_closes_a_proven_missing_source_and_frees_the_series() {
     assert_eq!(lost.state, "failed");
     assert_eq!(lost.reason_code.as_deref(), Some("source_missing"));
 
-    // The series is not refused, and the scan drops the lost file's record.
+    // The series is not refused, and housekeeping drops the lost file's
+    // record: the title folder moved on, so a scan no longer looks there.
     let again = apply_series_rename(&ctx.app, &actor, &title_id).await;
     assert!(
         again
@@ -6761,14 +6762,24 @@ async fn file_journal_closes_a_proven_missing_source_and_frees_the_series() {
             .iter()
             .all(|item| item.reason_code != refusal::TITLE_HAS_OPEN_MOVES)
     );
-    ctx.app.scan_title_library(&actor, &title_id).await.unwrap();
+    let report = ctx.app.run_housekeeping(&actor).await.unwrap();
+    assert_eq!(report.orphaned_media_files, 1);
     let files = ctx
         .media_files
         .list_media_files_for_title(&title_id)
         .await
         .unwrap();
-    assert_eq!(files.len(), 1);
-    assert_ne!(files[0].file_path, missing.to_string_lossy());
+    let moved = records
+        .iter()
+        .find(|record| record.file_id.is_some() && record.state == "done")
+        .unwrap();
+    assert_eq!(
+        files
+            .iter()
+            .map(|file| file.file_path.as_str())
+            .collect::<std::collections::HashSet<_>>(),
+        std::collections::HashSet::from([moved.destination_path.as_str()])
+    );
 
     let root = tempfile::tempdir().unwrap();
     let (ctx, actor, title_id, season) = seed_two_episode_rename(root.path()).await;
