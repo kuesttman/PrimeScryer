@@ -5,7 +5,7 @@ use serde::Deserialize;
 pub(crate) const ITEM_FIELDS: &str = "id,name,mimeType,size,md5Checksum,parents,trashed,driveId,\
 capabilities(canRename,canMoveItemWithinDrive,canTrash,canDelete,canAddChildren,canListChildren,canDeleteChildren)";
 pub(crate) const DRIVE_FIELDS: &str = "id,name,\
-capabilities(canListChildren,canAddChildren,canTrashChildren,canDeleteChildren)";
+capabilities(canListChildren,canAddChildren,canRename,canTrashChildren,canDeleteChildren)";
 
 const FOLDER_MIME_TYPE: &str = "application/vnd.google-apps.folder";
 const SHORTCUT_MIME_TYPE: &str = "application/vnd.google-apps.shortcut";
@@ -80,6 +80,7 @@ pub struct FolderPage {
 pub struct DriveCapabilities {
     pub can_list_children: bool,
     pub can_add_children: bool,
+    pub can_rename: bool,
     pub can_trash_children: bool,
     pub can_delete_children: bool,
 }
@@ -90,6 +91,16 @@ pub struct SharedDrive {
     pub name: String,
     #[serde(default)]
     pub capabilities: DriveCapabilities,
+}
+
+/// One page of the shared drives the account is a member of.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedDrivePage {
+    #[serde(default)]
+    pub drives: Vec<SharedDrive>,
+    #[serde(default)]
+    pub next_page_token: Option<String>,
 }
 
 #[derive(Deserialize)]
