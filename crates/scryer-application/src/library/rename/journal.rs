@@ -235,8 +235,19 @@ impl AppUseCase {
             && let Ok(Some(previous)) = repo.open_file_move_batch_for_title(title_id).await
             && let Ok(mut roots) = RecoveryRoots::load(self).await
         {
-            let _ = self.recover_rename_batch(&previous, &mut roots).await;
-            result = repo.open_file_move_batch(batch).await;
+            if self
+                .recover_rename_batch(&previous, &mut roots)
+                .await
+                .is_ok()
+                && matches!(repo.has_open_file_move_batch(title_id).await, Ok(false))
+            {
+                // Recovery can have changed the catalog paths underneath this
+                // preview. Admission has not written any intent for it.
+                result = Err(AppError::validation_refused(
+                    crate::error_reasons::library::RENAME_STALE_PLAN,
+                    "The prior rename was reconciled. Preview this title again.",
+                ));
+            }
         }
         if let Err(error) = result {
             let reason = error.reason().unwrap_or(refusal::INTENT_REFUSED);
