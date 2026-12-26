@@ -416,7 +416,7 @@ pub mod execution_reason {
                     "{reason} has a stray underscore"
                 );
             }
-            assert_eq!(ALL.len(), 39);
+            assert_eq!(ALL.len(), 40);
         }
     }
 }
