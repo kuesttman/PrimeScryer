@@ -97,6 +97,8 @@ struct Scripted {
     hides_links: Mutex<bool>,
     /// What a resolve of a path answers; the path itself when absent.
     resolved: Mutex<HashMap<PathBuf, PathBuf>>,
+    /// The device of the FUSE mount every folder is on; on none when absent.
+    fuse_device: Mutex<Option<u64>>,
 }
 
 impl Scripted {
@@ -362,6 +364,10 @@ impl DiskBackend for Scripted {
         self.record("statfs", dir)?;
         Ok(*self.hides_links.lock().unwrap())
     }
+    fn fuse_device(&self, dir: &Path) -> io::Result<Option<u64>> {
+        self.record("fuse_device", dir)?;
+        Ok(*self.fuse_device.lock().unwrap())
+    }
     fn remove_file(&self, path: &Path) -> io::Result<()> {
         self.record("remove_file", path)
     }
@@ -520,6 +526,7 @@ fn p(path: &str) -> PathBuf {
 mod aside;
 mod behind_link;
 mod copying;
+mod fuse;
 mod guard;
 mod hashed;
 mod link;

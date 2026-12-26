@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use scryer_application::disk::{
-    Disk, EntryKind, Parents, PlaceRefusal, ReadBefore, Refused, placement, reason,
+    Disk, EntryKind, Leftover, Parents, PlaceRefusal, ReadBefore, Refused, placement, reason,
 };
 use scryer_application::stored_paths::stored_path_to_path_buf;
 use scryer_application::{
@@ -185,10 +185,11 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
                             result.status = RenameApplyStatus::Failed;
                             result.reason_code = match err.refused {
                                 Refused::LinkNotFollowed => reason::DISK_LINK_NOT_FOLLOWED,
+                                Refused::NeedsCopy => reason::DISK_MOVE_NEEDS_COPY,
                                 _ => "rename_io_failed",
                             }
                             .into();
-                            result.error_message = Some(err.to_string());
+                            result.error_message = Some(failure_message(&err));
                         }
                     }
                 }
@@ -314,6 +315,18 @@ async fn move_file(
     .map_err(Box::new)
 }
 
+/// What a refused move says, with every place it left a file at other than
+/// the source: the file may be there and nowhere else.
+fn failure_message(refusal: &PlaceRefusal) -> String {
+    let mut message = refusal.to_string();
+    for left in &refusal.left {
+        if !matches!(left, Leftover::PutBack { .. }) {
+            message.push_str(&format!("; the file may now be at {}", left.at().display()));
+        }
+    }
+    message
+}
+
 fn rename_paths_equivalent(source: &str, target: &str) -> bool {
     rename_path_key(source) == rename_path_key(target)
 }
@@ -352,6 +365,27 @@ fn lexically_normalize(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A failure that left the file somewhere else says where.
+    #[tokio::test]
+    async fn a_failed_rename_names_where_it_left_the_file() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = |name: &str| dir.path().join(name).display().to_string();
+        let mut refusal = move_file(&path("missing.mkv"), &path("target.mkv"), None)
+            .await
+            .expect_err("the source is missing");
+        let words = refusal.to_string();
+        assert_eq!(failure_message(&refusal), words);
+
+        let (source, target) = (dir.path().join("a.mkv"), dir.path().join("b.mkv"));
+        refusal.left = vec![Leftover::PutBack { at: source }];
+        assert_eq!(failure_message(&refusal), words, "it is where it was");
+        refusal.left = vec![Leftover::AtReservedName { at: target.clone() }];
+        assert_eq!(
+            failure_message(&refusal),
+            format!("{words}; the file may now be at {}", target.display())
+        );
+    }
 
     /// `rename(2)` replaces the destination silently, so this is the guarantee
     /// that stops a rename from destroying a file that appeared after planning.

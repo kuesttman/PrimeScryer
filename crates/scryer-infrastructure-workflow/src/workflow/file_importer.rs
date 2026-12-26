@@ -4,9 +4,8 @@ use scryer_application::{
     ImportFileTransferProgress, ImportFileTransferProgressSender, RefusalFact, RefusalFactValue,
     disk::{
         self, AsideRemoval, Cancel, Disk, Done, Doubt, EntryAlias, EntryKind, Holding, LinkAfter,
-        LinkProof, Mark, Open, Parents, PathReading, Phase, Placed, Progress, Refused, Removal,
-        Remove, Sameness, StagedCause, StagedCopy, StagedCopyRefusal, StagedStep, Unproven, Watch,
-        Witness,
+        LinkProof, Mark, Parents, PathReading, Phase, Placed, Progress, Refused, Removal, Remove,
+        Sameness, StagedCause, StagedCopy, StagedCopyRefusal, StagedStep, Unproven, Watch, Witness,
     },
     fs_integrity::recorded_content_proof,
     location::verify::persisted_hashes,
@@ -1166,9 +1165,14 @@ fn forced_link_answer(answer: LinkAnswer, source: &Path, dest: &Path) -> Option<
 enum RenameFault {
     #[default]
     None,
+    /// The rename is made, and the name it takes must hold nothing before it.
+    NothingMadeAtTheNameFirst,
+    /// Another writer takes the name just before the rename is made.
+    NameTakenBeforeTheRename,
     /// The rename is refused and does not happen.
     Refused,
-    /// The rename is refused after another writer filled the reservation.
+    /// The rename is refused after another writer filled the reservation the
+    /// disk service made, which it then leaves in place.
     RefusedAfterReservationFilled,
     /// The rename happens but reports failure, as a network filesystem can
     /// when its reply is lost and the retried request finds no source.
@@ -1344,10 +1348,24 @@ fn link_not_removed(dest: &Path, words: &str) -> AppError {
     ))
 }
 
-/// Renames over the empty reservation the rename lane made at `dest`.
-fn rename_into_reservation(source: &Path, dest: &Path) -> io::Result<()> {
-    Disk::process().move_replacing_blocking(source, dest)?;
-    Ok(())
+/// Why archive output was not renamed onto its name.
+struct ArchiveRenameRefused {
+    words: String,
+    /// The failed rename left something at the destination, which may be the
+    /// output itself.
+    left: bool,
+}
+
+/// Renames archive output onto a free name through the disk service, which
+/// replaces nothing and knows what the filesystem may be asked for.
+fn rename_onto_free_name(source: &Path, dest: &Path) -> Result<(), ArchiveRenameRefused> {
+    match Disk::process().move_exclusive_blocking(source, dest) {
+        Ok(_) => Ok(()),
+        Err(error) => Err(ArchiveRenameRefused {
+            words: error.words().to_string(),
+            left: error.left().is_some(),
+        }),
+    }
 }
 
 #[cfg(test)]
@@ -1355,39 +1373,59 @@ fn rename_archive_output(
     source: &Path,
     dest: &Path,
     options: &ImportFileOptions,
-) -> io::Result<()> {
-    let refused = || io::Error::new(io::ErrorKind::CrossesDevices, "forced rename failure");
+) -> Result<(), ArchiveRenameRefused> {
+    let refused = |left| {
+        Err(ArchiveRenameRefused {
+            words: "forced rename failure".to_string(),
+            left,
+        })
+    };
+    let done = |result: io::Result<()>| result.expect("the fault takes place");
     match options.rename_fault {
-        RenameFault::Refused => Err(refused()),
+        RenameFault::Refused => refused(false),
+        RenameFault::NothingMadeAtTheNameFirst => {
+            assert!(
+                std::fs::symlink_metadata(dest).is_err(),
+                "a file was made at the destination before the rename"
+            );
+            rename_onto_free_name(source, dest)
+        }
+        RenameFault::NameTakenBeforeTheRename => {
+            done(std::fs::write(dest, b"another writer"));
+            rename_onto_free_name(source, dest)
+        }
         RenameFault::RefusedAfterReservationFilled => {
-            std::fs::write(dest, b"another writer")?;
-            Err(refused())
+            done(std::fs::write(dest, b"another writer"));
+            refused(true)
         }
         RenameFault::ReportedAfterTakingEffect => {
-            std::fs::rename(source, dest)?;
-            Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                "forced failure reported for a rename that took effect",
-            ))
+            done(std::fs::rename(source, dest));
+            refused(false)
         }
         RenameFault::DestinationReplacedAfterRename => {
-            std::fs::rename(source, dest)?;
-            std::fs::rename(dest, dest.with_extension("moved-aside"))?;
-            std::fs::write(dest, b"unrelated file")
+            done(std::fs::rename(source, dest));
+            done(std::fs::rename(dest, dest.with_extension("moved-aside")));
+            done(std::fs::write(dest, b"unrelated file"));
+            Ok(())
         }
         RenameFault::DestinationReplacedWithSameSizeAfterRename => {
-            let size = std::fs::metadata(source)?.len() as usize;
-            std::fs::rename(source, dest)?;
-            std::fs::rename(dest, dest.with_extension("moved-aside"))?;
-            std::fs::write(dest, vec![b'x'; size])
+            let size = std::fs::metadata(source).expect("the source reads").len() as usize;
+            done(std::fs::rename(source, dest));
+            done(std::fs::rename(dest, dest.with_extension("moved-aside")));
+            done(std::fs::write(dest, vec![b'x'; size]));
+            Ok(())
         }
-        RenameFault::None => rename_into_reservation(source, dest),
+        RenameFault::None => rename_onto_free_name(source, dest),
     }
 }
 
 #[cfg(not(test))]
-fn rename_archive_output(source: &Path, dest: &Path, _: &ImportFileOptions) -> io::Result<()> {
-    rename_into_reservation(source, dest)
+fn rename_archive_output(
+    source: &Path,
+    dest: &Path,
+    _: &ImportFileOptions,
+) -> Result<(), ArchiveRenameRefused> {
+    rename_onto_free_name(source, dest)
 }
 
 #[cfg(test)]
@@ -3529,25 +3567,13 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
     // rename removes the source path. Inodes may change on path-hashed mounts.
     let source =
         stable_import_source_snapshot(&prepared.source, Some(&prepared.source_fingerprint))?;
-    // Reserve the name so a file that appeared since the destination was
-    // checked is never replaced by the rename.
-    // The reservation's mark, from its own handle: the name may already hold
-    // another file by the time it is read again.
-    let reservation = match Disk::process().open_blocking(&prepared.dest, Open::create_new()) {
-        Ok(file) => file
-            .metadata()
-            .ok()
-            .map(|metadata| name_mark(&prepared.dest, &metadata)),
-        Err(error) => {
-            tracing::debug!(
-                error = %error,
-                "archive workspace rename could not reserve the destination; trying the link and copy lanes"
-            );
-            return Ok(false);
-        }
-    };
-    if let Err(error) = rename_archive_output(&prepared.source, &prepared.dest, &prepared.options) {
-        return release_archive_rename_reservation(prepared, reservation.as_ref(), &error);
+    // The disk service renames onto a free name only, so a file that appeared
+    // since the destination was checked is never replaced. Nothing is made at
+    // the name here: a cloud storage mount, which the workspace can be on,
+    // would upload an empty reservation over the output later.
+    if let Err(refused) = rename_archive_output(&prepared.source, &prepared.dest, &prepared.options)
+    {
+        return settle_refused_archive_rename(prepared, &refused);
     }
 
     // A renumbered folder is settled by the content proof that follows,
@@ -3588,75 +3614,35 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
     )))
 }
 
-/// Settles a rename that reported failure. The empty reservation is removed
-/// only while the source is provably still in place: a network filesystem can
-/// report failure for a rename that took effect, and the destination is then
-/// the only copy of the output. Probes: the source's read, and one read of the
-/// destination name, links not followed.
-fn release_archive_rename_reservation(
+/// Settles a rename that reported failure, removing nothing. A name already
+/// taken and a move that needs a copy leave the source in place, for the link
+/// and copy lanes. A network filesystem can report failure for a rename that
+/// took effect, and the destination is then the only copy of the output, so
+/// a source that did not stay in place, or something left at the destination,
+/// needs reconciling. Probes: the source's read.
+fn settle_refused_archive_rename(
     prepared: &PreparedImportPlacement,
-    reservation: Option<&Mark>,
-    rename_error: &io::Error,
+    refused: &ArchiveRenameRefused,
 ) -> AppResult<bool> {
+    let words = &refused.words;
     if let Err(source_error) = ensure_same_source(&prepared.source, &prepared.source_fingerprint) {
         return Err(AppError::ManualReconciliationRequired(format!(
-            "renaming archive output {} to {} reported failure ({rename_error}) but the source did not stay in place ({source_error}); nothing was removed",
+            "renaming archive output {} to {} reported failure ({words}) but the source did not stay in place ({source_error}); nothing was removed",
             prepared.source.display(),
             prepared.dest.display()
         )));
     }
-    let unused = is_unused_rename_reservation(&prepared.dest, reservation);
-    match unused {
-        None => {}
-        Some(true) => {
-            if let Err(error) = Disk::process().remove_blocking(&prepared.dest, Remove::File) {
-                return Err(AppError::Repository(format!(
-                    "failed to release destination reservation {}: {}",
-                    prepared.dest.display(),
-                    error.words()
-                )));
-            }
-        }
-        Some(false) => {
-            return Err(AppError::ManualReconciliationRequired(format!(
-                "destination {} changed while archive output was being renamed into it; nothing was removed",
-                prepared.dest.display()
-            )));
-        }
+    if refused.left {
+        return Err(AppError::ManualReconciliationRequired(format!(
+            "renaming archive output to {} failed ({words}) and left something there; nothing was removed",
+            prepared.dest.display()
+        )));
     }
     tracing::debug!(
-        error = %rename_error,
+        error = %words,
         "archive workspace rename is ineligible; trying the link and copy lanes"
     );
     Ok(false)
-}
-
-/// Whether `dest` is still the empty regular file the rename lane reserved,
-/// as the disk service tells a read of the name from the mark it was reserved
-/// with: its numbers, or, where the volume numbered it anew, the record of
-/// the reservation, its length and time. A reservation that kept no mark is
-/// any empty file there. `None` when the name is gone. Probes: one read of
-/// the name, and one more only where it is not the reservation, to tell a
-/// name that is gone.
-fn is_unused_rename_reservation(dest: &Path, reservation: Option<&Mark>) -> Option<bool> {
-    let disk = Disk::process();
-    let now = disk
-        .fingerprint_blocking(dest)
-        .ok()
-        .filter(|now| match reservation {
-            Some(reserved) => {
-                reserved.numbers_say_one_file(now)
-                    || disk.read_fits_record(now, &reserved.to_stored())
-            }
-            None => true,
-        });
-    if now.is_some_and(|now| now.kind() == Some(EntryKind::File) && now.is_len(0)) {
-        return Some(true);
-    }
-    match disk.uncached_blocking(dest).exists() {
-        Some(false) => None,
-        _ => Some(false),
-    }
 }
 
 /// An empty file at a library name that was last written less than this long
@@ -6753,6 +6739,28 @@ mod tests {
         assert_eq!(std::fs::read(&dest).expect("read dest"), SYNTHETIC_PAYLOAD);
     }
 
+    /// A cloud storage mount uploads an empty file made at the name over the
+    /// output renamed there, so nothing is made there first.
+    #[test]
+    fn archive_workspace_rename_makes_nothing_at_the_destination_first() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let (source, dest) = archive_workspace_fixture(temp.path());
+        let options = ImportFileOptions {
+            rename_fault: RenameFault::NothingMadeAtTheNameFirst,
+            ..Default::default()
+        };
+
+        let (result, _) = place_in_process(
+            &ImportPlacementCoordinator::new(1, 2),
+            prepare_in_process(&source, &dest, options, true),
+            true,
+        );
+
+        assert_eq!(result.strategy, ImportStrategy::Move);
+        assert!(!source.exists());
+        assert_eq!(std::fs::read(&dest).expect("read dest"), SYNTHETIC_PAYLOAD);
+    }
+
     #[test]
     fn archive_workspace_rename_failure_falls_through_to_the_link_lane() {
         let temp = tempfile::tempdir().expect("tempdir");
@@ -6979,44 +6987,20 @@ mod tests {
         );
     }
 
-    /// A reservation the volume numbered anew, still empty and of its time,
-    /// is still the reservation: releasing it raises no reconciliation. One
-    /// another writer filled is not.
+    /// A name another writer takes just before the rename is not replaced and
+    /// not removed, and the output stays where it was.
     #[test]
-    fn a_renumbered_empty_reservation_is_still_the_reservation() {
+    fn a_name_taken_just_before_the_archive_rename_is_kept() {
         let temp = tempfile::tempdir().expect("tempdir");
-        let dest = temp.path().join("Sample.Title.mkv");
-        std::fs::write(&dest, b"").expect("reserve");
-        let reserved = Disk::process()
-            .fingerprint_blocking(&dest)
-            .expect("read reservation");
-        let modified = std::fs::metadata(&dest)
-            .and_then(|metadata| metadata.modified())
-            .expect("time");
-        let twin = temp.path().join("reservation.twin");
-        std::fs::write(&twin, b"").expect("write twin");
-        std::fs::File::options()
-            .write(true)
-            .open(&twin)
-            .and_then(|file| file.set_modified(modified))
-            .expect("set the twin's time");
-        std::fs::rename(&twin, &dest).expect("renumber the reservation");
-        assert!(
-            !reserved.numbers_say_one_file(&Disk::process().fingerprint_blocking(&dest).unwrap()),
-            "the volume gave the reservation new numbers"
-        );
+        let (source, dest) = archive_workspace_fixture(temp.path());
 
-        assert_eq!(
-            is_unused_rename_reservation(&dest, Some(&reserved)),
-            Some(true)
-        );
+        rename_lane_error(&source, &dest, RenameFault::NameTakenBeforeTheRename);
 
-        std::fs::write(&dest, b"another writer").expect("fill");
+        assert_eq!(std::fs::read(&dest).expect("read dest"), b"another writer");
         assert_eq!(
-            is_unused_rename_reservation(&dest, Some(&reserved)),
-            Some(false)
+            std::fs::read(&source).expect("read source"),
+            SYNTHETIC_PAYLOAD
         );
-        assert_eq!(std::fs::read(&dest).expect("dest"), b"another writer");
     }
 
     #[derive(Clone)]

@@ -1020,9 +1020,13 @@ fn a_replacing_move_refuses_another_kind_at_the_destination() {
 
 /// The real filesystem, on a volume that may offer no exclusive rename and
 /// no hard links: each one it lacks is refused as unsupported.
-struct Lacking {
-    exclusive_rename: bool,
-    hard_link: bool,
+#[derive(Default)]
+pub(super) struct Lacking {
+    pub(super) exclusive_rename: bool,
+    pub(super) hard_link: bool,
+    /// Set for a FUSE mount of cloud storage, which uploads what it is given
+    /// later; see [`super::fuse`].
+    pub(super) cloud: Option<Arc<super::fuse::Cloud>>,
 }
 
 impl DiskBackend for Lacking {
@@ -1062,13 +1066,24 @@ impl DiskBackend for Lacking {
     fn remove_tree(&self, path: &Path) -> io::Result<()> {
         SystemBackend.remove_tree(path)
     }
+    fn fuse_device(&self, dir: &Path) -> io::Result<Option<u64>> {
+        // The folder itself is read, so every spelling of it answers alike.
+        SystemBackend.stat(dir)?;
+        self.cloud
+            .as_ref()
+            .map_or(Ok(None), |cloud| cloud.device_of(dir))
+    }
     fn rename(&self, source: &Path, dest: &Path) -> io::Result<()> {
+        if let Some(cloud) = &self.cloud {
+            cloud.renamed(source, dest);
+        }
         SystemBackend.rename(source, dest)
     }
     fn rename_no_replace(&self, source: &Path, dest: &Path) -> io::Result<()> {
-        match self.exclusive_rename {
-            true => SystemBackend.rename_no_replace(source, dest),
-            false => Err(io::ErrorKind::Unsupported.into()),
+        match (self.exclusive_rename, &self.cloud) {
+            (true, _) => SystemBackend.rename_no_replace(source, dest),
+            (false, Some(_)) => Err(crate::backend::AmbiguousRefusal.into()),
+            (false, None) => Err(io::ErrorKind::Unsupported.into()),
         }
     }
     fn rename_claimed(
@@ -1076,6 +1091,10 @@ impl DiskBackend for Lacking {
         source: &Path,
         dest: &Path,
     ) -> Result<(), crate::backend::ClaimedRenameFailed> {
+        if let Some(cloud) = &self.cloud {
+            cloud.reserved(dest);
+            cloud.renamed(source, dest);
+        }
         SystemBackend.rename_claimed(source, dest)
     }
     fn hard_link(&self, source: &Path, dest: &Path) -> io::Result<()> {
@@ -1108,7 +1127,13 @@ impl DiskBackend for Lacking {
         SystemBackend.read(path)
     }
     fn open(&self, path: &Path, open: Open) -> io::Result<std::fs::File> {
-        SystemBackend.open(path, open)
+        let file = SystemBackend.open(path, open)?;
+        match (&self.cloud, open.mode) {
+            (Some(cloud), crate::OpenMode::CreateNew) => cloud.reserved(path),
+            (Some(cloud), crate::OpenMode::WriteExisting) => cloud.opened_again(path),
+            _ => {}
+        }
+        Ok(file)
     }
     fn read_from(&self, file: std::fs::File) -> io::Result<Vec<u8>> {
         SystemBackend.read_from(file)
@@ -1149,6 +1174,7 @@ fn a_staged_copy_promotes_by_exclusive_rename_then_link_then_claim() {
         let backend = Lacking {
             exclusive_rename,
             hard_link,
+            cloud: None,
         };
         fixture.disk = Disk::with_seams(Arc::new(backend), fixture.clock.clone());
 
@@ -1192,6 +1218,7 @@ fn a_staged_copy_never_replaces_a_destination_taken_under_it() {
         let backend = Lacking {
             exclusive_rename,
             hard_link,
+            cloud: None,
         };
         fixture.disk = Disk::with_seams(Arc::new(backend), fixture.clock.clone());
         std::fs::write(&fixture.dest, b"someone else's file").unwrap();

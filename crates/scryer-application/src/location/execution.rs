@@ -575,21 +575,28 @@ async fn stage_same_filesystem_file(
         })?;
     #[cfg(unix)]
     if seen.kind() == Some(EntryKind::Symlink) {
+        use crate::disk::{Link, LinkOutcome};
+
         let target = tokio::fs::read_link(source).await.map_err(|error| {
             AppError::Repository(format!("cannot read link {}: {error}", source.display()))
         })?;
         if tokio::fs::symlink_metadata(destination).await.is_ok() {
             return Ok(tokio::fs::read_link(destination).await.ok().as_ref() == Some(&target));
         }
-        tokio::fs::symlink(&target, destination)
+        // Made by the disk service, so a move under way on the same mount does
+        // not replace it.
+        let linked = match Disk::process()
+            .link(&target, destination, Link::Symbolic)
             .await
-            .map_err(|error| {
-                AppError::Repository(format!(
-                    "cannot place link {}: {error}",
-                    destination.display()
-                ))
-            })?;
-        return Ok(true);
+        {
+            Ok(LinkOutcome::Linked) => return Ok(true),
+            Ok(LinkOutcome::NotPossible) => std::io::Error::from(std::io::ErrorKind::Unsupported),
+            Err(error) => error.into(),
+        };
+        return Err(AppError::Repository(format!(
+            "cannot place link {}: {linked}",
+            destination.display()
+        )));
     }
     if seen.kind() != Some(EntryKind::File) || !cfg!(any(unix, windows)) {
         return Ok(false);
