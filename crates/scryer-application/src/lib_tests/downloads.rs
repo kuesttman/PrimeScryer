@@ -18659,16 +18659,30 @@ async fn a_movie_download_retries_a_kept_upgrade_after_role_swap_failure() {
     let old_id = seed_primary_movie_file(&fixture, old_name, "720p").await;
     let source = PathBuf::from(&fixture.completed.dest_dir).join(format!("{release_title}.mkv"));
     let old_path = fixture.title_folder.join(old_name);
-    let _probe = probe_agrees_with_the_name(1920, 1080);
+    // A tracked download's identity: the retry adopts the file already
+    // placed and records under it that the two may be one file.
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+    // Each attempt probes the download once.
+    let _probe = probe_sequence_agrees_with_the_names([(1920, 1080), (1920, 1080)]);
 
     fixture
         .media_files
         .fail_next_kept_role_swap
         .store(true, std::sync::atomic::Ordering::SeqCst);
-    let first = crate::import_workflow::import_completed_download(
+    let first = crate::import_workflow::import_completed_download_for_tracked(
         &fixture.app,
         &fixture.user,
         &fixture.completed,
+        Some(&download_id),
+        None,
+        None,
+        fixture
+            .app
+            .runtime
+            .imports
+            .execution_coordinator
+            .acquire_preparation()
+            .await,
     )
     .await
     .expect("the workflow records the failed upgrade");
@@ -18690,10 +18704,20 @@ async fn a_movie_download_retries_a_kept_upgrade_after_role_swap_failure() {
     assert!(old_path.is_file());
     assert!(Path::new(&new.file_path).is_file());
 
-    let retried = crate::import_workflow::import_completed_download(
+    let retried = crate::import_workflow::import_completed_download_for_tracked(
         &fixture.app,
         &fixture.user,
         &fixture.completed,
+        Some(&download_id),
+        None,
+        None,
+        fixture
+            .app
+            .runtime
+            .imports
+            .execution_coordinator
+            .acquire_preparation()
+            .await,
     )
     .await
     .unwrap();
