@@ -900,7 +900,7 @@ impl AppUseCase {
     }
 
     /// Reassignments and repairs of one title's files run one at a time.
-    async fn episode_link_repair_guard(
+    pub(super) async fn episode_link_repair_guard(
         &self,
         title_id: &str,
     ) -> AppResult<tokio::sync::OwnedMutexGuard<()>> {

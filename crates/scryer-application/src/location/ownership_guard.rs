@@ -644,6 +644,15 @@ pub const EPISODE_LINK_REPAIR_ENTRY: GuardedEntry = GuardedEntry {
     constant: "EPISODE_LINK_REPAIR_ENTRY",
 };
 
+/// An operator folding the doubled episode rows of one title, which rewrites
+/// episode rows and links and touches no file.
+pub const EPISODE_MERGE_ENTRY: GuardedEntry = GuardedEntry {
+    action: GuardedAction::MediaFileMutation,
+    module: "catalog/workflow/episode_merge.rs",
+    function: "apply_episode_merge",
+    constant: "EPISODE_MERGE_ENTRY",
+};
+
 /// An operator moving one media file to another quality profile of its
 /// title, which rewrites its profile and roles and renames it on disk.
 pub const MEDIA_FILE_PROFILE_MOVE_ENTRY: GuardedEntry = GuardedEntry {
@@ -865,6 +874,7 @@ pub const GUARDED_ENTRIES: &[&GuardedEntry] = &[
     &MEDIA_FILE_PRIMARY_ENTRY,
     &EPISODE_FILE_REASSIGN_ENTRY,
     &EPISODE_LINK_REPAIR_ENTRY,
+    &EPISODE_MERGE_ENTRY,
     &MEDIA_FILE_PROFILE_MOVE_ENTRY,
     &LIBRARY_ROOTS_UPDATE_ENTRY,
     &LIBRARY_DELETE_ENTRY,
@@ -1579,6 +1589,10 @@ mod tests {
         (
             "catalog/workflow/episode_link_repair.rs",
             include_str!("../catalog/workflow/episode_link_repair.rs"),
+        ),
+        (
+            "catalog/workflow/episode_merge.rs",
+            include_str!("../catalog/workflow/episode_merge.rs"),
         ),
         (
             "catalog/workflow/media_file_profile_move.rs",

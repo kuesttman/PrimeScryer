@@ -1,0 +1,770 @@
+//! Doubled episode merge: what folding the rows a provider's renumbering
+//! doubled would do to one title, and doing it on demand.
+//!
+//! The metadata refresh already does this, unannounced. This is the same union
+//! made visible: the same planner, the same proof of what the old numbers mean,
+//! the same filter and the same store merge. Only the row part of a refresh
+//! happens: kept rows take the numbers the provider names and the doubled ones
+//! go into them. No text, id or monitoring is rewritten, no episode is added
+//! and no file is touched.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+
+use super::*;
+use crate::catalog::facets::handler::HydrationResult;
+use crate::catalog::workflow::episode_identity::{self, EpisodeRowMatcher, EpisodeRowPlan};
+use crate::episode_merge_refusal as refusal;
+use crate::{
+    EpisodeMergeFileChange, EpisodeMergePair, EpisodeMergePreview, EpisodeMergeRefusalCount,
+    EpisodeMergeRenumbering, EpisodeMergeRun, EpisodeMergeSeason, EpisodeWrite, MediaFileRole,
+};
+use scryer_domain::{Episode, LibraryNumbering, ReleaseNumbering};
+
+/// Items of each list returned when the caller names no limit.
+const DEFAULT_ITEM_LIMIT: usize = 200;
+/// The most items of each list one call returns.
+const MAX_ITEM_LIMIT: usize = 1000;
+
+/// A kept row that takes the number the provider names, and the write.
+struct Renumber {
+    shown: EpisodeMergeRenumbering,
+    update: EpisodeUpdate,
+}
+
+/// What a merge of one title does, derived from one provider answer and one
+/// read of the catalog.
+struct MergePlan {
+    numbering: ProvenReleaseNumbering,
+    numbering_changed: bool,
+    merges: Vec<EpisodeMerge>,
+    renumber: Vec<Renumber>,
+    pairs: Vec<EpisodeMergePair>,
+    file_changes: Vec<EpisodeMergeFileChange>,
+    emptied_seasons: Vec<EpisodeMergeSeason>,
+}
+
+impl MergePlan {
+    /// Names exactly what an apply would write, so it writes what the operator
+    /// was shown or nothing.
+    fn fingerprint(&self, title_id: &str) -> String {
+        let mut hasher = blake3::Hasher::new();
+        let mut field = |text: &str| {
+            hasher.update(&(text.len() as u64).to_le_bytes());
+            hasher.update(text.as_bytes());
+        };
+        field(title_id);
+        field(&self.pairs.len().to_string());
+        for pair in &self.pairs {
+            for text in [
+                pair.from_episode_id.as_str(),
+                &pair.into_episode_id,
+                &pair.from_season,
+                &pair.from_episode,
+                &pair.into_season,
+                &pair.into_episode,
+                pair.refusal.unwrap_or_default(),
+            ] {
+                field(text);
+            }
+        }
+        field(&self.renumber.len().to_string());
+        for row in &self.renumber {
+            for text in [
+                &row.shown.episode_id,
+                &row.shown.from_season,
+                &row.shown.from_episode,
+                &row.shown.to_season,
+                &row.shown.to_episode,
+            ] {
+                field(text);
+            }
+        }
+        field(&self.file_changes.len().to_string());
+        for change in &self.file_changes {
+            for text in [
+                change.file_id.as_str(),
+                &change.from_episode_id,
+                &change.into_episode_id,
+                change.role_before.as_str(),
+                change.role_after.as_str(),
+            ] {
+                field(text);
+            }
+        }
+        for season in &self.emptied_seasons {
+            field(&season.collection_id);
+        }
+        hasher.finalize().to_hex().to_string()
+    }
+}
+
+fn refused(reason: &'static str, sentence: &str) -> AppError {
+    AppError::validation_refused(reason, sentence)
+}
+
+fn position_text(row: &Episode) -> (String, String) {
+    (
+        row.season_number.clone().unwrap_or_default(),
+        row.episode_number.clone().unwrap_or_default(),
+    )
+}
+
+/// The rows that share a provider id with an episode the answer names at a
+/// position another row holds, plus every planned merge: what the operator
+/// would call a doubled episode. Each pair carries why it stays, or nothing.
+fn doubled_pairs(
+    plan: &EpisodeRowPlan,
+    mergeable: &[EpisodeMerge],
+    numbering: &ProvenReleaseNumbering,
+    named: &[EpisodeMetadata],
+    stored: &[Episode],
+) -> Vec<EpisodeMergePair> {
+    let by_id = stored
+        .iter()
+        .map(|row| (row.id.as_str(), row))
+        .collect::<HashMap<_, _>>();
+    let mut at_position = HashMap::<(String, String), &Episode>::new();
+    for row in stored {
+        at_position.entry(position_text(row)).or_insert(row);
+    }
+    let mut by_tmdb = HashMap::<String, (String, String)>::new();
+    let mut by_tvdb = HashMap::<String, (String, String)>::new();
+    let mut named_positions = HashSet::new();
+    for episode in named {
+        let position = (
+            episode.season_number.to_string(),
+            episode.episode_number.to_string(),
+        );
+        if let Some(id) = episode.tmdb_id.filter(|id| *id > 0) {
+            by_tmdb.entry(id.to_string()).or_insert(position.clone());
+        }
+        if episode.tvdb_id > 0 {
+            by_tvdb
+                .entry(episode.tvdb_id.to_string())
+                .or_insert(position.clone());
+        }
+        named_positions.insert(position);
+    }
+    let named_seasons = named
+        .iter()
+        .map(|episode| episode.season_number)
+        .collect::<HashSet<_>>();
+    let merge_into = plan
+        .merges
+        .iter()
+        .map(|merge| (merge.from.as_str(), merge.into.as_str()))
+        .collect::<HashMap<_, _>>();
+    let goes = mergeable
+        .iter()
+        .map(|merge| merge.from.as_str())
+        .collect::<HashSet<_>>();
+    let kept_rows = plan
+        .rows
+        .values()
+        .map(String::as_str)
+        .collect::<HashSet<_>>();
+    let position_by_row = plan
+        .rows
+        .iter()
+        .map(|(position, id)| (id.as_str(), position))
+        .collect::<HashMap<_, _>>();
+
+    let mut pairs = Vec::new();
+    for row in stored {
+        let id = row.id.as_str();
+        if kept_rows.contains(id) {
+            continue;
+        }
+        let (into, reason) = if let Some(into) = merge_into.get(id) {
+            let Some(into) = by_id.get(into) else {
+                continue;
+            };
+            (*into, None)
+        } else {
+            let position = row
+                .tmdb_id
+                .as_ref()
+                .and_then(|id| by_tmdb.get(id.trim()))
+                .or_else(|| row.tvdb_id.as_ref().and_then(|id| by_tvdb.get(id.trim())));
+            let Some(position) = position else {
+                continue;
+            };
+            let into = plan
+                .rows
+                .get(position)
+                .and_then(|kept| by_id.get(kept.as_str()))
+                .or_else(|| at_position.get(position));
+            let Some(into) = into.filter(|into| into.id != row.id) else {
+                continue;
+            };
+            let own = position_text(row);
+            let reason = if !plan.held.contains(position)
+                && own != *position
+                && named_positions.contains(&own)
+            {
+                refusal::NUMBER_REUSED
+            } else {
+                refusal::IDS_DISAGREE
+            };
+            (*into, Some(reason))
+        };
+        let (from_season, from_episode) = position_text(row);
+        let (into_season, into_episode) = position_by_row
+            .get(into.id.as_str())
+            .map(|position| (*position).clone())
+            .unwrap_or_else(|| position_text(into));
+        let refusal = reason.or_else(|| {
+            if goes.contains(id) {
+                return None;
+            }
+            let number = |season: &str, episode: &str| {
+                Some((season.parse::<i32>().ok()?, episode.parse::<i32>().ok()?))
+            };
+            let (Some(old), Some(kept)) = (
+                number(&from_season, &from_episode),
+                number(&into_season, &into_episode),
+            ) else {
+                return Some(refusal::NUMBER_UNRESOLVED);
+            };
+            Some(if old.0 == 0 || kept.0 == 0 {
+                refusal::SPECIAL
+            } else if named_seasons.contains(&old.0) {
+                refusal::SEASON_STILL_NAMED
+            } else if numbering.pairs.get(&old).is_some_and(|to| *to != kept) {
+                refusal::NUMBER_REUSED
+            } else {
+                refusal::NUMBER_UNRESOLVED
+            })
+        });
+        pairs.push(EpisodeMergePair {
+            from_episode_id: row.id.clone(),
+            into_episode_id: into.id.clone(),
+            from_season,
+            from_episode,
+            into_season,
+            into_episode,
+            refusal,
+        });
+    }
+    pairs.sort_by_cached_key(|pair| {
+        let number = |text: &str| text.parse::<i64>().unwrap_or(i64::MAX);
+        (
+            number(&pair.from_season),
+            number(&pair.from_episode),
+            pair.from_episode_id.clone(),
+        )
+    });
+    pairs
+}
+
+/// The links a file of an episode has, and its quality profile.
+type EpisodeFiles = HashMap<String, BTreeMap<String, (String, MediaFileRole)>>;
+
+/// What the store's merge does to the file links, merge by merge: a file on
+/// both rows keeps one link, and an episode keeps one primary per profile.
+fn link_changes(
+    merges: &[EpisodeMerge],
+    links: &mut EpisodeFiles,
+    mut primaries: HashSet<(String, String)>,
+    paths: &HashMap<&str, &str>,
+) -> Vec<EpisodeMergeFileChange> {
+    let mut changes = Vec::new();
+    for merge in merges {
+        let Some(leaving) = links.remove(&merge.from) else {
+            continue;
+        };
+        let staying = links.entry(merge.into.clone()).or_default();
+        for (file_id, (slot, role)) in leaving {
+            let kept_primary = (merge.into.clone(), slot.clone());
+            let mut record = |from: &str, before: MediaFileRole, after: MediaFileRole| {
+                changes.push(EpisodeMergeFileChange {
+                    file_id: file_id.clone(),
+                    file_path: paths
+                        .get(file_id.as_str())
+                        .map(|path| path.to_string())
+                        .unwrap_or_default(),
+                    from_episode_id: from.to_string(),
+                    into_episode_id: merge.into.clone(),
+                    role_before: before,
+                    role_after: after,
+                });
+            };
+            if let Some((_, staying_role)) = staying.get_mut(&file_id) {
+                let before = *staying_role;
+                if role.is_primary() && !before.is_primary() && !primaries.contains(&kept_primary) {
+                    *staying_role = MediaFileRole::Primary;
+                    primaries.insert(kept_primary);
+                    record(&merge.into, before, MediaFileRole::Primary);
+                }
+                record(&merge.from, role, *staying_role);
+                continue;
+            }
+            let after = if role.is_primary() && primaries.contains(&kept_primary) {
+                MediaFileRole::Additional
+            } else {
+                role
+            };
+            if after.is_primary() {
+                primaries.insert(kept_primary);
+            }
+            record(&merge.from, role, after);
+            staying.insert(file_id, (slot, after));
+        }
+    }
+    changes
+}
+
+impl AppUseCase {
+    /// What a merge of `title_id` would fold, move and leave as it is, from the
+    /// provider's answer of now. Writes nothing and reads no disk.
+    pub async fn preview_episode_merge(
+        &self,
+        actor: &User,
+        title_id: &str,
+        limit: Option<usize>,
+        offset: usize,
+    ) -> AppResult<EpisodeMergePreview> {
+        let title = self.episode_merge_title(actor, title_id).await?;
+        let answer = self.episode_merge_answer(&title).await?;
+        let plan = self.episode_merge_plan(&title, &answer).await?;
+        let limit = limit.unwrap_or(DEFAULT_ITEM_LIMIT).clamp(1, MAX_ITEM_LIMIT);
+        let page = |total: usize| offset.min(total)..offset.saturating_add(limit).min(total);
+        let fingerprint = plan.fingerprint(&title.id);
+        let mut refusals = BTreeMap::<&'static str, usize>::new();
+        for reason in plan.pairs.iter().filter_map(|pair| pair.refusal) {
+            *refusals.entry(reason).or_default() += 1;
+        }
+        Ok(EpisodeMergePreview {
+            title_id: title.id,
+            fingerprint,
+            total_pairs: plan.pairs.len(),
+            pairs_to_merge: plan.merges.len(),
+            pairs_refused: plan.pairs.len() - plan.merges.len(),
+            refusals: refusals
+                .into_iter()
+                .map(|(reason, pairs)| EpisodeMergeRefusalCount { reason, pairs })
+                .collect(),
+            total_file_changes: plan.file_changes.len(),
+            total_renumbered: plan.renumber.len(),
+            pairs: plan.pairs[page(plan.pairs.len())].to_vec(),
+            file_changes: plan.file_changes[page(plan.file_changes.len())].to_vec(),
+            renumbered: plan.renumber[page(plan.renumber.len())]
+                .iter()
+                .map(|row| row.shown.clone())
+                .collect(),
+            emptied_seasons: plan.emptied_seasons,
+        })
+    }
+
+    /// Carry out the merge the preview `fingerprint` names, whenever the title
+    /// was last refreshed. With no pair to fold, nothing is written.
+    pub async fn apply_episode_merge(
+        &self,
+        actor: &User,
+        title_id: &str,
+        fingerprint: &str,
+    ) -> AppResult<EpisodeMergeRun> {
+        let title = self.episode_merge_title(actor, title_id).await?;
+        let answer = self.episode_merge_answer(&title).await?;
+        // The order a refresh of the title takes them in.
+        let _hydration_guard = self
+            .runtime
+            .catalog
+            .title_hydration_locks
+            .acquire(&title.id)
+            .await;
+        let _location_guard = self
+            .acquire_location_title_mutation(
+                &crate::location::ownership_guard::EPISODE_MERGE_ENTRY,
+                &title.id,
+            )
+            .await?;
+        let _title_guard = self.episode_link_repair_guard(&title.id).await?;
+        // A client can settle the transfer or bind a job before the submitter
+        // has finished persisting the scope it still holds.
+        let guards = &self.runtime.acquisition.download_submission_guards;
+        let busy = || {
+            refused(
+                refusal::DOWNLOAD_BUSY,
+                "a download of this title is still being submitted; try again shortly",
+            )
+        };
+        let _download_guard = guards.try_acquire_title(&title.id).await.ok_or_else(busy)?;
+        if matches!(
+            guards.uncertain_claim(&title.id),
+            Some(crate::services::UncertainDownloadSubmissionClaim::Accepted { .. })
+        ) {
+            return Err(busy());
+        }
+        // Read again: the numbering choice may have changed while waiting.
+        let title = self.episode_merge_title(actor, title_id).await?;
+        let plan = self.episode_merge_plan(&title, &answer).await?;
+        if plan.fingerprint(&title.id) != fingerprint.trim() {
+            return Err(refused(
+                refusal::PREVIEW_STALE,
+                "the title changed since this merge was previewed; preview it again",
+            ));
+        }
+        self.in_catalog_numbering_pass(self.write_episode_merge(&title, plan))
+            .await
+    }
+
+    async fn write_episode_merge(
+        &self,
+        title: &Title,
+        plan: MergePlan,
+    ) -> AppResult<EpisodeMergeRun> {
+        let mut run = EpisodeMergeRun {
+            title_id: title.id.clone(),
+            pairs_merged: 0,
+            rows_renumbered: 0,
+            refusals: Vec::new(),
+        };
+        let mut refusals = BTreeMap::<&'static str, usize>::new();
+        for reason in plan.pairs.iter().filter_map(|pair| pair.refusal) {
+            *refusals.entry(reason).or_default() += 1;
+        }
+        if !plan.merges.is_empty() {
+            let shows = &self.services.catalog.shows;
+            // The rows are the only proof of the old numbers, so what they
+            // mean is stored before any row changes.
+            if plan.numbering_changed {
+                shows
+                    .replace_anime_numbering_bridge(&title.id, plan.numbering.bridge.as_ref())
+                    .await?;
+                self.invalidate_monitored_title_matcher().await;
+            }
+            let writes = plan
+                .renumber
+                .into_iter()
+                .map(|row| EpisodeWrite::Update {
+                    episode_id: row.shown.episode_id,
+                    update: row.update,
+                })
+                .collect::<Vec<_>>();
+            if !writes.is_empty() {
+                for written in shows.apply_episode_writes(writes).await {
+                    written?;
+                    run.rows_renumbered += 1;
+                }
+            }
+            let retired = self
+                .merge_doubled_episode_rows(&title.id, &plan.merges)
+                .await?;
+            run.pairs_merged = retired.len();
+            if retired.len() < plan.merges.len() {
+                refusals.insert(refusal::OFFER_CONFLICT, plan.merges.len() - retired.len());
+            }
+        }
+        run.refusals = refusals
+            .into_iter()
+            .map(|(reason, pairs)| EpisodeMergeRefusalCount { reason, pairs })
+            .collect();
+        Ok(run)
+    }
+
+    async fn episode_merge_title(&self, actor: &User, title_id: &str) -> AppResult<Title> {
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(title_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    format!("title {title_id}"),
+                )
+            })?;
+        self.require_library_permission(
+            actor,
+            &title.library_id,
+            scryer_domain::LibraryPermission::ManageTitles,
+        )
+        .await?;
+        if !matches!(title.facet, MediaFacet::Series | MediaFacet::Anime) {
+            return Err(refused(
+                refusal::NOT_EPISODIC_TITLE,
+                "only series and anime titles have episode rows to merge",
+            ));
+        }
+        self.ensure_facet_enabled(&title.facet, "merging episodes")
+            .await?;
+        Ok(title)
+    }
+
+    /// The provider's answer for one title, asked as a refresh asks it.
+    async fn episode_merge_answer(&self, title: &Title) -> AppResult<HydrationResult> {
+        let unavailable = || {
+            refused(
+                refusal::PROVIDER_UNAVAILABLE,
+                "the metadata provider did not answer for this title",
+            )
+        };
+        let series_ref = series_hydration_ref(&HydrationTarget {
+            title: title.clone(),
+            requested_tvdb_id: None,
+            requested_movie_ref: None,
+            sync_wanted_after_completion: false,
+            source: HydrationSource::Interactive,
+        })
+        .ok_or_else(unavailable)?;
+        let language = self
+            .resolve_metadata_languages_for_titles(std::slice::from_ref(title))
+            .await
+            .remove(&title.id)
+            .unwrap_or_else(|| "eng".to_string());
+        let (series, _) = fetch_series_by_ref(
+            self.services.library.metadata_gateway.as_ref(),
+            &series_ref,
+            &language,
+            true,
+            true,
+        )
+        .await
+        .map_err(|error| {
+            tracing::warn!(title_id = %title.id, error = %error, "episode merge: provider unavailable");
+            unavailable()
+        })?;
+        Ok(crate::catalog::facets::handler::series_to_hydration_result(
+            series, &language,
+        ))
+    }
+
+    /// Plan from the answer and one read of the catalog. Any failed read fails
+    /// the plan.
+    async fn episode_merge_plan(
+        &self,
+        title: &Title,
+        answer: &HydrationResult,
+    ) -> AppResult<MergePlan> {
+        if ReleaseNumbering::from_title_tags(&title.tags) != ReleaseNumbering::Auto
+            || LibraryNumbering::from_title_tags(&title.tags) != LibraryNumbering::Official
+        {
+            return Err(refused(
+                refusal::NUMBERING_PINNED,
+                "this title's numbering was chosen by hand; its episode rows stay as they are",
+            ));
+        }
+        let shows = &self.services.catalog.shows;
+        let stored = shows.list_episodes_for_title(&title.id).await?;
+        let named = &answer.episodes;
+        if !episode_identity::may_reconcile_rows(&title.tags, &answer.seasons, named, &stored) {
+            return Err(refused(
+                refusal::ANSWER_INCOMPLETE,
+                "the provider's answer lacks episodes of this title; nothing is merged from it",
+            ));
+        }
+        let matcher = EpisodeRowMatcher::new(named, &stored);
+        let doubtful = matcher.doubtful_rows();
+        let in_use = if doubtful.is_empty() {
+            HashSet::new()
+        } else {
+            shows
+                .list_episode_ids_in_use(&title.id, &doubtful)
+                .await?
+                .into_iter()
+                .collect()
+        };
+        let row_plan = matcher.plan(&in_use, true);
+        let (numbering, numbering_changed) = self
+            .proven_release_numbering(title, &row_plan, &stored, named)
+            .await?
+            .ok_or_else(|| {
+                refused(
+                    refusal::RELEASE_ORDER_CONFLICT,
+                    "the stored release order reads the old numbers otherwise",
+                )
+            })?;
+
+        let collections = shows.list_collections_for_title(&title.id).await?;
+        let rows = self
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await?;
+        let inactive = self
+            .services
+            .library
+            .media_files
+            .list_inactive_episode_primaries(&title.id)
+            .await?;
+
+        // The catalog as it stands once the kept rows took their numbers.
+        let (lookup, doubled) = row_plan.split_rows(stored.clone());
+        let catalog = lookup
+            .iter()
+            .map(|((season, number), row)| {
+                let mut row = row.clone();
+                row.season_number = Some(season.clone());
+                row.episode_number = Some(number.clone());
+                row
+            })
+            .collect::<Vec<_>>();
+        let merges =
+            merges_release_numbers_reach(title, &row_plan.merges, &doubled, &catalog, &numbering);
+        let pairs = doubled_pairs(&row_plan, &merges, &numbering, named, &stored);
+
+        // With nothing to fold, nothing is renumbered either.
+        let mut renumber = Vec::new();
+        if !merges.is_empty() {
+            let by_id = stored
+                .iter()
+                .map(|row| (row.id.as_str(), row))
+                .collect::<HashMap<_, _>>();
+            let collection_by_season = collections
+                .iter()
+                .filter_map(|collection| {
+                    let season = match collection.collection_type {
+                        CollectionType::Season | CollectionType::Specials => {
+                            collection.collection_index.as_str()
+                        }
+                        _ => return None,
+                    };
+                    Some((season, collection.id.as_str()))
+                })
+                .collect::<HashMap<_, _>>();
+            let season_types = answer
+                .seasons
+                .iter()
+                .map(|season| (season.number, season.episode_type.as_str()))
+                .collect::<HashMap<_, _>>();
+            for ((season, number), id) in &row_plan.rows {
+                let Some(row) = by_id.get(id.as_str()) else {
+                    continue;
+                };
+                let (from_season, from_episode) = position_text(row);
+                if from_season == *season && from_episode == *number {
+                    continue;
+                }
+                let season_number = season.parse::<i32>().unwrap_or_default();
+                let collection_id = collection_by_season.get(season.as_str()).ok_or_else(|| {
+                    refused(
+                        refusal::SEASON_MISSING,
+                        "a row has to move to a season this title does not have yet; \
+                         refresh its metadata first",
+                    )
+                })?;
+                let media_type = (title.facet == MediaFacet::Anime)
+                    .then(|| {
+                        answer
+                            .anime_mappings
+                            .iter()
+                            .find(|mapping| mapping.thetvdb_season == Some(season_number))
+                            .map(|mapping| mapping.anime_media_type.as_str())
+                    })
+                    .flatten();
+                renumber.push(Renumber {
+                    shown: EpisodeMergeRenumbering {
+                        episode_id: id.clone(),
+                        from_season,
+                        from_episode,
+                        to_season: season.clone(),
+                        to_episode: number.clone(),
+                    },
+                    update: EpisodeUpdate {
+                        season_number: Some(season.clone()),
+                        episode_number: Some(number.clone()),
+                        collection_id: Some(collection_id.to_string()),
+                        episode_type: Some(derive_episode_type(
+                            season_number,
+                            season_types.get(&season_number).copied(),
+                            media_type,
+                        )),
+                        ..Default::default()
+                    },
+                });
+            }
+            renumber.sort_by_cached_key(|row| {
+                (
+                    row.shown.to_season.parse::<i64>().unwrap_or(i64::MAX),
+                    row.shown.to_episode.parse::<i64>().unwrap_or(i64::MAX),
+                )
+            });
+        }
+
+        let mut links = EpisodeFiles::new();
+        let mut primaries = inactive
+            .iter()
+            .map(|link| {
+                (
+                    link.episode_id.clone(),
+                    link.profile_slot.as_str().to_string(),
+                )
+            })
+            .collect::<HashSet<_>>();
+        let mut paths = HashMap::new();
+        for row in &rows {
+            let Some(episode_id) = &row.episode_id else {
+                continue;
+            };
+            let slot = row.profile_slot.as_str().to_string();
+            if row.role.is_primary() {
+                primaries.insert((episode_id.clone(), slot.clone()));
+            }
+            paths.insert(row.id.as_str(), row.file_path.as_str());
+            links
+                .entry(episode_id.clone())
+                .or_default()
+                .insert(row.id.clone(), (slot, row.role));
+        }
+        let file_changes = link_changes(&merges, &mut links, primaries, &paths);
+
+        let retired = merges
+            .iter()
+            .map(|merge| merge.from.as_str())
+            .collect::<HashSet<_>>();
+        let moved_to = renumber
+            .iter()
+            .map(|row| {
+                (
+                    row.shown.episode_id.as_str(),
+                    row.update.collection_id.as_deref(),
+                )
+            })
+            .collect::<HashMap<_, _>>();
+        let mut had = BTreeSet::new();
+        let mut has = HashSet::new();
+        for row in &stored {
+            let Some(collection_id) = row.collection_id.as_deref() else {
+                continue;
+            };
+            had.insert(collection_id);
+            if !retired.contains(row.id.as_str()) {
+                has.insert(
+                    moved_to
+                        .get(row.id.as_str())
+                        .copied()
+                        .flatten()
+                        .unwrap_or(collection_id),
+                );
+            }
+        }
+        let mut emptied_seasons = collections
+            .iter()
+            .filter(|collection| {
+                matches!(
+                    collection.collection_type,
+                    CollectionType::Season | CollectionType::Specials
+                ) && had.contains(collection.id.as_str())
+                    && !has.contains(collection.id.as_str())
+            })
+            .map(|collection| EpisodeMergeSeason {
+                collection_id: collection.id.clone(),
+                season_number: collection.collection_index.clone(),
+            })
+            .collect::<Vec<_>>();
+        emptied_seasons
+            .sort_by_cached_key(|season| season.season_number.parse::<i64>().unwrap_or(i64::MAX));
+        Ok(MergePlan {
+            numbering,
+            numbering_changed,
+            merges,
+            renumber,
+            pairs,
+            file_changes,
+            emptied_seasons,
+        })
+    }
+}
