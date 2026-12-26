@@ -9632,6 +9632,11 @@ const sr: LocaleDictionary = {
     "Изаберите да ли PrimeScryer чува датотеку на страни преузимања или је уклања после провереног увоза у библиотеку.",
   "settings.importModeHardlinkCopy": "Чврста веза / Копија",
   "settings.importModeMove": "Премести",
+  "settings.keepReplacedFilesLabel": "Датотеке замењене надоградњом",
+  "settings.keepReplacedFilesOff": "Премести у корпу за отпатке или обриши",
+  "settings.keepReplacedFilesOn": "Задржи као додатну датотеку",
+  "settings.keepReplacedFilesHelp":
+    "Када се задржи, стара датотека остаје у библиотеци као додатна датотека, а нова датотека постаје главна датотека. Ништа се не премешта у корпу за отпатке нити брише.",
   "settings.setPermissionsLinuxLabel": "Постави Unix дозволе",
   "settings.setPermissionsLinuxDescription":
     "Примењује подешени режим датотеке и групу при Unix увозима. Бројчане групе се третирају као GID-јеви.",
@@ -11303,7 +11308,7 @@ const sr: LocaleDictionary = {
     "Свако правило животног циклуса прима један улазни објекат по субјекту: input.subject означава шта се процењује, input.library где се налази, input.facts носи снимак чињеница, а омотач процене налази се на самом input. Чињеница је обична вредност, а кључ једноставно недостаје када нема шта да се пријави — зато пишите input.facts.monitored, а не проверу статуса. Ако правило чита чињеницу коју PrimeScryer није могао да утврди за тај субјекат, PrimeScryer задржава субјекат уместо вас; ту заштиту никада не морате сами да пишете.",
   "settings.refLifecycleOutputTitle": "Излаз правила",
   "settings.refLifecycleOutputIntro":
-    "Правило каже шта треба урадити дефинисањем actions, уз опционе unknown и reasons. Субјекат се подудара када бар једна радња важи за њега. Одлука која нема тачно овај облик се одбија, а не прилагођава.",
+    "Правило каже шта треба урадити дефинисањем actions, уз опционе unknown и reasons. Субјекат се подудара када бар једна радња важи за њега. Одлука која нема тачно овај облик се одбија, а не прилагођава. Заштита библиотеке може да одложи деструктивне радње.",
   "settings.refLifecycleOutputUnknown":
     "unknown — логичка вредност. Поставите је када само правило не види довољно да одлучи; unknown увек има предност над подударањем. Чињенице које PrimeScryer није могао да утврди већ су обрађене уместо вас, па је ово само за ваше сопствене процене.",
   "settings.refLifecycleOutputReasons":
@@ -11363,7 +11368,7 @@ const sr: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Да ли је то главни профил квалитета наслова",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" одлучује о радњама за цео наслов над свим датотекама; "quality_profile" одлучује о радњама за датотеке, претрагу, профил квалитета и титлове само за датотеке овог профила',
+    '"title" одлучује о радњама за цео наслов над свим датотекама; "quality_profile" одлучује о радњама за датотеке, претрагу, профил квалитета и титлове само за датотеке овог профила.',
   "settings.refLifecycleSectionSeason": "Сезона (само главе сезона)",
   "settings.refLifecycleSeasonId": "ID сезоне о којој се одлучује.",
   "settings.refLifecycleSeasonFacts":
@@ -14164,6 +14169,8 @@ const sr: LocaleDictionary = {
   "pendingImports.layoutChoice.community": "Датотеке користе сезоне заједнице",
   "pendingImports.layoutChoice.failed":
     "Чување нумерисања библиотеке није успело.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "На чекању: ова библиотека чува замењене датотеке, а циљ има главну и додатну верзију.",
   "pendingImports.review.start": "Провери једно по једно",
   "pendingImports.review.backToList": "Назад на списак",
   "pendingImports.review.position": "Провера {{current}} од {{total}}",

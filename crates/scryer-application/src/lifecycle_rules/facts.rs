@@ -578,6 +578,7 @@ impl<'a> LifecycleEpisodeWatchIndex<'a> {
 /// Everything the builder needs about one library, resolved once per run.
 #[derive(Clone, Debug)]
 pub struct LifecycleLibraryRef {
+    pub keep_replaced_files: bool,
     pub id: String,
     pub name: String,
 }
@@ -2554,6 +2555,7 @@ pub(crate) mod tests {
 
     fn library() -> LifecycleLibraryRef {
         LifecycleLibraryRef {
+            keep_replaced_files: false,
             id: "library-1".to_string(),
             name: "Movies".to_string(),
         }

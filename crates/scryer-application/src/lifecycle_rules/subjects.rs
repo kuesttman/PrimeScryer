@@ -8,7 +8,7 @@ use scryer_domain::{
     LifecycleRuleSubjectKind as Scope, Title,
 };
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// The episode inventory for one non-movie title. The loader reads it once for
 /// a bounded title page; callers may reuse the `Arc` across rule scopes but
@@ -26,6 +26,7 @@ pub(crate) struct LifecycleTitleEpisodeInventory {
     /// on presence (downloaded counts, retention ranks) is then unresolved
     /// rather than read as "not on disk".
     presence_probed: bool,
+    episodes_with_versions: OnceLock<HashSet<String>>,
     retention_ranks: Mutex<Option<(DateTime<Utc>, Arc<LifecycleRetentionRanks>)>>,
     /// The title's filler and recap skips, resolved once with the
     /// inventory: a season is complete without the episodes they skip.
@@ -139,6 +140,7 @@ impl LifecycleTitleEpisodeInventory {
             file_availability,
             episode_coverage,
             presence_probed: self.presence_probed,
+            episodes_with_versions: OnceLock::new(),
             retention_ranks: Mutex::default(),
             episode_skips: self.episode_skips,
         })
@@ -428,6 +430,65 @@ pub(crate) struct LifecycleSubject {
 }
 
 impl LifecycleSubject {
+    /// Whether this scope contains a movie or episode with a primary and an
+    /// additional file in the same profile. Episode roles come from the
+    /// links, not from the media file's potentially different title role.
+    pub(super) fn has_kept_versions(&self, include_linked_movies: bool) -> bool {
+        if let Some(inventory) = &self.inventory {
+            if include_linked_movies && self.kind == Scope::Title {
+                let mut roles = HashMap::new();
+                for file in &self.files {
+                    for link_id in &file.series_movie_link_ids {
+                        let flags = roles.entry((link_id, &file.profile_slot)).or_insert(0);
+                        *flags |= if file.role.is_primary() { 1 } else { 2 };
+                        if *flags == 3 {
+                            return true;
+                        }
+                    }
+                }
+            }
+            let protected = inventory.episodes_with_versions.get_or_init(|| {
+                let mut roles = HashMap::new();
+                for scoped in &inventory.scoped_files {
+                    if scoped.media_file.title_id != inventory.title_id
+                        || !scoped.media_file.series_movie_link_ids.is_empty()
+                    {
+                        continue;
+                    }
+                    let primary: HashSet<&str> = scoped
+                        .primary_episode_ids
+                        .iter()
+                        .map(String::as_str)
+                        .collect();
+                    for id in &scoped.episode_ids {
+                        let flags = roles
+                            .entry((id, &scoped.media_file.profile_slot))
+                            .or_insert(0);
+                        *flags |= if primary.contains(id.as_str()) { 1 } else { 2 };
+                    }
+                }
+                roles
+                    .into_iter()
+                    .filter_map(|((id, _), flags)| (flags == 3).then_some(id.clone()))
+                    .collect()
+            });
+            return self
+                .episodes
+                .iter()
+                .any(|episode| protected.contains(&episode.id));
+        }
+
+        let mut roles = HashMap::new();
+        for file in &self.files {
+            let flags = roles.entry(&file.profile_slot).or_insert(0);
+            *flags |= if file.role.is_primary() { 1 } else { 2 };
+            if *flags == 3 {
+                return true;
+            }
+        }
+        false
+    }
+
     /// Whether monitoring this subject has nothing left to do. A season
     /// counts only when its flag and every one of its episodes are
     /// monitored, the same as the season toggle: a season added under a
@@ -729,6 +790,7 @@ impl AppUseCase {
             file_availability: file_availabilities,
             episode_coverage,
             presence_probed: !matches!(presence, FilePresence::Skip),
+            episodes_with_versions: OnceLock::new(),
             retention_ranks: Mutex::default(),
             episode_skips,
         }))
@@ -1175,6 +1237,7 @@ impl LifecycleTitleEpisodeInventory {
             file_availability: HashMap::new(),
             episode_coverage: HashMap::new(),
             presence_probed: false,
+            episodes_with_versions: OnceLock::new(),
             retention_ranks: Mutex::default(),
             episode_skips,
         })
@@ -1599,6 +1662,97 @@ mod tests {
     }
 
     #[test]
+    fn kept_episode_versions_use_link_roles_and_cover_only_their_episodes() {
+        let title = crate::lifecycle_rules::facts::tests::faceted_title(
+            None,
+            scryer_domain::MediaFacet::Series,
+        );
+        let scoped_file = |id: &str, links: &[&str], primary: &[&str]| EpisodeScopedMediaFile {
+            media_file: TitleMediaFile {
+                id: id.to_string(),
+                title_id: title.id.clone(),
+                role: crate::MediaFileRole::Primary,
+                ..Default::default()
+            },
+            title_role: crate::MediaFileRole::Primary,
+            episode_ids: links.iter().map(|id| id.to_string()).collect(),
+            primary_episode_ids: primary.iter().map(|id| id.to_string()).collect(),
+        };
+        let inventory = Arc::new(LifecycleTitleEpisodeInventory {
+            title_id: title.id.clone(),
+            collections: vec![collection("s1", "1", CollectionType::Season)],
+            episodes: vec![
+                episode("e1", "s1", "1", "1", None, EpisodeType::Standard),
+                episode("e2", "s1", "1", "2", None, EpisodeType::Standard),
+            ],
+            scoped_files: vec![
+                scoped_file("old", &["e1", "e2"], &["e2"]),
+                scoped_file("new", &["e1"], &["e1"]),
+            ],
+            file_availability: HashMap::new(),
+            episode_coverage: HashMap::new(),
+            presence_probed: false,
+            episodes_with_versions: OnceLock::new(),
+            retention_ranks: Mutex::default(),
+            episode_skips: scryer_domain::EpisodeSkipPolicy::NONE,
+        });
+        for kind in [Scope::Title, Scope::Season, Scope::Episode] {
+            let subjects = subjects_from_episode_inventory(kind, &title, &[], &inventory)
+                .expect("the inventory projects");
+            assert_eq!(subjects.len(), if kind == Scope::Episode { 2 } else { 1 });
+            for subject in subjects {
+                assert_eq!(subject.has_kept_versions(true), subject.id != "e2");
+            }
+        }
+    }
+
+    #[test]
+    fn kept_linked_movie_versions_match_by_link_and_profile() {
+        let title = crate::lifecycle_rules::facts::tests::faceted_title(
+            None,
+            scryer_domain::MediaFacet::Series,
+        );
+        let inventory = Arc::new(LifecycleTitleEpisodeInventory {
+            title_id: title.id.clone(),
+            collections: vec![],
+            episodes: vec![],
+            scoped_files: vec![],
+            file_availability: HashMap::new(),
+            episode_coverage: HashMap::new(),
+            presence_probed: false,
+            episodes_with_versions: OnceLock::new(),
+            retention_ranks: Mutex::default(),
+            episode_skips: scryer_domain::EpisodeSkipPolicy::NONE,
+        });
+        let primary = TitleMediaFile {
+            title_id: title.id.clone(),
+            series_movie_link_ids: vec!["film".into()],
+            role: crate::MediaFileRole::Primary,
+            ..Default::default()
+        };
+        let mut additional = TitleMediaFile {
+            role: crate::MediaFileRole::Additional,
+            ..primary.clone()
+        };
+        let protected = |additional: &TitleMediaFile| {
+            subjects_from_episode_inventory(
+                Scope::Title,
+                &title,
+                &[primary.clone(), additional.clone()],
+                &inventory,
+            )
+            .unwrap()[0]
+                .has_kept_versions(true)
+        };
+        assert!(protected(&additional));
+        additional.series_movie_link_ids = vec!["other-film".into()];
+        assert!(!protected(&additional));
+        additional.series_movie_link_ids = primary.series_movie_link_ids.clone();
+        additional.profile_slot = scryer_domain::ProfileSlot::new_added();
+        assert!(!protected(&additional));
+    }
+
+    #[test]
     fn ranks_unique_downloaded_episodes_and_seasons_without_special_or_ambiguous_coverage() {
         let episodes = vec![
             episode(
@@ -1696,6 +1850,7 @@ mod tests {
             file_availability: HashMap::new(),
             episode_coverage,
             presence_probed: true,
+            episodes_with_versions: OnceLock::new(),
             retention_ranks: Mutex::default(),
             episode_skips: scryer_domain::EpisodeSkipPolicy::NONE,
         };
@@ -1752,6 +1907,7 @@ mod tests {
             file_availability: HashMap::new(),
             episode_coverage: inventory.episode_coverage.clone(),
             presence_probed: false,
+            episodes_with_versions: OnceLock::new(),
             retention_ranks: Mutex::default(),
             episode_skips: scryer_domain::EpisodeSkipPolicy::NONE,
         };
@@ -1822,6 +1978,7 @@ mod tests {
                 ),
             ]),
             presence_probed: true,
+            episodes_with_versions: OnceLock::new(),
             retention_ranks: Mutex::default(),
             episode_skips: scryer_domain::EpisodeSkipPolicy::NONE,
         };
@@ -1857,6 +2014,7 @@ mod tests {
                 ),
             ]),
             presence_probed: true,
+            episodes_with_versions: OnceLock::new(),
             retention_ranks: Mutex::default(),
             episode_skips: scryer_domain::EpisodeSkipPolicy::NONE,
         };
@@ -2019,6 +2177,7 @@ mod tests {
             file_availability: HashMap::new(),
             episode_coverage: HashMap::new(),
             presence_probed: false,
+            episodes_with_versions: OnceLock::new(),
             retention_ranks: Mutex::default(),
             episode_skips: scryer_domain::EpisodeSkipPolicy::NONE,
         });

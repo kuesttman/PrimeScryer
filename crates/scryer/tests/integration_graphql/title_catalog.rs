@@ -6279,6 +6279,56 @@ async fn graphql_library_audio_language_preferences_inherit_per_value() {
     assert_eq!(settings["optionalAudioLanguagesKeepSearching"], true);
 }
 
+/// "Keep replaced files" is off until a library turns it on. A save that
+/// omits it, or sends null, leaves the saved choice as it is, so a client
+/// that does not know the setting never turns it off.
+#[tokio::test]
+async fn graphql_library_keep_replaced_files_survives_a_save_that_omits_it() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    seed_library_settings_definitions(&ctx).await;
+    let library_id =
+        scryer_domain::default_library_id_for_facet(&scryer_domain::MediaFacet::Series);
+    let save = |settings: serde_json::Value| {
+        gql(
+            &ctx,
+            r#"mutation($input: UpdateLibraryInput!) {
+                updateLibrary(input: $input) { id }
+            }"#,
+            json!({"input": {"libraryId": library_id, "settings": settings}}),
+        )
+    };
+    let keeps = || async {
+        let read = gql(
+            &ctx,
+            r#"query($libraryId: ID!) {
+                librarySettings(libraryId: $libraryId) { keepReplacedFiles }
+            }"#,
+            json!({ "libraryId": library_id }),
+        )
+        .await;
+        assert_no_errors(&read);
+        read["data"]["librarySettings"]["keepReplacedFiles"].clone()
+    };
+
+    assert_eq!(keeps().await, json!(false), "off until it is turned on");
+
+    assert_no_errors(&save(json!({ "keepReplacedFiles": true })).await);
+    assert_eq!(keeps().await, json!(true));
+
+    assert_no_errors(&save(json!({})).await);
+    assert_eq!(
+        keeps().await,
+        json!(true),
+        "an omitted value changes nothing"
+    );
+    assert_no_errors(&save(json!({ "keepReplacedFiles": null })).await);
+    assert_eq!(keeps().await, json!(true), "null changes nothing");
+
+    assert_no_errors(&save(json!({ "keepReplacedFiles": false })).await);
+    assert_eq!(keeps().await, json!(false));
+}
+
 /// The per-title override validates against the same picker set as the
 /// library setting and distinguishes inherit (null), searching only the
 /// primary name (empty) and an ordered list.

@@ -31,6 +31,7 @@ const settings: LibrarySettingsDraft = {
   nfoWriteOnImport: true,
   plexmatchWriteOnImport: null,
   importMode: "HARDLINK_OR_COPY",
+  keepReplacedFiles: true,
   setPermissionsLinux: false,
   fileChmod: null,
   folderChmod: null,
@@ -116,6 +117,7 @@ const saved: LibrarySettingsRecord = {
   plexmatchWriteOnImport: false,
   importModeOverride: "HARDLINK_OR_COPY",
   importMode: "HARDLINK_OR_COPY",
+  keepReplacedFiles: true,
   setPermissionsLinuxOverride: null,
   setPermissionsLinux: false,
   fileChmodOverride: "664",
@@ -170,6 +172,7 @@ test("stored overrides go back as they are, without the effective values", () =>
     "searchLanguages",
     "indexerRouting",
     "downloadClientRouting",
+    "keepReplacedFiles",
   ]) {
     assert.equal(kept in input, false);
   }

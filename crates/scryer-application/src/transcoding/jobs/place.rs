@@ -9,6 +9,7 @@
 //! recycle bin when it is on). Every other case keeps the original, and a
 //! failure at any step leaves it as it was.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use chrono::Utc;
@@ -58,6 +59,7 @@ pub(crate) struct PlacementRequest {
     /// choice queued. Its delete holds only while that profile still says
     /// delete for this transcode profile when the file is placed.
     pub quality_profile_id: Option<String>,
+    pub started_by: crate::JobTriggerSource,
 }
 
 impl PlacementRequest {
@@ -84,6 +86,7 @@ impl PlacementRequest {
                 .as_ref()
                 .is_some_and(|video| video.expert.is_some()),
             started_at: job.started_at,
+            started_by: job.started_by,
             original: job.original,
             quality_profile_id: (job.started_by == crate::JobTriggerSource::QualityProfile)
                 .then(|| job.started_by_ref_id.clone())
@@ -587,6 +590,85 @@ fn destination_taken(dest: &Path) -> PlacementFailure {
     failure
 }
 
+/// Whether nobody asked for this transcode by hand: a lifecycle rule or a
+/// quality profile queued it.
+fn is_automated(job: &PlacementRequest) -> bool {
+    matches!(
+        job.started_by,
+        crate::JobTriggerSource::Rule | crate::JobTriggerSource::QualityProfile
+    )
+}
+
+/// Re-read catalog roles and the library setting after output verification,
+/// so a transcode that must sit beside its original is not first copied as
+/// its replacement. An upgrade can still end during that copy; the swap
+/// itself checks the same condition again.
+async fn must_keep_automated_original(
+    app: &AppUseCase,
+    job: &PlacementRequest,
+    title: &scryer_domain::Title,
+    episode_ids: &[String],
+) -> Result<bool, PlacementFailure> {
+    if !is_automated(job)
+        || !app
+            .resolve_keep_replaced_files(&title.library_id)
+            .await
+            .map_err(PlacementFailure::placement)?
+    {
+        return Ok(false);
+    }
+    let original = unchanged_original(app, job).await?;
+    if !original.role.is_primary() {
+        return Ok(true);
+    }
+    let files = &app.services.library.media_files;
+    if !episode_ids.is_empty() && original.series_movie_link_ids.is_empty() {
+        let scoped = files
+            .list_live_media_files_for_titles_episode_ids(&[(
+                title.id.clone(),
+                episode_ids.to_vec(),
+            )])
+            .await
+            .map_err(PlacementFailure::placement)?;
+        let target: HashSet<&str> = episode_ids.iter().map(String::as_str).collect();
+        return Ok(scoped.iter().flat_map(|(_, files)| files).any(|file| {
+            if file.media_file.profile_slot != original.profile_slot
+                || !file.media_file.series_movie_link_ids.is_empty()
+            {
+                return false;
+            }
+            let primary: HashSet<&str> = file
+                .primary_episode_ids
+                .iter()
+                .map(String::as_str)
+                .collect();
+            file.episode_ids
+                .iter()
+                .any(|id| target.contains(id.as_str()) && !primary.contains(id.as_str()))
+        }));
+    }
+    let links: HashSet<&str> = original
+        .series_movie_link_ids
+        .iter()
+        .map(String::as_str)
+        .collect();
+    let siblings = files
+        .list_media_files_for_title(&title.id)
+        .await
+        .map_err(PlacementFailure::placement)?;
+    Ok(siblings.iter().any(|file| {
+        !file.role.is_primary()
+            && file.profile_slot == original.profile_slot
+            && if links.is_empty() {
+                file.series_movie_link_ids.is_empty()
+            } else {
+                file.series_movie_link_ids
+                    .iter()
+                    .any(|id| links.contains(id.as_str()))
+            }
+    }))
+}
+
 /// Verify the job's joined output and place it. On success the output is in
 /// the library and, only when the operator chose *delete*, the original went
 /// the way a replaced file goes. On failure the original is untouched; the
@@ -685,6 +767,15 @@ pub(crate) async fn place_transcode_output(
     let recycle_context = crate::upgrade::resolve_old_file_recycle_context(app, &title, &original)
         .await
         .map_err(PlacementFailure::placement)?;
+    let remove =
+        if remove && must_keep_automated_original(app, job, &title, &target_episode_ids).await? {
+            if let Some(placed) = already_kept_transcode(app, job, &title, &original).await? {
+                return Ok(placed);
+            }
+            false
+        } else {
+            remove
+        };
     let media_root = Some(recycle_context.media_root.as_str());
     // An earlier run that placed this very file and stopped before the job
     // was stored as placed finds it at its name: the import finds it already
@@ -710,7 +801,7 @@ pub(crate) async fn place_transcode_output(
         job,
         !remove,
         Utc::now(),
-        record,
+        record.clone(),
     ));
     // A transcode that replaces a linked film's file follows into the paired
     // title only over a proven hard link of that file, proven here while
@@ -720,7 +811,8 @@ pub(crate) async fn place_transcode_output(
             crate::import_workflow::film_link::prove_paired_link(app, &title, &original).await;
     }
     let scoring_log = format!("transcode of {}", original.id);
-    let new_file_id = if remove {
+    let mut replaced_by = None;
+    if remove {
         let actor = scryer_domain::User::system_execution_actor();
         let score = original.acquisition_score.unwrap_or(0);
         let result = crate::upgrade::execute_upgrade(
@@ -736,7 +828,7 @@ pub(crate) async fn place_transcode_output(
             original.quality_label.as_deref(),
             score,
             score,
-            Some(scoring_log),
+            Some(scoring_log.clone()),
             &target_episode_ids,
             // The encode replaces its original alone.
             &[],
@@ -747,20 +839,32 @@ pub(crate) async fn place_transcode_output(
             None,
             None,
             &bad_files,
+            // This job was told to replace its original; a job told to keep
+            // it places the encode beside it instead, below. A job nobody
+            // asked for by hand replaces it only while the swap finds no
+            // version the library kept.
+            if is_automated(job) {
+                crate::upgrade::ReplacedFile::RetireOnlyVersion
+            } else {
+                crate::upgrade::ReplacedFile::Retire
+            },
         )
-        .await
-        .map_err(PlacementFailure::placement)?;
+        .await;
         match result {
-            crate::upgrade::UpgradeResult::Upgraded(outcome) => {
+            Err(error) if crate::upgrade::has_kept_versions(&error) => {
+                tracing::info!(job_id = %job.job_id, "the original gained a kept version while its transcode was placed; the transcode goes beside it");
+            }
+            Err(error) => return Err(PlacementFailure::placement(error)),
+            Ok(crate::upgrade::UpgradeResult::Upgraded(outcome)) => {
                 let new_file_id = outcome.new_file_id.clone();
                 if let Err(error) =
                     crate::upgrade::finalize_upgrade_source_cleanup(app, &outcome, None).await
                 {
                     tracing::warn!(job_id = %job.job_id, error = %error, "could not finish a placed transcode's source cleanup");
                 }
-                new_file_id
+                replaced_by = Some(new_file_id);
             }
-            crate::upgrade::UpgradeResult::Rejected(rejection) => {
+            Ok(crate::upgrade::UpgradeResult::Rejected(rejection)) => {
                 let mut failure = PlacementFailure::new(
                     refusal::OUTPUT_REJECTED,
                     "the transcode was refused as the original's replacement; the original was left as it was",
@@ -773,22 +877,49 @@ pub(crate) async fn place_transcode_output(
                 return Err(failure);
             }
         }
-    } else {
-        crate::upgrade::place_beside_original(
-            app,
-            &job.job_id,
-            &title,
+    }
+    // A refused swap put the original back and took the replacement away; the
+    // joined output is still in scratch, and is placed as a kept encode.
+    let refused = remove && replaced_by.is_none();
+    let remove = replaced_by.is_some();
+    let (original, dest) = if refused {
+        let original = unchanged_original(app, job).await?;
+        if let Some(placed) = already_kept_transcode(app, job, &title, &original).await? {
+            return Ok(placed);
+        }
+        prepared.produced_from = Some(crate::MediaFileSource::transcode_of(
             &original,
-            &output,
-            &dest,
-            &prepared,
-            &target_episode_ids,
-            media_root,
-            &scoring_log,
-        )
-        .await
-        .map_err(PlacementFailure::placement)?
-        .new_file_id
+            "",
+            job,
+            true,
+            Utc::now(),
+            record,
+        ));
+        prepared.paired_link_proof = None;
+        let dest = kept_destination(app, job, &original).await?;
+        (original, dest)
+    } else {
+        (original, dest)
+    };
+    let new_file_id = match replaced_by {
+        Some(new_file_id) => new_file_id,
+        None => {
+            crate::upgrade::place_beside_original(
+                app,
+                &job.job_id,
+                &title,
+                &original,
+                &output,
+                &dest,
+                &prepared,
+                &target_episode_ids,
+                media_root,
+                &scoring_log,
+            )
+            .await
+            .map_err(PlacementFailure::placement)?
+            .new_file_id
+        }
     };
 
     if !remove {

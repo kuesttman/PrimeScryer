@@ -1401,6 +1401,15 @@ async fn seed_library_settings_definitions(ctx: &TestContext) {
             SettingDefinitionSeed {
                 category: "media".into(),
                 scope: "system".into(),
+                key_name: "import.keep_replaced_files".into(),
+                data_type: "boolean".into(),
+                default_value_json: "false".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "system".into(),
                 key_name: "permissions.set_linux".into(),
                 data_type: "boolean".into(),
                 default_value_json: "false".into(),

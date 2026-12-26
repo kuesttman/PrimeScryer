@@ -552,6 +552,34 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
         Ok(true)
     }
 
+    async fn resume_candidate_with_fresh_grace(
+        &self,
+        expected: &LifecycleCandidate,
+        state_reason: &str,
+        now: DateTime<Utc>,
+        due_at: DateTime<Utc>,
+    ) -> AppResult<bool> {
+        let mut rows = self.candidates.lock().await;
+        let Some(candidate) = rows.iter_mut().find(|candidate| {
+            candidate.id == expected.id
+                && candidate.state == LifecycleCandidateState::Blocked
+                && candidate.state_reason == expected.state_reason
+                && candidate.updated_at == expected.updated_at
+        }) else {
+            return Ok(false);
+        };
+        candidate.state = LifecycleCandidateState::Observing;
+        candidate.state_reason = state_reason.to_string();
+        candidate.state_cause_code = None;
+        candidate.first_matched_at = now;
+        candidate.last_matched_at = now;
+        candidate.last_evaluated_at = now;
+        candidate.updated_at = now;
+        candidate.due_at = due_at;
+        candidate.held_since = None;
+        Ok(true)
+    }
+
     async fn set_candidate_actions_conflicts(
         &self,
         changes: &[(String, Option<scryer_domain::LifecycleActionsConflict>)],

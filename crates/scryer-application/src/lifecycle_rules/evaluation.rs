@@ -1887,6 +1887,7 @@ impl AppUseCase {
                     .get(&title.library_id)
                     .cloned()
                     .unwrap_or_else(|| LifecycleLibraryRef {
+                        keep_replaced_files: false,
                         id: title.library_id.clone(),
                         name: String::new(),
                     });
@@ -2771,6 +2772,7 @@ impl AppUseCase {
             .get(&title.library_id)
             .cloned()
             .unwrap_or_else(|| LifecycleLibraryRef {
+                keep_replaced_files: false,
                 id: title.library_id.clone(),
                 name: String::new(),
             });
@@ -3075,24 +3077,67 @@ impl AppUseCase {
                 // actions. The grace clock and the attempt count carry over,
                 // except when the decision deletes something the stored one
                 // did not, which restarts both so every delete waits out the
-                // full grace.
+                // full grace. Releasing a kept-version hold also restarts
+                // grace, while preserving the attempt budget.
                 let decided_json = Some(super::declared_actions::decided_actions_to_json(
                     &decision.actions,
                 ));
+                let protected_versions = library.keep_replaced_files
+                    && (decision.actions.delete_files
+                        || decision.actions.delete_title
+                        || decision.actions.transcode_replace.is_some())
+                    && subject.has_kept_versions(
+                        decision.actions.delete_title
+                            || decision.actions.transcode_replace.is_some(),
+                    );
+                let protected_reason = super::execution_reason::KEPT_VERSIONS_PROTECTED;
                 let mut carried_clock = None;
                 let mut carried_attempts = 0;
                 if let Some(candidate) = active.as_ref() {
                     let stored = super::declared_actions::decided_actions_from_json(
                         candidate.decided_actions_json.as_deref(),
                     );
-                    if stored.as_ref() != Some(&decision.actions) {
+                    let restart_grace = !protected_versions
+                        && candidate.state == LifecycleCandidateState::Blocked
+                        && candidate.state_reason == protected_reason;
+                    if restart_grace && stored.as_ref() == Some(&decision.actions) {
+                        let mut resumed = candidate.clone();
+                        resumed.state = LifecycleCandidateState::Observing;
+                        resumed.state_reason = candidate_reason::FIRST_MATCH.to_string();
+                        resumed.state_cause_code = None;
+                        resumed.first_matched_at = evaluation_time;
+                        resumed.last_matched_at = evaluation_time;
+                        resumed.last_evaluated_at = evaluation_time;
+                        resumed.updated_at = evaluation_time;
+                        resumed.held_since = None;
+                        resumed.due_at =
+                            evaluation_time + chrono::Duration::days(candidate.grace_days);
+                        if !candidates
+                            .resume_candidate_with_fresh_grace(
+                                candidate,
+                                candidate_reason::FIRST_MATCH,
+                                evaluation_time,
+                                resumed.due_at,
+                            )
+                            .await?
+                        {
+                            *incomplete = true;
+                            return Ok(None);
+                        }
+                        counts.changes.record(&title.library_id, &title.id);
+                        active = Some(resumed);
+                    } else if stored.as_ref() != Some(&decision.actions) {
                         let newly_destructive =
                             decision_deletes_more(stored.as_ref(), &decision.actions);
                         if candidates
                             .transition_candidate_state(
                                 &candidate.id,
                                 LifecycleCandidateState::Canceled,
-                                candidate_reason::ACTIONS_CHANGED,
+                                if restart_grace {
+                                    protected_reason
+                                } else {
+                                    candidate_reason::ACTIONS_CHANGED
+                                },
                                 EVALUATOR_WRITABLE_STATES,
                                 evaluation_time,
                             )
@@ -3101,8 +3146,10 @@ impl AppUseCase {
                             counts.superseded += 1;
                             counts.changes.record(&title.library_id, &title.id);
                             if !newly_destructive {
-                                carried_clock =
-                                    Some((candidate.first_matched_at, candidate.due_at));
+                                if !restart_grace {
+                                    carried_clock =
+                                        Some((candidate.first_matched_at, candidate.due_at));
+                                }
                                 // The budget the executor charges lives on
                                 // the step rows, keyed by candidate; carry
                                 // what the high-risk steps already spent.
@@ -3127,6 +3174,33 @@ impl AppUseCase {
                 }
                 match active {
                     Some(candidate) => {
+                        if protected_versions {
+                            if candidate.state != LifecycleCandidateState::Blocked
+                                || candidate.state_reason != protected_reason
+                            {
+                                if !candidates
+                                    .transition_candidate_state(
+                                        &candidate.id,
+                                        LifecycleCandidateState::Blocked,
+                                        protected_reason,
+                                        EVALUATOR_WRITABLE_STATES,
+                                        evaluation_time,
+                                    )
+                                    .await?
+                                {
+                                    *incomplete = true;
+                                    return Ok(None);
+                                }
+                                counts.changes.record(&title.library_id, &title.id);
+                            }
+                            counts.held += 1;
+                            return Ok(tracked_decision(
+                                track,
+                                subject,
+                                raw_match,
+                                Some(&candidate),
+                            ));
+                        }
                         // Continuing membership: the clock keeps running from
                         // the original first match, which is why
                         // `first_matched_at` is not a parameter here. The
@@ -3287,8 +3361,14 @@ impl AppUseCase {
                             subject_kind: subject.kind.as_storage_str().to_string(),
                             profile_slot: evaluation_key.to_string(),
                             match_generation: generation,
-                            state: LifecycleCandidateState::Observing,
-                            state_reason: if carried_clock.is_some() {
+                            state: if protected_versions {
+                                LifecycleCandidateState::Blocked
+                            } else {
+                                LifecycleCandidateState::Observing
+                            },
+                            state_reason: if protected_versions {
+                                protected_reason
+                            } else if carried_clock.is_some() {
                                 candidate_reason::ACTIONS_CHANGED
                             } else {
                                 candidate_reason::FIRST_MATCH
@@ -3310,6 +3390,9 @@ impl AppUseCase {
                             updated_at: evaluation_time,
                         };
                         candidates.create_candidate(&created).await?;
+                        if protected_versions {
+                            counts.held += 1;
+                        }
                         counts.created += 1;
                         counts.changes.record(&title.library_id, &title.id);
                         return Ok(tracked_decision(track, subject, raw_match, Some(&created)));

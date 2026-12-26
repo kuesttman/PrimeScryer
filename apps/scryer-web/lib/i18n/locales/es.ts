@@ -9729,6 +9729,12 @@ const es: LocaleDictionary = {
     "Elige si PrimeScryer conserva el archivo del lado de la descarga o lo quita tras una importación verificada a la biblioteca.",
   "settings.importModeHardlinkCopy": "Enlace duro / Copia",
   "settings.importModeMove": "Mover",
+  "settings.keepReplacedFilesLabel": "Archivos reemplazados por una mejora",
+  "settings.keepReplacedFilesOff":
+    "Enviar a la papelera de reciclaje o eliminar",
+  "settings.keepReplacedFilesOn": "Conservar como archivo adicional",
+  "settings.keepReplacedFilesHelp":
+    "Al conservarlo, el archivo antiguo permanece en la biblioteca como archivo adicional y el archivo nuevo pasa a ser el archivo principal. No se envía nada a la papelera de reciclaje ni se elimina.",
   "settings.setPermissionsLinuxLabel": "Establecer permisos Unix",
   "settings.setPermissionsLinuxDescription":
     "Aplica el modo de archivo y el grupo configurados en las importaciones en Unix. Los grupos numéricos se tratan como GID.",
@@ -11305,7 +11311,7 @@ const es: LocaleDictionary = {
     "Cada regla de ciclo de vida recibe un objeto input por sujeto: input.subject identifica lo que se evalúa, input.library indica dónde está, input.facts contiene la instantánea de datos y el envoltorio de evaluación está en el propio input. Un dato es un valor simple y la clave simplemente falta cuando no hay nada que informar, así que escribe input.facts.monitored, no una comprobación de estado. Si una regla lee un dato que PrimeScryer no pudo observar para ese sujeto, PrimeScryer retiene el sujeto por ti; nunca tienes que escribir esa protección tú mismo.",
   "settings.refLifecycleOutputTitle": "Salida de la regla",
   "settings.refLifecycleOutputIntro":
-    "Una regla indica qué hacer definiendo actions, además de los opcionales unknown y reasons. Un sujeto coincide cuando al menos una acción se cumple para él. Una decisión que no tenga exactamente esta forma se rechaza en lugar de forzarse.",
+    "Una regla indica qué hacer definiendo actions, además de los opcionales unknown y reasons. Un sujeto coincide cuando al menos una acción se cumple para él. Una decisión que no tenga exactamente esta forma se rechaza en lugar de forzarse. Las protecciones de la biblioteca pueden retener las acciones destructivas.",
   "settings.refLifecycleOutputUnknown":
     "unknown: booleano. Establécelo cuando la propia regla no vea lo suficiente para decidir; unknown siempre prevalece sobre una coincidencia. Los datos que PrimeScryer no pudo observar ya se gestionan por ti, así que esto es solo para tus propios juicios.",
   "settings.refLifecycleOutputReasons":
@@ -11366,7 +11372,7 @@ const es: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Si es el perfil de calidad principal del título",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" decide las acciones de todo el título sobre todos los archivos; "quality_profile" decide las acciones de archivos, búsqueda, perfil de calidad y subtítulos solo para los archivos de este perfil',
+    '"title" decide las acciones de todo el título sobre todos los archivos; "quality_profile" decide las acciones de archivos, búsqueda, perfil de calidad y subtítulos solo para los archivos de este perfil.',
   "settings.refLifecycleSectionSeason":
     "Temporada (solo cabeceras de temporada)",
   "settings.refLifecycleSeasonId": "ID de la temporada que se está decidiendo.",
@@ -14013,6 +14019,8 @@ const es: LocaleDictionary = {
     "Los archivos usan temporadas de la comunidad",
   "pendingImports.layoutChoice.failed":
     "No se pudo guardar la numeración de la biblioteca.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "En espera: esta biblioteca conserva los archivos reemplazados y el objetivo tiene una versión principal y otra adicional.",
   "pendingImports.review.start": "Revisar uno a uno",
   "pendingImports.review.backToList": "Volver a la lista",
   "pendingImports.review.position": "Revisando {{current}} de {{total}}",

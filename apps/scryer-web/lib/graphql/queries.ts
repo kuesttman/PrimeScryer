@@ -2006,6 +2006,7 @@ export const librarySettingsQuery = `query LibrarySettings($libraryId: ID!) {
     plexmatchWriteOnImport
     importModeOverride
     importMode
+    keepReplacedFiles
     setPermissionsLinuxOverride
     setPermissionsLinux
     fileChmodOverride

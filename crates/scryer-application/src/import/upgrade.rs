@@ -36,11 +36,85 @@ pub struct UpgradeOutcome {
     pub source_cleanup: Option<Box<ImportSourceCleanupGuard>>,
     pub final_path_string: String,
     /// Path of the replaced file when the replacement landed at a different
-    /// path; `None` when the old file was replaced in place.
+    /// path; `None` when the old file was replaced in place, and when it was
+    /// kept: a kept file is still at its path.
     pub previous_path: Option<String>,
+    /// The library keeps replaced files: the old file is still on disk and in
+    /// the catalog, as an additional file of the same quality profile.
+    pub replaced_file_kept: bool,
     /// How the replacement file was placed, for the import's record.
     pub placement: scryer_domain::ImportFilePlacement,
     pub(crate) destination_permit: crate::import_workflow::ImportDestinationPermit,
+}
+
+impl UpgradeOutcome {
+    /// The media path updates this upgrade made.
+    pub(crate) fn media_updates(&self) -> Vec<scryer_domain::MediaPathUpdate> {
+        replaced_media_updates(
+            self.replaced_file_kept,
+            self.previous_path.as_deref(),
+            &self.final_path_string,
+        )
+    }
+}
+
+/// What an upgrade does with the file it replaces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReplacedFile {
+    /// Recycle it, or delete it when the recycle bin is off.
+    Retire,
+    /// [`Self::Retire`] for a replacement no person asked for: while the
+    /// library keeps replaced files, the swap is refused with
+    /// [`crate::error_reasons::import::REPLACED_FILE_HAS_KEPT_VERSIONS`]
+    /// unless the old file is still the only version. A refused swap leaves
+    /// the old file at its path and in the catalog.
+    RetireOnlyVersion,
+    /// Leave it where it is, as an additional file of the same quality
+    /// profile. The replacement takes its role and its own name.
+    Keep,
+}
+
+impl ReplacedFile {
+    fn is_kept(self) -> bool {
+        self == Self::Keep
+    }
+}
+
+/// Whether `error` is the refusal of [`ReplacedFile::RetireOnlyVersion`]. The
+/// old file is where it was.
+pub(crate) fn has_kept_versions(error: &AppError) -> bool {
+    error.validation_reason() == Some(crate::error_reasons::import::REPLACED_FILE_HAS_KEPT_VERSIONS)
+}
+
+/// What `title`'s library does with a file an upgrade replaces. A setting
+/// that cannot be read is an error, so an upgrade never retires a file a
+/// library asked to keep.
+pub(crate) async fn replaced_file_policy(
+    app: &AppUseCase,
+    title: &Title,
+) -> AppResult<ReplacedFile> {
+    Ok(
+        if app.resolve_keep_replaced_files(&title.library_id).await? {
+            ReplacedFile::Keep
+        } else {
+            ReplacedFile::Retire
+        },
+    )
+}
+
+/// Media path updates of a replacement that may have kept the old file: only
+/// the new file is created when it did, and [`upgrade_media_updates`]
+/// otherwise.
+pub(crate) fn replaced_media_updates(
+    replaced_file_kept: bool,
+    previous_path: Option<&str>,
+    dest_path: &str,
+) -> Vec<scryer_domain::MediaPathUpdate> {
+    if replaced_file_kept {
+        vec![created_media_update(dest_path.to_string())]
+    } else {
+        upgrade_media_updates(previous_path, dest_path)
+    }
 }
 
 /// Media path updates describing a replacement: the old file deleted and the
@@ -307,6 +381,10 @@ pub(crate) fn incumbent_other_profile_rejection(
 ///
 /// The old file is not recycled or deleted until the replacement file is on disk,
 /// represented in storage, linked, and validated.
+///
+/// With [`ReplacedFile::Keep`] the old file is not retired at all: it stays
+/// at its path as an additional file, and the replacement is placed under a
+/// name no catalog file holds (see [`kept_upgrade_destination`]).
 #[expect(
     clippy::too_many_arguments,
     reason = "upgrade execution coordinates file movement, scoring, and persistence state in one transaction"
@@ -334,6 +412,7 @@ pub(crate) async fn execute_upgrade(
     announced_size_bytes: Option<i64>,
     completed: Option<&scryer_domain::CompletedDownload>,
     bad_files: &crate::post_download_gate::TitleBadFiles,
+    replaced_file: ReplacedFile,
 ) -> AppResult<UpgradeResult> {
     crate::catalog_sources::offer_downloads::require_empty_offer_target(completed, true)?;
     // An import only ever replaces a file kept for its own quality profile.
@@ -353,6 +432,22 @@ pub(crate) async fn execute_upgrade(
 
     let old_path = stored_path_to_path_buf(&existing_file.file_path);
     ensure_old_file_disposition_ready(recycle_config, &old_path)?;
+    // A kept file stays at its path, so the replacement takes a name of its
+    // own whenever the computed one is held by a catalog file.
+    let kept_dest_path;
+    let dest_path = if replaced_file.is_kept() {
+        kept_dest_path = kept_upgrade_destination(
+            app,
+            existing_file,
+            source_path,
+            dest_path,
+            &prepared.parsed.raw_title,
+        )
+        .await?;
+        kept_dest_path.as_path()
+    } else {
+        dest_path
+    };
     let dest_path_string = path_to_stored_string(dest_path);
     let source_path_string = path_to_stored_string(source_path);
 
@@ -402,11 +497,12 @@ pub(crate) async fn execute_upgrade(
         &old_path,
         replacement_media_root,
         old_file_media_root,
+        replaced_file,
     )
     .await?;
     let recycle_entry_committed = finalized.recycled;
 
-    append_upgrade_event(
+    let event = append_upgrade_event(
         app,
         audit_actor.clone(),
         title,
@@ -420,9 +516,16 @@ pub(crate) async fn execute_upgrade(
             episode_ids: target_episode_ids,
             import_id,
             source_ref: completed.map(|download| download.download_client_item_id.as_str()),
+            replaced_file_kept: replaced_file.is_kept(),
         },
     )
-    .await?;
+    .await;
+    if let Err(error) = event {
+        if !replaced_file.is_kept() {
+            return Err(error);
+        }
+        tracing::warn!(error = %error, file_id = %replacement.new_file_id, "the kept upgrade committed but its event could not be recorded");
+    }
 
     if recycle_entry_committed {
         append_upgrade_recycle_event(
@@ -445,7 +548,9 @@ pub(crate) async fn execute_upgrade(
     )
     .await;
 
-    let previous_path = (existing_file.file_path != replacement.final_path_string)
+    // A kept file left no path: it is still there.
+    let previous_path = (!replaced_file.is_kept()
+        && existing_file.file_path != replacement.final_path_string)
         .then(|| existing_file.file_path.clone());
 
     Ok(UpgradeResult::Upgraded(UpgradeOutcome {
@@ -457,6 +562,7 @@ pub(crate) async fn execute_upgrade(
         source_cleanup: replacement.source_cleanup.map(Box::new),
         final_path_string: replacement.final_path_string,
         previous_path,
+        replaced_file_kept: replaced_file.is_kept(),
         placement: replacement.placement,
         destination_permit: replacement.destination_permit,
     }))
@@ -485,9 +591,22 @@ pub(crate) async fn replace_paired_film_file(
     let old_path = stored_path_to_path_buf(&paired_old.file_path);
     let recycle = resolve_old_file_recycle_context(app, other, paired_old).await?;
     ensure_old_file_disposition_ready(&recycle.recycle_config, &old_path)?;
+    // The paired title's own library decides whether its replaced file stays.
+    let replaced_file = replaced_file_policy(app, other).await?;
     let dest_path = match new_source.extension() {
         Some(extension) => old_path.with_extension(extension),
         None => old_path.clone(),
+    };
+    // A kept file keeps its name; the link takes the new file's name beside
+    // it when the old name, or the name it would take, is a catalog file's.
+    let dest_path = if replaced_file.is_kept() {
+        let link_name = new_source
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        kept_upgrade_destination(app, paired_old, &new_source, &dest_path, &link_name).await?
+    } else {
+        dest_path
     };
     let same_final_path = dest_path == old_path;
     let import_path = if same_final_path {
@@ -502,7 +621,12 @@ pub(crate) async fn replace_paired_film_file(
     let depth = app.resolve_verification_depth().await;
     film_link::place_film_link(&new_source, &import_path, depth).await?;
 
-    let input = film_link::linked_row_input(new_file, &other.id, &import_path);
+    let mut input = film_link::linked_row_input(new_file, &other.id, &import_path);
+    if replaced_file.is_kept() {
+        // Recorded as additional until the swap hands it the kept file's
+        // role, so a swap that fails leaves the paired title one primary.
+        input.role = crate::MediaFileRole::Additional;
+    }
     let associations = crate::MediaFileAssociations {
         episode_ids: paired_old.episode_id.iter().cloned().collect(),
         series_movie_link_ids: paired_old.series_movie_link_ids.clone(),
@@ -557,6 +681,7 @@ pub(crate) async fn replace_paired_film_file(
         &old_path,
         Some(&recycle.media_root),
         Some(&recycle.media_root),
+        replaced_file,
     )
     .await?
     .recycled;
@@ -576,6 +701,7 @@ pub(crate) async fn replace_paired_film_file(
             episode_ids: &replacement.replaced_episode_ids,
             import_id,
             source_ref: None,
+            replaced_file_kept: replaced_file.is_kept(),
         },
     )
     .await
@@ -592,7 +718,15 @@ pub(crate) async fn replace_paired_film_file(
         )
         .await;
     }
-    if app.resolve_rename_enabled(&other.facet).await? {
+    let rename_enabled = match app.resolve_rename_enabled(&other.facet).await {
+        Ok(enabled) => enabled,
+        Err(error) if replaced_file.is_kept() => {
+            tracing::warn!(error = %error, file_id = %replacement.new_file_id, "the kept upgrade committed but rename settings could not be read");
+            false
+        }
+        Err(error) => return Err(error),
+    };
+    if rename_enabled {
         match app
             .rename_reassigned_episode_file_without_follow(actor, other, &replacement.new_file_id)
             .await
@@ -1702,8 +1836,23 @@ async fn finalize_prepared_upgrade(
     old_path: &Path,
     replacement_media_root: Option<&str>,
     old_file_media_root: Option<&str>,
+    replaced_file: ReplacedFile,
 ) -> AppResult<FinalizedUpgrade> {
-    if replacement.same_final_path {
+    if replaced_file.is_kept() {
+        finalize_kept_upgrade(
+            app,
+            title,
+            existing_file,
+            replacement,
+            old_path,
+            replacement_media_root,
+        )
+        .await
+    } else if let Err(error) =
+        ensure_replaceable_before_disposal(app, existing_file, replacement, replaced_file).await
+    {
+        Err(error)
+    } else if replacement.same_final_path {
         finalize_same_path_upgrade(
             app,
             title,
@@ -1713,6 +1862,7 @@ async fn finalize_prepared_upgrade(
             old_path,
             replacement_media_root,
             old_file_media_root,
+            replaced_file,
         )
         .await
     } else {
@@ -1725,9 +1875,219 @@ async fn finalize_prepared_upgrade(
             old_path,
             replacement_media_root,
             old_file_media_root,
+            replaced_file,
         )
         .await
     }
+}
+
+/// Ask, before the old file is moved, whether the swap would refuse it. The
+/// replacement took as long as its copy to prepare, so this is where an
+/// upgrade that ended meanwhile is usually found, with nothing to restore.
+/// The swap decides again.
+async fn ensure_replaceable_before_disposal(
+    app: &AppUseCase,
+    existing_file: &TitleMediaFile,
+    replacement: &PreparedUpgradeReplacement,
+    replaced_file: ReplacedFile,
+) -> AppResult<()> {
+    if replaced_file != ReplacedFile::RetireOnlyVersion {
+        return Ok(());
+    }
+    let checked = app
+        .services
+        .library
+        .media_files
+        .ensure_only_version_for_upgrade(&existing_file.id, &replacement.new_file_id)
+        .await;
+    if checked.is_err() {
+        rollback_new_replacement(
+            app,
+            &replacement.new_file_id,
+            &replacement.import_path,
+            replacement.reused_existing,
+            replacement.destination_created,
+        )
+        .await;
+    }
+    checked
+}
+
+/// Swap the old file's row for its replacement's, under the condition
+/// `replaced_file` puts on it.
+async fn swap_replaced_media_file(
+    app: &AppUseCase,
+    existing_file: &TitleMediaFile,
+    replacement: &PreparedUpgradeReplacement,
+    replaced_file: ReplacedFile,
+) -> AppResult<()> {
+    let media_files = &app.services.library.media_files;
+    if replaced_file == ReplacedFile::RetireOnlyVersion {
+        media_files
+            .replace_only_version_for_upgrade(
+                &existing_file.id,
+                &replacement.new_file_id,
+                &replacement.final_path_string,
+                &replacement.superseded_file_ids,
+            )
+            .await
+    } else {
+        media_files
+            .replace_media_file_for_upgrade(
+                &existing_file.id,
+                &replacement.new_file_id,
+                &replacement.final_path_string,
+                &replacement.superseded_file_ids,
+            )
+            .await
+    }
+}
+
+/// Finalize an upgrade whose library keeps replaced files: the replacement
+/// takes the old file's role and the old file stays, at its path, as an
+/// additional file of the same quality profile.
+///
+/// Nothing on disk is touched. The old file is not read, moved, renamed,
+/// recycled or deleted, and the replacement is not removed when the role
+/// change fails: it stays recorded as the additional file it was imported
+/// as, the old file stays primary, and a retry adopts the file already
+/// placed.
+async fn finalize_kept_upgrade(
+    app: &AppUseCase,
+    title: &Title,
+    existing_file: &TitleMediaFile,
+    replacement: &PreparedUpgradeReplacement,
+    old_path: &Path,
+    replacement_media_root: Option<&str>,
+) -> AppResult<FinalizedUpgrade> {
+    // The replacement must hold a path of its own. Placing it over the file
+    // it replaces would need that file moved aside, which a kept upgrade
+    // never does.
+    if replacement.same_final_path
+        || replacement.import_path == old_path
+        || replacement.final_path_string == existing_file.file_path
+    {
+        return Err(AppError::Repository(format!(
+            "refusing to place a kept upgrade over the file it replaces: {}",
+            old_path.display()
+        )));
+    }
+    let mut validated = validate_replacement_media_file(
+        app,
+        &replacement.new_file_id,
+        &replacement.final_path_string,
+        &title.id,
+        replacement_media_root,
+    )
+    .await
+    .map_err(|reason| {
+        AppError::Repository(format!(
+            "replacement validation failed before swapping roles; both files were kept: {reason}"
+        ))
+    })?;
+    app.services
+        .library
+        .media_files
+        .keep_replaced_media_file_for_upgrade(
+            &existing_file.id,
+            &replacement.new_file_id,
+            &replacement.superseded_file_ids,
+        )
+        .await
+        .map_err(|error| match error.validation_reason() {
+            Some(_) => error,
+            None => AppError::Repository(format!(
+                "failed to hand the replaced file's role to its replacement; both files were kept: {error}"
+            )),
+        })?;
+    validated.role = existing_file.role;
+    Ok(FinalizedUpgrade {
+        recycled: false,
+        replacement: validated,
+    })
+}
+
+/// Where a kept upgrade's replacement goes.
+///
+/// The replaced file stays where it is, so the replacement never takes a
+/// name the catalog gives to a file: the replaced file's own, or another
+/// file's. It then goes beside `dest_path` under the release's name (see
+/// [`kept_upgrade_sibling_path`]). That name comes from the release alone, so
+/// a retry computes the same one and the importer adopts the file already
+/// there. A catalog row at `dest_path` that an earlier attempt of this same
+/// source left is this import's own file and keeps its name.
+///
+/// One catalog read and no disk probe: the importer still refuses any
+/// occupied destination it cannot prove is this source, so nothing here can
+/// make it write over a file.
+async fn kept_upgrade_destination(
+    app: &AppUseCase,
+    existing_file: &TitleMediaFile,
+    source_path: &Path,
+    dest_path: &Path,
+    release_name: &str,
+) -> AppResult<PathBuf> {
+    let old_path = stored_path_to_path_buf(&existing_file.file_path);
+    let held_by_catalog_file = if old_path == dest_path {
+        true
+    } else {
+        let source = path_to_stored_string(source_path);
+        app.services
+            .library
+            .media_files
+            .get_media_file_by_path(&path_to_stored_string(dest_path))
+            .await?
+            .is_some_and(|row| {
+                row.id == existing_file.id
+                    || row.original_file_path.as_deref() != Some(source.as_str())
+            })
+    };
+    if !held_by_catalog_file {
+        return Ok(dest_path.to_path_buf());
+    }
+    let own_path = kept_upgrade_sibling_path(dest_path, release_name);
+    if own_path == old_path {
+        return Err(AppError::Repository(format!(
+            "refusing to place a kept upgrade over the file it replaces: {}",
+            old_path.display()
+        )));
+    }
+    Ok(own_path)
+}
+
+/// `<stem> - <release> <hash>.<extension>` beside `dest_path`: the name a
+/// kept upgrade's replacement takes when `dest_path` is held. The release
+/// name is cut to 48 characters and the first eight hex digits of its
+/// BLAKE3 hash keep two releases apart; the stem is shortened so the whole
+/// name fits the filesystem's limit.
+fn kept_upgrade_sibling_path(dest_path: &Path, release_name: &str) -> PathBuf {
+    let parent = dest_path.parent().unwrap_or_else(|| Path::new("."));
+    let stem = dest_path
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let extension = dest_path
+        .extension()
+        .map(|extension| format!(".{}", extension.to_string_lossy()))
+        .unwrap_or_default();
+    let label = crate::library::rename::sanitize_filesystem_component(release_name)
+        .trim()
+        .chars()
+        .take(48)
+        .collect::<String>();
+    let label = label.trim();
+    let hash = blake3::hash(release_name.as_bytes()).to_hex();
+    let hash = &hash.as_str()[..8];
+    let suffix = if label.is_empty() {
+        format!(" - {hash}{extension}")
+    } else {
+        format!(" - {label} {hash}{extension}")
+    };
+    let stem = crate::library::rename::truncate_utf8_bytes(
+        &stem,
+        crate::location::verify::FILE_NAME_MAX_BYTES.saturating_sub(suffix.len()),
+    );
+    parent.join(format!("{}{suffix}", stem.trim_end()))
 }
 
 #[expect(
@@ -1743,6 +2103,7 @@ async fn finalize_distinct_path_upgrade(
     old_path: &Path,
     replacement_media_root: Option<&str>,
     old_file_media_root: Option<&str>,
+    replaced_file: ReplacedFile,
 ) -> AppResult<FinalizedUpgrade> {
     // The user's depth, read once for this upgrade's recycle and rollback.
     let depth = app.resolve_verification_depth().await;
@@ -1772,17 +2133,8 @@ async fn finalize_distinct_path_upgrade(
         }
     };
 
-    if let Err(error) = app
-        .services
-        .library
-        .media_files
-        .replace_media_file_for_upgrade(
-            &existing_file.id,
-            &replacement.new_file_id,
-            &replacement.final_path_string,
-            &replacement.superseded_file_ids,
-        )
-        .await
+    if let Err(error) =
+        swap_replaced_media_file(app, existing_file, replacement, replaced_file).await
     {
         let rollback_result =
             rollback_old_file_disposition(&old_disposition, old_path, depth).await;
@@ -1795,6 +2147,7 @@ async fn finalize_distinct_path_upgrade(
         )
         .await;
         return match rollback_result {
+            Ok(()) if has_kept_versions(&error) => Err(error),
             Ok(()) => Err(AppError::Repository(format!(
                 "failed to replace media file record after old-file disposition; restored old file: {error}"
             ))),
@@ -2142,6 +2495,7 @@ async fn finalize_same_path_upgrade(
     old_path: &Path,
     replacement_media_root: Option<&str>,
     old_file_media_root: Option<&str>,
+    replaced_file: ReplacedFile,
 ) -> AppResult<FinalizedUpgrade> {
     let _guard = app
         .runtime
@@ -2229,17 +2583,8 @@ async fn finalize_same_path_upgrade(
     update_same_path_upgrade_guard_phase(&guard_path, UPGRADE_GUARD_PHASE_REPLACEMENT_MOVED)
         .await?;
 
-    if let Err(error) = app
-        .services
-        .library
-        .media_files
-        .replace_media_file_for_upgrade(
-            &existing_file.id,
-            &replacement.new_file_id,
-            &replacement.final_path_string,
-            &replacement.superseded_file_ids,
-        )
-        .await
+    if let Err(error) =
+        swap_replaced_media_file(app, existing_file, replacement, replaced_file).await
     {
         if let Err(restore_error) = restore_same_path_backup(old_path, &backup_path).await {
             tracing::error!(
@@ -2271,6 +2616,9 @@ async fn finalize_same_path_upgrade(
             replacement.destination_created,
         )
         .await;
+        if has_kept_versions(&error) {
+            return Err(error);
+        }
         return Err(AppError::Repository(format!(
             "failed to replace same-path media file record after guarded swap: {error}"
         )));
@@ -2646,6 +2994,8 @@ pub(crate) struct UpgradeEventDetails<'a> {
     /// exactly as the matching import-complete event records it.
     pub(crate) import_id: &'a str,
     pub(crate) source_ref: Option<&'a str>,
+    /// The replaced file was kept: its path is not reported as deleted.
+    pub(crate) replaced_file_kept: bool,
 }
 
 async fn append_upgrade_event(
@@ -2670,7 +3020,8 @@ pub(crate) fn media_file_upgraded_payload(
     existing_file: &TitleMediaFile,
     details: &UpgradeEventDetails<'_>,
 ) -> DomainEventPayload {
-    let media_updates = upgrade_media_updates(
+    let media_updates = replaced_media_updates(
+        details.replaced_file_kept,
         (existing_file.file_path != details.dest_path_string)
             .then_some(existing_file.file_path.as_str()),
         details.dest_path_string,
@@ -2742,6 +3093,89 @@ async fn remove_imported_replacement(dest_path: &std::path::Path) {
             error = %remove_err,
             path = %dest_path.display(),
             "failed to remove imported replacement after upgrade database failure"
+        );
+    }
+}
+
+#[cfg(test)]
+mod kept_upgrade_name_tests {
+    use super::*;
+
+    fn name_of(path: &Path) -> String {
+        path.file_name().unwrap().to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn the_replacement_is_named_after_its_release_beside_the_destination() {
+        let dest = Path::new("/library/Film (2020)/Film (2020).mkv");
+        let own = kept_upgrade_sibling_path(dest, "Film.2020.2160p.WEB-DL.x265-GRP");
+        assert_eq!(own.parent(), dest.parent());
+        let name = name_of(&own);
+        assert!(
+            name.starts_with("Film (2020) - Film.2020.2160p.WEB-DL.x265-GRP "),
+            "{name}"
+        );
+        assert!(name.ends_with(".mkv"), "{name}");
+        assert_ne!(own, dest);
+        // The name comes from the release alone: a retry lands on the same
+        // file, and another release on another.
+        assert_eq!(
+            own,
+            kept_upgrade_sibling_path(dest, "Film.2020.2160p.WEB-DL.x265-GRP")
+        );
+        assert_ne!(
+            own,
+            kept_upgrade_sibling_path(dest, "Film.2020.2160p.BluRay.x265-GRP")
+        );
+    }
+
+    #[test]
+    fn a_release_name_cannot_leave_the_destination_folder() {
+        let dest = Path::new("/library/Film (2020)/Film (2020).mkv");
+        let own = kept_upgrade_sibling_path(dest, "../../outside/..\\evil:name");
+        assert_eq!(own.parent(), dest.parent());
+        let name = name_of(&own);
+        assert!(!name.contains('/') && !name.contains('\\'), "{name}");
+    }
+
+    #[test]
+    fn a_long_name_is_shortened_to_the_filesystem_limit_and_keeps_its_extension() {
+        let dest = Path::new("/library/Show").join(format!("{}.mkv", "é".repeat(120)));
+        assert_eq!(name_of(&dest).len(), 244);
+        let own = kept_upgrade_sibling_path(&dest, &"Release.Name.".repeat(20));
+        let name = name_of(&own);
+        assert!(
+            name.len() <= crate::location::verify::FILE_NAME_MAX_BYTES,
+            "the name is {} bytes",
+            name.len()
+        );
+        assert!(name.ends_with(".mkv"), "{name}");
+        assert!(name.starts_with('é'), "{name}");
+    }
+
+    #[test]
+    fn an_empty_release_name_still_gives_a_name_of_its_own() {
+        let dest = Path::new("/library/Film (2020)/Film (2020).mkv");
+        let own = kept_upgrade_sibling_path(dest, "");
+        let name = name_of(&own);
+        assert!(name.starts_with("Film (2020) - "), "{name}");
+        assert!(name.ends_with(".mkv"), "{name}");
+        assert_ne!(own, dest);
+    }
+
+    #[test]
+    fn a_kept_upgrade_reports_only_the_new_path() {
+        let kept = replaced_media_updates(true, None, "/library/new.mkv");
+        assert_eq!(kept, vec![created_media_update("/library/new.mkv")]);
+        // Not kept: the old path is deleted, or the file was replaced in
+        // place, exactly as before.
+        assert_eq!(
+            replaced_media_updates(false, Some("/library/old.mkv"), "/library/new.mkv"),
+            upgrade_media_updates(Some("/library/old.mkv"), "/library/new.mkv")
+        );
+        assert_eq!(
+            replaced_media_updates(false, None, "/library/new.mkv"),
+            upgrade_media_updates(None, "/library/new.mkv")
         );
     }
 }

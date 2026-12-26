@@ -1190,6 +1190,7 @@ impl AppUseCase {
                 .get(&title.library_id)
                 .cloned()
                 .unwrap_or_else(|| LifecycleLibraryRef {
+                    keep_replaced_files: false,
                     id: title.library_id.clone(),
                     name: String::new(),
                 });
@@ -1688,17 +1689,17 @@ impl AppUseCase {
     pub(crate) async fn lifecycle_library_refs(
         &self,
     ) -> AppResult<HashMap<String, LifecycleLibraryRef>> {
-        Ok(self
-            .services
-            .catalog
-            .libraries
-            .list(None)
-            .await?
+        let libraries = self.services.catalog.libraries.list(None).await?;
+        let keeping = self
+            .libraries_keeping_replaced_files(&libraries.iter().collect::<Vec<_>>())
+            .await?;
+        Ok(libraries
             .into_iter()
             .map(|library| {
                 (
                     library.id.clone(),
                     LifecycleLibraryRef {
+                        keep_replaced_files: keeping.contains(&library.id),
                         id: library.id,
                         name: library.name,
                     },

@@ -9766,6 +9766,11 @@ const fr: LocaleDictionary = {
     "Choisissez si PrimeScryer conserve le fichier côté téléchargement ou le retire après une importation vérifiée dans la bibliothèque.",
   "settings.importModeHardlinkCopy": "Lien physique / copie",
   "settings.importModeMove": "Déplacer",
+  "settings.keepReplacedFilesLabel": "Fichiers remplacés par une mise à niveau",
+  "settings.keepReplacedFilesOff": "Mettre à la corbeille ou supprimer",
+  "settings.keepReplacedFilesOn": "Conserver comme fichier supplémentaire",
+  "settings.keepReplacedFilesHelp":
+    "Lorsqu'il est conservé, l'ancien fichier reste dans la bibliothèque comme fichier supplémentaire et le nouveau fichier devient le fichier principal. Rien n'est mis à la corbeille ni supprimé.",
   "settings.setPermissionsLinuxLabel": "Définir les permissions Unix",
   "settings.setPermissionsLinuxDescription":
     "Appliquer le mode de fichier et le groupe configurés lors des importations sous Unix. Les groupes numériques sont traités comme des GID.",
@@ -11336,7 +11341,7 @@ const fr: LocaleDictionary = {
     "Chaque règle de cycle de vie reçoit un objet input par sujet : input.subject identifie ce qui est évalué, input.library indique où il se trouve, input.facts contient l'instantané des données, et l'enveloppe d'évaluation se trouve sur input lui-même. Une donnée est une valeur simple, et la clé est simplement absente lorsqu'il n'y a rien à signaler — écrivez donc input.facts.monitored, et non une vérification d'état. Si une règle lit une donnée que PrimeScryer n'a pas pu observer pour ce sujet, PrimeScryer retient le sujet pour vous ; vous n'avez jamais à écrire cette protection vous-même.",
   "settings.refLifecycleOutputTitle": "Sortie de la règle",
   "settings.refLifecycleOutputIntro":
-    "Une règle indique quoi faire en définissant actions, ainsi que unknown et reasons, facultatifs. Un sujet correspond lorsqu'au moins une action s'applique à lui. Une décision qui n'a pas exactement cette forme est rejetée plutôt que convertie.",
+    "Une règle indique quoi faire en définissant actions, ainsi que unknown et reasons, facultatifs. Un sujet correspond lorsqu'au moins une action s'applique à lui. Une décision qui n'a pas exactement cette forme est rejetée plutôt que convertie. Les protections de la bibliothèque peuvent suspendre les actions destructrices.",
   "settings.refLifecycleOutputUnknown":
     "unknown — booléen. Définissez-le lorsque la règle elle-même ne voit pas assez d'éléments pour décider ; unknown l'emporte toujours sur une correspondance. Les données que PrimeScryer n'a pas pu observer sont déjà prises en charge pour vous ; ceci ne concerne donc que vos propres appréciations.",
   "settings.refLifecycleOutputReasons":
@@ -11398,7 +11403,7 @@ const fr: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Indique s'il s'agit du profil de qualité principal du titre",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" décide des actions sur tout le titre, tous fichiers confondus ; "quality_profile" décide des actions de fichiers, de recherche, de profil de qualité et de sous-titres pour les seuls fichiers de ce profil',
+    '"title" décide des actions sur tout le titre, tous fichiers confondus ; "quality_profile" décide des actions de fichiers, de recherche, de profil de qualité et de sous-titres pour les seuls fichiers de ce profil.',
   "settings.refLifecycleSectionSeason": "Saison (têtes de saison uniquement)",
   "settings.refLifecycleSeasonId": "ID de la saison en cours de décision.",
   "settings.refLifecycleSeasonFacts":
@@ -14064,6 +14069,8 @@ const fr: LocaleDictionary = {
     "Les fichiers utilisent les saisons communautaires",
   "pendingImports.layoutChoice.failed":
     "Échec de l'enregistrement de la numérotation de la bibliothèque.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "En attente : cette bibliothèque conserve les fichiers remplacés et la cible possède une version principale et une version supplémentaire.",
   "pendingImports.review.start": "Vérifier un par un",
   "pendingImports.review.backToList": "Retour à la liste",
   "pendingImports.review.position": "Vérification {{current}} sur {{total}}",

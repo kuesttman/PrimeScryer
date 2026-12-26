@@ -6028,6 +6028,11 @@ const zh_TW: LocaleDictionary = {
     "選擇 PrimeScryer 在完成驗證的媒體庫匯入後，是保留下載端的檔案還是將其移除。",
   "settings.importModeHardlinkCopy": "硬連結 / 複製",
   "settings.importModeMove": "移動",
+  "settings.keepReplacedFilesLabel": "升級時被取代的檔案",
+  "settings.keepReplacedFilesOff": "移至資源回收筒或刪除",
+  "settings.keepReplacedFilesOn": "保留為附加檔案",
+  "settings.keepReplacedFilesHelp":
+    "保留時，舊檔案會作為附加檔案留在媒體庫中，新檔案會成為主要檔案。不會將任何內容移至資源回收筒或刪除。",
   "settings.setPermissionsLinuxLabel": "設定 Unix 權限",
   "settings.setPermissionsLinuxDescription":
     "在 Unix 匯入時套用設定的檔案權限模式與群組。數字群組視為 GID。",
@@ -7766,7 +7771,7 @@ const zh_TW: LocaleDictionary = {
     "每條生命週期規則每個主體會收到一個 input 物件：input.subject 識別正在評估的項目，input.library 指出其所屬媒體庫，input.facts 帶有事實快照，而評估外層環境則位於 input 本身。事實是普通的值，若沒有可回報的內容，該索引鍵就會直接缺失 — 因此請寫 input.facts.monitored，而非狀態檢查。若規則讀取了 PrimeScryer 無法為該主體觀察到的事實，PrimeScryer 會為您暫緩該主體；您永遠不需要自行編寫該保護機制。",
   "settings.refLifecycleOutputTitle": "規則輸出",
   "settings.refLifecycleOutputIntro":
-    "規則透過定義操作，以及選用的 unknown 與 reasons，說明要做什麼。只要至少一項操作對某對象成立，該對象即為符合。若決策不完全符合此結構，將直接拒絕而非強制轉換型別。",
+    "規則透過定義操作，以及選用的 unknown 與 reasons，說明要做什麼。只要至少一項操作對某對象成立，該對象即為符合。若決策不完全符合此結構，將直接拒絕而非強制轉換型別。媒體庫的保護設定可能會暫緩破壞性操作。",
   "settings.refLifecycleOutputUnknown":
     "unknown — 布林值。當規則本身資訊不足無法決策時進行設定；unknown 永遠優先於 match。PrimeScryer 無法觀察到的事實已為您自動處理，因此這僅用於您自己的判斷。",
   "settings.refLifecycleOutputReasons":
@@ -7814,7 +7819,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refLifecycleQualityProfileName": "品質設定檔的名稱（如已知）",
   "settings.refLifecycleQualityProfileMain": "是否為該作品的主品質設定檔",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" 根據所有檔案決定整個作品的操作；"quality_profile" 僅針對此設定檔的檔案決定檔案、搜尋、品質設定檔和字幕操作',
+    '"title" 根據所有檔案決定整個作品的操作；"quality_profile" 僅針對此設定檔的檔案決定檔案、搜尋、品質設定檔和字幕操作.',
   "settings.refLifecycleSectionSeason": "季（僅限季動作）",
   "settings.refLifecycleSeasonId": "正在判斷的季 ID。",
   "settings.refLifecycleSeasonFacts":
@@ -10083,6 +10088,8 @@ const zh_TW: LocaleDictionary = {
   "pendingImports.layoutChoice.official": "檔案使用官方季別",
   "pendingImports.layoutChoice.community": "檔案使用社群季別",
   "pendingImports.layoutChoice.failed": "無法儲存媒體庫編號。",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "已暫緩：此媒體庫保留被取代的檔案，且目標同時有主要版本和附加版本。",
   "pendingImports.review.start": "逐一核對",
   "pendingImports.review.backToList": "返回清單",
   "pendingImports.review.position":

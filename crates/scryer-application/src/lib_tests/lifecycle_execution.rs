@@ -1616,6 +1616,197 @@ async fn arming_any_rule_requires_system_settings_authority() {
 }
 
 #[tokio::test]
+async fn kept_versions_hold_destructive_work_at_planning_and_execution() {
+    for enable_before_planning in [true, false] {
+        let mut fixture = execution_app(Some(PlaybackProbeStatus::Idle));
+        let settings = Arc::new(StoredSettingsRepo::default());
+        fixture.app = fixture
+            .app
+            .with_test_overrides(|services| services.with_settings(settings.clone()));
+        let mut draft = delete_draft();
+        draft.grace_days = 1;
+        let delete = fixture.observed_rule(draft).await;
+        fixture.open_gates(true, true).await;
+        let title = seed_title(&fixture.app, &fixture.user, "Two versions", true).await;
+        for (name, role) in [
+            ("primary", MediaFileRole::Primary),
+            ("additional", MediaFileRole::Additional),
+        ] {
+            fixture
+                .media_files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: format!("/synthetic/{name}.mkv"),
+                    size_bytes: 1_000,
+                    role,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+        }
+        let enable = || {
+            settings.set_scoped_value(
+                SETTINGS_SCOPE_SYSTEM,
+                IMPORT_KEEP_REPLACED_FILES_KEY,
+                &title.library_id,
+                "true",
+            )
+        };
+        if enable_before_planning {
+            enable().await;
+        }
+        fixture.evaluate().await;
+        let candidate = fixture.only_candidate().await;
+        if enable_before_planning {
+            assert_eq!(candidate.state, LifecycleCandidateState::Blocked);
+            assert_eq!(candidate.state_reason, "kept_versions_protected");
+            fixture
+                .arm(&delete, LifecycleRuleState::Enabled, Some(1))
+                .await;
+            fixture.evaluation.end_every_grace().await;
+            settings
+                .set_scoped_value(
+                    SETTINGS_SCOPE_SYSTEM,
+                    IMPORT_KEEP_REPLACED_FILES_KEY,
+                    &title.library_id,
+                    "false",
+                )
+                .await;
+            let report = fixture.handle().await;
+            assert_eq!(report.executed, 0, "{report:?}");
+            assert_eq!(
+                fixture.only_candidate().await.state_reason,
+                "kept_versions_protected"
+            );
+            fixture.evaluate().await;
+            let observing = fixture.only_candidate().await;
+            assert_eq!(observing.state, LifecycleCandidateState::Observing);
+            assert_eq!(observing.id, candidate.id);
+            assert_eq!(observing.match_generation, candidate.match_generation);
+            assert!(observing.due_at > Utc::now(), "{observing:?}");
+            assert_eq!(
+                observing.due_at - observing.first_matched_at,
+                chrono::Duration::days(1)
+            );
+        } else {
+            assert_ne!(candidate.state, LifecycleCandidateState::Blocked);
+            fixture
+                .arm(&delete, LifecycleRuleState::Enabled, Some(1))
+                .await;
+            enable().await;
+            fixture.evaluation.end_every_grace().await;
+            let report = fixture.handle().await;
+            assert_eq!(report.held, 1, "{report:?}");
+            assert_eq!(report.executed, 0);
+            assert_eq!(
+                fixture.only_candidate().await.state_reason,
+                "kept_versions_protected"
+            );
+        }
+        assert_eq!(
+            fixture
+                .media_files
+                .list_media_files_for_title(&title.id)
+                .await
+                .unwrap()
+                .len(),
+            2
+        );
+    }
+}
+
+#[tokio::test]
+async fn linked_movie_versions_hold_title_deletion_and_transcode_replacement() {
+    for transcode in [false, true] {
+        for enabled_at_planning in [false, true] {
+            let mut fixture = execution_app(Some(PlaybackProbeStatus::Idle));
+            let settings = Arc::new(StoredSettingsRepo::default());
+            fixture.app = fixture
+                .app
+                .with_test_overrides(|services| services.with_settings(settings.clone()));
+            let draft = if transcode {
+                fixture
+                    .app
+                    .create_transcode_profile(
+                        &fixture.user,
+                        crate::transcode_profiles::tests::simple_draft("Compact Movie"),
+                    )
+                    .await
+                    .unwrap();
+                transcode_draft("transcode_replace", "Compact Movie", Some(5))
+            } else {
+                delete_draft()
+            };
+            let rule = fixture.observed_rule(draft).await;
+            fixture.open_gates(true, true).await;
+            let title = fixture
+                .app
+                .add_title(
+                    &fixture.user,
+                    NewTitle {
+                        name: "Series with a linked movie".into(),
+                        facet: MediaFacet::Series,
+                        monitored: true,
+                        ..Default::default()
+                    },
+                )
+                .await
+                .unwrap();
+            for (name, role) in [
+                ("primary", MediaFileRole::Primary),
+                ("additional", MediaFileRole::Additional),
+            ] {
+                let file_id = fixture
+                    .media_files
+                    .insert_media_file(&InsertMediaFileInput {
+                        title_id: title.id.clone(),
+                        file_path: format!("/synthetic/{name}.mkv"),
+                        size_bytes: 1_000,
+                        role,
+                        ..Default::default()
+                    })
+                    .await
+                    .unwrap();
+                fixture
+                    .media_files
+                    .link_file_to_series_movie(&file_id, "linked-movie")
+                    .await
+                    .unwrap();
+            }
+            let enable = || {
+                settings.set_scoped_value(
+                    SETTINGS_SCOPE_SYSTEM,
+                    IMPORT_KEEP_REPLACED_FILES_KEY,
+                    &title.library_id,
+                    "true",
+                )
+            };
+            if enabled_at_planning {
+                enable().await;
+            }
+            fixture.evaluate().await;
+            if !enabled_at_planning {
+                assert_ne!(
+                    fixture.only_candidate().await.state,
+                    LifecycleCandidateState::Blocked
+                );
+                fixture
+                    .arm(&rule, LifecycleRuleState::Enabled, Some(1))
+                    .await;
+                enable().await;
+                let report = fixture.handle().await;
+                assert_eq!(report.executed, 0, "{report:?}");
+                assert_eq!(report.held, 1, "{report:?}");
+            }
+            assert_eq!(
+                fixture.only_candidate().await.state_reason,
+                "kept_versions_protected"
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn playback_of_a_title_holds_its_due_action() {
     let fixture = execution_app(Some(PlaybackProbeStatus::Idle));
     let rule_id = fixture.observed_rule(monitor_draft()).await;

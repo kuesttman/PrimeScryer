@@ -1998,6 +1998,7 @@ pub(super) fn empty_library_settings_override() -> LibrarySettingsOverrideDraft 
         nfo_write_on_import: None,
         plexmatch_write_on_import: None,
         import_mode: None,
+        keep_replaced_files: None,
         set_permissions_linux: None,
         file_chmod: None,
         folder_chmod: None,

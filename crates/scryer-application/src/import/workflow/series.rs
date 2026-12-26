@@ -231,6 +231,7 @@ async fn import_series_download(
                 size_bytes,
                 reason_code,
                 previous_path,
+                replaced_file_kept,
                 placement,
                 ..
             }) => {
@@ -247,7 +248,8 @@ async fn import_series_download(
                 }
                 if reason_code.as_deref() == Some("upgrade") {
                     imported_upgrade = true;
-                    imported_updates.extend(crate::upgrade::upgrade_media_updates(
+                    imported_updates.extend(crate::upgrade::replaced_media_updates(
+                        replaced_file_kept,
                         previous_path.as_deref(),
                         &dest_path,
                     ));
@@ -488,8 +490,12 @@ enum EpisodeImportOutcome {
         /// total without re-stating the destination paths.
         size_bytes: Option<i64>,
         /// Path of the file this import replaced at a different location
-        /// (upgrade only); `None` for a first import or an in-place upgrade.
+        /// (upgrade only); `None` for a first import, an in-place upgrade, or
+        /// an upgrade that kept the replaced file.
         previous_path: Option<String>,
+        /// An upgrade that kept the file it replaced: that file is still at
+        /// its path, so only the new file's path changed.
+        replaced_file_kept: bool,
         /// The file was imported *and* its release must be burned (D2: an
         /// honest 720p fills an empty scope, but must never come back as an
         /// "upgrade" to the 1080p it advertised).

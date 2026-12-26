@@ -526,6 +526,7 @@ pub fn from_library_settings(settings: LibrarySettings) -> LibrarySettingsPayloa
         plexmatch_write_on_import: settings.plexmatch_write_on_import,
         import_mode_override: settings.import_mode_override.map(Into::into),
         import_mode: settings.import_mode.into(),
+        keep_replaced_files: settings.keep_replaced_files,
         set_permissions_linux_override: settings.set_permissions_linux_override,
         set_permissions_linux: settings.set_permissions_linux,
         file_chmod_override: settings.file_chmod_override,
