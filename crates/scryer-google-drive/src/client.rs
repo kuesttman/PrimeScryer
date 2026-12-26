@@ -13,7 +13,8 @@ use tokio::sync::Mutex;
 use crate::credential::ServiceAccountCredential;
 use crate::error::{DriveError, Failure, Source, classify};
 use crate::model::{
-    DRIVE_FIELDS, DriveItem, DriveItemKind, FolderPage, ITEM_FIELDS, SharedDrive, StartPageToken,
+    DRIVE_FIELDS, DriveItem, DriveItemKind, FolderPage, ITEM_FIELDS, SharedDrive, SharedDrivePage,
+    StartPageToken,
 };
 use crate::runtime::{Clock, Jitter, RandomJitter, SystemClock};
 
@@ -31,6 +32,7 @@ const MAX_TOKEN_LIFETIME_SECONDS: u64 = 24 * 3600;
 const MAX_ATTEMPTS: u32 = 8;
 const MAX_BACKOFF: Duration = Duration::from_secs(64);
 pub(crate) const MAX_PAGE_SIZE: u32 = 1000;
+const MAX_DRIVE_PAGE_SIZE: u32 = 100;
 
 /// OAuth scopes a caller may ask for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -210,12 +212,65 @@ impl DriveClient {
             .await
     }
 
+    /// One page of the folders directly inside a folder, by name.
+    pub async fn list_child_folders_page(
+        &self,
+        folder: &DriveItem,
+        page_token: Option<&str>,
+        page_size: u32,
+    ) -> Result<FolderPage, DriveError> {
+        checked_id(&folder.id)?;
+        if !folder.capabilities.can_list_children {
+            return Err(DriveError::FolderNotListable);
+        }
+        let query = format!(
+            "'{}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+            folder.id
+        );
+        self.search_page_ordered(
+            &query,
+            folder.drive_id.as_deref(),
+            page_token,
+            page_size,
+            Some("name_natural"),
+        )
+        .await
+    }
+
+    /// `drives.list`. Like `drives.get`, Google accepts it only with
+    /// [`DriveScope::Readonly`] or [`DriveScope::Full`].
+    pub async fn list_shared_drives_page(
+        &self,
+        page_token: Option<&str>,
+        page_size: u32,
+    ) -> Result<SharedDrivePage, DriveError> {
+        let fields = format!("nextPageToken,drives({DRIVE_FIELDS})");
+        let page_size = page_size.clamp(1, MAX_DRIVE_PAGE_SIZE).to_string();
+        let mut parameters = vec![("fields", fields.as_str()), ("pageSize", &page_size)];
+        if let Some(token) = page_token {
+            parameters.push(("pageToken", token));
+        }
+        self.get_json(self.url("drives", &parameters)?).await
+    }
+
     pub(crate) async fn search_page(
         &self,
         query: &str,
         drive_id: Option<&str>,
         page_token: Option<&str>,
         page_size: u32,
+    ) -> Result<FolderPage, DriveError> {
+        self.search_page_ordered(query, drive_id, page_token, page_size, None)
+            .await
+    }
+
+    async fn search_page_ordered(
+        &self,
+        query: &str,
+        drive_id: Option<&str>,
+        page_token: Option<&str>,
+        page_size: u32,
+        order_by: Option<&str>,
     ) -> Result<FolderPage, DriveError> {
         let fields = format!("nextPageToken,incompleteSearch,files({ITEM_FIELDS})");
         let page_size = page_size.clamp(1, MAX_PAGE_SIZE).to_string();
@@ -234,6 +289,9 @@ impl DriveClient {
         }
         if let Some(token) = page_token {
             parameters.push(("pageToken", token));
+        }
+        if let Some(order_by) = order_by {
+            parameters.push(("orderBy", order_by));
         }
         let page: FolderPage = self.get_json(self.url("files", &parameters)?).await?;
         if page.incomplete_search {

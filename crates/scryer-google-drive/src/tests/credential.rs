@@ -87,3 +87,38 @@ fn codes_are_distinct_screaming_snake_and_prefixed() {
         );
     }
 }
+
+#[test]
+fn the_stored_form_keeps_only_the_fields_in_use() {
+    let uploaded = json!({
+        "type": "service_account", "project_id": "proj", "client_id": "123",
+        "client_email": "robot@example.invalid", "private_key_id": "k1",
+        "private_key": KEY.pem, "token_uri": "https://attacker.invalid/token",
+    })
+    .to_string();
+
+    let (credential, stored) =
+        ServiceAccountCredential::from_json_with_stored_form(&uploaded).unwrap();
+
+    assert_eq!(credential.project_id(), Some("proj"));
+    assert_eq!(credential.private_key_id(), "k1");
+    let kept: Value = serde_json::from_str(stored.expose()).unwrap();
+    let mut names: Vec<&str> = kept
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        [
+            "client_email",
+            "private_key",
+            "private_key_id",
+            "project_id"
+        ]
+    );
+    assert!(!format!("{stored:?}").contains(&KEY.secret[..24]));
+    ServiceAccountCredential::from_json(stored.expose()).unwrap();
+}
