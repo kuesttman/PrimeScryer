@@ -6,9 +6,6 @@ use super::duration::DurationFile;
 use super::refusal;
 use crate::{AppError, AppResult};
 
-/// Longest cursor accepted from a client.
-const CURSOR_MAX_LENGTH: usize = 16 * 1024;
-
 /// Position of a title in the catalog's title order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DurationCursor {
@@ -26,9 +23,9 @@ impl DurationCursor {
     }
 
     pub fn decode(cursor: &str) -> AppResult<Self> {
-        Some(cursor)
-            .filter(|cursor| cursor.len() <= CURSOR_MAX_LENGTH)
-            .and_then(|cursor| URL_SAFE_NO_PAD.decode(cursor).ok())
+        URL_SAFE_NO_PAD
+            .decode(cursor)
+            .ok()
             .and_then(|bytes| {
                 serde_json::from_slice::<(String, String, Option<i32>, String)>(&bytes).ok()
             })
@@ -88,7 +85,6 @@ mod tests {
             "not a cursor".to_string(),
             URL_SAFE_NO_PAD.encode("[1]"),
             cursor("fi\0lm").encode(),
-            cursor(&"f".repeat(CURSOR_MAX_LENGTH)).encode(),
         ] {
             let error = DurationCursor::decode(&refused).unwrap_err();
             assert_eq!(

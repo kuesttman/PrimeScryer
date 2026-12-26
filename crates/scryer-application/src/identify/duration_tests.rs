@@ -178,6 +178,20 @@ fn only_files_of_one_version_are_parts_of_a_set() {
         minutes("b", "Film [1080p, 7 Mbps] - CD2.mkv", 60),
     ];
     assert_eq!(reason(120, &["Film"], &bitrates), None);
+    // The year does not, even beside a bitrate.
+    let years = [
+        minutes("a", "Film (1999) [8 Mbps] CD1.mkv", 60),
+        minutes("b", "Film (2020) [9 Mbps] CD2.mkv", 60),
+    ];
+    assert_eq!(reason(120, &["Film"], &years), Some(FileIncomplete));
+    // Measured parts that already exceed the movie are suspect whatever the
+    // unmeasured one holds.
+    let too_long = [
+        minutes("a", "Film CD1.mkv", 90),
+        minutes("b", "Film CD2.mkv", 90),
+        file("c", "Film CD3.mkv", None, None),
+    ];
+    assert_eq!(reason(120, &["Film"], &too_long), Some(FileIncomplete));
 }
 
 #[test]

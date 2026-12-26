@@ -2,7 +2,9 @@
 //! runtime of the title. Pure: no database, no filesystem, no metadata call.
 
 use std::collections::HashMap;
+use std::sync::LazyLock;
 
+use regex::Regex;
 use scryer_release_parser::is_alternate_cut_edition;
 
 use super::refusal;
@@ -17,6 +19,12 @@ pub const DURATION_TOLERANCE_PERCENT: i64 = 12;
 const LONGER_CUT_PERCENT: i64 = 135;
 /// Highest part or disc number read from a name.
 const MAX_PART_NUMBER: u32 = 20;
+/// A bitrate in a name (`8.3 Mbps`): it differs between the parts of one
+/// version.
+static BITRATE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(?:\d{1,3}(?:[.,]\d{1,2})?\s?mbps|\d{1,5}\s?kbps)\b")
+        .expect("the bitrate pattern is valid")
+});
 
 /// Why a title is suspect, from the least to the most serious.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -132,30 +140,9 @@ fn part_number(word: &str) -> Option<u32> {
         .filter(|number| (1..=MAX_PART_NUMBER).contains(number))
 }
 
-/// The words joined, less any bitrate (`8.3 Mbps`): it differs between the
-/// parts of one version.
-fn without_bitrate<'a>(words: impl Iterator<Item = &'a String>) -> String {
-    let mut kept: Vec<&str> = Vec::new();
-    for word in words {
-        if !matches!(word.as_str(), "MBPS" | "KBPS") {
-            kept.push(word);
-            continue;
-        }
-        for _ in 0..2 {
-            if kept
-                .last()
-                .is_some_and(|word| word.chars().all(|c| c.is_ascii_digit()))
-            {
-                kept.pop();
-            }
-        }
-    }
-    kept.join(" ")
-}
-
 /// Every `Part 2`, `Parte II`, `pt2`, `CD1` or `Disc 1` of a name.
 fn part_markers(name: &str) -> Vec<PartMarker> {
-    let words = words(name);
+    let words = words(&BITRATE.replace_all(name, " "));
     let mut markers = Vec::new();
     for (index, word) in words.iter().enumerate() {
         let (marker, length) = if let Some(kind) = part_kind(word) {
@@ -171,7 +158,12 @@ fn part_markers(name: &str) -> Vec<PartMarker> {
         let Some((kind, number)) = marker else {
             continue;
         };
-        let rest = without_bitrate(words[..index].iter().chain(&words[index + length..]));
+        let rest = words[..index]
+            .iter()
+            .chain(&words[index + length..])
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" ");
         markers.push(PartMarker { kind, number, rest });
     }
     markers
@@ -259,17 +251,26 @@ pub fn duration_verdict(
     for members in sets.values_mut() {
         members.sort_unstable();
         let distinct = members.windows(2).all(|pair| pair[0].0 != pair[1].0);
-        let total = members.iter().try_fold(0_i64, |total, (_, index)| {
-            measured(&files[*index]).map(|seconds| total.saturating_add(seconds))
-        });
+        let known = members
+            .iter()
+            .map(|(_, index)| measured(&files[*index]))
+            .collect::<Vec<_>>();
+        let total = known
+            .iter()
+            .flatten()
+            .fold(0_i64, |total, seconds| total.saturating_add(*seconds));
+        // What an unmeasured part adds is unknown, but it takes nothing away.
+        let open = known.contains(&None) && total <= official;
         for (_, index) in members {
             if matches!(states[*index], FileState::Accepted) {
                 continue;
             }
-            states[*index] = match total {
-                None if distinct || measured(&files[*index]).is_none() => FileState::NotComparable,
-                Some(total) if distinct && within_tolerance(total, official) => FileState::Accepted,
-                _ => FileState::Incomplete,
+            states[*index] = if measured(&files[*index]).is_none() || (distinct && open) {
+                FileState::NotComparable
+            } else if distinct && within_tolerance(total, official) {
+                FileState::Accepted
+            } else {
+                FileState::Incomplete
             };
         }
     }
