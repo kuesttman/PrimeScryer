@@ -768,31 +768,38 @@ pub fn propose_folder_episode_map(input: &FolderEpisodeMapInput) -> FolderEpisod
         }
     }
 
-    // Direct readings are weighed first: a reading dismissed here holds no
-    // episode against the readings that follow. They are weighed one
-    // version within a directory at a time. One version's run says nothing
-    // about how another version counts.
+    // A directory can show signs of shifted numbering across versions.
+    // Only a version's own coverage can settle that doubt for its files.
     let beside_a_special = states
         .iter()
         .filter(|state| state.is_loose_special())
         .map(|state| directory(&state.file.key))
         .collect::<HashSet<_>>();
     for ((_, token), members) in &blocks {
-        let mut versions = BTreeMap::<(&str, &str), Vec<usize>>::new();
+        let mut directories = BTreeMap::<&str, Vec<usize>>::new();
         for member in members {
-            let file = states[*member].file;
-            versions
-                .entry((directory(&file.key), &file.variant))
+            directories
+                .entry(directory(&states[*member].file.key))
                 .or_default()
                 .push(*member);
         }
-        for ((directory, _), run) in &versions {
-            let whole = !beside_a_special.contains(directory)
-                && covers_whole_season(&catalog, *token, run, &states);
-            weigh_shifted_numbers(&catalog, run, whole, &mut states);
+        for (directory, run) in directories {
+            let doubt = special_shift_doubt(&catalog, &run, &states);
+            let mut versions = BTreeMap::<&str, Vec<usize>>::new();
+            for &member in &run {
+                versions
+                    .entry(&states[member].file.variant)
+                    .or_default()
+                    .push(member);
+            }
+            for version in versions.values() {
+                let whole = !beside_a_special.contains(directory)
+                    && covers_whole_season(&catalog, *token, version, &states);
+                weigh_shifted_numbers(&catalog, version, whole, doubt, &mut states);
+            }
             if token.is_none() {
-                let numbers = block_numbers(run, &states);
-                weigh_seasonless_block(&catalog, run, &numbers, &mut states);
+                let numbers = block_numbers(&run, &states);
+                weigh_seasonless_block(&catalog, &run, &numbers, &mut states);
             }
         }
     }
@@ -1073,15 +1080,17 @@ fn covers_whole_season(
         })
 }
 
-/// Two doubts a version settles by holding its whole season: that a special
-/// aired mid-season shifted the numbers after it, and that the numbers in a
-/// season folder count from the start of the series.
-fn weigh_shifted_numbers(
+#[derive(Clone, Copy)]
+struct SpecialShiftDoubt {
+    may_include_special: bool,
+    needs_duration: bool,
+}
+
+fn special_shift_doubt(
     catalog: &Catalog<'_>,
     run: &[usize],
-    whole: bool,
-    states: &mut [FileState<'_>],
-) {
+    states: &[FileState<'_>],
+) -> SpecialShiftDoubt {
     // A known mismatch or a number outside the catalog can itself be the
     // special. Missing timings after the special leave that possibility open.
     let mut may_include_special = false;
@@ -1115,6 +1124,21 @@ fn weigh_shifted_numbers(
             agrees == Some(false) || (affected && agrees.is_none() && measured.is_some());
         needs_duration |= affected && measured.is_none();
     }
+    SpecialShiftDoubt {
+        may_include_special,
+        needs_duration,
+    }
+}
+
+/// A complete version can settle a possible shift from an interleaved
+/// special or from numbering that counts from the start of the series.
+fn weigh_shifted_numbers(
+    catalog: &Catalog<'_>,
+    run: &[usize],
+    whole: bool,
+    doubt: SpecialShiftDoubt,
+    states: &mut [FileState<'_>],
+) {
     for member in run {
         let state = &mut states[*member];
         let Some(direct) = state
@@ -1132,9 +1156,9 @@ fn weigh_shifted_numbers(
             .pairs
             .iter()
             .any(|(_, index)| catalog.may_shift_after_episode_like_special(*index));
-        let shift_reason = if after_episode_like || (after_special && may_include_special) {
+        let shift_reason = if after_episode_like || (after_special && doubt.may_include_special) {
             Some(refusal::SPECIAL_MAY_SHIFT_NUMBERS)
-        } else if after_special && needs_duration {
+        } else if after_special && doubt.needs_duration {
             Some(refusal::SPECIAL_SHIFT_NEEDS_DURATION)
         } else {
             None
@@ -1159,14 +1183,14 @@ fn weigh_shifted_numbers(
 }
 
 /// Numbers written without a season count on the catalog's absolute scale
-/// only when the version's numbers show it, wherever the catalog has more
+/// only when the directory's numbers show it, wherever the catalog has more
 /// than one season or cour. A release of a later season or cour under a bare
 /// number restarts at one, so numbers that all fit between the start of a
 /// later season or cour and that season's end read both ways. And a sequel,
 /// a remake or a spin-off filed under the same name counts its own episodes,
 /// which nothing ties to this catalog unless the run is whole: no hole, from
 /// where a season or cour begins to where one ends. One doubt dismisses the
-/// absolute reading for the whole version.
+/// absolute reading for the whole directory.
 fn weigh_seasonless_block(
     catalog: &Catalog<'_>,
     members: &[usize],

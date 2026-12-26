@@ -1562,6 +1562,66 @@ fn how_fresh_a_season_is_costs_one_pass_whatever_the_folder_holds() {
 }
 
 #[test]
+fn a_version_does_not_settle_the_directorys_bare_numbering() {
+    let mut catalog = season(1, 12, 1_000, 1);
+    catalog.extend(season(2, 12, 1_200, 13));
+    let mut files = (1..=24).map(bare).collect::<Vec<_>>();
+    let mut other = bare(26);
+    other.variant = "group=other".into();
+    files.push(other);
+
+    let map = propose(files, catalog);
+    assert_eq!(
+        file(&map, "Show - 013.mkv").refusal,
+        Some(refusal::BARE_NUMBERS_NOT_WHOLE_RUN)
+    );
+}
+
+#[test]
+fn one_group_with_mixed_signatures_cannot_lend_whole_season_proof() {
+    let catalog = twelve_with_a_special_in_the_middle();
+    let mut files = run_of(1, 1..=12);
+    for file in &mut files {
+        file.variant = "group=grpa;quality=1080p".into();
+    }
+    // Only E08 is from the group's alternate numbering, where it is actually E07.
+    files[7].variant = "group=grpa;quality=720p".into();
+    let map = propose(files, catalog);
+    assert_eq!(
+        file(&map, "Show S01E008.mkv").refusal,
+        Some(refusal::SPECIAL_MAY_SHIFT_NUMBERS)
+    );
+}
+
+#[test]
+fn a_numbered_special_can_shift_other_versions_in_the_same_directory() {
+    let mut catalog = twelve_with_a_special_in_the_middle();
+    catalog.last_mut().unwrap().duration_seconds = Some(180);
+    for (special_duration, reason) in [
+        (Some(180), refusal::SPECIAL_MAY_SHIFT_NUMBERS),
+        (None, refusal::SPECIAL_SHIFT_NEEDS_DURATION),
+    ] {
+        let mut files = run_of(1, 1..=8);
+        for (index, file) in files.iter_mut().enumerate() {
+            let quality = if index == 7 { "720p" } else { "1080p" };
+            file.key = format!("Season 01/Show.S01E{:02}.{quality}-GRPA.mkv", index + 1);
+            file.variant = format!("group=grpa;quality={quality}");
+            file.duration_seconds = if index == 6 {
+                special_duration
+            } else {
+                Some(1_440)
+            };
+        }
+
+        let map = propose(files, catalog.clone());
+        assert_eq!(
+            file(&map, "Season 01/Show.S01E08.720p-GRPA.mkv").refusal,
+            Some(reason)
+        );
+    }
+}
+
+#[test]
 fn a_possible_shift_does_not_confirm_a_competing_absolute_reading() {
     let mut catalog = season(1, 12, 1_000, 1);
     catalog.extend(season(2, 12, 1_200, 13));
