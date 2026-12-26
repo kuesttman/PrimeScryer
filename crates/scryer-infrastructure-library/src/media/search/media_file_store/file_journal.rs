@@ -13,7 +13,7 @@ use crate::media::titles::store::{
 };
 
 fn timestamp(time: DateTime<Utc>) -> String {
-    time.to_rfc3339_opts(SecondsFormat::Micros, true)
+    time.to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
 pub(super) async fn open(datastore: &StoreDatastore, batch: &FileMoveBatch) -> AppResult<()> {
