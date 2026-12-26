@@ -17,8 +17,26 @@ const MAX_SEARCH_PAGES: usize = 10;
 pub struct PathResolver<'a> {
     client: &'a DriveClient,
     root_id: String,
-    /// (parent id, NFC name) to folder id.
-    folders: HashMap<(String, String), String>,
+    /// Read on the first resolution of the batch.
+    root: Option<Folder>,
+    /// (parent id, NFC name) to folder.
+    folders: HashMap<(String, String), Folder>,
+}
+
+/// What a search needs to know about the folder it looks into.
+#[derive(Clone)]
+struct Folder {
+    id: String,
+    drive_id: Option<String>,
+}
+
+impl From<DriveItem> for Folder {
+    fn from(item: DriveItem) -> Self {
+        Self {
+            id: item.id,
+            drive_id: item.drive_id,
+        }
+    }
 }
 
 impl DriveClient {
@@ -27,6 +45,7 @@ impl DriveClient {
         Ok(PathResolver {
             client: self,
             root_id: root_id.to_string(),
+            root: None,
             folders: HashMap::new(),
         })
     }
@@ -46,43 +65,62 @@ impl PathResolver<'_> {
         {
             return Err(DriveError::RequestInvalid);
         }
-        let mut parent = self.root_id.clone();
+        let mut parent = self.root().await?;
         for (index, name) in names.iter().enumerate() {
             let segment = index + 1;
             let last = segment == names.len();
-            let key = (parent, name.clone());
+            let key = (parent.id.clone(), name.clone());
             if !last && let Some(folder) = self.folders.get(&key) {
                 parent = folder.clone();
                 continue;
             }
-            let found = self.child(&key.0, name, segment).await?;
+            let found = self.child(&parent, name, segment).await?;
             if last {
-                return self.confirm(&found.id, &key.0, name, segment).await;
+                return self.confirm(&found.id, &parent.id, name, segment).await;
             }
             if found.kind() != DriveItemKind::Folder {
                 return Err(DriveError::SourceNotFound { segment });
             }
-            parent = found.id.clone();
-            self.folders.insert(key, found.id);
+            parent = Folder::from(found);
+            self.folders.insert(key, parent.clone());
         }
         Err(DriveError::RequestInvalid)
+    }
+
+    async fn root(&mut self) -> Result<Folder, DriveError> {
+        if let Some(root) = &self.root {
+            return Ok(root.clone());
+        }
+        let item = self.client.get_item(&self.root_id).await?;
+        if item.trashed {
+            return Err(DriveError::ItemNotFound);
+        }
+        if item.kind() != DriveItemKind::Folder {
+            return Err(DriveError::RootNotFolder);
+        }
+        Ok(self.root.insert(Folder::from(item)).clone())
     }
 
     /// The only child of `parent` with that name.
     async fn child(
         &self,
-        parent: &str,
+        parent: &Folder,
         name: &str,
         segment: usize,
     ) -> Result<DriveItem, DriveError> {
-        checked_id(parent)?;
-        let query = name_query(parent, name);
+        checked_id(&parent.id)?;
+        let query = name_query(&parent.id, name);
         let mut matches = Vec::new();
         let mut page_token: Option<String> = None;
         for _ in 0..MAX_SEARCH_PAGES {
             let page = self
                 .client
-                .search_page(&query, page_token.as_deref(), SEARCH_PAGE_SIZE)
+                .search_page(
+                    &query,
+                    parent.drive_id.as_deref(),
+                    page_token.as_deref(),
+                    SEARCH_PAGE_SIZE,
+                )
                 .await?;
             matches.extend(
                 page.items

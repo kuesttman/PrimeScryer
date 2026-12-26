@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use wiremock::matchers::{method, path, query_param};
+use wiremock::matchers::{method, path, query_param, query_param_is_missing};
 use wiremock::{Mock, ResponseTemplate};
 
 use super::{Fake, google_error, item};
@@ -30,9 +30,21 @@ async fn file_by_id(fake: &Fake, id: &str, name: &str, parent: &str) {
         .await;
 }
 
+async fn root_folder(fake: &Fake, drive_id: Option<&str>) {
+    let mut root = item("root", "Films", "folder");
+    if let Some(drive_id) = drive_id {
+        root["driveId"] = Value::from(drive_id);
+    }
+    Mock::given(path("/drive/v3/files/root"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(root))
+        .mount(&fake.server)
+        .await;
+}
+
 async fn ready() -> Fake {
     let fake = Fake::start().await;
     fake.tokens(1).await;
+    root_folder(&fake, None).await;
     fake
 }
 
@@ -260,4 +272,59 @@ async fn paths_that_leave_the_root_are_refused() {
             "{path}"
         );
     }
+}
+
+/// The default corpus of a search is what the account has touched: a homonym
+/// outside it would be missed.
+#[tokio::test]
+async fn a_shared_drive_is_searched_as_a_whole_on_every_page() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    root_folder(&fake, Some("d1")).await;
+    for (page_token, answer) in [
+        (
+            None,
+            json!({"files": [item("f1", "x", "file")], "nextPageToken": "n2"}),
+        ),
+        (Some("n2"), json!({"files": [item("f2", "x", "file")]})),
+    ] {
+        let mock = Mock::given(path("/drive/v3/files"))
+            .and(query_param("corpora", "drive"))
+            .and(query_param("driveId", "d1"))
+            .and(query_param("includeItemsFromAllDrives", "true"));
+        let mock = match page_token {
+            Some(token) => mock.and(query_param("pageToken", token)),
+            None => mock.and(query_param_is_missing("pageToken")),
+        };
+        mock.respond_with(ResponseTemplate::new(200).set_body_json(answer))
+            .expect(1)
+            .mount(&fake.server)
+            .await;
+    }
+
+    let client = fake.client();
+    let error = client.path_resolver("root").unwrap().resolve("x").await;
+
+    assert_eq!(
+        error.unwrap_err(),
+        DriveError::NameAmbiguous {
+            segment: 1,
+            matches: 2
+        }
+    );
+}
+
+#[tokio::test]
+async fn outside_a_shared_drive_the_corpus_is_left_alone() {
+    let fake = ready().await;
+    search(&fake, &in_folder("x", "root"), vec![], 1).await;
+
+    let client = fake.client();
+    let _ = client.path_resolver("root").unwrap().resolve("x").await;
+
+    let url = fake.requests_to("/drive/v3/files").await[0].url.to_string();
+    assert!(
+        !url.contains("corpora") && !url.contains("driveId="),
+        "{url}"
+    );
 }

@@ -11,7 +11,9 @@ use tokio::sync::Mutex;
 
 use crate::credential::ServiceAccountCredential;
 use crate::error::{DriveError, Failure, Source, classify};
-use crate::model::{DRIVE_FIELDS, DriveItem, FolderPage, ITEM_FIELDS, SharedDrive, StartPageToken};
+use crate::model::{
+    DRIVE_FIELDS, DriveItem, DriveItemKind, FolderPage, ITEM_FIELDS, SharedDrive, StartPageToken,
+};
 use crate::runtime::{Clock, Jitter, RandomJitter, SystemClock};
 
 pub(crate) const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
@@ -178,20 +180,26 @@ impl DriveClient {
     }
 
     /// One page of `files.list` over the children of a folder, trash excluded.
+    /// Takes the folder as read, which says which shared drive holds it.
     pub async fn list_folder_page(
         &self,
-        folder_id: &str,
+        folder: &DriveItem,
         page_token: Option<&str>,
         page_size: u32,
     ) -> Result<FolderPage, DriveError> {
-        checked_id(folder_id)?;
-        let query = format!("'{folder_id}' in parents and trashed = false");
-        self.search_page(&query, page_token, page_size).await
+        checked_id(&folder.id)?;
+        if folder.kind() != DriveItemKind::Folder {
+            return Err(DriveError::RequestInvalid);
+        }
+        let query = format!("'{}' in parents and trashed = false", folder.id);
+        self.search_page(&query, folder.drive_id.as_deref(), page_token, page_size)
+            .await
     }
 
     pub(crate) async fn search_page(
         &self,
         query: &str,
+        drive_id: Option<&str>,
         page_token: Option<&str>,
         page_size: u32,
     ) -> Result<FolderPage, DriveError> {
@@ -204,6 +212,12 @@ impl DriveClient {
             ("supportsAllDrives", "true"),
             ("includeItemsFromAllDrives", "true"),
         ];
+        // The default corpus is what the account has touched, so a shared
+        // drive is asked for by name: otherwise a homonym could be missed.
+        if let Some(drive_id) = drive_id {
+            checked_id(drive_id)?;
+            parameters.extend([("corpora", "drive"), ("driveId", drive_id)]);
+        }
         if let Some(token) = page_token {
             parameters.push(("pageToken", token));
         }

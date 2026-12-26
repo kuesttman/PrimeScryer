@@ -5,7 +5,9 @@ use wiremock::matchers::{header, method, path, query_param, query_param_is_missi
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::{Fake, KEY, google_error, item, key_file};
-use crate::{DriveClient, DriveClientConfig, DriveError, DriveItemKind, ServiceAccountCredential};
+use crate::{
+    DriveClient, DriveClientConfig, DriveError, DriveItem, DriveItemKind, ServiceAccountCredential,
+};
 
 async fn mount_get(fake: &Fake, id: &str, response: ResponseTemplate, times: u64) {
     Mock::given(method("GET"))
@@ -51,6 +53,30 @@ async fn get_item_reads_only_the_fields_in_use() {
     assert!(url.contains("md5Checksum") && !url.contains("webViewLink"));
 }
 
+fn folder(id: &str) -> DriveItem {
+    serde_json::from_value(item(id, id, "folder")).unwrap()
+}
+
+#[tokio::test]
+async fn a_shared_drive_folder_is_listed_from_that_drive() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    Mock::given(path("/drive/v3/files"))
+        .and(query_param("corpora", "drive"))
+        .and(query_param("driveId", "d1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"files": []})))
+        .expect(1)
+        .mount(&fake.server)
+        .await;
+    let mut dir = folder("dir");
+    dir.drive_id = Some("d1".to_string());
+
+    fake.client()
+        .list_folder_page(&dir, None, 10)
+        .await
+        .unwrap();
+}
+
 #[tokio::test]
 async fn folder_pages_follow_the_page_token() {
     let fake = Fake::start().await;
@@ -78,9 +104,12 @@ async fn folder_pages_follow_the_page_token() {
         .await;
     let client = fake.client();
 
-    let first = client.list_folder_page("dir", None, 5000).await.unwrap();
+    let first = client
+        .list_folder_page(&folder("dir"), None, 5000)
+        .await
+        .unwrap();
     let second = client
-        .list_folder_page("dir", first.next_page_token.as_deref(), 5000)
+        .list_folder_page(&folder("dir"), first.next_page_token.as_deref(), 5000)
         .await
         .unwrap();
 
@@ -103,7 +132,7 @@ async fn an_incomplete_search_is_refused() {
 
     let error = fake
         .client()
-        .list_folder_page("dir", None, 10)
+        .list_folder_page(&folder("dir"), None, 10)
         .await
         .unwrap_err();
 

@@ -161,7 +161,8 @@ pub(crate) fn item(id: &str, name: &str, kind: &str) -> Value {
         "shortcut" => "application/vnd.google-apps.shortcut",
         _ => "video/x-matroska",
     };
-    json!({"id": id, "name": name, "mimeType": mime, "parents": ["root"]})
+    json!({"id": id, "name": name, "mimeType": mime, "parents": ["root"],
+           "capabilities": {"canListChildren": true}})
 }
 
 pub(crate) fn google_error(status: u16, reason: &str) -> ResponseTemplate {
