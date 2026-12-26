@@ -1,0 +1,287 @@
+//! The Google Drive connection use cases. Callers check the permission.
+//!
+//! Nothing here writes to Drive, and only an explicit test or browse calls
+//! Google: listing accounts and roots reads the database alone.
+
+use std::sync::Arc;
+
+use chrono::Duration;
+
+use super::domain::{
+    AccountTest, DriveAccount, DriveAccountKind, DriveFolders, DriveRoot, KeyUploadOutcome,
+    MAX_KEY_FILE_BYTES, MAX_UPLOAD_FILES, ParsedKey, SecretText, SharedDrives,
+};
+use super::ports::{
+    AccountWrite, DriveClock, DriveGateway, DriveRepository, DriveSecretCipher, NewDriveAccount,
+};
+use super::refusal::{self, refused};
+use crate::AppResult;
+
+pub struct DriveConnections {
+    store: Arc<dyn DriveRepository>,
+    cipher: Arc<dyn DriveSecretCipher>,
+    gateway: Arc<dyn DriveGateway>,
+    clock: Arc<dyn DriveClock>,
+}
+
+impl DriveConnections {
+    pub fn new(
+        store: Arc<dyn DriveRepository>,
+        cipher: Arc<dyn DriveSecretCipher>,
+        gateway: Arc<dyn DriveGateway>,
+        clock: Arc<dyn DriveClock>,
+    ) -> Self {
+        Self {
+            store,
+            cipher,
+            gateway,
+            clock,
+        }
+    }
+
+    pub async fn accounts(&self) -> AppResult<Vec<DriveAccount>> {
+        self.store.list_accounts().await
+    }
+
+    pub async fn roots(&self) -> AppResult<Vec<DriveRoot>> {
+        self.store.list_roots().await
+    }
+
+    /// Stores each usable service account file; a bad one does not stop the
+    /// others. The outcomes are in the order of the files. Without an
+    /// encryption key the whole upload is refused and nothing is stored.
+    pub async fn add_service_accounts(
+        &self,
+        key_files: Vec<SecretText>,
+        actor_user_id: Option<String>,
+    ) -> AppResult<Vec<KeyUploadOutcome>> {
+        if key_files.len() > MAX_UPLOAD_FILES {
+            return Err(refused(refusal::UPLOAD_TOO_MANY_FILES));
+        }
+        let now = self.clock.now();
+        let mut outcomes = Vec::with_capacity(key_files.len());
+        let mut accepted = Vec::new();
+        // Where each account to insert sits among the outcomes.
+        let mut positions = Vec::new();
+        for file in &key_files {
+            let key = match self.parse(file) {
+                Ok(key) => key,
+                Err(reason) => {
+                    outcomes.push(KeyUploadOutcome::Invalid { reason });
+                    continue;
+                }
+            };
+            let secret = self.cipher.seal(&key.secret).map_err(refused)?;
+            // Accounts are listed by creation time: a millisecond apart, the
+            // precision both engines keep, holds the order of the upload.
+            let created = now + Duration::milliseconds(accepted.len() as i64);
+            let account = DriveAccount {
+                id: uuid::Uuid::new_v4().to_string(),
+                kind: DriveAccountKind::ServiceAccount,
+                email: key.email,
+                project_id: key.project_id,
+                key_id: key.key_id,
+                is_primary: false,
+                last_tested_at: None,
+                last_test_reason: None,
+                created_at: created,
+                updated_at: created,
+            };
+            positions.push(outcomes.len());
+            outcomes.push(KeyUploadOutcome::Accepted {
+                account_id: account.id.clone(),
+                email: account.email.clone(),
+            });
+            accepted.push(NewDriveAccount {
+                account,
+                secret,
+                created_by_user_id: actor_user_id.clone(),
+            });
+        }
+        if accepted.is_empty() {
+            return Ok(outcomes);
+        }
+        let written = self.store.insert_accounts(accepted).await?;
+        for (position, write) in positions.into_iter().zip(written) {
+            let KeyUploadOutcome::Accepted { email, .. } = &outcomes[position] else {
+                continue;
+            };
+            let email = email.clone();
+            match write {
+                AccountWrite::Duplicate => {
+                    outcomes[position] = KeyUploadOutcome::Duplicate { email };
+                }
+                AccountWrite::LimitReached => {
+                    outcomes[position] = KeyUploadOutcome::Invalid {
+                        reason: refusal::ACCOUNT_LIMIT_REACHED,
+                    };
+                }
+                AccountWrite::Done | AccountWrite::NotFound => {}
+            }
+        }
+        Ok(outcomes)
+    }
+
+    /// Puts another key of the same account in place of the stored one.
+    pub async fn replace_key(&self, account_id: &str, key_file: SecretText) -> AppResult<()> {
+        let (account, _) = self.stored(account_id).await?;
+        let key = self.parse(&key_file).map_err(refused)?;
+        if key.email != account.email {
+            return Err(refused(refusal::KEY_ACCOUNT_MISMATCH));
+        }
+        let secret = self.cipher.seal(&key.secret).map_err(refused)?;
+        let write = self
+            .store
+            .replace_key(
+                account_id,
+                &key.key_id,
+                key.project_id.as_deref(),
+                &secret,
+                self.clock.now(),
+            )
+            .await?;
+        written(write)
+    }
+
+    pub async fn set_primary(&self, account_id: &str) -> AppResult<()> {
+        written(self.store.set_primary(account_id, self.clock.now()).await?)
+    }
+
+    /// Removes the stored credential. Nothing in Drive changes.
+    pub async fn remove_account(&self, account_id: &str) -> AppResult<()> {
+        written(self.store.remove_account(account_id).await?)
+    }
+
+    /// Authenticates and lists the drives of one account, and records how it
+    /// went.
+    pub async fn test_account(&self, account_id: &str) -> AppResult<AccountTest> {
+        let (_, sealed) = self.stored(account_id).await?;
+        let listed = match self.cipher.open(&sealed) {
+            Ok(key) => self.gateway.shared_drives(&key, None).await,
+            Err(reason) => Err(reason),
+        };
+        let test = match listed {
+            Ok(page) => AccountTest {
+                reason: None,
+                more_drives: page.next_page_token.is_some(),
+                drives: page.drives,
+            },
+            Err(reason) => AccountTest {
+                reason: Some(reason),
+                drives: Vec::new(),
+                more_drives: false,
+            },
+        };
+        self.store
+            .record_test(account_id, self.clock.now(), test.reason)
+            .await?;
+        Ok(test)
+    }
+
+    /// One page of the shared drives of the primary account.
+    pub async fn shared_drives(&self, page_token: Option<&str>) -> AppResult<SharedDrives> {
+        let key = self.primary_key().await?;
+        self.gateway
+            .shared_drives(&key, page_token)
+            .await
+            .map_err(refused)
+    }
+
+    /// One page of the folders inside a folder; a shared drive's id names its
+    /// top folder.
+    pub async fn folders(
+        &self,
+        parent_id: &str,
+        page_token: Option<&str>,
+    ) -> AppResult<DriveFolders> {
+        let key = self.primary_key().await?;
+        self.gateway
+            .folders(&key, parent_id, page_token)
+            .await
+            .map_err(refused)
+    }
+
+    /// Chooses the folder to work in for one shared drive, after checking
+    /// that the folder is there.
+    pub async fn save_root(&self, drive_id: &str, folder_id: &str) -> AppResult<DriveRoot> {
+        let key = self.primary_key().await?;
+        let folder = self
+            .gateway
+            .folder(&key, folder_id)
+            .await
+            .map_err(refused)?;
+        if folder.drive_id.as_deref() != Some(drive_id) {
+            return Err(refused(refusal::ROOT_NOT_IN_DRIVE));
+        }
+        if !folder.abilities.read {
+            return Err(refused(refusal::FOLDER_NOT_LISTABLE));
+        }
+        let drive_name = self
+            .gateway
+            .shared_drive_name(&key, drive_id)
+            .await
+            .map_err(refused)?;
+        // The top folder of a drive is named after nothing useful.
+        let folder_name = if folder.id == drive_id {
+            drive_name.clone()
+        } else {
+            folder.name
+        };
+        let root = DriveRoot {
+            drive_id: drive_id.to_owned(),
+            drive_name,
+            folder_id: folder.id,
+            folder_name,
+        };
+        written(self.store.save_root(root.clone(), self.clock.now()).await?)?;
+        Ok(root)
+    }
+
+    pub async fn remove_root(&self, drive_id: &str) -> AppResult<()> {
+        self.store.remove_root(drive_id).await
+    }
+
+    fn parse(&self, file: &SecretText) -> Result<ParsedKey, &'static str> {
+        if file.expose().len() > MAX_KEY_FILE_BYTES {
+            return Err(refusal::KEY_FILE_TOO_LARGE);
+        }
+        self.gateway.parse_key(file.expose())
+    }
+
+    async fn stored(
+        &self,
+        account_id: &str,
+    ) -> AppResult<(DriveAccount, super::domain::SealedSecret)> {
+        self.store
+            .account_secret(account_id)
+            .await?
+            .ok_or_else(|| refused(refusal::ACCOUNT_NOT_FOUND))
+    }
+
+    async fn primary_key(&self) -> AppResult<SecretText> {
+        let (_, sealed) = self
+            .store
+            .primary_secret()
+            .await?
+            .ok_or_else(|| refused(refusal::NO_PRIMARY_ACCOUNT))?;
+        self.cipher.open(&sealed).map_err(refused)
+    }
+}
+
+fn written(write: AccountWrite) -> AppResult<()> {
+    match write {
+        AccountWrite::Done => Ok(()),
+        AccountWrite::NotFound => Err(refused(refusal::ACCOUNT_NOT_FOUND)),
+        AccountWrite::Duplicate => Err(refused(refusal::ACCOUNT_DUPLICATE)),
+        AccountWrite::LimitReached => Err(refused(refusal::ROOT_LIMIT_REACHED)),
+    }
+}
+
+impl crate::AppUseCase {
+    /// The Drive connections, when the assembly installed them.
+    pub fn drive_connections(&self) -> AppResult<&Arc<DriveConnections>> {
+        self.services.drive_connections.as_ref().ok_or_else(|| {
+            crate::AppError::Repository("drive connections are not configured".to_owned())
+        })
+    }
+}
