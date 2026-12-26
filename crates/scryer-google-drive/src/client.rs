@@ -26,6 +26,8 @@ const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 const TOKEN_RENEW_MARGIN: Duration = Duration::from_secs(300);
 /// The longest a caller waits for a token, queueing for a renewal included.
 const TOKEN_DEADLINE: Duration = Duration::from_secs(60);
+/// Google issues one hour; anything past a day is not a token lifetime.
+const MAX_TOKEN_LIFETIME_SECONDS: u64 = 24 * 3600;
 const MAX_ATTEMPTS: u32 = 8;
 const MAX_BACKOFF: Duration = Duration::from_secs(64);
 pub(crate) const MAX_PAGE_SIZE: u32 = 1000;
@@ -324,13 +326,18 @@ impl DriveClient {
                 return Err(error);
             }
         };
-        let lifetime = Duration::from_secs(answer.expires_in);
+        let renew_at = renew_at(requested_at, answer.expires_in);
+        let Some(renew_at) = renew_at else {
+            slot.last_failure = Some(DriveError::ResponseInvalid);
+            self.failed_renewals.fetch_add(1, Ordering::Release);
+            return Err(DriveError::ResponseInvalid);
+        };
         slot.issued += 1;
         let generation = slot.issued;
         let value = answer.access_token.clone();
         slot.current = Some(AccessToken {
             value: answer.access_token,
-            renew_at: requested_at + lifetime.saturating_sub(TOKEN_RENEW_MARGIN.min(lifetime / 2)),
+            renew_at,
             generation,
         });
         Ok((value, generation))
@@ -446,6 +453,16 @@ impl DriveClient {
         self.environment.clock.sleep(step).await;
         Ok(())
     }
+}
+
+/// When to replace a token issued at `requested_at`, or `None` when the
+/// lifetime Google sent is not usable.
+fn renew_at(requested_at: Instant, expires_in: u64) -> Option<Instant> {
+    if expires_in == 0 || expires_in > MAX_TOKEN_LIFETIME_SECONDS {
+        return None;
+    }
+    let lifetime = Duration::from_secs(expires_in);
+    requested_at.checked_add(lifetime - TOKEN_RENEW_MARGIN.min(lifetime / 2))
 }
 
 /// Ids go into the URL path and into queries, so only the characters Drive

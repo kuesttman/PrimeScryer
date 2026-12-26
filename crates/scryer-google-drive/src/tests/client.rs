@@ -484,3 +484,20 @@ async fn an_error_body_cut_short_is_temporary() {
     assert_eq!(found.unwrap().id, "f1");
     assert_eq!(calls.load(Ordering::SeqCst), 2);
 }
+
+#[tokio::test]
+async fn a_token_lifetime_that_makes_no_sense_is_refused() {
+    for expires_in in [0, 86_401, u64::MAX] {
+        let fake = Fake::start().await;
+        token_endpoint_answers(
+            &fake,
+            ResponseTemplate::new(200)
+                .set_body_json(json!({"access_token": "t", "expires_in": expires_in})),
+        )
+        .await;
+
+        let error = fake.client().get_item("f1").await.unwrap_err();
+
+        assert_eq!(error, DriveError::ResponseInvalid, "{expires_in}");
+    }
+}
