@@ -3,6 +3,7 @@
 //! Every call here reads. There is deliberately no method that creates, moves,
 //! renames, trashes or deletes anything.
 
+mod access;
 mod client;
 mod credential;
 mod error;
@@ -13,6 +14,7 @@ mod runtime;
 #[cfg(test)]
 mod tests;
 
+pub use access::{AccessReport, AccessWarning};
 pub use client::{DriveClient, DriveClientConfig, DriveScope};
 pub use credential::ServiceAccountCredential;
 pub use error::{DriveError, codes};

@@ -31,6 +31,14 @@ pub mod codes {
     /// A part of the path is a shortcut.
     pub const DRIVE_SHORTCUT_NOT_FOLLOWED: &str = "DRIVE_SHORTCUT_NOT_FOLLOWED";
 
+    /// The configured root is not a folder.
+    pub const DRIVE_ROOT_NOT_FOLDER: &str = "DRIVE_ROOT_NOT_FOLDER";
+    /// Warning: the account can delete for good; Content manager is enough.
+    pub const DRIVE_ACCOUNT_CAN_DELETE: &str = "DRIVE_ACCOUNT_CAN_DELETE";
+    /// Warning: the shared drive could not be read, so its name and
+    /// capabilities were not checked.
+    pub const DRIVE_DETAILS_UNAVAILABLE: &str = "DRIVE_DETAILS_UNAVAILABLE";
+
     /// Every code, for consumers that map them to translations.
     pub const ALL: &[&str] = &[
         DRIVE_CREDENTIAL_INVALID,
@@ -46,6 +54,9 @@ pub mod codes {
         DRIVE_SOURCE_NOT_FOUND,
         DRIVE_NAME_AMBIGUOUS,
         DRIVE_SHORTCUT_NOT_FOLLOWED,
+        DRIVE_ROOT_NOT_FOLDER,
+        DRIVE_ACCOUNT_CAN_DELETE,
+        DRIVE_DETAILS_UNAVAILABLE,
     ];
 }
 
@@ -80,6 +91,8 @@ pub enum DriveError {
     NameAmbiguous { segment: usize, matches: usize },
     #[error("the path goes through a Drive shortcut")]
     ShortcutNotFollowed { segment: usize },
+    #[error("the configured Drive root is not a folder")]
+    RootNotFolder,
 }
 
 impl DriveError {
@@ -98,6 +111,7 @@ impl DriveError {
             Self::SourceNotFound { .. } => codes::DRIVE_SOURCE_NOT_FOUND,
             Self::NameAmbiguous { .. } => codes::DRIVE_NAME_AMBIGUOUS,
             Self::ShortcutNotFollowed { .. } => codes::DRIVE_SHORTCUT_NOT_FOLLOWED,
+            Self::RootNotFolder => codes::DRIVE_ROOT_NOT_FOLDER,
         }
     }
 }

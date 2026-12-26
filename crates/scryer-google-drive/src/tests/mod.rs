@@ -1,6 +1,7 @@
 //! Tests against a local fake of the token endpoint and the Drive API. The
 //! key is generated here; no real credential or account is involved.
 
+mod access;
 mod client;
 mod credential;
 mod resolve;
