@@ -989,39 +989,66 @@ struct IndexerErrorConnectionPayload {
     next_cursor: Option<String>,
 }
 
+/// Optional filters and paging for the local rename journal.
 #[derive(async_graphql::InputObject)]
 struct FileOperationFilterInput {
+    /// Earliest creation time to include.
     from: Option<DateTime<Utc>>,
+    /// Creation time before which operations are included; an operation at this exact time is left out.
     until: Option<DateTime<Utc>>,
+    /// Title whose operations are returned.
     title_id: Option<ID>,
+    /// Batch whose operations are returned; one rename of one title is one batch.
     batch_id: Option<ID>,
+    /// Operation kind to include, as reported by `kind` on the operation.
     kind: Option<String>,
+    /// Operation state to include: `open`, `done` or `failed`.
     state: Option<String>,
+    /// Maximum operations to return; defaults to 50 and is clamped to 1 through 200.
     limit: Option<i32>,
+    /// Number of operations to skip; defaults to 0.
     offset: Option<i32>,
 }
 
+/// One file move recorded in the journal before the file was touched.
 #[derive(SimpleObject)]
 struct FileOperationPayload {
+    /// Operation ID.
     id: ID,
+    /// ID of the batch the operation belongs to; one rename of one title is one batch.
     batch_id: ID,
+    /// Position of the operation within its batch.
     sequence: i32,
+    /// ID of the title that owns the file.
     title_id: ID,
+    /// Catalog media file ID; null for a file without a media file record, such as a subtitle.
     file_id: Option<ID>,
+    /// ID of the operation that moves the media file this companion follows; null for the media file itself.
     primary_operation_id: Option<ID>,
+    /// Operation kind; `move` is the only one recorded.
     kind: String,
+    /// `open` while the outcome is not proven, `done` once the file and the catalog are at the new path, `failed` when the rename did not take effect.
     state: String,
+    /// Path of the file before the rename.
     source_path: String,
+    /// Path the rename gives the file.
     destination_path: String,
+    /// Temporary path a rename that only changes letter case goes through; null for any other rename.
     intermediate_path: Option<String>,
+    /// Stable code that explains the state; null when there is nothing to explain.
     reason_code: Option<String>,
+    /// RFC 3339 time at which the operation was recorded.
     created_at: String,
+    /// RFC 3339 time at which the operation was settled; null while it is open.
     closed_at: Option<String>,
 }
 
+/// A newest-first page of journaled file operations.
 #[derive(SimpleObject)]
 struct FileOperationPagePayload {
+    /// Operations in newest-first order.
     items: Vec<FileOperationPayload>,
+    /// Whether more operations follow this page.
     has_more: bool,
 }
 
@@ -2925,6 +2952,7 @@ impl CatalogQueries {
     async fn file_operations(
         &self,
         ctx: &Context<'_>,
+        #[graphql(desc = "Identity, time, kind, state, and pagination filters.")]
         filter: FileOperationFilterInput,
     ) -> GqlResult<FileOperationPagePayload> {
         let app = app_from_ctx(ctx)?;
