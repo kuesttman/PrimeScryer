@@ -90,6 +90,7 @@ import {
   usagePercent,
   usageTone,
 } from "@/lib/utils/dashboard";
+import type { OpsAttentionArea } from "@/lib/utils/operations-center";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import type {
   DashboardPanelState,
@@ -169,6 +170,10 @@ export type DashboardPanelData = {
 
 export type DashboardViewProps = {
   overview: DashboardOverview | null;
+  /** The operations block, fixed above the plugin strip and the grid. */
+  operations: React.ReactNode;
+  /** What the operations block adds to the header's attention count. */
+  operationsAttention: { count: number; areas: OpsAttentionArea[] };
   pluginUpdates: DashboardPluginUpdate[];
   updatingPluginIds: string[];
   onUpdatePlugin: (pluginId: string) => void;
@@ -225,6 +230,8 @@ export function DashboardGridFallback() {
  */
 export function DashboardView({
   overview,
+  operations,
+  operationsAttention,
   pluginUpdates,
   updatingPluginIds,
   onUpdatePlugin,
@@ -246,9 +253,12 @@ export function DashboardView({
         importCount={overview?.activityImportCount ?? 0}
         pluginCount={pluginUpdates.length}
         indexerErrorCount={indexerHealth.erroring}
+        operationsAttention={operationsAttention}
         editing={editing}
         onEdit={onEdit}
       />
+
+      {operations}
 
       <PluginUpdateStrip
         updates={pluginUpdates}
@@ -270,6 +280,7 @@ function DashboardHeader({
   importCount,
   pluginCount,
   indexerErrorCount,
+  operationsAttention,
   editing,
   onEdit,
 }: {
@@ -278,20 +289,30 @@ function DashboardHeader({
   importCount: number;
   pluginCount: number;
   indexerErrorCount: number;
+  operationsAttention: { count: number; areas: OpsAttentionArea[] };
   editing: boolean;
   onEdit: () => void;
 }) {
   const t = useTranslate();
-  const total = attentionTotal({
-    requests: requestCount,
-    imports: importCount,
-    pluginUpdates: pluginCount,
-    indexerErrors: indexerErrorCount,
-  });
+  const total =
+    attentionTotal({
+      requests: requestCount,
+      imports: importCount,
+      pluginUpdates: pluginCount,
+      indexerErrors: indexerErrorCount,
+    }) + operationsAttention.count;
+  const areas = operationsAttention.areas;
 
   const sources = [
+    areas.includes("system") ? t("dashboard.sourceSystem") : null,
+    areas.includes("jobs") ? t("dashboard.sourceJobs") : null,
+    areas.includes("catalogSources")
+      ? t("dashboard.sourceCatalogSources")
+      : null,
     requestCount > 0 ? t("dashboard.sourceRequests") : null,
-    importCount > 0 ? t("dashboard.sourceImports") : null,
+    importCount > 0 || areas.includes("imports")
+      ? t("dashboard.sourceImports")
+      : null,
     pluginCount > 0 ? t("dashboard.sourcePlugins") : null,
     indexerErrorCount > 0 ? t("dashboard.sourceIndexers") : null,
   ].filter((value): value is string => value !== null);

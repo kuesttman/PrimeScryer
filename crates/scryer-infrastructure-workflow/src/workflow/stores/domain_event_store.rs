@@ -25,6 +25,25 @@ impl DomainEventStore {
 
 #[async_trait]
 impl DomainEventRepository for DomainEventStore {
+    async fn get_by_event_id(&self, event_id: &str) -> AppResult<Option<DomainEvent>> {
+        super::core::fetch_domain_event_by_event_id(self.datastore.read_exec(), event_id).await
+    }
+
+    async fn get_by_event_ids(&self, event_ids: &[String]) -> AppResult<Vec<DomainEvent>> {
+        // Keep the statement within both engines' bind limits.
+        let mut events = Vec::with_capacity(event_ids.len());
+        for chunk in event_ids.chunks(1000) {
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            let placeholders = vec!["{}"; chunk.len()].join(", ");
+            events.extend(super::core::fetch_domain_events(
+                self.datastore.read_exec(),
+                &format!("SELECT {DOMAIN_EVENT_COLUMNS} FROM domain_events WHERE event_id IN ({placeholders})"),
+                &args,
+            ).await?);
+        }
+        Ok(events)
+    }
+
     async fn import_space_notification_delivered(
         &self,
         event_id: &str,

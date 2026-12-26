@@ -949,6 +949,21 @@ type ApplicationUpgradeStatusPayload {
 }
 
 """
+Request to apply the episode link repair a preview described.
+"""
+input ApplyEpisodeLinkRepairInput {
+	"""
+	Title whose episode links are repaired.
+	"""
+	titleId: ID!
+	"""
+	`fingerprint` of the preview being applied. The request is refused with
+	`EPISODE_LINK_REPAIR_PREVIEW_STALE` when the title no longer matches it.
+	"""
+	fingerprint: String!
+}
+
+"""
 Request applying a folder-match correction.
 """
 input ApplyTitleFolderChangeInput {
@@ -2661,6 +2676,21 @@ enum CatalogSnapshotStatus {
 }
 
 """
+The comparison state of one catalog source's active snapshot, listed
+with a page of sources.
+"""
+type CatalogSourceComparisonPayload {
+	"""
+	ID of the source.
+	"""
+	sourceId: ID!
+	"""
+	The comparison state of its active snapshot.
+	"""
+	comparison: CatalogComparisonStatePayload!
+}
+
+"""
 Where a catalog source reads its list from.
 """
 enum CatalogSourceOrigin {
@@ -2686,6 +2716,12 @@ type CatalogSourcePagePayload {
 	Cursor of the next page, or null on the last page.
 	"""
 	nextCursor: String
+	"""
+	The comparison state of the active snapshot of each source of the
+	page, read in one statement for the page and only when selected. A
+	source with no active snapshot has no entry.
+	"""
+	comparisons: [CatalogSourceComparisonPayload!]!
 }
 
 """
@@ -7975,6 +8011,160 @@ type EmptyRecycleBinPayload {
 	Background job whose result reports the number of entries purged.
 	"""
 	jobRun: JobRunPayload!
+}
+
+"""
+One file whose stored episode links are not the episodes its name states.
+"""
+type EpisodeLinkRepairItemPayload {
+	"""
+	Media-file identity.
+	"""
+	fileId: ID!
+	"""
+	Absolute path of the file. The repair never changes it.
+	"""
+	filePath: String!
+	"""
+	Season the file's name states.
+	"""
+	namedSeason: Int!
+	"""
+	Episode numbers the file's name states.
+	"""
+	namedEpisodes: [Int!]!
+	"""
+	Episodes the file is linked to now.
+	"""
+	linkedEpisodeIds: [ID!]!
+	"""
+	Episodes the name states, when the catalog has them. On a file the
+	repair moves these are its links afterwards.
+	"""
+	targetEpisodeIds: [ID!]!
+	"""
+	`EPISODE_LINK_REPAIR_*` reason the file is left as it is. Null on a file
+	the repair moves.
+	"""
+	refusal: String
+	"""
+	File that is primary for a target episode, on a primary conflict.
+	"""
+	conflictingFileId: ID
+}
+
+"""
+Request to preview an episode link repair of one series or anime title.
+"""
+input EpisodeLinkRepairPreviewInput {
+	"""
+	Title whose stored episode links are compared with its file names.
+	"""
+	titleId: ID!
+	"""
+	Most files returned in `items`. Omitted means 200; the maximum is 1000.
+	"""
+	limit: Int
+	"""
+	Files skipped before `items` starts. Omitted means none.
+	"""
+	offset: Int
+}
+
+"""
+What an episode link repair of one title would do. Nothing is changed.
+"""
+type EpisodeLinkRepairPreviewPayload {
+	"""
+	Title the preview describes.
+	"""
+	titleId: ID!
+	"""
+	Names the exact moves of this preview. `applyEpisodeLinkRepair` needs it.
+	"""
+	fingerprint: String!
+	"""
+	Episode files of the title whose name states a season and episode.
+	"""
+	filesExamined: Int!
+	"""
+	Files whose links already are the episodes their name states.
+	"""
+	filesConsistent: Int!
+	"""
+	Episode files left out because their name states no season and episode.
+	"""
+	filesNotJudged: Int!
+	"""
+	Files whose links the repair would move.
+	"""
+	filesToMove: Int!
+	"""
+	Files the repair would leave as they are.
+	"""
+	filesRefused: Int!
+	"""
+	Refused files counted by reason.
+	"""
+	refusals: [EpisodeLinkRepairRefusalCountPayload!]!
+	"""
+	Episodes the moves touch that would have files but no primary one. The
+	repair promotes no file; making one primary is the operator's choice.
+	"""
+	episodesLeftWithoutPrimary: [ID!]!
+	"""
+	Number of files `items` is a page of.
+	"""
+	totalItems: Int!
+	"""
+	Files to move first, then refused files, each ordered by path.
+	"""
+	items: [EpisodeLinkRepairItemPayload!]!
+}
+
+"""
+Number of files an episode link repair leaves as they are for one reason.
+"""
+type EpisodeLinkRepairRefusalCountPayload {
+	"""
+	`EPISODE_LINK_REPAIR_*` reason.
+	"""
+	reason: String!
+	"""
+	Files refused for that reason.
+	"""
+	files: Int!
+}
+
+"""
+What applying or reverting an episode link repair did.
+"""
+type EpisodeLinkRepairRunPayload {
+	"""
+	Title the run changed.
+	"""
+	titleId: ID!
+	"""
+	Names this run in the title's history and reverts it. Null when no file
+	was moved, in which case nothing was written.
+	"""
+	repairId: ID
+	"""
+	Files whose links were moved.
+	"""
+	filesMoved: Int!
+	"""
+	Files left as they were.
+	"""
+	filesRefused: Int!
+	"""
+	Refused files counted by reason.
+	"""
+	refusals: [EpisodeLinkRepairRefusalCountPayload!]!
+	"""
+	Episodes the moves touched that have files but no primary one now.
+	"""
+	episodesLeftWithoutPrimary: [ID!]!
 }
 
 """
@@ -24773,6 +24963,35 @@ type MutationRoot {
 		input: ReassignEpisodeFileInput!
 	): ReassignEpisodeFilePayload!
 	"""
+	Move the stored episode links of one title's files to the episodes
+	their own names state, exactly as `episodeLinkRepairPreview` listed.
+	
+	Only the links change. No file is moved, renamed or deleted, no file is
+	promoted to primary, and nothing is searched or grabbed. Files the
+	preview refused stay as they are. The run is recorded in the title's
+	history and `revertEpisodeLinkRepair` undoes it.
+	"""
+	applyEpisodeLinkRepair(
+		"""
+		Title to repair and the fingerprint of the preview being applied.
+		"""
+		input: ApplyEpisodeLinkRepairInput!
+	): EpisodeLinkRepairRunPayload!
+	"""
+	Put back the episode links one repair run moved.
+	
+	A file goes back only while it still has exactly the links that run
+	left; any other file is refused with a reason and stays as it is. No
+	file is moved, renamed or deleted. The revert is recorded as a run of
+	its own.
+	"""
+	revertEpisodeLinkRepair(
+		"""
+		Title and the repair run to undo.
+		"""
+		input: RevertEpisodeLinkRepairInput!
+	): EpisodeLinkRepairRunPayload!
+	"""
 	Accept a background job deleting every media file linked to the supplied
 	episodes of one title.
 	
@@ -31278,6 +31497,18 @@ type QueryRoot {
 		input: DeleteEpisodeFilesPreviewInput!
 	): DeleteEpisodeFilesPreviewPayload!
 	"""
+	Preview an episode link repair of one series or anime title: the files
+	whose stored episode links are not the episodes their own names state,
+	which of them a repair would move, and which it would leave with a
+	reason. Changes nothing and reads no disk.
+	"""
+	episodeLinkRepairPreview(
+		"""
+		Title to examine and the page of files to return.
+		"""
+		input: EpisodeLinkRepairPreviewInput!
+	): EpisodeLinkRepairPreviewPayload!
+	"""
 	Preview deleting one media file without changing files.
 	"""
 	deleteMediaFilePreview(
@@ -35609,6 +35840,20 @@ input RetryTrackedDownloadImportInput {
 	Provider-issued download item ID.
 	"""
 	downloadClientItemId: String!
+}
+
+"""
+Request to put back the episode links one repair run moved.
+"""
+input RevertEpisodeLinkRepairInput {
+	"""
+	Title the repair ran on.
+	"""
+	titleId: ID!
+	"""
+	`repairId` the run returned.
+	"""
+	repairId: ID!
 }
 
 """

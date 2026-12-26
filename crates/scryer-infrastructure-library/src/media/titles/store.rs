@@ -845,6 +845,7 @@ impl TitleStore {
         let result = SqlRuntime::run_in_transaction(&self.datastore, "delete_title", move |tx| {
             let id = id.clone();
             Box::pin(async move {
+                lock_deleted_titles_tx(tx, std::slice::from_ref(&id)).await?;
                 if let Some(recorded_at) = recycle_purge_recorded_at {
                     record_title_recycle_purges_tx(tx, std::slice::from_ref(&id), recorded_at)
                         .await?;
@@ -4259,7 +4260,9 @@ impl TitleRepository for TitleStore {
         if ids.is_empty() {
             return Ok(true);
         }
-        let ids = ids.to_vec();
+        let mut ids = ids.to_vec();
+        // The byte order the other writes of several titles take them in.
+        ids.sort_unstable();
         let cache_keys = ids.clone();
         let scope = TitleFolderWriteScope::marked();
         let result = SqlRuntime::run_in_transaction(
@@ -4298,6 +4301,9 @@ impl TitleRepository for TitleStore {
                         "DELETE FROM library_scan_unmatched_items WHERE title_id IN ({ids})",
                         "DELETE FROM indexer_search_learning WHERE title_id IN ({ids})",
                     ];
+                    for chunk in ids.chunks(per_statement) {
+                        lock_deleted_titles_tx(tx, chunk).await?;
+                    }
                     for chunk in ids.chunks(per_statement) {
                         let placeholders = sql_placeholders(chunk.len());
                         if let Some(recorded_at) = recycle_purge_recorded_at {
@@ -5686,6 +5692,17 @@ async fn fetch_library_managed_bytes(
         .collect()
 }
 
+/// The media-size subquery of the per-library reads. They sum every file of
+/// whole libraries, so the plan rests on the estimate of how many files are
+/// live; the estimable predicate keeps PostgreSQL from planning for one row.
+fn library_media_size_subquery(dialect: TitleCatalogSqlDialect) -> String {
+    title_catalog_media_size_subquery_with_live_predicate(
+        dialect,
+        TITLE_CATALOG_SCOPED_MEDIA_FILE_JOIN,
+        &title_catalog_live_media_file_predicate_estimable(dialect, "mf"),
+    )
+}
+
 /// The statement [`fetch_library_managed_bytes`] runs. Each title's files are
 /// read through `idx_media_files_title_path_size`, which holds every column
 /// the sum reads, so the wide file rows are not visited.
@@ -5700,8 +5717,7 @@ fn library_managed_bytes_sql(
         &TitleCatalogFilter::default(),
         dialect,
     );
-    let media_size_sql =
-        title_catalog_media_size_subquery_scoped(dialect, TITLE_CATALOG_SCOPED_MEDIA_FILE_JOIN);
+    let media_size_sql = library_media_size_subquery(dialect);
     let sql = format!(
         "WITH scoped_titles AS (SELECT id, library_id FROM titles WHERE {scope_sql}) \
          SELECT scoped_titles.library_id, \
@@ -5751,8 +5767,7 @@ fn library_root_managed_bytes_sql(
         &TitleCatalogFilter::default(),
         dialect,
     );
-    let media_size_sql =
-        title_catalog_media_size_subquery_scoped(dialect, TITLE_CATALOG_SCOPED_MEDIA_FILE_JOIN);
+    let media_size_sql = library_media_size_subquery(dialect);
     let sql = format!(
         "WITH scoped_titles AS (SELECT id, library_id, root_folder_id FROM titles WHERE {scope_sql}) \
          SELECT scoped_titles.library_id, scoped_titles.root_folder_id, \
@@ -6919,6 +6934,29 @@ fn title_catalog_live_media_file_predicate(dialect: TitleCatalogSqlDialect, alia
     }
 }
 
+/// [`title_catalog_live_media_file_predicate`] in a form PostgreSQL can
+/// estimate. `POSITION(..) = 0` compares a function result, which the planner
+/// prices at its default half a percent; three of them put the live files of
+/// any library at one row, and a join planned for one row then ran once per
+/// file against every title. `NOT LIKE` is estimated from the column's own
+/// statistics. No segment holds a LIKE wildcard, so both forms keep the same
+/// rows. SQLite's LIKE folds ASCII case, so it keeps `instr`.
+fn title_catalog_live_media_file_predicate_estimable(
+    dialect: TitleCatalogSqlDialect,
+    alias: &str,
+) -> String {
+    match dialect {
+        TitleCatalogSqlDialect::Sqlite => title_catalog_live_media_file_predicate(dialect, alias),
+        TitleCatalogSqlDialect::Postgres => {
+            format!(
+                "({alias}.file_path NOT LIKE '%{RECYCLE_BIN_PATH_SEGMENT}%'
+                  AND {alias}.file_path NOT LIKE '%/{UPGRADE_REPLACEMENT_PREFIX}%'
+                  AND {alias}.file_path NOT LIKE '%/{LEGACY_UPGRADE_REPLACEMENT_PREFIX}%')"
+            )
+        }
+    }
+}
+
 fn title_catalog_total_size_sum_expression(
     dialect: TitleCatalogSqlDialect,
     expression: &str,
@@ -7259,6 +7297,20 @@ fn title_catalog_media_size_subquery_scoped(
     dialect: TitleCatalogSqlDialect,
     scope_join: &str,
 ) -> String {
+    title_catalog_media_size_subquery_with_live_predicate(
+        dialect,
+        scope_join,
+        &title_catalog_live_media_file_predicate(dialect, "mf"),
+    )
+}
+
+/// [`title_catalog_media_size_subquery_scoped`] with the live-file predicate
+/// the caller names, over the alias `mf`.
+fn title_catalog_media_size_subquery_with_live_predicate(
+    dialect: TitleCatalogSqlDialect,
+    scope_join: &str,
+    live_predicate: &str,
+) -> String {
     let total_size_expression = title_catalog_total_size_sum_expression(
         dialect,
         "CASE WHEN mf.size_bytes > 0 THEN mf.size_bytes ELSE 0 END",
@@ -7268,7 +7320,7 @@ fn title_catalog_media_size_subquery_scoped(
                 {total_size_expression} AS total_size_bytes
            FROM media_files mf
            {scope_join}
-          WHERE {}
+          WHERE {live_predicate}
             AND (
                 EXISTS (SELECT 1 FROM file_episode_map fem WHERE fem.file_id = mf.id)
                 OR EXISTS (
@@ -7281,8 +7333,7 @@ fn title_catalog_media_size_subquery_scoped(
                     SELECT 1 FROM file_series_movie_link_map fsmlm WHERE fsmlm.file_id = mf.id
                 )
             )
-          GROUP BY mf.title_id",
-        title_catalog_live_media_file_predicate(dialect, "mf")
+          GROUP BY mf.title_id"
     )
 }
 
@@ -8250,17 +8301,57 @@ async fn reconcile_library_numbering_change_tx(
     if previous != LibraryNumbering::Community {
         return Ok(());
     }
-    tx.execute(
-        "UPDATE episodes \
-            SET layout_season_number = NULL, layout_episode_number = NULL, \
-                layout_season_name = NULL \
-          WHERE title_id = {} \
+    // The title before its episodes, as a layout that moves a filed episode
+    // takes them.
+    crate::media::episode_lookup_retry::lock_title_numbering_tx(tx, title_id).await?;
+    let laid_out = "title_id = {} \
             AND (layout_season_number IS NOT NULL OR layout_episode_number IS NOT NULL \
-                 OR layout_season_name IS NOT NULL)",
-        &[SqlArg::Text(title_id.to_string())],
+                 OR layout_season_name IS NOT NULL)";
+    let args = [SqlArg::Text(title_id.to_string())];
+    crate::media::shows::store::lock_episodes_where_tx(tx, laid_out, &args).await?;
+    tx.execute(
+        &format!(
+            "UPDATE episodes \
+                SET layout_season_number = NULL, layout_episode_number = NULL, \
+                    layout_season_name = NULL \
+              WHERE {laid_out}"
+        ),
+        &args,
     )
     .await?;
     Ok(())
+}
+
+/// Hold the titles a deletion is about to remove, their collections and then
+/// their episodes, before any of their records goes. A title write takes the
+/// title before the folder signature and the search projection, and an episode
+/// write takes the episode before the signature; a deletion removes those
+/// records first and reaches the title and its episodes last. This is the order
+/// the title's own cascade takes the three in, and a deleted collection is held
+/// before its episodes are detached too. SQLite has one writer at a time.
+async fn lock_deleted_titles_tx(tx: &mut SqlTx<'_>, title_ids: &[String]) -> AppResult<()> {
+    if !matches!(tx, SqlTx::Postgres(_)) {
+        return Ok(());
+    }
+    let placeholders = sql_placeholders(title_ids.len());
+    let args = title_ids
+        .iter()
+        .cloned()
+        .map(SqlArg::Text)
+        .collect::<Vec<_>>();
+    for (table, column) in [("titles", "id"), ("collections", "title_id")] {
+        let sql = format!(
+            "SELECT id FROM {table} WHERE {column} IN ({placeholders})
+             ORDER BY id COLLATE \"C\" FOR UPDATE"
+        );
+        SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
+    }
+    crate::media::shows::store::lock_episodes_where_tx(
+        tx,
+        &format!("title_id IN ({placeholders})"),
+        &args,
+    )
+    .await
 }
 
 async fn persist_title_tx(
@@ -8329,6 +8420,7 @@ async fn persist_title_tx(
     );
     args.push(SqlArg::Bool(preserve_hydration_state));
     args.push(SqlArg::Bool(preserve_hydration_state));
+    crate::media::episode_lookup_retry::retry_parked_episodes_on_title_write_tx(tx, title).await?;
     SqlRuntime::execute(SqlExec::Tx(tx), TITLE_UPSERT_SQL, &args).await?;
     replace_title_search_projection_sql_tx(tx, title).await?;
     replace_title_external_ids_projection_sql_tx(tx, title).await?;

@@ -4818,6 +4818,43 @@ const it: LocaleDictionary = {
   "dashboard.sourceImports": "importazioni",
   "dashboard.sourcePlugins": "plugin",
   "dashboard.sourceIndexers": "indexer",
+  "dashboard.sourceJobs": "job",
+  "dashboard.sourceCatalogSources": "fonti del catalogo",
+  "dashboard.sourceSystem": "sistema",
+  "dashboard.ops.queueTitle": "Richiede la tua attenzione",
+  "dashboard.ops.queueEmpty": "Niente ti sta aspettando.",
+  "dashboard.ops.groupBroken": "Guasto",
+  "dashboard.ops.groupWaiting": "In attesa di una decisione",
+  "dashboard.ops.servicesFailing": "Servizi in background in errore",
+  "dashboard.ops.servicesFailingHint":
+    "L'ultimo passaggio non è riuscito. Riprovano da soli.",
+  "dashboard.ops.rootsUnreachable": "Cartelle radice che non rispondono",
+  "dashboard.ops.rootsUnreachableHint":
+    "Non è stato possibile leggere lo spazio libero. Il mount potrebbe essere inattivo.",
+  "dashboard.ops.sourcesFailing": "Fonti del catalogo in errore",
+  "dashboard.ops.sourcesFailingHint":
+    "L'ultima sincronizzazione o l'ultimo confronto non è riuscito.",
+  "dashboard.ops.jobsFailed": "Job non riusciti",
+  "dashboard.ops.jobsFailedHint":
+    "Job di lunga durata non riusciti che nessuno ha ignorato.",
+  "dashboard.ops.scansFailed": "Scansioni della libreria non riuscite",
+  "dashboard.ops.scansFailedHint": "La scansione più recente non è riuscita.",
+  "dashboard.ops.jobsPaused": "Job in pausa",
+  "dashboard.ops.jobsPausedHint": "Aspettano che qualcuno li riprenda.",
+  "dashboard.ops.pendingImportsHint":
+    "Cartelle e file che una scansione non è riuscita a collegare a un titolo.",
+  "dashboard.ops.uncertainOffers": "Offerte incerte",
+  "dashboard.ops.uncertainOffersHint":
+    "Offerte che il confronto non è riuscito ad abbinare con certezza, su {{total}} confrontate.",
+  "dashboard.ops.runningTitle": "In esecuzione ora",
+  "dashboard.ops.runningEmpty": "Niente in esecuzione.",
+  "dashboard.ops.progressOf": "{{done}} di {{total}}",
+  "dashboard.ops.stalled": "Nessun avanzamento da {{age}}",
+  "dashboard.ops.queuedJobs": "Job in coda",
+  "dashboard.ops.partialError": "Non è stato possibile leggere questa parte.",
+  "dashboard.ops.retryPart": "Riprova: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Vengono controllate solo le prime {{count}} fonti del catalogo.",
   "dashboard.pluginUpdateCount": "{{count}} aggiornamenti dei plugin",
   "dashboard.pluginUpdateCountOne": "1 aggiornamento del plugin",
   "dashboard.pluginBreaking": "Incompatibile",

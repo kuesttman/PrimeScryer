@@ -1615,7 +1615,11 @@ pub(super) fn bootstrap_with_scan_unmatched_and_metadata_tracking_and_repos(
     let quality_profiles = Arc::new(MockQualityProfileRepo);
     let download_client = Arc::new(StubDownloadClient::default());
     let indexer_client = Arc::new(MockIndexerClient);
-    let media_files = Arc::new(MockMediaFileRepo::default());
+    let domain_events = Arc::new(MockDomainEventRepo::default());
+    let media_files = Arc::new(MockMediaFileRepo {
+        episode_link_repair_events: Some(domain_events.clone()),
+        ..Default::default()
+    });
 
     let linked_libraries = titles.share_library_roots(MockLibraryRepo::default());
     let services = AppServices::builder(
@@ -1631,7 +1635,7 @@ pub(super) fn bootstrap_with_scan_unmatched_and_metadata_tracking_and_repos(
         quality_profiles,
         String::new(),
     )
-    .with_domain_events(Arc::new(MockDomainEventRepo::default()))
+    .with_domain_events(domain_events)
     .with_metadata_gateway(metadata_gateway)
     .with_library_scanner(library_scanner)
     .with_media_files(media_files.clone())

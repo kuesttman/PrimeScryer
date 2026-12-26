@@ -433,6 +433,12 @@ pub(crate) trait DiskBackend: Send + Sync + 'static {
         let _ = dir;
         Ok(false)
     }
+    /// The device of the FUSE mount the folder `dir` is on, links followed;
+    /// `None` when it is on none, or where the platform does not say.
+    fn fuse_device(&self, dir: &Path) -> io::Result<Option<u64>> {
+        let _ = dir;
+        Ok(None)
+    }
     fn canonicalize(&self, path: &Path) -> io::Result<PathBuf>;
     fn read_link(&self, path: &Path) -> io::Result<PathBuf>;
     fn remove_file(&self, path: &Path) -> io::Result<()>;
@@ -665,6 +671,30 @@ impl DiskBackend for SystemBackend {
             let _ = dir;
             Ok(false)
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn fuse_device(&self, dir: &Path) -> io::Result<Option<u64>> {
+        use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
+        /// `FUSE_SUPER_MAGIC` of `linux/magic.h`, shared by every FUSE mount.
+        const FUSE: u32 = 0x6573_5546;
+        let c_path = std::ffi::CString::new(dir.as_os_str().as_bytes())
+            .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+        // SAFETY: `statfs` fills a zeroed struct we own for a valid,
+        // NUL-terminated path that outlives the call.
+        let buf = unsafe {
+            let mut buf: libc::statfs = std::mem::zeroed();
+            if libc::statfs(c_path.as_ptr(), &mut buf) != 0 {
+                return Err(io::Error::last_os_error());
+            }
+            buf
+        };
+        // The field's width and sign differ between C libraries; every magic
+        // number is 32 bits.
+        if buf.f_type as u32 != FUSE {
+            return Ok(None);
+        }
+        std::fs::metadata(dir).map(|metadata| Some(metadata.dev()))
     }
 
     fn list(&self, path: &Path) -> io::Result<Listing> {
@@ -1577,6 +1607,19 @@ mod tests {
         SystemBackend.rename_claimed(&staged, &free).unwrap();
         assert_eq!(std::fs::read(&free).unwrap(), b"staged");
         assert!(!staged.exists());
+    }
+
+    /// The real question, asked of an ordinary filesystem: this only shows
+    /// that one is not taken for FUSE, which a test cannot count on having.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn an_ordinary_filesystem_is_not_taken_for_a_fuse_mount() {
+        let directory = tempfile::tempdir().unwrap();
+        assert_eq!(SystemBackend.fuse_device(directory.path()).unwrap(), None);
+        // A pseudo filesystem every Linux has, of a type of its own.
+        assert_eq!(SystemBackend.fuse_device(Path::new("/proc")).unwrap(), None);
+        let missing = SystemBackend.fuse_device(&directory.path().join("missing"));
+        assert_eq!(missing.unwrap_err().kind(), io::ErrorKind::NotFound);
     }
 
     #[test]

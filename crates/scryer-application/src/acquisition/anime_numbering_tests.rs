@@ -3587,6 +3587,80 @@ fn a_release_order_outranks_the_season_absolute_reading() {
     );
 }
 
+/// The catalog counts on past S01 while a few regular rows of the old S03 are
+/// left. Thirteen folded rows proved what S03E01-E13 mean, and the provider's
+/// map reads S03E15 as well.
+fn renumbered_cour() -> (AnimeNumberingBridge, Vec<Episode>) {
+    let release_order = AnimeNumberingBridge {
+        source: scryer_domain::NumberingBridgeSource::TmdbRelease,
+        seasons: vec![AnimeCommunitySeason {
+            index: 3,
+            episode_count: Some(15),
+            ranges: vec![AnimeCommunitySeasonRange {
+                community_episode_start: 1,
+                community_episode_end: Some(15),
+                tvdb_season: 1,
+                tvdb_episode_start: 49,
+                tvdb_episode_end: Some(63),
+            }],
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let mut catalog = (49..=63)
+        .map(|number| episode(&format!("live-{number}"), 1, number, None, ""))
+        .collect::<Vec<_>>();
+    catalog[1].title = Some("The Lantern Returns".into());
+    catalog.push(episode("leftover", 3, 14, None, ""));
+    (release_order, catalog)
+}
+
+fn proven_by_thirteen_rows(release_order: AnimeNumberingBridge) -> AnimeNumberingBridge {
+    let rows = (1..=13).map(|number| ((3, number), (1, 48 + number)));
+    release_order.proven_by(&rows.collect())
+}
+
+#[test]
+fn a_release_number_the_catalog_proved_needs_no_episode_title() {
+    let title = title(SERIES_NAME);
+    let (release_order, catalog) = renumbered_cour();
+    let proven = proven_by_thirteen_rows(release_order.clone());
+    let mut release = parsed(Some(3), &[2]);
+    for (name, provider_alone) in [
+        (format!("{SERIES_NAME} S03E02"), false),
+        (format!("{SERIES_NAME} S03E02 The Lantern Returns"), true),
+    ] {
+        release.raw = Some(name.clone());
+        let resolution = resolve(&proven, &title, &catalog, &release, &[], None);
+        let candidate = resolution.resolved().expect("the proven episode");
+        assert_eq!(candidate.kind, NumberingCandidateKind::TmdbRelease);
+        assert_eq!(candidate.episode_ids, ["live-50"], "{name}");
+
+        // The same map on the provider's word alone still needs the title.
+        let resolution = resolve(&release_order, &title, &catalog, &release, &[], None);
+        assert_eq!(resolution.resolved().is_some(), provider_alone, "{name}");
+    }
+}
+
+#[test]
+fn a_number_the_catalog_did_not_prove_is_not_guessed() {
+    let title = title(SERIES_NAME);
+    let (release_order, catalog) = renumbered_cour();
+    let proven = proven_by_thirteen_rows(release_order);
+    // S03E14 is a row of its own, the provider alone reads S03E15, nothing
+    // reads S03E16, and one unproven number spoils a two-episode file.
+    for numbers in [&[14][..], &[15], &[16], &[13, 15]] {
+        let mut release = parsed(Some(3), numbers);
+        release.raw = Some(format!("{SERIES_NAME} S03E{:02}", numbers[0]));
+        assert!(
+            resolve(&proven, &title, &catalog, &release, &[], None)
+                .resolved()
+                .is_none(),
+            "{numbers:?}"
+        );
+    }
+}
+
 #[test]
 fn psc106_release_pack_projection_requires_every_catalog_episode() {
     let mut series = title(SERIES_NAME);

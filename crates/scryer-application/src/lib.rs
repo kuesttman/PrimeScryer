@@ -109,6 +109,7 @@ pub use indexer_category::{
 };
 mod download_client_settings;
 pub mod episode_file_reassign_refusal;
+pub mod episode_link_repair_refusal;
 pub use download_client_settings::{
     DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_INITIAL_SECONDS, DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_MAX_SECONDS,
     DOWNLOAD_CLIENT_FEEDBACK_POLL_CONCURRENCY, DownloadFeedbackSettings,
@@ -166,6 +167,7 @@ pub use ports::ApprovalProfileChoices;
 pub use ports::ObservationTouch;
 pub use ports::ReleaseDecisionCodeTally;
 pub use ports::UnfinishedLibraryScanSession;
+pub use ports::content_status_has_ended;
 pub use ports::ensure_acquisition_scopes_grabbed_per_row;
 pub use ports::{
     AnimeSearchNumberingContext, CatalogOwnedExternalIdRecord, CatalogOwnedProbe,
@@ -309,14 +311,15 @@ pub use ports::{
     DiscoverySectionResult, DiscoverySectionSort, DiscoverySourceTagRecord,
     DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
     DiscoverySyncStatus, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
-    DiscoveryValueField, EpisodeImageUrlUpdate, EpisodeLayoutWrite, EpisodeWrite, FilmFileLink,
-    FilmFileLinkState, LibraryGraphClusterRecord, LibraryGraphEdgeRecord, LibraryGraphNodeRecord,
-    LibraryGraphRunRecord, LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts,
-    MediaRequestResolution, MediaRequestResolutionResult, MediaRequestSubmissionResult,
-    MediaRequestUpdateResult, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch,
-    SubtitleSyncClient, SubtitleSyncJob, TitleArtworkUrlUpdate, TitleDeletePreviewInfo,
-    TitleExternalIdLookup, TitleExternalIdLookupMatch, TitleExternalIdPresence,
-    TitleExternalIdPresenceLookup, UserUiSettingsRepository,
+    DiscoveryValueField, EpisodeImageUrlUpdate, EpisodeLayoutWrite, EpisodeMerge, EpisodeWrite,
+    FilmFileLink, FilmFileLinkState, LibraryGraphClusterRecord, LibraryGraphEdgeRecord,
+    LibraryGraphNodeRecord, LibraryGraphRunRecord, LibraryGraphSnapshotRecord,
+    MediaRequestQualityProfileReferenceCounts, MediaRequestResolution,
+    MediaRequestResolutionResult, MediaRequestSubmissionResult, MediaRequestUpdateResult,
+    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, SubtitleSyncClient, SubtitleSyncJob,
+    TitleArtworkUrlUpdate, TitleDeletePreviewInfo, TitleExternalIdLookup,
+    TitleExternalIdLookupMatch, TitleExternalIdPresence, TitleExternalIdPresenceLookup,
+    UserUiSettingsRepository,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
@@ -515,9 +518,10 @@ pub use contracts::{
     DownloadOrigin, DownloadPasswordCandidates, DownloadRecord, DownloadSubmission,
     DownloadSubmissionActorSnapshot, DownloadSubmissionIdentity, DownloadSubmissionPurpose,
     EpisodeFileReassignOutcome, EpisodeFileReassignRequest, EpisodeFileReassignment,
-    EpisodeLinkReplacement, EpisodeUpdate, FileEpisodeLinkRecord, ImportArtifact,
-    IndexerArtifactLease, IndexerArtifactResolutionRequest, IndexerConfigSyncResult,
-    IndexerConfigUpdate, IndexerDownloadClientMappingCatalog, IndexerDownloadClientMappingClient,
+    EpisodeLinkMove, EpisodeLinkMoveOutcome, EpisodeLinkMoveRequest, EpisodeLinkReplacement,
+    EpisodeUpdate, FileEpisodeLinkRecord, ImportArtifact, IndexerArtifactLease,
+    IndexerArtifactResolutionRequest, IndexerConfigSyncResult, IndexerConfigUpdate,
+    IndexerDownloadClientMappingCatalog, IndexerDownloadClientMappingClient,
     IndexerDownloadClientMappingIndexer, IndexerDownloadClientProviderCompatibility,
     IndexerRoutingEntry, IndexerRoutingPlan, IndexerSearchEligibility, IndexerSyncPlan,
     IndexerValidationResult, InsertMediaFileInput, ManagedIndexerChildPlan,
@@ -1008,24 +1012,26 @@ pub use types::{
     DownloadActivityFilter, DownloadDisplayState, DownloadGrabResult, DownloadHistoryFilter,
     DownloadHistoryPage, DownloadHistorySort, DownloadHistorySortKey, DownloadImportFilter,
     DownloadImportPage, DownloadQueueCommandRecord, DownloadQueuePage, DownloadRemovalOptions,
-    DownloadSourceKind, EpisodeMediaAvailability, EpisodeMediaAvailabilityState,
-    EpisodeMediaSizeSummary, EpisodeScopedMediaFile, FixTitleMatchResult, HealthCheckResult,
-    HealthCheckStatus, HousekeepingReport, IgnorePendingImportResult, IgnorePendingImportsResult,
-    IndexerQueryStats, JwtAuthConfig, JwtSessionScope, LibraryManagedBytes, LibraryRootDraft,
-    LibraryRootManagedBytes, LibraryScanUnmatchedItem, LibraryScanUnmatchedSearchAttempt,
-    LoginFailureTimingClass, LoginVerificationChallengeRecord, LoginVerificationMethod,
-    LoginVerificationRequirement, LoginVerificationSatisfied, ManualImportSelection,
-    ManualImportSelectionCandidate, MdblistSummary, MediaFileAssociations, MediaFileCutoffSummary,
-    MediaRequestCounts, MissingEpisodeCandidate, MissingScopeCandidates,
-    MissingSeriesMovieLinkCandidate, MissingTitleCandidate, MoveMediaFileProfileResult,
-    MovieAvailabilityDecision, MovieAvailabilityProjection, MovieAvailabilityStatus,
-    OAuthAuthorizationCodeRecord, OAuthAuthorizationSource, OAuthClientRegistrationRecord,
-    OAuthConnectedAppRecord, OAuthRefreshGrantRecord, OAuthRefreshRotation,
-    OAuthRefreshRotationOutcome, OAuthRefreshTokenRecord, PasskeySummary,
-    PendingImportBindingFilePreview, PendingImportBindingPreview, PendingImportConnection,
-    PendingImportCounts, PendingImportItem, PendingImportReasonClass, PendingImportSearchAttempt,
-    PendingImportStatus, PendingImportTitleSearchItem, PendingRelease, PendingReleaseObservation,
-    PendingReleaseRole, PendingReleaseStatus, PendingReleaseStatusCount, PendingTitleHydration,
+    DownloadSourceKind, EpisodeLinkRepairItem, EpisodeLinkRepairPreview,
+    EpisodeLinkRepairRefusalCount, EpisodeLinkRepairRun, EpisodeMediaAvailability,
+    EpisodeMediaAvailabilityState, EpisodeMediaSizeSummary, EpisodeScopedMediaFile,
+    FixTitleMatchResult, HealthCheckResult, HealthCheckStatus, HousekeepingReport,
+    IgnorePendingImportResult, IgnorePendingImportsResult, IndexerQueryStats, JwtAuthConfig,
+    JwtSessionScope, LibraryManagedBytes, LibraryRootDraft, LibraryRootManagedBytes,
+    LibraryScanUnmatchedItem, LibraryScanUnmatchedSearchAttempt, LoginFailureTimingClass,
+    LoginVerificationChallengeRecord, LoginVerificationMethod, LoginVerificationRequirement,
+    LoginVerificationSatisfied, ManualImportSelection, ManualImportSelectionCandidate,
+    MdblistSummary, MediaFileAssociations, MediaFileCutoffSummary, MediaRequestCounts,
+    MissingEpisodeCandidate, MissingScopeCandidates, MissingSeriesMovieLinkCandidate,
+    MissingTitleCandidate, MoveMediaFileProfileResult, MovieAvailabilityDecision,
+    MovieAvailabilityProjection, MovieAvailabilityStatus, OAuthAuthorizationCodeRecord,
+    OAuthAuthorizationSource, OAuthClientRegistrationRecord, OAuthConnectedAppRecord,
+    OAuthRefreshGrantRecord, OAuthRefreshRotation, OAuthRefreshRotationOutcome,
+    OAuthRefreshTokenRecord, PasskeySummary, PendingImportBindingFilePreview,
+    PendingImportBindingPreview, PendingImportConnection, PendingImportCounts, PendingImportItem,
+    PendingImportReasonClass, PendingImportSearchAttempt, PendingImportStatus,
+    PendingImportTitleSearchItem, PendingRelease, PendingReleaseObservation, PendingReleaseRole,
+    PendingReleaseStatus, PendingReleaseStatusCount, PendingTitleHydration,
     PrimaryCollectionSummary, ReassignEpisodeFileResult, RecycleBinBatchJobAccepted,
     RecycleBinFreeSpaceClearing, RecycleBinFreeSpaceUnit, RecycleBinSettings,
     RecycleRestoreConflictPolicy, RecycleRestorePreview, RecycleRestorePreviewItem, RecycledItem,

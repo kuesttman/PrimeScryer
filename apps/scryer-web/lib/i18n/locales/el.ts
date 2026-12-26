@@ -5147,6 +5147,45 @@ const el: LocaleDictionary = {
   "dashboard.sourceImports": "εισαγωγές",
   "dashboard.sourcePlugins": "πρόσθετα",
   "dashboard.sourceIndexers": "indexer",
+  "dashboard.sourceJobs": "εργασίες",
+  "dashboard.sourceCatalogSources": "πηγές καταλόγου",
+  "dashboard.sourceSystem": "σύστημα",
+  "dashboard.ops.queueTitle": "Χρειάζεται εσάς",
+  "dashboard.ops.queueEmpty": "Τίποτα δεν σας περιμένει.",
+  "dashboard.ops.groupBroken": "Εκτός λειτουργίας",
+  "dashboard.ops.groupWaiting": "Σε αναμονή απόφασης",
+  "dashboard.ops.servicesFailing": "Υπηρεσίες παρασκηνίου με σφάλματα",
+  "dashboard.ops.servicesFailingHint":
+    "Το τελευταίο τους πέρασμα απέτυχε. Ξαναδοκιμάζουν από μόνες τους.",
+  "dashboard.ops.rootsUnreachable": "Ριζικοί φάκελοι που δεν αποκρίνονται",
+  "dashboard.ops.rootsUnreachableHint":
+    "Δεν ήταν δυνατή η ανάγνωση του ελεύθερου χώρου. Η προσάρτηση ίσως δεν είναι διαθέσιμη.",
+  "dashboard.ops.sourcesFailing": "Πηγές καταλόγου με σφάλματα",
+  "dashboard.ops.sourcesFailingHint":
+    "Ο τελευταίος συγχρονισμός ή η τελευταία σύγκριση απέτυχε.",
+  "dashboard.ops.jobsFailed": "Αποτυχημένες εργασίες",
+  "dashboard.ops.jobsFailedHint":
+    "Εργασίες μεγάλης διάρκειας που απέτυχαν και δεν τις έκλεισε κανείς.",
+  "dashboard.ops.scansFailed": "Αποτυχημένες σαρώσεις βιβλιοθήκης",
+  "dashboard.ops.scansFailedHint":
+    "Η πιο πρόσφατη σάρωση κατέληξε σε αποτυχία.",
+  "dashboard.ops.jobsPaused": "Εργασίες σε παύση",
+  "dashboard.ops.jobsPausedHint": "Περιμένουν μέχρι να τις συνεχίσει κάποιος.",
+  "dashboard.ops.pendingImportsHint":
+    "Φάκελοι και αρχεία που μια σάρωση δεν μπόρεσε να συνδέσει με τίτλο.",
+  "dashboard.ops.uncertainOffers": "Αβέβαιες προσφορές",
+  "dashboard.ops.uncertainOffersHint":
+    "Προσφορές που η σύγκριση δεν μπόρεσε να αντιστοιχίσει με βεβαιότητα. Σύνολο που συγκρίθηκαν: {{total}}.",
+  "dashboard.ops.runningTitle": "Εκτελούνται τώρα",
+  "dashboard.ops.runningEmpty": "Δεν εκτελείται τίποτα.",
+  "dashboard.ops.progressOf": "{{done}} από {{total}}",
+  "dashboard.ops.stalled": "Καμία πρόοδος εδώ και {{age}}",
+  "dashboard.ops.queuedJobs": "Εργασίες στην ουρά",
+  "dashboard.ops.partialError":
+    "Δεν ήταν δυνατή η ανάγνωση αυτού του τμήματος.",
+  "dashboard.ops.retryPart": "Επανάληψη: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Ελέγχονται μόνο οι πρώτες {{count}} πηγές καταλόγου.",
   "dashboard.pluginUpdateCount": "{{count}} ενημερώσεις πρόσθετων",
   "dashboard.pluginUpdateCountOne": "1 ενημέρωση πρόσθετου",
   "dashboard.pluginBreaking": "Ασύμβατη",

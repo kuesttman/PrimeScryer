@@ -16282,6 +16282,186 @@ impl LibraryProbeRepository for RecordingProbeRepo {
     }
 }
 
+/// A file the catalog had no episode for stays parked while its folder keeps
+/// its signature, even once the episode exists. When the numbering write drops
+/// the signature, one refresh reads the whole folder and places the file; the
+/// next refresh finds the new signature and reads nothing.
+#[tokio::test]
+async fn a_folder_that_lost_its_signature_gives_a_parked_episode_one_scan() {
+    fn numbered_episode(title_id: &str, number: u32) -> Episode {
+        Episode {
+            layout: None,
+            id: format!("harbor-lights-s1e{number}"),
+            title_id: title_id.to_string(),
+            collection_id: Some("harbor-lights-s1".to_string()),
+            episode_type: scryer_domain::EpisodeType::Standard,
+            episode_number: Some(number.to_string()),
+            season_number: Some("1".to_string()),
+            episode_label: Some(format!("S01E{number:02}")),
+            title: None,
+            air_date: Some("2026-01-01".to_string()),
+            duration_seconds: Some(420),
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: None,
+            contiguous_absolute_number: None,
+            overview: None,
+            tvdb_id: None,
+            tmdb_id: None,
+            image_url: None,
+            monitored: true,
+            created_at: Utc::now(),
+        }
+    }
+
+    let tempdir = tempfile::tempdir().expect("tempdir");
+    let root = tempdir.path().join("series");
+    let folder = root.join("Harbor Lights (2026)");
+    std::fs::create_dir_all(&folder).expect("create title folder");
+    let paths = [1, 2, 9].map(|number| {
+        let path = folder.join(format!("Harbor Lights - S01E{number:02} - WEBDL-1080p.mkv"));
+        std::fs::write(&path, vec![0_u8; 128]).expect("write episode file");
+        path
+    });
+
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_value(
+            SETTINGS_SCOPE_MEDIA,
+            "series.path",
+            root.to_string_lossy().as_ref(),
+        )
+        .await;
+    let scanner = Arc::new(MutableLibraryScanner::default());
+    scanner
+        .set_library_files(build_test_library_files(
+            &paths.iter().map(PathBuf::as_path).collect::<Vec<_>>(),
+        ))
+        .await;
+    let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
+    let (app, user, titles, _, media_files) =
+        bootstrap_with_scan_unmatched_and_metadata_tracking_and_repos(
+            settings,
+            scanner,
+            unmatched_items.clone(),
+            Arc::new(EmptySearchMetadataGateway),
+        );
+    let probes = Arc::new(RecordingProbeRepo::default());
+    let app =
+        app.with_test_overrides(|services| services.with_library_probe_signatures(probes.clone()));
+    app.reconcile_default_library_roots()
+        .await
+        .expect("reconcile series root");
+
+    let title = app
+        .create_title_without_hydration(
+            &user,
+            NewTitle {
+                name: "Harbor Lights".to_string(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                year: Some(2026),
+                external_ids: vec![ExternalId::new("tvdb".to_string(), "778900".to_string())],
+                ..NewTitle::default()
+            },
+        )
+        .await
+        .expect("create title")
+        .title;
+    app.services
+        .catalog
+        .titles
+        .set_folder_path(&title.id, &folder.to_string_lossy())
+        .await
+        .expect("record the title folder");
+    app.services
+        .catalog
+        .shows
+        .create_collection(Collection {
+            id: "harbor-lights-s1".to_string(),
+            title_id: title.id.clone(),
+            collection_type: CollectionType::Season,
+            collection_index: "1".to_string(),
+            label: Some("Season 1".to_string()),
+            ordered_path: None,
+            narrative_order: Some("1".to_string()),
+            first_episode_number: Some("1".to_string()),
+            last_episode_number: Some("1".to_string()),
+            monitored: true,
+            created_at: Utc::now(),
+        })
+        .await
+        .expect("create season");
+
+    let [_, second_path, ninth_path] = paths.map(|path| path.to_string_lossy().into_owned());
+    let shows = &app.services.catalog.shows;
+    shows
+        .create_episode(numbered_episode(&title.id, 1))
+        .await
+        .expect("create the first episode");
+    {
+        let mut store = titles.store.lock().await;
+        let stored = store
+            .iter_mut()
+            .find(|stored| stored.id == title.id)
+            .expect("stored title");
+        stored.metadata_fetched_at = Some(Utc::now());
+        stored.metadata_language = Some("eng".to_string());
+    }
+    let refresh = async |session_id: &str| {
+        app.background_library_refresh_with_tracking(&user, MediaFacet::Series, session_id)
+            .await
+            .expect("background refresh");
+    };
+    let parked = async || {
+        let mut paths = unmatched_items
+            .items()
+            .await
+            .into_iter()
+            .map(|item| (item.reason_code, item.item_path))
+            .collect::<Vec<_>>();
+        paths.sort();
+        paths
+    };
+    let lookup_failed = |path: &String| ("episode_lookup_failed".to_string(), path.clone());
+    let signature_writes = || probes.writes.load(std::sync::atomic::Ordering::SeqCst);
+
+    refresh("refresh-one").await;
+    let both = vec![lookup_failed(&second_path), lookup_failed(&ninth_path)];
+    assert_eq!(parked().await, both);
+
+    shows
+        .create_episode(numbered_episode(&title.id, 2))
+        .await
+        .expect("create the second episode");
+    refresh("refresh-signed").await;
+    assert_eq!(
+        parked().await,
+        both,
+        "the signature still matches the folder"
+    );
+    assert_eq!(signature_writes(), 1);
+
+    probes.rows.lock().await.clear();
+    refresh("refresh-unsigned").await;
+    assert_eq!(parked().await, vec![lookup_failed(&ninth_path)]);
+    assert!(
+        media_files
+            .store
+            .lock()
+            .await
+            .iter()
+            .any(|file| file.title_id == title.id && file.file_path == second_path)
+    );
+    assert_eq!(signature_writes(), 2);
+
+    refresh("refresh-settled").await;
+    assert_eq!(parked().await, vec![lookup_failed(&ninth_path)]);
+    assert_eq!(signature_writes(), 2, "a parked file alone reads no folder");
+}
+
 /// A refresh of a folder whose signature has not changed writes no probe row
 /// and never walks the folder; a changed folder still records its signature.
 #[tokio::test]
@@ -18465,3 +18645,5 @@ async fn a_rescan_records_the_volume_of_tracked_files_from_its_own_read() {
         .await;
     assert_eq!(reads.followed_reads(), before + 1);
 }
+
+mod episode_link_repair;

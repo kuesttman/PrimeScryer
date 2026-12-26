@@ -18,6 +18,8 @@ pub use profile_slot::{
     EffectiveProfileSlot, LibraryProfileSlot, LifecycleEvaluationKey, ProfileSlot,
     ProfileSlotPlacement, TitleProfileSlotOverride, effective_profile_slots,
 };
+mod proven_numbering;
+pub use proven_numbering::ReleasePairs;
 mod season_numbering;
 pub use season_numbering::season_ordinal_from_title;
 mod title_sort;
@@ -6159,6 +6161,23 @@ pub struct FilmFileLinkEventData {
     pub reason: Option<String>,
 }
 
+/// One stored episode link in a repair's before or after state.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EpisodeLinkRepairLink {
+    pub episode_id: String,
+    pub primary: bool,
+}
+
+/// The exact episode-link transition made to one file in a repair run.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EpisodeLinkRepairFileChange {
+    pub file_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_slot: Option<String>,
+    pub before: Vec<EpisodeLinkRepairLink>,
+    pub after: Vec<EpisodeLinkRepairLink>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MediaFileReassignedEventData {
     pub title: TitleContextSnapshot,
@@ -6177,6 +6196,12 @@ pub struct MediaFileReassignedEventData {
     /// additional files of it.
     #[serde(default)]
     pub demoted_file_ids: Vec<String>,
+    /// A repair history block. Older runs stored all changes on the first event.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episode_link_repair: Option<Vec<EpisodeLinkRepairFileChange>>,
+    /// Total number of blocks, present on the first event of a split run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episode_link_repair_blocks: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -6955,6 +6980,34 @@ pub struct NewDomainEvent {
     pub schema_version: i32,
     pub stream: DomainEventStream,
     pub payload: DomainEventPayload,
+}
+
+/// Attach one before/after record to each existing file activity event.
+pub fn record_episode_link_repair(
+    events: &mut [NewDomainEvent],
+    correlation: &str,
+    changes: impl ExactSizeIterator<Item = EpisodeLinkRepairFileChange>,
+) {
+    let count = events.len();
+    assert_eq!(count, changes.len());
+    for (index, (event, change)) in events.iter_mut().zip(changes).enumerate() {
+        let DomainEventPayload::MediaFileReassigned(data) = &mut event.payload else {
+            unreachable!("episode link repair records reassignment events");
+        };
+        debug_assert_eq!(data.file_id, change.file_id);
+        event.event_id = episode_link_repair_block_id(correlation, index);
+        event.correlation_id = Some(correlation.to_string());
+        data.episode_link_repair = Some(vec![change]);
+        data.episode_link_repair_blocks = (index == 0).then_some(count);
+    }
+}
+
+pub fn episode_link_repair_block_id(correlation: &str, index: usize) -> String {
+    if index == 0 {
+        correlation.to_string()
+    } else {
+        format!("{correlation}:{index}")
+    }
 }
 
 /// The media requests whose submission events a read is scoped to.

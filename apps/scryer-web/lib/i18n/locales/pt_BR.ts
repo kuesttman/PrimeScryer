@@ -4826,6 +4826,44 @@ const pt_BR: LocaleDictionary = {
   "dashboard.sourceImports": "importações",
   "dashboard.sourcePlugins": "plugins",
   "dashboard.sourceIndexers": "indexadores",
+  "dashboard.sourceJobs": "tarefas",
+  "dashboard.sourceCatalogSources": "fontes de catálogo",
+  "dashboard.sourceSystem": "sistema",
+  "dashboard.ops.queueTitle": "Precisa de você",
+  "dashboard.ops.queueEmpty": "Nada está esperando por você.",
+  "dashboard.ops.groupBroken": "Quebrado",
+  "dashboard.ops.groupWaiting": "Esperando decisão",
+  "dashboard.ops.servicesFailing": "Serviços em segundo plano com falha",
+  "dashboard.ops.servicesFailingHint":
+    "A última passada falhou. Eles tentam de novo sozinhos.",
+  "dashboard.ops.rootsUnreachable": "Pastas raiz sem resposta",
+  "dashboard.ops.rootsUnreachableHint":
+    "Não foi possível ler o espaço livre. A montagem pode estar fora do ar.",
+  "dashboard.ops.sourcesFailing": "Fontes de catálogo com falha",
+  "dashboard.ops.sourcesFailingHint":
+    "A última sincronização ou comparação falhou.",
+  "dashboard.ops.jobsFailed": "Tarefas com falha",
+  "dashboard.ops.jobsFailedHint":
+    "Tarefas longas que falharam e ninguém dispensou.",
+  "dashboard.ops.scansFailed": "Verificações da biblioteca que falharam",
+  "dashboard.ops.scansFailedHint":
+    "A verificação mais recente terminou em falha.",
+  "dashboard.ops.jobsPaused": "Tarefas pausadas",
+  "dashboard.ops.jobsPausedHint": "Ficam paradas até alguém retomar.",
+  "dashboard.ops.pendingImportsHint":
+    "Pastas e arquivos que uma verificação não conseguiu ligar a um título.",
+  "dashboard.ops.uncertainOffers": "Ofertas incertas",
+  "dashboard.ops.uncertainOffersHint":
+    "Ofertas que a comparação não conseguiu casar com confiança, de {{total}} comparadas.",
+  "dashboard.ops.runningTitle": "Em execução agora",
+  "dashboard.ops.runningEmpty": "Nada em execução.",
+  "dashboard.ops.progressOf": "{{done}} de {{total}}",
+  "dashboard.ops.stalled": "Sem progresso há {{age}}",
+  "dashboard.ops.queuedJobs": "Tarefas na fila",
+  "dashboard.ops.partialError": "Não foi possível ler esta parte.",
+  "dashboard.ops.retryPart": "Tentar novamente: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Só as primeiras {{count}} fontes de catálogo são verificadas.",
   "dashboard.pluginUpdateCount": "{{count}} atualizações de plugins",
   "dashboard.pluginUpdateCountOne": "1 atualização de plugin",
   "dashboard.pluginBreaking": "Incompatível",

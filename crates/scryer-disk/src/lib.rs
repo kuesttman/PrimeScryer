@@ -59,6 +59,7 @@ pub(crate) mod cache;
 pub mod capacity;
 mod copy;
 mod folder;
+mod fuse;
 mod hashed;
 mod links;
 mod mark;
@@ -503,6 +504,17 @@ impl Open {
         self.mode != OpenMode::Read
     }
 
+    /// Whether it may make a file at a name that has none.
+    fn creates(self) -> bool {
+        self.writes() && self.mode != OpenMode::WriteExisting
+    }
+
+    /// Whether that file is made where a link at the name leads. An exclusive
+    /// create refuses a link as a name already held.
+    fn creates_through_links(self) -> bool {
+        self.creates() && self.follow_links && self.mode != OpenMode::CreateNew
+    }
+
     fn verb(self) -> DiskVerb {
         if self.writes() {
             DiskVerb::Write
@@ -745,6 +757,7 @@ struct Inner {
     hash_turns: hashed::HashTurns,
     /// Whole-file reads by path, once a test asked for the count.
     whole_reads: std::sync::OnceLock<Mutex<std::collections::HashMap<PathBuf, usize>>>,
+    fuse_turns: fuse::FuseTurns,
     #[cfg(test)]
     calls: Mutex<std::collections::HashMap<&'static str, u64>>,
     /// Every call by name, in the order made.
@@ -811,6 +824,7 @@ impl Disk {
                 hash_store: std::sync::OnceLock::new(),
                 hash_turns: hashed::HashTurns::default(),
                 whole_reads: std::sync::OnceLock::new(),
+                fuse_turns: fuse::FuseTurns::default(),
                 #[cfg(test)]
                 calls: Mutex::default(),
                 #[cfg(test)]
@@ -1530,7 +1544,9 @@ impl Disk {
         dest: &Path,
     ) -> Result<MoveOutcome, DiskError> {
         self.judge_write(dest.parent(), DiskVerb::Move, dest)?;
-        let result = self.call("rename", || self.inner.backend.rename(source, dest));
+        let result = self.take_name("rename", dest, false, || {
+            self.inner.backend.rename(source, dest)
+        });
         self.inner.cache.evict_subtree(&key_of(source));
         self.inner.cache.evict_subtree(&key_of(dest));
         result
@@ -1579,6 +1595,8 @@ impl Disk {
     /// and renaming over the reservation, which is removed again if the
     /// rename fails and it still reads as empty. For a caller that reserves the name whatever the
     /// filesystem offers; anything else uses [`Self::move_exclusive_blocking`].
+    /// A FUSE mount is given no reservation, which it could upload over the
+    /// file later: `dest` is read instead, and a plain rename follows.
     /// A failure that left something at `dest` says so in [`DiskError::left`].
     pub fn move_claimed_blocking(
         &self,
@@ -1586,16 +1604,25 @@ impl Disk {
         dest: &Path,
     ) -> Result<MoveOutcome, DiskError> {
         self.judge_write(dest.parent(), DiskVerb::Move, dest)?;
-        let result = self.call("rename_claimed", || {
-            self.inner.backend.rename_claimed(source, dest)
-        });
+        let turn = self
+            .turn_on_fuse(dest)
+            .map_err(|error| DiskError::new(DiskVerb::Move, source, error))?;
+        self.move_claimed_in_turn(source, dest, turn.as_ref())
+    }
+
+    /// [`Self::move_claimed_blocking`] for a caller that judged the write and
+    /// holds the turn at `dest`, if it is on a mount that has one.
+    fn move_claimed_in_turn(
+        &self,
+        source: &Path,
+        dest: &Path,
+        turn: Option<&fuse::MountTurn<'_>>,
+    ) -> Result<MoveOutcome, DiskError> {
+        let result = self.rename_reserving(source, dest, turn);
         self.inner.cache.evict_subtree(&key_of(source));
         self.inner.cache.evict_subtree(&key_of(dest));
-        result.map(|()| MoveOutcome::Renamed).map_err(|failed| {
-            let left = failed
-                .reservation_left
-                .then(|| Leftover::AtReservedName { at: dest.into() });
-            DiskError::new(DiskVerb::Move, source, failed.error).leaving(left)
+        result.map(|()| MoveOutcome::Renamed).map_err(|unmoved| {
+            DiskError::new(DiskVerb::Move, source, unmoved.error).leaving(unmoved.left)
         })
     }
 
@@ -1625,14 +1652,12 @@ impl Disk {
         self.judge_write(dest.parent(), DiskVerb::Link, dest)?;
         let backend = &self.inner.backend;
         let result = match link {
-            Link::Hard => self.call("hard_link", || backend.hard_link(source, dest)),
-            Link::Symbolic => self.call("symlink", || backend.symlink(source, dest)),
+            Link::Hard => self.hard_link_unclassified(source, dest),
+            Link::Symbolic => {
+                self.take_name("symlink", dest, false, || backend.symlink(source, dest))
+            }
         };
         self.inner.cache.evict(&key_of(dest));
-        if link == Link::Hard && result.is_ok() {
-            // A new hard link changed the source's link count.
-            self.inner.cache.evict(&key_of(source));
-        }
         match result {
             Ok(()) => Ok(LinkOutcome::Linked),
             Err(error) if link_not_possible(&error) => Ok(LinkOutcome::NotPossible),
@@ -1923,7 +1948,11 @@ impl Disk {
     /// too long-lived for one buffer. Opening for writing evicts `path` and
     /// its parent; call [`Self::finish_blocking`] when done writing.
     pub fn open_blocking(&self, path: &Path, open: Open) -> Result<std::fs::File, DiskError> {
-        let result = self.call("open", || self.inner.backend.open(path, open));
+        let opened = || self.inner.backend.open(path, open);
+        let result = match open.creates() {
+            true => self.take_name("open", path, open.creates_through_links(), opened),
+            false => self.call("open", opened),
+        };
         if open.writes() {
             self.inner.cache.evict(&key_of(path));
         }
@@ -2122,7 +2151,9 @@ impl Disk {
         access: Access,
     ) -> Result<(), DiskError> {
         self.judge_write(path.parent(), DiskVerb::Write, path)?;
-        let result = self.call("write", || {
+        // An exclusive create refuses a link instead.
+        let follows = replace == Replace::Allowed;
+        let result = self.take_name("write", path, follows, || {
             self.inner.backend.write(path, bytes, replace, access)
         });
         self.inner.cache.evict(&key_of(path));
@@ -2298,9 +2329,9 @@ impl Disk {
     /// says.
     fn land(&self, staged: &Path, dest: &Path, replace: Replace) -> Result<(), Unmoved> {
         match replace {
-            Replace::Allowed => {
-                Ok(self.call("rename", || self.inner.backend.rename(staged, dest))?)
-            }
+            Replace::Allowed => Ok(self.take_name("rename", dest, false, || {
+                self.inner.backend.rename(staged, dest)
+            })?),
             Replace::Never => self.rename_exclusive(staged, dest),
         }
     }
@@ -2308,13 +2339,26 @@ impl Disk {
     /// A hard link with the platform's own refusal, for the one caller that
     /// tells a different volume from a filesystem without links.
     fn hard_link_unclassified(&self, source: &Path, dest: &Path) -> io::Result<()> {
+        let linked = || self.inner.backend.hard_link(source, dest);
+        let result = self.take_name("hard_link", dest, false, linked);
+        self.note_hard_link(source, dest, &result);
+        result
+    }
+
+    /// [`Self::hard_link_unclassified`] for a caller that has asked for the
+    /// turn at `dest`, and holds it if it is on a mount that has one.
+    pub(crate) fn hard_link_in_turn(&self, source: &Path, dest: &Path) -> io::Result<()> {
         let result = self.call("hard_link", || self.inner.backend.hard_link(source, dest));
+        self.note_hard_link(source, dest, &result);
+        result
+    }
+
+    fn note_hard_link(&self, source: &Path, dest: &Path, result: &io::Result<()>) {
         self.inner.cache.evict(&key_of(dest));
         if result.is_ok() {
             // A new hard link changed the source's link count.
             self.inner.cache.evict(&key_of(source));
         }
-        result
     }
 
     /// An exclusive rename where the filesystem offers one, else a claim of
@@ -2322,17 +2366,33 @@ impl Disk {
     fn rename_exclusive(&self, source: &Path, dest: &Path) -> Result<(), Unmoved> {
         match self.try_rename_no_replace(source, dest) {
             Some(result) => Ok(result?),
-            None => self
-                .call("rename_claimed", || {
-                    self.inner.backend.rename_claimed(source, dest)
-                })
-                .map_err(|failed| Unmoved {
-                    error: failed.error,
-                    left: failed
-                        .reservation_left
-                        .then(|| Leftover::AtReservedName { at: dest.into() }),
-                }),
+            None => {
+                let turn = self.turn_on_fuse(dest)?;
+                self.rename_reserving(source, dest, turn.as_ref())
+            }
         }
+    }
+
+    /// A claim of the destination and a rename over it, except in a `turn` on
+    /// a FUSE mount, which may upload the claim over the file later.
+    fn rename_reserving(
+        &self,
+        source: &Path,
+        dest: &Path,
+        turn: Option<&fuse::MountTurn<'_>>,
+    ) -> Result<(), Unmoved> {
+        if let Some(turn) = turn {
+            return self.rename_onto_free_name(turn, source, dest);
+        }
+        self.call("rename_claimed", || {
+            self.inner.backend.rename_claimed(source, dest)
+        })
+        .map_err(|failed| Unmoved {
+            error: failed.error,
+            left: failed
+                .reservation_left
+                .then(|| Leftover::AtReservedName { at: dest.into() }),
+        })
     }
 
     /// The exclusive rename, or `None` where the filesystem has none. A root
@@ -2342,7 +2402,7 @@ impl Disk {
         if read(&self.inner.volumes).lacks_exclusive_rename(dest) {
             return None;
         }
-        match self.call("rename_no_replace", || {
+        match self.take_name("rename_no_replace", dest, false, || {
             self.inner.backend.rename_no_replace(source, dest)
         }) {
             Err(error) if error.kind() == io::ErrorKind::Unsupported => {

@@ -1002,8 +1002,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // Merged with release 0.24.0: the seven catalog source and comparison
     // queries on top of its 254 make 261.
+    // Episode link repair adds its preview, episodeLinkRepairPreview: 263.
+    assert!(query_field_names.contains(&"episodeLinkRepairPreview"));
     assert_eq!(
-        query_field_count, 262,
+        query_field_count, 263,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1309,8 +1311,16 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the nine catalog source and review
     // mutations on top of its 375 make 384. PSC-99 adds one mutation.
     assert!(mutation_field_names.contains(&"configureCatalogSourceAcquisition"));
+    // Episode link repair adds applyEpisodeLinkRepair and
+    // revertEpisodeLinkRepair: 386->388.
+    for name in ["applyEpisodeLinkRepair", "revertEpisodeLinkRepair"] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
     assert_eq!(
-        mutation_field_count, 386,
+        mutation_field_count, 388,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2230,9 +2240,24 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the 27 catalog source and comparison
     // types on top of its 1335 make 1362.
     // Catalog offer downloads add one payload, two inputs, and one enum.
+    // A page of catalog sources lists the comparison state of each source
+    // through CatalogSourceComparisonPayload: 1368->1369.
+    assert!(public_type_names.contains(&"CatalogSourceComparisonPayload"));
+    // Episode link repair adds four payloads and three inputs: 1369->1376.
+    for name in [
+        "EpisodeLinkRepairItemPayload",
+        "EpisodeLinkRepairRefusalCountPayload",
+        "EpisodeLinkRepairPreviewPayload",
+        "EpisodeLinkRepairRunPayload",
+        "EpisodeLinkRepairPreviewInput",
+        "ApplyEpisodeLinkRepairInput",
+        "RevertEpisodeLinkRepairInput",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1368,
+        1376,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2399,7 +2424,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // decision and decision page objects: OBJECT 599->606.
     // Merged with release 0.24.0: the 13 catalog objects on top of its 702
     // make 715.
-    assert_eq!(kind_count("OBJECT"), 717);
+    // CatalogSourceComparisonPayload: 717->718.
+    // Episode link repair adds four payloads: 718->722.
+    assert_eq!(kind_count("OBJECT"), 722);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2445,7 +2472,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 263->265.
     // Merged with release 0.24.0: the two catalog source inputs on top of
     // its 309 make 311.
-    assert_eq!(kind_count("INPUT_OBJECT"), 314);
+    // Episode link repair adds three inputs: 314->317.
+    assert_eq!(kind_count("INPUT_OBJECT"), 317);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule

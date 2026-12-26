@@ -5058,6 +5058,43 @@ const uk: LocaleDictionary = {
   "dashboard.sourceImports": "імпорти",
   "dashboard.sourcePlugins": "плагіни",
   "dashboard.sourceIndexers": "індексатори",
+  "dashboard.sourceJobs": "завдання",
+  "dashboard.sourceCatalogSources": "джерела каталогу",
+  "dashboard.sourceSystem": "система",
+  "dashboard.ops.queueTitle": "Потребує вашої уваги",
+  "dashboard.ops.queueEmpty": "На вас нічого не чекає.",
+  "dashboard.ops.groupBroken": "Не працює",
+  "dashboard.ops.groupWaiting": "Очікує рішення",
+  "dashboard.ops.servicesFailing": "Фонові служби зі збоями",
+  "dashboard.ops.servicesFailingHint":
+    "Останній прохід завершився помилкою. Служби повторять спробу самі.",
+  "dashboard.ops.rootsUnreachable": "Кореневі папки не відповідають",
+  "dashboard.ops.rootsUnreachableHint":
+    "Не вдалося прочитати вільне місце. Можливо, том не змонтовано.",
+  "dashboard.ops.sourcesFailing": "Джерела каталогу зі збоями",
+  "dashboard.ops.sourcesFailingHint":
+    "Остання синхронізація або порівняння завершилися помилкою.",
+  "dashboard.ops.jobsFailed": "Завдання зі збоєм",
+  "dashboard.ops.jobsFailedHint":
+    "Тривалі завдання, які завершилися помилкою і які ніхто не закрив.",
+  "dashboard.ops.scansFailed": "Невдалі сканування бібліотеки",
+  "dashboard.ops.scansFailedHint": "Останнє сканування завершилося помилкою.",
+  "dashboard.ops.jobsPaused": "Призупинені завдання",
+  "dashboard.ops.jobsPausedHint": "Чекають, доки хтось їх відновить.",
+  "dashboard.ops.pendingImportsHint":
+    "Папки й файли, які сканування не змогло прив'язати до тайтлу.",
+  "dashboard.ops.uncertainOffers": "Неясні пропозиції",
+  "dashboard.ops.uncertainOffersHint":
+    "Пропозиції, які порівняння не змогло впевнено зіставити. Усього порівняно: {{total}}.",
+  "dashboard.ops.runningTitle": "Виконується зараз",
+  "dashboard.ops.runningEmpty": "Зараз нічого не виконується.",
+  "dashboard.ops.progressOf": "{{done}} із {{total}}",
+  "dashboard.ops.stalled": "Немає поступу вже {{age}}",
+  "dashboard.ops.queuedJobs": "Завдання в черзі",
+  "dashboard.ops.partialError": "Не вдалося прочитати цю частину.",
+  "dashboard.ops.retryPart": "Повторити: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Перевіряються лише перші джерела каталогу (не більше {{count}}).",
   "dashboard.pluginUpdateCount": "{{count}} оновлень плагінів",
   "dashboard.pluginUpdateCount.one": "{{count}} оновлення плагіна",
   "dashboard.pluginUpdateCount.few": "{{count}} оновлення плагінів",

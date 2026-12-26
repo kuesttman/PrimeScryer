@@ -11882,6 +11882,44 @@ const ru: LocaleDictionary = {
   "dashboard.sourceImports": "импорт",
   "dashboard.sourcePlugins": "плагины",
   "dashboard.sourceIndexers": "индексаторы",
+  "dashboard.sourceJobs": "задания",
+  "dashboard.sourceCatalogSources": "источники каталога",
+  "dashboard.sourceSystem": "система",
+  "dashboard.ops.queueTitle": "Требует вашего внимания",
+  "dashboard.ops.queueEmpty": "Вас ничего не ждёт.",
+  "dashboard.ops.groupBroken": "Не работает",
+  "dashboard.ops.groupWaiting": "Ожидает решения",
+  "dashboard.ops.servicesFailing": "Фоновые службы со сбоями",
+  "dashboard.ops.servicesFailingHint":
+    "Последний проход завершился ошибкой. Службы повторят попытку сами.",
+  "dashboard.ops.rootsUnreachable": "Корневые папки не отвечают",
+  "dashboard.ops.rootsUnreachableHint":
+    "Не удалось прочитать свободное место. Возможно, том не смонтирован.",
+  "dashboard.ops.sourcesFailing": "Источники каталога со сбоями",
+  "dashboard.ops.sourcesFailingHint":
+    "Последняя синхронизация или сравнение завершились ошибкой.",
+  "dashboard.ops.jobsFailed": "Задания со сбоем",
+  "dashboard.ops.jobsFailedHint":
+    "Длительные задания, которые завершились ошибкой и которые никто не скрыл.",
+  "dashboard.ops.scansFailed": "Неудачные сканирования библиотеки",
+  "dashboard.ops.scansFailedHint":
+    "Последнее сканирование завершилось ошибкой.",
+  "dashboard.ops.jobsPaused": "Приостановленные задания",
+  "dashboard.ops.jobsPausedHint": "Ждут, пока их кто-нибудь возобновит.",
+  "dashboard.ops.pendingImportsHint":
+    "Папки и файлы, которые сканирование не смогло связать с тайтлом.",
+  "dashboard.ops.uncertainOffers": "Неясные предложения",
+  "dashboard.ops.uncertainOffersHint":
+    "Предложения, которые сравнение не смогло уверенно сопоставить. Всего сравнено: {{total}}.",
+  "dashboard.ops.runningTitle": "Выполняется сейчас",
+  "dashboard.ops.runningEmpty": "Сейчас ничего не выполняется.",
+  "dashboard.ops.progressOf": "{{done}} из {{total}}",
+  "dashboard.ops.stalled": "Нет прогресса уже {{age}}",
+  "dashboard.ops.queuedJobs": "Задания в очереди",
+  "dashboard.ops.partialError": "Не удалось прочитать эту часть.",
+  "dashboard.ops.retryPart": "Повторить: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Проверяются только первые источники каталога (не более {{count}}).",
   "dashboard.pluginUpdateCount": "Обновления плагинов: {{count}}",
   "dashboard.pluginUpdateCountOne": "1 обновление плагина",
   "dashboard.pluginBreaking": "Несовместимые изменения",

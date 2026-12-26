@@ -1,5 +1,14 @@
 export type DashboardPanelKey =
-  "overview" | "storage" | "requests" | "imports" | "recent" | "queue";
+  | "overview"
+  | "storage"
+  | "requests"
+  | "imports"
+  | "recent"
+  | "queue"
+  // The operations block's own reads.
+  | "opsJobs"
+  | "opsSystem"
+  | "opsCatalog";
 export type DashboardPanelState = {
   loading: boolean;
   ready: boolean;
@@ -23,9 +32,17 @@ export function combinePanelStates(
 
 export function initialDashboardPanelStates(): DashboardPanelStates {
   return Object.fromEntries(
-    ["overview", "storage", "requests", "imports", "recent", "queue"].map(
-      (key) => [key, { loading: true, ready: false, error: null }],
-    ),
+    [
+      "overview",
+      "storage",
+      "requests",
+      "imports",
+      "recent",
+      "queue",
+      "opsJobs",
+      "opsSystem",
+      "opsCatalog",
+    ].map((key) => [key, { loading: true, ready: false, error: null }]),
   ) as DashboardPanelStates;
 }
 

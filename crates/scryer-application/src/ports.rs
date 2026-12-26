@@ -1134,6 +1134,14 @@ pub struct EpisodeLayoutWrite {
     pub entry_key: Option<String>,
 }
 
+/// One doubled episode row of a title: everything that refers to `from` moves
+/// to `into`, the row that stays. See [`ShowRepository::merge_episodes`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeMerge {
+    pub from: String,
+    pub into: String,
+}
+
 /// One write of a batch handed to [`ShowRepository::apply_episode_writes`].
 #[derive(Clone, Debug)]
 pub enum EpisodeWrite {
@@ -3947,10 +3955,13 @@ fn title_catalog_status_filter_matches(
 
 /// Whether the catalog says no more episodes of this title are coming.
 pub(crate) fn title_has_ended(title: &Title) -> bool {
-    title
-        .content_status
-        .as_deref()
-        .is_some_and(|status| normalize_catalog_status(status) == "ended")
+    content_status_has_ended(title.content_status.as_deref())
+}
+
+/// [`title_has_ended`] for a stored `content_status` alone.
+#[must_use]
+pub fn content_status_has_ended(content_status: Option<&str>) -> bool {
+    content_status.is_some_and(|status| normalize_catalog_status(status) == "ended")
 }
 
 fn normalize_catalog_status(value: &str) -> String {
@@ -5264,6 +5275,34 @@ pub trait ShowRepository: Send + Sync {
         }
         results
     }
+    /// The episodes of a title among `episode_ids` that something is recorded
+    /// for: a file, a download or its import, a grab or a held release, an
+    /// operator's pause, exclusion, decision or report, a pending removal, an
+    /// open source download or transcode, or what someone watched. Such a row
+    /// must not come to stand for another episode. An episode that is only
+    /// wanted is not among them. Stores without those records have none.
+    async fn list_episode_ids_in_use(
+        &self,
+        _title_id: &str,
+        _episode_ids: &[String],
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+    /// Move what refers to each merge's `from` over to its `into`, then remove
+    /// the emptied `from` rows, all in one transaction, and return the rows
+    /// that went. The kept row stays monitored or not as it was. When one
+    /// source offer is being downloaded for both rows the merge is left out
+    /// and both stay. A source reservation that can still persist its original
+    /// submission scope also holds the merge. Every row must belong to
+    /// `title_id`. Only catalog rows change; no file is touched. Stores without
+    /// the records merge nothing.
+    async fn merge_episodes(
+        &self,
+        _title_id: &str,
+        _merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
     async fn set_episodes_monitored(
         &self,
         episode_ids: &[String],
@@ -6569,6 +6608,18 @@ pub trait DomainEventRepository: Send + Sync {
         ))
     }
     async fn append_many(&self, events: Vec<NewDomainEvent>) -> AppResult<Vec<DomainEvent>>;
+    /// Look up a durable event by its unique id.
+    async fn get_by_event_id(&self, _event_id: &str) -> AppResult<Option<DomainEvent>> {
+        Err(AppError::Repository(
+            "domain event lookup is not configured".into(),
+        ))
+    }
+    /// Read a batch of durable events by their unique IDs.
+    async fn get_by_event_ids(&self, _event_ids: &[String]) -> AppResult<Vec<DomainEvent>> {
+        Err(AppError::Repository(
+            "batched domain event lookup is not configured".into(),
+        ))
+    }
     async fn list(&self, filter: &DomainEventFilter) -> AppResult<Vec<DomainEvent>>;
     /// `title_scope` scopes the page to those catalog titles. `include_titleless`
     /// additionally admits rows that have no catalog title at all - an unlinked
@@ -11479,6 +11530,25 @@ pub trait MediaFileRepository: Send + Sync {
         ))
     }
 
+    /// Write the episode link moves of one title's files, in one transaction:
+    /// all of them or none. Each file's links become exactly `links`, with the
+    /// roles given there. A link that stays keeps its filler flag. Links of
+    /// other files, file rows and the files on disk are never touched.
+    ///
+    /// The write is a compare-and-set against what the caller read. Every
+    /// file must still belong to the title, have no import source path and no
+    /// series movie link, and have exactly `expected_links`; every target
+    /// episode must belong to the title. Otherwise nothing is written and the
+    /// result is [`EpisodeLinkMoveOutcome::Stale`].
+    async fn move_file_episode_links(
+        &self,
+        _request: &EpisodeLinkMoveRequest,
+    ) -> AppResult<EpisodeLinkMoveOutcome> {
+        Err(AppError::Repository(
+            "episode link repair is unavailable".into(),
+        ))
+    }
+
     /// Keep `request.file_id` under `request.to_profile_slot`, in one
     /// transaction. The file and each of its episode links arrive primary
     /// where the new quality profile has no primary file for that scope, and
@@ -11516,6 +11586,14 @@ pub trait MediaFileRepository: Send + Sync {
     ) -> AppResult<()>;
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>>;
+
+    /// Primary link slots still reserved by recycled or superseded files.
+    async fn list_inactive_episode_primaries(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Vec<FileEpisodeLinkRecord>> {
+        Ok(Vec::new())
+    }
 
     /// The volume each of `file_ids` was last seen alive on, as the disk
     /// service's opaque token, for the files that have one recorded.

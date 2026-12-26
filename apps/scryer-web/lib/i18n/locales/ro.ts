@@ -5127,6 +5127,44 @@ const ro: LocaleDictionary = {
   "dashboard.sourceImports": "importuri",
   "dashboard.sourcePlugins": "pluginuri",
   "dashboard.sourceIndexers": "indexatori",
+  "dashboard.sourceJobs": "sarcini",
+  "dashboard.sourceCatalogSources": "surse de catalog",
+  "dashboard.sourceSystem": "sistem",
+  "dashboard.ops.queueTitle": "Are nevoie de dvs.",
+  "dashboard.ops.queueEmpty": "Nimic nu vă așteaptă.",
+  "dashboard.ops.groupBroken": "Defect",
+  "dashboard.ops.groupWaiting": "Așteaptă o decizie",
+  "dashboard.ops.servicesFailing": "Servicii de fundal cu erori",
+  "dashboard.ops.servicesFailingHint":
+    "Ultima lor trecere a eșuat. Reîncearcă singure.",
+  "dashboard.ops.rootsUnreachable": "Foldere rădăcină care nu răspund",
+  "dashboard.ops.rootsUnreachableHint":
+    "Spațiul liber nu a putut fi citit. Este posibil ca montarea să fie căzută.",
+  "dashboard.ops.sourcesFailing": "Surse de catalog cu erori",
+  "dashboard.ops.sourcesFailingHint":
+    "Ultima sincronizare sau comparație a eșuat.",
+  "dashboard.ops.jobsFailed": "Sarcini eșuate",
+  "dashboard.ops.jobsFailedHint":
+    "Sarcini de lungă durată care au eșuat și pe care nu le-a închis nimeni.",
+  "dashboard.ops.scansFailed": "Scanări ale bibliotecii eșuate",
+  "dashboard.ops.scansFailedHint":
+    "Cea mai recentă scanare s-a încheiat cu eroare.",
+  "dashboard.ops.jobsPaused": "Sarcini în pauză",
+  "dashboard.ops.jobsPausedHint": "Așteaptă până când cineva le reia.",
+  "dashboard.ops.pendingImportsHint":
+    "Foldere și fișiere pe care o scanare nu le-a putut lega de un titlu.",
+  "dashboard.ops.uncertainOffers": "Oferte incerte",
+  "dashboard.ops.uncertainOffersHint":
+    "Oferte pe care comparația nu le-a putut potrivi cu certitudine. Total comparate: {{total}}.",
+  "dashboard.ops.runningTitle": "Rulează acum",
+  "dashboard.ops.runningEmpty": "Nu rulează nimic.",
+  "dashboard.ops.progressOf": "{{done}} din {{total}}",
+  "dashboard.ops.stalled": "Niciun progres de {{age}}",
+  "dashboard.ops.queuedJobs": "Sarcini în așteptare",
+  "dashboard.ops.partialError": "Această parte nu a putut fi citită.",
+  "dashboard.ops.retryPart": "Reîncearcă: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Sunt verificate doar primele surse de catalog (cel mult {{count}}).",
   "dashboard.pluginUpdateCount": "{{count}} de actualizări de pluginuri",
   "dashboard.pluginUpdateCount.one": "{{count}} actualizare de plugin",
   "dashboard.pluginUpdateCount.few": "{{count}} actualizări de pluginuri",
