@@ -105,6 +105,8 @@ pub const DURATION_TITLE_MISMATCH: &str = "IDENTIFY_DURATION_TITLE_MISMATCH";
 pub const DURATION_VERSION_MISMATCH: &str = "IDENTIFY_DURATION_VERSION_MISMATCH";
 /// Movie duration check: the file holds only a piece of the movie.
 pub const DURATION_FILE_INCOMPLETE: &str = "IDENTIFY_DURATION_FILE_INCOMPLETE";
+/// Movie duration check: the page cursor was not issued by this list.
+pub const DURATION_CURSOR_INVALID: &str = "IDENTIFY_DURATION_CURSOR_INVALID";
 
 /// All identification reason codes, including the shared facet guard.
 pub const ALL: &[&str] = &[
@@ -161,6 +163,7 @@ pub const ALL: &[&str] = &[
     DURATION_TITLE_MISMATCH,
     DURATION_VERSION_MISMATCH,
     DURATION_FILE_INCOMPLETE,
+    DURATION_CURSOR_INVALID,
 ];
 
 use serde::{Deserialize, Serialize};
