@@ -913,6 +913,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The request queue pages bad-media reports across the selected
     // libraries through `mediaIssueQueue`: 225->226.
     assert!(query_field_names.contains(&"mediaIssueQueue"));
+    // Movies whose duration does not fit are listed through
+    // `durationSuspects`.
+    assert!(query_field_names.contains(&"durationSuspects"));
     // Transcoding reads saved profiles, a quality profile's choice of one,
     // the pause switch and schedule, and the registered workers: 226->230.
     for name in [
@@ -2255,9 +2258,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Movie duration suspects add their page, row, file and reason types:
+    // 1376 + 4 = 1380.
     assert_eq!(
         public_types.len(),
-        1376,
+        1380,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
