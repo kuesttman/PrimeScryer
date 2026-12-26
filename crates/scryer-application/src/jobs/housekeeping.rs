@@ -3340,11 +3340,6 @@ impl AppUseCase {
             .media_files
             .get_media_file_by_path(&original_path_text)
             .await?;
-        let _renames_held = self
-            .hold_titles_against_renames(
-                incumbent.iter().map(|file| file.title_id.clone()).collect(),
-            )
-            .await?;
         let displaced_manifest = crate::recycle_bin::RecycleManifest {
             schema: None,
             entry_id: None,

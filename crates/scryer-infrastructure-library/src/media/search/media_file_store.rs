@@ -1286,9 +1286,6 @@ async fn replace_media_file_for_upgrade_tx(
     replacement_file_path: String,
     replaced_file_ids: Vec<String>,
 ) -> AppResult<()> {
-    if file_journal::reserves_row(SqlExec::Tx(tx), &old_file_id).await? {
-        return Err(scryer_application::file_journal::open_moves_refusal());
-    }
     // A replacement takes over only within its own quality
     // profile; one for another quality profile is refused
     // before the old row is touched.
@@ -5225,14 +5222,9 @@ impl MediaFileRepository for MediaFileStore {
     }
 
     async fn delete_media_file(&self, file_id: &str) -> AppResult<()> {
-        if !self
-            .delete_missing_media_file_if_unreserved(file_id)
-            .await?
-            && file_journal::reserves_row(self.datastore.read_exec(), file_id).await?
-        {
-            return Err(scryer_application::file_journal::open_moves_refusal());
-        }
-        Ok(())
+        self.delete_missing_media_file_if_unreserved(file_id)
+            .await
+            .map(|_| ())
     }
 
     async fn delete_missing_media_file_if_unreserved(&self, file_id: &str) -> AppResult<bool> {
@@ -11909,21 +11901,6 @@ mod tests {
             operations: operations.clone(),
         };
         repo.open_file_move_batch(&batch).await.unwrap();
-        let titles = TitleStore::new(StoreDatastore::Postgres { pool: pool.clone() });
-        let file_id = operations[0].file_id.clone().unwrap();
-        for refused in [
-            repo.delete_media_file(&file_id).await,
-            titles.delete(&title.id).await,
-            titles
-                .delete_titles_with_records(std::slice::from_ref(&title.id), None)
-                .await
-                .map(|_| ()),
-        ] {
-            assert_eq!(
-                refused.unwrap_err().reason(),
-                Some(scryer_application::file_journal::refusal::TITLE_HAS_OPEN_MOVES)
-            );
-        }
         sqlx::raw_sql("CREATE FUNCTION reject_journal_update() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN IF NEW.file_path = '/synthetic/new-a' THEN RAISE EXCEPTION 'fixture refusal'; END IF;
             RETURN NEW; END $$;
@@ -11968,10 +11945,10 @@ mod tests {
             .await
             .unwrap();
         let filter = FileOperationFilter {
-            batch_id: Some(batch.id.clone()),
+            batch_id: Some(batch.id),
             ..Default::default()
         };
-        let libraries = [title.library_id.clone()];
+        let libraries = [title.library_id];
         let rows = repo
             .list_file_operations(&libraries, &filter)
             .await
@@ -11987,14 +11964,6 @@ mod tests {
                 .await
                 .unwrap()
                 .is_empty()
-        );
-        titles.delete(&title.id).await.unwrap();
-        assert_eq!(
-            repo.open_file_move_batch(&batch)
-                .await
-                .unwrap_err()
-                .reason(),
-            Some(scryer_application::file_journal::refusal::INTENT_REFUSED)
         );
         pool.close().await;
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))

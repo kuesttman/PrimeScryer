@@ -109,62 +109,6 @@ impl RecoveryRoots {
         self.verdicts.insert(root, available);
         available
     }
-
-    /// Close what the readings show absent, now that the roots they were
-    /// taken under are read again: a mount that went away in between reads
-    /// as absence too. What is not proven stays open.
-    async fn settle_absent(&mut self, disk: &Disk, outcomes: &mut [FileMoveOutcome]) {
-        self.verdicts.clear();
-        let mut staged = HashMap::new();
-        for outcome in outcomes.iter_mut().filter(|outcome| {
-            outcome.state == FileMoveState::Open
-                && outcome.reason_code.as_deref() == Some(refusal::BOTH_PATHS_MISSING)
-        }) {
-            let intent = &outcome.intent;
-            let doubt = if !self.available(&intent.source_path).await
-                || !self.available(&intent.destination_path).await
-            {
-                Some(refusal::ROOT_UNAVAILABLE)
-            } else if intent.intermediate_path.is_some() {
-                None
-            } else {
-                let destination = stored_path_to_path_buf(&intent.destination_path);
-                let folder = destination.parent().unwrap_or(Path::new(".")).to_owned();
-                match staged.get(&folder) {
-                    Some(doubt) => *doubt,
-                    None => {
-                        let doubt = staged_file_doubt(disk, &folder).await;
-                        staged.insert(folder, doubt);
-                        doubt
-                    }
-                }
-            };
-            match doubt {
-                Some(doubt) => outcome.reason_code = Some(doubt.into()),
-                None => outcome.state = FileMoveState::Failed,
-            }
-        }
-    }
-}
-
-/// Where the filesystem has no exclusive rename, a move first takes a hidden
-/// name in the destination folder, and an interruption can leave the only
-/// copy there. The journal does not know that name, so any such file there
-/// keeps the operation open.
-async fn staged_file_doubt(disk: &Disk, folder: &Path) -> Option<&'static str> {
-    let staged = disk
-        .entries(folder, |entry| {
-            entry
-                .name()
-                .to_str()
-                .is_some_and(|name| name.starts_with(".scryer-") && name.ends_with(".partial"))
-        })
-        .await;
-    match staged {
-        Ok(found) => (!found.is_empty()).then_some(refusal::STAGED_FILE_FOUND),
-        Err(_) if disk.uncached(folder).await.exists() == Some(false) => None,
-        Err(_) => Some(refusal::LISTING_UNAVAILABLE),
-    }
 }
 
 impl AppUseCase {
@@ -284,35 +228,26 @@ impl AppUseCase {
         }
         let repo = &self.services.library.media_files;
         let batch = &journal.batches[title_id];
-        let mut result = {
-            let holds = &self.runtime.library.rename_holds;
-            let _admission = holds.admission.lock().await;
-            if holds.contains(title_id) {
-                Err(AppError::validation_refused(
-                    refusal::TITLE_FILES_IN_REMOVAL,
-                    "This title's files are being removed. Preview the rename again.",
-                ))
-            } else {
-                repo.open_file_move_batch(batch).await
-            }
-        };
+        let mut result = repo.open_file_move_batch(batch).await;
         if result
             .as_ref()
             .is_err_and(|error| error.reason() == Some(refusal::TITLE_HAS_OPEN_MOVES))
             && let Ok(Some(previous)) = repo.open_file_move_batch_for_title(title_id).await
             && let Ok(mut roots) = RecoveryRoots::load(self).await
-            && self
+        {
+            if self
                 .recover_rename_batch(&previous, &mut roots)
                 .await
                 .is_ok()
-            && matches!(repo.has_open_file_move_batch(title_id).await, Ok(false))
-        {
-            // Recovery can have changed the catalog paths underneath this
-            // preview. Admission has not written any intent for it.
-            result = Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAME_STALE_PLAN,
-                "The prior rename was reconciled. Preview this title again.",
-            ));
+                && matches!(repo.has_open_file_move_batch(title_id).await, Ok(false))
+            {
+                // Recovery can have changed the catalog paths underneath this
+                // preview. Admission has not written any intent for it.
+                result = Err(AppError::validation_refused(
+                    crate::error_reasons::library::RENAME_STALE_PLAN,
+                    "The prior rename was reconciled. Preview this title again.",
+                ));
+            }
         }
         if let Err(error) = result {
             let reason = error.reason().unwrap_or(refusal::INTENT_REFUSED);
@@ -364,12 +299,6 @@ impl AppUseCase {
                     state,
                     reason_code: reason.map(str::to_owned),
                 });
-            }
-            if outcomes
-                .iter()
-                .any(|outcome| outcome.reason_code.as_deref() == Some(refusal::BOTH_PATHS_MISSING))
-            {
-                roots.settle_absent(&disk, &mut outcomes).await;
             }
             let pending = outcomes
                 .iter()
@@ -494,7 +423,7 @@ impl AppUseCase {
                         result.reason_code.as_str(),
                         refusal::INTERMEDIATE_LEFT
                             | refusal::DISK_OUTCOME_UNKNOWN
-                            | refusal::SOURCE_UNREADABLE
+                            | "source_missing"
                     ) {
                         FileMoveState::Open
                     } else {
@@ -510,8 +439,7 @@ impl AppUseCase {
                 },
             ));
         }
-        for (title_id, mut group) in groups {
-            self.keep_unproven_absences_open(&mut group).await;
+        for (title_id, group) in groups {
             let batch = &journal.batches[title_id];
             let mut outcomes = group
                 .iter()
@@ -551,28 +479,47 @@ impl AppUseCase {
                     if moved {
                         journal.moved_titles.insert(title_id.to_owned());
                     }
-                    if let Some(open) = outcomes
+                    if outcomes
                         .iter()
-                        .find(|outcome| outcome.state == FileMoveState::Open)
+                        .any(|outcome| outcome.state == FileMoveState::Open)
                     {
-                        let reason = open.reason_code.as_deref();
-                        journal.refused.insert(
-                            title_id.to_owned(),
-                            reason.unwrap_or(refusal::DISK_OUTCOME_UNKNOWN).into(),
-                        );
+                        journal
+                            .refused
+                            .insert(title_id.to_owned(), refusal::INTERMEDIATE_LEFT.into());
                         self.spawn_file_move_reconciliation();
                     }
                     continue;
                 }
                 Err(FileJournalCloseError::BeforeCommit(error)) => {
                     let reason = error.reason().unwrap_or(refusal::CLOSE_FAILED);
-                    (error, reason != refusal::FOLDER_RETRY, reason)
+                    (
+                        error,
+                        !matches!(reason, refusal::FOLDER_RETRY | refusal::CATALOG_CONFLICT),
+                        reason,
+                    )
                 }
                 Err(FileJournalCloseError::CommitUnknown(error)) => {
                     (error, false, refusal::COMMIT_UNKNOWN)
                 }
             };
             if !known_rollback {
+                if reason == refusal::CATALOG_CONFLICT {
+                    for outcome in &mut outcomes {
+                        outcome.state = FileMoveState::Open;
+                        outcome.reason_code = Some(reason.into());
+                    }
+                    if let Err(error) = repository
+                        .close_file_move_level(
+                            batch,
+                            &outcomes,
+                            None,
+                            self.runtime.environment.now(),
+                        )
+                        .await
+                    {
+                        warn!(?error, batch_id = %batch.id, "could not record the journal catalog conflict");
+                    }
+                }
                 for (index, _) in &group {
                     let result = slots[*index].as_mut().expect("journaled result");
                     if result.status == RenameApplyStatus::Applied {
@@ -736,10 +683,13 @@ impl AppUseCase {
                         warn!(%error, batch_id = %batch.id, "file journal retry commit is uncertain");
                     }
                     Err(FileJournalCloseError::BeforeCommit(error))
-                        if error.reason() == Some(refusal::FOLDER_RETRY) =>
+                        if matches!(
+                            error.reason(),
+                            Some(refusal::FOLDER_RETRY | refusal::CATALOG_CONFLICT)
+                        ) =>
                     {
                         unresolved = true;
-                        unresolved_reason = refusal::FOLDER_RETRY;
+                        unresolved_reason = error.reason().expect("matched reason");
                     }
                     Err(FileJournalCloseError::BeforeCommit(error)) => {
                         let by_intent = stage
@@ -819,29 +769,6 @@ impl AppUseCase {
 }
 
 impl AppUseCase {
-    /// The renamer reports a missing source before it moves anything. That
-    /// closes the operation only while the file's library root is there and
-    /// populated: under a lost mount every file reads as missing.
-    async fn keep_unproven_absences_open(&self, group: &mut [(usize, FileMoveOutcome)]) {
-        let mut roots = None;
-        for (_, outcome) in group.iter_mut().filter(|(_, outcome)| {
-            outcome.state == FileMoveState::Failed
-                && outcome.reason_code.as_deref() == Some(crate::RENAME_SOURCE_MISSING)
-        }) {
-            if roots.is_none() {
-                roots = RecoveryRoots::load(self).await.ok();
-            }
-            let proven = match &mut roots {
-                Some(roots) => roots.available(&outcome.intent.source_path).await,
-                None => false,
-            };
-            if !proven {
-                outcome.state = FileMoveState::Open;
-                outcome.reason_code = Some(refusal::ROOT_UNAVAILABLE.into());
-            }
-        }
-    }
-
     async fn journal_folder_write(
         &self,
         batch: &FileMoveBatch,
