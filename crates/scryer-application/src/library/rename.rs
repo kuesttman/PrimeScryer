@@ -1237,7 +1237,7 @@ impl AppUseCase {
         let facet_settings = rename_facet_settings(facet);
         Ok(RenamePlanSettings {
             movie_placement: if *facet == MediaFacet::Movie {
-                self.read_movie_placement().await?
+                rename_overlap::read_rename_movie_placement(self).await?
             } else {
                 Default::default()
             },

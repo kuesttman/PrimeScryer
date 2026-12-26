@@ -5300,6 +5300,106 @@ async fn movie_placement_keep_rename_preserves_categories_and_empty_sources() {
     }
 }
 
+struct PausingMovieRenamer {
+    inner: FileSystemLibraryRenamer,
+    first_title_id: String,
+    entered: tokio::sync::Notify,
+    resume: tokio::sync::Notify,
+}
+
+#[async_trait]
+impl scryer_application::LibraryRenamer for PausingMovieRenamer {
+    async fn validate_targets(&self, plan: &scryer_application::RenamePlan) -> AppResult<()> {
+        self.inner.validate_targets(plan).await
+    }
+
+    async fn apply_plan(
+        &self,
+        plan: &scryer_application::RenamePlan,
+        permissions: &scryer_application::ImportFilePermissions,
+    ) -> AppResult<Vec<scryer_application::RenameApplyItemResult>> {
+        if plan.title_id.as_deref() == Some(&self.first_title_id) {
+            self.entered.notify_one();
+            tokio::time::timeout(std::time::Duration::from_mins(2), self.resume.notified())
+                .await
+                .expect("the fixture must resume the first title");
+        }
+        self.inner.apply_plan(plan, permissions).await
+    }
+
+    async fn rollback(
+        &self,
+        applied_items: &[scryer_application::RenameApplyItemResult],
+    ) -> AppResult<Vec<scryer_application::RenameApplyItemResult>> {
+        self.inner.rollback(applied_items).await
+    }
+}
+
+#[tokio::test]
+async fn movie_placement_keep_uses_one_snapshot_for_the_rename_job() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let category = root.path().join("Fables");
+    let (first, _) = seed_movie_in_folder(&ctx, &category, "Lunar Harbor", "94129").await;
+    let (second, _) = seed_movie_in_folder(&ctx, &category, "Distant Cove", "94130").await;
+    enable_movie_placement_keep(&ctx, &first.library_id).await;
+    let renamer = std::sync::Arc::new(PausingMovieRenamer {
+        inner: FileSystemLibraryRenamer::new(),
+        first_title_id: first.id.clone(),
+        entered: tokio::sync::Notify::new(),
+        resume: tokio::sync::Notify::new(),
+    });
+    ctx.app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_library_renamer(renamer.clone()));
+
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let mut events = ctx.app.subscribe_job_run_events(&actor).await.unwrap();
+    let accepted = ctx
+        .app
+        .start_rename_titles_job(
+            &actor,
+            &[first.id.clone(), second.id.clone()],
+            MediaFacet::Movie,
+        )
+        .await
+        .unwrap();
+
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
+        renamer.entered.notified().await;
+        loop {
+            if events.recv().await.unwrap().id == accepted.job_run.id {
+                break;
+            }
+        }
+        set_movie_placement(&ctx, serde_json::Value::Null).await;
+        renamer.resume.notify_one();
+        loop {
+            let run = events.recv().await.unwrap();
+            if run.id == accepted.job_run.id && run.completed_at.is_some() {
+                assert_eq!(run.status, scryer_application::JobRunStatus::Completed);
+                break;
+            }
+        }
+    })
+    .await
+    .expect("the exact rename job must settle");
+
+    for (title, folder) in [
+        (first, "Lunar Harbor (2024)"),
+        (second, "Distant Cove (2024)"),
+    ] {
+        let stored = ctx.titles.get_by_id(&title.id).await.unwrap().unwrap();
+        assert_eq!(
+            stored.folder_path.as_deref(),
+            category.join(folder).to_str()
+        );
+    }
+}
+
 #[tokio::test]
 async fn movie_placement_keep_skips_file_outside_recorded_folder() {
     let mut ctx = TestContext::new().await;
