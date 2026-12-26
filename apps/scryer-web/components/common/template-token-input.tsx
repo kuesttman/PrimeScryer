@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { Textarea } from "@/components/ui/textarea";
 
 /** A run of template text: a token the template knows, or anything else. */
 export type TemplateTextSegment = {
@@ -30,15 +31,18 @@ export type TemplateTokenSuggestions = {
   items: TemplateTokenSuggestion[];
 };
 
+export type TemplateField = HTMLInputElement | HTMLTextAreaElement;
+
 /** Sets a controlled input's value as if it had been typed, and its selection. */
 export function updateInputValue(
-  input: HTMLInputElement,
+  input: TemplateField,
   nextValue: string,
   selectionStart: number,
   selectionEnd = selectionStart,
+  focus = true,
 ) {
   const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
-    HTMLInputElement.prototype,
+    Object.getPrototypeOf(input),
     "value",
   )?.set;
   if (!nativeInputValueSetter) {
@@ -46,6 +50,7 @@ export function updateInputValue(
   }
   nativeInputValueSetter.call(input, nextValue);
   input.dispatchEvent(new Event("input", { bubbles: true }));
+  if (!focus) return;
   requestAnimationFrame(() => {
     input.setSelectionRange(selectionStart, selectionEnd);
     input.focus();
@@ -56,7 +61,9 @@ type TemplateTokenInputProps = Omit<
   React.ComponentProps<typeof Input>,
   "ref" | "value"
 > & {
-  inputRef?: React.RefObject<HTMLInputElement | null>;
+  inputRef?: React.RefObject<TemplateField | null>;
+  /** Wraps a long template over several lines; no line break is ever kept. */
+  multiline?: boolean;
   value: string;
   /** Splits the value for highlighting; the parts join back to the value. */
   getSegments: (value: string) => TemplateTextSegment[];
@@ -68,7 +75,7 @@ type TemplateTokenInputProps = Omit<
 };
 
 /**
- * A one-line template field: known tokens are highlighted, and typing one
+ * A template field: known tokens are highlighted, and typing one
  * lists the tokens that complete it. Arrow keys move through the list, Enter
  * or Tab takes a suggestion, and Escape hides them.
  */
@@ -85,9 +92,10 @@ export function TemplateTokenInput({
   onKeyDown,
   onScroll,
   onSelect,
+  multiline = false,
   ...props
 }: TemplateTokenInputProps) {
-  const ownRef = React.useRef<HTMLInputElement>(null);
+  const ownRef = React.useRef<TemplateField>(null);
   const ref = inputRef ?? ownRef;
   const listId = React.useId();
   const [scrollLeft, setScrollLeft] = React.useState(0);
@@ -155,84 +163,131 @@ export function TemplateTokenInput({
   };
 
   const showOverlay = value.length > 0;
+  const segments = showOverlay
+    ? getSegments(value).map((segment, index) => (
+        <span
+          key={`${index}-${segment.text}`}
+          className={
+            segment.isToken
+              ? "text-[var(--scry-accent-text)]"
+              : "text-foreground"
+          }
+        >
+          {segment.text}
+        </span>
+      ))
+    : null;
+  const fieldClassName = cn(
+    showOverlay &&
+      "text-transparent caret-foreground selection:text-transparent",
+    className,
+  );
+  const fieldProps = {
+    ...props,
+    value,
+    role: "combobox",
+    "aria-autocomplete": "list" as const,
+    "aria-expanded": isOpen,
+    "aria-controls": isOpen ? listId : undefined,
+    "aria-activedescendant": isOpen
+      ? `${listId}-${highlightedIndex}`
+      : undefined,
+    className: fieldClassName,
+    onScroll: (event: React.UIEvent<HTMLInputElement>) => {
+      setScrollLeft(event.currentTarget.scrollLeft);
+      onScroll?.(event);
+    },
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      // A pasted line break never reaches the template.
+      if (/[\r\n]/.test(event.target.value)) {
+        event.target.value = event.target.value.replace(/[\r\n]+/g, " ");
+      }
+      onChange?.(event);
+      requestAnimationFrame(syncCursor);
+    },
+    onFocus: (event: React.FocusEvent<HTMLInputElement>) => {
+      setIsFocused(true);
+      syncCursor();
+      onFocus?.(event);
+    },
+    onBlur: (event: React.FocusEvent<HTMLInputElement>) => {
+      setIsFocused(false);
+      onBlur?.(event);
+    },
+    onClick: (event: React.MouseEvent<HTMLInputElement>) => {
+      syncCursor();
+      onClick?.(event);
+    },
+    onSelect: (event: React.SyntheticEvent<HTMLInputElement>) => {
+      syncCursor();
+      onSelect?.(event);
+    },
+    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+      if (handleSuggestionKey(event.key)) {
+        event.preventDefault();
+        return;
+      }
+      // Enter submits the form, as it does in a one-line field.
+      if (multiline && event.key === "Enter") {
+        event.preventDefault();
+        event.currentTarget.form?.requestSubmit();
+      }
+      onKeyDown?.(event);
+    },
+  };
   return (
     <div className="relative">
-      {showOverlay ? (
-        <div
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute inset-0 z-10 flex items-center overflow-hidden rounded-md px-3 py-1 text-base md:text-sm",
-            props.disabled && "opacity-50",
-          )}
-        >
+      {multiline ? (
+        <>
+          {/* Sets the height; the field lies over it and wraps alike. */}
           <div
-            className="min-w-full whitespace-pre"
-            style={{ transform: `translateX(-${scrollLeft}px)` }}
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none relative z-10 min-h-9 whitespace-pre-wrap break-all rounded-md border border-transparent px-3 py-2 text-base md:text-sm",
+              props.disabled && "opacity-50",
+            )}
           >
-            {getSegments(value).map((segment, index) => (
-              <span
-                key={`${index}-${segment.text}`}
-                className={
-                  segment.isToken
-                    ? "text-[var(--scry-accent-text)]"
-                    : "text-foreground"
-                }
-              >
-                {segment.text}
-              </span>
-            ))}
+            {segments}
+            {/* Keeps the last line's height when it is empty. */}
+            {"\u200b"}
           </div>
-        </div>
-      ) : null}
-      <Input
-        {...props}
-        ref={ref}
-        value={value}
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? listId : undefined}
-        aria-activedescendant={
-          isOpen ? `${listId}-${highlightedIndex}` : undefined
-        }
-        className={cn(
-          showOverlay &&
-            "text-transparent caret-foreground selection:text-transparent",
-          className,
-        )}
-        onScroll={(event) => {
-          setScrollLeft(event.currentTarget.scrollLeft);
-          onScroll?.(event);
-        }}
-        onChange={(event) => {
-          onChange?.(event);
-          requestAnimationFrame(syncCursor);
-        }}
-        onFocus={(event) => {
-          setIsFocused(true);
-          syncCursor();
-          onFocus?.(event);
-        }}
-        onBlur={(event) => {
-          setIsFocused(false);
-          onBlur?.(event);
-        }}
-        onClick={(event) => {
-          syncCursor();
-          onClick?.(event);
-        }}
-        onSelect={(event) => {
-          syncCursor();
-          onSelect?.(event);
-        }}
-        onKeyDown={(event) => {
-          if (handleSuggestionKey(event.key)) {
-            event.preventDefault();
-            return;
-          }
-          onKeyDown?.(event);
-        }}
-      />
+          <Textarea
+            {...(fieldProps as unknown as React.ComponentProps<
+              typeof Textarea
+            >)}
+            ref={ref as React.RefObject<HTMLTextAreaElement | null>}
+            rows={1}
+            spellCheck={false}
+            className={cn(
+              fieldClassName,
+              "absolute inset-0 h-full min-h-0 resize-none overflow-hidden break-all",
+            )}
+          />
+        </>
+      ) : (
+        <>
+          {showOverlay ? (
+            <div
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute inset-0 z-10 flex items-center overflow-hidden rounded-md px-3 py-1 text-base md:text-sm",
+                props.disabled && "opacity-50",
+              )}
+            >
+              <div
+                className="min-w-full whitespace-pre"
+                style={{ transform: `translateX(-${scrollLeft}px)` }}
+              >
+                {segments}
+              </div>
+            </div>
+          ) : null}
+          <Input
+            {...fieldProps}
+            ref={ref as React.RefObject<HTMLInputElement | null>}
+          />
+        </>
+      )}
       {isOpen ? (
         <div className="absolute left-0 right-0 top-[calc(100%+0.375rem)] z-20 rounded-md border border-border/80 bg-popover shadow-lg">
           <div
