@@ -18652,6 +18652,8 @@ async fn a_rescan_records_the_volume_of_tracked_files_from_its_own_read() {
 struct ListingCountScanner {
     listings: Arc<AtomicUsize>,
     unreadable: bool,
+    /// Report that a folder below the listed one could not be read.
+    partly_unread: Arc<std::sync::atomic::AtomicBool>,
 }
 
 #[cfg(unix)]
@@ -18661,12 +18663,12 @@ impl LibraryScanner for ListingCountScanner {
         WalkingLibraryScanner.scan_library(root).await
     }
 
-    async fn scan_movie_title_folder(&self, root: &str) -> AppResult<LibraryDirectoryScanResult> {
-        self.listings.fetch_add(1, Ordering::SeqCst);
-        if self.unreadable {
-            return Err(AppError::Repository("folder could not be read".into()));
-        }
-        WalkingLibraryScanner.scan_library_with_metrics(root).await
+    async fn scan_movie_title_folder(
+        &self,
+        root: &str,
+    ) -> AppResult<(LibraryDirectoryScanResult, bool)> {
+        let scan = self.scan_library_with_metrics(root).await?;
+        Ok((scan, self.partly_unread.load(Ordering::SeqCst)))
     }
 
     async fn scan_library_with_metrics(&self, root: &str) -> AppResult<LibraryDirectoryScanResult> {
@@ -18708,6 +18710,7 @@ struct RegisteredMovieFixture {
     added: PathBuf,
     listings: Arc<AtomicUsize>,
     media: Arc<MockMediaFileRepo>,
+    partly_unread: Arc<std::sync::atomic::AtomicBool>,
 }
 
 #[cfg(unix)]
@@ -18728,9 +18731,11 @@ impl RegisteredMovieFixture {
         let (app, user, _) =
             bootstrap_movie_scan_app(&root, Vec::new(), Arc::new(EmptySearchMetadataGateway)).await;
         let listings = Arc::new(AtomicUsize::new(0));
+        let partly_unread = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let scanner = Arc::new(ListingCountScanner {
             listings: listings.clone(),
             unreadable,
+            partly_unread: partly_unread.clone(),
         });
         let media = Arc::new(MockMediaFileRepo::default());
         let app = walking(app).with_test_overrides(|services| {
@@ -18779,6 +18784,7 @@ impl RegisteredMovieFixture {
             added,
             listings,
             media,
+            partly_unread,
         }
     }
 
@@ -19293,3 +19299,24 @@ async fn movie_title_scan_keeps_one_collection_for_a_file_spelled_two_ways() {
 }
 
 mod episode_link_repair;
+
+/// A scan that could not read a folder of the title retires nothing for it.
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_retires_nothing_when_a_subfolder_cannot_be_read() {
+    let fixture = RegisteredMovieFixture::new("Elsewhere", false).await;
+    fixture.partly_unread.store(true, Ordering::SeqCst);
+
+    let summary = fixture.scan().await;
+
+    assert_eq!(summary.imported, 1);
+    let mut expected = vec![
+        RegisteredMovieFixture::path(&fixture.registered),
+        RegisteredMovieFixture::path(&fixture.added),
+    ];
+    expected.sort();
+    assert_eq!(
+        tracked_paths(&fixture.app, &fixture.title.id).await,
+        expected
+    );
+}
