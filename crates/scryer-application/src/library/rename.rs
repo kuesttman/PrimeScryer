@@ -4520,16 +4520,7 @@ fn build_movie_rename_plan_items(
         (profile_slot, collection.id.clone())
     });
 
-    let tied = tied_release_files(
-        title,
-        options.template,
-        media_files_by_path
-            .values()
-            .filter(|file| file.role.is_primary())
-            .map(|file| ((), file)),
-    );
-
-    collections
+    let mut pending = collections
         .into_iter()
         .filter_map(|collection| {
             let matched_media_file = collection
@@ -4541,19 +4532,103 @@ fn build_movie_rename_plan_items(
             if matched_media_file.is_some_and(|file| !file.role.is_primary()) {
                 return None;
             }
-            let mut item = build_movie_rename_plan_item(
-                title,
-                &collection,
-                matched_media_file,
-                matched_media_file.is_some_and(|file| tied.contains(&file.id)),
-                options,
-            );
+            Some((
+                matched_media_file.map(|media_file| media_file.id.clone()),
+                prepare_movie_rename(title, &collection, matched_media_file, options),
+            ))
+        })
+        .collect::<Vec<_>>();
+
+    settle_version_ties(
+        pending.iter_mut().map(|(_, rename)| ((), rename)),
+        options.template,
+        options.missing_metadata_policy,
+    );
+
+    pending
+        .into_iter()
+        .map(|(media_file_id, rename)| {
+            let mut item = match rename {
+                Ok(rename) => rename.finalize(options.planning),
+                Err(item) => *item,
+            };
             if item.media_file_id.is_none() {
-                item.media_file_id = matched_media_file.map(|media_file| media_file.id.clone());
+                item.media_file_id = media_file_id;
             }
-            Some(item)
+            item
         })
         .collect()
+}
+
+/// A file whose new name is rendered but not yet claimed in the plan.
+struct PendingRename {
+    source: RenamePlanSource,
+    item_ids: RenamePlanItemIds,
+    target_parent: PathBuf,
+    tokens: BTreeMap<String, String>,
+    fallback_title: String,
+    rendered: String,
+}
+
+impl PendingRename {
+    fn finalize(self, planning: &mut RenamePlanningState) -> RenamePlanItem {
+        finalize_rename_plan_item(
+            &self.source,
+            self.item_ids,
+            self.target_parent,
+            self.rendered,
+            planning,
+        )
+    }
+}
+
+/// Where the versions of one movie or episode would get labels a media server
+/// cuts inside a block, render them again without the characters it cuts at.
+fn settle_version_ties<'a, K: std::hash::Hash + Eq>(
+    renames: impl Iterator<Item = (K, &'a mut Result<PendingRename, Box<RenamePlanItem>>)>,
+    template: &str,
+    missing_metadata_policy: &RenameMissingMetadataPolicy,
+) {
+    let mut groups = HashMap::<K, Vec<&mut PendingRename>>::new();
+    for (group, rename) in renames {
+        if let Ok(rename) = rename {
+            groups.entry(group).or_default().push(rename);
+        }
+    }
+    for group in groups.into_values() {
+        let stems = group
+            .iter()
+            .map(|rename| {
+                rename
+                    .rendered
+                    .rsplit_once('.')
+                    .map_or(rename.rendered.as_str(), |(stem, _)| stem)
+            })
+            .collect::<Vec<_>>();
+        if !rename_labels::version_label_cut_inside_block(&stems) {
+            continue;
+        }
+        for rename in group {
+            rename
+                .tokens
+                .insert(VERSION_TIE_TOKEN.to_string(), "1".to_string());
+            if let Some(source) = rename.tokens.get_mut("source_label")
+                && source == "WEB-DL"
+            {
+                *source = "WEBDL".to_string();
+            }
+            if let Ok(rendered) = resolve_rendered_rename_filename(
+                &rename.source,
+                rename.item_ids.clone(),
+                template,
+                &rename.tokens,
+                &rename.fallback_title,
+                missing_metadata_policy,
+            ) {
+                rename.rendered = rendered;
+            }
+        }
+    }
 }
 
 struct MovieRenamePlanOptions<'a> {
@@ -4698,6 +4773,18 @@ fn render_rename_template_tokens_with_folder_path(
                 continue;
             }
 
+            if !folder_path
+                && let Some(Some(block)) = rename_labels::parse_block_group(&chars, cursor)
+            {
+                out.push_str(&rename_labels::render_block(
+                    &block,
+                    tokens.contains_key(VERSION_TIE_TOKEN),
+                    |name| tokens.get(name).cloned().unwrap_or_default(),
+                ));
+                cursor = block.end_index + 1;
+                continue;
+            }
+
             if let Some(end) = chars[cursor + 1..].iter().position(|c| *c == '}') {
                 let end_index = cursor + 1 + end;
                 let token_spec: String = chars[cursor + 1..end_index].iter().collect();
@@ -4738,15 +4825,30 @@ fn render_rename_template_tokens_with_folder_path(
 
 pub fn render_rename_template(template: &str, tokens: &BTreeMap<String, String>) -> String {
     let render = |tokens: &BTreeMap<String, String>| {
-        restore_rename_literal_sentinels(&render_rename_template_tokens(template, tokens))
+        rename_labels::strip_empty_blocks(&restore_rename_literal_sentinels(
+            &render_rename_template_tokens(template, tokens),
+        ))
     };
     let rendered = render(tokens);
-    // Release tags end the name, so cutting its end would leave half a block:
-    // shorten the title instead.
+    if !template_ends_with_block(template) {
+        return finalize_generated_filename_component(&rendered);
+    }
+    // Cutting the end of such a name would leave half a block, so the title
+    // gives way, with room left for the extension and the transcode mark.
+    let extension = tokens.get("ext").map(String::as_str).unwrap_or_default();
+    let appended_extension = if rename_template_token_names(template).contains("ext") {
+        0
+    } else {
+        extension.len() + 1
+    };
+    let limit = GENERATED_COMPONENT_MAX_BYTES
+        - GENERATED_COMPONENT_SUFFIX_RESERVE_BYTES
+        - appended_extension
+        - (KEPT_TRANSCODE_MARK.len() + 1);
     let excess = sanitize_filesystem_component(&rendered)
         .len()
-        .saturating_sub(GENERATED_COMPONENT_MAX_BYTES - GENERATED_COMPONENT_SUFFIX_RESERVE_BYTES);
-    if excess == 0 || !template.contains(RELEASE_TAGS_TOKEN) {
+        .saturating_sub(limit);
+    if excess == 0 {
         return finalize_generated_filename_component(&rendered);
     }
     let mut shortened = tokens.clone();
@@ -4761,7 +4863,67 @@ pub fn render_rename_template(template: &str, tokens: &BTreeMap<String, String>)
             *value = trim_truncated_component_end(&kept);
         }
     }
-    finalize_generated_filename_component(&render(&shortened))
+    let mut name = sanitize_filesystem_component(&render(&shortened));
+    // A title too short to absorb it all: whole blocks go, from the end.
+    let suffix = name
+        .strip_suffix(&format!(".{extension}"))
+        .map(|stem| (stem.len(), format!(".{extension}")));
+    let (stem_length, suffix) = suffix.unwrap_or((name.len(), String::new()));
+    name.truncate(stem_length);
+    while name.len() + suffix.len() > limit && name.ends_with([']', ')']) {
+        let Some(open) = name.rfind(['[', '(']) else {
+            break;
+        };
+        name.truncate(name[..open].trim_end().len());
+    }
+    finalize_generated_filename_component(&format!("{name}{suffix}"))
+}
+
+/// Every token a file name template reads.
+fn rename_template_token_names(template: &str) -> HashSet<String> {
+    let names = std::cell::RefCell::new(HashSet::new());
+    let _ = validate_rename_template_with_token_checker(template, |token| {
+        names.borrow_mut().insert(token.to_string());
+        true
+    });
+    names.into_inner()
+}
+
+/// Whether the last thing a template writes, before its extension, is a block.
+fn template_ends_with_block(template: &str) -> bool {
+    let chars: Vec<char> = template.chars().collect();
+    let mut cursor = 0;
+    let mut ends_with_block = false;
+    while cursor < chars.len() {
+        if chars[cursor] != '{' {
+            cursor += 1;
+        } else if chars.get(cursor + 1) == Some(&'{') {
+            cursor += 2;
+        } else if let Some(Some(block)) = rename_labels::parse_block_group(&chars, cursor) {
+            ends_with_block = true;
+            cursor = block.end_index + 1;
+        } else if chars.get(cursor + 1) == Some(&'?') {
+            let Ok(group) = parse_rename_template_optional_group(&chars, cursor) else {
+                return ends_with_block;
+            };
+            if template_ends_with_block(&group.body) {
+                ends_with_block = true;
+            } else if !rename_template_token_names(&group.body).is_empty() {
+                ends_with_block = false;
+            }
+            cursor = group.end_index + 1;
+        } else {
+            let token: String = chars[cursor + 1..]
+                .iter()
+                .take_while(|ch| **ch != '}')
+                .collect();
+            if token.trim() != "ext" {
+                ends_with_block = false;
+            }
+            cursor += token.chars().count() + 2;
+        }
+    }
+    ends_with_block
 }
 
 fn push_rename_literal_text_char(out: &mut String, ch: char, escaped_literal_open_count: usize) {
@@ -5094,6 +5256,26 @@ where
                 ));
             }
             cursor += 1;
+            continue;
+        }
+
+        if let Some(block) = rename_labels::parse_block_group(&chars, cursor) {
+            let Some(block) = block.filter(|_| template_label == "rename") else {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::library::TEMPLATE_BLOCK_INVALID,
+                    format!("{template_label} template contains an invalid block"),
+                ));
+            };
+            for (_, name) in &block.parts {
+                if !is_supported_token(name) {
+                    return Err(AppError::validation_refused(
+                        crate::error_reasons::library::TEMPLATE_TOKEN_UNSUPPORTED,
+                        format!("unsupported {template_label} template token: {{{name}}}"),
+                    ));
+                }
+            }
+            state.saw_token = true;
+            cursor = block.end_index + 1;
             continue;
         }
 
@@ -6185,52 +6367,12 @@ pub(crate) fn is_kept_transcode(file: &TitleMediaFile) -> bool {
         .is_some_and(|source| source.kind == crate::MediaFileSourceKind::KeptTranscode)
 }
 
-/// The rename token holding a file's bracketed media facts.
-const RELEASE_TAGS_TOKEN: &str = "release_tags";
+/// Set in a file's tokens to write its version label so a media server does
+/// not cut it: no hyphen in the source, spaces between block parts.
+const VERSION_TIE_TOKEN: &str = "\u{E003}version_tie";
 
-/// The files, by id, that share their first release tag block with another
-/// file of the same group (the movie, or the same episodes).
-fn tied_release_files<'a, K: std::hash::Hash + Eq>(
-    title: &Title,
-    template: &str,
-    files: impl Iterator<Item = (K, &'a TitleMediaFile)>,
-) -> HashSet<String> {
-    if !template.contains(RELEASE_TAGS_TOKEN) {
-        return HashSet::new();
-    }
-    let mut groups = HashMap::<(K, String), Vec<&str>>::new();
-    for (group, file) in files {
-        let path = stored_path_to_path_buf(&file.file_path);
-        let stem = path
-            .file_stem()
-            .and_then(|stem| stem.to_str())
-            .unwrap_or_default();
-        let (tokens, _) = title_rename_tokens(
-            title,
-            Some(RenameMediaEvidence::from_media_file(file)),
-            &parse_release_metadata(stem),
-            "",
-        );
-        let block = tokens
-            .get(RELEASE_TAGS_TOKEN)
-            .map(|tags| release_tags::first_block(tags))
-            .unwrap_or_default()
-            .to_string();
-        groups.entry((group, block)).or_default().push(&file.id);
-    }
-    groups
-        .into_values()
-        .filter(|ids| ids.len() > 1)
-        .flatten()
-        .map(str::to_string)
-        .collect()
-}
-
-fn apply_release_tie(tokens: &mut BTreeMap<String, String>, tied: bool) {
-    if tied && let Some(tags) = tokens.get_mut(RELEASE_TAGS_TOKEN) {
-        *tags = release_tags::hyphenless_web_dl(tags);
-    }
-}
+/// The label tokens that need the file's recorded release names.
+const ORIGIN_NAME_TOKENS: [&str; 2] = ["streaming_service", "audio_label"];
 
 /// The rename token naming the quality profile a file is kept for.
 pub(crate) const QUALITY_PROFILE_RENAME_TOKEN: &str = "quality_profile";
@@ -6316,7 +6458,13 @@ fn is_supported_rename_template_token(token: &str) -> bool {
             | "absolute_episode"
             | "season_name"
             | "quality_profile"
-            | "release_tags"
+            | "quality_label"
+            | "bitrate"
+            | "streaming_service"
+            | "source_label"
+            | "dynamic_range_label"
+            | "audio_label"
+            | "video_codec_label"
             | "episode_code"
     ) || TITLE_EXTERNAL_ID_TOKENS
         .iter()
@@ -6343,7 +6491,13 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
             | "group"
             | "ext"
             | "quality_profile"
-            | "release_tags"
+            | "quality_label"
+            | "bitrate"
+            | "streaming_service"
+            | "source_label"
+            | "dynamic_range_label"
+            | "audio_label"
+            | "video_codec_label"
     ) || TITLE_EXTERNAL_ID_TOKENS
         .iter()
         .any(|(token_name, _)| *token_name == token);
@@ -6444,6 +6598,9 @@ pub(crate) struct RenameMediaEvidence {
     portuguese_tracks: usize,
     /// Release names recorded for the file, for facts its current name lost.
     origin_names: Vec<String>,
+    /// The name being parsed is the library file's own, so it is no proof of
+    /// the languages its audio carries.
+    names_current_file: bool,
 }
 
 fn file_bitrate_kbps(
@@ -6457,14 +6614,17 @@ fn file_bitrate_kbps(
         .or_else(|| video_bitrate_kbps.and_then(|kbps| u64::try_from(kbps).ok()))
 }
 
-fn portuguese_track_count(streams: &[crate::AudioStreamDetail]) -> usize {
-    streams
-        .iter()
+/// Portuguese audio tracks, commentary left out as in the file's languages.
+fn portuguese_track_count(
+    streams: &[crate::AudioStreamDetail],
+    details: &scryer_media_types::AnalysisDetails,
+) -> usize {
+    crate::media::release_labels::main_audio_streams(streams, details)
         .filter_map(|stream| stream.language.as_deref())
         .filter(|language| {
             crate::media::language::normalize_detected_audio_languages([*language])
                 .iter()
-                .any(|code| code.eq_ignore_ascii_case("por") || code.eq_ignore_ascii_case("pob"))
+                .any(|code| rename_labels::is_portuguese(code))
         })
         .count()
 }
@@ -6499,12 +6659,27 @@ impl RenameMediaEvidence {
                 &media_file.analysis_details,
                 media_file.video_bitrate_kbps,
             ),
-            portuguese_tracks: portuguese_track_count(&media_file.audio_streams),
-            origin_names: [&media_file.scene_name, &media_file.grabbed_release_title]
+            portuguese_tracks: portuguese_track_count(
+                &media_file.audio_streams,
+                &media_file.analysis_details,
+            ),
+            origin_names: Vec::new(),
+            names_current_file: true,
+        }
+    }
+
+    /// [`Self::from_media_file`] for a rename with `template`, with the
+    /// recorded release names when the template reads a fact they can hold.
+    pub(crate) fn for_template(media_file: &TitleMediaFile, template: &str) -> Self {
+        let mut evidence = Self::from_media_file(media_file);
+        let names = rename_template_token_names(template);
+        if ORIGIN_NAME_TOKENS.iter().any(|name| names.contains(*name)) {
+            evidence.origin_names = [&media_file.scene_name, &media_file.grabbed_release_title]
                 .into_iter()
                 .filter_map(|name| non_empty_owned(name.clone()))
-                .collect(),
+                .collect();
         }
+        evidence
     }
 
     /// A file still being imported has its probe but no recorded row yet; the
@@ -6529,7 +6704,7 @@ impl RenameMediaEvidence {
             audio_languages: analysis.audio_languages.clone(),
             video_bit_depth: analysis.video_bit_depth,
             bitrate_kbps: file_bitrate_kbps(&analysis.details, analysis.video_bitrate_kbps),
-            portuguese_tracks: portuguese_track_count(&analysis.audio_streams),
+            portuguese_tracks: portuguese_track_count(&analysis.audio_streams, &analysis.details),
             ..Self::default()
         }
     }
@@ -6580,6 +6755,7 @@ fn resolve_rename_common_metadata_from_evidence(
         bitrate_kbps: _,
         portuguese_tracks: _,
         origin_names: _,
+        names_current_file: _,
     } = evidence;
 
     let quality = analyzed
@@ -6795,12 +6971,22 @@ pub(crate) fn title_rename_tokens(
     let evidence = evidence.unwrap_or_default();
     let bitrate_kbps = evidence.bitrate_kbps;
     let portuguese_tracks = evidence.portuguese_tracks;
-    let streaming_service = parsed_current.streaming_service.or_else(|| {
-        evidence
-            .origin_names
-            .iter()
-            .find_map(|name| parse_release_metadata(name).streaming_service)
-    });
+    let analyzed_quality = evidence.analyzed.quality.is_some() || evidence.quality_label.is_some();
+    let origins = evidence
+        .origin_names
+        .iter()
+        .map(|name| parse_release_metadata(name))
+        .collect::<Vec<_>>();
+    let streaming_service = parsed_current
+        .streaming_service
+        .or_else(|| origins.iter().find_map(|origin| origin.streaming_service));
+    let named_languages = crate::media::language::normalize_detected_audio_languages(
+        (!evidence.names_current_file)
+            .then_some(parsed_current)
+            .into_iter()
+            .chain(&origins)
+            .flat_map(|parsed| parsed.languages_audio.iter().map(String::as_str)),
+    );
     let common = resolve_rename_common_metadata_from_evidence(
         evidence,
         parsed_current,
@@ -6824,22 +7010,53 @@ pub(crate) fn title_rename_tokens(
         .filter(|code| !code.is_empty())
         .map(str::to_string)
         .collect::<Vec<_>>();
-    let tags = release_tags::release_tags(&release_tags::ReleaseTagFacts {
-        quality: value("quality"),
-        bitrate_kbps,
-        edition: &common.edition,
-        streaming_service: streaming_service.as_ref(),
-        source: value("source"),
-        dynamic_range: value("dynamic_range"),
-        audio_languages: &audio_languages,
-        portuguese_tracks,
-        dual_audio_hint: parsed_current.is_dual_audio,
-        video_codec: value("video_codec"),
-        audio_codec: value("audio_codec"),
-        audio_channels: value("audio_channels"),
-        episodic: title.facet != MediaFacet::Movie,
-    });
-    tokens.insert(RELEASE_TAGS_TOKEN.to_string(), tags);
+    let quality = if !analyzed_quality
+        && parsed_current.quality.is_none()
+        && rename_labels::names_4k_beside_bitrate(&parsed_current.raw_title)
+    {
+        "2160p"
+    } else {
+        value("quality")
+    };
+    let source_label = rename_labels::source_label(value("source"), parsed_current.is_remux);
+    let service = streaming_service
+        // A disc or broadcast source did not come from a streaming service.
+        .filter(|_| matches!(source_label.as_str(), "" | "WEB-DL" | "WEBRip"))
+        .map(rename_labels::streaming_service_label)
+        .unwrap_or_default();
+    let labels = [
+        (
+            "quality_label",
+            rename_labels::quality_label(quality).to_string(),
+        ),
+        (
+            "bitrate",
+            bitrate_kbps
+                .map(rename_labels::bitrate_label)
+                .unwrap_or_default(),
+        ),
+        ("streaming_service", service.to_string()),
+        ("source_label", source_label),
+        (
+            "dynamic_range_label",
+            rename_labels::dynamic_range_label(value("dynamic_range")).to_string(),
+        ),
+        (
+            "video_codec_label",
+            rename_labels::video_codec_label(value("video_codec")).to_string(),
+        ),
+        (
+            "audio_label",
+            rename_labels::audio_label(
+                &audio_languages,
+                portuguese_tracks,
+                &named_languages,
+                title.facet != MediaFacet::Movie,
+            )
+            .to_string(),
+        ),
+    ];
+    tokens.extend(labels.map(|(name, value)| (name.to_string(), value)));
     (tokens, common.edition)
 }
 
@@ -6913,7 +7130,7 @@ pub(crate) fn insert_series_rename_tokens(
     tokens.insert("season_name".to_string(), numbering.season_name.to_string());
     tokens.insert(
         "episode_code".to_string(),
-        release_tags::episode_code(numbering.season, numbering.episode),
+        rename_labels::episode_code(numbering.season, numbering.episode),
     );
 }
 
@@ -7090,37 +7307,43 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
         .map(|source| source.episode_ids.clone())
         .collect::<Vec<_>>();
 
-    let tied = tied_release_files(
-        title,
-        template,
-        grouped_files.iter().map(|source| {
-            let mut episodes = source.episode_ids.clone();
-            episodes.sort();
-            (episodes, &source.file)
-        }),
-    );
-
-    let mut items = grouped_files
+    let mut pending = grouped_files
         .into_iter()
         .map(|source| {
-            let hyphenless = tied.contains(&source.file.id);
-            build_series_media_file_rename_plan_item(
-                title,
-                use_season_folders,
-                &collections,
-                &collections_by_id,
-                &episodes_by_id,
-                source,
-                media_root,
-                folder_template,
-                season_folder_template,
-                specials_folder_template,
-                template,
-                missing_metadata_policy,
-                quality_profile_names,
-                hyphenless,
-                planning,
+            let mut episodes = source.episode_ids.clone();
+            episodes.sort();
+            (
+                episodes,
+                prepare_series_media_file_rename(
+                    title,
+                    use_season_folders,
+                    &collections,
+                    &collections_by_id,
+                    &episodes_by_id,
+                    source,
+                    media_root,
+                    folder_template,
+                    season_folder_template,
+                    specials_folder_template,
+                    template,
+                    missing_metadata_policy,
+                    quality_profile_names,
+                ),
             )
+        })
+        .collect::<Vec<_>>();
+    settle_version_ties(
+        pending
+            .iter_mut()
+            .map(|(episodes, rename)| (episodes.as_slice(), rename)),
+        template,
+        missing_metadata_policy,
+    );
+    let mut items = pending
+        .into_iter()
+        .map(|(_, rename)| match rename {
+            Ok(rename) => rename.finalize(planning),
+            Err(item) => *item,
         })
         .collect::<Vec<_>>();
     mark_episode_destination_collisions(&mut items, &source_episode_ids);
@@ -7365,7 +7588,7 @@ fn group_title_media_files(media_files: Vec<TitleMediaFile>) -> Vec<GroupedTitle
     clippy::too_many_arguments,
     reason = "single-file rename planning combines media, collection, and collision context in one decision point"
 )]
-fn build_series_media_file_rename_plan_item(
+fn prepare_series_media_file_rename(
     title: &Title,
     use_season_folders: bool,
     collections: &[Collection],
@@ -7379,25 +7602,20 @@ fn build_series_media_file_rename_plan_item(
     template: &str,
     missing_metadata_policy: &RenameMissingMetadataPolicy,
     quality_profile_names: &RenameQualityProfileNames,
-    tied: bool,
-    planning: &mut RenamePlanningState,
-) -> RenamePlanItem {
+) -> Result<PendingRename, Box<RenamePlanItem>> {
     let source_item_ids = RenamePlanItemIds {
         collection_id: None,
         media_file_id: Some(source.file.id.clone()),
         series_movie_link_ids: source.file.series_movie_link_ids.clone(),
     };
-    let source_file = match prepare_rename_plan_source(
+    let source_file = prepare_rename_plan_source(
         source_item_ids.clone(),
         Some(source.file.file_path.clone()),
         u64::try_from(source.file.size_bytes).ok(),
         Some(&source.file),
-    ) {
-        Ok(source_file) => source_file,
-        Err(item) => return *item,
-    };
+    )?;
 
-    let (rename_metadata, item_ids, rendered) = match render_series_media_file_name(
+    let (rename_metadata, item_ids, rendered, tokens) = render_series_media_file_name(
         title,
         collections,
         collections_by_id,
@@ -7408,11 +7626,7 @@ fn build_series_media_file_rename_plan_item(
         template,
         missing_metadata_policy,
         quality_profile_names,
-        tied,
-    ) {
-        Ok(rendered) => rendered,
-        Err(item) => return *item,
-    };
+    )?;
     let target_parent = episode_parent_path_for_renamed_file(
         title,
         use_season_folders,
@@ -7425,8 +7639,23 @@ fn build_series_media_file_rename_plan_item(
         specials_folder_template,
     );
 
-    finalize_rename_plan_item(&source_file, item_ids, target_parent, rendered, planning)
+    let fallback_title = tokens.get("title").cloned().unwrap_or_default();
+    Ok(PendingRename {
+        source: source_file,
+        item_ids,
+        target_parent,
+        tokens,
+        fallback_title,
+        rendered,
+    })
 }
+
+type RenderedSeriesName = (
+    ResolvedSeriesRenameMetadata,
+    RenamePlanItemIds,
+    String,
+    BTreeMap<String, String>,
+);
 
 /// The file name rename renders for `source`: the numbers of its episodes
 /// (their layout's under Community numbering), the file's media facts, and
@@ -7447,8 +7676,7 @@ fn render_series_media_file_name(
     template: &str,
     missing_metadata_policy: &RenameMissingMetadataPolicy,
     quality_profile_names: &RenameQualityProfileNames,
-    tied: bool,
-) -> Result<(ResolvedSeriesRenameMetadata, RenamePlanItemIds, String), Box<RenamePlanItem>> {
+) -> Result<RenderedSeriesName, Box<RenamePlanItem>> {
     let current_stem = source_file
         .current_file
         .file_stem()
@@ -7469,8 +7697,8 @@ fn render_series_media_file_name(
         &parsed,
         &source_file.extension,
         &rename_metadata,
+        template,
     );
-    apply_release_tie(&mut tokens, tied);
     tokens.insert(
         QUALITY_PROFILE_RENAME_TOKEN.to_string(),
         rename_quality_profile_token(&source.file.profile_slot, quality_profile_names),
@@ -7490,7 +7718,7 @@ fn render_series_media_file_name(
         &title_token,
         missing_metadata_policy,
     )?;
-    Ok((rename_metadata, item_ids, rendered))
+    Ok((rename_metadata, item_ids, rendered, tokens))
 }
 
 /// The name a rename gives `media_file` once it is linked to exactly
@@ -7537,10 +7765,9 @@ pub(crate) fn series_file_name_for_episodes(
         template,
         &RenameMissingMetadataPolicy::Skip,
         quality_profile_names,
-        false,
     )
     .ok()
-    .map(|(_, _, name)| name)
+    .map(|(_, _, name, _)| name)
 }
 
 fn series_media_file_rename_tokens(
@@ -7549,10 +7776,11 @@ fn series_media_file_rename_tokens(
     parsed: &ParsedReleaseMetadata,
     extension: &str,
     rename_metadata: &ResolvedSeriesRenameMetadata,
+    template: &str,
 ) -> BTreeMap<String, String> {
     let (mut tokens, _) = title_rename_tokens(
         title,
-        Some(RenameMediaEvidence::from_media_file(media_file)),
+        Some(RenameMediaEvidence::for_template(media_file, template)),
         parsed,
         extension,
     );
@@ -7957,34 +8185,30 @@ pub(crate) fn build_rename_plan_from_items(
     }
 }
 
-fn build_movie_rename_plan_item(
+fn prepare_movie_rename(
     title: &Title,
     collection: &Collection,
     media_file: Option<&TitleMediaFile>,
-    tied: bool,
-    options: &mut MovieRenamePlanOptions<'_>,
-) -> RenamePlanItem {
+    options: &MovieRenamePlanOptions<'_>,
+) -> Result<PendingRename, Box<RenamePlanItem>> {
     let item_ids = RenamePlanItemIds {
         collection_id: Some(collection.id.clone()),
         media_file_id: media_file.map(|media_file| media_file.id.clone()),
         series_movie_link_ids: Vec::new(),
     };
-    let source_file = match prepare_rename_plan_source(
+    let source_file = prepare_rename_plan_source(
         item_ids.clone(),
         collection.ordered_path.clone(),
         media_file.and_then(|media_file| u64::try_from(media_file.size_bytes).ok()),
         media_file,
-    ) {
-        Ok(source_file) => source_file,
-        Err(item) => return *item,
-    };
+    )?;
     if let Some(recorded) = options.recorded_folder
         && !super::movie_placement::source_inside_recorded_folder(
             &source_file.current_file,
             recorded,
         )
     {
-        return rename_plan_item(
+        return Err(Box::new(rename_plan_item(
             item_ids,
             source_file.current_path,
             None,
@@ -7994,7 +8218,7 @@ fn build_movie_rename_plan_item(
             RenameWriteAction::Skip,
             source_file.source_size_bytes,
             None,
-        );
+        )));
     }
     let current_stem = source_file
         .current_file
@@ -8005,7 +8229,8 @@ fn build_movie_rename_plan_item(
     let (title_token, _) = split_title_and_year_hint(&title.name);
     let (mut tokens, edition) = title_rename_tokens(
         title,
-        media_file.map(RenameMediaEvidence::from_media_file),
+        media_file
+            .map(|media_file| RenameMediaEvidence::for_template(media_file, options.template)),
         &parsed,
         &source_file.extension,
     );
@@ -8020,7 +8245,6 @@ fn build_movie_rename_plan_item(
         );
     }
     tokens.insert("edition".to_string(), edition);
-    apply_release_tie(&mut tokens, tied);
     tokens.insert(
         QUALITY_PROFILE_RENAME_TOKEN.to_string(),
         media_file
@@ -8032,17 +8256,14 @@ fn build_movie_rename_plan_item(
             })
             .unwrap_or_default(),
     );
-    let rendered = match resolve_rendered_rename_filename(
+    let rendered = resolve_rendered_rename_filename(
         &source_file,
         item_ids.clone(),
         options.template,
         &tokens,
         &title_token,
         options.missing_metadata_policy,
-    ) {
-        Ok(rendered) => rendered,
-        Err(item) => return *item,
-    };
+    )?;
     let target_parent = renamed_file_parent(
         title,
         &source_file.current_file,
@@ -8050,13 +8271,14 @@ fn build_movie_rename_plan_item(
         options.destination_folder.to_path_buf(),
     );
 
-    finalize_rename_plan_item(
-        &source_file,
+    Ok(PendingRename {
+        source: source_file,
         item_ids,
         target_parent,
+        tokens,
+        fallback_title: title_token,
         rendered,
-        options.planning,
-    )
+    })
 }
 
 pub(crate) fn split_title_and_year_hint(raw_title: &str) -> (String, Option<String>) {
@@ -8335,12 +8557,12 @@ fn collapse_separators(raw: &str) -> String {
 #[path = "rename_overlap.rs"]
 mod rename_overlap;
 
-#[path = "release_tags.rs"]
-mod release_tags;
+#[path = "rename_labels.rs"]
+mod rename_labels;
 
 #[cfg(test)]
-#[path = "release_tags_tests.rs"]
-mod release_tags_tests;
+#[path = "rename_labels_tests.rs"]
+mod rename_labels_tests;
 
 #[cfg(test)]
 #[path = "library_rename_tests.rs"]

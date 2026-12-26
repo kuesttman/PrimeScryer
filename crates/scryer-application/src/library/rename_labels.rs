@@ -1,0 +1,380 @@
+//! Pure pieces of the file naming templates: block groups, the values of the
+//! media label tokens, and how a media server cuts version labels.
+
+use crate::release_parser::StreamingService;
+
+/// Marks a block that had no value, until the whole name is rendered.
+pub(crate) const EMPTY_BLOCK: char = '\u{E002}';
+
+/// `{[quality_label, bitrate]}`: tokens written inside one pair of brackets,
+/// each separator only between parts that have a value.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct BlockGroup {
+    pub open: char,
+    pub close: char,
+    /// The text written before each token; empty for the first one.
+    pub parts: Vec<(String, String)>,
+    /// The index of the closing `}`.
+    pub end_index: usize,
+}
+
+/// `None` when `chars[start..]` does not open a block, `Some(None)` when it
+/// opens one that is not well formed.
+pub(crate) fn parse_block_group(chars: &[char], start: usize) -> Option<Option<BlockGroup>> {
+    let open = *chars.get(start + 1)?;
+    let close = match open {
+        '[' => ']',
+        '(' => ')',
+        _ => return None,
+    };
+    if chars[start] != '{' {
+        return None;
+    }
+    let is_name = |ch: &char| ch.is_ascii_alphanumeric() || *ch == '_';
+    let mut cursor = start + 2;
+    let mut parts = Vec::new();
+    let mut separator = String::new();
+    loop {
+        let name: String = chars[cursor..]
+            .iter()
+            .take_while(|ch| is_name(ch))
+            .collect();
+        if name.is_empty() {
+            return Some(None);
+        }
+        cursor += name.len();
+        parts.push((std::mem::take(&mut separator), name.to_ascii_lowercase()));
+        while let Some(ch) = chars.get(cursor) {
+            // Brackets close the block; the rest never reaches a file name.
+            if is_name(ch) || "{}[]()|:<>\"/\\?*".contains(*ch) {
+                break;
+            }
+            separator.push(*ch);
+            cursor += 1;
+        }
+        match chars.get(cursor) {
+            Some(ch) if *ch == close && separator.is_empty() => {
+                return Some((chars.get(cursor + 1) == Some(&'}')).then_some(BlockGroup {
+                    open,
+                    close,
+                    parts,
+                    end_index: cursor + 1,
+                }));
+            }
+            Some(ch) if is_name(ch) && !separator.is_empty() => {}
+            _ => return Some(None),
+        }
+    }
+}
+
+/// Write `block` with the values `value` returns. When a part is missing, the
+/// separator that followed the last present part is used. `spaced` writes the
+/// separators a media server cuts at as spaces.
+pub(crate) fn render_block(
+    block: &BlockGroup,
+    spaced: bool,
+    value: impl Fn(&str) -> String,
+) -> String {
+    let mut text = String::new();
+    let mut previous = None;
+    for (index, (_, name)) in block.parts.iter().enumerate() {
+        let part = value(name).replace(['[', ']'], "");
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        if let Some(previous) = previous {
+            let separator: &str = &block.parts[previous + 1].0;
+            if spaced {
+                text.push_str(&separator.replace(['-', '_', '.'], " "));
+            } else {
+                text.push_str(separator);
+            }
+        }
+        text.push_str(part);
+        previous = Some(index);
+    }
+    if text.is_empty() {
+        EMPTY_BLOCK.to_string()
+    } else {
+        format!("{}{text}{}", block.open, block.close)
+    }
+}
+
+/// Remove the empty blocks with the space each would leave behind, and the
+/// ` -` that only introduced them.
+pub(crate) fn strip_empty_blocks(rendered: &str) -> String {
+    if !rendered.contains(EMPTY_BLOCK) {
+        return rendered.to_string();
+    }
+    fn drop_dash(out: &mut String) {
+        if out.ends_with(" -") {
+            out.truncate(out.len() - 2);
+            out.truncate(out.trim_end().len());
+        }
+    }
+    let mut pieces = rendered.split(EMPTY_BLOCK);
+    let mut out = pieces.next().unwrap_or_default().to_string();
+    let mut trailing_empty = false;
+    for piece in pieces {
+        out.truncate(out.trim_end().len());
+        let piece = piece.trim_start();
+        trailing_empty = piece.is_empty();
+        if trailing_empty {
+            continue;
+        }
+        if piece.starts_with('.') {
+            drop_dash(&mut out);
+        } else if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(piece);
+    }
+    if trailing_empty {
+        drop_dash(&mut out);
+    }
+    out
+}
+
+/// Whether Jellyfin would cut the version labels of files named `stems` in the
+/// middle of a bracketed block: it drops their common start, stepping back to
+/// the last `-`, `_` or `.` that is not a decimal point.
+pub(crate) fn version_label_cut_inside_block(stems: &[&str]) -> bool {
+    let names = stems
+        .iter()
+        .map(|stem| stem.chars().collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    let Some((first, rest)) = names.split_first() else {
+        return false;
+    };
+    let mut length = first.len();
+    for name in rest {
+        length = first[..length]
+            .iter()
+            .zip(name)
+            .take_while(|(a, b)| a.to_uppercase().eq(b.to_uppercase()))
+            .count();
+    }
+    if rest.is_empty() || names.iter().any(|name| name.len() == length) {
+        return false;
+    }
+    let prefix = &first[..length];
+    let digit = |name: &[char], at: usize| name.get(at).is_some_and(char::is_ascii_digit);
+    let decimal = |at: usize| {
+        prefix[at] == '.'
+            && at > 0
+            && prefix[at - 1].is_ascii_digit()
+            && if at + 1 < length {
+                digit(prefix, at + 1)
+            } else {
+                names.iter().all(|name| digit(name, at + 1))
+            }
+    };
+    let mut cut = length;
+    while cut > 0 && (!matches!(prefix[cut - 1], '-' | '_' | '.') || decimal(cut - 1)) {
+        cut -= 1;
+    }
+    if cut == 0 {
+        cut = prefix
+            .iter()
+            .rposition(|ch| *ch == ' ')
+            .map_or(0, |at| at + 1);
+    }
+    let count = |wanted: [char; 2]| {
+        prefix[..cut]
+            .iter()
+            .filter(|ch| wanted.contains(ch))
+            .count()
+    };
+    count(['[', '(']) > count([']', ')'])
+}
+
+/// `4K` for 2160p, otherwise the quality as it is.
+pub(crate) fn quality_label(quality: &str) -> &str {
+    match quality.trim() {
+        "2160p" => "4K",
+        other => other,
+    }
+}
+
+/// Whether `name` carries `4K` as the first fact of a block that also gives a
+/// bitrate, as in `[4K, 21 Mbps]`. The release parser only reads a lone `[4K]`.
+pub(crate) fn names_4k_beside_bitrate(name: &str) -> bool {
+    name.split(['[', '('])
+        .skip(1)
+        .filter_map(|rest| rest.split_once([']', ')']))
+        .any(|(block, _)| {
+            let block = block.to_ascii_uppercase();
+            block.strip_prefix("4K").is_some_and(|rest| {
+                rest.starts_with(|ch: char| !ch.is_ascii_alphanumeric()) && rest.contains("BPS")
+            })
+        })
+}
+
+/// One decimal below 10 Mbps, whole from there up, kbps below 1 Mbps.
+pub(crate) fn bitrate_label(kbps: u64) -> String {
+    let tenths = kbps.saturating_add(50) / 100;
+    match kbps {
+        0 => String::new(),
+        1..1_000 => format!("{kbps} kbps"),
+        _ if tenths < 100 => format!("{}.{} Mbps", tenths / 10, tenths % 10),
+        _ => format!("{} Mbps", kbps.saturating_add(500) / 1_000),
+    }
+}
+
+/// The source of a file, a remux named as such.
+pub(crate) fn source_label(source: &str, is_remux: bool) -> String {
+    let source = source.trim();
+    if is_remux || source.eq_ignore_ascii_case("remux") {
+        "Remux".to_string()
+    } else if source.eq_ignore_ascii_case("webdl") || source.eq_ignore_ascii_case("web-dl") {
+        "WEB-DL".to_string()
+    } else {
+        source.to_string()
+    }
+}
+
+/// Dynamic range without SDR, Dolby Vision whatever its base layer.
+pub(crate) fn dynamic_range_label(dynamic_range: &str) -> &str {
+    match dynamic_range.trim() {
+        "SDR" => "",
+        value if value == "DV" || value.starts_with("DV ") => "Dolby Vision",
+        value => value,
+    }
+}
+
+pub(crate) fn video_codec_label(video_codec: &str) -> &str {
+    match video_codec.trim() {
+        "H.264" => "x264",
+        "H.265" => "x265",
+        other => other,
+    }
+}
+
+/// `Dual` is Portuguese beside another language, `LEG` no Portuguese audio,
+/// `MULTi` two Portuguese tracks in an episode. `languages` come from the
+/// file; without them only `Dual` can be told, from `named_languages`.
+pub(crate) fn audio_label(
+    languages: &[String],
+    portuguese_tracks: usize,
+    named_languages: &[String],
+    episodic: bool,
+) -> &'static str {
+    let portuguese = |code: &String| is_portuguese(code);
+    let dual = |languages: &[String]| {
+        languages.iter().any(portuguese) && !languages.iter().all(portuguese)
+    };
+    if languages.is_empty() {
+        return if dual(named_languages) { "Dual" } else { "" };
+    }
+    if episodic && portuguese_tracks > 1 {
+        "MULTi"
+    } else if !languages.iter().any(portuguese) {
+        "LEG"
+    } else if dual(languages) {
+        "Dual"
+    } else {
+        ""
+    }
+}
+
+pub(crate) fn is_portuguese(code: &str) -> bool {
+    ["por", "pob", "pt", "pt-br"]
+        .iter()
+        .any(|known| code.eq_ignore_ascii_case(known))
+}
+
+/// The short name of a service, one the release parser reads back as the same
+/// service.
+pub(crate) fn streaming_service_label(service: StreamingService) -> &'static str {
+    use StreamingService as S;
+    match service {
+        S::Amazon => "AMZN",
+        S::Netflix => "NF",
+        S::AppleTvPlus => "ATVP",
+        S::DisneyPlus => "DSNP",
+        S::HboMax => "HMAX",
+        S::ParamountPlus => "PMTP",
+        S::Peacock => "PCOK",
+        S::Hulu => "HULU",
+        S::Crunchyroll => "CR",
+        S::Funimation => "FUNI",
+        S::Hidive => "HIDIVE",
+        S::Stan => "STAN",
+        S::Itunes => "iTunes",
+        S::Bilibili => "BILI",
+        S::Hotstar => "HOTSTAR",
+        S::BbcIplayer => "BBC",
+        S::Youtube => "YOUTUBE",
+        S::Abema => "ABEMA",
+        S::AbcIview => "AUBC",
+        S::Adn => "ADN",
+        S::Atv => "ATV",
+        S::Bcore => "BCORE",
+        S::BGlobal => "BGLOBAL",
+        S::CanalPlus => "CNLP",
+        S::CbcGem => "CBC",
+        S::Channel4 => "4OD",
+        S::CoupangPlay => "CPNG",
+        S::Crave => "CRAV",
+        S::DcUniverse => "DCU",
+        S::DiscoveryPlus => "DSCP",
+        S::DisneyPlusHotstar => "DSNPHS",
+        S::DmmTv => "DMM",
+        S::Fod => "FOD",
+        S::FridayVideo => "FRIDAY",
+        S::HamiVideo => "HAMI",
+        S::Iqiyi => "IQIY",
+        S::Itvx => "ITVX",
+        S::Kktv => "KKTV",
+        S::Kocowa => "KCW",
+        S::LineTv => "LINETV",
+        S::My5 => "MY5",
+        S::MyTvSuper => "MYTVSUPER",
+        S::Nlziet => "NLZ",
+        S::Now => "NOW",
+        S::OvidTv => "OVID",
+        S::PatheThuis => "PATHE",
+        S::Play => "PLAY",
+        S::Quibi => "QIBI",
+        S::RokuChannel => "ROKU",
+        S::Salto => "SALTO",
+        S::Showtime => "SHO",
+        S::StarPlus => "STRP",
+        S::Syfy => "SYFY",
+        S::Tver => "TVER",
+        S::Tving => "TVING",
+        S::Videoland => "VDL",
+        S::Viki => "VIKI",
+        S::Viu => "VIU",
+        S::Vrv => "VRV",
+        S::Wakanim => "WKN",
+        S::Wavve => "WAVVE",
+        S::WeTv => "WETV",
+        S::Youku => "YOUKU",
+        S::YoutubePremium => "RED",
+    }
+}
+
+/// `S01E05`, or `S01E02-E03` for a file spanning episodes. Empty without both
+/// numbers.
+pub(crate) fn episode_code(season: &str, episode: &str) -> String {
+    let Ok(season) = season.trim().parse::<u32>() else {
+        return String::new();
+    };
+    let episodes = episode
+        .split('-')
+        .map(|number| number.trim().parse::<u32>())
+        .collect::<Result<Vec<_>, _>>();
+    match episodes {
+        Ok(episodes) => {
+            let episodes = episodes
+                .iter()
+                .map(|number| format!("E{number:02}"))
+                .collect::<Vec<_>>()
+                .join("-");
+            format!("S{season:02}{episodes}")
+        }
+        Err(_) => String::new(),
+    }
+}
