@@ -11269,8 +11269,8 @@ const zh_CN: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "取样深度",
   "mediaInfo.colRoles": "角色",
   "mediaInfo.colName": "名称",
-  "mediaInfo.inferredLanguageFootnote":
-    "该音轨没有语言字段，因此根据音轨名称推断。",
+  "mediaInfo.audioLanguageUnreported": "未指定语言",
+  "mediaInfo.inferredLanguageFootnote": "根据音轨名称推断。",
   "mediaInfo.colForced": "强制",
   "mediaInfo.colDefault": "默认",
   "mediaInfo.colStart": "开始",

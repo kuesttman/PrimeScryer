@@ -13494,8 +13494,8 @@ const hu: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Mintamélység",
   "mediaInfo.colRoles": "Szerepek",
   "mediaInfo.colName": "Név",
-  "mediaInfo.inferredLanguageFootnote":
-    "A sáv nevéből következtetve, mert a sávnak nincs nyelvmezője.",
+  "mediaInfo.audioLanguageUnreported": "A nyelv nincs megadva",
+  "mediaInfo.inferredLanguageFootnote": "A sáv nevéből következtetve.",
   "mediaInfo.colForced": "Kényszerített",
   "mediaInfo.colDefault": "Alapértelmezett",
   "mediaInfo.colStart": "Kezdet",

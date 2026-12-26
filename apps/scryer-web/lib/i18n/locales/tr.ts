@@ -13265,8 +13265,8 @@ const tr: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Örnek derinliği",
   "mediaInfo.colRoles": "Roller",
   "mediaInfo.colName": "Ad",
-  "mediaInfo.inferredLanguageFootnote":
-    "Parçanın dil alanı olmadığı için parça adından çıkarıldı.",
+  "mediaInfo.audioLanguageUnreported": "Dil belirtilmemiş",
+  "mediaInfo.inferredLanguageFootnote": "Parça adından çıkarıldı.",
   "mediaInfo.colForced": "Zorunlu",
   "mediaInfo.colDefault": "Varsayılan",
   "mediaInfo.colStart": "Başlangıç",

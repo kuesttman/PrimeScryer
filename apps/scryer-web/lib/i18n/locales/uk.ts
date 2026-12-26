@@ -13514,8 +13514,8 @@ const uk: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Розрядність",
   "mediaInfo.colRoles": "Ролі",
   "mediaInfo.colName": "Назва",
-  "mediaInfo.inferredLanguageFootnote":
-    "Визначено з назви доріжки, бо доріжка не має поля мови.",
+  "mediaInfo.audioLanguageUnreported": "Мову не вказано",
+  "mediaInfo.inferredLanguageFootnote": "Визначено за назвою доріжки.",
   "mediaInfo.colForced": "Примусові",
   "mediaInfo.colDefault": "Типова",
   "mediaInfo.colStart": "Початок",

@@ -10788,8 +10788,8 @@ const cs: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Bitová hloubka vzorku",
   "mediaInfo.colRoles": "Role",
   "mediaInfo.colName": "Název",
-  "mediaInfo.inferredLanguageFootnote":
-    "Odvozeno z názvu stopy, protože stopa nemá pole jazyka.",
+  "mediaInfo.audioLanguageUnreported": "Jazyk neuveden",
+  "mediaInfo.inferredLanguageFootnote": "Odvozeno z názvu stopy.",
   "mediaInfo.colForced": "Vynucené",
   "mediaInfo.colDefault": "Výchozí",
   "mediaInfo.colStart": "Začátek",

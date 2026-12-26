@@ -13792,8 +13792,8 @@ const el: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Βάθος δείγματος",
   "mediaInfo.colRoles": "Ρόλοι",
   "mediaInfo.colName": "Όνομα",
-  "mediaInfo.inferredLanguageFootnote":
-    "Συνάγεται από το όνομα του κομματιού, επειδή το κομμάτι δεν έχει πεδίο γλώσσας.",
+  "mediaInfo.audioLanguageUnreported": "Δεν έχει δηλωθεί γλώσσα",
+  "mediaInfo.inferredLanguageFootnote": "Προέκυψε από το όνομα του κομματιού.",
   "mediaInfo.colForced": "Υποχρεωτικοί",
   "mediaInfo.colDefault": "Προεπιλογή",
   "mediaInfo.colStart": "Αρχή",

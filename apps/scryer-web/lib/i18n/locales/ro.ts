@@ -13768,8 +13768,8 @@ const ro: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Adâncime de eșantionare",
   "mediaInfo.colRoles": "Roluri",
   "mediaInfo.colName": "Nume",
-  "mediaInfo.inferredLanguageFootnote":
-    "Dedusă din numele pistei, deoarece pista nu are câmp de limbă.",
+  "mediaInfo.audioLanguageUnreported": "Limbă nespecificată",
+  "mediaInfo.inferredLanguageFootnote": "Deducere din numele pistei.",
   "mediaInfo.colForced": "Forțată",
   "mediaInfo.colDefault": "Implicită",
   "mediaInfo.colStart": "Început",

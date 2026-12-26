@@ -80,13 +80,14 @@ export function AudioTracksPopover({
   presentation?: "default" | "selected-title";
 }) {
   const t = useTranslate();
+  const unreportedLabel = t("mediaInfo.audioLanguageUnreported");
   const inferredFootnote = t("mediaInfo.inferredLanguageFootnote");
   if (streams.length === 1 && presentation === "default") {
-    const inferred = resolveAudioLanguage(streams[0]).inferred;
+    const inferred = resolveAudioLanguage(streams[0], unreportedLabel).inferred;
     return (
       <Badge tone="info">
         <span title={inferred ? inferredFootnote : undefined}>
-          {formatSingleAudioTrack(streams[0])}
+          {formatSingleAudioTrack(streams[0], unreportedLabel)}
         </span>
         <AudioRoles stream={streams[0]} />
       </Badge>
@@ -110,7 +111,7 @@ export function AudioTracksPopover({
       <PopoverContent className="w-auto max-w-xs p-2" align="start">
         <div className="max-h-60 space-y-1 overflow-y-auto">
           {streams.map((stream, i) => {
-            const language = resolveAudioLanguage(stream);
+            const language = resolveAudioLanguage(stream, unreportedLabel);
             return (
               <div
                 key={i}
@@ -144,7 +145,9 @@ export function AudioTracksPopover({
               </div>
             );
           })}
-          {streams.some((stream) => resolveAudioLanguage(stream).inferred) ? (
+          {streams.some(
+            (stream) => resolveAudioLanguage(stream, unreportedLabel).inferred,
+          ) ? (
             <p className="px-2 pt-1 text-[11px] text-muted-foreground">
               * {inferredFootnote}
             </p>

@@ -12717,8 +12717,8 @@ const pt_BR: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Profundidade de amostragem",
   "mediaInfo.colRoles": "Funções",
   "mediaInfo.colName": "Nome",
-  "mediaInfo.inferredLanguageFootnote":
-    "Inferido a partir do nome da faixa porque a faixa não tem campo de idioma.",
+  "mediaInfo.audioLanguageUnreported": "Idioma não informado",
+  "mediaInfo.inferredLanguageFootnote": "Idioma inferido pelo nome da faixa.",
   "mediaInfo.colForced": "Forçada",
   "mediaInfo.colDefault": "Padrão",
   "mediaInfo.colStart": "Início",

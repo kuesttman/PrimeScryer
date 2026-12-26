@@ -13548,8 +13548,8 @@ const sv: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Samplingsdjup",
   "mediaInfo.colRoles": "Roller",
   "mediaInfo.colName": "Namn",
-  "mediaInfo.inferredLanguageFootnote":
-    "Härlett från spårets namn eftersom spåret saknar språkfält.",
+  "mediaInfo.audioLanguageUnreported": "Språk ej angivet",
+  "mediaInfo.inferredLanguageFootnote": "Härlett från spårnamnet.",
   "mediaInfo.colForced": "Tvingad",
   "mediaInfo.colDefault": "Standard",
   "mediaInfo.colStart": "Start",

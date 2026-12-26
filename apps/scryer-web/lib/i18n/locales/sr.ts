@@ -13512,8 +13512,8 @@ const sr: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Дубина узорка",
   "mediaInfo.colRoles": "Улоге",
   "mediaInfo.colName": "Име",
-  "mediaInfo.inferredLanguageFootnote":
-    "Изведено из имена записа јер запис нема поље језика.",
+  "mediaInfo.audioLanguageUnreported": "Језик није наведен",
+  "mediaInfo.inferredLanguageFootnote": "Закључено из назива записа.",
   "mediaInfo.colForced": "Принудно",
   "mediaInfo.colDefault": "Подразумевано",
   "mediaInfo.colStart": "Почетак",
