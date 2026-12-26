@@ -982,10 +982,12 @@ fn planned_rename_title_folder_is_looked_up_by_title() {
         RenamePlanTitleFolder {
             title_id: "title-a".to_string(),
             folder_path: "/library/series/Show A".to_string(),
+            preserve_source_folder: false,
         },
         RenamePlanTitleFolder {
             title_id: "title-b".to_string(),
             folder_path: "  ".to_string(),
+            preserve_source_folder: false,
         },
     ];
     assert_eq!(
@@ -2159,8 +2161,14 @@ fn movie_rename_items_render_title_year_tokens() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        recorded_folder: None,
+        destination_folder: &configured_title_folder_path(
+            dir.path().to_str().expect("tempdir path"),
+            &title,
+            "{title_with_year}",
+            title.year,
+        ),
         media_root: dir.path().to_str().expect("tempdir path"),
-        folder_template: "{title_with_year}",
         template: "{title_with_year} - {title_without_year}.{ext}",
         missing_metadata_policy: &RenameMissingMetadataPolicy::FallbackTitle,
         quality_profile_names: &Default::default(),
@@ -2216,8 +2224,14 @@ fn movie_rename_items_use_matched_media_file_analysis_instead_of_path_parse() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        recorded_folder: None,
+        destination_folder: &configured_title_folder_path(
+            dir.path().to_str().expect("tempdir path"),
+            &title,
+            "{title} ({year})",
+            title.year,
+        ),
         media_root: dir.path().to_str().expect("tempdir path"),
-        folder_template: "{title} ({year})",
         template: "{title} ({year}) [{quality} {video_codec} {audio_codec} {audio_channels}].{ext}",
         missing_metadata_policy: &RenameMissingMetadataPolicy::FallbackTitle,
         quality_profile_names: &Default::default(),
@@ -2262,8 +2276,14 @@ fn movie_rename_items_render_external_id_tokens() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        recorded_folder: None,
+        destination_folder: &configured_title_folder_path(
+            dir.path().to_str().expect("tempdir path"),
+            &title,
+            "{title} ({year}) [{tmdb_id}]",
+            title.year,
+        ),
         media_root: dir.path().to_str().expect("tempdir path"),
-        folder_template: "{title} ({year}) [{tmdb_id}]",
         template: "{title} ({year}) [{imdb_id} {tmdb_id} {tvdb_id} {anidb_id} {mal_id} {anilist_id}].{ext}",
         missing_metadata_policy: &RenameMissingMetadataPolicy::FallbackTitle,
         quality_profile_names: &Default::default(),
@@ -2295,8 +2315,14 @@ fn movie_rename_items_use_saved_hydrated_localized_title_name() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        recorded_folder: None,
+        destination_folder: &configured_title_folder_path(
+            dir.path().to_str().expect("tempdir path"),
+            &title,
+            "{title} ({year})",
+            title.year,
+        ),
         media_root: dir.path().to_str().expect("tempdir path"),
-        folder_template: "{title} ({year})",
         template: "{title}.{ext}",
         missing_metadata_policy: &RenameMissingMetadataPolicy::FallbackTitle,
         quality_profile_names: &Default::default(),
@@ -2363,6 +2389,7 @@ fn planned_folder(title_id: &str, folder_path: &str) -> RenamePlanTitleFolder {
     RenamePlanTitleFolder {
         title_id: title_id.to_string(),
         folder_path: folder_path.to_string(),
+        preserve_source_folder: false,
     }
 }
 
@@ -2688,6 +2715,41 @@ fn the_quality_profile_directly_after_a_dot_is_detected() {
         assert!(
             !rename_template_quality_profile_follows_dot(template),
             "{template}"
+        );
+    }
+}
+
+#[test]
+fn movie_placement_keep_only_replaces_the_leaf_of_an_owned_movie_folder() {
+    let mut title = test_movie_title("Lunar Harbor");
+    let setting = serde_json::json!({
+        "version": 1,
+        "mode": "keep",
+        "library_ids": [title.library_id],
+    });
+    let placement =
+        crate::library::movie_placement::MoviePlacement::parse(&setting.to_string()).unwrap();
+    let old_root = Path::new("/movies");
+    let new_root = Path::new("/new");
+    let rendered = new_root.join("Generated").join("Lunar Harbor");
+    title.folder_path = Some("/movies/Fables/Adventure/Lunar Harbor".into());
+    assert_eq!(
+        placement.kept_destination(&title, old_root, old_root, &rendered),
+        Some(PathBuf::from("/movies/Fables/Adventure/Lunar Harbor"))
+    );
+    for facet in [MediaFacet::Series, MediaFacet::Anime] {
+        title.facet = facet;
+        assert_eq!(
+            placement.kept_destination(&title, old_root, new_root, &rendered),
+            None
+        );
+    }
+    title.facet = MediaFacet::Movie;
+    for recorded in ["/movies", "/", "/other/Film", "/movies/../other/Film"] {
+        title.folder_path = Some(recorded.to_string());
+        assert_eq!(
+            placement.kept_destination(&title, old_root, new_root, &rendered),
+            None
         );
     }
 }

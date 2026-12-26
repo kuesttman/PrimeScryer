@@ -333,6 +333,8 @@ pub struct RenameNamingContext {
 pub struct RenamePlanTitleFolder {
     pub title_id: String,
     pub folder_path: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub preserve_source_folder: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -565,6 +567,7 @@ fn rebase_rename_item_into_folder(item: &mut RenamePlanItem, planned: &Path, rec
 
 #[derive(Clone)]
 struct RenamePlanSettings {
+    movie_placement: super::movie_placement::MoviePlacement,
     template: String,
     folder_template: String,
     season_folder_template: String,
@@ -1233,6 +1236,11 @@ impl AppUseCase {
     async fn read_rename_plan_settings(&self, facet: &MediaFacet) -> AppResult<RenamePlanSettings> {
         let facet_settings = rename_facet_settings(facet);
         Ok(RenamePlanSettings {
+            movie_placement: if *facet == MediaFacet::Movie {
+                rename_overlap::read_rename_movie_placement(self).await?
+            } else {
+                Default::default()
+            },
             template: self.resolve_rename_template(facet).await?,
             folder_template: self.read_folder_template(facet_settings).await?,
             season_folder_template: normalize_season_folder_template_or_default(
@@ -1722,9 +1730,17 @@ impl AppUseCase {
 
         // A title whose folder could not be recorded still records its old
         // folder, which may now be empty: none of its folders are cleaned up.
-        let (cleanup_folders, kept_folders): (Vec<_>, Vec<_>) = planned_title_folders
-            .into_iter()
-            .partition(|folder| !unrecorded_titles.contains(&folder.title_id));
+        let preserved_sources = preview
+            .title_folders
+            .iter()
+            .filter(|folder| folder.preserve_source_folder)
+            .map(|folder| folder.title_id.as_str())
+            .collect::<HashSet<_>>();
+        let (cleanup_folders, kept_folders): (Vec<_>, Vec<_>) =
+            planned_title_folders.into_iter().partition(|folder| {
+                !unrecorded_titles.contains(&folder.title_id)
+                    && !preserved_sources.contains(folder.title_id.as_str())
+            });
         let cleanup_folders = cleanup_folders
             .into_iter()
             .map(|folder| folder.folder_path)
@@ -2204,6 +2220,7 @@ impl AppUseCase {
                 title_folders.push(RenamePlanTitleFolder {
                     title_id: title.id.clone(),
                     folder_path: folder_path.to_string(),
+                    preserve_source_folder: false,
                 });
             }
             if let Err(error) = self
@@ -2406,6 +2423,7 @@ impl AppUseCase {
                 .map(|folder| RenamePlanTitleFolder {
                     title_id: folder.title_id.clone(),
                     folder_path: folder.folder_path.clone(),
+                    preserve_source_folder: false,
                 })
                 .collect::<Vec<_>>()
         };
@@ -3744,16 +3762,14 @@ impl AppUseCase {
         };
         // A file kept under a quality profile the title no longer has keeps
         // its name: rendering it would give it the main profile's name.
-        let all_media_files = all_media_files
-            .into_iter()
-            .filter(|file| {
-                file.profile_slot.is_main()
-                    || quality_profile_names.contains_key(&file.profile_slot)
-            })
-            .collect::<Vec<_>>();
+        let can_render = |file: &TitleMediaFile| {
+            file.profile_slot.is_main() || quality_profile_names.contains_key(&file.profile_slot)
+        };
         let media_files = all_media_files
             .iter()
-            .filter(|file| title.facet != MediaFacet::Movie || file.role.is_primary())
+            .filter(|file| {
+                can_render(file) && (title.facet != MediaFacet::Movie || file.role.is_primary())
+            })
             .cloned()
             .collect::<Vec<_>>();
         if let Some(error) = rendering_error {
@@ -3779,14 +3795,54 @@ impl AppUseCase {
         // (see `episode_parent_path_for_renamed_file` and
         // `title_folder_path_for_renamed_file`), so it is the folder the title
         // owns once the plan is applied.
+        let configured_folder = configured_title_folder_path(
+            &media_root,
+            &title,
+            &settings.folder_template,
+            title.year,
+        );
+        let root = Path::new(&media_root);
+        let kept_folder =
+            settings
+                .movie_placement
+                .kept_destination(&title, root, root, &configured_folder);
+        let recorded_folder = kept_folder.as_ref().and_then(|_| {
+            title
+                .folder_path
+                .as_deref()
+                .map(str::trim)
+                .map(stored_path_to_path_buf)
+        });
+        if let Some(recorded) = recorded_folder.as_deref() {
+            // Count every primary catalog file once, as folder persistence does.
+            // Moving a minority would leave the record pointing at the old folder.
+            let mut counted = HashSet::new();
+            let outside = all_media_files
+                .iter()
+                .filter(|file| file.role.is_primary() && counted.insert(file.id.as_str()))
+                .filter(|file| {
+                    !super::movie_placement::source_inside_recorded_folder(
+                        &stored_path_to_path_buf(&file.file_path),
+                        recorded,
+                    )
+                })
+                .count();
+            if outside > counted.len() - outside {
+                let mut items = rename_items_outside_library_roots(&media_files);
+                for item in &mut items {
+                    item.reason_code =
+                        super::movie_placement::MAJORITY_OUTSIDE_RECORDED_FOLDER.into();
+                }
+                return Ok((items, None));
+            }
+        }
+        let all_media_files = all_media_files.into_iter().filter(can_render).collect();
         let title_folder = RenamePlanTitleFolder {
             title_id: title.id.clone(),
-            folder_path: path_to_stored_string(configured_title_folder_path(
-                &media_root,
-                &title,
-                &settings.folder_template,
-                title.year,
-            )),
+            folder_path: path_to_stored_string(
+                kept_folder.as_deref().unwrap_or(&configured_folder),
+            ),
+            preserve_source_folder: kept_folder.is_some(),
         };
         let mut episodes = match title.facet {
             MediaFacet::Movie => Vec::new(),
@@ -3830,8 +3886,11 @@ impl AppUseCase {
                 let items = match title.facet.clone() {
                     MediaFacet::Movie => {
                         let mut options = MovieRenamePlanOptions {
+                            recorded_folder: recorded_folder.as_deref(),
                             media_root: &media_root,
-                            folder_template: &settings.folder_template,
+                            destination_folder: kept_folder
+                                .as_deref()
+                                .unwrap_or(&configured_folder),
                             template: &settings.template,
                             missing_metadata_policy: &settings.missing_metadata_policy,
                             quality_profile_names: &quality_profile_names,
@@ -4484,8 +4543,9 @@ fn build_movie_rename_plan_items(
 }
 
 struct MovieRenamePlanOptions<'a> {
+    recorded_folder: Option<&'a Path>,
+    destination_folder: &'a Path,
     media_root: &'a str,
-    folder_template: &'a str,
     template: &'a str,
     missing_metadata_policy: &'a RenameMissingMetadataPolicy,
     quality_profile_names: &'a RenameQualityProfileNames,
@@ -5417,6 +5477,15 @@ pub(crate) fn title_folder_path_for_renamed_file(
     folder_template: &str,
 ) -> PathBuf {
     let desired_root = configured_title_folder_path(media_root, title, folder_template, title.year);
+    renamed_file_parent(title, current_file, media_root, desired_root)
+}
+
+fn renamed_file_parent(
+    title: &Title,
+    current_file: &Path,
+    media_root: &str,
+    desired_root: PathBuf,
+) -> PathBuf {
     let current_parent = current_file
         .parent()
         .map(Path::to_path_buf)
@@ -7728,6 +7797,24 @@ fn build_movie_rename_plan_item(
         Ok(source_file) => source_file,
         Err(item) => return *item,
     };
+    if let Some(recorded) = options.recorded_folder
+        && !super::movie_placement::source_inside_recorded_folder(
+            &source_file.current_file,
+            recorded,
+        )
+    {
+        return rename_plan_item(
+            item_ids,
+            source_file.current_path,
+            None,
+            None,
+            false,
+            super::movie_placement::SOURCE_OUTSIDE_RECORDED_FOLDER,
+            RenameWriteAction::Skip,
+            source_file.source_size_bytes,
+            None,
+        );
+    }
     let current_stem = source_file
         .current_file
         .file_stem()
@@ -7774,11 +7861,11 @@ fn build_movie_rename_plan_item(
         Ok(rendered) => rendered,
         Err(item) => return *item,
     };
-    let target_parent = title_folder_path_for_renamed_file(
+    let target_parent = renamed_file_parent(
         title,
         &source_file.current_file,
         options.media_root,
-        options.folder_template,
+        options.destination_folder.to_path_buf(),
     );
 
     finalize_rename_plan_item(
