@@ -6191,6 +6191,61 @@ async fn file_journal_guards_mount_recovery_orphans_scan_and_query() {
     );
 }
 
+/// Two episodes with a sidecar each, in a series whose rename moves both.
+async fn seed_two_episode_rename(
+    root: &std::path::Path,
+) -> (TestContext, User, String, std::path::PathBuf) {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    configure_default_library_root(&ctx, MediaFacet::Anime, root).await;
+    let title_id = seed_laid_out_cour(&ctx, root).await;
+    let season = root.join("Lantern Harbor").join("Season 01");
+    for number in [13, 14] {
+        std::fs::write(
+            season.join(format!("Lantern.Harbor.S01E{number}.1080p.en.srt")),
+            format!("subs {number}"),
+        )
+        .unwrap();
+    }
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    (ctx, actor, title_id, season)
+}
+
+async fn apply_series_rename(
+    app: &scryer_application::AppUseCase,
+    actor: &User,
+    title_id: &str,
+) -> scryer_application::RenameApplyResult {
+    let plan = app
+        .preview_rename_for_title(actor, title_id, MediaFacet::Anime)
+        .await
+        .unwrap();
+    app.apply_rename_for_title(actor, title_id, MediaFacet::Anime, &plan.fingerprint)
+        .await
+        .unwrap()
+}
+
+async fn journal_records(
+    ctx: &TestContext,
+    actor: &User,
+    title_id: &str,
+) -> Vec<scryer_application::file_journal::FileOperationRecord> {
+    ctx.app
+        .list_file_operations(
+            actor,
+            scryer_application::file_journal::FileOperationFilter {
+                title_id: Some(title_id.to_owned()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .0
+}
+
 #[tokio::test]
 async fn file_journal_live_sql_refusal_restores_the_principal_and_companions() {
     let mut ctx = TestContext::new().await;
@@ -6244,6 +6299,96 @@ async fn file_journal_live_sql_refusal_restores_the_principal_and_companions() {
         .unwrap();
     assert_eq!(records.len(), 3);
     assert!(records.iter().all(|record| record.state == "failed"));
+}
+
+/// A renamer whose move waits for the test and, like the disk's own, goes on
+/// after its caller stopped waiting.
+struct StalledRenamer {
+    inner: std::sync::Arc<FileSystemLibraryRenamer>,
+    started: tokio::sync::Notify,
+    release: std::sync::Arc<tokio::sync::Notify>,
+}
+
+#[async_trait]
+impl scryer_application::LibraryRenamer for StalledRenamer {
+    async fn validate_targets(&self, plan: &scryer_application::RenamePlan) -> AppResult<()> {
+        self.inner.validate_targets(plan).await
+    }
+
+    async fn apply_plan(
+        &self,
+        plan: &scryer_application::RenamePlan,
+        permissions: &scryer_application::ImportFilePermissions,
+    ) -> AppResult<Vec<scryer_application::RenameApplyItemResult>> {
+        let (inner, release) = (self.inner.clone(), self.release.clone());
+        let (plan, permissions) = (plan.clone(), permissions.clone());
+        let moving = tokio::spawn(async move {
+            release.notified().await;
+            inner.apply_plan(&plan, &permissions).await
+        });
+        self.started.notify_one();
+        moving.await.unwrap()
+    }
+
+    async fn rollback(
+        &self,
+        applied_items: &[scryer_application::RenameApplyItemResult],
+    ) -> AppResult<Vec<scryer_application::RenameApplyItemResult>> {
+        self.inner.rollback(applied_items).await
+    }
+}
+
+#[tokio::test]
+async fn file_journal_survives_a_cancelled_request_with_the_move_in_progress() {
+    let limit = std::time::Duration::from_secs(120);
+    let root = tempfile::tempdir().unwrap();
+    let (mut ctx, actor, title_id, _) = seed_two_episode_rename(root.path()).await;
+    let renamer = std::sync::Arc::new(StalledRenamer {
+        inner: std::sync::Arc::new(FileSystemLibraryRenamer::new()),
+        started: tokio::sync::Notify::new(),
+        release: Default::default(),
+    });
+    ctx.app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_library_renamer(renamer.clone()));
+
+    let request = tokio::spawn({
+        let (app, actor, title_id) = (ctx.app.clone(), actor.clone(), title_id.clone());
+        async move { apply_series_rename(&app, &actor, &title_id).await }
+    });
+    tokio::time::timeout(limit, renamer.started.notified())
+        .await
+        .expect("the move started");
+    request.abort();
+    assert!(request.await.unwrap_err().is_cancelled());
+
+    // Recovery starts while the move is in progress and must wait for it.
+    let mut recovery = Box::pin(ctx.app.recover_interrupted_renames());
+    assert!(futures_util::poll!(&mut recovery).is_pending());
+    let records = journal_records(&ctx, &actor, &title_id).await;
+    assert_eq!(records.len(), 4);
+    assert!(records.iter().all(|record| record.state == "open"));
+    renamer.release.notify_one();
+    tokio::time::timeout(limit, recovery)
+        .await
+        .expect("the move ended")
+        .unwrap();
+
+    let records = journal_records(&ctx, &actor, &title_id).await;
+    assert_eq!(records.len(), 4);
+    for record in &records {
+        assert_eq!(record.state, "done");
+        assert!(std::path::Path::new(&record.destination_path).exists());
+        if let Some(file_id) = &record.file_id {
+            let stored = ctx
+                .media_files
+                .get_media_file_by_id(file_id)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(stored.file_path, record.destination_path);
+        }
+    }
 }
 
 #[tokio::test]

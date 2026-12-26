@@ -1601,7 +1601,40 @@ impl AppUseCase {
     /// shares its bytes with the paired title of the same film has that
     /// title's name renamed too, by that title's own library format and only
     /// when its renamer is on.
+    ///
+    /// The plan is applied in a task of its own. A move goes on at the disk
+    /// after its caller stops waiting, so a request that is dropped must not
+    /// take with it the journal gate and the catalog write that follow.
     async fn apply_rename_plan_with(
+        &self,
+        actor: &User,
+        preview: RenamePlan,
+        follow_film_links: bool,
+    ) -> AppResult<RenameApplyResult> {
+        use tracing::Instrument;
+        let (app, actor) = (self.clone(), actor.clone());
+        // Boxed with a stated type: a followed film is renamed through here
+        // again, which would otherwise make the type depend on itself.
+        let apply: std::pin::Pin<
+            Box<dyn std::future::Future<Output = AppResult<RenameApplyResult>> + Send>,
+        > = Box::pin(rename_overlap::with_rename_overlap_context(
+            rename_overlap::current_rename_overlap_context(),
+            async move {
+                app.apply_rename_plan_in_task(&actor, preview, follow_film_links)
+                    .await
+            }
+            .instrument(tracing::Span::current()),
+        ));
+        match tokio::spawn(apply).await {
+            Ok(result) => result,
+            Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
+            Err(error) => Err(AppError::Repository(format!(
+                "the rename stopped before it finished: {error}"
+            ))),
+        }
+    }
+
+    async fn apply_rename_plan_in_task(
         &self,
         actor: &User,
         preview: RenamePlan,
