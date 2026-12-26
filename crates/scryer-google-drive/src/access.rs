@@ -53,6 +53,7 @@ impl DriveClient {
             }
         }
         let can_delete = root.capabilities.can_delete
+            || root.capabilities.can_delete_children
             || drive
                 .as_ref()
                 .is_some_and(|drive| drive.capabilities.can_delete_children);

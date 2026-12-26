@@ -82,6 +82,31 @@ async fn drive_details_refused_by_scope_are_reported_not_hidden() {
     assert_eq!(report.warnings, [AccessWarning::DriveDetailsUnavailable]);
 }
 
+/// The default scope cannot read the shared drive, but the folder itself says
+/// whether its children can be deleted for good.
+#[tokio::test]
+async fn warns_from_the_folder_when_drive_details_are_refused() {
+    let fake = ready().await;
+    Mock::given(path("/drive/v3/files/root1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id": "root1", "name": "Films", "mimeType": FOLDER, "driveId": "d1",
+            "capabilities": {"canDelete": false, "canDeleteChildren": true}
+        })))
+        .mount(&fake.server)
+        .await;
+    shared_drive(&fake, google_error(403, "insufficientPermissions")).await;
+
+    let report = fake.client().check_access("root1").await.unwrap();
+
+    assert_eq!(
+        report.warnings,
+        [
+            AccessWarning::DriveDetailsUnavailable,
+            AccessWarning::CanDeletePermanently
+        ]
+    );
+}
+
 #[tokio::test]
 async fn a_folder_outside_a_shared_drive_has_no_drive() {
     let fake = ready().await;
