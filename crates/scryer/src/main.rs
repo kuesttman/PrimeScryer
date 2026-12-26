@@ -2723,6 +2723,12 @@ async fn bootstrap_application(
         app_use_case.clone(),
         restore_workers.shutdown_workers.child_token(),
     ));
+    restore_workers.spawn_worker(
+        scryer_application::start_media_file_release_backfill_worker(
+            app_use_case.clone(),
+            restore_workers.shutdown_workers.child_token(),
+        ),
+    );
     restore_workers.spawn_worker(start_background_library_refresh_loop(
         app_use_case.clone(),
         restore_workers.shutdown_workers.child_token(),
