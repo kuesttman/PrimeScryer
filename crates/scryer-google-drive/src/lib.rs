@@ -7,6 +7,7 @@ mod client;
 mod credential;
 mod error;
 mod model;
+mod resolve;
 mod runtime;
 
 #[cfg(test)]
@@ -18,3 +19,4 @@ pub use error::{DriveError, codes};
 pub use model::{
     DriveCapabilities, DriveItem, DriveItemKind, FolderPage, ItemCapabilities, SharedDrive,
 };
+pub use resolve::PathResolver;

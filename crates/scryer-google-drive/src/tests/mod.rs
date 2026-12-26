@@ -3,6 +3,7 @@
 
 mod client;
 mod credential;
+mod resolve;
 
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};

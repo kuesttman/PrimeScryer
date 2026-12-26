@@ -24,6 +24,13 @@ pub mod codes {
     /// A listing could not be read whole, so nothing can be concluded from it.
     pub const DRIVE_LISTING_INCOMPLETE: &str = "DRIVE_LISTING_INCOMPLETE";
 
+    /// A part of the path does not exist under its parent.
+    pub const DRIVE_SOURCE_NOT_FOUND: &str = "DRIVE_SOURCE_NOT_FOUND";
+    /// Two or more items share the name in one folder; none is chosen.
+    pub const DRIVE_NAME_AMBIGUOUS: &str = "DRIVE_NAME_AMBIGUOUS";
+    /// A part of the path is a shortcut.
+    pub const DRIVE_SHORTCUT_NOT_FOLLOWED: &str = "DRIVE_SHORTCUT_NOT_FOLLOWED";
+
     /// Every code, for consumers that map them to translations.
     pub const ALL: &[&str] = &[
         DRIVE_CREDENTIAL_INVALID,
@@ -36,6 +43,9 @@ pub mod codes {
         DRIVE_UNAVAILABLE,
         DRIVE_RESPONSE_INVALID,
         DRIVE_LISTING_INCOMPLETE,
+        DRIVE_SOURCE_NOT_FOUND,
+        DRIVE_NAME_AMBIGUOUS,
+        DRIVE_SHORTCUT_NOT_FOLLOWED,
     ];
 }
 
@@ -63,6 +73,13 @@ pub enum DriveError {
     ResponseInvalid,
     #[error("the Drive listing could not be read whole")]
     ListingIncomplete,
+    /// `segment` counts the path parts from 1.
+    #[error("a part of the path was not found in Drive")]
+    SourceNotFound { segment: usize },
+    #[error("more than one Drive item has that name in the folder")]
+    NameAmbiguous { segment: usize, matches: usize },
+    #[error("the path goes through a Drive shortcut")]
+    ShortcutNotFollowed { segment: usize },
 }
 
 impl DriveError {
@@ -78,6 +95,9 @@ impl DriveError {
             Self::Unavailable { .. } => codes::DRIVE_UNAVAILABLE,
             Self::ResponseInvalid => codes::DRIVE_RESPONSE_INVALID,
             Self::ListingIncomplete => codes::DRIVE_LISTING_INCOMPLETE,
+            Self::SourceNotFound { .. } => codes::DRIVE_SOURCE_NOT_FOUND,
+            Self::NameAmbiguous { .. } => codes::DRIVE_NAME_AMBIGUOUS,
+            Self::ShortcutNotFollowed { .. } => codes::DRIVE_SHORTCUT_NOT_FOLLOWED,
         }
     }
 }
