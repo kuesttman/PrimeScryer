@@ -105,19 +105,20 @@ show and empty when unknown: `quality_label` (`4K` for 2160p, else the
 quality), `bitrate` (`8.3 Mbps`), `streaming_service` (`AMZN`, `CR`),
 `source_label` (`WEB-DL`, `BluRay`, `Remux`), `dynamic_range_label`
 (`Dolby Vision`, `HDR10`; empty for SDR), `audio_label` (`Dual`, `LEG`,
-`MULTi`, `Dublado`, `Nacional`), `video_codec_label` (`x264`, `x265`) and, for series and anime,
+`MULTi`), `video_codec_label` (`x264`, `x265`) and, for series and anime,
 `episode_code` (`S01E05`, or `S01E02-E03`). A block, `{[quality_label,
 bitrate]}` or `{(...)}`, writes its tokens inside one pair of brackets, each
 separator only between present parts; an empty block disappears. Blocks are
 for file templates only. Where versions of a movie or episode would get labels
 Jellyfin cuts inside a block, a rename plan writes `WEBDL` and spaces for the
 block separators. The settings screen offers ready-made models.
-`audio_label` gives episodes with two verified Portuguese tracks `MULTi`.
-Portuguese alongside another track gives `Dual`, even if that track's
-language is unreported. Verified non-Portuguese audio on every track gives
-`LEG`. When no track language is verified, markers in the file or release
-name can supply `Dual`, `Dublado`, `Nacional` or `LEG`, with `Dual` requiring
-more than one track when the analysis reports a track count.
+`audio_label` never names a language. `LEG` means every track has a verified
+language and none is Portuguese. Other episodes count tracks: two give
+`Dual`, three or more, or two Portuguese ones, give `MULTi`, even where a
+track's language is unreported. A movie with Portuguese beside any other
+track is `Dual`. When a movie's tracks leave Portuguese unverified, a `Dual`
+or `LEG` marker in the file or release name is kept, with `Dual` requiring
+more than one track. Commentary tracks do not count.
 `audio_languages` joins verified language tags or track-name inferences as
 upper-case codes (`JPN+ENG`; arr `{MediaInfo AudioLanguages}`), and
 `video_bit_depth` is the bit depth as a number (`10`; arr

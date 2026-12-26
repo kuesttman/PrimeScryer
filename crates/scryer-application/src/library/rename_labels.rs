@@ -296,9 +296,11 @@ pub(crate) fn video_codec_label(video_codec: &str) -> &str {
     }
 }
 
-/// An unknown track can accompany Portuguese, but only complete language
-/// evidence can prove a file has no Portuguese. Name markers are a fallback
-/// for files with no proven language.
+/// `LEG`: every track has a proven language and none is Portuguese. An
+/// episode with other audio counts tracks: two are `Dual`, more (or two
+/// Portuguese dubs) `MULTi`, whether or not each states its language. A film
+/// is `Dual` with Portuguese beside any other track. Where the tracks leave
+/// Portuguese open, a film keeps the marker its name carries.
 pub(crate) fn audio_label<'a>(
     audio: &crate::audio_requirements::ResolvedFileAudio,
     stream_count: usize,
@@ -307,22 +309,31 @@ pub(crate) fn audio_label<'a>(
     episodic: bool,
 ) -> &'static str {
     let has_portuguese = audio.languages.iter().any(|code| code == "por");
-    if episodic && audio.portuguese_tracks > 1 {
-        "MULTi"
-    } else if has_portuguese
-        && (audio.track_count > audio.portuguese_tracks
-            || (audio.track_count == 0 && audio.languages.len() > 1))
-    {
-        "Dual"
-    } else if audio.languages.is_empty() {
+    // A file analyzed before track details were kept only lists languages.
+    let tracks = if audio.track_count == 0 && has_portuguese {
+        audio.languages.len()
+    } else {
+        audio.track_count
+    };
+    if !audio.languages.is_empty() && !has_portuguese && !audio.has_unproven_tracks {
+        "LEG"
+    } else if episodic && tracks > 1 {
+        if tracks > 2 || audio.portuguese_tracks > 1 {
+            "MULTi"
+        } else {
+            "Dual"
+        }
+    } else if has_portuguese {
+        if tracks > audio.portuguese_tracks.max(1) {
+            "Dual"
+        } else {
+            ""
+        }
+    } else {
         names
             .into_iter()
             .find_map(|parsed| named_audio_label(&parsed.raw_title, title, stream_count == 1))
             .unwrap_or_default()
-    } else if !has_portuguese && !audio.has_unproven_tracks {
-        "LEG"
-    } else {
-        ""
     }
 }
 
@@ -344,8 +355,6 @@ fn named_audio_label(name: &str, title: &str, single_track: bool) -> Option<&'st
     }
     name_words.find_map(|word| match word.to_lowercase().as_str() {
         "dual" | "dualaudio" | "dualáudio" if !single_track => Some("Dual"),
-        "dublado" => Some("Dublado"),
-        "nacional" => Some("Nacional"),
         "leg" | "legendado" => Some("LEG"),
         _ => None,
     })
