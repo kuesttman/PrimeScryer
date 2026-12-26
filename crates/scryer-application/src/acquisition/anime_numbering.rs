@@ -2010,8 +2010,8 @@ fn bridge_reading_is_corroborated(
     let full_text = input.release_text.or(input.parsed.raw.as_deref());
     let title_text;
     let raw = if tmdb {
-        if let Some(official) = official {
-            if official
+        if official.is_some_and(|official| {
+            official
                 .episode_ids
                 .iter()
                 .filter_map(|id| input.episode_by_id(id))
@@ -2021,9 +2021,8 @@ fn bridge_reading_is_corroborated(
                         .as_deref()
                         .is_none_or(|title| title.trim().is_empty())
                 })
-            {
-                return false;
-            }
+        }) {
+            return false;
         }
         title_text = full_text
             .zip(input.parsed.season)
