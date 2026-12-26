@@ -2,7 +2,7 @@ use super::*;
 use crate::arr_file_snapshot::{ArrSnapshotFile, ArrSnapshotFileMatch};
 use crate::library_scan_unmatched::{
     IgnoredLibraryScanItemArgs, LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
-    persist_ignored_library_scan_item,
+    LIBRARY_SCAN_SKIPPED_FILE_OF_ANOTHER_TITLE, persist_ignored_library_scan_item,
 };
 use crate::stored_paths::stored_path_to_path_buf;
 
@@ -374,7 +374,9 @@ async fn persist_or_reuse_scanned_media_file(
         .as_ref()
         .and_then(|file| file.as_ref().ok())
         .map(|file| file.history_enriched);
-    let guarded_insert = arr_file.is_some();
+    // A movie scan never writes over a catalogued path: the upsert would move
+    // another title's row, however late it was recorded.
+    let guarded_insert = arr_file.is_some() || title.facet == MediaFacet::Movie;
     if let Some(Ok(file)) = arr_file {
         media_file_input = media_file_input.with_arr_file_evidence(file.facts);
         if title.facet == MediaFacet::Movie
@@ -415,6 +417,23 @@ async fn persist_or_reuse_scanned_media_file(
         Ok(None) => {
             // A destination already catalogued under any title is outside
             // the scope of Arr evidence from this scan.
+            if title.facet == MediaFacet::Movie && arr_history_enriched.is_none() {
+                match media_files.get_media_file_by_path(&file.path).await {
+                    // Recorded for this title while the walk ran.
+                    Ok(Some(record)) if record.title_id == title.id => return Ok(None),
+                    Ok(record) => warn!(
+                        reason = LIBRARY_SCAN_SKIPPED_FILE_OF_ANOTHER_TITLE,
+                        title_id = %title.id,
+                        owner_title_id = record.as_ref().map(|record| record.title_id.as_str()),
+                        "movie scan left out a file another title catalogs"
+                    ),
+                    Err(error) => warn!(
+                        %error,
+                        title_id = %title.id,
+                        "movie scan left out a catalogued file whose owner could not be read"
+                    ),
+                }
+            }
             summary.skipped += 1;
             summary.arr_files_conflicted += usize::from(arr_history_enriched.is_some());
             Ok(None)
