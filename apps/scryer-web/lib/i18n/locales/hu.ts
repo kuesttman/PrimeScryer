@@ -6520,6 +6520,8 @@ const hu: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Videokodek (pl. x265)",
   "settings.renameTokenAudioCodec": "Hangkodek (pl. DTS)",
   "settings.renameTokenAudioChannels": "Hangcsatornák (pl. 5.1)",
+  "settings.renameTokenReleaseTags": "Médiaadatok szögletes zárójelben: felbontás és bitráta, kiadás, forrás, HDR, hang és kodekek",
+  "settings.renameTokenEpisodeCode": "Epizódkód, pl. S01E05 vagy S01E02-E03",
   "settings.renameTokenAudioLanguages": "Hangsávok nyelvei (pl. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Videó bitmélysége (pl. 10)",
   "settings.renameTokenSeason": "Évad száma",

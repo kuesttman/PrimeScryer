@@ -6486,6 +6486,8 @@ const sv: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Videokodek (t.ex. x265)",
   "settings.renameTokenAudioCodec": "Ljudkodek (t.ex. DTS)",
   "settings.renameTokenAudioChannels": "Ljudkanaler (t.ex. 5.1)",
+  "settings.renameTokenReleaseTags": "Mediedata inom hakparenteser: upplösning och bitrate, utgåva, källa, HDR, ljud och kodekar",
+  "settings.renameTokenEpisodeCode": "Avsnittskod, t.ex. S01E05 eller S01E02-E03",
   "settings.renameTokenAudioLanguages": "Ljudspårens språk (t.ex. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Videons bitdjup (t.ex. 10)",
   "settings.renameTokenSeason": "Säsongsnummer",

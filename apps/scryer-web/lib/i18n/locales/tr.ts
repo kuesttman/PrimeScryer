@@ -6383,6 +6383,8 @@ const tr: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Video kodeki (örn. x265)",
   "settings.renameTokenAudioCodec": "Ses kodeki (örn. DTS)",
   "settings.renameTokenAudioChannels": "Ses kanalları (örn. 5.1)",
+  "settings.renameTokenReleaseTags": "Köşeli parantez içinde medya bilgileri: çözünürlük ve bit hızı, sürüm, kaynak, HDR, ses ve kodekler",
+  "settings.renameTokenEpisodeCode": "Bölüm kodu, ör. S01E05 veya S01E02-E03",
   "settings.renameTokenAudioLanguages": "Ses parçası dilleri (örn. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Video bit derinliği (örn. 10)",
   "settings.renameTokenSeason": "Sezon numarası",

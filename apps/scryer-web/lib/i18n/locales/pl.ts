@@ -6561,6 +6561,8 @@ const pl: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Kodek wideo (np. x265)",
   "settings.renameTokenAudioCodec": "Kodek dźwięku (np. DTS)",
   "settings.renameTokenAudioChannels": "Kanały dźwięku (np. 5.1)",
+  "settings.renameTokenReleaseTags": "Dane o pliku w nawiasach kwadratowych: rozdzielczość i bitrate, wydanie, źródło, HDR, dźwięk i kodeki",
+  "settings.renameTokenEpisodeCode": "Kod odcinka, np. S01E05 lub S01E02-E03",
   "settings.renameTokenAudioLanguages":
     "Języki ścieżek dźwiękowych (np. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Głębia bitowa wideo (np. 10)",

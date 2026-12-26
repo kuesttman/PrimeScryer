@@ -6498,6 +6498,8 @@ const uk: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Відеокодек (напр. x265)",
   "settings.renameTokenAudioCodec": "Аудіокодек (напр. DTS)",
   "settings.renameTokenAudioChannels": "Аудіоканали (напр. 5.1)",
+  "settings.renameTokenReleaseTags": "Відомості про медіафайл у квадратних дужках: роздільність і бітрейт, видання, джерело, HDR, аудіо та кодеки",
+  "settings.renameTokenEpisodeCode": "Код епізоду, напр. S01E05 або S01E02-E03",
   "settings.renameTokenAudioLanguages": "Мови аудіодоріжок (напр. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Глибина кольору відео (напр. 10)",
   "settings.renameTokenSeason": "Номер сезону",

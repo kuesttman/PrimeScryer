@@ -1320,6 +1320,8 @@ const ru: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Видеокодек (например, x265)",
   "settings.renameTokenAudioCodec": "Аудиокодек (например, DTS)",
   "settings.renameTokenAudioChannels": "Аудиоканалы (например, 5.1)",
+  "settings.renameTokenReleaseTags": "Сведения о медиафайле в квадратных скобках: разрешение и битрейт, издание, источник, HDR, аудио и кодеки",
+  "settings.renameTokenEpisodeCode": "Код эпизода, например S01E05 или S01E02-E03",
   "settings.renameTokenAudioLanguages":
     "Языки звуковых дорожек (например, JPN+ENG)",
   "settings.renameTokenVideoBitDepth":

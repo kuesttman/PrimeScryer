@@ -6484,6 +6484,8 @@ const fi: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Videokoodekki (esim. x265)",
   "settings.renameTokenAudioCodec": "Äänikoodekki (esim. DTS)",
   "settings.renameTokenAudioChannels": "Äänikanavat (esim. 5.1)",
+  "settings.renameTokenReleaseTags": "Mediatiedot hakasulkeissa: tarkkuus ja bittinopeus, versio, lähde, HDR, ääni ja koodekit",
+  "settings.renameTokenEpisodeCode": "Jaksokoodi, esim. S01E05 tai S01E02-E03",
   "settings.renameTokenAudioLanguages": "Ääniraitojen kielet (esim. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Videon bittisyvyys (esim. 10)",
   "settings.renameTokenSeason": "Kauden numero",

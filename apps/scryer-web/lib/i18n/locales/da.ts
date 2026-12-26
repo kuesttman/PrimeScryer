@@ -6470,6 +6470,8 @@ const da: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Videocodec (f.eks. x265)",
   "settings.renameTokenAudioCodec": "Lydcodec (f.eks. DTS)",
   "settings.renameTokenAudioChannels": "Lydkanaler (f.eks. 5.1)",
+  "settings.renameTokenReleaseTags": "Mediedata i kantede parenteser: opløsning og bitrate, udgave, kilde, HDR, lyd og codecs",
+  "settings.renameTokenEpisodeCode": "Episodekode, f.eks. S01E05 eller S01E02-E03",
   "settings.renameTokenAudioLanguages": "Sprog i lydspor (f.eks. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Videobitdybde (f.eks. 10)",
   "settings.renameTokenSeason": "Sæsonnummer",

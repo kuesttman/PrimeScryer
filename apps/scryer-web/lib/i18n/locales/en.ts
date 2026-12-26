@@ -6400,6 +6400,8 @@ const en: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Video codec (e.g. x265)",
   "settings.renameTokenAudioCodec": "Audio codec (e.g. DTS)",
   "settings.renameTokenAudioChannels": "Audio channels (e.g. 5.1)",
+  "settings.renameTokenReleaseTags": "Bracketed media facts: resolution and bitrate, edition, source, HDR, audio and codecs",
+  "settings.renameTokenEpisodeCode": "Episode code, e.g. S01E05 or S01E02-E03",
   "settings.renameTokenAudioLanguages": "Audio track languages (e.g. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Video bit depth (e.g. 10)",
   "settings.renameTokenSeason": "Season number",

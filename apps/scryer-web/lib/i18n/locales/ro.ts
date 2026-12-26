@@ -6614,6 +6614,8 @@ const ro: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Codec video (ex. x265)",
   "settings.renameTokenAudioCodec": "Codec audio (ex. DTS)",
   "settings.renameTokenAudioChannels": "Canale audio (ex. 5.1)",
+  "settings.renameTokenReleaseTags": "Date media între paranteze drepte: rezoluție și bitrate, ediție, sursă, HDR, audio și codecuri",
+  "settings.renameTokenEpisodeCode": "Codul episodului, de ex. S01E05 sau S01E02-E03",
   "settings.renameTokenAudioLanguages": "Limbile pistelor audio (ex. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Adâncime de biți video (ex. 10)",
   "settings.renameTokenSeason": "Numărul sezonului",

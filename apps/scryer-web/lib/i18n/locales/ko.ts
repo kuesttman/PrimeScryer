@@ -6184,6 +6184,8 @@ const ko: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "비디오 코덱 (예: x265)",
   "settings.renameTokenAudioCodec": "오디오 코덱 (예: DTS)",
   "settings.renameTokenAudioChannels": "오디오 채널 (예: 5.1)",
+  "settings.renameTokenReleaseTags": "대괄호로 묶은 미디어 정보: 해상도와 비트레이트, 에디션, 소스, HDR, 오디오, 코덱",
+  "settings.renameTokenEpisodeCode": "에피소드 코드(예: S01E05 또는 S01E02-E03)",
   "settings.renameTokenAudioLanguages": "오디오 트랙 언어 (예: JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "비디오 비트 심도 (예: 10)",
   "settings.renameTokenSeason": "시즌 번호",

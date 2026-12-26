@@ -3370,6 +3370,8 @@ const cs: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Video kodek (např. x265)",
   "settings.renameTokenAudioCodec": "Zvukový kodek (např. DTS)",
   "settings.renameTokenAudioChannels": "Zvukové kanály (např. 5.1)",
+  "settings.renameTokenReleaseTags": "Údaje o médiu v hranatých závorkách: rozlišení a datový tok, edice, zdroj, HDR, zvuk a kodeky",
+  "settings.renameTokenEpisodeCode": "Kód epizody, např. S01E05 nebo S01E02-E03",
   "settings.renameTokenAudioLanguages": "Jazyky zvukových stop (např. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Bitová hloubka videa (např. 10)",
   "settings.renameTokenSeason": "Číslo řady",
