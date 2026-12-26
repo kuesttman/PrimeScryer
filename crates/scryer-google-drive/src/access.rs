@@ -41,6 +41,9 @@ impl DriveClient {
         if root.kind() != DriveItemKind::Folder {
             return Err(DriveError::RootNotFolder);
         }
+        if !root.capabilities.can_list_children {
+            return Err(DriveError::FolderNotListable);
+        }
         let mut warnings = Vec::new();
         let mut drive = None;
         if let Some(drive_id) = &root.drive_id {

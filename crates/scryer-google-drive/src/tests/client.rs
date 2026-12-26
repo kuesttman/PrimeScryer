@@ -78,6 +78,23 @@ async fn a_shared_drive_folder_is_listed_from_that_drive() {
 }
 
 #[tokio::test]
+async fn a_folder_that_cannot_be_listed_is_not_an_empty_page() {
+    let fake = Fake::start().await;
+    fake.tokens(0).await;
+    let mut dir = folder("dir");
+    dir.capabilities.can_list_children = false;
+
+    let error = fake
+        .client()
+        .list_folder_page(&dir, None, 10)
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.code(), "DRIVE_FOLDER_NOT_LISTABLE");
+    assert!(fake.server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn folder_pages_follow_the_page_token() {
     let fake = Fake::start().await;
     fake.tokens(1).await;

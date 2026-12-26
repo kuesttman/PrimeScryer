@@ -328,3 +328,48 @@ async fn outside_a_shared_drive_the_corpus_is_left_alone() {
         "{url}"
     );
 }
+
+fn unlistable(id: &str, name: &str) -> Value {
+    let mut folder = item(id, name, "folder");
+    folder["capabilities"]["canListChildren"] = Value::from(false);
+    folder
+}
+
+#[tokio::test]
+async fn a_root_that_cannot_be_listed_is_not_searched() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    Mock::given(path("/drive/v3/files/root"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(unlistable("root", "Films")))
+        .mount(&fake.server)
+        .await;
+
+    let client = fake.client();
+    let error = client.path_resolver("root").unwrap().resolve("x").await;
+
+    assert_eq!(error.unwrap_err().code(), "DRIVE_FOLDER_NOT_LISTABLE");
+    assert!(fake.requests_to("/drive/v3/files").await.is_empty());
+}
+
+#[tokio::test]
+async fn a_folder_on_the_way_that_cannot_be_listed_is_refused_each_time() {
+    let fake = ready().await;
+    search(
+        &fake,
+        &in_folder("d", "root"),
+        vec![unlistable("d1", "d")],
+        2,
+    )
+    .await;
+
+    let client = fake.client();
+    let mut batch = client.path_resolver("root").unwrap();
+
+    for _ in 0..2 {
+        assert_eq!(
+            batch.resolve("d/x").await.unwrap_err().code(),
+            "DRIVE_FOLDER_NOT_LISTABLE"
+        );
+    }
+    assert_eq!(fake.requests_to("/drive/v3/files").await.len(), 2);
+}

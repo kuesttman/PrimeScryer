@@ -39,6 +39,9 @@ pub mod codes {
     /// capabilities were not checked.
     pub const DRIVE_DETAILS_UNAVAILABLE: &str = "DRIVE_DETAILS_UNAVAILABLE";
 
+    /// The account sees the folder but may not list what is in it.
+    pub const DRIVE_FOLDER_NOT_LISTABLE: &str = "DRIVE_FOLDER_NOT_LISTABLE";
+
     /// Every code, for consumers that map them to translations.
     pub const ALL: &[&str] = &[
         DRIVE_CREDENTIAL_INVALID,
@@ -55,6 +58,7 @@ pub mod codes {
         DRIVE_NAME_AMBIGUOUS,
         DRIVE_SHORTCUT_NOT_FOLLOWED,
         DRIVE_ROOT_NOT_FOLDER,
+        DRIVE_FOLDER_NOT_LISTABLE,
         DRIVE_ACCOUNT_CAN_DELETE,
         DRIVE_DETAILS_UNAVAILABLE,
     ];
@@ -93,6 +97,8 @@ pub enum DriveError {
     ShortcutNotFollowed { segment: usize },
     #[error("the configured Drive root is not a folder")]
     RootNotFolder,
+    #[error("the account may not list this Drive folder")]
+    FolderNotListable,
 }
 
 impl DriveError {
@@ -112,6 +118,7 @@ impl DriveError {
             Self::NameAmbiguous { .. } => codes::DRIVE_NAME_AMBIGUOUS,
             Self::ShortcutNotFollowed { .. } => codes::DRIVE_SHORTCUT_NOT_FOLLOWED,
             Self::RootNotFolder => codes::DRIVE_ROOT_NOT_FOLDER,
+            Self::FolderNotListable => codes::DRIVE_FOLDER_NOT_LISTABLE,
         }
     }
 }

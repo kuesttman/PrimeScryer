@@ -191,6 +191,10 @@ impl DriveClient {
         if folder.kind() != DriveItemKind::Folder {
             return Err(DriveError::RequestInvalid);
         }
+        // Without this permission Drive answers an empty list, not a refusal.
+        if !folder.capabilities.can_list_children {
+            return Err(DriveError::FolderNotListable);
+        }
         let query = format!("'{}' in parents and trashed = false", folder.id);
         self.search_page(&query, folder.drive_id.as_deref(), page_token, page_size)
             .await

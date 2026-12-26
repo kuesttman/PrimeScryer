@@ -81,6 +81,10 @@ impl PathResolver<'_> {
             if found.kind() != DriveItemKind::Folder {
                 return Err(DriveError::SourceNotFound { segment });
             }
+            // An unlistable folder would search as empty.
+            if !found.capabilities.can_list_children {
+                return Err(DriveError::FolderNotListable);
+            }
             parent = Folder::from(found);
             self.folders.insert(key, parent.clone());
         }
@@ -97,6 +101,9 @@ impl PathResolver<'_> {
         }
         if item.kind() != DriveItemKind::Folder {
             return Err(DriveError::RootNotFolder);
+        }
+        if !item.capabilities.can_list_children {
+            return Err(DriveError::FolderNotListable);
         }
         Ok(self.root.insert(Folder::from(item)).clone())
     }

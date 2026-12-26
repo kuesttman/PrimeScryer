@@ -90,7 +90,8 @@ async fn warns_from_the_folder_when_drive_details_are_refused() {
     Mock::given(path("/drive/v3/files/root1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "id": "root1", "name": "Films", "mimeType": FOLDER, "driveId": "d1",
-            "capabilities": {"canDelete": false, "canDeleteChildren": true}
+            "capabilities": {"canListChildren": true, "canDelete": false,
+                             "canDeleteChildren": true}
         })))
         .mount(&fake.server)
         .await;
@@ -128,4 +129,22 @@ async fn the_root_must_be_a_folder() {
 
         assert_eq!(error, DriveError::RootNotFolder);
     }
+}
+
+/// Limited access shows the folder and hides every child: an empty listing
+/// would read as "nothing there".
+#[tokio::test]
+async fn a_root_that_cannot_be_listed_is_refused() {
+    let fake = ready().await;
+    Mock::given(path("/drive/v3/files/root1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id": "root1", "name": "Films", "mimeType": FOLDER,
+            "capabilities": {"canListChildren": false}
+        })))
+        .mount(&fake.server)
+        .await;
+
+    let error = fake.client().check_access("root1").await.unwrap_err();
+
+    assert_eq!(error.code(), "DRIVE_FOLDER_NOT_LISTABLE");
 }
