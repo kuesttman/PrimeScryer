@@ -1562,6 +1562,24 @@ fn how_fresh_a_season_is_costs_one_pass_whatever_the_folder_holds() {
 }
 
 #[test]
+fn a_possible_shift_does_not_confirm_a_competing_absolute_reading() {
+    let mut catalog = season(1, 12, 1_000, 1);
+    catalog.extend(season(2, 12, 1_200, 13));
+    let mut ova = special(1, 1_238);
+    ova.duration_seconds = Some(180);
+    catalog.push(ova);
+    let mut file = bare(7);
+    file.key = "Season 02/Show - 007.mkv".into();
+    file.folder_season = Some(2);
+
+    let map = propose(vec![file], catalog);
+    assert_eq!(
+        map.files[0].refusal,
+        Some(refusal::SPECIAL_SHIFT_NEEDS_DURATION)
+    );
+}
+
+#[test]
 fn a_short_or_long_special_requires_compatible_file_durations() {
     let with = |seconds: Option<u32>| {
         let mut catalog = twelve_with_a_special_in_the_middle();

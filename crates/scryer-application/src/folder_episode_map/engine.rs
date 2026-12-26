@@ -1819,6 +1819,14 @@ fn decide(catalog: &Catalog<'_>, state: &FileState<'_>) -> Decision {
     if state.bridge_unplaceable {
         return refused(refusal::BRIDGE_AMBIGUOUS, offered(candidates));
     }
+    // A possible shift leaves the literal convention in doubt. It supplies
+    // no evidence that a competing convention names the file.
+    if let Some(
+        reason @ (refusal::SPECIAL_MAY_SHIFT_NUMBERS | refusal::SPECIAL_SHIFT_NEEDS_DURATION),
+    ) = state.direct.as_ref().and_then(|direct| direct.dismissed)
+    {
+        return refused(reason, offered(candidates));
+    }
 
     let landings = candidates
         .iter()
