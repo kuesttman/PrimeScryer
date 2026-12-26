@@ -25,9 +25,9 @@ use async_graphql::runtime::{TokioSpawner, TokioTimer};
 use scryer_application::{
     AcquisitionScopeState, AppUseCase, CollectionEpisodeProgressSummary,
     CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
-    LibraryAudioLanguageDefaults, PrimaryCollectionSummary, RequestQualityProfileSettings,
-    TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary,
-    TitleQualitySummary, TitleRatingSummary,
+    LibraryAudioLanguageDefaults, MediaFileRelease, PrimaryCollectionSummary,
+    RequestQualityProfileSettings, TitleEpisodeProgressSummary, TitleMediaFile,
+    TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary, TitleRatingSummary,
 };
 use scryer_domain::{Collection, Episode, Library, SeriesMovieLink, Title, User};
 
@@ -627,6 +627,19 @@ loader!(
     }
 );
 
+// PrimeScryer
+loader!(
+    MediaFileReleaseLoader,
+    String,
+    MediaFileRelease,
+    |ctx, keys| {
+        ctx.app
+            .list_media_file_releases_for_actor(&ctx.actor, keys)
+            .await
+            .map_err(to_gql_error)
+    }
+);
+
 loader!(
     MovieMediaSummaryLoader,
     String,
@@ -730,6 +743,7 @@ pub struct RequestLoaders {
     pub collection_episode_progress: DataLoader<CollectionEpisodeProgressLoader>,
     pub ratings: DataLoader<RatingsLoader>,
     pub content_ratings: DataLoader<ContentRatingsLoader>,
+    pub media_file_release: DataLoader<MediaFileReleaseLoader>,
     pub movie_media_summary: DataLoader<MovieMediaSummaryLoader>,
     pub list_memberships_for_title: DataLoader<ListMembershipsForTitleLoader>,
     pub series_movie_links_for_title: DataLoader<SeriesMovieLinksForTitleLoader>,
@@ -791,6 +805,7 @@ impl RequestLoaders {
             collection_episode_progress: dl!(CollectionEpisodeProgressLoader),
             ratings: dl!(RatingsLoader),
             content_ratings: dl!(ContentRatingsLoader),
+            media_file_release: dl!(MediaFileReleaseLoader),
             movie_media_summary: dl!(MovieMediaSummaryLoader),
             list_memberships_for_title: dl!(ListMembershipsForTitleLoader),
             series_movie_links_for_title: dl!(SeriesMovieLinksForTitleLoader),

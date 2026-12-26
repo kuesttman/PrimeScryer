@@ -2255,9 +2255,18 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // PrimeScryer: the kept release data of a media file adds one object and
+    // two enums: 1376->1379.
+    for name in [
+        "MediaFileReleasePayload",
+        "MediaFileReleaseNameSourceValue",
+        "MediaFileReleaseOriginValue",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1376,
+        1379,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2426,7 +2435,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // make 715.
     // CatalogSourceComparisonPayload: 717->718.
     // Episode link repair adds four payloads: 718->722.
-    assert_eq!(kind_count("OBJECT"), 722);
+    assert_eq!(kind_count("OBJECT"), 723);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2556,7 +2565,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // page warning, clear result and recompute result enums: ENUM 234->241.
     // Merged with release 0.24.0: the 11 catalog enums on top of its 312
     // make 323.
-    assert_eq!(kind_count("ENUM"), 324);
+    assert_eq!(kind_count("ENUM"), 326);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     assert_eq!(kind_count("SCALAR"), 11);
