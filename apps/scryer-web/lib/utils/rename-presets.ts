@@ -1,0 +1,52 @@
+import type { ViewCategoryId } from "@/components/views/media-content/indexer-category-picker";
+
+/** A ready-made set of naming templates. Choosing one only fills the form. */
+export type RenameModel = {
+  id: string;
+  labelKey: string;
+  folder: string;
+  file: string;
+  season?: string;
+  specials?: string;
+};
+
+const DETAILED_FOLDER =
+  "{title_without_year}{?year: ({year})}{?tmdb_id: [tmdbid-{tmdb_id}]}";
+
+const DETAILED_MOVIE_FILE = `${DETAILED_FOLDER} - {[quality_label, bitrate]} {[edition]} {[streaming_service.source_label]} {[dynamic_range_label]} {[audio_label, video_codec_label, audio_codec]}.{ext}`;
+
+const DETAILED_EPISODE_FILE =
+  "{title_without_year}{?year: ({year})} {episode_code} - {[quality_label, bitrate]} {[streaming_service.source_label]} {[dynamic_range_label]} {[audio_label, video_codec_label, audio_codec audio_channels]}.{ext}";
+
+// The defaults a new installation starts with, as the server defines them.
+const DEFAULT_FILE: Record<ViewCategoryId, string> = {
+  MOVIE:
+    "{title} ({year}) - {quality}{?quality_profile: - {quality_profile}}.{ext}",
+  SERIES:
+    "{title} - S{season:2}E{episode:2} - {quality}{?quality_profile: - {quality_profile}}.{ext}",
+  ANIME:
+    "{title} - S{season_order:2}E{episode:2}{?absolute_episode: ({absolute_episode})}{?episode_title: - {episode_title|truncate:64}} - {quality}{?quality_profile: - {quality_profile}}.{ext}",
+};
+
+export function renameModels(scopeId: ViewCategoryId): RenameModel[] {
+  const episodic = scopeId !== "MOVIE";
+  return [
+    {
+      id: "detailed",
+      labelKey: "settings.renameModelDetailed",
+      folder: DETAILED_FOLDER,
+      file: episodic ? DETAILED_EPISODE_FILE : DETAILED_MOVIE_FILE,
+      ...(episodic && {
+        season: "Temporada {season:2}{?season_name: - {season_name}}",
+        specials: "Temporada 00",
+      }),
+    },
+    {
+      id: "default",
+      labelKey: "settings.renameModelDefault",
+      folder: "{title} ({year})",
+      file: DEFAULT_FILE[scopeId],
+      ...(episodic && { season: "Season {season}", specials: "Specials" }),
+    },
+  ];
+}

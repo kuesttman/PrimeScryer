@@ -31,6 +31,7 @@ import {
   type RenameTemplateSegment,
   type RenameTemplateValidationIssue,
 } from "@/lib/utils/rename-template";
+import { renameModels, type RenameModel } from "@/lib/utils/rename-presets";
 import { FACET_REFERENCE_SLOT_ID } from "./facet-settings-section";
 import type { ViewCategoryId } from "./indexer-category-picker";
 
@@ -1270,6 +1271,19 @@ export function RenameSettingsPanel({
     [templateValue],
   );
 
+  // Fill the fields on screen with a ready-made model; nothing is saved.
+  const applyModel = (model: RenameModel) => {
+    const fill = (input: HTMLInputElement | null, value?: string) => {
+      if (input && value !== undefined) {
+        updateInputValue(input, value, value.length);
+      }
+    };
+    fill(folderInputRef.current, model.folder);
+    fill(seasonFolderInputRef.current, model.season);
+    fill(specialsFolderInputRef.current, model.specials);
+    fill(templateInputRef.current, model.file);
+  };
+
   // A file template without the extension token still saves, but only after
   // the person confirms it. The held submit event is replayed on confirm.
   const [pendingNoExtensionSubmit, setPendingNoExtensionSubmit] =
@@ -1290,6 +1304,37 @@ export function RenameSettingsPanel({
   return (
     <>
       <form onSubmit={handleSubmit} className="space-y-[18px]">
+        <div className="space-y-2 rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6">
+          <Label className="text-sm text-card-foreground">
+            {t("settings.renameModelLabel")}
+          </Label>
+          <Select
+            // Choosing a model is an action, so no choice stays selected.
+            value=""
+            onValueChange={(id) => {
+              const model = renameModels(activeQualityScopeId).find(
+                (candidate) => candidate.id === id,
+              );
+              if (model) applyModel(model);
+            }}
+            disabled={mediaSettingsLoading}
+          >
+            <SelectTrigger id="rename-settings-model" className="w-full">
+              <SelectValue placeholder={t("settings.renameModelPlaceholder")} />
+            </SelectTrigger>
+            <SelectContent>
+              {renameModels(activeQualityScopeId).map((model) => (
+                <SelectItem key={model.id} value={model.id}>
+                  {t(model.labelKey)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            {t("settings.renameModelHelp")}
+          </p>
+        </div>
+
         <RenameSettingsSection
           icon={Folder}
           title={t("settings.folderRenameSectionTitle")}
