@@ -19038,4 +19038,45 @@ async fn movie_discovery_of_scryers_own_does_not_read_a_folder_with_a_registered
     assert_eq!(fixture.listings.load(Ordering::SeqCst), 0);
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_keeps_one_collection_for_a_file_spelled_two_ways() {
+    let fixture = RegisteredMovieFixture::new("Example Film (2026)", false).await;
+    let shows = &fixture.app.services.catalog.shows;
+    let mut collection = shows
+        .list_collections_for_title(&fixture.title.id)
+        .await
+        .expect("list collections")
+        .remove(0);
+    shows
+        .delete_collection(&collection.id)
+        .await
+        .expect("drop the collection");
+    let folder = fixture.registered.parent().unwrap();
+    collection.ordered_path = Some(RegisteredMovieFixture::path(
+        &folder
+            .join(".")
+            .join(fixture.registered.file_name().unwrap()),
+    ));
+    shows
+        .create_collection(collection)
+        .await
+        .expect("seed the other spelling");
+
+    fixture.scan().await;
+
+    let collections = shows
+        .list_collections_for_title(&fixture.title.id)
+        .await
+        .expect("list collections");
+    assert_eq!(
+        collections
+            .iter()
+            .filter_map(|collection| collection.ordered_path.as_deref())
+            .filter(|path| path.ends_with("1080p.mkv"))
+            .count(),
+        1
+    );
+}
+
 mod episode_link_repair;

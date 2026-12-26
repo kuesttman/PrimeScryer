@@ -617,10 +617,9 @@ async fn ensure_movie_collection_for_file(
     collections: &[Collection],
 ) -> bool {
     let already_tracked = collections.iter().any(|collection| {
-        collection
-            .ordered_path
-            .as_deref()
-            .is_some_and(|path| path == file.path)
+        collection.ordered_path.as_deref().is_some_and(|path| {
+            path == file.path || crate::stored_paths::paths_match(path, &file.path)
+        })
     });
 
     if already_tracked {
