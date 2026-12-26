@@ -1711,6 +1711,7 @@ const fr: LocaleDictionary = {
     "Le modèle de nommage contient une accolade non appariée.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Le modèle de nommage doit inclure un jeton d'identité.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "Le modèle contient un bloc non valide. Écrivez les jetons et séparateurs entre {[ et ]}, uniquement dans un modèle de nom de fichier.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Le groupe facultatif du modèle n'est pas valide.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED":
@@ -6361,7 +6362,16 @@ const fr: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Codec vidéo (ex. x265)",
   "settings.renameTokenAudioCodec": "Codec audio (ex. DTS)",
   "settings.renameTokenAudioChannels": "Canaux audio (ex. 5.1)",
-  "settings.renameTokenReleaseTags": "Informations du média entre crochets : résolution et débit, édition, source, HDR, audio et codecs",
+  "settings.renameTokenQualityLabel": "Libellé de résolution : 4K, 1080p",
+  "settings.renameTokenBitrate": "Débit, p. ex. 8.3 Mbps",
+  "settings.renameTokenStreamingService": "Service de streaming : AMZN, CR",
+  "settings.renameTokenSourceLabel": "Libellé de la source : WEB-DL, BluRay, Remux",
+  "settings.renameTokenDynamicRangeLabel": "Libellé de plage dynamique : Dolby Vision, HDR10 ; vide en SDR",
+  "settings.renameTokenAudioLabel": "Libellé audio : Dual, LEG, MULTi",
+  "settings.renameTokenVideoCodecLabel": "Libellé du codec vidéo : x264, x265",
+  "settings.renameFunctionBlockTitle": "Bloc",
+  "settings.renameBlockDescription": "Jetons dans une paire de crochets ou de parenthèses. Le texte entre deux jetons est le séparateur, écrit seulement entre des parties ayant une valeur. Un bloc vide disparaît.",
+  "settings.renameValidationInvalidBlock": "Bloc non valide",
   "settings.renameTokenEpisodeCode": "Code de l’épisode, p. ex. S01E05 ou S01E02-E03",
   "settings.renameTokenAudioLanguages":
     "Langues des pistes audio (ex. JPN+ENG)",

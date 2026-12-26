@@ -71,7 +71,13 @@ const COMMON_RENAME_TOKENS = [
   "title_with_article",
   "title_first_character",
   "quality_profile",
-  "release_tags",
+  "quality_label",
+  "bitrate",
+  "streaming_service",
+  "source_label",
+  "dynamic_range_label",
+  "audio_label",
+  "video_codec_label",
 ];
 const EXTERNAL_ID_RENAME_TOKENS = [
   "imdb_id",
@@ -184,7 +190,22 @@ const SHARED_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
       token: "quality_profile",
       labelKey: "settings.renameTokenQualityProfile",
     },
-    { token: "release_tags", labelKey: "settings.renameTokenReleaseTags" },
+    { token: "quality_label", labelKey: "settings.renameTokenQualityLabel" },
+    { token: "bitrate", labelKey: "settings.renameTokenBitrate" },
+    {
+      token: "streaming_service",
+      labelKey: "settings.renameTokenStreamingService",
+    },
+    { token: "source_label", labelKey: "settings.renameTokenSourceLabel" },
+    {
+      token: "dynamic_range_label",
+      labelKey: "settings.renameTokenDynamicRangeLabel",
+    },
+    { token: "audio_label", labelKey: "settings.renameTokenAudioLabel" },
+    {
+      token: "video_codec_label",
+      labelKey: "settings.renameTokenVideoCodecLabel",
+    },
     { token: "ext", labelKey: "settings.renameTokenExt" },
   ];
 
@@ -368,6 +389,8 @@ function formatRenameValidationIssue(
       });
     case "invalidOptionalGroup":
       return t("settings.renameValidationInvalidOptionalGroup");
+    case "invalidBlock":
+      return t("settings.renameValidationInvalidBlock");
     case "nestedOptionalGroup":
       return t("settings.renameValidationNestedOptionalGroup");
     case "unsupportedOptionalFallback":
@@ -417,6 +440,8 @@ function validateFolderTemplate(
       });
     case "invalidOptionalGroup":
       return t("settings.renameValidationInvalidOptionalGroup");
+    case "invalidBlock":
+      return t("settings.renameValidationInvalidBlock");
     case "nestedOptionalGroup":
       return t("settings.renameValidationNestedOptionalGroup");
     case "unsupportedOptionalFallback":
@@ -438,7 +463,6 @@ const RENAME_PREVIEW_MOVIE_SAMPLE: Record<string, string> = {
   title_without_year: "The Grey Harbor",
   year: "2008",
   quality: "2160p",
-  release_tags: "[4K, 21 Mbps] [IMAX] [BluRay] [HDR10] [Dual, x265, DTS-HD MA]",
   edition: "IMAX",
   title_with_article: "Grey Harbor, The",
   title_first_character: "G",
@@ -462,6 +486,13 @@ const RENAME_PREVIEW_MOVIE_SAMPLE: Record<string, string> = {
   season: "1",
   episode: "5",
   episode_title: "Pilot",
+  quality_label: "4K",
+  bitrate: "21 Mbps",
+  streaming_service: "NF",
+  source_label: "WEB-DL",
+  dynamic_range_label: "Dolby Vision",
+  audio_label: "Dual",
+  video_codec_label: "x265",
 };
 
 const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
@@ -470,7 +501,6 @@ const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   title_without_year: "Harbor Lights",
   year: "1994",
   quality: "1080p",
-  release_tags: "[1080p, 8.3 Mbps] [AMZN WEB-DL] [Dual, x264, AAC 2.0]",
   episode_code: "S05E12",
   edition: "Director's Cut",
   source: "WEB-DL",
@@ -496,6 +526,13 @@ const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   episode: "12",
   absolute_episode: "97",
   episode_title: "The One with the Embryos",
+  quality_label: "1080p",
+  bitrate: "8.3 Mbps",
+  streaming_service: "AMZN",
+  source_label: "WEB-DL",
+  dynamic_range_label: "",
+  audio_label: "Dual",
+  video_codec_label: "x264",
 };
 
 const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
@@ -504,7 +541,6 @@ const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   title_without_year: "Tidebreaker",
   year: "1999",
   quality: "1080p",
-  release_tags: "[1080p, 1.4 Mbps] [CR WEB-DL] [LEG, x264, AAC 2.0]",
   episode_code: "S05E12",
   edition: "Director's Cut",
   source: "WEB-DL",
@@ -530,6 +566,13 @@ const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   episode: "1",
   absolute_episode: "1",
   episode_title: "Romance Dawn",
+  quality_label: "1080p",
+  bitrate: "1.4 Mbps",
+  streaming_service: "CR",
+  source_label: "WEB-DL",
+  dynamic_range_label: "",
+  audio_label: "LEG",
+  video_codec_label: "x264",
 };
 
 function applyRenameTemplate(
@@ -853,6 +896,18 @@ function RenameFunctionReference({ t }: { t: Translate }) {
           </code>
           <p className="mt-1 text-xs leading-snug text-muted-foreground">
             {t("settings.renameOptionalGroupDescription")}
+          </p>
+        </div>
+
+        <div className="rounded-md border border-border/70 bg-muted/40 px-3 py-2.5">
+          <p className="text-sm font-medium text-card-foreground">
+            {t("settings.renameFunctionBlockTitle")}
+          </p>
+          <code className="mt-1 block break-all font-[family-name:var(--font-code)] text-xs text-[var(--scry-accent-text)]">
+            {"{[quality_label, bitrate]}"}
+          </code>
+          <p className="mt-1 text-xs leading-snug text-muted-foreground">
+            {t("settings.renameBlockDescription")}
           </p>
         </div>
 

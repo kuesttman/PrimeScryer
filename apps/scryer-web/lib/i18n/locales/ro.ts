@@ -2256,6 +2256,7 @@ const ro: LocaleDictionary = {
     "Șablonul de denumire conține o acoladă fără pereche.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Șablonul de denumire trebuie să includă un token de identitate.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "Șablonul are un bloc nevalid. Scrie tokenurile și separatorii între {[ și ]}, doar într-un șablon de nume de fișier.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Grupul opțional al șablonului nu este valid.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED":
@@ -6614,7 +6615,16 @@ const ro: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Codec video (ex. x265)",
   "settings.renameTokenAudioCodec": "Codec audio (ex. DTS)",
   "settings.renameTokenAudioChannels": "Canale audio (ex. 5.1)",
-  "settings.renameTokenReleaseTags": "Date media între paranteze drepte: rezoluție și bitrate, ediție, sursă, HDR, audio și codecuri",
+  "settings.renameTokenQualityLabel": "Eticheta rezoluției: 4K, 1080p",
+  "settings.renameTokenBitrate": "Bitrate, de ex. 8.3 Mbps",
+  "settings.renameTokenStreamingService": "Serviciu de streaming: AMZN, CR",
+  "settings.renameTokenSourceLabel": "Eticheta sursei: WEB-DL, BluRay, Remux",
+  "settings.renameTokenDynamicRangeLabel": "Eticheta gamei dinamice: Dolby Vision, HDR10; goală pentru SDR",
+  "settings.renameTokenAudioLabel": "Eticheta audio: Dual, LEG, MULTi",
+  "settings.renameTokenVideoCodecLabel": "Eticheta codecului video: x264, x265",
+  "settings.renameFunctionBlockTitle": "Bloc",
+  "settings.renameBlockDescription": "Tokenuri într-o pereche de paranteze drepte sau rotunde. Textul dintre două tokenuri este separatorul, scris doar între părți cu valoare. Un bloc gol dispare.",
+  "settings.renameValidationInvalidBlock": "Bloc nevalid",
   "settings.renameTokenEpisodeCode": "Codul episodului, de ex. S01E05 sau S01E02-E03",
   "settings.renameTokenAudioLanguages": "Limbile pistelor audio (ex. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Adâncime de biți video (ex. 10)",

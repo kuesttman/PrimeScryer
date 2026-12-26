@@ -2194,6 +2194,7 @@ const tr: LocaleDictionary = {
     "Adlandırma şablonu eşleşmemiş bir küme ayracı içeriyor.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Adlandırma şablonu bir kimlik belirteci içermelidir.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "Şablonda geçersiz bir blok var. Belirteçleri ve ayırıcıları {[ ile ]} arasına, yalnızca dosya adı şablonunda yazın.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Şablonun isteğe bağlı grubu geçersiz.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED":
@@ -6383,7 +6384,16 @@ const tr: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Video kodeki (örn. x265)",
   "settings.renameTokenAudioCodec": "Ses kodeki (örn. DTS)",
   "settings.renameTokenAudioChannels": "Ses kanalları (örn. 5.1)",
-  "settings.renameTokenReleaseTags": "Köşeli parantez içinde medya bilgileri: çözünürlük ve bit hızı, sürüm, kaynak, HDR, ses ve kodekler",
+  "settings.renameTokenQualityLabel": "Çözünürlük etiketi: 4K, 1080p",
+  "settings.renameTokenBitrate": "Bit hızı, ör. 8.3 Mbps",
+  "settings.renameTokenStreamingService": "Yayın hizmeti: AMZN, CR",
+  "settings.renameTokenSourceLabel": "Kaynak etiketi: WEB-DL, BluRay, Remux",
+  "settings.renameTokenDynamicRangeLabel": "Dinamik aralık etiketi: Dolby Vision, HDR10; SDR için boş",
+  "settings.renameTokenAudioLabel": "Ses etiketi: Dual, LEG, MULTi",
+  "settings.renameTokenVideoCodecLabel": "Video kodeği etiketi: x264, x265",
+  "settings.renameFunctionBlockTitle": "Blok",
+  "settings.renameBlockDescription": "Bir çift köşeli veya yuvarlak parantez içindeki belirteçler. İki belirteç arasındaki metin ayırıcıdır ve yalnızca değeri olan parçalar arasına yazılır. Boş blok kaybolur.",
+  "settings.renameValidationInvalidBlock": "Geçersiz blok",
   "settings.renameTokenEpisodeCode": "Bölüm kodu, ör. S01E05 veya S01E02-E03",
   "settings.renameTokenAudioLanguages": "Ses parçası dilleri (örn. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Video bit derinliği (örn. 10)",

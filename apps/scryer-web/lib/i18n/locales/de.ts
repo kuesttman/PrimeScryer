@@ -1713,6 +1713,7 @@ const de: LocaleDictionary = {
     "Die Benennungsvorlage enthält eine nicht geschlossene Klammer.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Die Benennungsvorlage muss ein Identitäts-Token enthalten.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "Die Vorlage enthält einen ungültigen Block. Token und Trennzeichen zwischen {[ und ]} schreiben, nur in einer Dateinamenvorlage.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Die optionale Gruppe der Vorlage ist ungültig.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED":
@@ -6341,7 +6342,16 @@ const de: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Video-Codec (z.B. x265)",
   "settings.renameTokenAudioCodec": "Audio-Codec (z.B. DTS)",
   "settings.renameTokenAudioChannels": "Audiokanäle (z.B. 5.1)",
-  "settings.renameTokenReleaseTags": "Mediendaten in eckigen Klammern: Auflösung und Bitrate, Edition, Quelle, HDR, Audio und Codecs",
+  "settings.renameTokenQualityLabel": "Auflösungsangabe: 4K, 1080p",
+  "settings.renameTokenBitrate": "Bitrate, z. B. 8.3 Mbps",
+  "settings.renameTokenStreamingService": "Streamingdienst: AMZN, CR",
+  "settings.renameTokenSourceLabel": "Quellenangabe: WEB-DL, BluRay, Remux",
+  "settings.renameTokenDynamicRangeLabel": "Angabe zum Dynamikumfang: Dolby Vision, HDR10; bei SDR leer",
+  "settings.renameTokenAudioLabel": "Audioangabe: Dual, LEG, MULTi",
+  "settings.renameTokenVideoCodecLabel": "Angabe zum Videocodec: x264, x265",
+  "settings.renameFunctionBlockTitle": "Block",
+  "settings.renameBlockDescription": "Token innerhalb eines Paars eckiger oder runder Klammern. Der Text zwischen zwei Token ist das Trennzeichen und steht nur zwischen Teilen mit Wert. Ein leerer Block entfällt.",
+  "settings.renameValidationInvalidBlock": "Ungültiger Block",
   "settings.renameTokenEpisodeCode": "Episodencode, z. B. S01E05 oder S01E02-E03",
   "settings.renameTokenAudioLanguages":
     "Sprachen der Audiospuren (z.B. JPN+ENG)",
