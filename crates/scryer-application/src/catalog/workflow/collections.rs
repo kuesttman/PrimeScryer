@@ -981,6 +981,45 @@ struct ProvenReleaseNumbering {
     pairs: scryer_domain::ReleasePairs,
 }
 
+/// The planned merges whose old number a release still reaches the kept row
+/// by, as the release resolver itself reads it. Only those may go.
+fn merges_release_numbers_reach(
+    title: &Title,
+    merges: &[crate::EpisodeMerge],
+    doubled: &HashMap<String, Episode>,
+    catalog: &[Episode],
+    numbering: &ProvenReleaseNumbering,
+) -> Vec<crate::EpisodeMerge> {
+    let position_by_row: HashMap<&str, (i32, i32)> = catalog
+        .iter()
+        .filter_map(|row| Some((row.id.as_str(), episode_position(row)?)))
+        .collect();
+    // One season's old numbers all resolve the same way, so its first proven
+    // number answers for the season.
+    let mut season_resolves: HashMap<i32, bool> = HashMap::new();
+    let mut settled = merges.to_vec();
+    settled.retain(|merge| {
+        let Some(row) = doubled.get(&merge.from) else {
+            return false;
+        };
+        let (Some(old), Some(kept)) = (
+            episode_position(row),
+            position_by_row.get(merge.into.as_str()),
+        ) else {
+            return false;
+        };
+        // Two rows of one episode under one number: it means that episode.
+        if old == *kept {
+            return true;
+        }
+        numbering.pairs.get(&old) == Some(kept)
+            && *season_resolves.entry(old.0).or_insert_with(|| {
+                old_number_reaches_row(title, numbering.bridge.as_ref(), catalog, old, &merge.into)
+            })
+    });
+    settled
+}
+
 fn episode_position(episode: &Episode) -> Option<(i32, i32)> {
     Some((
         episode.season_number.as_deref()?.parse().ok()?,
@@ -1148,15 +1187,45 @@ impl AppUseCase {
         stored: &[Episode],
         episodes: &[EpisodeMetadata],
     ) -> AppResult<Option<ProvenReleaseNumbering>> {
-        let shows = &self.services.catalog.shows;
-        let bridge = shows.get_anime_numbering_bridge(&title.id).await?;
+        let Some((numbering, changed)) = self
+            .proven_release_numbering(title, plan, stored, episodes)
+            .await?
+        else {
+            return Ok(None);
+        };
+        if changed {
+            self.services
+                .catalog
+                .shows
+                .replace_anime_numbering_bridge(&title.id, numbering.bridge.as_ref())
+                .await?;
+            self.invalidate_monitored_title_matcher().await;
+        }
+        Ok(Some(numbering))
+    }
+
+    /// What [`Self::prove_release_numbering`] would store, and whether that
+    /// differs from what is stored. Writes nothing.
+    async fn proven_release_numbering(
+        &self,
+        title: &Title,
+        plan: &episode_identity::EpisodeRowPlan,
+        stored: &[Episode],
+        episodes: &[EpisodeMetadata],
+    ) -> AppResult<Option<(ProvenReleaseNumbering, bool)>> {
+        let bridge = self
+            .services
+            .catalog
+            .shows
+            .get_anime_numbering_bridge(&title.id)
+            .await?;
         let known = bridge
             .as_ref()
             .map(scryer_domain::NumberingBridge::proven_pairs)
             .unwrap_or_default();
         let pairs = plan.proven_release_pairs(stored, episodes, &known);
         if pairs == known {
-            return Ok(Some(ProvenReleaseNumbering { bridge, pairs }));
+            return Ok(Some((ProvenReleaseNumbering { bridge, pairs }, false)));
         }
         let only_proof = bridge == scryer_domain::NumberingBridge::from_proven_pairs(&known);
         let next = match &bridge {
@@ -1171,14 +1240,13 @@ impl AppUseCase {
             }
             _ => scryer_domain::NumberingBridge::from_proven_pairs(&pairs),
         };
-        shows
-            .replace_anime_numbering_bridge(&title.id, next.as_ref())
-            .await?;
-        self.invalidate_monitored_title_matcher().await;
-        Ok(Some(ProvenReleaseNumbering {
-            bridge: next,
-            pairs,
-        }))
+        Ok(Some((
+            ProvenReleaseNumbering {
+                bridge: next,
+                pairs,
+            },
+            true,
+        )))
     }
 
     /// Fold the rows a provider's renumbering doubled into the ones it still
@@ -1205,39 +1273,7 @@ impl AppUseCase {
         }
 
         let catalog: Vec<Episode> = episode_lookup.values().cloned().collect();
-        let position_by_row: HashMap<&str, (i32, i32)> = catalog
-            .iter()
-            .filter_map(|row| Some((row.id.as_str(), episode_position(row)?)))
-            .collect();
-        // One season's old numbers all resolve the same way, so its first
-        // proven number answers for the season.
-        let mut season_resolves: HashMap<i32, bool> = HashMap::new();
-        let mut settled = merges.to_vec();
-        settled.retain(|merge| {
-            let Some(row) = doubled.get(&merge.from) else {
-                return false;
-            };
-            let (Some(old), Some(kept)) = (
-                episode_position(row),
-                position_by_row.get(merge.into.as_str()),
-            ) else {
-                return false;
-            };
-            // Two rows of one episode under one number: it means that episode.
-            if old == *kept {
-                return true;
-            }
-            numbering.pairs.get(&old) == Some(kept)
-                && *season_resolves.entry(old.0).or_insert_with(|| {
-                    old_number_reaches_row(
-                        title,
-                        numbering.bridge.as_ref(),
-                        &catalog,
-                        old,
-                        &merge.into,
-                    )
-                })
-        });
+        let settled = merges_release_numbers_reach(title, merges, &doubled, &catalog, numbering);
         let mut retired = HashSet::new();
         if !settled.is_empty() {
             // The client can settle the transfer or bind a job before the
@@ -1250,19 +1286,8 @@ impl AppUseCase {
                         Some(crate::services::UncertainDownloadSubmissionClaim::Accepted { .. })
                     ) =>
                 {
-                    match self
-                        .services
-                        .catalog
-                        .shows
-                        .merge_episodes(&title.id, &settled)
-                        .await
-                    {
-                        Ok(ids) => {
-                            retired.extend(ids);
-                            if !retired.is_empty() {
-                                guards.clear_title_state(&title.id);
-                            }
-                        }
+                    match self.merge_doubled_episode_rows(&title.id, &settled).await {
+                        Ok(ids) => retired.extend(ids),
                         Err(err) => warn!(
                             title_id = %title.id,
                             merges = settled.len(),
@@ -1277,15 +1302,6 @@ impl AppUseCase {
                     "keeping episode rows while a submission may still write their scope"
                 ),
             }
-        }
-        if !retired.is_empty() {
-            info!(
-                title_id = %title.id,
-                merged = retired.len(),
-                "merged episode rows the provider renumbered"
-            );
-            self.runtime.acquisition.target_cache.mark_title(&title.id);
-            self.request_episode_masters_for_titles(std::slice::from_ref(&title.id));
         }
         if retired.len() < merges.len() {
             debug!(
@@ -1317,6 +1333,35 @@ impl AppUseCase {
             }
         }
         no_longer_followed
+    }
+
+    /// Merge `settled` in the store and tell what depends on the rows that
+    /// went. The caller holds the title's download submission guard.
+    async fn merge_doubled_episode_rows(
+        &self,
+        title_id: &str,
+        settled: &[crate::EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        let retired = self
+            .services
+            .catalog
+            .shows
+            .merge_episodes(title_id, settled)
+            .await?;
+        if !retired.is_empty() {
+            self.runtime
+                .acquisition
+                .download_submission_guards
+                .clear_title_state(title_id);
+            info!(
+                title_id = %title_id,
+                merged = retired.len(),
+                "merged episode rows the provider renumbered"
+            );
+            self.runtime.acquisition.target_cache.mark_title(title_id);
+            self.request_episode_masters_for_titles(&[title_id.to_string()]);
+        }
+        Ok(retired)
     }
 
     /// Applies the queued episode writes of a metadata refresh and gives each
