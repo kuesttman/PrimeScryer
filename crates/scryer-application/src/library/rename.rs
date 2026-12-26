@@ -5080,7 +5080,10 @@ fn finalize_generated_filename_component(value: &str) -> String {
 }
 
 #[cfg(test)]
-pub(crate) fn render_title_folder_template(template: &str, tokens: &BTreeMap<String, String>) -> String {
+pub(crate) fn render_title_folder_template(
+    template: &str,
+    tokens: &BTreeMap<String, String>,
+) -> String {
     render_title_folder_with_colons(template, tokens, ColonReplacement::Remove)
 }
 
