@@ -615,8 +615,7 @@ async fn execute_resolved_episode_import(
         content_qualified_video: content_qualified.is_some(),
     };
     if let crate::import_checks::ImportVerdict::Reject { reason, code } =
-        run_upgrade_import_checks(app, &check_ctx, import_id, completed, title, profile_slot)
-            .await?
+        crate::import_checks::run_import_checks_and_report(app, &check_ctx, completed, title).await?
     {
         tracing::debug!(file = %precheck_dest_path.display(), %code, %reason, "skipping episode file");
         return Ok(EpisodeImportOutcome::Skipped {

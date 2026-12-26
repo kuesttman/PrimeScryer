@@ -18642,7 +18642,7 @@ async fn a_movie_upgrade_finds_its_incumbent_at_another_path() {
 }
 
 #[tokio::test]
-async fn a_movie_download_retries_a_kept_upgrade_after_role_swap_failure() {
+async fn a_movie_download_duplicate_after_failed_kept_upgrade_preserves_both_files() {
     let release_title = "Synthetic Kept Retry.2026.1080p.WEB-DL-GRP";
     let mut fixture = disposition_fixture("Synthetic Kept Retry", release_title).await;
     let settings = Arc::new(StoredSettingsRepo::default());
@@ -18659,8 +18659,7 @@ async fn a_movie_download_retries_a_kept_upgrade_after_role_swap_failure() {
     let old_id = seed_primary_movie_file(&fixture, old_name, "720p").await;
     let source = PathBuf::from(&fixture.completed.dest_dir).join(format!("{release_title}.mkv"));
     let old_path = fixture.title_folder.join(old_name);
-    // A tracked download's identity: the retry adopts the file already
-    // placed and records under it that the two may be one file.
+    // The duplicate has a tracked identity but no successful placement artifact.
     let download_id = scryer_domain::download_identity::DownloadId::new();
     // Each attempt probes the download once.
     let _probe = probe_sequence_agrees_with_the_names([(1920, 1080), (1920, 1080)]);
@@ -18723,27 +18722,24 @@ async fn a_movie_download_retries_a_kept_upgrade_after_role_swap_failure() {
     .unwrap();
     assert_eq!(
         retried.decision,
-        scryer_domain::ImportDecision::Imported,
+        scryer_domain::ImportDecision::Skipped,
         "{retried:?}"
     );
-    assert!(retried.upgrade);
     let rows = fixture
         .media_files
         .list_media_files_for_title(&fixture.title.id)
         .await
         .unwrap();
     assert_eq!(rows.len(), 2, "{rows:?}");
-    assert_eq!(primary_movie_files(&fixture).await[0].id, new.id);
+    assert_eq!(primary_movie_files(&fixture).await[0].id, old_id);
     assert!(old_path.is_file());
     assert!(Path::new(&new.file_path).is_file());
     assert_no_recycle_bin_beside(&old_path);
 }
 
-/// An episode's kept upgrade whose role swap failed is finished by the next
-/// pass of the same download. The version it replaced was recorded as
-/// imported, so another pass of that download leaves the roles as they are.
+/// A destination with no successful placement artifact is still a duplicate.
 #[tokio::test]
-async fn an_episode_download_retries_a_kept_upgrade_after_role_swap_failure() {
+async fn an_episode_download_duplicate_after_failed_kept_upgrade_preserves_both_files() {
     let media_files = Arc::new(MockMediaFileRepo::default());
     let (mut fixture, _submissions) =
         build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
@@ -18843,21 +18839,99 @@ async fn an_episode_download_retries_a_kept_upgrade_after_role_swap_failure() {
     let retried = import(&better, 1920, 1080).await;
     assert_eq!(
         retried.decision,
-        scryer_domain::ImportDecision::Imported,
+        scryer_domain::ImportDecision::Skipped,
         "{retried:?}"
     );
-    let finished = versions().await;
-    assert_eq!(finished.len(), 2, "{finished:?}");
-    assert!(finished.contains(&(old_id, false)), "{finished:?}");
-    assert!(finished.contains(&(new_id, true)), "{finished:?}");
+    assert_eq!(versions().await, after_failure);
+}
 
-    let again = import(&old, 1280, 720).await;
-    assert_ne!(
-        again.decision,
-        scryer_domain::ImportDecision::Imported,
-        "{again:?}"
+#[tokio::test]
+async fn an_expired_import_artifact_does_not_make_a_kept_movie_an_upgrade() {
+    let release = "Synthetic Expired Artifact.2026.1080p.WEB-DL-GRP";
+    let mut fixture = disposition_fixture("Synthetic Expired Artifact", release).await;
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_scoped_value(
+            SETTINGS_SCOPE_SYSTEM,
+            crate::IMPORT_KEEP_REPLACED_FILES_KEY,
+            &fixture.title.library_id,
+            "true",
+        )
+        .await;
+    fixture.app.services.config.settings = settings;
+    let artifacts = Arc::new(RecordingImportArtifactRepo::default());
+    fixture.app.services.workflow.import_artifacts = artifacts.clone();
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+
+    let import = async || {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import_workflow::import_completed_download_for_tracked(
+            &fixture.app,
+            &fixture.user,
+            &fixture.completed,
+            Some(&download_id),
+            None,
+            None,
+            fixture
+                .app
+                .runtime
+                .imports
+                .execution_coordinator
+                .acquire_preparation()
+                .await,
+        )
+        .await
+        .expect("the import records its outcome")
+    };
+
+    let first = import().await;
+    assert_eq!(first.decision, scryer_domain::ImportDecision::Imported);
+    let original = primary_movie_files(&fixture).await.remove(0);
+    let retained_path = PathBuf::from(&original.file_path);
+    let incumbent_name = "other-incumbent.720p.mp4";
+    let incumbent = seed_primary_movie_file(&fixture, incumbent_name, "720p").await;
+    fixture
+        .media_files
+        .set_media_file_roles_for_title(
+            &fixture.title.id,
+            &incumbent,
+            std::slice::from_ref(&original.id),
+        )
+        .await
+        .expect("operator assigns the roles");
+    let mut stored_artifacts = artifacts.artifacts.lock().await;
+    assert!(
+        stored_artifacts
+            .iter()
+            .any(|row| { row.imported_media_file_id.as_deref() == Some(&original.id) })
     );
-    assert_eq!(versions().await, finished);
+    stored_artifacts.clear();
+    drop(stored_artifacts);
+
+    let retry = import().await;
+    assert_eq!(
+        retry.decision,
+        scryer_domain::ImportDecision::Skipped,
+        "{retry:?}"
+    );
+    let files = fixture
+        .media_files
+        .list_media_files_for_title(&fixture.title.id)
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 2);
+    assert!(
+        files
+            .iter()
+            .any(|file| file.id == original.id && !file.role.is_primary())
+    );
+    assert!(
+        files
+            .iter()
+            .any(|file| file.id == incumbent && file.role.is_primary())
+    );
+    assert!(retained_path.is_file());
+    assert!(fixture.title_folder.join(incumbent_name).is_file());
 }
 
 /// A movie incumbent linked into a mount, upgraded over. `payload_kept` false
