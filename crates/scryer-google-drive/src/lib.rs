@@ -1,0 +1,20 @@
+//! Read-only Google Drive v3 client for a service account.
+//!
+//! Every call here reads. There is deliberately no method that creates, moves,
+//! renames, trashes or deletes anything.
+
+mod client;
+mod credential;
+mod error;
+mod model;
+mod runtime;
+
+#[cfg(test)]
+mod tests;
+
+pub use client::{DriveClient, DriveClientConfig, DriveScope};
+pub use credential::ServiceAccountCredential;
+pub use error::{DriveError, codes};
+pub use model::{
+    DriveCapabilities, DriveItem, DriveItemKind, FolderPage, ItemCapabilities, SharedDrive,
+};

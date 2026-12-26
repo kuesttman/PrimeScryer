@@ -6030,6 +6030,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "scryer-google-drive"
+version = "0.23.3"
+dependencies = [
+ "async-trait",
+ "aws-lc-rs",
+ "base64 0.23.1",
+ "reqwest 0.13.5",
+ "scryer-outbound-http",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "wiremock",
+]
+
+[[package]]
 name = "scryer-image-processing"
 version = "0.23.3"
 dependencies = [

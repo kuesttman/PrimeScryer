@@ -1,0 +1,396 @@
+//! The HTTP side: access token, retries and the read calls.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use reqwest::{Client, StatusCode, Url};
+use scryer_outbound_http::{no_redirect_reqwest_client, read_body_bounded};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use tokio::sync::Mutex;
+
+use crate::credential::ServiceAccountCredential;
+use crate::error::{DriveError, Failure, Source, classify};
+use crate::model::{DRIVE_FIELDS, DriveItem, FolderPage, ITEM_FIELDS, SharedDrive, StartPageToken};
+use crate::runtime::{Clock, Jitter, RandomJitter, SystemClock};
+
+pub(crate) const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
+pub(crate) const API_BASE_URL: &str = "https://www.googleapis.com/drive/v3";
+
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// A page of 1000 items with the fields above stays well below this.
+const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
+const TOKEN_RENEW_MARGIN: Duration = Duration::from_secs(300);
+const MAX_ATTEMPTS: u32 = 8;
+const MAX_BACKOFF: Duration = Duration::from_secs(64);
+pub(crate) const MAX_PAGE_SIZE: u32 = 1000;
+
+/// OAuth scopes a caller may ask for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DriveScope {
+    /// `drive.metadata.readonly`: list and read metadata, never content.
+    #[default]
+    MetadataReadonly,
+    /// `drive.readonly`: also required by `drives.get`.
+    Readonly,
+    /// `drive.metadata`
+    Metadata,
+    /// `drive.file`
+    File,
+    /// `drive`
+    Full,
+}
+
+impl DriveScope {
+    fn url(self) -> &'static str {
+        match self {
+            Self::MetadataReadonly => "https://www.googleapis.com/auth/drive.metadata.readonly",
+            Self::Readonly => "https://www.googleapis.com/auth/drive.readonly",
+            Self::Metadata => "https://www.googleapis.com/auth/drive.metadata",
+            Self::File => "https://www.googleapis.com/auth/drive.file",
+            Self::Full => "https://www.googleapis.com/auth/drive",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct DriveClientConfig {
+    pub scopes: Vec<DriveScope>,
+}
+
+impl Default for DriveClientConfig {
+    fn default() -> Self {
+        Self {
+            scopes: vec![DriveScope::default()],
+        }
+    }
+}
+
+/// Where requests go and how time passes. Only tests change these.
+pub(crate) struct Environment {
+    pub(crate) http: Client,
+    pub(crate) token_url: String,
+    pub(crate) api_base_url: String,
+    pub(crate) clock: Arc<dyn Clock>,
+    pub(crate) jitter: Arc<dyn Jitter>,
+}
+
+impl Environment {
+    pub(crate) fn official() -> Self {
+        Self {
+            http: no_redirect_reqwest_client(),
+            token_url: TOKEN_URL.to_string(),
+            api_base_url: API_BASE_URL.to_string(),
+            clock: Arc::new(SystemClock),
+            jitter: Arc::new(RandomJitter),
+        }
+    }
+}
+
+/// An access token. It lives only in memory and has no `Debug`.
+struct AccessToken {
+    value: String,
+    renew_at: Instant,
+    generation: u64,
+}
+
+#[derive(Default)]
+struct TokenSlot {
+    current: Option<AccessToken>,
+    issued: u64,
+}
+
+#[derive(Deserialize)]
+struct TokenAnswer {
+    access_token: String,
+    expires_in: u64,
+}
+
+#[derive(Deserialize)]
+struct ErrorAnswer {
+    error: ErrorDetail,
+}
+
+#[derive(Deserialize)]
+struct ErrorDetail {
+    #[serde(default)]
+    errors: Vec<ErrorReason>,
+}
+
+#[derive(Deserialize)]
+struct ErrorReason {
+    reason: Option<String>,
+}
+
+/// One failed attempt.
+enum Attempt {
+    Network,
+    Answered { status: u16, reason: Option<String> },
+    BadBody,
+}
+
+/// A read-only Drive client for one service account.
+pub struct DriveClient {
+    credential: ServiceAccountCredential,
+    scope: String,
+    environment: Environment,
+    token: Mutex<TokenSlot>,
+}
+
+impl DriveClient {
+    pub fn new(
+        credential: ServiceAccountCredential,
+        config: DriveClientConfig,
+    ) -> Result<Self, DriveError> {
+        Self::with_environment(credential, config, Environment::official())
+    }
+
+    pub(crate) fn with_environment(
+        credential: ServiceAccountCredential,
+        config: DriveClientConfig,
+        environment: Environment,
+    ) -> Result<Self, DriveError> {
+        if config.scopes.is_empty() {
+            return Err(DriveError::RequestInvalid);
+        }
+        let scope = config
+            .scopes
+            .iter()
+            .map(|scope| scope.url())
+            .collect::<Vec<_>>()
+            .join(" ");
+        Ok(Self {
+            credential,
+            scope,
+            environment,
+            token: Mutex::default(),
+        })
+    }
+
+    /// `files.get`.
+    pub async fn get_item(&self, item_id: &str) -> Result<DriveItem, DriveError> {
+        checked_id(item_id)?;
+        let url = self.url(
+            &format!("files/{item_id}"),
+            &[("fields", ITEM_FIELDS), ("supportsAllDrives", "true")],
+        )?;
+        self.get_json(url).await
+    }
+
+    /// One page of `files.list` over the children of a folder, trash excluded.
+    pub async fn list_folder_page(
+        &self,
+        folder_id: &str,
+        page_token: Option<&str>,
+        page_size: u32,
+    ) -> Result<FolderPage, DriveError> {
+        checked_id(folder_id)?;
+        let query = format!("'{folder_id}' in parents and trashed = false");
+        self.search_page(&query, page_token, page_size).await
+    }
+
+    pub(crate) async fn search_page(
+        &self,
+        query: &str,
+        page_token: Option<&str>,
+        page_size: u32,
+    ) -> Result<FolderPage, DriveError> {
+        let fields = format!("nextPageToken,incompleteSearch,files({ITEM_FIELDS})");
+        let page_size = page_size.clamp(1, MAX_PAGE_SIZE).to_string();
+        let mut parameters = vec![
+            ("q", query),
+            ("fields", fields.as_str()),
+            ("pageSize", page_size.as_str()),
+            ("supportsAllDrives", "true"),
+            ("includeItemsFromAllDrives", "true"),
+        ];
+        if let Some(token) = page_token {
+            parameters.push(("pageToken", token));
+        }
+        let page: FolderPage = self.get_json(self.url("files", &parameters)?).await?;
+        if page.incomplete_search {
+            return Err(DriveError::ListingIncomplete);
+        }
+        Ok(page)
+    }
+
+    /// `drives.get`. Google accepts it only with [`DriveScope::Readonly`] or
+    /// [`DriveScope::Full`].
+    pub async fn get_shared_drive(&self, drive_id: &str) -> Result<SharedDrive, DriveError> {
+        checked_id(drive_id)?;
+        let url = self.url(&format!("drives/{drive_id}"), &[("fields", DRIVE_FIELDS)])?;
+        self.get_json(url).await
+    }
+
+    /// `changes.getStartPageToken`, for a shared drive when one is given.
+    pub async fn start_page_token(&self, drive_id: Option<&str>) -> Result<String, DriveError> {
+        let mut parameters = vec![("supportsAllDrives", "true")];
+        if let Some(drive_id) = drive_id {
+            checked_id(drive_id)?;
+            parameters.push(("driveId", drive_id));
+        }
+        let url = self.url("changes/startPageToken", &parameters)?;
+        let answer: StartPageToken = self.get_json(url).await?;
+        Ok(answer.start_page_token)
+    }
+
+    fn url(&self, path: &str, parameters: &[(&str, &str)]) -> Result<Url, DriveError> {
+        let base = &self.environment.api_base_url;
+        let mut url =
+            Url::parse(&format!("{base}/{path}")).map_err(|_| DriveError::RequestInvalid)?;
+        url.query_pairs_mut().extend_pairs(parameters);
+        Ok(url)
+    }
+
+    /// A GET with token renewal and retries. Safe to repeat: it only reads.
+    async fn get_json<T: DeserializeOwned>(&self, url: Url) -> Result<T, DriveError> {
+        let mut attempts = 0;
+        let mut renewed = false;
+        let mut refused_generation = None;
+        loop {
+            let (token, generation) = self.access_token(refused_generation).await?;
+            attempts += 1;
+            let request = self.environment.http.get(url.clone()).bearer_auth(token);
+            let failed = match self.send(request).await {
+                Ok(answer) => return Ok(answer),
+                Err(failed) => failed,
+            };
+            match self.judge(Source::Api, failed) {
+                Failure::TokenRefused if !renewed => {
+                    renewed = true;
+                    refused_generation = Some(generation);
+                    // A renewal is not a retry of a failing service.
+                    attempts -= 1;
+                }
+                Failure::TokenRefused => return Err(DriveError::AuthFailed),
+                failure => self.wait_or_give_up(failure, attempts).await?,
+            }
+        }
+    }
+
+    /// The cached token, renewed before it expires or when the caller says the
+    /// generation it used was refused. The lock is held while renewing, so
+    /// simultaneous callers share one renewal.
+    async fn access_token(&self, refused: Option<u64>) -> Result<(String, u64), DriveError> {
+        let mut slot = self.token.lock().await;
+        if let Some(token) = &slot.current
+            && refused != Some(token.generation)
+            && self.environment.clock.now() < token.renew_at
+        {
+            return Ok((token.value.clone(), token.generation));
+        }
+        slot.current = None;
+        let (answer, requested_at) = self.request_token().await?;
+        let lifetime = Duration::from_secs(answer.expires_in);
+        slot.issued += 1;
+        let generation = slot.issued;
+        let value = answer.access_token.clone();
+        slot.current = Some(AccessToken {
+            value: answer.access_token,
+            renew_at: requested_at + lifetime.saturating_sub(TOKEN_RENEW_MARGIN.min(lifetime / 2)),
+            generation,
+        });
+        Ok((value, generation))
+    }
+
+    async fn request_token(&self) -> Result<(TokenAnswer, Instant), DriveError> {
+        let token_url = &self.environment.token_url;
+        let mut attempts = 0;
+        loop {
+            attempts += 1;
+            let requested_at = self.environment.clock.now();
+            let assertion = self.credential.signed_assertion(
+                token_url,
+                &self.scope,
+                self.environment.clock.unix_seconds(),
+            )?;
+            // The assertion is base64url and dots: nothing needs escaping.
+            let request = self
+                .environment
+                .http
+                .post(token_url)
+                .header(
+                    reqwest::header::CONTENT_TYPE,
+                    "application/x-www-form-urlencoded",
+                )
+                .body(format!(
+                    "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion={assertion}"
+                ));
+            match self.send::<TokenAnswer>(request).await {
+                Ok(answer) => return Ok((answer, requested_at)),
+                Err(failed) => {
+                    let failure = self.judge(Source::Token, failed);
+                    self.wait_or_give_up(failure, attempts).await?;
+                }
+            }
+        }
+    }
+
+    async fn send<T: DeserializeOwned>(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<T, Attempt> {
+        // Transport errors carry the URL, and with it file names: drop them.
+        let response = request
+            .timeout(REQUEST_TIMEOUT)
+            .send()
+            .await
+            .map_err(|_| Attempt::Network)?;
+        let status = response.status();
+        let body = read_body_bounded(response, MAX_BODY_BYTES).await;
+        if status == StatusCode::OK {
+            let body = body.map_err(|_| Attempt::Network)?;
+            return serde_json::from_slice(&body).map_err(|_| Attempt::BadBody);
+        }
+        let reason = body
+            .ok()
+            .and_then(|body| serde_json::from_slice::<ErrorAnswer>(&body).ok())
+            .and_then(|answer| answer.error.errors.into_iter().find_map(|e| e.reason));
+        Err(Attempt::Answered {
+            status: status.as_u16(),
+            reason,
+        })
+    }
+
+    fn judge(&self, source: Source, failed: Attempt) -> Failure {
+        match failed {
+            Attempt::Network => Failure::Transient,
+            Attempt::BadBody => Failure::Final(DriveError::ResponseInvalid),
+            Attempt::Answered { status, reason } => {
+                tracing::debug!(status, ?source, "Google Drive refused a request");
+                classify(source, status, reason.as_deref())
+            }
+        }
+    }
+
+    /// Exponential backoff with jitter for the retryable failures.
+    async fn wait_or_give_up(&self, failure: Failure, attempts: u32) -> Result<(), DriveError> {
+        let exhausted = match failure {
+            Failure::Quota => DriveError::RateLimited { attempts },
+            Failure::Transient => DriveError::Unavailable { attempts },
+            Failure::TokenRefused => return Err(DriveError::AuthFailed),
+            Failure::Final(error) => return Err(error),
+        };
+        if attempts >= MAX_ATTEMPTS {
+            tracing::warn!(
+                code = exhausted.code(),
+                attempts,
+                "giving up on Google Drive"
+            );
+            return Err(exhausted);
+        }
+        let step = Duration::from_secs(1 << (attempts - 1)) + self.environment.jitter.jitter();
+        self.environment.clock.sleep(step.min(MAX_BACKOFF)).await;
+        Ok(())
+    }
+}
+
+/// Ids go into the URL path and into queries, so only the characters Drive
+/// uses are accepted.
+pub(crate) fn checked_id(id: &str) -> Result<(), DriveError> {
+    let valid = !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    valid.then_some(()).ok_or(DriveError::RequestInvalid)
+}
