@@ -66,6 +66,20 @@ impl FileSystemLibraryScanner {
         Ok(root_path)
     }
 
+    async fn walk_title_folder(
+        &self,
+        root: &str,
+        walker: FilesystemWalker,
+    ) -> AppResult<(LibraryDirectoryScanResult, bool)> {
+        let root_path = Self::validate_root(root).await?;
+        let allowed_extensions = self.allowed_extensions.clone();
+        tokio::task::spawn_blocking(move || {
+            scan_library_with_metrics_blocking(allowed_extensions, root_path, walker)
+        })
+        .await
+        .map_err(|err| AppError::Repository(err.to_string()))?
+    }
+
     async fn scan_with_options(
         &self,
         root: &str,
@@ -342,33 +356,37 @@ fn scan_directory_with_metrics_blocking(
 fn scan_library_with_metrics_blocking(
     allowed_extensions: HashSet<String>,
     root_path: PathBuf,
-) -> AppResult<LibraryDirectoryScanResult> {
+    walker: FilesystemWalker,
+) -> AppResult<(LibraryDirectoryScanResult, bool)> {
     let started_at = Instant::now();
     let mut files = Vec::new();
     let mut linked = LinkedSubdirs::default();
     // The batch is never full, so nothing is sent on the channel.
     let (sender, _receiver) = mpsc::channel(1);
-    let walker = movie_scan_walker().decide_files_by_name();
-    walker.walk_with(&root_path, |walked_dir| {
-        linked.note(&walked_dir);
-        scan_walked_directory_blocking(
-            &allowed_extensions,
-            &root_path,
-            true,
-            walked_dir,
-            usize::MAX,
-            &sender,
-            &mut files,
-        )
-    })?;
+    let partly_unread =
+        walker
+            .decide_files_by_name()
+            .walk_with_skipped(&root_path, |walked_dir| {
+                linked.note(&walked_dir);
+                scan_walked_directory_blocking(
+                    &allowed_extensions,
+                    &root_path,
+                    true,
+                    walked_dir,
+                    usize::MAX,
+                    &sender,
+                    &mut files,
+                )
+            })?;
     let elapsed = started_at.elapsed();
-    Ok(LibraryDirectoryScanResult {
+    let scan = LibraryDirectoryScanResult {
         files,
         walk_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
         stat_ms: 0,
         elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
         linked_folders: linked.into_outermost(),
-    })
+    };
+    Ok((scan, partly_unread))
 }
 
 // disk-guard: the source signature is the raw modification time, as seconds
@@ -453,13 +471,17 @@ impl LibraryScanner for FileSystemLibraryScanner {
     }
 
     async fn scan_library_with_metrics(&self, root: &str) -> AppResult<LibraryDirectoryScanResult> {
-        let root_path = Self::validate_root(root).await?;
-        let allowed_extensions = self.allowed_extensions.clone();
-        tokio::task::spawn_blocking(move || {
-            scan_library_with_metrics_blocking(allowed_extensions, root_path)
-        })
-        .await
-        .map_err(|err| AppError::Repository(err.to_string()))?
+        Ok(self.walk_title_folder(root, movie_scan_walker()).await?.0)
+    }
+
+    async fn scan_movie_title_folder(
+        &self,
+        root: &str,
+    ) -> AppResult<(LibraryDirectoryScanResult, bool)> {
+        let walker = movie_scan_walker()
+            .skip_symlinked_directories()
+            .skip_unreadable_subdirectories();
+        self.walk_title_folder(root, walker).await
     }
 
     async fn scan_directory(&self, root: &str) -> AppResult<Vec<LibraryFile>> {
@@ -914,6 +936,81 @@ mod tests {
                 .path
                 .ends_with("Linked Season 1/Show - 1x01 - Episode.mkv")
         );
+    }
+
+    /// A movie title's folder is read without opening what a link in it
+    /// points to, so a target that cannot be read does not fail the listing.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_movie_title_folder_is_read_without_opening_linked_folders() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+
+        let title = tempfile::tempdir().expect("tempdir");
+        let elsewhere = tempfile::tempdir().expect("tempdir");
+        let film = title.path().join("Fixture.Film.mkv");
+        std::fs::write(&film, b"film").expect("film");
+        let target = elsewhere.path().join("Linked");
+        std::fs::create_dir(&target).expect("target");
+        std::fs::write(target.join("Other.Film.mkv"), b"other").expect("other film");
+        let link = title.path().join("Linked");
+        symlink(&target, &link).expect("folder link");
+        let set_mode = |mode| {
+            std::fs::set_permissions(&target, std::fs::Permissions::from_mode(mode))
+                .expect("target permissions");
+        };
+        set_mode(0o000);
+
+        let read = FileSystemLibraryScanner::new()
+            .scan_movie_title_folder(&title.path().to_string_lossy())
+            .await;
+        set_mode(0o700);
+        let (read, partly_unread) = read.expect("the title folder is readable");
+
+        assert!(!partly_unread, "a link is left out, not unreadable");
+        assert_eq!(
+            read.files
+                .iter()
+                .map(|file| file.path.clone())
+                .collect::<Vec<_>>(),
+            vec![film.to_string_lossy().into_owned()]
+        );
+        assert_eq!(read.linked_folders, vec![link]);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_movie_title_folder_is_read_around_an_unreadable_subfolder() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let title = tempfile::tempdir().expect("tempdir");
+        let film = title.path().join("Fixture.Film.mkv");
+        std::fs::write(&film, b"film").expect("film");
+        let locked = title.path().join("Older");
+        std::fs::create_dir(&locked).expect("subfolder");
+        let set_mode = |path: &std::path::Path, mode| {
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+                .expect("permissions");
+        };
+        set_mode(&locked, 0o000);
+        let scanner = FileSystemLibraryScanner::new();
+        let root = title.path().to_string_lossy().into_owned();
+
+        let read = scanner.scan_movie_title_folder(&root).await;
+        set_mode(title.path(), 0o000);
+        let unreadable_root = scanner.scan_movie_title_folder(&root).await;
+        set_mode(title.path(), 0o700);
+        set_mode(&locked, 0o700);
+
+        let (read, partly_unread) = read.expect("the title folder is readable");
+        assert!(partly_unread);
+        assert_eq!(
+            read.files
+                .iter()
+                .map(|file| file.path.clone())
+                .collect::<Vec<_>>(),
+            vec![film.to_string_lossy().into_owned()]
+        );
+        assert!(unreadable_root.is_err());
     }
 
     /// Both title walks say which folders they listed were links, outermost

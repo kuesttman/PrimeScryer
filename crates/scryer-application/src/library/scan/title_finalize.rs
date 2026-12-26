@@ -2,7 +2,7 @@ use super::*;
 use crate::arr_file_snapshot::{ArrSnapshotFile, ArrSnapshotFileMatch};
 use crate::library_scan_unmatched::{
     IgnoredLibraryScanItemArgs, LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
-    persist_ignored_library_scan_item,
+    LIBRARY_SCAN_SKIPPED_FILE_OF_ANOTHER_TITLE, persist_ignored_library_scan_item,
 };
 use crate::stored_paths::stored_path_to_path_buf;
 
@@ -22,6 +22,47 @@ pub(super) struct MovieScanReads {
     pub(super) volumes: HashMap<String, crate::disk::VolumeToken>,
     /// Files with nothing at their name.
     pub(super) gone: HashSet<String>,
+    /// The title's records, read once and kept up with the walk's inserts.
+    records: Option<Vec<TitleMediaFile>>,
+}
+
+impl MovieScanReads {
+    async fn records(&mut self, app: &AppUseCase, title_id: &str) -> AppResult<&[TitleMediaFile]> {
+        let records = match self.records.take() {
+            Some(records) => records,
+            None => {
+                app.services
+                    .library
+                    .media_files
+                    .list_media_files_for_title(title_id)
+                    .await?
+            }
+        };
+        Ok(self.records.insert(records))
+    }
+
+    /// Add the row the walk just inserted. One that cannot be read back
+    /// makes the next file read the records again.
+    async fn inserted(&mut self, app: &AppUseCase, file_id: &str) {
+        match app
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(file_id)
+            .await
+        {
+            Ok(Some(record)) => {
+                if let Some(records) = self.records.as_mut() {
+                    records.push(record);
+                }
+            }
+            Ok(None) => self.records = None,
+            Err(error) => {
+                warn!(%error, file_id, "failed to read back a scanned movie file");
+                self.records = None;
+            }
+        }
+    }
 }
 
 /// Add verified Arr evidence to existing files in one write per title.
@@ -169,6 +210,9 @@ struct PersistedScannedMediaFile {
     should_analyze: bool,
     title_updated: bool,
     db_elapsed: Duration,
+    /// The title's own record of the path, found by the guarded insert: it
+    /// landed after the walk read the records, and nothing was written.
+    recorded_meanwhile: Option<Box<TitleMediaFile>>,
 }
 
 /// The role a movie or series movie file found on disk is recorded with when
@@ -304,6 +348,7 @@ async fn persist_or_reuse_scanned_media_file(
             should_analyze: !existing.should_skip_analysis,
             title_updated: false,
             db_elapsed,
+            recorded_meanwhile: None,
         }));
     }
 
@@ -333,7 +378,9 @@ async fn persist_or_reuse_scanned_media_file(
         .as_ref()
         .and_then(|file| file.as_ref().ok())
         .map(|file| file.history_enriched);
-    let guarded_insert = arr_file.is_some();
+    // A movie scan never writes over a catalogued path: the upsert would move
+    // another title's row, however late it was recorded.
+    let guarded_insert = arr_file.is_some() || title.facet == MediaFacet::Movie;
     if let Some(Ok(file)) = arr_file {
         media_file_input = media_file_input.with_arr_file_evidence(file.facts);
         if title.facet == MediaFacet::Movie
@@ -374,11 +421,40 @@ async fn persist_or_reuse_scanned_media_file(
                 should_analyze: true,
                 title_updated: true,
                 db_elapsed,
+                recorded_meanwhile: None,
             }))
         }
         Ok(None) => {
             // A destination already catalogued under any title is outside
             // the scope of Arr evidence from this scan.
+            if title.facet == MediaFacet::Movie && arr_history_enriched.is_none() {
+                match media_files.get_media_file_by_path(&file.path).await {
+                    // Recorded for this title while the walk ran.
+                    Ok(Some(record))
+                        if record.title_id == title.id && record.file_path == file.path =>
+                    {
+                        return Ok(Some(PersistedScannedMediaFile {
+                            file_id: record.id.clone(),
+                            inserted_role: None,
+                            should_analyze: false,
+                            title_updated: false,
+                            db_elapsed,
+                            recorded_meanwhile: Some(Box::new(record)),
+                        }));
+                    }
+                    Ok(record) => warn!(
+                        reason = LIBRARY_SCAN_SKIPPED_FILE_OF_ANOTHER_TITLE,
+                        title_id = %title.id,
+                        owner_title_id = record.as_ref().map(|record| record.title_id.as_str()),
+                        "movie scan left out a file another title catalogs"
+                    ),
+                    Err(error) => warn!(
+                        %error,
+                        title_id = %title.id,
+                        "movie scan left out a catalogued file whose owner could not be read"
+                    ),
+                }
+            }
             summary.skipped += 1;
             summary.arr_files_conflicted += usize::from(arr_history_enriched.is_some());
             Ok(None)
@@ -581,10 +657,9 @@ async fn ensure_movie_collection_for_file(
     collections: &[Collection],
 ) -> bool {
     let already_tracked = collections.iter().any(|collection| {
-        collection
-            .ordered_path
-            .as_deref()
-            .is_some_and(|path| path == file.path)
+        collection.ordered_path.as_deref().is_some_and(|path| {
+            path == file.path || crate::stored_paths::paths_match(path, &file.path)
+        })
     });
 
     if already_tracked {
@@ -1116,13 +1191,7 @@ pub(super) async fn prepare_movie_scan_file(
         }
     };
 
-    let existing_files = match app
-        .services
-        .library
-        .media_files
-        .list_media_files_for_title(&title.id)
-        .await
-    {
+    let existing_files = match reads.records(app, &title.id).await {
         Ok(files) => files,
         Err(error) => {
             warn!(
@@ -1148,7 +1217,9 @@ pub(super) async fn prepare_movie_scan_file(
         .find(|item| item.file_path == file.path);
     // The row as the scan found it, kept when the size changed in case
     // analysis finds an encode of what it described.
-    let prior = existing_record.filter(|existing| existing.size_bytes != snapshot.size_bytes);
+    let prior = existing_record
+        .filter(|existing| existing.size_bytes != snapshot.size_bytes)
+        .cloned();
     let existing = existing_record.map(|existing| ExistingScannedMediaFile {
         file_id: existing.id.as_str(),
         should_skip_analysis: title_media_file_matches_snapshot(existing, &snapshot),
@@ -1198,6 +1269,29 @@ pub(super) async fn prepare_movie_scan_file(
     else {
         return Ok(None);
     };
+    if let Some(record) = persisted_file.recorded_meanwhile.take() {
+        // Prepare the file again with its row among the records, so it is
+        // updated and analyzed as any catalogued file. The row is at this
+        // path, so the second pass inserts nothing and cannot come back here.
+        drop(destination_permit);
+        if let Some(records) = reads.records.as_mut() {
+            records.push(*record);
+        }
+        return Box::pin(prepare_movie_scan_file(
+            app,
+            title,
+            file,
+            summary,
+            session_id,
+            title_scan_root,
+            cancel_token,
+            mode,
+            None,
+            arr_adoptions,
+            reads,
+        ))
+        .await;
+    }
     let file_role = persisted_file.inserted_role.unwrap_or_else(|| {
         existing_files
             .iter()
@@ -1212,7 +1306,10 @@ pub(super) async fn prepare_movie_scan_file(
         .map_or_else(scryer_domain::ProfileSlot::main, |existing| {
             existing.profile_slot.clone()
         });
-    let movie_covered = movie_is_covered(file_role, &file_profile_slot, &existing_files);
+    let movie_covered = movie_is_covered(file_role, &file_profile_slot, existing_files);
+    if persisted_file.inserted_role.is_some() {
+        reads.inserted(app, &persisted_file.file_id).await;
+    }
     if mode == LibraryScanTitleWalkMode::FolderReconciliation
         && persisted_file.should_analyze
         && let Err(error) = app
@@ -1266,7 +1363,7 @@ pub(super) async fn prepare_movie_scan_file(
         should_analyze: persisted_file.should_analyze
             && mode != LibraryScanTitleWalkMode::FolderReconciliation,
         persisted_file,
-        prior: prior.cloned(),
+        prior,
         movie_covered,
         file_profile_slot,
     }))

@@ -191,7 +191,15 @@ impl FilesystemWalker {
         Ok(())
     }
 
-    pub fn walk_with<F>(&self, root: &Path, mut visitor: F) -> AppResult<()>
+    pub fn walk_with<F>(&self, root: &Path, visitor: F) -> AppResult<()>
+    where
+        F: FnMut(WalkedDirectory) -> AppResult<bool>,
+    {
+        self.walk_with_skipped(root, visitor).map(drop)
+    }
+
+    /// [`Self::walk_with`], true when an unreadable folder was left out.
+    pub fn walk_with_skipped<F>(&self, root: &Path, mut visitor: F) -> AppResult<bool>
     where
         F: FnMut(WalkedDirectory) -> AppResult<bool>,
     {
@@ -199,6 +207,7 @@ impl FilesystemWalker {
         let mut stack = vec![(root.to_path_buf(), root_visit_key.clone(), 0usize)];
         let mut visited = HashSet::new();
         let mut has_visited_root = false;
+        let mut skipped = false;
 
         while let Some((dir, visit_key, depth)) = stack.pop() {
             if !visited.insert(visit_key.clone()) {
@@ -216,6 +225,7 @@ impl FilesystemWalker {
                         error = %error,
                         "skipping unreadable path during filesystem walk"
                     );
+                    skipped = true;
                     continue;
                 }
                 Err(error) => return Err(error),
@@ -247,11 +257,11 @@ impl FilesystemWalker {
                 );
             }
             if !visitor(listing)? {
-                return Ok(());
+                return Ok(skipped);
             }
         }
 
-        Ok(())
+        Ok(skipped)
     }
 
     pub fn walk(&self, root: &Path) -> AppResult<Vec<WalkedDirectory>> {
