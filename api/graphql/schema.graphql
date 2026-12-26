@@ -7905,6 +7905,106 @@ type DownloadSubtitlePayload {
 }
 
 """
+One live file of a suspect movie.
+"""
+type DurationSuspectFilePayload {
+	"""
+	Media file identity.
+	"""
+	fileId: ID!
+	"""
+	File name, without its folders.
+	"""
+	name: String!
+	"""
+	Measured duration rounded to minutes, or null when not measured.
+	"""
+	minutes: Int
+	"""
+	Edition recorded for the file.
+	"""
+	edition: String
+	"""
+	Why this file is suspect, or null when it is accepted or cannot be
+	compared.
+	"""
+	reason: DurationSuspectReasonValue
+	"""
+	The file is longer than the official runtime by no more than an
+	extended cut would be, and names no edition.
+	"""
+	longerCutPossible: Boolean!
+}
+
+"""
+A page of suspect movies in catalog title order.
+"""
+type DurationSuspectPagePayload {
+	"""
+	The suspects of this page. There can be fewer than asked for, even
+	none, while another page follows.
+	"""
+	items: [DurationSuspectPayload!]!
+	"""
+	Cursor for the following page, or null on the last page.
+	"""
+	nextCursor: String
+}
+
+"""
+A movie whose files do not fit its official runtime.
+"""
+type DurationSuspectPayload {
+	"""
+	Title identity.
+	"""
+	titleId: ID!
+	"""
+	Title name.
+	"""
+	title: String!
+	"""
+	Release year.
+	"""
+	year: Int
+	"""
+	The most serious reason among the files.
+	"""
+	reason: DurationSuspectReasonValue!
+	"""
+	Official runtime in minutes.
+	"""
+	officialMinutes: Int!
+	"""
+	Every live file of the title.
+	"""
+	files: [DurationSuspectFilePayload!]!
+	"""
+	Identifies what was reviewed; it changes when the title, its runtime or
+	a suspect file changes.
+	"""
+	fingerprint: String!
+}
+
+"""
+Why a movie is suspect.
+"""
+enum DurationSuspectReasonValue {
+	"""
+	No file matches the official runtime: the identification looks wrong.
+	"""
+	TITLE_MISMATCH
+	"""
+	The file differs while another version of the movie matches.
+	"""
+	VERSION_MISMATCH
+	"""
+	The file holds only a piece of the movie.
+	"""
+	FILE_INCOMPLETE
+}
+
+"""
 Reachability result for an Emby Connect address.
 """
 enum EmbyConnectAddressStatusValue {
@@ -33928,6 +34028,29 @@ type QueryRoot {
 		"""
 		input: PreviewOverlayTemplateInput!
 	): OverlayTemplatePreview!
+	"""
+	Movies of a library whose measured duration does not fit the official
+	runtime. Movies without a runtime or a measured file are never listed.
+	Requires access to the library.
+	"""
+	durationSuspects(
+		"""
+		Library to check.
+		"""
+		libraryId: ID!,
+		"""
+		Only suspects with this reason.
+		"""
+		reason: DurationSuspectReasonValue,
+		"""
+		Page size; defaults to 50 and is clamped to 1 through 100.
+		"""
+		first: Int = 50,
+		"""
+		Cursor returned by the previous page.
+		"""
+		after: String
+	): DurationSuspectPagePayload!
 }
 
 """

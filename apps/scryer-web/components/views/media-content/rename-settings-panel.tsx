@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import {
   TemplateTokenInput,
   updateInputValue,
+  type TemplateField,
   type TemplateTokenSuggestions,
 } from "@/components/common/template-token-input";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
@@ -23,6 +24,8 @@ import {
 } from "@/components/ui/select";
 import {
   applyRenameTemplatePreview,
+  previewRenameFileName,
+  sanitizeNameComponent,
   renameTemplateWritesToken,
   splitRenameTemplateSegments,
   validateFolderTemplateSyntax,
@@ -31,6 +34,7 @@ import {
   type RenameTemplateSegment,
   type RenameTemplateValidationIssue,
 } from "@/lib/utils/rename-template";
+import { renameModels, type RenameModel } from "@/lib/utils/rename-presets";
 import { FACET_REFERENCE_SLOT_ID } from "./facet-settings-section";
 import type { ViewCategoryId } from "./indexer-category-picker";
 
@@ -71,6 +75,13 @@ const COMMON_RENAME_TOKENS = [
   "title_with_article",
   "title_first_character",
   "quality_profile",
+  "quality_label",
+  "bitrate",
+  "streaming_service",
+  "source_label",
+  "dynamic_range_label",
+  "audio_label",
+  "video_codec_label",
 ];
 const EXTERNAL_ID_RENAME_TOKENS = [
   "imdb_id",
@@ -87,6 +98,7 @@ const EPISODE_RENAME_TOKENS = [
   "episode",
   "episode_title",
   "absolute_episode",
+  "episode_code",
 ];
 const VALID_MOVIE_RENAME_TOKENS = new Set([
   ...COMMON_RENAME_TOKENS,
@@ -182,6 +194,22 @@ const SHARED_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
       token: "quality_profile",
       labelKey: "settings.renameTokenQualityProfile",
     },
+    { token: "quality_label", labelKey: "settings.renameTokenQualityLabel" },
+    { token: "bitrate", labelKey: "settings.renameTokenBitrate" },
+    {
+      token: "streaming_service",
+      labelKey: "settings.renameTokenStreamingService",
+    },
+    { token: "source_label", labelKey: "settings.renameTokenSourceLabel" },
+    {
+      token: "dynamic_range_label",
+      labelKey: "settings.renameTokenDynamicRangeLabel",
+    },
+    { token: "audio_label", labelKey: "settings.renameTokenAudioLabel" },
+    {
+      token: "video_codec_label",
+      labelKey: "settings.renameTokenVideoCodecLabel",
+    },
     { token: "ext", labelKey: "settings.renameTokenExt" },
   ];
 
@@ -212,6 +240,7 @@ const SERIES_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
       labelKey: "settings.renameTokenAbsoluteEpisode",
     },
     { token: "episode_title", labelKey: "settings.renameTokenEpisodeTitle" },
+    { token: "episode_code", labelKey: "settings.renameTokenEpisodeCode" },
   ];
 
 const ANIME_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] = [
@@ -364,6 +393,8 @@ function formatRenameValidationIssue(
       });
     case "invalidOptionalGroup":
       return t("settings.renameValidationInvalidOptionalGroup");
+    case "invalidBlock":
+      return t("settings.renameValidationInvalidBlock");
     case "nestedOptionalGroup":
       return t("settings.renameValidationNestedOptionalGroup");
     case "unsupportedOptionalFallback":
@@ -413,6 +444,8 @@ function validateFolderTemplate(
       });
     case "invalidOptionalGroup":
       return t("settings.renameValidationInvalidOptionalGroup");
+    case "invalidBlock":
+      return t("settings.renameValidationInvalidBlock");
     case "nestedOptionalGroup":
       return t("settings.renameValidationNestedOptionalGroup");
     case "unsupportedOptionalFallback":
@@ -457,6 +490,13 @@ const RENAME_PREVIEW_MOVIE_SAMPLE: Record<string, string> = {
   season: "1",
   episode: "5",
   episode_title: "Pilot",
+  quality_label: "4K",
+  bitrate: "21 Mbps",
+  streaming_service: "NF",
+  source_label: "WEB-DL",
+  dynamic_range_label: "Dolby Vision",
+  audio_label: "Dual",
+  video_codec_label: "x265",
 };
 
 const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
@@ -489,6 +529,13 @@ const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   episode: "12",
   absolute_episode: "97",
   episode_title: "The One with the Embryos",
+  quality_label: "1080p",
+  bitrate: "8.3 Mbps",
+  streaming_service: "AMZN",
+  source_label: "WEB-DL",
+  dynamic_range_label: "",
+  audio_label: "Dual",
+  video_codec_label: "x264",
 };
 
 const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
@@ -521,6 +568,13 @@ const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   episode: "1",
   absolute_episode: "1",
   episode_title: "Romance Dawn",
+  quality_label: "1080p",
+  bitrate: "1.4 Mbps",
+  streaming_service: "CR",
+  source_label: "WEB-DL",
+  dynamic_range_label: "",
+  audio_label: "LEG",
+  video_codec_label: "x264",
 };
 
 function applyRenameTemplate(
@@ -533,11 +587,15 @@ function applyRenameTemplate(
       : scopeId === "ANIME"
         ? RENAME_PREVIEW_ANIME_SAMPLE
         : RENAME_PREVIEW_SERIES_SAMPLE;
-  return applyRenameTemplatePreview(
-    template,
-    getValidRenameTokens(scopeId),
-    sampleValues,
-  );
+  // The episode code reads the same numbers as the other tokens, as on the
+  // server.
+  const { season, episode } = sampleValues;
+  return previewRenameFileName(template, getValidRenameTokens(scopeId), {
+    ...sampleValues,
+    ...(season && {
+      episode_code: `S${season.padStart(2, "0")}E${episode.padStart(2, "0")}`,
+    }),
+  });
 }
 
 function applyFolderTemplate(
@@ -554,9 +612,13 @@ function applyFolderTemplate(
         : RENAME_PREVIEW_SERIES_SAMPLE;
   const sampleValues =
     season === undefined ? baseSampleValues : { ...baseSampleValues, season };
+  const rendered = applyRenameTemplatePreview(
+    template,
+    validTokens,
+    sampleValues,
+  );
   return (
-    applyRenameTemplatePreview(template, validTokens, sampleValues)?.trim() ||
-    null
+    rendered?.split("/").map(sanitizeNameComponent).join("/").trim() || null
   );
 }
 
@@ -584,7 +646,7 @@ type TemplateTokenContext = {
 };
 
 function insertTemplateToken(
-  input: HTMLInputElement,
+  input: TemplateField,
   currentValue: string,
   token: string,
 ) {
@@ -844,6 +906,18 @@ function RenameFunctionReference({ t }: { t: Translate }) {
           </code>
           <p className="mt-1 text-xs leading-snug text-muted-foreground">
             {t("settings.renameOptionalGroupDescription")}
+          </p>
+        </div>
+
+        <div className="rounded-md border border-border/70 bg-muted/40 px-3 py-2.5">
+          <p className="text-sm font-medium text-card-foreground">
+            {t("settings.renameFunctionBlockTitle")}
+          </p>
+          <code className="mt-1 block break-all font-[family-name:var(--font-code)] text-xs text-[var(--scry-accent-text)]">
+            {"{[quality_label, bitrate]}"}
+          </code>
+          <p className="mt-1 text-xs leading-snug text-muted-foreground">
+            {t("settings.renameBlockDescription")}
           </p>
         </div>
 
@@ -1160,10 +1234,10 @@ export function RenameSettingsPanel({
     [activeQualityScopeId, renameEnabled, templateValue],
   );
 
-  const folderInputRef = React.useRef<HTMLInputElement>(null);
-  const seasonFolderInputRef = React.useRef<HTMLInputElement>(null);
-  const specialsFolderInputRef = React.useRef<HTMLInputElement>(null);
-  const templateInputRef = React.useRef<HTMLInputElement>(null);
+  const folderInputRef = React.useRef<TemplateField>(null);
+  const seasonFolderInputRef = React.useRef<TemplateField>(null);
+  const specialsFolderInputRef = React.useRef<TemplateField>(null);
+  const templateInputRef = React.useRef<TemplateField>(null);
   const renameTokenDescriptions = React.useMemo(
     () => getRenameTokenDescriptions(activeQualityScopeId),
     [activeQualityScopeId],
@@ -1206,6 +1280,36 @@ export function RenameSettingsPanel({
     [templateValue],
   );
 
+  // What the fields held before a model filled them, to put back.
+  const [replaced, setReplaced] = React.useState<{
+    scope: ViewCategoryId;
+    values: Omit<RenameModel, "id" | "labelKey">;
+  } | null>(null);
+  const fillFields = (values: Partial<RenameModel>) => {
+    const fill = (input: TemplateField | null, value?: string) => {
+      if (input && value !== undefined) {
+        updateInputValue(input, value, value.length, value.length, false);
+      }
+    };
+    fill(folderInputRef.current, values.folder);
+    fill(seasonFolderInputRef.current, values.season);
+    fill(specialsFolderInputRef.current, values.specials);
+    fill(templateInputRef.current, values.file);
+  };
+  // Fill the fields on screen with a ready-made model; nothing is saved.
+  const applyModel = (model: RenameModel) => {
+    setReplaced({
+      scope: activeQualityScopeId,
+      values: {
+        folder: folderTemplateValue,
+        file: templateValue,
+        season: seasonFolderTemplateValue,
+        specials: specialsFolderTemplateValue,
+      },
+    });
+    fillFields(model);
+  };
+
   // A file template without the extension token still saves, but only after
   // the person confirms it. The held submit event is replayed on confirm.
   const [pendingNoExtensionSubmit, setPendingNoExtensionSubmit] =
@@ -1220,12 +1324,58 @@ export function RenameSettingsPanel({
       setPendingNoExtensionSubmit(event);
       return;
     }
+    // The undo stays: the server may still refuse the save.
     return updateCategoryMediaProfileSettings(event);
   };
 
   return (
     <>
       <form onSubmit={handleSubmit} className="space-y-[18px]">
+        <div className="space-y-2 rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6">
+          <Label className="text-sm text-card-foreground">
+            {t("settings.renameModelLabel")}
+          </Label>
+          <Select
+            // Choosing a model is an action, so no choice stays selected.
+            value=""
+            onValueChange={(id) => {
+              const model = renameModels(activeQualityScopeId).find(
+                (candidate) => candidate.id === id,
+              );
+              if (model) applyModel(model);
+            }}
+            disabled={mediaSettingsLoading}
+          >
+            <SelectTrigger id="rename-settings-model" className="w-full">
+              <SelectValue placeholder={t("settings.renameModelPlaceholder")} />
+            </SelectTrigger>
+            <SelectContent>
+              {renameModels(activeQualityScopeId).map((model) => (
+                <SelectItem key={model.id} value={model.id}>
+                  {t(model.labelKey)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            {t("settings.renameModelHelp")}
+          </p>
+          {replaced?.scope === activeQualityScopeId ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              id="rename-settings-model-undo"
+              onClick={() => {
+                fillFields(replaced.values);
+                setReplaced(null);
+              }}
+            >
+              {t("settings.renameModelUndo")}
+            </Button>
+          ) : null}
+        </div>
+
         <RenameSettingsSection
           icon={Folder}
           title={t("settings.folderRenameSectionTitle")}
@@ -1237,6 +1387,7 @@ export function RenameSettingsPanel({
               </Label>
               <TemplateTokenInput
                 inputRef={folderInputRef}
+                multiline
                 value={folderTemplateValue}
                 onChange={handleFolderTemplateChange}
                 getSuggestions={(value, cursor) =>
@@ -1298,6 +1449,7 @@ export function RenameSettingsPanel({
                       </Label>
                       <TemplateTokenInput
                         inputRef={seasonFolderInputRef}
+                        multiline
                         value={seasonFolderTemplateValue}
                         onChange={handleSeasonFolderTemplateChange}
                         getSuggestions={(value, cursor) =>
@@ -1342,6 +1494,7 @@ export function RenameSettingsPanel({
                       </Label>
                       <TemplateTokenInput
                         inputRef={specialsFolderInputRef}
+                        multiline
                         value={specialsFolderTemplateValue}
                         onChange={handleSpecialsFolderTemplateChange}
                         getSuggestions={(value, cursor) =>
@@ -1409,6 +1562,7 @@ export function RenameSettingsPanel({
                   <TemplateTokenInput
                     id="rename-settings-template-input"
                     inputRef={templateInputRef}
+                    multiline
                     value={templateValue}
                     onChange={handleRenameTemplateChange}
                     getSuggestions={(value, cursor) =>

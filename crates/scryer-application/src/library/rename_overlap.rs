@@ -27,6 +27,7 @@ use crate::disk::{Disk, EntryKind, Visited};
 use crate::folder_ownership::{
     folder_case_insensitive, resolved_folder_identity, run_folder_check_blocking,
 };
+use crate::library::movie_placement::MoviePlacement;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::{AppResult, AppUseCase};
 
@@ -49,6 +50,19 @@ pub(super) fn current_rename_overlap_context() -> Arc<RenameOverlapContext> {
         .unwrap_or_default()
 }
 
+/// Snapshot the movie placement on its first use in a bulk job. This also
+/// covers a preview rebuilt after metadata refresh and a paired film rename.
+pub(super) async fn read_rename_movie_placement(app: &AppUseCase) -> AppResult<MoviePlacement> {
+    match RENAME_OVERLAP_CONTEXT.try_with(Arc::clone) {
+        Ok(context) => context
+            .movie_placement
+            .get_or_try_init(|| app.read_movie_placement())
+            .await
+            .cloned(),
+        Err(_) => app.read_movie_placement().await,
+    }
+}
+
 /// The folder one title records, trimmed and not empty.
 #[derive(Debug, Clone)]
 pub(super) struct RecordedTitleFolder {
@@ -66,6 +80,7 @@ struct HeldRecordedFolders {
 
 #[derive(Default)]
 pub(super) struct RenameOverlapContext {
+    movie_placement: tokio::sync::OnceCell<MoviePlacement>,
     recorded: tokio::sync::Mutex<Option<HeldRecordedFolders>>,
     /// Taken out while a blocking pass works on it and put back after.
     disk: tokio::sync::Mutex<Option<DiskFacts>>,

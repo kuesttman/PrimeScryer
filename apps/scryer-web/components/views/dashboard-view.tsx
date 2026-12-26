@@ -595,54 +595,67 @@ function StatTile({
 }) {
   const t = useTranslate();
 
+  // The grid fixes the tile's height at two short lines, so a tile too narrow
+  // for one line must not wrap: it puts the label (and delta) on top and each
+  // number over its name, in columns. Wide tiles keep everything on one line.
   return (
-    <Card className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
-      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[var(--scry-muted2)]">
-        {label}
-      </span>
-      {metrics.map((metric) => {
-        const facet = metric.facet;
-        const Icon = facet ? facetById(facet)?.icon : null;
-        return (
-          <span key={metric.key} className="flex shrink-0 items-center gap-1.5">
-            {Icon && facet ? (
-              <Icon
-                className="h-3.5 w-3.5"
-                style={{ color: facetPillStyle(facet).color }}
-                aria-hidden="true"
-              />
-            ) : null}
-            <span
-              className={cn(
-                "font-[family-name:var(--font-space-grotesk)] text-[18px] font-bold tabular-nums",
-                metric.tone === "danger" && metric.value > 0
-                  ? "text-[var(--scry-danger-text)]"
-                  : "text-[var(--scry-ink2)]",
-              )}
-            >
-              {metric.value.toLocaleString()}
-            </span>
-            {/* `shrink-0` is load-bearing: without it these labels collapse to
-                zero width and the tile reads as bare numbers. */}
-            <span className="shrink-0 text-[11px] text-[var(--scry-muted)]">
-              {metric.label}
-            </span>
-          </span>
-        );
-      })}
-      {typeof delta === "number" && delta !== 0 ? (
-        <span
-          title={t("dashboard.deltaHint")}
-          className={cn(
-            "ml-auto shrink-0 whitespace-nowrap text-[11px] font-semibold tabular-nums",
-            delta > 0
-              ? "text-[var(--scry-success-text)]"
-              : "text-[var(--scry-danger-text)]",
-          )}
-        >
-          {delta > 0 ? `+${delta}` : delta}
+    <Card className="@container flex min-w-0 flex-col justify-center overflow-hidden p-0">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-3 py-0.5 @[32rem]:flex @[32rem]:py-2">
+        <span className="min-w-0 truncate text-[10px] font-semibold uppercase leading-3 tracking-wide text-[var(--scry-muted2)] @[32rem]:shrink-0">
+          {label}
         </span>
-      ) : null}
+        <div className="order-last col-span-2 flex min-w-0 gap-x-2 @[32rem]:order-none @[32rem]:gap-x-4">
+          {metrics.map((metric) => {
+            const facet = metric.facet;
+            const Icon = facet ? facetById(facet)?.icon : null;
+            return (
+              <span
+                key={metric.key}
+                className="flex min-w-0 flex-auto flex-col @[32rem]:flex-none @[32rem]:flex-row @[32rem]:items-center @[32rem]:gap-1.5"
+              >
+                <span className="flex items-center gap-1 @[32rem]:gap-1.5">
+                  {Icon && facet ? (
+                    <Icon
+                      className="h-3.5 w-3.5 shrink-0"
+                      style={{ color: facetPillStyle(facet).color }}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span
+                    className={cn(
+                      "font-[family-name:var(--font-space-grotesk)] text-[18px] font-bold leading-5 tabular-nums",
+                      metric.tone === "danger" && metric.value > 0
+                        ? "text-[var(--scry-danger-text)]"
+                        : "text-[var(--scry-ink2)]",
+                    )}
+                  >
+                    {metric.value.toLocaleString()}
+                  </span>
+                </span>
+                <span
+                  title={metric.label}
+                  className="truncate text-[11px] leading-[14px] text-[var(--scry-muted)]"
+                >
+                  {metric.label}
+                </span>
+              </span>
+            );
+          })}
+        </div>
+        {typeof delta === "number" && delta !== 0 ? (
+          <span
+            title={t("dashboard.deltaHint")}
+            className={cn(
+              "whitespace-nowrap text-[11px] font-semibold leading-3 tabular-nums @[32rem]:ml-auto",
+              delta > 0
+                ? "text-[var(--scry-success-text)]"
+                : "text-[var(--scry-danger-text)]",
+            )}
+          >
+            {delta > 0 ? `+${delta}` : delta}
+          </span>
+        ) : null}
+      </div>
     </Card>
   );
 }

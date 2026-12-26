@@ -145,6 +145,7 @@ async fn rename_fixture() -> RenameFixture {
     plan.title_folders = vec![RenamePlanTitleFolder {
         title_id: title_id.clone(),
         folder_path: new_folder.to_string_lossy().into_owned(),
+        preserve_source_folder: false,
     }];
     RenameFixture {
         app,
@@ -339,6 +340,7 @@ async fn apply_three_file_rename(
     plan.title_folders = vec![RenamePlanTitleFolder {
         title_id: title_id.clone(),
         folder_path: new_folder.to_string_lossy().into_owned(),
+        preserve_source_folder: false,
     }];
 
     let result = app

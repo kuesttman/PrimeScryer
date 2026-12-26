@@ -126,6 +126,7 @@ struct RootMoveDraftContext<'a> {
     merge_plans: &'a BTreeMap<String, MergePlan>,
     merge_destination_titles: &'a BTreeMap<String, Title>,
     folder_template: &'a str,
+    movie_placement: &'a crate::library::movie_placement::MoviePlacement,
     media_files_by_title: &'a BTreeMap<String, Vec<crate::TitleMediaFile>>,
     /// Every configured root of every library, for the source-folder check.
     all_root_paths: &'a [String],
@@ -2453,6 +2454,15 @@ impl AppUseCase {
         let folder_template = self
             .title_folder_template_for(&destination_library.facet)
             .await?;
+        let movie_placement = if destination_library.facet == MediaFacet::Movie
+            && titles
+                .iter()
+                .any(|title| title.library_id == destination_library.id)
+        {
+            self.read_movie_placement().await?
+        } else {
+            Default::default()
+        };
         let depth = self.resolve_verification_depth().await;
         let probe = SystemVolumeProbe;
         let all_root_paths = self
@@ -2475,6 +2485,9 @@ impl AppUseCase {
             );
         }
         facts_payload.feed(&folder_template);
+        if !movie_placement.library_ids().is_empty() {
+            facts_payload.feed_json(movie_placement.library_ids());
+        }
         facts_payload.feed(&format!("{depth:?}"));
         facts_payload.feed_json(&all_root_paths);
         let facts_digest = facts_payload.finish();
@@ -2522,6 +2535,7 @@ impl AppUseCase {
             merge_plans: &merge_plans,
             merge_destination_titles: &merge_destination_titles,
             folder_template: &folder_template,
+            movie_placement: &movie_placement,
             media_files_by_title: &media_files_by_title,
             all_root_paths: &all_root_paths,
             mode,
@@ -2740,6 +2754,7 @@ impl AppUseCase {
             merge_plans,
             merge_destination_titles,
             folder_template,
+            movie_placement,
             media_files_by_title,
             all_root_paths,
             mode,
@@ -2783,6 +2798,7 @@ impl AppUseCase {
             destination_folder_path: None,
             files: Vec::new(),
             source_directories: Vec::new(),
+            preserve_source_folder: false,
             same_volume: None,
             hardlinks: Vec::new(),
             destination_entries: Vec::new(),
@@ -2908,13 +2924,54 @@ impl AppUseCase {
             Some(_) => {
                 merge_destination_folder(&naming_title, &destination_root_path, folder_template)
             }
-            None => crate::library::rename::configured_title_folder_path(
-                &destination_root_path.to_string_lossy(),
-                &naming_title,
-                folder_template,
-                title.year,
-            ),
+            None => {
+                let configured = crate::library::rename::configured_title_folder_path(
+                    &destination_root_path.to_string_lossy(),
+                    &naming_title,
+                    folder_template,
+                    title.year,
+                );
+                let kept = source_root_path
+                    .as_deref()
+                    .filter(|_| !draft.crosses_libraries())
+                    .and_then(|source_root| {
+                        movie_placement.kept_destination(
+                            title,
+                            source_root,
+                            &destination_root_path,
+                            &configured,
+                        )
+                    });
+                draft.preserve_source_folder = kept.is_some();
+                kept.unwrap_or(configured)
+            }
         };
+        if draft.preserve_source_folder
+            && let Some(recorded) = source_folder_path.as_deref()
+            && media_files_by_title
+                .get(&title.id)
+                .into_iter()
+                .flatten()
+                .any(|file| {
+                    !crate::library::movie_placement::source_inside_recorded_folder(
+                        &stored_path_to_path_buf(&file.file_path),
+                        recorded,
+                    )
+                })
+        {
+            // Switching roots must account for every tracked file of the title.
+            draft.class = TitleLocationClass::NeedsResolution;
+            draft.blocked_reason = Some(format!(
+                "Correct the recorded folder for {} before changing its root: a tracked file is outside it.",
+                title.name
+            ));
+            return Ok(RootMoveTitleOutcome::settled(
+                draft,
+                Some(
+                    crate::error_reasons::location::CATALOG_CANNOT_MAP_FILE_OUTSIDE_RECORDED_FOLDER,
+                ),
+            ));
+        }
         // US3: nothing is planned to move, because it already did. The
         // destination folder is resolved against what is actually on disk,
         // the tracked media is accounted for against it (FR-050/051), and

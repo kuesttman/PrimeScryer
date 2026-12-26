@@ -152,6 +152,8 @@ struct LibraryScanMovieCleanupContext {
     canonical_folder_path: Option<String>,
     scan_folder_path: Option<String>,
     stale_collection_ids: Vec<String>,
+    /// A folder of the title could not be read: nothing is retired for it.
+    folder_partly_unread: bool,
 }
 
 #[derive(Clone, Debug)]

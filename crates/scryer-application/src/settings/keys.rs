@@ -190,6 +190,7 @@ pub const RENAME_TEMPLATE_KEY: &str = "rename.template";
 pub const RENAME_TEMPLATE_MOVIE_GLOBAL_KEY: &str = "rename.template.movie.global";
 pub const RENAME_TEMPLATE_SERIES_GLOBAL_KEY: &str = "rename.template.series.global";
 pub const RENAME_TEMPLATE_ANIME_GLOBAL_KEY: &str = "rename.template.anime.global";
+pub const MOVIE_PLACEMENT_KEY: &str = "folder.movie_placement";
 pub const FOLDER_TEMPLATE_KEY: &str = "folder.template";
 pub const SEASON_FOLDER_TEMPLATE_KEY: &str = "folder.season_template";
 pub const SPECIALS_FOLDER_TEMPLATE_KEY: &str = "folder.specials_template";

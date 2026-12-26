@@ -491,6 +491,7 @@ pub struct RootMoveTitleDraft {
     /// Directories beneath the source folder, deepest first, that cleanup may
     /// remove once they are empty.
     pub source_directories: Vec<PathBuf>,
+    pub preserve_source_folder: bool,
     /// `Some(true)` for a same-volume move, `Some(false)` for cross-volume,
     /// `None` when the relationship could not be probed.
     pub same_volume: Option<bool>,
@@ -683,8 +684,22 @@ pub fn build_root_move_plan(request: &RootMovePlanRequest) -> PlannedRootMove {
         }
     }
 
+    let mut plan = builder.build();
+    // The same destination can carry different cleanup instructions after a settings change.
+    let preserved_sources = request
+        .titles
+        .iter()
+        .filter(|title| title.preserve_source_folder)
+        .map(|title| title.title_id.as_str())
+        .collect::<Vec<_>>();
+    if !preserved_sources.is_empty() {
+        let payload = serde_json::to_string(&(&plan.fingerprint, preserved_sources))
+            .expect("the root move fingerprint and title IDs serialize");
+        plan.fingerprint.0 =
+            crate::helpers::blake3_identity_hex(crate::helpers::HashDomain::LocationPlan, payload);
+    }
     PlannedRootMove {
-        plan: builder.build(),
+        plan,
         execution,
         warnings: plan_warnings,
     }
@@ -1424,6 +1439,9 @@ pub(super) fn same_named_destination_warning(
 /// own folder last. Cleanup still removes a directory only when it is empty
 /// (FR-031); this list is the *permission*, not the instruction.
 fn prune_directories_for(draft: &RootMoveTitleDraft) -> Vec<String> {
+    if draft.preserve_source_folder {
+        return Vec::new();
+    }
     let mut directories: Vec<PathBuf> = draft.source_directories.clone();
     if let Some(folder) = draft.source_folder_path.as_ref()
         && !directories.iter().any(|path| path == folder)
@@ -1586,6 +1604,7 @@ mod tests {
                 1_000,
             )],
             source_directories: vec![PathBuf::from("/a/Some Movie")],
+            preserve_source_folder: false,
             same_volume: Some(false),
             hardlinks: Vec::new(),
             destination_entries: Vec::new(),
