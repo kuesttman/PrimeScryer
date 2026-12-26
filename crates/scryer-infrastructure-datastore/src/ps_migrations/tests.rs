@@ -25,6 +25,7 @@ use crate::error_reasons::{
 use crate::sqlite::SqliteServices;
 
 mod catalog_sources;
+mod file_journal;
 mod identify;
 mod maintenance_indexes;
 
