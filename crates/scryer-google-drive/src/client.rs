@@ -1,6 +1,7 @@
 //! The HTTP side: access token, retries and the read calls.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use reqwest::{Client, StatusCode, Url};
@@ -23,6 +24,8 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// A page of 1000 items with the fields above stays well below this.
 const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 const TOKEN_RENEW_MARGIN: Duration = Duration::from_secs(300);
+/// The longest a caller waits for a token, queueing for a renewal included.
+const TOKEN_DEADLINE: Duration = Duration::from_secs(60);
 const MAX_ATTEMPTS: u32 = 8;
 const MAX_BACKOFF: Duration = Duration::from_secs(64);
 pub(crate) const MAX_PAGE_SIZE: u32 = 1000;
@@ -100,6 +103,8 @@ struct AccessToken {
 struct TokenSlot {
     current: Option<AccessToken>,
     issued: u64,
+    /// How the latest failed renewal ended, for those who waited on it.
+    last_failure: Option<DriveError>,
 }
 
 #[derive(Deserialize)]
@@ -137,6 +142,8 @@ pub struct DriveClient {
     scope: String,
     environment: Environment,
     token: Mutex<TokenSlot>,
+    /// Read before queueing: a change means the renewal waited on failed.
+    failed_renewals: AtomicU64,
 }
 
 impl DriveClient {
@@ -166,6 +173,7 @@ impl DriveClient {
             scope,
             environment,
             token: Mutex::default(),
+            failed_renewals: AtomicU64::new(0),
         })
     }
 
@@ -269,7 +277,7 @@ impl DriveClient {
             let (token, generation) = self.access_token(refused_generation).await?;
             attempts += 1;
             let request = self.environment.http.get(url.clone()).bearer_auth(token);
-            let failed = match self.send(request).await {
+            let failed = match self.send(request, REQUEST_TIMEOUT).await {
                 Ok(answer) => return Ok(answer),
                 Err(failed) => failed,
             };
@@ -281,15 +289,17 @@ impl DriveClient {
                     attempts -= 1;
                 }
                 Failure::TokenRefused => return Err(DriveError::AuthFailed),
-                failure => self.wait_or_give_up(failure, attempts).await?,
+                failure => self.wait_or_give_up(failure, attempts, None).await?,
             }
         }
     }
 
     /// The cached token, renewed before it expires or when the caller says the
     /// generation it used was refused. The lock is held while renewing, so
-    /// simultaneous callers share one renewal.
+    /// simultaneous callers share one renewal and its outcome, good or bad.
     async fn access_token(&self, refused: Option<u64>) -> Result<(String, u64), DriveError> {
+        let deadline = self.environment.clock.now() + TOKEN_DEADLINE;
+        let failed_before = self.failed_renewals.load(Ordering::Acquire);
         let mut slot = self.token.lock().await;
         if let Some(token) = &slot.current
             && refused != Some(token.generation)
@@ -297,8 +307,23 @@ impl DriveClient {
         {
             return Ok((token.value.clone(), token.generation));
         }
+        if self.failed_renewals.load(Ordering::Acquire) != failed_before
+            && let Some(error) = slot.last_failure
+        {
+            return Err(error);
+        }
+        if self.environment.clock.now() >= deadline {
+            return Err(DriveError::Unavailable { attempts: 0 });
+        }
         slot.current = None;
-        let (answer, requested_at) = self.request_token().await?;
+        let (answer, requested_at) = match self.request_token(deadline).await {
+            Ok(answer) => answer,
+            Err(error) => {
+                slot.last_failure = Some(error);
+                self.failed_renewals.fetch_add(1, Ordering::Release);
+                return Err(error);
+            }
+        };
         let lifetime = Duration::from_secs(answer.expires_in);
         slot.issued += 1;
         let generation = slot.issued;
@@ -311,7 +336,7 @@ impl DriveClient {
         Ok((value, generation))
     }
 
-    async fn request_token(&self) -> Result<(TokenAnswer, Instant), DriveError> {
+    async fn request_token(&self, deadline: Instant) -> Result<(TokenAnswer, Instant), DriveError> {
         let token_url = &self.environment.token_url;
         let mut attempts = 0;
         loop {
@@ -334,11 +359,16 @@ impl DriveClient {
                 .body(format!(
                     "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion={assertion}"
                 ));
-            match self.send::<TokenAnswer>(request).await {
+            let remaining = deadline.saturating_duration_since(requested_at);
+            match self
+                .send::<TokenAnswer>(request, remaining.min(REQUEST_TIMEOUT))
+                .await
+            {
                 Ok(answer) => return Ok((answer, requested_at)),
                 Err(failed) => {
                     let failure = self.judge(Source::Token, failed);
-                    self.wait_or_give_up(failure, attempts).await?;
+                    self.wait_or_give_up(failure, attempts, Some(deadline))
+                        .await?;
                 }
             }
         }
@@ -347,10 +377,11 @@ impl DriveClient {
     async fn send<T: DeserializeOwned>(
         &self,
         request: reqwest::RequestBuilder,
+        timeout: Duration,
     ) -> Result<T, Attempt> {
         // Transport errors carry the URL, and with it file names: drop them.
         let response = request
-            .timeout(REQUEST_TIMEOUT)
+            .timeout(timeout)
             .send()
             .await
             .map_err(|_| Attempt::Network)?;
@@ -381,15 +412,25 @@ impl DriveClient {
         }
     }
 
-    /// Exponential backoff with jitter for the retryable failures.
-    async fn wait_or_give_up(&self, failure: Failure, attempts: u32) -> Result<(), DriveError> {
+    /// Exponential backoff with jitter for the retryable failures. Gives up
+    /// after the last attempt, or before a wait that would pass the deadline.
+    async fn wait_or_give_up(
+        &self,
+        failure: Failure,
+        attempts: u32,
+        deadline: Option<Instant>,
+    ) -> Result<(), DriveError> {
         let exhausted = match failure {
             Failure::Quota => DriveError::RateLimited { attempts },
             Failure::Transient => DriveError::Unavailable { attempts },
             Failure::TokenRefused => return Err(DriveError::AuthFailed),
             Failure::Final(error) => return Err(error),
         };
-        if attempts >= MAX_ATTEMPTS {
+        let step = Duration::from_secs(1 << (attempts - 1)) + self.environment.jitter.jitter();
+        let step = step.min(MAX_BACKOFF);
+        let too_late =
+            deadline.is_some_and(|deadline| self.environment.clock.now() + step >= deadline);
+        if attempts >= MAX_ATTEMPTS || too_late {
             tracing::warn!(
                 code = exhausted.code(),
                 attempts,
@@ -397,8 +438,7 @@ impl DriveClient {
             );
             return Err(exhausted);
         }
-        let step = Duration::from_secs(1 << (attempts - 1)) + self.environment.jitter.jitter();
-        self.environment.clock.sleep(step.min(MAX_BACKOFF)).await;
+        self.environment.clock.sleep(step).await;
         Ok(())
     }
 }

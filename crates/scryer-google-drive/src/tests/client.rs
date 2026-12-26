@@ -385,3 +385,50 @@ async fn the_token_uri_of_the_file_is_never_used() {
     let form = String::from_utf8(fake.requests_to("/token").await[0].body.clone()).unwrap();
     assert!(!form.contains(&KEY.secret[..24]));
 }
+
+async fn token_endpoint_answers(fake: &Fake, response: ResponseTemplate) {
+    Mock::given(path("/token"))
+        .respond_with(response)
+        .mount(&fake.server)
+        .await;
+}
+
+#[tokio::test]
+async fn simultaneous_callers_share_one_failed_renewal() {
+    let fake = Fake::start().await;
+    token_endpoint_answers(&fake, google_error(503, "backendError")).await;
+    let client = fake.client();
+
+    let (a, b, c) = tokio::join!(
+        client.get_item("f1"),
+        client.get_item("f1"),
+        client.get_item("f1")
+    );
+
+    let error = a.unwrap_err();
+    assert_eq!(error.code(), "DRIVE_UNAVAILABLE");
+    assert_eq!(b.unwrap_err(), error);
+    assert_eq!(c.unwrap_err(), error);
+    let one_round = fake.requests_to("/token").await.len();
+    assert_eq!(
+        error,
+        DriveError::Unavailable {
+            attempts: one_round as u32
+        }
+    );
+
+    // Whoever arrives afterwards tries again.
+    client.get_item("f1").await.unwrap_err();
+    assert_eq!(fake.requests_to("/token").await.len(), 2 * one_round);
+}
+
+#[tokio::test]
+async fn a_renewal_gives_up_within_its_total_deadline() {
+    let fake = Fake::start().await;
+    token_endpoint_answers(&fake, google_error(503, "backendError")).await;
+
+    fake.client().get_item("f1").await.unwrap_err();
+
+    let waited: Duration = fake.clock.sleeps.lock().unwrap().iter().sum();
+    assert!(waited < Duration::from_secs(60), "{waited:?}");
+}
