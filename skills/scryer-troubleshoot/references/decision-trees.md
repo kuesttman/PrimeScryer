@@ -132,12 +132,30 @@ occupant. An unreadable listing or an intermediate that cannot be restored
 keeps the operation `open`. Ambiguous results preserve the files and appear
 in the journal.
 
-For `FILE_JOURNAL_ROOT_UNAVAILABLE` or `FILE_JOURNAL_LISTING_UNAVAILABLE`,
-restore the mount or directory access and check the operation again. For
-ambiguous paths or a catalog conflict, inspect the recorded paths and review
-the title's catalog entry. A new rename attempt for the title first retries
-reconciliation. If the evidence is still inconclusive, the title stays held.
-The history query exposes the reason and paths for diagnosis.
+A file that is at neither path closes its operation as `failed` with
+`source_missing` or `FILE_JOURNAL_BOTH_PATHS_MISSING`, but only while the
+library root is mounted and not empty. The next scan then handles the missing
+file as usual.
+
+While an operation is `open`, renaming the title and removing the title or its
+files are refused with `FILE_JOURNAL_TITLE_HAS_OPEN_MOVES`, and nothing is
+removed. To settle it:
+
+1. For `FILE_JOURNAL_ROOT_UNAVAILABLE`, `FILE_JOURNAL_LISTING_UNAVAILABLE` or
+   `FILE_JOURNAL_PATH_UNREADABLE`, restore the mount or the directory access.
+   Scryer checks again by itself, at most 30 seconds apart.
+2. For any other reason, ask the operator to find the file. It is at
+   `sourcePath`, `destinationPath`, `intermediatePath` or, for
+   `FILE_JOURNAL_STAGED_FILE_FOUND`, under a hidden `.scryer-*.partial` name in
+   the folder of `destinationPath`. Have them move it back to `sourcePath` and
+   leave the other names free, without replacing or deleting a file they have
+   not identified. The operation then closes as `failed` and the catalog entry
+   stays as it was.
+3. For `FILE_JOURNAL_CATALOG_CONFLICT`, Scryer does not check again by itself.
+   After step 2, request the rename of the title again: it reconciles first,
+   and asks for a new preview once the operation is closed. A restart also
+   reconciles it.
+4. Run `FileOperations.graphql` again and confirm that nothing is `open`.
 
 ## Wrong release chosen
 
