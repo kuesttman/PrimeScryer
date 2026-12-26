@@ -134,8 +134,8 @@ in the journal.
 
 A file that is at neither path closes its operation as `failed` with
 `source_missing` or `FILE_JOURNAL_BOTH_PATHS_MISSING`, but only while the
-library root is mounted and not empty. The next scan then handles the missing
-file as usual.
+library root is mounted and not empty. The next scan or housekeeping run then
+removes the catalog entry of the missing file as usual.
 
 While an operation is `open`, renaming the title and removing the title or its
 files are refused with `FILE_JOURNAL_TITLE_HAS_OPEN_MOVES`, and nothing is
