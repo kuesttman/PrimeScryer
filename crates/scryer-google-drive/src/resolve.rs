@@ -14,6 +14,11 @@ const MAX_SEARCH_PAGES: usize = 10;
 
 /// Resolves relative paths for one batch. Folders already resolved are kept
 /// until it is dropped; the final item is always read again.
+///
+/// The cached folders are not checked again, so one renamed or replaced during
+/// the batch still answers. That is acceptable only while the client reads: a
+/// caller that writes must revalidate the whole chain of folders and the item
+/// right before writing.
 pub struct PathResolver<'a> {
     client: &'a DriveClient,
     root_id: String,
