@@ -5587,7 +5587,7 @@ async fn movie_placement_keep_same_category_overlap_refuses_facet_as_in_legacy_p
         &ctx,
         "Lunar Harbor",
         MediaFacet::Movie,
-        vec![ExternalId::new("tvdb".into(), "94127".into())],
+        vec![ExternalId::new("tvdb", "94127")],
         vec![],
         true,
     )
