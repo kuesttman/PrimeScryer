@@ -19,16 +19,35 @@ const ASSERTION_LIFETIME_SECONDS: u64 = 3600;
 
 /// The three fields read from the file. `token_uri` and everything else are
 /// ignored, so an altered file cannot redirect the signed assertion.
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 struct KeyFile {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    project_id: Option<String>,
     client_email: String,
     private_key_id: String,
     private_key: String,
 }
 
+/// The text of a key file. It has no `Display`, and `Debug` shows nothing.
+pub struct SecretKeyFile(String);
+
+impl fmt::Debug for SecretKeyFile {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("SecretKeyFile")
+    }
+}
+
+impl SecretKeyFile {
+    /// The secret itself, to be sealed.
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
 /// A parsed service account. `Debug` shows nothing of it.
 #[derive(Clone)]
 pub struct ServiceAccountCredential {
+    project_id: Option<String>,
     client_email: String,
     private_key_id: String,
     key: Arc<KeyPair>,
@@ -46,6 +65,19 @@ impl ServiceAccountCredential {
     /// Parses the JSON key file. Parser errors are dropped on purpose: they can
     /// quote the input.
     pub fn from_json(json: &str) -> Result<Self, DriveError> {
+        Self::parse(json).map(|(credential, _)| credential)
+    }
+
+    /// [`Self::from_json`], also returning a key file holding only the fields
+    /// this client reads. That is what a caller should seal and store: the
+    /// rest of the uploaded file is dropped here.
+    pub fn from_json_with_stored_form(json: &str) -> Result<(Self, SecretKeyFile), DriveError> {
+        let (credential, file) = Self::parse(json)?;
+        let stored = serde_json::to_string(&file).map_err(|_| DriveError::CredentialInvalid)?;
+        Ok((credential, SecretKeyFile(stored)))
+    }
+
+    fn parse(json: &str) -> Result<(Self, KeyFile), DriveError> {
         let invalid = DriveError::CredentialInvalid;
         if json.len() > MAX_CREDENTIAL_BYTES {
             return Err(invalid);
@@ -56,11 +88,21 @@ impl ServiceAccountCredential {
         }
         let der = decode_pem(&file.private_key).ok_or(invalid)?;
         let key = KeyPair::from_pkcs8(&der).map_err(|_| invalid)?;
-        Ok(Self {
-            client_email: file.client_email,
-            private_key_id: file.private_key_id,
+        let credential = Self {
+            project_id: file.project_id.clone(),
+            client_email: file.client_email.clone(),
+            private_key_id: file.private_key_id.clone(),
             key: Arc::new(key),
-        })
+        };
+        Ok((credential, file))
+    }
+
+    pub fn project_id(&self) -> Option<&str> {
+        self.project_id.as_deref()
+    }
+
+    pub fn private_key_id(&self) -> &str {
+        &self.private_key_id
     }
 
     pub fn client_email(&self) -> &str {

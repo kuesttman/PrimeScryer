@@ -523,3 +523,50 @@ async fn a_token_lifetime_that_makes_no_sense_is_refused() {
         assert_eq!(error, DriveError::ResponseInvalid, "{expires_in}");
     }
 }
+
+#[tokio::test]
+async fn shared_drives_are_listed_a_page_at_a_time() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    Mock::given(path("/drive/v3/drives"))
+        .and(query_param("pageSize", "100"))
+        .and(query_param("pageToken", "p2"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "drives": [{"id": "d1", "name": "Films",
+                        "capabilities": {"canRename": true}}],
+            "nextPageToken": "p3"
+        })))
+        .expect(1)
+        .mount(&fake.server)
+        .await;
+
+    let page = fake
+        .client()
+        .list_shared_drives_page(Some("p2"), 500)
+        .await
+        .unwrap();
+
+    assert!(page.drives[0].capabilities.can_rename);
+    assert_eq!(page.next_page_token.as_deref(), Some("p3"));
+}
+
+#[tokio::test]
+async fn only_folders_are_listed_for_browsing() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    Mock::given(path("/drive/v3/files"))
+        .and(query_param(
+            "q",
+            "'dir' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+        ))
+        .and(query_param("orderBy", "name_natural"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"files": []})))
+        .expect(1)
+        .mount(&fake.server)
+        .await;
+
+    fake.client()
+        .list_child_folders_page(&folder("dir"), None, 100)
+        .await
+        .unwrap();
+}
