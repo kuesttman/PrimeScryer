@@ -99,6 +99,15 @@ pub const BATCH_REQUIRES_HIGH_CONFIDENCE: &str = "IDENTIFY_BATCH_REQUIRES_HIGH_C
 /// Identification condition: apply requires operator.
 pub const APPLY_REQUIRES_OPERATOR: &str = "IDENTIFY_APPLY_REQUIRES_OPERATOR";
 
+/// Movie duration check: no file of the title matches its official runtime.
+pub const DURATION_TITLE_MISMATCH: &str = "IDENTIFY_DURATION_TITLE_MISMATCH";
+/// Movie duration check: the file differs while another version of the title matches.
+pub const DURATION_VERSION_MISMATCH: &str = "IDENTIFY_DURATION_VERSION_MISMATCH";
+/// Movie duration check: the file holds only a piece of the movie.
+pub const DURATION_FILE_INCOMPLETE: &str = "IDENTIFY_DURATION_FILE_INCOMPLETE";
+/// Movie duration check: the page cursor was not issued by this list.
+pub const DURATION_CURSOR_INVALID: &str = "IDENTIFY_DURATION_CURSOR_INVALID";
+
 /// All identification reason codes, including the shared facet guard.
 pub const ALL: &[&str] = &[
     crate::error_reasons::settings::FACET_DISABLED,
@@ -151,6 +160,10 @@ pub const ALL: &[&str] = &[
     BATCH_TOO_LARGE,
     BATCH_REQUIRES_HIGH_CONFIDENCE,
     APPLY_REQUIRES_OPERATOR,
+    DURATION_TITLE_MISMATCH,
+    DURATION_VERSION_MISMATCH,
+    DURATION_FILE_INCOMPLETE,
+    DURATION_CURSOR_INVALID,
 ];
 
 use serde::{Deserialize, Serialize};
