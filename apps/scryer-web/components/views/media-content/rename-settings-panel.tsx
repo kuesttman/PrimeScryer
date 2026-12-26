@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import {
   TemplateTokenInput,
   updateInputValue,
+  type TemplateField,
   type TemplateTokenSuggestions,
 } from "@/components/common/template-token-input";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
@@ -637,7 +638,7 @@ type TemplateTokenContext = {
 };
 
 function insertTemplateToken(
-  input: HTMLInputElement,
+  input: TemplateField,
   currentValue: string,
   token: string,
 ) {
@@ -1225,10 +1226,10 @@ export function RenameSettingsPanel({
     [activeQualityScopeId, renameEnabled, templateValue],
   );
 
-  const folderInputRef = React.useRef<HTMLInputElement>(null);
-  const seasonFolderInputRef = React.useRef<HTMLInputElement>(null);
-  const specialsFolderInputRef = React.useRef<HTMLInputElement>(null);
-  const templateInputRef = React.useRef<HTMLInputElement>(null);
+  const folderInputRef = React.useRef<TemplateField>(null);
+  const seasonFolderInputRef = React.useRef<TemplateField>(null);
+  const specialsFolderInputRef = React.useRef<TemplateField>(null);
+  const templateInputRef = React.useRef<TemplateField>(null);
   const renameTokenDescriptions = React.useMemo(
     () => getRenameTokenDescriptions(activeQualityScopeId),
     [activeQualityScopeId],
@@ -1273,7 +1274,7 @@ export function RenameSettingsPanel({
 
   // Fill the fields on screen with a ready-made model; nothing is saved.
   const applyModel = (model: RenameModel) => {
-    const fill = (input: HTMLInputElement | null, value?: string) => {
+    const fill = (input: TemplateField | null, value?: string) => {
       if (input && value !== undefined) {
         updateInputValue(input, value, value.length);
       }
@@ -1346,6 +1347,7 @@ export function RenameSettingsPanel({
               </Label>
               <TemplateTokenInput
                 inputRef={folderInputRef}
+                multiline
                 value={folderTemplateValue}
                 onChange={handleFolderTemplateChange}
                 getSuggestions={(value, cursor) =>
@@ -1407,6 +1409,7 @@ export function RenameSettingsPanel({
                       </Label>
                       <TemplateTokenInput
                         inputRef={seasonFolderInputRef}
+                        multiline
                         value={seasonFolderTemplateValue}
                         onChange={handleSeasonFolderTemplateChange}
                         getSuggestions={(value, cursor) =>
@@ -1451,6 +1454,7 @@ export function RenameSettingsPanel({
                       </Label>
                       <TemplateTokenInput
                         inputRef={specialsFolderInputRef}
+                        multiline
                         value={specialsFolderTemplateValue}
                         onChange={handleSpecialsFolderTemplateChange}
                         getSuggestions={(value, cursor) =>
@@ -1518,6 +1522,7 @@ export function RenameSettingsPanel({
                   <TemplateTokenInput
                     id="rename-settings-template-input"
                     inputRef={templateInputRef}
+                    multiline
                     value={templateValue}
                     onChange={handleRenameTemplateChange}
                     getSuggestions={(value, cursor) =>
