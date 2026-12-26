@@ -1345,6 +1345,26 @@ impl DatastoreAssembly {
         )
     }
 
+    /// The Drive connections: the dual-dialect store, the instance's secret
+    /// key and the read-only Google client.
+    pub fn drive_connections(
+        &self,
+    ) -> Arc<scryer_application::drive_connections::DriveConnections> {
+        use scryer_infrastructure_library::drive_connections as infra;
+        let key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
+        Arc::new(
+            scryer_application::drive_connections::DriveConnections::new(
+                Arc::new(infra::DriveConnectionStore::new(self.datastore())),
+                Arc::new(infra::KeyedDriveSecretCipher::new(key)),
+                Arc::new(infra::GoogleDriveGateway::new()),
+                Arc::new(scryer_application::drive_connections::ports::SystemDriveClock),
+            ),
+        )
+    }
+
     pub fn catalog_offer_transfer_services(
         &self,
     ) -> (
@@ -1916,6 +1936,7 @@ impl DatastoreAssembly {
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
                 .with_catalog_sources(self.catalog_sources_runtime())
+                .with_drive_connections(self.drive_connections())
                 .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(
                     self.datastore(),
                 )))
@@ -2062,6 +2083,7 @@ impl DatastoreAssembly {
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
                 .with_catalog_sources(self.catalog_sources_runtime())
+                .with_drive_connections(self.drive_connections())
                 .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(
                     self.datastore(),
                 )))
