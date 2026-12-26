@@ -143,6 +143,7 @@ fn label_values() {
         "Film.4K.WEB-DL",
         "Film.4K.AAC",
         "Film - [WEB-DL, 4K, Dual]",
+        "Film [WEB-DL (AMZN), 4K, IMAX]",
     ] {
         assert!(names_4k(name, "Film"), "{name}");
     }

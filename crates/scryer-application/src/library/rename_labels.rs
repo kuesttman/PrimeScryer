@@ -216,14 +216,14 @@ pub(crate) fn names_4k(name: &str, title: &str) -> bool {
     let count = |text: &str| {
         let mut words = Vec::new();
         let mut start = None;
-        let mut in_block = false;
+        let mut open_blocks = 0_usize;
         for (at, ch) in text.char_indices().chain([(text.len(), ' ')]) {
             match (ch.is_alphanumeric(), start) {
                 (true, None) => start = Some(at),
                 (false, Some(from)) => {
                     let closes = match text[at..].trim_start().chars().next() {
                         Some(']' | ')') | None => true,
-                        Some(',') => in_block,
+                        Some(',') => open_blocks > 0,
                         _ => false,
                     };
                     words.push((&text[from..at], closes));
@@ -232,8 +232,8 @@ pub(crate) fn names_4k(name: &str, title: &str) -> bool {
                 _ => {}
             }
             match ch {
-                '[' | '(' => in_block = true,
-                ']' | ')' => in_block = false,
+                '[' | '(' => open_blocks += 1,
+                ']' | ')' => open_blocks = open_blocks.saturating_sub(1),
                 _ => {}
             }
         }
