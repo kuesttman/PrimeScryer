@@ -20550,6 +20550,80 @@ enum MediaFileDisposalValue {
 }
 
 """
+Where a media file's kept name came from.
+"""
+enum MediaFileReleaseNameSourceValue {
+	"""
+	The name the file was downloaded under, or one taken from a history of it.
+	"""
+	DOWNLOAD
+	"""
+	The name the file had when its data was first read.
+	"""
+	CURRENT
+}
+
+"""
+What wrote a media file's kept release data.
+"""
+enum MediaFileReleaseOriginValue {
+	"""
+	A library scan.
+	"""
+	SCAN
+	"""
+	An import.
+	"""
+	IMPORT
+	"""
+	A history of the file's names.
+	"""
+	HISTORY
+	"""
+	The one-time fill of files cataloged before the data was kept.
+	"""
+	BACKFILL
+}
+
+"""
+What a media file's release name said, kept when the file is renamed.
+"""
+type MediaFileReleasePayload {
+	"""
+	The kept file name, without its directory.
+	"""
+	originalName: String!
+	"""
+	Whether the kept name is the downloaded one or only the one first seen.
+	"""
+	nameSource: MediaFileReleaseNameSourceValue!
+	"""
+	Release group, or null when no name says one.
+	"""
+	releaseGroup: String
+	"""
+	Short name of the streaming service, or null when no name says one.
+	"""
+	streamingService: String
+	"""
+	Source such as WEB-DL, BluRay or Remux, or null when unknown.
+	"""
+	source: String
+	"""
+	Edition, or null when no name says one.
+	"""
+	edition: String
+	"""
+	Resolution written in the name, not the measured one.
+	"""
+	resolution: String
+	"""
+	What wrote the data.
+	"""
+	origin: MediaFileReleaseOriginValue!
+}
+
+"""
 How a media file came to be produced from another file.
 """
 enum MediaFileSourceKindValue {
@@ -41468,6 +41542,11 @@ type TitleMediaFilePayload {
 	further reads.
 	"""
 	source: MediaFileSourcePayload
+	"""
+	The release data kept for the file, or null when none is kept yet or
+	the caller may not see the file's release names.
+	"""
+	releaseData: MediaFileReleasePayload
 	"""
 	The title's quality profile this file is kept under.
 	"""
