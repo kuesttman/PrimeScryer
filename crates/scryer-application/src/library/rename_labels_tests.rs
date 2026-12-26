@@ -1,0 +1,598 @@
+use super::library_rename_tests::{test_media_file, test_movie_collection, test_movie_title};
+use super::rename_labels::{
+    audio_label, bitrate_label, episode_code, names_4k_beside_bitrate, parse_block_group,
+    streaming_service_label, version_label_cut_inside_block,
+};
+use super::*;
+use scryer_domain::{ExternalId, MediaFacet, Title};
+
+use crate::release_parser::StreamingService;
+
+/// The built-in "detailed versions" model, as the settings screen offers it.
+const MOVIE: &str = "{title_without_year}{?year: ({year})}{?tmdb_id: [tmdbid-{tmdb_id}]} - {[quality_label, bitrate]} {[edition]} {[streaming_service.source_label]} {[dynamic_range_label]} {[audio_label, video_codec_label, audio_codec]}.{ext}";
+const EPISODE: &str = "{title_without_year}{?year: ({year})} {episode_code} - {[quality_label, bitrate]} {[streaming_service.source_label]} {[dynamic_range_label]} {[audio_label, video_codec_label, audio_codec audio_channels]}.{ext}";
+
+fn render(template: &str, values: &[(&str, &str)]) -> String {
+    let tokens = values
+        .iter()
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .collect();
+    render_rename_template(template, &tokens)
+}
+
+#[test]
+fn blocks_write_separators_only_between_present_parts() {
+    let block = "{[quality_label, bitrate]}";
+    assert_eq!(
+        render(
+            block,
+            &[("quality_label", "1080p"), ("bitrate", "8.3 Mbps")]
+        ),
+        "[1080p, 8.3 Mbps]"
+    );
+    assert_eq!(render(block, &[("bitrate", "8.3 Mbps")]), "[8.3 Mbps]");
+    assert_eq!(
+        render(
+            "{(audio_label, video_codec_label, audio_codec audio_channels)}",
+            &[("audio_label", "Dual"), ("audio_channels", "2.0")]
+        ),
+        "(Dual, 2.0)"
+    );
+    assert_eq!(
+        render(
+            "{[streaming_service.source_label]}",
+            &[("source_label", "WEB-DL")]
+        ),
+        "[WEB-DL]"
+    );
+}
+
+#[test]
+fn empty_blocks_leave_no_brackets_double_space_or_dangling_dash() {
+    let template = "{title} - {[quality_label]} {[edition]} {[source_label]}.{ext}";
+    let base = [("title", "Dune"), ("ext", "mkv")];
+    assert_eq!(render(template, &base), "Dune.mkv");
+    assert_eq!(
+        render(template, &[base[0], base[1], ("edition", "IMAX")]),
+        "Dune - [IMAX].mkv"
+    );
+    assert_eq!(
+        render(
+            template,
+            &[
+                base[0],
+                base[1],
+                ("quality_label", "4K"),
+                ("source_label", "Remux")
+            ]
+        ),
+        "Dune - [4K] [Remux].mkv"
+    );
+    assert_eq!(render("{title} - {[edition]}", &base), "Dune");
+}
+
+#[test]
+fn malformed_blocks_are_refused_with_a_reason() {
+    for template in [
+        "{title} {[}",
+        "{title} {[]}",
+        "{title} {[quality_label, ]}",
+        "{title} {[, quality_label]}",
+        "{title} {[quality_label)}",
+        "{title} {[quality_label]",
+        "{title} {[quality_label|truncate:2]}",
+    ] {
+        let error = validate_rename_template_for_facet(template, &MediaFacet::Movie).unwrap_err();
+        assert!(
+            matches!(
+                error.validation_reason(),
+                Some(
+                    crate::error_reasons::library::TEMPLATE_BLOCK_INVALID
+                        | crate::error_reasons::library::TEMPLATE_BRACES_UNBALANCED
+                )
+            ),
+            "{template}: {error:?}"
+        );
+    }
+    assert_eq!(
+        validate_rename_template_for_facet("{title} {[nope]}", &MediaFacet::Movie)
+            .unwrap_err()
+            .validation_reason(),
+        Some(crate::error_reasons::library::TEMPLATE_TOKEN_UNSUPPORTED)
+    );
+    assert_eq!(
+        validate_season_folder_template("Season {season} {[year]}")
+            .unwrap_err()
+            .validation_reason(),
+        Some(crate::error_reasons::library::TEMPLATE_BLOCK_INVALID)
+    );
+    assert!(parse_block_group(&['{', 'a', '}'], 0).is_none());
+}
+
+#[test]
+fn built_in_models_pass_validation() {
+    validate_rename_template_for_facet(MOVIE, &MediaFacet::Movie).unwrap();
+    validate_rename_template_for_facet(EPISODE, &MediaFacet::Series).unwrap();
+    validate_rename_template_for_facet(EPISODE, &MediaFacet::Anime).unwrap();
+    validate_title_folder_template(
+        "{title_without_year}{?year: ({year})}{?tmdb_id: [tmdbid-{tmdb_id}]}",
+    )
+    .unwrap();
+    validate_season_folder_template("Temporada {season:2}{?season_name: - {season_name}}").unwrap();
+    validate_specials_folder_template("Temporada 00").unwrap();
+}
+
+#[test]
+fn label_values() {
+    let spelled = [478, 1_000, 9_949, 9_960, 36_200, 0].map(bitrate_label);
+    assert_eq!(
+        spelled,
+        ["478 kbps", "1.0 Mbps", "9.9 Mbps", "10 Mbps", "36 Mbps", ""]
+    );
+    assert_eq!(episode_code("1", "5"), "S01E05");
+    assert_eq!(episode_code("1", "02-03"), "S01E02-E03");
+    assert_eq!(episode_code("0", "1"), "S00E01");
+    assert_eq!(episode_code("", "1"), "");
+    assert!(names_4k_beside_bitrate("Film - [4K, 21 Mbps] [x265]"));
+    assert!(names_4k_beside_bitrate("Film (4K 478 kbps)"));
+    assert!(!names_4k_beside_bitrate("Film 4K, 21 Mbps"));
+    assert!(!names_4k_beside_bitrate("Film [4KIDS Mbps]"));
+
+    let codes = |codes: &[&str]| codes.iter().map(|c| c.to_string()).collect::<Vec<_>>();
+    let none = Vec::new();
+    assert_eq!(
+        audio_label(&codes(&["por", "eng"]), 1, &none, false),
+        "Dual"
+    );
+    assert_eq!(audio_label(&codes(&["por"]), 1, &none, false), "");
+    assert_eq!(audio_label(&codes(&["jpn"]), 0, &none, true), "LEG");
+    assert_eq!(
+        audio_label(&codes(&["por", "jpn"]), 2, &none, true),
+        "MULTi"
+    );
+    assert_eq!(
+        audio_label(&none, 0, &codes(&["por", "eng"]), false),
+        "Dual"
+    );
+    assert_eq!(audio_label(&none, 0, &codes(&["eng", "jpn"]), false), "");
+    assert_eq!(audio_label(&none, 0, &codes(&["por"]), false), "");
+}
+
+#[test]
+fn version_labels_cut_inside_a_block_are_detected() {
+    let folder = "The Paradise (2025) [tmdbid-1]";
+    let stems = |versions: [&str; 2]| versions.map(|version| format!("{folder} - {version}"));
+    for (versions, cut) in [
+        (
+            [
+                "[1080p, 6.3 Mbps] [AMZN.WEB-DL]",
+                "[4K, 21 Mbps] [AMZN.WEB-DL]",
+            ],
+            false,
+        ),
+        (
+            [
+                "[1080p, 8.3 Mbps] [AMZN.WEB-DL]",
+                "[1080p, 8.7 Mbps] [AMZN.WEB-DL]",
+            ],
+            false,
+        ),
+        (
+            [
+                "[1080p, 8.3 Mbps] [AMZN.WEB-DL] [x264]",
+                "[1080p, 8.3 Mbps] [NF.WEB-DL] [x264]",
+            ],
+            false,
+        ),
+        (
+            [
+                "[1080p, 8.3 Mbps] [AMZN.WEB-DL] [Dual]",
+                "[1080p, 8.3 Mbps] [AMZN.WEB-DL] [x264]",
+            ],
+            true,
+        ),
+        (
+            [
+                "[1080p, 8.3 Mbps] [AMZN.WEBDL] [Dual]",
+                "[1080p, 8.3 Mbps] [AMZN.WEBDL] [x264]",
+            ],
+            true,
+        ),
+        (
+            [
+                "[1080p, 8.3 Mbps] [AMZN WEBDL] [Dual]",
+                "[1080p, 8.3 Mbps] [AMZN WEBDL] [x264]",
+            ],
+            false,
+        ),
+    ] {
+        let names = stems(versions);
+        let names = names.iter().map(String::as_str).collect::<Vec<_>>();
+        assert_eq!(version_label_cut_inside_block(&names), cut, "{versions:?}");
+    }
+}
+
+const SERVICES: &[StreamingService] = {
+    use StreamingService::*;
+    &[
+        Amazon,
+        Netflix,
+        AppleTvPlus,
+        DisneyPlus,
+        HboMax,
+        ParamountPlus,
+        Peacock,
+        Hulu,
+        Crunchyroll,
+        Funimation,
+        Hidive,
+        Stan,
+        Itunes,
+        Bilibili,
+        Hotstar,
+        BbcIplayer,
+        Youtube,
+        Abema,
+        AbcIview,
+        Adn,
+        Atv,
+        Bcore,
+        BGlobal,
+        CanalPlus,
+        CbcGem,
+        Channel4,
+        CoupangPlay,
+        Crave,
+        DcUniverse,
+        DiscoveryPlus,
+        DisneyPlusHotstar,
+        DmmTv,
+        Fod,
+        FridayVideo,
+        HamiVideo,
+        Iqiyi,
+        Itvx,
+        Kktv,
+        Kocowa,
+        LineTv,
+        My5,
+        MyTvSuper,
+        Nlziet,
+        Now,
+        OvidTv,
+        PatheThuis,
+        Play,
+        Quibi,
+        RokuChannel,
+        Salto,
+        Showtime,
+        StarPlus,
+        Syfy,
+        Tver,
+        Tving,
+        Videoland,
+        Viki,
+        Viu,
+        Vrv,
+        Wakanim,
+        Wavve,
+        WeTv,
+        Youku,
+        YoutubePremium,
+    ]
+};
+
+#[test]
+fn every_service_label_reads_back_as_the_same_service() {
+    for service in SERVICES {
+        let label = streaming_service_label(*service);
+        for source in [".WEB-DL", " WEBDL"] {
+            let name =
+                format!("Film (2021) [tmdbid-1] - [1080p, 8.3 Mbps] [{label}{source}] [x264]");
+            assert_eq!(
+                parse_release_metadata(&name).streaming_service,
+                Some(*service),
+                "{name}"
+            );
+        }
+    }
+}
+
+fn film() -> Title {
+    let mut title = test_movie_title("Dune");
+    title.year = Some(2021);
+    title.external_ids = vec![ExternalId::new("tmdb", "438631")];
+    title
+}
+
+/// A file carrying only the facts a test sets.
+fn bare_file(id: &str, path: &str) -> TitleMediaFile {
+    let mut file = test_media_file(path);
+    file.id = id.to_string();
+    file.quality_label = None;
+    file.video_width = None;
+    file.video_height = None;
+    file.video_bitrate_kbps = None;
+    file.video_codec = None;
+    file.video_bit_depth = None;
+    file.video_hdr_format = None;
+    file.audio_codec = None;
+    file.audio_profile = None;
+    file.audio_channels = None;
+    file.audio_languages = Vec::new();
+    file.audio_streams = Vec::new();
+    file.source_type = None;
+    file.video_codec_parsed = None;
+    file.audio_codec_parsed = None;
+    file.audio_channels_parsed = None;
+    file.release_group = None;
+    file.edition = None;
+    file
+}
+
+fn analyzed(id: &str, path: &str, kbps: i32) -> TitleMediaFile {
+    let mut file = bare_file(id, path);
+    file.video_width = Some(1920);
+    file.video_height = Some(1080);
+    file.video_bitrate_kbps = Some(kbps);
+    file.video_codec = Some(crate::release_parser::VideoCodec::H264);
+    file.source_type = Some("WEB-DL".to_string());
+    file
+}
+
+fn plan(files: Vec<TitleMediaFile>, template: &str) -> Vec<RenamePlanItem> {
+    let collections = files
+        .iter()
+        .map(|file| {
+            let mut collection = test_movie_collection(&file.file_path);
+            collection.id = format!("c-{}", file.id);
+            collection.label = None;
+            collection
+        })
+        .collect();
+    let mut planning = RenamePlanningState::default();
+    build_movie_rename_plan_items(
+        &film(),
+        collections,
+        files,
+        &mut MovieRenamePlanOptions {
+            recorded_folder: None,
+            destination_folder: Path::new("/media/Movies/Film"),
+            media_root: "/media/Movies",
+            template,
+            missing_metadata_policy: &RenameMissingMetadataPolicy::Skip,
+            quality_profile_names: &RenameQualityProfileNames::default(),
+            planning: &mut planning,
+        },
+    )
+}
+
+fn names(items: &[RenamePlanItem]) -> Vec<String> {
+    items
+        .iter()
+        .map(|item| {
+            let path = item.proposed_path.clone().unwrap_or_default();
+            path.rsplit('/').next().unwrap_or_default().to_string()
+        })
+        .collect()
+}
+
+/// The name `file` gets, checked to stay the same when renamed again.
+fn settled(mut file: TitleMediaFile) -> String {
+    let first = names(&plan(vec![file.clone()], MOVIE)).remove(0);
+    file.file_path = format!("/media/Movies/Film/{first}");
+    let second = names(&plan(vec![file], MOVIE)).remove(0);
+    assert_eq!(second, first);
+    first
+}
+
+#[test]
+fn renaming_twice_gives_the_same_name() {
+    let sources = [
+        "WEB-DL",
+        "WEBRip",
+        "BluRay",
+        "BluRay.REMUX",
+        "HDTV",
+        "DVDRip",
+        "BDRip",
+    ];
+    for resolution in ["2160p", "4K", "1080p", "720p"] {
+        for source in sources {
+            for separator in [".", " "] {
+                let release = format!(
+                    "Dune 2021 [{resolution}] [NF{separator}{source}] DV HDR10 DDP5.1 x265"
+                );
+                let path = format!("/media/Movies/Film/{release}.mkv");
+                settled(bare_file("a", &path));
+                let mut file = analyzed("a", &path, 21_000);
+                file.source_type = None;
+                settled(file);
+                // A recorded bitrate and nothing else from analysis.
+                let mut file = bare_file("a", &path);
+                file.video_bitrate_kbps = Some(21_000);
+                settled(file);
+            }
+        }
+    }
+    for service in SERVICES {
+        let label = streaming_service_label(*service);
+        for separator in [".", " "] {
+            let path =
+                format!("/media/Movies/Film/Dune 2021 1080p {label}{separator}WEB-DL x264.mkv");
+            let name = settled(bare_file("a", &path));
+            assert!(name.contains(&format!("[{label}.WEB-DL]")), "{name}");
+        }
+    }
+}
+
+#[test]
+fn movie_model_renders_every_block() {
+    let mut file = analyzed("a", "/media/Movies/Film/Dune.2021.AMZN.mkv", 8_300);
+    file.edition = Some("Extended Cut".to_string());
+    file.audio_languages = vec!["por".to_string(), "eng".to_string()];
+    file.audio_codec = Some("eac3".to_string());
+    file.video_hdr_format = Some("Dolby Vision".to_string());
+    assert_eq!(
+        settled(file),
+        "Dune (2021) [tmdbid-438631] - [1080p, 8.3 Mbps] [Extended Cut] [AMZN.WEB-DL] [Dolby Vision] [Dual, x264, EAC3].mkv"
+    );
+}
+
+#[test]
+fn remux_reads_the_same_before_and_after_it_is_recorded() {
+    let release = "Dune.2021.2160p.BluRay.REMUX.x265-GRP";
+    let parsed = parse_release_metadata(release);
+    let (tokens, _) = title_rename_tokens(&film(), None, &parsed, "mkv");
+    assert_eq!(tokens["source_label"], "Remux");
+    assert_eq!(tokens["source"], "BluRay");
+    let mut file = bare_file("a", &format!("/media/Movies/Film/{release}.mkv"));
+    file.source_type = Some("Remux".to_string());
+    assert!(settled(file).contains("[Remux]"));
+}
+
+#[test]
+fn dual_needs_portuguese_and_another_language() {
+    let path = "/media/Movies/Film/Dune.2021.1080p.DUAL.x264.mkv";
+    assert!(!settled(bare_file("a", path)).contains("Dual"));
+    let mut file = bare_file("a", path);
+    file.scene_name = Some("Dune.2021.1080p.POR.ENG.x264-GRP".to_string());
+    assert!(settled(file).contains("[Dual, x264]"));
+}
+
+#[test]
+fn commentary_tracks_do_not_make_multi() {
+    let stream = |language: &str| crate::AudioStreamDetail {
+        codec: Some("aac".to_string()),
+        profile: None,
+        channels: Some(2),
+        language: Some(language.to_string()),
+        name: None,
+        bitrate_kbps: None,
+    };
+    let track = |commentary: bool| {
+        let mut track = scryer_media_types::StreamDetail {
+            kind: scryer_media_types::StreamKind::Audio,
+            ..Default::default()
+        };
+        track.metadata.disposition.commentary = Some(commentary);
+        track
+    };
+    let details = scryer_media_types::AnalysisDetails {
+        streams: vec![track(false), track(true)],
+        ..Default::default()
+    };
+    let streams = [stream("por"), stream("por")];
+    assert_eq!(portuguese_track_count(&streams, &details), 1);
+}
+
+#[test]
+fn only_tied_versions_drop_the_hyphen_and_the_dot() {
+    let mut first = analyzed("a", "/media/Movies/Film/one.AMZN.mkv", 8_300);
+    first.audio_languages = vec!["por".to_string(), "eng".to_string()];
+    let second = analyzed("b", "/media/Movies/Film/two.AMZN.mkv", 8_300);
+    let third = analyzed("c", "/media/Movies/Film/three.mkv", 4_000);
+    let items = plan(vec![first.clone(), second.clone()], MOVIE);
+    let tied = names(&items);
+    assert!(
+        tied.iter().all(|name| name.contains("[AMZN WEBDL]")),
+        "{tied:?}"
+    );
+    // Renaming the tied names again changes nothing.
+    first.file_path = format!("/media/Movies/Film/{}", tied[0]);
+    second_stays(second, &tied[1], first, &tied);
+
+    let apart = names(&plan(
+        vec![
+            analyzed("a", "/media/Movies/Film/one.AMZN.mkv", 8_300),
+            third,
+        ],
+        MOVIE,
+    ));
+    assert!(
+        apart.iter().all(|name| name.contains("WEB-DL]")),
+        "{apart:?}"
+    );
+}
+
+fn second_stays(mut second: TitleMediaFile, name: &str, first: TitleMediaFile, tied: &[String]) {
+    second.file_path = format!("/media/Movies/Film/{name}");
+    assert_eq!(names(&plan(vec![first, second], MOVIE)), tied);
+}
+
+#[test]
+fn identical_versions_stay_a_conflict() {
+    let items = plan(
+        vec![
+            analyzed("a", "/media/Movies/Film/one.mkv", 8_300),
+            analyzed("b", "/media/Movies/Film/two.mkv", 8_300),
+        ],
+        MOVIE,
+    );
+    let conflicts = items
+        .iter()
+        .filter(|item| item.reason_code == "collision_within_plan")
+        .count();
+    assert_eq!(conflicts, 1);
+}
+
+#[test]
+fn long_names_keep_whole_blocks_the_extension_and_room_for_the_mark() {
+    for template in [MOVIE, "{title} - {[quality_label, bitrate]}"] {
+        let values = [
+            ("title", "Ação ".repeat(60)),
+            ("title_without_year", "Ação ".repeat(60)),
+            ("quality_label", "1080p".to_string()),
+            ("bitrate", "8.3 Mbps".to_string()),
+            ("ext", "mkv".to_string()),
+        ]
+        .map(|(name, value)| (name.to_string(), value))
+        .into();
+        let name = render_rename_template(template, &values);
+        let stem = name.strip_suffix(".mkv").unwrap_or(&name);
+        assert!(stem.ends_with("[1080p, 8.3 Mbps]"), "{name}");
+        assert!(stem.len() + ".enc.mkv".len() <= 216, "{}", stem.len());
+    }
+}
+
+#[test]
+fn long_names_without_blocks_are_cut_as_before() {
+    let values = [
+        ("title".to_string(), "a".repeat(230)),
+        ("ext".to_string(), "mkv".to_string()),
+    ]
+    .into();
+    assert_eq!(
+        render_rename_template("{title} - release_tags.{ext}", &values),
+        format!("{}.mkv", "a".repeat(212))
+    );
+}
+
+#[test]
+fn episode_model_renders_double_and_special() {
+    let mut title = film();
+    title.name = "Show (2020)".to_string();
+    title.year = Some(2020);
+    title.external_ids = Vec::new();
+    title.facet = MediaFacet::Series;
+    for (season, episode, expected) in [
+        ("1", "5", "Show (2020) S01E05.mkv"),
+        ("1", "02-03", "Show (2020) S01E02-E03.mkv"),
+        ("0", "1", "Show (2020) S00E01.mkv"),
+    ] {
+        let (mut tokens, _) =
+            title_rename_tokens(&title, None, &parse_release_metadata("x"), "mkv");
+        insert_series_rename_tokens(
+            &mut tokens,
+            SeriesRenameNumbering {
+                season,
+                season_order: season,
+                episode,
+                absolute_episode: "",
+                episode_title: "",
+                season_name: "",
+            },
+        );
+        assert_eq!(render_rename_template(EPISODE, &tokens), expected);
+    }
+}
