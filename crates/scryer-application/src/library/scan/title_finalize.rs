@@ -22,6 +22,47 @@ pub(super) struct MovieScanReads {
     pub(super) volumes: HashMap<String, crate::disk::VolumeToken>,
     /// Files with nothing at their name.
     pub(super) gone: HashSet<String>,
+    /// The title's records, read once and kept up with the walk's inserts.
+    records: Option<Vec<TitleMediaFile>>,
+}
+
+impl MovieScanReads {
+    async fn records(&mut self, app: &AppUseCase, title_id: &str) -> AppResult<&[TitleMediaFile]> {
+        let records = match self.records.take() {
+            Some(records) => records,
+            None => {
+                app.services
+                    .library
+                    .media_files
+                    .list_media_files_for_title(title_id)
+                    .await?
+            }
+        };
+        Ok(self.records.insert(records))
+    }
+
+    /// Add the row the walk just inserted. One that cannot be read back
+    /// makes the next file read the records again.
+    async fn inserted(&mut self, app: &AppUseCase, file_id: &str) {
+        match app
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(file_id)
+            .await
+        {
+            Ok(Some(record)) => {
+                if let Some(records) = self.records.as_mut() {
+                    records.push(record);
+                }
+            }
+            Ok(None) => self.records = None,
+            Err(error) => {
+                warn!(%error, file_id, "failed to read back a scanned movie file");
+                self.records = None;
+            }
+        }
+    }
 }
 
 /// Add verified Arr evidence to existing files in one write per title.
@@ -1111,13 +1152,7 @@ pub(super) async fn prepare_movie_scan_file(
         }
     };
 
-    let existing_files = match app
-        .services
-        .library
-        .media_files
-        .list_media_files_for_title(&title.id)
-        .await
-    {
+    let existing_files = match reads.records(app, &title.id).await {
         Ok(files) => files,
         Err(error) => {
             warn!(
@@ -1143,7 +1178,9 @@ pub(super) async fn prepare_movie_scan_file(
         .find(|item| item.file_path == file.path);
     // The row as the scan found it, kept when the size changed in case
     // analysis finds an encode of what it described.
-    let prior = existing_record.filter(|existing| existing.size_bytes != snapshot.size_bytes);
+    let prior = existing_record
+        .filter(|existing| existing.size_bytes != snapshot.size_bytes)
+        .cloned();
     let existing = existing_record.map(|existing| ExistingScannedMediaFile {
         file_id: existing.id.as_str(),
         should_skip_analysis: title_media_file_matches_snapshot(existing, &snapshot),
@@ -1207,7 +1244,10 @@ pub(super) async fn prepare_movie_scan_file(
         .map_or_else(scryer_domain::ProfileSlot::main, |existing| {
             existing.profile_slot.clone()
         });
-    let movie_covered = movie_is_covered(file_role, &file_profile_slot, &existing_files);
+    let movie_covered = movie_is_covered(file_role, &file_profile_slot, existing_files);
+    if persisted_file.inserted_role.is_some() {
+        reads.inserted(app, &persisted_file.file_id).await;
+    }
     if mode == LibraryScanTitleWalkMode::FolderReconciliation
         && persisted_file.should_analyze
         && let Err(error) = app
@@ -1261,7 +1301,7 @@ pub(super) async fn prepare_movie_scan_file(
         should_analyze: persisted_file.should_analyze
             && mode != LibraryScanTitleWalkMode::FolderReconciliation,
         persisted_file,
-        prior: prior.cloned(),
+        prior,
         movie_covered,
         file_profile_slot,
     }))
