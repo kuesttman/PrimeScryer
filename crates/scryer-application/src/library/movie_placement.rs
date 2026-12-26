@@ -1,5 +1,7 @@
 mod refusal;
 
+pub(super) use refusal::SOURCE_OUTSIDE_RECORDED_FOLDER;
+
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
@@ -89,6 +91,16 @@ impl MoviePlacement {
         // only the rendered leaf participates, so no new categories are created.
         Some(destination_root.join(parent).join(rendered.file_name()?))
     }
+}
+
+/// A kept move only uses sources strictly inside the recorded title folder.
+pub(crate) fn source_inside_recorded_folder(source: &Path, recorded: &Path) -> bool {
+    source.strip_prefix(recorded).is_ok_and(|relative| {
+        !relative.as_os_str().is_empty()
+            && relative
+                .components()
+                .all(|component| matches!(component, Component::Normal(_)))
+    })
 }
 
 impl AppUseCase {

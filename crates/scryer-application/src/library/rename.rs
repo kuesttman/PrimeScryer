@@ -3804,33 +3804,10 @@ impl AppUseCase {
             title.year,
         );
         let root = Path::new(&media_root);
-        let kept_folder = settings
-            .movie_placement
-            .kept_destination(&title, root, root, &configured_folder)
-            .filter(|_| {
-                // Files outside the recorded title folder retain the legacy plan.
-                let recorded = stored_path_to_path_buf(
-                    title.folder_path.as_deref().unwrap_or_default().trim(),
-                );
-                media_files
-                    .iter()
-                    .map(|file| file.file_path.as_str())
-                    .chain(
-                        collections
-                            .iter()
-                            .filter_map(|row| row.ordered_path.as_deref()),
-                    )
-                    .all(|path| {
-                        stored_path_to_path_buf(path)
-                            .parent()
-                            .and_then(|parent| parent.strip_prefix(&recorded).ok())
-                            .is_some_and(|relative| {
-                                relative.components().all(|component| {
-                                    matches!(component, std::path::Component::Normal(_))
-                                })
-                            })
-                    })
-            });
+        let kept_folder =
+            settings
+                .movie_placement
+                .kept_destination(&title, root, root, &configured_folder);
         let title_folder = RenamePlanTitleFolder {
             title_id: title.id.clone(),
             folder_path: path_to_stored_string(
@@ -3879,7 +3856,15 @@ impl AppUseCase {
             let (built, returned_planning) = tokio::task::spawn_blocking(move || {
                 let items = match title.facet.clone() {
                     MediaFacet::Movie => {
+                        let recorded_folder = kept_folder.as_ref().and_then(|_| {
+                            title
+                                .folder_path
+                                .as_deref()
+                                .map(str::trim)
+                                .map(stored_path_to_path_buf)
+                        });
                         let mut options = MovieRenamePlanOptions {
+                            recorded_folder: recorded_folder.as_deref(),
                             media_root: &media_root,
                             destination_folder: kept_folder
                                 .as_deref()
@@ -4536,6 +4521,7 @@ fn build_movie_rename_plan_items(
 }
 
 struct MovieRenamePlanOptions<'a> {
+    recorded_folder: Option<&'a Path>,
     destination_folder: &'a Path,
     media_root: &'a str,
     template: &'a str,
@@ -7789,6 +7775,24 @@ fn build_movie_rename_plan_item(
         Ok(source_file) => source_file,
         Err(item) => return *item,
     };
+    if let Some(recorded) = options.recorded_folder
+        && !super::movie_placement::source_inside_recorded_folder(
+            &source_file.current_file,
+            recorded,
+        )
+    {
+        return rename_plan_item(
+            item_ids,
+            source_file.current_path,
+            None,
+            None,
+            false,
+            super::movie_placement::SOURCE_OUTSIDE_RECORDED_FOLDER,
+            RenameWriteAction::Skip,
+            source_file.source_size_bytes,
+            None,
+        );
+    }
     let current_stem = source_file
         .current_file
         .file_stem()
