@@ -435,10 +435,11 @@ fn a_special_that_aired_mid_season_makes_every_later_number_of_a_long_block_unsa
         );
     }
 
-    // The same count can hide an included OVA and a missing last episode.
-    let map = propose(run_of(1, 1..=12), catalog);
+    // One number short, the folder may hide an included OVA and a missing
+    // last episode.
+    let map = propose(run_of(1, 1..=11), catalog);
     assert_eq!(map.summary.decided, 6);
-    for number in 7..=12 {
+    for number in 7..=11 {
         assert_eq!(
             file(&map, &format!("Show S01E{number:03}.mkv")).refusal,
             Some(refusal::SPECIAL_MAY_SHIFT_NUMBERS)
@@ -1464,6 +1465,80 @@ fn a_loose_ova_cannot_fill_a_cour_as_a_regular_episode() {
     assert_eq!(ova.refusal, Some(refusal::SPECIAL_UNPLACED));
     assert!(ova.episodes.is_empty());
     assert_eq!(map.summary.decided, 15);
+}
+
+/// Twelve weekly episodes with a special between the sixth and the seventh.
+fn twelve_with_a_special_in_the_middle() -> Vec<CatalogEpisodeEntry> {
+    let mut catalog = season(1, 12, 1_000, 1);
+    catalog.push(special(1, 1_000 + 5 * WEEK + 3));
+    catalog
+}
+
+#[test]
+fn a_directory_that_holds_the_season_exactly_shows_no_special_was_counted() {
+    let catalog = twelve_with_a_special_in_the_middle();
+    let bare_run = || (1..=12).map(bare).collect::<Vec<_>>();
+    for files in [run_of(1, 1..=12), bare_run()] {
+        let map = propose(files, catalog.clone());
+        assert_eq!(map.summary.decided, 12);
+        for proposal in &map.files {
+            let after = proposal.episodes[0].episode > 6;
+            assert_eq!(
+                proposal.evidence.contains(&evidence::BLOCK_FILLS_SEASON),
+                after,
+                "{}",
+                proposal.key
+            );
+        }
+    }
+
+    // While the season airs, a group one episode behind that counted the
+    // special has written the same numbers.
+    let airing = 1_000 + 9 * WEEK + 1;
+    let map = propose_at(run_of(1, 1..=10), catalog, airing);
+    assert_eq!(map.summary.decided, 6);
+}
+
+#[test]
+fn a_second_file_of_some_numbers_may_come_from_a_release_that_counted_the_special() {
+    let catalog = twelve_with_a_special_in_the_middle();
+    let second = |number: u32| {
+        let mut file = written(1, &[number]);
+        file.key = format!("Show S01E{number:03} second.mkv");
+        file.variant = "group=second".into();
+        file
+    };
+    let mut files = run_of(1, 1..=12);
+    files.push(second(9));
+    let map = propose(files.clone(), catalog.clone());
+    assert_eq!(
+        refusals(&map),
+        [
+            (
+                "Show S01E009 second.mkv",
+                refusal::SPECIAL_MAY_SHIFT_NUMBERS
+            ),
+            ("Show S01E009.mkv", refusal::SPECIAL_MAY_SHIFT_NUMBERS),
+        ]
+    );
+
+    // Two whole releases side by side leave no such doubt.
+    files.pop();
+    files.extend((1..=12).map(second));
+    assert_eq!(propose(files, catalog).summary.decided, 24);
+}
+
+#[test]
+fn a_loose_special_beside_the_season_leaves_its_numbers_in_doubt() {
+    let mut loose = bare(1);
+    loose.key = "Show - SP1.mkv".into();
+    loose.kind = FolderFileKind::Special;
+    for run in [run_of(1, 1..=12), (1..=12).map(bare).collect()] {
+        let mut files = run;
+        files.push(loose.clone());
+        let map = propose(files, twelve_with_a_special_in_the_middle());
+        assert_eq!(map.summary.decided, 6);
+    }
 }
 
 #[test]
