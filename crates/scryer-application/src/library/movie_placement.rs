@@ -13,12 +13,18 @@ use crate::stored_paths::stored_path_to_path_buf;
 use crate::{AppError, AppResult, AppUseCase, MOVIE_PLACEMENT_KEY, SETTINGS_SCOPE_SYSTEM};
 
 #[derive(Debug, Clone, Default)]
-pub(crate) struct MoviePlacement(Arc<BTreeSet<String>>);
+pub(crate) struct MoviePlacement {
+    all_libraries: bool,
+    libraries: Arc<BTreeSet<String>>,
+}
 
 #[derive(Deserialize, Serialize)]
 struct PlacementSetting {
     version: u32,
     mode: String,
+    /// Covers every movie library, including ones created after the save.
+    #[serde(default)]
+    all_libraries: bool,
     library_ids: Vec<String>,
 }
 
@@ -55,11 +61,23 @@ impl MoviePlacement {
                 ));
             }
         }
-        Ok(Self(Arc::new(libraries)))
+        Ok(Self {
+            all_libraries: setting.all_libraries,
+            libraries: Arc::new(libraries),
+        })
     }
 
     pub(crate) fn library_ids(&self) -> &BTreeSet<String> {
-        &self.0
+        &self.libraries
+    }
+
+    pub(crate) fn covers_all_libraries(&self) -> bool {
+        self.all_libraries
+    }
+
+    /// Whether any movie library keeps its categories.
+    pub(crate) fn is_active(&self) -> bool {
+        self.all_libraries || !self.libraries.is_empty()
     }
 
     /// A kept destination also protects its source from folder cleanup:
@@ -71,7 +89,9 @@ impl MoviePlacement {
         destination_root: &Path,
         rendered: &Path,
     ) -> Option<PathBuf> {
-        if title.facet != MediaFacet::Movie || !self.0.contains(&title.library_id) {
+        if title.facet != MediaFacet::Movie
+            || !(self.all_libraries || self.libraries.contains(&title.library_id))
+        {
             return None;
         }
         let recorded = title.folder_path.as_deref()?.trim();
@@ -133,15 +153,16 @@ impl AppUseCase {
         serde_json::to_string(&PlacementSetting {
             version: 1,
             mode: "keep".into(),
+            all_libraries: keep,
             library_ids,
         })
         .map_err(|error| AppError::Repository(error.to_string()))
     }
 
-    /// Whether the category preservation setting lists any libraries.
+    /// Whether the category preservation setting covers any library.
     pub async fn movie_category_setting(&self) -> AppResult<Option<bool>> {
         match self.read_movie_placement().await {
-            Ok(placement) => Ok(Some(!placement.library_ids().is_empty())),
+            Ok(placement) => Ok(Some(placement.is_active())),
             // An older server can still show and save unrelated settings.
             Err(error) if error.validation_reason().is_some() => Ok(None),
             Err(error) => Err(error),

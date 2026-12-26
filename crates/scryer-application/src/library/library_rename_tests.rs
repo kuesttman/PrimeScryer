@@ -2874,6 +2874,35 @@ fn movie_placement_keep_only_replaces_the_leaf_of_an_owned_movie_folder() {
 }
 
 #[test]
+fn movie_placement_for_all_libraries_covers_one_created_after_the_save() {
+    let mut title = test_movie_title("Lunar Harbor");
+    title.library_id = "created-later".into();
+    title.folder_path = Some("/movies/Adventure/Lunar Harbor".into());
+    let root = Path::new("/movies");
+    let kept = |setting: serde_json::Value| {
+        let placement =
+            crate::library::movie_placement::MoviePlacement::parse(&setting.to_string()).unwrap();
+        (
+            placement.is_active(),
+            placement.kept_destination(&title, root, root, &root.join("Lunar Harbor")),
+        )
+    };
+    assert_eq!(
+        kept(serde_json::json!({
+            "version": 1, "mode": "keep", "all_libraries": true, "library_ids": [],
+        })),
+        (true, Some(PathBuf::from("/movies/Adventure/Lunar Harbor")))
+    );
+    // Settings saved before the field existed keep naming their libraries.
+    assert_eq!(
+        kept(serde_json::json!({
+            "version": 1, "mode": "keep", "library_ids": ["movies"],
+        })),
+        (true, None)
+    );
+}
+
+#[test]
 fn colon_replacement_is_shared_by_folder_file_and_token_blocks() {
     let mut title = test_movie_title("Dune:  Part Two:");
     title.language = Some("ja".into());

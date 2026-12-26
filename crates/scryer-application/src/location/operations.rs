@@ -2492,7 +2492,8 @@ impl AppUseCase {
         if colon_replacement != crate::ColonReplacement::Remove {
             facts_payload.feed_json(&colon_replacement);
         }
-        if !movie_placement.library_ids().is_empty() {
+        if movie_placement.is_active() {
+            facts_payload.feed_json(&movie_placement.covers_all_libraries());
             facts_payload.feed_json(movie_placement.library_ids());
         }
         facts_payload.feed(&format!("{depth:?}"));
