@@ -334,10 +334,28 @@ async fn postgres_undoing_a_reassignment_waits_for_a_merge_before_it_removes_a_l
     schema.drop_schema().await;
 }
 
-/// Deletes two titles in one batch while another transaction holds `held`, a
-/// row of one of them. The batch waits for it with every signature and search
-/// term of theirs still free, and then deletes those two titles only.
-async fn expect_batch_delete_waits_for(held: &str, free_title: Option<&str>) {
+/// Which deletion of a title runs.
+#[derive(Clone, Copy)]
+enum Deletion {
+    /// `WAITING` and `IGNORED` in one batch.
+    Batch,
+    /// `WAITING` alone.
+    Single,
+}
+
+impl Deletion {
+    fn titles(self) -> Vec<String> {
+        match self {
+            Self::Batch => [WAITING, IGNORED].map(str::to_string).to_vec(),
+            Self::Single => vec![WAITING.to_string()],
+        }
+    }
+}
+
+/// Runs `deletion` while another transaction holds `held`, a row of one of its
+/// titles. It waits for the row with every signature and search term of theirs
+/// still free, and then deletes those titles only.
+async fn expect_delete_waits_for(deletion: Deletion, held: &str, free_title: Option<&str>) {
     let Some(schema) = postgres_schema().await else {
         return;
     };
@@ -358,10 +376,16 @@ async fn expect_batch_delete_waits_for(held: &str, free_title: Option<&str>) {
         .await
         .unwrap();
     let titles = catalog.titles.clone();
-    let deletion = tokio::spawn(async move {
-        titles
-            .delete_titles_with_records(&[WAITING, IGNORED].map(str::to_string), None)
-            .await
+    let doomed = deletion.titles();
+    let deleting = tokio::spawn(async move {
+        match deletion {
+            Deletion::Batch => {
+                titles
+                    .delete_titles_with_records(&deletion.titles(), None)
+                    .await
+            }
+            Deletion::Single => titles.delete(WAITING).await.map(|()| true),
+        }
     });
     postgres_waiter(&schema.pool, &[gate_pid]).await;
     if let Some(title) = free_title {
@@ -369,34 +393,38 @@ async fn expect_batch_delete_waits_for(held: &str, free_title: Option<&str>) {
             .bind(title)
             .execute(&mut *gate)
             .await
-            .expect("the waiting batch holds no later title");
+            .expect("the waiting deletion holds no later title");
     }
     for table in ["library_probe_signatures", "title_search_terms"] {
         let free = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT 1 FROM {table} WHERE title_id = ANY ($1) FOR UPDATE NOWAIT"
         )))
-        .bind([WAITING, IGNORED].map(str::to_string).to_vec())
+        .bind(doomed.clone())
         .fetch_all(&mut *gate)
         .await
-        .unwrap_or_else(|error| panic!("the waiting batch holds {table}: {error}"));
-        assert!(free.len() >= 2, "{table}: {}", free.len());
+        .unwrap_or_else(|error| panic!("the waiting deletion holds {table}: {error}"));
+        assert!(free.len() >= doomed.len(), "{table}: {}", free.len());
     }
     gate.commit().await.unwrap();
 
-    assert!(settled(deletion).await.expect("delete titles"));
+    assert!(settled(deleting).await.expect("delete titles"));
     let mut left: Vec<String> = sqlx::query_scalar("SELECT id FROM titles")
         .fetch_all(&schema.pool)
         .await
         .unwrap();
     left.sort_unstable();
-    assert_eq!(left, [OTHER_REASON, QUIET]);
+    let mut kept = TITLES.map(str::to_string).to_vec();
+    kept.retain(|id| !doomed.contains(id));
+    kept.sort_unstable();
+    assert_eq!(left, kept);
     schema.drop_schema().await;
 }
 
 /// The first title by id, which the batch names last.
 #[tokio::test]
 async fn postgres_a_batch_deletion_takes_the_titles_first() {
-    expect_batch_delete_waits_for(
+    expect_delete_waits_for(
+        Deletion::Batch,
         &format!("SELECT id FROM titles WHERE id = '{IGNORED}' FOR NO KEY UPDATE"),
         Some(WAITING),
     )
@@ -405,7 +433,30 @@ async fn postgres_a_batch_deletion_takes_the_titles_first() {
 
 #[tokio::test]
 async fn postgres_a_batch_deletion_takes_the_episodes_before_the_signature() {
-    expect_batch_delete_waits_for(
+    expect_delete_waits_for(
+        Deletion::Batch,
+        &format!("SELECT id FROM episodes WHERE title_id = '{WAITING}' FOR NO KEY UPDATE"),
+        None,
+    )
+    .await;
+}
+
+/// A batch takes the title before its search terms. A deletion of that title
+/// alone that took the terms first would deadlock with it.
+#[tokio::test]
+async fn postgres_a_single_deletion_takes_the_title_first() {
+    expect_delete_waits_for(
+        Deletion::Single,
+        &format!("SELECT id FROM titles WHERE id = '{WAITING}' FOR NO KEY UPDATE"),
+        None,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn postgres_a_single_deletion_takes_the_episodes_before_the_signature() {
+    expect_delete_waits_for(
+        Deletion::Single,
         &format!("SELECT id FROM episodes WHERE title_id = '{WAITING}' FOR NO KEY UPDATE"),
         None,
     )
