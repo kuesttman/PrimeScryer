@@ -2,6 +2,7 @@
 
 pub mod duration;
 pub mod duration_page;
+pub mod duration_suspects;
 mod level_zero;
 mod redact;
 pub mod refusal;
