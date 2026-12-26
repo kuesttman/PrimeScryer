@@ -8322,11 +8322,13 @@ async fn reconcile_library_numbering_change_tx(
     Ok(())
 }
 
-/// Hold the titles a deletion is about to remove, then their episodes, before
-/// any of their records goes. A title write takes the title before the folder
-/// signature and the search projection, and an episode write takes the episode
-/// before the signature; a deletion removes those records first and reaches the
-/// title and its episodes last. SQLite has one writer at a time.
+/// Hold the titles a deletion is about to remove, their collections and then
+/// their episodes, before any of their records goes. A title write takes the
+/// title before the folder signature and the search projection, and an episode
+/// write takes the episode before the signature; a deletion removes those
+/// records first and reaches the title and its episodes last. This is the order
+/// the title's own cascade takes the three in, and a deleted collection is held
+/// before its episodes are detached too. SQLite has one writer at a time.
 async fn lock_deleted_titles_tx(tx: &mut SqlTx<'_>, title_ids: &[String]) -> AppResult<()> {
     if !matches!(tx, SqlTx::Postgres(_)) {
         return Ok(());
@@ -8337,10 +8339,13 @@ async fn lock_deleted_titles_tx(tx: &mut SqlTx<'_>, title_ids: &[String]) -> App
         .cloned()
         .map(SqlArg::Text)
         .collect::<Vec<_>>();
-    let sql = format!(
-        "SELECT id FROM titles WHERE id IN ({placeholders}) ORDER BY id COLLATE \"C\" FOR UPDATE"
-    );
-    SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
+    for (table, column) in [("titles", "id"), ("collections", "title_id")] {
+        let sql = format!(
+            "SELECT id FROM {table} WHERE {column} IN ({placeholders})
+             ORDER BY id COLLATE \"C\" FOR UPDATE"
+        );
+        SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
+    }
     crate::media::shows::store::lock_episodes_where_tx(
         tx,
         &format!("title_id IN ({placeholders})"),

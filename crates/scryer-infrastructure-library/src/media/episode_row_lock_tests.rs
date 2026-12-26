@@ -353,17 +353,29 @@ impl Deletion {
 }
 
 /// Runs `deletion` while another transaction holds `held`, a row of one of its
-/// titles. It waits for the row with every signature and search term of theirs
-/// still free, and then deletes those titles only.
-async fn expect_delete_waits_for(deletion: Deletion, held: &str, free_title: Option<&str>) {
+/// titles. It waits for the row with `free`, a row it takes later, and every
+/// signature and search term of theirs still free, and then deletes those
+/// titles only.
+async fn expect_delete_waits_for(deletion: Deletion, held: &str, free: Option<&str>) {
     let Some(schema) = postgres_schema().await else {
         return;
     };
     let catalog = Catalog::new(schema.datastore()).await;
     for id in TITLES {
+        sqlx::query(
+            "INSERT INTO collections (id, title_id, collection_type, collection_index, created_at)
+             VALUES ($1 || '-season', $1, 'season', '1', now())",
+        )
+        .bind(id)
+        .execute(&schema.pool)
+        .await
+        .unwrap();
         catalog
             .shows
-            .create_episode(episode(id, 1))
+            .create_episode(Episode {
+                collection_id: Some(format!("{id}-season")),
+                ..episode(id, 1)
+            })
             .await
             .expect("create episode");
     }
@@ -388,12 +400,12 @@ async fn expect_delete_waits_for(deletion: Deletion, held: &str, free_title: Opt
         }
     });
     postgres_waiter(&schema.pool, &[gate_pid]).await;
-    if let Some(title) = free_title {
-        sqlx::query("SELECT id FROM titles WHERE id = $1 FOR UPDATE NOWAIT")
-            .bind(title)
-            .execute(&mut *gate)
+    if let Some(later) = free {
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!("{later} FOR UPDATE NOWAIT")))
+            .fetch_all(&mut *gate)
             .await
-            .expect("the waiting deletion holds no later title");
+            .expect("the waiting deletion holds no later row");
+        assert_eq!(rows.len(), 1, "{later}");
     }
     for table in ["library_probe_signatures", "title_search_terms"] {
         let free = sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -426,7 +438,7 @@ async fn postgres_a_batch_deletion_takes_the_titles_first() {
     expect_delete_waits_for(
         Deletion::Batch,
         &format!("SELECT id FROM titles WHERE id = '{IGNORED}' FOR NO KEY UPDATE"),
-        Some(WAITING),
+        Some(&format!("SELECT id FROM titles WHERE id = '{WAITING}'")),
     )
     .await;
 }
@@ -459,6 +471,32 @@ async fn postgres_a_single_deletion_takes_the_episodes_before_the_signature() {
         Deletion::Single,
         &format!("SELECT id FROM episodes WHERE title_id = '{WAITING}' FOR NO KEY UPDATE"),
         None,
+    )
+    .await;
+}
+
+/// Deleting a season holds it and then detaches its episodes, so a deletion of
+/// the title that held the episodes first would deadlock with it.
+#[tokio::test]
+async fn postgres_a_single_deletion_takes_the_season_before_the_episodes() {
+    expect_delete_waits_for(
+        Deletion::Single,
+        &format!("SELECT id FROM collections WHERE title_id = '{WAITING}' FOR NO KEY UPDATE"),
+        Some(&format!(
+            "SELECT id FROM episodes WHERE title_id = '{WAITING}'"
+        )),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn postgres_a_batch_deletion_takes_the_seasons_before_the_episodes() {
+    expect_delete_waits_for(
+        Deletion::Batch,
+        &format!("SELECT id FROM collections WHERE title_id = '{WAITING}' FOR NO KEY UPDATE"),
+        Some(&format!(
+            "SELECT id FROM episodes WHERE title_id = '{WAITING}'"
+        )),
     )
     .await;
 }
