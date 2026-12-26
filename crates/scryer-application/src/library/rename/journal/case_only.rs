@@ -23,6 +23,15 @@ pub(in crate::library::rename) fn intermediate_name(intent: &FileMoveIntent) -> 
     Some(path.file_name()?.to_str()?.to_owned())
 }
 
+async fn all_absent(disk: &Disk, paths: [&PathBuf; 3]) -> bool {
+    for path in paths {
+        if disk.uncached(path.clone()).await.exists() != Some(false) {
+            return false;
+        }
+    }
+    true
+}
+
 impl CaseListings {
     pub(super) async fn read(disk: &Disk, batch: &FileMoveBatch) -> Self {
         let mut wanted = HashMap::<PathBuf, Names>::new();
@@ -71,19 +80,26 @@ impl CaseListings {
                 Some(refusal::INTERMEDIATE_RESTORE_FAILED),
             );
         }
-        let (observed, restoring, at_source) = match (
+        let (observed, restoring) = match (
             self.listed(&source),
             self.listed(&dest),
             self.listed(&staged),
         ) {
-            (Some(true), Some(false), Some(false)) => (&source, false, true),
-            (Some(false), Some(true), Some(false)) => (&dest, false, false),
-            (Some(false), Some(false), Some(true)) => (&staged, true, false),
+            (Some(true), Some(false), Some(false)) => {
+                return (FileMoveState::Failed, Some(refusal::NOT_MOVED));
+            }
+            (Some(false), Some(true), Some(false)) => (&dest, false),
+            (Some(false), Some(false), Some(true)) => (&staged, true),
+            // A folder that is gone lists nothing, and a volume can store a
+            // name in another Unicode form than the one looked for. The paths
+            // themselves then say whether the file is absent.
+            (listed, _, _)
+                if listed != Some(true) && all_absent(disk, [&source, &dest, &staged]).await =>
+            {
+                return (FileMoveState::Open, Some(refusal::BOTH_PATHS_MISSING));
+            }
             (None, _, _) | (_, None, _) | (_, _, None) => {
                 return (FileMoveState::Open, Some(refusal::LISTING_UNAVAILABLE));
-            }
-            (Some(false), Some(false), Some(false)) => {
-                return (FileMoveState::Open, Some(refusal::BOTH_PATHS_MISSING));
             }
             _ => return (FileMoveState::Open, Some(refusal::AMBIGUOUS_SPELLING)),
         };
@@ -108,9 +124,6 @@ impl CaseListings {
             Ok(reason) => reason,
             Err(reason) => return (FileMoveState::Open, Some(reason)),
         };
-        if at_source {
-            return (FileMoveState::Failed, Some(refusal::NOT_MOVED));
-        }
         if !restoring {
             return (FileMoveState::Done, reason);
         }

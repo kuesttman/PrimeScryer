@@ -157,6 +157,8 @@ pub struct RenameEpisodeCollision {
 /// Reason code of an item skipped because another episode's file of the same
 /// title sits at its destination.
 pub const RENAME_COLLISION_WITH_OTHER_EPISODE: &str = "collision_with_other_episode";
+/// The file to move is not at its recorded path. Nothing was moved.
+pub const RENAME_SOURCE_MISSING: &str = "source_missing";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RenamePlan {

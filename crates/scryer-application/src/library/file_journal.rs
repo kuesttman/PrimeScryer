@@ -14,6 +14,8 @@ pub enum RecoveryDecision {
 
 /// A missing reading is distinct from an unreadable path. Only a regular
 /// file of the expected size can corroborate a move of a catalog media file.
+/// A file still where the catalog says, with nothing at the destination, was
+/// not moved whatever its size is now.
 pub fn decide_recovery(
     source: PathReading,
     destination: PathReading,
@@ -23,9 +25,10 @@ pub fn decide_recovery(
     use RecoveryDecision::*;
     use refusal::*;
 
-    let (present, moved) = match (source.exists(), destination.exists()) {
-        (Some(true), Some(false)) => (source, false),
-        (Some(false), Some(true)) => (destination, true),
+    let present = match (source.exists(), destination.exists()) {
+        (Some(true), Some(false)) if !source.is(EntryKind::Directory) => return NotMoved,
+        (Some(true), Some(false)) => return Ambiguous(UNEXPECTED_ENTRY_KIND),
+        (Some(false), Some(true)) => destination,
         (Some(true), Some(true)) => return Ambiguous(BOTH_PATHS_PRESENT),
         (Some(false), Some(false)) => return Ambiguous(BOTH_PATHS_MISSING),
         _ => return Ambiguous(PATH_UNREADABLE),
@@ -39,7 +42,7 @@ pub fn decide_recovery(
         (None, _) if companion => Some(PROOF_UNAVAILABLE),
         _ => return Ambiguous(PROOF_UNAVAILABLE),
     };
-    if moved { Moved { reason } } else { NotMoved }
+    Moved { reason }
 }
 
 #[cfg(test)]
@@ -67,6 +70,7 @@ mod tests {
         std::fs::write(&old, b"abc").unwrap();
         assert_eq!(examine(Some(3), false).await, RecoveryDecision::NotMoved);
         assert_eq!(examine(None, true).await, RecoveryDecision::NotMoved);
+        assert_eq!(examine(Some(4), false).await, RecoveryDecision::NotMoved);
         std::fs::rename(&old, &new).unwrap();
         assert_eq!(
             examine(Some(3), false).await,

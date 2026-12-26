@@ -5466,7 +5466,7 @@ async fn file_journal_recovers_only_proven_local_moves_and_pages_results() {
         (true, false, 3, "failed", Some(refusal::NOT_MOVED)),
         (false, true, 3, "done", None),
         (true, true, 3, "open", Some(refusal::BOTH_PATHS_PRESENT)),
-        (false, false, 3, "open", Some(refusal::BOTH_PATHS_MISSING)),
+        (false, false, 3, "failed", Some(refusal::BOTH_PATHS_MISSING)),
         (false, true, 4, "open", Some(refusal::SIZE_CHANGED)),
     ]
     .into_iter()
@@ -5505,13 +5505,15 @@ async fn file_journal_recovers_only_proven_local_moves_and_pages_results() {
                 previous_reason: None,
             }],
         };
-        ctx.media_files.open_file_move_batch(&batch).await.unwrap();
+        // An earlier case keeps the reconciler running, so the files are in
+        // place before the operation opens.
         if source_exists {
             std::fs::write(&old, b"abc").unwrap();
         }
         if destination_exists {
             std::fs::write(&new, b"xyz").unwrap();
         }
+        ctx.media_files.open_file_move_batch(&batch).await.unwrap();
         ctx.media_files
             .prune_closed_file_move_batches(cutoff)
             .await
@@ -6162,9 +6164,14 @@ async fn file_journal_guards_mount_recovery_orphans_scan_and_query() {
     .await;
     assert_graphql_field_denied(&denied, "fileOperations");
 
-    std::fs::create_dir(&folder).unwrap();
+    // The mount comes back in one step: the reconciler is running, and an
+    // empty folder on a populated root would prove the file absent.
+    let away = tempfile::tempdir().unwrap();
+    let returning = away.path().join("returning");
+    std::fs::create_dir(&returning).unwrap();
+    std::fs::write(returning.join(new.file_name().unwrap()), b"other content").unwrap();
+    std::fs::rename(&returning, &folder).unwrap();
     set_title_folder_path(&ctx, &title.id, &folder).await;
-    std::fs::write(&new, b"other content").unwrap();
     ctx.app.run_housekeeping(&actor).await.unwrap();
     ctx.app.scan_title_library(&actor, &title.id).await.unwrap();
     let files = ctx
@@ -6301,6 +6308,64 @@ async fn file_journal_live_sql_refusal_restores_the_principal_and_companions() {
     assert!(records.iter().all(|record| record.state == "failed"));
 }
 
+/// A file someone deleted closes its operation once its absence is proven,
+/// so the series is not held. Under a lost mount nothing is proven.
+#[tokio::test]
+async fn file_journal_closes_a_proven_missing_source_and_frees_the_series() {
+    use scryer_application::file_journal::refusal;
+
+    let root = tempfile::tempdir().unwrap();
+    let (ctx, actor, title_id, season) = seed_two_episode_rename(root.path()).await;
+    let missing = season.join("Lantern.Harbor.S01E13.1080p.mkv");
+    std::fs::remove_file(&missing).unwrap();
+
+    let result = apply_series_rename(&ctx.app, &actor, &title_id).await;
+    assert_eq!(result.applied, 2, "the other episode and its sidecar move");
+    let records = journal_records(&ctx, &actor, &title_id).await;
+    assert!(records.iter().all(|record| record.state != "open"));
+    let lost = records
+        .iter()
+        .find(|record| record.source_path == missing.to_string_lossy())
+        .unwrap();
+    assert_eq!(lost.state, "failed");
+    assert_eq!(lost.reason_code.as_deref(), Some("source_missing"));
+
+    // The series is not refused, and the scan drops the lost file's record.
+    let again = apply_series_rename(&ctx.app, &actor, &title_id).await;
+    assert!(
+        again
+            .items
+            .iter()
+            .all(|item| item.reason_code != refusal::TITLE_HAS_OPEN_MOVES)
+    );
+    ctx.app.scan_title_library(&actor, &title_id).await.unwrap();
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&title_id)
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 1);
+    assert_ne!(files[0].file_path, missing.to_string_lossy());
+
+    let root = tempfile::tempdir().unwrap();
+    let (ctx, actor, title_id, season) = seed_two_episode_rename(root.path()).await;
+    let away = tempfile::tempdir().unwrap();
+    let series = season.parent().unwrap();
+    std::fs::rename(series, away.path().join("series")).unwrap();
+    let result = apply_series_rename(&ctx.app, &actor, &title_id).await;
+    assert_eq!(result.applied, 0);
+    let records = journal_records(&ctx, &actor, &title_id).await;
+    let principals = || records.iter().filter(|record| record.file_id.is_some());
+    assert_eq!(principals().count(), 2);
+    assert!(principals().all(|record| {
+        record.state == "open" && record.reason_code.as_deref() == Some(refusal::ROOT_UNAVAILABLE)
+    }));
+    std::fs::rename(away.path().join("series"), series).unwrap();
+    ctx.app.recover_interrupted_renames().await.unwrap();
+    let records = journal_records(&ctx, &actor, &title_id).await;
+    assert!(records.iter().all(|record| record.state == "failed"));
+}
+
 /// A renamer whose move waits for the test and, like the disk's own, goes on
 /// after its caller stopped waiting.
 struct StalledRenamer {
@@ -6402,10 +6467,22 @@ async fn file_journal_keeps_incomplete_listings_and_refused_restores_open() {
     let root = tempfile::tempdir().unwrap();
     configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
     std::fs::write(root.path().join("mounted"), b"fixture").unwrap();
-    for (index, folder_present, expected) in [
-        (0, false, refusal::LISTING_UNAVAILABLE),
-        (1, true, refusal::INTERMEDIATE_RESTORE_FAILED),
-    ] {
+    #[derive(PartialEq)]
+    enum Folder {
+        Unlistable,
+        Staged,
+        StagedByDisk,
+        Gone,
+    }
+    for (index, (kind, state, expected)) in [
+        (Folder::Unlistable, "open", refusal::LISTING_UNAVAILABLE),
+        (Folder::Staged, "open", refusal::INTERMEDIATE_RESTORE_FAILED),
+        (Folder::StagedByDisk, "open", refusal::STAGED_FILE_FOUND),
+        (Folder::Gone, "failed", refusal::BOTH_PATHS_MISSING),
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let title = create_catalog_title(
             &ctx,
             &format!("Case Recovery Failure {index}"),
@@ -6417,13 +6494,22 @@ async fn file_journal_keeps_incomplete_listings_and_refused_restores_open() {
         .await;
         let folder = root.path().join(format!("fixture-{index}"));
         let old = folder.join("file.mkv");
-        let new = folder.join("FILE.mkv");
+        let by_disk = kind == Folder::StagedByDisk;
+        let new = folder.join(if by_disk { "other.mkv" } else { "FILE.mkv" });
         // A malformed restored reservation cannot be passed to the disk
-        // promotion primitive, even when this is the only populated name.
-        let staged = folder.join(".invalid-reservation");
-        if folder_present {
+        // promotion primitive, even when this is the only populated name. The
+        // name the disk itself stages a move under is not in the journal.
+        let staged = folder.join(if by_disk {
+            ".scryer-0123abcde.partial"
+        } else {
+            ".invalid-reservation"
+        });
+        let staged_present = by_disk || kind == Folder::Staged;
+        if staged_present {
             std::fs::create_dir(&folder).unwrap();
             std::fs::write(&staged, b"fixture").unwrap();
+        } else if kind == Folder::Unlistable {
+            std::fs::write(&folder, b"not a folder").unwrap();
         }
         let file_id = seed_movie_file(&ctx, &title, &old).await;
         let batch = FileMoveBatch {
@@ -6442,7 +6528,7 @@ async fn file_journal_keeps_incomplete_listings_and_refused_restores_open() {
                 primary_operation_id: None,
                 source_path: old.to_string_lossy().into_owned(),
                 destination_path: new.to_string_lossy().into_owned(),
-                intermediate_path: Some(staged.to_string_lossy().into_owned()),
+                intermediate_path: (!by_disk).then(|| staged.to_string_lossy().into_owned()),
                 size_bytes: Some(7),
                 previous_reason: None,
             }],
@@ -6460,7 +6546,7 @@ async fn file_journal_keeps_incomplete_listings_and_refused_restores_open() {
             )
             .await
             .unwrap();
-        assert_eq!(records[0].state, "open");
+        assert_eq!(records[0].state, state);
         assert_eq!(records[0].reason_code.as_deref(), Some(expected));
         assert!(!old.exists());
         assert_eq!(
@@ -6472,7 +6558,7 @@ async fn file_journal_keeps_incomplete_listings_and_refused_restores_open() {
                 .file_path,
             old.to_string_lossy()
         );
-        if folder_present {
+        if staged_present {
             assert_eq!(std::fs::read(&staged).unwrap(), b"fixture");
         }
     }

@@ -109,6 +109,62 @@ impl RecoveryRoots {
         self.verdicts.insert(root, available);
         available
     }
+
+    /// Close what the readings show absent, now that the roots they were
+    /// taken under are read again: a mount that went away in between reads
+    /// as absence too. What is not proven stays open.
+    async fn settle_absent(&mut self, disk: &Disk, outcomes: &mut [FileMoveOutcome]) {
+        self.verdicts.clear();
+        let mut staged = HashMap::new();
+        for outcome in outcomes.iter_mut().filter(|outcome| {
+            outcome.state == FileMoveState::Open
+                && outcome.reason_code.as_deref() == Some(refusal::BOTH_PATHS_MISSING)
+        }) {
+            let intent = &outcome.intent;
+            let doubt = if !self.available(&intent.source_path).await
+                || !self.available(&intent.destination_path).await
+            {
+                Some(refusal::ROOT_UNAVAILABLE)
+            } else if intent.intermediate_path.is_some() {
+                None
+            } else {
+                let destination = stored_path_to_path_buf(&intent.destination_path);
+                let folder = destination.parent().unwrap_or(Path::new(".")).to_owned();
+                match staged.get(&folder) {
+                    Some(doubt) => *doubt,
+                    None => {
+                        let doubt = staged_file_doubt(disk, &folder).await;
+                        staged.insert(folder, doubt);
+                        doubt
+                    }
+                }
+            };
+            match doubt {
+                Some(doubt) => outcome.reason_code = Some(doubt.into()),
+                None => outcome.state = FileMoveState::Failed,
+            }
+        }
+    }
+}
+
+/// Where the filesystem has no exclusive rename, a move first takes a hidden
+/// name in the destination folder, and an interruption can leave the only
+/// copy there. The journal does not know that name, so any such file there
+/// keeps the operation open.
+async fn staged_file_doubt(disk: &Disk, folder: &Path) -> Option<&'static str> {
+    let staged = disk
+        .entries(folder, |entry| {
+            entry
+                .name()
+                .to_str()
+                .is_some_and(|name| name.starts_with(".scryer-") && name.ends_with(".partial"))
+        })
+        .await;
+    match staged {
+        Ok(found) => (!found.is_empty()).then_some(refusal::STAGED_FILE_FOUND),
+        Err(_) if disk.uncached(folder).await.exists() == Some(false) => None,
+        Err(_) => Some(refusal::LISTING_UNAVAILABLE),
+    }
 }
 
 impl AppUseCase {
@@ -298,6 +354,12 @@ impl AppUseCase {
                     reason_code: reason.map(str::to_owned),
                 });
             }
+            if outcomes
+                .iter()
+                .any(|outcome| outcome.reason_code.as_deref() == Some(refusal::BOTH_PATHS_MISSING))
+            {
+                roots.settle_absent(&disk, &mut outcomes).await;
+            }
             let pending = outcomes
                 .iter()
                 .any(|outcome| outcome.state == FileMoveState::Open);
@@ -421,7 +483,7 @@ impl AppUseCase {
                         result.reason_code.as_str(),
                         refusal::INTERMEDIATE_LEFT
                             | refusal::DISK_OUTCOME_UNKNOWN
-                            | "source_missing"
+                            | refusal::SOURCE_UNREADABLE
                     ) {
                         FileMoveState::Open
                     } else {
@@ -437,7 +499,8 @@ impl AppUseCase {
                 },
             ));
         }
-        for (title_id, group) in groups {
+        for (title_id, mut group) in groups {
+            self.keep_unproven_absences_open(&mut group).await;
             let batch = &journal.batches[title_id];
             let mut outcomes = group
                 .iter()
@@ -477,13 +540,15 @@ impl AppUseCase {
                     if moved {
                         journal.moved_titles.insert(title_id.to_owned());
                     }
-                    if outcomes
+                    if let Some(open) = outcomes
                         .iter()
-                        .any(|outcome| outcome.state == FileMoveState::Open)
+                        .find(|outcome| outcome.state == FileMoveState::Open)
                     {
-                        journal
-                            .refused
-                            .insert(title_id.to_owned(), refusal::INTERMEDIATE_LEFT.into());
+                        let reason = open.reason_code.as_deref();
+                        journal.refused.insert(
+                            title_id.to_owned(),
+                            reason.unwrap_or(refusal::DISK_OUTCOME_UNKNOWN).into(),
+                        );
                         self.spawn_file_move_reconciliation();
                     }
                     continue;
@@ -767,6 +832,29 @@ impl AppUseCase {
 }
 
 impl AppUseCase {
+    /// The renamer reports a missing source before it moves anything. That
+    /// closes the operation only while the file's library root is there and
+    /// populated: under a lost mount every file reads as missing.
+    async fn keep_unproven_absences_open(&self, group: &mut [(usize, FileMoveOutcome)]) {
+        let mut roots = None;
+        for (_, outcome) in group.iter_mut().filter(|(_, outcome)| {
+            outcome.state == FileMoveState::Failed
+                && outcome.reason_code.as_deref() == Some(crate::RENAME_SOURCE_MISSING)
+        }) {
+            if roots.is_none() {
+                roots = RecoveryRoots::load(self).await.ok();
+            }
+            let proven = match &mut roots {
+                Some(roots) => roots.available(&outcome.intent.source_path).await,
+                None => false,
+            };
+            if !proven {
+                outcome.state = FileMoveState::Open;
+                outcome.reason_code = Some(refusal::ROOT_UNAVAILABLE.into());
+            }
+        }
+    }
+
     async fn journal_folder_write(
         &self,
         batch: &FileMoveBatch,

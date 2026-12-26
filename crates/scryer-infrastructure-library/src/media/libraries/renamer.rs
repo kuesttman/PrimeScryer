@@ -306,8 +306,12 @@ async fn prepare_move_target(
     let reading = Disk::process().uncached(&source).await;
     if reading.exists() != Some(true) {
         let absence = reading.describe_absence();
+        let code = match reading.exists() {
+            Some(false) => scryer_application::RENAME_SOURCE_MISSING,
+            _ => scryer_application::file_journal::refusal::SOURCE_UNREADABLE,
+        };
         return Err((
-            "source_missing".to_string(),
+            code.to_string(),
             format!("rename source is unreadable: {current_path}: {absence}"),
         ));
     }

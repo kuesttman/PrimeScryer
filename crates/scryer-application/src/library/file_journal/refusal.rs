@@ -47,11 +47,20 @@ pub const INTERMEDIATE_RESTORE_FAILED: &str = "FILE_JOURNAL_INTERMEDIATE_RESTORE
 /// The disk left the file at the journaled intermediate name.
 pub const INTERMEDIATE_LEFT: &str = "FILE_JOURNAL_INTERMEDIATE_LEFT";
 
+/// The library root of a recorded path is missing, empty or unreadable.
 pub const ROOT_UNAVAILABLE: &str = "FILE_JOURNAL_ROOT_UNAVAILABLE";
+/// The catalog row changed, or another row holds the recorded destination.
 pub const CATALOG_CONFLICT: &str = "FILE_JOURNAL_CATALOG_CONFLICT";
+/// The disk could not say where a failed move left the file.
 pub const DISK_OUTCOME_UNKNOWN: &str = "FILE_JOURNAL_DISK_OUTCOME_UNKNOWN";
+/// The title folder could not be read or written, and is tried again.
 pub const FOLDER_RETRY: &str = "FILE_JOURNAL_FOLDER_RETRY";
+/// The planned item belongs to no title.
 pub const OWNER_MISSING: &str = "FILE_JOURNAL_OWNER_MISSING";
+/// The file to move could not be read, so the move was not attempted.
+pub const SOURCE_UNREADABLE: &str = "FILE_JOURNAL_SOURCE_UNREADABLE";
+/// Both paths are absent and the destination folder holds a hidden staged file.
+pub const STAGED_FILE_FOUND: &str = "FILE_JOURNAL_STAGED_FILE_FOUND";
 
 pub const ALL: &[&str] = &[
     ROOT_UNAVAILABLE,
@@ -59,6 +68,8 @@ pub const ALL: &[&str] = &[
     DISK_OUTCOME_UNKNOWN,
     FOLDER_RETRY,
     OWNER_MISSING,
+    SOURCE_UNREADABLE,
+    STAGED_FILE_FOUND,
     BOTH_PATHS_PRESENT,
     BOTH_PATHS_MISSING,
     PATH_UNREADABLE,
