@@ -518,12 +518,11 @@ fn read_items(tokens: &[Token], title: Option<&Range<usize>>) -> Vec<Item> {
         let limit = title
             .filter(|title| title.start > at)
             .map_or(tokens.len(), |title| title.start);
-        let next = tokens[at + 1..limit.max(at + 1)].first().and_then(|token| {
-            let Token::Word(word) = token else {
-                return None;
-            };
-            Some(word.as_str())
-        });
+        let word_at = |index| match tokens.get(index).filter(|_| index < limit) {
+            Some(Token::Word(word)) => Some(word.as_str()),
+            _ => None,
+        };
+        let next = word_at(at + 1);
 
         if is_season_word(word) {
             let number = next.and_then(small_number);
@@ -546,6 +545,16 @@ fn read_items(tokens: &[Token], title: Option<&Range<usize>>) -> Vec<Item> {
                 items.push(Item::Number(episode));
                 break;
             }
+            continue;
+        }
+        // In `2 Part 1`, Part 1 is the part marker. The other number
+        // remains a separate clue about a sequel or restarted numbering.
+        if next.is_some_and(|next| PART_WORDS.contains(&next))
+            && word_at(at + 2).and_then(part_number).is_some()
+            && let Some(number) = part_number(word)
+        {
+            items.push(Item::Number(number));
+            at += 1;
             continue;
         }
         let part = next.and_then(|next| {
@@ -669,12 +678,7 @@ impl NameReading {
             .zip([Holds::Outside, Holds::Extra])
             .find_map(|(meaning, holds)| has(meaning).then_some(holds))
             .filter(|_| !lists_the_regular_run(items));
-        let later_part = items.iter().enumerate().any(|(at, item)| {
-            *item == Item::Meaning(Meaning::Part)
-                && items
-                    .get(at + 1)
-                    .is_some_and(|next| matches!(next, Item::Number(number) if *number != 1))
-        });
+        let later_part = items_have_later_part(items);
         let number = items
             .iter()
             .position(|item| *item == Item::Title)
@@ -697,6 +701,42 @@ impl NameReading {
             unknown: String::new(),
         }
     }
+}
+
+fn items_have_later_part(items: &[Item]) -> bool {
+    items.iter().enumerate().any(|(at, item)| {
+        *item == Item::Meaning(Meaning::Part)
+            && (matches!(items.get(at + 1), Some(Item::Number(number)) if *number != 1)
+                || matches!(at.checked_sub(1).and_then(|previous| items.get(previous)),
+                    Some(Item::Number(number)) if *number > 1))
+    })
+}
+
+/// The parser can set a part marker aside from the projected title. Retain
+/// that clue when it still appears directly after a known title in the name.
+pub(super) fn file_name_has_later_part(raw: &str, known: &KnownTitleNames) -> bool {
+    if !raw.split(|ch: char| !ch.is_alphanumeric()).any(|word| {
+        PART_WORDS
+            .iter()
+            .any(|part| word.eq_ignore_ascii_case(part))
+    }) {
+        return false;
+    }
+    let words = tokens(raw);
+    let Some((title, _)) = known.window(&words) else {
+        return false;
+    };
+    let items = read_items(&words[title.end..], None);
+    let markers = items
+        .iter()
+        .position(|item| {
+            !matches!(
+                item,
+                Item::Number(_) | Item::Meaning(Meaning::Part) | Item::Season(_)
+            )
+        })
+        .unwrap_or(items.len());
+    items_have_later_part(&items[..markers])
 }
 
 /// `TV + OVA`, `Season 1 + Specials`, `Show + Movie`: one of the listed things

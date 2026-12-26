@@ -9,8 +9,8 @@ use scryer_release_parser::{ParsedEpisodeReleaseType, ParsedReleaseMetadata, Par
 
 use super::engine::{BridgeReading, FolderFileEvidence, FolderFileKind};
 use super::names::{
-    FolderFacts, Holds, KnownTitleNames, NameReading, Named, bracketed_holds, read_file_titles,
-    title_key,
+    FolderFacts, Holds, KnownTitleNames, NameReading, Named, bracketed_holds,
+    file_name_has_later_part, read_file_titles, title_key,
 };
 use super::reasons::refusal;
 
@@ -55,11 +55,13 @@ fn writes_special_season(key: &str) -> bool {
 
 /// What the title a file name carries says beyond the names it is known by.
 pub fn file_title(parsed: &ParsedReleaseMetadata, known_names: &KnownTitleNames) -> NameReading {
-    read_file_titles(
+    let mut title = read_file_titles(
         std::iter::once(parsed.normalized_title.as_str())
             .chain(parsed.normalized_title_variants.iter().map(String::as_str)),
         known_names,
-    )
+    );
+    title.later_part = title.later_part || file_name_has_later_part(&parsed.raw_title, known_names);
+    title
 }
 
 /// What kind of file the parser, the words it set aside and the folders
@@ -126,7 +128,8 @@ fn names_doubt(
         .and_then(|episode| episode.season_part)
         .is_some_and(|part| part > 1)
         || folders.later_part
-        || (!writes_season && (title.later_part || title.named == Named::Cour));
+        || title.later_part
+        || (!writes_season && title.named == Named::Cour);
     if later_part && !cour_placed && !matches!(bridge, BridgeReading::Unplaceable) {
         return Some(refusal::PART_MAY_RESTART);
     }

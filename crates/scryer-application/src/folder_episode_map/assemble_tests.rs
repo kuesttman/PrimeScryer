@@ -657,6 +657,73 @@ fn later_part_folder_accepts_number_words_in_either_order() {
     }
 }
 
+fn part_test_paths(marker: &str) -> impl Iterator<Item = String> + '_ {
+    ["S01E05", "- 05"].into_iter().flat_map(move |episode| {
+        [
+            format!("Iron Kestrel {marker} {episode}.mkv"),
+            format!("{marker}/Iron Kestrel {episode}.mkv"),
+            format!("Season 01/{marker}/Iron Kestrel {episode}.mkv"),
+        ]
+    })
+}
+
+#[test]
+fn later_parts_refuse_placement_across_file_and_folder_names() {
+    let title = title(MediaFacet::Anime);
+    let episodes = one_plain_season();
+    let mut proposed = Vec::new();
+    let mut checked = 0;
+    for word in ["Part", "Parte", "Pt", "Cour"] {
+        for number in ["2", "II", "Two", "Segunda", "2nd", "2ª"] {
+            for marker in [
+                format!("{word} {number}"),
+                format!("{number} {word}"),
+                format!("1 - {word} {number}"),
+                format!("1 - {number} {word}"),
+                format!("{number} {word} 2"),
+                format!("{number} {word} 1"),
+            ] {
+                for path in part_test_paths(&marker) {
+                    let map = propose(&title, &episodes, None, std::slice::from_ref(&path));
+                    checked += 1;
+                    if map.files[0].refusal.is_none() {
+                        proposed.push(path);
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        proposed.is_empty(),
+        "{} of {checked} names placed: {proposed:#?}",
+        proposed.len()
+    );
+}
+
+#[test]
+fn first_parts_and_catalog_titles_named_part_two_are_placed() {
+    let mut title = title(MediaFacet::Anime);
+    let episodes = one_plain_season();
+    for path in [
+        "Part 1/Iron Kestrel S01E05.mkv",
+        "Part 1/Iron Kestrel - 05.mkv",
+        "Season 01/Part I/Iron Kestrel S01E05.mkv",
+        "Season 01/Part I/Iron Kestrel - 05.mkv",
+    ] {
+        let map = propose(&title, &episodes, None, &[path.into()]);
+        assert_eq!(coordinates(&map.files[0]), vec![(1, 5)], "{path}");
+    }
+    title.name = "Iron Kestrel Part II".into();
+    for path in [
+        "Iron Kestrel Part II S01E05.mkv",
+        "Iron Kestrel Part II/Iron Kestrel Part II S01E05.mkv",
+        "Season 01/Iron Kestrel Part II/Iron Kestrel Part II - 05.mkv",
+    ] {
+        let map = propose(&title, &episodes, None, &[path.into()]);
+        assert_eq!(coordinates(&map.files[0]), vec![(1, 5)], "{path}");
+    }
+}
+
 #[test]
 fn ordinary_layouts_are_placed() {
     for path in [
