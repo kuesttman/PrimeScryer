@@ -3342,7 +3342,7 @@ async fn a_rename_whose_folder_cannot_be_recorded_fails_and_keeps_both_folders()
         result
             .items
             .iter()
-            .all(|item| item.reason_code == "folder_record_failed"),
+            .all(|item| item.reason_code == scryer_application::file_journal::refusal::FOLDER_RETRY),
         "every item of the title is reported failed: {:?}",
         result.items
     );
@@ -5459,14 +5459,15 @@ async fn file_journal_recovers_only_proven_local_moves_and_pages_results() {
     let actor = ctx.app.find_or_create_default_user().await.unwrap();
     let root = tempfile::tempdir().unwrap();
     configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    std::fs::write(root.path().join("mount-sentinel"), b"mounted").unwrap();
     let created_at = chrono::Utc::now() - chrono::Duration::days(365);
     let cutoff = chrono::Utc::now() - chrono::Duration::days(180);
     for (index, (source_exists, destination_exists, size, expected_state, reason)) in [
         (true, false, 3, "failed", Some(refusal::NOT_MOVED)),
         (false, true, 3, "done", None),
-        (true, true, 3, "failed", Some(refusal::BOTH_PATHS_PRESENT)),
-        (false, false, 3, "failed", Some(refusal::BOTH_PATHS_MISSING)),
-        (false, true, 4, "failed", Some(refusal::SIZE_CHANGED)),
+        (true, true, 3, "open", Some(refusal::BOTH_PATHS_PRESENT)),
+        (false, false, 3, "open", Some(refusal::BOTH_PATHS_MISSING)),
+        (false, true, 4, "open", Some(refusal::SIZE_CHANGED)),
     ]
     .into_iter()
     .enumerate()
@@ -5962,7 +5963,7 @@ async fn file_journal_refuses_only_the_title_with_an_open_batch() {
                     .to_string_lossy()
                     .into_owned(),
                 intermediate_path: None,
-                size_bytes: i64::try_from(held_files[0].1.len()).ok(),
+                size_bytes: None,
                 previous_reason: None,
             }],
         })
@@ -6076,5 +6077,258 @@ async fn file_journal_reconciles_a_lost_commit_response_in_the_same_process() {
         assert_eq!(stored.file_path, primary.destination_path);
         assert_eq!(std::fs::read(&stored.file_path).unwrap(), media_bytes);
         assert!(!old.join(&files[0].0).exists());
+    }
+}
+
+#[tokio::test]
+async fn file_journal_guards_mount_recovery_orphans_scan_and_query() {
+    use scryer_application::file_journal::{
+        FileMoveBatch, FileMoveIntent, FileOperationFilter, refusal,
+    };
+
+    let ctx = TestContext::new().await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let title = create_catalog_title(
+        &ctx,
+        "Journal Mount Fixture",
+        MediaFacet::Movie,
+        vec![],
+        vec![],
+        true,
+    )
+    .await;
+    let folder = root.path().join("Journal Mount Fixture");
+    let old = folder.join("Journal.Mount.Fixture.2024.mkv");
+    let new = folder.join("Journal Mount Fixture (2024).mkv");
+    let file_id = seed_movie_file(&ctx, &title, &old).await;
+    let batch = FileMoveBatch {
+        id: Id::new().0,
+        title_id: title.id.clone(),
+        actor_user_id: Some(actor.id.clone()),
+        created_at: Utc::now(),
+        had_moves: false,
+        destination_folder: None,
+        operations: vec![FileMoveIntent {
+            id: Id::new().0,
+            sequence: 0,
+            stage: 0,
+            file_id: Some(file_id.clone()),
+            collection_id: None,
+            primary_operation_id: None,
+            source_path: old.to_string_lossy().into_owned(),
+            destination_path: new.to_string_lossy().into_owned(),
+            intermediate_path: None,
+            previous_reason: None,
+            size_bytes: Some(5),
+        }],
+    };
+    ctx.media_files.open_file_move_batch(&batch).await.unwrap();
+    ctx.app.recover_interrupted_renames().await.unwrap();
+    let filter = FileOperationFilter {
+        batch_id: Some(batch.id.clone()),
+        ..Default::default()
+    };
+    let (rows, _) = ctx
+        .app
+        .list_file_operations(&actor, filter.clone())
+        .await
+        .unwrap();
+    assert_eq!(rows[0].state, "open");
+    assert_eq!(
+        rows[0].reason_code.as_deref(),
+        Some(refusal::ROOT_UNAVAILABLE)
+    );
+
+    let viewer = ctx
+        .app
+        .create_user(
+            &actor,
+            "journal_viewer".into(),
+            "fixture-pass123".into(),
+            AppPermissionMask::NONE,
+            vec![],
+        )
+        .await
+        .unwrap();
+    let token = ctx.app.issue_access_token(&viewer).await.unwrap();
+    let denied = gql_with_token(
+        &ctx,
+        "{ fileOperations(filter: {}) { items { sourcePath } } }",
+        json!({}),
+        &token,
+    )
+    .await;
+    assert_graphql_field_denied(&denied, "fileOperations");
+
+    std::fs::create_dir(&folder).unwrap();
+    set_title_folder_path(&ctx, &title.id, &folder).await;
+    std::fs::write(&new, b"other content").unwrap();
+    ctx.app.run_housekeeping(&actor).await.unwrap();
+    ctx.app.scan_title_library(&actor, &title.id).await.unwrap();
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].id, file_id);
+    assert_eq!(files[0].file_path, old.to_string_lossy());
+
+    std::fs::write(&new, b"movie").unwrap();
+    ctx.app.recover_interrupted_renames().await.unwrap();
+    let (rows, _) = ctx.app.list_file_operations(&actor, filter).await.unwrap();
+    assert_eq!(rows[0].state, "done");
+    assert_eq!(
+        ctx.media_files
+            .get_media_file_by_id(&file_id)
+            .await
+            .unwrap()
+            .unwrap()
+            .file_path,
+        new.to_string_lossy()
+    );
+}
+
+#[tokio::test]
+async fn file_journal_live_sql_refusal_restores_the_principal_and_companions() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let (title, old, files) =
+        seed_movie_with_companions(&ctx, root.path(), "SQL Refusal Fixture", "94129").await;
+    sqlx::query(
+        "CREATE TRIGGER refuse_journal_media_move BEFORE UPDATE OF file_path ON media_files
+                 BEGIN SELECT RAISE(ABORT, 'synthetic move refusal'); END",
+    )
+    .execute(ctx.db.pool())
+    .await
+    .unwrap();
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let plan = ctx
+        .app
+        .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+        .await
+        .unwrap();
+    let result = ctx
+        .app
+        .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &plan.fingerprint)
+        .await
+        .unwrap();
+    assert_eq!((result.applied, result.failed), (0, 3));
+    assert!(
+        result
+            .items
+            .iter()
+            .any(|item| item.reason_code == "db_update_failed")
+    );
+    for (name, bytes) in files {
+        assert_eq!(std::fs::read(old.join(name)).unwrap(), bytes);
+    }
+    let (records, _) = ctx
+        .app
+        .list_file_operations(
+            &actor,
+            scryer_application::file_journal::FileOperationFilter {
+                title_id: Some(title.id),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(records.len(), 3);
+    assert!(records.iter().all(|record| record.state == "failed"));
+}
+
+#[tokio::test]
+async fn file_journal_keeps_incomplete_listings_and_refused_restores_open() {
+    use scryer_application::file_journal::{
+        FileMoveBatch, FileMoveIntent, FileOperationFilter, refusal,
+    };
+
+    let ctx = TestContext::new().await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    std::fs::write(root.path().join("mounted"), b"fixture").unwrap();
+    for (index, folder_present, expected) in [
+        (0, false, refusal::LISTING_UNAVAILABLE),
+        (1, true, refusal::INTERMEDIATE_RESTORE_FAILED),
+    ] {
+        let title = create_catalog_title(
+            &ctx,
+            &format!("Case Recovery Failure {index}"),
+            MediaFacet::Movie,
+            vec![],
+            vec![],
+            true,
+        )
+        .await;
+        let folder = root.path().join(format!("fixture-{index}"));
+        let old = folder.join("file.mkv");
+        let new = folder.join("FILE.mkv");
+        // A malformed restored reservation cannot be passed to the disk
+        // promotion primitive, even when this is the only populated name.
+        let staged = folder.join(".invalid-reservation");
+        if folder_present {
+            std::fs::create_dir(&folder).unwrap();
+            std::fs::write(&staged, b"fixture").unwrap();
+        }
+        let file_id = seed_movie_file(&ctx, &title, &old).await;
+        let batch = FileMoveBatch {
+            id: Id::new().0,
+            title_id: title.id,
+            actor_user_id: None,
+            created_at: Utc::now(),
+            destination_folder: None,
+            had_moves: false,
+            operations: vec![FileMoveIntent {
+                id: Id::new().0,
+                sequence: 0,
+                stage: 0,
+                file_id: Some(file_id.clone()),
+                collection_id: None,
+                primary_operation_id: None,
+                source_path: old.to_string_lossy().into_owned(),
+                destination_path: new.to_string_lossy().into_owned(),
+                intermediate_path: Some(staged.to_string_lossy().into_owned()),
+                size_bytes: Some(7),
+                previous_reason: None,
+            }],
+        };
+        ctx.media_files.open_file_move_batch(&batch).await.unwrap();
+        ctx.app.recover_interrupted_renames().await.unwrap();
+        let (records, _) = ctx
+            .app
+            .list_file_operations(
+                &actor,
+                FileOperationFilter {
+                    batch_id: Some(batch.id),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(records[0].state, "open");
+        assert_eq!(records[0].reason_code.as_deref(), Some(expected));
+        assert!(!old.exists());
+        assert_eq!(
+            ctx.media_files
+                .get_media_file_by_id(&file_id)
+                .await
+                .unwrap()
+                .unwrap()
+                .file_path,
+            old.to_string_lossy()
+        );
+        if folder_present {
+            assert_eq!(std::fs::read(&staged).unwrap(), b"fixture");
+        }
     }
 }

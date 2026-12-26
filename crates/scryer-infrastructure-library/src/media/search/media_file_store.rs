@@ -79,7 +79,8 @@ macro_rules! hash_column_kept_while_unchanged {
 }
 
 macro_rules! insert_media_file_values {
-    ($title:literal) => {
+    ($title:literal) => { insert_media_file_values!($title, "VALUES (", ")") };
+    ($title:literal, $start:literal, $end:literal) => {
         concat!(
         "INSERT INTO media_files
      (id, title_id, file_path, size_bytes, announced_size_bytes, role, profile_slot, quality_id, scan_status, created_at,
@@ -89,27 +90,32 @@ macro_rules! insert_media_file_values {
       acquisition_score, scoring_log,
       indexer_source, grabbed_release_title, grabbed_at,
       edition, original_file_path, release_hash, release_listing_json, arr_file_evidence)
-     VALUES ({}, ", $title, ", {}, {}, {}, {}, {}, {}, 'imported', {},
+     ", $start, "{}, ", $title, ", {}, {}, {}, {}, {}, {}, 'imported', {},
              {}, {},
              {}, {}, {}, {},
              {}, {}, {},
              {}, {},
              {}, {}, {},
-             {}, {}, {}, {}, {})"
+             {}, {}, {}, {}, {}", $end
         )
     };
 }
 
+macro_rules! guarded_scanned_values {
+    ($title:literal) => {
+        insert_media_file_values!($title, "SELECT ",
+            " WHERE NOT EXISTS (SELECT 1 FROM ps_file_operations WHERE destination_path = {} AND closed_at IS NULL)")
+    };
+}
+
 const INSERT_MEDIA_FILE_IF_MISSING_SQL: &str = concat!(
-    insert_media_file_values!("{}"),
+    guarded_scanned_values!("{}"),
     " ON CONFLICT(file_path) DO NOTHING RETURNING id",
 );
 
-// Take the title lock within the existing scan insert statement. The fallback
-// keeps the original foreign-key check when the title no longer exists.
 const POSTGRES_INSERT_SCANNED_MEDIA_FILE_SQL: &str = concat!(
     "WITH owner AS MATERIALIZED (SELECT id FROM titles WHERE id = {} FOR NO KEY UPDATE) ",
-    insert_media_file_values!("COALESCE((SELECT id FROM owner), {})"),
+    guarded_scanned_values!("COALESCE((SELECT id FROM owner), {})"),
     " ON CONFLICT(file_path) DO NOTHING RETURNING id",
 );
 
@@ -167,6 +173,23 @@ const POSTGRES_UPSERT_SCANNED_MEDIA_FILE_SQL: &str = concat!(
     // Count all owners so a path reassignment takes both title locks in order.
     insert_media_file_values!("(SELECT CAST({} AS TEXT) FROM owners HAVING COUNT(*) >= 0)"),
     update_media_file_on_path_conflict!(),
+);
+
+const SQLITE_SCANNED_UPSERT: &str = concat!(
+    guarded_scanned_values!("{}"),
+    update_media_file_on_path_conflict!(),
+    " RETURNING id",
+);
+
+const POSTGRES_SCANNED_UPSERT: &str = concat!(
+    r#"WITH owners AS MATERIALIZED (
+         SELECT id FROM titles
+         WHERE id = {} OR id = (SELECT title_id FROM media_files WHERE file_path = {})
+         ORDER BY id COLLATE "C" FOR NO KEY UPDATE
+     ) "#,
+    guarded_scanned_values!("(SELECT CAST({} AS TEXT) FROM owners HAVING COUNT(*) >= 0)"),
+    update_media_file_on_path_conflict!(),
+    " RETURNING id",
 );
 
 /// Clear one row's stored hash unless the size and signature it is about to
@@ -2300,6 +2323,70 @@ impl MediaFileRepository for MediaFileStore {
         file_journal::list(&self.datastore, libraries, filter).await
     }
 
+    async fn open_file_move_claims(
+        &self,
+    ) -> AppResult<scryer_application::file_journal::OpenFileMoveClaims> {
+        let mut claims = scryer_application::file_journal::OpenFileMoveClaims::default();
+        for row in SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT title_id, file_id, destination_path FROM ps_file_operations
+             WHERE closed_at IS NULL",
+            &[],
+        )
+        .await?
+        {
+            claims.title_ids.insert(row.text("title_id")?);
+            if let Some(id) = row.opt_text("file_id")? {
+                claims.file_ids.insert(id);
+            }
+            if let Some(key) =
+                scryer_application::stored_paths::path_identity_key(&row.text("destination_path")?)
+            {
+                claims.destinations.insert(key);
+            }
+        }
+        Ok(claims)
+    }
+
+    async fn removable_orphan_file_ids(
+        &self,
+        candidates: &[(String, String)],
+    ) -> AppResult<HashSet<String>> {
+        let candidate_rows = match self.datastore {
+            StoreDatastore::Sqlite { .. } => "json_each({})",
+            StoreDatastore::Postgres { .. } => "jsonb_array_elements({})",
+        };
+        let sql = format!(
+            "SELECT f.id FROM {candidate_rows} AS candidate
+            JOIN media_files AS f ON f.id = candidate.value ->> 0
+                                 AND f.file_path = candidate.value ->> 1
+            WHERE NOT EXISTS (
+                SELECT 1 FROM ps_file_operations WHERE file_id = f.id AND closed_at IS NULL
+            )"
+        );
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &sql,
+            &[SqlArg::Json(serde_json::json!(candidates))],
+        )
+        .await?
+        .iter()
+        .map(|row| row.text("id"))
+        .collect()
+    }
+
+    async fn open_file_move_batch_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Option<scryer_application::file_journal::FileMoveBatch>> {
+        file_journal::next_open(
+            &self.datastore,
+            title_id,
+            file_journal::OpenBatchFilter::Title,
+        )
+        .await
+    }
+
     async fn has_open_file_move_batch(&self, title_id: &str) -> AppResult<bool> {
         Ok(SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
@@ -2315,7 +2402,12 @@ impl MediaFileRepository for MediaFileStore {
         after: &str,
         exact: bool,
     ) -> AppResult<Option<scryer_application::file_journal::FileMoveBatch>> {
-        file_journal::next_open(&self.datastore, after, exact).await
+        let filter = if exact {
+            file_journal::OpenBatchFilter::Id
+        } else {
+            file_journal::OpenBatchFilter::After
+        };
+        file_journal::next_open(&self.datastore, after, filter).await
     }
 
     async fn refused_file_move_groups(
@@ -2462,13 +2554,42 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn insert_scanned_media_file(
+        &self,
+        input: &InsertMediaFileInput,
+    ) -> AppResult<Option<String>> {
+        let id = Id::new().0;
+        let mut args = media_file_insert_args(&self.datastore, input, &id)?;
+        if matches!(self.datastore, StoreDatastore::Postgres { .. }) {
+            args.insert(0, SqlArg::Text(input.file_path.clone()));
+            args.insert(0, SqlArg::Text(input.title_id.clone()));
+        }
+        args.push(SqlArg::Text(input.file_path.clone()));
+        SqlRuntime::run_in_transaction(&self.datastore, "insert_scanned_media_file", move |tx| {
+            let args = args.clone();
+            Box::pin(async move {
+                let query = if matches!(tx, SqlTx::Postgres(_)) {
+                    POSTGRES_SCANNED_UPSERT
+                } else {
+                    SQLITE_SCANNED_UPSERT
+                };
+                SqlRuntime::fetch_optional(SqlExec::Tx(tx), query, &args)
+                    .await?
+                    .map(|row| row.text("id"))
+                    .transpose()
+            })
+        })
+        .await
+    }
+
     async fn insert_scanned_media_file_if_missing(
         &self,
         input: &InsertMediaFileInput,
         verified_episode_ids: &[String],
     ) -> AppResult<Option<String>> {
         let id = Id::new().0;
-        let args = media_file_insert_args(&self.datastore, input, &id)?;
+        let mut args = media_file_insert_args(&self.datastore, input, &id)?;
+        args.push(SqlArg::Text(input.file_path.clone()));
         let title_id = input.title_id.clone();
         let profile_slot = input.profile_slot.clone();
         let mut episode_ids = verified_episode_ids.to_vec();
@@ -5101,14 +5222,22 @@ impl MediaFileRepository for MediaFileStore {
     }
 
     async fn delete_media_file(&self, file_id: &str) -> AppResult<()> {
+        self.delete_missing_media_file_if_unreserved(file_id)
+            .await
+            .map(|_| ())
+    }
+
+    async fn delete_missing_media_file_if_unreserved(&self, file_id: &str) -> AppResult<bool> {
         execute_write(
             &self.datastore,
             "delete_media_file",
-            "DELETE FROM media_files WHERE id = {}",
+            "DELETE FROM media_files WHERE id = {}
+             AND NOT EXISTS (SELECT 1 FROM ps_file_operations
+                 WHERE file_id = media_files.id AND closed_at IS NULL)",
             vec![SqlArg::Text(file_id.to_string())],
         )
-        .await?;
-        Ok(())
+        .await
+        .map(|count| count != 0)
     }
 
     async fn list_media_files_missing_full_hash(
@@ -11691,6 +11820,156 @@ mod tests {
             .execute(&admin)
             .await
             .expect("drop synthetic test schema");
+    }
+
+    #[tokio::test]
+    #[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+    async fn postgres_file_journal_probes_closes_lists_and_prunes() {
+        let url = std::env::var("SCRYER_TEST_POSTGRES_URL").expect("PostgreSQL test URL");
+        let admin = sqlx::PgPool::connect(&url).await.unwrap();
+        let schema = format!("journal_{}", uuid::Uuid::new_v4().simple());
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+            .execute(&admin)
+            .await
+            .unwrap();
+        let options: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_with(options.options([("search_path", schema.as_str())]))
+            .await
+            .unwrap();
+        scryer_infrastructure_datastore::postgres::replay_source_catalog_for_fresh_install(
+            &pool, None,
+        )
+        .await
+        .unwrap();
+        scryer_infrastructure_datastore::ps_migrations::postgres::run_ps_migrations(
+            &pool,
+            scryer_infrastructure_datastore::MigrationMode::Apply,
+        )
+        .await
+        .unwrap();
+
+        use scryer_application::file_journal::{
+            FileMoveBatch, FileMoveIntent, FileMoveOutcome, FileMoveState, FileOperationFilter,
+        };
+        let datastore = StoreDatastore::Postgres { pool: pool.clone() };
+        let title = make_test_series_title("journal-title");
+        TitleStore::new(datastore.clone())
+            .create(title.clone())
+            .await
+            .unwrap();
+        let repo = MediaFileStore::new(datastore);
+        let now = Utc::now();
+        let mut operations = Vec::new();
+        for (sequence, (source, destination)) in [
+            ("/synthetic/a", "/synthetic/new-a"),
+            ("/synthetic/b", "/synthetic/new-b"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let id = repo
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: source.into(),
+                    size_bytes: 3,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            operations.push(FileMoveIntent {
+                id: Id::new().0,
+                sequence: sequence as i64,
+                stage: 0,
+                file_id: Some(id),
+                collection_id: None,
+                primary_operation_id: None,
+                source_path: source.into(),
+                destination_path: destination.into(),
+                intermediate_path: None,
+                size_bytes: Some(3),
+                previous_reason: None,
+            });
+        }
+        let batch = FileMoveBatch {
+            id: Id::new().0,
+            title_id: title.id.clone(),
+            actor_user_id: None,
+            created_at: now,
+            had_moves: false,
+            destination_folder: None,
+            operations: operations.clone(),
+        };
+        repo.open_file_move_batch(&batch).await.unwrap();
+        sqlx::raw_sql("CREATE FUNCTION reject_journal_update() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN IF NEW.file_path = '/synthetic/new-a' THEN RAISE EXCEPTION 'fixture refusal'; END IF;
+            RETURN NEW; END $$;
+            CREATE TRIGGER reject_journal_update BEFORE UPDATE OF file_path ON media_files
+            FOR EACH ROW EXECUTE FUNCTION reject_journal_update();").execute(&pool).await.unwrap();
+
+        let mut outcomes = operations
+            .into_iter()
+            .map(|intent| FileMoveOutcome {
+                intent,
+                state: FileMoveState::Done,
+                reason_code: None,
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            repo.close_file_move_level(&batch, &outcomes, None, now)
+                .await
+                .is_err()
+        );
+        let groups = outcomes
+            .iter()
+            .cloned()
+            .map(|outcome| vec![outcome])
+            .collect::<Vec<_>>();
+        assert_eq!(
+            repo.refused_file_move_groups(&batch.id, &groups, now)
+                .await
+                .unwrap(),
+            vec![0]
+        );
+        repo.prune_closed_file_move_batches(now + chrono::Duration::days(1))
+            .await
+            .unwrap();
+        assert!(
+            repo.open_file_move_batch_for_title(&title.id)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        outcomes[0].state = FileMoveState::Failed;
+        repo.close_file_move_level(&batch, &outcomes, None, now)
+            .await
+            .unwrap();
+        let filter = FileOperationFilter {
+            batch_id: Some(batch.id),
+            ..Default::default()
+        };
+        let libraries = [title.library_id];
+        let rows = repo
+            .list_file_operations(&libraries, &filter)
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().any(|row| row.state == "done"));
+        assert!(rows.iter().any(|row| row.state == "failed"));
+        repo.prune_closed_file_move_batches(now + chrono::Duration::days(1))
+            .await
+            .unwrap();
+        assert!(
+            repo.list_file_operations(&libraries, &filter)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        pool.close().await;
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+            .execute(&admin)
+            .await
+            .unwrap();
     }
 
     async fn exercise_episode_link_move_transaction(datastore: StoreDatastore) {

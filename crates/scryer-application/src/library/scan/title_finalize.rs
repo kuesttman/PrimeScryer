@@ -342,6 +342,12 @@ async fn persist_or_reuse_scanned_media_file(
             media_file_input.role = scanned_movie_file_role(Some(edition));
         }
     }
+    let claims = app.scan_file_move_claims().await?;
+    if crate::stored_paths::path_identity_key(&media_file_input.file_path)
+        .is_some_and(|key| claims.destinations.contains(&key))
+    {
+        return Ok(None);
+    }
     let media_files = &app.services.library.media_files;
     let insert_result = if guarded_insert {
         media_files
@@ -349,9 +355,8 @@ async fn persist_or_reuse_scanned_media_file(
             .await
     } else {
         media_files
-            .insert_media_file(&media_file_input)
+            .insert_scanned_media_file(&media_file_input)
             .await
-            .map(Some)
     };
     let db_elapsed = db_started.elapsed();
 

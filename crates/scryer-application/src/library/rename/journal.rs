@@ -13,6 +13,102 @@ pub(super) struct RenameJournal {
     pub folders_failed: HashSet<String>,
     pub moved_titles: HashSet<String>,
     pub refused: HashMap<String, String>,
+    pub unowned: HashSet<usize>,
+    admitted: HashSet<String>,
+}
+
+impl RenameJournal {
+    pub(super) fn stage_by_title(&self, plan: &RenamePlan, stage: Vec<usize>) -> Vec<Vec<usize>> {
+        let primary = stage
+            .iter()
+            .filter_map(|&index| {
+                let (title, _) = self.intents[index].as_ref()?;
+                plan.items[index]
+                    .companion_of
+                    .is_none()
+                    .then_some((plan.items[index].current_path.as_str(), title.as_str()))
+            })
+            .collect::<HashMap<_, _>>();
+        let mut by_title = HashMap::new();
+        let mut groups: Vec<Vec<usize>> = Vec::new();
+        for index in stage {
+            let title = self.intents[index]
+                .as_ref()
+                .map(|(title, _)| title.as_str())
+                .or_else(|| {
+                    primary
+                        .get(plan.items[index].companion_of.as_deref()?)
+                        .copied()
+                });
+            let position = *by_title.entry(title).or_insert_with(|| {
+                groups.push(Vec::new());
+                groups.len() - 1
+            });
+            groups[position].push(index);
+        }
+        groups
+    }
+}
+
+pub(super) struct JournalApplication<'a> {
+    app: &'a AppUseCase,
+    _gate: tokio::sync::MutexGuard<'a, ()>,
+    pub(super) touched: bool,
+}
+
+impl<'a> JournalApplication<'a> {
+    pub(super) async fn lock(app: &'a AppUseCase) -> Self {
+        Self {
+            app,
+            _gate: app.runtime.library.file_journal_gate.lock().await,
+            touched: false,
+        }
+    }
+}
+
+impl Drop for JournalApplication<'_> {
+    fn drop(&mut self) {
+        if self.touched {
+            self.app.spawn_file_move_reconciliation();
+        }
+    }
+}
+
+struct RecoveryRoots {
+    roots: Vec<PathBuf>,
+    verdicts: HashMap<PathBuf, bool>,
+}
+
+impl RecoveryRoots {
+    async fn load(app: &AppUseCase) -> AppResult<Self> {
+        Ok(Self {
+            roots: app
+                .all_library_root_folders()
+                .await?
+                .into_iter()
+                .map(|root| stored_path_to_path_buf(&root.path))
+                .collect(),
+            verdicts: HashMap::new(),
+        })
+    }
+
+    async fn available(&mut self, path: &str) -> bool {
+        use crate::library::workflow::{LibraryRootState, library_root_state};
+        let Ok(root) =
+            crate::fs_safety::containing_root_for_path(&stored_path_to_path_buf(path), &self.roots)
+        else {
+            return false;
+        };
+        if let Some(available) = self.verdicts.get(&root) {
+            return *available;
+        }
+        let available = matches!(
+            library_root_state(&root).await,
+            Ok(LibraryRootState::Populated)
+        );
+        self.verdicts.insert(root, available);
+        available
+    }
 }
 
 impl AppUseCase {
@@ -33,6 +129,8 @@ impl AppUseCase {
             folders_failed: HashSet::new(),
             moved_titles: HashSet::new(),
             refused: HashMap::new(),
+            unowned: HashSet::new(),
+            admitted: HashSet::new(),
         };
         let mut primary = HashMap::<&str, (String, String)>::new();
         let mut sequence = 0;
@@ -62,13 +160,12 @@ impl AppUseCase {
                 let id = scryer_domain::Id::new().0;
                 let (title_id, primary_operation_id) = if let Some(parent) = &item.companion_of {
                     let Some((title_id, operation_id)) = primary.get(parent.as_str()) else {
-                        return Err(AppError::Repository(
-                            "rename companion has no planned primary".into(),
-                        ));
+                        journal.unowned.insert(*index);
+                        continue;
                     };
                     (title_id.clone(), Some(operation_id.clone()))
                 } else {
-                    let title_id = match owners {
+                    let Some(title_id) = (match owners {
                         Some(owners) => owners
                             .title_id(item.media_file_id.as_deref(), item.collection_id.as_deref())
                             .map(str::to_owned),
@@ -76,11 +173,11 @@ impl AppUseCase {
                             self.rename_item_title_id(&rename_apply_probe_for_item(item), None)
                                 .await
                         }
-                    }
-                    .or_else(|| plan.title_id.clone())
-                    .ok_or_else(|| {
-                        AppError::Repository("rename owner missing from journal plan".into())
-                    })?;
+                    })
+                    .or_else(|| plan.title_id.clone()) else {
+                        journal.unowned.insert(*index);
+                        continue;
+                    };
                     primary.insert(item.current_path.as_str(), (title_id.clone(), id.clone()));
                     (title_id, None)
                 };
@@ -119,22 +216,40 @@ impl AppUseCase {
                 journal.intents[*index] = Some((title_id, intent));
             }
         }
-        for (title_id, batch) in &journal.batches {
-            if let Err(error) = repository.open_file_move_batch(batch).await {
-                let reason = error.validation_reason().unwrap_or(refusal::INTENT_REFUSED);
-                warn!(%error, %title_id, "file journal did not admit title rename");
-                journal.refused.insert(title_id.clone(), reason.to_owned());
-                if error.validation_reason().is_none() {
-                    // A lost response at intent commit can reserve the title
-                    // even though this call will never attempt its moves.
-                    self.spawn_file_move_reconciliation(batch.id.clone());
-                }
-            }
-        }
         Ok(Some(journal))
     }
 
-    pub(super) async fn recover_rename_batch(&self, batch: &FileMoveBatch) -> AppResult<bool> {
+    pub(super) async fn admit_rename_title(&self, journal: &mut RenameJournal, index: usize) {
+        let Some((title_id, _)) = &journal.intents[index] else {
+            return;
+        };
+        if !journal.admitted.insert(title_id.clone()) {
+            return;
+        }
+        let repo = &self.services.library.media_files;
+        let batch = &journal.batches[title_id];
+        let mut result = repo.open_file_move_batch(batch).await;
+        if result
+            .as_ref()
+            .is_err_and(|error| error.reason() == Some(refusal::TITLE_HAS_OPEN_MOVES))
+            && let Ok(Some(previous)) = repo.open_file_move_batch_for_title(title_id).await
+            && let Ok(mut roots) = RecoveryRoots::load(self).await
+        {
+            let _ = self.recover_rename_batch(&previous, &mut roots).await;
+            result = repo.open_file_move_batch(batch).await;
+        }
+        if let Err(error) = result {
+            let reason = error.reason().unwrap_or(refusal::INTENT_REFUSED);
+            warn!(%error, %title_id, "file journal did not admit title rename");
+            journal.refused.insert(title_id.clone(), reason.to_owned());
+        }
+    }
+
+    async fn recover_rename_batch(
+        &self,
+        batch: &FileMoveBatch,
+        roots: &mut RecoveryRoots,
+    ) -> AppResult<bool> {
         let repository = &self.services.library.media_files;
         let disk = Disk::process();
         let mut previous_moves = batch.had_moves;
@@ -143,7 +258,11 @@ impl AppUseCase {
         for level in batch.operations.chunk_by(|a, b| a.stage == b.stage) {
             let mut outcomes = Vec::with_capacity(level.len());
             for intent in level {
-                let (state, reason) = if let Some(staged) = &intent.intermediate_path {
+                let (state, reason) = if !roots.available(&intent.source_path).await
+                    || !roots.available(&intent.destination_path).await
+                {
+                    (FileMoveState::Open, Some(refusal::ROOT_UNAVAILABLE))
+                } else if let Some(staged) = &intent.intermediate_path {
                     listings.settle(&disk, intent, staged).await
                 } else {
                     for path in [&intent.source_path, &intent.destination_path] {
@@ -161,12 +280,7 @@ impl AppUseCase {
                         RecoveryDecision::NotMoved => {
                             (FileMoveState::Failed, Some(refusal::NOT_MOVED))
                         }
-                        RecoveryDecision::Ambiguous(refusal::PATH_UNREADABLE) => {
-                            (FileMoveState::Open, Some(refusal::PATH_UNREADABLE))
-                        }
-                        RecoveryDecision::Ambiguous(reason) => {
-                            (FileMoveState::Failed, Some(reason))
-                        }
+                        RecoveryDecision::Ambiguous(reason) => (FileMoveState::Open, Some(reason)),
                     }
                 };
                 outcomes.push(FileMoveOutcome {
@@ -178,57 +292,93 @@ impl AppUseCase {
             let pending = outcomes
                 .iter()
                 .any(|outcome| outcome.state == FileMoveState::Open);
-            let retry_listing = outcomes.iter().any(|outcome| {
-                matches!(
-                    outcome.reason_code.as_deref(),
-                    Some(refusal::LISTING_UNAVAILABLE | refusal::PATH_UNREADABLE)
-                )
-            });
             outcomes.retain(|outcome| {
                 outcome.state != FileMoveState::Open
                     || outcome.reason_code != outcome.intent.previous_reason
             });
             if outcomes.is_empty() {
-                return Ok(retry_listing);
+                return Ok(pending);
             }
             let folder = if pending {
                 None
             } else {
                 self.journal_folder_write(batch, &mut outcomes, previous_moves)
-                    .await
+                    .await?
                     .0
             };
             previous_moves |= outcomes
                 .iter()
                 .any(|outcome| outcome.state == FileMoveState::Done);
-            repository
+            if let Err(error) = repository
                 .close_file_move_level(batch, &outcomes, folder, self.runtime.environment.now())
                 .await
-                .map_err(|error| match error {
+            {
+                let error = match error {
                     FileJournalCloseError::BeforeCommit(error)
                     | FileJournalCloseError::CommitUnknown(error) => error,
-                })?;
+                };
+                if error.reason() != Some(refusal::CATALOG_CONFLICT) {
+                    return Err(error);
+                }
+                for outcome in &mut outcomes {
+                    outcome.state = FileMoveState::Open;
+                    outcome.reason_code = Some(refusal::CATALOG_CONFLICT.into());
+                }
+                repository
+                    .close_file_move_level(batch, &outcomes, None, self.runtime.environment.now())
+                    .await
+                    .map_err(|error| match error {
+                        FileJournalCloseError::BeforeCommit(error)
+                        | FileJournalCloseError::CommitUnknown(error) => error,
+                    })?;
+                return Ok(false);
+            }
             if pending {
-                return Ok(retry_listing);
+                return Ok(pending);
             }
         }
         Ok(false)
     }
 
     pub async fn recover_interrupted_renames(&self) -> AppResult<()> {
+        let _gate = self.runtime.library.file_journal_gate.lock().await;
+        let result = self.reconcile_file_move_pass(false).await;
+        if !matches!(result, Ok(false)) {
+            self.spawn_file_move_reconciliation();
+        }
+        result.map(|_| ())
+    }
+
+    async fn reconcile_file_move_pass(&self, automatic: bool) -> AppResult<bool> {
         let repository = &self.services.library.media_files;
         let mut after = String::new();
+        let mut roots = None;
+        let mut retry = false;
         while let Some(batch) = repository.next_open_file_move_batch(&after, false).await? {
-            match self.recover_rename_batch(&batch).await {
-                Ok(true) => self.spawn_file_move_reconciliation(batch.id.clone()),
-                Ok(false) => {}
+            after.clone_from(&batch.id);
+            if automatic
+                && batch
+                    .operations
+                    .iter()
+                    .any(|op| op.previous_reason.as_deref() == Some(refusal::CATALOG_CONFLICT))
+            {
+                continue;
+            }
+            if roots.is_none() {
+                roots = Some(RecoveryRoots::load(self).await?);
+            }
+            match self
+                .recover_rename_batch(&batch, roots.as_mut().expect("roots loaded"))
+                .await
+            {
+                Ok(again) => retry |= again,
                 Err(error) => {
-                    warn!(%error, batch_id = %batch.id, "file journal could not reconcile this batch")
+                    retry = true;
+                    warn!(%error, batch_id = %batch.id, "file journal could not reconcile this batch");
                 }
             }
-            after = batch.id;
         }
-        Ok(())
+        Ok(retry)
     }
 }
 
@@ -258,7 +408,12 @@ impl AppUseCase {
                     intent: intent.clone(),
                     state: if applied {
                         FileMoveState::Done
-                    } else if result.reason_code == refusal::INTERMEDIATE_LEFT {
+                    } else if matches!(
+                        result.reason_code.as_str(),
+                        refusal::INTERMEDIATE_LEFT
+                            | refusal::DISK_OUTCOME_UNKNOWN
+                            | "source_missing"
+                    ) {
                         FileMoveState::Open
                     } else {
                         FileMoveState::Failed
@@ -282,19 +437,29 @@ impl AppUseCase {
             let moved = outcomes
                 .iter()
                 .any(|outcome| outcome.state == FileMoveState::Done);
-            let (folder, folder_failed) = self
+            let outcome = match self
                 .journal_folder_write(
                     batch,
                     &mut outcomes,
                     journal.moved_titles.contains(title_id),
                 )
-                .await;
-            if folder_failed {
-                journal.folders_failed.insert(title_id.to_owned());
-            }
-            let outcome = repository
-                .close_file_move_level(batch, &outcomes, folder, self.runtime.environment.now())
-                .await;
+                .await
+            {
+                Ok((folder, folder_failed)) => {
+                    if folder_failed {
+                        journal.folders_failed.insert(title_id.to_owned());
+                    }
+                    repository
+                        .close_file_move_level(
+                            batch,
+                            &outcomes,
+                            folder,
+                            self.runtime.environment.now(),
+                        )
+                        .await
+                }
+                Err(error) => Err(FileJournalCloseError::BeforeCommit(error)),
+            };
             let (error, known_rollback, reason) = match outcome {
                 Ok(folder_refused) => {
                     if folder_refused {
@@ -310,18 +475,40 @@ impl AppUseCase {
                         journal
                             .refused
                             .insert(title_id.to_owned(), refusal::INTERMEDIATE_LEFT.into());
-                        self.spawn_file_move_reconciliation(batch.id.clone());
+                        self.spawn_file_move_reconciliation();
                     }
                     continue;
                 }
                 Err(FileJournalCloseError::BeforeCommit(error)) => {
-                    (error, true, refusal::CLOSE_FAILED)
+                    let reason = error.reason().unwrap_or(refusal::CLOSE_FAILED);
+                    (
+                        error,
+                        !matches!(reason, refusal::FOLDER_RETRY | refusal::CATALOG_CONFLICT),
+                        reason,
+                    )
                 }
                 Err(FileJournalCloseError::CommitUnknown(error)) => {
                     (error, false, refusal::COMMIT_UNKNOWN)
                 }
             };
             if !known_rollback {
+                if reason == refusal::CATALOG_CONFLICT {
+                    for outcome in &mut outcomes {
+                        outcome.state = FileMoveState::Open;
+                        outcome.reason_code = Some(reason.into());
+                    }
+                    if let Err(error) = repository
+                        .close_file_move_level(
+                            batch,
+                            &outcomes,
+                            None,
+                            self.runtime.environment.now(),
+                        )
+                        .await
+                    {
+                        warn!(?error, batch_id = %batch.id, "could not record the journal catalog conflict");
+                    }
+                }
                 for (index, _) in &group {
                     let result = slots[*index].as_mut().expect("journaled result");
                     if result.status == RenameApplyStatus::Applied {
@@ -333,7 +520,7 @@ impl AppUseCase {
                 journal
                     .refused
                     .insert(title_id.to_owned(), reason.to_owned());
-                self.spawn_file_move_reconciliation(batch.id.clone());
+                self.spawn_file_move_reconciliation();
                 continue;
             }
 
@@ -433,12 +620,39 @@ impl AppUseCase {
                 }
             }
             retry.sort_unstable_by_key(|operation| operation.intent.sequence);
-            let (folder, failed) = self
+            let folder = self
                 .journal_folder_write(batch, &mut retry, journal.moved_titles.contains(title_id))
                 .await;
-            if failed {
-                journal.folders_failed.insert(title_id.to_owned());
-            }
+            let folder = match folder {
+                Ok((folder, failed)) => {
+                    if failed {
+                        journal.folders_failed.insert(title_id.to_owned());
+                    }
+                    folder
+                }
+                Err(error) => {
+                    warn!(%error, %title_id, "file journal will retry folder reconciliation");
+                    journal
+                        .refused
+                        .insert(title_id.to_owned(), refusal::FOLDER_RETRY.into());
+                    let pending = retry
+                        .iter()
+                        .map(|outcome| outcome.intent.id.as_str())
+                        .collect::<HashSet<_>>();
+                    for &index in stage {
+                        if journal.intents[index]
+                            .as_ref()
+                            .is_some_and(|(_, intent)| pending.contains(intent.id.as_str()))
+                            && let Some(result) = &mut slots[index]
+                            && result.status == RenameApplyStatus::Applied
+                        {
+                            result.status = RenameApplyStatus::Failed;
+                            result.reason_code = refusal::FOLDER_RETRY.into();
+                        }
+                    }
+                    continue;
+                }
+            };
             let mut retry_committed = false;
             let mut unresolved_reason = refusal::CLOSE_FAILED;
             if !retry.is_empty() {
@@ -456,6 +670,15 @@ impl AppUseCase {
                         unresolved = true;
                         unresolved_reason = refusal::COMMIT_UNKNOWN;
                         warn!(%error, batch_id = %batch.id, "file journal retry commit is uncertain");
+                    }
+                    Err(FileJournalCloseError::BeforeCommit(error))
+                        if matches!(
+                            error.reason(),
+                            Some(refusal::FOLDER_RETRY | refusal::CATALOG_CONFLICT)
+                        ) =>
+                    {
+                        unresolved = true;
+                        unresolved_reason = error.reason().expect("matched reason");
                     }
                     Err(FileJournalCloseError::BeforeCommit(error)) => {
                         let by_intent = stage
@@ -523,7 +746,7 @@ impl AppUseCase {
                         result.reason_code = unresolved_reason.into();
                     }
                 }
-                self.spawn_file_move_reconciliation(batch.id.clone());
+                self.spawn_file_move_reconciliation();
             } else if retry
                 .iter()
                 .any(|outcome| outcome.state == FileMoveState::Done)
@@ -540,20 +763,20 @@ impl AppUseCase {
         batch: &FileMoveBatch,
         outcomes: &mut [FileMoveOutcome],
         previous_moves: bool,
-    ) -> (Option<crate::TitleFolderWrite>, bool) {
+    ) -> AppResult<(Option<crate::TitleFolderWrite>, bool)> {
         if outcomes
             .iter()
             .any(|outcome| outcome.state == FileMoveState::Open)
         {
-            return (None, false);
+            return Ok((None, false));
         }
         let Some(path) = &batch.destination_folder else {
-            return (None, false);
+            return Ok((None, false));
         };
         if batch.operations.last().map(|op| op.stage) != outcomes.last().map(|op| op.intent.stage)
             || (!previous_moves && !outcomes.iter().any(|op| op.state == FileMoveState::Done))
         {
-            return (None, false);
+            return Ok((None, false));
         }
         let planned = RenamePlanTitleFolder {
             title_id: batch.title_id.clone(),
@@ -580,41 +803,48 @@ impl AppUseCase {
                         operation.reason_code = Some(reason.into());
                     }
                 }
-                (write, false)
+                Ok((write, false))
             }
             Err(error) => {
-                let reason = error.validation_reason().unwrap_or(refusal::FOLDER_REFUSED);
+                let Some(reason) = error.validation_reason() else {
+                    return Err(AppError::RepositoryFailed {
+                        message: error.to_string(),
+                        reason: refusal::FOLDER_RETRY,
+                    });
+                };
                 for operation in outcomes.iter_mut().filter(|op| op.reason_code.is_none()) {
                     operation.reason_code = Some(reason.into());
                 }
                 warn!(%error, title_id = %batch.title_id, "file journal keeps previous title folder");
-                (None, true)
+                Ok((None, true))
             }
         }
     }
 }
 
 impl AppUseCase {
-    fn spawn_file_move_reconciliation(&self, batch_id: String) {
+    fn spawn_file_move_reconciliation(&self) {
+        use std::sync::atomic::Ordering::SeqCst;
+        if self.runtime.library.file_journal_worker.swap(true, SeqCst) {
+            return;
+        }
         let app = self.clone();
         tokio::spawn(async move {
-            let repository = &app.services.library.media_files;
-            let mut retry_delay = std::time::Duration::from_millis(250);
+            let mut delay = std::time::Duration::from_millis(250);
             loop {
-                let result = match repository.next_open_file_move_batch(&batch_id, true).await {
-                    Ok(Some(batch)) => app.recover_rename_batch(&batch).await,
-                    Ok(None) => return,
-                    Err(error) => Err(error),
-                };
-                match result {
-                    Ok(false) => return,
-                    Ok(true) => {}
-                    Err(error) => {
-                        warn!(%error, %batch_id, "retrying interrupted file journal reconciliation")
+                {
+                    let _gate = app.runtime.library.file_journal_gate.lock().await;
+                    match app.reconcile_file_move_pass(true).await {
+                        Ok(false) => {
+                            app.runtime.library.file_journal_worker.store(false, SeqCst);
+                            return;
+                        }
+                        Ok(true) => {}
+                        Err(error) => warn!(%error, "retrying file journal reconciliation"),
                     }
                 }
-                tokio::time::sleep(retry_delay).await;
-                retry_delay = (retry_delay * 2).min(std::time::Duration::from_secs(30));
+                tokio::time::sleep(delay).await;
+                delay = (delay * 2).min(std::time::Duration::from_secs(30));
             }
         });
     }

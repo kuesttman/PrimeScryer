@@ -119,6 +119,13 @@ pub struct FileMoveIntent {
     pub previous_reason: Option<String>,
 }
 
+#[derive(Default)]
+pub struct OpenFileMoveClaims {
+    pub title_ids: std::collections::HashSet<String>,
+    pub file_ids: std::collections::HashSet<String>,
+    pub destinations: std::collections::HashSet<String>,
+}
+
 #[derive(Clone, Debug)]
 pub struct FileMoveBatch {
     pub id: String,
@@ -183,6 +190,41 @@ pub struct FileOperationRecord {
 }
 
 impl crate::AppUseCase {
+    pub(crate) async fn delete_missing_media_file_if_unreserved(
+        &self,
+        file_id: &str,
+    ) -> crate::AppResult<bool> {
+        let media_files = &self.services.library.media_files;
+        if media_files.supports_file_journal() {
+            // The FK cascades for downloads and probe state share the same
+            // guarded deletion, so a refused deletion keeps those rows too.
+            media_files
+                .delete_missing_media_file_if_unreserved(file_id)
+                .await
+        } else {
+            self.delete_media_file_record_with_dependents(file_id)
+                .await
+                .map(|()| true)
+        }
+    }
+
+    pub(crate) async fn scan_file_move_claims(
+        &self,
+    ) -> crate::AppResult<std::sync::Arc<OpenFileMoveClaims>> {
+        let load = || async {
+            self.services
+                .library
+                .media_files
+                .open_file_move_claims()
+                .await
+                .map(std::sync::Arc::new)
+        };
+        match crate::folder_ownership::ScanOwnershipContext::current() {
+            Some(context) => context.file_moves.get_or_init(load).await.clone(),
+            None => load().await,
+        }
+    }
+
     pub async fn list_file_operations(
         &self,
         actor: &scryer_domain::User,

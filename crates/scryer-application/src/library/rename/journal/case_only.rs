@@ -65,23 +65,27 @@ impl CaseListings {
         let source = stored_path_to_path_buf(&intent.source_path);
         let dest = stored_path_to_path_buf(&intent.destination_path);
         let staged = stored_path_to_path_buf(staged);
-        let (observed, restoring) = match (
+        if staged.parent() != source.parent() {
+            return (
+                FileMoveState::Open,
+                Some(refusal::INTERMEDIATE_RESTORE_FAILED),
+            );
+        }
+        let (observed, restoring, at_source) = match (
             self.listed(&source),
             self.listed(&dest),
             self.listed(&staged),
         ) {
-            (Some(true), Some(false), Some(false)) => {
-                return (FileMoveState::Failed, Some(refusal::NOT_MOVED));
-            }
-            (Some(false), Some(true), Some(false)) => (&dest, false),
-            (Some(false), Some(false), Some(true)) => (&staged, true),
+            (Some(true), Some(false), Some(false)) => (&source, false, true),
+            (Some(false), Some(true), Some(false)) => (&dest, false, false),
+            (Some(false), Some(false), Some(true)) => (&staged, true, false),
             (None, _, _) | (_, None, _) | (_, _, None) => {
                 return (FileMoveState::Open, Some(refusal::LISTING_UNAVAILABLE));
             }
             (Some(false), Some(false), Some(false)) => {
-                return (FileMoveState::Failed, Some(refusal::BOTH_PATHS_MISSING));
+                return (FileMoveState::Open, Some(refusal::BOTH_PATHS_MISSING));
             }
-            _ => return (FileMoveState::Failed, Some(refusal::AMBIGUOUS_SPELLING)),
+            _ => return (FileMoveState::Open, Some(refusal::AMBIGUOUS_SPELLING)),
         };
         // The listing is the existence check. Read only the unambiguous
         // candidate, to verify its kind and length before changing anything.
@@ -102,9 +106,11 @@ impl CaseListings {
         };
         let reason = match verification {
             Ok(reason) => reason,
-            Err(reason) if restoring => return (FileMoveState::Open, Some(reason)),
-            Err(reason) => return (FileMoveState::Failed, Some(reason)),
+            Err(reason) => return (FileMoveState::Open, Some(reason)),
         };
+        if at_source {
+            return (FileMoveState::Failed, Some(refusal::NOT_MOVED));
+        }
         if !restoring {
             return (FileMoveState::Done, reason);
         }

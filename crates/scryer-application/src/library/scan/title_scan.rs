@@ -1309,14 +1309,8 @@ fn lost_episode_file_scope_keys(
 /// During an interrupted rename the original name can be absent even
 /// though the media and its companions are still on disk.
 async fn journal_allows_stale_cleanup(app: &AppUseCase, title_id: &str) -> bool {
-    match app
-        .services
-        .library
-        .media_files
-        .has_open_file_move_batch(title_id)
-        .await
-    {
-        Ok(open) => !open,
+    match app.scan_file_move_claims().await {
+        Ok(claims) => !claims.title_ids.contains(title_id),
         Err(error) => {
             warn!(%error, %title_id, "file journal could not confirm stale scan cleanup is safe");
             false
@@ -1368,19 +1362,19 @@ async fn cleanup_missing_movie_title_records(
     // the operator chooses its Primary.
     for media_file in media_files {
         if movie_scope.file_is_outside_canonical_folder(&media_file.file_path) {
-            if let Err(error) = app
-                .delete_media_file_record_with_dependents(&media_file.id)
+            match app
+                .delete_missing_media_file_if_unreserved(&media_file.id)
                 .await
             {
-                warn!(
+                Err(error) => warn!(
                     error = %error,
                     title_id = %title.id,
                     media_file_id = %media_file.id,
                     file_path = %media_file.file_path,
                     "failed to detach out-of-folder movie media file after title scan"
-                );
-            } else {
-                title_updated = true;
+                ),
+                Ok(true) => title_updated = true,
+                Ok(false) => {}
             }
             continue;
         }
@@ -1398,20 +1392,22 @@ async fn cleanup_missing_movie_title_records(
         {
             continue;
         }
-        if let Err(error) = app
-            .delete_media_file_record_with_dependents(&media_file.id)
+        match app
+            .delete_missing_media_file_if_unreserved(&media_file.id)
             .await
         {
-            warn!(
+            Err(error) => warn!(
                 error = %error,
                 title_id = %title.id,
                 media_file_id = %media_file.id,
                 file_path = %media_file.file_path,
                 "failed to delete stale movie media file after title scan"
-            );
-        } else {
-            title_updated = true;
-            lost_profile_slots.insert(media_file.profile_slot);
+            ),
+            Ok(true) => {
+                title_updated = true;
+                lost_profile_slots.insert(media_file.profile_slot);
+            }
+            Ok(false) => {}
         }
     }
     let mut stale = stale.record_and_keep_judging(app).await;
@@ -3049,6 +3045,20 @@ impl AppUseCase {
         actor: &User,
         request: LibraryScanTitleWalkRequest,
     ) -> AppResult<LibraryTitleWalkResult> {
+        let context = crate::folder_ownership::ScanOwnershipContext::current()
+            .unwrap_or_else(crate::folder_ownership::ScanOwnershipContext::new);
+        crate::folder_ownership::with_scan_ownership(
+            Some(context),
+            self.walk_library_title_with_scan_context(actor, request),
+        )
+        .await
+    }
+
+    async fn walk_library_title_with_scan_context(
+        &self,
+        actor: &User,
+        request: LibraryScanTitleWalkRequest,
+    ) -> AppResult<LibraryTitleWalkResult> {
         let LibraryScanTitleWalkRequest {
             work,
             session_id,
@@ -4441,24 +4451,26 @@ impl AppUseCase {
                     }
                     let db_started = Instant::now();
                     let delete_result = self
-                        .delete_media_file_record_with_dependents(&record.id)
+                        .delete_missing_media_file_if_unreserved(&record.id)
                         .await;
                     db_elapsed = db_elapsed.saturating_add(db_started.elapsed());
-                    if let Err(error) = delete_result {
-                        warn!(
+                    match delete_result {
+                        Err(error) => warn!(
                             error = %error,
                             title_id = %title.id,
                             file_path = %record.file_path,
                             "failed to delete stale media file during title scan"
-                        );
-                    } else {
-                        title_updated_after_scan = true;
-                        lost_scope_keys.extend(lost_episode_file_scope_keys(
-                            &title,
-                            &title_episodes,
-                            stored_episode_ids_by_file.get(&record.id),
-                            &record.profile_slot,
-                        ));
+                        ),
+                        Ok(false) => {}
+                        Ok(true) => {
+                            title_updated_after_scan = true;
+                            lost_scope_keys.extend(lost_episode_file_scope_keys(
+                                &title,
+                                &title_episodes,
+                                stored_episode_ids_by_file.get(&record.id),
+                                &record.profile_slot,
+                            ));
+                        }
                     }
                 }
                 lost_scope_keys.sort_unstable();

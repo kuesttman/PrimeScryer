@@ -11428,6 +11428,40 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(Vec::new())
     }
 
+    async fn open_file_move_claims(&self) -> AppResult<crate::file_journal::OpenFileMoveClaims> {
+        Ok(Default::default())
+    }
+
+    async fn removable_orphan_file_ids(
+        &self,
+        candidates: &[(String, String)],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        let claims = self.open_file_move_claims().await?;
+        Ok(candidates
+            .iter()
+            .filter(|(id, _)| !claims.file_ids.contains(id))
+            .map(|(id, _)| id.clone())
+            .collect())
+    }
+
+    async fn delete_missing_media_file_if_unreserved(&self, file_id: &str) -> AppResult<bool> {
+        self.delete_media_file(file_id).await.map(|()| true)
+    }
+
+    async fn open_file_move_batch_for_title(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Option<crate::file_journal::FileMoveBatch>> {
+        Ok(None)
+    }
+
+    async fn insert_scanned_media_file(
+        &self,
+        input: &InsertMediaFileInput,
+    ) -> AppResult<Option<String>> {
+        self.insert_media_file(input).await.map(Some)
+    }
+
     async fn has_open_file_move_batch(&self, _title_id: &str) -> AppResult<bool> {
         Ok(false)
     }

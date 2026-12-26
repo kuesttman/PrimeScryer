@@ -133,9 +133,12 @@ pub(super) async fn close(
                 if let Err(error) = assign_title_folders_tx(tx, &proof, &[folder]).await {
                     tx.execute("ROLLBACK TO SAVEPOINT file_move_folder", &[])
                         .await?;
-                    let reason = error
-                        .validation_reason()
-                        .unwrap_or(scryer_application::file_journal::refusal::FOLDER_REFUSED);
+                    let Some(reason) = error.validation_reason() else {
+                        return Err(AppError::RepositoryFailed {
+                            message: error.to_string(),
+                            reason: scryer_application::file_journal::refusal::FOLDER_RETRY,
+                        });
+                    };
                     let ids = outcomes
                         .iter()
                         .map(|op| op.intent.id.as_str())
@@ -281,6 +284,22 @@ async fn write_outcomes(
     let args = [SqlArg::Json(data), SqlArg::Text(batch_id.into())];
     // Use the paths and identities of the persisted intent, never the
     // paths presented by the caller. Update only its original owner.
+    let occupied = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &format!(
+            "WITH outcomes AS ({input})
+            SELECT 1 FROM ps_file_operations AS op JOIN outcomes AS o ON o.id = op.id
+            JOIN media_files AS incumbent ON incumbent.file_path = op.destination_path
+            WHERE op.batch_id = {{}} AND op.state = 'done' AND op.file_id IS NOT NULL
+              AND incumbent.id <> op.file_id LIMIT 1"
+        ),
+        &args,
+    )
+    .await?
+    .is_some();
+    if occupied {
+        return Err(catalog_conflict());
+    }
     let files = tx
         .execute(
             &format!(
@@ -308,9 +327,7 @@ async fn write_outcomes(
         )
         .await?;
     if files != expected_files as u64 || collections != expected_collections as u64 {
-        return Err(AppError::Repository(
-            "file journal catalog ownership or path changed".into(),
-        ));
+        return Err(catalog_conflict());
     }
     let companions = outcomes
         .iter()
@@ -431,19 +448,37 @@ pub(super) async fn refused_groups(
     .await
 }
 
+fn catalog_conflict() -> AppError {
+    AppError::RepositoryFailed {
+        message: "The rename's catalog row moved, disappeared, or its destination is occupied"
+            .into(),
+        reason: scryer_application::file_journal::refusal::CATALOG_CONFLICT,
+    }
+}
+
+pub(super) enum OpenBatchFilter {
+    After,
+    Id,
+    Title,
+}
+
 pub(super) async fn next_open(
     datastore: &StoreDatastore,
     after: &str,
-    exact: bool,
+    filter: OpenBatchFilter,
 ) -> AppResult<Option<FileMoveBatch>> {
-    let comparison = if exact { "=" } else { ">" };
+    let condition = match filter {
+        OpenBatchFilter::After => "id > {}",
+        OpenBatchFilter::Id => "id = {}",
+        OpenBatchFilter::Title => "title_id = {}",
+    };
     let rows = SqlRuntime::fetch_all(
         datastore.read_exec(),
         &format!("SELECT b.id AS batch_id, b.title_id, b.actor_user_id, b.destination_folder,
                 b.created_at, b.had_moves, op.id, op.sequence, op.stage, op.file_id, op.collection_id,
                 op.primary_operation_id, op.source_path, op.destination_path, op.intermediate_path, op.size_bytes, op.reason_code
          FROM (SELECT id, title_id, actor_user_id, destination_folder, created_at, had_moves
-               FROM ps_file_batches WHERE closed_at IS NULL AND id {comparison} {{}}
+               FROM ps_file_batches WHERE closed_at IS NULL AND {condition}
                ORDER BY id LIMIT 1) AS b
          JOIN ps_file_operations AS op ON op.batch_id = b.id AND op.closed_at IS NULL
          ORDER BY op.stage, op.sequence"),

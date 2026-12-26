@@ -1253,7 +1253,7 @@ impl AppUseCase {
             // Root availability is checked before probing the file path so a
             // disconnected media root cannot make every row look orphaned.
             let all_files = housekeeping.list_media_files_with_roots().await?;
-            let mut orphaned_media_files = 0u32;
+            let mut orphans = Vec::new();
             let mut unprobed = all_files
                 .into_iter()
                 .filter(|media_file| {
@@ -1261,22 +1261,20 @@ impl AppUseCase {
                 })
                 .collect::<std::collections::VecDeque<_>>();
             let mut root_checks = OrphanSweepRootChecks::new();
-            while !unprobed.is_empty() {
-                if stop.is_some_and(|stop| stop.is_cancelled()) {
-                    break;
-                }
-                // The probes are blocking filesystem calls, so they run off the
-                // runtime. Each blocking pass stops at the first orphan it
-                // finds, so every row is still removed straight after its own
-                // file probe. A root's availability is proven once per window
-                // of rows and re-proven when the next window starts.
-                let (rest, checks, orphan) = tokio::task::spawn_blocking(move || {
-                    let orphan = next_orphan_media_file(
-                        &mut unprobed,
-                        ORPHAN_SWEEP_PROBES_PER_PASS,
-                        &mut root_checks,
-                    );
-                    (unprobed, root_checks, orphan)
+            while !unprobed.is_empty() && !stopped() {
+                let (rest, checks, found) = tokio::task::spawn_blocking(move || {
+                    let mut found = Vec::new();
+                    for _ in 0..ORPHAN_SWEEP_PROBES_PER_PASS {
+                        if let Some(orphan) =
+                            next_orphan_media_file(&mut unprobed, 1, &mut root_checks)
+                        {
+                            found.push(orphan);
+                        }
+                        if unprobed.is_empty() {
+                            break;
+                        }
+                    }
+                    (unprobed, root_checks, found)
                 })
                 .await
                 .map_err(|error| {
@@ -1284,24 +1282,48 @@ impl AppUseCase {
                 })?;
                 unprobed = rest;
                 root_checks = checks;
-                let Some(media_file) = orphan else {
-                    continue;
-                };
-
-                if let Err(error) = self
-                    .delete_media_file_record_with_dependents(&media_file.media_file_id)
+                orphans.extend(found);
+            }
+            let mut deleted = 0u32;
+            if !orphans.is_empty() && !stopped() {
+                let _journal_gate = self.runtime.library.file_journal_gate.lock().await;
+                let candidates = orphans
+                    .iter()
+                    .map(|orphan| (orphan.media_file_id.clone(), orphan.file_path.clone()))
+                    .collect::<Vec<_>>();
+                match self
+                    .services
+                    .library
+                    .media_files
+                    .removable_orphan_file_ids(&candidates)
                     .await
                 {
-                    warn!(
-                        error = %error,
-                        file_id = %media_file.media_file_id,
-                        "skipping orphan media-file cleanup because row cleanup failed"
-                    );
-                    continue;
+                    Ok(removable) => {
+                        for orphan in orphans {
+                            if stopped() {
+                                break;
+                            }
+                            if !removable.contains(&orphan.media_file_id) {
+                                continue;
+                            }
+                            match self
+                                .delete_missing_media_file_if_unreserved(&orphan.media_file_id)
+                                .await
+                            {
+                                Ok(true) => deleted = deleted.saturating_add(1),
+                                Ok(false) => {}
+                                Err(error) => {
+                                    warn!(%error, file_id = %orphan.media_file_id, "orphan row cleanup failed")
+                                }
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        warn!(%error, "skipping orphan removal because open file moves could not be rechecked")
+                    }
                 }
-                orphaned_media_files = orphaned_media_files.saturating_add(1);
             }
-            orphaned_media_files
+            deleted
         };
         report.orphaned_media_files = orphaned_media_files;
         if stopped() {

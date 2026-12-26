@@ -209,6 +209,14 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
                                 });
                             result.reason_code = if left_in_intermediate {
                                 scryer_application::file_journal::refusal::INTERMEDIATE_LEFT
+                            } else if err.left.iter().any(|left| {
+                                !matches!(left, Leftover::PutBack { .. })
+                                    && left.at() != stored_path_to_path_buf(&item.current_path)
+                            }) || matches!(
+                                err.refused,
+                                Refused::TimedOut(_) | Refused::Unreachable(_) | Refused::Failed
+                            ) {
+                                scryer_application::file_journal::refusal::DISK_OUTCOME_UNKNOWN
                             } else {
                                 match err.refused {
                                     Refused::LinkNotFollowed => reason::DISK_LINK_NOT_FOLLOWED,

@@ -1679,6 +1679,11 @@ impl AppUseCase {
             .map(|item| item.current_path.as_str())
             .collect::<HashSet<_>>();
         let stages = rename_apply_stages(&preview.items);
+        let mut journal_application = if self.services.library.media_files.supports_file_journal() {
+            Some(journal::JournalApplication::lock(self).await)
+        } else {
+            None
+        };
         let mut journal = self
             .open_rename_journal(actor, &preview, &stages, item_title_ids)
             .await?;
@@ -1689,12 +1694,36 @@ impl AppUseCase {
             items: Vec::new(),
             ..preview.clone()
         };
+        let stages = if let Some(journal) = &journal {
+            stages
+                .into_iter()
+                .flat_map(|stage| journal.stage_by_title(&preview, stage))
+                .collect()
+        } else {
+            stages
+        };
         for stage in stages {
             let mut stage_plan = stage_template.clone();
             let mut indexes = Vec::with_capacity(stage.len());
             stage_plan.items = Vec::with_capacity(stage.len());
             for &index in &stage {
                 let item = &preview.items[index];
+                if let Some(journal) = &mut journal {
+                    if journal.unowned.contains(&index) {
+                        let mut result = rename_apply_probe_for_item(item);
+                        result.status = RenameApplyStatus::Failed;
+                        result.reason_code = crate::file_journal::refusal::OWNER_MISSING.into();
+                        slots[index] = Some(result);
+                        continue;
+                    }
+                    if journal.intents[index].is_some() {
+                        if let Some(application) = &mut journal_application {
+                            application.touched = true;
+                        }
+                        self.admit_rename_title(journal, index).await;
+                    }
+                }
+
                 if let Some(reason) = journal.as_ref().and_then(|journal| {
                     let (title_id, _) = journal.intents[index].as_ref()?;
                     journal.refused.get(title_id)
@@ -1835,6 +1864,8 @@ impl AppUseCase {
 
         self.remove_emptied_rename_source_folders(&result.items, &cleanup_folders, &kept_folders)
             .await;
+
+        drop(journal_application);
 
         if follow_film_links {
             self.follow_renames_into_paired_titles(actor, &result.items, item_title_ids)
