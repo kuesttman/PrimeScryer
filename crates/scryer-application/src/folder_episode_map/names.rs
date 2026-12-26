@@ -143,13 +143,7 @@ const WORDS: &[(Meaning, &[&str])] = &[
         Meaning::Derived,
         &["live action", "liveaction", "remake", "spin off", "spinoff"],
     ),
-    (
-        Meaning::Part,
-        &[
-            "part", "parts", "parte", "partes", "pt", "cour", "cours", "vol", "vols", "volume",
-            "volumes", "disc", "discs", "disco", "discos", "disk", "cd",
-        ],
-    ),
+    (Meaning::Part, PART_WORDS),
     (
         Meaning::Run,
         &[
@@ -231,6 +225,11 @@ const WORDS: &[(Meaning, &[&str])] = &[
     ),
 ];
 
+const PART_WORDS: &[&str] = &[
+    "part", "parts", "parte", "partes", "pt", "cour", "cours", "vol", "vols", "volume", "volumes",
+    "disc", "discs", "disco", "discos", "disk", "cd",
+];
+
 /// Words a season number stands beside, in either order.
 const SEASON_WORDS: &[&str] = &[
     "season",
@@ -287,6 +286,54 @@ fn small_number(word: &str) -> Option<u32> {
     (matches!(word.len(), 1..=3) && word.bytes().all(|byte| byte.is_ascii_digit()))
         .then(|| word.parse().ok())
         .flatten()
+}
+
+/// Parts can put the number on either side of the marker.
+fn part_number(word: &str) -> Option<u32> {
+    small_number(word).or_else(|| ordinal(word)).or_else(|| {
+        Some(match word {
+            "one" | "um" | "uma" | "primeiro" => 1,
+            "two" | "dois" | "duas" | "segundo" => 2,
+            "three" | "tres" | "terceiro" => 3,
+            "four" | "quatro" | "quarto" => 4,
+            "five" | "cinco" | "quinto" => 5,
+            "six" | "seis" | "sixth" | "sexto" | "sexta" => 6,
+            "seven" | "sete" | "seventh" | "setimo" | "setima" => 7,
+            "eight" | "oito" | "eighth" | "oitavo" | "oitava" => 8,
+            "nine" | "nove" | "ninth" | "nono" | "nona" => 9,
+            "ten" | "dez" | "tenth" | "decimo" | "decima" => 10,
+            _ => return roman_part_number(word),
+        })
+    })
+}
+
+fn roman_part_number(mut word: &str) -> Option<u32> {
+    let places: &[(u32, &[&str])] = &[
+        (1_000, &["", "m", "mm", "mmm"]),
+        (
+            100,
+            &["", "c", "cc", "ccc", "cd", "d", "dc", "dcc", "dccc", "cm"],
+        ),
+        (
+            10,
+            &["", "x", "xx", "xxx", "xl", "l", "lx", "lxx", "lxxx", "xc"],
+        ),
+        (
+            1,
+            &["", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix"],
+        ),
+    ];
+    let mut value = 0;
+    for (multiplier, forms) in places {
+        let (digit, rest) = forms
+            .iter()
+            .zip(0u32..10)
+            .rev()
+            .find_map(|(form, digit)| word.strip_prefix(*form).map(|rest| (digit, rest)))?;
+        value += digit * multiplier;
+        word = rest;
+    }
+    (word.is_empty() && value > 0).then_some(value)
 }
 
 /// `sp02` as `sp` and 2.
@@ -499,6 +546,21 @@ fn read_items(tokens: &[Token], title: Option<&Range<usize>>) -> Vec<Item> {
                 items.push(Item::Number(episode));
                 break;
             }
+            continue;
+        }
+        let part = next.and_then(|next| {
+            if PART_WORDS.contains(&word.as_str()) {
+                part_number(next)
+            } else if PART_WORDS.contains(&next) {
+                part_number(word)
+            } else {
+                None
+            }
+        });
+        if let Some(number) = part {
+            items.push(Item::Meaning(Meaning::Part));
+            items.push(Item::Number(number));
+            at += 2;
             continue;
         }
         let phrase = (1..=LONGEST_PHRASE.min(limit - at))

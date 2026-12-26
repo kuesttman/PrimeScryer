@@ -635,6 +635,29 @@ fn later_part_folder_can_restart_even_with_an_explicit_season() {
 }
 
 #[test]
+fn later_part_folder_accepts_number_words_in_either_order() {
+    let episodes = season_of(1, 24, day(2020, 1, 5), 1);
+    for folder in [
+        "2nd Cour",
+        "Part II",
+        "Part Two",
+        "Segunda Parte",
+        "2ª Parte",
+        "II Part",
+        "Part XI",
+        "Cour 2nd",
+    ] {
+        let path = format!("Season 01/{folder}/{}", release_name(1, 1));
+        let map = propose(&title(MediaFacet::Anime), &episodes, None, &[path]);
+        assert_eq!(
+            map.files[0].refusal,
+            Some(refusal::PART_MAY_RESTART),
+            "{folder}"
+        );
+    }
+}
+
+#[test]
 fn ordinary_layouts_are_placed() {
     for path in [
         "Iron Kestrel - 05.mkv",
@@ -649,6 +672,7 @@ fn ordinary_layouts_are_placed() {
         "05.mkv",
         "Season 1/05.mkv",
         "Season 01/S01E05.mkv",
+        "Season 01/Part I/S01E05.mkv",
         "Season 01/Iron Kestrel - 05.mkv",
         "Season 1/1080p/Iron Kestrel - 05.mkv",
         "Temporada 1/Iron Kestrel - S01E05.mkv",
