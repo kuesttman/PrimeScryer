@@ -10,6 +10,10 @@ use scryer_application::{
 use scryer_domain::{ProfileSlot, ProfileSlotPlacement};
 use scryer_infrastructure_library::media::libraries::profile_slot_store::QualityProfileSlotStore;
 
+// A child module, so it shares this file's fixtures.
+#[path = "keep_replaced_files_tests.rs"]
+mod keep_replaced_files_tests;
+
 /// [`app_with_real_imports`] with the stored quality profile keys, and the
 /// builtin "4K" profile added to `library_id` beside its main "1080p" one.
 ///

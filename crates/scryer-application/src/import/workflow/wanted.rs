@@ -525,6 +525,7 @@ async fn execute_resolved_episode_import(
             destination_permit: file_result.destination_permit(),
             size_bytes: Some(file_result.size_bytes as i64),
             previous_path: None,
+            replaced_file_kept: false,
             // An additional file never reaches the gate, so it never earns one.
             blocklist_after_import: None,
             container_truncation: None,
@@ -1117,6 +1118,8 @@ async fn execute_resolved_episode_import(
             .iter()
             .map(|incumbent| incumbent.media_file.id.clone())
             .collect::<Vec<_>>();
+        // The library decides whether the replaced files stay.
+        let replaced_file = crate::upgrade::replaced_file_policy(app, title).await?;
         match crate::upgrade::execute_upgrade(
             app,
             actor,
@@ -1140,11 +1143,21 @@ async fn execute_resolved_episode_import(
             announced_size_bytes,
             completed,
             bad_files,
+            replaced_file,
         )
         .await
         {
             Ok(crate::upgrade::UpgradeResult::Upgraded(outcome)) => {
-                if outcome.recycle_entry_committed {
+                if outcome.replaced_file_kept {
+                    // Every file this upgrade superseded stays, as an
+                    // additional file: nothing is cleaned up.
+                    tracing::debug!(
+                        title_id = %title.id,
+                        replacement_file_id = %outcome.new_file_id,
+                        kept_files = additional_superseded.len() + 1,
+                        "the library keeps replaced files; superseded episode files stay"
+                    );
+                } else if outcome.recycle_entry_committed {
                     cleanup_superseded_episode_incumbents(
                         app,
                         title,
@@ -1180,7 +1193,7 @@ async fn execute_resolved_episode_import(
                     .await;
                 }
                 return Ok(EpisodeImportOutcome::Imported {
-                    dest_path: path_to_stored_string(&dest_path),
+                    dest_path: outcome.final_path_string.clone(),
                     episode_ids: target_episode_ids,
                     imported_media_file_id: Some(outcome.new_file_id.clone()),
                     reason_code: Some("upgrade".to_string()),
@@ -1191,6 +1204,7 @@ async fn execute_resolved_episode_import(
                     destination_permit: outcome.destination_permit.clone(),
                     size_bytes: Some(outcome.new_size_bytes),
                     previous_path: outcome.previous_path.clone(),
+                    replaced_file_kept: outcome.replaced_file_kept,
                     blocklist_after_import,
                     container_truncation: prepared.accepted.container_truncation,
                 });
@@ -1379,6 +1393,7 @@ async fn execute_resolved_episode_import(
         destination_permit: file_result.destination_permit(),
         size_bytes: Some(file_result.size_bytes as i64),
         previous_path: None,
+        replaced_file_kept: false,
         blocklist_after_import,
         container_truncation: prepared.accepted.container_truncation,
     })

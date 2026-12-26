@@ -9645,6 +9645,11 @@ const da: LocaleDictionary = {
     "Vælg, om PrimeScryer bevarer filen på downloadsiden eller fjerner den efter en verificeret import til biblioteket.",
   "settings.importModeHardlinkCopy": "Hårdt link/kopi",
   "settings.importModeMove": "Flyt",
+  "settings.keepReplacedFilesLabel": "Filer erstattet af en opgradering",
+  "settings.keepReplacedFilesOff": "Læg i papirkurven eller slet",
+  "settings.keepReplacedFilesOn": "Behold som ekstra fil",
+  "settings.keepReplacedFilesHelp":
+    "Når filen beholdes, bliver den gamle fil i biblioteket som ekstra fil, og den nye fil bliver den primære fil. Intet lægges i papirkurven eller slettes.",
   "settings.setPermissionsLinuxLabel": "Angiv Unix-tilladelser",
   "settings.setPermissionsLinuxDescription":
     "Anvend den konfigurerede filtilstand og gruppe ved Unix-importer. Numeriske grupper behandles som GID'er.",
@@ -11334,7 +11339,7 @@ const da: LocaleDictionary = {
     "Hver livscyklusregel modtager ét inputobjekt pr. emne: input.subject angiver, hvad der evalueres, input.library angiver, hvor det ligger, input.facts indeholder faktaøjebliksbilledet, og evalueringskonvolutten ligger direkte på input. Et faktum er en almindelig værdi, og nøglen mangler simpelthen, når der ikke er noget at rapportere – så skriv input.facts.monitored, ikke en statuskontrol. Hvis en regel læser et faktum, som PrimeScryer ikke kunne observere for det emne, tilbageholder PrimeScryer emnet for dig; du behøver aldrig selv at skrive den kontrol.",
   "settings.refLifecycleOutputTitle": "Regeloutput",
   "settings.refLifecycleOutputIntro":
-    "En regel angiver, hvad der skal gøres, ved at definere actions plus de valgfrie unknown og reasons. Et emne matcher, når mindst én handling gælder for det. En beslutning, der ikke har præcis denne form, afvises i stedet for at blive tvunget om.",
+    "En regel angiver, hvad der skal gøres, ved at definere actions plus de valgfrie unknown og reasons. Et emne matcher, når mindst én handling gælder for det. En beslutning, der ikke har præcis denne form, afvises i stedet for at blive tvunget om. Biblioteksbeskyttelse kan sætte destruktive handlinger på pause.",
   "settings.refLifecycleOutputUnknown":
     "unknown – boolesk. Sæt den, når reglen selv ikke kan se nok til at afgøre; unknown slår altid et match. Fakta, som PrimeScryer ikke kunne observere, håndteres allerede for dig, så dette er kun til dine egne vurderinger.",
   "settings.refLifecycleOutputReasons":
@@ -11394,7 +11399,7 @@ const da: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Om det er titlens primære kvalitetsprofil",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" afgør handlinger for hele titlen over alle filer; "quality_profile" afgør fil-, søge-, kvalitetsprofil- og underteksthandlinger kun for denne profils filer',
+    '"title" afgør handlinger for hele titlen over alle filer; "quality_profile" afgør fil-, søge-, kvalitetsprofil- og underteksthandlinger kun for denne profils filer.',
   "settings.refLifecycleSectionSeason": "Sæson (kun sæsonhandlinger)",
   "settings.refLifecycleSeasonId": "Id for den sæson, der afgøres.",
   "settings.refLifecycleSeasonFacts":
@@ -14139,6 +14144,8 @@ const da: LocaleDictionary = {
     "Filerne bruger fællesskabets sæsoner",
   "pendingImports.layoutChoice.failed":
     "Biblioteksnummereringen kunne ikke gemmes.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "Sat på hold: Dette bibliotek bevarer erstattede filer, og målet har både en primær og en ekstra version.",
   "pendingImports.review.start": "Gennemgå én ad gangen",
   "pendingImports.review.backToList": "Tilbage til listen",
   "pendingImports.review.position": "Gennemgår {{current}} af {{total}}",

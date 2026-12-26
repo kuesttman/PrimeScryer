@@ -3158,6 +3158,8 @@ async fn import_movie_download(
             crate::upgrade::resolve_old_file_recycle_context(app, title, existing_file).await?;
 
         persist_title_folder_path_if_missing(app, title, &full_folder_path).await?;
+        // The library decides whether the replaced file stays.
+        let replaced_file = crate::upgrade::replaced_file_policy(app, title).await?;
         match crate::upgrade::execute_upgrade(
             app,
             actor,
@@ -3181,6 +3183,7 @@ async fn import_movie_download(
             release_evidence.announced_size_bytes(),
             Some(completed),
             &bad_files,
+            replaced_file,
         )
         .await
         {
@@ -3209,7 +3212,7 @@ async fn import_movie_download(
                     source_ref: Some(completed.download_client_item_id.clone()),
                     source_title: source_title.clone(),
                     source_path: path_to_stored_string(&source_video),
-                    dest_path: Some(path_to_stored_string(&dest_path)),
+                    dest_path: Some(outcome.final_path_string.clone()),
                     quality: prepared.parsed.quality.clone(),
                     episode_ids: Vec::new(),
                     file_size_bytes: Some(source_size),
@@ -3248,17 +3251,14 @@ async fn import_movie_download(
                         title,
                         DomainEventPayload::ImportCompleted(ImportCompletedEventData {
                             title: title_context_snapshot(title),
-                            media_updates: crate::upgrade::upgrade_media_updates(
-                                outcome.previous_path.as_deref(),
-                                &outcome.final_path_string,
-                            ),
+                            media_updates: outcome.media_updates(),
                             imported_count: 1,
                             import_id: Some(import_id.to_string()),
                             source_system: Some(completed.client_type.clone()),
                             source_ref: Some(completed.download_client_item_id.clone()),
                             source_title,
                             source_path: Some(path_to_stored_string(&source_video)),
-                            dest_path: Some(path_to_stored_string(&dest_path)),
+                            dest_path: Some(outcome.final_path_string.clone()),
                             quality: prepared.parsed.quality.clone(),
                             episode_ids: Vec::new(),
                             // Single-file import, so the file's size is also the total.
@@ -4194,6 +4194,8 @@ async fn import_series_movie_download(
                 crate::upgrade::resolve_old_file_recycle_context(app, title, existing_file).await?;
 
             persist_title_folder_path_if_missing(app, title, &full_folder_path).await?;
+            // The library decides whether the replaced file stays.
+            let replaced_file = crate::upgrade::replaced_file_policy(app, title).await?;
             match crate::upgrade::execute_upgrade(
                 app,
                 actor,
@@ -4217,6 +4219,7 @@ async fn import_series_movie_download(
                 release_evidence.announced_size_bytes(),
                 Some(completed),
                 &bad_files,
+                replaced_file,
             )
             .await
             {
@@ -4281,7 +4284,7 @@ async fn import_series_movie_download(
                         source_ref: Some(completed.download_client_item_id.clone()),
                         source_title: source_title.clone(),
                         source_path: path_to_stored_string(&source_video),
-                        dest_path: Some(path_to_stored_string(&dest_path)),
+                        dest_path: Some(outcome.final_path_string.clone()),
                         quality: prepared.parsed.quality.clone(),
                         episode_ids: Vec::new(),
                         file_size_bytes: Some(source_size),
@@ -4313,17 +4316,14 @@ async fn import_series_movie_download(
                             title,
                             DomainEventPayload::ImportCompleted(ImportCompletedEventData {
                                 title: title_context_snapshot(title),
-                                media_updates: crate::upgrade::upgrade_media_updates(
-                                    outcome.previous_path.as_deref(),
-                                    &outcome.final_path_string,
-                                ),
+                                media_updates: outcome.media_updates(),
                                 imported_count: 1,
                                 import_id: Some(import_id.to_string()),
                                 source_system: Some(completed.client_type.clone()),
                                 source_ref: Some(completed.download_client_item_id.clone()),
                                 source_title,
                                 source_path: Some(path_to_stored_string(&source_video)),
-                                dest_path: Some(path_to_stored_string(&dest_path)),
+                                dest_path: Some(outcome.final_path_string.clone()),
                                 quality: prepared.parsed.quality.clone(),
                                 episode_ids: linked_episode_ids.clone(),
                                 // Single-file import, so the file's size is also the total.

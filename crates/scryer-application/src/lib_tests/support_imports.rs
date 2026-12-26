@@ -293,6 +293,12 @@ impl FileImporter for ProgressReportingFileImporter {
     }
 }
 
+/// A change another writer makes to the catalog between two steps of the code
+/// under test. It runs once.
+#[allow(clippy::type_complexity)]
+pub(crate) type CatalogHook =
+    Arc<std::sync::Mutex<Option<Box<dyn FnOnce(&mut Vec<TitleMediaFile>) + Send>>>>;
+
 #[derive(Default, Clone)]
 pub(crate) struct MockMediaFileRepo {
     pub(super) episode_link_repair_events: Option<Arc<super::MockDomainEventRepo>>,
@@ -306,6 +312,15 @@ pub(crate) struct MockMediaFileRepo {
     pub(super) pending_analysis_ids: Arc<Mutex<Vec<String>>>,
     pub(super) analysis_attempts: Arc<Mutex<Vec<(String, MediaFileAnalysis)>>>,
     pub(super) delete_media_file_error: Arc<Mutex<Option<String>>>,
+    pub(super) fail_next_kept_role_swap: Arc<AtomicBool>,
+    /// The library setting as the SQL store reads it inside its swap.
+    pub(super) keeps_replaced_files: Arc<AtomicBool>,
+    /// Runs once on the store as the conditional replacement is asked about,
+    /// after the replacement was copied and before the old file is moved.
+    pub(super) before_only_version_check: CatalogHook,
+    /// Runs once on the store as the conditional swap begins, after the old
+    /// file was moved out of its place.
+    pub(super) before_only_version_swap: CatalogHook,
     pub(super) fail_verified_scan_insert: Arc<AtomicBool>,
     /// Stands in for a store failure while replacing a file's episode links.
     pub(super) replace_file_episode_links_error: Arc<Mutex<Option<String>>>,
@@ -362,6 +377,57 @@ pub(crate) struct MockMediaFileRepo {
 }
 
 impl MockMediaFileRepo {
+    /// The condition the SQL store puts on an automated swap, over the rows
+    /// as `hook` leaves them.
+    async fn only_version(
+        &self,
+        hook: &CatalogHook,
+        old_file_id: &str,
+        replacement_file_id: &str,
+    ) -> AppResult<()> {
+        let mut rows = self.store.lock().await;
+        let hook = hook.lock().unwrap().take();
+        if let Some(hook) = hook {
+            hook(&mut rows);
+        }
+        if !self
+            .keeps_replaced_files
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Ok(());
+        }
+        let old: Vec<_> = rows.iter().filter(|row| row.id == old_file_id).collect();
+        let Some(first) = old.first() else {
+            return Ok(());
+        };
+        let same_target = |row: &TitleMediaFile| {
+            if !first.series_movie_link_ids.is_empty() {
+                return row
+                    .series_movie_link_ids
+                    .iter()
+                    .any(|id| first.series_movie_link_ids.contains(id));
+            }
+            row.series_movie_link_ids.is_empty()
+                && (first.episode_id.is_none()
+                    || old.iter().any(|old| old.episode_id == row.episode_id))
+        };
+        let kept_version = rows.iter().any(|row| {
+            row.id != old_file_id
+                && row.id != replacement_file_id
+                && row.title_id == first.title_id
+                && row.profile_slot == first.profile_slot
+                && !row.role.is_primary()
+                && same_target(row)
+        });
+        if kept_version || old.iter().any(|row| !row.role.is_primary()) {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::import::REPLACED_FILE_HAS_KEPT_VERSIONS,
+                "the file to replace is no longer the only version",
+            ));
+        }
+        Ok(())
+    }
+
     pub(super) async fn fail_delete_media_file(&self, message: &str) {
         *self.delete_media_file_error.lock().await = Some(message.to_string());
     }
@@ -1489,6 +1555,64 @@ impl MediaFileRepository for MockMediaFileRepo {
             .find(|entry| entry.id == file_id)
             .ok_or_else(|| AppError::NotFound(format!("media file {}", file_id)))?;
         entry.scan_status = "failed".to_string();
+        Ok(())
+    }
+
+    async fn ensure_only_version_for_upgrade(
+        &self,
+        old_file_id: &str,
+        replacement_file_id: &str,
+    ) -> AppResult<()> {
+        self.only_version(
+            &self.before_only_version_check,
+            old_file_id,
+            replacement_file_id,
+        )
+        .await
+    }
+
+    async fn replace_only_version_for_upgrade(
+        &self,
+        old_file_id: &str,
+        replacement_file_id: &str,
+        replacement_file_path: &str,
+        superseded_file_ids: &[String],
+    ) -> AppResult<()> {
+        self.only_version(
+            &self.before_only_version_swap,
+            old_file_id,
+            replacement_file_id,
+        )
+        .await?;
+        self.replace_media_file_for_upgrade(
+            old_file_id,
+            replacement_file_id,
+            replacement_file_path,
+            superseded_file_ids,
+        )
+        .await
+    }
+
+    async fn keep_replaced_media_file_for_upgrade(
+        &self,
+        old_file_id: &str,
+        replacement_file_id: &str,
+        superseded_file_ids: &[String],
+    ) -> AppResult<()> {
+        if self
+            .fail_next_kept_role_swap
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository("injected role swap failure".into()));
+        }
+        let mut rows = self.store.lock().await;
+        for row in rows.iter_mut() {
+            if row.id == replacement_file_id {
+                row.role = MediaFileRole::Primary;
+            } else if row.id == old_file_id || superseded_file_ids.contains(&row.id) {
+                row.role = MediaFileRole::Additional;
+            }
+        }
         Ok(())
     }
 

@@ -33,6 +33,7 @@ fn built_input_for(title: &Title) -> LifecycleInput {
         at(10 * 24 * 60),
         title,
         &super::super::facts::LifecycleLibraryRef {
+            keep_replaced_files: false,
             id: "library-1".to_string(),
             name: "Movies".to_string(),
         },

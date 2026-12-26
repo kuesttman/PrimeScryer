@@ -676,6 +676,41 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         Ok(affected == 1)
     }
 
+    async fn resume_candidate_with_fresh_grace(
+        &self,
+        candidate: &LifecycleCandidate,
+        state_reason: &str,
+        now: DateTime<Utc>,
+        due_at: DateTime<Utc>,
+    ) -> AppResult<bool> {
+        let sql = "UPDATE lifecycle_candidates
+                      SET state = 'observing', state_reason = {}, state_cause_code = NULL,
+                          first_matched_at = {}, last_matched_at = {}, last_evaluated_at = {},
+                          updated_at = {}, due_at = {}, held_since = NULL
+                    WHERE id = {} AND state = 'blocked' AND state_reason = {} AND updated_at = {}";
+        let args = vec![
+            SqlArg::Text(state_reason.to_string()),
+            SqlArg::Timestamp(now),
+            SqlArg::Timestamp(now),
+            SqlArg::Timestamp(now),
+            SqlArg::Timestamp(now),
+            SqlArg::Timestamp(due_at),
+            SqlArg::Text(candidate.id.clone()),
+            SqlArg::Text(candidate.state_reason.clone()),
+            SqlArg::Timestamp(candidate.updated_at),
+        ];
+        let affected = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "resume_lifecycle_candidate_with_fresh_grace",
+            move |tx| {
+                let args = args.clone();
+                Box::pin(async move { SqlRuntime::execute(SqlExec::Tx(tx), sql, &args).await })
+            },
+        )
+        .await?;
+        Ok(affected == 1)
+    }
+
     async fn set_candidate_actions_conflicts(
         &self,
         changes: &[(String, Option<scryer_domain::LifecycleActionsConflict>)],

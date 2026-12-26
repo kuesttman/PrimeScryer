@@ -9677,6 +9677,11 @@ const hu: LocaleDictionary = {
     "Válassza ki, hogy a PrimeScryer megőrizze-e a letöltési oldalon lévő fájlt, vagy eltávolítsa egy ellenőrzött könyvtári importálás után.",
   "settings.importModeHardlinkCopy": "Hardlink / másolás",
   "settings.importModeMove": "Áthelyezés",
+  "settings.keepReplacedFilesLabel": "Minőségjavítással lecserélt fájlok",
+  "settings.keepReplacedFilesOff": "Lomtárba helyezés vagy törlés",
+  "settings.keepReplacedFilesOn": "Megtartás további fájlként",
+  "settings.keepReplacedFilesHelp":
+    "Megtartáskor a régi fájl további fájlként a könyvtárban marad, az új fájl pedig az elsődleges fájl lesz. Semmi sem kerül a lomtárba, és semmi sem törlődik.",
   "settings.setPermissionsLinuxLabel": "Unix-jogosultságok beállítása",
   "settings.setPermissionsLinuxDescription":
     "A beállított fájlmód és csoport alkalmazása Unix-importálásoknál. A numerikus csoportok GID-ként értendők.",
@@ -11340,7 +11345,7 @@ const hu: LocaleDictionary = {
     "Minden életciklus-szabály elemenként egy bemeneti objektumot kap: az input.subject azonosítja a kiértékelt elemet, az input.library megmondja, hol található, az input.facts tartalmazza a tény-pillanatképet, a kiértékelési keret pedig magán az input objektumon van. Egy tény egyszerű érték, és a kulcs egyszerűen hiányzik, ha nincs mit jelenteni — ezért input.facts.monitored-ot írjon, ne állapotellenőrzést. Ha egy szabály olyan tényt olvas, amelyet a PrimeScryer az adott elemnél nem tudott megfigyelni, a PrimeScryer visszatartja az elemet Ön helyett; ezt a védelmet soha nem kell saját maga megírnia.",
   "settings.refLifecycleOutputTitle": "Szabály kimenete",
   "settings.refLifecycleOutputIntro":
-    "A szabály actions definiálásával mondja meg, mit kell tenni, opcionálisan unknown és reasons mellett. Egy elem akkor egyezik, ha legalább egy művelet érvényes rá. A PrimeScryer a nem pontosan ilyen alakú döntést elutasítja, és nem alakítja át.",
+    "A szabály actions definiálásával mondja meg, mit kell tenni, opcionálisan unknown és reasons mellett. Egy elem akkor egyezik, ha legalább egy művelet érvényes rá. A PrimeScryer a nem pontosan ilyen alakú döntést elutasítja, és nem alakítja át. A könyvtár védelme visszatarthatja a törléssel járó műveleteket.",
   "settings.refLifecycleOutputUnknown":
     "unknown — logikai érték. Akkor állítsa be, ha maga a szabály nem lát eleget a döntéshez; az unknown mindig felülírja az egyezést. A nem megfigyelhető tényeket a PrimeScryer már kezeli Ön helyett, így ez csak a saját megítéléseihez való.",
   "settings.refLifecycleOutputReasons":
@@ -11397,7 +11402,7 @@ const hu: LocaleDictionary = {
     "A minőségi profil neve, ha ismert",
   "settings.refLifecycleQualityProfileMain": "Ez-e a cím fő minőségi profilja",
   "settings.refLifecycleQualityProfileEvaluation":
-    'A "title" a teljes címre vonatkozó műveletekről dönt minden fájl alapján; a "quality_profile" a fájl-, keresési, minőségiprofil- és feliratműveletekről dönt, csak e profil fájljaira',
+    'A "title" a teljes címre vonatkozó műveletekről dönt minden fájl alapján; a "quality_profile" a fájl-, keresési, minőségiprofil- és feliratműveletekről dönt, csak e profil fájljaira.',
   "settings.refLifecycleSectionSeason": "Évad (csak évadszintű fejeknél)",
   "settings.refLifecycleSeasonId": "Az eldöntendő évad azonosítója.",
   "settings.refLifecycleSeasonFacts":
@@ -14149,6 +14154,8 @@ const hu: LocaleDictionary = {
     "A fájlok a közösségi évadokat követik",
   "pendingImports.layoutChoice.failed":
     "Nem sikerült menteni a könyvtár számozását.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "Visszatartva: ez a könyvtár megőrzi a lecserélt fájlokat, és a célnak elsődleges és további verziója is van.",
   "pendingImports.review.start": "Ellenőrzés egyenként",
   "pendingImports.review.backToList": "Vissza a listához",
   "pendingImports.review.position": "Ellenőrzés: {{current}} / {{total}}",

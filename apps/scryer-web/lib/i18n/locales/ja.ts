@@ -9600,6 +9600,11 @@ const ja: LocaleDictionary = {
     "検証済みのライブラリへのインポート後に、ダウンロード側のファイルを残すか削除するかを選択します。",
   "settings.importModeHardlinkCopy": "ハードリンク / コピー",
   "settings.importModeMove": "移動",
+  "settings.keepReplacedFilesLabel": "アップグレードで置き換えられるファイル",
+  "settings.keepReplacedFilesOff": "ごみ箱に移動または削除",
+  "settings.keepReplacedFilesOn": "追加ファイルとして残す",
+  "settings.keepReplacedFilesHelp":
+    "残す場合、古いファイルは追加ファイルとしてライブラリに残り、新しいファイルがプライマリファイルになります。ごみ箱への移動も削除も行われません。",
   "settings.setPermissionsLinuxLabel": "Unix のパーミッションを設定",
   "settings.setPermissionsLinuxDescription":
     "Unix でのインポート時に、設定したファイルモードとグループを適用します。数値のグループは GID として扱われます。",
@@ -11138,7 +11143,7 @@ const ja: LocaleDictionary = {
     "すべてのライフサイクルルールは、対象ごとに 1 つの input オブジェクトを受け取ります。input.subject は評価対象を、input.library はその場所を示し、input.facts にはファクトのスナップショットが含まれ、評価の付帯情報は input 自体にあります。ファクトは単純な値で、報告することがない場合はキー自体が存在しません。そのため、状態の確認ではなく input.facts.monitored のように記述してください。PrimeScryer がその対象について観測できなかったファクトをルールが読み取る場合、PrimeScryer がその対象を保留にします。そのための確認を自分で書く必要はありません。",
   "settings.refLifecycleOutputTitle": "ルールの出力",
   "settings.refLifecycleOutputIntro":
-    "ルールは actions を定義して何をするかを示し、任意で unknown と reasons も指定します。少なくとも 1 つのアクションが成り立つ場合に、対象が一致します。この形式に正確に従っていない判定は、変換されずに拒否されます。",
+    "ルールは actions を定義して何をするかを示し、任意で unknown と reasons も指定します。少なくとも 1 つのアクションが成り立つ場合に、対象が一致します。この形式に正確に従っていない判定は、変換されずに拒否されます。ライブラリの保護設定により、破壊的な操作が保留されることがあります。",
   "settings.refLifecycleOutputUnknown":
     "unknown — ブール値。ルール自体が判断に十分な情報を得られない場合に設定します。unknown は常に一致より優先されます。PrimeScryer が観測できなかったファクトはすでに処理されているため、これは独自の判断のためだけに使います。",
   "settings.refLifecycleOutputReasons":
@@ -11195,7 +11200,7 @@ const ja: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "タイトルのメイン品質プロファイルかどうか",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" はすべてのファイルを対象にタイトル全体のアクションを決定し、"quality_profile" はこのプロファイルのファイルだけを対象にファイル、検索、品質プロファイル、字幕のアクションを決定します',
+    '"title" はすべてのファイルを対象にタイトル全体のアクションを決定し、"quality_profile" はこのプロファイルのファイルだけを対象にファイル、検索、品質プロファイル、字幕のアクションを決定します.',
   "settings.refLifecycleSectionSeason": "シーズン（シーズンのヘッドのみ）",
   "settings.refLifecycleSeasonId": "判定中のシーズンの ID。",
   "settings.refLifecycleSeasonFacts":
@@ -13775,6 +13780,8 @@ const ja: LocaleDictionary = {
     "ファイルはコミュニティのシーズンを使用",
   "pendingImports.layoutChoice.failed":
     "ライブラリの番号付けを保存できませんでした。",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "保留中：このライブラリは置き換え前のファイルを保持し、対象にはメイン版と追加版があります。",
   "pendingImports.review.start": "1 件ずつ確認",
   "pendingImports.review.backToList": "一覧に戻る",
   "pendingImports.review.position": "{{total}} 件中 {{current}} 件目を確認中",

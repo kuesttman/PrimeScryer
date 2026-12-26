@@ -24,6 +24,8 @@ export const LIFECYCLE_EXECUTION_REASON_KEYS: Readonly<Record<string, string>> =
       "settings.lifecycleExecutionReason.watchRecheckUnavailable",
     watch_recheck_unmapped:
       "settings.lifecycleExecutionReason.watchRecheckUnmapped",
+    kept_versions_protected:
+      "settings.lifecycleExecutionReason.keptVersionsProtected",
     active_acquisition: "settings.lifecycleExecutionReason.activeAcquisition",
     acquisition_unknown: "settings.lifecycleExecutionReason.acquisitionUnknown",
     storage_deletion_in_progress:

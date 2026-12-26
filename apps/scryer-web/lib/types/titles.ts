@@ -509,6 +509,8 @@ export type LibrarySettingsRecord = {
   plexmatchWriteOnImport: boolean | null;
   importModeOverride: ImportMode | null;
   importMode: ImportMode;
+  /** An upgrade keeps the file it replaces as an additional file. */
+  keepReplacedFiles: boolean;
   setPermissionsLinuxOverride: boolean | null;
   setPermissionsLinux: boolean;
   fileChmodOverride: string | null;
@@ -548,6 +550,8 @@ export type LibrarySettingsDraft = {
   nfoWriteOnImport: boolean | null;
   plexmatchWriteOnImport: boolean | null;
   importMode: ImportMode | null;
+  /** Left out or null, the server keeps the library's saved choice. */
+  keepReplacedFiles?: boolean | null;
   setPermissionsLinux: boolean | null;
   fileChmod: string | null;
   folderChmod: string | null;

@@ -4976,6 +4976,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                 size_bytes,
                 source_cleanup,
                 previous_path,
+                replaced_file_kept,
                 placement,
                 destination_permit: _destination_permit,
                 container_truncation,
@@ -4985,6 +4986,9 @@ async fn execute_manual_import_with_release_evidence_inner(
                     upgrade_imported = true;
                     match previous_path {
                         Some(previous_path) => upgrade_deleted_paths.push(previous_path),
+                        // A kept file is still at its path: the new file is
+                        // a created one, like any other import.
+                        None if replaced_file_kept => {}
                         None => {
                             upgrade_in_place_paths.insert(dest_path.clone());
                         }

@@ -77,6 +77,7 @@ it evaluates but does not act until a cap is set).
 | `playback_hold`, `playback_unknown` | A media server is playing the title, or could not be asked (holds deleting work only). |
 | `watch_recheck_*` | Before acting on a watch or favourite fact, the media server showed a newer play or favourite, or could not be read back. |
 | `active_acquisition`, `acquisition_unknown` | A download is in flight or cannot be checked. |
+| `kept_versions_protected` | The library keeps replaced files and the target contains a movie or episode with both versions. Destructive work is held. |
 | `storage_deletion_in_progress`, `location_operation_hold` | Another file operation holds the title. |
 | `pass_action_step_budget`, `pass_high_risk_step_budget` | This run's budget is spent; waits for the next. |
 | `retry_pending`, `action_failed` | A step failed; retried or terminal. |

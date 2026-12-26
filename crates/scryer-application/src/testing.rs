@@ -138,6 +138,9 @@ pub async fn execute_upgrade_for_test_in_profile_slot(
     )
     .map(|root| crate::stored_paths::path_to_stored_string(&root));
 
+    // The title's library decides whether the replaced file stays, as it
+    // does for an import.
+    let replaced_file = crate::upgrade::replaced_file_policy(app, title).await?;
     // Tests exercise the upgrade without a queued import record; the
     // progress writes for this id simply match no row.
     let result = crate::upgrade::execute_upgrade(
@@ -163,6 +166,7 @@ pub async fn execute_upgrade_for_test_in_profile_slot(
         None,
         None,
         &crate::post_download_gate::TitleBadFiles::for_title(&title.id),
+        replaced_file,
     )
     .await?;
     if let crate::upgrade::UpgradeResult::Upgraded(outcome) = &result {

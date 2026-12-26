@@ -46,7 +46,7 @@ const PARSER_VERSION: &str = "2026.10.26-unified-revisions";
 /// Analyze a raw release name against one required target context.
 #[must_use]
 pub fn analyze_release_for_target(raw: &str, target: &ReleaseParseContext) -> ReleaseParseAnalysis {
-    analyze_release_internal(raw, target)
+    PreparedReleaseTarget::new(target).analyze(raw)
 }
 
 /// Analyze a raw release name against multiple candidate targets.
@@ -93,10 +93,23 @@ pub fn best_parse_for_target(raw: &str, target: &ReleaseParseContext) -> ParsedR
         .unwrap_or_else(|| ParsedReleaseMetadata::empty(raw, PARSER_VERSION))
 }
 
+/// Catalog indexes reusable across the names of one title.
+pub struct PreparedReleaseTarget(parse::ContextIndex);
+
+impl PreparedReleaseTarget {
+    pub fn new(target: &ReleaseParseContext) -> Self {
+        Self(parse::build_context_index(target))
+    }
+
+    pub fn analyze(&self, raw: &str) -> ReleaseParseAnalysis {
+        analyze_release_internal(raw, &self.0)
+    }
+}
+
 /// The naming convention is decided once from the raw name (script and marker
 /// evidence only); the decode then runs with that branch's rule set. A mixed
 /// name is decoded under its top two conventions and the better reading is kept.
-fn analyze_release_internal(raw: &str, target: &ReleaseParseContext) -> ReleaseParseAnalysis {
+fn analyze_release_internal(raw: &str, target: &parse::ContextIndex) -> ReleaseParseAnalysis {
     let detection = convention::detect::detect(raw);
     let primary = detection.primary.branch();
     let decode = |branch: convention::Branch| {

@@ -258,6 +258,17 @@ impl TitleMergeRepository for TitleMergeStore {
                 let plan = plan.clone();
                 let map = map.clone();
                 Box::pin(async move {
+                    if matches!(tx, SqlTx::Postgres(_)) {
+                        tx.execute(
+                            r#"SELECT id FROM titles WHERE id IN ({}, {})
+                                 ORDER BY id COLLATE "C" FOR NO KEY UPDATE"#,
+                            &[
+                                SqlArg::Text(map.source_title_id.clone()),
+                                SqlArg::Text(map.destination_title_id.clone()),
+                            ],
+                        )
+                        .await?;
+                    }
                     let mut outcome = MergeOutcome {
                         source_title_id: map.source_title_id.clone(),
                         destination_title_id: map.destination_title_id.clone(),

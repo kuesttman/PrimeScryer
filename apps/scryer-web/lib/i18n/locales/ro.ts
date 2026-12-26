@@ -9825,6 +9825,11 @@ const ro: LocaleDictionary = {
     "Alegeți dacă PrimeScryer păstrează fișierul din partea de descărcare sau îl elimină după un import verificat în bibliotecă.",
   "settings.importModeHardlinkCopy": "Legătură fixă / Copiere",
   "settings.importModeMove": "Mutare",
+  "settings.keepReplacedFilesLabel": "Fișiere înlocuite de o îmbunătățire",
+  "settings.keepReplacedFilesOff": "Mută în coșul de reciclare sau șterge",
+  "settings.keepReplacedFilesOn": "Păstrează ca fișier suplimentar",
+  "settings.keepReplacedFilesHelp":
+    "Când este păstrat, fișierul vechi rămâne în bibliotecă ca fișier suplimentar, iar fișierul nou devine fișierul principal. Nimic nu este mutat în coșul de reciclare și nimic nu este șters.",
   "settings.setPermissionsLinuxLabel": "Setează permisiunile Unix",
   "settings.setPermissionsLinuxDescription":
     "Aplică modul de fișier și grupul configurate la importurile Unix. Grupurile numerice sunt tratate ca GID-uri.",
@@ -11540,7 +11545,7 @@ const ro: LocaleDictionary = {
     "Fiecare regulă de ciclu de viață primește câte un obiect de intrare per subiect: input.subject identifică ce se evaluează, input.library spune unde se află, input.facts conține instantaneul faptelor, iar învelișul evaluării se află direct pe input. Un fapt este o valoare simplă, iar cheia lipsește pur și simplu când nu există nimic de raportat — așa că scrieți input.facts.monitored, nu o verificare de stare. Dacă o regulă citește un fapt pe care PrimeScryer nu l-a putut observa pentru acel subiect, PrimeScryer reține subiectul în locul dvs.; nu trebuie să scrieți niciodată singur această protecție.",
   "settings.refLifecycleOutputTitle": "Rezultatul regulii",
   "settings.refLifecycleOutputIntro":
-    "O regulă spune ce trebuie făcut definind actions, plus opționalele unknown și reasons. Un subiect se potrivește când cel puțin o acțiune este valabilă pentru el. O decizie care nu are exact această formă este respinsă, nu convertită.",
+    "O regulă spune ce trebuie făcut definind actions, plus opționalele unknown și reasons. Un subiect se potrivește când cel puțin o acțiune este valabilă pentru el. O decizie care nu are exact această formă este respinsă, nu convertită. Protecțiile bibliotecii pot suspenda acțiunile distructive.",
   "settings.refLifecycleOutputUnknown":
     "unknown — boolean. Setați-l când regula însăși nu vede suficient pentru a decide; unknown are întotdeauna prioritate față de o potrivire. Faptele pe care PrimeScryer nu le-a putut observa sunt deja tratate pentru dvs., așa că acesta este doar pentru propriile judecăți.",
   "settings.refLifecycleOutputReasons":
@@ -11601,7 +11606,7 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Dacă este profilul de calitate principal al titlului",
   "settings.refLifecycleQualityProfileEvaluation":
-    "„title” decide acțiunile la nivelul întregului titlu, pentru fiecare fișier; „quality_profile” decide acțiunile pentru fișiere, căutare, profil de calitate și subtitrări doar pentru fișierele acestui profil",
+    "„title” decide acțiunile la nivelul întregului titlu, pentru fiecare fișier; „quality_profile” decide acțiunile pentru fișiere, căutare, profil de calitate și subtitrări doar pentru fișierele acestui profil.",
   "settings.refLifecycleSectionSeason": "Sezon (doar capete de sezon)",
   "settings.refLifecycleSeasonId": "ID-ul sezonului asupra căruia se decide.",
   "settings.refLifecycleSeasonFacts":
@@ -14429,6 +14434,8 @@ const ro: LocaleDictionary = {
     "Fișierele folosesc sezoanele comunității",
   "pendingImports.layoutChoice.failed":
     "Salvarea numerotării bibliotecii a eșuat.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "În așteptare: această bibliotecă păstrează fișierele înlocuite, iar ținta are o versiune principală și una suplimentară.",
   "pendingImports.review.start": "Verifică unul câte unul",
   "pendingImports.review.backToList": "Înapoi la listă",
   "pendingImports.review.position": "Se verifică {{current}} din {{total}}",

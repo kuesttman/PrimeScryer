@@ -9462,6 +9462,11 @@ const en: LocaleDictionary = {
     "Choose whether PrimeScryer preserves the download-side file or removes it after a verified library import.",
   "settings.importModeHardlinkCopy": "Hardlink / Copy",
   "settings.importModeMove": "Move",
+  "settings.keepReplacedFilesLabel": "Files replaced by an upgrade",
+  "settings.keepReplacedFilesOff": "Recycle or delete",
+  "settings.keepReplacedFilesOn": "Keep as an additional file",
+  "settings.keepReplacedFilesHelp":
+    "When kept, the old file stays in the library as an additional file and the new file becomes the primary file. Nothing is recycled or deleted.",
   "settings.setPermissionsLinuxLabel": "Set Unix permissions",
   "settings.setPermissionsLinuxDescription":
     "Apply configured file mode and group on Unix imports. Numeric groups are treated as GIDs.",
@@ -11087,7 +11092,7 @@ const en: LocaleDictionary = {
     "Every lifecycle rule receives one input object per subject: input.subject identifies what is being evaluated, input.library says where it lives, input.facts carries the fact snapshot, and the evaluation envelope sits on input itself. A fact is a plain value, and the key is simply missing when there is nothing to report — so write input.facts.monitored, not a status check. If a rule reads a fact PrimeScryer could not observe for that subject, PrimeScryer holds the subject for you; you never have to write that guard yourself.",
   "settings.refLifecycleOutputTitle": "Rule output",
   "settings.refLifecycleOutputIntro":
-    "A rule says what to do by defining actions, plus the optional unknown and reasons. A subject matches when at least one action holds for it. A decision that is not exactly this shape is rejected rather than coerced.",
+    "A rule says what to do by defining actions, plus the optional unknown and reasons. A subject matches when at least one action holds for it. A decision that is not exactly this shape is rejected rather than coerced. Library protections can hold destructive actions.",
   "settings.refLifecycleOutputUnknown":
     "unknown — boolean. Set it when the rule itself cannot see enough to decide; unknown always beats a match. Facts PrimeScryer could not observe are already handled for you, so this is only for judgements of your own.",
   "settings.refLifecycleOutputReasons":
@@ -11146,7 +11151,7 @@ const en: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Whether it is the title's main quality profile",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" decides title-wide actions over every file; "quality_profile" decides file, search, quality profile and subtitle actions for this profile\'s files only',
+    '"title" decides title-wide actions over every file; "quality_profile" decides file, search, quality profile and subtitle actions for this profile\'s files only.',
   "settings.refLifecycleSectionSeason": "Season (season heads only)",
   "settings.refLifecycleSeasonId": "ID of the season being decided.",
   "settings.refLifecycleSeasonFacts":
@@ -13857,6 +13862,8 @@ const en: LocaleDictionary = {
   "pendingImports.layoutChoice.official": "Files use official seasons",
   "pendingImports.layoutChoice.community": "Files use community seasons",
   "pendingImports.layoutChoice.failed": "Failed to save the library numbering.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "Held: this library keeps replaced files and the target has both a primary and an additional version.",
   "pendingImports.review.start": "Review one by one",
   "pendingImports.review.backToList": "Back to list",
   "pendingImports.review.position": "Reviewing {{current}} of {{total}}",

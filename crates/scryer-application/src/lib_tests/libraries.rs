@@ -1404,6 +1404,106 @@ async fn import_mode_settings_resolve_default_facet_override_and_library_overrid
     assert_eq!(inherited_again.import_mode, ImportMode::Move);
 }
 
+/// "Keep replaced files" is the library's own choice: off until it is turned
+/// on, and a save that does not name it leaves it as it was, so a client
+/// that does not know the setting never turns it off.
+#[tokio::test]
+async fn keep_replaced_files_is_off_by_default_and_survives_a_save_that_omits_it() {
+    let (app, user) = bootstrap();
+    let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let series_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let keeps = |library_id: String| {
+        let app = app.clone();
+        let user = user.clone();
+        async move {
+            app.get_library_settings(&user, &library_id)
+                .await
+                .expect("library settings should load")
+                .keep_replaced_files
+        }
+    };
+
+    assert!(!keeps(movie_library_id.clone()).await);
+    assert!(
+        !app.resolve_keep_replaced_files(&movie_library_id)
+            .await
+            .expect("an unset library replaces as before")
+    );
+
+    app.update_library_settings(
+        &user,
+        &movie_library_id,
+        LibrarySettingsOverrideDraft {
+            keep_replaced_files: Some(true),
+            ..empty_library_settings_override()
+        },
+    )
+    .await
+    .expect("the library turns keeping on");
+    assert!(keeps(movie_library_id.clone()).await);
+    assert!(
+        app.resolve_keep_replaced_files(&movie_library_id)
+            .await
+            .expect("the library keeps replaced files")
+    );
+    assert!(
+        !app.resolve_keep_replaced_files(&series_library_id)
+            .await
+            .expect("another library reads its own choice"),
+        "another library keeps its own choice"
+    );
+
+    app.update_library_settings(&user, &movie_library_id, empty_library_settings_override())
+        .await
+        .expect("a save that does not name the setting succeeds");
+    assert!(
+        keeps(movie_library_id.clone()).await,
+        "a save that omits the setting leaves it on"
+    );
+
+    app.update_library_settings(
+        &user,
+        &movie_library_id,
+        LibrarySettingsOverrideDraft {
+            keep_replaced_files: Some(false),
+            ..empty_library_settings_override()
+        },
+    )
+    .await
+    .expect("the library turns keeping off");
+    assert!(!keeps(movie_library_id).await);
+}
+
+/// A stored value that is not a boolean is refused with its reason: an
+/// upgrade must not read it as "replace".
+#[tokio::test]
+async fn keep_replaced_files_rejects_an_invalid_stored_value() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    settings
+        .set_scoped_value(
+            SETTINGS_SCOPE_SYSTEM,
+            IMPORT_KEEP_REPLACED_FILES_KEY,
+            &movie_library_id,
+            "\"sometimes\"",
+        )
+        .await;
+    let (app, _user) = bootstrap_with_settings_repo_and_profiles(
+        settings,
+        Arc::new(StoredQualityProfileRepo::default()),
+        Arc::new(MockIndexerClient),
+    );
+
+    let error = app
+        .resolve_keep_replaced_files(&movie_library_id)
+        .await
+        .expect_err("an unreadable choice is refused");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::settings::SETTING_VALUE_INVALID)
+    );
+}
+
 #[tokio::test]
 async fn import_mode_settings_reject_invalid_stored_value() {
     let settings = Arc::new(StoredSettingsRepo::default());

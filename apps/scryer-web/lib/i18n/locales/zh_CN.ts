@@ -8552,6 +8552,11 @@ const zh_CN: LocaleDictionary = {
     "选择 PrimeScryer 在完成验证的媒体库导入后，是保留下载端的文件还是将其移除。",
   "settings.importModeHardlinkCopy": "硬链接 / 复制",
   "settings.importModeMove": "移动",
+  "settings.keepReplacedFilesLabel": "升级时被替换的文件",
+  "settings.keepReplacedFilesOff": "移入回收站或删除",
+  "settings.keepReplacedFilesOn": "保留为附加文件",
+  "settings.keepReplacedFilesHelp":
+    "保留时，旧文件作为附加文件留在媒体库中，新文件成为主要文件。不会将任何内容移入回收站或删除。",
   "settings.setPermissionsLinuxLabel": "设置 Unix 权限",
   "settings.setPermissionsLinuxDescription":
     "在 Unix 导入时套用设置的文件权限模式与群组。数字群组视为 GID。",
@@ -9950,7 +9955,7 @@ const zh_CN: LocaleDictionary = {
     "每条生命周期规则每个主体会收到一个 input 对象：input.subject 识别正在评估的项目，input.library 指出其所属媒体库，input.facts 带有事实快照，而评估外层环境则位于 input 本身。事实是普通的值，若没有可报告的内容，该索引键就会直接缺失 — 因此请写 input.facts.monitored，而非状态检查。若规则读取了 PrimeScryer 无法为该主体观察到的事实，PrimeScryer 会为您暂缓该主体；您永远不需要自行编写该保护机制。",
   "settings.refLifecycleOutputTitle": "规则输出",
   "settings.refLifecycleOutputIntro":
-    "规则通过定义操作，以及选用的 unknown 与 reasons，说明要做什么。只要至少一项操作对某对象成立，该对象即为符合。若决策不完全符合此结构，将直接拒绝而非强制转换类型。",
+    "规则通过定义操作，以及选用的 unknown 与 reasons，说明要做什么。只要至少一项操作对某对象成立，该对象即为符合。若决策不完全符合此结构，将直接拒绝而非强制转换类型。媒体库保护设置可能会暂缓破坏性操作。",
   "settings.refLifecycleOutputUnknown":
     "unknown — 布尔值。当规则本身信息不足无法决策时进行设置；unknown 永远优先于 match。PrimeScryer 无法观察到的事实已为您自动处理，因此这仅用于您自己的判断。",
   "settings.refLifecycleOutputReasons":
@@ -10000,7 +10005,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleQualityProfileName": "质量配置文件的名称（如已知）",
   "settings.refLifecycleQualityProfileMain": "是否为该作品的主质量配置文件",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" 基于所有文件决定整个作品的操作；"quality_profile" 仅针对此配置文件的文件决定文件、搜索、质量配置文件和字幕操作',
+    '"title" 基于所有文件决定整个作品的操作；"quality_profile" 仅针对此配置文件的文件决定文件、搜索、质量配置文件和字幕操作.',
   "settings.refLifecycleSectionSeason": "季（仅限季动作）",
   "settings.refLifecycleSeasonId": "正在判断的季 ID。",
   "settings.refLifecycleSeasonFacts":
@@ -12352,6 +12357,8 @@ const zh_CN: LocaleDictionary = {
   "pendingImports.layoutChoice.official": "文件使用官方季别",
   "pendingImports.layoutChoice.community": "文件使用社区季别",
   "pendingImports.layoutChoice.failed": "无法保存媒体库编号。",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "已暂缓：此媒体库保留被替换的文件，且目标同时有主版本和附加版本。",
   "pendingImports.review.start": "逐个核对",
   "pendingImports.review.backToList": "返回列表",
   "pendingImports.review.position":

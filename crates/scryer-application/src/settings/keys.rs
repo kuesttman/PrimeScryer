@@ -228,6 +228,10 @@ pub const NFO_WRITE_ON_IMPORT_ANIME_KEY: &str = "nfo.write_on_import.anime";
 pub const PLEXMATCH_WRITE_ON_IMPORT_SERIES_KEY: &str = "plexmatch.write_on_import.series";
 pub const PLEXMATCH_WRITE_ON_IMPORT_ANIME_KEY: &str = "plexmatch.write_on_import.anime";
 pub const IMPORT_MODE_KEY: &str = "import.mode";
+/// Per library: an upgrade keeps the file it replaces as an additional file
+/// of the same quality profile instead of recycling or deleting it. Off
+/// unless the library turns it on.
+pub const IMPORT_KEEP_REPLACED_FILES_KEY: &str = "import.keep_replaced_files";
 pub const SET_PERMISSIONS_LINUX_KEY: &str = "permissions.set_linux";
 pub const FILE_CHMOD_KEY: &str = "permissions.file_chmod";
 pub const FOLDER_CHMOD_KEY: &str = "permissions.folder_chmod";

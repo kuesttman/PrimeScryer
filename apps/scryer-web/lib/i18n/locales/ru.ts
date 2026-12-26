@@ -3582,6 +3582,11 @@ const ru: LocaleDictionary = {
     "Выберите, должен ли PrimeScryer сохранять исходный файл после импорта в библиотеку или удалять его.",
   "settings.importModeHardlinkCopy": "Жёсткая ссылка / Копирование",
   "settings.importModeMove": "Перемещение",
+  "settings.keepReplacedFilesLabel": "Файлы, заменённые при обновлении",
+  "settings.keepReplacedFilesOff": "Переместить в корзину или удалить",
+  "settings.keepReplacedFilesOn": "Сохранить как дополнительный файл",
+  "settings.keepReplacedFilesHelp":
+    "При сохранении старый файл остаётся в библиотеке как дополнительный файл, а новый файл становится основным файлом. Ничего не перемещается в корзину и не удаляется.",
   "settings.setPermissionsLinuxLabel": "Устанавливать права Unix",
   "settings.setPermissionsLinuxDescription":
     "Применять настроенные права доступа и группу при импорте в Unix. Числовые значения групп интерпретируются как GID.",
@@ -4921,7 +4926,7 @@ const ru: LocaleDictionary = {
     "Каждое правило жизненного цикла получает один объект input на субъект: input.subject определяет, что оценивается, input.library — где он находится, input.facts содержит снимок фактов, а сам input несёт конверт оценки. Факт — это обычное значение, а ключ просто отсутствует, когда сообщать нечего, поэтому пишите input.facts.monitored, а не проверку статуса. Если правило читает факт, который PrimeScryer не смог наблюдать для этого субъекта, PrimeScryer сам удержит субъект — писать такую защиту вручную не нужно.",
   "settings.refLifecycleOutputTitle": "Результат правила",
   "settings.refLifecycleOutputIntro":
-    "Правило указывает, что делать, определяя действия и необязательные unknown и reasons. Объект подходит, когда для него выполняется хотя бы одно действие. Решение, не соответствующее в точности этой форме, отклоняется, а не приводится к типу.",
+    "Правило указывает, что делать, определяя действия и необязательные unknown и reasons. Объект подходит, когда для него выполняется хотя бы одно действие. Решение, не соответствующее в точности этой форме, отклоняется, а не приводится к типу. Защита библиотеки может приостановить операции с удалением или заменой файлов.",
   "settings.refLifecycleOutputUnknown":
     "unknown — логическое значение. Устанавливайте его, когда само правило не может принять решение; unknown всегда имеет приоритет над совпадением. Факты, которые PrimeScryer не смог наблюдать, уже обрабатываются автоматически.",
   "settings.refLifecycleOutputReasons":
@@ -4959,7 +4964,7 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Является ли он основным профилем качества тайтла",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" решает действия для всего тайтла по всем файлам; "quality_profile" решает действия с файлами, поиском, профилем качества и субтитрами только для файлов этого профиля',
+    '"title" решает действия для всего тайтла по всем файлам; "quality_profile" решает действия с файлами, поиском, профилем качества и субтитрами только для файлов этого профиля.',
   "settings.refLifecycleSectionSeason": "Сезон (только действия для сезона)",
   "settings.refLifecycleSeasonId": "ID рассматриваемого сезона.",
   "settings.refLifecycleSeasonFacts":
@@ -7120,6 +7125,8 @@ const ru: LocaleDictionary = {
   "pendingImports.layoutChoice.community": "Файлы используют сезоны сообщества",
   "pendingImports.layoutChoice.failed":
     "Не удалось сохранить нумерацию библиотеки.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "Приостановлено: эта библиотека сохраняет заменённые файлы, а у цели есть основная и дополнительная версии.",
   "pendingImports.review.start": "Проверять по одному",
   "pendingImports.review.backToList": "Назад к списку",
   "pendingImports.review.position": "Проверка {{current}} из {{total}}",

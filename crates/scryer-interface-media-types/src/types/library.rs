@@ -115,6 +115,8 @@ pub struct LibrarySettingsPayload {
     pub import_mode_override: Option<ImportModeValue>,
     /// Effective import mode.
     pub import_mode: ImportModeValue,
+    /// Whether an upgrade keeps the file it replaces as an additional file instead of recycling or deleting it.
+    pub keep_replaced_files: bool,
     /// Library override for Linux permission updates; null means inherit.
     pub set_permissions_linux_override: Option<bool>,
     /// Effective Linux permission-update setting.
@@ -1729,6 +1731,8 @@ pub struct LibrarySettingsInput {
     pub plexmatch_write_on_import: Option<bool>,
     /// Import mode used for library files.
     pub import_mode: Option<ImportModeValue>,
+    /// Whether an upgrade keeps the file it replaces as an additional file; null or omitted leaves the saved choice unchanged.
+    pub keep_replaced_files: Option<bool>,
     /// Whether Linux ownership and mode changes are applied.
     pub set_permissions_linux: Option<bool>,
     /// File chmod mode in numeric or accepted symbolic notation.
