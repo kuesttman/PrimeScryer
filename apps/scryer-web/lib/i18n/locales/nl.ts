@@ -6117,6 +6117,13 @@ const nl: LocaleDictionary = {
   "settings.downloadClientValidation": "Naam en host zijn verplicht.",
   "settings.downloadClientBaseUrlRequired":
     "Een geldige host en poort zijn verplicht.",
+  "settings.keepMovieCategoryLabel": "Filmcategorie behouden",
+  "settings.keepMovieCategoryHelp":
+    "Als dit is ingeschakeld, behouden films in alle bestaande filmbibliotheken hun categoriemap. Voorbeeld: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Deze instelling voor filmcategorieën wordt niet ondersteund en kon niet worden gewijzigd.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Deze instelling is alleen beschikbaar voor films.",
   "settings.folderTemplateLabel": "Maptemplate",
   "settings.folderTemplatePlaceholder": "Voorbeeld",
   "settings.folderTemplateRequired": "Maptemplate is verplicht.",

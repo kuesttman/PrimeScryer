@@ -6226,6 +6226,12 @@ const ja: LocaleDictionary = {
   "indexerCategory.labelCategory": "カテゴリ",
   "settings.downloadClientValidation": "名前とホストは必須です。",
   "settings.downloadClientBaseUrlRequired": "有効なホストとポートが必要です。",
+  "settings.keepMovieCategoryLabel": "映画のカテゴリを維持",
+  "settings.keepMovieCategoryHelp":
+    "有効にすると、既存のすべての映画ライブラリでカテゴリフォルダーが維持されます。例: {{example}}。",
+  "settings.keepMovieCategoryUnsupported":
+    "この映画カテゴリ設定はサポートされていないため変更できませんでした。",
+  "settings.keepMovieCategoryMovieOnly": "この設定は映画専用です。",
   "settings.folderTemplateLabel": "フォルダーのテンプレート",
   "settings.folderTemplatePlaceholder": "プレースホルダー",
   "settings.folderTemplateRequired": "フォルダーのテンプレートは必須です。",

@@ -6521,6 +6521,13 @@ const ro: LocaleDictionary = {
   "settings.downloadClientValidation": "Numele și gazda sunt obligatorii.",
   "settings.downloadClientBaseUrlRequired":
     "Sunt necesare o gazdă și un port valide.",
+  "settings.keepMovieCategoryLabel": "Păstrează categoria filmului",
+  "settings.keepMovieCategoryHelp":
+    "Când opțiunea este activată, filmele își păstrează dosarul de categorie în toate bibliotecile de filme existente. Exemplu: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Această configurare a categoriilor de filme nu este acceptată și nu a putut fi modificată.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Această setare este disponibilă numai pentru filme.",
   "settings.folderTemplateLabel": "Șablon de folder",
   "settings.folderTemplatePlaceholder": "Substituent",
   "settings.folderTemplateRequired": "Șablonul de folder este obligatoriu.",

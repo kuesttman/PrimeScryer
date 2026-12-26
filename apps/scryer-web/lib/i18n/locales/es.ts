@@ -6274,6 +6274,13 @@ const es: LocaleDictionary = {
   "settings.downloadClientValidation": "El nombre y el host son obligatorios.",
   "settings.downloadClientBaseUrlRequired":
     "Se requiere un host y un puerto válidos.",
+  "settings.keepMovieCategoryLabel": "Conservar la categoría de la película",
+  "settings.keepMovieCategoryHelp":
+    "Al activarlo, las películas conservan su carpeta de categoría en todas las bibliotecas de películas existentes. Ejemplo: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Esta configuración de categorías de películas no es compatible y no se pudo cambiar.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Este ajuste solo está disponible para películas.",
   "settings.folderTemplateLabel": "Plantilla de carpeta",
   "settings.folderTemplatePlaceholder": "Marcador",
   "settings.folderTemplateRequired": "La plantilla de carpeta es obligatoria.",

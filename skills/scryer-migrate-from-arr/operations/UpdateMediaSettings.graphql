@@ -5,6 +5,7 @@ mutation UpdateMediaSettings($input: UpdateMediaSettingsInput!) {
     scope
     renameEnabled
     renameTemplate
+    keepMovieCategory
     folderTemplate
     seasonFolderTemplate
     useSeasonFolders

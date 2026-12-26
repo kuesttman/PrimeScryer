@@ -4,8 +4,12 @@ use super::{
     RenameMissingMetadataPolicyValue, RootFolderPayload, ScoringPersonaValue, SortDirectionValue,
     VerificationDepthValue,
 };
-use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
+use async_graphql::{
+    ComplexObject, Context, Enum, ID, InputObject, Json, MaybeUndefined, Result as GqlResult,
+    SimpleObject,
+};
 use chrono::{DateTime, Utc};
+use scryer_interface_core::{app_from_ctx, to_gql_error};
 
 #[derive(SimpleObject, Clone)]
 /// Subtitle language preference with hearing-impaired and forced flags.
@@ -1377,6 +1381,7 @@ pub struct IndexerRoutingEntryPayload {
 
 #[derive(SimpleObject, Clone)]
 /// Effective media path, naming, import, permission, and monitoring settings for one content scope.
+#[graphql(complex)]
 pub struct MediaSettingsPayload {
     /// Content scope to which these settings apply.
     pub scope: ContentScopeValue,
@@ -1443,6 +1448,20 @@ pub struct MediaSettingsPayload {
     /// Signed offset in days from the applicable release date. Null for
     /// facets other than Movie.
     pub movie_availability_delay_days: Option<i32>,
+}
+
+#[ComplexObject]
+impl MediaSettingsPayload {
+    /// Whether category preservation is configured. Null outside Movie or for unsupported settings.
+    async fn keep_movie_category(&self, ctx: &Context<'_>) -> GqlResult<Option<bool>> {
+        if self.scope.into_media_facet() != scryer_domain::MediaFacet::Movie {
+            return Ok(None);
+        }
+        app_from_ctx(ctx)?
+            .movie_category_setting()
+            .await
+            .map_err(to_gql_error)
+    }
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1739,6 +1758,8 @@ pub struct UpdateMediaSettingsInput {
     pub use_season_folders: Option<bool>,
     /// Optional title folder template.
     pub folder_template: Option<String>,
+    /// Keep the category for all existing Movie libraries. Movie scope only.
+    pub keep_movie_category: Option<bool>,
     /// Optional season folder template.
     pub season_folder_template: Option<String>,
     /// Optional specials folder template.

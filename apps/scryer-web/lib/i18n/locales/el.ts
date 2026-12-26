@@ -6525,6 +6525,13 @@ const el: LocaleDictionary = {
     "Απαιτούνται όνομα και κεντρικός υπολογιστής.",
   "settings.downloadClientBaseUrlRequired":
     "Απαιτούνται έγκυρος κεντρικός υπολογιστής και θύρα.",
+  "settings.keepMovieCategoryLabel": "Διατήρηση κατηγορίας ταινίας",
+  "settings.keepMovieCategoryHelp":
+    "Όταν είναι ενεργό, οι ταινίες διατηρούν τον φάκελο κατηγορίας τους σε όλες τις υπάρχουσες βιβλιοθήκες ταινιών. Παράδειγμα: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Αυτή η ρύθμιση κατηγορίας ταινιών δεν υποστηρίζεται και δεν ήταν δυνατό να αλλάξει.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Η ρύθμιση είναι διαθέσιμη μόνο για ταινίες.",
   "settings.folderTemplateLabel": "Πρότυπο φακέλου",
   "settings.folderTemplatePlaceholder": "Σύμβολο κράτησης θέσης",
   "settings.folderTemplateRequired": "Απαιτείται πρότυπο φακέλου.",

@@ -6410,6 +6410,13 @@ const uk: LocaleDictionary = {
   "indexerCategory.labelCategory": "Категорія",
   "settings.downloadClientValidation": "Потрібні назва й хост.",
   "settings.downloadClientBaseUrlRequired": "Потрібні дійсні хост і порт.",
+  "settings.keepMovieCategoryLabel": "Зберігати категорію фільму",
+  "settings.keepMovieCategoryHelp":
+    "Коли увімкнено, фільми зберігають теку категорії в усіх наявних бібліотеках фільмів. Приклад: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Ця конфігурація категорій фільмів не підтримується, тому її не вдалося змінити.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Цей параметр доступний лише для фільмів.",
   "settings.folderTemplateLabel": "Шаблон папки",
   "settings.folderTemplatePlaceholder": "Заповнювач",
   "settings.folderTemplateRequired": "Потрібен шаблон папки.",

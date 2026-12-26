@@ -328,6 +328,7 @@ async fn update_rename_settings(
             optional_audio_languages: None,
             optional_audio_languages_keep_searching: None,
             folder_template: None,
+            keep_movie_category: None,
             season_folder_template: None,
             specials_folder_template: None,
             use_season_folders: None,

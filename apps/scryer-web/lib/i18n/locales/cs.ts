@@ -3280,6 +3280,13 @@ const cs: LocaleDictionary = {
   "settings.downloadClientValidation": "Název a hostitel jsou povinné.",
   "settings.downloadClientBaseUrlRequired":
     "Jsou vyžadovány platný hostitel a port.",
+  "settings.keepMovieCategoryLabel": "Zachovat kategorii filmu",
+  "settings.keepMovieCategoryHelp":
+    "Po zapnutí si filmy ve všech stávajících filmových knihovnách ponechají složku kategorie. Příklad: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Toto nastavení kategorie filmů není podporováno a nelze je změnit.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Toto nastavení je dostupné pouze pro filmy.",
   "settings.folderTemplateLabel": "Šablona složky",
   "settings.folderTemplatePlaceholder": "Zástupný symbol",
   "settings.folderTemplateRequired": "Šablona složky je povinná.",

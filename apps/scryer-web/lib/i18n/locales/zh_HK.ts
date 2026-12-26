@@ -2831,6 +2831,11 @@ const zh_HK: LocaleDictionary = {
   "indexerCategory.labelCategory": "分類",
   "settings.downloadClientValidation": "名稱和主機為必填項。",
   "settings.downloadClientBaseUrlRequired": "需要有效的主機和連接埠。",
+  "settings.keepMovieCategoryLabel": "保留電影分類",
+  "settings.keepMovieCategoryHelp":
+    "啟用後，所有現有電影媒體庫中的電影都會保留分類資料夾。例如：{{example}}。",
+  "settings.keepMovieCategoryUnsupported": "不支援此電影分類設定，無法更改。",
+  "settings.keepMovieCategoryMovieOnly": "此設定只適用於電影。",
   "settings.folderTemplateLabel": "資料夾範本",
   "settings.folderTemplatePlaceholder": "{Series Title} ({Series Year})",
   "settings.folderTemplateRequired": "資料夾範本為必填項。",

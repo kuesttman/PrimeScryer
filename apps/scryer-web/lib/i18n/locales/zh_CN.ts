@@ -5869,6 +5869,11 @@ const zh_CN: LocaleDictionary = {
   "indexerCategory.labelCategory": "分类",
   "settings.downloadClientValidation": "名称和主机为必填项。",
   "settings.downloadClientBaseUrlRequired": "需要有效的主机和端口。",
+  "settings.keepMovieCategoryLabel": "保留电影分类",
+  "settings.keepMovieCategoryHelp":
+    "启用后，所有现有电影库中的电影都会保留分类文件夹。示例：{{example}}。",
+  "settings.keepMovieCategoryUnsupported": "此电影分类配置不受支持，无法更改。",
+  "settings.keepMovieCategoryMovieOnly": "此设置仅适用于电影。",
   "settings.folderTemplateLabel": "文件夹模板",
   "settings.folderTemplatePlaceholder": "{Series Title} ({Series Year})",
   "settings.folderTemplateRequired": "文件夹模板为必填项。",

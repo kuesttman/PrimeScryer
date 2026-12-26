@@ -6470,6 +6470,13 @@ const pl: LocaleDictionary = {
   "settings.downloadClientValidation": "Nazwa i host są wymagane.",
   "settings.downloadClientBaseUrlRequired":
     "Wymagany jest prawidłowy host i port.",
+  "settings.keepMovieCategoryLabel": "Zachowaj kategorię filmu",
+  "settings.keepMovieCategoryHelp":
+    "Po włączeniu filmy zachowują folder kategorii we wszystkich istniejących bibliotekach filmów. Przykład: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Ta konfiguracja kategorii filmów nie jest obsługiwana i nie można jej zmienić.",
+  "settings.keepMovieCategoryMovieOnly":
+    "To ustawienie jest dostępne tylko dla filmów.",
   "settings.folderTemplateLabel": "Szablon folderu",
   "settings.folderTemplatePlaceholder": "Symbol zastępczy",
   "settings.folderTemplateRequired": "Szablon folderu jest wymagany.",

@@ -6294,6 +6294,13 @@ const tr: LocaleDictionary = {
   "settings.downloadClientValidation": "Ad ve ana makine gerekli.",
   "settings.downloadClientBaseUrlRequired":
     "Geçerli bir ana makine ve bağlantı noktası gerekli.",
+  "settings.keepMovieCategoryLabel": "Film kategorisini koru",
+  "settings.keepMovieCategoryHelp":
+    "Etkinleştirildiğinde filmler, mevcut tüm film kitaplıklarında kategori klasörünü korur. Örnek: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Bu film kategorisi yapılandırması desteklenmediği için değiştirilemedi.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Bu ayar yalnızca filmler için kullanılabilir.",
   "settings.folderTemplateLabel": "Klasör şablonu",
   "settings.folderTemplatePlaceholder": "Yer tutucu",
   "settings.folderTemplateRequired": "Klasör şablonu gerekli.",

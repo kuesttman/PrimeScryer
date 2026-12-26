@@ -130,6 +130,11 @@ Rewrite the arr format with these, show old and new side by side, save with
 `UpdateMediaSettings.graphql` (`scope` plus only changed fields). Arr tokens
 with no Scryer equivalent are dropped; name them to the operator.
 
+For Movie scope, set `keepMovieCategory` to keep existing movie category
+folders after renaming. This applies to all movie libraries that exist when
+the setting is saved. Only send this field when the operator wants to change
+category preservation.
+
 ## Remote path mappings
 
 Scryer keeps them per download client, in its `remote_path_mappings` config

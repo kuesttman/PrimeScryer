@@ -6379,6 +6379,12 @@ const da: LocaleDictionary = {
   "settings.downloadClientValidation": "Navn og vært er påkrævet.",
   "settings.downloadClientBaseUrlRequired":
     "En gyldig vært og port er påkrævet.",
+  "settings.keepMovieCategoryLabel": "Behold filmens kategori",
+  "settings.keepMovieCategoryHelp":
+    "Når dette er slået til, beholder film deres kategorimappe i alle eksisterende filmbiblioteker. Eksempel: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Denne indstilling for filmkategorier understøttes ikke og kunne ikke ændres.",
+  "settings.keepMovieCategoryMovieOnly": "Indstillingen gælder kun film.",
   "settings.folderTemplateLabel": "Mappeskabelon",
   "settings.folderTemplatePlaceholder": "Pladsholder",
   "settings.folderTemplateRequired": "Mappeskabelon er påkrævet.",

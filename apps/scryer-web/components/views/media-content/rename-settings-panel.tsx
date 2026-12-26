@@ -1093,6 +1093,8 @@ export function RenameSettingsPanel({
   activeQualityScopeId,
   mediaSettingsLoading,
   mediaSettingsSaving,
+  keepMovieCategory,
+  onKeepMovieCategoryChange,
   categoryFolderTemplates,
   handleFolderTemplateChange,
   categorySeasonFolderTemplates,
@@ -1114,6 +1116,8 @@ export function RenameSettingsPanel({
   activeQualityScopeId: ViewCategoryId;
   mediaSettingsLoading: boolean;
   mediaSettingsSaving: boolean;
+  keepMovieCategory: boolean | null;
+  onKeepMovieCategoryChange: (checked: boolean) => void;
   categoryFolderTemplates: Record<ViewCategoryId, string>;
   handleFolderTemplateChange: (
     event: React.ChangeEvent<HTMLInputElement>,
@@ -1417,6 +1421,34 @@ export function RenameSettingsPanel({
             </div>
 
             <TemplateExample value={folderPreview} />
+
+            {!episodicScope && (
+              <div className="flex items-center justify-between gap-4 rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-card2)] px-3.5 py-3">
+                <div>
+                  <Label htmlFor="rename-settings-keep-movie-category">
+                    {t("settings.keepMovieCategoryLabel")}
+                  </Label>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {keepMovieCategory === null
+                      ? t("settings.keepMovieCategoryUnsupported")
+                      : t("settings.keepMovieCategoryHelp", {
+                          example: "Sci-Fi/Dune (2021)",
+                        })}
+                  </p>
+                </div>
+                <SettingsToggleSwitch
+                  id="rename-settings-keep-movie-category"
+                  checked={keepMovieCategory === true}
+                  disabled={
+                    keepMovieCategory === null ||
+                    mediaSettingsLoading ||
+                    mediaSettingsSaving
+                  }
+                  ariaLabel={t("settings.keepMovieCategoryLabel")}
+                  onChange={onKeepMovieCategoryChange}
+                />
+              </div>
+            )}
 
             {episodicScope ? (
               <div className="space-y-5 border-t border-[var(--scry-border)] pt-5">

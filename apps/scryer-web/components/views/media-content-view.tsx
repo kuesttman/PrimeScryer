@@ -2044,6 +2044,8 @@ export function MediaContentView({
       FacetScoringPersonaSelectionRecord
     >;
     activeQualityScopeId: ViewCategoryId;
+    keepMovieCategory: boolean | null;
+    setKeepMovieCategory: (checked: boolean) => void;
     categoryFolderTemplates: Record<ViewCategoryId, string>;
     setCategoryFolderTemplates: React.Dispatch<
       React.SetStateAction<Record<ViewCategoryId, string>>
@@ -2399,6 +2401,8 @@ export function MediaContentView({
     saveCategoryAudioLanguagePreferences,
     categoryPersonaSelections,
     activeQualityScopeId,
+    keepMovieCategory,
+    setKeepMovieCategory,
     categoryFolderTemplates,
     setCategoryFolderTemplates,
     categorySeasonFolderTemplates,
@@ -3960,6 +3964,8 @@ export function MediaContentView({
               activeQualityScopeId={activeQualityScopeId}
               mediaSettingsLoading={mediaSettingsLoading}
               mediaSettingsSaving={mediaSettingsSaving}
+              keepMovieCategory={keepMovieCategory}
+              onKeepMovieCategoryChange={setKeepMovieCategory}
               categoryFolderTemplates={categoryFolderTemplates}
               handleFolderTemplateChange={handleFolderTemplateChange}
               categorySeasonFolderTemplates={categorySeasonFolderTemplates}

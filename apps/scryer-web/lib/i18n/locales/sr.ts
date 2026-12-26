@@ -6405,6 +6405,13 @@ const sr: LocaleDictionary = {
   "indexerCategory.labelCategory": "Категорија",
   "settings.downloadClientValidation": "Име и хост су обавезни.",
   "settings.downloadClientBaseUrlRequired": "Потребни су важећи хост и порт.",
+  "settings.keepMovieCategoryLabel": "Zadrži kategoriju filma",
+  "settings.keepMovieCategoryHelp":
+    "Kada je uključeno, filmovi zadržavaju fasciklu kategorije u svim postojećim bibliotekama filmova. Primer: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Ovo podešavanje kategorija filmova nije podržano i nije moglo da se promeni.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Ovo podešavanje je dostupno samo za filmove.",
   "settings.folderTemplateLabel": "Шаблон фасцикле",
   "settings.folderTemplatePlaceholder": "Пример",
   "settings.folderTemplateRequired": "Шаблон фасцикле је обавезан.",

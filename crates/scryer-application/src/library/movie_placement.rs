@@ -7,7 +7,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use scryer_domain::{MediaFacet, Title};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::stored_paths::stored_path_to_path_buf;
 use crate::{AppError, AppResult, AppUseCase, MOVIE_PLACEMENT_KEY, SETTINGS_SCOPE_SYSTEM};
@@ -15,7 +15,7 @@ use crate::{AppError, AppResult, AppUseCase, MOVIE_PLACEMENT_KEY, SETTINGS_SCOPE
 #[derive(Debug, Clone, Default)]
 pub(crate) struct MoviePlacement(Arc<BTreeSet<String>>);
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct PlacementSetting {
     version: u32,
     mode: String,
@@ -104,6 +104,50 @@ pub(crate) fn source_inside_recorded_folder(source: &Path, recorded: &Path) -> b
 }
 
 impl AppUseCase {
+    pub(crate) async fn prepare_movie_category_setting(
+        &self,
+        facet: &MediaFacet,
+        keep: bool,
+    ) -> AppResult<String> {
+        if *facet != MediaFacet::Movie {
+            return Err(AppError::validation_refused(
+                refusal::MOVIE_SCOPE_REQUIRED,
+                "The movie category setting requires the Movie scope.",
+            ));
+        }
+        // Refuse unsupported data before writing any part of the media settings update.
+        self.read_movie_placement().await?;
+        let mut library_ids = Vec::new();
+        if keep {
+            library_ids = self
+                .services
+                .catalog
+                .libraries
+                .list(Some(MediaFacet::Movie))
+                .await?
+                .into_iter()
+                .map(|library| library.id)
+                .collect();
+            library_ids.sort_unstable();
+        }
+        serde_json::to_string(&PlacementSetting {
+            version: 1,
+            mode: "keep".into(),
+            library_ids,
+        })
+        .map_err(|error| AppError::Repository(error.to_string()))
+    }
+
+    /// Whether the category preservation setting lists any libraries.
+    pub async fn movie_category_setting(&self) -> AppResult<Option<bool>> {
+        match self.read_movie_placement().await {
+            Ok(placement) => Ok(Some(!placement.library_ids().is_empty())),
+            // An older server can still show and save unrelated settings.
+            Err(error) if error.validation_reason().is_some() => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
     pub(crate) async fn read_movie_placement(&self) -> AppResult<MoviePlacement> {
         match self
             .services

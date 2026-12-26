@@ -6430,6 +6430,13 @@ const hu: LocaleDictionary = {
   "settings.downloadClientValidation": "A név és a gazdagép kötelező.",
   "settings.downloadClientBaseUrlRequired":
     "Érvényes gazdagép és port szükséges.",
+  "settings.keepMovieCategoryLabel": "Filmkategória megtartása",
+  "settings.keepMovieCategoryHelp":
+    "Bekapcsolva a filmek minden meglévő filmkönyvtárban megtartják a kategóriamappájukat. Példa: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Ez a filmkategória-beállítás nem támogatott, ezért nem módosítható.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Ez a beállítás csak filmekhez érhető el.",
   "settings.folderTemplateLabel": "Mappasablon",
   "settings.folderTemplatePlaceholder": "Helyőrző",
   "settings.folderTemplateRequired": "A mappasablon kötelező.",

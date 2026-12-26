@@ -5215,6 +5215,101 @@ async fn set_movie_placement(ctx: &TestContext, value: serde_json::Value) {
 }
 
 #[tokio::test]
+async fn movie_category_setting_round_trips_and_restores_the_default_plan() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let category = root.path().join("Adventure");
+    let (title, _) = seed_movie_in_folder(&ctx, &category, "Lunar Harbor", "94133").await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let preview = || async {
+        ctx.app
+            .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+            .await
+            .unwrap()
+    };
+    let ctx_ref = &ctx;
+    let save = |enabled| async move {
+        gql(
+            ctx_ref,
+            r#"
+            mutation($enabled: Boolean!) {
+                updateMediaSettings(input: {scope: MOVIE, keepMovieCategory: $enabled}) {
+                    keepMovieCategory
+                }
+            }
+        "#,
+            json!({"enabled": enabled}),
+        )
+        .await
+    };
+
+    set_movie_placement(&ctx, serde_json::Value::Null).await;
+    let baseline = preview().await;
+    let enabled = save(true).await;
+    assert_no_errors(&enabled);
+    assert_eq!(
+        enabled["data"]["updateMediaSettings"]["keepMovieCategory"],
+        true
+    );
+    let kept = preview().await;
+    assert_eq!(
+        kept.items[0]
+            .proposed_path
+            .as_deref()
+            .map(std::path::Path::new)
+            .and_then(std::path::Path::parent),
+        Some(category.join("Lunar Harbor (2024)").as_path())
+    );
+    let read = gql(
+        &ctx,
+        "{ mediaSettings(scope: MOVIE) { keepMovieCategory } }",
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&read);
+    assert_eq!(read["data"]["mediaSettings"]["keepMovieCategory"], true);
+
+    let disabled = save(false).await;
+    assert_no_errors(&disabled);
+    assert_eq!(
+        disabled["data"]["updateMediaSettings"]["keepMovieCategory"],
+        false
+    );
+    assert_eq!(
+        serde_json::to_value(preview().await).unwrap(),
+        serde_json::to_value(&baseline).unwrap()
+    );
+
+    for (value, reason) in [
+        (
+            json!({"version": 2, "mode": "keep", "library_ids": []}),
+            "MOVIE_PLACEMENT_UNSUPPORTED_VERSION",
+        ),
+        (
+            json!({"version": 1, "mode": "rules", "library_ids": []}),
+            "MOVIE_PLACEMENT_UNSUPPORTED_MODE",
+        ),
+    ] {
+        set_movie_placement(&ctx, value.clone()).await;
+        let refused = save(false).await;
+        assert_eq!(refused["errors"][0]["extensions"]["reason"], reason);
+        let stored = ctx
+            .settings_store
+            .get_setting_json_explicit("system", "folder.movie_placement", None)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&stored).unwrap(),
+            value
+        );
+    }
+}
+
+#[tokio::test]
 async fn movie_placement_keep_rename_preserves_categories_and_empty_sources() {
     for scope in [RenameScope::Title, RenameScope::Facet] {
         let mut ctx = TestContext::new().await;

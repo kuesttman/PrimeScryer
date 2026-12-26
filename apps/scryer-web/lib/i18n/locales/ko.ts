@@ -6108,6 +6108,12 @@ const ko: LocaleDictionary = {
   "settings.downloadClientValidation": "이름과 호스트는 필수입니다.",
   "settings.downloadClientBaseUrlRequired":
     "유효한 호스트와 포트가 필요합니다.",
+  "settings.keepMovieCategoryLabel": "영화 카테고리 유지",
+  "settings.keepMovieCategoryHelp":
+    "켜면 기존의 모든 영화 라이브러리에서 영화의 카테고리 폴더가 유지됩니다. 예: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "지원하지 않는 영화 카테고리 설정이라 변경할 수 없습니다.",
+  "settings.keepMovieCategoryMovieOnly": "이 설정은 영화에만 적용됩니다.",
   "settings.folderTemplateLabel": "폴더 템플릿",
   "settings.folderTemplatePlaceholder": "자리 표시자",
   "settings.folderTemplateRequired": "폴더 템플릿이 필요합니다.",

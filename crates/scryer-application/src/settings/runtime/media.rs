@@ -235,6 +235,7 @@ pub struct UpdateMediaSettings {
     pub optional_audio_languages_keep_searching: Option<bool>,
     pub use_season_folders: Option<bool>,
     pub folder_template: Option<String>,
+    pub keep_movie_category: Option<bool>,
     pub season_folder_template: Option<String>,
     pub specials_folder_template: Option<String>,
     pub rename_enabled: Option<bool>,
@@ -1553,6 +1554,10 @@ impl AppUseCase {
         {
             return Err(AppError::validation_refused(crate::error_reasons::settings::SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME, "season folder templates are only supported for series and anime".to_string()));
         }
+        let movie_category = match input.keep_movie_category {
+            Some(keep) => Some(self.prepare_movie_category_setting(&facet, keep).await?),
+            None => None,
+        };
         let movie_availability = input.movie_availability.clone().normalized()?;
         if facet != MediaFacet::Movie && !movie_availability.is_empty() {
             return Err(AppError::validation_refused(crate::error_reasons::settings::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE, "movie availability settings require scope movie".to_string()));
@@ -2042,6 +2047,22 @@ impl AppUseCase {
             let after = self.movie_availability_policies().await?;
             self.queue_movie_release_market_refresh_where_changed(&before, &after)
                 .await?;
+        }
+
+        if let Some(value_json) = movie_category {
+            self.services
+                .config
+                .settings
+                .upsert_setting_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    crate::MOVIE_PLACEMENT_KEY,
+                    None,
+                    value_json,
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            changed_keys.push(crate::MOVIE_PLACEMENT_KEY.to_string());
         }
 
         if changed_keys.is_empty() {

@@ -7865,6 +7865,7 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(media_names.contains(&"rootFolders"));
     assert!(media_names.contains(&"requiredAudioLanguages"));
     assert!(media_names.contains(&"renameTemplate"));
+    assert!(media_names.contains(&"keepMovieCategory"));
 
     let library_fields = body["data"]["libraryPaths"]["fields"]
         .as_array()

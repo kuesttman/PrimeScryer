@@ -22430,6 +22430,10 @@ type MediaSettingsPayload {
 	facets other than Movie.
 	"""
 	movieAvailabilityDelayDays: Int
+	"""
+	Whether category preservation is configured. Null outside Movie or for unsupported settings.
+	"""
+	keepMovieCategory: Boolean
 }
 
 """
@@ -47398,6 +47402,10 @@ input UpdateMediaSettingsInput {
 	Optional title folder template.
 	"""
 	folderTemplate: String
+	"""
+	Keep the category for all existing Movie libraries. Movie scope only.
+	"""
+	keepMovieCategory: Boolean
 	"""
 	Optional season folder template.
 	"""

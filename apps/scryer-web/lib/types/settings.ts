@@ -597,6 +597,7 @@ export type MediaSettings = {
   optionalAudioLanguagesKeepSearching: boolean;
   useSeasonFolders: boolean;
   folderTemplate: string;
+  keepMovieCategory: boolean | null;
   seasonFolderTemplate: string | null;
   specialsFolderTemplate: string | null;
   renameEnabled: boolean;

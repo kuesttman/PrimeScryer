@@ -6392,6 +6392,13 @@ const fi: LocaleDictionary = {
   "settings.downloadClientValidation": "Nimi ja isäntä vaaditaan.",
   "settings.downloadClientBaseUrlRequired":
     "Kelvollinen isäntä ja portti vaaditaan.",
+  "settings.keepMovieCategoryLabel": "Säilytä elokuvan luokka",
+  "settings.keepMovieCategoryHelp":
+    "Kun asetus on käytössä, elokuvat säilyttävät luokkakansionsa kaikissa nykyisissä elokuvakirjastoissa. Esimerkki: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Tätä elokuvien luokka-asetusta ei tueta, eikä sitä voitu muuttaa.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Tämä asetus on käytettävissä vain elokuville.",
   "settings.folderTemplateLabel": "Kansiomalli",
   "settings.folderTemplatePlaceholder": "Paikkamerkki",
   "settings.folderTemplateRequired": "Kansiomalli vaaditaan.",

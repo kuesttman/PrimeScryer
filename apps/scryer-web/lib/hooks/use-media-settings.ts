@@ -108,6 +108,8 @@ export type UseMediaSettingsResult = {
     ViewCategoryId,
     FacetScoringPersonaSelectionRecord
   >;
+  keepMovieCategory: boolean | null;
+  setKeepMovieCategory: (checked: boolean) => void;
   categoryFolderTemplates: Record<ViewCategoryId, string>;
   setCategoryFolderTemplates: React.Dispatch<
     React.SetStateAction<Record<ViewCategoryId, string>>
@@ -276,6 +278,10 @@ export function useMediaSettings({
   const [localPathStyle, setLocalPathStyle] = React.useState<
     LocalPathStyle | undefined
   >(undefined);
+  const [savedKeepMovieCategory, setSavedKeepMovieCategory] =
+    React.useState<boolean | null>(false);
+  const [keepMovieCategoryDraft, setKeepMovieCategory] =
+    React.useState<boolean>();
   const [mediaSettingsLoading, setMediaSettingsLoading] = React.useState(false);
   const [mediaSettingsSaving, setMediaSettingsSaving] = React.useState(false);
   const [qualityProfiles, setQualityProfiles] = React.useState<
@@ -720,6 +726,9 @@ export function useMediaSettings({
       mediaSettings: MediaSettings | null | undefined,
     ) => {
       if (mediaSettings) {
+        if (mediaSettings.scope === "MOVIE") {
+          setSavedKeepMovieCategory(mediaSettings.keepMovieCategory ?? null);
+        }
         if (view === "movies") {
           const nextPath =
             mediaSettings.libraryPath.trim() || DEFAULT_MOVIE_LIBRARY_PATH;
@@ -1388,6 +1397,9 @@ export function useMediaSettings({
               requiredAudioLanguages:
                 categoryRequiredAudioLanguages[activeQualityScopeId] ?? [],
               folderTemplate,
+              ...(!episodicScope && keepMovieCategoryDraft !== undefined
+                ? { keepMovieCategory: keepMovieCategoryDraft }
+                : {}),
               ...(episodicScope
                 ? {
                     seasonFolderTemplate,
@@ -1426,6 +1438,7 @@ export function useMediaSettings({
           })
           .toPromise();
         if (mediaError) throw mediaError;
+        if (!episodicScope) setKeepMovieCategory(undefined);
 
         applyMediaSettingsFromPayload(
           undefined,
@@ -1452,6 +1465,7 @@ export function useMediaSettings({
       activeQualityScopeId,
       categoryFillerPolicies,
       categoryFolderTemplates,
+      keepMovieCategoryDraft,
       categoryUseSeasonFolders,
       categorySeasonFolderTemplates,
       categorySpecialsFolderTemplates,
@@ -1527,6 +1541,7 @@ export function useMediaSettings({
         SCORING_PERSONA_KEY,
         "audio.required_languages",
         RENAME_ENABLED_KEY,
+        "folder.movie_placement",
         "rename.template",
         "rename.template.movie.global",
         "rename.template.series.global",
@@ -1593,6 +1608,8 @@ export function useMediaSettings({
     categoryAudioLanguagePreferences,
     saveCategoryAudioLanguagePreferences,
     categoryPersonaSelections,
+    keepMovieCategory: keepMovieCategoryDraft ?? savedKeepMovieCategory,
+    setKeepMovieCategory,
     categoryFolderTemplates,
     setCategoryFolderTemplates,
     categorySeasonFolderTemplates,
