@@ -18,7 +18,8 @@ use crate::library_filename_parser::{
 use crate::library_scan_unmatched::{
     ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,
     LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED, LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
-    build_title_bound_unmatched_scan_item, persist_ignored_library_scan_item,
+    LIBRARY_SCAN_SKIPPED_FILE_OF_ANOTHER_TITLE, build_title_bound_unmatched_scan_item,
+    persist_ignored_library_scan_item,
 };
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 
@@ -324,6 +325,88 @@ async fn discover_movie_title_files(
     title: &Title,
     links: TitleFolderLinks<'_>,
 ) -> AppResult<(Vec<LibraryFile>, Vec<PathBuf>)> {
+    let (files, linked_folders) = find_movie_title_files(app, title, links).await?;
+    let files = leave_out_known_elsewhere(app, title, files).await?;
+    Ok((files, linked_folders))
+}
+
+/// Give each file the spelling its record under `title` has, keep one of each
+/// file, and leave out those another title catalogs: recording one of them
+/// would move its record to `title`. One read of the title's records and one
+/// batch lookup of the rest; nothing is read from disk.
+async fn leave_out_known_elsewhere(
+    app: &AppUseCase,
+    title: &Title,
+    mut files: Vec<LibraryFile>,
+) -> AppResult<Vec<LibraryFile>> {
+    if files.is_empty() {
+        return Ok(files);
+    }
+    let identity = |path: &str| {
+        crate::stored_paths::path_identity_key(path).unwrap_or_else(|| path.to_string())
+    };
+    let records = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await?;
+    let recorded = records
+        .iter()
+        .map(|record| record.file_path.as_str())
+        .collect::<HashSet<_>>();
+    let spellings = records
+        .iter()
+        .map(|record| (identity(&record.file_path), record.file_path.as_str()))
+        .collect::<HashMap<_, _>>();
+    let mut seen = HashSet::new();
+    files.retain_mut(|file| {
+        let key = identity(&file.path);
+        if !recorded.contains(file.path.as_str())
+            && let Some(spelling) = spellings.get(&key)
+        {
+            file.path = (*spelling).to_string();
+        }
+        seen.insert(key)
+    });
+
+    let unrecorded = files
+        .iter()
+        .filter(|file| !recorded.contains(file.path.as_str()))
+        .map(|file| file.path.clone())
+        .collect::<Vec<_>>();
+    let elsewhere = app
+        .services
+        .library
+        .media_files
+        .list_media_files_by_paths(&unrecorded)
+        .await?
+        .into_iter()
+        .filter(|(_, record)| record.title_id != title.id)
+        .collect::<HashMap<_, _>>();
+    files.retain(|file| {
+        let Some(record) = elsewhere.get(&file.path) else {
+            return true;
+        };
+        warn!(
+            reason = LIBRARY_SCAN_SKIPPED_FILE_OF_ANOTHER_TITLE,
+            title_id = %title.id,
+            owner_title_id = %record.title_id,
+            media_file_id = %record.id,
+            "movie title scan left out a file another title catalogs"
+        );
+        false
+    });
+    Ok(files)
+}
+
+/// [`discover_movie_title_files`] before its files are checked against the
+/// records.
+async fn find_movie_title_files(
+    app: &AppUseCase,
+    title: &Title,
+    links: TitleFolderLinks<'_>,
+) -> AppResult<(Vec<LibraryFile>, Vec<PathBuf>)> {
     let title = &app.title_for_naming(title).await;
     let import_paths = crate::import_workflow::resolve_import_paths(app, title).await?;
     let media_root_path = PathBuf::from(&import_paths.media_root);
@@ -391,24 +474,19 @@ async fn discover_movie_title_files(
     }
 
     if !discovered_files.is_empty() {
-        // The tracked files answered without reading the title's folder. A
-        // scan the operator asked for still converts that folder when it is
-        // a link: one read of it without following, and one through it when
-        // it is a link.
-        if links.asked
-            && let Some(folder) = title
-                .folder_path
-                .as_deref()
-                .filter(|folder| !folder.trim().is_empty())
-        {
-            let folder = stored_path_to_path_buf(folder);
-            // Anything else is left to the walk, as before.
-            if matches!(
-                read_episodic_title_directory(&folder).await,
-                Ok(TitleDirectory::LinkedFolder)
-            ) {
-                adopt_title_folder_links(app, title, &folder, vec![folder.clone()], links).await?;
-            }
+        // Scryer's own walks stop at the tracked files. A scan the operator
+        // asked for also reads the title's recorded folder, so a file added
+        // beside them is found.
+        if links.asked {
+            read_recorded_movie_folder(
+                app,
+                title,
+                &media_root_path,
+                links,
+                &mut seen_paths,
+                &mut discovered_files,
+            )
+            .await?;
         }
         return Ok((discovered_files, Vec::new()));
     }
@@ -515,6 +593,86 @@ async fn discover_movie_title_files(
     }
 
     Ok((Vec::new(), linked_folders))
+}
+
+/// Add the files of the folder a movie title records to the tracked files
+/// already found, with one listing. A folder that cannot be read fails the
+/// scan under a reason code, before anything is changed: the operator is told,
+/// and the tracked files stand. Linked subfolders are neither converted,
+/// which would remove their link, nor read into the catalog: a title with
+/// tracked files never had either done.
+async fn read_recorded_movie_folder(
+    app: &AppUseCase,
+    title: &Title,
+    media_root: &Path,
+    links: TitleFolderLinks<'_>,
+    seen_paths: &mut HashSet<String>,
+    files: &mut Vec<LibraryFile>,
+) -> AppResult<()> {
+    let Some(folder) = title
+        .folder_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|folder| !folder.is_empty())
+        .map(stored_path_to_path_buf)
+    else {
+        return Ok(());
+    };
+    // A recorded folder that is a library root, or holds one, holds other
+    // titles' files.
+    if folder == media_root || crate::folder_ownership::title_folder_is_invalid(app, title).await? {
+        return Ok(());
+    }
+    let listed = match read_episodic_title_directory(&folder).await {
+        Ok(TitleDirectory::Missing) => return Ok(()),
+        Ok(directory) => {
+            // The folder is converted before anything is read through it.
+            if directory == TitleDirectory::LinkedFolder {
+                adopt_title_folder_links(app, title, &folder, vec![folder.clone()], links).await?;
+            }
+            app.services
+                .library
+                .library_scanner
+                .scan_library_with_metrics(path_to_stored_string(&folder).as_str())
+                .await
+        }
+        // A recorded path that is a file has no folder to list.
+        Err(error)
+            if error.validation_reason()
+                == Some(crate::error_reasons::library::TITLE_DIRECTORY_NOT_DIRECTORY) =>
+        {
+            return Ok(());
+        }
+        Err(error) => Err(error),
+    };
+    let scan = listed.map_err(|error| {
+        warn!(
+            error = %error,
+            title_id = %title.id,
+            path = %folder.display(),
+            "failed to read the movie title folder"
+        );
+        if error.validation_reason().is_some() {
+            error
+        } else {
+            AppError::validation_refused(
+                crate::error_reasons::library::OWNED_FOLDER_UNAVAILABLE,
+                "the movie title folder could not be read",
+            )
+        }
+    })?;
+    // The walk lists samples and follows linked subfolders; only a feature
+    // file of the folder itself is added.
+    files.extend(scan.files.into_iter().filter(|file| {
+        let path = stored_path_to_path_buf(&file.path);
+        crate::library_discovery::is_movie_feature_media_candidate(&folder, &path)
+            && !scan
+                .linked_folders
+                .iter()
+                .any(|link| path.starts_with(link))
+            && seen_paths.insert(file.path.clone())
+    }));
+    Ok(())
 }
 
 /// What one stale-records pass of a title learned about its tracked files,
@@ -4661,6 +4819,21 @@ pub(crate) struct LibraryScanTitleWalkRequest {
 
 #[cfg(test)]
 impl AppUseCase {
+    /// The paths a movie title's discovery finds, for a scan the operator
+    /// asked for or for one of Scryer's own.
+    pub(crate) async fn discover_movie_title_paths(
+        &self,
+        title: &Title,
+        asked: bool,
+    ) -> AppResult<Vec<String>> {
+        let links = TitleFolderLinks {
+            session_id: None,
+            asked,
+        };
+        let (files, _) = discover_movie_title_files(self, title, links).await?;
+        Ok(files.into_iter().map(|file| file.path).collect())
+    }
+
     /// Walk one movie title the way a full library scan does once it has
     /// enumerated the title's folder into `files`.
     pub(crate) async fn walk_movie_title_as_full_library_scan(

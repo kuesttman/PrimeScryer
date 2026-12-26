@@ -18646,4 +18646,396 @@ async fn a_rescan_records_the_volume_of_tracked_files_from_its_own_read() {
     assert_eq!(reads.followed_reads(), before + 1);
 }
 
+/// Walks the real folders and counts the listings, or fails each one as an
+/// unreadable folder would.
+#[cfg(unix)]
+struct ListingCountScanner {
+    listings: Arc<AtomicUsize>,
+    unreadable: bool,
+}
+
+#[cfg(unix)]
+#[async_trait]
+impl LibraryScanner for ListingCountScanner {
+    async fn scan_library(&self, root: &str) -> AppResult<Vec<LibraryFile>> {
+        self.listings.fetch_add(1, Ordering::SeqCst);
+        if self.unreadable {
+            return Err(AppError::Repository("folder could not be read".into()));
+        }
+        WalkingLibraryScanner.scan_library(root).await
+    }
+
+    async fn scan_library_with_metrics(&self, root: &str) -> AppResult<LibraryDirectoryScanResult> {
+        self.listings.fetch_add(1, Ordering::SeqCst);
+        if self.unreadable {
+            return Err(AppError::Repository("folder could not be read".into()));
+        }
+        WalkingLibraryScanner.scan_library_with_metrics(root).await
+    }
+
+    async fn scan_library_batched(
+        &self,
+        root: &str,
+        batch_size: usize,
+    ) -> AppResult<LibraryFileBatchReceiver> {
+        WalkingLibraryScanner
+            .scan_library_batched(root, batch_size)
+            .await
+    }
+
+    async fn scan_directory_batched(
+        &self,
+        root: &str,
+        batch_size: usize,
+    ) -> AppResult<LibraryFileBatchReceiver> {
+        self.scan_library_batched(root, batch_size).await
+    }
+}
+
+/// A movie with one catalogued file, recorded in its collection and media
+/// rows, and a second file in the title's folder that nothing records.
+#[cfg(unix)]
+struct RegisteredMovieFixture {
+    _tempdir: tempfile::TempDir,
+    app: AppUseCase,
+    user: User,
+    title: Title,
+    registered: PathBuf,
+    added: PathBuf,
+    listings: Arc<AtomicUsize>,
+}
+
+#[cfg(unix)]
+impl RegisteredMovieFixture {
+    /// `registered_in` names the folder, under the movie root, of the
+    /// recorded file; the title records `Example Film (2026)`.
+    async fn new(registered_in: &str, unreadable: bool) -> Self {
+        let tempdir = tempfile::tempdir().expect("tempdir");
+        let root = std::fs::canonicalize(tempdir.path()).unwrap();
+        let folder = root.join("Example Film (2026)");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::create_dir_all(root.join(registered_in)).unwrap();
+        let registered = root.join(registered_in).join("Example.Film.2026.1080p.mkv");
+        let added = folder.join("Example.Film.2026.2160p.mkv");
+        std::fs::write(&registered, b"registered").unwrap();
+        std::fs::write(&added, b"added").unwrap();
+
+        let (app, user, _) =
+            bootstrap_movie_scan_app(&root, Vec::new(), Arc::new(EmptySearchMetadataGateway)).await;
+        let listings = Arc::new(AtomicUsize::new(0));
+        let scanner = Arc::new(ListingCountScanner {
+            listings: listings.clone(),
+            unreadable,
+        });
+        let app = walking(app)
+            .with_test_overrides(|services| services.with_library_scanner(scanner.clone()));
+        let title = create_movie_title_with_folder(&app, &user, "Example Film", &folder).await;
+        app.services
+            .library
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: registered.to_string_lossy().to_string(),
+                size_bytes: 10,
+                role: MediaFileRole::Primary,
+                ..Default::default()
+            })
+            .await
+            .expect("seed movie media file");
+        app.services
+            .catalog
+            .shows
+            .create_collection(Collection {
+                id: Id::new().0,
+                title_id: title.id.clone(),
+                collection_type: CollectionType::Movie,
+                collection_index: "1".to_string(),
+                label: None,
+                ordered_path: Some(registered.to_string_lossy().to_string()),
+                narrative_order: None,
+                first_episode_number: None,
+                last_episode_number: None,
+                monitored: true,
+                created_at: Utc::now(),
+            })
+            .await
+            .expect("seed movie collection");
+
+        Self {
+            _tempdir: tempdir,
+            app,
+            user,
+            title,
+            registered,
+            added,
+            listings,
+        }
+    }
+
+    fn path(path: &Path) -> String {
+        path.to_string_lossy().into_owned()
+    }
+
+    async fn scan(&self) -> LibraryScanSummary {
+        self.app
+            .scan_title_library(&self.user, &self.title.id)
+            .await
+            .expect("scan the movie")
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_catalogs_a_new_file_beside_a_registered_one() {
+    let fixture = RegisteredMovieFixture::new("Example Film (2026)", false).await;
+    let folder = fixture.added.parent().unwrap();
+    std::fs::create_dir(folder.join("Extras")).unwrap();
+    for name in [
+        "Example.Film.2026.sample.mkv",
+        "Example.Film.2026-trailer.mkv",
+        "Extras/Making.Of.mkv",
+    ] {
+        std::fs::write(folder.join(name), b"not the film").unwrap();
+    }
+
+    let summary = fixture.scan().await;
+
+    assert_eq!(summary.imported, 1);
+    assert_eq!(fixture.listings.load(Ordering::SeqCst), 1);
+    let both = vec![
+        RegisteredMovieFixture::path(&fixture.registered),
+        RegisteredMovieFixture::path(&fixture.added),
+    ];
+    assert_eq!(tracked_paths(&fixture.app, &fixture.title.id).await, both);
+
+    // A second scan finds both again and records neither twice.
+    let summary = fixture.scan().await;
+
+    assert_eq!(summary.imported, 0);
+    assert_eq!(tracked_paths(&fixture.app, &fixture.title.id).await, both);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_leaves_a_linked_subfolder_beside_a_registered_file() {
+    let fixture = RegisteredMovieFixture::new("Example Film (2026)", false).await;
+    let outside = tempfile::tempdir().expect("tempdir");
+    let target = outside.path().join("Other.Cut.2026.1080p.mkv");
+    std::fs::write(&target, b"behind the link").unwrap();
+    let link = fixture.added.parent().unwrap().join("Other Cut");
+    std::os::unix::fs::symlink(outside.path(), &link).unwrap();
+
+    let summary = fixture.scan().await;
+
+    // The new file of the folder itself is found; the link is neither
+    // converted nor read into the catalog.
+    assert_eq!(summary.imported, 1);
+    assert_eq!(
+        tracked_paths(&fixture.app, &fixture.title.id).await,
+        vec![
+            RegisteredMovieFixture::path(&fixture.registered),
+            RegisteredMovieFixture::path(&fixture.added),
+        ]
+    );
+    assert_eq!(std::fs::read_link(&link).unwrap(), outside.path());
+    assert_eq!(std::fs::read(&target).unwrap(), b"behind the link");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_reads_the_title_folder_when_the_registered_file_is_outside_it() {
+    let fixture = RegisteredMovieFixture::new("Elsewhere", false).await;
+
+    let mut discovered = fixture
+        .app
+        .discover_movie_title_paths(&fixture.title, true)
+        .await
+        .expect("discover");
+    discovered.sort();
+
+    let mut expected = vec![
+        RegisteredMovieFixture::path(&fixture.registered),
+        RegisteredMovieFixture::path(&fixture.added),
+    ];
+    expected.sort();
+    assert_eq!(discovered, expected);
+    assert_eq!(fixture.listings.load(Ordering::SeqCst), 1);
+
+    fixture.scan().await;
+
+    // The record outside the title folder is detached, as a movie scan
+    // already did; neither file is touched.
+    assert_eq!(
+        tracked_paths(&fixture.app, &fixture.title.id).await,
+        vec![RegisteredMovieFixture::path(&fixture.added)]
+    );
+    assert!(fixture.registered.is_file());
+    assert!(fixture.added.is_file());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_reports_a_folder_it_cannot_read_and_keeps_the_registered_file() {
+    let fixture = RegisteredMovieFixture::new("Example Film (2026)", true).await;
+
+    let error = fixture
+        .app
+        .scan_title_library(&fixture.user, &fixture.title.id)
+        .await
+        .expect_err("the folder was not read");
+
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::library::OWNED_FOLDER_UNAVAILABLE)
+    );
+    assert_eq!(fixture.listings.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        tracked_paths(&fixture.app, &fixture.title.id).await,
+        vec![RegisteredMovieFixture::path(&fixture.registered)]
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_of_an_empty_folder_is_not_a_failure() {
+    let fixture = RegisteredMovieFixture::new("Elsewhere", false).await;
+    std::fs::remove_file(&fixture.added).unwrap();
+
+    let summary = fixture.scan().await;
+
+    assert_eq!(summary.imported, 0);
+    assert_eq!(fixture.listings.load(Ordering::SeqCst), 1);
+}
+
+/// Another movie recording the same folder, owner of the file at `path`.
+#[cfg(unix)]
+async fn other_movie_owning(fixture: &RegisteredMovieFixture, path: &Path) -> Title {
+    let folder = fixture.added.parent().unwrap();
+    let other =
+        create_movie_title_with_folder(&fixture.app, &fixture.user, "Other Film", folder).await;
+    fixture
+        .app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: other.id.clone(),
+            file_path: RegisteredMovieFixture::path(path),
+            size_bytes: 5,
+            role: MediaFileRole::Primary,
+            ..Default::default()
+        })
+        .await
+        .expect("seed the other movie's file");
+    other
+}
+
+#[cfg(unix)]
+async fn owner_of(fixture: &RegisteredMovieFixture, path: &Path) -> String {
+    fixture
+        .app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_path(&RegisteredMovieFixture::path(path))
+        .await
+        .expect("read the file")
+        .expect("the file is catalogued")
+        .title_id
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_leaves_another_titles_file_in_a_shared_folder() {
+    let fixture = RegisteredMovieFixture::new("Example Film (2026)", false).await;
+    let other = other_movie_owning(&fixture, &fixture.added).await;
+
+    let summary = fixture.scan().await;
+
+    assert_eq!(summary.imported, 0);
+    assert_eq!(owner_of(&fixture, &fixture.added).await, other.id);
+    assert_eq!(
+        tracked_paths(&fixture.app, &fixture.title.id).await,
+        vec![RegisteredMovieFixture::path(&fixture.registered)]
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_without_a_registered_file_leaves_another_titles_file() {
+    let fixture = RegisteredMovieFixture::new("Example Film (2026)", false).await;
+    let other = other_movie_owning(&fixture, &fixture.added).await;
+    let folder = fixture.added.parent().unwrap();
+    let fresh =
+        create_movie_title_with_folder(&fixture.app, &fixture.user, "Fresh Film", folder).await;
+
+    fixture
+        .app
+        .scan_title_library(&fixture.user, &fresh.id)
+        .await
+        .expect("scan the movie");
+
+    assert_eq!(owner_of(&fixture, &fixture.added).await, other.id);
+    assert_eq!(
+        owner_of(&fixture, &fixture.registered).await,
+        fixture.title.id
+    );
+    assert!(tracked_paths(&fixture.app, &fresh.id).await.is_empty());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_does_not_record_a_registered_file_twice_under_another_spelling() {
+    let fixture = RegisteredMovieFixture::new("Example Film (2026)/.", false).await;
+    let spelled = RegisteredMovieFixture::path(&fixture.registered);
+    assert!(spelled.contains("/./"));
+
+    let summary = fixture.scan().await;
+
+    assert_eq!(summary.imported, 1);
+    let mut expected = vec![
+        spelled.clone(),
+        RegisteredMovieFixture::path(&fixture.added),
+    ];
+    expected.sort();
+    assert_eq!(
+        tracked_paths(&fixture.app, &fixture.title.id).await,
+        expected
+    );
+    let collections = fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .list_collections_for_title(&fixture.title.id)
+        .await
+        .expect("list collections");
+    assert_eq!(
+        collections
+            .iter()
+            .filter_map(|collection| collection.ordered_path.as_deref())
+            .filter(|path| path.ends_with("1080p.mkv"))
+            .collect::<Vec<_>>(),
+        vec![spelled.as_str()]
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_discovery_of_scryers_own_does_not_read_a_folder_with_a_registered_file() {
+    let fixture = RegisteredMovieFixture::new("Example Film (2026)", false).await;
+
+    let discovered = fixture
+        .app
+        .discover_movie_title_paths(&fixture.title, false)
+        .await
+        .expect("discover");
+
+    assert_eq!(
+        discovered,
+        vec![RegisteredMovieFixture::path(&fixture.registered)]
+    );
+    assert_eq!(fixture.listings.load(Ordering::SeqCst), 0);
+}
+
 mod episode_link_repair;
