@@ -2251,6 +2251,8 @@ const pl: LocaleDictionary = {
     "Szablon nazewnictwa zawiera niesparowany nawias klamrowy.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Szablon nazewnictwa musi zawierać token tożsamości.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "Szablon zawiera nieprawidłowy blok. Wpisz tokeny i separatory między {[ a ]}, tylko w szablonie nazwy pliku.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Grupa opcjonalna szablonu jest nieprawidłowa.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED":
@@ -6561,6 +6563,26 @@ const pl: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Kodek wideo (np. x265)",
   "settings.renameTokenAudioCodec": "Kodek dźwięku (np. DTS)",
   "settings.renameTokenAudioChannels": "Kanały dźwięku (np. 5.1)",
+  "settings.renameTokenQualityLabel": "Etykieta rozdzielczości: 4K, 1080p",
+  "settings.renameTokenBitrate": "Bitrate, np. 8.3 Mbps",
+  "settings.renameTokenStreamingService": "Serwis streamingowy: AMZN, CR",
+  "settings.renameTokenSourceLabel": "Etykieta źródła: WEB-DL, BluRay, Remux",
+  "settings.renameTokenDynamicRangeLabel":
+    "Etykieta zakresu dynamiki: Dolby Vision, HDR10; pusta dla SDR",
+  "settings.renameTokenAudioLabel": "Etykieta dźwięku: Dual, LEG, MULTi",
+  "settings.renameTokenVideoCodecLabel": "Etykieta kodeka wideo: x264, x265",
+  "settings.renameModelLabel": "Użyj gotowego wzoru",
+  "settings.renameModelPlaceholder": "Wybierz wzór",
+  "settings.renameModelHelp":
+    "Wypełnia pola bez zapisywania. Edytuj, sprawdź przykład i zapisz.",
+  "settings.renameModelDetailed": "Jellyfin: szczegółowe wersje",
+  "settings.renameModelDefault": "Szablony domyślne",
+  "settings.renameModelUndo": "Cofnij",
+  "settings.renameFunctionBlockTitle": "Blok",
+  "settings.renameBlockDescription":
+    "Tokeny wewnątrz jednej pary nawiasów kwadratowych lub okrągłych. Tekst między dwoma tokenami to separator, zapisywany tylko między częściami z wartością. Pusty blok znika.",
+  "settings.renameValidationInvalidBlock": "Nieprawidłowy blok",
+  "settings.renameTokenEpisodeCode": "Kod odcinka, np. S01E05 lub S01E02-E03",
   "settings.renameTokenAudioLanguages":
     "Języki ścieżek dźwiękowych (np. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Głębia bitowa wideo (np. 10)",

@@ -2917,6 +2917,25 @@ const zh_TW: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "影片編碼器（例如 x265）",
   "settings.renameTokenAudioCodec": "音訊編碼器（例如 DTS）",
   "settings.renameTokenAudioChannels": "音訊聲道（例如 5.1）",
+  "settings.renameTokenQualityLabel": "解析度標籤：4K、1080p",
+  "settings.renameTokenBitrate": "位元率，例如 8.3 Mbps",
+  "settings.renameTokenStreamingService": "串流服務：AMZN、CR",
+  "settings.renameTokenSourceLabel": "來源標籤：WEB-DL、BluRay、Remux",
+  "settings.renameTokenDynamicRangeLabel":
+    "動態範圍標籤：Dolby Vision、HDR10；SDR 為空",
+  "settings.renameTokenAudioLabel": "音訊標籤：Dual、LEG、MULTi",
+  "settings.renameTokenVideoCodecLabel": "影片編碼標籤：x264、x265",
+  "settings.renameModelLabel": "使用現成範本",
+  "settings.renameModelPlaceholder": "選擇範本",
+  "settings.renameModelHelp": "填入各欄位但不儲存。編輯並查看範例後再儲存。",
+  "settings.renameModelDetailed": "Jellyfin：詳細版本",
+  "settings.renameModelDefault": "預設範本",
+  "settings.renameModelUndo": "撤銷",
+  "settings.renameFunctionBlockTitle": "區塊",
+  "settings.renameBlockDescription":
+    "一對方括號或圓括號內的代號。兩個代號之間的文字是分隔符號，只寫在有值的部分之間。空白區塊會消失。",
+  "settings.renameValidationInvalidBlock": "無效的區塊",
+  "settings.renameTokenEpisodeCode": "集數代碼，例如 S01E05 或 S01E02-E03",
   "settings.renameTokenAudioLanguages": "音軌語言（例如 JPN+ENG）",
   "settings.renameTokenVideoBitDepth": "影片位元深度（例如 10）",
   "settings.renameTokenSeason": "季號",
@@ -11475,6 +11494,8 @@ const zh_TW: LocaleDictionary = {
     "命名範本包含不成對的大括號。",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "命名範本必須包含身分代碼。",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "範本包含無效區塊。請在 {[ 與 ]} 之間寫代號與分隔符號，且僅用於檔案名稱範本。",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "範本的選用群組無效。",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED": "重新命名範本為必填。",

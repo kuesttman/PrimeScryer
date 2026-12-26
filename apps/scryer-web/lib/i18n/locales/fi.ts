@@ -2223,6 +2223,8 @@ const fi: LocaleDictionary = {
     "Nimeämismallissa on pariton aaltosulje.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Nimeämismallin on sisällettävä tunnistemerkki.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "Mallissa on virheellinen lohko. Kirjoita tunnisteet ja erottimet merkkien {[ ja ]} väliin, vain tiedostonimen mallissa.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Mallin valinnainen ryhmä on virheellinen.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED":
@@ -6484,6 +6486,26 @@ const fi: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Videokoodekki (esim. x265)",
   "settings.renameTokenAudioCodec": "Äänikoodekki (esim. DTS)",
   "settings.renameTokenAudioChannels": "Äänikanavat (esim. 5.1)",
+  "settings.renameTokenQualityLabel": "Tarkkuusmerkintä: 4K, 1080p",
+  "settings.renameTokenBitrate": "Bittinopeus, esim. 8.3 Mbps",
+  "settings.renameTokenStreamingService": "Suoratoistopalvelu: AMZN, CR",
+  "settings.renameTokenSourceLabel": "Lähdemerkintä: WEB-DL, BluRay, Remux",
+  "settings.renameTokenDynamicRangeLabel":
+    "Dynamiikka-alueen merkintä: Dolby Vision, HDR10; SDR:ssä tyhjä",
+  "settings.renameTokenAudioLabel": "Äänimerkintä: Dual, LEG, MULTi",
+  "settings.renameTokenVideoCodecLabel": "Videokoodekin merkintä: x264, x265",
+  "settings.renameModelLabel": "Käytä valmista mallia",
+  "settings.renameModelPlaceholder": "Valitse malli",
+  "settings.renameModelHelp":
+    "Täyttää kentät tallentamatta. Muokkaa, tarkista esimerkki ja tallenna.",
+  "settings.renameModelDetailed": "Jellyfin: yksityiskohtaiset versiot",
+  "settings.renameModelDefault": "Oletusmallit",
+  "settings.renameModelUndo": "Peru",
+  "settings.renameFunctionBlockTitle": "Lohko",
+  "settings.renameBlockDescription":
+    "Tunnisteet yhden haka- tai kaarisulkeparin sisällä. Kahden tunnisteen välinen teksti on erotin, joka kirjoitetaan vain arvon sisältävien osien väliin. Tyhjä lohko jää pois.",
+  "settings.renameValidationInvalidBlock": "Virheellinen lohko",
+  "settings.renameTokenEpisodeCode": "Jaksokoodi, esim. S01E05 tai S01E02-E03",
   "settings.renameTokenAudioLanguages": "Ääniraitojen kielet (esim. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Videon bittisyvyys (esim. 10)",
   "settings.renameTokenSeason": "Kauden numero",
