@@ -19320,3 +19320,23 @@ async fn movie_title_scan_retires_nothing_when_a_subfolder_cannot_be_read() {
         expected
     );
 }
+
+/// A record's `./` spelling does not move the folder inferred for a title
+/// that records none.
+#[test]
+fn movie_scan_scope_infers_the_folder_past_a_dot_component() {
+    let files = ["/movies/01/a.mkv", "/movies/./02/c.mkv"].map(|path| LibraryFile {
+        path: path.to_string(),
+        display_name: String::new(),
+        nfo_path: None,
+        size_bytes: None,
+        source_signature_scheme: None,
+        source_signature_value: None,
+    });
+
+    let scope = crate::library::movie_scan_scope::MovieScanScope::from_scan_inputs(
+        None, None, None, &files,
+    );
+
+    assert!(scope.file_is_inside_canonical_folder("/movies/01/a.mkv"));
+}
