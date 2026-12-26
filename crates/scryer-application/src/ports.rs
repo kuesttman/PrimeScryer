@@ -12242,8 +12242,6 @@ pub trait MediaFileRepository: Send + Sync {
     /// it is linked to, as in [`Self::replace_media_file_for_upgrade`]; the
     /// old file and each of `superseded_file_ids` step down to additional
     /// for those episodes. No row, link or path is removed or changed.
-    /// Read the library's keep setting in the swap transaction and refuse
-    /// if it was disabled, preserving both files and their roles.
     ///
     /// The default refuses: a store that cannot do this in one transaction
     /// must not fall back to a swap that removes the old row.

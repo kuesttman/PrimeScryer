@@ -4086,17 +4086,9 @@ impl MediaFileRepository for MediaFileStore {
     }
 
     async fn update_media_file_path(&self, file_id: &str, file_path: &str) -> AppResult<()> {
-        execute_write(
-            &self.datastore,
-            "update_media_file_path",
-            "UPDATE media_files SET file_path = {} WHERE id = {}",
-            vec![
-                SqlArg::Text(file_path.to_string()),
-                SqlArg::Text(file_id.to_string()),
-            ],
-        )
-        .await?;
-        Ok(())
+        let path = (file_id.to_string(), file_path.to_string());
+        self.update_media_file_paths(std::slice::from_ref(&path))
+            .await
     }
 
     async fn media_file_link_volumes(
@@ -4157,15 +4149,47 @@ impl MediaFileRepository for MediaFileStore {
     }
 
     async fn update_media_file_paths(&self, paths: &[(String, String)]) -> AppResult<()> {
-        match paths {
-            [] => return Ok(()),
-            [(file_id, file_path)] => return self.update_media_file_path(file_id, file_path).await,
-            _ => {}
+        if paths.is_empty() {
+            return Ok(());
         }
         let paths = paths.to_vec();
         SqlRuntime::run_in_transaction(&self.datastore, "update_media_file_paths", move |tx| {
             let paths = paths.clone();
             Box::pin(async move {
+                if matches!(tx, SqlTx::Postgres(_)) {
+                    let ids: Vec<&str> = paths.iter().map(|(id, _)| id.as_str()).collect();
+                    let ids = SqlArg::Json(serde_json::json!(ids));
+                    let titles = SqlRuntime::fetch_all(
+                        SqlExec::Tx(tx),
+                        r#"SELECT id FROM titles
+                            WHERE id IN (
+                                SELECT title_id FROM media_files
+                                 WHERE id IN (SELECT jsonb_array_elements_text({}))
+                            )
+                            ORDER BY id COLLATE "C" FOR NO KEY UPDATE"#,
+                        std::slice::from_ref(&ids),
+                    )
+                    .await?
+                    .iter()
+                    .map(|row| row.text("id"))
+                    .collect::<AppResult<Vec<_>>>()?;
+                    let ownership_changed = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        "SELECT 1 FROM media_files
+                          WHERE id IN (SELECT jsonb_array_elements_text({}))
+                            AND title_id NOT IN (SELECT jsonb_array_elements_text({}))
+                          LIMIT 1",
+                        &[ids, SqlArg::Json(serde_json::json!(titles))],
+                    )
+                    .await?
+                    .is_some();
+                    if ownership_changed {
+                        return Err(AppError::not_found_reason(
+                            crate::error_reasons::MEDIA_FILE_OWNERSHIP_CHANGED,
+                            "media file ownership changed before the title was locked",
+                        ));
+                    }
+                }
                 for (file_id, file_path) in paths {
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
@@ -4710,6 +4734,8 @@ impl MediaFileRepository for MediaFileStore {
                     }
 
                     check_locked_file_title(dialect, locked_title.as_deref(), &old_title)?;
+                    // A kept upgrade can stop when the policy changes. It
+                    // cannot become a destructive replacement from here.
                     if !library_keeps_replaced_files_tx(tx, &old_title).await? {
                         return Err(AppError::validation_refused(
                             scryer_application::error_reasons::import::UPGRADE_PREPARATION_FAILED,
