@@ -145,6 +145,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0006_catalog_decision_episodes.sql"
         ),
     },
+    PsMigration {
+        version: 7,
+        description: "media_file_release",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0007_media_file_release.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0007_media_file_release.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.
