@@ -18659,7 +18659,8 @@ async fn a_movie_download_retries_a_kept_upgrade_after_role_swap_failure() {
     let old_id = seed_primary_movie_file(&fixture, old_name, "720p").await;
     let source = PathBuf::from(&fixture.completed.dest_dir).join(format!("{release_title}.mkv"));
     let old_path = fixture.title_folder.join(old_name);
-    let _probe = probe_agrees_with_the_name(1920, 1080);
+    // Each attempt probes the download once.
+    let _probe = probe_sequence_agrees_with_the_names([(1920, 1080), (1920, 1080)]);
 
     fixture
         .media_files
