@@ -10599,6 +10599,18 @@ mod tests {
         .execute(&pool)
         .await
         .expect("monitor_selections table should be created");
+        // Mirrors ps_0007: a title with an open rename is not deleted, so the
+        // delete reads the open batches.
+        sqlx::query(
+            "CREATE TABLE ps_file_batches (
+                id TEXT PRIMARY KEY,
+                title_id TEXT NOT NULL,
+                closed_at TEXT
+            )",
+        )
+        .execute(&pool)
+        .await
+        .expect("ps_file_batches table should be created");
 
         let store = TitleStore::new(StoreDatastore::Sqlite {
             pool: pool.clone(),
