@@ -125,8 +125,8 @@ fn names_doubt(
     let later_part = episode
         .and_then(|episode| episode.season_part)
         .is_some_and(|part| part > 1)
-        || (!writes_season
-            && (title.later_part || folders.later_part || title.named == Named::Cour));
+        || folders.later_part
+        || (!writes_season && (title.later_part || title.named == Named::Cour));
     if later_part && !cour_placed && !matches!(bridge, BridgeReading::Unplaceable) {
         return Some(refusal::PART_MAY_RESTART);
     }

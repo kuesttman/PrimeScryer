@@ -621,6 +621,20 @@ fn a_number_behind_more_than_the_title_is_not_an_episode() {
 }
 
 #[test]
+fn later_part_folder_can_restart_even_with_an_explicit_season() {
+    for folder in ["Part 2", "Cour 2"] {
+        let path = format!("Season 01/{folder}/{}", release_name(1, 1));
+        let map = propose(
+            &title(MediaFacet::Anime),
+            &one_plain_season(),
+            None,
+            &[path],
+        );
+        assert_eq!(map.files[0].refusal, Some(refusal::PART_MAY_RESTART));
+    }
+}
+
+#[test]
 fn ordinary_layouts_are_placed() {
     for path in [
         "Iron Kestrel - 05.mkv",
