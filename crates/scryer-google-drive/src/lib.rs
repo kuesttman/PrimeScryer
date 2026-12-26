@@ -16,9 +16,10 @@ mod tests;
 
 pub use access::{AccessReport, AccessWarning};
 pub use client::{DriveClient, DriveClientConfig, DriveScope};
-pub use credential::ServiceAccountCredential;
+pub use credential::{SecretKeyFile, ServiceAccountCredential};
 pub use error::{DriveError, codes};
 pub use model::{
     DriveCapabilities, DriveItem, DriveItemKind, FolderPage, ItemCapabilities, SharedDrive,
+    SharedDrivePage,
 };
 pub use resolve::PathResolver;
