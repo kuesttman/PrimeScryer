@@ -422,3 +422,107 @@ fn a_whole_season_folder_settles_what_its_bare_numbers_count() {
         );
     }
 }
+
+// ── a number the bridge did not translate ─────────────────────────────────
+
+/// A bridge whose only cour is known by a name of its own.
+fn named_cour_bridge(ranges: Vec<AnimeCommunitySeasonRange>) -> AnimeNumberingBridge {
+    let mut bridge = release_order_bridge();
+    bridge.seasons[0].titles = vec!["Iron Kestrel Rising Moon".to_string()];
+    bridge.seasons[0].ranges = ranges;
+    bridge
+}
+
+fn bare_names(numbers: std::ops::RangeInclusive<u32>) -> Vec<String> {
+    numbers
+        .map(|number| format!("[Grp] Iron Kestrel - {number:02} [1080p].mkv"))
+        .collect()
+}
+
+#[test]
+fn a_stored_bridge_does_not_vouch_for_numbers_written_without_a_season() {
+    let title = title(MediaFacet::Anime);
+    let episodes = one_season_aired_as_two_cours(true);
+    let paths = bare_names(1..=12);
+    let unbridged = propose(&title, &episodes, None, &paths);
+    let bridged = propose(&title, &episodes, Some(&release_order_bridge()), &paths);
+    for map in [&unbridged, &bridged] {
+        for path in &paths {
+            assert_eq!(
+                file(map, path).refusal,
+                Some(refusal::BARE_NUMBER_MAY_RESTART),
+                "{path}"
+            );
+        }
+    }
+
+    // The whole series in one folder still counts straight through.
+    let paths = bare_names(1..=28);
+    let map = propose(&title, &episodes, Some(&release_order_bridge()), &paths);
+    for (number, path) in (1..=28u32).zip(&paths) {
+        assert_eq!(coordinates(file(&map, path)), vec![(1, number)], "{path}");
+        assert_eq!(file(&map, path).reading, Some(Reading::Absolute), "{path}");
+    }
+}
+
+#[test]
+fn a_stored_bridge_does_not_take_a_season_folder_file_to_another_season() {
+    let title = title(MediaFacet::Anime);
+    let mut bridge = release_order_bridge();
+    bridge.seasons[0].index = 5;
+    for bridge in [None, Some(&bridge)] {
+        let map = propose(
+            &title,
+            &two_plain_seasons(),
+            bridge,
+            &["Season 2/Iron Kestrel - 05.mkv".into()],
+        );
+        assert_eq!(map.files[0].refusal, Some(refusal::READINGS_DISAGREE));
+    }
+}
+
+#[test]
+fn a_named_cour_is_placed_by_its_mapping_or_not_at_all() {
+    let title = title(MediaFacet::Anime);
+    let episodes = one_season_aired_as_two_cours(true);
+    let path = "[Grp] Iron Kestrel Rising Moon - 01 [1080p].mkv".to_string();
+    let mapped = named_cour_bridge(release_order_bridge().seasons.remove(0).ranges);
+    let map = propose(
+        &title,
+        &episodes,
+        Some(&mapped),
+        std::slice::from_ref(&path),
+    );
+    assert_eq!(coordinates(file(&map, &path)), vec![(1, 14)]);
+    assert_eq!(file(&map, &path).reading, Some(Reading::Bridge));
+
+    // No range holds the number: the cour is known, its place is not.
+    let unmapped = named_cour_bridge(Vec::new());
+    let map = propose(
+        &title,
+        &episodes,
+        Some(&unmapped),
+        std::slice::from_ref(&path),
+    );
+    assert_eq!(file(&map, &path).refusal, Some(refusal::BRIDGE_AMBIGUOUS));
+}
+
+#[test]
+fn a_bridge_the_operator_turned_down_lends_no_cour_name() {
+    let mut title = title(MediaFacet::Anime);
+    title.tags = vec!["scryer:release-numbering:official".to_string()];
+    assert_eq!(
+        scryer_domain::ReleaseNumbering::from_title_tags(&title.tags),
+        scryer_domain::ReleaseNumbering::Official
+    );
+    let path = "[Grp] Iron Kestrel Rising Moon - 01 [1080p].mkv".to_string();
+    let bridge = named_cour_bridge(release_order_bridge().seasons.remove(0).ranges);
+    let episodes = season_of(1, 25, day(2020, 1, 5), 1);
+    let map = propose(
+        &title,
+        &episodes,
+        Some(&bridge),
+        std::slice::from_ref(&path),
+    );
+    assert_eq!(file(&map, &path).refusal, Some(refusal::NAME_NOT_KNOWN));
+}
