@@ -18665,6 +18665,14 @@ impl LibraryScanner for ListingCountScanner {
         WalkingLibraryScanner.scan_library(root).await
     }
 
+    async fn scan_library_with_metrics(&self, root: &str) -> AppResult<LibraryDirectoryScanResult> {
+        self.listings.fetch_add(1, Ordering::SeqCst);
+        if self.unreadable {
+            return Err(AppError::Repository("folder could not be read".into()));
+        }
+        WalkingLibraryScanner.scan_library_with_metrics(root).await
+    }
+
     async fn scan_library_batched(
         &self,
         root: &str,
@@ -18805,6 +18813,32 @@ async fn movie_title_scan_catalogs_a_new_file_beside_a_registered_one() {
 
     assert_eq!(summary.imported, 0);
     assert_eq!(tracked_paths(&fixture.app, &fixture.title.id).await, both);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_leaves_a_linked_subfolder_beside_a_registered_file() {
+    let fixture = RegisteredMovieFixture::new("Example Film (2026)", false).await;
+    let outside = tempfile::tempdir().expect("tempdir");
+    let target = outside.path().join("Other.Cut.2026.1080p.mkv");
+    std::fs::write(&target, b"behind the link").unwrap();
+    let link = fixture.added.parent().unwrap().join("Other Cut");
+    std::os::unix::fs::symlink(outside.path(), &link).unwrap();
+
+    let summary = fixture.scan().await;
+
+    // The new file of the folder itself is found; the link is neither
+    // converted nor read into the catalog.
+    assert_eq!(summary.imported, 1);
+    assert_eq!(
+        tracked_paths(&fixture.app, &fixture.title.id).await,
+        vec![
+            RegisteredMovieFixture::path(&fixture.registered),
+            RegisteredMovieFixture::path(&fixture.added),
+        ]
+    );
+    assert_eq!(std::fs::read_link(&link).unwrap(), outside.path());
+    assert_eq!(std::fs::read(&target).unwrap(), b"behind the link");
 }
 
 #[cfg(unix)]
