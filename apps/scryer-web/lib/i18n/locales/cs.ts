@@ -3374,18 +3374,23 @@ const cs: LocaleDictionary = {
   "settings.renameTokenBitrate": "Datový tok, např. 8.3 Mbps",
   "settings.renameTokenStreamingService": "Streamovací služba: AMZN, CR",
   "settings.renameTokenSourceLabel": "Označení zdroje: WEB-DL, BluRay, Remux",
-  "settings.renameTokenDynamicRangeLabel": "Označení dynamického rozsahu: Dolby Vision, HDR10; u SDR prázdné",
+  "settings.renameTokenDynamicRangeLabel":
+    "Označení dynamického rozsahu: Dolby Vision, HDR10; u SDR prázdné",
   "settings.renameTokenAudioLabel": "Označení zvuku: Dual, LEG, MULTi",
   "settings.renameTokenVideoCodecLabel": "Označení video kodeku: x264, x265",
   "settings.renameModelLabel": "Použít hotový vzor",
   "settings.renameModelPlaceholder": "Vyberte vzor",
-  "settings.renameModelHelp": "Vyplní pole bez uložení. Upravte je, zkontrolujte příklad a uložte.",
+  "settings.renameModelHelp":
+    "Vyplní pole bez uložení. Upravte je, zkontrolujte příklad a uložte.",
   "settings.renameModelDetailed": "Jellyfin: podrobné verze",
   "settings.renameModelDefault": "Výchozí šablony",
+  "settings.renameModelUndo": "Vrátit zpět",
   "settings.renameFunctionBlockTitle": "Blok",
-  "settings.renameBlockDescription": "Tokeny uvnitř jedné dvojice hranatých nebo kulatých závorek. Text mezi dvěma tokeny je oddělovač a zapíše se jen mezi částmi s hodnotou. Prázdný blok zmizí.",
+  "settings.renameBlockDescription":
+    "Tokeny uvnitř jedné dvojice hranatých nebo kulatých závorek. Text mezi dvěma tokeny je oddělovač a zapíše se jen mezi částmi s hodnotou. Prázdný blok zmizí.",
   "settings.renameValidationInvalidBlock": "Neplatný blok",
-  "settings.renameTokenEpisodeCode": "Kód epizody, např. S01E05 nebo S01E02-E03",
+  "settings.renameTokenEpisodeCode":
+    "Kód epizody, např. S01E05 nebo S01E02-E03",
   "settings.renameTokenAudioLanguages": "Jazyky zvukových stop (např. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Bitová hloubka videa (např. 10)",
   "settings.renameTokenSeason": "Číslo řady",
@@ -12597,7 +12602,8 @@ const cs: LocaleDictionary = {
     "Šablona pojmenování obsahuje nespárovanou závorku.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Šablona pojmenování musí obsahovat token identity.",
-  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "Šablona obsahuje neplatný blok. Tokeny a oddělovače pište mezi {[ a ]}, pouze v šabloně názvu souboru.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "Šablona obsahuje neplatný blok. Tokeny a oddělovače pište mezi {[ a ]}, pouze v šabloně názvu souboru.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Volitelná skupina šablony je neplatná.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED": "Šablona přejmenování je povinná.",

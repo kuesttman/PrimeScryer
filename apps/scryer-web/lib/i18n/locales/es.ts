@@ -1716,7 +1716,8 @@ const es: LocaleDictionary = {
     "La plantilla de nombres contiene una llave sin pareja.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "La plantilla de nombres debe incluir un token de identidad.",
-  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "La plantilla tiene un bloque no válido. Escribe tokens y separadores entre {[ y ]}, solo en una plantilla de nombre de archivo.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "La plantilla tiene un bloque no válido. Escribe tokens y separadores entre {[ y ]}, solo en una plantilla de nombre de archivo.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "El grupo opcional de la plantilla no es válido.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED":
@@ -6367,19 +6368,26 @@ const es: LocaleDictionary = {
   "settings.renameTokenQualityLabel": "Etiqueta de resolución: 4K, 1080p",
   "settings.renameTokenBitrate": "Bitrate, p. ej. 8.3 Mbps",
   "settings.renameTokenStreamingService": "Servicio de streaming: AMZN, CR",
-  "settings.renameTokenSourceLabel": "Etiqueta de fuente: WEB-DL, BluRay, Remux",
-  "settings.renameTokenDynamicRangeLabel": "Etiqueta de rango dinámico: Dolby Vision, HDR10; vacía en SDR",
+  "settings.renameTokenSourceLabel":
+    "Etiqueta de fuente: WEB-DL, BluRay, Remux",
+  "settings.renameTokenDynamicRangeLabel":
+    "Etiqueta de rango dinámico: Dolby Vision, HDR10; vacía en SDR",
   "settings.renameTokenAudioLabel": "Etiqueta de audio: Dual, LEG, MULTi",
-  "settings.renameTokenVideoCodecLabel": "Etiqueta del códec de vídeo: x264, x265",
+  "settings.renameTokenVideoCodecLabel":
+    "Etiqueta del códec de vídeo: x264, x265",
   "settings.renameModelLabel": "Usar un modelo listo",
   "settings.renameModelPlaceholder": "Elige un modelo",
-  "settings.renameModelHelp": "Rellena los campos sin guardar. Edita, revisa el ejemplo y guarda.",
+  "settings.renameModelHelp":
+    "Rellena los campos sin guardar. Edita, revisa el ejemplo y guarda.",
   "settings.renameModelDetailed": "Jellyfin: versiones detalladas",
   "settings.renameModelDefault": "Plantillas predeterminadas",
+  "settings.renameModelUndo": "Deshacer",
   "settings.renameFunctionBlockTitle": "Bloque",
-  "settings.renameBlockDescription": "Tokens dentro de un par de corchetes o paréntesis. El texto entre dos tokens es el separador y solo se escribe entre partes con valor. Un bloque vacío desaparece.",
+  "settings.renameBlockDescription":
+    "Tokens dentro de un par de corchetes o paréntesis. El texto entre dos tokens es el separador y solo se escribe entre partes con valor. Un bloque vacío desaparece.",
   "settings.renameValidationInvalidBlock": "Bloque no válido",
-  "settings.renameTokenEpisodeCode": "Código de episodio, p. ej. S01E05 o S01E02-E03",
+  "settings.renameTokenEpisodeCode":
+    "Código de episodio, p. ej. S01E05 o S01E02-E03",
   "settings.renameTokenAudioLanguages":
     "Idiomas de las pistas de audio (ej. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Profundidad de bits del vídeo (ej. 10)",

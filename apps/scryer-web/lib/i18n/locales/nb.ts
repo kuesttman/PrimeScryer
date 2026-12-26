@@ -2222,7 +2222,8 @@ const nb: LocaleDictionary = {
     "Navnemalen inneholder en krøllparentes uten motstykke.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Navnemalen må inneholde en identitetsmarkør.",
-  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "Malen har en ugyldig blokk. Skriv tokener og skilletegn mellom {[ og ]}, bare i en filnavnmal.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "Malen har en ugyldig blokk. Skriv tokener og skilletegn mellom {[ og ]}, bare i en filnavnmal.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Den valgfrie gruppen i malen er ugyldig.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED": "Mal for navneendring kreves.",
@@ -6488,18 +6489,23 @@ const nb: LocaleDictionary = {
   "settings.renameTokenBitrate": "Bitrate, f.eks. 8.3 Mbps",
   "settings.renameTokenStreamingService": "Strømmetjeneste: AMZN, CR",
   "settings.renameTokenSourceLabel": "Kildemerke: WEB-DL, BluRay, Remux",
-  "settings.renameTokenDynamicRangeLabel": "Merke for dynamisk område: Dolby Vision, HDR10; tomt ved SDR",
+  "settings.renameTokenDynamicRangeLabel":
+    "Merke for dynamisk område: Dolby Vision, HDR10; tomt ved SDR",
   "settings.renameTokenAudioLabel": "Lydmerke: Dual, LEG, MULTi",
   "settings.renameTokenVideoCodecLabel": "Merke for videokodek: x264, x265",
   "settings.renameModelLabel": "Bruk en ferdig modell",
   "settings.renameModelPlaceholder": "Velg en modell",
-  "settings.renameModelHelp": "Fyller ut feltene uten å lagre. Rediger, sjekk eksempelet og lagre.",
+  "settings.renameModelHelp":
+    "Fyller ut feltene uten å lagre. Rediger, sjekk eksempelet og lagre.",
   "settings.renameModelDetailed": "Jellyfin: detaljerte versjoner",
   "settings.renameModelDefault": "Standardmaler",
+  "settings.renameModelUndo": "Angre",
   "settings.renameFunctionBlockTitle": "Blokk",
-  "settings.renameBlockDescription": "Tokener i ett par hakeparenteser eller parenteser. Teksten mellom to tokener er skilletegnet og skrives bare mellom deler med verdi. En tom blokk forsvinner.",
+  "settings.renameBlockDescription":
+    "Tokener i ett par hakeparenteser eller parenteser. Teksten mellom to tokener er skilletegnet og skrives bare mellom deler med verdi. En tom blokk forsvinner.",
   "settings.renameValidationInvalidBlock": "Ugyldig blokk",
-  "settings.renameTokenEpisodeCode": "Episodekode, f.eks. S01E05 eller S01E02-E03",
+  "settings.renameTokenEpisodeCode":
+    "Episodekode, f.eks. S01E05 eller S01E02-E03",
   "settings.renameTokenAudioLanguages": "Språk i lydspor (f.eks. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Bitdybde for video (f.eks. 10)",
   "settings.renameTokenSeason": "Sesongnummer",

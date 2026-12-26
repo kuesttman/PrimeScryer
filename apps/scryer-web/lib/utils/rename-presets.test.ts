@@ -56,3 +56,12 @@ test("the detailed model writes the documented names", () => {
     "Dune (2021) S01E05 - [1080p, 8.3 Mbps] [AMZN.WEB-DL] [Dual, x264, EAC3 5.1].mkv",
   );
 });
+
+test("the detailed model tells an added quality profile apart", () => {
+  for (const scope of ["MOVIE", "SERIES", "ANIME"] as const) {
+    const detailed = renameModels(scope).find(
+      (model) => model.id === "detailed",
+    );
+    assert.match(detailed?.file ?? "", / \{\[quality_profile\]\}\.\{ext\}$/);
+  }
+});

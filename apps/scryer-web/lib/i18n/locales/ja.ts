@@ -1716,7 +1716,8 @@ const ja: LocaleDictionary = {
     "命名テンプレートに対応しない波かっこがあります。",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "命名テンプレートには識別トークンを含める必要があります。",
-  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "テンプレートに無効なブロックがあります。トークンと区切りは {[ と ]} の間に書き、ファイル名テンプレートでのみ使用してください。",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "テンプレートに無効なブロックがあります。トークンと区切りは {[ と ]} の間に書き、ファイル名テンプレートでのみ使用してください。",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "テンプレートのオプショングループが無効です。",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED":
@@ -6315,18 +6316,23 @@ const ja: LocaleDictionary = {
   "settings.renameTokenBitrate": "ビットレート（例: 8.3 Mbps）",
   "settings.renameTokenStreamingService": "配信サービス: AMZN、CR",
   "settings.renameTokenSourceLabel": "ソースラベル: WEB-DL、BluRay、Remux",
-  "settings.renameTokenDynamicRangeLabel": "ダイナミックレンジラベル: Dolby Vision、HDR10（SDR は空）",
+  "settings.renameTokenDynamicRangeLabel":
+    "ダイナミックレンジラベル: Dolby Vision、HDR10（SDR は空）",
   "settings.renameTokenAudioLabel": "音声ラベル: Dual、LEG、MULTi",
   "settings.renameTokenVideoCodecLabel": "映像コーデックラベル: x264、x265",
   "settings.renameModelLabel": "用意されたモデルを使う",
   "settings.renameModelPlaceholder": "モデルを選択",
-  "settings.renameModelHelp": "保存せずに項目を入力します。編集して例を確認してから保存してください。",
+  "settings.renameModelHelp":
+    "保存せずに項目を入力します。編集して例を確認してから保存してください。",
   "settings.renameModelDetailed": "Jellyfin: 詳細なバージョン",
   "settings.renameModelDefault": "既定のテンプレート",
+  "settings.renameModelUndo": "取り消す",
   "settings.renameFunctionBlockTitle": "ブロック",
-  "settings.renameBlockDescription": "角かっこまたは丸かっこ 1 組の中のトークンです。トークン間の文字は区切りで、値のある部分の間にだけ書かれます。空のブロックは消えます。",
+  "settings.renameBlockDescription":
+    "角かっこまたは丸かっこ 1 組の中のトークンです。トークン間の文字は区切りで、値のある部分の間にだけ書かれます。空のブロックは消えます。",
   "settings.renameValidationInvalidBlock": "無効なブロック",
-  "settings.renameTokenEpisodeCode": "エピソードコード（例: S01E05、S01E02-E03）",
+  "settings.renameTokenEpisodeCode":
+    "エピソードコード（例: S01E05、S01E02-E03）",
   "settings.renameTokenAudioLanguages": "音声トラックの言語（例: JPN+ENG）",
   "settings.renameTokenVideoBitDepth": "映像のビット深度（例: 10）",
   "settings.renameTokenSeason": "シーズン番号",

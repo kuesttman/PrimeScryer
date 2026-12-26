@@ -24,6 +24,8 @@ import {
 } from "@/components/ui/select";
 import {
   applyRenameTemplatePreview,
+  previewRenameFileName,
+  sanitizeNameComponent,
   renameTemplateWritesToken,
   splitRenameTemplateSegments,
   validateFolderTemplateSyntax,
@@ -503,7 +505,6 @@ const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   title_without_year: "Harbor Lights",
   year: "1994",
   quality: "1080p",
-  episode_code: "S05E12",
   edition: "Director's Cut",
   source: "WEB-DL",
   dynamic_range: "HDR10+",
@@ -543,7 +544,6 @@ const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   title_without_year: "Tidebreaker",
   year: "1999",
   quality: "1080p",
-  episode_code: "S05E12",
   edition: "Director's Cut",
   source: "WEB-DL",
   dynamic_range: "DV",
@@ -587,11 +587,15 @@ function applyRenameTemplate(
       : scopeId === "ANIME"
         ? RENAME_PREVIEW_ANIME_SAMPLE
         : RENAME_PREVIEW_SERIES_SAMPLE;
-  return applyRenameTemplatePreview(
-    template,
-    getValidRenameTokens(scopeId),
-    sampleValues,
-  );
+  // The episode code reads the same numbers as the other tokens, as on the
+  // server.
+  const { season, episode } = sampleValues;
+  return previewRenameFileName(template, getValidRenameTokens(scopeId), {
+    ...sampleValues,
+    ...(season && {
+      episode_code: `S${season.padStart(2, "0")}E${episode.padStart(2, "0")}`,
+    }),
+  });
 }
 
 function applyFolderTemplate(
@@ -608,9 +612,13 @@ function applyFolderTemplate(
         : RENAME_PREVIEW_SERIES_SAMPLE;
   const sampleValues =
     season === undefined ? baseSampleValues : { ...baseSampleValues, season };
+  const rendered = applyRenameTemplatePreview(
+    template,
+    validTokens,
+    sampleValues,
+  );
   return (
-    applyRenameTemplatePreview(template, validTokens, sampleValues)?.trim() ||
-    null
+    rendered?.split("/").map(sanitizeNameComponent).join("/").trim() || null
   );
 }
 
@@ -1272,17 +1280,34 @@ export function RenameSettingsPanel({
     [templateValue],
   );
 
-  // Fill the fields on screen with a ready-made model; nothing is saved.
-  const applyModel = (model: RenameModel) => {
+  // What the fields held before a model filled them, to put back.
+  const [replaced, setReplaced] = React.useState<{
+    scope: ViewCategoryId;
+    values: Omit<RenameModel, "id" | "labelKey">;
+  } | null>(null);
+  const fillFields = (values: Partial<RenameModel>) => {
     const fill = (input: TemplateField | null, value?: string) => {
       if (input && value !== undefined) {
-        updateInputValue(input, value, value.length);
+        updateInputValue(input, value, value.length, value.length, false);
       }
     };
-    fill(folderInputRef.current, model.folder);
-    fill(seasonFolderInputRef.current, model.season);
-    fill(specialsFolderInputRef.current, model.specials);
-    fill(templateInputRef.current, model.file);
+    fill(folderInputRef.current, values.folder);
+    fill(seasonFolderInputRef.current, values.season);
+    fill(specialsFolderInputRef.current, values.specials);
+    fill(templateInputRef.current, values.file);
+  };
+  // Fill the fields on screen with a ready-made model; nothing is saved.
+  const applyModel = (model: RenameModel) => {
+    setReplaced({
+      scope: activeQualityScopeId,
+      values: {
+        folder: folderTemplateValue,
+        file: templateValue,
+        season: seasonFolderTemplateValue,
+        specials: specialsFolderTemplateValue,
+      },
+    });
+    fillFields(model);
   };
 
   // A file template without the extension token still saves, but only after
@@ -1299,6 +1324,7 @@ export function RenameSettingsPanel({
       setPendingNoExtensionSubmit(event);
       return;
     }
+    setReplaced(null);
     return updateCategoryMediaProfileSettings(event);
   };
 
@@ -1334,6 +1360,20 @@ export function RenameSettingsPanel({
           <p className="text-xs text-muted-foreground">
             {t("settings.renameModelHelp")}
           </p>
+          {replaced?.scope === activeQualityScopeId ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              id="rename-settings-model-undo"
+              onClick={() => {
+                fillFields(replaced.values);
+                setReplaced(null);
+              }}
+            >
+              {t("settings.renameModelUndo")}
+            </Button>
+          ) : null}
         </div>
 
         <RenameSettingsSection

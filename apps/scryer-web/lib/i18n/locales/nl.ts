@@ -1700,7 +1700,8 @@ const nl: LocaleDictionary = {
     "De naamgevingssjabloon bevat een accolade zonder tegenhanger.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "De naamgevingssjabloon moet een identiteitstoken bevatten.",
-  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "Het sjabloon bevat een ongeldig blok. Schrijf tokens en scheidingstekens tussen {[ en ]}, alleen in een bestandsnaamsjabloon.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "Het sjabloon bevat een ongeldig blok. Schrijf tokens en scheidingstekens tussen {[ en ]}, alleen in een bestandsnaamsjabloon.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "De optionele groep in de sjabloon is ongeldig.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED": "Een hernoemsjabloon is vereist.",
@@ -6215,18 +6216,23 @@ const nl: LocaleDictionary = {
   "settings.renameTokenBitrate": "Bitrate, bijv. 8.3 Mbps",
   "settings.renameTokenStreamingService": "Streamingdienst: AMZN, CR",
   "settings.renameTokenSourceLabel": "Bronlabel: WEB-DL, BluRay, Remux",
-  "settings.renameTokenDynamicRangeLabel": "Label voor dynamisch bereik: Dolby Vision, HDR10; leeg bij SDR",
+  "settings.renameTokenDynamicRangeLabel":
+    "Label voor dynamisch bereik: Dolby Vision, HDR10; leeg bij SDR",
   "settings.renameTokenAudioLabel": "Audiolabel: Dual, LEG, MULTi",
   "settings.renameTokenVideoCodecLabel": "Videocodeclabel: x264, x265",
   "settings.renameModelLabel": "Een kant-en-klaar model gebruiken",
   "settings.renameModelPlaceholder": "Kies een model",
-  "settings.renameModelHelp": "Vult de velden in zonder op te slaan. Bewerk, controleer het voorbeeld en sla op.",
+  "settings.renameModelHelp":
+    "Vult de velden in zonder op te slaan. Bewerk, controleer het voorbeeld en sla op.",
   "settings.renameModelDetailed": "Jellyfin: gedetailleerde versies",
   "settings.renameModelDefault": "Standaardsjablonen",
+  "settings.renameModelUndo": "Ongedaan maken",
   "settings.renameFunctionBlockTitle": "Blok",
-  "settings.renameBlockDescription": "Tokens binnen één paar vierkante of ronde haken. De tekst tussen twee tokens is het scheidingsteken en komt alleen tussen delen met een waarde. Een leeg blok verdwijnt.",
+  "settings.renameBlockDescription":
+    "Tokens binnen één paar vierkante of ronde haken. De tekst tussen twee tokens is het scheidingsteken en komt alleen tussen delen met een waarde. Een leeg blok verdwijnt.",
   "settings.renameValidationInvalidBlock": "Ongeldig blok",
-  "settings.renameTokenEpisodeCode": "Afleveringscode, bijv. S01E05 of S01E02-E03",
+  "settings.renameTokenEpisodeCode":
+    "Afleveringscode, bijv. S01E05 of S01E02-E03",
   "settings.renameTokenAudioLanguages": "Talen van audiosporen (bijv. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Bitdiepte van video (bijv. 10)",
   "settings.renameTokenSeason": "Seizoennummer",

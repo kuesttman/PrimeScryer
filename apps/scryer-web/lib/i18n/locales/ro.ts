@@ -2256,7 +2256,8 @@ const ro: LocaleDictionary = {
     "Șablonul de denumire conține o acoladă fără pereche.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Șablonul de denumire trebuie să includă un token de identitate.",
-  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "Șablonul are un bloc nevalid. Scrie tokenurile și separatorii între {[ și ]}, doar într-un șablon de nume de fișier.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "Șablonul are un bloc nevalid. Scrie tokenurile și separatorii între {[ și ]}, doar într-un șablon de nume de fișier.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Grupul opțional al șablonului nu este valid.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED":
@@ -6619,18 +6620,23 @@ const ro: LocaleDictionary = {
   "settings.renameTokenBitrate": "Bitrate, de ex. 8.3 Mbps",
   "settings.renameTokenStreamingService": "Serviciu de streaming: AMZN, CR",
   "settings.renameTokenSourceLabel": "Eticheta sursei: WEB-DL, BluRay, Remux",
-  "settings.renameTokenDynamicRangeLabel": "Eticheta gamei dinamice: Dolby Vision, HDR10; goală pentru SDR",
+  "settings.renameTokenDynamicRangeLabel":
+    "Eticheta gamei dinamice: Dolby Vision, HDR10; goală pentru SDR",
   "settings.renameTokenAudioLabel": "Eticheta audio: Dual, LEG, MULTi",
   "settings.renameTokenVideoCodecLabel": "Eticheta codecului video: x264, x265",
   "settings.renameModelLabel": "Folosește un model gata făcut",
   "settings.renameModelPlaceholder": "Alege un model",
-  "settings.renameModelHelp": "Completează câmpurile fără a salva. Editează, verifică exemplul, apoi salvează.",
+  "settings.renameModelHelp":
+    "Completează câmpurile fără a salva. Editează, verifică exemplul, apoi salvează.",
   "settings.renameModelDetailed": "Jellyfin: versiuni detaliate",
   "settings.renameModelDefault": "Șabloane implicite",
+  "settings.renameModelUndo": "Anulează",
   "settings.renameFunctionBlockTitle": "Bloc",
-  "settings.renameBlockDescription": "Tokenuri într-o pereche de paranteze drepte sau rotunde. Textul dintre două tokenuri este separatorul, scris doar între părți cu valoare. Un bloc gol dispare.",
+  "settings.renameBlockDescription":
+    "Tokenuri într-o pereche de paranteze drepte sau rotunde. Textul dintre două tokenuri este separatorul, scris doar între părți cu valoare. Un bloc gol dispare.",
   "settings.renameValidationInvalidBlock": "Bloc nevalid",
-  "settings.renameTokenEpisodeCode": "Codul episodului, de ex. S01E05 sau S01E02-E03",
+  "settings.renameTokenEpisodeCode":
+    "Codul episodului, de ex. S01E05 sau S01E02-E03",
   "settings.renameTokenAudioLanguages": "Limbile pistelor audio (ex. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Adâncime de biți video (ex. 10)",
   "settings.renameTokenSeason": "Numărul sezonului",
