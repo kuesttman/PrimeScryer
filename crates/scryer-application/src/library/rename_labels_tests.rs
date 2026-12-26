@@ -141,6 +141,8 @@ fn label_values() {
         "Film - [WEB-DL.4K]",
         "Film - 4K",
         "Film.4K.WEB-DL",
+        "Film.4K.AAC",
+        "Film - [WEB-DL, 4K, Dual]",
     ] {
         assert!(names_4k(name, "Film"), "{name}");
     }
@@ -151,6 +153,7 @@ fn label_values() {
         "Film (from 4K)",
         "Film [4K Restoration]",
         "Film - 4K Kids",
+        "Film.WEB-DL.4K,Remaster",
     ] {
         assert!(!names_4k(name, "Film"), "{name}");
     }
@@ -715,17 +718,17 @@ fn an_upper_case_extension_token_and_a_trailing_group_keep_blocks_whole() {
 }
 
 #[test]
-fn truncate_limits_have_a_maximum() {
-    validate_rename_template("{title|truncate:65535}.{ext}").expect("the maximum");
-    for limit in ["65536", "18446744073709551616"] {
-        assert!(validate_rename_template(&format!("{{title|truncate:{limit}}}.{{ext}}")).is_err());
-    }
-}
-
-#[test]
-fn a_saved_template_above_the_truncate_maximum_still_renders() {
+fn a_truncate_limit_of_any_size_is_accepted_and_renders() {
     let values = [("title", "Dune"), ("ext", "mkv")];
-    assert_eq!(render("{title|truncate:65536}.{ext}", &values), "Dune.mkv");
+    for limit in ["65536", "18446744073709551616"] {
+        let template = format!("{{title|truncate:{limit}}}.{{ext}}");
+        validate_rename_template(&template).expect("any positive number");
+        assert_eq!(render(&template, &values), "Dune.mkv");
+    }
+    for limit in ["", "0", "-1", "x"] {
+        let template = format!("{{title|truncate:{limit}}}.{{ext}}");
+        assert!(validate_rename_template(&template).is_err(), "{limit}");
+    }
 }
 
 #[test]

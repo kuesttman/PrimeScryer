@@ -200,10 +200,10 @@ pub(crate) fn quality_label(quality: &str) -> &str {
 }
 
 /// Words that follow a resolution in a release name or in a generated one.
-const AFTER_RESOLUTION: [&str; 24] = [
+const AFTER_RESOLUTION: &[&str] = &[
     "web", "webdl", "webrip", "bluray", "blu", "remux", "bdrip", "brrip", "hdtv", "uhd", "dvdrip",
     "x264", "x265", "h264", "h265", "hevc", "avc", "av1", "hdr", "hdr10", "dv", "dual", "multi",
-    "leg",
+    "leg", "aac", "ac3", "eac3", "ddp", "dts", "truehd", "atmos", "flac", "opus",
 ];
 
 /// Whether `name` carries `4K` as the resolution, beyond what the title itself
@@ -216,23 +216,34 @@ pub(crate) fn names_4k(name: &str, title: &str) -> bool {
     let count = |text: &str| {
         let mut words = Vec::new();
         let mut start = None;
+        let mut in_block = false;
         for (at, ch) in text.char_indices().chain([(text.len(), ' ')]) {
             match (ch.is_alphanumeric(), start) {
                 (true, None) => start = Some(at),
                 (false, Some(from)) => {
-                    words.push((&text[from..at], text[at..].trim_start().chars().next()));
+                    let closes = match text[at..].trim_start().chars().next() {
+                        Some(']' | ')') | None => true,
+                        Some(',') => in_block,
+                        _ => false,
+                    };
+                    words.push((&text[from..at], closes));
                     start = None;
                 }
+                _ => {}
+            }
+            match ch {
+                '[' | '(' => in_block = true,
+                ']' | ')' => in_block = false,
                 _ => {}
             }
         }
         words
             .iter()
             .enumerate()
-            .filter(|(at, (word, after))| {
+            .filter(|(at, (word, closes))| {
                 word.eq_ignore_ascii_case("4K")
                     && !(*at > 0 && words[at - 1].0.eq_ignore_ascii_case("from"))
-                    && (matches!(after, Some(']' | ')' | ',') | None)
+                    && (*closes
                         || words.get(at + 1).is_none_or(|(next, _)| {
                             next.starts_with(|ch: char| ch.is_ascii_digit())
                                 || AFTER_RESOLUTION

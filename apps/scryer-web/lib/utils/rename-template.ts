@@ -39,8 +39,6 @@ export type ParsedRenameTokenSpec = {
 };
 
 export const MAX_RENAME_TEMPLATE_PADDING_WIDTH = 240;
-/** The largest `truncate:N`; the server refuses the same. */
-export const MAX_RENAME_TEMPLATE_TRUNCATE_LIMIT = 65_535;
 
 export type RenameTokenParseResult =
   | { ok: true; spec: ParsedRenameTokenSpec }
@@ -788,7 +786,7 @@ export function parseRenameTemplateTokenSpec(
         return { ok: false, kind: "invalidFilter", value: filter };
       }
       const limit = Number.parseInt(rawLimit, 10);
-      if (limit <= 0 || limit > MAX_RENAME_TEMPLATE_TRUNCATE_LIMIT) {
+      if (limit <= 0) {
         return { ok: false, kind: "invalidFilter", value: filter };
       }
       filters.push({ kind: "truncate", limit });

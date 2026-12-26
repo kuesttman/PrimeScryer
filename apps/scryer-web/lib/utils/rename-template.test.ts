@@ -530,13 +530,13 @@ test("the preview ends a file name the way the server does", () => {
   }
 });
 
-test("truncate limits have the server's maximum", () => {
+test("a truncate limit of any size is accepted, as on the server", () => {
   const tokens = new Set(["title", "ext"]);
-  assert.equal(
-    validateRenameTemplateSyntax("{title|truncate:65535}.{ext}", tokens),
-    null,
-  );
   for (const limit of ["65536", "18446744073709551616"]) {
+    const template = `{title|truncate:${limit}}.{ext}`;
+    assert.equal(validateRenameTemplateSyntax(template, tokens), null);
+  }
+  for (const limit of ["", "0", "-1", "x"]) {
     assert.deepEqual(
       validateRenameTemplateSyntax(`{title|truncate:${limit}}.{ext}`, tokens),
       { kind: "invalidFilter", filter: `truncate:${limit}` },

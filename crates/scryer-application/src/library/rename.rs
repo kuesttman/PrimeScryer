@@ -4647,9 +4647,6 @@ struct MovieRenamePlanOptions<'a> {
     planning: &'a mut RenamePlanningState,
 }
 
-/// The largest `truncate:N`; the settings screen refuses the same.
-const MAX_RENAME_TRUNCATE_LIMIT: usize = 65_535;
-
 const RENAME_LITERAL_PIPE_SENTINEL: char = '\u{E000}';
 const RENAME_LITERAL_COLON_SENTINEL: char = '\u{E001}';
 
@@ -5369,9 +5366,7 @@ where
                 format!("{template_label} template contains an unmatched '{{'"),
             ));
         }
-        let Some(parsed_token) = parse_rename_template_token_spec(token_spec.trim())
-            .filter(RenameTemplateTokenSpec::within_limits)
-        else {
+        let Some(parsed_token) = parse_rename_template_token_spec(token_spec.trim()) else {
             return Err(AppError::validation_refused(
                 crate::error_reasons::library::TEMPLATE_TOKEN_UNSUPPORTED,
                 format!(
@@ -8365,15 +8360,6 @@ struct RenameTemplateTokenSpec {
     filters: Vec<RenameTemplateTokenFilter>,
 }
 
-impl RenameTemplateTokenSpec {
-    fn within_limits(&self) -> bool {
-        self.filters.iter().all(|filter| match filter {
-            RenameTemplateTokenFilter::Truncate(limit) => *limit <= MAX_RENAME_TRUNCATE_LIMIT,
-            RenameTemplateTokenFilter::Space(_) => true,
-        })
-    }
-}
-
 fn resolve_template_token(tokens: &BTreeMap<String, String>, token_spec: &str) -> String {
     let Some(spec) = parse_rename_template_token_spec(token_spec) else {
         return String::new();
@@ -8452,9 +8438,11 @@ fn parse_rename_template_token_filter(filter_spec: &str) -> Option<RenameTemplat
     if !raw_limit.chars().all(|ch| ch.is_ascii_digit()) {
         return None;
     }
-    // A larger limit is refused when saving, but a template saved before the
-    // maximum existed must keep rendering.
-    let limit = raw_limit.parse::<usize>().ok()?;
+    if raw_limit.is_empty() {
+        return None;
+    }
+    // Digits past `usize` ask for no cut at all, as the web reads them.
+    let limit = raw_limit.parse::<usize>().unwrap_or(usize::MAX);
     (limit > 0).then_some(RenameTemplateTokenFilter::Truncate(limit))
 }
 
