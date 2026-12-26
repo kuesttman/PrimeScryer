@@ -9,11 +9,11 @@ use scryer_application::{
     FileEpisodeLinkRecord, IMPORT_KEEP_REPLACED_FILES_KEY, InsertMediaFileInput, MediaFileAnalysis,
     MediaFileAssociations, MediaFileCatalogDisposition, MediaFileHashCandidate,
     MediaFileProfileMove, MediaFileProfileMoveOutcome, MediaFileProfileMoveRequest,
-    MediaFileProfileRestore, MediaFileRepository, MediaFileRole, MissingEpisodeCandidate,
-    MissingScopeCandidates, MissingSeriesMovieLinkCandidate, MissingTitleCandidate,
-    SETTINGS_SCOPE_SYSTEM, TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary,
-    TitleMovieMediaSummary, TitleQualitySummary, derive_primary_quality_label,
-    keep_replaced_files_is_on,
+    MediaFileProfileRestore, MediaFileRelease, MediaFileRepository, MediaFileRole,
+    MissingEpisodeCandidate, MissingScopeCandidates, MissingSeriesMovieLinkCandidate,
+    MissingTitleCandidate, ReleaseDataOrigin, SETTINGS_SCOPE_SYSTEM, TitleEpisodeProgressSummary,
+    TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary,
+    derive_primary_quality_label, keep_replaced_files_is_on,
 };
 use scryer_domain::{Id, ProfileSlot};
 use serde::Deserialize;
@@ -40,6 +40,10 @@ const RECYCLE_BIN_PATH_SEGMENT: &str = "/.scryer-recycle/";
 // live query has to treat it the same way it treats a recycled file: not part
 // of the library yet.
 use scryer_application::{LEGACY_UPGRADE_REPLACEMENT_PREFIX, UPGRADE_REPLACEMENT_PREFIX};
+
+// PrimeScryer: the kept release data of each file.
+#[path = "media_file_store_release.rs"]
+pub(crate) mod release;
 
 #[derive(Clone)]
 pub struct MediaFileStore {
@@ -1373,6 +1377,7 @@ async fn replace_media_file_for_upgrade_tx(
             "expected to delete one old media file during upgrade replacement, deleted {deleted}: {old_file_id}"
         )));
     }
+    release::delete_release_tx(tx, &old_file_id).await?;
 
     if !primary_episode_ids.is_empty() {
         let mut transfer_args = vec![SqlArg::Text(replacement_file_id.clone())];
@@ -2378,7 +2383,9 @@ impl MediaFileRepository for MediaFileStore {
         let args = media_file_insert_args(&self.datastore, input, &id)?;
         let file_path = input.file_path.clone();
         let title_id = input.title_id.clone();
+        let input = input.clone();
         SqlRuntime::run_in_transaction(&self.datastore, "insert_media_file", move |tx| {
+            let input = input.clone();
             let args = args.clone();
             let file_path = file_path.clone();
             let title_id = title_id.clone();
@@ -2392,9 +2399,10 @@ impl MediaFileRepository for MediaFileStore {
                 } else {
                     (INSERT_MEDIA_FILE_SQL, args)
                 };
-                insert_media_file_tx(tx, &file_path, query, &args)
-                    .await
-                    .map(|(id, _)| id)
+                let (id, _) = insert_media_file_tx(tx, &file_path, query, &args).await?;
+                let row = release::ReleaseRow::of_input(&id, &input, ReleaseDataOrigin::Scan);
+                release::keep_releases_tx(tx, &[row]).await?;
+                Ok(id)
             })
         })
         .await
@@ -2412,10 +2420,12 @@ impl MediaFileRepository for MediaFileStore {
         let mut episode_ids = verified_episode_ids.to_vec();
         episode_ids.sort_unstable();
         episode_ids.dedup();
+        let input = input.clone();
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "insert_scanned_media_file_if_missing",
             move |tx| {
+                let input = input.clone();
                 let args = args.clone();
                 let title_id = title_id.clone();
                 let profile_slot = profile_slot.clone();
@@ -2435,6 +2445,9 @@ impl MediaFileRepository for MediaFileStore {
                         return Ok(None);
                     };
                     let file_id = row.text("id")?;
+                    let release_row =
+                        release::ReleaseRow::of_input(&file_id, &input, ReleaseDataOrigin::Scan);
+                    release::keep_releases_tx(tx, &[release_row]).await?;
                     for episode_batch in episode_ids.chunks(256) {
                         // The row was inserted just above, so its quality
                         // profile is the input's and the links carry it.
@@ -2557,17 +2570,34 @@ impl MediaFileRepository for MediaFileStore {
             SqlArg::Text(canonical_json_text(&rows)?),
             SqlArg::Text(title_id.to_string()),
         ];
+        let inputs: std::sync::Arc<HashMap<String, InsertMediaFileInput>> =
+            std::sync::Arc::new(files.iter().cloned().collect());
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "attach_arr_evidence_to_scanned_media_files",
             move |tx| {
                 let (query, args) = (query.clone(), args.clone());
+                let inputs = inputs.clone();
                 Box::pin(async move {
-                    SqlRuntime::fetch_all(SqlExec::Tx(tx), &query, &args)
+                    let ids = SqlRuntime::fetch_all(SqlExec::Tx(tx), &query, &args)
                         .await?
                         .iter()
                         .map(|row| row.text("id"))
-                        .collect()
+                        .collect::<AppResult<Vec<String>>>()?;
+                    // The names the adopted facts bring fill what was unknown.
+                    let rows = ids
+                        .iter()
+                        .filter_map(|id| {
+                            let input = inputs.get(id)?;
+                            Some(release::ReleaseRow::of_input(
+                                id,
+                                input,
+                                ReleaseDataOrigin::Scan,
+                            ))
+                        })
+                        .collect::<Vec<_>>();
+                    release::keep_releases_tx(tx, &rows).await?;
+                    Ok(ids)
                 })
             },
         )
@@ -2665,6 +2695,12 @@ impl MediaFileRepository for MediaFileStore {
                             .await?;
                         }
                         record_claimed_source_tx(tx, source_args.as_deref(), &existing.media_file_id).await?;
+                        let row = release::ReleaseRow::of_input(
+                            &existing.media_file_id,
+                            &input,
+                            ReleaseDataOrigin::Import,
+                        );
+                        release::keep_releases_tx(tx, &[row]).await?;
                         return Ok(ClaimedMediaFile {
                             media_file_id: existing.media_file_id,
                             disposition: MediaFileCatalogDisposition::Reused,
@@ -2688,6 +2724,12 @@ impl MediaFileRepository for MediaFileStore {
                         .await?;
                     }
                     record_claimed_source_tx(tx, source_args.as_deref(), &file_id).await?;
+                    let row = release::ReleaseRow::of_input(
+                        &file_id,
+                        &input,
+                        ReleaseDataOrigin::Import,
+                    );
+                    release::keep_releases_tx(tx, &[row]).await?;
                     Ok(ClaimedMediaFile {
                         media_file_id: file_id,
                         disposition: MediaFileCatalogDisposition::Created,
@@ -4057,6 +4099,14 @@ impl MediaFileRepository for MediaFileStore {
                 let scheme = source_signature_scheme.clone();
                 let value = source_signature_value.clone();
                 Box::pin(async move {
+                    release::redo_release_of_resized_file_tx(
+                        tx,
+                        &file_id,
+                        size_bytes,
+                        scheme.clone(),
+                        value.clone(),
+                    )
+                    .await?;
                     if !invalidate_full_hashes {
                         clear_hash_unless_unchanged_tx(
                             tx,
@@ -4190,6 +4240,8 @@ impl MediaFileRepository for MediaFileStore {
                         ));
                     }
                 }
+                let ids = paths.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
+                release::keep_releases_before_rename_tx(tx, &ids).await?;
                 for (file_id, file_path) in paths {
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
@@ -5039,14 +5091,43 @@ impl MediaFileRepository for MediaFileStore {
     }
 
     async fn delete_media_file(&self, file_id: &str) -> AppResult<()> {
-        execute_write(
-            &self.datastore,
-            "delete_media_file",
-            "DELETE FROM media_files WHERE id = {}",
-            vec![SqlArg::Text(file_id.to_string())],
-        )
-        .await?;
-        Ok(())
+        let file_id = file_id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "delete_media_file", move |tx| {
+            let file_id = file_id.clone();
+            Box::pin(async move {
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM media_files WHERE id = {}",
+                    &[SqlArg::Text(file_id.clone())],
+                )
+                .await?;
+                release::delete_release_tx(tx, &file_id).await
+            })
+        })
+        .await
+    }
+
+    async fn list_media_file_releases(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<HashMap<String, MediaFileRelease>> {
+        release::list_releases(&self.datastore, file_ids).await
+    }
+
+    async fn backfill_media_file_releases(
+        &self,
+        after: Option<&str>,
+        limit: u32,
+    ) -> AppResult<Option<String>> {
+        release::backfill_releases(&self.datastore, after, limit).await
+    }
+
+    async fn save_media_file_release_history(&self, names: &[(String, String)]) -> AppResult<u64> {
+        release::save_release_history(&self.datastore, names).await
+    }
+
+    async fn prune_orphan_media_file_releases(&self) -> AppResult<u64> {
+        release::prune_orphan_releases(&self.datastore).await
     }
 
     async fn list_media_files_missing_full_hash(
@@ -6691,7 +6772,6 @@ fn title_media_file_columns(
     analysis_attempt: Option<scryer_media_types::AnalysisAttempt>,
 ) -> AppResult<TitleMediaFile> {
     Ok(TitleMediaFile {
-        release: None,
         analysis_attempt,
         id: row.text("id")?,
         title_id: row.text("title_id")?,
@@ -6942,6 +7022,10 @@ fn missing_scope_episode_sql(
         bool_column_is_true(dialect, "e.monitored"),
     )
 }
+
+#[cfg(test)]
+#[path = "media_file_store_release_tests.rs"]
+mod release_tests;
 
 #[cfg(test)]
 #[path = "media_file_store_profile_slot_tests.rs"]
@@ -7427,7 +7511,7 @@ mod tests {
         );
     }
 
-    fn make_test_series_title(id: &str) -> Title {
+    pub(super) fn make_test_series_title(id: &str) -> Title {
         Title {
             id: id.to_string(),
             name: "Live Query Test".to_string(),

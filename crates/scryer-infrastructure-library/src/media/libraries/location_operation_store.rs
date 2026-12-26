@@ -415,6 +415,8 @@ impl LocationOperationRepository for LocationOperationStore {
                 if title.text("root_folder_id")? != plan.title.root_folder_id {
                     return Err(AppError::validation_refused(crate::error_reasons::MEDIA_SELECTED_ROOT_CHANGED, "Selected root changed"));
                 }
+                let renamed = plan.files.iter().map(|file| file.media.id.clone()).collect::<Vec<_>>();
+                crate::media::search::media_file_store::release::keep_releases_before_rename_tx(tx, &renamed).await?;
                 for file in &plan.files {
                     let receipt = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                         "SELECT media_file_id, source_path, size_bytes, applied_depth, fell_back, outcome, full_blake3 FROM location_operation_verifications WHERE operation_id = {} AND title_id = {} AND destination_path = {}",
@@ -1791,6 +1793,12 @@ mod tests {
         )
         .await
         .expect("fresh migrations should apply");
+        scryer_infrastructure_datastore::ps_migrations::sqlite::run_ps_migrations(
+            &pool,
+            scryer_infrastructure_datastore::MigrationMode::Apply,
+        )
+        .await
+        .expect("the fork's migrations should apply");
         LocationOperationStore::new(StoreDatastore::Sqlite {
             pool,
             writer_gate: std::sync::Arc::new(tokio::sync::Mutex::new(())),

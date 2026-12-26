@@ -2,7 +2,47 @@
 //! file's current name so that a rename never loses it.
 
 use crate::quality::release_parser::parsed_release_source_type;
-use crate::{InsertMediaFileInput, parse_release_metadata};
+use crate::{AppUseCase, InsertMediaFileInput, parse_release_metadata};
+
+/// Files read, parsed and written in one batch of the backfill.
+const BACKFILL_BATCH: u32 = 200;
+
+/// Keeps release data for the files cataloged before it was kept, batch by
+/// batch, then ends. A restart reads only what still has none. New files get
+/// theirs as they are cataloged.
+pub async fn start_media_file_release_backfill_worker(
+    app: AppUseCase,
+    shutdown: tokio_util::sync::CancellationToken,
+) {
+    let media_files = &app.services.library.media_files;
+    let mut after: Option<String> = None;
+    let mut batches = 0u64;
+    while !shutdown.is_cancelled() {
+        match media_files
+            .backfill_media_file_releases(after.as_deref(), BACKFILL_BATCH)
+            .await
+        {
+            Ok(Some(last)) => {
+                batches += 1;
+                after = Some(last);
+                tokio::task::yield_now().await;
+            }
+            Ok(None) => {
+                if batches > 0 {
+                    tracing::info!(batches, "media file release data backfill finished");
+                }
+                return;
+            }
+            Err(error) => {
+                tracing::warn!(
+                    error = %error,
+                    "media file release data backfill stopped; the next start resumes it"
+                );
+                return;
+            }
+        }
+    }
+}
 
 /// Where the kept name came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
