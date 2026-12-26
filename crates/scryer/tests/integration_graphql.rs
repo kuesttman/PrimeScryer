@@ -575,9 +575,16 @@ impl MediaFileRepository for FailingMediaFileRepo {
         exact: bool,
     ) -> AppResult<Option<scryer_application::file_journal::FileMoveBatch>> {
         let batch = self.inner.next_open_file_move_batch(key, exact).await?;
-        if exact
-            && batch.is_none()
+        // A pass after the lost answer ends here, whether the lost COMMIT had
+        // closed the batch or the pass closed it.
+        if batch.is_none()
             && let Some(fault) = &self.commit_fault
+            && !fault.first_close.load(std::sync::atomic::Ordering::SeqCst)
+            && self
+                .inner
+                .next_open_file_move_batch("", false)
+                .await?
+                .is_none()
         {
             fault.reconciled.notify_one();
         }
@@ -616,7 +623,6 @@ impl MediaFileRepository for FailingMediaFileRepo {
         if inject {
             Err(lost_response())
         } else {
-            fault.reconciled.notify_one();
             Ok(result)
         }
     }
