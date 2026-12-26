@@ -1,8 +1,12 @@
 //! PrimeScryer: what a media file's release name said, kept apart from the
 //! file's current name so that a rename never loses it.
 
+use std::collections::{HashMap, HashSet};
+
+use scryer_domain::User;
+
 use crate::quality::release_parser::parsed_release_source_type;
-use crate::{AppUseCase, InsertMediaFileInput, parse_release_metadata};
+use crate::{AppResult, AppUseCase, InsertMediaFileInput, parse_release_metadata};
 
 /// Files read, parsed and written in one batch of the backfill.
 const BACKFILL_BATCH: u32 = 200;
@@ -209,6 +213,57 @@ impl InsertMediaFileInput {
                 ],
             },
         )
+    }
+}
+
+impl AppUseCase {
+    /// The kept release data of `file_ids` the actor may see: like the other
+    /// release names of a file, only with privileged access to its library.
+    /// Three reads for any number of files.
+    pub async fn list_media_file_releases_for_actor(
+        &self,
+        actor: &User,
+        file_ids: &[String],
+    ) -> AppResult<HashMap<String, MediaFileRelease>> {
+        let owners = self
+            .services
+            .library
+            .media_files
+            .list_media_file_title_ids(file_ids)
+            .await?;
+        let title_ids = owners
+            .iter()
+            .map(|(_, title_id)| title_id.clone())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let libraries = self
+            .services
+            .catalog
+            .titles
+            .list_library_ids_for_titles(&title_ids)
+            .await?
+            .into_iter()
+            .collect::<HashMap<_, _>>();
+        let privileged = self
+            .privileged_library_ids(actor, None)
+            .await?
+            .into_iter()
+            .collect::<HashSet<_>>();
+        let visible = owners
+            .into_iter()
+            .filter(|(_, title_id)| {
+                libraries
+                    .get(title_id)
+                    .is_some_and(|library| privileged.contains(library))
+            })
+            .map(|(file_id, _)| file_id)
+            .collect::<Vec<_>>();
+        self.services
+            .library
+            .media_files
+            .list_media_file_releases(&visible)
+            .await
     }
 }
 
