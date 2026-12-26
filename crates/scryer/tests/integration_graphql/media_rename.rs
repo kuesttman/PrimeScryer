@@ -6054,7 +6054,7 @@ async fn file_journal_reconciles_a_lost_commit_response_in_the_same_process() {
         let records = ctx
             .media_files
             .list_file_operations(
-                &[title.library_id.clone()],
+                std::slice::from_ref(&title.library_id),
                 &FileOperationFilter {
                     title_id: Some(title.id.clone()),
                     ..Default::default()
