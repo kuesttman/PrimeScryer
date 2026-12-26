@@ -1465,3 +1465,16 @@ fn a_loose_ova_cannot_fill_a_cour_as_a_regular_episode() {
     assert!(ova.episodes.is_empty());
     assert_eq!(map.summary.decided, 15);
 }
+
+#[test]
+fn how_fresh_a_season_is_costs_one_pass_whatever_the_folder_holds() {
+    let mut catalog = season(1, 500, 1_000, 1);
+    catalog.extend(season(2, 500, 6_000, 501));
+    let rows = catalog.len();
+    // Numbers past the season, each of which asks whether the catalog lags.
+    let files = run_of(2, 501..=1_000);
+    FRESHNESS_ROWS.set(0);
+    let map = propose(files, catalog);
+    assert_eq!(map.files.len(), 500);
+    assert!(FRESHNESS_ROWS.get() <= rows, "{}", FRESHNESS_ROWS.get());
+}
