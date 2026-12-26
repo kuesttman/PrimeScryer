@@ -1393,6 +1393,16 @@ impl AppUseCase {
                 )
                 .await?;
         }
+        // PrimeScryer: rows of files a deleted title took with it.
+        if let Err(error) = self
+            .services
+            .library
+            .media_files
+            .prune_orphan_media_file_releases()
+            .await
+        {
+            tracing::warn!(%error, "pruning release data of removed files failed");
+        }
         let preflight_traces_purged = self.purge_preflight_request_rule_traces().await;
         self.purge_expired_transcode_worker_enrolments().await;
         self.purge_ended_transcode_jobs(
