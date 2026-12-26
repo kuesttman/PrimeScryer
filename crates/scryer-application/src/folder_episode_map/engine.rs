@@ -314,6 +314,32 @@ fn freshness(members: &[usize], entries: &[&CatalogEpisodeEntry], today: Option<
     last.map_or(Freshness::Unknown, Freshness::Ended)
 }
 
+/// The runtime half of a season's episodes reach, over the ones that have one.
+fn typical_runtime(members: &[usize], entries: &[&CatalogEpisodeEntry]) -> Option<u32> {
+    let mut known = members
+        .iter()
+        .filter_map(|index| entries[*index].duration_seconds)
+        .filter(|seconds| *seconds >= DURATION_FLOOR_SECONDS)
+        .collect::<Vec<_>>();
+    known.sort_unstable();
+    known.get(known.len() / 2).copied()
+}
+
+/// Within half to double: tells an episode from a short or a film, and
+/// forgives a catalog runtime rounded to the slot.
+fn is_episode_length(seconds: u64, expected: u64) -> bool {
+    seconds * 2 >= expected && seconds <= expected * 2
+}
+
+/// Whether something of this runtime could be one of the episodes. An unknown
+/// runtime could.
+fn may_run_as_long(seconds: Option<u32>, typical: Option<u32>) -> bool {
+    seconds
+        .filter(|seconds| *seconds >= DURATION_FLOOR_SECONDS)
+        .zip(typical)
+        .is_none_or(|(seconds, typical)| is_episode_length(seconds.into(), typical.into()))
+}
+
 struct Catalog<'a> {
     entries: Vec<&'a CatalogEpisodeEntry>,
     by_id: HashMap<&'a str, Slot>,
@@ -325,7 +351,14 @@ struct Catalog<'a> {
     /// Standard seasons, each ordered by episode number.
     seasons: BTreeMap<u32, Vec<usize>>,
     specials: Vec<usize>,
+    /// Per season, the position of the first episode after a special that
+    /// aired during it: from there on a release that numbered the special is
+    /// one ahead.
     special_shift: HashMap<u32, usize>,
+    /// The same, for the specials long enough to pass for an episode.
+    episode_like_shift: HashMap<u32, usize>,
+    /// The runtime typical of each season's episodes.
+    typical_seconds: HashMap<u32, u32>,
     /// Longest possible restart through the end of a season.
     restart_capacity: usize,
     longest_season: u32,
@@ -425,25 +458,39 @@ impl<'a> Catalog<'a> {
         }
         specials.sort_by_key(|index| (entries[*index].air_day, entries[*index].episode));
         let dated_specials = specials.partition_point(|index| entries[*index].air_day.is_none());
+        let dated = &specials[dated_specials..];
         let mut special_shift = HashMap::new();
+        let mut episode_like_shift = HashMap::new();
+        let mut typical_seconds = HashMap::new();
         for (season, members) in &seasons {
+            let typical = typical_runtime(members, &entries);
+            typical_seconds.extend(typical.map(|seconds| (*season, seconds)));
             let dates = || members.iter().filter_map(|index| entries[*index].air_day);
-            if let Some(first) = dates().min() {
-                let dated = &specials[dated_specials..];
-                let first_inside =
-                    dated.partition_point(|index| entries[*index].air_day <= Some(first));
-                if let Some(air) = dated
-                    .get(first_inside)
-                    .and_then(|index| entries[*index].air_day)
-                    && let Some(position) = members.iter().position(|index| {
-                        entries[*index]
-                            .air_day
-                            .is_some_and(|episode_air| episode_air >= air)
-                    })
-                {
-                    special_shift.insert(*season, position);
-                }
-            }
+            let Some((first, last)) = dates().min().zip(dates().max()) else {
+                continue;
+            };
+            let first_after = |special: &usize| {
+                let air = entries[*special].air_day;
+                members
+                    .iter()
+                    .position(|index| entries[*index].air_day >= air)
+            };
+            let inside = &dated[dated
+                .partition_point(|index| entries[*index].air_day <= Some(first))
+                ..dated.partition_point(|index| entries[*index].air_day <= Some(last))];
+            special_shift.extend(
+                inside
+                    .first()
+                    .and_then(first_after)
+                    .map(|position| (*season, position)),
+            );
+            episode_like_shift.extend(
+                inside
+                    .iter()
+                    .find(|index| may_run_as_long(entries[**index].duration_seconds, typical))
+                    .and_then(first_after)
+                    .map(|position| (*season, position)),
+            );
         }
         let freshness = seasons
             .iter()
@@ -471,6 +518,8 @@ impl<'a> Catalog<'a> {
             seasons,
             specials,
             special_shift,
+            episode_like_shift,
+            typical_seconds,
             restart_capacity,
             longest_season,
             segments,
@@ -486,8 +535,19 @@ impl<'a> Catalog<'a> {
     }
 
     fn may_shift_after_special(&self, index: usize) -> bool {
+        self.follows_shift(&self.special_shift, index)
+    }
+
+    /// The same, for a run whose files are not known to hold anything but
+    /// whole episodes: a short or a film that aired during the season is not
+    /// numbered among them.
+    fn may_shift_after_episode_like_special(&self, index: usize) -> bool {
+        self.follows_shift(&self.episode_like_shift, index)
+    }
+
+    fn follows_shift(&self, shifts: &HashMap<u32, usize>, index: usize) -> bool {
         let row = self.entries[index];
-        self.special_shift.get(&row.season).is_some_and(|position| {
+        shifts.get(&row.season).is_some_and(|position| {
             self.seasons[&row.season]
                 .get(*position)
                 .is_some_and(|first_shifted| row.episode >= self.entries[*first_shifted].episode)
@@ -730,7 +790,7 @@ pub fn propose_folder_episode_map(input: &FolderEpisodeMapInput) -> FolderEpisod
             let whole = if beside_a_special.contains(directory) {
                 HashSet::new()
             } else {
-                whole_season_numbers(&catalog, *token, run, &states)
+                files_of_a_whole_season(&catalog, *token, run, &states)
             };
             weigh_shifted_numbers(&catalog, run, &whole, &mut states);
             if token.is_none() {
@@ -974,7 +1034,8 @@ fn read_directly(catalog: &Catalog<'_>, state: &mut FileState<'_>) {
 /// one more; a loose special beside it is that one more, and the caller asks
 /// nothing then. A number written by two files proves nothing for either, unless
 /// every number is: the second file may come from a release that does count
-/// the special.
+/// the special. The caller asks about each release of the directory too, as one
+/// that is whole by itself needs no other.
 ///
 /// Only for a season that has finished airing. While it airs, a group one
 /// episode behind that counted a special writes exactly the numbers aired.
@@ -1032,18 +1093,67 @@ fn whole_season_numbers(
         .collect()
 }
 
+/// The files of a directory whose numbers its whole season vouches for.
+fn files_of_a_whole_season(
+    catalog: &Catalog<'_>,
+    token: Option<u32>,
+    run: &[usize],
+    states: &[FileState<'_>],
+) -> HashSet<usize> {
+    let mut releases = BTreeMap::<&str, Vec<usize>>::new();
+    for member in run {
+        releases
+            .entry(&states[*member].file.variant)
+            .or_default()
+            .push(*member);
+    }
+    let vouched = |files: &[usize]| {
+        let whole = whole_season_numbers(catalog, token, files, states);
+        files
+            .iter()
+            .copied()
+            .filter(|member| {
+                let numbers = &states[*member].numbers;
+                numbers.iter().all(|number| whole.contains(number))
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut proven = vouched(run).into_iter().collect::<HashSet<_>>();
+    if releases.len() > 1 {
+        proven.extend(releases.values().flat_map(|files| vouched(files)));
+    }
+    proven
+}
+
 /// Two doubts a directory settles by holding its whole season: that a special
 /// aired mid-season shifted the numbers after it, and that the numbers in a
 /// season folder count from the start of the series.
 fn weigh_shifted_numbers(
     catalog: &Catalog<'_>,
     run: &[usize],
-    whole: &HashSet<u32>,
+    whole: &HashSet<usize>,
     states: &mut [FileState<'_>],
 ) {
+    // A short or a film among the files may be the special, numbered, and so
+    // may whatever pushed a number past the season.
+    let only_episodes = run.iter().all(|member| {
+        let state = &states[*member];
+        state.direct.as_ref().is_some_and(|direct| {
+            let landing = direct.pairs.iter().map(|(_, index)| *index);
+            let landing = landing.collect::<Vec<_>>();
+            duration_agrees(catalog, state.file, &landing).unwrap_or_else(|| {
+                let each = u32::try_from(landing.len())
+                    .ok()
+                    .and_then(|count| state.file.duration_seconds?.checked_div(count));
+                landing.iter().all(|index| {
+                    let season = catalog.entries[*index].season;
+                    may_run_as_long(each, catalog.typical_seconds.get(&season).copied())
+                })
+            })
+        })
+    });
     for member in run {
         let state = &mut states[*member];
-        let proven = state.numbers.iter().all(|number| whole.contains(number));
         let Some(direct) = state
             .direct
             .as_mut()
@@ -1051,15 +1161,18 @@ fn weigh_shifted_numbers(
         else {
             continue;
         };
-        let may_shift = direct
-            .pairs
-            .iter()
-            .any(|(_, index)| catalog.may_shift_after_special(*index));
+        let may_shift = direct.pairs.iter().any(|(_, index)| {
+            if only_episodes {
+                catalog.may_shift_after_episode_like_special(*index)
+            } else {
+                catalog.may_shift_after_special(*index)
+            }
+        });
         let counts_the_series = state
             .inferred
             .iter_mut()
             .filter(|candidate| candidate.reading == Reading::Absolute);
-        if proven {
+        if whole.contains(member) {
             let mut settled = may_shift;
             for candidate in counts_the_series {
                 candidate.dismiss(refusal::READING_UNCORROBORATED);
@@ -1161,9 +1274,7 @@ fn duration_agrees(
     if catalog_seconds == 0 {
         return None;
     }
-    // Within half to double: tells an episode from a short or a film, and
-    // forgives a catalog runtime rounded to the slot.
-    Some(file_seconds * 2 >= catalog_seconds && file_seconds <= catalog_seconds * 2)
+    Some(is_episode_length(file_seconds, catalog_seconds))
 }
 
 /// Every episode a direct reading holds, and under which written coordinates.

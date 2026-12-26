@@ -1511,15 +1511,13 @@ fn a_second_file_of_some_numbers_may_come_from_a_release_that_counted_the_specia
     let mut files = run_of(1, 1..=12);
     files.push(second(9));
     let map = propose(files.clone(), catalog.clone());
+    // The release that is whole by itself still shows what it counts.
     assert_eq!(
         refusals(&map),
-        [
-            (
-                "Show S01E009 second.mkv",
-                refusal::SPECIAL_MAY_SHIFT_NUMBERS
-            ),
-            ("Show S01E009.mkv", refusal::SPECIAL_MAY_SHIFT_NUMBERS),
-        ]
+        [(
+            "Show S01E009 second.mkv",
+            refusal::SPECIAL_MAY_SHIFT_NUMBERS
+        )]
     );
 
     // Two whole releases side by side leave no such doubt.
@@ -1552,4 +1550,31 @@ fn how_fresh_a_season_is_costs_one_pass_whatever_the_folder_holds() {
     let map = propose(files, catalog);
     assert_eq!(map.files.len(), 500);
     assert!(FRESHNESS_ROWS.get() <= rows, "{}", FRESHNESS_ROWS.get());
+}
+
+#[test]
+fn a_special_no_longer_or_shorter_than_an_episode_is_the_only_kind_that_shifts_numbers() {
+    let with = |seconds: Option<u32>| {
+        let mut catalog = twelve_with_a_special_in_the_middle();
+        catalog.last_mut().unwrap().duration_seconds = seconds;
+        catalog
+    };
+    // A short or a film is not numbered among the episodes.
+    for seconds in [180, 5_400] {
+        let map = propose(run_of(1, 1..=8), with(Some(seconds)));
+        assert_eq!(map.summary.decided, 8, "{seconds}");
+    }
+    // One of an episode's length may be, and so may one nobody timed.
+    for seconds in [Some(1_200), Some(0), None] {
+        let map = propose(run_of(1, 1..=8), with(seconds));
+        assert_eq!(map.summary.decided, 6, "{seconds:?}");
+    }
+    // One number past the season is one thing more in the numbering.
+    let map = propose(run_of(1, 1..=13), with(Some(180)));
+    assert_eq!(map.summary.decided, 6);
+    // A file that is itself a short shows this release did number it.
+    let mut files = run_of(1, 1..=8);
+    files[6].duration_seconds = Some(180);
+    let map = propose(files, with(Some(180)));
+    assert_eq!(map.summary.decided, 6);
 }

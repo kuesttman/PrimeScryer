@@ -131,8 +131,9 @@ pub mod refusal {
     pub const SPECIAL_UNPLACED: &str = "FOLDER_MAP_SPECIAL_UNPLACED";
     /// The file is numbered past the season and no special accounts for it.
     pub const EXTRA_EPISODE_UNPLACED: &str = "FOLDER_MAP_EXTRA_EPISODE_UNPLACED";
-    /// The block has one file more than the season and a special aired
-    /// mid-season, so every number after it may be shifted by one.
+    /// A special as long as an episode aired mid-season and nothing in the
+    /// folder shows it was left out of the numbering, so every number after
+    /// it may be shifted by one.
     pub const SPECIAL_MAY_SHIFT_NUMBERS: &str = "FOLDER_MAP_SPECIAL_MAY_SHIFT_NUMBERS";
     /// Another file already holds the episode by a direct reading.
     pub const EPISODE_ALREADY_HELD: &str = "FOLDER_MAP_EPISODE_ALREADY_HELD";
