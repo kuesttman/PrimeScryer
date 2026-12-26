@@ -943,6 +943,22 @@ impl TitleStore {
 
 #[async_trait]
 impl TitleRepository for TitleStore {
+    async fn list_duration_candidates(
+        &self,
+        library_id: &str,
+        after: Option<&scryer_application::identify::duration_page::DurationCursor>,
+        limit: usize,
+    ) -> AppResult<Vec<scryer_application::identify::duration_page::DurationCandidate>> {
+        duration_reads::candidates(&self.datastore, library_id, after, limit).await
+    }
+
+    async fn list_duration_files(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::identify::duration_page::DurationTitleFile>> {
+        duration_reads::files(&self.datastore, title_ids).await
+    }
+
     async fn discovery_affinity_revision(&self) -> AppResult<Option<String>> {
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
@@ -8908,6 +8924,9 @@ mod catalog_condition_tests;
 pub mod catalog_conditions;
 #[cfg(test)]
 mod catalog_presence_tests;
+mod duration_reads;
+#[cfg(test)]
+mod duration_reads_tests;
 #[cfg(test)]
 mod external_id_presence_tests;
 
