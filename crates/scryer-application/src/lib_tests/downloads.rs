@@ -18659,16 +18659,30 @@ async fn a_movie_download_retries_a_kept_upgrade_after_role_swap_failure() {
     let old_id = seed_primary_movie_file(&fixture, old_name, "720p").await;
     let source = PathBuf::from(&fixture.completed.dest_dir).join(format!("{release_title}.mkv"));
     let old_path = fixture.title_folder.join(old_name);
-    let _probe = probe_agrees_with_the_name(1920, 1080);
+    // A tracked download's identity: the retry adopts the file already
+    // placed and records under it that the two may be one file.
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+    // Each attempt probes the download once.
+    let _probe = probe_sequence_agrees_with_the_names([(1920, 1080), (1920, 1080)]);
 
     fixture
         .media_files
         .fail_next_kept_role_swap
         .store(true, std::sync::atomic::Ordering::SeqCst);
-    let first = crate::import_workflow::import_completed_download(
+    let first = crate::import_workflow::import_completed_download_for_tracked(
         &fixture.app,
         &fixture.user,
         &fixture.completed,
+        Some(&download_id),
+        None,
+        None,
+        fixture
+            .app
+            .runtime
+            .imports
+            .execution_coordinator
+            .acquire_preparation()
+            .await,
     )
     .await
     .expect("the workflow records the failed upgrade");
@@ -18690,10 +18704,20 @@ async fn a_movie_download_retries_a_kept_upgrade_after_role_swap_failure() {
     assert!(old_path.is_file());
     assert!(Path::new(&new.file_path).is_file());
 
-    let retried = crate::import_workflow::import_completed_download(
+    let retried = crate::import_workflow::import_completed_download_for_tracked(
         &fixture.app,
         &fixture.user,
         &fixture.completed,
+        Some(&download_id),
+        None,
+        None,
+        fixture
+            .app
+            .runtime
+            .imports
+            .execution_coordinator
+            .acquire_preparation()
+            .await,
     )
     .await
     .unwrap();
@@ -18713,6 +18737,127 @@ async fn a_movie_download_retries_a_kept_upgrade_after_role_swap_failure() {
     assert!(old_path.is_file());
     assert!(Path::new(&new.file_path).is_file());
     assert_no_recycle_bin_beside(&old_path);
+}
+
+/// An episode's kept upgrade whose role swap failed is finished by the next
+/// pass of the same download. The version it replaced was recorded as
+/// imported, so another pass of that download leaves the roles as they are.
+#[tokio::test]
+async fn an_episode_download_retries_a_kept_upgrade_after_role_swap_failure() {
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let (mut fixture, _submissions) =
+        build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            series_root_at_library_dir: true,
+            media_files: media_files.clone(),
+            ..Default::default()
+        })
+        .await;
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_scoped_value(
+            SETTINGS_SCOPE_SYSTEM,
+            crate::IMPORT_KEEP_REPLACED_FILES_KEY,
+            &fixture.title.library_id,
+            "true",
+        )
+        .await;
+    fixture.app.services.config.settings = settings;
+    let sources = tempfile::tempdir().expect("sources");
+    let download = |item: &str, quality: &str| {
+        let release = format!("Fail.Closed.Pack.S01E01.{quality}.WEB-DL");
+        let folder = sources.path().join(item);
+        std::fs::create_dir(&folder).expect("download folder");
+        write_pack_video(&folder, &format!("{release}.mkv"));
+        (
+            series_pack_completed_download(item, &fixture.title.id, &release, &folder),
+            scryer_domain::download_identity::DownloadId::new(),
+        )
+    };
+    let old = download("kept-retry-old", "720p");
+    let better = download("kept-retry-better", "1080p");
+    let import = async |(completed, download_id): &(
+        CompletedDownload,
+        scryer_domain::download_identity::DownloadId,
+    ),
+                        width: i32,
+                        height: i32| {
+        let _probe = probe_agrees_with_the_name(width, height);
+        crate::import_workflow::import_completed_download_for_tracked(
+            &fixture.app,
+            &fixture.user,
+            completed,
+            Some(download_id),
+            None,
+            None,
+            fixture
+                .app
+                .runtime
+                .imports
+                .execution_coordinator
+                .acquire_preparation()
+                .await,
+        )
+        .await
+        .expect("the import records its outcome")
+    };
+    // Each file with its role, which is on disk whatever its role is.
+    let versions = async || {
+        let rows = media_files
+            .list_media_files_for_title(&fixture.title.id)
+            .await
+            .expect("rows");
+        assert!(rows.iter().all(|row| Path::new(&row.file_path).is_file()));
+        rows.into_iter()
+            .map(|row| (row.id, row.role.is_primary()))
+            .collect::<Vec<_>>()
+    };
+
+    let placed = import(&old, 1280, 720).await;
+    assert_eq!(
+        placed.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{placed:?}"
+    );
+    let old_id = versions().await[0].0.clone();
+
+    media_files
+        .fail_next_kept_role_swap
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let failed = import(&better, 1920, 1080).await;
+    assert_ne!(
+        failed.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{failed:?}"
+    );
+    let after_failure = versions().await;
+    assert_eq!(after_failure.len(), 2, "{after_failure:?}");
+    let new_id = after_failure
+        .iter()
+        .find(|(id, _)| *id != old_id)
+        .expect("the placed file keeps its row")
+        .0
+        .clone();
+    assert!(after_failure.contains(&(old_id.clone(), true)));
+    assert!(after_failure.contains(&(new_id.clone(), false)));
+
+    let retried = import(&better, 1920, 1080).await;
+    assert_eq!(
+        retried.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{retried:?}"
+    );
+    let finished = versions().await;
+    assert_eq!(finished.len(), 2, "{finished:?}");
+    assert!(finished.contains(&(old_id, false)), "{finished:?}");
+    assert!(finished.contains(&(new_id, true)), "{finished:?}");
+
+    let again = import(&old, 1280, 720).await;
+    assert_ne!(
+        again.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{again:?}"
+    );
+    assert_eq!(versions().await, finished);
 }
 
 /// A movie incumbent linked into a mount, upgraded over. `payload_kept` false

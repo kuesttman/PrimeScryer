@@ -2875,8 +2875,15 @@ async fn import_movie_download(
         content_qualified_video: largest.content_qualified.is_some(),
     };
     if let crate::import_checks::ImportVerdict::Reject { reason, code } =
-        crate::import_checks::run_import_checks_and_report(app, &check_ctx, Some(completed), title)
-            .await?
+        run_upgrade_import_checks(
+            app,
+            &check_ctx,
+            import_id,
+            Some(completed),
+            title,
+            &profile_slot,
+        )
+        .await?
     {
         let artifact_result = if code.is_duplicate_file() {
             "already_present"

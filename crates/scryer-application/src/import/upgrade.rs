@@ -75,7 +75,7 @@ pub(crate) enum ReplacedFile {
 }
 
 impl ReplacedFile {
-    fn is_kept(self) -> bool {
+    pub(crate) fn is_kept(self) -> bool {
         self == Self::Keep
     }
 }
