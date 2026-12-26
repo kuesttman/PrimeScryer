@@ -240,6 +240,7 @@ pub struct UpdateMediaSettings {
     pub specials_folder_template: Option<String>,
     pub rename_enabled: Option<bool>,
     pub rename_template: Option<String>,
+    pub colon_replacement: Option<crate::ColonReplacement>,
     pub rename_collision_policy: Option<String>,
     pub rename_missing_metadata_policy: Option<String>,
     pub filler_policy: Option<String>,
@@ -907,6 +908,26 @@ impl AppUseCase {
         Ok(scoped
             .or(legacy)
             .unwrap_or_else(|| default_rename_template(facet).to_string()))
+    }
+
+    /// Reads the colon replacement mode for a content facet.
+    pub async fn resolve_colon_replacement(
+        &self,
+        facet: &MediaFacet,
+    ) -> AppResult<crate::ColonReplacement> {
+        let raw = self
+            .services
+            .config
+            .settings
+            .get_setting_json_explicit(
+                SETTINGS_SCOPE_SYSTEM,
+                crate::RENAME_COLON_REPLACEMENT_KEY,
+                Some(facet.as_str().to_string()),
+            )
+            .await?;
+        Ok(raw
+            .and_then(|json| serde_json::from_str(&json).ok())
+            .unwrap_or_default())
     }
 
     pub(crate) async fn resolve_import_mode(
@@ -1656,6 +1677,22 @@ impl AppUseCase {
                 )
                 .await?;
             changed_keys.push(RENAME_ENABLED_KEY.to_string());
+        }
+
+        if let Some(colon_replacement) = input.colon_replacement {
+            self.services
+                .config
+                .settings
+                .upsert_setting_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    crate::RENAME_COLON_REPLACEMENT_KEY,
+                    Some(facet.as_str().to_string()),
+                    encode_setting_json(&colon_replacement)?,
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            changed_keys.push(crate::RENAME_COLON_REPLACEMENT_KEY.to_string());
         }
 
         if let Some(rename_template) = rename_template {

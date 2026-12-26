@@ -1379,6 +1379,38 @@ pub struct IndexerRoutingEntryPayload {
     pub priority: i32,
 }
 
+/// Replacement for colons in values used to name media files and folders.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum ColonReplacementValue {
+    /// Use the default filesystem sanitization.
+    Remove,
+    /// Use a spaced dash when the colon is followed by whitespace, or a tight dash otherwise.
+    SmartDash,
+    /// Use a tight dash.
+    Dash,
+}
+
+impl From<scryer_application::ColonReplacement> for ColonReplacementValue {
+    fn from(value: scryer_application::ColonReplacement) -> Self {
+        match value {
+            scryer_application::ColonReplacement::Remove => Self::Remove,
+            scryer_application::ColonReplacement::SmartDash => Self::SmartDash,
+            scryer_application::ColonReplacement::Dash => Self::Dash,
+        }
+    }
+}
+
+impl From<ColonReplacementValue> for scryer_application::ColonReplacement {
+    fn from(value: ColonReplacementValue) -> Self {
+        match value {
+            ColonReplacementValue::Remove => Self::Remove,
+            ColonReplacementValue::SmartDash => Self::SmartDash,
+            ColonReplacementValue::Dash => Self::Dash,
+        }
+    }
+}
+
 #[derive(SimpleObject, Clone)]
 /// Effective media path, naming, import, permission, and monitoring settings for one content scope.
 #[graphql(complex)]
@@ -1460,6 +1492,15 @@ impl MediaSettingsPayload {
         app_from_ctx(ctx)?
             .movie_category_setting()
             .await
+            .map_err(to_gql_error)
+    }
+
+    /// How colons in naming values are replaced for this scope.
+    async fn colon_replacement(&self, ctx: &Context<'_>) -> GqlResult<ColonReplacementValue> {
+        app_from_ctx(ctx)?
+            .resolve_colon_replacement(&self.scope.into_media_facet())
+            .await
+            .map(Into::into)
             .map_err(to_gql_error)
     }
 }
@@ -1768,6 +1809,8 @@ pub struct UpdateMediaSettingsInput {
     pub rename_enabled: Option<bool>,
     /// Optional file and folder rename template.
     pub rename_template: Option<String>,
+    /// How colons in naming values are replaced for this scope.
+    pub colon_replacement: Option<ColonReplacementValue>,
     /// Collision policy for generated paths.
     pub rename_collision_policy: Option<RenameCollisionPolicyValue>,
     /// Behavior when metadata needed for renaming is missing.

@@ -126,6 +126,7 @@ struct RootMoveDraftContext<'a> {
     merge_plans: &'a BTreeMap<String, MergePlan>,
     merge_destination_titles: &'a BTreeMap<String, Title>,
     folder_template: &'a str,
+    colon_replacement: crate::ColonReplacement,
     movie_placement: &'a crate::library::movie_placement::MoviePlacement,
     media_files_by_title: &'a BTreeMap<String, Vec<crate::TitleMediaFile>>,
     /// Every configured root of every library, for the source-folder check.
@@ -2454,6 +2455,9 @@ impl AppUseCase {
         let folder_template = self
             .title_folder_template_for(&destination_library.facet)
             .await?;
+        let colon_replacement = self
+            .resolve_colon_replacement(&destination_library.facet)
+            .await?;
         let movie_placement = if destination_library.facet == MediaFacet::Movie
             && titles
                 .iter()
@@ -2485,6 +2489,9 @@ impl AppUseCase {
             );
         }
         facts_payload.feed(&folder_template);
+        if colon_replacement != crate::ColonReplacement::Remove {
+            facts_payload.feed_json(&colon_replacement);
+        }
         if !movie_placement.library_ids().is_empty() {
             facts_payload.feed_json(movie_placement.library_ids());
         }
@@ -2535,6 +2542,7 @@ impl AppUseCase {
             merge_plans: &merge_plans,
             merge_destination_titles: &merge_destination_titles,
             folder_template: &folder_template,
+            colon_replacement,
             movie_placement: &movie_placement,
             media_files_by_title: &media_files_by_title,
             all_root_paths: &all_root_paths,
@@ -2754,6 +2762,7 @@ impl AppUseCase {
             merge_plans,
             merge_destination_titles,
             folder_template,
+            colon_replacement,
             movie_placement,
             media_files_by_title,
             all_root_paths,
@@ -2911,6 +2920,7 @@ impl AppUseCase {
             && let Err(error) = crate::library::rename::validate_title_folder_rendering(
                 &naming_title,
                 folder_template,
+                colon_replacement,
             )
         {
             draft.class = TitleLocationClass::NeedsResolution;
@@ -2921,15 +2931,19 @@ impl AppUseCase {
             ));
         }
         let destination_folder = match merge_destination {
-            Some(_) => {
-                merge_destination_folder(&naming_title, &destination_root_path, folder_template)
-            }
+            Some(_) => merge_destination_folder(
+                &naming_title,
+                &destination_root_path,
+                folder_template,
+                colon_replacement,
+            ),
             None => {
                 let configured = crate::library::rename::configured_title_folder_path(
                     &destination_root_path.to_string_lossy(),
                     &naming_title,
                     folder_template,
                     title.year,
+                    colon_replacement,
                 );
                 let kept = source_root_path
                     .as_deref()
@@ -3831,6 +3845,7 @@ fn merge_destination_folder(
     destination_title: &Title,
     destination_root_path: &Path,
     folder_template: &str,
+    colon_replacement: crate::ColonReplacement,
 ) -> PathBuf {
     destination_title
         .folder_path
@@ -3844,6 +3859,7 @@ fn merge_destination_folder(
                 destination_title,
                 folder_template,
                 destination_title.year,
+                colon_replacement,
             )
         })
 }

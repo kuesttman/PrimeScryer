@@ -6297,6 +6297,11 @@ const fr: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "Les modèles de dossier de saison prennent en charge {season} ainsi que les jetons de titre, d'année et d'identifiant externe. Jeton non valide : {{token}}",
   "settings.folderRenameSectionTitle": "Renommage des dossiers",
+  "settings.colonReplacementLabel": "Remplacer les deux-points dans les noms",
+  "settings.colonReplacementRemove": "Supprimer (par défaut)",
+  "settings.colonReplacementSmartDash":
+    "Tiret espacé si les deux-points sont suivis d’une espace ( - )",
+  "settings.colonReplacementDash": "Tiret sans espaces (-)",
   "settings.renameTemplateLabel": "Modèle de renommage",
   "settings.renameTemplateNoExtensionTitle": "Enregistrer sans {ext} ?",
   "settings.renameTemplateNoExtensionDescription":

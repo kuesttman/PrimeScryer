@@ -6423,6 +6423,11 @@ const nb: LocaleDictionary = {
     "Den siste mappen i malen må inneholde et tittel- eller eksternt ID-token",
   "settings.folderValidationIllegalCharacter":
     "Mappemalen inneholder et ulovlig tegn for filsystemet: {{character}}",
+  "settings.colonReplacementLabel": "Erstatt kolon i navn",
+  "settings.colonReplacementRemove": "Fjern (standard)",
+  "settings.colonReplacementSmartDash":
+    "Bindestrek med mellomrom dersom kolon etterfølges av mellomrom ( - )",
+  "settings.colonReplacementDash": "Bindestrek uten mellomrom (-)",
   "settings.renameTemplateLabel": "Navnemal",
   "settings.renameTemplateNoExtensionTitle": "Lagre uten {ext}?",
   "settings.renameTemplateNoExtensionDescription":

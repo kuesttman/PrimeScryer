@@ -6459,6 +6459,11 @@ const hu: LocaleDictionary = {
     "A sablon utolsó mappájának tartalmaznia kell egy cím- vagy külsőazonosító-tokent",
   "settings.folderValidationIllegalCharacter":
     "A mappasablon a fájlrendszerben nem megengedett karaktert tartalmaz: {{character}}",
+  "settings.colonReplacementLabel": "Kettőspontok cseréje a nevekben",
+  "settings.colonReplacementRemove": "Eltávolítás (alapértelmezett)",
+  "settings.colonReplacementSmartDash":
+    "Kötőjel szóközökkel, ha a kettőspont után szóköz áll ( - )",
+  "settings.colonReplacementDash": "Kötőjel szóközök nélkül (-)",
   "settings.renameTemplateLabel": "Átnevezési sablon",
   "settings.renameTemplateNoExtensionTitle": "Mentés {ext} nélkül?",
   "settings.renameTemplateNoExtensionDescription":

@@ -6248,6 +6248,11 @@ const ja: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "シーズンフォルダーのテンプレートで使えるのは、{season}、タイトル、年、外部 ID のトークンです。無効なトークン: {{token}}",
   "settings.folderRenameSectionTitle": "フォルダーの名前変更",
+  "settings.colonReplacementLabel": "名前に含まれるコロンを置換",
+  "settings.colonReplacementRemove": "削除（既定）",
+  "settings.colonReplacementSmartDash":
+    "コロンの後に空白がある場合は空白付きハイフン（ - ）",
+  "settings.colonReplacementDash": "空白なしのハイフン（-）",
   "settings.renameTemplateLabel": "リネームテンプレート",
   "settings.renameTemplateNoExtensionTitle": "{ext} なしで保存しますか？",
   "settings.renameTemplateNoExtensionDescription":

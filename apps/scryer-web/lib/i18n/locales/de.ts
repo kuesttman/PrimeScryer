@@ -6280,6 +6280,11 @@ const de: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "Vorlagen für Staffelordner unterstützen {season}, Titel, Jahr und Tokens für externe IDs. Ungültiges Token: {{token}}",
   "settings.folderRenameSectionTitle": "Ordner umbenennen",
+  "settings.colonReplacementLabel": "Doppelpunkte in Namen ersetzen",
+  "settings.colonReplacementRemove": "Entfernen (Standard)",
+  "settings.colonReplacementSmartDash":
+    "Bindestrich mit Leerzeichen, wenn nach dem Doppelpunkt ein Leerzeichen steht ( - )",
+  "settings.colonReplacementDash": "Bindestrich ohne Leerzeichen (-)",
   "settings.renameTemplateLabel": "Umbenennungsvorlage",
   "settings.renameTemplateNoExtensionTitle": "Ohne {ext} speichern?",
   "settings.renameTemplateNoExtensionDescription":

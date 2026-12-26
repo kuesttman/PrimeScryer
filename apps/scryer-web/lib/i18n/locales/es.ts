@@ -6297,6 +6297,11 @@ const es: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "Las plantillas de carpeta de temporada admiten {season}, título, año y tokens de ID externo. Token no válido: {{token}}",
   "settings.folderRenameSectionTitle": "Renombrado de carpetas",
+  "settings.colonReplacementLabel": "Reemplazar los dos puntos en los nombres",
+  "settings.colonReplacementRemove": "Eliminar (predeterminado)",
+  "settings.colonReplacementSmartDash":
+    "Guion con espacios si hay un espacio después de los dos puntos ( - )",
+  "settings.colonReplacementDash": "Guion sin espacios (-)",
   "settings.renameTemplateLabel": "Plantilla de renombrado",
   "settings.renameTemplateNoExtensionTitle": "¿Guardar sin {ext}?",
   "settings.renameTemplateNoExtensionDescription":

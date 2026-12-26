@@ -6555,6 +6555,12 @@ const el: LocaleDictionary = {
     "Ο τελευταίος φάκελος του προτύπου πρέπει να περιέχει διακριτικό τίτλου ή εξωτερικού αναγνωριστικού",
   "settings.folderValidationIllegalCharacter":
     "Το πρότυπο φακέλου περιέχει μη επιτρεπτό χαρακτήρα συστήματος αρχείων: {{character}}",
+  "settings.colonReplacementLabel":
+    "Αντικατάσταση άνω και κάτω τελείας στα ονόματα",
+  "settings.colonReplacementRemove": "Αφαίρεση (προεπιλογή)",
+  "settings.colonReplacementSmartDash":
+    "Παύλα με κενά αν μετά την άνω και κάτω τελεία υπάρχει κενό ( - )",
+  "settings.colonReplacementDash": "Παύλα χωρίς κενά (-)",
   "settings.renameTemplateLabel": "Πρότυπο μετονομασίας",
   "settings.renameTemplateNoExtensionTitle": "Αποθήκευση χωρίς {ext};",
   "settings.renameTemplateNoExtensionDescription":

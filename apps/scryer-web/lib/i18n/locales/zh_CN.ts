@@ -5888,6 +5888,11 @@ const zh_CN: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "季度文件夹模板支持 {season}、作品标题、年份以及外部 ID 标记。无效的标记：{{token}}",
   "settings.folderRenameSectionTitle": "文件夹重新命名",
+  "settings.colonReplacementLabel": "替换名称中的冒号",
+  "settings.colonReplacementRemove": "移除（默认）",
+  "settings.colonReplacementSmartDash":
+    "冒号后有空格时使用带空格的连字符（ - ）",
+  "settings.colonReplacementDash": "不带空格的连字符（-）",
   "settings.renameTemplateLabel": "重命名模板",
   "settings.renameTemplateNoExtensionTitle": "不含 {ext} 仍要保存？",
   "settings.renameTemplateNoExtensionDescription":

@@ -6425,6 +6425,11 @@ const sv: LocaleDictionary = {
     "Den sista mappen i mallen måste innehålla en titeltoken eller en token för externt ID",
   "settings.folderValidationIllegalCharacter":
     "Mappmallen innehåller ett otillåtet tecken för filsystemet: {{character}}",
+  "settings.colonReplacementLabel": "Ersätt kolon i namn",
+  "settings.colonReplacementRemove": "Ta bort (standard)",
+  "settings.colonReplacementSmartDash":
+    "Bindestreck med mellanrum om kolon följs av ett mellanslag ( - )",
+  "settings.colonReplacementDash": "Bindestreck utan mellanrum (-)",
   "settings.renameTemplateLabel": "Mall för namnbyte",
   "settings.renameTemplateNoExtensionTitle": "Spara utan {ext}?",
   "settings.renameTemplateNoExtensionDescription":

@@ -496,3 +496,61 @@ test(
     assert.equal(reopened().keepMovieCategory, false);
   },
 );
+
+test(
+  "colon replacement saves per facet and reopens with the saved value",
+  { timeout: 20_000 },
+  async () => {
+    const saved = new Map<string, string>();
+    const media = (scope: string) => ({
+      scope,
+      libraryPath: "",
+      rootFolders: [],
+      requiredAudioLanguages: [],
+      colonReplacement: saved.get(scope) ?? "REMOVE",
+    });
+    const client = {
+      query: (query: string, { scope }: { scope: string }) => ({
+        toPromise: async () => {
+          assert.match(query, /\bcolonReplacement\b/);
+          return { data: { mediaSettings: media(scope) } };
+        },
+      }),
+      mutation: (
+        query: string,
+        { input }: { input: { scope: string; colonReplacement?: string } },
+      ) => ({
+        toPromise: async () => {
+          assert.match(query, /\bcolonReplacement\b/);
+          if (input.colonReplacement)
+            saved.set(input.scope, input.colonReplacement);
+          return { data: { updateMediaSettings: media(input.scope) } };
+        },
+      }),
+    };
+    const open = (scope: string) => {
+      const h = harness(client);
+      return () =>
+        h.render<UseMediaSettingsResult>(
+          "use-media-settings.ts",
+          "useMediaSettings",
+          scope,
+        );
+    };
+    const submit = { preventDefault() {} } as React.FormEvent<HTMLFormElement>;
+    const movie = open("MOVIE");
+    await movie().refreshMediaSettings();
+    assert.equal(movie().colonReplacement, "REMOVE");
+    movie().setColonReplacement("SMART_DASH");
+    await movie().updateCategoryMediaProfileSettings(submit);
+    const anime = open("ANIME");
+    await anime().refreshMediaSettings();
+    assert.equal(anime().colonReplacement, "REMOVE");
+    anime().setColonReplacement("DASH");
+    await anime().updateCategoryMediaProfileSettings(submit);
+    const reopened = open("MOVIE");
+    await reopened().refreshMediaSettings();
+    assert.equal(reopened().colonReplacement, "SMART_DASH");
+    assert.equal(saved.get("ANIME"), "DASH");
+  },
+);

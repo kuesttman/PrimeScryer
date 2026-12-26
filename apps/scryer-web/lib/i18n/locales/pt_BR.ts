@@ -6276,6 +6276,11 @@ const pt_BR: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "Modelos de pasta de temporada aceitam {season}, título, ano e tokens de ID externo. Token inválido: {{token}}",
   "settings.folderRenameSectionTitle": "Renomeação de pastas",
+  "settings.colonReplacementLabel": "Trocar os dois-pontos nos nomes",
+  "settings.colonReplacementRemove": "Remover (padrão)",
+  "settings.colonReplacementSmartDash":
+    "Hífen com espaços quando houver espaço após os dois-pontos ( - )",
+  "settings.colonReplacementDash": "Hífen sem espaços (-)",
   "settings.renameTemplateLabel": "Template de renomeação",
   "settings.renameTemplateNoExtensionTitle": "Salvar sem {ext}?",
   "settings.renameTemplateNoExtensionDescription":

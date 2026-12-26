@@ -399,6 +399,7 @@ fn movie_title_folder_templates_allow_safe_nested_paths_only() {
         &title,
         "{title_first_character}/{title_with_article}",
         None,
+        ColonReplacement::Remove,
     );
     assert!(path.starts_with("/library"));
     assert_eq!(path.components().count(), 4, "rendered path: {path:?}");
@@ -436,11 +437,14 @@ fn title_folder_template_leaf_must_name_the_title() {
 fn title_folder_template_rendering_rejects_empty_components_without_changing_depth() {
     let title = test_movie_title("The A/B\\C: Example");
     let template = "{title_first_character}/{title_with_article}";
-    validate_title_folder_rendering(&title, template).unwrap();
+    validate_title_folder_rendering(&title, template, ColonReplacement::Remove).unwrap();
     let rendered = render_title_folder_template(template, &build_title_folder_tokens(&title, None));
     assert_eq!(rendered.split('/').count(), 2);
     assert!(!rendered.contains(['\\', ':']));
-    assert!(validate_title_folder_rendering(&title, "{imdb_id}/{title}").is_err());
+    assert!(
+        validate_title_folder_rendering(&title, "{imdb_id}/{title}", ColonReplacement::Remove)
+            .is_err()
+    );
     assert!(
         render_title_folder_template(
             "{imdb_id}/{title}",
@@ -510,14 +514,20 @@ fn render_title_folder_template_disarms_reserved_device_prefix() {
 #[test]
 fn configured_title_folder_path_disarms_reserved_device_title() {
     let title = test_movie_title("CON");
-    let path = configured_title_folder_path("/library", &title, "{title}", None);
+    let path = configured_title_folder_path(
+        "/library",
+        &title,
+        "{title}",
+        None,
+        ColonReplacement::Remove,
+    );
     assert_eq!(path, std::path::Path::new("/library/CON_"));
 }
 
 #[test]
 fn configured_title_folder_path_sanitizes_empty_template_fallback_title() {
     let title = test_movie_title("../Escape");
-    let path = configured_title_folder_path("/library", &title, "", None);
+    let path = configured_title_folder_path("/library", &title, "", None, ColonReplacement::Remove);
     assert_eq!(path, std::path::Path::new("/library/Escape"));
 }
 
@@ -525,8 +535,13 @@ fn configured_title_folder_path_sanitizes_empty_template_fallback_title() {
 fn configured_title_folder_path_prefers_title_year_over_parsed_release_year() {
     let mut title = test_movie_title("Movie");
     title.year = Some(2024);
-    let path =
-        configured_title_folder_path("/library/movies", &title, "{title} ({year})", Some(2025));
+    let path = configured_title_folder_path(
+        "/library/movies",
+        &title,
+        "{title} ({year})",
+        Some(2025),
+        ColonReplacement::Remove,
+    );
     assert_eq!(path, std::path::Path::new("/library/movies/Movie (2024)"));
 }
 
@@ -672,28 +687,70 @@ fn render_episode_folder_name_selects_regular_and_specials_templates() {
     let title = test_movie_title("Neon Cipher");
 
     assert_eq!(
-        render_episode_folder_name(&title, 0, None, "Season {season}", "{tvdb_id}"),
+        render_episode_folder_name(
+            &title,
+            0,
+            None,
+            "Season {season}",
+            "{tvdb_id}",
+            ColonReplacement::Remove
+        ),
         "Specials"
     );
     assert_eq!(
-        render_episode_folder_name(&title, 0, None, "Season {season}", "_"),
+        render_episode_folder_name(
+            &title,
+            0,
+            None,
+            "Season {season}",
+            "_",
+            ColonReplacement::Remove
+        ),
         "_"
     );
 
     assert_eq!(
-        render_episode_folder_name(&title, 3, None, "Season {season}", "Specials"),
+        render_episode_folder_name(
+            &title,
+            3,
+            None,
+            "Season {season}",
+            "Specials",
+            ColonReplacement::Remove
+        ),
         "Season 3"
     );
     assert_eq!(
-        render_episode_folder_name(&title, 12, None, "{title|space:.}.S{season:3}", "Specials"),
+        render_episode_folder_name(
+            &title,
+            12,
+            None,
+            "{title|space:.}.S{season:3}",
+            "Specials",
+            ColonReplacement::Remove
+        ),
         "Neon.Cipher.S012"
     );
     assert_eq!(
-        render_episode_folder_name(&title, 3, None, "{{S{season}}}", "Specials"),
+        render_episode_folder_name(
+            &title,
+            3,
+            None,
+            "{{S{season}}}",
+            "Specials",
+            ColonReplacement::Remove
+        ),
         "{S3}"
     );
     assert_eq!(
-        render_episode_folder_name(&title, 0, None, "Season {season}", "{title} Specials"),
+        render_episode_folder_name(
+            &title,
+            0,
+            None,
+            "Season {season}",
+            "{title} Specials",
+            ColonReplacement::Remove
+        ),
         "Neon Cipher Specials"
     );
 }
@@ -827,7 +884,13 @@ fn finalize_generated_filename_sanitizes_fallback_title_before_join() {
 #[test]
 fn configured_title_folder_path_truncates_generated_folder_component() {
     let title = test_movie_title(&"Long ".repeat(100));
-    let path = configured_title_folder_path("/library", &title, "{title}", None);
+    let path = configured_title_folder_path(
+        "/library",
+        &title,
+        "{title}",
+        None,
+        ColonReplacement::Remove,
+    );
     let folder = path.file_name().unwrap().to_string_lossy();
 
     assert!(
@@ -842,7 +905,13 @@ fn configured_title_folder_path_truncates_generated_folder_component() {
 fn configured_title_folder_path_caps_long_component() {
     let title_name = format!("{}Long", "Long ".repeat(99));
     let title = test_movie_title(&title_name);
-    let path = configured_title_folder_path("/library", &title, "{title}", None);
+    let path = configured_title_folder_path(
+        "/library",
+        &title,
+        "{title}",
+        None,
+        ColonReplacement::Remove,
+    );
     let expected = truncate_generated_folder_component(&title_name);
 
     assert_eq!(
@@ -878,8 +947,13 @@ fn every_planned_rename_parent_lies_under_the_configured_title_folder() {
     ] {
         title.folder_path = recorded_folder.map(str::to_string);
         for folder_template in ["{title}", "{title} ({year})", ""] {
-            let planned =
-                configured_title_folder_path(media_root, &title, folder_template, title.year);
+            let planned = configured_title_folder_path(
+                media_root,
+                &title,
+                folder_template,
+                title.year,
+                ColonReplacement::Remove,
+            );
             for use_season_folders in [true, false] {
                 for season in [Some(1), Some(0), None] {
                     for current in current_files {
@@ -893,6 +967,7 @@ fn every_planned_rename_parent_lies_under_the_configured_title_folder() {
                             None,
                             "Season {season:2}",
                             "Specials",
+                            ColonReplacement::Remove,
                         );
                         assert!(
                             parent.starts_with(&planned),
@@ -908,6 +983,7 @@ fn every_planned_rename_parent_lies_under_the_configured_title_folder() {
                     std::path::Path::new(current),
                     media_root,
                     folder_template,
+                    ColonReplacement::Remove,
                 );
                 assert!(
                     parent.starts_with(&planned),
@@ -930,6 +1006,7 @@ fn a_recorded_root_does_not_nest_the_old_title_folder() {
         std::path::Path::new("/library/movies/Old Nesting Name/Nesting Fixture.mkv"),
         "/library/movies",
         "{title}",
+        ColonReplacement::Remove,
     );
     assert_eq!(parent, PathBuf::from("/library/movies/Nesting Fixture"));
 
@@ -939,6 +1016,7 @@ fn a_recorded_root_does_not_nest_the_old_title_folder() {
         std::path::Path::new("/library/movies/Old Nesting Name/Featurettes/Clip.mkv"),
         "/library/movies",
         "{title}",
+        ColonReplacement::Remove,
     );
     assert_eq!(
         parent,
@@ -958,8 +1036,13 @@ fn renamed_file_parent_decodes_an_escaped_recorded_folder() {
     let mut title = test_movie_title("Encoded Root");
     title.folder_path = Some(path_to_stored_string(&existing_root));
 
-    let parent =
-        title_folder_path_for_renamed_file(&title, &current_path, "/library/movies", "{title}");
+    let parent = title_folder_path_for_renamed_file(
+        &title,
+        &current_path,
+        "/library/movies",
+        "{title}",
+        ColonReplacement::Remove,
+    );
 
     assert_eq!(
         parent,
@@ -1061,6 +1144,7 @@ fn episode_rename_parent_uses_configured_season_folder_template() {
         None,
         "{title|space:.}.S{season:2}",
         "Extras",
+        ColonReplacement::Remove,
     );
     assert_eq!(
         regular,
@@ -1077,6 +1161,7 @@ fn episode_rename_parent_uses_configured_season_folder_template() {
         None,
         "Season {season}",
         "Extras",
+        ColonReplacement::Remove,
     );
     assert_eq!(specials, PathBuf::from("/library/series/Test Show/Extras"));
 
@@ -1091,6 +1176,7 @@ fn episode_rename_parent_uses_configured_season_folder_template() {
         None,
         "Season {season}",
         "Extras",
+        ColonReplacement::Remove,
     );
     assert_eq!(flat, PathBuf::from("/library/series/Test Show"));
 }
@@ -1151,31 +1237,46 @@ fn collapse_mixed_whitespace() {
 #[test]
 fn resolve_token_simple() {
     let t = tokens(&[("title", "Movie")]);
-    assert_eq!(resolve_template_token(&t, "title"), "Movie");
+    assert_eq!(
+        resolve_template_token(&t, "title", ColonReplacement::Remove),
+        "Movie"
+    );
 }
 
 #[test]
 fn resolve_token_with_padding() {
     let t = tokens(&[("episode", "3")]);
-    assert_eq!(resolve_template_token(&t, "episode:2"), "03");
+    assert_eq!(
+        resolve_template_token(&t, "episode:2", ColonReplacement::Remove),
+        "03"
+    );
 }
 
 #[test]
 fn resolve_token_padding_wider() {
     let t = tokens(&[("episode", "5")]);
-    assert_eq!(resolve_template_token(&t, "episode:3"), "005");
+    assert_eq!(
+        resolve_template_token(&t, "episode:3", ColonReplacement::Remove),
+        "005"
+    );
 }
 
 #[test]
 fn resolve_token_already_wide_enough() {
     let t = tokens(&[("episode", "123")]);
-    assert_eq!(resolve_template_token(&t, "episode:2"), "123");
+    assert_eq!(
+        resolve_template_token(&t, "episode:2", ColonReplacement::Remove),
+        "123"
+    );
 }
 
 #[test]
 fn resolve_token_missing_returns_empty() {
     let t = BTreeMap::new();
-    assert_eq!(resolve_template_token(&t, "missing"), "");
+    assert_eq!(
+        resolve_template_token(&t, "missing", ColonReplacement::Remove),
+        ""
+    );
 }
 
 // ── build_rename_plan_fingerprint ─────────────────────────────────────────
@@ -2130,7 +2231,8 @@ fn folder_templates_accept_title_year_tokens() {
                     2,
                     None,
                     "{title_with_year} S{season:2}",
-                    "Specials"
+                    "Specials",
+                    ColonReplacement::Remove
                 ),
                 format!("{with_year} S02"),
                 "{case}"
@@ -2169,12 +2271,14 @@ fn movie_rename_items_render_title_year_tokens() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        colon_replacement: ColonReplacement::Remove,
         recorded_folder: None,
         destination_folder: &configured_title_folder_path(
             dir.path().to_str().expect("tempdir path"),
             &title,
             "{title_with_year}",
             title.year,
+            ColonReplacement::Remove,
         ),
         media_root: dir.path().to_str().expect("tempdir path"),
         template: "{title_with_year} - {title_without_year}.{ext}",
@@ -2232,12 +2336,14 @@ fn movie_rename_items_use_matched_media_file_analysis_instead_of_path_parse() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        colon_replacement: ColonReplacement::Remove,
         recorded_folder: None,
         destination_folder: &configured_title_folder_path(
             dir.path().to_str().expect("tempdir path"),
             &title,
             "{title} ({year})",
             title.year,
+            ColonReplacement::Remove,
         ),
         media_root: dir.path().to_str().expect("tempdir path"),
         template: "{title} ({year}) [{quality} {video_codec} {audio_codec} {audio_channels}].{ext}",
@@ -2284,12 +2390,14 @@ fn movie_rename_items_render_external_id_tokens() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        colon_replacement: ColonReplacement::Remove,
         recorded_folder: None,
         destination_folder: &configured_title_folder_path(
             dir.path().to_str().expect("tempdir path"),
             &title,
             "{title} ({year}) [{tmdb_id}]",
             title.year,
+            ColonReplacement::Remove,
         ),
         media_root: dir.path().to_str().expect("tempdir path"),
         template: "{title} ({year}) [{imdb_id} {tmdb_id} {tvdb_id} {anidb_id} {mal_id} {anilist_id}].{ext}",
@@ -2323,12 +2431,14 @@ fn movie_rename_items_use_saved_hydrated_localized_title_name() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        colon_replacement: ColonReplacement::Remove,
         recorded_folder: None,
         destination_folder: &configured_title_folder_path(
             dir.path().to_str().expect("tempdir path"),
             &title,
             "{title} ({year})",
             title.year,
+            ColonReplacement::Remove,
         ),
         media_root: dir.path().to_str().expect("tempdir path"),
         template: "{title}.{ext}",
@@ -2691,6 +2801,7 @@ fn an_accepted_template_keeps_each_quality_profiles_file_stem_apart() {
                 "Movie",
                 profile_name,
                 "mkv",
+                ColonReplacement::Remove,
             )
         };
         let (main_file, added_file) = (series_movie(None), series_movie(Some(name)));
@@ -2760,4 +2871,54 @@ fn movie_placement_keep_only_replaces_the_leaf_of_an_owned_movie_folder() {
             None
         );
     }
+}
+
+#[test]
+fn colon_replacement_is_shared_by_folder_file_and_token_blocks() {
+    let mut title = test_movie_title("Dune:  Part Two:");
+    title.language = Some("ja".into());
+    title.tagged_aliases = vec![scryer_domain::TaggedAlias {
+        name: "Re:Zero".into(),
+        language: "ja".into(),
+        country: None,
+    }];
+    let mut values = build_title_folder_tokens(&title, None);
+    values.extend(tokens(&[
+        ("season_name", "Arc: Return"),
+        ("quality_profile", "A/B: Collection?"),
+        ("ext", "mkv"),
+    ]));
+    let folder = "{title}/{original_title}/{season_name}";
+    let filename = "Cut: {title} - {original_title} - {season_name} {[quality_profile]}.{ext}";
+    let render_file = |policy| {
+        FileNameTemplate::new(filename)
+            .with_colon_replacement(policy)
+            .render_filename(&values)
+    };
+    assert_eq!(
+        render_title_folder_with_colons(folder, &values, ColonReplacement::SmartDash),
+        "Dune - Part Two/Re-Zero/Arc - Return",
+    );
+    assert_eq!(
+        render_file(ColonReplacement::SmartDash),
+        "Cut Dune - Part Two - Re-Zero - Arc - Return [A B - Collection ].mkv",
+    );
+    assert_eq!(
+        render_file(ColonReplacement::Dash),
+        "Cut Dune-Part Two - Re-Zero - Arc-Return [A B-Collection ].mkv",
+    );
+    assert_eq!(
+        FileNameTemplate::new("{title|truncate:6}.{ext}")
+            .with_colon_replacement(ColonReplacement::SmartDash)
+            .render_filename(&values),
+        "Dune.mkv",
+    );
+    assert_eq!(
+        render_file(ColonReplacement::Remove),
+        render_rename_file_name(filename, &values),
+    );
+    assert_eq!(
+        render_title_folder_with_colons(folder, &values, ColonReplacement::Remove),
+        render_title_folder_template(folder, &values),
+    );
 }

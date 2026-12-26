@@ -6408,6 +6408,11 @@ const da: LocaleDictionary = {
     "Den sidste mappe i skabelonen skal indeholde en titel eller et eksternt id-token",
   "settings.folderValidationIllegalCharacter":
     "Mappeskabelonen indeholder et ugyldigt filsystemtegn: {{character}}",
+  "settings.colonReplacementLabel": "Erstat kolon i navne",
+  "settings.colonReplacementRemove": "Fjern (standard)",
+  "settings.colonReplacementSmartDash":
+    "Bindestreg med mellemrum, hvis der er mellemrum efter kolonet ( - )",
+  "settings.colonReplacementDash": "Bindestreg uden mellemrum (-)",
   "settings.renameTemplateLabel": "Omdøbningsskabelon",
   "settings.renameTemplateNoExtensionTitle": "Gem uden {ext}?",
   "settings.renameTemplateNoExtensionDescription":

@@ -199,6 +199,7 @@ impl ProfilesFixture {
                     optional_audio_languages_keep_searching: None,
                     folder_template: None,
                     keep_movie_category: None,
+                    colon_replacement: None,
                     season_folder_template: None,
                     specials_folder_template: None,
                     use_season_folders: None,

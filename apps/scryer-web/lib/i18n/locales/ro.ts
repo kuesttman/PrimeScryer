@@ -6552,6 +6552,11 @@ const ro: LocaleDictionary = {
     "Ultimul folder din șablon trebuie să includă un token de titlu sau de ID extern",
   "settings.folderValidationIllegalCharacter":
     "Șablonul de folder conține un caracter nepermis în sistemul de fișiere: {{character}}",
+  "settings.colonReplacementLabel": "Înlocuiește două puncte în nume",
+  "settings.colonReplacementRemove": "Elimină (implicit)",
+  "settings.colonReplacementSmartDash":
+    "Cratimă cu spații dacă după două puncte urmează un spațiu ( - )",
+  "settings.colonReplacementDash": "Cratimă fără spații (-)",
   "settings.renameTemplateLabel": "Șablon de redenumire",
   "settings.renameTemplateNoExtensionTitle": "Salvați fără {ext}?",
   "settings.renameTemplateNoExtensionDescription":

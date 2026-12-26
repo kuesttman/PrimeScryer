@@ -1955,6 +1955,7 @@ pub(super) fn empty_update_media_settings() -> UpdateMediaSettings {
         use_season_folders: None,
         folder_template: None,
         keep_movie_category: None,
+        colon_replacement: None,
         season_folder_template: None,
         specials_folder_template: None,
         rename_enabled: None,

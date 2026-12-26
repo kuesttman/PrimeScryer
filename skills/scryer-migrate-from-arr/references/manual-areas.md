@@ -130,6 +130,13 @@ Rewrite the arr format with these, show old and new side by side, save with
 `UpdateMediaSettings.graphql` (`scope` plus only changed fields). Arr tokens
 with no Scryer equivalent are dropped; name them to the operator.
 
+Set `colonReplacement` on the target scope when carrying over punctuation by
+hand. Use `REMOVE` for the default, `SMART_DASH` for a dash spaced when the
+colon is followed by whitespace, and `DASH` for a dash without spaces.
+The setting applies to token values in file and folder names. The
+`{original_title}` token uses the catalog’s original-language alias when
+available.
+
 For Movie scope, set `keepMovieCategory` to keep existing movie category
 folders after renaming. This applies to all movie libraries that exist when
 the setting is saved. Only send this field when the operator wants to change

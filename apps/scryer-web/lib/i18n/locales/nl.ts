@@ -6147,6 +6147,11 @@ const nl: LocaleDictionary = {
     "De laatste map in de template moet een titel- of extern ID-token bevatten",
   "settings.folderValidationIllegalCharacter":
     "Maptemplate bevat een ongeldig teken: {{character}}",
+  "settings.colonReplacementLabel": "Dubbele punten in namen vervangen",
+  "settings.colonReplacementRemove": "Verwijderen (standaard)",
+  "settings.colonReplacementSmartDash":
+    "Koppelteken met spaties als na de dubbele punt een spatie staat ( - )",
+  "settings.colonReplacementDash": "Koppelteken zonder spaties (-)",
   "settings.renameTemplateLabel": "Template voor hernoemen",
   "settings.renameTemplateNoExtensionTitle": "Opslaan zonder {ext}?",
   "settings.renameTemplateNoExtensionDescription":

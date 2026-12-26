@@ -6439,6 +6439,11 @@ const uk: LocaleDictionary = {
     "Остання папка в шаблоні має містити токен назви або зовнішнього ідентифікатора",
   "settings.folderValidationIllegalCharacter":
     "Шаблон папки містить недопустимий для файлової системи символ: {{character}}",
+  "settings.colonReplacementLabel": "Замінювати двокрапки в назвах",
+  "settings.colonReplacementRemove": "Вилучати (типово)",
+  "settings.colonReplacementSmartDash":
+    "Дефіс із пробілами, якщо після двокрапки є пробіл ( - )",
+  "settings.colonReplacementDash": "Дефіс без пробілів (-)",
   "settings.renameTemplateLabel": "Шаблон перейменування",
   "settings.renameTemplateNoExtensionTitle": "Зберегти без {ext}?",
   "settings.renameTemplateNoExtensionDescription":

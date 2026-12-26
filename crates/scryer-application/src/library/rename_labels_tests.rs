@@ -379,6 +379,7 @@ fn plan(files: Vec<TitleMediaFile>, template: &str) -> Vec<RenamePlanItem> {
         collections,
         files,
         &mut MovieRenamePlanOptions {
+            colon_replacement: ColonReplacement::Remove,
             recorded_folder: None,
             destination_folder: Path::new("/media/Movies/Film"),
             media_root: "/media/Movies",

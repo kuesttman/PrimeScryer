@@ -6421,6 +6421,11 @@ const fi: LocaleDictionary = {
     "Mallin viimeisessä kansiossa on oltava nimikkeen tai ulkoisen tunnisteen tunnus",
   "settings.folderValidationIllegalCharacter":
     "Kansiomallissa on tiedostojärjestelmässä kielletty merkki: {{character}}",
+  "settings.colonReplacementLabel": "Korvaa kaksoispisteet nimissä",
+  "settings.colonReplacementRemove": "Poista (oletus)",
+  "settings.colonReplacementSmartDash":
+    "Yhdysmerkki ja välilyönnit, jos kaksoispisteen jälkeen on välilyönti ( - )",
+  "settings.colonReplacementDash": "Yhdysmerkki ilman välilyöntejä (-)",
   "settings.renameTemplateLabel": "Uudelleennimeämisen malli",
   "settings.renameTemplateNoExtensionTitle":
     "Tallennetaanko ilman tunnusta {ext}?",

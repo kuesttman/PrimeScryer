@@ -424,6 +424,7 @@ async fn set_folder_template(ctx: &TestContext, facet: MediaFacet, template: &st
                 optional_audio_languages_keep_searching: None,
                 folder_template: Some(template.to_string()),
                 keep_movie_category: None,
+                colon_replacement: None,
                 season_folder_template: None,
                 specials_folder_template: None,
                 use_season_folders: None,

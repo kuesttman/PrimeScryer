@@ -2027,6 +2027,7 @@ impl SettingsMutations {
                 specials_folder_template: input.specials_folder_template,
                 rename_enabled: input.rename_enabled,
                 rename_template: input.rename_template,
+                colon_replacement: input.colon_replacement.map(Into::into),
                 rename_collision_policy: input
                     .rename_collision_policy
                     .map(|policy| policy.as_app_str().to_string()),

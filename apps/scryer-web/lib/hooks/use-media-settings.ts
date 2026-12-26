@@ -63,6 +63,7 @@ import type {
 } from "@/lib/types/quality-profiles";
 import type {
   AudioLanguagePreferences,
+  ColonReplacement,
   ImportMode,
   MediaSettings,
 } from "@/lib/types/settings";
@@ -108,6 +109,8 @@ export type UseMediaSettingsResult = {
     ViewCategoryId,
     FacetScoringPersonaSelectionRecord
   >;
+  colonReplacement: ColonReplacement;
+  setColonReplacement: (value: ColonReplacement) => void;
   keepMovieCategory: boolean | null;
   setKeepMovieCategory: (checked: boolean) => void;
   categoryFolderTemplates: Record<ViewCategoryId, string>;
@@ -278,8 +281,28 @@ export function useMediaSettings({
   const [localPathStyle, setLocalPathStyle] = React.useState<
     LocalPathStyle | undefined
   >(undefined);
-  const [savedKeepMovieCategory, setSavedKeepMovieCategory] =
-    React.useState<boolean | null>(false);
+  const [categoryColonReplacements, setCategoryColonReplacements] =
+    React.useState<Partial<Record<ViewCategoryId, ColonReplacement>>>({});
+  const [colonReplacementDrafts, setColonReplacementDrafts] = React.useState<
+    Partial<Record<ViewCategoryId, ColonReplacement>>
+  >({});
+  const colonReplacementDraft = colonReplacementDrafts[activeQualityScopeId];
+  const colonReplacement =
+    colonReplacementDraft ??
+    categoryColonReplacements[activeQualityScopeId] ??
+    "REMOVE";
+  const setColonReplacement = React.useCallback(
+    (value: ColonReplacement) => {
+      setColonReplacementDrafts((previous) => ({
+        ...previous,
+        [activeQualityScopeId]: value,
+      }));
+    },
+    [activeQualityScopeId],
+  );
+  const [savedKeepMovieCategory, setSavedKeepMovieCategory] = React.useState<
+    boolean | null
+  >(false);
   const [keepMovieCategoryDraft, setKeepMovieCategory] =
     React.useState<boolean>();
   const [mediaSettingsLoading, setMediaSettingsLoading] = React.useState(false);
@@ -825,6 +848,14 @@ export function useMediaSettings({
       if (mediaSettings) {
         const mediaSettingsScopeId =
           facetScopedMediaSettingsScopeId(mediaSettings);
+        if (mediaSettings.colonReplacement) {
+          const value = mediaSettings.colonReplacement;
+          setCategoryColonReplacements((previous) =>
+            previous[mediaSettingsScopeId] === value
+              ? previous
+              : { ...previous, [mediaSettingsScopeId]: value },
+          );
+        }
         setCategoryRequiredAudioLanguages((previous) => {
           const nextLanguages = mediaSettings.requiredAudioLanguages ?? [];
           return updateFacetScopedStringArrayRecord(
@@ -1397,6 +1428,9 @@ export function useMediaSettings({
               requiredAudioLanguages:
                 categoryRequiredAudioLanguages[activeQualityScopeId] ?? [],
               folderTemplate,
+              ...(colonReplacementDraft !== undefined
+                ? { colonReplacement: colonReplacementDraft }
+                : {}),
               ...(!episodicScope && keepMovieCategoryDraft !== undefined
                 ? { keepMovieCategory: keepMovieCategoryDraft }
                 : {}),
@@ -1439,6 +1473,12 @@ export function useMediaSettings({
           .toPromise();
         if (mediaError) throw mediaError;
         if (!episodicScope) setKeepMovieCategory(undefined);
+        if (colonReplacementDraft !== undefined) {
+          setColonReplacementDrafts((previous) => ({
+            ...previous,
+            [activeQualityScopeId]: undefined,
+          }));
+        }
 
         applyMediaSettingsFromPayload(
           undefined,
@@ -1466,6 +1506,7 @@ export function useMediaSettings({
       categoryFillerPolicies,
       categoryFolderTemplates,
       keepMovieCategoryDraft,
+      colonReplacementDraft,
       categoryUseSeasonFolders,
       categorySeasonFolderTemplates,
       categorySpecialsFolderTemplates,
@@ -1542,6 +1583,7 @@ export function useMediaSettings({
         "audio.required_languages",
         RENAME_ENABLED_KEY,
         "folder.movie_placement",
+        "rename.colon_replacement",
         "rename.template",
         "rename.template.movie.global",
         "rename.template.series.global",
@@ -1608,6 +1650,8 @@ export function useMediaSettings({
     categoryAudioLanguagePreferences,
     saveCategoryAudioLanguagePreferences,
     categoryPersonaSelections,
+    colonReplacement,
+    setColonReplacement,
     keepMovieCategory: keepMovieCategoryDraft ?? savedKeepMovieCategory,
     setKeepMovieCategory,
     categoryFolderTemplates,

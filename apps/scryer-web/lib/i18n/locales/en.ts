@@ -6340,6 +6340,11 @@ const en: LocaleDictionary = {
     "The last folder in the template must include a title or external ID token",
   "settings.folderValidationIllegalCharacter":
     "Folder template contains an illegal filesystem character: {{character}}",
+  "settings.colonReplacementLabel": "Replace colons in names",
+  "settings.colonReplacementRemove": "Remove (default)",
+  "settings.colonReplacementSmartDash":
+    "Spaced dash where there’s a space after the colon ( - )",
+  "settings.colonReplacementDash": "Dash without spaces (-)",
   "settings.renameTemplateLabel": "Rename template",
   "settings.renameTemplateNoExtensionTitle": "Save without {ext}?",
   "settings.renameTemplateNoExtensionDescription":

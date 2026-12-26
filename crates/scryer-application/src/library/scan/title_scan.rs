@@ -252,6 +252,7 @@ async fn discover_episodic_title_files_for_progress(
         title,
         &import_paths.folder_template,
         None,
+        import_paths.colon_replacement,
     );
     // A recorded folder that is a library root holds other titles' files.
     if crate::folder_ownership::title_folder_is_invalid(app, title).await?
@@ -425,6 +426,7 @@ async fn discover_movie_title_files(
                 title,
                 &import_paths.folder_template,
                 None,
+                import_paths.colon_replacement,
             )
         });
     // A recorded folder that is a library root, or holds one, holds other
@@ -3377,6 +3379,7 @@ impl AppUseCase {
             &title,
             &import_paths.folder_template,
             None,
+            import_paths.colon_replacement,
         );
         let title_dir_str = path_to_stored_string(&title_dir);
         // A title with no recorded folder falls back to the configured folder
@@ -4136,6 +4139,7 @@ impl AppUseCase {
                         placement.season_name,
                         &import_paths.season_folder_template,
                         &import_paths.specials_folder_template,
+                        import_paths.colon_replacement,
                     )),
                     None => crate::library::workflow::scan_title_files::infer_target_season_number(
                         &target_episodes,
@@ -4147,6 +4151,7 @@ impl AppUseCase {
                             None,
                             &import_paths.season_folder_template,
                             &import_paths.specials_folder_template,
+                            import_paths.colon_replacement,
                         )
                     }),
                 };

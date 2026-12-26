@@ -3287,6 +3287,7 @@ const indexerRoutingFieldSelection = `
 
 const mediaSettingsFieldSelection = `
   keepMovieCategory
+  colonReplacement
     scope
     libraryPath
     rootFolders {

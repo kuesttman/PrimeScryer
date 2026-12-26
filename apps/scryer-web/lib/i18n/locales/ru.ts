@@ -1266,6 +1266,11 @@ const ru: LocaleDictionary = {
     "Последняя папка в шаблоне должна содержать токен названия или внешнего идентификатора",
   "settings.folderValidationIllegalCharacter":
     "Шаблон папки содержит недопустимый символ файловой системы: {{character}}",
+  "settings.colonReplacementLabel": "Заменять двоеточия в именах",
+  "settings.colonReplacementRemove": "Удалять (по умолчанию)",
+  "settings.colonReplacementSmartDash":
+    "Дефис с пробелами, если после двоеточия есть пробел ( - )",
+  "settings.colonReplacementDash": "Дефис без пробелов (-)",
   "settings.renameTemplateLabel": "Шаблон переименования",
   "settings.renameTemplateNoExtensionTitle": "Сохранить без {ext}?",
   "settings.renameTemplateNoExtensionDescription":

@@ -6128,6 +6128,11 @@ const ko: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "시즌 폴더 템플릿은 {season}, 제목, 연도, 외부 ID 토큰을 지원합니다. 잘못된 토큰: {{token}}",
   "settings.folderRenameSectionTitle": "폴더 이름 변경",
+  "settings.colonReplacementLabel": "이름의 콜론 바꾸기",
+  "settings.colonReplacementRemove": "제거 (기본값)",
+  "settings.colonReplacementSmartDash":
+    "콜론 뒤에 공백이 있으면 공백을 넣은 하이픈 ( - )",
+  "settings.colonReplacementDash": "공백 없는 하이픈 (-)",
   "settings.renameTemplateLabel": "이름 변경 템플릿",
   "settings.renameTemplateNoExtensionTitle": "{ext} 없이 저장할까요?",
   "settings.renameTemplateNoExtensionDescription":

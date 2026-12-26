@@ -24,7 +24,7 @@ use crate::{
     nfo::{render_plexmatch, render_tvshow_nfo},
     parse_download_client_remote_path_mappings, parse_release_metadata,
     polling_worker::PollingWorker,
-    render_rename_file_name, sanitize_filesystem_component,
+    sanitize_filesystem_component,
 };
 use chrono::{DateTime, Utc};
 use scryer_domain::{

@@ -6270,6 +6270,11 @@ const it: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "I modelli delle cartelle delle stagioni supportano {season}, i token di titolo, anno e ID esterno. Token non valido: {{token}}",
   "settings.folderRenameSectionTitle": "Rinomina delle cartelle",
+  "settings.colonReplacementLabel": "Sostituisci i due punti nei nomi",
+  "settings.colonReplacementRemove": "Rimuovi (predefinito)",
+  "settings.colonReplacementSmartDash":
+    "Trattino con spazi se i due punti sono seguiti da uno spazio ( - )",
+  "settings.colonReplacementDash": "Trattino senza spazi (-)",
   "settings.renameTemplateLabel": "Template di rinomina",
   "settings.renameTemplateNoExtensionTitle": "Salvare senza {ext}?",
   "settings.renameTemplateNoExtensionDescription":

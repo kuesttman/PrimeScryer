@@ -592,7 +592,7 @@ pub use integration::workflow::{
 pub use jobs::jobs::start_background_custom_job_scheduler;
 pub use jobs::jobs::start_background_library_refresh_loop;
 pub use library::rename::{
-    LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer,
+    ColonReplacement, LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer,
     RENAME_COLLISION_WITH_OTHER_EPISODE, RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
     RenameApplyItemResult, RenameApplyResult, RenameApplyStatus, RenameCollisionPolicy,
     RenameMissingMetadataPolicy, RenamePlan, RenamePlanItem, RenamePlanTitleFolder,
@@ -974,7 +974,7 @@ pub use settings::keys::{
     RECYCLE_BIN_FREE_SPACE_CLEARING_KEY, RECYCLE_BIN_PATH_KEY, RECYCLE_BIN_RETENTION_DAYS_KEY,
     RENAME_COLLISION_POLICY_ANIME_GLOBAL_KEY, RENAME_COLLISION_POLICY_GLOBAL_KEY,
     RENAME_COLLISION_POLICY_KEY, RENAME_COLLISION_POLICY_MOVIE_GLOBAL_KEY,
-    RENAME_COLLISION_POLICY_SERIES_GLOBAL_KEY, RENAME_ENABLED_KEY,
+    RENAME_COLLISION_POLICY_SERIES_GLOBAL_KEY, RENAME_COLON_REPLACEMENT_KEY, RENAME_ENABLED_KEY,
     RENAME_MISSING_METADATA_POLICY_ANIME_GLOBAL_KEY, RENAME_MISSING_METADATA_POLICY_GLOBAL_KEY,
     RENAME_MISSING_METADATA_POLICY_KEY, RENAME_MISSING_METADATA_POLICY_MOVIE_GLOBAL_KEY,
     RENAME_MISSING_METADATA_POLICY_SERIES_GLOBAL_KEY, RENAME_TEMPLATE_ANIME_GLOBAL_KEY,

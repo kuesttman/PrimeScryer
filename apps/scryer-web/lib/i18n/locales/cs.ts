@@ -3309,6 +3309,11 @@ const cs: LocaleDictionary = {
     "Poslední složka v šabloně musí obsahovat token titulu nebo externího ID",
   "settings.folderValidationIllegalCharacter":
     "Šablona složky obsahuje nepovolený znak souborového systému: {{character}}",
+  "settings.colonReplacementLabel": "Nahradit dvojtečky v názvech",
+  "settings.colonReplacementRemove": "Odstranit (výchozí)",
+  "settings.colonReplacementSmartDash":
+    "Pomlčka s mezerami, pokud po dvojtečce následuje mezera ( - )",
+  "settings.colonReplacementDash": "Pomlčka bez mezer (-)",
   "settings.renameTemplateLabel": "Šablona přejmenování",
   "settings.renameTemplateNoExtensionTitle": "Uložit bez {ext}?",
   "settings.renameTemplateNoExtensionDescription":

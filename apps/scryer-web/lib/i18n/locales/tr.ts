@@ -6323,6 +6323,11 @@ const tr: LocaleDictionary = {
     "Şablondaki son klasör bir başlık veya dış kimlik belirteci içermelidir",
   "settings.folderValidationIllegalCharacter":
     "Klasör şablonu dosya sisteminde geçersiz bir karakter içeriyor: {{character}}",
+  "settings.colonReplacementLabel": "Adlardaki iki noktayı değiştir",
+  "settings.colonReplacementRemove": "Kaldır (varsayılan)",
+  "settings.colonReplacementSmartDash":
+    "İki noktadan sonra boşluk varsa boşluklu kısa çizgi ( - )",
+  "settings.colonReplacementDash": "Boşluksuz kısa çizgi (-)",
   "settings.renameTemplateLabel": "Yeniden adlandırma şablonu",
   "settings.renameTemplateNoExtensionTitle": "{ext} olmadan kaydedilsin mi?",
   "settings.renameTemplateNoExtensionDescription":

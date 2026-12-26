@@ -6501,6 +6501,11 @@ const pl: LocaleDictionary = {
     "Ostatni folder w szablonie musi zawierać token tytułu lub zewnętrznego ID",
   "settings.folderValidationIllegalCharacter":
     "Szablon folderu zawiera znak niedozwolony w systemie plików: {{character}}",
+  "settings.colonReplacementLabel": "Zastępuj dwukropki w nazwach",
+  "settings.colonReplacementRemove": "Usuń (domyślnie)",
+  "settings.colonReplacementSmartDash":
+    "Łącznik ze spacjami, jeśli po dwukropku jest spacja ( - )",
+  "settings.colonReplacementDash": "Łącznik bez spacji (-)",
   "settings.renameTemplateLabel": "Szablon zmiany nazwy",
   "settings.renameTemplateNoExtensionTitle": "Zapisać bez {ext}?",
   "settings.renameTemplateNoExtensionDescription":

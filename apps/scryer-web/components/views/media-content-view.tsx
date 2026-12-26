@@ -127,7 +127,7 @@ import type {
   InteractiveSearchIndexerProgress,
   InteractiveSearchProgress,
 } from "@/lib/graphql/release-search";
-import type { ImportMode } from "@/lib/types/settings";
+import type { ColonReplacement, ImportMode } from "@/lib/types/settings";
 import type { ExternalSubtitleRecord } from "@/lib/types/subtitles";
 import type { ViewCategoryId } from "./media-content/indexer-category-picker";
 import { MediaLibrarySettingsPanel } from "./media-content/media-library-settings-panel";
@@ -2044,6 +2044,8 @@ export function MediaContentView({
       FacetScoringPersonaSelectionRecord
     >;
     activeQualityScopeId: ViewCategoryId;
+    colonReplacement: ColonReplacement;
+    setColonReplacement: (value: ColonReplacement) => void;
     keepMovieCategory: boolean | null;
     setKeepMovieCategory: (checked: boolean) => void;
     categoryFolderTemplates: Record<ViewCategoryId, string>;
@@ -2401,6 +2403,8 @@ export function MediaContentView({
     saveCategoryAudioLanguagePreferences,
     categoryPersonaSelections,
     activeQualityScopeId,
+    colonReplacement,
+    setColonReplacement,
     keepMovieCategory,
     setKeepMovieCategory,
     categoryFolderTemplates,
@@ -3964,6 +3968,8 @@ export function MediaContentView({
               activeQualityScopeId={activeQualityScopeId}
               mediaSettingsLoading={mediaSettingsLoading}
               mediaSettingsSaving={mediaSettingsSaving}
+              colonReplacement={colonReplacement}
+              onColonReplacementChange={setColonReplacement}
               keepMovieCategory={keepMovieCategory}
               onKeepMovieCategoryChange={setKeepMovieCategory}
               categoryFolderTemplates={categoryFolderTemplates}
