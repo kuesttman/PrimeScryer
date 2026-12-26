@@ -846,6 +846,7 @@ impl TitleStore {
             let id = id.clone();
             Box::pin(async move {
                 lock_deleted_titles_tx(tx, std::slice::from_ref(&id)).await?;
+                refuse_titles_with_open_moves_tx(tx, std::slice::from_ref(&id)).await?;
                 if let Some(recorded_at) = recycle_purge_recorded_at {
                     record_title_recycle_purges_tx(tx, std::slice::from_ref(&id), recorded_at)
                         .await?;
@@ -4303,6 +4304,7 @@ impl TitleRepository for TitleStore {
                     ];
                     for chunk in ids.chunks(per_statement) {
                         lock_deleted_titles_tx(tx, chunk).await?;
+                        refuse_titles_with_open_moves_tx(tx, chunk).await?;
                     }
                     for chunk in ids.chunks(per_statement) {
                         let placeholders = sql_placeholders(chunk.len());
@@ -8352,6 +8354,31 @@ async fn lock_deleted_titles_tx(tx: &mut SqlTx<'_>, title_ids: &[String]) -> App
         &args,
     )
     .await
+}
+
+/// A title goes only once no rename of it is open: its files may be at either
+/// name, and the open batch would go on reserving their destinations.
+async fn refuse_titles_with_open_moves_tx(
+    tx: &mut SqlTx<'_>,
+    title_ids: &[String],
+) -> AppResult<()> {
+    let open = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &format!(
+            "SELECT 1 FROM ps_file_batches WHERE closed_at IS NULL AND title_id IN ({}) LIMIT 1",
+            sql_placeholders(title_ids.len())
+        ),
+        &title_ids
+            .iter()
+            .cloned()
+            .map(SqlArg::Text)
+            .collect::<Vec<_>>(),
+    )
+    .await?;
+    match open {
+        Some(_) => Err(scryer_application::file_journal::open_moves_refusal()),
+        None => Ok(()),
+    }
 }
 
 async fn persist_title_tx(

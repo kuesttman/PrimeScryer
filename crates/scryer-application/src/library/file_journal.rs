@@ -130,6 +130,69 @@ pub struct OpenFileMoveClaims {
     pub destinations: std::collections::HashSet<String>,
 }
 
+/// Titles whose files a removal is taking away. A rename is not admitted for
+/// them, and a removal is not admitted while a rename of the title is open.
+#[derive(Clone, Default)]
+pub(crate) struct RenameHolds {
+    /// Held only while one side checks the other and records itself.
+    pub(crate) admission: std::sync::Arc<tokio::sync::Mutex<()>>,
+    titles: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, usize>>>,
+}
+
+impl RenameHolds {
+    fn titles(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, usize>> {
+        self.titles
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub(crate) fn contains(&self, title_id: &str) -> bool {
+        self.titles().contains_key(title_id)
+    }
+
+    fn hold(&self, title_ids: Vec<String>) -> RenameHold {
+        let mut titles = self.titles();
+        for id in &title_ids {
+            *titles.entry(id.clone()).or_default() += 1;
+        }
+        drop(titles);
+        RenameHold {
+            holds: self.clone(),
+            title_ids,
+        }
+    }
+}
+
+/// Keeps renames of its titles out until it is dropped.
+#[must_use]
+pub(crate) struct RenameHold {
+    holds: RenameHolds,
+    title_ids: Vec<String>,
+}
+
+impl Drop for RenameHold {
+    fn drop(&mut self) {
+        let mut titles = self.holds.titles();
+        for id in &self.title_ids {
+            if let Some(count) = titles.get_mut(id) {
+                *count -= 1;
+                if *count == 0 {
+                    titles.remove(id);
+                }
+            }
+        }
+    }
+}
+
+/// The refusal of a removal while the journal does not know where the
+/// title's files are.
+pub fn open_moves_refusal() -> crate::AppError {
+    crate::AppError::validation_refused(
+        refusal::TITLE_HAS_OPEN_MOVES,
+        "An unfinished rename still holds this title's files. Nothing was removed.",
+    )
+}
+
 #[derive(Clone, Debug)]
 pub struct FileMoveBatch {
     pub id: String,
@@ -194,6 +257,55 @@ pub struct FileOperationRecord {
 }
 
 impl crate::AppUseCase {
+    /// Hold every title of `title_ids` that has no open rename, and name the
+    /// ones that have. The caller keeps the hold until its removal is done.
+    pub(crate) async fn hold_free_titles_against_renames(
+        &self,
+        title_ids: Vec<String>,
+    ) -> crate::AppResult<(RenameHold, std::collections::HashSet<String>)> {
+        let holds = &self.runtime.library.rename_holds;
+        let _admission = holds.admission.lock().await;
+        let claims = self
+            .services
+            .library
+            .media_files
+            .open_file_move_claims()
+            .await?;
+        let (busy, free): (Vec<_>, Vec<_>) = title_ids
+            .into_iter()
+            .partition(|id| claims.title_ids.contains(id));
+        Ok((holds.hold(free), busy.into_iter().collect()))
+    }
+
+    /// Hold all of `title_ids`, or refuse before anything is removed.
+    pub(crate) async fn hold_titles_against_renames(
+        &self,
+        title_ids: Vec<String>,
+    ) -> crate::AppResult<RenameHold> {
+        let (hold, busy) = self.hold_free_titles_against_renames(title_ids).await?;
+        if busy.is_empty() {
+            Ok(hold)
+        } else {
+            Err(open_moves_refusal())
+        }
+    }
+
+    /// [`Self::hold_titles_against_renames`] for an import replacing a file:
+    /// a rename in progress is waited for, and only one left open refuses.
+    pub(crate) async fn hold_title_for_replacement(
+        &self,
+        title_id: &str,
+    ) -> crate::AppResult<RenameHold> {
+        let hold = || self.hold_titles_against_renames(vec![title_id.to_owned()]);
+        match hold().await {
+            Err(error) if error.reason() == Some(refusal::TITLE_HAS_OPEN_MOVES) => {
+                drop(self.runtime.library.file_journal_gate.lock().await);
+                hold().await
+            }
+            held => held,
+        }
+    }
+
     pub(crate) async fn delete_missing_media_file_if_unreserved(
         &self,
         file_id: &str,

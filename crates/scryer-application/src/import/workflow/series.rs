@@ -1159,6 +1159,20 @@ pub(crate) async fn cleanup_superseded_episode_incumbents(
     replacement_path: &Path,
     replacement_profile_slot: &scryer_domain::ProfileSlot,
 ) {
+    if superseded.is_empty() {
+        return;
+    }
+    let _renames_held = match app.hold_title_for_replacement(&title.id).await {
+        Ok(held) => held,
+        Err(error) => {
+            tracing::warn!(
+                error = %error,
+                title_id = %title.id,
+                "superseded episode incumbents stay: their title has an unfinished rename"
+            );
+            return;
+        }
+    };
     let depth = app.resolve_verification_depth().await;
     for incumbent in superseded {
         // A file another quality profile keeps is never this upgrade's to

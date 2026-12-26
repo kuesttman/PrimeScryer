@@ -61,6 +61,8 @@ pub const OWNER_MISSING: &str = "FILE_JOURNAL_OWNER_MISSING";
 pub const SOURCE_UNREADABLE: &str = "FILE_JOURNAL_SOURCE_UNREADABLE";
 /// Both paths are absent and the destination folder holds a hidden staged file.
 pub const STAGED_FILE_FOUND: &str = "FILE_JOURNAL_STAGED_FILE_FOUND";
+/// A removal is using this title's files.
+pub const TITLE_FILES_IN_REMOVAL: &str = "FILE_JOURNAL_TITLE_FILES_IN_REMOVAL";
 
 pub const ALL: &[&str] = &[
     ROOT_UNAVAILABLE,
@@ -70,6 +72,7 @@ pub const ALL: &[&str] = &[
     OWNER_MISSING,
     SOURCE_UNREADABLE,
     STAGED_FILE_FOUND,
+    TITLE_FILES_IN_REMOVAL,
     BOTH_PATHS_PRESENT,
     BOTH_PATHS_MISSING,
     PATH_UNREADABLE,

@@ -22,6 +22,24 @@ pub(super) async fn open(datastore: &StoreDatastore, batch: &FileMoveBatch) -> A
         let timestamp = timestamp.clone();
         let batch = batch.clone();
         Box::pin(async move {
+            // The title is held so that a deletion either sees this batch or
+            // has already removed the title.
+            let lock = match tx {
+                SqlTx::Sqlite(_) => "",
+                SqlTx::Postgres(_) => " FOR NO KEY UPDATE",
+            };
+            let title = SqlRuntime::fetch_optional(
+                SqlExec::Tx(tx),
+                &format!("SELECT id FROM titles WHERE id = {{}}{lock}"),
+                &[SqlArg::Text(batch.title_id.clone())],
+            )
+            .await?;
+            if title.is_none() {
+                return Err(AppError::validation_refused(
+                    scryer_application::file_journal::refusal::INTENT_REFUSED,
+                    "The title of this file move no longer exists",
+                ));
+            }
             let inserted = tx
                 .execute(
                     "INSERT INTO ps_file_batches
@@ -88,6 +106,19 @@ pub(super) async fn open(datastore: &StoreDatastore, batch: &FileMoveBatch) -> A
         })
     })
     .await
+}
+
+/// Whether an open move still needs the catalog row of `file_id`.
+pub(super) async fn reserves_row(exec: SqlExec<'_, '_>, file_id: &str) -> AppResult<bool> {
+    Ok(SqlRuntime::fetch_optional(
+        exec,
+        "SELECT 1 FROM media_files AS f
+         JOIN ps_file_operations AS op ON op.file_id = f.id AND op.closed_at IS NULL
+         WHERE f.id = {}",
+        &[SqlArg::Text(file_id.to_owned())],
+    )
+    .await?
+    .is_some())
 }
 
 pub(super) async fn close(

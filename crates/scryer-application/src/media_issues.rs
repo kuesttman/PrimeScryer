@@ -1706,6 +1706,9 @@ impl AppUseCase {
                 &issue.title_id,
             )
             .await?;
+        let _renames_held = self
+            .hold_titles_against_renames(vec![issue.title_id.clone()])
+            .await?;
         // A receipt means a move may already have run. Recover from it before
         // revalidating: after the move the reported path is empty, and the
         // revalidation would refuse what only needs finishing.

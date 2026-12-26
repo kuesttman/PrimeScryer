@@ -430,6 +430,9 @@ pub(crate) async fn execute_upgrade(
     }
     let audit_actor = DomainEventActor::from(actor);
 
+    let renames_held = app
+        .hold_title_for_replacement(&existing_file.title_id)
+        .await?;
     let old_path = stored_path_to_path_buf(&existing_file.file_path);
     ensure_old_file_disposition_ready(recycle_config, &old_path)?;
     // A kept file stays at its path, so the replacement takes a name of its
@@ -500,6 +503,7 @@ pub(crate) async fn execute_upgrade(
         replaced_file,
     )
     .await?;
+    drop(renames_held);
     let recycle_entry_committed = finalized.recycled;
 
     let event = append_upgrade_event(
@@ -587,6 +591,7 @@ pub(crate) async fn replace_paired_film_file(
     let final_score = new_file.acquisition_score.unwrap_or_default();
     use crate::import_workflow::film_link;
     let _title_guard = film_link::admit_follow_into(app, other).await?;
+    let renames_held = app.hold_title_for_replacement(&other.id).await?;
     let new_source = stored_path_to_path_buf(&new_file.file_path);
     let old_path = stored_path_to_path_buf(&paired_old.file_path);
     let recycle = resolve_old_file_recycle_context(app, other, paired_old).await?;
@@ -685,6 +690,7 @@ pub(crate) async fn replace_paired_film_file(
     )
     .await?
     .recycled;
+    drop(renames_held);
 
     let audit_actor = DomainEventActor::from(actor);
     if let Err(error) = append_upgrade_event(

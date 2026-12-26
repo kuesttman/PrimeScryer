@@ -6459,6 +6459,136 @@ async fn file_journal_survives_a_cancelled_request_with_the_move_in_progress() {
     }
 }
 
+/// Removing a file or its title is refused, with everything still in place,
+/// until the open rename of the title is settled.
+#[tokio::test]
+async fn file_journal_refuses_removals_while_a_move_is_open() {
+    use scryer_application::DeleteExecutionConfirmation;
+    use scryer_application::file_journal::{FileMoveBatch, FileMoveIntent, refusal};
+
+    let ctx = TestContext::new().await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let (title, folder, files) =
+        seed_movie_with_companions(&ctx, root.path(), "Held Plover", "94131").await;
+    let file = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap()
+        .remove(0);
+    let destination = folder.join("Held Plover (2024).mkv");
+    let batch = FileMoveBatch {
+        id: Id::new().0,
+        title_id: title.id.clone(),
+        actor_user_id: None,
+        created_at: Utc::now(),
+        destination_folder: None,
+        had_moves: false,
+        operations: vec![FileMoveIntent {
+            id: Id::new().0,
+            sequence: 0,
+            stage: 0,
+            file_id: Some(file.id.clone()),
+            collection_id: None,
+            primary_operation_id: None,
+            source_path: file.file_path.clone(),
+            destination_path: destination.to_string_lossy().into_owned(),
+            intermediate_path: None,
+            size_bytes: Some(file.size_bytes),
+            previous_reason: None,
+        }],
+    };
+    ctx.media_files.open_file_move_batch(&batch).await.unwrap();
+
+    let file_confirmation = || async {
+        let preview = ctx
+            .app
+            .preview_delete_media_file(&actor, &file.id)
+            .await
+            .unwrap();
+        Some(DeleteExecutionConfirmation {
+            preview_fingerprint: preview.fingerprint,
+            typed_confirmation: preview.typed_confirmation_prompt,
+        })
+    };
+    let title_preview = ctx
+        .app
+        .preview_delete_title_files(&actor, &title.id)
+        .await
+        .unwrap();
+    let title_confirmation = DeleteExecutionConfirmation {
+        preview_fingerprint: title_preview.fingerprint,
+        typed_confirmation: title_preview.typed_confirmation_prompt,
+    };
+    let refusals = [
+        ctx.app
+            .delete_media_file(&actor, &file.id, true, file_confirmation().await)
+            .await,
+        ctx.app
+            .delete_media_file(&actor, &file.id, false, None)
+            .await,
+        ctx.app
+            .delete_title(&actor, &title.id, true, Some(title_confirmation))
+            .await,
+        ctx.app.delete_title(&actor, &title.id, false, None).await,
+        // The stores refuse on their own, for a caller that did not ask.
+        ctx.media_files.delete_media_file(&file.id).await,
+        ctx.media_files
+            .replace_media_file_for_upgrade(&file.id, "replacement", &file.file_path, &[])
+            .await,
+        ctx.titles.delete(&title.id).await,
+        ctx.titles
+            .delete_titles_with_records(std::slice::from_ref(&title.id), None)
+            .await
+            .map(|_| ()),
+    ];
+    for (index, refused) in refusals.into_iter().enumerate() {
+        assert_eq!(
+            refused.unwrap_err().reason(),
+            Some(refusal::TITLE_HAS_OPEN_MOVES),
+            "removal {index}"
+        );
+    }
+    for (name, bytes) in &files {
+        assert_eq!(&std::fs::read(folder.join(name)).unwrap(), bytes);
+    }
+    let kept = ctx
+        .media_files
+        .get_media_file_by_id(&file.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(kept.file_path, file.file_path);
+
+    // The file never moved, so reconciling settles it and the removal runs.
+    ctx.app.recover_interrupted_renames().await.unwrap();
+    ctx.app
+        .delete_media_file(&actor, &file.id, true, file_confirmation().await)
+        .await
+        .unwrap();
+    assert!(!std::path::Path::new(&file.file_path).exists());
+    ctx.app
+        .delete_title(&actor, &title.id, false, None)
+        .await
+        .unwrap();
+    let late = FileMoveBatch {
+        id: Id::new().0,
+        operations: Vec::new(),
+        ..batch
+    };
+    assert_eq!(
+        ctx.media_files
+            .open_file_move_batch(&late)
+            .await
+            .unwrap_err()
+            .reason(),
+        Some(refusal::INTENT_REFUSED),
+        "a rename of a removed title is not admitted"
+    );
+}
+
 #[tokio::test]
 async fn file_journal_keeps_incomplete_listings_and_refused_restores_open() {
     use scryer_application::file_journal::{

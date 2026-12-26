@@ -431,6 +431,9 @@ impl AppUseCase {
                 &title.id,
             )
             .await?;
+        let _renames_held = self
+            .hold_titles_against_renames(vec![title.id.clone()])
+            .await?;
 
         delete_guard.activate();
         let deleted_paths = self.tracked_media_file_paths(id).await;
@@ -892,6 +895,9 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
+        let _renames_held = self
+            .hold_titles_against_renames(vec![item.title_id.clone()])
+            .await?;
 
         delete_guard.activate();
         let mut deleted_paths = Vec::new();
@@ -1061,6 +1067,21 @@ impl AppUseCase {
             }
             ready.push((index, title));
         }
+        let held = self
+            .hold_free_titles_against_renames(
+                ready.iter().map(|(_, title)| title.id.clone()).collect(),
+            )
+            .await;
+        ready.retain(|(index, title)| {
+            let refused = match &held {
+                Ok((_, busy)) if !busy.contains(&title.id) => return true,
+                Ok(_) => crate::file_journal::open_moves_refusal(),
+                Err(error) => AppError::Repository(error.to_string()),
+            };
+            results[*index] = Some(Err(refused));
+            delete_guards[*index] = None;
+            false
+        });
         for (index, _) in &ready {
             if let Some(guard) = delete_guards[*index].as_ref() {
                 guard.activate();
@@ -2204,6 +2225,13 @@ impl AppUseCase {
         if recycle && let Some((other, _, _)) = other_name.as_ref() {
             self.ensure_paired_film_file_recyclable(other).await?;
         }
+        // Likewise a rename left open for either title refuses both.
+        if let Some((other, _, _)) = other_name.as_ref() {
+            drop(
+                self.hold_titles_against_renames(vec![other.title_id.clone()])
+                    .await?,
+            );
+        }
         // An Additional file left behind stays Additional: only the operator
         // makes a file Primary.
         self.delete_media_file_authorized(actor, media_file, disk_deletion)
@@ -2267,6 +2295,11 @@ impl AppUseCase {
                 &crate::location::ownership_guard::MEDIA_FILE_DELETE_ENTRY,
                 &media_file.title_id,
             )
+            .await?;
+        // While a rename of the title is open its files may be at either name,
+        // so a removal is refused before it touches the disk.
+        let _renames_held = self
+            .hold_titles_against_renames(vec![media_file.title_id.clone()])
             .await?;
         let matching_movie_collection_ids = if preserve_parent_records {
             Vec::new()
@@ -2961,6 +2994,15 @@ impl AppUseCase {
         &self,
         file_id: &str,
     ) -> AppResult<()> {
+        let claims = self
+            .services
+            .library
+            .media_files
+            .open_file_move_claims()
+            .await?;
+        if claims.file_ids.contains(file_id) {
+            return Err(crate::file_journal::open_moves_refusal());
+        }
         self.cleanup_media_file_subtitle_state(file_id).await?;
         self.services
             .library

@@ -284,7 +284,18 @@ impl AppUseCase {
         }
         let repo = &self.services.library.media_files;
         let batch = &journal.batches[title_id];
-        let mut result = repo.open_file_move_batch(batch).await;
+        let mut result = {
+            let holds = &self.runtime.library.rename_holds;
+            let _admission = holds.admission.lock().await;
+            if holds.contains(title_id) {
+                Err(AppError::validation_refused(
+                    refusal::TITLE_FILES_IN_REMOVAL,
+                    "This title's files are being removed. Preview the rename again.",
+                ))
+            } else {
+                repo.open_file_move_batch(batch).await
+            }
+        };
         if result
             .as_ref()
             .is_err_and(|error| error.reason() == Some(refusal::TITLE_HAS_OPEN_MOVES))

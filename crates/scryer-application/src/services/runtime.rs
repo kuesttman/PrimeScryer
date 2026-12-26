@@ -2677,6 +2677,7 @@ impl AppRuntimeLibraryState {
 pub struct AppRuntimeLibraryState {
     pub(crate) file_journal_gate: Arc<tokio::sync::Mutex<()>>,
     pub(crate) file_journal_worker: Arc<std::sync::atomic::AtomicBool>,
+    pub(crate) rename_holds: crate::file_journal::RenameHolds,
     pub library_scan_tracker: LibraryScanTracker,
     pub library_scan_cancellation_tokens:
         Arc<Mutex<HashMap<String, tokio_util::sync::CancellationToken>>>,
@@ -3154,6 +3155,7 @@ impl AppRuntimeState {
             library: AppRuntimeLibraryState {
                 file_journal_gate: Arc::default(),
                 file_journal_worker: Arc::default(),
+                rename_holds: Default::default(),
                 library_scan_tracker: LibraryScanTracker::new(),
                 library_scan_cancellation_tokens: Arc::new(Mutex::new(HashMap::new())),
                 library_scan_title_walk_limit: Arc::new(Semaphore::new(
