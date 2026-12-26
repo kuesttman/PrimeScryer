@@ -18,7 +18,8 @@ use crate::library_filename_parser::{
 use crate::library_scan_unmatched::{
     ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,
     LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED, LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
-    build_title_bound_unmatched_scan_item, persist_ignored_library_scan_item,
+    LIBRARY_SCAN_SKIPPED_FILE_OF_ANOTHER_TITLE, build_title_bound_unmatched_scan_item,
+    persist_ignored_library_scan_item,
 };
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 
@@ -320,6 +321,88 @@ pub(crate) async fn library_root_state(root: &Path) -> AppResult<LibraryRootStat
 /// The files of a movie title, and the linked folders the walk listed in
 /// the folder the title records, which the title walk converts.
 async fn discover_movie_title_files(
+    app: &AppUseCase,
+    title: &Title,
+    links: TitleFolderLinks<'_>,
+) -> AppResult<(Vec<LibraryFile>, Vec<PathBuf>)> {
+    let (files, linked_folders) = find_movie_title_files(app, title, links).await?;
+    let files = leave_out_known_elsewhere(app, title, files).await?;
+    Ok((files, linked_folders))
+}
+
+/// Give each file the spelling its record under `title` has, keep one of each
+/// file, and leave out those another title catalogs: recording one of them
+/// would move its record to `title`. One read of the title's records and one
+/// batch lookup of the rest; nothing is read from disk.
+async fn leave_out_known_elsewhere(
+    app: &AppUseCase,
+    title: &Title,
+    mut files: Vec<LibraryFile>,
+) -> AppResult<Vec<LibraryFile>> {
+    if files.is_empty() {
+        return Ok(files);
+    }
+    let identity = |path: &str| {
+        crate::stored_paths::path_identity_key(path).unwrap_or_else(|| path.to_string())
+    };
+    let records = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await?;
+    let recorded = records
+        .iter()
+        .map(|record| record.file_path.as_str())
+        .collect::<HashSet<_>>();
+    let spellings = records
+        .iter()
+        .map(|record| (identity(&record.file_path), record.file_path.as_str()))
+        .collect::<HashMap<_, _>>();
+    let mut seen = HashSet::new();
+    files.retain_mut(|file| {
+        let key = identity(&file.path);
+        if !recorded.contains(file.path.as_str())
+            && let Some(spelling) = spellings.get(&key)
+        {
+            file.path = (*spelling).to_string();
+        }
+        seen.insert(key)
+    });
+
+    let unrecorded = files
+        .iter()
+        .filter(|file| !recorded.contains(file.path.as_str()))
+        .map(|file| file.path.clone())
+        .collect::<Vec<_>>();
+    let elsewhere = app
+        .services
+        .library
+        .media_files
+        .list_media_files_by_paths(&unrecorded)
+        .await?
+        .into_iter()
+        .filter(|(_, record)| record.title_id != title.id)
+        .collect::<HashMap<_, _>>();
+    files.retain(|file| {
+        let Some(record) = elsewhere.get(&file.path) else {
+            return true;
+        };
+        warn!(
+            reason = LIBRARY_SCAN_SKIPPED_FILE_OF_ANOTHER_TITLE,
+            title_id = %title.id,
+            owner_title_id = %record.title_id,
+            media_file_id = %record.id,
+            "movie title scan left out a file another title catalogs"
+        );
+        false
+    });
+    Ok(files)
+}
+
+/// [`discover_movie_title_files`] before its files are checked against the
+/// records.
+async fn find_movie_title_files(
     app: &AppUseCase,
     title: &Title,
     links: TitleFolderLinks<'_>,

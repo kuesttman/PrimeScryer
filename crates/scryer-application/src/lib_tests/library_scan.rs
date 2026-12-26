@@ -18907,6 +18907,119 @@ async fn movie_title_scan_of_an_empty_folder_is_not_a_failure() {
     assert_eq!(fixture.listings.load(Ordering::SeqCst), 1);
 }
 
+/// Another movie recording the same folder, owner of the file at `path`.
+#[cfg(unix)]
+async fn other_movie_owning(fixture: &RegisteredMovieFixture, path: &Path) -> Title {
+    let folder = fixture.added.parent().unwrap();
+    let other =
+        create_movie_title_with_folder(&fixture.app, &fixture.user, "Other Film", folder).await;
+    fixture
+        .app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: other.id.clone(),
+            file_path: RegisteredMovieFixture::path(path),
+            size_bytes: 5,
+            role: MediaFileRole::Primary,
+            ..Default::default()
+        })
+        .await
+        .expect("seed the other movie's file");
+    other
+}
+
+#[cfg(unix)]
+async fn owner_of(fixture: &RegisteredMovieFixture, path: &Path) -> String {
+    fixture
+        .app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_path(&RegisteredMovieFixture::path(path))
+        .await
+        .expect("read the file")
+        .expect("the file is catalogued")
+        .title_id
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_leaves_another_titles_file_in_a_shared_folder() {
+    let fixture = RegisteredMovieFixture::new("Example Film (2026)", false).await;
+    let other = other_movie_owning(&fixture, &fixture.added).await;
+
+    let summary = fixture.scan().await;
+
+    assert_eq!(summary.imported, 0);
+    assert_eq!(owner_of(&fixture, &fixture.added).await, other.id);
+    assert_eq!(
+        tracked_paths(&fixture.app, &fixture.title.id).await,
+        vec![RegisteredMovieFixture::path(&fixture.registered)]
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_without_a_registered_file_leaves_another_titles_file() {
+    let fixture = RegisteredMovieFixture::new("Example Film (2026)", false).await;
+    let other = other_movie_owning(&fixture, &fixture.added).await;
+    let folder = fixture.added.parent().unwrap();
+    let fresh =
+        create_movie_title_with_folder(&fixture.app, &fixture.user, "Fresh Film", folder).await;
+
+    fixture
+        .app
+        .scan_title_library(&fixture.user, &fresh.id)
+        .await
+        .expect("scan the movie");
+
+    assert_eq!(owner_of(&fixture, &fixture.added).await, other.id);
+    assert_eq!(
+        owner_of(&fixture, &fixture.registered).await,
+        fixture.title.id
+    );
+    assert!(tracked_paths(&fixture.app, &fresh.id).await.is_empty());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_does_not_record_a_registered_file_twice_under_another_spelling() {
+    let fixture = RegisteredMovieFixture::new("Example Film (2026)/.", false).await;
+    let spelled = RegisteredMovieFixture::path(&fixture.registered);
+    assert!(spelled.contains("/./"));
+
+    let summary = fixture.scan().await;
+
+    assert_eq!(summary.imported, 1);
+    let mut expected = vec![
+        spelled.clone(),
+        RegisteredMovieFixture::path(&fixture.added),
+    ];
+    expected.sort();
+    assert_eq!(
+        tracked_paths(&fixture.app, &fixture.title.id).await,
+        expected
+    );
+    let collections = fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .list_collections_for_title(&fixture.title.id)
+        .await
+        .expect("list collections");
+    assert_eq!(
+        collections
+            .iter()
+            .filter_map(|collection| collection.ordered_path.as_deref())
+            .filter(|path| path.ends_with("1080p.mkv"))
+            .collect::<Vec<_>>(),
+        vec![spelled.as_str()]
+    );
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn movie_discovery_of_scryers_own_does_not_read_a_folder_with_a_registered_file() {
