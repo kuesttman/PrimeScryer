@@ -5559,6 +5559,11 @@ async fn movie_placement_keep_skips_file_outside_recorded_folder() {
         .unwrap();
     assert_eq!((result.applied, result.failed), (1, 0));
     assert_eq!(std::fs::read(&outside).unwrap(), b"fictional video");
+    // The skipped file is not a move, so the journal records only the other.
+    let records = journal_records(&ctx, &actor, &title.id).await;
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].source_path, inside.to_string_lossy());
+    assert_eq!(records[0].state, "done");
     assert_eq!(
         std::fs::read_dir(inside.parent().unwrap()).unwrap().count(),
         0
@@ -5618,6 +5623,10 @@ async fn movie_placement_keep_skips_the_title_when_most_primary_files_are_outsid
         .await
         .unwrap();
     assert_eq!((result.applied, result.skipped, result.failed), (0, 3, 0));
+    assert!(
+        journal_records(&ctx, &actor, &title.id).await.is_empty(),
+        "a title that is skipped opens no move"
+    );
     let stored = ctx.titles.get_by_id(&title.id).await.unwrap().unwrap();
     assert_eq!(
         stored.folder_path.as_deref(),
