@@ -19073,6 +19073,8 @@ fn record_during_the_walk(fixture: &RegisteredMovieFixture, owner: &str, paths: 
                 id: "recorded-meanwhile".to_string(),
                 title_id: owner.clone(),
                 file_path: other.clone(),
+                // What an earlier version of the file left in its row.
+                size_bytes: 1,
                 ..inserted
             });
         },
@@ -19122,7 +19124,10 @@ async fn movie_title_scan_does_not_take_a_file_another_title_records_meanwhile()
 #[cfg(unix)]
 #[tokio::test]
 async fn movie_title_scan_accepts_a_file_its_own_title_records_meanwhile() {
-    let fixture = RegisteredMovieFixture::new("Example Film (2026)", false).await;
+    let mut fixture = RegisteredMovieFixture::new("Example Film (2026)", false).await;
+    fixture.app = fixture.app.with_test_overrides(|services| {
+        services.with_media_analyzer(Arc::new(CountingValidMediaAnalyzer::default()))
+    });
     let third = fixture.added.with_file_name("Example.Film.2026.720p.mkv");
     std::fs::write(&third, b"third").unwrap();
     let title_id = fixture.title.id.clone();
@@ -19134,6 +19139,13 @@ async fn movie_title_scan_accepts_a_file_its_own_title_records_meanwhile() {
         assert_eq!(owners_of(&fixture, path).await, vec![title_id.clone()]);
     }
     assert_eq!((summary.imported, summary.skipped), (1, 0));
+    let store = fixture.media.store.lock().await;
+    let meanwhile = store
+        .iter()
+        .find(|file| file.id == "recorded-meanwhile")
+        .expect("the row recorded meanwhile");
+    assert_eq!(meanwhile.size_bytes, 5);
+    assert_eq!(meanwhile.video_width, Some(1920));
 }
 
 /// A title with no folder keeps the folder the cleanup infers when a file of

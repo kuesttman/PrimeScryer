@@ -210,6 +210,9 @@ struct PersistedScannedMediaFile {
     should_analyze: bool,
     title_updated: bool,
     db_elapsed: Duration,
+    /// The title's own record of the path, found by the guarded insert: it
+    /// landed after the walk read the records, and nothing was written.
+    recorded_meanwhile: Option<Box<TitleMediaFile>>,
 }
 
 /// The role a movie or series movie file found on disk is recorded with when
@@ -345,6 +348,7 @@ async fn persist_or_reuse_scanned_media_file(
             should_analyze: !existing.should_skip_analysis,
             title_updated: false,
             db_elapsed,
+            recorded_meanwhile: None,
         }));
     }
 
@@ -412,6 +416,7 @@ async fn persist_or_reuse_scanned_media_file(
                 should_analyze: true,
                 title_updated: true,
                 db_elapsed,
+                recorded_meanwhile: None,
             }))
         }
         Ok(None) => {
@@ -420,7 +425,18 @@ async fn persist_or_reuse_scanned_media_file(
             if title.facet == MediaFacet::Movie && arr_history_enriched.is_none() {
                 match media_files.get_media_file_by_path(&file.path).await {
                     // Recorded for this title while the walk ran.
-                    Ok(Some(record)) if record.title_id == title.id => return Ok(None),
+                    Ok(Some(record))
+                        if record.title_id == title.id && record.file_path == file.path =>
+                    {
+                        return Ok(Some(PersistedScannedMediaFile {
+                            file_id: record.id.clone(),
+                            inserted_role: None,
+                            should_analyze: false,
+                            title_updated: false,
+                            db_elapsed,
+                            recorded_meanwhile: Some(Box::new(record)),
+                        }));
+                    }
                     Ok(record) => warn!(
                         reason = LIBRARY_SCAN_SKIPPED_FILE_OF_ANOTHER_TITLE,
                         title_id = %title.id,
@@ -1248,6 +1264,29 @@ pub(super) async fn prepare_movie_scan_file(
     else {
         return Ok(None);
     };
+    if let Some(record) = persisted_file.recorded_meanwhile.take() {
+        // Prepare the file again with its row among the records, so it is
+        // updated and analyzed as any catalogued file. The row is at this
+        // path, so the second pass inserts nothing and cannot come back here.
+        drop(destination_permit);
+        if let Some(records) = reads.records.as_mut() {
+            records.push(*record);
+        }
+        return Box::pin(prepare_movie_scan_file(
+            app,
+            title,
+            file,
+            summary,
+            session_id,
+            title_scan_root,
+            cancel_token,
+            mode,
+            None,
+            arr_adoptions,
+            reads,
+        ))
+        .await;
+    }
     let file_role = persisted_file.inserted_role.unwrap_or_else(|| {
         existing_files
             .iter()
