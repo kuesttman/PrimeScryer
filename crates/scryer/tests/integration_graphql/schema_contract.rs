@@ -1005,7 +1005,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Episode link repair adds its preview, episodeLinkRepairPreview: 263.
     assert!(query_field_names.contains(&"episodeLinkRepairPreview"));
     assert_eq!(
-        query_field_count, 263,
+        query_field_count, 267,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1320,7 +1320,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     assert_eq!(
-        mutation_field_count, 388,
+        mutation_field_count, 395,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2257,7 +2257,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     assert_eq!(
         public_types.len(),
-        1376,
+        1387,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2426,7 +2426,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // make 715.
     // CatalogSourceComparisonPayload: 717->718.
     // Episode link repair adds four payloads: 718->722.
-    assert_eq!(kind_count("OBJECT"), 722);
+    // Drive connections add nine payloads: OBJECT 722->731.
+    assert_eq!(kind_count("OBJECT"), 731);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2556,7 +2557,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // page warning, clear result and recompute result enums: ENUM 234->241.
     // Merged with release 0.24.0: the 11 catalog enums on top of its 312
     // make 323.
-    assert_eq!(kind_count("ENUM"), 324);
+    // Drive connections add the account kind and upload status: ENUM 324->326.
+    assert_eq!(kind_count("ENUM"), 326);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     assert_eq!(kind_count("SCALAR"), 11);

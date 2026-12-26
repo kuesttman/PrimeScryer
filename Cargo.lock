@@ -5847,6 +5847,7 @@ dependencies = [
  "async-graphql-axum",
  "async-trait",
  "aws-lc-rs",
+ "base64 0.23.1",
  "axum",
  "axum-server",
  "block2",
