@@ -6,6 +6,7 @@ mod client;
 mod credential;
 mod resolve;
 
+use std::future::Future;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
@@ -14,6 +15,7 @@ use aws_lc_rs::rsa::{KeyPair, KeySize};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -120,6 +122,15 @@ impl Fake {
         }
     }
 
+    /// A client whose API calls go elsewhere; tokens still come from here.
+    pub(crate) fn client_for_api(&self, api_base_url: String) -> DriveClient {
+        let mut environment = self.environment();
+        environment.api_base_url = api_base_url;
+        let credential = ServiceAccountCredential::from_json(&key_file("x")).expect("credential");
+        DriveClient::with_environment(credential, DriveClientConfig::default(), environment)
+            .expect("client")
+    }
+
     pub(crate) fn client(&self) -> DriveClient {
         let credential =
             ServiceAccountCredential::from_json(&key_file("https://ignored.invalid/token"))
@@ -153,6 +164,48 @@ impl Fake {
             .filter(|request| request.url.path() == request_path)
             .collect()
     }
+}
+
+/// A bare HTTP server for what the mock cannot do: cut a body short, or hold
+/// answers back. `answer` receives the request head and returns the raw reply.
+/// Returns the API base URL.
+pub(crate) async fn raw_api<F, Fut>(answer: F) -> String
+where
+    F: Fn(String) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = String> + Send,
+{
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let address = listener.local_addr().expect("address");
+    let answer = Arc::new(answer);
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let answer = answer.clone();
+            tokio::spawn(async move {
+                let mut head = Vec::new();
+                let mut chunk = [0_u8; 1024];
+                while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match stream.read(&mut chunk).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(read) => head.extend_from_slice(&chunk[..read]),
+                    }
+                }
+                let reply = answer(String::from_utf8_lossy(&head).into_owned()).await;
+                let _ = stream.write_all(reply.as_bytes()).await;
+                let _ = stream.shutdown().await;
+            });
+        }
+    });
+    format!("http://{address}/drive/v3")
+}
+
+/// A complete reply that closes the connection.
+pub(crate) fn raw_reply(status: &str, body: &str) -> String {
+    format!(
+        "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
 }
 
 pub(crate) fn item(id: &str, name: &str, kind: &str) -> Value {

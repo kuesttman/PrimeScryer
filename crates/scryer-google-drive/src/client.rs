@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use reqwest::{Client, StatusCode, Url};
-use scryer_outbound_http::{no_redirect_reqwest_client, read_body_bounded};
+use scryer_outbound_http::{BoundedBodyError, no_redirect_reqwest_client, read_body_bounded};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use tokio::sync::Mutex;
@@ -386,14 +386,19 @@ impl DriveClient {
             .await
             .map_err(|_| Attempt::Network)?;
         let status = response.status();
-        let body = read_body_bounded(response, MAX_BODY_BYTES).await;
+        let body = match read_body_bounded(response, MAX_BODY_BYTES).await {
+            Ok(body) => body,
+            // Asking again would get the same oversized answer.
+            Err(BoundedBodyError::TooLarge { .. }) => return Err(Attempt::BadBody),
+            // Without the body the answer cannot be classified, so it is
+            // treated like a connection that failed.
+            Err(BoundedBodyError::Read(_)) => return Err(Attempt::Network),
+        };
         if status == StatusCode::OK {
-            let body = body.map_err(|_| Attempt::Network)?;
             return serde_json::from_slice(&body).map_err(|_| Attempt::BadBody);
         }
-        let reason = body
+        let reason = serde_json::from_slice::<ErrorAnswer>(&body)
             .ok()
-            .and_then(|body| serde_json::from_slice::<ErrorAnswer>(&body).ok())
             .and_then(|answer| answer.error.errors.into_iter().find_map(|e| e.reason));
         Err(Attempt::Answered {
             status: status.as_u16(),

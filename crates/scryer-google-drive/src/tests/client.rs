@@ -1,10 +1,12 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use serde_json::json;
 use wiremock::matchers::{header, method, path, query_param, query_param_is_missing};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use super::{Fake, KEY, google_error, item, key_file};
+use super::{Fake, KEY, google_error, item, key_file, raw_api, raw_reply};
 use crate::{
     DriveClient, DriveClientConfig, DriveError, DriveItem, DriveItemKind, ServiceAccountCredential,
 };
@@ -431,4 +433,54 @@ async fn a_renewal_gives_up_within_its_total_deadline() {
 
     let waited: Duration = fake.clock.sleeps.lock().unwrap().iter().sum();
     assert!(waited < Duration::from_secs(60), "{waited:?}");
+}
+
+#[tokio::test]
+async fn a_body_over_the_limit_is_final() {
+    for status in [200, 403] {
+        let fake = Fake::start().await;
+        fake.tokens(1).await;
+        let huge = vec![b' '; 8 * 1024 * 1024 + 1];
+        mount_get(
+            &fake,
+            "f1",
+            ResponseTemplate::new(status).set_body_bytes(huge),
+            1,
+        )
+        .await;
+
+        let error = fake.client().get_item("f1").await.unwrap_err();
+
+        assert_eq!(error, DriveError::ResponseInvalid, "{status}");
+    }
+}
+
+/// The reason is in the body: losing it must not turn a quota refusal into a
+/// permission one.
+#[tokio::test]
+async fn an_error_body_cut_short_is_temporary() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    let calls = Arc::new(AtomicUsize::new(0));
+    let seen = calls.clone();
+    let api = raw_api(move |_| {
+        let first = seen.fetch_add(1, Ordering::SeqCst) == 0;
+        async move {
+            if first {
+                "HTTP/1.1 403 Forbidden\r\nContent-Length: 100\r\nConnection: close\r\n\r\n{"
+                    .to_string()
+            } else {
+                raw_reply(
+                    "200 OK",
+                    r#"{"id":"f1","name":"a","mimeType":"video/x-matroska"}"#,
+                )
+            }
+        }
+    })
+    .await;
+
+    let found = fake.client_for_api(api).get_item("f1").await;
+
+    assert_eq!(found.unwrap().id, "f1");
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
 }
