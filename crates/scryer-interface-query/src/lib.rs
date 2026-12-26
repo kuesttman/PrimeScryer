@@ -44,16 +44,16 @@ use scryer_interface_media::mappers::{
     from_delete_episode_files_preview, from_delete_preview, from_delete_titles_preview,
     from_discovery_home, from_discovery_home_cards, from_discovery_home_filter_options,
     from_discovery_item, from_discovery_items_result, from_discovery_neighbors, from_domain_event,
-    from_download_queue_item, from_episode, from_external_import_monitor_warmup_progress,
-    from_job_definition, from_job_run, from_library, from_library_graph, from_library_scan_session,
-    from_library_settings, from_linked_account, from_location_operation,
-    from_location_operation_asset_listing, from_location_retry_selection, from_media_rename_plan,
-    from_media_request, from_media_request_counts, from_pending_import_connection,
-    from_pending_import_counts, from_pending_release, from_provider_type, from_root_move_preview,
-    from_root_scope_preview, from_runtime_path_style, from_smg_scryer_update_notice,
-    from_smg_version_compatibility_notice, from_storage_root_usage, from_system_health, from_title,
-    from_title_acquisition_diagnostics_selecting, from_title_history_page,
-    from_title_release_blocklist_entry, from_user_with_auth_factor_status,
+    from_download_queue_item, from_episode, from_episode_link_repair_preview,
+    from_external_import_monitor_warmup_progress, from_job_definition, from_job_run, from_library,
+    from_library_graph, from_library_scan_session, from_library_settings, from_linked_account,
+    from_location_operation, from_location_operation_asset_listing, from_location_retry_selection,
+    from_media_rename_plan, from_media_request, from_media_request_counts,
+    from_pending_import_connection, from_pending_import_counts, from_pending_release,
+    from_provider_type, from_root_move_preview, from_root_scope_preview, from_runtime_path_style,
+    from_smg_scryer_update_notice, from_smg_version_compatibility_notice, from_storage_root_usage,
+    from_system_health, from_title, from_title_acquisition_diagnostics_selecting,
+    from_title_history_page, from_title_release_blocklist_entry, from_user_with_auth_factor_status,
     from_wanted_item_selecting, from_wanted_scope_view_selecting, library_graph_query_from_input,
     location_destination_into_application, location_execution_mode_into_application,
     name_history_quality_profiles, root_scope_destination,
@@ -2574,6 +2574,31 @@ impl CatalogQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(from_delete_episode_files_preview(preview))
+    }
+
+    /// Preview an episode link repair of one series or anime title: the files
+    /// whose stored episode links are not the episodes their own names state,
+    /// which of them a repair would move, and which it would leave with a
+    /// reason. Changes nothing and reads no disk.
+    async fn episode_link_repair_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title to examine and the page of files to return.")]
+        input: EpisodeLinkRepairPreviewInput,
+    ) -> GqlResult<EpisodeLinkRepairPreviewPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let title_id = String::from(input.title_id);
+        let preview = app
+            .preview_episode_link_repair(
+                &actor,
+                &title_id,
+                input.limit.map(|limit| limit.max(1) as usize),
+                input.offset.unwrap_or(0).max(0) as usize,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_episode_link_repair_preview(preview))
     }
 
     /// Preview deleting one media file without changing files.

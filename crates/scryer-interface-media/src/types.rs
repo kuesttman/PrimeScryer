@@ -1645,6 +1645,84 @@ pub struct ReassignEpisodeFilePayload {
 }
 
 #[derive(SimpleObject, Clone)]
+/// One file whose stored episode links are not the episodes its name states.
+pub struct EpisodeLinkRepairItemPayload {
+    /// Media-file identity.
+    pub file_id: ID,
+    /// Absolute path of the file. The repair never changes it.
+    pub file_path: String,
+    /// Season the file's name states.
+    pub named_season: i32,
+    /// Episode numbers the file's name states.
+    pub named_episodes: Vec<i32>,
+    /// Episodes the file is linked to now.
+    pub linked_episode_ids: Vec<ID>,
+    /// Episodes the name states, when the catalog has them. On a file the
+    /// repair moves these are its links afterwards.
+    pub target_episode_ids: Vec<ID>,
+    /// `EPISODE_LINK_REPAIR_*` reason the file is left as it is. Null on a file
+    /// the repair moves.
+    pub refusal: Option<String>,
+    /// File that is primary for a target episode, on a primary conflict.
+    pub conflicting_file_id: Option<ID>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Number of files an episode link repair leaves as they are for one reason.
+pub struct EpisodeLinkRepairRefusalCountPayload {
+    /// `EPISODE_LINK_REPAIR_*` reason.
+    pub reason: String,
+    /// Files refused for that reason.
+    pub files: i32,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What an episode link repair of one title would do. Nothing is changed.
+pub struct EpisodeLinkRepairPreviewPayload {
+    /// Title the preview describes.
+    pub title_id: ID,
+    /// Names the exact moves of this preview. `applyEpisodeLinkRepair` needs it.
+    pub fingerprint: String,
+    /// Episode files of the title whose name states a season and episode.
+    pub files_examined: i32,
+    /// Files whose links already are the episodes their name states.
+    pub files_consistent: i32,
+    /// Episode files left out because their name states no season and episode.
+    pub files_not_judged: i32,
+    /// Files whose links the repair would move.
+    pub files_to_move: i32,
+    /// Files the repair would leave as they are.
+    pub files_refused: i32,
+    /// Refused files counted by reason.
+    pub refusals: Vec<EpisodeLinkRepairRefusalCountPayload>,
+    /// Episodes the moves touch that would have files but no primary one. The
+    /// repair promotes no file; making one primary is the operator's choice.
+    pub episodes_left_without_primary: Vec<ID>,
+    /// Number of files `items` is a page of.
+    pub total_items: i32,
+    /// Files to move first, then refused files, each ordered by path.
+    pub items: Vec<EpisodeLinkRepairItemPayload>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What applying or reverting an episode link repair did.
+pub struct EpisodeLinkRepairRunPayload {
+    /// Title the run changed.
+    pub title_id: ID,
+    /// Names this run in the title's history and reverts it. Null when no file
+    /// was moved, in which case nothing was written.
+    pub repair_id: Option<ID>,
+    /// Files whose links were moved.
+    pub files_moved: i32,
+    /// Files left as they were.
+    pub files_refused: i32,
+    /// Refused files counted by reason.
+    pub refusals: Vec<EpisodeLinkRepairRefusalCountPayload>,
+    /// Episodes the moves touched that have files but no primary one now.
+    pub episodes_left_without_primary: Vec<ID>,
+}
+
+#[derive(SimpleObject, Clone)]
 /// Preview of binding an unmatched imported file to a title and episode.
 pub struct PendingImportBindingPreviewPayload {
     /// Title selected for the pending import.

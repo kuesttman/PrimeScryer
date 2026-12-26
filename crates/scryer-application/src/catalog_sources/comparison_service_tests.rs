@@ -125,6 +125,10 @@ impl CatalogComparisonReadRepository for Untouched {
     ) -> AppResult<ComparisonPage> {
         self.note("acquisition_plan")
     }
+
+    async fn comparison_states(&self, _: &[String]) -> AppResult<Vec<SourceComparisonState>> {
+        self.note("comparison_states")
+    }
 }
 
 #[derive(Default)]
@@ -240,6 +244,20 @@ async fn ids_and_keys_outside_their_domain_are_refused_before_the_store() {
     }
     assert!(store.calls().is_empty(), "{:?}", store.calls());
     assert!(events.0.lock().expect("lock").is_empty());
+}
+
+#[tokio::test]
+async fn the_states_of_a_list_are_one_store_read_and_none_for_an_empty_list() {
+    let (service, store, _) = service();
+    assert!(service.states(&[]).await.expect("no states").is_empty());
+    assert!(store.calls().is_empty());
+
+    let listed = [SOURCE.to_owned(), "source-2".to_owned()];
+    service
+        .states(&listed)
+        .await
+        .expect_err("the synthetic store answers with an error");
+    assert_eq!(store.calls(), vec!["comparison_states"]);
 }
 
 #[tokio::test]
