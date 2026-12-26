@@ -1,5 +1,6 @@
 //! The versioned identification payload and the local evidence used to build it.
 
+pub mod duration;
 mod level_zero;
 mod redact;
 pub mod refusal;

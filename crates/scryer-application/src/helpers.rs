@@ -439,6 +439,8 @@ pub enum HashDomain {
     /// One artwork the metadata gateway lists for a title: the title, the
     /// kind and the image's address.
     TitleArtworkIdentity,
+    /// What a person saw of one duration suspect: title, runtime and files.
+    DurationReview,
 }
 
 impl HashDomain {
@@ -486,6 +488,7 @@ impl HashDomain {
             Self::EpisodeMasterSource => "scryer.poster-overlay.episode-master-source.v1",
             Self::EpisodeMasterBytes => "scryer.poster-overlay.episode-master.v1",
             Self::TitleArtworkIdentity => "scryer.title-artwork.identity.v1",
+            Self::DurationReview => "primescryer.identify.duration-review.v1",
         }
     }
 }
