@@ -100,7 +100,11 @@ Tokens: `title`, `title_with_year`, `title_without_year`, `title_with_article`,
 `audio_channels`, `audio_languages`, `video_bit_depth`, `group`, `ext`,
 `quality_profile`, `season`, `season_order`, `season_name`, `episode`,
 `episode_title`, `absolute_episode`, and `imdb_id`, `tmdb_id`, `tvdb_id`, `anidb_id`, `mal_id`,
-`anilist_id`. `audio_languages` is the audio track languages as upper-case
+`anilist_id`. `release_tags` is the file's bracketed media facts in one token
+(`[1080p, 8.3 Mbps] [Extended Cut] [AMZN WEB-DL] [Dual, x264, EAC3]`; parts
+with no value are left out, and versions that share the first block are spelled
+`WEBDL` when a rename plans them together). `episode_code` (series and anime) is
+`S01E05`, or `S01E02-E03` for a file spanning episodes. `audio_languages` is the audio track languages as upper-case
 codes joined by `+` (`JPN+ENG`; arr `{MediaInfo AudioLanguages}`), and
 `video_bit_depth` is the bit depth as a number (`10`; arr
 `{MediaInfo VideoBitDepth}`); both are empty when unknown. `season_name` (series and

@@ -1268,7 +1268,7 @@ fn apply_status_as_str() {
     assert_eq!(RenameApplyStatus::Failed.as_str(), "failed");
 }
 
-fn test_movie_title(name: &str) -> Title {
+pub(super) fn test_movie_title(name: &str) -> Title {
     Title {
         id: "title-1".to_string(),
         name: name.to_string(),
@@ -1310,7 +1310,7 @@ fn test_movie_title(name: &str) -> Title {
     }
 }
 
-fn test_movie_collection(path: &str) -> Collection {
+pub(super) fn test_movie_collection(path: &str) -> Collection {
     Collection {
         id: "collection-1".to_string(),
         title_id: "title-1".to_string(),
@@ -1326,7 +1326,7 @@ fn test_movie_collection(path: &str) -> Collection {
     }
 }
 
-fn test_media_file(path: &str) -> TitleMediaFile {
+pub(super) fn test_media_file(path: &str) -> TitleMediaFile {
     TitleMediaFile {
         analysis_details: Default::default(),
         analysis_attempt: None,
