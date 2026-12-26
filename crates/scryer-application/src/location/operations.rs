@@ -2946,6 +2946,32 @@ impl AppUseCase {
                 kept.unwrap_or(configured)
             }
         };
+        if draft.preserve_source_folder
+            && let Some(recorded) = source_folder_path.as_deref()
+            && media_files_by_title
+                .get(&title.id)
+                .into_iter()
+                .flatten()
+                .any(|file| {
+                    !crate::library::movie_placement::source_inside_recorded_folder(
+                        &stored_path_to_path_buf(&file.file_path),
+                        recorded,
+                    )
+                })
+        {
+            // Switching roots must account for every tracked file of the title.
+            draft.class = TitleLocationClass::NeedsResolution;
+            draft.blocked_reason = Some(format!(
+                "Correct the recorded folder for {} before changing its root: a tracked file is outside it.",
+                title.name
+            ));
+            return Ok(RootMoveTitleOutcome::settled(
+                draft,
+                Some(
+                    crate::error_reasons::location::CATALOG_CANNOT_MAP_FILE_OUTSIDE_RECORDED_FOLDER,
+                ),
+            ));
+        }
         // US3: nothing is planned to move, because it already did. The
         // destination folder is resolved against what is actually on disk,
         // the tracked media is accounted for against it (FR-050/051), and

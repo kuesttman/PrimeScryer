@@ -7,12 +7,22 @@ pub(super) const UNSUPPORTED_MODE: &str = "MOVIE_PLACEMENT_UNSUPPORTED_MODE";
 /// The list contains a blank, padded or repeated library ID.
 pub(super) const INVALID_LIBRARY_IDS: &str = "MOVIE_PLACEMENT_INVALID_LIBRARY_IDS";
 
+/// A source selected for a kept move is outside the recorded title folder.
+pub(in crate::library) const SOURCE_OUTSIDE_RECORDED_FOLDER: &str =
+    "MOVIE_PLACEMENT_SOURCE_OUTSIDE_RECORDED_FOLDER";
+
+/// Most primary files are outside the recorded title folder.
+pub(in crate::library) const MAJORITY_OUTSIDE_RECORDED_FOLDER: &str =
+    "MOVIE_PLACEMENT_MAJORITY_OUTSIDE_RECORDED_FOLDER";
+
 #[cfg(test)]
 const ALL: &[&str] = &[
     INVALID_CONFIG,
     UNSUPPORTED_VERSION,
     UNSUPPORTED_MODE,
     INVALID_LIBRARY_IDS,
+    SOURCE_OUTSIDE_RECORDED_FOLDER,
+    MAJORITY_OUTSIDE_RECORDED_FOLDER,
 ];
 
 #[test]

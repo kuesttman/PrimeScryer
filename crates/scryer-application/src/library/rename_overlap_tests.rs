@@ -458,3 +458,45 @@ async fn one_job_reads_once_and_sees_its_own_renames() {
     );
     assert_eq!(context.disk_counts().await, after_first);
 }
+
+#[tokio::test]
+async fn movie_placement_retries_a_failed_read_and_keeps_the_first_success() {
+    use crate::SettingsRepository;
+
+    let (app, _, _) = crate::lib_tests::bootstrap_with_title_repo();
+    let settings = Arc::new(crate::lib_tests::StoredSettingsRepo::default());
+    let app = app.with_test_overrides(|services| services.with_settings(settings.clone()));
+    settings
+        .upsert_setting_json(
+            crate::SETTINGS_SCOPE_SYSTEM,
+            crate::MOVIE_PLACEMENT_KEY,
+            None,
+            r#"{"version":1,"mode":"keep","library_ids":["movies"]}"#.into(),
+            "test",
+            None,
+        )
+        .await
+        .unwrap();
+    let context = Arc::new(RenameOverlapContext::default());
+    with_rename_overlap_context(context, async {
+        *settings.read_error_key.lock().await = Some(crate::MOVIE_PLACEMENT_KEY.into());
+        assert!(matches!(
+            read_rename_movie_placement(&app).await,
+            Err(crate::AppError::Repository(_))
+        ));
+
+        *settings.read_error_key.lock().await = None;
+        let placement = read_rename_movie_placement(&app).await.unwrap();
+        assert!(placement.library_ids().contains("movies"));
+
+        *settings.read_error_key.lock().await = Some(crate::MOVIE_PLACEMENT_KEY.into());
+        assert_eq!(
+            read_rename_movie_placement(&app)
+                .await
+                .unwrap()
+                .library_ids(),
+            placement.library_ids()
+        );
+    })
+    .await;
+}
