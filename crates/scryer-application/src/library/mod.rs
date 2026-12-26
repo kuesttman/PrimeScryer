@@ -5,6 +5,7 @@ pub(crate) mod filename_parser;
 pub mod filesystem_walk;
 pub mod leftover_title_folders;
 pub(crate) mod linked_adoption;
+pub(crate) mod movie_placement;
 pub(crate) mod movie_scan_scope;
 pub(crate) mod nfo;
 pub(crate) mod pending_imports;

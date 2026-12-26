@@ -1869,6 +1869,7 @@ fn root_move_draft(
         destination_folder_path: destination_folder_for(request, draft),
         files: draft.files.clone(),
         source_directories: draft.source_directories.clone(),
+        preserve_source_folder: false,
         same_volume: request.same_volume,
         hardlinks: draft.hardlinks.clone(),
         destination_entries: draft.destination_entries.clone(),

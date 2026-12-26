@@ -5179,3 +5179,631 @@ async fn a_rename_apply_that_leaves_a_laid_out_file_behind_keeps_the_rename_pend
     );
     assert!(!layout_applied(&ctx, &title_id).await);
 }
+
+async fn enable_movie_placement_keep(ctx: &TestContext, library_id: &str) {
+    set_movie_placement(
+        ctx,
+        json!({"version": 1, "mode": "keep", "library_ids": [library_id]}),
+    )
+    .await;
+}
+
+async fn set_movie_placement(ctx: &TestContext, value: serde_json::Value) {
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "media".into(),
+            scope: "system".into(),
+            key_name: "folder.movie_placement".into(),
+            data_type: "json".into(),
+            default_value_json: "null".into(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .unwrap();
+    ctx.settings_store
+        .upsert_setting_json(
+            "system",
+            "folder.movie_placement",
+            None,
+            value.to_string(),
+            "test",
+            None,
+        )
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn movie_placement_keep_rename_preserves_categories_and_empty_sources() {
+    for scope in [RenameScope::Title, RenameScope::Facet] {
+        let mut ctx = TestContext::new().await;
+        seed_typed_settings_definitions(&ctx).await;
+        set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+        ctx.app = ctx.app.with_test_overrides(|builder| {
+            builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+        });
+        let root = tempfile::tempdir().unwrap();
+        configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+        let actor = ctx.app.find_or_create_default_user().await.unwrap();
+        let mut sources = Vec::new();
+        for (category, id) in [("Fables", "94121"), ("Legends", "94122")] {
+            let category = root.path().join(category).join("Adventure");
+            std::fs::create_dir_all(&category).unwrap();
+            sources.push(seed_movie_in_folder(&ctx, &category, "Lunar Harbor", id).await);
+            if matches!(scope, RenameScope::Title) {
+                let (owner, _) =
+                    seed_movie_in_folder(&ctx, root.path(), "Distant Cove", "94123").await;
+                set_title_folder_path(&ctx, &owner.id, &root.path().join("Lunar Harbor (2024)"))
+                    .await;
+                break;
+            }
+        }
+        let title = &sources[0].0;
+        let preview = || async {
+            match scope {
+                RenameScope::Title => {
+                    ctx.app
+                        .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+                        .await
+                }
+                RenameScope::Facet => {
+                    ctx.app
+                        .preview_rename_for_facet(&actor, MediaFacet::Movie)
+                        .await
+                }
+            }
+            .unwrap()
+        };
+        let apply = |fingerprint: String| {
+            let ctx = &ctx;
+            let actor = &actor;
+            async move {
+                match scope {
+                    RenameScope::Title => {
+                        ctx.app
+                            .apply_rename_for_title(
+                                actor,
+                                &title.id,
+                                MediaFacet::Movie,
+                                &fingerprint,
+                            )
+                            .await
+                    }
+                    RenameScope::Facet => {
+                        ctx.app
+                            .apply_rename_for_facet(actor, MediaFacet::Movie, &fingerprint)
+                            .await
+                    }
+                }
+            }
+        };
+        let legacy = preview().await;
+        let refusal = apply(legacy.fingerprint.clone()).await.unwrap_err();
+        assert_eq!(
+            refusal.validation_reason(),
+            Some("LIBRARY_RENAME_FOLDERS_OVERLAP")
+        );
+        set_movie_placement(&ctx, serde_json::Value::Null).await;
+        assert_eq!(
+            serde_json::to_vec(&preview().await).unwrap(),
+            serde_json::to_vec(&legacy).unwrap()
+        );
+        enable_movie_placement_keep(&ctx, "unlisted-library").await;
+        assert_eq!(
+            serde_json::to_vec(&preview().await).unwrap(),
+            serde_json::to_vec(&legacy).unwrap()
+        );
+        enable_movie_placement_keep(&ctx, &title.library_id).await;
+        let kept = preview().await;
+        let result = apply(kept.fingerprint).await.unwrap();
+        assert_eq!((result.applied, result.failed), (sources.len(), 0));
+        for (title, file) in &sources {
+            let source = file.parent().unwrap();
+            let destination = source.with_file_name("Lunar Harbor (2024)");
+            assert_eq!(std::fs::read_dir(source).unwrap().count(), 0);
+            let stored = ctx.titles.get_by_id(&title.id).await.unwrap().unwrap();
+            assert_eq!(stored.folder_path.as_deref(), destination.to_str());
+            assert_eq!(std::fs::read_dir(destination).unwrap().count(), 1);
+        }
+    }
+}
+
+struct PausingMovieRenamer {
+    inner: FileSystemLibraryRenamer,
+    first_title_id: String,
+    entered: tokio::sync::Notify,
+    resume: tokio::sync::Notify,
+}
+
+#[async_trait]
+impl scryer_application::LibraryRenamer for PausingMovieRenamer {
+    async fn validate_targets(&self, plan: &scryer_application::RenamePlan) -> AppResult<()> {
+        self.inner.validate_targets(plan).await
+    }
+
+    async fn apply_plan(
+        &self,
+        plan: &scryer_application::RenamePlan,
+        permissions: &scryer_application::ImportFilePermissions,
+    ) -> AppResult<Vec<scryer_application::RenameApplyItemResult>> {
+        if plan.title_id.as_deref() == Some(&self.first_title_id) {
+            self.entered.notify_one();
+            tokio::time::timeout(std::time::Duration::from_mins(2), self.resume.notified())
+                .await
+                .expect("the fixture must resume the first title");
+        }
+        self.inner.apply_plan(plan, permissions).await
+    }
+
+    async fn rollback(
+        &self,
+        applied_items: &[scryer_application::RenameApplyItemResult],
+    ) -> AppResult<Vec<scryer_application::RenameApplyItemResult>> {
+        self.inner.rollback(applied_items).await
+    }
+}
+
+#[tokio::test]
+async fn movie_placement_keep_uses_one_snapshot_for_the_rename_job() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let category = root.path().join("Fables");
+    let (first, _) = seed_movie_in_folder(&ctx, &category, "Lunar Harbor", "94129").await;
+    let (second, _) = seed_movie_in_folder(&ctx, &category, "Distant Cove", "94130").await;
+    enable_movie_placement_keep(&ctx, &first.library_id).await;
+    let renamer = std::sync::Arc::new(PausingMovieRenamer {
+        inner: FileSystemLibraryRenamer::new(),
+        first_title_id: first.id.clone(),
+        entered: tokio::sync::Notify::new(),
+        resume: tokio::sync::Notify::new(),
+    });
+    ctx.app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_library_renamer(renamer.clone()));
+
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let mut events = ctx.app.subscribe_job_run_events(&actor).await.unwrap();
+    let accepted = ctx
+        .app
+        .start_rename_titles_job(
+            &actor,
+            &[first.id.clone(), second.id.clone()],
+            MediaFacet::Movie,
+        )
+        .await
+        .unwrap();
+
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
+        renamer.entered.notified().await;
+        loop {
+            if events.recv().await.unwrap().id == accepted.job_run.id {
+                break;
+            }
+        }
+        set_movie_placement(&ctx, serde_json::Value::Null).await;
+        renamer.resume.notify_one();
+        loop {
+            let run = events.recv().await.unwrap();
+            if run.id == accepted.job_run.id && run.completed_at.is_some() {
+                assert_eq!(run.status, scryer_application::JobRunStatus::Completed);
+                break;
+            }
+        }
+    })
+    .await
+    .expect("the exact rename job must settle");
+
+    for (title, folder) in [
+        (first, "Lunar Harbor (2024)"),
+        (second, "Distant Cove (2024)"),
+    ] {
+        let stored = ctx.titles.get_by_id(&title.id).await.unwrap().unwrap();
+        assert_eq!(
+            stored.folder_path.as_deref(),
+            category.join(folder).to_str()
+        );
+    }
+}
+
+#[tokio::test]
+async fn movie_placement_keep_skips_file_outside_recorded_folder() {
+    let mut ctx = TestContext::new().await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    let root = tempfile::tempdir().unwrap();
+    let destination = tempfile::tempdir().unwrap();
+    let roots =
+        configure_library_roots(&ctx, MediaFacet::Movie, &[root.path(), destination.path()]).await;
+    let category = root.path().join("Fables");
+    let (title, inside) = seed_movie_in_folder(&ctx, &category, "Lunar Harbor", "94125").await;
+    let outside = root.path().join("Lunar.Harbor.Extended.1080p.mkv");
+    std::fs::write(&outside, b"fictional video").unwrap();
+    seed_movie_file(&ctx, &title, &outside).await;
+    ctx.shows
+        .create_collection(Collection {
+            id: Id::new().0,
+            title_id: title.id.clone(),
+            collection_type: scryer_domain::CollectionType::Movie,
+            collection_index: "3".into(),
+            label: None,
+            ordered_path: Some(String::new()),
+            narrative_order: None,
+            first_episode_number: None,
+            last_episode_number: None,
+            monitored: true,
+            created_at: Utc::now(),
+        })
+        .await
+        .unwrap();
+
+    enable_movie_placement_keep(&ctx, &title.library_id).await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let plan = ctx
+        .app
+        .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+        .await
+        .unwrap();
+    let inside_item = plan
+        .items
+        .iter()
+        .find(|item| item.current_path == inside.to_str().unwrap())
+        .unwrap();
+    assert!(
+        std::path::Path::new(inside_item.proposed_path.as_ref().unwrap())
+            .starts_with(category.join("Lunar Harbor (2024)"))
+    );
+    let outside_item = plan
+        .items
+        .iter()
+        .find(|item| item.current_path == outside.to_str().unwrap())
+        .unwrap();
+    assert!(outside_item.proposed_path.is_none());
+    assert_eq!(
+        outside_item.reason_code,
+        "MOVIE_PLACEMENT_SOURCE_OUTSIDE_RECORDED_FOLDER"
+    );
+
+    let empty = plan
+        .items
+        .iter()
+        .find(|item| item.current_path.is_empty())
+        .unwrap();
+    assert_eq!(empty.reason_code, "no_source_path");
+
+    let root_move = ctx
+        .app
+        .preview_root_move(
+            &actor,
+            scryer_application::location::operations::RootMovePreviewRequest {
+                title_ids: vec![title.id.clone()],
+                destination:
+                    scryer_application::location::classify::DestinationRequest::to_library_root(
+                        title.library_id.clone(),
+                        roots[1].clone(),
+                    ),
+            },
+        )
+        .await
+        .unwrap();
+    assert!(root_move.execution.titles.is_empty());
+    assert_eq!(
+        root_move.classification.titles[0].reason_code.as_deref(),
+        Some("LOCATION_CATALOG_CANNOT_MAP_FILE_OUTSIDE_RECORDED_FOLDER")
+    );
+
+    let result = ctx
+        .app
+        .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &plan.fingerprint)
+        .await
+        .unwrap();
+    assert_eq!((result.applied, result.failed), (1, 0));
+    assert_eq!(std::fs::read(&outside).unwrap(), b"fictional video");
+    assert_eq!(
+        std::fs::read_dir(inside.parent().unwrap()).unwrap().count(),
+        0
+    );
+
+    set_movie_placement(
+        &ctx,
+        json!({"version": 1, "mode": "rules", "library_ids": []}),
+    )
+    .await;
+    let refusal = ctx
+        .app
+        .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refusal.validation_reason(),
+        Some("MOVIE_PLACEMENT_UNSUPPORTED_MODE")
+    );
+}
+
+#[tokio::test]
+async fn movie_placement_keep_skips_the_title_when_most_primary_files_are_outside() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let category = root.path().join("Fables");
+    let (title, inside) = seed_movie_in_folder(&ctx, &category, "Lunar Harbor", "94131").await;
+    let mut files = vec![(inside, b"94131".as_slice())];
+    for (filename, contents) in [
+        ("Lunar.Harbor.Extended.mkv", b"extended".as_slice()),
+        ("Lunar.Harbor.Theatrical.mkv", b"theatrical".as_slice()),
+    ] {
+        let path = root.path().join(filename);
+        std::fs::write(&path, contents).unwrap();
+        seed_movie_file(&ctx, &title, &path).await;
+        files.push((path, contents));
+    }
+    enable_movie_placement_keep(&ctx, &title.library_id).await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let plan = ctx
+        .app
+        .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+        .await
+        .unwrap();
+    assert_eq!(plan.items.len(), 3);
+    assert!(plan.items.iter().all(|item| item.proposed_path.is_none()
+        && item.reason_code == "MOVIE_PLACEMENT_MAJORITY_OUTSIDE_RECORDED_FOLDER"));
+    let result = ctx
+        .app
+        .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &plan.fingerprint)
+        .await
+        .unwrap();
+    assert_eq!((result.applied, result.skipped, result.failed), (0, 3, 0));
+    let stored = ctx.titles.get_by_id(&title.id).await.unwrap().unwrap();
+    assert_eq!(
+        stored.folder_path.as_deref(),
+        files[0].0.parent().and_then(std::path::Path::to_str)
+    );
+    for (path, contents) in files {
+        assert_eq!(std::fs::read(path).unwrap(), contents);
+    }
+}
+
+#[tokio::test]
+async fn movie_placement_keep_same_category_overlap_refuses_facet_as_in_legacy_plan() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title}").await;
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let category = root.path().join("Fables");
+    let (first, first_file) = seed_movie_in_folder(&ctx, &category, "Lunar Harbor", "94126").await;
+    let second = create_catalog_title(
+        &ctx,
+        "Lunar Harbor",
+        MediaFacet::Movie,
+        vec![ExternalId::new("tvdb", "94127")],
+        vec![],
+        true,
+    )
+    .await;
+    sqlx::query("UPDATE titles SET year = ? WHERE id = ?")
+        .bind(2021)
+        .bind(&second.id)
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+    let second_folder = category.join("Alternate Harbor source");
+    std::fs::create_dir_all(&second_folder).unwrap();
+    let relocated = second_folder.join("Lunar.Harbor.1080p.WEB-DL.mkv");
+    std::fs::write(&relocated, b"94127").unwrap();
+    set_title_folder_path(&ctx, &second.id, &second_folder).await;
+    seed_movie_file(&ctx, &second, &relocated).await;
+    let (_, other_file) = seed_movie_in_folder(&ctx, &category, "Distant Cove", "94128").await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    for keep in [false, true] {
+        if keep {
+            // Different years distinguish these titles in the full template.
+            // With keep, the configured leaf is all that participates.
+            set_folder_template(&ctx, "MOVIE", "{year}/{title}").await;
+            enable_movie_placement_keep(&ctx, &first.library_id).await;
+        }
+        let plan = ctx
+            .app
+            .preview_rename_for_facet(&actor, MediaFacet::Movie)
+            .await
+            .unwrap();
+        let refusal = ctx
+            .app
+            .apply_rename_for_facet(&actor, MediaFacet::Movie, &plan.fingerprint)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            refusal.validation_reason(),
+            Some("LIBRARY_RENAME_FOLDERS_OVERLAP")
+        );
+        for (path, content) in [
+            (&first_file, b"94126"),
+            (&relocated, b"94127"),
+            (&other_file, b"94128"),
+        ] {
+            assert_eq!(std::fs::read(path).unwrap(), content);
+        }
+    }
+}
+
+#[tokio::test]
+async fn movie_placement_keep_root_move_preserves_categories_without_pruning() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "Generated/{title} ({year})").await;
+    let roots = tempfile::tempdir().unwrap();
+    let source = roots.path().join("source");
+    let destination = roots.path().join("destination");
+    let category = source.join("Fables").join("Adventure");
+    std::fs::create_dir_all(&category).unwrap();
+    std::fs::create_dir_all(&destination).unwrap();
+    let root_ids = configure_library_roots(&ctx, MediaFacet::Movie, &[&source, &destination]).await;
+    let (title, file) = seed_movie_in_folder(&ctx, &category, "Lunar Harbor", "94124").await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    use scryer_application::location::{
+        classify::DestinationRequest,
+        operations::{RootMovePreviewRequest, StartRootMoveRequest},
+        preview::PlanConfirmationRequest,
+    };
+
+    let request = RootMovePreviewRequest {
+        title_ids: vec![title.id.clone()],
+        destination: DestinationRequest::to_library_root(
+            title.library_id.clone(),
+            root_ids[1].clone(),
+        ),
+    };
+    let preview = || async {
+        ctx.app
+            .preview_root_move(&actor, request.clone())
+            .await
+            .unwrap()
+    };
+    let legacy = preview().await;
+    assert!(
+        legacy.execution.titles[0]
+            .prune_directories
+            .iter()
+            .any(|path| std::path::Path::new(path) == file.parent().unwrap())
+    );
+    set_movie_placement(&ctx, serde_json::Value::Null).await;
+    let explicit_null = preview().await;
+    assert_eq!(explicit_null.plan.fingerprint, legacy.plan.fingerprint);
+    assert_eq!(explicit_null.execution, legacy.execution);
+    set_movie_placement(
+        &ctx,
+        json!({"version": 2, "mode": "keep", "library_ids": []}),
+    )
+    .await;
+    let refusal = ctx
+        .app
+        .preview_root_move(&actor, request.clone())
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refusal.validation_reason(),
+        Some("MOVIE_PLACEMENT_UNSUPPORTED_VERSION")
+    );
+    enable_movie_placement_keep(&ctx, &title.library_id).await;
+    let keep = preview().await;
+    let execution = &keep.execution.titles[0];
+    assert!(execution.prune_directories.is_empty());
+    let target = std::path::PathBuf::from(&execution.files[0].destination_path);
+    assert!(target.starts_with(destination.join("Fables/Adventure/Lunar Harbor (2024)")));
+    let mut changes = ctx.app.subscribe_location_transfers();
+    let operation = ctx
+        .app
+        .start_root_move(
+            &actor,
+            StartRootMoveRequest {
+                title_ids: request.title_ids.clone(),
+                destination: request.destination.clone(),
+                confirmation: PlanConfirmationRequest {
+                    fingerprint: keep.plan.fingerprint,
+                    typed_confirmation: keep.plan.confirmation.typed_phrase,
+                },
+            },
+        )
+        .await
+        .unwrap()
+        .operation;
+
+    let settled = tokio::time::timeout(std::time::Duration::from_mins(2), async {
+        loop {
+            let row = ctx
+                .app
+                .location_operation(&operation.id)
+                .await
+                .unwrap()
+                .unwrap();
+            if row.state.is_terminal() {
+                break row;
+            }
+            changes.changed().await.unwrap();
+        }
+    })
+    .await
+    .expect("the root move must settle");
+    assert_eq!(settled.state.as_str(), "completed", "{settled:?}");
+    assert_eq!(std::fs::read(&target).unwrap(), b"94124");
+    let moved = ctx.titles.get_by_id(&title.id).await.unwrap().unwrap();
+    assert_eq!(moved.root_folder_id, root_ids[1]);
+    assert_eq!(
+        moved.folder_path.as_deref(),
+        target.parent().and_then(std::path::Path::to_str)
+    );
+
+    assert_eq!(
+        std::fs::read_dir(file.parent().unwrap()).unwrap().count(),
+        0
+    );
+}
+
+#[tokio::test]
+async fn movie_placement_keep_rename_in_place_when_folder_already_matches() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let title = create_catalog_title(
+        &ctx,
+        "Lunar Harbor",
+        MediaFacet::Movie,
+        vec![],
+        vec![],
+        true,
+    )
+    .await;
+    let folder = root.path().join("Fables/Adventure/Lunar Harbor (2024)");
+    std::fs::create_dir_all(&folder).unwrap();
+    set_title_folder_path(&ctx, &title.id, &folder).await;
+    let file = folder.join("Lunar.Harbor.2024.1080p.WEB-DL.mkv");
+    std::fs::write(&file, b"fictional video").unwrap();
+    seed_movie_file(&ctx, &title, &file).await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let preview = || async {
+        ctx.app
+            .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+            .await
+            .unwrap()
+    };
+    let legacy = preview().await;
+    assert_eq!(legacy.renamable, 1);
+    assert_ne!(
+        std::path::Path::new(legacy.items[0].proposed_path.as_ref().unwrap()).parent(),
+        Some(folder.as_path())
+    );
+    enable_movie_placement_keep(&ctx, &title.library_id).await;
+    let kept = preview().await;
+    assert_eq!(kept.renamable, 1);
+    assert_eq!(
+        std::path::Path::new(kept.items[0].proposed_path.as_ref().unwrap()).parent(),
+        Some(folder.as_path())
+    );
+    let result = ctx
+        .app
+        .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &kept.fingerprint)
+        .await
+        .unwrap();
+    assert_eq!((result.applied, result.failed), (1, 0));
+    assert_eq!(
+        std::fs::read(result.items[0].final_path.as_ref().unwrap()).unwrap(),
+        b"fictional video"
+    );
+    assert!(!file.exists());
+}
