@@ -536,7 +536,7 @@ fn identity_context_term(
     context: &ContextIndex,
     family: ParseFamily,
 ) -> Fv {
-    let has_catalog = !context.episodes.is_empty();
+    let has_catalog = context.has_catalog_episodes;
     let judge = |hit: bool, catalog: bool| -> Fv {
         if hit {
             bf(B::identity_context_hit) + tfv(T::CtxHit, fi(family))
@@ -552,15 +552,12 @@ fn identity_context_term(
             episode_numbers,
         } => {
             let has_numbered = context
-                .episodes
+                .season_episode_numbers
+                .values()
+                .any(|episodes| !episodes.is_empty());
+            let hit = episode_numbers
                 .iter()
-                .any(|episode| episode.season.is_some() && episode.episode.is_some());
-            let hit = episode_numbers.iter().any(|number| {
-                context.episodes.iter().any(|episode| {
-                    episode.episode == Some(*number)
-                        && (season.is_none() || episode.season == *season)
-                })
-            });
+                .any(|number| context.numbered.contains(&(*season, *number)));
             judge(hit, has_numbered)
         }
         ReleaseIdentity::AbsoluteIdentity {
@@ -577,25 +574,22 @@ fn identity_context_term(
             !context.air_dates.is_empty(),
         ),
         ReleaseIdentity::SeasonPackIdentity { seasons, .. } => {
-            let known = context
-                .episodes
-                .iter()
-                .filter_map(|episode| episode.season)
-                .collect::<Vec<_>>();
-            let hit = seasons.iter().any(|season| known.contains(season));
-            judge(hit, has_catalog && !known.is_empty())
+            let known = &context.season_episode_numbers;
+            let hit = seasons.iter().any(|season| known.contains_key(season));
+            judge(hit, !known.is_empty())
         }
         ReleaseIdentity::RangePackIdentity {
             season: Some(season),
             range_start,
             range_end,
         } if has_catalog => {
-            let hit = context.episodes.iter().any(|episode| {
-                episode.season == Some(*season)
-                    && episode
-                        .episode
-                        .is_some_and(|number| (*range_start..=*range_end).contains(&number))
-            });
+            let hit = range_start <= range_end
+                && context
+                    .season_episode_numbers
+                    .get(season)
+                    .is_some_and(|numbers| {
+                        numbers.range(*range_start..=*range_end).next().is_some()
+                    });
             judge(hit, true)
         }
         ReleaseIdentity::RangePackIdentity {
@@ -875,7 +869,7 @@ impl<'a> Lattice<'a> {
                 .iter()
                 .all(|alias| alias.code == "context:title_canonical_hit")
             && context.episode_titles.is_empty()
-            && context.episodes.is_empty();
+            && !context.has_catalog_episodes;
         // `No.1`: a number written straight after `No.` is part of the name.
         let numero = |index: usize| {
             index > 0
@@ -1041,20 +1035,31 @@ impl<'a> Lattice<'a> {
                 })
             });
         }
-        for (offset, alias) in context.episode_titles.iter().enumerate() {
-            for range in phrase_windows(tokens, &alias.tokens) {
-                let fv = bf(B::episode_title_hit);
-                episode_hits.push(TitleHit {
-                    hit: AliasHit {
-                        token_range: range,
-                        pattern_id: context.aliases.len() + offset,
-                        evidence: AliasEvidenceKind::EpisodeTitle,
-                        score_weight: AliasEvidenceKind::EpisodeTitle.score_weight(),
-                    },
-                    score: fv.score(w),
-                    fv,
-                });
+        let words = tokens
+            .iter()
+            .map(|token| token.normalized.clone())
+            .collect::<Vec<_>>();
+        let mut matched = Vec::new();
+        for length in context.episode_title_lengths.range(..=words.len()) {
+            for (start, window) in words.windows(*length).enumerate() {
+                if let Some(offsets) = context.episode_title_ids.get(window) {
+                    matched.extend(offsets.iter().map(|offset| (*offset, start, *length)));
+                }
             }
+        }
+        matched.sort_unstable();
+        for (offset, start, length) in matched {
+            let fv = bf(B::episode_title_hit);
+            episode_hits.push(TitleHit {
+                hit: AliasHit {
+                    token_range: TokenRange::new(start, start + length),
+                    pattern_id: context.aliases.len() + offset,
+                    evidence: AliasEvidenceKind::EpisodeTitle,
+                    score_weight: AliasEvidenceKind::EpisodeTitle.score_weight(),
+                },
+                score: fv.score(w),
+                fv,
+            });
         }
 
         // Release-group spans in the metadata zone, from the general unit index.
@@ -1207,7 +1212,7 @@ impl<'a> Lattice<'a> {
                 && tokens[index].bracket_depth == 0
         });
         if context.facet_hint == ContextFacetHint::Anime
-            && context.episodes.is_empty()
+            && !context.has_catalog_episodes
             && year_fv.iter().any(Option::is_some)
             && let Some(slash) = first_slash
             && ids.iter().all(|span| {
@@ -5934,9 +5939,7 @@ fn propose_identities(
                             && matches!(&p.identity, ReleaseIdentity::StandardEpisodeIdentity {
                                 season: Some(season),
                                 episode_numbers,
-                            } if episode_numbers.iter().any(|number| context.episodes.iter().any(|episode| {
-                                episode.season == Some(*season) && episode.episode == Some(*number)
-                            })))
+                            } if episode_numbers.iter().any(|number| context.has_episode(*season, *number)))
                     })
                 })
                 .collect()
@@ -5974,17 +5977,7 @@ fn propose_identities(
         // `[01-08 из 08]` with no season written, on a title of one season, is
         // that season: a series facet with no catalog, or a catalog whose
         // numbered episodes all sit in season 1.
-        let catalog_seasons: Vec<u32> = {
-            let mut seasons: Vec<u32> = context
-                .episodes
-                .iter()
-                .filter_map(|episode| episode.season)
-                .filter(|season| *season > 0)
-                .collect();
-            seasons.sort_unstable();
-            seasons.dedup();
-            seasons
-        };
+        let catalog_seasons = context.catalog_seasons.as_slice();
         let one_season_title = if catalog_seasons.is_empty() {
             context.facet_hint == ContextFacetHint::Series
         } else {
@@ -6043,14 +6036,7 @@ fn propose_identities(
     if !series_pack
         && (out.is_empty() || (!context.written_season && out.iter().all(|span| span.context < 0)))
     {
-        let mut seasons: Vec<u32> = context
-            .episodes
-            .iter()
-            .filter_map(|episode| episode.season)
-            .filter(|s| *s > 0)
-            .collect();
-        seasons.sort_unstable();
-        seasons.dedup();
+        let seasons = &context.catalog_seasons;
         let pack_word = (0..n).find(|&i| {
             let word = tokens[i].normalized.as_str();
             completeness_word(word)
@@ -6132,21 +6118,10 @@ fn propose_identities(
     // range on a series is that season's range. Bare dashed numbers stay
     // absolute; a bracketed run of them is the season's episodes.
     if !context.written_season {
-        let mut seasons: Vec<u32> = context
-            .episodes
-            .iter()
-            .filter_map(|episode| episode.season)
-            .filter(|s| *s > 0)
-            .collect();
-        seasons.sort_unstable();
-        seasons.dedup();
+        let seasons = &context.catalog_seasons;
         if let [season] = seasons.as_slice() {
             let season = *season;
-            let in_season = |number: u32| {
-                context.episodes.iter().any(|episode| {
-                    episode.season == Some(season) && episode.episode == Some(number)
-                })
-            };
+            let in_season = |number: u32| context.numbered.contains(&(Some(season), number));
             for span in &mut out {
                 match &span.identity {
                     ReleaseIdentity::SeasonPackIdentity {

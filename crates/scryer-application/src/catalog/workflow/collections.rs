@@ -1022,6 +1022,7 @@ fn old_number_reaches_row(
             bridge,
             title,
             episodes: catalog,
+            folder_index: None,
             parsed: &parsed,
             release_text: None,
             parsed_title_variants: &[],

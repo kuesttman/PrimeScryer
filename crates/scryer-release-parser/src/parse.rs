@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use aho_corasick::{AhoCorasick, AhoCorasickBuilder, AhoCorasickKind, MatchKind};
@@ -41,7 +41,7 @@ pub(crate) struct AnalysisInputs<'a> {
     pub(crate) sanitized_input: &'a str,
     pub(crate) sanitize_hints: &'a [String],
     pub(crate) parser_version: &'static str,
-    pub(crate) target: &'a ReleaseParseContext,
+    pub(crate) target: &'a ContextIndex,
 }
 
 #[path = "lattice.rs"]
@@ -76,7 +76,7 @@ pub(crate) fn analyze_inputs(inputs: AnalysisInputs<'_>) -> ReleaseParseAnalysis
     if let Some(index) = bracketed_4k_tag {
         lexed.tokens[index].normalized = "2160P".to_string();
     }
-    let mut context_index = build_context_index(inputs.target);
+    let mut context_index = inputs.target.clone();
     context_index.written_season = name_writes_season(&lexed.tokens);
     let annotations = annotate_tokens(&lexed.tokens, &context_index);
     let alias_oracle = build_alias_oracle(&lexed.tokens, &context_index);
@@ -1542,7 +1542,7 @@ type AliasHitList = SmallVec<[AliasHit; MAX_ALIAS_BRANCH_FANOUT]>;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct AliasOracle {
-    patterns: Vec<AliasPattern>,
+    patterns: Arc<Vec<AliasPattern>>,
     hits_at: Vec<AliasHitList>,
     parse_hints: Vec<String>,
 }
@@ -1562,11 +1562,23 @@ struct TokenByteMap {
 pub(crate) struct ContextIndex {
     facet_hint: ContextFacetHint,
     aliases: Vec<AliasEntry>,
-    episode_titles: Vec<AliasEntry>,
+    episode_titles: Arc<Vec<AliasEntry>>,
+    episode_title_ids: Arc<HashMap<Vec<String>, Vec<usize>>>,
+    episode_title_lengths: Arc<BTreeSet<usize>>,
+    numbered: Arc<HashSet<(Option<u32>, u32)>>,
+    season_episode_numbers: Arc<BTreeMap<u32, BTreeSet<u32>>>,
+    catalog_seasons: Arc<Vec<u32>>,
+    season_facts: Arc<BTreeMap<u32, SeasonContextFacts>>,
+    numbered_seasons_by_count: Arc<BTreeMap<u32, Option<u32>>>,
+    standard_rows: usize,
+    numbered_standard_seasons: usize,
+    year_numbered_seasons: bool,
+    alias_patterns: Arc<Vec<AliasPattern>>,
+    alias_automaton: Option<Arc<AhoCorasick>>,
     years: Vec<i32>,
-    air_dates: Vec<NaiveDate>,
-    absolute_numbers: Vec<u32>,
-    episodes: Vec<EpisodeContextHint>,
+    air_dates: Arc<Vec<NaiveDate>>,
+    absolute_numbers: Arc<Vec<u32>>,
+    has_catalog_episodes: bool,
     /// The name itself writes a season (`S02E05`, `S2 - 11`, `Season 2`,
     /// `2nd Season`, `S02`). Set only on the convention path.
     written_season: bool,
@@ -1577,13 +1589,25 @@ pub(crate) struct ContextIndex {
     season_aliases: Vec<(String, u32)>,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
-struct EpisodeContextHint {
-    season: Option<u32>,
-    episode: Option<u32>,
-    absolute: Option<u32>,
-    /// The year the episode aired.
-    aired: Option<i32>,
+#[derive(Clone, Debug, Default)]
+struct SeasonContextFacts {
+    numbered_rows: u32,
+    first_aired: Option<i32>,
+    absolute_span: Option<(u32, u32)>,
+}
+
+impl ContextIndex {
+    fn has_episode(&self, season: u32, episode: u32) -> bool {
+        self.numbered.contains(&(Some(season), episode))
+    }
+
+    fn has_season(&self, season: u32) -> bool {
+        self.season_episode_numbers.contains_key(&season)
+    }
+
+    fn last_episode(&self, season: u32) -> Option<u32> {
+        self.season_episode_numbers.get(&season)?.last().copied()
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -2497,7 +2521,7 @@ fn build_unit(
 fn episode_families_seedable(context: &ContextIndex) -> bool {
     context.facet_hint != ContextFacetHint::Movie
         || context.written_season
-        || !context.episodes.is_empty()
+        || context.has_catalog_episodes
         || !context.air_dates.is_empty()
         || !context.absolute_numbers.is_empty()
 }
@@ -5054,23 +5078,12 @@ fn build_candidate(
         state.family = ParseFamily::StandardEpisode;
     }
     if let Some(season) = alias_written_season(tokens, &context_title_matches) {
-        let in_catalog = |episode: u32| {
-            context_index
-                .episodes
-                .iter()
-                .any(|hint| hint.season == Some(season) && hint.episode == Some(episode))
-        };
+        let in_catalog = |episode: u32| context_index.has_episode(season, episode);
         // The catalog lists that season: it decides which numbers are the
         // season's. A catalog that lists no season at all leaves a range
         // from the season's first episode to the season.
-        let season_listed = context_index
-            .episodes
-            .iter()
-            .any(|hint| hint.season == Some(season));
-        let seasonless_catalog = context_index
-            .episodes
-            .iter()
-            .all(|hint| hint.season.is_none());
+        let season_listed = context_index.has_season(season);
+        let seasonless_catalog = context_index.season_facts.is_empty();
         let in_scope = |start: u32, end: u32| {
             if season_listed {
                 in_catalog(start) && in_catalog(end)
@@ -5105,12 +5118,9 @@ fn build_candidate(
         range_end,
     } = state.identity
         && let Some(season) = catalog_alias_season(tokens, &context_title_matches, context_index)
-        && [range_start, range_end].iter().all(|number| {
-            context_index
-                .episodes
-                .iter()
-                .any(|hint| hint.season == Some(season) && hint.episode == Some(*number))
-        })
+        && [range_start, range_end]
+            .iter()
+            .all(|number| context_index.has_episode(season, *number))
     {
         state.identity = ReleaseIdentity::RangePackIdentity {
             season: Some(season),
@@ -5126,21 +5136,9 @@ fn build_candidate(
         range_start,
         range_end,
     } = state.identity
-        && context_index
-            .episodes
-            .iter()
-            .any(|hint| hint.season.is_some())
-        && context_index.episodes.iter().all(|hint| {
-            hint.season
-                .is_none_or(|season| season == 0 || (1900..=2100).contains(&season))
-        })
+        && context_index.year_numbered_seasons
     {
-        let holds = |season: u32, number: u32| {
-            context_index
-                .episodes
-                .iter()
-                .any(|hint| hint.season == Some(season) && hint.episode == Some(number))
-        };
+        let holds = |season: u32, number: u32| context_index.has_episode(season, number);
         let mut years: Vec<u32> = tokens
             .iter()
             .filter_map(|token| parse_year(token.normalized.as_str()))
@@ -5168,31 +5166,16 @@ fn build_candidate(
             range_end,
         } = state.identity
         && let Some(total) = written_episode_total(tokens, range_end)
+        && context_index.numbered_standard_seasons > 1
+        && let Some(Some(season)) = context_index.numbered_seasons_by_count.get(&total)
+        && range_start >= 1
+        && range_end <= total
     {
-        let mut counts: BTreeMap<u32, u32> = BTreeMap::new();
-        for hint in &context_index.episodes {
-            if let (Some(season), Some(_)) = (hint.season, hint.episode)
-                && season > 0
-            {
-                *counts.entry(season).or_default() += 1;
-            }
-        }
-        let matching: Vec<u32> = counts
-            .iter()
-            .filter(|(_, count)| **count == total)
-            .map(|(season, _)| *season)
-            .collect();
-        if counts.len() > 1
-            && let [season] = matching.as_slice()
-            && range_start >= 1
-            && range_end <= total
-        {
-            state.identity = ReleaseIdentity::RangePackIdentity {
-                season: Some(*season),
-                range_start,
-                range_end,
-            };
-        }
+        state.identity = ReleaseIdentity::RangePackIdentity {
+            season: Some(*season),
+            range_start,
+            range_end,
+        };
     }
     // `Title II 01-12`, `标题2[01~13]`: a sequel numeral closing the title
     // numbers a bare range as that season, when the catalog's season has
@@ -5219,12 +5202,9 @@ fn build_candidate(
             })
             .filter_map(|index| tokens.get(index))
             .find_map(|token| sequel_numeral(&token.normalized))
-        && [range_start, range_end].iter().all(|number| {
-            context_index
-                .episodes
-                .iter()
-                .any(|hint| hint.season == Some(season) && hint.episode == Some(*number))
-        })
+        && [range_start, range_end]
+            .iter()
+            .all(|number| context_index.has_episode(season, *number))
     {
         state.identity = ReleaseIdentity::RangePackIdentity {
             season: Some(season),
@@ -5241,10 +5221,7 @@ fn build_candidate(
     } = &state.identity
         && let [number] = absolute_episode_numbers.as_slice()
         && written_seasons(tokens).as_slice() == [*number]
-        && context_index
-            .episodes
-            .iter()
-            .any(|hint| hint.season == Some(*number))
+        && context_index.has_season(*number)
         && ((1..tokens.len()).any(|index| {
             tokens[index].normalized == number.to_string()
                 && state.title_token_mask.contains(index - 1)
@@ -5289,12 +5266,9 @@ fn build_candidate(
         range_end,
     } = state.identity
         && let Some([season]) = episode.as_ref().map(|e| e.season_numbers.as_slice())
-        && [range_start, range_end].iter().all(|number| {
-            context_index
-                .episodes
-                .iter()
-                .any(|hint| hint.season == Some(*season) && hint.episode == Some(*number))
-        })
+        && [range_start, range_end]
+            .iter()
+            .all(|number| context_index.has_episode(*season, *number))
     {
         state.identity = ReleaseIdentity::RangePackIdentity {
             season: Some(*season),
@@ -6496,9 +6470,10 @@ fn alias_written_season_episode(
         // `Title S3 13`, without the dash, is the season's episode only when
         // a catalog that lists the season has it.
         let listed = |wanted: Option<u32>| {
-            index.episodes.iter().any(|hint| {
-                hint.season == Some(season) && wanted.is_none_or(|e| hint.episode == Some(e))
-            })
+            wanted.map_or_else(
+                || index.has_season(season),
+                |number| index.has_episode(season, number),
+            )
         };
         let scoped = hyphen || !listed(None) || listed(Some(*episode));
         (season > 0 && *episode <= 24 && scoped).then_some((season, *episode))
@@ -7118,14 +7093,13 @@ fn catalog_season_run(episode: &mut ParsedEpisodeMetadata, context: &ContextInde
     let Some((start, end)) = run(&episode.absolute_episode_numbers) else {
         return;
     };
-    let in_season = context.episodes.iter().filter(|hint| {
-        hint.season == Some(season) && hint.episode.is_some_and(|number| number >= 1)
-    });
-    let Some(season_last) = in_season.clone().filter_map(|hint| hint.episode).max() else {
+    let Some(season_last) = context.last_episode(season).filter(|number| *number >= 1) else {
         return;
     };
-    let season_absolute = in_season.filter_map(|hint| hint.absolute);
-    let span = season_absolute.clone().min().zip(season_absolute.max());
+    let span = context
+        .season_facts
+        .get(&season)
+        .and_then(|facts| facts.absolute_span);
     let catalog_last = context.absolute_numbers.last().copied();
     let fits_season = end <= season_last;
     let fits_absolute = span.is_some_and(|(low, high)| (low..=high).contains(&start))
@@ -7691,7 +7665,7 @@ fn sort_and_dedup<T: Ord>(values: &mut Vec<T>) {
     values.dedup();
 }
 
-fn build_context_index(context: &ReleaseParseContext) -> ContextIndex {
+pub(crate) fn build_context_index(context: &ReleaseParseContext) -> ContextIndex {
     let mut index = ContextIndex {
         facet_hint: context.facet_hint,
         years: context.known_years.to_vec(),
@@ -7790,13 +7764,48 @@ fn build_context_index(context: &ReleaseParseContext) -> ContextIndex {
             });
         }
     }
+    index.has_catalog_episodes = !context.episodes.is_empty();
     for episode in &context.episodes {
         push_episode_entries(&mut index, episode);
     }
 
     sort_and_dedup(&mut index.years);
-    sort_and_dedup(&mut index.air_dates);
-    sort_and_dedup(&mut index.absolute_numbers);
+    sort_and_dedup(Arc::make_mut(&mut index.air_dates));
+    sort_and_dedup(Arc::make_mut(&mut index.absolute_numbers));
+    for (offset, alias) in index.episode_titles.iter().enumerate() {
+        Arc::make_mut(&mut index.episode_title_lengths).insert(alias.tokens.len());
+        Arc::make_mut(&mut index.episode_title_ids)
+            .entry(alias.tokens.clone())
+            .or_default()
+            .push(offset);
+    }
+    index.catalog_seasons = Arc::new(
+        index
+            .season_episode_numbers
+            .keys()
+            .copied()
+            .filter(|season| *season > 0)
+            .collect(),
+    );
+    index.year_numbered_seasons = !index.season_facts.is_empty()
+        && index
+            .season_facts
+            .keys()
+            .all(|season| *season == 0 || (1900..=2100).contains(season));
+    for (season, facts) in index.season_facts.iter() {
+        if *season > 0 && facts.numbered_rows > 0 {
+            index.numbered_standard_seasons += 1;
+            Arc::make_mut(&mut index.numbered_seasons_by_count)
+                .entry(facts.numbered_rows)
+                .and_modify(|entry| *entry = None)
+                .or_insert(Some(*season));
+        }
+    }
+    let patterns = alias_patterns(&index);
+    index.alias_automaton = (!patterns.is_empty())
+        .then(|| alias_automaton_for_patterns(&patterns).ok())
+        .flatten();
+    index.alias_patterns = Arc::new(patterns);
 
     index
 }
@@ -7813,16 +7822,35 @@ fn push_alias_entry(entries: &mut Vec<AliasEntry>, alias: &ContextAlias) {
 }
 
 fn push_episode_entries(index: &mut ContextIndex, episode: &ContextEpisode) {
-    index.episodes.push(EpisodeContextHint {
-        season: episode.season,
-        episode: episode.episode,
-        absolute: episode.absolute_number,
-        aired: episode.air_date.map(|date| chrono::Datelike::year(&date)),
-    });
+    if let Some(season) = episode.season {
+        let numbers = Arc::make_mut(&mut index.season_episode_numbers)
+            .entry(season)
+            .or_default();
+        numbers.extend(episode.episode);
+        index.standard_rows += usize::from(season > 0);
+        let facts = Arc::make_mut(&mut index.season_facts)
+            .entry(season)
+            .or_default();
+        facts.numbered_rows += u32::from(episode.episode.is_some());
+        if let Some(year) = episode.air_date.map(|date| chrono::Datelike::year(&date)) {
+            facts.first_aired = Some(facts.first_aired.map_or(year, |first| first.min(year)));
+        }
+        if let Some(absolute) = episode.absolute_number
+            && episode.episode.is_some_and(|number| number >= 1)
+        {
+            let (first, last) = facts.absolute_span.unwrap_or((absolute, absolute));
+            facts.absolute_span = Some((first.min(absolute), last.max(absolute)));
+        }
+    }
+    if let Some(number) = episode.episode {
+        let numbered = Arc::make_mut(&mut index.numbered);
+        numbered.insert((episode.season, number));
+        numbered.insert((None, number));
+    }
     if let Some(title) = episode.title.as_deref()
         && let Some(tokens) = normalized_phrase(title)
     {
-        index.episode_titles.push(AliasEntry {
+        Arc::make_mut(&mut index.episode_titles).push(AliasEntry {
             raw: title.to_string(),
             tokens,
             code: "context:episode_title_hit",
@@ -7830,7 +7858,7 @@ fn push_episode_entries(index: &mut ContextIndex, episode: &ContextEpisode) {
     }
     for alias in &episode.title_aliases {
         if let Some(tokens) = normalized_phrase(alias) {
-            index.episode_titles.push(AliasEntry {
+            Arc::make_mut(&mut index.episode_titles).push(AliasEntry {
                 raw: alias.clone(),
                 tokens,
                 code: "context:episode_title_hit",
@@ -7838,10 +7866,10 @@ fn push_episode_entries(index: &mut ContextIndex, episode: &ContextEpisode) {
         }
     }
     if let Some(air_date) = episode.air_date {
-        index.air_dates.push(air_date);
+        Arc::make_mut(&mut index.air_dates).push(air_date);
     }
     if let Some(absolute_number) = episode.absolute_number {
-        index.absolute_numbers.push(absolute_number);
+        Arc::make_mut(&mut index.absolute_numbers).push(absolute_number);
     }
 }
 
@@ -7985,21 +8013,12 @@ fn fallback_title_from_context(
 }
 
 fn context_episode_for_season(context: &ContextIndex, season: u32) -> Option<u32> {
-    let mut matched = None;
-    for episode in &context.episodes {
-        if episode.season != Some(season) {
-            continue;
-        }
-        let Some(candidate) = episode.episode else {
-            continue;
-        };
-        match matched {
-            Some(existing) if existing != candidate => return None,
-            Some(_) => {}
-            None => matched = Some(candidate),
-        }
+    let numbers = context.season_episode_numbers.get(&season)?;
+    if numbers.len() == 1 {
+        numbers.first().copied()
+    } else {
+        None
     }
-    matched
 }
 
 fn alias_automaton_for_patterns(
@@ -8058,7 +8077,7 @@ fn remember_alias_automaton(key: Vec<String>, automaton: Arc<AhoCorasick>) {
     cache.push_front(AliasAutomatonCacheEntry { key, automaton });
 }
 
-fn build_alias_oracle(tokens: &[Token], context: &ContextIndex) -> AliasOracle {
+fn alias_patterns(context: &ContextIndex) -> Vec<AliasPattern> {
     let mut patterns = Vec::<AliasPattern>::new();
     for alias in &context.aliases {
         if alias.tokens.is_empty() {
@@ -8075,7 +8094,7 @@ fn build_alias_oracle(tokens: &[Token], context: &ContextIndex) -> AliasOracle {
             raw: alias.raw.clone(),
         });
     }
-    for alias in &context.episode_titles {
+    for alias in context.episode_titles.iter() {
         if alias.tokens.is_empty() {
             continue;
         }
@@ -8085,21 +8104,20 @@ fn build_alias_oracle(tokens: &[Token], context: &ContextIndex) -> AliasOracle {
             raw: alias.raw.clone(),
         });
     }
+    patterns
+}
+
+fn build_alias_oracle(tokens: &[Token], context: &ContextIndex) -> AliasOracle {
+    let patterns = Arc::clone(&context.alias_patterns);
     if patterns.is_empty() {
         return AliasOracle::default();
     }
-
-    // Standard + overlapping is intentional here: the beam wants every viable
-    // alias span and applies its own precedence and nesting filters afterward.
-    let automaton = match alias_automaton_for_patterns(&patterns) {
-        Ok(automaton) => automaton,
-        Err(_) => {
-            return AliasOracle {
-                patterns,
-                hits_at: vec![AliasHitList::new(); tokens.len()],
-                parse_hints: vec!["alias_oracle_construction_failed".to_string()],
-            };
-        }
+    let Some(automaton) = context.alias_automaton.as_ref() else {
+        return AliasOracle {
+            patterns,
+            hits_at: vec![AliasHitList::new(); tokens.len()],
+            parse_hints: vec!["alias_oracle_construction_failed".to_string()],
+        };
     };
     let (haystack, token_byte_map) = join_tokens_with_map(tokens);
     let mut hits_at = vec![AliasHitList::new(); tokens.len()];
@@ -11675,15 +11693,10 @@ fn number_run_end(episode: &mut ParsedEpisodeMetadata, tokens: &[Token], context
     };
     let covers_absolute = |end: u32| {
         context
-            .episodes
-            .iter()
-            .any(|hint| hint.absolute.is_some_and(|number| number >= end))
-            || context
-                .episodes
-                .iter()
-                .filter(|hint| hint.season.is_some_and(|s| s >= 1))
-                .count() as u32
-                >= end
+            .absolute_numbers
+            .last()
+            .is_some_and(|number| *number >= end)
+            || context.standard_rows >= end as usize
     };
     // `01~13_(367~379)`: the bracketed range right after the run numbers the same episodes
     // absolutely, and the absolute numbers win.
@@ -11768,9 +11781,9 @@ fn number_run_end(episode: &mut ParsedEpisodeMetadata, tokens: &[Token], context
         let [season] = episode.season_numbers.as_slice() else {
             return;
         };
-        context.episodes.iter().any(|hint| {
-            hint.season == Some(*season) && hint.episode.is_some_and(|number| number >= top)
-        })
+        context
+            .last_episode(*season)
+            .is_some_and(|number| number >= top)
     };
     if !covered {
         return;
@@ -11806,9 +11819,9 @@ fn number_run_end(episode: &mut ParsedEpisodeMetadata, tokens: &[Token], context
         });
         if let Some(season) = season
             && numbers.len() == (top - first + 1) as usize
-            && context.episodes.iter().any(|hint| {
-                hint.season == Some(season) && hint.episode.is_some_and(|number| number >= top)
-            })
+            && context
+                .last_episode(season)
+                .is_some_and(|number| number >= top)
         {
             episode.absolute_episode = None;
             episode.absolute_episode_numbers = Vec::new();
@@ -11920,24 +11933,18 @@ fn ordinal_season_run(
     let Some((season, first, last)) = found else {
         return;
     };
-    let covered = context.episodes.iter().any(|hint| {
-        hint.season == Some(season) && hint.episode.is_some_and(|number| number >= last)
-    });
+    let covered = context
+        .last_episode(season)
+        .is_some_and(|number| number >= last);
     // A catalog that ends one season before the written one has not caught up; one
     // that lists the season with fewer episodes disagrees with the name.
-    let listed = context
-        .episodes
-        .iter()
-        .any(|hint| hint.season == Some(season));
+    let listed = context.has_season(season);
     let next = season >= 2
+        && context.has_season(season - 1)
         && context
-            .episodes
-            .iter()
-            .any(|hint| hint.season == Some(season - 1))
-        && !context
-            .episodes
-            .iter()
-            .any(|hint| hint.season.is_some_and(|s| s > season));
+            .season_facts
+            .last_key_value()
+            .is_none_or(|(last, _)| *last <= season);
     if !covered && (listed || !next) {
         return;
     }
@@ -12014,14 +12021,9 @@ fn cjk_numeral_season_list(
     }
     let mut total = 0;
     for season in &listed {
-        let mut numbers: Vec<u32> = context
-            .episodes
-            .iter()
-            .filter(|hint| hint.season == Some(*season))
-            .filter_map(|hint| hint.episode)
-            .collect();
-        numbers.sort_unstable();
-        numbers.dedup();
+        let Some(numbers) = context.season_episode_numbers.get(season) else {
+            return;
+        };
         if numbers.is_empty() {
             return;
         }
@@ -12190,12 +12192,7 @@ fn complete_stray_number(
     if markers.is_empty() {
         return;
     }
-    let catalog_has = |season: u32| {
-        context
-            .episodes
-            .iter()
-            .any(|hint| hint.season == Some(season))
-    };
+    let catalog_has = |season: u32| context.has_season(season);
     // `S01D01`, `Series 1 Disc 1`: one disc of a season, not the season and not an episode.
     let disc = tokens.iter().enumerate().find_map(|(index, token)| {
         let word = text(token);
@@ -12287,13 +12284,7 @@ fn complete_stray_number(
         })
     };
     let range = written_range(tokens, input, Some(number), &unit_before, &unit_after);
-    let mut seasons: Vec<u32> = context
-        .episodes
-        .iter()
-        .filter_map(|hint| hint.season.filter(|season| *season >= 1))
-        .collect();
-    seasons.sort_unstable();
-    seasons.dedup();
+    let mut seasons = context.catalog_seasons.as_ref().clone();
     if let Some((first, last)) = range {
         episode.absolute_episode = Some(first);
         episode.absolute_episode_numbers = (first..=last).collect();
@@ -12322,11 +12313,9 @@ fn complete_stray_number(
     if seasons.len() >= 2 {
         let first_aired = |season: u32| {
             context
-                .episodes
-                .iter()
-                .filter(|hint| hint.season == Some(season))
-                .filter_map(|hint| hint.aired)
-                .min()
+                .season_facts
+                .get(&season)
+                .and_then(|facts| facts.first_aired)
         };
         if seasons.iter().any(|season| first_aired(*season).is_some()) {
             seasons.retain(|season| first_aired(*season).is_some());
@@ -12642,12 +12631,7 @@ fn season_marker_list(
     if listed.len() < 2 {
         return;
     }
-    let catalog: std::collections::BTreeSet<u32> = context
-        .episodes
-        .iter()
-        .filter_map(|hint| hint.season)
-        .collect();
-    if catalog.is_empty() || !listed.iter().all(|season| catalog.contains(season)) {
+    if !listed.iter().all(|season| context.has_season(*season)) {
         return;
     }
     let held: Vec<u32> = if episode.season_numbers.is_empty() {
@@ -12709,12 +12693,7 @@ fn season_word_number(
             }
             _ => false,
         });
-    if !named
-        || !context
-            .episodes
-            .iter()
-            .any(|hint| hint.season == Some(number))
-    {
+    if !named || !context.has_season(number) {
         return;
     }
     episode.absolute_episode = None;
