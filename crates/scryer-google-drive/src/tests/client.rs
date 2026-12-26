@@ -1,8 +1,9 @@
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::json;
+use tokio::sync::Barrier;
 use wiremock::matchers::{header, method, path, query_param, query_param_is_missing};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -239,22 +240,38 @@ async fn the_token_is_renewed_before_it_expires() {
     assert_eq!(sent, ["Bearer tok-1", "Bearer tok-1", "Bearer tok-2"]);
 }
 
+/// The barrier holds every refusal until all three calls have sent the old
+/// token, so none of them can start with the new one.
 #[tokio::test]
-async fn one_401_renews_and_simultaneous_401s_renew_once() {
+async fn simultaneous_401s_renew_once() {
     let fake = Fake::start().await;
     fake.tokens(2).await;
-    Mock::given(path("/drive/v3/files/f1"))
-        .and(header("authorization", "Bearer tok-1"))
-        .respond_with(google_error(401, "authError"))
-        .mount(&fake.server)
-        .await;
-    Mock::given(path("/drive/v3/files/f1"))
-        .and(header("authorization", "Bearer tok-2"))
-        .respond_with(ok_item())
-        .expect(3)
-        .mount(&fake.server)
-        .await;
-    let client = fake.client();
+    let barrier = Arc::new(Barrier::new(3));
+    let sent = Arc::new(Mutex::new(Vec::new()));
+    let seen = sent.clone();
+    let api = raw_api(move |head| {
+        let old = head.contains("Bearer tok-1");
+        seen.lock()
+            .unwrap()
+            .push(if old { "tok-1" } else { "tok-2" });
+        let barrier = barrier.clone();
+        async move {
+            if old {
+                barrier.wait().await;
+                raw_reply(
+                    "401 Unauthorized",
+                    r#"{"error":{"errors":[{"reason":"authError"}]}}"#,
+                )
+            } else {
+                raw_reply(
+                    "200 OK",
+                    r#"{"id":"f1","name":"a","mimeType":"video/x-matroska"}"#,
+                )
+            }
+        }
+    })
+    .await;
+    let client = fake.client_for_api(api);
 
     let (a, b, c) = tokio::join!(
         client.get_item("f1"),
@@ -263,6 +280,11 @@ async fn one_401_renews_and_simultaneous_401s_renew_once() {
     );
 
     assert!(a.is_ok() && b.is_ok() && c.is_ok(), "{a:?} {b:?} {c:?}");
+    assert_eq!(
+        *sent.lock().unwrap(),
+        ["tok-1", "tok-1", "tok-1", "tok-2", "tok-2", "tok-2"]
+    );
+    assert_eq!(fake.requests_to("/token").await.len(), 2);
 }
 
 #[tokio::test]
