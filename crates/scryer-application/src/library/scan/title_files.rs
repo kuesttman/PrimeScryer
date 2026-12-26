@@ -589,6 +589,7 @@ mod tests {
         analyzed: bool,
     ) -> TitleMediaFile {
         TitleMediaFile {
+            release: None,
             analysis_details: Default::default(),
             analysis_attempt: None,
             id: "file-1".into(),

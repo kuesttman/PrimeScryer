@@ -8611,7 +8611,7 @@ fn collapse_separators(raw: &str) -> String {
 mod rename_overlap;
 
 #[path = "rename_labels.rs"]
-mod rename_labels;
+pub(crate) mod rename_labels;
 
 #[cfg(test)]
 #[path = "rename_labels_tests.rs"]

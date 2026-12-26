@@ -12260,6 +12260,37 @@ pub trait MediaFileRepository: Send + Sync {
 
     async fn get_media_file_by_id(&self, file_id: &str) -> AppResult<Option<TitleMediaFile>>;
 
+    /// PrimeScryer: the release data kept for each of `file_ids` that has it.
+    async fn list_media_file_releases(
+        &self,
+        _file_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, crate::MediaFileRelease>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    /// PrimeScryer: keep release data for up to `limit` files that have
+    /// none, in id order after `after`, from the catalog alone. Returns the
+    /// last id handled, or `None` when no file is left.
+    async fn backfill_media_file_releases(
+        &self,
+        _after: Option<&str>,
+        _limit: u32,
+    ) -> AppResult<Option<String>> {
+        Ok(None)
+    }
+
+    /// PrimeScryer: redo the release data of each `(file id, original name)`
+    /// from a history of the file's names. Returns how many rows changed.
+    async fn save_media_file_release_history(&self, _names: &[(String, String)]) -> AppResult<u64> {
+        Ok(0)
+    }
+
+    /// PrimeScryer: remove release data of files the catalog no longer has,
+    /// such as those of a deleted title. Writes nothing when there is none.
+    async fn prune_orphan_media_file_releases(&self) -> AppResult<u64> {
+        Ok(0)
+    }
+
     /// `(file id, title id)` for each of `file_ids` that has a row, the
     /// owner `get_media_file_by_id` reports. Order is not guaranteed. SQL
     /// stores read only the two columns; the default reads each row.

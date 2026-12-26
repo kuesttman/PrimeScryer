@@ -498,6 +498,7 @@ impl MockMediaFileRepo {
 
 fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
     TitleMediaFile {
+        release: None,
         analysis_details: Default::default(),
         analysis_attempt: None,
         id,

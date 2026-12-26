@@ -6691,6 +6691,7 @@ fn title_media_file_columns(
     analysis_attempt: Option<scryer_media_types::AnalysisAttempt>,
 ) -> AppResult<TitleMediaFile> {
     Ok(TitleMediaFile {
+        release: None,
         analysis_attempt,
         id: row.text("id")?,
         title_id: row.text("title_id")?,

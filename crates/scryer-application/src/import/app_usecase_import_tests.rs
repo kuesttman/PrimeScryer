@@ -2207,6 +2207,7 @@ fn scoped_media_file(
 ) -> crate::EpisodeScopedMediaFile {
     crate::EpisodeScopedMediaFile {
         media_file: crate::TitleMediaFile {
+            release: None,
             analysis_details: Default::default(),
             analysis_attempt: None,
             id: id.to_string(),

@@ -3279,6 +3279,7 @@ mod tests {
         grabbed_release_title: Option<&str>,
     ) -> crate::TitleMediaFile {
         crate::TitleMediaFile {
+            release: None,
             analysis_details: Default::default(),
             analysis_attempt: None,
             id: "mf-1".into(),

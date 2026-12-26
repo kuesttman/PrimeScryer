@@ -1328,6 +1328,7 @@ pub(super) fn test_movie_collection(path: &str) -> Collection {
 
 pub(super) fn test_media_file(path: &str) -> TitleMediaFile {
     TitleMediaFile {
+        release: None,
         analysis_details: Default::default(),
         analysis_attempt: None,
         id: "media-1".to_string(),
