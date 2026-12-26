@@ -3699,6 +3699,21 @@ impl AppUseCase {
             .collect())
     }
 
+    /// PrimeScryer: fills each file's kept release data in one read.
+    async fn attach_media_file_releases(&self, files: &mut [TitleMediaFile]) -> AppResult<()> {
+        let ids = files.iter().map(|file| file.id.clone()).collect::<Vec<_>>();
+        let mut releases = self
+            .services
+            .library
+            .media_files
+            .list_media_file_releases(&ids)
+            .await?;
+        for file in files {
+            file.release = releases.remove(&file.id).map(Box::new);
+        }
+        Ok(())
+    }
+
     #[expect(
         clippy::too_many_arguments,
         reason = "per-title rename planning takes the batch's shared state explicitly"
@@ -3765,6 +3780,10 @@ impl AppUseCase {
         let can_render = |file: &TitleMediaFile| {
             file.profile_slot.is_main() || quality_profile_names.contains_key(&file.profile_slot)
         };
+        // PrimeScryer: one read for the title's files.
+        let mut all_media_files = all_media_files;
+        self.attach_media_file_releases(&mut all_media_files)
+            .await?;
         let media_files = all_media_files
             .iter()
             .filter(|file| {
@@ -6648,6 +6667,9 @@ pub(crate) struct RenameMediaEvidence {
     edition: Option<String>,
     bitrate_kbps: Option<u64>,
     portuguese_tracks: usize,
+    /// PrimeScryer: the kept release data. With it, group, service, source
+    /// and edition are not read from the current name again.
+    kept: Option<Box<crate::MediaFileRelease>>,
     /// Release names recorded for the file, for facts its current name lost.
     origin_names: Vec<String>,
     /// The name being parsed is the library file's own, so it is no proof of
@@ -6715,6 +6737,7 @@ impl RenameMediaEvidence {
                 &media_file.audio_streams,
                 &media_file.analysis_details,
             ),
+            kept: media_file.release.clone(),
             origin_names: Vec::new(),
             names_current_file: true,
         }
@@ -6808,9 +6831,21 @@ fn resolve_rename_common_metadata_from_evidence(
         edition,
         bitrate_kbps: _,
         portuguese_tracks: _,
+        kept,
         origin_names: _,
         names_current_file: _,
     } = evidence;
+    // What was kept comes before the recorded columns, and the current name
+    // is read for these only when nothing was kept.
+    let (release_group, source_type, edition, reread) = match kept {
+        Some(kept) => (
+            kept.release_group.or(release_group),
+            kept.source.or(source_type),
+            kept.edition.or(edition),
+            None,
+        ),
+        None => (release_group, source_type, edition, Some(parsed_current)),
+    };
 
     let quality = analyzed
         .quality
@@ -6818,7 +6853,7 @@ fn resolve_rename_common_metadata_from_evidence(
         .or_else(|| parsed_current.quality.clone())
         .unwrap_or_default();
     let source = source_type
-        .or_else(|| parsed_current.source.as_ref().map(ToString::to_string))
+        .or_else(|| reread.and_then(|parsed| parsed.source.as_ref().map(ToString::to_string)))
         .unwrap_or_default();
     let dynamic_range = dynamic_range_label(
         video_hdr_format.as_deref(),
@@ -6872,11 +6907,11 @@ fn resolve_rename_common_metadata_from_evidence(
         .map(|depth| depth.to_string())
         .unwrap_or_default();
     let group = release_group
-        .or_else(|| parsed_current.release_group.clone())
+        .or_else(|| reread.and_then(|parsed| parsed.release_group.clone()))
         .unwrap_or_default();
     // Parse hints are parser diagnostics, never an edition label.
     let edition = edition
-        .or_else(|| non_empty_owned(parsed_current.edition.clone()))
+        .or_else(|| reread.and_then(|parsed| non_empty_owned(parsed.edition.clone())))
         .unwrap_or_default();
 
     ResolvedRenameCommonMetadata {
@@ -7031,9 +7066,14 @@ pub(crate) fn title_rename_tokens(
         .iter()
         .map(|name| parse_release_metadata(name))
         .collect::<Vec<_>>();
-    let streaming_service = parsed_current
-        .streaming_service
-        .or_else(|| origins.iter().find_map(|origin| origin.streaming_service));
+    let streaming_service = match &evidence.kept {
+        Some(kept) => kept.streaming_service.clone(),
+        None => parsed_current
+            .streaming_service
+            .or_else(|| origins.iter().find_map(|origin| origin.streaming_service))
+            .map(|service| rename_labels::streaming_service_label(service).to_string()),
+    };
+    let is_remux = evidence.kept.is_none() && parsed_current.is_remux;
     let named_languages = crate::media::language::normalize_detected_audio_languages(
         (!evidence.names_current_file)
             .then_some(parsed_current)
@@ -7072,11 +7112,10 @@ pub(crate) fn title_rename_tokens(
     } else {
         value("quality")
     };
-    let source_label = rename_labels::source_label(value("source"), parsed_current.is_remux);
+    let source_label = rename_labels::source_label(value("source"), is_remux);
     let service = streaming_service
         // A disc or broadcast source did not come from a streaming service.
         .filter(|_| matches!(source_label.as_str(), "" | "WEB-DL" | "WEBRip"))
-        .map(rename_labels::streaming_service_label)
         .unwrap_or_default();
     let labels = [
         (
@@ -7089,7 +7128,7 @@ pub(crate) fn title_rename_tokens(
                 .map(rename_labels::bitrate_label)
                 .unwrap_or_default(),
         ),
-        ("streaming_service", service.to_string()),
+        ("streaming_service", service),
         ("source_label", source_label),
         (
             "dynamic_range_label",

@@ -2762,3 +2762,42 @@ fn movie_placement_keep_only_replaces_the_leaf_of_an_owned_movie_folder() {
         );
     }
 }
+
+// PrimeScryer: the kept release data.
+#[test]
+fn a_rename_reads_kept_release_data_instead_of_the_lost_name() {
+    let title = test_movie_title("Movie");
+    let template = "{title} {source_label} {streaming_service} {edition}-{group}.{ext}";
+    let render = |media_file: &TitleMediaFile, name: &str| {
+        let parsed = parse_release_metadata(name);
+        let (mut tokens, edition) = title_rename_tokens(
+            &title,
+            Some(RenameMediaEvidence::from_media_file(media_file)),
+            &parsed,
+            "mkv",
+        );
+        tokens.insert("edition".to_string(), edition);
+        render_rename_file_name(template, &tokens)
+    };
+    let mut media_file = test_media_file("/library/Movie (2024).mkv");
+    media_file.source_type = None;
+    media_file.release_group = Some("COLUMN".into());
+    media_file.edition = None;
+    media_file.release = Some(Box::new(crate::derive_media_file_release(
+        "Movie.2024.Extended.1080p.AMZN.WEB-DL.x265-GROUP.mkv",
+        crate::ReleaseNameSource::Download,
+        crate::ReleaseDataOrigin::Import,
+        crate::ReleaseNameHints::default(),
+    )));
+
+    let first = render(&media_file, "Movie (2024)");
+    for part in ["WEB-DL", "AMZN", "Extended", "-GROUP"] {
+        assert!(first.contains(part), "{part} missing from {first}");
+    }
+    let second = render(&media_file, first.trim_end_matches(".mkv"));
+    assert_eq!(second, first);
+
+    // With a row, the current name is not read for these.
+    let bare = render(&media_file, "Movie 2024 NF BluRay Remux-OTHER");
+    assert_eq!(bare, first);
+}
