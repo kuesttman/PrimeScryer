@@ -3,9 +3,6 @@
 
 use crate::release_parser::StreamingService;
 
-/// Marks a block that had no value, until the whole name is rendered.
-pub(crate) const EMPTY_BLOCK: char = '\u{E002}';
-
 /// `{[quality_label, bitrate]}`: tokens written inside one pair of brackets,
 /// each separator only between parts that have a value.
 #[derive(Debug, PartialEq, Eq)]
@@ -74,7 +71,7 @@ pub(crate) fn render_block(
     block: &BlockGroup,
     spaced: bool,
     value: impl Fn(&str) -> String,
-) -> String {
+) -> Option<String> {
     let mut text = String::new();
     let mut previous: Option<usize> = None;
     for (index, (_, name)) in block.parts.iter().enumerate() {
@@ -94,44 +91,49 @@ pub(crate) fn render_block(
         text.push_str(part);
         previous = Some(index);
     }
-    if text.is_empty() {
-        EMPTY_BLOCK.to_string()
-    } else {
-        format!("{}{text}{}", block.open, block.close)
-    }
+    (!text.is_empty()).then(|| format!("{}{text}{}", block.open, block.close))
 }
 
-/// Remove the empty blocks with the space each would leave behind, and the
-/// ` -` that only introduced them.
-pub(crate) fn strip_empty_blocks(rendered: &str) -> String {
-    if !rendered.contains(EMPTY_BLOCK) {
-        return rendered.to_string();
-    }
-    fn drop_dash(out: &mut String) {
-        if out.ends_with(" -") {
-            out.truncate(out.len() - 2);
-            out.truncate(out.trim_end().len());
+/// Join a rendered name split where blocks had no value, removing the space
+/// each would leave behind and the ` -`, `,` or `;` that only introduced it.
+pub(crate) fn join_around_empty_blocks(pieces: &[String]) -> String {
+    fn drop_introducer(out: &mut String) {
+        loop {
+            let kept = out
+                .strip_suffix(" -")
+                .or_else(|| out.strip_suffix([',', ';']));
+            let Some(length) = kept.map(|kept| kept.trim_end().len()) else {
+                break;
+            };
+            out.truncate(length);
         }
     }
-    let mut pieces = rendered.split(EMPTY_BLOCK);
-    let mut out = pieces.next().unwrap_or_default().to_string();
+    let Some((first, rest)) = pieces.split_first() else {
+        return String::new();
+    };
+    let mut out = first.clone();
     let mut trailing_empty = false;
-    for piece in pieces {
+    for piece in rest {
         out.truncate(out.trim_end().len());
-        let piece = piece.trim_start();
+        let mut piece = piece.trim_start();
         trailing_empty = piece.is_empty();
         if trailing_empty {
             continue;
         }
-        if piece.starts_with('.') {
-            drop_dash(&mut out);
-        } else if !out.is_empty() {
+        if out.is_empty() {
+            piece = piece.trim_start_matches([',', ';']).trim_start();
+        } else if piece.starts_with(['.', ',', ';']) {
+            drop_introducer(&mut out);
+        } else {
+            if piece.starts_with('-') {
+                drop_introducer(&mut out);
+            }
             out.push(' ');
         }
         out.push_str(piece);
     }
     if trailing_empty {
-        drop_dash(&mut out);
+        drop_introducer(&mut out);
     }
     out
 }
@@ -197,18 +199,29 @@ pub(crate) fn quality_label(quality: &str) -> &str {
     }
 }
 
-/// Whether `name` carries `4K` as the first fact of a block that also gives a
-/// bitrate, as in `[4K, 21 Mbps]`. The release parser only reads a lone `[4K]`.
-pub(crate) fn names_4k_beside_bitrate(name: &str) -> bool {
-    name.split(['[', '('])
-        .skip(1)
-        .filter_map(|rest| rest.split_once([']', ')']))
-        .any(|(block, _)| {
-            let block = block.to_ascii_uppercase();
-            block.strip_prefix("4K").is_some_and(|rest| {
-                rest.starts_with(|ch: char| !ch.is_ascii_alphanumeric()) && rest.contains("BPS")
+/// Whether `name` says `4K` beyond what the title itself says. A template can
+/// write the label anywhere, and the release parser only reads a lone `[4K]`,
+/// so this is the last resort for a file with no recorded resolution.
+pub(crate) fn names_4k(name: &str, title: &str) -> bool {
+    let count = |text: &str| {
+        let words = text
+            .split(|ch: char| !ch.is_ascii_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .collect::<Vec<_>>();
+        words
+            .iter()
+            .enumerate()
+            .filter(|(at, word)| {
+                word.eq_ignore_ascii_case("4K")
+                    && !words.get(at + 1).is_some_and(|next| {
+                        ["remaster", "remastered", "restoration", "restored", "scan"]
+                            .iter()
+                            .any(|known| next.eq_ignore_ascii_case(known))
+                    })
             })
-        })
+            .count()
+    };
+    count(name) > count(title)
 }
 
 /// One decimal below 10 Mbps, whole from there up, kbps below 1 Mbps.

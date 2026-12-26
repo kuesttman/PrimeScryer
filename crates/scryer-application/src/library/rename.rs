@@ -4520,6 +4520,7 @@ fn build_movie_rename_plan_items(
         (profile_slot, collection.id.clone())
     });
 
+    let template = FileNameTemplate::new(options.template);
     let mut pending = collections
         .into_iter()
         .filter_map(|collection| {
@@ -4534,14 +4535,14 @@ fn build_movie_rename_plan_items(
             }
             Some((
                 matched_media_file.map(|media_file| media_file.id.clone()),
-                prepare_movie_rename(title, &collection, matched_media_file, options),
+                prepare_movie_rename(title, &collection, matched_media_file, &template, options),
             ))
         })
         .collect::<Vec<_>>();
 
     settle_version_ties(
         pending.iter_mut().map(|(_, rename)| ((), rename)),
-        options.template,
+        &template,
         options.missing_metadata_policy,
     );
 
@@ -4565,7 +4566,8 @@ struct PendingRename {
     source: RenamePlanSource,
     item_ids: RenamePlanItemIds,
     target_parent: PathBuf,
-    tokens: BTreeMap<String, String>,
+    /// Kept only when the template has blocks, to settle version ties.
+    tokens: Option<BTreeMap<String, String>>,
     fallback_title: String,
     rendered: String,
 }
@@ -4586,9 +4588,12 @@ impl PendingRename {
 /// cuts inside a block, render them again without the characters it cuts at.
 fn settle_version_ties<'a, K: std::hash::Hash + Eq>(
     renames: impl Iterator<Item = (K, &'a mut Result<PendingRename, Box<RenamePlanItem>>)>,
-    template: &str,
+    template: &FileNameTemplate<'_>,
     missing_metadata_policy: &RenameMissingMetadataPolicy,
 ) {
+    if !template.has_blocks {
+        return;
+    }
     let mut groups = HashMap::<K, Vec<&mut PendingRename>>::new();
     for (group, rename) in renames {
         if let Ok(rename) = rename {
@@ -4609,10 +4614,11 @@ fn settle_version_ties<'a, K: std::hash::Hash + Eq>(
             continue;
         }
         for rename in group {
-            rename
-                .tokens
-                .insert(VERSION_TIE_TOKEN.to_string(), "1".to_string());
-            if let Some(source) = rename.tokens.get_mut("source_label")
+            let Some(tokens) = rename.tokens.as_mut() else {
+                continue;
+            };
+            tokens.insert(VERSION_TIE_TOKEN.to_string(), "1".to_string());
+            if let Some(source) = tokens.get_mut("source_label")
                 && source == "WEB-DL"
             {
                 *source = "WEBDL".to_string();
@@ -4621,7 +4627,7 @@ fn settle_version_ties<'a, K: std::hash::Hash + Eq>(
                 &rename.source,
                 rename.item_ids.clone(),
                 template,
-                &rename.tokens,
+                tokens,
                 &rename.fallback_title,
                 missing_metadata_policy,
             ) {
@@ -4640,6 +4646,9 @@ struct MovieRenamePlanOptions<'a> {
     quality_profile_names: &'a RenameQualityProfileNames,
     planning: &'a mut RenamePlanningState,
 }
+
+/// The largest `truncate:N`; the settings screen refuses the same.
+const MAX_RENAME_TRUNCATE_LIMIT: usize = 65_535;
 
 const RENAME_LITERAL_PIPE_SENTINEL: char = '\u{E000}';
 const RENAME_LITERAL_COLON_SENTINEL: char = '\u{E001}';
@@ -4732,16 +4741,20 @@ fn parse_rename_template_optional_group(
     Err(RenameTemplateOptionalGroupParseError::UnmatchedOpen)
 }
 
-fn render_rename_template_tokens(template: &str, tokens: &BTreeMap<String, String>) -> String {
-    render_rename_template_tokens_with_folder_path(template, tokens, false)
+/// The rendered text, split wherever a block had no value.
+fn render_rename_template_tokens(template: &str, tokens: &BTreeMap<String, String>) -> Vec<String> {
+    let mut pieces = vec![String::new()];
+    render_rename_template_tokens_into(&mut pieces, template, tokens, false);
+    pieces
 }
 
-fn render_rename_template_tokens_with_folder_path(
+fn render_rename_template_tokens_into(
+    pieces: &mut Vec<String>,
     template: &str,
     tokens: &BTreeMap<String, String>,
     folder_path: bool,
-) -> String {
-    let mut out = String::new();
+) {
+    let mut out = pieces.pop().unwrap_or_default();
     let chars: Vec<char> = template.chars().collect();
     let mut cursor = 0usize;
     let mut escaped_literal_open_count = 0usize;
@@ -4763,11 +4776,9 @@ fn render_rename_template_tokens_with_folder_path(
                     .get(&group.guard)
                     .is_some_and(|value| !value.trim().is_empty())
                 {
-                    out.push_str(&render_rename_template_tokens_with_folder_path(
-                        &group.body,
-                        tokens,
-                        folder_path,
-                    ));
+                    pieces.push(std::mem::take(&mut out));
+                    render_rename_template_tokens_into(pieces, &group.body, tokens, folder_path);
+                    out = pieces.pop().unwrap_or_default();
                 }
                 cursor = group.end_index + 1;
                 continue;
@@ -4776,11 +4787,14 @@ fn render_rename_template_tokens_with_folder_path(
             if !folder_path
                 && let Some(Some(block)) = rename_labels::parse_block_group(&chars, cursor)
             {
-                out.push_str(&rename_labels::render_block(
+                match rename_labels::render_block(
                     &block,
                     tokens.contains_key(VERSION_TIE_TOKEN),
                     |name| tokens.get(name).cloned().unwrap_or_default(),
-                ));
+                ) {
+                    Some(text) => out.push_str(&text),
+                    None => pieces.push(std::mem::take(&mut out)),
+                }
                 cursor = block.end_index + 1;
                 continue;
             }
@@ -4820,110 +4834,138 @@ fn render_rename_template_tokens_with_folder_path(
         cursor += 1;
     }
 
-    out
+    pieces.push(out);
+}
+
+/// A file name template, analyzed once for every file it names.
+pub(crate) struct FileNameTemplate<'a> {
+    text: &'a str,
+    /// Every token it reads, in lower case.
+    tokens: HashSet<String>,
+    has_blocks: bool,
+}
+
+impl<'a> FileNameTemplate<'a> {
+    pub(crate) fn new(text: &'a str) -> Self {
+        let tokens = std::cell::RefCell::new(HashSet::new());
+        let _ = validate_rename_template_with_token_checker(text, |token| {
+            tokens.borrow_mut().insert(token.to_ascii_lowercase());
+            true
+        });
+        let chars: Vec<char> = text.chars().collect();
+        let mut cursor = 0;
+        let mut has_blocks = false;
+        while cursor < chars.len() && !has_blocks {
+            if chars[cursor] == '{' && chars.get(cursor + 1) == Some(&'{') {
+                cursor += 2;
+                continue;
+            }
+            has_blocks = matches!(
+                rename_labels::parse_block_group(&chars, cursor),
+                Some(Some(_))
+            );
+            cursor += 1;
+        }
+        Self {
+            text,
+            tokens: tokens.into_inner(),
+            has_blocks,
+        }
+    }
+
+    fn reads(&self, token: &str) -> bool {
+        self.tokens.contains(token)
+    }
+
+    fn render(&self, tokens: &BTreeMap<String, String>) -> String {
+        let render = |tokens: &BTreeMap<String, String>| {
+            let pieces = render_rename_template_tokens(self.text, tokens)
+                .iter()
+                .map(|piece| restore_rename_literal_sentinels(piece))
+                .collect::<Vec<_>>();
+            rename_labels::join_around_empty_blocks(&pieces)
+        };
+        let rendered = render(tokens);
+        if !self.has_blocks {
+            return finalize_generated_filename_component(&rendered);
+        }
+        // Cutting the end of such a name would leave half a block, so the title
+        // gives way, with room left for the extension and the transcode mark.
+        let extension = tokens.get("ext").map(String::as_str).unwrap_or_default();
+        let appended_extension = if ends_with_extension(&rendered, extension) {
+            0
+        } else {
+            extension.len() + 1
+        };
+        let limit = GENERATED_COMPONENT_MAX_BYTES
+            - GENERATED_COMPONENT_SUFFIX_RESERVE_BYTES
+            - appended_extension
+            - (KEPT_TRANSCODE_MARK.len() + 1);
+        let excess = sanitize_filesystem_component(&rendered)
+            .len()
+            .saturating_sub(limit);
+        if excess == 0 {
+            return finalize_generated_filename_component(&rendered);
+        }
+        let mut shortened = tokens.clone();
+        for name in [
+            "title",
+            "title_with_year",
+            "title_without_year",
+            "title_with_article",
+        ] {
+            if let Some(value) = shortened.get_mut(name) {
+                let kept = truncate_utf8_bytes(value, value.len().saturating_sub(excess));
+                *value = trim_truncated_component_end(&kept);
+            }
+        }
+        let mut name = sanitize_filesystem_component(&render(&shortened));
+        // A title too short to absorb it all: whole blocks go, from the end.
+        let stem_length = if ends_with_extension(&name, extension) {
+            name.len() - extension.len() - 1
+        } else {
+            name.len()
+        };
+        let suffix = name.split_off(stem_length);
+        while name.len() + suffix.len() > limit && name.ends_with([']', ')']) {
+            let Some(open) = name.rfind(['[', '(']) else {
+                break;
+            };
+            name.truncate(name[..open].trim_end().len());
+        }
+        finalize_generated_filename_component(&format!("{name}{suffix}"))
+    }
+}
+
+fn ends_with_extension(name: &str, extension: &str) -> bool {
+    !extension.is_empty()
+        && name
+            .to_ascii_lowercase()
+            .ends_with(&format!(".{}", extension.to_ascii_lowercase()))
+}
+
+/// `name` ending in `.extension`, added when the template left it out.
+fn with_file_extension(name: String, extension: &str) -> String {
+    if extension.is_empty() || ends_with_extension(&name, extension) {
+        name
+    } else {
+        format!("{name}.{extension}")
+    }
+}
+
+/// The name of a file as `template` writes it, with its extension. Empty when
+/// the template writes nothing.
+pub fn render_rename_file_name(template: &str, tokens: &BTreeMap<String, String>) -> String {
+    let rendered = render_rename_template(template, tokens);
+    if rendered.is_empty() {
+        return rendered;
+    }
+    let extension = tokens.get("ext").map(String::as_str).unwrap_or_default();
+    finalize_generated_filename_component(&with_file_extension(rendered, extension))
 }
 
 pub fn render_rename_template(template: &str, tokens: &BTreeMap<String, String>) -> String {
-    let render = |tokens: &BTreeMap<String, String>| {
-        rename_labels::strip_empty_blocks(&restore_rename_literal_sentinels(
-            &render_rename_template_tokens(template, tokens),
-        ))
-    };
-    let rendered = render(tokens);
-    if !template_ends_with_block(template) {
-        return finalize_generated_filename_component(&rendered);
-    }
-    // Cutting the end of such a name would leave half a block, so the title
-    // gives way, with room left for the extension and the transcode mark.
-    let extension = tokens.get("ext").map(String::as_str).unwrap_or_default();
-    let appended_extension = if rename_template_token_names(template).contains("ext") {
-        0
-    } else {
-        extension.len() + 1
-    };
-    let limit = GENERATED_COMPONENT_MAX_BYTES
-        - GENERATED_COMPONENT_SUFFIX_RESERVE_BYTES
-        - appended_extension
-        - (KEPT_TRANSCODE_MARK.len() + 1);
-    let excess = sanitize_filesystem_component(&rendered)
-        .len()
-        .saturating_sub(limit);
-    if excess == 0 {
-        return finalize_generated_filename_component(&rendered);
-    }
-    let mut shortened = tokens.clone();
-    for name in [
-        "title",
-        "title_with_year",
-        "title_without_year",
-        "title_with_article",
-    ] {
-        if let Some(value) = shortened.get_mut(name) {
-            let kept = truncate_utf8_bytes(value, value.len().saturating_sub(excess));
-            *value = trim_truncated_component_end(&kept);
-        }
-    }
-    let mut name = sanitize_filesystem_component(&render(&shortened));
-    // A title too short to absorb it all: whole blocks go, from the end.
-    let suffix = name
-        .strip_suffix(&format!(".{extension}"))
-        .map(|stem| (stem.len(), format!(".{extension}")));
-    let (stem_length, suffix) = suffix.unwrap_or((name.len(), String::new()));
-    name.truncate(stem_length);
-    while name.len() + suffix.len() > limit && name.ends_with([']', ')']) {
-        let Some(open) = name.rfind(['[', '(']) else {
-            break;
-        };
-        name.truncate(name[..open].trim_end().len());
-    }
-    finalize_generated_filename_component(&format!("{name}{suffix}"))
-}
-
-/// Every token a file name template reads.
-fn rename_template_token_names(template: &str) -> HashSet<String> {
-    let names = std::cell::RefCell::new(HashSet::new());
-    let _ = validate_rename_template_with_token_checker(template, |token| {
-        names.borrow_mut().insert(token.to_string());
-        true
-    });
-    names.into_inner()
-}
-
-/// Whether the last thing a template writes, before its extension, is a block.
-fn template_ends_with_block(template: &str) -> bool {
-    let chars: Vec<char> = template.chars().collect();
-    let mut cursor = 0;
-    let mut ends_with_block = false;
-    while cursor < chars.len() {
-        if chars[cursor] != '{' {
-            cursor += 1;
-        } else if chars.get(cursor + 1) == Some(&'{') {
-            cursor += 2;
-        } else if let Some(Some(block)) = rename_labels::parse_block_group(&chars, cursor) {
-            ends_with_block = true;
-            cursor = block.end_index + 1;
-        } else if chars.get(cursor + 1) == Some(&'?') {
-            let Ok(group) = parse_rename_template_optional_group(&chars, cursor) else {
-                return ends_with_block;
-            };
-            if template_ends_with_block(&group.body) {
-                ends_with_block = true;
-            } else if !rename_template_token_names(&group.body).is_empty() {
-                ends_with_block = false;
-            }
-            cursor = group.end_index + 1;
-        } else {
-            let token: String = chars[cursor + 1..]
-                .iter()
-                .take_while(|ch| **ch != '}')
-                .collect();
-            if token.trim() != "ext" {
-                ends_with_block = false;
-            }
-            cursor += token.chars().count() + 2;
-        }
-    }
-    ends_with_block
+    FileNameTemplate::new(template).render(tokens)
 }
 
 fn push_rename_literal_text_char(out: &mut String, ch: char, escaped_literal_open_count: usize) {
@@ -4966,9 +5008,9 @@ fn render_title_folder_template_components(
     template: &str,
     tokens: &BTreeMap<String, String>,
 ) -> String {
-    let raw = restore_rename_literal_sentinels(&render_rename_template_tokens_with_folder_path(
-        template, tokens, true,
-    ));
+    let mut pieces = vec![String::new()];
+    render_rename_template_tokens_into(&mut pieces, template, tokens, true);
+    let raw = restore_rename_literal_sentinels(&pieces.concat());
     let cleaned = strip_empty_folder_template_groups(&raw);
     cleaned
         .trim()
@@ -5469,6 +5511,16 @@ pub(crate) fn rename_template_quality_profile_follows_dot(template: &str) -> boo
             .take_while(|ch| ch.is_ascii_alphanumeric() || **ch == '_' || **ch == ' ')
             .collect();
         if name.trim() == QUALITY_PROFILE_RENAME_TOKEN && cursor > 0 && chars[cursor - 1] == '.' {
+            return true;
+        }
+        if cursor > 0
+            && chars[cursor - 1] == '.'
+            && let Some(Some(block)) = rename_labels::parse_block_group(&chars, cursor)
+            && block
+                .parts
+                .iter()
+                .any(|(_, name)| name == QUALITY_PROFILE_RENAME_TOKEN)
+        {
             return true;
         }
         cursor += 1;
@@ -6670,10 +6722,12 @@ impl RenameMediaEvidence {
 
     /// [`Self::from_media_file`] for a rename with `template`, with the
     /// recorded release names when the template reads a fact they can hold.
-    pub(crate) fn for_template(media_file: &TitleMediaFile, template: &str) -> Self {
+    pub(crate) fn for_template(
+        media_file: &TitleMediaFile,
+        template: &FileNameTemplate<'_>,
+    ) -> Self {
         let mut evidence = Self::from_media_file(media_file);
-        let names = rename_template_token_names(template);
-        if ORIGIN_NAME_TOKENS.iter().any(|name| names.contains(*name)) {
+        if ORIGIN_NAME_TOKENS.iter().any(|name| template.reads(name)) {
             evidence.origin_names = [&media_file.scene_name, &media_file.grabbed_release_title]
                 .into_iter()
                 .filter_map(|name| non_empty_owned(name.clone()))
@@ -7012,7 +7066,7 @@ pub(crate) fn title_rename_tokens(
         .collect::<Vec<_>>();
     let quality = if !analyzed_quality
         && parsed_current.quality.is_none()
-        && rename_labels::names_4k_beside_bitrate(&parsed_current.raw_title)
+        && rename_labels::names_4k(&parsed_current.raw_title, &title.name)
     {
         "2160p"
     } else {
@@ -7137,12 +7191,12 @@ pub(crate) fn insert_series_rename_tokens(
 fn resolve_rendered_rename_filename(
     source: &RenamePlanSource,
     item_ids: RenamePlanItemIds,
-    template: &str,
+    template: &FileNameTemplate<'_>,
     tokens: &BTreeMap<String, String>,
     fallback_title: &str,
     missing_metadata_policy: &RenameMissingMetadataPolicy,
 ) -> Result<String, Box<RenamePlanItem>> {
-    let mut rendered = render_rename_template(template, tokens);
+    let mut rendered = template.render(tokens);
     if rendered.is_empty() {
         if matches!(missing_metadata_policy, RenameMissingMetadataPolicy::Skip) {
             return Err(Box::new(source.build_item(
@@ -7157,13 +7211,7 @@ fn resolve_rendered_rename_filename(
         rendered = fallback_title.to_string();
     }
 
-    if !source.extension.is_empty()
-        && !rendered
-            .to_ascii_lowercase()
-            .ends_with(&format!(".{}", source.extension))
-    {
-        rendered = format!("{rendered}.{}", source.extension);
-    }
+    rendered = with_file_extension(rendered, &source.extension);
     if source.kept_transcode {
         rendered = with_kept_transcode_mark(&rendered, &source.extension);
     }
@@ -7307,6 +7355,7 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
         .map(|source| source.episode_ids.clone())
         .collect::<Vec<_>>();
 
+    let template = FileNameTemplate::new(template);
     let mut pending = grouped_files
         .into_iter()
         .map(|source| {
@@ -7325,7 +7374,7 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
                     folder_template,
                     season_folder_template,
                     specials_folder_template,
-                    template,
+                    &template,
                     missing_metadata_policy,
                     quality_profile_names,
                 ),
@@ -7336,7 +7385,7 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
         pending
             .iter_mut()
             .map(|(episodes, rename)| (episodes.as_slice(), rename)),
-        template,
+        &template,
         missing_metadata_policy,
     );
     let mut items = pending
@@ -7599,7 +7648,7 @@ fn prepare_series_media_file_rename(
     folder_template: &str,
     season_folder_template: &str,
     specials_folder_template: &str,
-    template: &str,
+    template: &FileNameTemplate<'_>,
     missing_metadata_policy: &RenameMissingMetadataPolicy,
     quality_profile_names: &RenameQualityProfileNames,
 ) -> Result<PendingRename, Box<RenamePlanItem>> {
@@ -7644,7 +7693,7 @@ fn prepare_series_media_file_rename(
         source: source_file,
         item_ids,
         target_parent,
-        tokens,
+        tokens: template.has_blocks.then_some(tokens),
         fallback_title,
         rendered,
     })
@@ -7673,7 +7722,7 @@ fn render_series_media_file_name(
     source: &GroupedTitleMediaFile,
     source_file: &RenamePlanSource,
     source_item_ids: RenamePlanItemIds,
-    template: &str,
+    template: &FileNameTemplate<'_>,
     missing_metadata_policy: &RenameMissingMetadataPolicy,
     quality_profile_names: &RenameQualityProfileNames,
 ) -> Result<RenderedSeriesName, Box<RenamePlanItem>> {
@@ -7762,7 +7811,7 @@ pub(crate) fn series_file_name_for_episodes(
         &source,
         &source_file,
         item_ids,
-        template,
+        &FileNameTemplate::new(template),
         &RenameMissingMetadataPolicy::Skip,
         quality_profile_names,
     )
@@ -7776,7 +7825,7 @@ fn series_media_file_rename_tokens(
     parsed: &ParsedReleaseMetadata,
     extension: &str,
     rename_metadata: &ResolvedSeriesRenameMetadata,
-    template: &str,
+    template: &FileNameTemplate<'_>,
 ) -> BTreeMap<String, String> {
     let (mut tokens, _) = title_rename_tokens(
         title,
@@ -8189,6 +8238,7 @@ fn prepare_movie_rename(
     title: &Title,
     collection: &Collection,
     media_file: Option<&TitleMediaFile>,
+    template: &FileNameTemplate<'_>,
     options: &MovieRenamePlanOptions<'_>,
 ) -> Result<PendingRename, Box<RenamePlanItem>> {
     let item_ids = RenamePlanItemIds {
@@ -8229,8 +8279,7 @@ fn prepare_movie_rename(
     let (title_token, _) = split_title_and_year_hint(&title.name);
     let (mut tokens, edition) = title_rename_tokens(
         title,
-        media_file
-            .map(|media_file| RenameMediaEvidence::for_template(media_file, options.template)),
+        media_file.map(|media_file| RenameMediaEvidence::for_template(media_file, template)),
         &parsed,
         &source_file.extension,
     );
@@ -8259,7 +8308,7 @@ fn prepare_movie_rename(
     let rendered = resolve_rendered_rename_filename(
         &source_file,
         item_ids.clone(),
-        options.template,
+        template,
         &tokens,
         &title_token,
         options.missing_metadata_policy,
@@ -8275,7 +8324,7 @@ fn prepare_movie_rename(
         source: source_file,
         item_ids,
         target_parent,
-        tokens,
+        tokens: template.has_blocks.then_some(tokens),
         fallback_title: title_token,
         rendered,
     })
@@ -8390,7 +8439,9 @@ fn parse_rename_template_token_filter(filter_spec: &str) -> Option<RenameTemplat
         return None;
     }
     let limit = raw_limit.parse::<usize>().ok()?;
-    (limit > 0).then_some(RenameTemplateTokenFilter::Truncate(limit))
+    (1..=MAX_RENAME_TRUNCATE_LIMIT)
+        .contains(&limit)
+        .then_some(RenameTemplateTokenFilter::Truncate(limit))
 }
 
 fn replace_token_whitespace(value: &str, replacement: &str) -> String {
