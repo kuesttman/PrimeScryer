@@ -14,6 +14,7 @@ fn folder(title_id: &str, path: &Path) -> RenamePlanTitleFolder {
     RenamePlanTitleFolder {
         title_id: title_id.to_string(),
         folder_path: stored(path),
+        preserve_source_folder: false,
     }
 }
 
@@ -241,6 +242,7 @@ async fn overlap_step(
         .map(|folder| RenamePlanTitleFolder {
             title_id: folder.title_id.clone(),
             folder_path: folder.folder_path.clone(),
+            preserve_source_folder: false,
         })
         .collect::<Vec<_>>();
     let shared = describe(title_folder_overlap_in(
