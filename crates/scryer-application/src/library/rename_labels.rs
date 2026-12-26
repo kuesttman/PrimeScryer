@@ -199,25 +199,46 @@ pub(crate) fn quality_label(quality: &str) -> &str {
     }
 }
 
-/// Whether `name` says `4K` beyond what the title itself says. A template can
-/// write the label anywhere, and the release parser only reads a lone `[4K]`,
-/// so this is the last resort for a file with no recorded resolution.
+/// Words that follow a resolution in a release name or in a generated one.
+const AFTER_RESOLUTION: [&str; 24] = [
+    "web", "webdl", "webrip", "bluray", "blu", "remux", "bdrip", "brrip", "hdtv", "uhd", "dvdrip",
+    "x264", "x265", "h264", "h265", "hevc", "avc", "av1", "hdr", "hdr10", "dv", "dual", "multi",
+    "leg",
+];
+
+/// Whether `name` carries `4K` as the resolution, beyond what the title itself
+/// says. The release parser only reads a lone `[4K]`, so this is the last
+/// resort for a file with no recorded resolution. It counts only where a
+/// resolution stands: closing an item of a block, before a number or a source,
+/// codec or audio word, or at the end. `from 4K master` or `4K Remaster` tells
+/// about the master, not about the file.
 pub(crate) fn names_4k(name: &str, title: &str) -> bool {
     let count = |text: &str| {
-        let words = text
-            .split(|ch: char| !ch.is_ascii_alphanumeric())
-            .filter(|word| !word.is_empty())
-            .collect::<Vec<_>>();
+        let mut words = Vec::new();
+        let mut start = None;
+        for (at, ch) in text.char_indices().chain([(text.len(), ' ')]) {
+            match (ch.is_alphanumeric(), start) {
+                (true, None) => start = Some(at),
+                (false, Some(from)) => {
+                    words.push((&text[from..at], text[at..].trim_start().chars().next()));
+                    start = None;
+                }
+                _ => {}
+            }
+        }
         words
             .iter()
             .enumerate()
-            .filter(|(at, word)| {
+            .filter(|(at, (word, after))| {
                 word.eq_ignore_ascii_case("4K")
-                    && !words.get(at + 1).is_some_and(|next| {
-                        ["remaster", "remastered", "restoration", "restored", "scan"]
-                            .iter()
-                            .any(|known| next.eq_ignore_ascii_case(known))
-                    })
+                    && !(*at > 0 && words[at - 1].0.eq_ignore_ascii_case("from"))
+                    && (matches!(after, Some(']' | ')' | ',') | None)
+                        || words.get(at + 1).is_none_or(|(next, _)| {
+                            next.starts_with(|ch: char| ch.is_ascii_digit())
+                                || AFTER_RESOLUTION
+                                    .iter()
+                                    .any(|known| next.eq_ignore_ascii_case(known))
+                        }))
             })
             .count()
     };

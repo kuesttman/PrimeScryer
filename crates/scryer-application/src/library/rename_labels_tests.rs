@@ -145,7 +145,15 @@ fn label_values() {
         assert!(names_4k(name, "Film"), "{name}");
     }
     assert!(!names_4k("Film [4KIDS Mbps]", "Film"));
-    assert!(!names_4k("Film 4K Remaster", "Film"));
+    for name in [
+        "Film 4K Remaster",
+        "Film.2021.WEB-DL.from.4K.master",
+        "Film (from 4K)",
+        "Film [4K Restoration]",
+        "Film - 4K Kids",
+    ] {
+        assert!(!names_4k(name, "Film"), "{name}");
+    }
     assert!(!names_4k("The 4K Story (2021)", "The 4K Story"));
     assert!(names_4k("The 4K Story - 4K", "The 4K Story"));
 
@@ -712,6 +720,20 @@ fn truncate_limits_have_a_maximum() {
     for limit in ["65536", "18446744073709551616"] {
         assert!(validate_rename_template(&format!("{{title|truncate:{limit}}}.{{ext}}")).is_err());
     }
+}
+
+#[test]
+fn a_saved_template_above_the_truncate_maximum_still_renders() {
+    let values = [("title", "Dune"), ("ext", "mkv")];
+    assert_eq!(render("{title|truncate:65536}.{ext}", &values), "Dune.mkv");
+}
+
+#[test]
+fn an_import_whose_template_writes_nothing_is_named_after_the_title() {
+    let tokens = [("title", "Dune"), ("ext", "mkv")]
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .into();
+    assert_eq!(render_rename_file_name("{[edition]}", &tokens), "Dune.mkv");
 }
 
 #[test]

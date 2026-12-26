@@ -4953,10 +4953,13 @@ fn with_file_extension(name: String, extension: &str) -> String {
     }
 }
 
-/// The name of a file as `template` writes it, with its extension. Empty when
-/// the template writes nothing.
+/// The name of a file as `template` writes it, with its extension. The title
+/// when the template writes nothing, as the rename plan does.
 pub fn render_rename_file_name(template: &str, tokens: &BTreeMap<String, String>) -> String {
-    let rendered = render_rename_template(template, tokens);
+    let mut rendered = render_rename_template(template, tokens);
+    if rendered.is_empty() {
+        rendered = tokens.get("title").cloned().unwrap_or_default();
+    }
     if rendered.is_empty() {
         return rendered;
     }
@@ -5366,7 +5369,9 @@ where
                 format!("{template_label} template contains an unmatched '{{'"),
             ));
         }
-        let Some(parsed_token) = parse_rename_template_token_spec(token_spec.trim()) else {
+        let Some(parsed_token) = parse_rename_template_token_spec(token_spec.trim())
+            .filter(RenameTemplateTokenSpec::within_limits)
+        else {
             return Err(AppError::validation_refused(
                 crate::error_reasons::library::TEMPLATE_TOKEN_UNSUPPORTED,
                 format!(
@@ -8360,6 +8365,15 @@ struct RenameTemplateTokenSpec {
     filters: Vec<RenameTemplateTokenFilter>,
 }
 
+impl RenameTemplateTokenSpec {
+    fn within_limits(&self) -> bool {
+        self.filters.iter().all(|filter| match filter {
+            RenameTemplateTokenFilter::Truncate(limit) => *limit <= MAX_RENAME_TRUNCATE_LIMIT,
+            RenameTemplateTokenFilter::Space(_) => true,
+        })
+    }
+}
+
 fn resolve_template_token(tokens: &BTreeMap<String, String>, token_spec: &str) -> String {
     let Some(spec) = parse_rename_template_token_spec(token_spec) else {
         return String::new();
@@ -8438,10 +8452,10 @@ fn parse_rename_template_token_filter(filter_spec: &str) -> Option<RenameTemplat
     if !raw_limit.chars().all(|ch| ch.is_ascii_digit()) {
         return None;
     }
+    // A larger limit is refused when saving, but a template saved before the
+    // maximum existed must keep rendering.
     let limit = raw_limit.parse::<usize>().ok()?;
-    (1..=MAX_RENAME_TRUNCATE_LIMIT)
-        .contains(&limit)
-        .then_some(RenameTemplateTokenFilter::Truncate(limit))
+    (limit > 0).then_some(RenameTemplateTokenFilter::Truncate(limit))
 }
 
 fn replace_token_whitespace(value: &str, replacement: &str) -> String {
