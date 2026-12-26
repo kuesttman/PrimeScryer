@@ -624,6 +624,19 @@ fn rename_audio_falls_back_to_recorded_release_markers() {
     assert!(settled(file).contains("Dual"));
     let file = bare_file("a", "/media/Movies/Dune.2021.1080p.Dual.x264.mkv");
     assert!(settled(file).contains("Dual"));
+
+    let title = |name: &str| {
+        let mut title = film();
+        title.name = name.into();
+        title
+    };
+    let label = |title: &Title, name: &str| {
+        let parsed = parse_release_metadata(name);
+        title_rename_tokens(title, None, &parsed, "mkv").0["audio_label"].clone()
+    };
+    let dual = title("Dual");
+    assert_eq!(label(&dual, "[GRP] Dual.2021.1080p.x264"), "");
+    assert_eq!(label(&dual, "[GRP] Dual.2021.1080p.DUAL.x264"), "Dual");
 }
 
 #[test]

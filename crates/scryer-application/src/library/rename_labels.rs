@@ -315,6 +315,11 @@ pub(crate) fn audio_label<'a>(
     } else {
         audio.track_count
     };
+    let main_tracks = if audio.track_count == 0 {
+        stream_count
+    } else {
+        audio.track_count
+    };
     if !audio.languages.is_empty() && !has_portuguese && !audio.has_unproven_tracks {
         "LEG"
     } else if episodic && tracks > 1 {
@@ -332,32 +337,27 @@ pub(crate) fn audio_label<'a>(
     } else {
         names
             .into_iter()
-            .find_map(|parsed| named_audio_label(&parsed.raw_title, title, stream_count == 1))
+            .find_map(|parsed| named_audio_label(&parsed.raw_title, title, main_tracks == 1))
             .unwrap_or_default()
     }
 }
 
 fn named_audio_label(name: &str, title: &str, single_track: bool) -> Option<&'static str> {
-    let words = |ch: char| !ch.is_alphanumeric();
-    let mut name_words = name.split(words).filter(|word| !word.is_empty());
-    // A marker in the title itself is a title word, e.g. "Dual".
-    let mut after_title = name_words.clone();
-    if title
-        .split(words)
-        .filter(|word| !word.is_empty())
-        .all(|word| {
-            after_title
-                .next()
-                .is_some_and(|candidate| word.eq_ignore_ascii_case(candidate))
+    let count = |text: &str, marker: &str| {
+        text.split(|ch: char| !ch.is_alphanumeric())
+            .filter(|word| word.eq_ignore_ascii_case(marker))
+            .count()
+    };
+    name.split(|ch: char| !ch.is_alphanumeric())
+        .find_map(|word| {
+            let label = match word.to_lowercase().as_str() {
+                "dual" | "dualaudio" | "dualáudio" if !single_track => "Dual",
+                "leg" | "legendado" => "LEG",
+                _ => return None,
+            };
+            // A film may be called "Dual": the title's own words are no marker.
+            (count(name, word) > count(title, word)).then_some(label)
         })
-    {
-        name_words = after_title;
-    }
-    name_words.find_map(|word| match word.to_lowercase().as_str() {
-        "dual" | "dualaudio" | "dualáudio" if !single_track => Some("Dual"),
-        "leg" | "legendado" => Some("LEG"),
-        _ => None,
-    })
 }
 
 /// The short name of a service, one the release parser reads back as the same
