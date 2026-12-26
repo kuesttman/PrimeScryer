@@ -1008,8 +1008,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Episode link repair adds its preview, episodeLinkRepairPreview: 263.
     assert!(query_field_names.contains(&"episodeLinkRepairPreview"));
     // Movie duration suspects add durationSuspects: 264.
+    // Drive connections add four queries: 268.
     assert_eq!(
-        query_field_count, 264,
+        query_field_count, 268,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1323,8 +1324,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
+    // Drive connections add seven mutations: 388->395.
     assert_eq!(
-        mutation_field_count, 388,
+        mutation_field_count, 395,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2261,9 +2263,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // Movie duration suspects add their page, row, file and reason types:
     // 1376 + 4 = 1380.
+    // Drive connections add eleven types: 1391.
     assert_eq!(
         public_types.len(),
-        1380,
+        1391,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2433,7 +2436,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // CatalogSourceComparisonPayload: 717->718.
     // Episode link repair adds four payloads: 718->722.
     // Movie duration suspects add their page, row and file objects: 722->725.
-    assert_eq!(kind_count("OBJECT"), 725);
+    // Drive connections add nine payloads: OBJECT 725->734.
+    assert_eq!(kind_count("OBJECT"), 734);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2564,7 +2568,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the 11 catalog enums on top of its 312
     // make 323.
     // Movie duration suspects add DurationSuspectReasonValue: 324->325.
-    assert_eq!(kind_count("ENUM"), 325);
+    // Drive connections add the account kind and upload status: ENUM 325->327.
+    assert_eq!(kind_count("ENUM"), 327);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     assert_eq!(kind_count("SCALAR"), 11);
