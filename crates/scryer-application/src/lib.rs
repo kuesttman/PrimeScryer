@@ -598,7 +598,7 @@ pub use library::rename::{
     RENAME_SOURCE_MISSING, RenameApplyItemResult, RenameApplyResult, RenameApplyStatus,
     RenameCollisionPolicy, RenameMissingMetadataPolicy, RenamePlan, RenamePlanItem,
     RenamePlanTitleFolder, RenameWriteAction, build_rename_plan_fingerprint,
-    render_rename_template, sanitize_filesystem_component,
+    render_rename_file_name, render_rename_template, sanitize_filesystem_component,
 };
 pub(crate) use library::rename::{
     effective_title_folder_path, normalize_season_folder_template_or_default,

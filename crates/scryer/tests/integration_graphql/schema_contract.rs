@@ -913,6 +913,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The request queue pages bad-media reports across the selected
     // libraries through `mediaIssueQueue`: 225->226.
     assert!(query_field_names.contains(&"mediaIssueQueue"));
+    // Movies whose duration does not fit are listed through
+    // `durationSuspects`.
+    assert!(query_field_names.contains(&"durationSuspects"));
     // Transcoding reads saved profiles, a quality profile's choice of one,
     // the pause switch and schedule, and the registered workers: 226->230.
     for name in [
@@ -1004,10 +1007,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // queries on top of its 254 make 261.
     // Episode link repair adds its preview, episodeLinkRepairPreview: 263.
     assert!(query_field_names.contains(&"episodeLinkRepairPreview"));
-    // The local rename journal adds `fileOperations`: 264.
+    // Movie duration suspects add durationSuspects: 264.
+    // The local rename journal adds `fileOperations`: 265.
     assert!(query_field_names.contains(&"fileOperations"));
     assert_eq!(
-        query_field_count, 264,
+        query_field_count, 265,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2257,7 +2261,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    // The local rename journal adds two payloads and one input: 1376->1379.
+    // Movie duration suspects add their page, row, file and reason types:
+    // 1376 + 4 = 1380.
+    // The local rename journal adds two payloads and one input: 1380->1383.
     for name in [
         "FileOperationPayload",
         "FileOperationPagePayload",
@@ -2267,7 +2273,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     assert_eq!(
         public_types.len(),
-        1379,
+        1383,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2436,8 +2442,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // make 715.
     // CatalogSourceComparisonPayload: 717->718.
     // Episode link repair adds four payloads: 718->722.
-    // The local rename journal adds two payloads: 722->724.
-    assert_eq!(kind_count("OBJECT"), 724);
+    // Movie duration suspects add their page, row and file objects: 722->725.
+    // The local rename journal adds two payloads: 725->727.
+    assert_eq!(kind_count("OBJECT"), 727);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2568,7 +2575,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // page warning, clear result and recompute result enums: ENUM 234->241.
     // Merged with release 0.24.0: the 11 catalog enums on top of its 312
     // make 323.
-    assert_eq!(kind_count("ENUM"), 324);
+    // Movie duration suspects add DurationSuspectReasonValue: 324->325.
+    assert_eq!(kind_count("ENUM"), 325);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     assert_eq!(kind_count("SCALAR"), 11);

@@ -1,0 +1,21 @@
+[package]
+name = "scryer-google-drive"
+version = "0.23.3"
+edition.workspace = true
+description = "Read-only Google Drive v3 client for service accounts."
+
+[dependencies]
+async-trait = { workspace = true }
+aws-lc-rs = { workspace = true }
+base64 = { workspace = true }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+scryer-outbound-http = { path = "../scryer-outbound-http" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+wiremock = { workspace = true }

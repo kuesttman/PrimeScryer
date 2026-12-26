@@ -2226,6 +2226,8 @@ const uk: LocaleDictionary = {
     "Шаблон назв містить непарну дужку.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Шаблон назв має містити токен ідентичності.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "У шаблоні є неприпустимий блок. Пишіть токени й роздільники між {[ та ]}, лише в шаблоні назви файлу.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Необов'язкова група шаблону недійсна.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED": "Потрібен шаблон перейменування.",
@@ -6498,6 +6500,26 @@ const uk: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Відеокодек (напр. x265)",
   "settings.renameTokenAudioCodec": "Аудіокодек (напр. DTS)",
   "settings.renameTokenAudioChannels": "Аудіоканали (напр. 5.1)",
+  "settings.renameTokenQualityLabel": "Позначка роздільності: 4K, 1080p",
+  "settings.renameTokenBitrate": "Бітрейт, напр. 8.3 Mbps",
+  "settings.renameTokenStreamingService": "Стримінговий сервіс: AMZN, CR",
+  "settings.renameTokenSourceLabel": "Позначка джерела: WEB-DL, BluRay, Remux",
+  "settings.renameTokenDynamicRangeLabel":
+    "Позначка динамічного діапазону: Dolby Vision, HDR10; для SDR порожньо",
+  "settings.renameTokenAudioLabel": "Позначка аудіо: Dual, LEG, MULTi",
+  "settings.renameTokenVideoCodecLabel": "Позначка відеокодека: x264, x265",
+  "settings.renameModelLabel": "Використати готовий зразок",
+  "settings.renameModelPlaceholder": "Виберіть зразок",
+  "settings.renameModelHelp":
+    "Заповнює поля без збереження. Відредагуйте, перевірте приклад і збережіть.",
+  "settings.renameModelDetailed": "Jellyfin: докладні версії",
+  "settings.renameModelDefault": "Типові шаблони",
+  "settings.renameModelUndo": "Скасувати",
+  "settings.renameFunctionBlockTitle": "Блок",
+  "settings.renameBlockDescription":
+    "Токени всередині однієї пари квадратних або круглих дужок. Текст між двома токенами є роздільником і пишеться лише між частинами зі значенням. Порожній блок зникає.",
+  "settings.renameValidationInvalidBlock": "Неприпустимий блок",
+  "settings.renameTokenEpisodeCode": "Код епізоду, напр. S01E05 або S01E02-E03",
   "settings.renameTokenAudioLanguages": "Мови аудіодоріжок (напр. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Глибина кольору відео (напр. 10)",
   "settings.renameTokenSeason": "Номер сезону",

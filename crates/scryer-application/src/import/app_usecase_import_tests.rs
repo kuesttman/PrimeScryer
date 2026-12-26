@@ -1,5 +1,4 @@
 use super::*;
-use std::assert_matches;
 use crate::import_title_resolution::find_monitored_movie_title_from_release;
 use crate::missing_required_audio_languages;
 use crate::null_repositories::NullSettingsRepository;
@@ -16,6 +15,7 @@ use async_trait::async_trait;
 use scryer_domain::{
     CompletedDownload, ExternalId, IndexerConfig, MediaFacet, PostedFileName, Title,
 };
+use std::assert_matches;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
@@ -87,7 +87,8 @@ fn test_movie_title_with_aliases_and_ids(
 }
 
 fn test_completed_download(name: &str, dest_dir: &std::path::Path) -> CompletedDownload {
-    CompletedDownload { client_job_protocol: None,
+    CompletedDownload {
+        client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "weaver".to_string(),
         client_id: "client-1".to_string(),
@@ -1639,7 +1640,8 @@ fn episode_import_dest_path_uses_rescored_parsed_quality_without_override() {
         "7",
         None,
         None,
-        None, None,
+        None,
+        None,
         "",
     );
 
@@ -1671,7 +1673,8 @@ fn episode_import_dest_path_preserves_source_filename_when_renamer_disabled() {
         "7",
         None,
         None,
-        None, None,
+        None,
+        None,
         "",
     );
 
@@ -1705,7 +1708,8 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         "7",
         None,
         None,
-        None, None,
+        None,
+        None,
         "",
     );
     assert_eq!(
@@ -1729,7 +1733,8 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         "7",
         None,
         None,
-        None, None,
+        None,
+        None,
         "",
     );
     assert_eq!(
@@ -1754,7 +1759,8 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         "7",
         None,
         None,
-        None, None,
+        None,
+        None,
         "",
     );
     assert_eq!(
@@ -1835,8 +1841,9 @@ fn episode_import_renders_probed_audio_tokens_and_padded_absolute_episode() {
             "1",
             Some("1"),
             None,
-            None, None,
-        "",
+            None,
+            None,
+            "",
         );
 
         assert_eq!(
@@ -2021,10 +2028,7 @@ fn find_video_files_keeps_small_strm_when_filtering_samples() {
 #[test]
 fn find_video_files_returns_error_for_missing_dir() {
     let result = find_video_files(std::path::Path::new("/nonexistent/dir/abc"), false);
-    assert_matches!(
-        result,
-        Err(AppError::ImportSourceInspection { .. })
-    );
+    assert_matches!(result, Err(AppError::ImportSourceInspection { .. }));
 }
 
 #[cfg(unix)]
@@ -2041,10 +2045,7 @@ fn find_video_files_reports_an_unreadable_root_as_source_inspection() {
     let result = find_video_files(dir.path(), false);
     std::fs::set_permissions(dir.path(), original_permissions).expect("restore permissions");
 
-    assert_matches!(
-        result,
-        Err(AppError::ImportSourceInspection { .. })
-    );
+    assert_matches!(result, Err(AppError::ImportSourceInspection { .. }));
 }
 
 #[cfg(unix)]
@@ -2128,7 +2129,10 @@ fn find_video_files_takes_a_stem_named_strm_handoff_file() {
     )
     .expect("write subtitle");
 
-    assert_eq!(find_video_files(dir.path(), true).expect("find"), vec![pointer]);
+    assert_eq!(
+        find_video_files(dir.path(), true).expect("find"),
+        vec![pointer]
+    );
 }
 
 // ── missing_audio_languages ───────────────────────────────────────────────────
@@ -3113,13 +3117,20 @@ async fn completed_http_manual_import_defers_when_prior_import_evidence_cannot_b
     let failed = tokio::time::timeout(
         std::time::Duration::from_secs(30),
         queued_http_import_was_already_imported(&app, &source, "manual-retry", &mut attempts),
-    ).await.unwrap();
-    assert!(matches!(failed, Err(AppError::ImportEvidenceUnavailable(_))));
+    )
+    .await
+    .unwrap();
+    assert!(matches!(
+        failed,
+        Err(AppError::ImportEvidenceUnavailable(_))
+    ));
     assert_eq!(attempts, 1);
     let recovered = tokio::time::timeout(
         std::time::Duration::from_secs(30),
         queued_http_import_was_already_imported(&app, &source, "manual-retry", &mut attempts),
-    ).await.unwrap();
+    )
+    .await
+    .unwrap();
     assert!(recovered.unwrap());
 }
 
@@ -3490,8 +3501,8 @@ async fn manual_import_preview_excludes_samples_for_movies_but_keeps_them_for_se
         Arc::new(ManualImportCleanupDownloadClient::default()),
     );
     let dir = tempfile::tempdir().expect("tempdir");
-    let video_fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("test-fixtures/media/h264_aac.mkv");
+    let video_fixture =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("test-fixtures/media/h264_aac.mkv");
     let primary = dir.path().join("Manual.Movie.2024.1080p.WEB-DL.mkv");
     std::fs::copy(&video_fixture, &primary).expect("copy primary video fixture");
     let named_sample = dir.path().join("Manual.Movie.2024.1080p.WEB-DL-sample.mkv");
@@ -3633,8 +3644,10 @@ const LONG_TITLE_WORDS: &[&str] = &[
 
 /// An essay-length title of `word_count` plain words.
 fn long_title(word_count: usize) -> String {
-    Vec::from_fn(word_count, |index| LONG_TITLE_WORDS[index % LONG_TITLE_WORDS.len()])
-        .join(" ")
+    Vec::from_fn(word_count, |index| {
+        LONG_TITLE_WORDS[index % LONG_TITLE_WORDS.len()]
+    })
+    .join(" ")
 }
 
 /// An anime-style release name: the episode number follows the whole title.
@@ -3888,4 +3901,35 @@ async fn completed_manual_import_recovery_marks_a_placed_disc_pick_imported() {
         .map(|(item_id, _, _)| item_id.clone())
         .collect();
     assert_eq!(asked, vec!["hash-disc".to_string()]);
+}
+
+#[test]
+fn episode_import_adds_the_extension_a_template_leaves_out() {
+    let mut title = test_title(MediaFacet::Series);
+    title.name = "Test Show".to_string();
+    let parsed = crate::parse_release_metadata("Test.Show.S03E07.mkv");
+    let path = episode_import_dest_path(
+        &title,
+        false,
+        &parsed,
+        None,
+        "mkv",
+        std::path::Path::new("/downloads/Test.Show.S03E07.mkv"),
+        std::path::Path::new("/library/Test Show"),
+        true,
+        "{title} - S{season:2}E{episode:2}",
+        "Season {season}",
+        "Specials",
+        3,
+        "7",
+        None,
+        None,
+        None,
+        None,
+        "",
+    );
+    assert_eq!(
+        path,
+        std::path::PathBuf::from("/library/Test Show/Test Show - S03E07.mkv")
+    );
 }

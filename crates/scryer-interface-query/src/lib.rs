@@ -21,6 +21,7 @@ use scryer_interface_settings::SettingsQueries;
 use std::{collections::HashMap, path::Path};
 
 mod catalog_sources;
+mod duration;
 mod lists;
 mod overlays;
 
@@ -1075,6 +1076,7 @@ pub struct QueryRoot(
     lists::ListQueries,
     catalog_sources::CatalogSourceQueries,
     overlays::OverlayQueries,
+    duration::DurationSuspectQueries,
 );
 
 fn indexer_error_operation_value(

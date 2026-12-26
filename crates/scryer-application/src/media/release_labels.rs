@@ -104,18 +104,26 @@ fn selected_audio_metadata(
 pub(crate) fn eligible_audio_streams(
     analysis: &crate::MediaFileAnalysis,
 ) -> Vec<crate::AudioStreamDetail> {
-    let metadata = selected_audio_metadata(&analysis.details);
-    analysis
-        .audio_streams
+    main_audio_streams(&analysis.audio_streams, &analysis.details)
+        .cloned()
+        .collect()
+}
+
+/// The audio streams that are not commentary.
+pub(crate) fn main_audio_streams<'a>(
+    streams: &'a [crate::AudioStreamDetail],
+    details: &'a scryer_media_types::AnalysisDetails,
+) -> impl Iterator<Item = &'a crate::AudioStreamDetail> {
+    let metadata = selected_audio_metadata(details);
+    streams
         .iter()
         .enumerate()
-        .filter(|(index, _)| {
+        .filter(move |(index, _)| {
             metadata
                 .get(*index)
                 .is_none_or(|stream| stream.metadata.disposition.commentary != Some(true))
         })
-        .map(|(_, stream)| stream.clone())
-        .collect()
+        .map(|(_, stream)| stream)
 }
 
 pub(crate) fn quality_from_video_dimensions(
