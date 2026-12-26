@@ -15,7 +15,8 @@ use std::collections::BTreeSet;
 use async_trait::async_trait;
 use scryer_application::catalog_sources::comparison_ports::{
     CatalogComparisonReadRepository, ComparisonCursor, ComparisonFields, ComparisonPage,
-    ComparisonPageRequest, ComparisonPageWarning, ComparisonRow, ComparisonState, VerdictCounts,
+    ComparisonPageRequest, ComparisonPageWarning, ComparisonRow, ComparisonState,
+    SourceComparisonState, VerdictCounts,
 };
 use scryer_application::catalog_sources::domain::OFFER_PAGE;
 use scryer_application::catalog_sources::{
@@ -159,6 +160,37 @@ pub(super) fn comparison_page_statement(
         args.push(SqlArg::Text(cursor.snapshot_id.clone()));
     }
     sql.push_str(" ORDER BY x.sort_key, x.offer_id");
+    (sql, args)
+}
+
+/// Source ids bound by one statement of [`comparison_states_statement`]; a
+/// page of sources fits in one.
+const STATES_PER_STATEMENT: usize = 1_000;
+
+/// The statement that reads the comparison state of each listed source's
+/// active snapshot, and its arguments. The unique index on the active
+/// snapshot of a source serves it (`status = 'active'` is a literal, so the
+/// partial index applies on both engines), and it reads the snapshots alone:
+/// the counts are the ones a round stored when it completed.
+pub(super) fn comparison_states_statement(source_ids: &[String]) -> (String, Vec<SqlArg>) {
+    let placeholders = vec!["{}"; source_ids.len()].join(", ");
+    let sql = format!(
+        "SELECT s.source_id AS state_source_id, s.id AS state_id,
+                s.comparison_status AS state_status, s.comparison_run AS state_run,
+                s.comparison_completed_at AS state_completed_at,
+                s.comparison_failure_reason AS state_failure_reason,
+                s.owned_count AS state_owned, s.missing_count AS state_missing,
+                s.version_differs_count AS state_version_differs,
+                s.not_in_catalog_count AS state_not_in_catalog,
+                s.uncertain_count AS state_uncertain
+           FROM ps_catalog_source_snapshots s
+          WHERE s.status = 'active' AND s.source_id IN ({placeholders})
+          ORDER BY s.source_id"
+    );
+    let args = source_ids
+        .iter()
+        .map(|source_id| SqlArg::Text(source_id.clone()))
+        .collect();
     (sql, args)
 }
 
@@ -356,5 +388,24 @@ impl CatalogComparisonReadRepository for CatalogSourceStore {
     ) -> AppResult<ComparisonPage> {
         self.comparison_page(PageKind::Plan(disabled_facets), request)
             .await
+    }
+
+    async fn comparison_states(
+        &self,
+        source_ids: &[String],
+    ) -> AppResult<Vec<SourceComparisonState>> {
+        let mut states = Vec::with_capacity(source_ids.len());
+        // One statement for a list that fits; a longer one is split so it
+        // stays under the engines' bind limits.
+        for chunk in source_ids.chunks(STATES_PER_STATEMENT) {
+            let (sql, args) = comparison_states_statement(chunk);
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                states.push(SourceComparisonState {
+                    source_id: row.text("state_source_id")?,
+                    state: state_from_row(&row)?,
+                });
+            }
+        }
+        Ok(states)
     }
 }

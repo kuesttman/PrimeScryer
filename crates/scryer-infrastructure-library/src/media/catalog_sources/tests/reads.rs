@@ -9,16 +9,22 @@ use scryer_application::catalog_sources::ports::{
 use scryer_application::catalog_sources::{
     CatalogSnapshot, ComparisonStatus, OfferKind, SnapshotStatus, SyncTrigger, refusal,
 };
-use scryer_application::{AppError, AppResult};
+use scryer_application::{
+    AppError, AppResult, CanonicalDownloadIdentityDisposition, DownloadSubmission,
+    DownloadSubmissionIdentity, DownloadSubmissionPurpose, DownloadSubmissionRepository,
+    EpisodeMerge, ShowRepository, SubmissionScope,
+};
+use scryer_domain::ProfileSlot;
+use scryer_infrastructure_workflow::stores::DownloadSubmissionStore;
 
 use super::super::reads::{HISTORY_BEFORE_SQL, HISTORY_SQL, offer_page_statement};
 use super::{Harness, counts, key, later, now, offer_writes_of};
+use crate::media::shows::store::ShowStore;
 use crate::queries::sql_runtime::SqlArg;
 
 on_both_engines!(
     active_entries_follow_the_active_snapshot,
     concurrent_offer_requests_reserve_one_download,
-    closed_offer_transfer_keeps_the_original_import_target,
     history_prunes_only_old_closed_offer_requests,
     startup_reconciles_orphaned_and_terminal_offer_requests,
     the_history_pages_newest_first,
@@ -28,6 +34,14 @@ on_both_engines!(
     an_offer_page_without_offers_still_reads_the_state,
     the_history_is_served_by_the_generation_index,
     the_offer_page_is_served_by_the_title_index,
+);
+
+on_both_engines_with_catalog!(
+    closed_offer_transfer_keeps_the_original_import_target,
+    a_target_merged_after_it_was_checked_is_refused,
+    a_merge_waits_until_the_reserved_submission_is_bound,
+    a_merge_can_retry_after_an_orphaned_reservation_is_closed,
+    a_merge_can_retry_after_an_unconfirmed_intent_is_released,
 );
 
 fn titles(values: &[&str]) -> Vec<String> {
@@ -153,7 +167,316 @@ async fn concurrent_offer_requests_reserve_one_download(harness: &Harness) {
     );
 }
 
+/// `title-a`, a series with these episodes.
+async fn series_with(harness: &Harness, episodes: &[&str]) {
+    harness
+        .exec(
+            "INSERT INTO titles (id, name, name_normalized, facet, monitored, status, tags,
+                                 external_ids, created_at, library_id, root_folder_id)
+             VALUES ('title-a', 'Example Series', 'example series', 'series', TRUE, 'active',
+                     '[]', '[]', '2026-01-01T00:00:00Z', 'library-synthetic', 'root-synthetic')",
+            Vec::new(),
+        )
+        .await;
+    for (number, id) in episodes.iter().enumerate() {
+        harness
+            .exec(
+                "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number,
+                                       monitored, created_at)
+                 VALUES ({}, 'title-a', 'standard', '1', {}, TRUE, '2026-01-01T00:00:00Z')",
+                vec![
+                    SqlArg::Text((*id).to_owned()),
+                    SqlArg::Text((number + 1).to_string()),
+                ],
+            )
+            .await;
+    }
+}
+
+/// Requests for `episode-old` and `episode-live` of `title-a`, checked while
+/// both are in the catalog.
+async fn checked_episode_requests(harness: &Harness) -> Vec<OfferDownloadReservation> {
+    series_with(harness, &["episode-old", "episode-live"]).await;
+    let source = harness.source("src-a", "Synthetic source").await;
+    active_with(
+        harness,
+        &source.id,
+        "snapshot-a",
+        &["Example Series S01E03"],
+    )
+    .await;
+    harness
+        .store
+        .configure_source_acquisition(&source.id, true, 1, now())
+        .await
+        .unwrap();
+    let offer = page(harness, request(&source.id, None, None, 1))
+        .await
+        .unwrap()
+        .offers
+        .pop()
+        .unwrap();
+    ["episode-old", "episode-live"]
+        .map(|episode| {
+            let target =
+                OfferDownloadTarget::new("title-a".to_owned(), vec![episode.to_owned()]).unwrap();
+            OfferDownloadReservation::new(offer.clone(), target).unwrap()
+        })
+        .into()
+}
+
+/// The episodes of every reservation.
+async fn reserved_episodes(harness: &Harness) -> Vec<String> {
+    harness
+        .rows(
+            "SELECT target_episode_ids FROM ps_catalog_offer_downloads ORDER BY target_episode_ids",
+            &[],
+        )
+        .await
+        .iter()
+        .map(|row| row.text("target_episode_ids").unwrap())
+        .collect()
+}
+
+/// The submission reads the episode before the transaction that reserves it,
+/// and a hydration merges the row in between.
+async fn a_target_merged_after_it_was_checked_is_refused(harness: &Harness) {
+    let requests = checked_episode_requests(harness).await;
+    let live = requests[1].download_id();
+    let merge = EpisodeMerge {
+        from: "episode-old".to_owned(),
+        into: "episode-live".to_owned(),
+    };
+    let retired = ShowStore::new(harness.datastore.clone())
+        .merge_episodes("title-a", &[merge])
+        .await
+        .unwrap();
+    assert_eq!(retired, ["episode-old"]);
+
+    let admissions = harness
+        .store
+        .reserve_offer_downloads(requests, now())
+        .await
+        .unwrap();
+    assert_eq!(
+        admissions,
+        [
+            OfferDownloadAdmission::TargetGone,
+            OfferDownloadAdmission::Created(live),
+        ]
+    );
+    assert_eq!(reserved_episodes(harness).await, [r#"["episode-live"]"#]);
+}
+
+async fn a_merge_waits_until_the_reserved_submission_is_bound(harness: &Harness) {
+    let request = checked_episode_requests(harness).await.remove(0);
+    let download_id = request.download_id();
+    assert_eq!(
+        harness
+            .store
+            .reserve_offer_download(request, now())
+            .await
+            .unwrap(),
+        OfferDownloadAdmission::Created(download_id)
+    );
+
+    let shows = ShowStore::new(harness.datastore.clone());
+    let merge = [EpisodeMerge {
+        from: "episode-old".into(),
+        into: "episode-live".into(),
+    }];
+    assert!(
+        shows
+            .merge_episodes("title-a", &merge)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(reserved_episodes(harness).await, [r#"["episode-old"]"#]);
+
+    let submissions = DownloadSubmissionStore::new(harness.datastore.clone());
+    let mut submission = pending_submission(download_id);
+    submissions
+        .record_pending_submission(submission.clone())
+        .await
+        .unwrap();
+    assert!(
+        shows
+            .merge_episodes("title-a", &merge)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(reserved_episodes(harness).await, [r#"["episode-old"]"#]);
+
+    // The downloader can finish before its acceptance reaches the caller.
+    harness
+        .store
+        .finish_offer_download(download_id, None, later(1))
+        .await
+        .unwrap();
+    assert!(
+        shows
+            .merge_episodes("title-a", &merge)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    // An observer can bind the client job without persisting acceptance.
+    assert_eq!(
+        harness
+            .exec(
+                "UPDATE download_client_bindings SET native_item_id = {} WHERE download_id = {}",
+                vec![
+                    SqlArg::Text("job-a".into()),
+                    SqlArg::Text(download_id.to_string())
+                ],
+            )
+            .await,
+        1
+    );
+    assert!(
+        shows
+            .merge_episodes("title-a", &merge)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    submission.download_client_item_id = "job-a".into();
+    let identity = DownloadSubmissionIdentity {
+        download_id: Some(download_id.to_wire()),
+    };
+    assert_eq!(
+        submissions
+            .record_submission_with_identity(submission, identity, None)
+            .await
+            .unwrap(),
+        CanonicalDownloadIdentityDisposition::Requested
+    );
+    assert_eq!(
+        shows.merge_episodes("title-a", &merge).await.unwrap(),
+        ["episode-old"]
+    );
+    assert_eq!(reserved_episodes(harness).await, [r#"["episode-live"]"#]);
+    let stored = submissions
+        .find_by_canonical_download_id(&download_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stored.scope,
+        SubmissionScope::Episode {
+            episode_id: "episode-live".into()
+        }
+    );
+}
+
+async fn a_merge_can_retry_after_an_orphaned_reservation_is_closed(harness: &Harness) {
+    let request = checked_episode_requests(harness).await.remove(0);
+    let download_id = request.download_id();
+    assert_eq!(
+        harness
+            .store
+            .reserve_offer_download(request, now())
+            .await
+            .unwrap(),
+        OfferDownloadAdmission::Created(download_id)
+    );
+    let shows = ShowStore::new(harness.datastore.clone());
+    let merge = [EpisodeMerge {
+        from: "episode-old".into(),
+        into: "episode-live".into(),
+    }];
+    assert!(
+        shows
+            .merge_episodes("title-a", &merge)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    harness
+        .store
+        .reconcile_offer_downloads(&Default::default(), later(1), &|_| {})
+        .await
+        .unwrap();
+    assert_eq!(
+        shows.merge_episodes("title-a", &merge).await.unwrap(),
+        ["episode-old"]
+    );
+}
+
+fn pending_submission(
+    download_id: scryer_domain::download_identity::DownloadId,
+) -> DownloadSubmission {
+    DownloadSubmission {
+        download_id,
+        title_id: "title-a".into(),
+        facet: "series".into(),
+        download_client_id: Some("client-a".into()),
+        download_client_type: "synthetic".into(),
+        download_client_item_id: String::new(),
+        source_hint: None,
+        source_provider_id: None,
+        source_provider_name: None,
+        source_kind: None,
+        source_title: None,
+        info_hash: None,
+        release_size_bytes: None,
+        release_listing_json: None,
+        request_signature: None,
+        purpose: DownloadSubmissionPurpose::OperatorQueued,
+        scope: SubmissionScope::Episode {
+            episode_id: "episode-old".into(),
+        },
+        profile_slot: ProfileSlot::main(),
+    }
+}
+
+async fn a_merge_can_retry_after_an_unconfirmed_intent_is_released(harness: &Harness) {
+    let request = checked_episode_requests(harness).await.remove(0);
+    let download_id = request.download_id();
+    assert_eq!(
+        harness
+            .store
+            .reserve_offer_download(request, now())
+            .await
+            .unwrap(),
+        OfferDownloadAdmission::Created(download_id)
+    );
+    let shows = ShowStore::new(harness.datastore.clone());
+    let merge = [EpisodeMerge {
+        from: "episode-old".into(),
+        into: "episode-live".into(),
+    }];
+    let submissions = DownloadSubmissionStore::new(harness.datastore.clone());
+    submissions
+        .record_pending_submission(pending_submission(download_id))
+        .await
+        .unwrap();
+    assert!(
+        shows
+            .merge_episodes("title-a", &merge)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        submissions
+            .release_unconfirmed_submission(&download_id)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        shows.merge_episodes("title-a", &merge).await.unwrap(),
+        ["episode-old"]
+    );
+    assert_eq!(reserved_episodes(harness).await, [r#"["episode-live"]"#]);
+}
+
 async fn closed_offer_transfer_keeps_the_original_import_target(harness: &Harness) {
+    series_with(harness, &["episode-a", "episode-b"]).await;
     let store = &harness.store;
     let source = harness.source("src-a", "Synthetic source").await;
     active_with(
@@ -389,6 +712,68 @@ async fn startup_reconciles_orphaned_and_terminal_offer_requests(harness: &Harne
         .reconcile_offer_downloads(&jobs, later(21), &|_| panic!("no new closures"))
         .await
         .unwrap();
+}
+
+/// SQLite has one writer at a time. PostgreSQL would read the row a merge in
+/// progress is about to remove, so the reservation waits for its end.
+#[tokio::test]
+async fn postgres_a_reservation_waits_for_the_merge_of_its_episode() {
+    use crate::queries::sql_runtime::StoreDatastore;
+
+    const BOUND: std::time::Duration = std::time::Duration::from_secs(120);
+    let Some(harness) = Harness::postgres_with_catalog("offer_reserve_merge").await else {
+        return;
+    };
+    let StoreDatastore::Postgres { pool } = &harness.datastore else {
+        unreachable!("PostgreSQL fixture");
+    };
+    let mut requests = checked_episode_requests(&harness).await;
+    requests.truncate(1);
+
+    let mut merge_tx = pool.begin().await.unwrap();
+    let holder_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *merge_tx)
+        .await
+        .unwrap();
+    sqlx::query("SELECT id FROM episodes WHERE title_id = 'title-a' ORDER BY id FOR UPDATE")
+        .execute(&mut *merge_tx)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM episodes WHERE id = 'episode-old'")
+        .execute(&mut *merge_tx)
+        .await
+        .unwrap();
+
+    let store = harness.store.clone();
+    let reserving =
+        tokio::spawn(async move { store.reserve_offer_downloads(requests, now()).await });
+    tokio::time::timeout(BOUND, async {
+        loop {
+            assert!(!reserving.is_finished(), "the reservation ignored the merge");
+            let blocked: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))",
+            )
+            .bind(holder_pid)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+            if blocked {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the reservation waits on the episode");
+    merge_tx.commit().await.unwrap();
+    let admissions = tokio::time::timeout(BOUND, reserving)
+        .await
+        .expect("the reservation resumes after the merge")
+        .unwrap()
+        .unwrap();
+    assert_eq!(admissions, [OfferDownloadAdmission::TargetGone]);
+    assert!(reserved_episodes(&harness).await.is_empty());
+    harness.finish().await;
 }
 
 #[tokio::test]

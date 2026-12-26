@@ -7,6 +7,7 @@ import {
   MarkFailedSeedingConfirmDialog,
 } from "@/components/common/download-removal-dialog";
 import { useManualImportLauncher } from "@/components/common/manual-import-launcher";
+import { useDashboardOperations } from "@/components/containers/dashboard-operations";
 import {
   DashboardGridFallback,
   DashboardView,
@@ -195,6 +196,11 @@ export function DashboardContainer() {
                 badges?.pendingMediaRequestCounts,
               ),
               activityImportCount: badges?.activityImportCount ?? 0,
+              pendingImports: {
+                movie: badges?.pendingImportCounts?.movie ?? 0,
+                series: badges?.pendingImportCounts?.series ?? 0,
+                anime: badges?.pendingImportCounts?.anime ?? 0,
+              },
               library: {
                 movies: health?.titlesMovie ?? 0,
                 series: health?.titlesSeries ?? 0,
@@ -498,9 +504,21 @@ export function DashboardContainer() {
     ],
   );
 
+  const operations = useDashboardOperations({
+    client,
+    refresh,
+    panels,
+    overview,
+    refreshOverview,
+    storageRoots,
+    refreshStorage,
+  });
+  const refreshOperations = operations.refreshOperations;
+
   const refreshAll = React.useCallback(async () => {
     await Promise.all([
       refreshOverview(),
+      refreshOperations(),
       refreshStorage(),
       refreshRequests(),
       refreshImportActivity(),
@@ -514,6 +532,7 @@ export function DashboardContainer() {
     refreshImportActivity,
     refreshRecentImports,
     refreshQueue,
+    refreshOperations,
   ]);
 
   React.useEffect(() => {
@@ -688,6 +707,8 @@ export function DashboardContainer() {
     <>
       <DashboardView
         overview={overview}
+        operations={operations.element}
+        operationsAttention={operations.attention}
         pluginUpdates={pluginUpdates}
         updatingPluginIds={mutatingPluginIds}
         onUpdatePlugin={updatePlugin}

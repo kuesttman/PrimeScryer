@@ -1919,6 +1919,9 @@ fn select(
 ///   posted while it airs; a literal reading that aired years earlier is not
 ///   what a group posting this week means.
 ///
+/// - no episode has the literal number, and the title's own former rows proved
+///   what every number in the release means.
+///
 /// Anything else is a coin toss between two readings of the same digits, and
 /// the caller keeps the literal reading rather than picking.
 fn bridge_reading_is_corroborated(
@@ -1998,6 +2001,7 @@ fn bridge_reading_is_corroborated(
                         && parse_u32(episode.season_number.as_deref()) == Some(season)
                 })
             })
+            || catalog_proved_release_numbers(input)
             || named(candidate, raw);
     };
     // A series name repeated as an episode title does not distinguish
@@ -2010,6 +2014,23 @@ fn bridge_reading_is_corroborated(
         && input.reference_date.is_some_and(|reference_date| {
             candidate_airs_near(candidate, input, reference_date)
                 && !candidate_airs_near(official, input, reference_date)
+        })
+}
+
+/// A provider's release order, even in the same season, is not proof: only
+/// numbers that rows of this title carried before a renumbering are.
+fn catalog_proved_release_numbers(input: &NumberingInput<'_>) -> bool {
+    let Some(season) = input
+        .parsed
+        .season
+        .and_then(|season| i32::try_from(season).ok())
+    else {
+        return false;
+    };
+    !input.parsed.episode_numbers.is_empty()
+        && input.parsed.episode_numbers.iter().all(|&number| {
+            i32::try_from(number)
+                .is_ok_and(|number| input.bridge.proves_release_number(season, number))
         })
 }
 

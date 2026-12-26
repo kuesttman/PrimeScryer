@@ -21,7 +21,7 @@ use scryer_application::catalog_sources::comparison_ports::{
     CatalogDecisionRepository, ClearOutcome, ComparisonBatch, ComparisonBatchWrite, ComparisonPage,
     ComparisonPageRequest, ComparisonRound, DecisionFields, DecisionOutcome, DecisionPage,
     DecisionPageCursor, DecisionRequest, PendingComparison, RecomputeOutcome, RoundCompletion,
-    RoundFailure, RoundStart,
+    RoundFailure, RoundStart, SourceComparisonState,
 };
 use scryer_application::catalog_sources::domain::PURGE_BATCH_SIZE;
 use scryer_application::catalog_sources::offer_downloads::{
@@ -703,6 +703,14 @@ impl CatalogComparisonReadRepository for RecordingStore {
     ) -> AppResult<ComparisonPage> {
         self.note("acquisition_plan");
         self.inner.acquisition_plan(request, disabled_facets).await
+    }
+
+    async fn comparison_states(
+        &self,
+        source_ids: &[String],
+    ) -> AppResult<Vec<SourceComparisonState>> {
+        self.note("comparison_states");
+        self.inner.comparison_states(source_ids).await
     }
 }
 

@@ -250,7 +250,12 @@ impl AppUseCase {
             .domain_events
             .append_many(events)
             .await?;
-        for event in &stored {
+        self.publish_stored_domain_events(&stored).await;
+        Ok(stored)
+    }
+
+    pub(crate) async fn publish_stored_domain_events(&self, stored: &[DomainEvent]) {
+        for event in stored {
             crate::events::metrics::record_domain_event_metrics(event);
         }
         if stored
@@ -303,13 +308,12 @@ impl AppUseCase {
                 .notification_event_broadcast
                 .send(last.sequence);
         }
-        for event in &stored {
+        for event in stored {
             self.maybe_accelerate_discovery_sync_for_scan_completion(event)
                 .await;
             self.maybe_activate_lifecycle_claims_for_import(event).await;
             self.maybe_queue_transcodes_for_import(event).await;
         }
-        Ok(stored)
     }
 
     async fn maybe_accelerate_discovery_sync_for_scan_completion(&self, event: &DomainEvent) {

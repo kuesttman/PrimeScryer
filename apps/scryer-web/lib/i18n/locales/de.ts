@@ -4836,6 +4836,43 @@ const de: LocaleDictionary = {
   "dashboard.sourceImports": "Importe",
   "dashboard.sourcePlugins": "Plugins",
   "dashboard.sourceIndexers": "Indexer",
+  "dashboard.sourceJobs": "Jobs",
+  "dashboard.sourceCatalogSources": "Katalogquellen",
+  "dashboard.sourceSystem": "System",
+  "dashboard.ops.queueTitle": "Braucht dich",
+  "dashboard.ops.queueEmpty": "Nichts wartet auf dich.",
+  "dashboard.ops.groupBroken": "Gestört",
+  "dashboard.ops.groupWaiting": "Wartet auf eine Entscheidung",
+  "dashboard.ops.servicesFailing": "Hintergrunddienste mit Fehlern",
+  "dashboard.ops.servicesFailingHint":
+    "Ihr letzter Durchlauf ist fehlgeschlagen. Sie versuchen es von selbst erneut.",
+  "dashboard.ops.rootsUnreachable": "Stammordner antworten nicht",
+  "dashboard.ops.rootsUnreachableHint":
+    "Der freie Speicherplatz konnte nicht gelesen werden. Möglicherweise ist die Einbindung ausgefallen.",
+  "dashboard.ops.sourcesFailing": "Katalogquellen mit Fehlern",
+  "dashboard.ops.sourcesFailingHint":
+    "Die letzte Synchronisierung oder der letzte Abgleich ist fehlgeschlagen.",
+  "dashboard.ops.jobsFailed": "Fehlgeschlagene Jobs",
+  "dashboard.ops.jobsFailedHint":
+    "Lang laufende Jobs, die fehlgeschlagen sind und die niemand ausgeblendet hat.",
+  "dashboard.ops.scansFailed": "Fehlgeschlagene Bibliotheksscans",
+  "dashboard.ops.scansFailedHint": "Der letzte Scan ist fehlgeschlagen.",
+  "dashboard.ops.jobsPaused": "Pausierte Jobs",
+  "dashboard.ops.jobsPausedHint": "Sie warten, bis jemand sie fortsetzt.",
+  "dashboard.ops.pendingImportsHint":
+    "Ordner und Dateien, die ein Scan keinem Titel zuordnen konnte.",
+  "dashboard.ops.uncertainOffers": "Unsichere Angebote",
+  "dashboard.ops.uncertainOffersHint":
+    "Angebote, die der Abgleich nicht sicher zuordnen konnte, von {{total}} verglichenen.",
+  "dashboard.ops.runningTitle": "Läuft gerade",
+  "dashboard.ops.runningEmpty": "Gerade läuft nichts.",
+  "dashboard.ops.progressOf": "{{done}} von {{total}}",
+  "dashboard.ops.stalled": "Kein Fortschritt seit {{age}}",
+  "dashboard.ops.queuedJobs": "Jobs in der Warteschlange",
+  "dashboard.ops.partialError": "Dieser Teil konnte nicht gelesen werden.",
+  "dashboard.ops.retryPart": "Erneut versuchen: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Nur die ersten {{count}} Katalogquellen werden geprüft.",
   "dashboard.pluginUpdateCount": "{{count}} Plugin-Updates",
   "dashboard.pluginUpdateCountOne": "1 Plugin-Update",
   "dashboard.pluginBreaking": "Inkompatibel",

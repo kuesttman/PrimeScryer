@@ -578,6 +578,16 @@ pub struct ComparisonState {
     pub counts: Option<VerdictCounts>,
 }
 
+/// The comparison state of one source's active snapshot, read for a list of
+/// sources at once.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceComparisonState {
+    /// The source.
+    pub source_id: String,
+    /// The state of its active snapshot's comparison.
+    pub state: ComparisonState,
+}
+
 /// One comparison row of a page, with the offer's text fields.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ComparisonRow {
@@ -806,6 +816,15 @@ pub trait CatalogComparisonReadRepository: Send + Sync {
         request: ComparisonPageRequest,
         disabled_facets: &[MediaFacet],
     ) -> AppResult<ComparisonPage>;
+
+    /// The comparison state of each listed source's active snapshot: one
+    /// statement for the list, read from the snapshots alone, with no
+    /// comparison row. A source with no active snapshot, or that does not
+    /// exist, is absent, and the order is not part of the contract.
+    async fn comparison_states(
+        &self,
+        source_ids: &[String],
+    ) -> AppResult<Vec<SourceComparisonState>>;
 }
 
 #[cfg(test)]

@@ -7,6 +7,7 @@ import { buildSchema, Kind, parse, validate, type DocumentNode } from "graphql";
 import * as pendingImportConflicts from "../pending-import-conflicts.ts";
 import * as indexerClients from "./indexer-clients.ts";
 import * as mutations from "./mutations.ts";
+import * as operationsCenter from "./operations-center.ts";
 import * as queries from "./queries.ts";
 import * as transcoding from "./transcoding.ts";
 
@@ -50,6 +51,7 @@ function collectDocuments(
 const documents = collectDocuments({
   queries,
   mutations,
+  operationsCenter,
   indexerClients,
   pendingImportConflicts,
   transcoding,

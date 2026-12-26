@@ -2369,6 +2369,72 @@ pub struct ReassignEpisodeFileResult {
     pub promoted_file_ids: Vec<String>,
 }
 
+/// What an episode link repair says about one file whose stored links are
+/// not the episodes its own name states. Every list is sorted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeLinkRepairItem {
+    pub file_id: String,
+    pub file_path: String,
+    /// The season the file's name states.
+    pub named_season: u32,
+    /// The episode numbers the file's name states.
+    pub named_episodes: Vec<u32>,
+    /// Episodes the file is linked to now.
+    pub linked_episode_ids: Vec<String>,
+    /// Episodes the name states, when the catalog has them. On a file the
+    /// repair moves these are its links afterwards.
+    pub target_episode_ids: Vec<String>,
+    /// Why the file is left as it is, as an `EPISODE_LINK_REPAIR_*` reason.
+    /// `None` on a file the repair moves.
+    pub refusal: Option<&'static str>,
+    /// The file that is primary for a target episode, on a primary conflict.
+    pub conflicting_file_id: Option<String>,
+}
+
+/// How many files a repair leaves as they are for one reason.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeLinkRepairRefusalCount {
+    pub reason: &'static str,
+    pub files: usize,
+}
+
+/// What an episode link repair of one title would do. Nothing is written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeLinkRepairPreview {
+    pub title_id: String,
+    /// Names the exact moves of this preview. Applying needs it back.
+    pub fingerprint: String,
+    /// Episode files of the title whose name states a season and episode.
+    pub files_examined: usize,
+    /// Files whose links already are the episodes their name states.
+    pub files_consistent: usize,
+    /// Episode files left out because their name states no season and episode.
+    pub files_not_judged: usize,
+    pub files_to_move: usize,
+    pub files_refused: usize,
+    pub refusals: Vec<EpisodeLinkRepairRefusalCount>,
+    /// Episodes the moves touch that have files but no primary one once the repair is applied.
+    pub episodes_left_without_primary: Vec<String>,
+    /// How many files `items` is a page of.
+    pub total_items: usize,
+    /// Files to move first, then refused files, each by path.
+    pub items: Vec<EpisodeLinkRepairItem>,
+}
+
+/// What applying or reverting an episode link repair did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeLinkRepairRun {
+    pub title_id: String,
+    /// Names this run in the title's history and reverts it. `None` when no
+    /// file was moved, in which case nothing was written.
+    pub repair_id: Option<String>,
+    pub files_moved: usize,
+    pub files_refused: usize,
+    pub refusals: Vec<EpisodeLinkRepairRefusalCount>,
+    /// Episodes the moves touched that have files but no primary one afterwards.
+    pub episodes_left_without_primary: Vec<String>,
+}
+
 /// What a move of one media file to another quality profile of its title did.
 #[derive(Clone, Debug)]
 pub struct MoveMediaFileProfileResult {
