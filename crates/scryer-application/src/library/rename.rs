@@ -4823,6 +4823,10 @@ fn render_rename_template_tokens_with_folder_path(
     out
 }
 
+pub fn render_rename_file_name(template: &str, tokens: &BTreeMap<String, String>) -> String {
+    render_rename_template(template, tokens)
+}
+
 pub fn render_rename_template(template: &str, tokens: &BTreeMap<String, String>) -> String {
     let render = |tokens: &BTreeMap<String, String>| {
         rename_labels::strip_empty_blocks(&restore_rename_literal_sentinels(

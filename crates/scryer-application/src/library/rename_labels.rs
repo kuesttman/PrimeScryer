@@ -378,3 +378,7 @@ pub(crate) fn episode_code(season: &str, episode: &str) -> String {
         Err(_) => String::new(),
     }
 }
+
+pub(crate) fn names_4k(name: &str, _title: &str) -> bool {
+    names_4k_beside_bitrate(name)
+}
