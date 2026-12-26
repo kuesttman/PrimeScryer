@@ -23,6 +23,9 @@ use super::reasons::{evidence, refusal};
 /// boundary between two cours. Weekly shows pause for a week or two over
 /// holidays; consecutive cours are a season of the year apart.
 pub const COUR_GAP_DAYS: i32 = 35;
+/// The fewest episodes whose numbers, all written once, show which season they
+/// count: one file numbered 1 fills any season of one.
+const SHORTEST_WHOLE_SEASON: usize = 2;
 /// How far past "today" (or past a file's date) an air date may sit before the
 /// episode counts as not aired. Covers time zones and early web releases.
 pub const AIR_TOLERANCE_DAYS: i32 = 2;
@@ -705,14 +708,16 @@ pub fn propose_folder_episode_map(input: &FolderEpisodeMapInput) -> FolderEpisod
         }
     }
 
-    // Seasonless numbers are weighed first: a reading dismissed here holds no
+    // Direct readings are weighed first: a reading dismissed here holds no
     // episode against the readings that follow. They are weighed one
     // directory at a time, because a release keeps its files together and the
     // run one release writes says nothing about the numbers of another.
+    let beside_a_special = states
+        .iter()
+        .filter(|state| state.is_loose_special())
+        .map(|state| directory(&state.file.key))
+        .collect::<HashSet<_>>();
     for ((_, token), members) in &blocks {
-        if token.is_some() {
-            continue;
-        }
         let mut directories = BTreeMap::<&str, Vec<usize>>::new();
         for member in members {
             let file = states[*member].file;
@@ -721,9 +726,17 @@ pub fn propose_folder_episode_map(input: &FolderEpisodeMapInput) -> FolderEpisod
                 .or_default()
                 .push(*member);
         }
-        for run in directories.values() {
-            let numbers = block_numbers(run, &states);
-            weigh_seasonless_block(&catalog, run, &numbers, &mut states);
+        for (directory, run) in &directories {
+            let whole = if beside_a_special.contains(directory) {
+                HashSet::new()
+            } else {
+                whole_season_numbers(&catalog, *token, run, &states)
+            };
+            weigh_shifted_numbers(&catalog, run, &whole, &mut states);
+            if token.is_none() {
+                let numbers = block_numbers(run, &states);
+                weigh_seasonless_block(&catalog, run, &numbers, &mut states);
+            }
         }
     }
 
@@ -952,16 +965,113 @@ fn read_directly(catalog: &Catalog<'_>, state: &mut FileState<'_>) {
     {
         candidate.dismiss(reason);
     }
-    if let Some(candidate) = direct.as_mut()
-        && matches!(candidate.reading, Reading::Literal | Reading::Absolute)
-        && candidate
+    state.direct = direct;
+}
+
+/// The numbers of one directory that show they count the catalog's season as
+/// it is written: the directory holds every number the season has and no
+/// other. A release that also numbered a special in its sequence would hold
+/// one more; a loose special beside it is that one more, and the caller asks
+/// nothing then. A number written by two files proves nothing for either, unless
+/// every number is: the second file may come from a release that does count
+/// the special.
+///
+/// Only for a season that has finished airing. While it airs, a group one
+/// episode behind that counted a special writes exactly the numbers aired.
+fn whole_season_numbers(
+    catalog: &Catalog<'_>,
+    token: Option<u32>,
+    run: &[usize],
+    states: &[FileState<'_>],
+) -> HashSet<u32> {
+    let only_season = (catalog.seasons.len() == 1)
+        .then(|| catalog.seasons.keys().next().copied())
+        .flatten();
+    let Some(members) = token
+        .or(only_season)
+        .and_then(|season| catalog.seasons.get(&season))
+    else {
+        return HashSet::new();
+    };
+    let mut written = HashMap::<u32, usize>::new();
+    for member in run {
+        for number in &states[*member].numbers {
+            *written.entry(*number).or_default() += 1;
+        }
+    }
+    // The size settles most directories without reading the season.
+    if members.len() < SHORTEST_WHOLE_SEASON || written.len() != members.len() {
+        return HashSet::new();
+    }
+    let whole = members.iter().all(|index| {
+        let entry = catalog.entries[*index];
+        let number = match token {
+            Some(_) => Some(entry.episode),
+            None => entry.absolute,
+        };
+        let unique = match token {
+            Some(season) => catalog.pair(season, entry.episode) == Some(Slot::Unique(*index)),
+            None => number.is_some_and(|number| catalog.unique_absolute(number) == Some(*index)),
+        };
+        let aired = entry
+            .air_day
+            .zip(catalog.today)
+            .is_some_and(|(air, today)| air <= today);
+        unique && aired && number.is_some_and(|number| written.contains_key(&number))
+    });
+    if !whole {
+        return HashSet::new();
+    }
+    let mut counts = written.values();
+    let first = counts.next();
+    let even = counts.all(|count| Some(count) == first);
+    written
+        .into_iter()
+        .filter(|(_, count)| even || *count == 1)
+        .map(|(number, _)| number)
+        .collect()
+}
+
+/// Two doubts a directory settles by holding its whole season: that a special
+/// aired mid-season shifted the numbers after it, and that the numbers in a
+/// season folder count from the start of the series.
+fn weigh_shifted_numbers(
+    catalog: &Catalog<'_>,
+    run: &[usize],
+    whole: &HashSet<u32>,
+    states: &mut [FileState<'_>],
+) {
+    for member in run {
+        let state = &mut states[*member];
+        let proven = state.numbers.iter().all(|number| whole.contains(number));
+        let Some(direct) = state
+            .direct
+            .as_mut()
+            .filter(|direct| matches!(direct.reading, Reading::Literal | Reading::Absolute))
+        else {
+            continue;
+        };
+        let may_shift = direct
             .pairs
             .iter()
-            .any(|(_, index)| catalog.may_shift_after_special(*index))
-    {
-        candidate.dismiss(refusal::SPECIAL_MAY_SHIFT_NUMBERS);
+            .any(|(_, index)| catalog.may_shift_after_special(*index));
+        let counts_the_series = state
+            .inferred
+            .iter_mut()
+            .filter(|candidate| candidate.reading == Reading::Absolute);
+        if proven {
+            let mut settled = may_shift;
+            for candidate in counts_the_series {
+                candidate.dismiss(refusal::READING_UNCORROBORATED);
+                settled = true;
+            }
+            if settled {
+                direct.evidence.push(evidence::BLOCK_FILLS_SEASON);
+            }
+        } else if may_shift {
+            direct.dismiss(refusal::SPECIAL_MAY_SHIFT_NUMBERS);
+        }
     }
-    state.direct = direct;
 }
 
 /// Numbers written without a season count on the catalog's absolute scale
