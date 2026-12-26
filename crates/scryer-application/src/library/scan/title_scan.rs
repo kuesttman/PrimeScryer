@@ -1306,6 +1306,24 @@ fn lost_episode_file_scope_keys(
         .collect()
 }
 
+/// During an interrupted rename the original name can be absent even
+/// though the media and its companions are still on disk.
+async fn journal_allows_stale_cleanup(app: &AppUseCase, title_id: &str) -> bool {
+    match app
+        .services
+        .library
+        .media_files
+        .has_open_file_move_batch(title_id)
+        .await
+    {
+        Ok(open) => !open,
+        Err(error) => {
+            warn!(%error, %title_id, "file journal could not confirm stale scan cleanup is safe");
+            false
+        }
+    }
+}
+
 async fn cleanup_missing_movie_title_records(
     app: &AppUseCase,
     title: &Title,
@@ -1313,6 +1331,9 @@ async fn cleanup_missing_movie_title_records(
     movie_scope: &MovieScanScope,
     read_volumes: &HashMap<String, VolumeToken>,
 ) -> bool {
+    if !journal_allows_stale_cleanup(app, &title.id).await {
+        return false;
+    }
     let mut title_updated = false;
     // The quality profiles that lost a file; each reopens only its own movie.
     let mut lost_profile_slots = std::collections::BTreeSet::new();
@@ -4365,7 +4386,9 @@ impl AppUseCase {
                 arr_adoptions.apply(self, &title, &mut summary).await;
             db_elapsed = db_elapsed.saturating_add(elapsed);
 
-            if let Some(anchor_dir) = stale_cleanup_anchor.as_deref() {
+            if let Some(anchor_dir) = stale_cleanup_anchor.as_deref()
+                && journal_allows_stale_cleanup(self, &title.id).await
+            {
                 reconcile_library_scan_unmatched_items(
                     self,
                     &title.facet,

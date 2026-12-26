@@ -50,6 +50,16 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
         plan: &RenamePlan,
         permissions: &ImportFilePermissions,
     ) -> AppResult<Vec<RenameApplyItemResult>> {
+        self.apply_plan_with_intermediates(plan, permissions, &HashMap::new())
+            .await
+    }
+
+    async fn apply_plan_with_intermediates(
+        &self,
+        plan: &RenamePlan,
+        permissions: &ImportFilePermissions,
+        intermediates: &HashMap<String, String>,
+    ) -> AppResult<Vec<RenameApplyItemResult>> {
         // A companion only moves when the media file it belongs to actually
         // moved, so the plan is walked in two passes: primaries first, then
         // companions gated on their primary's outcome. Results are written back
@@ -170,6 +180,10 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
                         }
                     };
 
+                    let read = match intermediates.get(&item.current_path) {
+                        Some(name) => read.with_rename_intermediate(name.clone()),
+                        None => read,
+                    };
                     match move_file(&item.current_path, target, Some(&read)).await {
                         Ok(()) => {
                             // Configured permissions take precedence over
@@ -183,10 +197,27 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
                         }
                         Err(err) => {
                             result.status = RenameApplyStatus::Failed;
-                            result.reason_code = match err.refused {
-                                Refused::LinkNotFollowed => reason::DISK_LINK_NOT_FOLLOWED,
-                                Refused::NeedsCopy => reason::DISK_MOVE_NEEDS_COPY,
-                                _ => "rename_io_failed",
+                            let left_in_intermediate =
+                                intermediates.get(&item.current_path).is_some_and(|name| {
+                                    err.left.iter().any(|left| {
+                                        !matches!(left, Leftover::PutBack { .. })
+                                            && left
+                                                .at()
+                                                .file_name()
+                                                .is_some_and(|part| part == name.as_str())
+                                    })
+                                });
+                            result.reason_code = if left_in_intermediate {
+                                scryer_application::file_journal::refusal::INTERMEDIATE_LEFT
+                            } else {
+                                match err.refused {
+                                    Refused::LinkNotFollowed => reason::DISK_LINK_NOT_FOLLOWED,
+                                    Refused::NeedsCopy => reason::DISK_MOVE_NEEDS_COPY,
+                                    Refused::IntermediateOccupied => {
+                                        reason::DISK_RENAME_INTERMEDIATE_OCCUPIED
+                                    }
+                                    _ => "rename_io_failed",
+                                }
                             }
                             .into();
                             result.error_message = Some(failure_message(&err));
@@ -227,6 +258,30 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
         }
 
         Ok(applied_items.to_vec())
+    }
+    async fn rollback_with_intermediate(
+        &self,
+        item: &RenameApplyItemResult,
+        intermediate: Option<&str>,
+    ) -> AppResult<Vec<RenameApplyItemResult>> {
+        let Some(name) = intermediate else {
+            return self.rollback(std::slice::from_ref(item)).await;
+        };
+        let Some(path) = item.final_path.as_deref() else {
+            return Ok(vec![item.clone()]);
+        };
+        let disk = Disk::process();
+        let from = stored_path_to_path_buf(path);
+        let to = stored_path_to_path_buf(&item.current_path);
+        let read = disk
+            .read_before_placing(&from, &to, placement::library_rename())
+            .await
+            .map_err(|error| AppError::Repository(error.to_string()))?
+            .with_rename_intermediate(name.into());
+        move_file(path, &item.current_path, Some(&read))
+            .await
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+        Ok(vec![item.clone()])
     }
 }
 

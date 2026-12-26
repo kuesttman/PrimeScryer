@@ -11401,6 +11401,66 @@ pub struct MediaFileHashCandidate {
 
 #[async_trait]
 pub trait MediaFileRepository: Send + Sync {
+    /// Test and in-memory media stores can use the pre-journal rename path.
+    fn supports_file_journal(&self) -> bool {
+        false
+    }
+
+    async fn open_file_move_batch(
+        &self,
+        _batch: &crate::file_journal::FileMoveBatch,
+    ) -> AppResult<()> {
+        Err(AppError::Repository("file journal is unavailable".into()))
+    }
+
+    async fn prune_closed_file_move_batches(
+        &self,
+        _before: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn list_file_operations(
+        &self,
+        _libraries: &[String],
+        _filter: &crate::file_journal::FileOperationFilter,
+    ) -> AppResult<Vec<crate::file_journal::FileOperationRecord>> {
+        Ok(Vec::new())
+    }
+
+    async fn has_open_file_move_batch(&self, _title_id: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn next_open_file_move_batch(
+        &self,
+        _after: &str,
+        _exact: bool,
+    ) -> AppResult<Option<crate::file_journal::FileMoveBatch>> {
+        Ok(None)
+    }
+
+    async fn refused_file_move_groups(
+        &self,
+        _batch_id: &str,
+        _groups: &[Vec<crate::file_journal::FileMoveOutcome>],
+        _now: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<usize>> {
+        Ok(Vec::new())
+    }
+
+    async fn close_file_move_level(
+        &self,
+        _batch: &crate::file_journal::FileMoveBatch,
+        _outcomes: &[crate::file_journal::FileMoveOutcome],
+        _folder: Option<crate::TitleFolderWrite>,
+        _closed_at: chrono::DateTime<chrono::Utc>,
+    ) -> Result<bool, crate::file_journal::FileJournalCloseError> {
+        Err(crate::file_journal::FileJournalCloseError::BeforeCommit(
+            AppError::Repository("file journal is unavailable".into()),
+        ))
+    }
+
     /// Stable, bounded pages of files in an explicit score-refresh selection.
     async fn score_refresh_page(
         &self,

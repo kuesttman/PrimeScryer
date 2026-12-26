@@ -1,3 +1,5 @@
+mod file_journal;
+
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
@@ -2275,6 +2277,66 @@ fn episode_progress_rows_sql(
 
 #[async_trait]
 impl MediaFileRepository for MediaFileStore {
+    fn supports_file_journal(&self) -> bool {
+        true
+    }
+
+    async fn open_file_move_batch(
+        &self,
+        batch: &scryer_application::file_journal::FileMoveBatch,
+    ) -> AppResult<()> {
+        file_journal::open(&self.datastore, batch).await
+    }
+
+    async fn prune_closed_file_move_batches(&self, before: chrono::DateTime<Utc>) -> AppResult<()> {
+        file_journal::prune(&self.datastore, before).await
+    }
+
+    async fn list_file_operations(
+        &self,
+        libraries: &[String],
+        filter: &scryer_application::file_journal::FileOperationFilter,
+    ) -> AppResult<Vec<scryer_application::file_journal::FileOperationRecord>> {
+        file_journal::list(&self.datastore, libraries, filter).await
+    }
+
+    async fn has_open_file_move_batch(&self, title_id: &str) -> AppResult<bool> {
+        Ok(SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT 1 FROM ps_file_batches WHERE title_id = {} AND closed_at IS NULL",
+            &[SqlArg::Text(title_id.to_owned())],
+        )
+        .await?
+        .is_some())
+    }
+
+    async fn next_open_file_move_batch(
+        &self,
+        after: &str,
+        exact: bool,
+    ) -> AppResult<Option<scryer_application::file_journal::FileMoveBatch>> {
+        file_journal::next_open(&self.datastore, after, exact).await
+    }
+
+    async fn refused_file_move_groups(
+        &self,
+        batch_id: &str,
+        groups: &[Vec<scryer_application::file_journal::FileMoveOutcome>],
+        now: chrono::DateTime<Utc>,
+    ) -> AppResult<Vec<usize>> {
+        file_journal::refused_groups(&self.datastore, batch_id, groups, now).await
+    }
+
+    async fn close_file_move_level(
+        &self,
+        batch: &scryer_application::file_journal::FileMoveBatch,
+        outcomes: &[scryer_application::file_journal::FileMoveOutcome],
+        folder: Option<scryer_application::TitleFolderWrite>,
+        closed_at: chrono::DateTime<Utc>,
+    ) -> Result<bool, scryer_application::file_journal::FileJournalCloseError> {
+        file_journal::close(&self.datastore, batch, outcomes, folder, closed_at).await
+    }
+
     async fn score_refresh_page(
         &self,
         selection: &scryer_application::ScoreRefreshSelection,

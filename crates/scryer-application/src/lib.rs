@@ -275,6 +275,7 @@ pub use import::upgrade::{
 };
 pub(crate) use integration::integration as app_usecase_integration;
 pub(crate) use library::discovery as library_discovery;
+pub use library::file_journal;
 pub(crate) use library::filename_parser as library_filename_parser;
 pub(crate) use library::nfo;
 pub(crate) use library::rename as library_rename;

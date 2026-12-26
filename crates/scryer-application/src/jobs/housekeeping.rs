@@ -1393,6 +1393,15 @@ impl AppUseCase {
                 )
                 .await?;
         }
+        if !general_settings.keep_history_forever {
+            self.services
+                .library
+                .media_files
+                .prune_closed_file_move_batches(
+                    self.runtime.environment.now() - chrono::Duration::days(history_retention_days),
+                )
+                .await?;
+        }
         let preflight_traces_purged = self.purge_preflight_request_rule_traces().await;
         self.purge_expired_transcode_worker_enrolments().await;
         self.purge_ended_transcode_jobs(

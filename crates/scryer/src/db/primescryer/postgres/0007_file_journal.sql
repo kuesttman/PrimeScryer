@@ -23,6 +23,7 @@ CREATE TABLE ps_file_operations (
     primary_operation_id TEXT COLLATE "C",
     source_path TEXT COLLATE "C" NOT NULL,
     destination_path TEXT COLLATE "C" NOT NULL,
+    intermediate_path TEXT COLLATE "C",
     size_bytes BIGINT CHECK (size_bytes >= 0),
     proof TEXT COLLATE "C",
     state TEXT COLLATE "C" NOT NULL CHECK (state IN ('open', 'done', 'failed', 'undone')),
@@ -51,6 +52,8 @@ CREATE UNIQUE INDEX ps_idx_file_ops_open_source ON ps_file_operations (source_pa
     WHERE closed_at IS NULL;
 CREATE UNIQUE INDEX ps_idx_file_ops_open_destination ON ps_file_operations (destination_path)
     WHERE closed_at IS NULL;
+CREATE UNIQUE INDEX ps_idx_file_ops_open_intermediate ON ps_file_operations (intermediate_path)
+    WHERE closed_at IS NULL AND intermediate_path IS NOT NULL;
 CREATE UNIQUE INDEX ps_idx_file_ops_open_file ON ps_file_operations (file_id)
     WHERE closed_at IS NULL AND file_id IS NOT NULL;
 CREATE INDEX ps_idx_file_ops_closed ON ps_file_operations (closed_at, id)

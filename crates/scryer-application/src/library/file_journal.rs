@@ -1,0 +1,204 @@
+//! Recovery evidence for local moves recorded by the renamer.
+
+use crate::disk::{EntryKind, PathReading};
+
+pub mod refusal;
+
+/// How a recorded intent settled, without making any filesystem changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecoveryDecision {
+    Moved { reason: Option<&'static str> },
+    NotMoved,
+    Ambiguous(&'static str),
+}
+
+/// A missing reading is distinct from an unreadable path. Only a regular
+/// file of the expected size can corroborate a move of a catalog media file.
+pub fn decide_recovery(
+    source: PathReading,
+    destination: PathReading,
+    expected_size: Option<u64>,
+    companion: bool,
+) -> RecoveryDecision {
+    use RecoveryDecision::*;
+    use refusal::*;
+
+    let (present, moved) = match (source.exists(), destination.exists()) {
+        (Some(true), Some(false)) => (source, false),
+        (Some(false), Some(true)) => (destination, true),
+        (Some(true), Some(true)) => return Ambiguous(BOTH_PATHS_PRESENT),
+        (Some(false), Some(false)) => return Ambiguous(BOTH_PATHS_MISSING),
+        _ => return Ambiguous(PATH_UNREADABLE),
+    };
+    if !present.is(EntryKind::File) {
+        return Ambiguous(UNEXPECTED_ENTRY_KIND);
+    }
+    let reason = match (expected_size, present.size()) {
+        (Some(expected), Some(actual)) if actual != expected => return Ambiguous(SIZE_CHANGED),
+        (Some(_), Some(_)) => None,
+        (None, _) if companion => Some(PROOF_UNAVAILABLE),
+        _ => return Ambiguous(PROOF_UNAVAILABLE),
+    };
+    if moved { Moved { reason } } else { NotMoved }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::disk::Disk;
+
+    #[tokio::test]
+    async fn file_journal_recovers_on_either_side_of_the_move_without_touching_disk() {
+        let directory = tempfile::tempdir().unwrap();
+        let old = directory.path().join("old.mkv");
+        let new = directory.path().join("new.mkv");
+        let disk = Disk::process();
+        let examine = |expected_size, companion| {
+            let (disk, old, new) = (disk.clone(), old.clone(), new.clone());
+            async move {
+                decide_recovery(
+                    disk.uncached(old).await,
+                    disk.uncached(new).await,
+                    expected_size,
+                    companion,
+                )
+            }
+        };
+        std::fs::write(&old, b"abc").unwrap();
+        assert_eq!(examine(Some(3), false).await, RecoveryDecision::NotMoved);
+        assert_eq!(examine(None, true).await, RecoveryDecision::NotMoved);
+        std::fs::rename(&old, &new).unwrap();
+        assert_eq!(
+            examine(Some(3), false).await,
+            RecoveryDecision::Moved { reason: None },
+        );
+        assert_eq!(
+            examine(None, true).await,
+            RecoveryDecision::Moved {
+                reason: Some(refusal::PROOF_UNAVAILABLE)
+            },
+        );
+        assert_eq!(
+            examine(None, false).await,
+            RecoveryDecision::Ambiguous(refusal::PROOF_UNAVAILABLE),
+        );
+        assert_eq!(
+            examine(Some(4), false).await,
+            RecoveryDecision::Ambiguous(refusal::SIZE_CHANGED),
+        );
+        std::fs::write(&old, b"def").unwrap();
+        assert_eq!(
+            examine(Some(3), false).await,
+            RecoveryDecision::Ambiguous(refusal::BOTH_PATHS_PRESENT),
+        );
+        assert_eq!(std::fs::read(&old).unwrap(), b"def");
+        assert_eq!(std::fs::read(&new).unwrap(), b"abc");
+        std::fs::remove_file(&old).unwrap();
+        std::fs::remove_file(&new).unwrap();
+        assert_eq!(
+            examine(Some(3), false).await,
+            RecoveryDecision::Ambiguous(refusal::BOTH_PATHS_MISSING),
+        );
+    }
+}
+
+/// The catalog identity and evidence recorded before a local rename.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct FileMoveIntent {
+    pub id: String,
+    pub sequence: i64,
+    pub stage: i64,
+    pub file_id: Option<String>,
+    pub collection_id: Option<String>,
+    pub primary_operation_id: Option<String>,
+    pub source_path: String,
+    pub destination_path: String,
+    pub intermediate_path: Option<String>,
+    pub size_bytes: Option<i64>,
+    #[serde(skip)]
+    pub previous_reason: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct FileMoveBatch {
+    pub id: String,
+    pub title_id: String,
+    pub actor_user_id: Option<String>,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub had_moves: bool,
+    pub destination_folder: Option<String>,
+    pub operations: Vec<FileMoveIntent>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FileMoveState {
+    Open,
+    Done,
+    Failed,
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct FileMoveOutcome {
+    #[serde(flatten)]
+    pub intent: FileMoveIntent,
+    pub state: FileMoveState,
+    pub reason_code: Option<String>,
+}
+
+#[derive(Debug)]
+pub enum FileJournalCloseError {
+    BeforeCommit(crate::AppError),
+    CommitUnknown(crate::AppError),
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct FileOperationFilter {
+    pub from: Option<chrono::DateTime<chrono::Utc>>,
+    pub until: Option<chrono::DateTime<chrono::Utc>>,
+    pub title_id: Option<String>,
+    pub batch_id: Option<String>,
+    pub kind: Option<String>,
+    pub state: Option<String>,
+    pub limit: Option<usize>,
+    pub offset: usize,
+}
+
+#[derive(Debug)]
+pub struct FileOperationRecord {
+    pub id: String,
+    pub batch_id: String,
+    pub sequence: i32,
+    pub title_id: String,
+    pub file_id: Option<String>,
+    pub primary_operation_id: Option<String>,
+    pub kind: String,
+    pub state: String,
+    pub source_path: String,
+    pub destination_path: String,
+    pub intermediate_path: Option<String>,
+    pub reason_code: Option<String>,
+    pub created_at: String,
+    pub closed_at: Option<String>,
+}
+
+impl crate::AppUseCase {
+    pub async fn list_file_operations(
+        &self,
+        actor: &scryer_domain::User,
+        mut filter: FileOperationFilter,
+    ) -> crate::AppResult<(Vec<FileOperationRecord>, bool)> {
+        let libraries = self.require_privileged_library_ids(actor, None).await?;
+        let limit = filter.limit.unwrap_or(50).clamp(1, 200);
+        filter.limit = Some(limit + 1);
+        let mut page = self
+            .services
+            .library
+            .media_files
+            .list_file_operations(&libraries, &filter)
+            .await?;
+        let has_more = page.len() > limit;
+        page.truncate(limit);
+        Ok((page, has_more))
+    }
+}
