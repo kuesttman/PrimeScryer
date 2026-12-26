@@ -5481,7 +5481,7 @@ async fn movie_placement_keep_skips_file_outside_recorded_folder() {
         .app
         .preview_root_move(
             &actor,
-            &scryer_application::location::operations::RootMovePreviewRequest {
+            scryer_application::location::operations::RootMovePreviewRequest {
                 title_ids: vec![title.id.clone()],
                 destination:
                     scryer_application::location::classify::DestinationRequest::to_library_root(
@@ -5616,7 +5616,12 @@ async fn movie_placement_keep_root_move_preserves_categories_without_pruning() {
             root_ids[1].clone(),
         ),
     };
-    let preview = || async { ctx.app.preview_root_move(&actor, &request).await.unwrap() };
+    let preview = || async {
+        ctx.app
+            .preview_root_move(&actor, request.clone())
+            .await
+            .unwrap()
+    };
     let legacy = preview().await;
     assert!(
         legacy.execution.titles[0]
@@ -5635,7 +5640,7 @@ async fn movie_placement_keep_root_move_preserves_categories_without_pruning() {
     .await;
     let refusal = ctx
         .app
-        .preview_root_move(&actor, &request)
+        .preview_root_move(&actor, request.clone())
         .await
         .unwrap_err();
     assert_eq!(

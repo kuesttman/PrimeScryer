@@ -2161,6 +2161,7 @@ fn movie_rename_items_render_title_year_tokens() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        recorded_folder: None,
         destination_folder: &configured_title_folder_path(
             dir.path().to_str().expect("tempdir path"),
             &title,
@@ -2223,6 +2224,7 @@ fn movie_rename_items_use_matched_media_file_analysis_instead_of_path_parse() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        recorded_folder: None,
         destination_folder: &configured_title_folder_path(
             dir.path().to_str().expect("tempdir path"),
             &title,
@@ -2274,6 +2276,7 @@ fn movie_rename_items_render_external_id_tokens() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        recorded_folder: None,
         destination_folder: &configured_title_folder_path(
             dir.path().to_str().expect("tempdir path"),
             &title,
@@ -2312,6 +2315,7 @@ fn movie_rename_items_use_saved_hydrated_localized_title_name() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        recorded_folder: None,
         destination_folder: &configured_title_folder_path(
             dir.path().to_str().expect("tempdir path"),
             &title,

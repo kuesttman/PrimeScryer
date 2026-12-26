@@ -21,12 +21,13 @@ use std::sync::Arc;
 
 use scryer_domain::MediaFacet;
 
-use super::{RenamePlanTitleFolder, movie_placement::MoviePlacement};
+use super::RenamePlanTitleFolder;
 use crate::catalog_workflow::{library_path_is_under_root, normalize_library_root_path};
 use crate::disk::{Disk, EntryKind, Visited};
 use crate::folder_ownership::{
     folder_case_insensitive, resolved_folder_identity, run_folder_check_blocking,
 };
+use crate::library::movie_placement::MoviePlacement;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::{AppResult, AppUseCase};
 
@@ -55,9 +56,9 @@ pub(super) async fn read_rename_movie_placement(app: &AppUseCase) -> AppResult<M
     match RENAME_OVERLAP_CONTEXT.try_with(Arc::clone) {
         Ok(context) => context
             .movie_placement
-            .get_or_init(|| app.read_movie_placement())
+            .get_or_try_init(|| app.read_movie_placement())
             .await
-            .clone(),
+            .cloned(),
         Err(_) => app.read_movie_placement().await,
     }
 }
@@ -79,7 +80,7 @@ struct HeldRecordedFolders {
 
 #[derive(Default)]
 pub(super) struct RenameOverlapContext {
-    movie_placement: tokio::sync::OnceCell<AppResult<MoviePlacement>>,
+    movie_placement: tokio::sync::OnceCell<MoviePlacement>,
     recorded: tokio::sync::Mutex<Option<HeldRecordedFolders>>,
     /// Taken out while a blocking pass works on it and put back after.
     disk: tokio::sync::Mutex<Option<DiskFacts>>,

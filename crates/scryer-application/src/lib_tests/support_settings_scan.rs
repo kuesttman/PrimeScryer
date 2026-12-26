@@ -63,7 +63,7 @@ impl SettingsRepository for MockSettingsRepo {
 #[derive(Default, Clone)]
 pub(crate) struct StoredSettingsRepo {
     pub(super) values: StoredSettingValues,
-    pub(super) read_error_key: Arc<Mutex<Option<String>>>,
+    pub(crate) read_error_key: Arc<Mutex<Option<String>>>,
     /// A key whose `upsert_setting_json` fails with a repository error.
     pub(super) write_error_key: Arc<Mutex<Option<String>>>,
     /// Every key read, in order, across every scope id. Shared by clones.
