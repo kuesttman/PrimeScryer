@@ -14,18 +14,23 @@ use super::engine::{
     BridgeReading, CatalogEpisodeEntry, FolderEpisodeMap, FolderEpisodeMapInput,
     propose_folder_episode_map,
 };
-use super::evidence::{FileFacts, KnownTitleNames, file_evidence_from_parse};
+use super::evidence::{FileFacts, file_evidence_from_parse, file_title};
+use super::names::{
+    FolderChains, FolderHints, KnownTitleNames, NameReading, read_folder, title_key,
+};
 use crate::anime_numbering::{
     FolderNumberingIndex, NumberingInput, NumberingResolution, resolve_numbering,
     title_admits_bridge,
 };
 use crate::library::workflow::scan_title_files::recognize_season_folder_name;
+use crate::library_discovery::is_ignored_media_subdir_name;
 
 #[cfg(test)]
 thread_local! {
-    // Parser builds and rows; bridge builds and rows; parsed files.
-    pub(super) static FOLDER_INDEX_WORK: std::cell::Cell<[usize; 5]> = const {
-        std::cell::Cell::new([0; 5])
+    // Parser builds and rows; bridge builds and rows; parsed files; parsed
+    // folder names.
+    pub(super) static FOLDER_INDEX_WORK: std::cell::Cell<[usize; 6]> = const {
+        std::cell::Cell::new([0; 6])
     };
 }
 
@@ -40,7 +45,8 @@ fn record_folder_work(counter: usize, count: usize) {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FolderFile<'a> {
     /// The file's path below the folder being mapped. Its last component is
-    /// the name that gets parsed; the one before it may name a season.
+    /// the name that gets parsed; every folder before it is read for the
+    /// season it names and for what it says the files below it are.
     pub relative_path: &'a str,
     /// The duration a stored analysis found, when the file has one.
     pub duration_seconds: Option<u32>,
@@ -73,13 +79,13 @@ pub fn propose_title_folder_episode_map(
             .aliases
             .iter()
             .map(String::as_str)
-            .chain(named.tagged_aliases.iter().map(|alias| alias.name.as_str()))
-            .chain(bridge.iter().flat_map(|bridge| {
-                bridge
-                    .seasons
-                    .iter()
-                    .flat_map(|season| season.titles.iter().map(String::as_str))
-            })),
+            .chain(named.tagged_aliases.iter().map(|alias| alias.name.as_str())),
+        bridge.iter().flat_map(|bridge| {
+            bridge
+                .seasons
+                .iter()
+                .flat_map(|season| season.titles.iter().map(String::as_str))
+        }),
     );
     // One parse context for the folder; every file name is parsed against it.
     let parse_context = crate::build_release_parse_context_for_title(title, episodes, None);
@@ -101,69 +107,85 @@ pub fn propose_title_folder_episode_map(
         .forced_season_type()
         .is_some();
 
+    let mut chains = FolderChains::default();
     let files = files
         .iter()
         .map(|file| {
-            let (folder, name) = split_last_component(file.relative_path);
+            let (parents, name) = split_last_component(file.relative_path);
+            let parents = without_own_folder(parents, name);
+            let folders = chains.facts(parents, |folder| {
+                #[cfg(test)]
+                record_folder_work(5, 1);
+                folder_reading(folder, &known_names, title.year)
+            });
             #[cfg(test)]
             record_folder_work(4, 1);
-            let parsed = crate::release_parser::project_analysis(name, &context.analyze(name));
-            let bridge_reading =
-                if let (Some((bridge, index)), Some(episode)) = (&bridge, &parsed.episode) {
-                    let variants = if parsed.normalized_title_variants.is_empty() {
-                        std::slice::from_ref(&parsed.normalized_title)
-                    } else {
-                        &parsed.normalized_title_variants
-                    };
-                    if parsed
-                        .parse_hints
-                        .iter()
-                        .any(|hint| hint == "identity:unresolved_pack_scope")
-                    {
-                        BridgeReading::Unplaceable
-                    } else {
-                        let resolution = resolve_numbering(&NumberingInput {
-                            bridge,
-                            title,
-                            episodes,
-                            folder_index: Some(index),
-                            parsed: episode,
-                            release_text: Some(&parsed.raw_title),
-                            parsed_title_variants: variants,
-                            reference_date: file.released_on,
-                            forced_alternate_numbering,
-                        });
-                        match resolution {
-                            _ if index.take_invalid_target() => BridgeReading::Unplaceable,
-                            NumberingResolution::Resolved(candidate) => {
-                                BridgeReading::Resolved(candidate.episode_ids)
-                            }
-                            NumberingResolution::Ambiguous(_)
-                            | NumberingResolution::UnresolvedPack => BridgeReading::Unplaceable,
-                            NumberingResolution::Unchanged => BridgeReading::Silent,
-                        }
-                    }
+            let text = parsed_text(name);
+            let parsed = crate::release_parser::project_analysis(text, &context.analyze(text));
+            let own_title = file_title(&parsed, &known_names);
+            let bridge_reading = if let (Some((bridge, index)), Some(episode)) =
+                (&bridge, &parsed.episode)
+            {
+                let variants = if parsed.normalized_title_variants.is_empty() {
+                    std::slice::from_ref(&parsed.normalized_title)
                 } else {
-                    BridgeReading::Silent
+                    &parsed.normalized_title_variants
                 };
+                if parsed
+                    .parse_hints
+                    .iter()
+                    .any(|hint| hint == "identity:unresolved_pack_scope")
+                {
+                    BridgeReading::Unplaceable
+                } else {
+                    let resolution = resolve_numbering(&NumberingInput {
+                        bridge,
+                        title,
+                        episodes,
+                        folder_index: Some(index),
+                        parsed: episode,
+                        release_text: Some(&parsed.raw_title),
+                        parsed_title_variants: variants,
+                        reference_date: file.released_on,
+                        forced_alternate_numbering,
+                    });
+                    match resolution {
+                        _ if index.take_invalid_target() => BridgeReading::Unplaceable,
+                        NumberingResolution::Resolved(candidate) => {
+                            BridgeReading::Resolved(candidate.episode_ids)
+                        }
+                        NumberingResolution::Ambiguous(_) | NumberingResolution::UnresolvedPack => {
+                            BridgeReading::Unplaceable
+                        }
+                        // The season stands apart from the number, in a
+                        // folder or in the title, so the translator did
+                        // not see it; the bridge still counts it elsewhere.
+                        NumberingResolution::Unchanged
+                            if episode.season.is_none()
+                                && own_title.season.or(folders.season).is_some_and(|season| {
+                                    index.moves(season, &episode.absolute_episode_numbers)
+                                }) =>
+                        {
+                            BridgeReading::Unplaceable
+                        }
+                        NumberingResolution::Unchanged => BridgeReading::Silent,
+                    }
+                }
+            } else {
+                BridgeReading::Silent
+            };
             file_evidence_from_parse(
                 file.relative_path,
                 &parsed,
                 &known_names,
+                &own_title,
+                folders,
                 FileFacts {
-                    folder_season: folder.and_then(recognize_season_folder_name),
-                    folder_contradicts_title: file
-                        .relative_path
-                        .rsplit_once(['/', '\\'])
-                        .is_some_and(|(parents, _)| {
-                            parents
-                                .split(['/', '\\'])
-                                .any(|parent| known_names.folder_contradicts(parent, title.year))
-                        }),
                     duration_seconds: file.duration_seconds,
                     dated: file.released_on.map(day_number),
                     bridge: bridge_reading,
                 },
+                title.year,
             )
         })
         .collect();
@@ -207,11 +229,53 @@ fn catalog_entries(episodes: &[Episode]) -> Vec<CatalogEpisodeEntry> {
         .collect()
 }
 
-/// The folder a file sits in, if the path names one, and the file's own name.
-fn split_last_component(relative_path: &str) -> (Option<&str>, &str) {
-    let mut components = relative_path
-        .rsplit(['/', '\\'])
-        .filter(|component| !component.is_empty());
-    let name = components.next().unwrap_or(relative_path);
-    (components.next(), name)
+/// One folder's name, with what the scan and the parser already read in it.
+/// The parser is given no title: one in mind would swallow the words that
+/// follow it.
+fn folder_reading(
+    folder: &str,
+    known_names: &KnownTitleNames,
+    title_year: Option<i32>,
+) -> NameReading {
+    let parsed = crate::parse_release_metadata(folder);
+    read_folder(
+        folder,
+        &FolderHints {
+            title: &parsed.normalized_title,
+            release_group: parsed.release_group.as_deref(),
+            year: parsed.year,
+            season: recognize_season_folder_name(folder),
+            skipped_as_extra: is_ignored_media_subdir_name(folder),
+        },
+        known_names,
+        title_year,
+    )
+}
+
+/// The folders a file sits in, outermost first, and the file's own name.
+fn split_last_component(relative_path: &str) -> (&str, &str) {
+    let path = relative_path.trim_end_matches(['/', '\\']);
+    path.rfind(['/', '\\'])
+        .map_or(("", path), |cut| (&path[..cut], &path[cut + 1..]))
+}
+
+/// The folders that say more than the file: a release unpacked into a folder
+/// of its own name repeats itself.
+fn without_own_folder<'a>(parents: &'a str, name: &str) -> &'a str {
+    let (outer, folder) = split_last_component(parents);
+    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    if !folder.is_empty() && title_key(folder) == title_key(stem) {
+        outer
+    } else {
+        parents
+    }
+}
+
+/// The text the parser reads. A file named by its number alone (`05.mkv`)
+/// would have its extension read as a title.
+fn parsed_text(name: &str) -> &str {
+    name.rsplit_once('.')
+        .map(|(stem, _)| stem)
+        .filter(|stem| !stem.is_empty() && stem.bytes().all(|byte| byte.is_ascii_digit()))
+        .unwrap_or(name)
 }

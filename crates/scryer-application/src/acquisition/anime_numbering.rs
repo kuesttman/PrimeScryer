@@ -283,6 +283,23 @@ impl<'a> FolderNumberingIndex<'a> {
         index
     }
 
+    /// Whether the bridge describes this season and places any of the numbers
+    /// somewhere else in the catalog.
+    pub(crate) fn moves(&self, season: u32, numbers: &[u32]) -> bool {
+        let Ok(index) = i32::try_from(season) else {
+            return false;
+        };
+        self.seasons.get(&index).into_iter().flatten().any(|cour| {
+            numbers
+                .iter()
+                .filter_map(|number| i32::try_from(*number).ok())
+                .any(|number| {
+                    cour.tvdb_for_community_episode(number)
+                        .is_some_and(|placed| placed != (index, number))
+                })
+        })
+    }
+
     /// Invalid destinations found while resolving one file must not fall back
     /// to a literal. Taking the flag starts the next file with a clean state.
     pub(crate) fn take_invalid_target(&self) -> bool {

@@ -11,13 +11,15 @@
 //! This module only proposes. It never links, moves or renames a file, and
 //! every placement names the evidence it rests on; anything short of that is a
 //! refusal with a stable reason. `engine` is the pure decision, `evidence`
-//! turns a parsed file name into what the engine reads, `assemble` builds
-//! the engine's input in one pass from what a scan already holds, and
+//! turns a parsed file name into what the engine reads, `names` reads the
+//! words around a title in a file name and in the folders above it, `assemble`
+//! builds the engine's input in one pass from what a scan already holds, and
 //! `reasons` holds the names the engine answers with.
 
 mod assemble;
 mod engine;
 mod evidence;
+mod names;
 pub mod reasons;
 
 pub use assemble::{FolderFile, propose_title_folder_episode_map};
@@ -27,7 +29,11 @@ pub use engine::{
     FolderFileEvidence, FolderFileKind, FolderSummary, Reading, ReasonCount, SeasonCoverage,
     VersionGroup, propose_folder_episode_map,
 };
-pub use evidence::{FileFacts, KnownTitleNames, file_evidence_from_parse, title_key};
+pub use evidence::{FileFacts, file_evidence_from_parse, file_title};
+pub use names::{
+    FolderChains, FolderFacts, FolderHints, Holds, KnownTitleNames, NameReading, Named,
+    read_folder, title_key,
+};
 
 #[cfg(test)]
 mod assemble_tests;

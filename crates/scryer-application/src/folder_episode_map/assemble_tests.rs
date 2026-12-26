@@ -326,7 +326,7 @@ fn public_map_indexes_catalog_and_bridge_once_for_twenty_thousand_files() {
         }
     }
 
-    FOLDER_INDEX_WORK.set([0; 5]);
+    FOLDER_INDEX_WORK.set([0; 6]);
     FOLDER_NUMBERING_WORK.set([0; 3]);
     let map = propose(&title(MediaFacet::Anime), &catalog, Some(&bridge), &paths);
     assert_eq!(map.summary.decided, 20_000);
@@ -335,7 +335,7 @@ fn public_map_indexes_catalog_and_bridge_once_for_twenty_thousand_files() {
             .iter()
             .all(|file| file.reading == Some(Reading::Bridge))
     );
-    assert_eq!(FOLDER_INDEX_WORK.get(), [1, 20_000, 1, 200, 20_000]);
+    assert_eq!(FOLDER_INDEX_WORK.get(), [1, 20_000, 1, 200, 20_000, 0]);
     assert_eq!(FOLDER_NUMBERING_WORK.get(), [20_000, 40_000, 20_000]);
 }
 
@@ -375,6 +375,8 @@ fn only_file_name_can_explicitly_assign_an_ova_to_season_zero() {
     assert_eq!(coordinates(file(&map, &explicit)), vec![(0, 2)]);
 }
 
+// ── a number the bridge did not translate ─────────────────────────────────
+
 fn season_of(season: u32, count: u32, first: NaiveDate, first_absolute: u32) -> Vec<Episode> {
     (1..=count)
         .map(|number| {
@@ -392,38 +394,6 @@ fn two_plain_seasons() -> Vec<Episode> {
     episodes.extend(season_of(2, 12, day(2021, 1, 3), 13));
     episodes
 }
-
-#[test]
-fn a_whole_season_folder_settles_what_its_bare_numbers_count() {
-    let title = title(MediaFacet::Anime);
-    let paths = |numbers: std::ops::RangeInclusive<u32>| {
-        numbers
-            .map(|number| format!("Season 2/Iron Kestrel - {number:02}.mkv"))
-            .collect::<Vec<_>>()
-    };
-    let whole = paths(1..=12);
-    let map = propose(&title, &two_plain_seasons(), None, &whole);
-    for (number, path) in (1..=12u32).zip(&whole) {
-        assert_eq!(coordinates(file(&map, path)), vec![(2, number)], "{path}");
-        assert!(
-            file(&map, path)
-                .evidence
-                .contains(&evidence::BLOCK_FILLS_SEASON),
-            "{path}"
-        );
-    }
-
-    // One number short or one too many, and the folder shows nothing.
-    for numbers in [1..=11, 1..=13] {
-        let map = propose(&title, &two_plain_seasons(), None, &paths(numbers));
-        assert_eq!(
-            file(&map, "Season 2/Iron Kestrel - 05.mkv").refusal,
-            Some(refusal::READINGS_DISAGREE)
-        );
-    }
-}
-
-// ── a number the bridge did not translate ─────────────────────────────────
 
 /// A bridge whose only cour is known by a name of its own.
 fn named_cour_bridge(ranges: Vec<AnimeCommunitySeasonRange>) -> AnimeNumberingBridge {
@@ -482,6 +452,25 @@ fn a_stored_bridge_does_not_take_a_season_folder_file_to_another_season() {
 }
 
 #[test]
+fn a_season_the_bridge_counts_elsewhere_is_not_read_from_the_folder_as_the_catalogs() {
+    // The bridge puts release season two inside catalog season one, and the
+    // number stands apart from the season that says so.
+    let mut episodes = one_season_aired_as_two_cours(true);
+    episodes.extend(season_of(2, 15, day(2022, 1, 2), 29));
+    let map = propose(
+        &title(MediaFacet::Anime),
+        &episodes,
+        Some(&release_order_bridge()),
+        &(1..=15)
+            .map(|number| format!("Season 2/Iron Kestrel - {number:02}.mkv"))
+            .collect::<Vec<_>>(),
+    );
+    for proposal in &map.files {
+        assert_eq!(proposal.refusal, Some(refusal::BRIDGE_AMBIGUOUS));
+    }
+}
+
+#[test]
 fn a_named_cour_is_placed_by_its_mapping_or_not_at_all() {
     let title = title(MediaFacet::Anime);
     let episodes = one_season_aired_as_two_cours(true);
@@ -525,4 +514,210 @@ fn a_bridge_the_operator_turned_down_lends_no_cour_name() {
         std::slice::from_ref(&path),
     );
     assert_eq!(file(&map, &path).refusal, Some(refusal::NAME_NOT_KNOWN));
+}
+
+// ── what the folders and the words around the title say ───────────────────
+
+#[test]
+fn a_number_below_a_folder_of_something_else_is_not_an_episode() {
+    for (path, reason) in [
+        ("OVA/Iron Kestrel - 01.mkv", refusal::SPECIAL_UNPLACED),
+        ("OVAs/01.mkv", refusal::SPECIAL_UNPLACED),
+        ("Specials/Iron Kestrel - 01.mkv", refusal::SPECIAL_UNPLACED),
+        ("Especiais/Iron Kestrel - 01.mkv", refusal::SPECIAL_UNPLACED),
+        ("Season 0/Iron Kestrel - 01.mkv", refusal::SPECIAL_UNPLACED),
+        ("Movies/Iron Kestrel - 01.mkv", refusal::SPECIAL_UNPLACED),
+        (
+            "Iron Kestrel OVA [BD 1080p]/Iron Kestrel - 01.mkv",
+            refusal::SPECIAL_UNPLACED,
+        ),
+        ("Extras/Iron Kestrel - 01.mkv", refusal::EXTRA_NOT_EPISODE),
+        (
+            "Featurettes/Iron Kestrel - 01.mkv",
+            refusal::EXTRA_NOT_EPISODE,
+        ),
+        ("NC/Iron Kestrel - 01.mkv", refusal::EXTRA_NOT_EPISODE),
+        (
+            "Season 1/Extras/Iron Kestrel - 01.mkv",
+            refusal::EXTRA_NOT_EPISODE,
+        ),
+        ("Season 1/Extras/1080p/01.mkv", refusal::EXTRA_NOT_EPISODE),
+        (
+            "Extras/Season 1/Iron Kestrel - 01.mkv",
+            refusal::EXTRA_NOT_EPISODE,
+        ),
+        // Even a season written in the name is the menu's, not the show's.
+        ("Extras/Iron Kestrel S01E01.mkv", refusal::EXTRA_NOT_EPISODE),
+        ("Iron Kestrel Zero/01.mkv", refusal::FOLDER_NAMES_OTHER_WORK),
+        (
+            "Iron Kestrel Zero/Iron Kestrel - 01.mkv",
+            refusal::FOLDER_NAMES_OTHER_WORK,
+        ),
+        (
+            "Iron Kestrel Zero/Season 1/Iron Kestrel - 01.mkv",
+            refusal::FOLDER_NAMES_OTHER_WORK,
+        ),
+        (
+            "Iron Kestrel Remake/Iron Kestrel - 01.mkv",
+            refusal::FOLDER_NAMES_OTHER_WORK,
+        ),
+        (
+            "Iron Kestrel (2024)/Iron Kestrel - 01.mkv",
+            refusal::FOLDER_NAMES_OTHER_WORK,
+        ),
+        (
+            "Iron Kestrel 2/Iron Kestrel - 01.mkv",
+            refusal::FOLDER_NAMES_OTHER_WORK,
+        ),
+        ("Copper Finch/01.mkv", refusal::FOLDER_NAME_NOT_KNOWN),
+        (
+            "Copper Finch/Iron Kestrel - 01.mkv",
+            refusal::FOLDER_NAME_NOT_KNOWN,
+        ),
+        ("Part 2/Iron Kestrel - 01.mkv", refusal::PART_MAY_RESTART),
+        (
+            "Season 1/Season 2/Iron Kestrel - 01.mkv",
+            refusal::READINGS_DISAGREE,
+        ),
+    ] {
+        let map = propose(
+            &title(MediaFacet::Anime),
+            &one_plain_season(),
+            None,
+            &[path.to_string()],
+        );
+        assert_eq!(map.files[0].refusal, Some(reason), "{path}");
+    }
+}
+
+#[test]
+fn a_number_behind_more_than_the_title_is_not_an_episode() {
+    for name in [
+        "Iron Kestrel Zero - 01.mkv",
+        "Iron Kestrel II - 01.mkv",
+        "Iron Kestrel 2 - 01.mkv",
+        "Iron Kestrel Movie 02.mkv",
+        "Iron Kestrel - Movie 02.mkv",
+        "Iron Kestrel 02 (Movie).mkv",
+        "Iron Kestrel SP02.mkv",
+        "Iron Kestrel PV 02.mkv",
+        "Iron Kestrel ED 02.mkv",
+        "Iron Kestrel Menu 02.mkv",
+        "Iron Kestrel Remake - 02.mkv",
+        "Iron Kestrel Live Action - 02.mkv",
+        "Iron Kestrel (2024) - 02.mkv",
+        "Iron Kestrel Part 2 - 01.mkv",
+        "Iron Kestrel Cour 2 - 01.mkv",
+        "Iron Kestrel 2ª Temporada - 05.mkv",
+    ] {
+        let map = propose(
+            &title(MediaFacet::Anime),
+            &one_plain_season(),
+            None,
+            &[name.to_string()],
+        );
+        assert!(map.files[0].refusal.is_some(), "{name}");
+    }
+}
+
+#[test]
+fn ordinary_layouts_are_placed() {
+    for path in [
+        "Iron Kestrel - 05.mkv",
+        "[Grp] Iron Kestrel - 05 [1080p].mkv",
+        "[Grp] Iron Kestrel - 05v2 [1080p][A1B2C3D4].mkv",
+        "[Grp] Iron Kestrel - 05 (BD 1920x1080 x264 FLAC).mkv",
+        "Iron Kestrel S01E05.mkv",
+        "Iron.Kestrel.S01E05.The.Fifth.One.1080p.WEB-DL.AAC2.0.H.264-GRP.mkv",
+        "Iron Kestrel (2020) - S01E05 - The Fifth One.mkv",
+        "Iron Kestrel 1x05.mkv",
+        "Iron Kestrel Episode 05.mkv",
+        "05.mkv",
+        "Season 1/05.mkv",
+        "Season 01/S01E05.mkv",
+        "Season 01/Iron Kestrel - 05.mkv",
+        "Season 1/1080p/Iron Kestrel - 05.mkv",
+        "Temporada 1/Iron Kestrel - S01E05.mkv",
+        "1ª Temporada/Iron Kestrel - 05.mkv",
+        "1ª Temporada - O Voo do Falcão/Iron Kestrel - S01E05.mkv",
+        "Complete/Iron Kestrel S01E05.mkv",
+        "Dublado/Iron Kestrel - 05.mkv",
+        "Iron Kestrel/Iron Kestrel - 05.mkv",
+        "Iron Kestrel (2020)/Season 1/Iron Kestrel - 05.mkv",
+        "Iron Kestrel [1920x1080]/Iron Kestrel - 05.mkv",
+        "[Grp] Iron Kestrel (01-12) [BD 1080p][Dual Audio]/[Grp] Iron Kestrel - 05.mkv",
+        "Iron Kestrel (TV + OVA)/Iron Kestrel - 05.mkv",
+        "Iron.Kestrel.S01.1080p.BluRay.x264-GRP/Iron.Kestrel.S01E05.1080p.BluRay.x264-GRP.mkv",
+        "Iron.Kestrel.S01E05.1080p.WEB-DL-GRP/Iron.Kestrel.S01E05.1080p.WEB-DL-GRP.mkv",
+        "Iron Kestrel - 05/Iron Kestrel - 05.mkv",
+    ] {
+        let map = propose(
+            &title(MediaFacet::Anime),
+            &one_plain_season(),
+            None,
+            &[path.to_string()],
+        );
+        assert_eq!(map.files[0].refusal, None, "{path}");
+        assert_eq!(coordinates(&map.files[0]), vec![(1, 5)], "{path}");
+    }
+}
+
+#[test]
+fn a_title_that_carries_a_word_of_the_table_is_still_itself() {
+    let mut title = title(MediaFacet::Anime);
+    title.name = "Remake Our Voyage!".to_string();
+    for path in [
+        "Remake Our Voyage! [1920x1080]/Remake Our Voyage! - 05.mkv",
+        "Remake Our Voyage! (BD 1080p)/[Grp] Remake Our Voyage! - 05 [1080p].mkv",
+    ] {
+        let map = propose(&title, &one_plain_season(), None, &[path.to_string()]);
+        assert_eq!(coordinates(&map.files[0]), vec![(1, 5)], "{path}");
+    }
+}
+
+#[test]
+fn a_whole_season_folder_settles_what_its_bare_numbers_count() {
+    let title = title(MediaFacet::Anime);
+    let paths = |numbers: std::ops::RangeInclusive<u32>| {
+        numbers
+            .map(|number| format!("Season 2/Iron Kestrel - {number:02}.mkv"))
+            .collect::<Vec<_>>()
+    };
+    let whole = paths(1..=12);
+    let map = propose(&title, &two_plain_seasons(), None, &whole);
+    for (number, path) in (1..=12u32).zip(&whole) {
+        assert_eq!(coordinates(file(&map, path)), vec![(2, number)], "{path}");
+        assert!(
+            file(&map, path)
+                .evidence
+                .contains(&evidence::BLOCK_FILLS_SEASON),
+            "{path}"
+        );
+    }
+
+    // One number short or one too many, and the folder shows nothing.
+    for numbers in [1..=11, 1..=13] {
+        let map = propose(&title, &two_plain_seasons(), None, &paths(numbers));
+        assert_eq!(
+            file(&map, "Season 2/Iron Kestrel - 05.mkv").refusal,
+            Some(refusal::READINGS_DISAGREE)
+        );
+    }
+}
+
+#[test]
+fn each_folder_name_is_parsed_once_for_all_its_files() {
+    use super::assemble::FOLDER_INDEX_WORK;
+
+    let paths = (1..=12u32)
+        .flat_map(|number| {
+            [
+                format!("Season 1/1080p/Iron Kestrel - {number:02}.mkv"),
+                format!("Season 1/720p/Iron Kestrel - {number:02}.mkv"),
+            ]
+        })
+        .collect::<Vec<_>>();
+    FOLDER_INDEX_WORK.set([0; 6]);
+    propose(&title(MediaFacet::Anime), &one_plain_season(), None, &paths);
+    assert_eq!(FOLDER_INDEX_WORK.get()[4..], [24, 3]);
 }

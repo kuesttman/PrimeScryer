@@ -96,6 +96,16 @@ pub mod refusal {
     pub const MIXED_TITLES: &str = "FOLDER_MAP_MIXED_TITLES";
     /// The file is written under a name the catalog title is not known by.
     pub const NAME_NOT_KNOWN: &str = "FOLDER_MAP_NAME_NOT_KNOWN";
+    /// A folder above the file names a sequel, a remake or another work: it
+    /// carries the title's name and more, another year, or a lone number that
+    /// is not the file's.
+    pub const FOLDER_NAMES_OTHER_WORK: &str = "FOLDER_MAP_FOLDER_NAMES_OTHER_WORK";
+    /// A folder above the file carries a name the title is not known by, and
+    /// the file writes no season of its own to settle what its number counts.
+    pub const FOLDER_NAME_NOT_KNOWN: &str = "FOLDER_MAP_FOLDER_NAME_NOT_KNOWN";
+    /// The file or a folder above it names a later part or cour, and the
+    /// number may count from where that part begins.
+    pub const PART_MAY_RESTART: &str = "FOLDER_MAP_PART_MAY_RESTART";
     /// The number is written without a season and could as well count from
     /// the start of a later season or cour of the catalog.
     pub const BARE_NUMBER_MAY_RESTART: &str = "FOLDER_MAP_BARE_NUMBER_MAY_RESTART";
@@ -149,6 +159,9 @@ pub mod refusal {
         FOREIGN_TITLE,
         MIXED_TITLES,
         NAME_NOT_KNOWN,
+        FOLDER_NAMES_OTHER_WORK,
+        FOLDER_NAME_NOT_KNOWN,
+        PART_MAY_RESTART,
         BARE_NUMBER_MAY_RESTART,
         BARE_NUMBERS_NOT_WHOLE_RUN,
         EPISODE_NOT_IN_CATALOG,

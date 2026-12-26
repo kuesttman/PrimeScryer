@@ -81,8 +81,9 @@ pub struct FolderFileEvidence {
     pub title_key: Option<String>,
     /// Whether that title is a known name of the catalog title.
     pub names_catalog_title: bool,
-    /// A named parent conflicts with the expected title or its year.
-    pub folder_contradicts_title: bool,
+    /// The named condition in the file's name or in a folder above it that
+    /// keeps its number from being read at all, when there is one.
+    pub names_doubt: Option<&'static str>,
     /// The season written in the file name.
     pub season: Option<u32>,
     /// The season the enclosing folder names, used when the file writes none.
@@ -705,8 +706,8 @@ impl<'a> FileState<'a> {
             token_from_folder: file.season.is_none() && file.folder_season.is_some(),
             numbers,
             screened: screened.or_else(|| {
-                if file.folder_contradicts_title {
-                    Some(refusal::FOREIGN_TITLE)
+                if file.names_doubt.is_some() {
+                    file.names_doubt
                 } else if file
                     .season
                     .zip(file.folder_season)
