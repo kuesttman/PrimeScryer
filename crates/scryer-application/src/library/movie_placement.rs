@@ -1,6 +1,6 @@
 mod refusal;
 
-pub(super) use refusal::SOURCE_OUTSIDE_RECORDED_FOLDER;
+pub(super) use refusal::{MAJORITY_OUTSIDE_RECORDED_FOLDER, SOURCE_OUTSIDE_RECORDED_FOLDER};
 
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};

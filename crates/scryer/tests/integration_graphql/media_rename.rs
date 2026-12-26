@@ -5527,6 +5527,54 @@ async fn movie_placement_keep_skips_file_outside_recorded_folder() {
 }
 
 #[tokio::test]
+async fn movie_placement_keep_skips_the_title_when_most_primary_files_are_outside() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let category = root.path().join("Fables");
+    let (title, inside) = seed_movie_in_folder(&ctx, &category, "Lunar Harbor", "94131").await;
+    let mut files = vec![(inside, b"94131".as_slice())];
+    for (filename, contents) in [
+        ("Lunar.Harbor.Extended.mkv", b"extended".as_slice()),
+        ("Lunar.Harbor.Theatrical.mkv", b"theatrical".as_slice()),
+    ] {
+        let path = root.path().join(filename);
+        std::fs::write(&path, contents).unwrap();
+        seed_movie_file(&ctx, &title, &path).await;
+        files.push((path, contents));
+    }
+    enable_movie_placement_keep(&ctx, &title.library_id).await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let plan = ctx
+        .app
+        .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+        .await
+        .unwrap();
+    assert_eq!(plan.items.len(), 3);
+    assert!(plan.items.iter().all(|item| item.proposed_path.is_none()
+        && item.reason_code == "MOVIE_PLACEMENT_MAJORITY_OUTSIDE_RECORDED_FOLDER"));
+    let result = ctx
+        .app
+        .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &plan.fingerprint)
+        .await
+        .unwrap();
+    assert_eq!((result.applied, result.skipped, result.failed), (0, 3, 0));
+    let stored = ctx.titles.get_by_id(&title.id).await.unwrap().unwrap();
+    assert_eq!(
+        stored.folder_path.as_deref(),
+        files[0].0.parent().and_then(std::path::Path::to_str)
+    );
+    for (path, contents) in files {
+        assert_eq!(std::fs::read(path).unwrap(), contents);
+    }
+}
+
+#[tokio::test]
 async fn movie_placement_keep_same_category_overlap_refuses_facet_as_in_legacy_plan() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;

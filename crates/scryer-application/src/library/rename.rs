@@ -3762,16 +3762,14 @@ impl AppUseCase {
         };
         // A file kept under a quality profile the title no longer has keeps
         // its name: rendering it would give it the main profile's name.
-        let all_media_files = all_media_files
-            .into_iter()
-            .filter(|file| {
-                file.profile_slot.is_main()
-                    || quality_profile_names.contains_key(&file.profile_slot)
-            })
-            .collect::<Vec<_>>();
+        let can_render = |file: &TitleMediaFile| {
+            file.profile_slot.is_main() || quality_profile_names.contains_key(&file.profile_slot)
+        };
         let media_files = all_media_files
             .iter()
-            .filter(|file| title.facet != MediaFacet::Movie || file.role.is_primary())
+            .filter(|file| {
+                can_render(file) && (title.facet != MediaFacet::Movie || file.role.is_primary())
+            })
             .cloned()
             .collect::<Vec<_>>();
         if let Some(error) = rendering_error {
@@ -3808,6 +3806,37 @@ impl AppUseCase {
             settings
                 .movie_placement
                 .kept_destination(&title, root, root, &configured_folder);
+        let recorded_folder = kept_folder.as_ref().and_then(|_| {
+            title
+                .folder_path
+                .as_deref()
+                .map(str::trim)
+                .map(stored_path_to_path_buf)
+        });
+        if let Some(recorded) = recorded_folder.as_deref() {
+            // Count every primary catalog file once, as folder persistence does.
+            // Moving a minority would leave the record pointing at the old folder.
+            let mut counted = HashSet::new();
+            let outside = all_media_files
+                .iter()
+                .filter(|file| file.role.is_primary() && counted.insert(file.id.as_str()))
+                .filter(|file| {
+                    !super::movie_placement::source_inside_recorded_folder(
+                        &stored_path_to_path_buf(&file.file_path),
+                        recorded,
+                    )
+                })
+                .count();
+            if outside > counted.len() - outside {
+                let mut items = rename_items_outside_library_roots(&media_files);
+                for item in &mut items {
+                    item.reason_code =
+                        super::movie_placement::MAJORITY_OUTSIDE_RECORDED_FOLDER.into();
+                }
+                return Ok((items, None));
+            }
+        }
+        let all_media_files = all_media_files.into_iter().filter(can_render).collect();
         let title_folder = RenamePlanTitleFolder {
             title_id: title.id.clone(),
             folder_path: path_to_stored_string(
@@ -3856,13 +3885,6 @@ impl AppUseCase {
             let (built, returned_planning) = tokio::task::spawn_blocking(move || {
                 let items = match title.facet.clone() {
                     MediaFacet::Movie => {
-                        let recorded_folder = kept_folder.as_ref().and_then(|_| {
-                            title
-                                .folder_path
-                                .as_deref()
-                                .map(str::trim)
-                                .map(stored_path_to_path_buf)
-                        });
                         let mut options = MovieRenamePlanOptions {
                             recorded_folder: recorded_folder.as_deref(),
                             media_root: &media_root,
