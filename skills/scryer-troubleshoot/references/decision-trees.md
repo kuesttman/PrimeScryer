@@ -132,6 +132,13 @@ occupant. An unreadable listing or an intermediate that cannot be restored
 keeps the operation `open`. Ambiguous results preserve the files and appear
 in the journal.
 
+For `FILE_JOURNAL_ROOT_UNAVAILABLE` or `FILE_JOURNAL_LISTING_UNAVAILABLE`,
+restore the mount or directory access and check the operation again. For
+ambiguous paths or a catalog conflict, inspect the recorded paths and review
+the title's catalog entry. A new rename attempt for the title first retries
+reconciliation. If the evidence is still inconclusive, the title stays held.
+The history query exposes the reason and paths for diagnosis.
+
 ## Wrong release chosen
 
 1. `FindTitle.graphql`, then `TitleDecisions.graphql`. Compare
