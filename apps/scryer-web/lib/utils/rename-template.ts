@@ -39,6 +39,8 @@ export type ParsedRenameTokenSpec = {
 };
 
 export const MAX_RENAME_TEMPLATE_PADDING_WIDTH = 240;
+/** The largest `truncate:N`; the server refuses the same. */
+export const MAX_RENAME_TEMPLATE_TRUNCATE_LIMIT = 65_535;
 
 export type RenameTokenParseResult =
   | { ok: true; spec: ParsedRenameTokenSpec }
@@ -197,9 +199,6 @@ type RenameTemplateBlock = {
   endIndex: number;
 };
 
-/** Stands for a block without a value until the whole name is rendered. */
-const EMPTY_BLOCK = "\uE002";
-
 /**
  * A block, `{[quality_label, bitrate]}`: tokens inside one pair of brackets.
  * `undefined` when no block opens at `start`, `null` when a malformed one does.
@@ -235,7 +234,7 @@ function parseRenameTemplateBlock(
 function renderBlock(
   block: RenameTemplateBlock,
   values: Record<string, string>,
-): string {
+): string | null {
   let text = "";
   let previous = -1;
   block.parts.forEach(({ name }, index) => {
@@ -245,29 +244,38 @@ function renderBlock(
     text += part;
     previous = index;
   });
-  return text ? `${block.open}${text}${block.close}` : EMPTY_BLOCK;
+  return text ? `${block.open}${text}${block.close}` : null;
 }
 
 /**
- * Remove the empty blocks with the space each would leave behind, and the
- * ` -` that only introduced them.
+ * Join a rendered name split where blocks had no value, removing the space each
+ * would leave behind and the ` -`, `,` or `;` that only introduced it.
  */
-function stripEmptyBlocks(rendered: string): string {
-  const [first, ...pieces] = rendered.split(EMPTY_BLOCK);
-  const dropDash = (text: string) =>
-    text.endsWith(" -") ? text.slice(0, -2).trimEnd() : text;
+function joinAroundEmptyBlocks(pieces: string[]): string {
+  const [first, ...rest] = pieces;
+  const dropIntroducer = (text: string) => {
+    for (;;) {
+      if (text.endsWith(" -")) text = text.slice(0, -2).trimEnd();
+      else if (/[,;]$/.test(text)) text = text.slice(0, -1).trimEnd();
+      else return text;
+    }
+  };
   let out = first;
   let trailingEmpty = false;
-  for (const raw of pieces) {
+  for (const raw of rest) {
     out = out.trimEnd();
-    const piece = raw.trimStart();
+    let piece = raw.trimStart();
     trailingEmpty = !piece;
     if (trailingEmpty) continue;
-    if (piece.startsWith(".")) out = dropDash(out);
-    else if (out) out += " ";
+    if (!out) piece = piece.replace(/^[,;]+/, "").trimStart();
+    else if (/^[.,;]/.test(piece)) out = dropIntroducer(out);
+    else {
+      if (piece.startsWith("-")) out = dropIntroducer(out);
+      out += " ";
+    }
     out += piece;
   }
-  return trailingEmpty ? dropDash(out) : out;
+  return trailingEmpty ? dropIntroducer(out) : out;
 }
 
 function validateTemplateFragment(
@@ -468,19 +476,54 @@ export function applyRenameTemplatePreview(
   validTokens: ReadonlySet<string>,
   sampleValues: Record<string, string>,
 ): string | null {
-  const rendered = renderTemplatePreview(template, validTokens, sampleValues);
-  return rendered === null ? null : stripEmptyBlocks(rendered);
+  const pieces = renderTemplatePreview(template, validTokens, sampleValues);
+  return pieces === null ? null : joinAroundEmptyBlocks(pieces);
+}
+
+/** A name component cleaned as the server cleans it. */
+export function sanitizeNameComponent(raw: string): string {
+  const collapsed = raw
+    // eslint-disable-next-line no-control-regex
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, " ")
+    .replace(/\s/g, " ")
+    .replace(/([ ._-])\1+/g, "$1")
+    .replace(/^[\s._-]+|[\s._-]+$/g, "");
+  return collapsed.replace(
+    /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?=$|\.|[\s-])/i,
+    "$1_",
+  );
+}
+
+/** A file name as a rename writes it, always ending in its extension. */
+export function previewRenameFileName(
+  template: string,
+  validTokens: ReadonlySet<string>,
+  sampleValues: Record<string, string>,
+): string | null {
+  const rendered = applyRenameTemplatePreview(
+    template,
+    validTokens,
+    sampleValues,
+  );
+  const name = sanitizeNameComponent(rendered ?? "");
+  if (!name) return null;
+  const extension = sampleValues.ext ?? "";
+  return !extension || name.toLowerCase().endsWith(`.${extension}`)
+    ? name
+    : sanitizeNameComponent(`${name}.${extension}`);
 }
 
 function renderTemplatePreview(
   template: string,
   validTokens: ReadonlySet<string>,
   sampleValues: Record<string, string>,
-): string | null {
+): string[] | null {
   if (!template.trim()) {
     return null;
   }
 
+  // Split wherever a block had no value.
+  const pieces: string[] = [];
   let result = "";
   let i = 0;
   let escapedLiteralOpenCount = 0;
@@ -504,7 +547,13 @@ function renderTemplatePreview(
       if (!block || block.parts.some(({ name }) => !validTokens.has(name))) {
         return null;
       }
-      result += renderBlock(block, sampleValues);
+      const text = renderBlock(block, sampleValues);
+      if (text === null) {
+        pieces.push(result);
+        result = "";
+      } else {
+        result += text;
+      }
       i = block.endIndex + 1;
       continue;
     }
@@ -520,7 +569,12 @@ function renderTemplatePreview(
           sampleValues,
         );
         if (renderedBody === null) return null;
-        result += renderedBody;
+        const [head, ...tail] = renderedBody;
+        result += head;
+        for (const piece of tail) {
+          pieces.push(result);
+          result = piece;
+        }
       }
       i = endIndex + 1;
       continue;
@@ -552,7 +606,7 @@ function renderTemplatePreview(
     }
   }
 
-  return result;
+  return [...pieces, result];
 }
 
 // Whether the template writes the given token anywhere, including inside an
@@ -734,7 +788,7 @@ export function parseRenameTemplateTokenSpec(
         return { ok: false, kind: "invalidFilter", value: filter };
       }
       const limit = Number.parseInt(rawLimit, 10);
-      if (limit <= 0) {
+      if (limit <= 0 || limit > MAX_RENAME_TEMPLATE_TRUNCATE_LIMIT) {
         return { ok: false, kind: "invalidFilter", value: filter };
       }
       filters.push({ kind: "truncate", limit });

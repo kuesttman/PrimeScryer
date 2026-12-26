@@ -10,13 +10,15 @@ export type RenameModel = {
   specials?: string;
 };
 
+// The quality profile block is empty for the main profile; a library keeping an
+// added profile's files beside the main ones refuses a template without it.
 const DETAILED_FOLDER =
   "{title_without_year}{?year: ({year})}{?tmdb_id: [tmdbid-{tmdb_id}]}";
 
-const DETAILED_MOVIE_FILE = `${DETAILED_FOLDER} - {[quality_label, bitrate]} {[edition]} {[streaming_service.source_label]} {[dynamic_range_label]} {[audio_label, video_codec_label, audio_codec]}.{ext}`;
+const DETAILED_MOVIE_FILE = `${DETAILED_FOLDER} - {[quality_label, bitrate]} {[edition]} {[streaming_service.source_label]} {[dynamic_range_label]} {[audio_label, video_codec_label, audio_codec]} {[quality_profile]}.{ext}`;
 
 const DETAILED_EPISODE_FILE =
-  "{title_without_year}{?year: ({year})} {episode_code} - {[quality_label, bitrate]} {[streaming_service.source_label]} {[dynamic_range_label]} {[audio_label, video_codec_label, audio_codec audio_channels]}.{ext}";
+  "{title_without_year}{?year: ({year})} {episode_code} - {[quality_label, bitrate]} {[streaming_service.source_label]} {[dynamic_range_label]} {[audio_label, video_codec_label, audio_codec audio_channels]} {[quality_profile]}.{ext}";
 
 // The defaults a new installation starts with, as the server defines them.
 const DEFAULT_FILE: Record<ViewCategoryId, string> = {

@@ -2229,7 +2229,8 @@ const sv: LocaleDictionary = {
     "Namnmallen innehåller en klammerparentes utan motsvarighet.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Namnmallen måste innehålla en identitetstoken.",
-  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "Mallen har ett ogiltigt block. Skriv token och avgränsare mellan {[ och ]}, endast i en filnamnsmall.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "Mallen har ett ogiltigt block. Skriv token och avgränsare mellan {[ och ]}, endast i en filnamnsmall.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Mallens valfria grupp är ogiltig.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED": "En mall för namnbyte krävs.",
@@ -6491,18 +6492,23 @@ const sv: LocaleDictionary = {
   "settings.renameTokenBitrate": "Bitrate, t.ex. 8.3 Mbps",
   "settings.renameTokenStreamingService": "Strömningstjänst: AMZN, CR",
   "settings.renameTokenSourceLabel": "Källetikett: WEB-DL, BluRay, Remux",
-  "settings.renameTokenDynamicRangeLabel": "Etikett för dynamiskt omfång: Dolby Vision, HDR10; tom vid SDR",
+  "settings.renameTokenDynamicRangeLabel":
+    "Etikett för dynamiskt omfång: Dolby Vision, HDR10; tom vid SDR",
   "settings.renameTokenAudioLabel": "Ljudetikett: Dual, LEG, MULTi",
   "settings.renameTokenVideoCodecLabel": "Etikett för videokodek: x264, x265",
   "settings.renameModelLabel": "Använd en färdig modell",
   "settings.renameModelPlaceholder": "Välj en modell",
-  "settings.renameModelHelp": "Fyller i fälten utan att spara. Redigera, kontrollera exemplet och spara.",
+  "settings.renameModelHelp":
+    "Fyller i fälten utan att spara. Redigera, kontrollera exemplet och spara.",
   "settings.renameModelDetailed": "Jellyfin: detaljerade versioner",
   "settings.renameModelDefault": "Standardmallar",
+  "settings.renameModelUndo": "Ångra",
   "settings.renameFunctionBlockTitle": "Block",
-  "settings.renameBlockDescription": "Token inom ett par hakparenteser eller parenteser. Texten mellan två token är avgränsaren och skrivs bara mellan delar med värde. Ett tomt block försvinner.",
+  "settings.renameBlockDescription":
+    "Token inom ett par hakparenteser eller parenteser. Texten mellan två token är avgränsaren och skrivs bara mellan delar med värde. Ett tomt block försvinner.",
   "settings.renameValidationInvalidBlock": "Ogiltigt block",
-  "settings.renameTokenEpisodeCode": "Avsnittskod, t.ex. S01E05 eller S01E02-E03",
+  "settings.renameTokenEpisodeCode":
+    "Avsnittskod, t.ex. S01E05 eller S01E02-E03",
   "settings.renameTokenAudioLanguages": "Ljudspårens språk (t.ex. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Videons bitdjup (t.ex. 10)",
   "settings.renameTokenSeason": "Säsongsnummer",

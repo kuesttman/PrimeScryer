@@ -1538,7 +1538,8 @@ const zh_CN: LocaleDictionary = {
     "命名模板包含不成对的大括号。",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "命名模板必须包含身分代码。",
-  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "模板包含无效区块。请在 {[ 与 ]} 之间写占位符和分隔符，且仅用于文件名模板。",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "模板包含无效区块。请在 {[ 与 ]} 之间写占位符和分隔符，且仅用于文件名模板。",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "模板的选用群组无效。",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED": "重新命名模板为必填。",
@@ -5950,7 +5951,8 @@ const zh_CN: LocaleDictionary = {
   "settings.renameTokenBitrate": "码率，例如 8.3 Mbps",
   "settings.renameTokenStreamingService": "流媒体服务：AMZN、CR",
   "settings.renameTokenSourceLabel": "来源标签：WEB-DL、BluRay、Remux",
-  "settings.renameTokenDynamicRangeLabel": "动态范围标签：Dolby Vision、HDR10；SDR 为空",
+  "settings.renameTokenDynamicRangeLabel":
+    "动态范围标签：Dolby Vision、HDR10；SDR 为空",
   "settings.renameTokenAudioLabel": "音频标签：Dual、LEG、MULTi",
   "settings.renameTokenVideoCodecLabel": "视频编码标签：x264、x265",
   "settings.renameModelLabel": "使用现成模板",
@@ -5958,8 +5960,10 @@ const zh_CN: LocaleDictionary = {
   "settings.renameModelHelp": "填入各字段但不保存。编辑并查看示例后再保存。",
   "settings.renameModelDetailed": "Jellyfin：详细版本",
   "settings.renameModelDefault": "默认模板",
+  "settings.renameModelUndo": "撤销",
   "settings.renameFunctionBlockTitle": "区块",
-  "settings.renameBlockDescription": "一对方括号或圆括号内的占位符。两个占位符之间的文字是分隔符，仅写在有值的部分之间。空区块会消失。",
+  "settings.renameBlockDescription":
+    "一对方括号或圆括号内的占位符。两个占位符之间的文字是分隔符，仅写在有值的部分之间。空区块会消失。",
   "settings.renameValidationInvalidBlock": "区块无效",
   "settings.renameTokenEpisodeCode": "剧集编号，例如 S01E05 或 S01E02-E03",
   "settings.renameTokenAudioLanguages": "音轨语言（例如 JPN+ENG）",

@@ -1693,7 +1693,8 @@ const ko: LocaleDictionary = {
     "이름 템플릿에 짝이 맞지 않는 중괄호가 있습니다.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "이름 템플릿에는 식별 토큰이 있어야 합니다.",
-  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "템플릿에 잘못된 블록이 있습니다. 토큰과 구분자는 {[ 와 ]} 사이에 쓰고 파일 이름 템플릿에서만 사용하세요.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "템플릿에 잘못된 블록이 있습니다. 토큰과 구분자는 {[ 와 ]} 사이에 쓰고 파일 이름 템플릿에서만 사용하세요.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "템플릿 선택 그룹이 올바르지 않습니다.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED": "이름 변경 템플릿이 필요합니다.",
@@ -6189,18 +6190,23 @@ const ko: LocaleDictionary = {
   "settings.renameTokenBitrate": "비트레이트(예: 8.3 Mbps)",
   "settings.renameTokenStreamingService": "스트리밍 서비스: AMZN, CR",
   "settings.renameTokenSourceLabel": "소스 라벨: WEB-DL, BluRay, Remux",
-  "settings.renameTokenDynamicRangeLabel": "다이내믹 레인지 라벨: Dolby Vision, HDR10, SDR은 비움",
+  "settings.renameTokenDynamicRangeLabel":
+    "다이내믹 레인지 라벨: Dolby Vision, HDR10, SDR은 비움",
   "settings.renameTokenAudioLabel": "오디오 라벨: Dual, LEG, MULTi",
   "settings.renameTokenVideoCodecLabel": "비디오 코덱 라벨: x264, x265",
   "settings.renameModelLabel": "준비된 모델 사용",
   "settings.renameModelPlaceholder": "모델 선택",
-  "settings.renameModelHelp": "저장하지 않고 필드를 채웁니다. 편집하고 예시를 확인한 뒤 저장하세요.",
+  "settings.renameModelHelp":
+    "저장하지 않고 필드를 채웁니다. 편집하고 예시를 확인한 뒤 저장하세요.",
   "settings.renameModelDetailed": "Jellyfin: 상세 버전",
   "settings.renameModelDefault": "기본 템플릿",
+  "settings.renameModelUndo": "취소",
   "settings.renameFunctionBlockTitle": "블록",
-  "settings.renameBlockDescription": "대괄호 또는 소괄호 한 쌍 안의 토큰입니다. 두 토큰 사이의 글자는 구분자이며 값이 있는 부분 사이에만 쓰입니다. 빈 블록은 사라집니다.",
+  "settings.renameBlockDescription":
+    "대괄호 또는 소괄호 한 쌍 안의 토큰입니다. 두 토큰 사이의 글자는 구분자이며 값이 있는 부분 사이에만 쓰입니다. 빈 블록은 사라집니다.",
   "settings.renameValidationInvalidBlock": "잘못된 블록",
-  "settings.renameTokenEpisodeCode": "에피소드 코드(예: S01E05 또는 S01E02-E03)",
+  "settings.renameTokenEpisodeCode":
+    "에피소드 코드(예: S01E05 또는 S01E02-E03)",
   "settings.renameTokenAudioLanguages": "오디오 트랙 언어 (예: JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "비디오 비트 심도 (예: 10)",
   "settings.renameTokenSeason": "시즌 번호",

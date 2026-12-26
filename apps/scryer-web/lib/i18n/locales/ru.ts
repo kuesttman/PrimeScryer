@@ -1324,18 +1324,23 @@ const ru: LocaleDictionary = {
   "settings.renameTokenBitrate": "Битрейт, например 8.3 Mbps",
   "settings.renameTokenStreamingService": "Стриминговый сервис: AMZN, CR",
   "settings.renameTokenSourceLabel": "Метка источника: WEB-DL, BluRay, Remux",
-  "settings.renameTokenDynamicRangeLabel": "Метка динамического диапазона: Dolby Vision, HDR10; для SDR пусто",
+  "settings.renameTokenDynamicRangeLabel":
+    "Метка динамического диапазона: Dolby Vision, HDR10; для SDR пусто",
   "settings.renameTokenAudioLabel": "Метка аудио: Dual, LEG, MULTi",
   "settings.renameTokenVideoCodecLabel": "Метка видеокодека: x264, x265",
   "settings.renameModelLabel": "Использовать готовый образец",
   "settings.renameModelPlaceholder": "Выберите образец",
-  "settings.renameModelHelp": "Заполняет поля без сохранения. Отредактируйте, проверьте пример и сохраните.",
+  "settings.renameModelHelp":
+    "Заполняет поля без сохранения. Отредактируйте, проверьте пример и сохраните.",
   "settings.renameModelDetailed": "Jellyfin: подробные версии",
   "settings.renameModelDefault": "Шаблоны по умолчанию",
+  "settings.renameModelUndo": "Отменить",
   "settings.renameFunctionBlockTitle": "Блок",
-  "settings.renameBlockDescription": "Токены внутри одной пары квадратных или круглых скобок. Текст между двумя токенами служит разделителем и пишется только между частями со значением. Пустой блок исчезает.",
+  "settings.renameBlockDescription":
+    "Токены внутри одной пары квадратных или круглых скобок. Текст между двумя токенами служит разделителем и пишется только между частями со значением. Пустой блок исчезает.",
   "settings.renameValidationInvalidBlock": "Недопустимый блок",
-  "settings.renameTokenEpisodeCode": "Код эпизода, например S01E05 или S01E02-E03",
+  "settings.renameTokenEpisodeCode":
+    "Код эпизода, например S01E05 или S01E02-E03",
   "settings.renameTokenAudioLanguages":
     "Языки звуковых дорожек (например, JPN+ENG)",
   "settings.renameTokenVideoBitDepth":
@@ -9425,7 +9430,8 @@ const ru: LocaleDictionary = {
     "Шаблон именования содержит непарную фигурную скобку.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Шаблон именования должен содержать токен идентификации.",
-  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "В шаблоне есть недопустимый блок. Пишите токены и разделители между {[ и ]}, только в шаблоне имени файла.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "В шаблоне есть недопустимый блок. Пишите токены и разделители между {[ и ]}, только в шаблоне имени файла.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Необязательная группа шаблона недопустима.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED": "Требуется шаблон переименования.",

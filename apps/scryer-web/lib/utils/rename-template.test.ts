@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   applyRenameTemplatePreview,
+  previewRenameFileName,
   renameTemplateWritesToken,
   splitRenameTemplateSegments,
   validateFolderTemplateSyntax,
@@ -503,4 +504,42 @@ test("blocks are validated like the server does", () => {
     "invalidBlock",
   );
   assert.ok(renameTemplateWritesToken("{[quality_label, ext]}", "ext"));
+});
+
+test("the preview ends a file name the way the server does", () => {
+  const tokens = new Set(["title", "edition", "quality_label", "year", "ext"]);
+  const sample = {
+    title: "Dune",
+    quality_label: "4K",
+    year: "2021",
+    ext: "mkv",
+  };
+  for (const [template, expected] of [
+    ["{title}:{[quality_label]}", "Dune [4K].mkv"],
+    ["{title}: {[quality_label]}.{ext}", "Dune [4K].mkv"],
+    ["{title}, {[edition]}.{ext}", "Dune.mkv"],
+    ["{title} - {[edition]} - {year}.{ext}", "Dune - 2021.mkv"],
+    ["{[edition]}, {title}.{ext}", "Dune.mkv"],
+    ["{title} \uE002 {year}.{ext}", "Dune \uE002 2021.mkv"],
+  ]) {
+    assert.equal(
+      previewRenameFileName(template, tokens, sample),
+      expected,
+      template,
+    );
+  }
+});
+
+test("truncate limits have the server's maximum", () => {
+  const tokens = new Set(["title", "ext"]);
+  assert.equal(
+    validateRenameTemplateSyntax("{title|truncate:65535}.{ext}", tokens),
+    null,
+  );
+  for (const limit of ["65536", "18446744073709551616"]) {
+    assert.deepEqual(
+      validateRenameTemplateSyntax(`{title|truncate:${limit}}.{ext}`, tokens),
+      { kind: "invalidFilter", filter: `truncate:${limit}` },
+    );
+  }
 });

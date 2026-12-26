@@ -2220,7 +2220,8 @@ const sr: LocaleDictionary = {
     "Шаблон назива садржи заграду без пара.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
     "Шаблон назива мора да садржи токен идентитета.",
-  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID": "Шаблон садржи неисправан блок. Упишите токене и раздвајаче између {[ и ]}, само у шаблону назива датотеке.",
+  "error.reason.LIBRARY_TEMPLATE_BLOCK_INVALID":
+    "Шаблон садржи неисправан блок. Упишите токене и раздвајаче између {[ и ]}, само у шаблону назива датотеке.",
   "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
     "Опциона група шаблона није важећа.",
   "error.reason.LIBRARY_TEMPLATE_REQUIRED": "Шаблон преименовања је обавезан.",
@@ -6500,18 +6501,23 @@ const sr: LocaleDictionary = {
   "settings.renameTokenBitrate": "Битски проток, нпр. 8.3 Mbps",
   "settings.renameTokenStreamingService": "Стриминг услуга: AMZN, CR",
   "settings.renameTokenSourceLabel": "Ознака извора: WEB-DL, BluRay, Remux",
-  "settings.renameTokenDynamicRangeLabel": "Ознака динамичког опсега: Dolby Vision, HDR10; празно за SDR",
+  "settings.renameTokenDynamicRangeLabel":
+    "Ознака динамичког опсега: Dolby Vision, HDR10; празно за SDR",
   "settings.renameTokenAudioLabel": "Ознака звука: Dual, LEG, MULTi",
   "settings.renameTokenVideoCodecLabel": "Ознака видео кодека: x264, x265",
   "settings.renameModelLabel": "Користи готов модел",
   "settings.renameModelPlaceholder": "Изаберите модел",
-  "settings.renameModelHelp": "Попуњава поља без чувања. Измените, проверите пример и сачувајте.",
+  "settings.renameModelHelp":
+    "Попуњава поља без чувања. Измените, проверите пример и сачувајте.",
   "settings.renameModelDetailed": "Jellyfin: детаљне верзије",
   "settings.renameModelDefault": "Подразумевани шаблони",
+  "settings.renameModelUndo": "Поништи",
   "settings.renameFunctionBlockTitle": "Блок",
-  "settings.renameBlockDescription": "Токени унутар једног пара угластих или обичних заграда. Текст између два токена је раздвајач и пише се само између делова са вредношћу. Празан блок нестаје.",
+  "settings.renameBlockDescription":
+    "Токени унутар једног пара угластих или обичних заграда. Текст између два токена је раздвајач и пише се само између делова са вредношћу. Празан блок нестаје.",
   "settings.renameValidationInvalidBlock": "Неисправан блок",
-  "settings.renameTokenEpisodeCode": "Ознака епизоде, нпр. S01E05 или S01E02-E03",
+  "settings.renameTokenEpisodeCode":
+    "Ознака епизоде, нпр. S01E05 или S01E02-E03",
   "settings.renameTokenAudioLanguages": "Језици аудио записа (нпр. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Битска дубина видеа (нпр. 10)",
   "settings.renameTokenSeason": "Број сезоне",
