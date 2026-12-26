@@ -141,10 +141,11 @@ pub mod refusal {
     pub const SPECIAL_UNPLACED: &str = "FOLDER_MAP_SPECIAL_UNPLACED";
     /// The file is numbered past the season and no special accounts for it.
     pub const EXTRA_EPISODE_UNPLACED: &str = "FOLDER_MAP_EXTRA_EPISODE_UNPLACED";
-    /// A special as long as an episode aired mid-season and nothing in the
-    /// folder shows it was left out of the numbering, so every number after
-    /// it may be shifted by one.
+    /// An interleaved special may have been counted as a regular episode,
+    /// shifting the numbers that follow it.
     pub const SPECIAL_MAY_SHIFT_NUMBERS: &str = "FOLDER_MAP_SPECIAL_MAY_SHIFT_NUMBERS";
+    /// Runtimes are needed to tell whether a short or long special was counted.
+    pub const SPECIAL_SHIFT_NEEDS_DURATION: &str = "FOLDER_MAP_SPECIAL_SHIFT_NEEDS_DURATION";
     /// Another file already holds the episode by a direct reading.
     pub const EPISODE_ALREADY_HELD: &str = "FOLDER_MAP_EPISODE_ALREADY_HELD";
     /// Files written as different episodes land on the same catalog episode.
@@ -177,6 +178,7 @@ pub mod refusal {
         SPECIAL_UNPLACED,
         EXTRA_EPISODE_UNPLACED,
         SPECIAL_MAY_SHIFT_NUMBERS,
+        SPECIAL_SHIFT_NEEDS_DURATION,
         EPISODE_ALREADY_HELD,
         EPISODE_CLAIMED_TWICE,
         DURATION_MISMATCH,

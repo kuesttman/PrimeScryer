@@ -539,9 +539,8 @@ impl<'a> Catalog<'a> {
         self.follows_shift(&self.special_shift, index)
     }
 
-    /// The same, for a run whose files are not known to hold anything but
-    /// whole episodes: a short or a film that aired during the season is not
-    /// numbered among them.
+    /// Whether an interleaved special with an episode-like or unknown runtime
+    /// could shift this catalog position.
     fn may_shift_after_episode_like_special(&self, index: usize) -> bool {
         self.follows_shift(&self.episode_like_shift, index)
     }
@@ -1083,24 +1082,39 @@ fn weigh_shifted_numbers(
     whole: bool,
     states: &mut [FileState<'_>],
 ) {
-    // A short or a film among the files may be the special, numbered, and so
-    // may whatever pushed a number past the season.
-    let only_episodes = run.iter().all(|member| {
+    // A known mismatch or a number outside the catalog can itself be the
+    // special. Missing timings after the special leave that possibility open.
+    let mut may_include_special = false;
+    let mut needs_duration = false;
+    for member in run {
         let state = &states[*member];
-        state.direct.as_ref().is_some_and(|direct| {
-            let landing = direct.pairs.iter().map(|(_, index)| *index);
-            let landing = landing.collect::<Vec<_>>();
-            duration_agrees(catalog, state.file, &landing).unwrap_or_else(|| {
-                let each = u32::try_from(landing.len())
-                    .ok()
-                    .and_then(|count| state.file.duration_seconds?.checked_div(count));
-                landing.iter().all(|index| {
-                    let season = catalog.entries[*index].season;
-                    may_run_as_long(each, catalog.typical_seconds.get(&season).copied())
-                })
-            })
-        })
-    });
+        let Some(direct) = &state.direct else {
+            may_include_special = true;
+            continue;
+        };
+        let landing = direct
+            .pairs
+            .iter()
+            .map(|(_, index)| *index)
+            .collect::<Vec<_>>();
+        let measured = state.file.duration_seconds.filter(|seconds| *seconds > 0);
+        let agrees = duration_agrees(catalog, state.file, &landing).or_else(|| {
+            let each = u64::from(measured?).checked_div(landing.len() as u64)?;
+            let mut compatible = true;
+            for index in &landing {
+                let season = catalog.entries[*index].season;
+                let typical = *catalog.typical_seconds.get(&season)?;
+                compatible &= is_episode_length(each, typical.into());
+            }
+            Some(compatible)
+        });
+        let affected = landing
+            .iter()
+            .any(|index| catalog.may_shift_after_special(*index));
+        may_include_special |=
+            agrees == Some(false) || (affected && agrees.is_none() && measured.is_some());
+        needs_duration |= affected && measured.is_none();
+    }
     for member in run {
         let state = &mut states[*member];
         let Some(direct) = state
@@ -1110,19 +1124,27 @@ fn weigh_shifted_numbers(
         else {
             continue;
         };
-        let may_shift = direct.pairs.iter().any(|(_, index)| {
-            if only_episodes {
-                catalog.may_shift_after_episode_like_special(*index)
-            } else {
-                catalog.may_shift_after_special(*index)
-            }
-        });
+        let after_special = direct
+            .pairs
+            .iter()
+            .any(|(_, index)| catalog.may_shift_after_special(*index));
+        let after_episode_like = direct
+            .pairs
+            .iter()
+            .any(|(_, index)| catalog.may_shift_after_episode_like_special(*index));
+        let shift_reason = if after_episode_like || (after_special && may_include_special) {
+            Some(refusal::SPECIAL_MAY_SHIFT_NUMBERS)
+        } else if after_special && needs_duration {
+            Some(refusal::SPECIAL_SHIFT_NEEDS_DURATION)
+        } else {
+            None
+        };
         let counts_the_series = state
             .inferred
             .iter_mut()
             .filter(|candidate| candidate.reading == Reading::Absolute);
         if whole {
-            let mut settled = may_shift;
+            let mut settled = shift_reason.is_some();
             for candidate in counts_the_series {
                 candidate.dismiss(refusal::READING_UNCORROBORATED);
                 settled = true;
@@ -1130,8 +1152,8 @@ fn weigh_shifted_numbers(
             if settled {
                 direct.evidence.push(evidence::BLOCK_FILLS_SEASON);
             }
-        } else if may_shift {
-            direct.dismiss(refusal::SPECIAL_MAY_SHIFT_NUMBERS);
+        } else if let Some(reason) = shift_reason {
+            direct.dismiss(reason);
         }
     }
 }
@@ -1754,6 +1776,7 @@ fn dismissal_rank(reason: &'static str) -> usize {
         refusal::EPISODE_LISTED_TWICE,
         refusal::CATALOG_MAY_BE_BEHIND,
         refusal::SPECIAL_MAY_SHIFT_NUMBERS,
+        refusal::SPECIAL_SHIFT_NEEDS_DURATION,
         refusal::EPISODE_ALREADY_HELD,
         refusal::EPISODE_NOT_AIRED,
         refusal::DATED_BEFORE_AIRING,

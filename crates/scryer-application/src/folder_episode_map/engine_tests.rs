@@ -1528,7 +1528,10 @@ fn a_partial_version_may_have_counted_the_special() {
     assert_eq!(map.summary.decided, 12);
     assert_eq!(
         refusals(&map),
-        [("Show S01E009 second.mkv", refusal::SPECIAL_MAY_SHIFT_NUMBERS)]
+        [(
+            "Show S01E009 second.mkv",
+            refusal::SPECIAL_MAY_SHIFT_NUMBERS
+        )]
     );
 }
 
@@ -1559,15 +1562,26 @@ fn how_fresh_a_season_is_costs_one_pass_whatever_the_folder_holds() {
 }
 
 #[test]
-fn a_special_no_longer_or_shorter_than_an_episode_is_the_only_kind_that_shifts_numbers() {
+fn a_short_or_long_special_requires_compatible_file_durations() {
     let with = |seconds: Option<u32>| {
         let mut catalog = twelve_with_a_special_in_the_middle();
         catalog.last_mut().unwrap().duration_seconds = seconds;
         catalog
     };
-    // A short or a film is not numbered among the episodes.
+    // A short or long special is still possible when the files were not timed.
     for seconds in [180, 5_400] {
-        let map = propose(run_of(1, 1..=8), with(Some(seconds)));
+        let mut files = run_of(1, 1..=8);
+        // The measured E08 can still be shifted by the unmeasured E07.
+        files[7].duration_seconds = Some(1_440);
+        let map = propose(files.clone(), with(Some(seconds)));
+        assert_eq!(map.summary.decided, 6, "{seconds}");
+        assert!(
+            map.files[6..]
+                .iter()
+                .all(|file| { file.refusal == Some(refusal::SPECIAL_SHIFT_NEEDS_DURATION) })
+        );
+        files[6].duration_seconds = Some(1_440);
+        let map = propose(files, with(Some(seconds)));
         assert_eq!(map.summary.decided, 8, "{seconds}");
     }
     // One of an episode's length may be, and so may one nobody timed.
