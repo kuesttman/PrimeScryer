@@ -845,6 +845,7 @@ impl TitleStore {
         let result = SqlRuntime::run_in_transaction(&self.datastore, "delete_title", move |tx| {
             let id = id.clone();
             Box::pin(async move {
+                lock_deleted_titles_tx(tx, std::slice::from_ref(&id)).await?;
                 if let Some(recorded_at) = recycle_purge_recorded_at {
                     record_title_recycle_purges_tx(tx, std::slice::from_ref(&id), recorded_at)
                         .await?;
@@ -4259,7 +4260,9 @@ impl TitleRepository for TitleStore {
         if ids.is_empty() {
             return Ok(true);
         }
-        let ids = ids.to_vec();
+        let mut ids = ids.to_vec();
+        // The byte order the other writes of several titles take them in.
+        ids.sort_unstable();
         let cache_keys = ids.clone();
         let scope = TitleFolderWriteScope::marked();
         let result = SqlRuntime::run_in_transaction(
@@ -4298,6 +4301,9 @@ impl TitleRepository for TitleStore {
                         "DELETE FROM library_scan_unmatched_items WHERE title_id IN ({ids})",
                         "DELETE FROM indexer_search_learning WHERE title_id IN ({ids})",
                     ];
+                    for chunk in ids.chunks(per_statement) {
+                        lock_deleted_titles_tx(tx, chunk).await?;
+                    }
                     for chunk in ids.chunks(per_statement) {
                         let placeholders = sql_placeholders(chunk.len());
                         if let Some(recorded_at) = recycle_purge_recorded_at {
@@ -8295,17 +8301,57 @@ async fn reconcile_library_numbering_change_tx(
     if previous != LibraryNumbering::Community {
         return Ok(());
     }
-    tx.execute(
-        "UPDATE episodes \
-            SET layout_season_number = NULL, layout_episode_number = NULL, \
-                layout_season_name = NULL \
-          WHERE title_id = {} \
+    // The title before its episodes, as a layout that moves a filed episode
+    // takes them.
+    crate::media::episode_lookup_retry::lock_title_numbering_tx(tx, title_id).await?;
+    let laid_out = "title_id = {} \
             AND (layout_season_number IS NOT NULL OR layout_episode_number IS NOT NULL \
-                 OR layout_season_name IS NOT NULL)",
-        &[SqlArg::Text(title_id.to_string())],
+                 OR layout_season_name IS NOT NULL)";
+    let args = [SqlArg::Text(title_id.to_string())];
+    crate::media::shows::store::lock_episodes_where_tx(tx, laid_out, &args).await?;
+    tx.execute(
+        &format!(
+            "UPDATE episodes \
+                SET layout_season_number = NULL, layout_episode_number = NULL, \
+                    layout_season_name = NULL \
+              WHERE {laid_out}"
+        ),
+        &args,
     )
     .await?;
     Ok(())
+}
+
+/// Hold the titles a deletion is about to remove, their collections and then
+/// their episodes, before any of their records goes. A title write takes the
+/// title before the folder signature and the search projection, and an episode
+/// write takes the episode before the signature; a deletion removes those
+/// records first and reaches the title and its episodes last. This is the order
+/// the title's own cascade takes the three in, and a deleted collection is held
+/// before its episodes are detached too. SQLite has one writer at a time.
+async fn lock_deleted_titles_tx(tx: &mut SqlTx<'_>, title_ids: &[String]) -> AppResult<()> {
+    if !matches!(tx, SqlTx::Postgres(_)) {
+        return Ok(());
+    }
+    let placeholders = sql_placeholders(title_ids.len());
+    let args = title_ids
+        .iter()
+        .cloned()
+        .map(SqlArg::Text)
+        .collect::<Vec<_>>();
+    for (table, column) in [("titles", "id"), ("collections", "title_id")] {
+        let sql = format!(
+            "SELECT id FROM {table} WHERE {column} IN ({placeholders})
+             ORDER BY id COLLATE \"C\" FOR UPDATE"
+        );
+        SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
+    }
+    crate::media::shows::store::lock_episodes_where_tx(
+        tx,
+        &format!("title_id IN ({placeholders})"),
+        &args,
+    )
+    .await
 }
 
 async fn persist_title_tx(
@@ -8374,6 +8420,7 @@ async fn persist_title_tx(
     );
     args.push(SqlArg::Bool(preserve_hydration_state));
     args.push(SqlArg::Bool(preserve_hydration_state));
+    crate::media::episode_lookup_retry::retry_parked_episodes_on_title_write_tx(tx, title).await?;
     SqlRuntime::execute(SqlExec::Tx(tx), TITLE_UPSERT_SQL, &args).await?;
     replace_title_search_projection_sql_tx(tx, title).await?;
     replace_title_external_ids_projection_sql_tx(tx, title).await?;

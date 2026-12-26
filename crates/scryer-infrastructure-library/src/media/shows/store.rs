@@ -21,6 +21,10 @@ use crate::media::canonical_tags::{
     load_movie_entity_metadata_ratings, replace_movie_entity_metadata_ratings_tx,
 };
 use crate::media::catalog_sources::{EpisodeNumberChanges, record_bridge_change_tx};
+use crate::media::episode_lookup_retry::{
+    bridge_translation_changed, episode_numbering_changed, lock_title_numbering_tx,
+    retry_parked_episodes_of_title_tx, retry_parked_episodes_tx,
+};
 use crate::media::id_list_statements::{id_list_statements, max_binds_for_target};
 use crate::media::title_credits::{load_movie_entity_credits, replace_movie_entity_credits_tx};
 // Series-movie tags are the same bag with the same rules as a title's, so the
@@ -570,6 +574,11 @@ impl ShowRepository for ShowStore {
                 let bridge = bridge.clone();
                 let preserve = preserve.clone();
                 Box::pin(async move {
+                    // Before the bridge is read: one that is not stored has no
+                    // row to lock, and another write could store it meanwhile.
+                    lock_title_numbering_tx(tx, &title_id).await?;
+                    let renumbers =
+                        bridge_changes_translation_tx(tx, &title_id, bridge.as_ref()).await?;
                     if !replace_anime_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &preserve)
                         .await?
                     {
@@ -584,6 +593,10 @@ impl ShowRepository for ShowStore {
                     // projection, which is the only index the resolver reads.
                     crate::media::titles::store::refresh_title_search_projection_tx(tx, &title_id)
                         .await?;
+                    // A rewritten row may read every release as before.
+                    if renumbers {
+                        retry_parked_episodes_of_title_tx(tx, &title_id).await?;
+                    }
                     Ok(true)
                 })
             },
@@ -627,6 +640,7 @@ impl ShowRepository for ShowStore {
                 let mut numbers = EpisodeNumberChanges::default();
                 numbers.created(&episode);
                 numbers.record_tx(tx).await?;
+                retry_parked_episodes_of_title_tx(tx, &episode.title_id).await?;
                 Ok(episode)
             })
         })
@@ -640,8 +654,12 @@ impl ShowRepository for ShowStore {
             let update = update.clone();
             Box::pin(async move {
                 let mut numbers = EpisodeNumberChanges::default();
-                let episode = update_episode_tx(tx, &episode_id, update, &mut numbers).await?;
+                let mut renumbered = BTreeSet::new();
+                let episode =
+                    update_episode_tx(tx, &episode_id, update, &mut numbers, &mut renumbered)
+                        .await?;
                 numbers.record_tx(tx).await?;
+                retry_parked_episodes_tx(tx, renumbered).await?;
                 Ok(episode)
             })
         })
@@ -661,11 +679,13 @@ impl ShowRepository for ShowStore {
                         let mut applied = Vec::with_capacity(chunk.len());
                         let mut numbers = EpisodeNumberChanges::default();
                         let mut locked = false;
+                        let mut renumbered = BTreeSet::new();
                         for write in chunk.iter() {
                             applied.push(match write {
                                 EpisodeWrite::Create(episode) => {
                                     insert_episode_tx(tx, episode).await?;
                                     numbers.created(episode);
+                                    renumbered.insert(episode.title_id.clone());
                                     episode.clone()
                                 }
                                 EpisodeWrite::Update { episode_id, update } => {
@@ -673,12 +693,19 @@ impl ShowRepository for ShowStore {
                                         lock_updated_episodes_tx(tx, &chunk).await?;
                                         locked = true;
                                     }
-                                    update_episode_tx(tx, episode_id, update.clone(), &mut numbers)
-                                        .await?
+                                    update_episode_tx(
+                                        tx,
+                                        episode_id,
+                                        update.clone(),
+                                        &mut numbers,
+                                        &mut renumbered,
+                                    )
+                                    .await?
                                 }
                             });
                         }
                         numbers.record_tx(tx).await?;
+                        retry_parked_episodes_tx(tx, renumbered).await?;
                         Ok(applied)
                     })
                 },
@@ -890,15 +917,21 @@ impl ShowRepository for ShowStore {
                         }
                     }
                 }
+                let moved = layout_pair_changes_tx(tx, &title_id, &layouts).await?;
                 // A file whose episode moves to other layout numbers no longer
                 // follows the layout, so the title is no longer known to.
-                if layout_pair_changes_for_filed_episodes_tx(tx, &title_id, &layouts).await? {
+                if moved.filed {
                     crate::media::titles::store::set_library_layout_applied_tx(
                         tx, &title_id, false,
                     )
                     .await?;
                 }
-                write_episode_layouts_tx(tx, &title_id, &layouts).await
+                write_episode_layouts_tx(tx, &title_id, &layouts).await?;
+                // Last, as in every write of an episode.
+                if moved.any {
+                    retry_parked_episodes_of_title_tx(tx, &title_id).await?;
+                }
+                Ok(())
             })
         })
         .await
@@ -2330,6 +2363,12 @@ async fn set_collection_episodes_monitored_tx(
     monitored: bool,
     skips: scryer_domain::EpisodeSkipPolicy,
 ) -> AppResult<()> {
+    lock_episodes_where_tx(
+        tx,
+        "collection_id = {}",
+        &[SqlArg::Text(collection_id.to_string())],
+    )
+    .await?;
     tx.execute(
         "UPDATE episodes SET monitored = {} WHERE collection_id = {} \
          AND NOT ({} AND COALESCE(is_filler, FALSE)) \
@@ -2418,6 +2457,39 @@ async fn get_anime_numbering_bridge_query(
     }))
 }
 
+/// Whether storing `next` would make the title's bridge read some release
+/// differently. Call it before the write, in the same transaction and under
+/// [`lock_title_numbering_tx`].
+async fn bridge_changes_translation_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    next: Option<&AnimeNumberingBridge>,
+) -> AppResult<bool> {
+    let next = next.filter(|bridge| !bridge.is_empty());
+    let Some(row) = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT source, seasons_json FROM title_anime_numbering_bridges WHERE title_id = {}",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?
+    else {
+        return Ok(next.is_some());
+    };
+    let source = row
+        .opt_text("source")?
+        .as_deref()
+        .map_or_default(scryer_domain::NumberingBridgeSource::from_str_or_default);
+    // While a stored bridge cannot be read, nothing is translated through it.
+    let Ok(seasons) = serde_json::from_str::<Vec<AnimeCommunitySeason>>(&row.text("seasons_json")?)
+    else {
+        return Ok(true);
+    };
+    Ok(match next {
+        Some(next) => source != next.source || bridge_translation_changed(&seasons, &next.seasons),
+        None => !seasons.is_empty(),
+    })
+}
+
 async fn replace_anime_numbering_bridge_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
@@ -2486,26 +2558,69 @@ fn episode_write_lock(tx: &SqlTx<'_>) -> &'static str {
     }
 }
 
-/// Locks every episode the chunk updates, in id order, so two chunks that
-/// share episodes wait for each other instead of deadlocking.
-async fn lock_updated_episodes_tx(tx: &mut SqlTx<'_>, chunk: &[EpisodeWrite]) -> AppResult<()> {
+/// What a transaction locks episodes for.
+#[derive(Clone, Copy)]
+pub(crate) enum EpisodeLock {
+    /// To write them; see [`episode_write_lock`].
+    Write,
+    /// To keep them while links to them change: the lock the foreign key takes.
+    Reference,
+}
+
+/// Locks `ids` one after the other in the order of the
+/// bytes of the id, so that two transactions that share episodes wait for each
+/// other instead of deadlocking. Call it before the first write that touches
+/// one of them. SQLite has one writer at a time.
+pub(crate) async fn lock_episodes_tx(
+    tx: &mut SqlTx<'_>,
+    ids: BTreeSet<String>,
+    lock: EpisodeLock,
+) -> AppResult<()> {
     if !matches!(tx, SqlTx::Postgres(_)) {
         return Ok(());
     }
-    let ids: Vec<SqlArg> = chunk
+    let clause = match lock {
+        EpisodeLock::Write => episode_write_lock(tx),
+        EpisodeLock::Reference => " FOR KEY SHARE",
+    };
+    let ids: Vec<SqlArg> = ids.into_iter().map(SqlArg::Text).collect();
+    for chunk in ids.chunks(SQL_BIND_CHUNK) {
+        let sql = format!(
+            "SELECT id FROM episodes WHERE id IN ({}) ORDER BY id COLLATE \"C\"{clause}",
+            bind_placeholders(chunk.len())
+        );
+        SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, chunk).await?;
+    }
+    Ok(())
+}
+
+/// [`lock_episodes_tx`], to write the episodes `condition` names.
+pub(crate) async fn lock_episodes_where_tx(
+    tx: &mut SqlTx<'_>,
+    condition: &str,
+    args: &[SqlArg],
+) -> AppResult<()> {
+    if !matches!(tx, SqlTx::Postgres(_)) {
+        return Ok(());
+    }
+    let sql = format!(
+        "SELECT id FROM episodes WHERE {condition} ORDER BY id COLLATE \"C\"{}",
+        episode_write_lock(tx)
+    );
+    SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, args).await?;
+    Ok(())
+}
+
+/// Locks every episode the chunk updates.
+async fn lock_updated_episodes_tx(tx: &mut SqlTx<'_>, chunk: &[EpisodeWrite]) -> AppResult<()> {
+    let ids = chunk
         .iter()
         .filter_map(|write| match write {
-            EpisodeWrite::Update { episode_id, .. } => Some(SqlArg::Text(episode_id.clone())),
+            EpisodeWrite::Update { episode_id, .. } => Some(episode_id.clone()),
             EpisodeWrite::Create(_) => None,
         })
         .collect();
-    let sql = format!(
-        "SELECT id FROM episodes WHERE id IN ({}) ORDER BY id COLLATE \"C\"{}",
-        bind_placeholders(ids.len()),
-        episode_write_lock(tx)
-    );
-    SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &ids).await?;
-    Ok(())
+    lock_episodes_tx(tx, ids, EpisodeLock::Write).await
 }
 
 /// Reads an episode to write it back; see [`episode_write_lock`].
@@ -2559,12 +2674,14 @@ async fn insert_episode_tx(tx: &mut SqlTx<'_>, episode: &Episode) -> AppResult<(
 /// refresh holds the writer gate at a time.
 const EPISODE_WRITE_CHUNK: usize = 100;
 
-/// Updates the episode, and notes in `numbers` when it got another number.
+/// Updates the episode, and notes in `numbers` when it got another number and
+/// in `renumbered` the titles whose files may now find another episode.
 async fn update_episode_tx(
     tx: &mut SqlTx<'_>,
     episode_id: &str,
     update: EpisodeUpdate,
     numbers: &mut EpisodeNumberChanges,
+    renumbered: &mut BTreeSet<String>,
 ) -> AppResult<Episode> {
     if !update.has_changes() {
         return Err(AppError::validation_refused(
@@ -2580,23 +2697,22 @@ async fn update_episode_tx(
         )
     })?;
 
-    let before = (update.season_number.is_some() || update.episode_number.is_some()).then(|| {
-        (
-            episode.season_number.clone(),
-            episode.episode_number.clone(),
-        )
-    });
+    let before = episode.clone();
     apply_episode_update(&mut episode, update);
     persist_episode_tx(tx, &episode).await?;
-    if let Some((season, number)) = before {
-        numbers.renumbered(
-            &episode.title_id,
-            (season.as_deref(), number.as_deref()),
-            (
-                episode.season_number.as_deref(),
-                episode.episode_number.as_deref(),
-            ),
-        );
+    numbers.renumbered(
+        &episode.title_id,
+        (
+            before.season_number.as_deref(),
+            before.episode_number.as_deref(),
+        ),
+        (
+            episode.season_number.as_deref(),
+            episode.episode_number.as_deref(),
+        ),
+    );
+    if episode_numbering_changed(&before, &episode) {
+        renumbered.extend([before.title_id, episode.title_id.clone()]);
     }
     Ok(episode)
 }
@@ -2637,6 +2753,12 @@ async fn set_episodes_monitored_tx(
     episode_ids: &[String],
     monitored: bool,
 ) -> AppResult<()> {
+    lock_episodes_tx(
+        tx,
+        episode_ids.iter().cloned().collect(),
+        EpisodeLock::Write,
+    )
+    .await?;
     set_monitored_by_ids_tx(tx, "episodes", episode_ids, monitored).await
 }
 
@@ -2665,19 +2787,22 @@ async fn set_monitored_by_ids_tx(
 }
 
 async fn delete_episode_tx(tx: &mut SqlTx<'_>, episode_id: &str) -> AppResult<()> {
-    let rows = tx
-        .execute(
-            "DELETE FROM episodes WHERE id = {}",
-            &[SqlArg::Text(episode_id.to_string())],
-        )
-        .await?;
-    if rows == 0 {
+    // The row this statement removed decides, not one read before it: another
+    // removal may have taken the episode in between.
+    let removed = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        "DELETE FROM episodes WHERE id = {} RETURNING title_id",
+        &[SqlArg::Text(episode_id.to_string())],
+    )
+    .await?;
+    let Some(removed) = removed.first() else {
         return Err(AppError::not_found_reason(
             crate::error_reasons::MEDIA_EPISODE_NOT_FOUND,
             format!("episode {episode_id}"),
         ));
-    }
-    Ok(())
+    };
+    // A number two episodes claimed can now name one.
+    retry_parked_episodes_of_title_tx(tx, &removed.text("title_id")?).await
 }
 
 async fn delete_episodes_for_title_tx(tx: &mut SqlTx<'_>, title_id: &str) -> AppResult<()> {
@@ -3210,14 +3335,22 @@ async fn rekey_layout_assignments_tx(
     Ok(())
 }
 
-/// Whether any of `layouts` gives an episode that has a file other layout
-/// numbers than it holds now. Only episodes with a file are read; a season
-/// name change alone moves no file.
-async fn layout_pair_changes_for_filed_episodes_tx(
+/// Which episodes a layout write gives other layout numbers than they hold.
+#[derive(Default)]
+struct LayoutPairChanges {
+    /// At least one episode.
+    any: bool,
+    /// At least one episode that has a file.
+    filed: bool,
+}
+
+/// Compare `layouts` with the stored layout numbers. A season name change
+/// alone moves no file and is no change here.
+async fn layout_pair_changes_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
     layouts: &[scryer_application::EpisodeLayoutWrite],
-) -> AppResult<bool> {
+) -> AppResult<LayoutPairChanges> {
     let next = layouts
         .iter()
         .map(|write| {
@@ -3232,6 +3365,7 @@ async fn layout_pair_changes_for_filed_episodes_tx(
             )
         })
         .collect::<HashMap<_, _>>();
+    let mut changes = LayoutPairChanges::default();
     for chunk in layouts.chunks(EPISODE_LAYOUT_CHUNK) {
         let placeholders = vec!["{}"; chunk.len()].join(", ");
         let mut args = Vec::with_capacity(chunk.len() + 1);
@@ -3242,10 +3376,10 @@ async fn layout_pair_changes_for_filed_episodes_tx(
                 .map(|write| SqlArg::Text(write.episode_id.clone())),
         );
         let sql = format!(
-            "SELECT e.id, e.layout_season_number, e.layout_episode_number \
+            "SELECT e.id, e.layout_season_number, e.layout_episode_number, \
+                    EXISTS (SELECT 1 FROM file_episode_map m WHERE m.episode_id = e.id) AS filed \
              FROM episodes e \
-             WHERE e.title_id = {{}} AND e.id IN ({placeholders}) \
-               AND EXISTS (SELECT 1 FROM file_episode_map m WHERE m.episode_id = e.id)"
+             WHERE e.title_id = {{}} AND e.id IN ({placeholders})"
         );
         let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
         for row in &rows {
@@ -3258,11 +3392,15 @@ async fn layout_pair_changes_for_filed_episodes_tx(
                 _ => None,
             };
             if next.get(id.as_str()).is_some_and(|next| *next != current) {
-                return Ok(true);
+                changes.any = true;
+                if row.bool("filed")? {
+                    changes.filed = true;
+                    return Ok(changes);
+                }
             }
         }
     }
-    Ok(false)
+    Ok(changes)
 }
 
 /// One statement per chunk: every column is a `CASE id` over the chunk's rows.
@@ -3271,6 +3409,8 @@ async fn write_episode_layouts_tx(
     title_id: &str,
     layouts: &[scryer_application::EpisodeLayoutWrite],
 ) -> AppResult<()> {
+    let ids = layouts.iter().map(|write| write.episode_id.clone());
+    lock_episodes_tx(tx, ids.collect(), EpisodeLock::Write).await?;
     for chunk in layouts.chunks(EPISODE_LAYOUT_CHUNK) {
         let mut args = Vec::with_capacity(chunk.len() * 7 + 1);
         let mut case_for = |column: fn(&scryer_application::EpisodeLayoutWrite) -> SqlArg| {
@@ -4676,6 +4816,18 @@ mod collection_ordered_path_tests {
         .execute(&pool)
         .await
         .expect("create episodes table");
+        // An episode write asks whether its title has a lookup parked.
+        for sql in [
+            "CREATE TABLE library_probe_signatures (title_id TEXT PRIMARY KEY)",
+            "CREATE TABLE library_scan_unmatched_items (
+                id TEXT PRIMARY KEY, title_id TEXT, status TEXT NOT NULL, reason_code TEXT NOT NULL
+            )",
+        ] {
+            sqlx::query(sql)
+                .execute(&pool)
+                .await
+                .expect("create parked lookup tables");
+        }
         scryer_infrastructure_datastore::ps_migrations::sqlite::run_ps_migrations(
             &pool,
             scryer_infrastructure_datastore::MigrationMode::Apply,

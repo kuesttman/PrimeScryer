@@ -24,6 +24,7 @@ use std::sync::Arc;
 
 use crate::media::episode_air::episode_aired_by_sql;
 use crate::media::id_list_statements::{id_list_statements, max_binds};
+use crate::media::shows::store::{EpisodeLock, lock_episodes_tx};
 use crate::queries::sql_runtime::{
     SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err,
 };
@@ -374,6 +375,18 @@ async fn replace_file_episode_links_tx(
     if series_movie_link.is_some() {
         return Ok(EpisodeLinkReplacement::Skipped);
     }
+    // Before the links are read: a merge of episodes locks both rows and then
+    // moves the links, so one that got there first has moved them by now.
+    lock_episodes_tx(
+        tx,
+        expected_episode_ids
+            .iter()
+            .chain(episode_ids)
+            .cloned()
+            .collect(),
+        EpisodeLock::Reference,
+    )
+    .await?;
     let mut current_episode_ids = SqlRuntime::fetch_all(
         SqlExec::Tx(tx),
         "SELECT episode_id FROM file_episode_map WHERE file_id = {} ORDER BY episode_id",
@@ -411,6 +424,27 @@ async fn replace_file_episode_links_tx(
         .await?;
     }
     Ok(EpisodeLinkReplacement::Replaced)
+}
+
+/// Hold the episodes `file_id` is linked to and those in `episode_ids`, before
+/// a write removes one of the file's links and adds others. A merge of
+/// episodes locks both rows and then moves the links.
+async fn lock_relinked_episodes_tx<'a>(
+    tx: &mut SqlTx<'_>,
+    file_id: &str,
+    episode_ids: impl IntoIterator<Item = &'a String>,
+) -> AppResult<()> {
+    let mut episodes = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        "SELECT episode_id FROM file_episode_map WHERE file_id = {}",
+        &[SqlArg::Text(file_id.to_string())],
+    )
+    .await?
+    .iter()
+    .map(|row| row.text("episode_id"))
+    .collect::<AppResult<std::collections::BTreeSet<_>>>()?;
+    episodes.extend(episode_ids.into_iter().cloned());
+    lock_episodes_tx(tx, episodes, EpisodeLock::Reference).await
 }
 
 const FILE_EPISODE_LINK_COLUMNS: &str = "file_id, episode_id, role, profile_slot, is_filler";
@@ -542,6 +576,7 @@ async fn reassign_file_episode_links_tx(
         return Ok(EpisodeFileReassignOutcome::SeriesMovieFile);
     }
 
+    lock_relinked_episodes_tx(tx, file_id, &request.episode_ids).await?;
     let mut episode_args = vec![SqlArg::Text(request.title_id.clone())];
     episode_args.extend(request.episode_ids.iter().cloned().map(SqlArg::Text));
     let episode_filler = SqlRuntime::fetch_all(
@@ -967,6 +1002,12 @@ async fn restore_file_episode_links_tx(
     tx: &mut SqlTx<'_>,
     reassignment: &EpisodeFileReassignment,
 ) -> AppResult<()> {
+    let restored = reassignment
+        .previous_links
+        .iter()
+        .chain(&reassignment.demoted_links)
+        .map(|link| &link.episode_id);
+    lock_relinked_episodes_tx(tx, &reassignment.file_id, restored).await?;
     SqlRuntime::execute(
         SqlExec::Tx(tx),
         "DELETE FROM file_episode_map WHERE file_id = {}",
@@ -5136,6 +5177,7 @@ async fn publish_media_analysis_if_unchanged(
                     || current.analysis_details != expected.analysis_details
                 { return Ok(false); }
                 if let Some(episode_ids) = disc_links {
+                    lock_relinked_episodes_tx(tx, &expected.id, &episode_ids).await?;
                     for episode_id in &episode_ids {
                         if SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                             "SELECT id FROM episodes WHERE id = {} AND title_id = {}",

@@ -4,6 +4,7 @@ pub mod canonical_tags;
 pub mod catalog_local_facts;
 pub mod catalog_sources;
 pub(crate) mod episode_air;
+pub(crate) mod episode_lookup_retry;
 pub(crate) mod id_list_statements;
 pub mod identify_store;
 pub mod images;

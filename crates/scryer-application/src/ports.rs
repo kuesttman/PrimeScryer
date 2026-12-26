@@ -3955,10 +3955,13 @@ fn title_catalog_status_filter_matches(
 
 /// Whether the catalog says no more episodes of this title are coming.
 pub(crate) fn title_has_ended(title: &Title) -> bool {
-    title
-        .content_status
-        .as_deref()
-        .is_some_and(|status| normalize_catalog_status(status) == "ended")
+    content_status_has_ended(title.content_status.as_deref())
+}
+
+/// [`title_has_ended`] for a stored `content_status` alone.
+#[must_use]
+pub fn content_status_has_ended(content_status: Option<&str>) -> bool {
+    content_status.is_some_and(|status| normalize_catalog_status(status) == "ended")
 }
 
 fn normalize_catalog_status(value: &str) -> String {
