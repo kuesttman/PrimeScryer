@@ -24,6 +24,39 @@ fn scripted() -> (Disk, Arc<Scripted>, Arc<ManualClock>) {
     (disk, backend, clock)
 }
 
+#[tokio::test]
+async fn recorded_case_rename_listing_distinguishes_aliases_and_propagates_failure() {
+    let (disk, backend, _) = scripted();
+    let folder = "/synthetic/folder";
+    let old = "/synthetic/folder/sample.mkv";
+    let new = "/synthetic/folder/SAMPLE.mkv";
+    backend.stat_is(old, Ok(file(9)));
+    backend.stat_is(new, Ok(file(9)));
+    backend.lists(folder, &[("SAMPLE.mkv", Some(EntryKind::File))]);
+    assert_eq!(disk.uncached(p(old)).await.exists(), Some(true));
+    assert_eq!(disk.uncached(p(new)).await.exists(), Some(true));
+    let names = std::collections::HashSet::from([
+        std::ffi::OsString::from("sample.mkv"),
+        std::ffi::OsString::from("SAMPLE.mkv"),
+        std::ffi::OsString::from(".scryer-move-0123abcd"),
+    ]);
+    let listed = disk
+        .list_exact_rename_names(p(folder), names.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        listed,
+        std::collections::HashSet::from([std::ffi::OsString::from("SAMPLE.mkv")])
+    );
+
+    backend.lists(folder, &[("SAMPLE.mkv", Some(EntryKind::File)), ("", None)]);
+    assert!(
+        disk.list_exact_rename_names(p(folder), names)
+            .await
+            .is_err()
+    );
+}
+
 fn place(disk: &Disk, policy: Placement) -> Result<Placed, Box<PlaceRefusal>> {
     disk.place_blocking(&p(SOURCE), &p(DEST), policy)
         .map_err(Box::new)
@@ -72,6 +105,7 @@ fn job<'a>(disk: &'a Disk, source: &'a Path, dest: &'a Path, policy: Placement) 
         judged: false,
         wrote_dest: Default::default(),
         claims: Default::default(),
+        intermediate: None,
     }
 }
 
@@ -1469,6 +1503,54 @@ mod real {
             .expect("case-only rename should succeed");
         assert_eq!(std::fs::read(&dest).expect("renamed"), b"payload");
         assert_eq!(names(dir.path()), ["SAMPLE SHOW.mkv"]);
+    }
+
+    #[tokio::test]
+    async fn recorded_case_rename_does_not_try_another_intermediate() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("sample.mkv");
+        let dest = dir.path().join("SAMPLE.mkv");
+        let intermediate = ".scryer-move-0123abcd";
+        write(&source, b"source");
+        write(&dir.path().join(intermediate), b"neighbour");
+
+        let disk = disk();
+        let read = disk
+            .read_before_placing(&source, &dest, moving())
+            .await
+            .unwrap()
+            .with_rename_intermediate(intermediate.into());
+        let result = disk
+            .place_after_reading(&source, &dest, moving(), &read)
+            .await;
+        assert_eq!(result.unwrap_err().refused, Refused::IntermediateOccupied);
+        assert_eq!(std::fs::read(&source).unwrap(), b"source");
+        assert_eq!(
+            std::fs::read(dir.path().join(intermediate)).unwrap(),
+            b"neighbour"
+        );
+        assert_eq!(names(dir.path()), [intermediate, "sample.mkv"]);
+    }
+
+    #[tokio::test]
+    async fn recorded_case_rename_restore_does_not_replace_a_new_origin() {
+        let dir = tempfile::tempdir().unwrap();
+        let origin = dir.path().join("sample.mkv");
+        let name = ".scryer-move-0123abcd";
+        let staged = dir.path().join(name);
+        write(&origin, b"new origin");
+        write(&staged, b"original media");
+
+        let disk = disk();
+        let result = disk
+            .restore_rename_intermediate(origin.clone(), name.into())
+            .await;
+        assert_eq!(
+            result.unwrap_err().reason(),
+            reason::DISK_DESTINATION_EXISTS
+        );
+        assert_eq!(std::fs::read(&origin).unwrap(), b"new origin");
+        assert_eq!(std::fs::read(&staged).unwrap(), b"original media");
     }
 
     /// The destination name must never exist as an empty file, and no

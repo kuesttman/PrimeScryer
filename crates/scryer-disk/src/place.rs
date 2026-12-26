@@ -272,6 +272,8 @@ pub enum Refused {
     /// The name a staged recorded copy writes under is held by something.
     /// Nothing was copied.
     StagingOccupied,
+    /// The journal's intermediate rename name is occupied.
+    IntermediateOccupied,
     /// Whoever watches the copy stopped it.
     Cancelled,
     NoSpace,
@@ -308,6 +310,7 @@ impl Refused {
             Self::NeedsCopy => reason::DISK_MOVE_NEEDS_COPY,
             Self::NotVerified => reason::DISK_COPY_NOT_VERIFIED,
             Self::StagingOccupied => reason::DISK_COPY_STAGING_OCCUPIED,
+            Self::IntermediateOccupied => reason::DISK_RENAME_INTERMEDIATE_OCCUPIED,
             Self::Cancelled => reason::DISK_COPY_CANCELLED,
             Self::NoSpace => reason::DISK_NO_SPACE,
             Self::Denied(_) => reason::DISK_PERMISSION_DENIED,
@@ -449,6 +452,7 @@ struct PlacementAdmission<'a> {
     staged_free: bool,
     prove: Option<(&'a Mark, LinkProof, Depth)>,
     answered: Option<Answered>,
+    intermediate: Option<&'a str>,
 }
 
 /// A placement's first reads, of the source's name and the destination's
@@ -460,6 +464,7 @@ pub struct ReadBefore {
     /// The source whose name was read.
     source: PathBuf,
     folder: Option<PathBuf>,
+    intermediate: Option<String>,
 }
 
 impl ReadBefore {
@@ -477,7 +482,13 @@ impl ReadBefore {
             },
             source: source.to_path_buf(),
             folder: dest.parent().map(Path::to_path_buf),
+            intermediate: None,
         }
+    }
+    /// Use the intermediate name already persisted by the rename journal.
+    pub fn with_rename_intermediate(mut self, name: String) -> Self {
+        self.intermediate = Some(name);
+        self
     }
 }
 
@@ -739,6 +750,7 @@ impl Disk {
             staged_free,
             prove,
             answered,
+            intermediate,
         } = admission;
         let job = Job {
             disk: self,
@@ -760,6 +772,7 @@ impl Disk {
             judged: answered.is_some_and(|answered| answered.judged),
             wrote_dest: Cell::new(false),
             claims: RefCell::new(Vec::new()),
+            intermediate,
         };
         match job.run() {
             Ok(done) => Ok(Placed {
@@ -823,7 +836,7 @@ impl Disk {
         policy: Placement,
         watch: Watch,
     ) -> Result<Placed, PlaceRefusal> {
-        self.place_answered(source.into(), dest.into(), policy, watch, None)
+        self.place_answered(source.into(), dest.into(), policy, watch, None, None)
             .await
     }
 
@@ -844,6 +857,7 @@ impl Disk {
             answered,
             source: source.to_path_buf(),
             folder: dest.parent().map(Path::to_path_buf),
+            intermediate: None,
         })
     }
 
@@ -862,8 +876,15 @@ impl Disk {
         let same = read.source == source && read.folder.as_deref() == dest.parent();
         let answered = same.then(|| read.answered.clone());
         let watch = Watch::nobody();
-        self.place_answered(source, dest, policy, watch, answered)
-            .await
+        self.place_answered(
+            source,
+            dest,
+            policy,
+            watch,
+            answered,
+            read.intermediate.clone(),
+        )
+        .await
     }
 
     async fn place_answered(
@@ -873,6 +894,7 @@ impl Disk {
         policy: Placement,
         watch: Watch,
         read_already: Option<Answered>,
+        intermediate: Option<String>,
     ) -> Result<Placed, PlaceRefusal> {
         let disk = self.clone();
         let recorded = matches!(policy.verify, Verify::Recorded(_));
@@ -955,6 +977,7 @@ impl Disk {
                     permit,
                     staged_free,
                     answered,
+                    intermediate: intermediate.as_deref(),
                     ..Default::default()
                 },
             )
@@ -1036,6 +1059,63 @@ impl Disk {
         .await
     }
 
+    /// A sibling name for a case-only rename, which can be recorded before
+    /// its move is attempted.
+    pub fn rename_intermediate_name() -> String {
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        format!(".scryer-move-{}", &id[..8])
+    }
+
+    /// List the requested names by exact spelling, even on a volume where
+    /// two spellings resolve to the same file. An incomplete listing is an error.
+    pub async fn list_exact_rename_names(
+        &self,
+        folder: PathBuf,
+        names: std::collections::HashSet<std::ffi::OsString>,
+    ) -> Result<std::collections::HashSet<std::ffi::OsString>, DiskError> {
+        self.visit(
+            folder,
+            Ok(std::collections::HashSet::new()),
+            move |found, entry| {
+                match entry {
+                    Ok(entry) if names.contains(entry.name()) => {
+                        if let Ok(found) = found {
+                            found.insert(entry.name().to_owned());
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(error) => {
+                        *found = Err(error);
+                        return std::ops::ControlFlow::Break(());
+                    }
+                }
+                std::ops::ControlFlow::Continue(())
+            },
+        )
+        .await?
+    }
+
+    /// Restore a journaled intermediate after an interrupted case-only move.
+    /// The caller supplies the original path after checking the listed file.
+    /// The disk still claims the original name without replacing an occupant.
+    pub async fn restore_rename_intermediate(
+        &self,
+        original: PathBuf,
+        name: String,
+    ) -> Result<(), DiskError> {
+        let Some(staged) = rename_intermediate_path(&original, &name) else {
+            return Err(DiskError::new(
+                DiskVerb::Move,
+                &original,
+                io::ErrorKind::InvalidInput.into(),
+            ));
+        };
+        self.run(DiskVerb::Move, original, None, move |disk, dest| {
+            disk.promote_staged_blocking(&staged, dest)
+        })
+        .await
+    }
+
     /// Move a finished file from its staging name onto its destination,
     /// never replacing anything there.
     ///
@@ -1089,6 +1169,14 @@ impl Disk {
     }
 }
 
+fn rename_intermediate_path(source: &Path, name: &str) -> Option<PathBuf> {
+    let suffix = name.strip_prefix(".scryer-move-")?;
+    if suffix.len() != 8 || !suffix.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return None;
+    }
+    Some(source.parent()?.join(name))
+}
+
 pub(crate) struct Job<'a> {
     pub(crate) disk: &'a Disk,
     pub(crate) source: &'a Path,
@@ -1124,6 +1212,7 @@ pub(crate) struct Job<'a> {
     pub(crate) wrote_dest: Cell<bool>,
     /// The names this job reserved with an empty file.
     pub(crate) claims: RefCell<Vec<Claim>>,
+    pub(crate) intermediate: Option<&'a str>,
 }
 
 /// A name a job reserved with an empty file, and what tells that file from
@@ -2068,24 +2157,50 @@ impl Job<'_> {
     /// even where the volume treats both names as the same file.
     fn move_via_intermediate_name(&self) -> Result<Done, Fail> {
         let (disk, source, dest) = (self.disk, self.source, self.dest);
-        let parent = source.parent().unwrap_or_else(|| Path::new("."));
         let mut last_failure = None;
-        for _ in 0..10 {
-            let id = uuid::Uuid::new_v4().simple().to_string();
-            let intermediate = parent.join(format!(".scryer-move-{}", &id[..8]));
+        let recorded = self.intermediate.is_some();
+        for _ in 0..if recorded { 1 } else { 10 } {
+            let candidate = self
+                .intermediate
+                .map(str::to_owned)
+                .unwrap_or_else(Disk::rename_intermediate_name);
+            let intermediate = rename_intermediate_path(source, &candidate).ok_or_else(|| {
+                Fail::new(
+                    Refused::Failed,
+                    io::ErrorKind::InvalidInput,
+                    "invalid rename intermediate name".into(),
+                )
+            })?;
             let moved = match self.rename_unreserved(&intermediate) {
                 Some(Ok(())) => Ok(()),
-                Some(Err(error)) if error.reason() == reason::DISK_DESTINATION_EXISTS => continue,
+                Some(Err(error)) if error.reason() == reason::DISK_DESTINATION_EXISTS => {
+                    if recorded {
+                        return Err(Fail {
+                            refused: Refused::IntermediateOccupied,
+                            detail: error.into(),
+                        });
+                    }
+                    continue;
+                }
                 // Nothing was reserved, so there is nothing to release.
                 Some(Err(error)) => {
                     self.note_left(&error);
                     return Err(Fail::of(error, Side::Either));
                 }
-                None if self.claim(&intermediate).is_err() => continue,
-                // The claim only reserved the name; the rename replaces it.
-                None => disk
-                    .move_replacing_blocking(source, &intermediate)
-                    .map(|_| ()),
+                None => {
+                    if let Err(mut fail) = self.claim(&intermediate) {
+                        if recorded {
+                            if fail.refused == Refused::DestinationExists {
+                                fail.refused = Refused::IntermediateOccupied;
+                            }
+                            return Err(fail);
+                        }
+                        continue;
+                    }
+                    // The claim only reserved the name; the rename replaces it.
+                    disk.move_replacing_blocking(source, &intermediate)
+                        .map(|_| ())
+                }
             };
             match moved {
                 // Neither hop may replace a file: on a case-sensitive volume
