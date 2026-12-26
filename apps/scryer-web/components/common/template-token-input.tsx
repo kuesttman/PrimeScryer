@@ -3,6 +3,9 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 
+// Every character a browser or a file system may show as a new line.
+const LINE_BREAKS = /[\r\n\v\f\u0085\u2028\u2029]+/;
+
 /** A run of template text: a token the template knows, or anything else. */
 export type TemplateTextSegment = {
   text: string;
@@ -199,8 +202,8 @@ export function TemplateTokenInput({
     },
     onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
       // A pasted line break never reaches the template.
-      if (/[\r\n]/.test(event.target.value)) {
-        event.target.value = event.target.value.replace(/[\r\n]+/g, " ");
+      if (LINE_BREAKS.test(event.target.value)) {
+        event.target.value = event.target.value.split(LINE_BREAKS).join(" ");
       }
       onChange?.(event);
       requestAnimationFrame(syncCursor);

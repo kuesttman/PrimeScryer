@@ -1324,7 +1324,7 @@ export function RenameSettingsPanel({
       setPendingNoExtensionSubmit(event);
       return;
     }
-    setReplaced(null);
+    // The undo stays: the server may still refuse the save.
     return updateCategoryMediaProfileSettings(event);
   };
 
