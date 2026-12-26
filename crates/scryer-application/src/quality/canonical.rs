@@ -585,6 +585,7 @@ fn score_single_release_with_rules(
         &evidence.parsed,
         evidence.announced_size_bytes.filter(|_| !is_stream_pointer),
         None,
+        None,
         listing,
         ctx,
         rules,
@@ -595,7 +596,7 @@ fn score_single_release_with_rules(
     // Preserve the acquisition score while comparing only facts measurable for
     // this playback title. Filesystem overhead and other cuts have no title size.
     let comparable_announcement =
-        is_disc.then(|| run_term_pipeline(&evidence.parsed, None, None, listing, ctx, rules));
+        is_disc.then(|| run_term_pipeline(&evidence.parsed, None, None, None, listing, ctx, rules));
 
     let mut analyzed_decision = None;
     let mut analyzed_quality = None;
@@ -609,22 +610,32 @@ fn score_single_release_with_rules(
                 Some(&analyzed.analysis),
             )
             .0;
+            let audio = (!ctx.language_preferences.is_empty()
+                || !ctx.required_audio_languages.is_empty())
+            .then(|| {
+                let original_language = crate::audio_requirements::known_original_language(
+                    ctx.original_language,
+                    ctx.original_country,
+                );
+                crate::audio_requirements::resolve_file_audio(
+                    &analyzed.analysis.audio_streams,
+                    &analyzed.analysis.details,
+                    &analyzed.analysis.audio_languages,
+                    original_language.as_deref(),
+                )
+            });
             let mut analyzed_pass = run_term_pipeline(
                 &analyzed_parsed,
                 (!is_disc && !is_stream_pointer).then_some(analyzed.actual_size_bytes),
                 analyzed.rule_file_doc.clone(),
+                audio.as_ref(),
                 listing,
                 ctx,
                 rules,
             );
-            analyzed_pass.language = language_rank(
-                &crate::media::language_preference::file_audio_languages(
-                    &analyzed.analysis.audio_streams,
-                    &analyzed.analysis.audio_languages,
-                    &announced_languages,
-                ),
-                ctx,
-            );
+            if let Some(audio) = audio {
+                analyzed_pass.language = ctx.language_preferences.rank_file(&audio);
+            }
             let mut classified = classify_truth(
                 &evidence.parsed,
                 comparable_announcement
@@ -795,6 +806,7 @@ fn run_term_pipeline(
     parsed: &ParsedReleaseMetadata,
     size_bytes: Option<i64>,
     file_doc: Option<scryer_rules::FileDoc>,
+    file_audio: Option<&crate::audio_requirements::ResolvedFileAudio>,
     listing: Option<&ListingFacts>,
     ctx: &ScoringContext<'_>,
     rules: &mut RuleEvaluationBatch,
@@ -803,10 +815,34 @@ fn run_term_pipeline(
     let mut resolved_profile = ctx.profile.clone();
     resolved_profile.criteria.required_audio_languages = ctx.required_audio_languages.to_vec();
 
-    // `has_existing_file` is hardcoded false: the profile's upgrade guard is an
-    // admission concern and is applied there, against the real incumbent set.
-    let mut decision =
-        evaluate_profile_requirements(&resolved_profile, parsed, false, Some(ctx.category));
+    // The announced parse still provides listing facts to rules. Only measured
+    // languages can prove a file falls short of the profile's requirement.
+    let measured;
+    let requirements_parse =
+        if let Some(audio) = file_audio.filter(|_| !ctx.required_audio_languages.is_empty()) {
+            measured = ParsedReleaseMetadata {
+                languages_audio: audio.languages.clone(),
+                ..parsed.clone()
+            };
+            &measured
+        } else {
+            parsed
+        };
+    let deferred_audio = file_audio
+        .filter(|audio| audio.has_unproven_tracks)
+        .map(|_| std::mem::take(&mut resolved_profile.criteria.required_audio_languages));
+
+    // `has_existing_file` is hardcoded false: admission applies the upgrade
+    // guard against the real incumbent set.
+    let mut decision = evaluate_profile_requirements(
+        &resolved_profile,
+        requirements_parse,
+        false,
+        Some(ctx.category),
+    );
+    if let Some(requirements) = deferred_audio {
+        resolved_profile.criteria.required_audio_languages = requirements;
+    }
     crate::quality_profile::apply_size_requirement(
         &mut decision,
         &resolved_profile,
@@ -1316,10 +1352,10 @@ fn apply_arr_media_parse(
         parsed.is_atmos = atmos;
     }
     if !media.audio_streams.is_empty() || !media.audio_languages.is_empty() {
-        parsed.languages_audio = crate::media::language_preference::file_audio_languages(
+        parsed.languages_audio = crate::observed_file_audio_languages(
             &media.audio_streams,
+            &media.details,
             &media.audio_languages,
-            &[],
         );
     }
     if !media.subtitle_streams.is_empty() || !media.subtitle_languages.is_empty() {

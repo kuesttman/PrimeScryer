@@ -358,8 +358,10 @@ fn is_retagged_release(parsed: &ParsedReleaseMetadata) -> bool {
 }
 
 pub(crate) fn file_doc_from_analysis(analysis: &crate::MediaFileAnalysis) -> scryer_rules::FileDoc {
-    let audio_languages = crate::normalize_detected_audio_languages(
-        analysis.audio_languages.iter().map(String::as_str),
+    let audio_languages = crate::observed_file_audio_languages(
+        &analysis.audio_streams,
+        &analysis.details,
+        &analysis.audio_languages,
     );
     let subtitle_languages = crate::normalize_detected_subtitle_languages(
         analysis.subtitle_languages.iter().map(String::as_str),
@@ -388,10 +390,10 @@ pub(crate) fn file_doc_from_analysis(analysis: &crate::MediaFileAnalysis) -> scr
                 codec: stream.codec.clone(),
                 profile: stream.profile.clone(),
                 channels: stream.channels,
-                language: stream
-                    .language
-                    .as_deref()
-                    .and_then(crate::normalize_detected_audio_language_code),
+                language: crate::audio_requirements::resolved_track_language(stream, None)
+                    .proven_languages()
+                    .first()
+                    .cloned(),
                 name: stream.name.clone(),
                 bitrate_kbps: stream.bitrate_kbps,
             })

@@ -105,15 +105,21 @@ show and empty when unknown: `quality_label` (`4K` for 2160p, else the
 quality), `bitrate` (`8.3 Mbps`), `streaming_service` (`AMZN`, `CR`),
 `source_label` (`WEB-DL`, `BluRay`, `Remux`), `dynamic_range_label`
 (`Dolby Vision`, `HDR10`; empty for SDR), `audio_label` (`Dual`, `LEG`,
-`MULTi`), `video_codec_label` (`x264`, `x265`) and, for series and anime,
+`MULTi`, `Dublado`, `Nacional`), `video_codec_label` (`x264`, `x265`) and, for series and anime,
 `episode_code` (`S01E05`, or `S01E02-E03`). A block, `{[quality_label,
 bitrate]}` or `{(...)}`, writes its tokens inside one pair of brackets, each
 separator only between present parts; an empty block disappears. Blocks are
 for file templates only. Where versions of a movie or episode would get labels
 Jellyfin cuts inside a block, a rename plan writes `WEBDL` and spaces for the
 block separators. The settings screen offers ready-made models.
-`audio_languages` is the audio track languages as upper-case
-codes joined by `+` (`JPN+ENG`; arr `{MediaInfo AudioLanguages}`), and
+`audio_label` gives episodes with two verified Portuguese tracks `MULTi`.
+Portuguese alongside another track gives `Dual`, even if that track's
+language is unreported. Verified non-Portuguese audio on every track gives
+`LEG`. When no track language is verified, markers in the file or release
+name can supply `Dual`, `Dublado`, `Nacional` or `LEG`, with `Dual` requiring
+more than one track when the analysis reports a track count.
+`audio_languages` joins verified language tags or track-name inferences as
+upper-case codes (`JPN+ENG`; arr `{MediaInfo AudioLanguages}`), and
 `video_bit_depth` is the bit depth as a number (`10`; arr
 `{MediaInfo VideoBitDepth}`); both are empty when unknown. `season_name` (series and
 anime, file and season folder templates) is the community season's title for

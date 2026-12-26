@@ -296,37 +296,59 @@ pub(crate) fn video_codec_label(video_codec: &str) -> &str {
     }
 }
 
-/// `Dual` is Portuguese beside another language, `LEG` no Portuguese audio,
-/// `MULTi` two Portuguese tracks in an episode. `languages` come from the
-/// file; without them only `Dual` can be told, from `named_languages`.
-pub(crate) fn audio_label(
-    languages: &[String],
-    portuguese_tracks: usize,
-    named_languages: &[String],
+/// An unknown track can accompany Portuguese, but only complete language
+/// evidence can prove a file has no Portuguese. Name markers are a fallback
+/// for files with no proven language.
+pub(crate) fn audio_label<'a>(
+    audio: &crate::audio_requirements::ResolvedFileAudio,
+    stream_count: usize,
+    names: impl IntoIterator<Item = &'a crate::ParsedReleaseMetadata>,
+    title: &str,
     episodic: bool,
 ) -> &'static str {
-    let portuguese = |code: &String| is_portuguese(code);
-    let dual = |languages: &[String]| {
-        languages.iter().any(portuguese) && !languages.iter().all(portuguese)
-    };
-    if languages.is_empty() {
-        return if dual(named_languages) { "Dual" } else { "" };
-    }
-    if episodic && portuguese_tracks > 1 {
+    let has_portuguese = audio.languages.iter().any(|code| code == "por");
+    if episodic && audio.portuguese_tracks > 1 {
         "MULTi"
-    } else if !languages.iter().any(portuguese) {
-        "LEG"
-    } else if dual(languages) {
+    } else if has_portuguese
+        && (audio.track_count > audio.portuguese_tracks
+            || (audio.track_count == 0 && audio.languages.len() > 1))
+    {
         "Dual"
+    } else if audio.languages.is_empty() {
+        names
+            .into_iter()
+            .find_map(|parsed| named_audio_label(&parsed.raw_title, title, stream_count == 1))
+            .unwrap_or_default()
+    } else if !has_portuguese && !audio.has_unproven_tracks {
+        "LEG"
     } else {
         ""
     }
 }
 
-pub(crate) fn is_portuguese(code: &str) -> bool {
-    ["por", "pob", "pt", "pt-br"]
-        .iter()
-        .any(|known| code.eq_ignore_ascii_case(known))
+fn named_audio_label(name: &str, title: &str, single_track: bool) -> Option<&'static str> {
+    let words = |ch: char| !ch.is_alphanumeric();
+    let mut name_words = name.split(words).filter(|word| !word.is_empty());
+    // A marker in the title itself is a title word, e.g. "Dual".
+    let mut after_title = name_words.clone();
+    if title
+        .split(words)
+        .filter(|word| !word.is_empty())
+        .all(|word| {
+            after_title
+                .next()
+                .is_some_and(|candidate| word.eq_ignore_ascii_case(candidate))
+        })
+    {
+        name_words = after_title;
+    }
+    name_words.find_map(|word| match word.to_lowercase().as_str() {
+        "dual" | "dualaudio" | "dualáudio" if !single_track => Some("Dual"),
+        "dublado" => Some("Dublado"),
+        "nacional" => Some("Nacional"),
+        "leg" | "legendado" => Some("LEG"),
+        _ => None,
+    })
 }
 
 /// The short name of a service, one the release parser reads back as the same
