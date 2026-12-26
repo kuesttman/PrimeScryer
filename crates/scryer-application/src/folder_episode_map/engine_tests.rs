@@ -1500,7 +1500,7 @@ fn a_directory_that_holds_the_season_exactly_shows_no_special_was_counted() {
 }
 
 #[test]
-fn a_second_file_of_some_lone_numbers_may_come_from_a_release_that_counted_the_special() {
+fn a_partial_version_may_have_counted_the_special() {
     let catalog = twelve_with_a_special_in_the_middle();
     let second = |mut file: FolderFileEvidence| {
         file.key = file.key.replace(".mkv", " second.mkv");
@@ -1521,10 +1521,15 @@ fn a_second_file_of_some_lone_numbers_may_come_from_a_release_that_counted_the_s
     files.extend((1..=12).map(|number| second(bare(number))));
     assert_eq!(propose(files, catalog.clone()).summary.decided, 24);
 
-    // Nor does a file that writes the season its folder holds whole.
+    // Writing the season does not prove how the partial version counts.
     let mut files = run_of(1, 1..=12);
     files.push(second(written(1, &[9])));
-    assert_eq!(propose(files, catalog).summary.decided, 13);
+    let map = propose(files, catalog);
+    assert_eq!(map.summary.decided, 12);
+    assert_eq!(
+        refusals(&map),
+        [("Show S01E009 second.mkv", refusal::SPECIAL_MAY_SHIFT_NUMBERS)]
+    );
 }
 
 #[test]

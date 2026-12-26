@@ -771,29 +771,26 @@ pub fn propose_folder_episode_map(input: &FolderEpisodeMapInput) -> FolderEpisod
 
     // Direct readings are weighed first: a reading dismissed here holds no
     // episode against the readings that follow. They are weighed one
-    // directory at a time, because a release keeps its files together and the
-    // run one release writes says nothing about the numbers of another.
+    // version within a directory at a time. One version's run says nothing
+    // about how another version counts.
     let beside_a_special = states
         .iter()
         .filter(|state| state.is_loose_special())
         .map(|state| directory(&state.file.key))
         .collect::<HashSet<_>>();
     for ((_, token), members) in &blocks {
-        let mut directories = BTreeMap::<&str, Vec<usize>>::new();
+        let mut versions = BTreeMap::<(&str, &str), Vec<usize>>::new();
         for member in members {
             let file = states[*member].file;
-            directories
-                .entry(directory(&file.key))
+            versions
+                .entry((directory(&file.key), &file.variant))
                 .or_default()
                 .push(*member);
         }
-        for (directory, run) in &directories {
-            let whole = if beside_a_special.contains(directory) {
-                HashSet::new()
-            } else {
-                files_of_a_whole_season(&catalog, *token, run, &states)
-            };
-            weigh_shifted_numbers(&catalog, run, &whole, &mut states);
+        for ((directory, _), run) in &versions {
+            let whole = !beside_a_special.contains(directory)
+                && covers_whole_season(&catalog, *token, run, &states);
+            weigh_shifted_numbers(&catalog, run, whole, &mut states);
             if token.is_none() {
                 let numbers = block_numbers(run, &states);
                 weigh_seasonless_block(&catalog, run, &numbers, &mut states);
@@ -1029,37 +1026,33 @@ fn read_directly(catalog: &Catalog<'_>, state: &mut FileState<'_>) {
     state.direct = direct;
 }
 
-/// How many files write each number, when they show that they count the
-/// catalog's season as it is written: together they hold every number the
-/// season has and no other. A release that also numbered a special in its
-/// sequence would hold one more; a loose special beside it is that one more,
-/// and the caller asks nothing then. Empty when they show no such thing.
-///
-/// Only for a season that has finished airing. While it airs, a group one
-/// episode behind that counted a special writes exactly the numbers aired.
-fn whole_season_numbers(
+/// A version covers the whole season when it writes each catalog number
+/// exactly once and the season has aired. A repeat can hide a second release
+/// with a different count.
+fn covers_whole_season(
     catalog: &Catalog<'_>,
     token: Option<u32>,
     files: &[usize],
     states: &[FileState<'_>],
-) -> HashMap<u32, usize> {
+) -> bool {
     let only_season = (catalog.seasons.len() == 1)
         .then(|| catalog.seasons.keys().next().copied())
         .flatten();
-    let mut written = HashMap::<u32, usize>::new();
     let Some(members) = token
         .or(only_season)
         .and_then(|season| catalog.seasons.get(&season))
     else {
-        return written;
+        return false;
     };
+    let mut written = HashSet::new();
     for member in files {
         for number in &states[*member].numbers {
-            *written.entry(*number).or_default() += 1;
+            if !written.insert(*number) {
+                return false;
+            }
         }
     }
-    // The size settles most directories without reading the season.
-    let whole = members.len() >= SHORTEST_WHOLE_SEASON
+    members.len() >= SHORTEST_WHOLE_SEASON
         && written.len() == members.len()
         && members.iter().all(|index| {
             let entry = catalog.entries[*index];
@@ -1077,67 +1070,17 @@ fn whole_season_numbers(
                 .air_day
                 .zip(catalog.today)
                 .is_some_and(|(air, today)| air <= today);
-            unique && aired && number.is_some_and(|number| written.contains_key(&number))
-        });
-    if !whole {
-        written.clear();
-    }
-    written
+            unique && aired && number.is_some_and(|number| written.contains(&number))
+        })
 }
 
-/// The files of a directory whose numbers its whole season vouches for.
-///
-/// A file that writes its season beside the number follows the directory. A
-/// lone number is how a group writes its own count, so when a second file
-/// carries it too either may come from a release that did count the special:
-/// it is vouched for only when every number is written as often, or when the
-/// file's own release is whole by itself.
-fn files_of_a_whole_season(
-    catalog: &Catalog<'_>,
-    token: Option<u32>,
-    run: &[usize],
-    states: &[FileState<'_>],
-) -> HashSet<usize> {
-    let vouched = |files: &[usize]| {
-        let written = whole_season_numbers(catalog, token, files, states);
-        let mut counts = written.values();
-        let first = counts.next();
-        let even = counts.all(|count| Some(count) == first);
-        files
-            .iter()
-            .copied()
-            .filter(|member| {
-                let state = &states[*member];
-                let names_season = state.file.season.is_some();
-                state.numbers.iter().all(|number| {
-                    written
-                        .get(number)
-                        .is_some_and(|count| names_season || even || *count == 1)
-                })
-            })
-            .collect::<Vec<_>>()
-    };
-    let mut proven = vouched(run).into_iter().collect::<HashSet<_>>();
-    if proven.len() < run.len() {
-        let mut releases = BTreeMap::<&str, Vec<usize>>::new();
-        for member in run {
-            releases
-                .entry(&states[*member].file.variant)
-                .or_default()
-                .push(*member);
-        }
-        proven.extend(releases.values().flat_map(|files| vouched(files)));
-    }
-    proven
-}
-
-/// Two doubts a directory settles by holding its whole season: that a special
+/// Two doubts a version settles by holding its whole season: that a special
 /// aired mid-season shifted the numbers after it, and that the numbers in a
 /// season folder count from the start of the series.
 fn weigh_shifted_numbers(
     catalog: &Catalog<'_>,
     run: &[usize],
-    whole: &HashSet<usize>,
+    whole: bool,
     states: &mut [FileState<'_>],
 ) {
     // A short or a film among the files may be the special, numbered, and so
@@ -1178,7 +1121,7 @@ fn weigh_shifted_numbers(
             .inferred
             .iter_mut()
             .filter(|candidate| candidate.reading == Reading::Absolute);
-        if whole.contains(member) {
+        if whole {
             let mut settled = may_shift;
             for candidate in counts_the_series {
                 candidate.dismiss(refusal::READING_UNCORROBORATED);
@@ -1194,14 +1137,14 @@ fn weigh_shifted_numbers(
 }
 
 /// Numbers written without a season count on the catalog's absolute scale
-/// only when the directory's numbers show it, wherever the catalog has more
+/// only when the version's numbers show it, wherever the catalog has more
 /// than one season or cour. A release of a later season or cour under a bare
 /// number restarts at one, so numbers that all fit between the start of a
 /// later season or cour and that season's end read both ways. And a sequel,
 /// a remake or a spin-off filed under the same name counts its own episodes,
 /// which nothing ties to this catalog unless the run is whole: no hole, from
 /// where a season or cour begins to where one ends. One doubt dismisses the
-/// absolute reading for the whole directory.
+/// absolute reading for the whole version.
 fn weigh_seasonless_block(
     catalog: &Catalog<'_>,
     members: &[usize],
