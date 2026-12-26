@@ -6213,6 +6213,7 @@ dependencies = [
  "resvg",
  "scryer-application",
  "scryer-domain",
+ "scryer-google-drive",
  "scryer-image-processing",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-datastore",
