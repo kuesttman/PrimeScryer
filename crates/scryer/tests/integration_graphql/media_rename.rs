@@ -6253,59 +6253,62 @@ async fn journal_records(
         .0
 }
 
+/// One refused episode goes back to its old name with its sidecar while the
+/// other episode of the same level is recorded at its new one. A probe that
+/// answered with an error, or named no group, would put both back.
 #[tokio::test]
-async fn file_journal_live_sql_refusal_restores_the_principal_and_companions() {
-    let mut ctx = TestContext::new().await;
-    seed_typed_settings_definitions(&ctx).await;
-    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
-    ctx.app = ctx.app.with_test_overrides(|builder| {
-        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
-    });
-    let root = tempfile::tempdir().unwrap();
-    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
-    let (title, old, files) =
-        seed_movie_with_companions(&ctx, root.path(), "SQL Refusal Fixture", "94129").await;
-    sqlx::query(
-        "CREATE TRIGGER refuse_journal_media_move BEFORE UPDATE OF file_path ON media_files
-                 BEGIN SELECT RAISE(ABORT, 'synthetic move refusal'); END",
-    )
-    .execute(ctx.db.pool())
-    .await
-    .unwrap();
-    let actor = ctx.app.find_or_create_default_user().await.unwrap();
-    let plan = ctx
-        .app
-        .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
-        .await
-        .unwrap();
-    let result = ctx
-        .app
-        .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &plan.fingerprint)
-        .await
-        .unwrap();
-    assert_eq!((result.applied, result.failed), (0, 3));
-    assert!(
-        result
-            .items
+async fn file_journal_live_refusal_isolates_the_refused_principal_and_its_companion() {
+    use scryer_application::file_journal::refusal;
+
+    for fault in [
+        "CREATE TRIGGER refuse_one_move BEFORE UPDATE OF file_path ON media_files
+         WHEN OLD.file_path LIKE '%S01E13%'
+         BEGIN SELECT RAISE(ABORT, 'synthetic move refusal'); END",
+        // The catalog row moves on between the preview and the close.
+        "CREATE TRIGGER conflict_one_move AFTER INSERT ON ps_file_operations
+         WHEN NEW.source_path LIKE '%S01E13%' AND NEW.file_id IS NOT NULL
+         BEGIN UPDATE media_files SET file_path = file_path || '.elsewhere'
+               WHERE id = NEW.file_id; END",
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let (ctx, actor, title_id, season) = seed_two_episode_rename(root.path()).await;
+        sqlx::query(fault).execute(ctx.db.pool()).await.unwrap();
+
+        let result = apply_series_rename(&ctx.app, &actor, &title_id).await;
+
+        assert_eq!((result.applied, result.failed), (2, 2), "{fault}");
+        for (name, bytes) in [
+            ("Lantern.Harbor.S01E13.1080p.mkv", "tide 13"),
+            ("Lantern.Harbor.S01E13.1080p.en.srt", "subs 13"),
+        ] {
+            assert_eq!(std::fs::read(season.join(name)).unwrap(), bytes.as_bytes());
+        }
+        assert!(!season.join("Lantern.Harbor.S01E14.1080p.mkv").exists());
+        assert!(!season.join("Lantern.Harbor.S01E14.1080p.en.srt").exists());
+
+        let records = journal_records(&ctx, &actor, &title_id).await;
+        assert_eq!(records.len(), 4);
+        for record in &records {
+            if record.source_path.contains("S01E13") {
+                assert_eq!(record.state, "failed", "{fault}");
+                assert_eq!(record.reason_code.as_deref(), Some(refusal::REVERTED));
+            } else {
+                assert_eq!(record.state, "done", "{fault}");
+                assert!(std::path::Path::new(&record.destination_path).exists());
+            }
+        }
+        let moved = records
             .iter()
-            .any(|item| item.reason_code == "db_update_failed")
-    );
-    for (name, bytes) in files {
-        assert_eq!(std::fs::read(old.join(name)).unwrap(), bytes);
+            .find(|record| record.file_id.is_some() && record.state == "done")
+            .unwrap();
+        let stored = ctx
+            .media_files
+            .get_media_file_by_id(moved.file_id.as_deref().unwrap())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored.file_path, moved.destination_path);
     }
-    let (records, _) = ctx
-        .app
-        .list_file_operations(
-            &actor,
-            scryer_application::file_journal::FileOperationFilter {
-                title_id: Some(title.id),
-                ..Default::default()
-            },
-        )
-        .await
-        .unwrap();
-    assert_eq!(records.len(), 3);
-    assert!(records.iter().all(|record| record.state == "failed"));
 }
 
 /// A file someone deleted closes its operation once its absence is proven,

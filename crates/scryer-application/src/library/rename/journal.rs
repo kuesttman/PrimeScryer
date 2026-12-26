@@ -555,34 +555,13 @@ impl AppUseCase {
                 }
                 Err(FileJournalCloseError::BeforeCommit(error)) => {
                     let reason = error.reason().unwrap_or(refusal::CLOSE_FAILED);
-                    (
-                        error,
-                        !matches!(reason, refusal::FOLDER_RETRY | refusal::CATALOG_CONFLICT),
-                        reason,
-                    )
+                    (error, reason != refusal::FOLDER_RETRY, reason)
                 }
                 Err(FileJournalCloseError::CommitUnknown(error)) => {
                     (error, false, refusal::COMMIT_UNKNOWN)
                 }
             };
             if !known_rollback {
-                if reason == refusal::CATALOG_CONFLICT {
-                    for outcome in &mut outcomes {
-                        outcome.state = FileMoveState::Open;
-                        outcome.reason_code = Some(reason.into());
-                    }
-                    if let Err(error) = repository
-                        .close_file_move_level(
-                            batch,
-                            &outcomes,
-                            None,
-                            self.runtime.environment.now(),
-                        )
-                        .await
-                    {
-                        warn!(?error, batch_id = %batch.id, "could not record the journal catalog conflict");
-                    }
-                }
                 for (index, _) in &group {
                     let result = slots[*index].as_mut().expect("journaled result");
                     if result.status == RenameApplyStatus::Applied {
@@ -746,13 +725,10 @@ impl AppUseCase {
                         warn!(%error, batch_id = %batch.id, "file journal retry commit is uncertain");
                     }
                     Err(FileJournalCloseError::BeforeCommit(error))
-                        if matches!(
-                            error.reason(),
-                            Some(refusal::FOLDER_RETRY | refusal::CATALOG_CONFLICT)
-                        ) =>
+                        if error.reason() == Some(refusal::FOLDER_RETRY) =>
                     {
                         unresolved = true;
-                        unresolved_reason = error.reason().expect("matched reason");
+                        unresolved_reason = refusal::FOLDER_RETRY;
                     }
                     Err(FileJournalCloseError::BeforeCommit(error)) => {
                         let by_intent = stage
