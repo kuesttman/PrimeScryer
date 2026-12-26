@@ -6619,6 +6619,8 @@ const el: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Codec βίντεο (π.χ. x265)",
   "settings.renameTokenAudioCodec": "Codec ήχου (π.χ. DTS)",
   "settings.renameTokenAudioChannels": "Κανάλια ήχου (π.χ. 5.1)",
+  "settings.renameTokenReleaseTags": "Στοιχεία πολυμέσου σε αγκύλες: ανάλυση και ρυθμός bit, έκδοση, πηγή, HDR, ήχος και κωδικοποιητές",
+  "settings.renameTokenEpisodeCode": "Κωδικός επεισοδίου, π.χ. S01E05 ή S01E02-E03",
   "settings.renameTokenAudioLanguages": "Γλώσσες κομματιών ήχου (π.χ. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Βάθος bit βίντεο (π.χ. 10)",
   "settings.renameTokenSeason": "Αριθμός σεζόν",

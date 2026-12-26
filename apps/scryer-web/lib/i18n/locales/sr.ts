@@ -6495,6 +6495,8 @@ const sr: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Видео кодек (нпр. x265)",
   "settings.renameTokenAudioCodec": "Аудио кодек (нпр. DTS)",
   "settings.renameTokenAudioChannels": "Аудио канали (нпр. 5.1)",
+  "settings.renameTokenReleaseTags": "Подаци о медију у угластим заградама: резолуција и битски проток, издање, извор, HDR, звук и кодеци",
+  "settings.renameTokenEpisodeCode": "Ознака епизоде, нпр. S01E05 или S01E02-E03",
   "settings.renameTokenAudioLanguages": "Језици аудио записа (нпр. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Битска дубина видеа (нпр. 10)",
   "settings.renameTokenSeason": "Број сезоне",

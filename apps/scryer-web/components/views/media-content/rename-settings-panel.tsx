@@ -71,6 +71,7 @@ const COMMON_RENAME_TOKENS = [
   "title_with_article",
   "title_first_character",
   "quality_profile",
+  "release_tags",
 ];
 const EXTERNAL_ID_RENAME_TOKENS = [
   "imdb_id",
@@ -87,6 +88,7 @@ const EPISODE_RENAME_TOKENS = [
   "episode",
   "episode_title",
   "absolute_episode",
+  "episode_code",
 ];
 const VALID_MOVIE_RENAME_TOKENS = new Set([
   ...COMMON_RENAME_TOKENS,
@@ -182,6 +184,7 @@ const SHARED_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
       token: "quality_profile",
       labelKey: "settings.renameTokenQualityProfile",
     },
+    { token: "release_tags", labelKey: "settings.renameTokenReleaseTags" },
     { token: "ext", labelKey: "settings.renameTokenExt" },
   ];
 
@@ -212,6 +215,7 @@ const SERIES_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
       labelKey: "settings.renameTokenAbsoluteEpisode",
     },
     { token: "episode_title", labelKey: "settings.renameTokenEpisodeTitle" },
+    { token: "episode_code", labelKey: "settings.renameTokenEpisodeCode" },
   ];
 
 const ANIME_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] = [
@@ -434,6 +438,7 @@ const RENAME_PREVIEW_MOVIE_SAMPLE: Record<string, string> = {
   title_without_year: "The Grey Harbor",
   year: "2008",
   quality: "2160p",
+  release_tags: "[4K, 21 Mbps] [IMAX] [BluRay] [HDR10] [Dual, x265, DTS-HD MA]",
   edition: "IMAX",
   title_with_article: "Grey Harbor, The",
   title_first_character: "G",
@@ -465,6 +470,8 @@ const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   title_without_year: "Harbor Lights",
   year: "1994",
   quality: "1080p",
+  release_tags: "[1080p, 8.3 Mbps] [AMZN WEB-DL] [Dual, x264, AAC 2.0]",
+  episode_code: "S05E12",
   edition: "Director's Cut",
   source: "WEB-DL",
   dynamic_range: "HDR10+",
@@ -497,6 +504,8 @@ const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   title_without_year: "Tidebreaker",
   year: "1999",
   quality: "1080p",
+  release_tags: "[1080p, 1.4 Mbps] [CR WEB-DL] [LEG, x264, AAC 2.0]",
+  episode_code: "S05E12",
   edition: "Director's Cut",
   source: "WEB-DL",
   dynamic_range: "DV",
