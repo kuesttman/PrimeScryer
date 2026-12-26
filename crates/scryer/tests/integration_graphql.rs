@@ -22,6 +22,8 @@ mod dataloader_enrichment;
 mod discovery_browse;
 #[path = "integration_graphql/downloads_housekeeping_system.rs"]
 mod downloads_housekeeping_system;
+#[path = "integration_graphql/drive_connections.rs"]
+mod drive_connections;
 #[path = "integration_graphql/emby_contract.rs"]
 mod emby_contract;
 #[path = "integration_graphql/episode_file_reassign.rs"]
