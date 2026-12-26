@@ -5279,7 +5279,16 @@ async fn movie_placement_keep_rename_preserves_categories_and_empty_sources() {
             }
         };
         let legacy = preview().await;
-        assert!(apply(legacy.fingerprint.clone()).await.is_err());
+        let refusal = apply(legacy.fingerprint.clone()).await.unwrap_err();
+        assert_eq!(
+            refusal.validation_reason(),
+            Some("LIBRARY_RENAME_FOLDERS_OVERLAP")
+        );
+        set_movie_placement(&ctx, serde_json::Value::Null).await;
+        assert_eq!(
+            serde_json::to_vec(&preview().await).unwrap(),
+            serde_json::to_vec(&legacy).unwrap()
+        );
         enable_movie_placement_keep(&ctx, "unlisted-library").await;
         assert_eq!(
             serde_json::to_vec(&preview().await).unwrap(),
@@ -5518,6 +5527,69 @@ async fn movie_placement_keep_skips_file_outside_recorded_folder() {
 }
 
 #[tokio::test]
+async fn movie_placement_keep_same_category_overlap_refuses_facet_as_in_legacy_plan() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title}").await;
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let category = root.path().join("Fables");
+    let (first, first_file) = seed_movie_in_folder(&ctx, &category, "Lunar Harbor", "94126").await;
+    let second = create_catalog_title(
+        &ctx,
+        "Lunar Harbor",
+        MediaFacet::Movie,
+        vec![ExternalId::new("tvdb".into(), "94127".into())],
+        vec![],
+        true,
+    )
+    .await;
+    sqlx::query("UPDATE titles SET year = ? WHERE id = ?")
+        .bind(2021)
+        .bind(&second.id)
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+    let second_folder = category.join("Alternate Harbor source");
+    std::fs::create_dir_all(&second_folder).unwrap();
+    let relocated = second_folder.join("Lunar.Harbor.1080p.WEB-DL.mkv");
+    std::fs::write(&relocated, b"94127").unwrap();
+    set_title_folder_path(&ctx, &second.id, &second_folder).await;
+    seed_movie_file(&ctx, &second, &relocated).await;
+    let (_, other_file) = seed_movie_in_folder(&ctx, &category, "Distant Cove", "94128").await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    for keep in [false, true] {
+        if keep {
+            // Different years distinguish these titles in the full template.
+            // With keep, the configured leaf is all that participates.
+            set_folder_template(&ctx, "MOVIE", "{year}/{title}").await;
+            enable_movie_placement_keep(&ctx, &first.library_id).await;
+        }
+        let plan = ctx
+            .app
+            .preview_rename_for_facet(&actor, MediaFacet::Movie)
+            .await
+            .unwrap();
+        let refusal = ctx
+            .app
+            .apply_rename_for_facet(&actor, MediaFacet::Movie, &plan.fingerprint)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            refusal.validation_reason(),
+            Some("LIBRARY_RENAME_FOLDERS_OVERLAP")
+        );
+        for (path, content) in [
+            (&first_file, b"94126"),
+            (&relocated, b"94127"),
+            (&other_file, b"94128"),
+        ] {
+            assert_eq!(std::fs::read(path).unwrap(), content);
+        }
+    }
+}
+
+#[tokio::test]
 async fn movie_placement_keep_root_move_preserves_categories_without_pruning() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;
@@ -5531,22 +5603,20 @@ async fn movie_placement_keep_root_move_preserves_categories_without_pruning() {
     let root_ids = configure_library_roots(&ctx, MediaFacet::Movie, &[&source, &destination]).await;
     let (title, file) = seed_movie_in_folder(&ctx, &category, "Lunar Harbor", "94124").await;
     let actor = ctx.app.find_or_create_default_user().await.unwrap();
-    let preview = || async {
-        ctx.app
-            .preview_root_move(
-                &actor,
-                scryer_application::location::operations::RootMovePreviewRequest {
-                    title_ids: vec![title.id.clone()],
-                    destination:
-                        scryer_application::location::classify::DestinationRequest::to_library_root(
-                            title.library_id.clone(),
-                            root_ids[1].clone(),
-                        ),
-                },
-            )
-            .await
-            .unwrap()
+    use scryer_application::location::{
+        classify::DestinationRequest,
+        operations::{RootMovePreviewRequest, StartRootMoveRequest},
+        preview::PlanConfirmationRequest,
     };
+
+    let request = RootMovePreviewRequest {
+        title_ids: vec![title.id.clone()],
+        destination: DestinationRequest::to_library_root(
+            title.library_id.clone(),
+            root_ids[1].clone(),
+        ),
+    };
+    let preview = || async { ctx.app.preview_root_move(&actor, &request).await.unwrap() };
     let legacy = preview().await;
     assert!(
         legacy.execution.titles[0]
@@ -5554,13 +5624,76 @@ async fn movie_placement_keep_root_move_preserves_categories_without_pruning() {
             .iter()
             .any(|path| std::path::Path::new(path) == file.parent().unwrap())
     );
+    set_movie_placement(&ctx, serde_json::Value::Null).await;
+    let explicit_null = preview().await;
+    assert_eq!(explicit_null.plan.fingerprint, legacy.plan.fingerprint);
+    assert_eq!(explicit_null.execution, legacy.execution);
+    set_movie_placement(
+        &ctx,
+        json!({"version": 2, "mode": "keep", "library_ids": []}),
+    )
+    .await;
+    let refusal = ctx
+        .app
+        .preview_root_move(&actor, &request)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refusal.validation_reason(),
+        Some("MOVIE_PLACEMENT_UNSUPPORTED_VERSION")
+    );
     enable_movie_placement_keep(&ctx, &title.library_id).await;
     let keep = preview().await;
     let execution = &keep.execution.titles[0];
     assert!(execution.prune_directories.is_empty());
-    assert!(
-        std::path::Path::new(&execution.files[0].destination_path)
-            .starts_with(destination.join("Fables/Adventure/Lunar Harbor (2024)"))
+    let target = std::path::PathBuf::from(&execution.files[0].destination_path);
+    assert!(target.starts_with(destination.join("Fables/Adventure/Lunar Harbor (2024)")));
+    let mut changes = ctx.app.subscribe_location_transfers();
+    let operation = ctx
+        .app
+        .start_root_move(
+            &actor,
+            StartRootMoveRequest {
+                title_ids: request.title_ids.clone(),
+                destination: request.destination.clone(),
+                confirmation: PlanConfirmationRequest {
+                    fingerprint: keep.plan.fingerprint,
+                    typed_confirmation: keep.plan.confirmation.typed_phrase,
+                },
+            },
+        )
+        .await
+        .unwrap()
+        .operation;
+
+    let settled = tokio::time::timeout(std::time::Duration::from_mins(2), async {
+        loop {
+            let row = ctx
+                .app
+                .location_operation(&operation.id)
+                .await
+                .unwrap()
+                .unwrap();
+            if row.state.is_terminal() {
+                break row;
+            }
+            changes.changed().await.unwrap();
+        }
+    })
+    .await
+    .expect("the root move must settle");
+    assert_eq!(settled.state.as_str(), "completed", "{settled:?}");
+    assert_eq!(std::fs::read(&target).unwrap(), b"94124");
+    let moved = ctx.titles.get_by_id(&title.id).await.unwrap().unwrap();
+    assert_eq!(moved.root_folder_id, root_ids[1]);
+    assert_eq!(
+        moved.folder_path.as_deref(),
+        target.parent().and_then(std::path::Path::to_str)
+    );
+
+    assert_eq!(
+        std::fs::read_dir(file.parent().unwrap()).unwrap().count(),
+        0
     );
 }
 
