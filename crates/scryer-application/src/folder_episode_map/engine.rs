@@ -273,6 +273,44 @@ fn airs_later(entry: &CatalogEpisodeEntry, today: Option<i32>) -> bool {
     )
 }
 
+/// Whether a season could be missing episodes the catalog does not list yet.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Freshness {
+    /// It lists an episode still to air: ahead of the broadcast.
+    Ahead,
+    /// Its last episode aired on this day.
+    Ended(i32),
+    /// Some date is missing.
+    Unknown,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Catalog rows read to tell how fresh the seasons are.
+    pub(super) static FRESHNESS_ROWS: std::cell::Cell<usize> = const {
+        std::cell::Cell::new(0)
+    };
+}
+
+fn freshness(members: &[usize], entries: &[&CatalogEpisodeEntry], today: Option<i32>) -> Freshness {
+    let Some(today) = today else {
+        return Freshness::Unknown;
+    };
+    let mut last = None::<i32>;
+    for index in members {
+        #[cfg(test)]
+        FRESHNESS_ROWS.set(FRESHNESS_ROWS.get() + 1);
+        let Some(air) = entries[*index].air_day else {
+            return Freshness::Unknown;
+        };
+        if air > today {
+            return Freshness::Ahead;
+        }
+        last = last.max(Some(air));
+    }
+    last.map_or(Freshness::Unknown, Freshness::Ended)
+}
+
 struct Catalog<'a> {
     entries: Vec<&'a CatalogEpisodeEntry>,
     by_id: HashMap<&'a str, Slot>,
@@ -289,6 +327,8 @@ struct Catalog<'a> {
     restart_capacity: usize,
     longest_season: u32,
     segments: Vec<Segment>,
+    /// How far each season's dates show the catalog is complete.
+    freshness: HashMap<u32, Freshness>,
     /// Absolute numbers that open a season or a stretch between pauses.
     run_starts: HashSet<u32>,
     /// Absolute numbers that close one, or that are the last a season has
@@ -402,6 +442,10 @@ impl<'a> Catalog<'a> {
                 }
             }
         }
+        let freshness = seasons
+            .iter()
+            .map(|(season, members)| (*season, freshness(members, &entries, today)))
+            .collect();
         let first_season = seasons.keys().next().copied();
         let restart_capacity = segments
             .iter()
@@ -427,6 +471,7 @@ impl<'a> Catalog<'a> {
             restart_capacity,
             longest_season,
             segments,
+            freshness,
             run_starts,
             run_ends,
             today,
@@ -499,21 +544,13 @@ impl<'a> Catalog<'a> {
     /// broadcast, not behind it; one whose last episode aired long enough ago
     /// is finished. Anything the dates cannot prove counts as possibly behind.
     fn may_be_behind(&self, season: u32, beyond: u32) -> bool {
-        let (Some(today), Some(members)) = (self.today, self.seasons.get(&season)) else {
+        let (Some(today), Some(freshness)) = (self.today, self.freshness.get(&season)) else {
             return true;
         };
-        let mut last = None::<i32>;
-        for index in members {
-            let Some(air) = self.entries[*index].air_day else {
-                return true;
-            };
-            if air > today {
-                return false;
-            }
-            last = Some(last.map_or(air, |seen| seen.max(air)));
-        }
-        let Some(last) = last else {
-            return true;
+        let last = match freshness {
+            Freshness::Ahead => return false,
+            Freshness::Unknown => return true,
+            Freshness::Ended(last) => *last,
         };
         let lag = i32::try_from(beyond)
             .unwrap_or(i32::MAX)
