@@ -18658,11 +18658,15 @@ struct ListingCountScanner {
 #[async_trait]
 impl LibraryScanner for ListingCountScanner {
     async fn scan_library(&self, root: &str) -> AppResult<Vec<LibraryFile>> {
+        WalkingLibraryScanner.scan_library(root).await
+    }
+
+    async fn scan_movie_title_folder(&self, root: &str) -> AppResult<LibraryDirectoryScanResult> {
         self.listings.fetch_add(1, Ordering::SeqCst);
         if self.unreadable {
             return Err(AppError::Repository("folder could not be read".into()));
         }
-        WalkingLibraryScanner.scan_library(root).await
+        WalkingLibraryScanner.scan_library_with_metrics(root).await
     }
 
     async fn scan_library_with_metrics(&self, root: &str) -> AppResult<LibraryDirectoryScanResult> {
@@ -19077,6 +19081,32 @@ async fn movie_title_scan_keeps_one_collection_for_a_file_spelled_two_ways() {
             .count(),
         1
     );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_does_not_list_through_a_refused_folder_link() {
+    let fixture = RegisteredMovieFixture::new("Elsewhere", false).await;
+    let folder = fixture.added.parent().unwrap().to_path_buf();
+    let root = folder.parent().unwrap().to_path_buf();
+    std::fs::remove_file(&fixture.added).unwrap();
+    std::fs::remove_dir(&folder).unwrap();
+    std::os::unix::fs::symlink(&root, &folder).unwrap();
+    std::fs::create_dir_all(root.join("Neighbour (2021)")).unwrap();
+    std::fs::write(root.join("Neighbour (2021)/Neighbour.mkv"), b"n").unwrap();
+
+    let discovered = fixture
+        .app
+        .discover_movie_title_paths(&fixture.title, true)
+        .await
+        .expect("discover");
+
+    assert_eq!(
+        discovered,
+        vec![RegisteredMovieFixture::path(&fixture.registered)]
+    );
+    assert_eq!(fixture.listings.load(Ordering::SeqCst), 0);
+    assert!(std::fs::symlink_metadata(&folder).unwrap().is_symlink());
 }
 
 mod episode_link_repair;

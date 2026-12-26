@@ -1357,6 +1357,13 @@ pub trait LibraryScanner: Send + Sync {
         })
     }
 
+    /// [`Self::scan_library_with_metrics`] over one movie title's folder,
+    /// without descending into linked folders: a disk scanner overrides it so
+    /// a link's target is never opened.
+    async fn scan_movie_title_folder(&self, root: &str) -> AppResult<LibraryDirectoryScanResult> {
+        self.scan_library_with_metrics(root).await
+    }
+
     async fn scan_directory_for_progress_with_metrics(
         &self,
         root: &str,

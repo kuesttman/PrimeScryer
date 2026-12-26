@@ -629,11 +629,19 @@ async fn read_recorded_movie_folder(
             // The folder is converted before anything is read through it.
             if directory == TitleDirectory::LinkedFolder {
                 adopt_title_folder_links(app, title, &folder, vec![folder.clone()], links).await?;
+                // A refused conversion leaves the link, which may lead to a
+                // library root: nothing is listed through it.
+                if !matches!(
+                    read_episodic_title_directory(&folder).await,
+                    Ok(TitleDirectory::Folder)
+                ) {
+                    return Ok(());
+                }
             }
             app.services
                 .library
                 .library_scanner
-                .scan_library_with_metrics(path_to_stored_string(&folder).as_str())
+                .scan_movie_title_folder(path_to_stored_string(&folder).as_str())
                 .await
         }
         // A recorded path that is a file has no folder to list.
@@ -661,8 +669,8 @@ async fn read_recorded_movie_folder(
             )
         }
     })?;
-    // The walk lists samples and follows linked subfolders; only a feature
-    // file of the folder itself is added.
+    // The walk lists samples, and a scanner may follow linked subfolders;
+    // only a feature file of the folder itself is added.
     files.extend(scan.files.into_iter().filter(|file| {
         let path = stored_path_to_path_buf(&file.path);
         crate::library_discovery::is_movie_feature_media_candidate(&folder, &path)
