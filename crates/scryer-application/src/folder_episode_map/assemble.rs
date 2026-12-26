@@ -62,6 +62,9 @@ pub fn propose_title_folder_episode_map(
     today: NaiveDate,
 ) -> FolderEpisodeMap {
     let catalog = catalog_entries(episodes);
+    // A bridge the operator's numbering choice turned down says nothing here,
+    // the names of its cours included.
+    let bridge = bridge.filter(|bridge| title_admits_bridge(title, bridge));
     // Names the operator added count as much as the catalog's own.
     let named = title.with_custom_search_aliases();
     let known_names = KnownTitleNames::new(
@@ -86,16 +89,14 @@ pub fn propose_title_folder_episode_map(
         record_folder_work(1, parse_context.episodes.len());
     }
     let context = scryer_release_parser::PreparedReleaseTarget::new(&parse_context);
-    let bridge = bridge
-        .filter(|bridge| title_admits_bridge(title, bridge))
-        .map(|bridge| {
-            #[cfg(test)]
-            {
-                record_folder_work(2, 1);
-                record_folder_work(3, bridge.seasons.len());
-            }
-            (bridge, FolderNumberingIndex::new(title, episodes, bridge))
-        });
+    let bridge = bridge.map(|bridge| {
+        #[cfg(test)]
+        {
+            record_folder_work(2, 1);
+            record_folder_work(3, bridge.seasons.len());
+        }
+        (bridge, FolderNumberingIndex::new(title, episodes, bridge))
+    });
     let forced_alternate_numbering = scryer_domain::ReleaseNumbering::from_title_tags(&title.tags)
         .forced_season_type()
         .is_some();

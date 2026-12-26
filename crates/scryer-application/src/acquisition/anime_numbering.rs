@@ -177,22 +177,22 @@ fn record_folder_numbering_work(counter: usize) {
 type CourMatches<'a> = std::collections::HashMap<Vec<String>, Option<&'a AnimeCommunitySeason>>;
 
 /// Catalog and bridge lookups shared by the files in a folder.
+///
+/// With one, only what the bridge itself translates is offered: a season it
+/// describes, or a cour the release names. A bare number is left alone, on the
+/// catalog's absolute scale and on the bridge's: whether it counts the whole
+/// series is for the folder to show.
 pub(crate) struct FolderNumberingIndex<'a> {
     pairs: std::collections::HashMap<(u32, u32), Option<&'a Episode>>,
     ids: std::collections::HashMap<&'a str, Option<&'a Episode>>,
-    absolutes: std::collections::HashMap<u32, Option<&'a Episode>>,
     standard_seasons: std::collections::HashSet<u32>,
     seasons: std::collections::HashMap<i32, Vec<&'a AnimeCommunitySeason>>,
-    absolute_starts: std::collections::HashMap<i32, Vec<&'a AnimeCommunitySeason>>,
-    first_bridge_absolute: Option<i32>,
     cour_names: std::collections::HashMap<String, Vec<usize>>,
     franchise_names: std::collections::HashSet<String>,
     fuzzy_names: Vec<(&'a AnimeCommunitySeason, Vec<String>)>,
     canonical_name: String,
     fuzzy_matches: std::cell::RefCell<CourMatches<'a>>,
-    has_raw_absolutes: bool,
     invalid_target: std::cell::Cell<bool>,
-    scale: AbsoluteScale,
 }
 
 impl<'a> FolderNumberingIndex<'a> {
@@ -204,19 +204,14 @@ impl<'a> FolderNumberingIndex<'a> {
         let mut index = Self {
             pairs: Default::default(),
             ids: Default::default(),
-            absolutes: Default::default(),
             standard_seasons: Default::default(),
             seasons: Default::default(),
-            absolute_starts: Default::default(),
-            first_bridge_absolute: None,
             cour_names: Default::default(),
             franchise_names: Default::default(),
             fuzzy_names: Vec::new(),
             canonical_name: crate::app_usecase_rss::normalize_for_matching(&title.name),
             fuzzy_matches: Default::default(),
-            has_raw_absolutes: false,
             invalid_target: std::cell::Cell::new(false),
-            scale: AbsoluteScale::for_catalog(episodes),
         };
         for episode in episodes {
             #[cfg(test)]
@@ -237,14 +232,6 @@ impl<'a> FolderNumberingIndex<'a> {
                         .and_modify(|row| *row = None)
                         .or_insert(Some(episode));
                 }
-            }
-            if let Some(absolute) = index.scale.episode_absolute(episode) {
-                index.has_raw_absolutes |= absolute > 0;
-                index
-                    .absolutes
-                    .entry(absolute)
-                    .and_modify(|row| *row = None)
-                    .or_insert(Some(episode));
             }
         }
         let franchise = FranchiseNames::new(&title.name, bridge);
@@ -292,68 +279,6 @@ impl<'a> FolderNumberingIndex<'a> {
         for word in franchise.canonical {
             canonical_prefix.push_str(&word);
             index.franchise_names.insert(canonical_prefix.clone());
-        }
-
-        // The absolute fallback only yields a candidate when its first
-        // number maps to a catalog coordinate. Join ranges against those
-        // coordinates once without expanding open-ended ranges.
-        let catalog_pairs = index
-            .pairs
-            .keys()
-            .copied()
-            .collect::<std::collections::BTreeSet<_>>();
-        for season in &bridge.seasons {
-            let Some(start) = index.scale.season_absolute_start(season) else {
-                continue;
-            };
-            index.first_bridge_absolute = Some(
-                index
-                    .first_bridge_absolute
-                    .map_or(start, |first| first.min(start)),
-            );
-            let mut seen = std::collections::HashSet::new();
-            for range in &season.ranges {
-                let (Ok(tvdb_season), Ok(first)) = (
-                    u32::try_from(range.tvdb_season),
-                    u32::try_from(range.tvdb_episode_start),
-                ) else {
-                    continue;
-                };
-                for (_, episode) in
-                    catalog_pairs.range((tvdb_season, first)..=(tvdb_season, u32::MAX))
-                {
-                    let Ok(episode) = i32::try_from(*episode) else {
-                        break;
-                    };
-                    if range.tvdb_episode_end.is_some_and(|end| episode > end) {
-                        break;
-                    }
-                    let Some(community) = episode
-                        .checked_sub(range.tvdb_episode_start)
-                        .and_then(|offset| range.community_episode_start.checked_add(offset))
-                    else {
-                        break;
-                    };
-                    if range
-                        .community_episode_end
-                        .is_some_and(|end| community > end)
-                    {
-                        break;
-                    }
-                    if let Some(absolute) = community
-                        .checked_sub(1)
-                        .and_then(|offset| start.checked_add(offset))
-                        && absolute >= start
-                        && seen.insert(absolute)
-                    {
-                        index
-                            .absolute_starts
-                            .entry(absolute)
-                            .or_default()
-                            .push(season);
-                    }
-                }
-            }
         }
         index
     }
@@ -988,24 +913,12 @@ fn community_candidates(input: &NumberingInput<'_, '_>) -> Vec<NumberingCandidat
 /// whichever season you count from — and collapse into one answer; where they
 /// genuinely disagree the caller sees the disagreement.
 fn absolute_start_candidates(input: &NumberingInput<'_, '_>) -> Vec<NumberingCandidate> {
-    if !input.parsed.episode_numbers.is_empty() {
+    if input.folder_index.is_some() || !input.parsed.episode_numbers.is_empty() {
         return Vec::new();
     }
-    let scale = input.folder_index.map_or_else(
-        || AbsoluteScale::for_catalog(input.episodes),
-        |index| index.scale,
-    );
+    let scale = AbsoluteScale::for_catalog(input.episodes);
     let absolutes = parsed_absolute_numbers(input.parsed);
-    let applies = match input.folder_index {
-        Some(index) => match scale {
-            AbsoluteScale::Raw => !index.has_raw_absolutes,
-            AbsoluteScale::Contiguous => absolutes
-                .iter()
-                .any(|value| !index.absolutes.contains_key(value)),
-        },
-        None => absolute_start_applies(input.episodes, scale, &absolutes),
-    };
-    if !applies {
+    if !absolute_start_applies(input.episodes, scale, &absolutes) {
         return Vec::new();
     }
     let Some(first) = absolutes
@@ -1014,21 +927,10 @@ fn absolute_start_candidates(input: &NumberingInput<'_, '_>) -> Vec<NumberingCan
     else {
         return Vec::new();
     };
-    let matching: Box<dyn Iterator<Item = &AnimeCommunitySeason>> = match input.folder_index {
-        Some(index) => {
-            let candidates = index.absolute_starts.get(&first);
-            if candidates.is_none()
-                && index
-                    .first_bridge_absolute
-                    .is_some_and(|start| first >= start)
-            {
-                index.invalid_target.set(true);
-            }
-            Box::new(candidates.into_iter().flatten().copied())
-        }
-        None => Box::new(input.bridge.seasons.iter()),
-    };
-    matching
+    input
+        .bridge
+        .seasons
+        .iter()
         .filter_map(|community_season| {
             let absolute_start = scale
                 .season_absolute_start(community_season)
@@ -1603,7 +1505,7 @@ fn written_number(token: &str) -> Option<u32> {
 
 fn absolute_candidate(input: &NumberingInput<'_, '_>) -> Option<NumberingCandidate> {
     let absolutes = parsed_absolute_numbers(input.parsed);
-    if absolutes.is_empty() {
+    if input.folder_index.is_some() || absolutes.is_empty() {
         return None;
     }
     if !input.parsed.absolute_episode_numbers.is_empty()
@@ -1614,13 +1516,7 @@ fn absolute_candidate(input: &NumberingInput<'_, '_>) -> Option<NumberingCandida
     // A range is an all-or-nothing claim. Retaining only the endpoints found
     // in the catalog used to turn `55..56` into a valid one-episode mapping
     // when 56 was absent, which then made a partial cour look complete.
-    let matches = match input.folder_index {
-        Some(index) => absolutes
-            .iter()
-            .map(|absolute| index.absolutes.get(absolute).copied().flatten())
-            .collect::<Option<Vec<_>>>(),
-        None => episodes_by_absolute(input.episodes, &absolutes),
-    }?;
+    let matches = episodes_by_absolute(input.episodes, &absolutes)?;
     let (season, episode_numbers, episode_ids) = single_season_projection(&matches)?;
     Some(NumberingCandidate {
         kind: NumberingCandidateKind::Absolute,
@@ -1823,7 +1719,17 @@ fn map_community_episodes(
             u32::try_from(tvdb_episode).ok()?,
         ));
     }
-    let season = mapped.first()?.0;
+    let Some(season) = mapped.first().map(|(season, _)| *season) else {
+        // A cour the release names counts its own numbers. When it holds none
+        // of these, nothing says what they are; under a season token the same
+        // numbers may still be the catalog's own.
+        if kind == NumberingCandidateKind::TitleAnchored
+            && let Some(index) = input.folder_index
+        {
+            index.invalid_target.set(true);
+        }
+        return None;
+    };
     if mapped.len() != community_numbers.len()
         || mapped
             .iter()
