@@ -151,7 +151,7 @@ impl LibraryScanTitleWalkMode {
 struct LibraryScanMovieCleanupContext {
     canonical_folder_path: Option<String>,
     scan_folder_path: Option<String>,
-    stale_collection_ids: Vec<String>,
+    stale_collection_paths: HashMap<String, String>,
 }
 
 #[derive(Clone, Debug)]
@@ -312,16 +312,9 @@ fn merge_library_scan_title_work(
                     existing_folder_path,
                     new_cleanup.scan_folder_path.as_deref(),
                 ) {
-                    for collection_id in &new_cleanup.stale_collection_ids {
-                        if !existing_cleanup
-                            .stale_collection_ids
-                            .contains(collection_id)
-                        {
-                            existing_cleanup
-                                .stale_collection_ids
-                                .push(collection_id.clone());
-                        }
-                    }
+                    existing_cleanup
+                        .stale_collection_paths
+                        .extend(new_cleanup.stale_collection_paths.clone());
                     return false;
                 }
 
@@ -343,14 +336,9 @@ fn merge_library_scan_title_work(
                 LibraryScanTitleFacetPlan::Movie(new_cleanup),
             ) = (&mut existing.facet_plan, work.facet_plan)
             {
-                for collection_id in new_cleanup.stale_collection_ids {
-                    if !existing_cleanup
-                        .stale_collection_ids
-                        .contains(&collection_id)
-                    {
-                        existing_cleanup.stale_collection_ids.push(collection_id);
-                    }
-                }
+                existing_cleanup
+                    .stale_collection_paths
+                    .extend(new_cleanup.stale_collection_paths);
             }
 
             existing.title = work.title;

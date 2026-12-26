@@ -564,11 +564,25 @@ impl MediaFileRepository for FailingMediaFileRepo {
         self.commit_fault.is_some()
     }
 
+    async fn delete_missing_media_file_if_unreserved(
+        &self,
+        file_id: &str,
+        expected_path: Option<&str>,
+    ) -> AppResult<bool> {
+        self.inner
+            .delete_missing_media_file_if_unreserved(file_id, expected_path)
+            .await
+    }
+
     async fn open_file_move_batch(
         &self,
         batch: &scryer_application::file_journal::FileMoveBatch,
     ) -> AppResult<()> {
         self.inner.open_file_move_batch(batch).await
+    }
+
+    async fn not_moved_file_move_sources(&self, batch_id: &str) -> AppResult<HashMap<String, i64>> {
+        self.inner.not_moved_file_move_sources(batch_id).await
     }
 
     async fn next_open_file_move_batch(

@@ -6010,34 +6010,27 @@ async fn file_journal_recovers_only_proven_local_moves_and_pages_results() {
 }
 
 #[tokio::test]
-async fn file_journal_recovers_between_chain_levels_and_after_the_final_move() {
+async fn file_journal_recovers_chain_before_first_move_between_levels_and_after_last_move() {
     use scryer_application::file_journal::{
-        FileMoveBatch, FileMoveIntent, FileMoveOutcome, FileMoveState,
+        FileMoveBatch, FileMoveIntent, FileMoveOutcome, FileMoveState, FileOperationFilter, refusal,
     };
 
     let ctx = TestContext::new().await;
     let root = tempfile::tempdir().unwrap();
     configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
-    for last_move_happened in [false, true] {
+    for (name, first_moved, first_closed, last_moved) in [
+        ("Before First Move", false, false, false),
+        ("After Not Moved Was Recorded", false, true, false),
+        ("Between Levels", true, true, false),
+        ("After Final Move", true, true, true),
+    ] {
         let dir = tempfile::tempdir_in(root.path()).unwrap();
         let a = dir.path().join("a.mkv");
         let b = dir.path().join("b.mkv");
         let c = dir.path().join("c.mkv");
         std::fs::write(&a, b"aaa").unwrap();
         std::fs::write(&b, b"bbbb").unwrap();
-        let title = create_catalog_title(
-            &ctx,
-            if last_move_happened {
-                "After Final Move"
-            } else {
-                "Between Levels"
-            },
-            MediaFacet::Movie,
-            vec![],
-            vec![],
-            true,
-        )
-        .await;
+        let title = create_catalog_title(&ctx, name, MediaFacet::Movie, vec![], vec![], true).await;
         let mut moves = Vec::new();
         for (sequence, (from, to, size)) in [(&b, &c, 4), (&a, &b, 3)].into_iter().enumerate() {
             let file = ctx
@@ -6075,25 +6068,61 @@ async fn file_journal_recovers_between_chain_levels_and_after_the_final_move() {
             operations: moves.clone(),
         };
         ctx.media_files.open_file_move_batch(&batch).await.unwrap();
-        std::fs::rename(&b, &c).unwrap();
-        ctx.media_files
-            .close_file_move_level(
-                &batch,
-                &[FileMoveOutcome {
-                    intent: moves[0].clone(),
-                    state: FileMoveState::Done,
-                    reason_code: None,
-                }],
-                None,
-                now,
-            )
-            .await
-            .unwrap();
-        if last_move_happened {
+        if first_moved {
+            std::fs::rename(&b, &c).unwrap();
+        }
+        if first_closed {
+            let (state, reason_code) = if first_moved {
+                (FileMoveState::Done, None)
+            } else {
+                (FileMoveState::Failed, Some(refusal::NOT_MOVED.into()))
+            };
+            ctx.media_files
+                .close_file_move_level(
+                    &batch,
+                    &[FileMoveOutcome {
+                        intent: moves[0].clone(),
+                        state,
+                        reason_code,
+                    }],
+                    None,
+                    now,
+                )
+                .await
+                .unwrap();
+        }
+        if last_moved {
             std::fs::rename(&a, &b).unwrap();
         }
 
         ctx.app.recover_interrupted_renames().await.unwrap();
+        assert!(
+            ctx.media_files
+                .next_open_file_move_batch(&batch.id, true)
+                .await
+                .unwrap()
+                .is_none(),
+            "{name}"
+        );
+        if !first_moved {
+            let records = ctx
+                .media_files
+                .list_file_operations(
+                    &[title.library_id],
+                    &FileOperationFilter {
+                        batch_id: Some(batch.id.clone()),
+                        ..Default::default()
+                    },
+                )
+                .await
+                .unwrap();
+            assert_eq!(records.len(), 2);
+            assert!(records.iter().all(|record| {
+                record.state == "failed"
+                    && record.reason_code.as_deref() == Some(refusal::NOT_MOVED)
+            }));
+            assert!(!c.exists());
+        }
         let saved_first = ctx
             .media_files
             .get_media_file_by_id(moves[0].file_id.as_deref().unwrap())
@@ -6106,10 +6135,11 @@ async fn file_journal_recovers_between_chain_levels_and_after_the_final_move() {
             .await
             .unwrap()
             .unwrap();
-        let last_path = if last_move_happened { b } else { a };
-        assert_eq!(saved_first.file_path, c.to_string_lossy());
+        let first_path = if first_moved { &c } else { &b };
+        let last_path = if last_moved { &b } else { &a };
+        assert_eq!(saved_first.file_path, first_path.to_string_lossy());
         assert_eq!(saved_second.file_path, last_path.to_string_lossy());
-        assert_eq!(std::fs::read(c).unwrap(), b"bbbb");
+        assert_eq!(std::fs::read(first_path).unwrap(), b"bbbb");
         assert_eq!(std::fs::read(last_path).unwrap(), b"aaa");
     }
 }

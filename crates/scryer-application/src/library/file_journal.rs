@@ -309,13 +309,15 @@ impl crate::AppUseCase {
     pub(crate) async fn delete_missing_media_file_if_unreserved(
         &self,
         file_id: &str,
+        expected_path: &str,
     ) -> crate::AppResult<bool> {
         let media_files = &self.services.library.media_files;
         if media_files.supports_file_journal() {
+            let _admission = self.runtime.library.rename_holds.admission.lock().await;
             // The FK cascades for downloads and probe state share the same
             // guarded deletion, so a refused deletion keeps those rows too.
             media_files
-                .delete_missing_media_file_if_unreserved(file_id)
+                .delete_missing_media_file_if_unreserved(file_id, Some(expected_path))
                 .await
         } else {
             self.delete_media_file_record_with_dependents(file_id)

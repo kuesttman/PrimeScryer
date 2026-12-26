@@ -234,7 +234,9 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
                 if movie_refresh_entry_contains_path(entry, ordered_path)
                     && !discovered_paths.contains(ordered_path)
                 {
-                    cleanup.stale_collection_ids.push(collection.id.clone());
+                    cleanup
+                        .stale_collection_paths
+                        .insert(collection.id, ordered_path.to_owned());
                 }
             }
 

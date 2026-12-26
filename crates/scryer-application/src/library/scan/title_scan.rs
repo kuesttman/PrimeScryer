@@ -1363,7 +1363,7 @@ async fn cleanup_missing_movie_title_records(
     for media_file in media_files {
         if movie_scope.file_is_outside_canonical_folder(&media_file.file_path) {
             match app
-                .delete_missing_media_file_if_unreserved(&media_file.id)
+                .delete_missing_media_file_if_unreserved(&media_file.id, &media_file.file_path)
                 .await
             {
                 Err(error) => warn!(
@@ -1393,7 +1393,7 @@ async fn cleanup_missing_movie_title_records(
             continue;
         }
         match app
-            .delete_missing_media_file_if_unreserved(&media_file.id)
+            .delete_missing_media_file_if_unreserved(&media_file.id, &media_file.file_path)
             .await
         {
             Err(error) => warn!(
@@ -1443,12 +1443,7 @@ async fn cleanup_missing_movie_title_records(
             Vec::new()
         }
     };
-    let cleanup_ids = cleanup
-        .stale_collection_ids
-        .iter()
-        .cloned()
-        .collect::<HashSet<_>>();
-
+    let mut stale_collections = Vec::new();
     for collection in collections {
         let outside_canonical_folder = collection
             .ordered_path
@@ -1463,25 +1458,28 @@ async fn cleanup_missing_movie_title_records(
         } else {
             false
         };
-        if !outside_canonical_folder && !missing_by_path && !cleanup_ids.contains(&collection.id) {
-            continue;
+        let stale_at_refresh = cleanup.stale_collection_paths.get(&collection.id)
+            == collection.ordered_path.as_ref()
+            && collection.ordered_path.is_some();
+        if outside_canonical_folder || missing_by_path || stale_at_refresh {
+            stale_collections.push((collection.id, collection.ordered_path));
         }
+    }
 
-        if let Err(error) = app
+    if !stale_collections.is_empty() {
+        match app
             .services
             .catalog
             .shows
-            .delete_collection(&collection.id)
+            .delete_stale_collections(&title.id, &stale_collections)
             .await
         {
-            warn!(
-                error = %error,
-                collection_id = %collection.id,
+            Ok(deleted) => title_updated |= deleted,
+            Err(error) => warn!(
+                %error,
                 title_id = %title.id,
-                "failed to delete stale movie collection after title scan"
-            );
-        } else {
-            title_updated = true;
+                "failed to delete stale movie collections after title scan"
+            ),
         }
     }
 
@@ -4451,7 +4449,7 @@ impl AppUseCase {
                     }
                     let db_started = Instant::now();
                     let delete_result = self
-                        .delete_missing_media_file_if_unreserved(&record.id)
+                        .delete_missing_media_file_if_unreserved(&record.id, &record.file_path)
                         .await;
                     db_elapsed = db_elapsed.saturating_add(db_started.elapsed());
                     match delete_result {

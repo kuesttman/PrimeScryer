@@ -5154,6 +5154,14 @@ pub trait ShowRepository: Send + Sync {
         monitored: bool,
     ) -> AppResult<()>;
     async fn delete_collection(&self, collection_id: &str) -> AppResult<()>;
+    /// Deletes only the observed collection paths of a title with no open move.
+    async fn delete_stale_collections(
+        &self,
+        _title_id: &str,
+        _candidates: &[(String, Option<String>)],
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
     async fn delete_collections_for_title(&self, title_id: &str) -> AppResult<()>;
     async fn list_episodes_for_collection(&self, collection_id: &str) -> AppResult<Vec<Episode>>;
     /// Batch-load episodes for many collections. Returns a flat list (each
@@ -11469,7 +11477,11 @@ pub trait MediaFileRepository: Send + Sync {
             .collect())
     }
 
-    async fn delete_missing_media_file_if_unreserved(&self, file_id: &str) -> AppResult<bool> {
+    async fn delete_missing_media_file_if_unreserved(
+        &self,
+        file_id: &str,
+        _expected_path: Option<&str>,
+    ) -> AppResult<bool> {
         self.delete_media_file(file_id).await.map(|()| true)
     }
 
@@ -11489,6 +11501,14 @@ pub trait MediaFileRepository: Send + Sync {
 
     async fn has_open_file_move_batch(&self, _title_id: &str) -> AppResult<bool> {
         Ok(false)
+    }
+
+    /// Source paths proven not moved, with their dependency stage, in this batch.
+    async fn not_moved_file_move_sources(
+        &self,
+        _batch_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
+        Ok(Default::default())
     }
 
     async fn next_open_file_move_batch(

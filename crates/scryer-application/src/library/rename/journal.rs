@@ -330,6 +330,11 @@ impl AppUseCase {
         let disk = Disk::process();
         let mut previous_moves = batch.had_moves;
         let mut reads = HashMap::new();
+        let mut not_moved_sources = if batch.operations.last().is_some_and(|op| op.stage > 0) {
+            repository.not_moved_file_move_sources(&batch.id).await?
+        } else {
+            HashMap::new()
+        };
         let mut listings = case_only::CaseListings::read(&disk, batch).await;
         for level in batch.operations.chunk_by(|a, b| a.stage == b.stage) {
             let mut outcomes = Vec::with_capacity(level.len());
@@ -346,12 +351,32 @@ impl AppUseCase {
                             reads.insert(path, disk.uncached(stored_path_to_path_buf(path)).await);
                         }
                     }
-                    match decide_recovery(
-                        reads[&intent.source_path],
-                        reads[&intent.destination_path],
-                        intent.size_bytes.and_then(|size| u64::try_from(size).ok()),
-                        intent.primary_operation_id.is_some(),
-                    ) {
+                    let source = reads[&intent.source_path];
+                    let destination = reads[&intent.destination_path];
+                    let held_by_predecessor = not_moved_sources
+                        .get(&intent.destination_path)
+                        .is_some_and(|stage| *stage < intent.stage);
+                    let decision =
+                        match (held_by_predecessor, source.exists(), destination.exists()) {
+                            (true, Some(true), Some(true))
+                                if !source.is(EntryKind::Directory)
+                                    && !destination.is(EntryKind::Directory) =>
+                            {
+                                RecoveryDecision::NotMoved
+                            }
+                            // The file at the predecessor's source cannot prove this
+                            // move when this operation's own source is missing.
+                            (true, Some(false), Some(true)) => {
+                                RecoveryDecision::Ambiguous(refusal::PROOF_UNAVAILABLE)
+                            }
+                            _ => decide_recovery(
+                                source,
+                                destination,
+                                intent.size_bytes.and_then(|size| u64::try_from(size).ok()),
+                                intent.primary_operation_id.is_some(),
+                            ),
+                        };
+                    match decision {
                         RecoveryDecision::Moved { reason } => (FileMoveState::Done, reason),
                         RecoveryDecision::NotMoved => {
                             (FileMoveState::Failed, Some(refusal::NOT_MOVED))
@@ -417,6 +442,13 @@ impl AppUseCase {
             }
             if pending {
                 return Ok(pending);
+            }
+            for outcome in outcomes {
+                if outcome.state == FileMoveState::Failed
+                    && outcome.reason_code.as_deref() == Some(refusal::NOT_MOVED)
+                {
+                    not_moved_sources.insert(outcome.intent.source_path, outcome.intent.stage);
+                }
             }
         }
         Ok(false)

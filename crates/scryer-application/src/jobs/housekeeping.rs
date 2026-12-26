@@ -1307,7 +1307,10 @@ impl AppUseCase {
                                 continue;
                             }
                             match self
-                                .delete_missing_media_file_if_unreserved(&orphan.media_file_id)
+                                .delete_missing_media_file_if_unreserved(
+                                    &orphan.media_file_id,
+                                    &orphan.file_path,
+                                )
                                 .await
                             {
                                 Ok(true) => deleted = deleted.saturating_add(1),

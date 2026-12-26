@@ -8375,7 +8375,7 @@ async fn lock_deleted_titles_tx(tx: &mut SqlTx<'_>, title_ids: &[String]) -> App
 
 /// A title goes only once no rename of it is open: its files may be at either
 /// name, and the open batch would go on reserving their destinations.
-async fn refuse_titles_with_open_moves_tx(
+pub(crate) async fn refuse_titles_with_open_moves_tx(
     tx: &mut SqlTx<'_>,
     title_ids: &[String],
 ) -> AppResult<()> {

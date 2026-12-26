@@ -2400,6 +2400,22 @@ impl MediaFileRepository for MediaFileStore {
         .is_some())
     }
 
+    async fn not_moved_file_move_sources(&self, batch_id: &str) -> AppResult<HashMap<String, i64>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT source_path, stage FROM ps_file_operations
+             WHERE batch_id = {} AND state = 'failed' AND reason_code = {}",
+            &[
+                SqlArg::Text(batch_id.to_owned()),
+                SqlArg::Text(scryer_application::file_journal::refusal::NOT_MOVED.into()),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| Ok((row.text("source_path")?, row.i64("stage")?)))
+        .collect()
+    }
+
     async fn next_open_file_move_batch(
         &self,
         after: &str,
@@ -5226,7 +5242,7 @@ impl MediaFileRepository for MediaFileStore {
 
     async fn delete_media_file(&self, file_id: &str) -> AppResult<()> {
         if !self
-            .delete_missing_media_file_if_unreserved(file_id)
+            .delete_missing_media_file_if_unreserved(file_id, None)
             .await?
             && file_journal::reserves_row(self.datastore.read_exec(), file_id).await?
         {
@@ -5235,14 +5251,21 @@ impl MediaFileRepository for MediaFileStore {
         Ok(())
     }
 
-    async fn delete_missing_media_file_if_unreserved(&self, file_id: &str) -> AppResult<bool> {
+    async fn delete_missing_media_file_if_unreserved(
+        &self,
+        file_id: &str,
+        expected_path: Option<&str>,
+    ) -> AppResult<bool> {
         execute_write(
             &self.datastore,
             "delete_media_file",
-            "DELETE FROM media_files WHERE id = {}
+            "DELETE FROM media_files WHERE id = {} AND file_path = COALESCE({}, file_path)
              AND NOT EXISTS (SELECT 1 FROM ps_file_operations
                  WHERE file_id = media_files.id AND closed_at IS NULL)",
-            vec![SqlArg::Text(file_id.to_string())],
+            vec![
+                SqlArg::Text(file_id.to_string()),
+                SqlArg::OptText(expected_path.map(str::to_owned)),
+            ],
         )
         .await
         .map(|count| count != 0)
@@ -11831,6 +11854,282 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn stale_file_cleanup_preserves_a_path_updated_after_the_probe() {
+        let services = SqliteServices::new(":memory:").await.unwrap();
+        exercise_stale_file_cleanup_after_rename(services.datastore()).await;
+    }
+
+    async fn exercise_stale_file_cleanup_after_rename(datastore: StoreDatastore) {
+        use scryer_application::file_journal::{
+            FileMoveBatch, FileMoveIntent, FileMoveOutcome, FileMoveState,
+        };
+        let title = make_test_series_title("stale-file-cleanup");
+        TitleStore::new(datastore.clone())
+            .create(title.clone())
+            .await
+            .unwrap();
+        let repo = MediaFileStore::new(datastore);
+        let source = "/synthetic/stale.mkv";
+        let destination = "/synthetic/renamed.mkv";
+        let file_id = repo
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: source.into(),
+                size_bytes: 3,
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let candidate = (file_id.clone(), source.to_owned());
+        assert!(
+            repo.removable_orphan_file_ids(std::slice::from_ref(&candidate))
+                .await
+                .unwrap()
+                .contains(&file_id)
+        );
+        let intent = FileMoveIntent {
+            id: Id::new().0,
+            sequence: 0,
+            stage: 0,
+            file_id: Some(file_id.clone()),
+            collection_id: None,
+            primary_operation_id: None,
+            source_path: source.into(),
+            destination_path: destination.into(),
+            intermediate_path: None,
+            size_bytes: Some(3),
+            previous_reason: None,
+        };
+        let now = Utc::now();
+        let batch = FileMoveBatch {
+            id: Id::new().0,
+            title_id: title.id,
+            actor_user_id: None,
+            created_at: now,
+            had_moves: false,
+            destination_folder: None,
+            operations: vec![intent.clone()],
+        };
+        repo.open_file_move_batch(&batch).await.unwrap();
+        assert!(
+            !repo
+                .delete_missing_media_file_if_unreserved(&file_id, Some(source))
+                .await
+                .unwrap()
+        );
+        repo.close_file_move_level(
+            &batch,
+            &[FileMoveOutcome {
+                intent,
+                state: FileMoveState::Done,
+                reason_code: None,
+            }],
+            None,
+            now,
+        )
+        .await
+        .unwrap();
+        assert!(
+            !repo
+                .delete_missing_media_file_if_unreserved(&file_id, Some(source))
+                .await
+                .unwrap()
+        );
+        let kept = repo.get_media_file_by_id(&file_id).await.unwrap().unwrap();
+        assert_eq!(kept.file_path, destination);
+        assert!(
+            repo.delete_missing_media_file_if_unreserved(&file_id, Some(destination))
+                .await
+                .unwrap()
+        );
+    }
+
+    #[tokio::test]
+    async fn stale_collection_cleanup_preserves_open_moves_and_changed_paths() {
+        let services = SqliteServices::new(":memory:").await.unwrap();
+        exercise_stale_collection_cleanup_after_rename(services.datastore()).await;
+    }
+
+    async fn exercise_stale_collection_cleanup_after_rename(datastore: StoreDatastore) {
+        use scryer_application::file_journal::{
+            FileMoveBatch, FileMoveIntent, FileMoveOutcome, FileMoveState,
+        };
+        let mut title = make_test_series_title("stale-collection-cleanup");
+        title.facet = MediaFacet::Movie;
+        title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+        title.root_folder_id = scryer_domain::root_folder_id_for_path("/data/movies");
+        TitleStore::new(datastore.clone())
+            .create(title.clone())
+            .await
+            .unwrap();
+        let shows = ShowStore::new(datastore.clone());
+        let repo = MediaFileStore::new(datastore);
+        let now = Utc::now();
+        let source = "/synthetic/old-collection.mkv";
+        let destination = "/synthetic/new-collection.mkv";
+        let changed_id = "collection-renamed";
+        let missing_id = "collection-missing";
+        let candidates = vec![
+            (changed_id.to_owned(), Some(source.to_owned())),
+            (missing_id.to_owned(), None),
+        ];
+        for (index, (id, path)) in candidates.iter().enumerate() {
+            shows
+                .create_collection(Collection {
+                    id: id.clone(),
+                    title_id: title.id.clone(),
+                    collection_type: CollectionType::Movie,
+                    collection_index: index.to_string(),
+                    label: None,
+                    ordered_path: path.clone(),
+                    narrative_order: None,
+                    first_episode_number: None,
+                    last_episode_number: None,
+                    monitored: true,
+                    created_at: now,
+                })
+                .await
+                .unwrap();
+        }
+        let intent = FileMoveIntent {
+            id: Id::new().0,
+            sequence: 0,
+            stage: 0,
+            file_id: None,
+            collection_id: Some(changed_id.into()),
+            primary_operation_id: None,
+            source_path: source.into(),
+            destination_path: destination.into(),
+            intermediate_path: None,
+            size_bytes: Some(3),
+            previous_reason: None,
+        };
+        let batch = FileMoveBatch {
+            id: Id::new().0,
+            title_id: title.id.clone(),
+            actor_user_id: None,
+            created_at: now,
+            had_moves: false,
+            destination_folder: None,
+            operations: vec![intent.clone()],
+        };
+        repo.open_file_move_batch(&batch).await.unwrap();
+        assert!(
+            !shows
+                .delete_stale_collections(&title.id, &candidates)
+                .await
+                .unwrap()
+        );
+        repo.close_file_move_level(
+            &batch,
+            &[FileMoveOutcome {
+                intent,
+                state: FileMoveState::Done,
+                reason_code: None,
+            }],
+            None,
+            now,
+        )
+        .await
+        .unwrap();
+        assert!(
+            shows
+                .delete_stale_collections(&title.id, &candidates)
+                .await
+                .unwrap()
+        );
+        let remaining = shows.list_collections_for_title(&title.id).await.unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].id, changed_id);
+        assert_eq!(remaining[0].ordered_path.as_deref(), Some(destination));
+    }
+
+    #[tokio::test]
+    async fn title_merge_refuses_open_renames_of_either_title() {
+        let services = SqliteServices::new(":memory:").await.unwrap();
+        exercise_title_merge_with_open_rename(services.datastore()).await;
+    }
+
+    async fn exercise_title_merge_with_open_rename(datastore: StoreDatastore) {
+        use crate::media::libraries::title_merge_store::TitleMergeStore;
+        use scryer_application::file_journal::{FileMoveBatch, FileMoveIntent, refusal};
+        use scryer_application::location::merge::engine::{TitleMergeRepository, plan_merge};
+
+        let titles = TitleStore::new(datastore.clone());
+        let files = MediaFileStore::new(datastore.clone());
+        let merges = TitleMergeStore::new(datastore);
+        for held in ["source", "destination"] {
+            let source = format!("merge-{held}-source");
+            let destination = format!("merge-{held}-destination");
+            for id in [&source, &destination] {
+                let mut title = make_test_series_title(id);
+                title.facet = MediaFacet::Movie;
+                title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+                title.root_folder_id = scryer_domain::root_folder_id_for_path("/data/movies");
+                titles.create(title).await.unwrap();
+            }
+            let held_title = if held == "source" {
+                &source
+            } else {
+                &destination
+            };
+            let old_path = format!("/synthetic/{held}/old.mkv");
+            let file_id = files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: held_title.clone(),
+                    file_path: old_path.clone(),
+                    size_bytes: 3,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            let snapshot = merges
+                .load_merge_snapshot(&source, &destination, None)
+                .await
+                .unwrap();
+            let plan = plan_merge(&snapshot);
+            assert!(!plan.is_blocked(), "blocked: {:?}", plan.blocked());
+            files
+                .open_file_move_batch(&FileMoveBatch {
+                    id: Id::new().0,
+                    title_id: held_title.clone(),
+                    actor_user_id: None,
+                    created_at: Utc::now(),
+                    had_moves: false,
+                    destination_folder: None,
+                    operations: vec![FileMoveIntent {
+                        id: Id::new().0,
+                        sequence: 0,
+                        stage: 0,
+                        file_id: Some(file_id.clone()),
+                        collection_id: None,
+                        primary_operation_id: None,
+                        source_path: old_path.clone(),
+                        destination_path: format!("/synthetic/{held}/new.mkv"),
+                        intermediate_path: None,
+                        size_bytes: Some(3),
+                        previous_reason: None,
+                    }],
+                })
+                .await
+                .unwrap();
+            assert_eq!(
+                merges
+                    .execute_title_merge(&plan)
+                    .await
+                    .unwrap_err()
+                    .reason(),
+                Some(refusal::TITLE_HAS_OPEN_MOVES),
+                "open rename on the {held}"
+            );
+            assert!(titles.get_by_id(&source).await.unwrap().is_some());
+            let kept = files.get_media_file_by_id(&file_id).await.unwrap().unwrap();
+            assert_eq!(&kept.title_id, held_title);
+            assert_eq!(kept.file_path, old_path);
+        }
+    }
+
+    #[tokio::test]
     #[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
     async fn postgres_file_journal_probes_closes_lists_and_prunes() {
         let url = std::env::var("SCRYER_TEST_POSTGRES_URL").expect("PostgreSQL test URL");
@@ -11861,6 +12160,9 @@ mod tests {
             FileMoveBatch, FileMoveIntent, FileMoveOutcome, FileMoveState, FileOperationFilter,
         };
         let datastore = StoreDatastore::Postgres { pool: pool.clone() };
+        exercise_stale_file_cleanup_after_rename(datastore.clone()).await;
+        exercise_stale_collection_cleanup_after_rename(datastore.clone()).await;
+        exercise_title_merge_with_open_rename(datastore.clone()).await;
         let title = make_test_series_title("journal-title");
         TitleStore::new(datastore.clone())
             .create(title.clone())
