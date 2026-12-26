@@ -513,8 +513,9 @@ async fn discover_movie_title_files(
 }
 
 /// Add the files of the folder a movie title records to the tracked files
-/// already found, with one listing. A folder that cannot be read adds
-/// nothing: the tracked files stand. Linked subfolders are neither converted,
+/// already found, with one listing. A folder that cannot be read fails the
+/// scan under a reason code, before anything is changed: the operator is told,
+/// and the tracked files stand. Linked subfolders are neither converted,
 /// which would remove their link, nor read into the catalog: a title with
 /// tracked files never had either done.
 async fn read_recorded_movie_folder(
@@ -552,31 +553,42 @@ async fn read_recorded_movie_folder(
                 .scan_library_with_metrics(path_to_stored_string(&folder).as_str())
                 .await
         }
+        // A recorded path that is a file has no folder to list.
+        Err(error)
+            if error.validation_reason()
+                == Some(crate::error_reasons::library::TITLE_DIRECTORY_NOT_DIRECTORY) =>
+        {
+            return Ok(());
+        }
         Err(error) => Err(error),
     };
-    match listed {
-        Ok(scan) => {
-            // The walk lists samples and follows linked subfolders; only a
-            // feature file of the folder itself is added.
-            files.extend(scan.files.into_iter().filter(|file| {
-                let path = stored_path_to_path_buf(&file.path);
-                crate::library_discovery::is_movie_feature_media_candidate(&folder, &path)
-                    && !scan
-                        .linked_folders
-                        .iter()
-                        .any(|link| path.starts_with(link))
-                    && seen_paths.insert(file.path.clone())
-            }));
+    let scan = listed.map_err(|error| {
+        warn!(
+            error = %error,
+            title_id = %title.id,
+            path = %folder.display(),
+            "failed to read the movie title folder"
+        );
+        if error.validation_reason().is_some() {
+            error
+        } else {
+            AppError::validation_refused(
+                crate::error_reasons::library::OWNED_FOLDER_UNAVAILABLE,
+                "the movie title folder could not be read",
+            )
         }
-        Err(error) => {
-            warn!(
-                error = %error,
-                title_id = %title.id,
-                path = %folder.display(),
-                "failed to read the movie title folder; only tracked files are scanned"
-            );
-        }
-    }
+    })?;
+    // The walk lists samples and follows linked subfolders; only a feature
+    // file of the folder itself is added.
+    files.extend(scan.files.into_iter().filter(|file| {
+        let path = stored_path_to_path_buf(&file.path);
+        crate::library_discovery::is_movie_feature_media_candidate(&folder, &path)
+            && !scan
+                .linked_folders
+                .iter()
+                .any(|link| path.starts_with(link))
+            && seen_paths.insert(file.path.clone())
+    }));
     Ok(())
 }
 

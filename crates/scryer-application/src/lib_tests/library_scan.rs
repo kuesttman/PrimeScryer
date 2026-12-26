@@ -18875,16 +18875,36 @@ async fn movie_title_scan_reads_the_title_folder_when_the_registered_file_is_out
 
 #[cfg(unix)]
 #[tokio::test]
-async fn movie_title_scan_keeps_the_registered_file_when_the_folder_cannot_be_read() {
+async fn movie_title_scan_reports_a_folder_it_cannot_read_and_keeps_the_registered_file() {
     let fixture = RegisteredMovieFixture::new("Example Film (2026)", true).await;
 
-    fixture.scan().await;
+    let error = fixture
+        .app
+        .scan_title_library(&fixture.user, &fixture.title.id)
+        .await
+        .expect_err("the folder was not read");
 
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::library::OWNED_FOLDER_UNAVAILABLE)
+    );
     assert_eq!(fixture.listings.load(Ordering::SeqCst), 1);
     assert_eq!(
         tracked_paths(&fixture.app, &fixture.title.id).await,
         vec![RegisteredMovieFixture::path(&fixture.registered)]
     );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_of_an_empty_folder_is_not_a_failure() {
+    let fixture = RegisteredMovieFixture::new("Elsewhere", false).await;
+    std::fs::remove_file(&fixture.added).unwrap();
+
+    let summary = fixture.scan().await;
+
+    assert_eq!(summary.imported, 0);
+    assert_eq!(fixture.listings.load(Ordering::SeqCst), 1);
 }
 
 #[cfg(unix)]
