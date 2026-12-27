@@ -541,16 +541,26 @@ async fn fake_drive(held: bool) -> FakeDrive {
 }
 
 fn fake_folder(id: &str) -> (&'static str, serde_json::Value) {
-    (
-        "200 OK",
-        serde_json::json!({
-            "id": id,
-            "name": id,
-            "mimeType": "application/vnd.google-apps.folder",
-            "driveId": id.replace('f', "d"),
-            "capabilities": {"canListChildren": true},
-        }),
-    )
+    let refused = |status, reason| {
+        (
+            status,
+            serde_json::json!({"error": {"errors": [{"reason": reason}]}}),
+        )
+    };
+    match id {
+        "gone" => refused("404 Not Found", "notFound"),
+        "spent" => refused("403 Forbidden", "dailyLimitExceeded"),
+        _ => (
+            "200 OK",
+            serde_json::json!({
+                "id": id,
+                "name": id,
+                "mimeType": "application/vnd.google-apps.folder",
+                "driveId": id.replace('f', "d"),
+                "capabilities": {"canListChildren": true},
+            }),
+        ),
+    }
 }
 
 impl FakeDrive {
@@ -615,6 +625,29 @@ async fn removing_an_account_being_promoted_stops_its_folder_checks() {
         "{error:?}"
     );
     assert_eq!(drive.asked.lock().unwrap().len(), 4);
+}
+
+#[tokio::test]
+async fn failures_in_different_groups_give_one_code_in_any_order() {
+    let drive = fake_drive(false).await;
+    let gateway = drive.gateway();
+    let key = SecretText::new(key_file());
+    let chosen = |folder: &str, n: usize| DriveRoot {
+        folder_id: folder.to_owned(),
+        ..root(n)
+    };
+    let fine = (2..=5)
+        .map(|n| chosen(&format!("f{n}"), n))
+        .collect::<Vec<_>>();
+    for (first, last) in [("gone", "spent"), ("spent", "gone")] {
+        let mut roots = vec![chosen(first, 1)];
+        roots.extend(fine.clone());
+        roots.push(chosen(last, 6));
+        let code = within(gateway.open_folders(&key, &roots))
+            .await
+            .unwrap_err();
+        assert_eq!(code, refusal::DAILY_LIMIT_EXCEEDED);
+    }
 }
 
 #[test]

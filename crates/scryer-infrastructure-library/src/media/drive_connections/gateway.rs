@@ -150,6 +150,9 @@ fn failed(client: &DriveClient, code: &'static str) -> &'static str {
 
 /// Asks whether every chosen folder can be listed, a few at a time.
 async fn check_roots(client: Arc<DriveClient>, roots: &[DriveRoot]) -> DriveResult<()> {
+    // Every folder is asked about, so the code depends neither on which answer
+    // came first nor on the order of the folders.
+    let mut refused = Vec::new();
     for chunk in roots.chunks(ROOT_CHECKS) {
         let mut checks = tokio::task::JoinSet::new();
         for root in chunk {
@@ -168,19 +171,13 @@ async fn check_roots(client: Arc<DriveClient>, roots: &[DriveRoot]) -> DriveResu
                 Ok(())
             });
         }
-        // The whole batch is read, so the code does not depend on which
-        // answer came first.
-        let mut refused = Vec::new();
         while let Some(check) = checks.join_next().await {
             if let Err(code) = check.unwrap_or(Err(refusal::UNAVAILABLE)) {
                 refused.push(code);
             }
         }
-        if let Some(code) = gravest(refused) {
-            return Err(code);
-        }
     }
-    Ok(())
+    gravest(refused).map_or(Ok(()), Err)
 }
 
 /// What the key cannot open is said as such; a failure to ask keeps its code.
