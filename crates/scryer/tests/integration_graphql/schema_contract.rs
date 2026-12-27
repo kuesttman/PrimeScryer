@@ -2274,10 +2274,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    // Drive connections add eleven types: 1384->1395.
+    // Drive connections add eleven types: 1384->1395, and the key file
+    // scalar: 1396.
     assert_eq!(
         public_types.len(),
-        1395,
+        1396,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2585,7 +2586,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert_eq!(kind_count("ENUM"), 328);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
-    assert_eq!(kind_count("SCALAR"), 11);
+    // Drive key files have their own scalar, whose errors quote nothing:
+    // SCALAR 11->12.
+    assert_eq!(kind_count("SCALAR"), 12);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
     assert!(mutation_field_names.contains(&"diagnoseMediaFile"));

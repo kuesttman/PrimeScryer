@@ -24,7 +24,7 @@ use tracing_subscriber::layer::SubscriberExt as _;
 use crate::catalog_sources::CapturedLogs;
 use crate::common::TestContext;
 
-const ADD: &str = "mutation($files: [String!]!) { addDriveServiceAccounts(keyFiles: $files) \
+const ADD: &str = "mutation($files: [DriveKeyFile!]!) { addDriveServiceAccounts(keyFiles: $files) \
                    { status accountId email reason } }";
 const LIST: &str = "{ driveAccounts { id kind email projectId shortKeyId isPrimary \
                     lastTestedAt lastTestReason } }";
@@ -179,6 +179,50 @@ async fn keys_are_connected_listed_and_removed_without_ever_coming_back() {
     let logs = logs.0.lock().unwrap().clone();
     assert!(!logs.contains(&secret[..32]), "the key reached a log");
     drop(harness.ctx);
+}
+
+/// A key sent where its text belongs, in every shape a client can send it, is
+/// refused without being quoted back.
+#[tokio::test]
+async fn a_key_of_the_wrong_type_is_never_quoted_back() {
+    let harness = Harness::new().await;
+    let (pem, secret) = fresh_key();
+    let object = json!({ "private_key": pem });
+    let literal = format!("{{ private_key: {} }}", Value::String(pem.clone()));
+
+    for (query, variables) in [
+        (ADD.to_owned(), json!({ "files": [object] })),
+        (ADD.to_owned(), json!({ "files": object })),
+        (ADD.to_owned(), json!({ "files": [[pem]] })),
+        (
+            "mutation($file: DriveKeyFile!) \
+             { replaceDriveAccountKey(accountId: \"gone\", keyFile: $file) }"
+                .to_owned(),
+            json!({ "file": object }),
+        ),
+        // A variable declared with the old type.
+        (
+            "mutation($files: [String!]!) { addDriveServiceAccounts(keyFiles: $files) \
+             { status } }"
+                .to_owned(),
+            json!({ "files": [object] }),
+        ),
+        (
+            format!("mutation {{ addDriveServiceAccounts(keyFiles: [{literal}]) {{ status }} }}"),
+            json!({}),
+        ),
+        (
+            format!(
+                "mutation {{ replaceDriveAccountKey(accountId: \"gone\", keyFile: {literal}) }}"
+            ),
+            json!({}),
+        ),
+    ] {
+        harness.execute(&query, variables).await;
+    }
+
+    let transcript = harness.transcript.lock().unwrap().clone();
+    assert!(!transcript.contains(&secret[..32]), "{transcript}");
 }
 
 #[tokio::test]

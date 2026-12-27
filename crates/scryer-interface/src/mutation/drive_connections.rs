@@ -7,7 +7,9 @@ use scryer_application::drive_connections::{DriveConnections, SecretText};
 use scryer_domain::AppPermission;
 
 use crate::context::{app_from_ctx, require_config_app_permission, to_gql_error};
-use crate::types::{DriveAccountTestPayload, DriveKeyUploadPayload, DriveRootPayload};
+use crate::types::{
+    DriveAccountTestPayload, DriveKeyFile, DriveKeyUploadPayload, DriveRootPayload,
+};
 
 /// Google Drive connection changes.
 #[derive(Default)]
@@ -31,13 +33,16 @@ impl DriveConnectionMutations {
         &self,
         ctx: &Context<'_>,
         #[graphql(secret, desc = "The text of each service account JSON key file.")] key_files: Vec<
-            String,
+            DriveKeyFile,
         >,
     ) -> GqlResult<Vec<DriveKeyUploadPayload>> {
         let (connections, actor) = connections(ctx).await?;
         let outcomes = connections
             .add_service_accounts(
-                key_files.into_iter().map(SecretText::new).collect(),
+                key_files
+                    .into_iter()
+                    .map(|file| SecretText::new(file.into_text()))
+                    .collect(),
                 Some(actor.id),
             )
             .await
@@ -52,11 +57,11 @@ impl DriveConnectionMutations {
         ctx: &Context<'_>,
         #[graphql(desc = "The connected account.")] account_id: ID,
         #[graphql(secret, desc = "The text of the new JSON key file. Never returned.")]
-        key_file: String,
+        key_file: DriveKeyFile,
     ) -> GqlResult<bool> {
         let (connections, _) = connections(ctx).await?;
         connections
-            .replace_key(&account_id, SecretText::new(key_file))
+            .replace_key(&account_id, SecretText::new(key_file.into_text()))
             .await
             .map_err(to_gql_error)?;
         Ok(true)

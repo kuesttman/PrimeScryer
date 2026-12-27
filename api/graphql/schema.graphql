@@ -8039,6 +8039,11 @@ type DriveFolderPayload {
 }
 
 """
+The text of a service account JSON key file. Input only.
+"""
+scalar DriveKeyFile
+
+"""
 Result for one file of a key upload, in the order sent.
 """
 type DriveKeyUploadPayload {
@@ -27609,7 +27614,7 @@ type MutationRoot {
 		"""
 		The text of each service account JSON key file.
 		"""
-		keyFiles: [String!]!
+		keyFiles: [DriveKeyFile!]!
 	): [DriveKeyUploadPayload!]!
 	"""
 	Replaces the stored key of an account with another key of the same
@@ -27623,7 +27628,7 @@ type MutationRoot {
 		"""
 		The text of the new JSON key file. Never returned.
 		"""
-		keyFile: String!
+		keyFile: DriveKeyFile!
 	): Boolean!
 	"""
 	Makes an account the one the instance uses.

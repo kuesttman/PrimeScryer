@@ -1,7 +1,7 @@
 //! GraphQL types of the Google Drive connections. A credential is accepted on
 //! input and never returned.
 
-use async_graphql::{Enum, ID, SimpleObject};
+use async_graphql::{Enum, ID, InputValueResult, Scalar, ScalarType, SimpleObject, Value};
 use chrono::{DateTime, Utc};
 use scryer_application::drive_connections::{
     AccountTest, DriveAbilities, DriveAccount, DriveAccountKind, DriveFolder, DriveFolders,
@@ -258,5 +258,32 @@ impl From<AccountTest> for DriveAccountTestPayload {
             drives: test.drives.into_iter().map(Into::into).collect(),
             more_drives: test.more_drives,
         }
+    }
+}
+
+/// The text of a key file, on input only. Any value is accepted here and
+/// judged by the operation: a type error from GraphQL would quote what was
+/// sent, and that may hold the key.
+pub struct DriveKeyFile(Option<String>);
+
+/// The text of a service account JSON key file. Input only.
+#[Scalar(name = "DriveKeyFile")]
+impl ScalarType for DriveKeyFile {
+    fn parse(value: Value) -> InputValueResult<Self> {
+        Ok(Self(match value {
+            Value::String(text) => Some(text),
+            _ => None,
+        }))
+    }
+
+    fn to_value(&self) -> Value {
+        Value::Null
+    }
+}
+
+impl DriveKeyFile {
+    /// The text sent; empty, which no operation accepts, for anything else.
+    pub fn into_text(self) -> String {
+        self.0.unwrap_or_default()
     }
 }
