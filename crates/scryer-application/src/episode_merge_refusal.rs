@@ -76,7 +76,7 @@ mod tests {
         let all = ALL_REQUEST.iter().chain(ALL_PAIR).collect::<Vec<_>>();
         let distinct = all.iter().collect::<BTreeSet<_>>();
         assert_eq!(distinct.len(), all.len(), "a reason is listed twice");
-        assert_eq!(all.len(), 14, "a reason is missing from its list");
+        assert_eq!(all.len(), 15, "a reason is missing from its list");
         for reason in all {
             assert!(reason.starts_with("EPISODE_MERGE_"), "{reason}");
             assert!(
