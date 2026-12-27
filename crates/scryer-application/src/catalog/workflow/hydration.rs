@@ -167,6 +167,9 @@ pub(crate) struct HydrationBatchOutcome {
 pub(crate) struct HydrationFailure {
     pub(crate) message: String,
     pub(crate) repository_kind: Option<crate::RepositoryErrorKind>,
+    /// Refused only because something else holds the title: it says nothing
+    /// about the title and does not count as an attempt.
+    pub(crate) contended: bool,
 }
 impl HydrationFailure {
     pub(crate) fn into_app_error(self) -> AppError {
@@ -181,6 +184,7 @@ impl From<String> for HydrationFailure {
         Self {
             message,
             repository_kind: None,
+            contended: false,
         }
     }
 }
@@ -188,6 +192,7 @@ impl From<AppError> for HydrationFailure {
     fn from(error: AppError) -> Self {
         Self {
             repository_kind: error.repository_kind(),
+            contended: matches!(error, AppError::LocationOperationBusy(_)),
             message: error.to_string(),
         }
     }
@@ -1219,14 +1224,23 @@ impl AppUseCase {
                                     );
                                     continue;
                                 };
-                                let refreshed = self
+                                let refreshed = match self
                                     .complete_movie_hydration(
                                         target,
                                         movie.clone(),
                                         &language,
                                         &movie_result.redirects,
                                     )
-                                    .await?;
+                                    .await {
+                                    Ok(refreshed) => refreshed,
+                                    // Refused for this title alone: the rest
+                                    // of the batch still hydrates.
+                                    Err(error @ AppError::LocationOperationBusy(_)) => {
+                                        outcome.failed_titles.insert(title_id, error);
+                                        continue;
+                                    }
+                                    Err(error) => return Err(error),
+                                };
                                 if refreshed.metadata_fetched_at.is_some() {
                                     outcome
                                         .hydrated_titles
