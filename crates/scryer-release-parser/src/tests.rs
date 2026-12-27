@@ -6363,3 +6363,73 @@ fn a_stripped_date_is_not_read_for_a_movie_or_an_anime() {
         }
     }
 }
+
+/// `S01E20 - [1080p, 8.5 Mbps]`: the library writes the bitrate right after
+/// the episode. An episode whose digits spell a channel layout (`20`, `51`,
+/// `71`) must not lose its place to the bitrate's number.
+#[test]
+fn a_written_bitrate_is_never_an_episode_number() {
+    for facet in [ContextFacetHint::Series, ContextFacetHint::Anime] {
+        let mut target = context(facet, "Zarvik");
+        target.known_years = vec![2004];
+        target.episodes = [(1, 1..=210), (19, 860..=877), (20, 878..=891)]
+            .into_iter()
+            .flat_map(|(season, episodes)| {
+                episodes.map(move |episode| ContextEpisode {
+                    season: Some(season),
+                    episode: Some(episode),
+                    absolute_number: Some(episode),
+                    ..ContextEpisode::default()
+                })
+            })
+            .collect();
+        for (season, episode) in [
+            (1, 8),
+            (1, 19),
+            (1, 20),
+            (1, 51),
+            (1, 71),
+            (1, 120),
+            (1, 205),
+            (19, 871),
+            (20, 880),
+        ] {
+            for bitrate in ["8.5 Mbps", "2.6 Mbps", "11 Mbps", "899 kbps"] {
+                for tail in ["[Dual, x264, AC3 2.0]", "[WEB-DL] [x264, EAC3 5.1]"] {
+                    let raw = format!(
+                        "Zarvik (2004) S{season:02}E{episode:02} - [1080p, {bitrate}] {tail}"
+                    );
+                    let parsed = crate::best_parse_for_target(&raw, &target);
+                    let read = parsed.episode.expect(&raw);
+                    assert_eq!(read.season, Some(season), "{raw}: {read:?}");
+                    assert_eq!(read.episode_numbers, vec![episode], "{raw}: {read:?}");
+                }
+            }
+        }
+    }
+}
+
+/// The number before the brackets stays the absolute episode, also when it is
+/// the bitrate's own number.
+#[test]
+fn an_absolute_episode_keeps_its_number_beside_a_bitrate() {
+    let mut target = context(ContextFacetHint::Anime, "Zarvik");
+    target.episodes = (1..=24)
+        .map(|episode| ContextEpisode {
+            season: Some(1),
+            episode: Some(episode),
+            absolute_number: Some(episode),
+            ..ContextEpisode::default()
+        })
+        .collect();
+    for number in [2, 8, 20] {
+        let raw = format!("[Group] Zarvik - {number:02} [1080p, 8.5 Mbps, AAC 2.0]");
+        let parsed = crate::best_parse_for_target(&raw, &target);
+        let read = parsed.episode.expect(&raw);
+        assert_eq!(
+            read.absolute_episode_numbers,
+            vec![number],
+            "{raw}: {read:?}"
+        );
+    }
+}

@@ -3921,6 +3921,11 @@ fn parse_identity_at(
     if family != ParseFamily::Movie && is_audio_channel_layout_digit(tokens, index) {
         return None;
     }
+    // The number of a written bitrate (`8.5 Mbps`, `902 kbps`) measures the
+    // stream. The library's own names carry one right after the episode.
+    if family != ParseFamily::Movie && is_bitrate_number(tokens, index) {
+        return None;
+    }
     // Likewise the number of a split video codec (`MPEG-2`, `H-264`) names the
     // video track, never an episode.
     if family != ParseFamily::Movie && is_split_codec_number(tokens, index) {
@@ -4768,6 +4773,29 @@ fn is_audio_channel_layout_digit(tokens: &[Token], index: usize) -> bool {
         .last()
         .is_some_and(u8::is_ascii_digit)
         && token_has_audio_codec(previous.normalized.as_str())
+}
+
+/// Whether the token is a number of a written bitrate: `902 kbps`, or either
+/// half of `8.5 Mbps`, which the lexer splits at the dot.
+fn is_bitrate_number(tokens: &[Token], index: usize) -> bool {
+    let is_number = |token: &Token| token.normalized.bytes().all(|b| b.is_ascii_digit());
+    let Some(token) = tokens.get(index).filter(|token| is_number(token)) else {
+        return false;
+    };
+    let mut last = token;
+    let mut unit = tokens.get(index + 1);
+    if let Some(fraction) = unit
+        && is_number(fraction)
+        && fraction.separator_before == SeparatorKind::Dot
+        && !fraction.separator_before_has_space
+    {
+        last = fraction;
+        unit = tokens.get(index + 2);
+    }
+    unit.is_some_and(|unit| {
+        matches!(unit.normalized.as_str(), "KBPS" | "MBPS" | "GBPS")
+            && same_technical_scope(last, unit)
+    })
 }
 
 /// Whether the token is the number of a codec the lexer split from its name at
