@@ -481,11 +481,17 @@ async fn scanned_and_claimed_files_keep_their_quality_profile() {
             },
             &associations,
             None,
+            scryer_application::ReleaseContent::Keep,
         )
         .await
         .expect_err("a row of another quality profile is not reclaimed");
     let claimed = store
-        .claim_import_destination(&scanned, &associations, None)
+        .claim_import_destination(
+            &scanned,
+            &associations,
+            None,
+            scryer_application::ReleaseContent::Keep,
+        )
         .await
         .expect("a row of the same quality profile is reused");
     assert_eq!(claimed.media_file_id, scanned_id);
@@ -521,6 +527,7 @@ async fn links_written_for_a_new_import_or_a_link_replacement_take_the_file_qual
                 },
                 &associations,
                 None,
+                scryer_application::ReleaseContent::Keep,
             )
             .await
             .expect("a new import destination is claimed");

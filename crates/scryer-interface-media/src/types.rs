@@ -963,8 +963,10 @@ pub struct EpisodePayload {
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// Where a media file's kept name came from.
 pub enum MediaFileReleaseNameSourceValue {
-    /// The name the file was downloaded under, or one taken from a history of it.
+    /// The name the file was downloaded under.
     Download,
+    /// A name taken from a history of the file's names.
+    History,
     /// The name the file had when its data was first read.
     Current,
 }

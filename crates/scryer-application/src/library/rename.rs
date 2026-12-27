@@ -749,7 +749,7 @@ impl AppUseCase {
         let settings = self.read_rename_plan_settings(&facet).await?;
         let effective_languages = self.resolve_metadata_languages_for_titles(&titles).await;
         // PrimeScryer: one read for every title's kept release data.
-        let releases = self.read_rename_releases(title_ids).await?;
+        let releases = self.read_rename_releases(title_ids, &facet).await?;
 
         // Each title plans against its own state, so they are independent and
         // run concurrently. Planning one title at a time would serialize work
@@ -3663,7 +3663,7 @@ impl AppUseCase {
             .iter()
             .map(|title| title.id.clone())
             .collect::<Vec<_>>();
-        let releases = self.read_rename_releases(&title_ids).await?;
+        let releases = self.read_rename_releases(&title_ids, &facet).await?;
         self.build_rename_plan_with_releases(
             facet,
             titles,
@@ -3949,12 +3949,16 @@ impl AppUseCase {
     }
 
     /// PrimeScryer: one read for the files of every planned title.
-    async fn read_rename_releases(&self, title_ids: &[String]) -> AppResult<RenameReleases> {
+    async fn read_rename_releases(
+        &self,
+        title_ids: &[String],
+        facet: &MediaFacet,
+    ) -> AppResult<RenameReleases> {
         Ok(std::sync::Arc::new(
             self.services
                 .library
                 .media_files
-                .list_media_file_releases_for_titles(title_ids)
+                .list_media_file_releases_for_titles(title_ids, *facet == MediaFacet::Movie)
                 .await?,
         ))
     }

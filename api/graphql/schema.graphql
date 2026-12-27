@@ -20785,9 +20785,13 @@ Where a media file's kept name came from.
 """
 enum MediaFileReleaseNameSourceValue {
 	"""
-	The name the file was downloaded under, or one taken from a history of it.
+	The name the file was downloaded under.
 	"""
 	DOWNLOAD
+	"""
+	A name taken from a history of the file's names.
+	"""
+	HISTORY
 	"""
 	The name the file had when its data was first read.
 	"""

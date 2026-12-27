@@ -2934,7 +2934,10 @@ fn the_current_name_wins_over_the_kept_data() {
             &parse_release_metadata(current),
             "mkv",
         );
-        render_rename_file_name("{title} {source_label} {streaming_service}-{group}.{ext}", &tokens)
+        render_rename_file_name(
+            "{title} {source_label} {streaming_service}-{group}.{ext}",
+            &tokens,
+        )
     };
     let mut media_file = test_media_file(&format!("/library/{current}"));
     media_file.source_type = None;

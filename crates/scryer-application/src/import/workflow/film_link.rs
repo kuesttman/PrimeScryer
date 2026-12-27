@@ -563,7 +563,7 @@ pub(crate) async fn link_into_other_side(
         .services
         .library
         .media_files
-        .claim_import_destination(&input, &associations, None)
+        .claim_import_destination(&input, &associations, None, crate::ReleaseContent::Replace)
         .await
         .map_err(|error| {
             AppError::validation_refused_with_facts(

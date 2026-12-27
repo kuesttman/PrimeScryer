@@ -1,11 +1,17 @@
 //! PrimeScryer: `ps_media_file_release`, what each file's release name said.
-//! Writes join the transaction of the catalog write that causes them.
+//! Writes join the transaction of the catalog write that causes them, and all
+//! go through [`record_releases_tx`].
+//!
+//! Lock order, on every path: titles, then `media_files`, then
+//! `ps_media_file_release`, each in id order. A catalog write that changes or
+//! removes a file therefore runs before its release row is touched.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use scryer_application::{
-    AppResult, InsertMediaFileInput, MediaFileRelease, ReleaseDataOrigin, ReleaseNameHints,
-    ReleaseNameSource, derive_media_file_release, release_file_name, release_original_name,
+    AppResult, InsertMediaFileInput, MediaFileRelease, MediaFileReleaseRow, ReleaseContent,
+    ReleaseDataOrigin, ReleaseFileFacts, ReleaseNameHints, ReleaseNameSource,
+    decide_media_file_release, derive_media_file_release, release_file_name, release_of_file,
 };
 
 use super::placeholders;
@@ -20,146 +26,201 @@ pub(super) const ORPHAN_ROWS_PER_PASS: u32 = 5_000;
 /// The marker that every file cataloged before the table has its row.
 const BACKFILL_MARKER: &str = "release_data";
 
-/// One row to keep, with the size and signature of the file it was read for.
-pub(super) struct ReleaseRow {
-    file_id: String,
-    release: MediaFileRelease,
-    size_bytes: i64,
-    signature_scheme: Option<String>,
-    signature_value: Option<String>,
-}
-
-impl ReleaseRow {
-    pub(super) fn of_input(
-        file_id: &str,
-        input: &InsertMediaFileInput,
-        origin: ReleaseDataOrigin,
-    ) -> Self {
-        Self {
-            file_id: file_id.to_string(),
-            release: input.media_file_release(origin),
-            size_bytes: input.size_bytes,
-            signature_scheme: input.source_signature_scheme.clone(),
-            signature_value: input.source_signature_value.clone(),
-        }
-    }
-}
-
-/// The incoming file is not the size the kept row was read for.
-const RESIZED: &str = "ps_media_file_release.size_bytes <> excluded.size_bytes";
-
-/// Both rows have a signature and they differ.
-const RESIGNED: &str = "(ps_media_file_release.source_signature_value IS NOT NULL
-    AND excluded.source_signature_value IS NOT NULL
-    AND (ps_media_file_release.source_signature_value <> excluded.source_signature_value
-      OR COALESCE(ps_media_file_release.source_signature_scheme, '')
-         <> COALESCE(excluded.source_signature_scheme, '')))";
-
-/// The kept data is redone: the importer put another file in place, or a file
-/// whose name was only ever the one at its path changed there. A rescan never
-/// drops a downloaded name.
-fn replaced() -> String {
-    format!(
-        "((excluded.origin = 'import'
-              AND ({RESIZED} OR (excluded.name_source = 'download' AND {RESIGNED})))
-          OR (excluded.origin = 'scan' AND excluded.name_source = 'current'
-              AND ps_media_file_release.name_source = 'current'
-              AND ({RESIZED} OR {RESIGNED})))"
-    )
-}
-
-/// The incoming name is an earlier one than the kept row has.
-const EARLIER_NAME: &str = "(excluded.name_source = 'download'
-    AND (ps_media_file_release.name_source = 'current' OR excluded.origin = 'history'))";
-
-const FACT_COLUMNS: [&str; 7] = [
-    "release_group",
-    "streaming_service",
-    "source",
-    "edition",
-    "resolution",
-    "declared_audio",
-    "declared_audio_channels",
-];
-
 const COLUMNS: &str = "media_file_id, original_name, name_source, release_group,
     streaming_service, source, edition, resolution, declared_audio, declared_audio_channels,
     is_remux, origin, size_bytes, source_signature_scheme, source_signature_value";
 
 const COLUMN_COUNT: usize = 15;
 
-async fn insert_releases_tx(
+/// The columns a catalog row's release data is read from.
+const CATALOG_COLUMNS: &str = "m.id, m.file_path, m.size_bytes, m.source_signature_scheme,
+    m.source_signature_value, m.release_group, m.source_type, m.edition,
+    m.grabbed_release_title, m.scene_name, m.original_file_path";
+
+const WITHOUT_RELEASE: &str =
+    "NOT EXISTS (SELECT 1 FROM ps_media_file_release r WHERE r.media_file_id = m.id)";
+
+const READ_COLUMNS: &str = "r.media_file_id, r.original_name, r.name_source, r.release_group,
+    r.streaming_service, r.source, r.edition, r.resolution, r.declared_audio,
+    r.declared_audio_channels, r.is_remux, r.origin";
+
+/// What the data recorded for a file is read from, beside its catalog row.
+#[derive(Clone, Copy)]
+pub(crate) enum Incoming<'a> {
+    /// The catalog row alone.
+    Catalog(ReleaseDataOrigin),
+    /// The catalog row, and what the import that just wrote it says.
+    Import(&'a InsertMediaFileInput, ReleaseContent),
+    /// A name per file id, from a history of the files' names.
+    History(&'a HashMap<String, String>),
+}
+
+/// The catalog's order for locks and for reading ids in batches.
+fn ordered(ids: &[String]) -> Vec<String> {
+    ids.iter()
+        .cloned()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
+fn text_args(ids: &[String]) -> Vec<SqlArg> {
+    ids.iter().cloned().map(SqlArg::Text).collect()
+}
+
+/// The row a file's data asks for.
+fn incoming_row(
+    row: &SqlRow,
+    incoming: Incoming<'_>,
+) -> AppResult<Option<(MediaFileReleaseRow, ReleaseContent)>> {
+    let file_id = row.text("id")?;
+    let file_path = row.text("file_path")?;
+    let release_group = row.opt_text("release_group")?;
+    let source_type = row.opt_text("source_type")?;
+    let edition = row.opt_text("edition")?;
+    let grabbed = row.opt_text("grabbed_release_title")?;
+    let scene = row.opt_text("scene_name")?;
+    let original = row.opt_text("original_file_path")?;
+    let catalog = ReleaseFileFacts {
+        file_path: &file_path,
+        original_file_path: original.as_deref(),
+        release_group: release_group.as_deref(),
+        source_type: source_type.as_deref(),
+        edition: edition.as_deref(),
+        grabbed_release_title: grabbed.as_deref(),
+        scene_name: scene.as_deref(),
+    };
+    let (release, content) = match incoming {
+        Incoming::Catalog(origin) => (release_of_file(catalog, origin), ReleaseContent::Keep),
+        Incoming::Import(input, content) => {
+            // Where other content took the file's place, what the catalog
+            // recorded of the old one does not describe it; only the path it
+            // was made from stays when the import names none.
+            let old = if content == ReleaseContent::Replace {
+                ReleaseFileFacts {
+                    original_file_path: original.as_deref(),
+                    ..ReleaseFileFacts::default()
+                }
+            } else {
+                catalog
+            };
+            let facts = ReleaseFileFacts {
+                file_path: &input.file_path,
+                original_file_path: input
+                    .original_file_path
+                    .as_deref()
+                    .or(old.original_file_path),
+                release_group: input.release_group.as_deref().or(old.release_group),
+                source_type: input.source_type.as_deref().or(old.source_type),
+                edition: input.edition.as_deref().or(old.edition),
+                grabbed_release_title: input
+                    .grabbed_release_title
+                    .as_deref()
+                    .or(old.grabbed_release_title),
+                scene_name: input.scene_name.as_deref().or(old.scene_name),
+            };
+            (release_of_file(facts, ReleaseDataOrigin::Import), content)
+        }
+        Incoming::History(names) => {
+            let Some(name) = names.get(&file_id) else {
+                return Ok(None);
+            };
+            let release = derive_media_file_release(
+                release_file_name(name),
+                ReleaseNameSource::History,
+                ReleaseDataOrigin::History,
+                ReleaseNameHints::default(),
+            );
+            (release, ReleaseContent::Keep)
+        }
+    };
+    Ok(Some((
+        MediaFileReleaseRow {
+            release,
+            size_bytes: row.i64("size_bytes")?,
+            signature_scheme: row.opt_text("source_signature_scheme")?,
+            signature_value: row.opt_text("source_signature_value")?,
+        },
+        content,
+    )))
+}
+
+/// Records the release data of those of `file_ids` the catalog has, each row
+/// decided by [`decide_media_file_release`]. The file rows are locked before
+/// the kept ones are read. A file whose row already says it is not written.
+/// Returns how many rows were written.
+pub(crate) async fn record_releases_tx(
     tx: &mut SqlTx<'_>,
-    rows: &[ReleaseRow],
-    on_conflict: &str,
+    file_ids: &[String],
+    incoming: Incoming<'_>,
 ) -> AppResult<u64> {
+    let (files_lock, rows_lock) = match tx {
+        SqlTx::Sqlite(_) => ("", ""),
+        SqlTx::Postgres(_) => (
+            " ORDER BY m.id COLLATE \"C\" FOR NO KEY UPDATE OF m",
+            " ORDER BY media_file_id COLLATE \"C\" FOR UPDATE",
+        ),
+    };
     let mut written = 0;
-    for chunk in rows.chunks(ROWS_PER_STATEMENT) {
-        let values = vec![format!("({})", placeholders(COLUMN_COUNT)); chunk.len()].join(", ");
+    for chunk in ordered(file_ids).chunks(ROWS_PER_STATEMENT) {
         let sql = format!(
-            "INSERT INTO ps_media_file_release ({COLUMNS}) VALUES {values}
-             ON CONFLICT (media_file_id) {on_conflict}"
+            "SELECT {CATALOG_COLUMNS} FROM media_files m WHERE m.id IN ({}){files_lock}",
+            placeholders(chunk.len())
         );
-        let args = chunk.iter().flat_map(row_args).collect::<Vec<_>>();
-        written += SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
+        let files = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &text_args(chunk)).await?;
+        let sql = format!(
+            "SELECT {COLUMNS} FROM ps_media_file_release
+              WHERE media_file_id IN ({}){rows_lock}",
+            placeholders(chunk.len())
+        );
+        let mut kept = HashMap::new();
+        for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &text_args(chunk)).await? {
+            kept.insert(row.text("media_file_id")?, kept_row(&row)?);
+        }
+        let mut rows = Vec::new();
+        for file in &files {
+            let file_id = file.text("id")?;
+            let Some((row, content)) = incoming_row(file, incoming)? else {
+                continue;
+            };
+            if let Some(next) = decide_media_file_release(kept.get(&file_id), row, content) {
+                rows.push((file_id, next));
+            }
+        }
+        written += write_releases_tx(tx, &rows).await?;
     }
     Ok(written)
 }
 
-/// Keeps `rows`. A replaced file's row is redone; otherwise what is already
-/// known stays unless an earlier name brings a value, and a rescan of an
-/// unchanged file with nothing new writes nothing. Returns how many rows were
-/// written.
-pub(super) async fn keep_releases_tx(tx: &mut SqlTx<'_>, rows: &[ReleaseRow]) -> AppResult<u64> {
-    let replaced = replaced();
-    let identity = ["original_name", "name_source", "origin"].map(|column| {
-        format!(
-            "{column} = CASE WHEN {replaced} OR {EARLIER_NAME} THEN excluded.{column}
-                 ELSE ps_media_file_release.{column} END"
-        )
-    });
-    let facts = FACT_COLUMNS.map(|column| {
-        format!(
-            "{column} = CASE WHEN {replaced} THEN excluded.{column}
-                 WHEN {EARLIER_NAME}
-                 THEN COALESCE(excluded.{column}, ps_media_file_release.{column})
-                 ELSE COALESCE(ps_media_file_release.{column}, excluded.{column}) END"
-        )
-    });
-    let remux = format!(
-        "is_remux = CASE WHEN {replaced} THEN excluded.is_remux
-             WHEN ps_media_file_release.is_remux = 1 THEN 1
-             ELSE excluded.is_remux END"
-    );
-    let gains = FACT_COLUMNS
-        .map(|column| {
-            format!("(ps_media_file_release.{column} IS NULL AND excluded.{column} IS NOT NULL)")
-        })
-        .join(" OR ");
-    let assignments = identity
-        .into_iter()
-        .chain(facts)
-        .chain([remux])
+async fn write_releases_tx(
+    tx: &mut SqlTx<'_>,
+    rows: &[(String, MediaFileReleaseRow)],
+) -> AppResult<u64> {
+    if rows.is_empty() {
+        return Ok(0);
+    }
+    let assignments = COLUMNS
+        .split(',')
+        .skip(1)
+        .map(|column| format!("{0} = excluded.{0}", column.trim()))
         .collect::<Vec<_>>()
         .join(", ");
-    let on_conflict = format!(
-        "DO UPDATE SET {assignments},
-             size_bytes = excluded.size_bytes,
-             source_signature_scheme = COALESCE(excluded.source_signature_scheme,
-                 ps_media_file_release.source_signature_scheme),
-             source_signature_value = COALESCE(excluded.source_signature_value,
-                 ps_media_file_release.source_signature_value)
-         WHERE {replaced} OR {EARLIER_NAME} OR {gains}
-             OR (ps_media_file_release.is_remux = 0 AND excluded.is_remux = 1)
-             OR (excluded.origin <> 'history' AND ({RESIZED} OR {RESIGNED}))"
+    let values = vec![format!("({})", placeholders(COLUMN_COUNT)); rows.len()].join(", ");
+    let sql = format!(
+        "INSERT INTO ps_media_file_release ({COLUMNS}) VALUES {values}
+         ON CONFLICT (media_file_id) DO UPDATE SET {assignments}"
     );
-    insert_releases_tx(tx, rows, &on_conflict).await
+    let args = rows
+        .iter()
+        .flat_map(|(file_id, row)| row_args(file_id, row))
+        .collect::<Vec<_>>();
+    SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await
 }
 
-fn row_args(row: &ReleaseRow) -> [SqlArg; COLUMN_COUNT] {
+fn row_args(file_id: &str, row: &MediaFileReleaseRow) -> [SqlArg; COLUMN_COUNT] {
     let release = &row.release;
     [
-        SqlArg::Text(row.file_id.clone()),
+        SqlArg::Text(file_id.to_string()),
         SqlArg::Text(release.original_name.clone()),
         SqlArg::Text(release.name_source.as_str().to_string()),
         SqlArg::OptText(release.release_group.clone()),
@@ -177,161 +238,83 @@ fn row_args(row: &ReleaseRow) -> [SqlArg; COLUMN_COUNT] {
     ]
 }
 
-/// The columns a catalog row's release data is read from.
-const CATALOG_COLUMNS: &str = "m.id, m.file_path, m.size_bytes, m.source_signature_scheme,
-    m.source_signature_value, m.release_group, m.source_type, m.edition,
-    m.grabbed_release_title, m.scene_name, m.original_file_path";
+fn release_of(row: &SqlRow) -> AppResult<MediaFileRelease> {
+    Ok(MediaFileRelease {
+        original_name: row.text("original_name")?,
+        name_source: ReleaseNameSource::parse(&row.text("name_source")?),
+        release_group: row.opt_text("release_group")?,
+        streaming_service: row.opt_text("streaming_service")?,
+        source: row.opt_text("source")?,
+        edition: row.opt_text("edition")?,
+        resolution: row.opt_text("resolution")?,
+        declared_audio: row.opt_text("declared_audio")?,
+        declared_audio_channels: row.opt_text("declared_audio_channels")?,
+        is_remux: row.i64("is_remux")? != 0,
+        origin: ReleaseDataOrigin::parse(&row.text("origin")?),
+    })
+}
 
-const WITHOUT_RELEASE: &str =
-    "NOT EXISTS (SELECT 1 FROM ps_media_file_release r WHERE r.media_file_id = m.id)";
-
-/// A file read from the catalog alone, its original name chosen as an import
-/// chooses it.
-fn catalog_row(row: &SqlRow) -> AppResult<ReleaseRow> {
-    let file_path = row.text("file_path")?;
-    let release_group = row.opt_text("release_group")?;
-    let source = row.opt_text("source_type")?;
-    let edition = row.opt_text("edition")?;
-    let grabbed = row.opt_text("grabbed_release_title")?;
-    let scene = row.opt_text("scene_name")?;
-    let original = row.opt_text("original_file_path")?;
-    let (name, name_source) = release_original_name(&file_path, original.as_deref());
-    let release = derive_media_file_release(
-        name,
-        name_source,
-        ReleaseDataOrigin::Backfill,
-        ReleaseNameHints {
-            release_group: release_group.as_deref(),
-            source: source.as_deref(),
-            edition: edition.as_deref(),
-            other_names: [grabbed.as_deref(), scene.as_deref()],
-            current_name: Some(release_file_name(&file_path)),
-        },
-    );
-    Ok(ReleaseRow {
-        file_id: row.text("id")?,
-        release,
+fn kept_row(row: &SqlRow) -> AppResult<MediaFileReleaseRow> {
+    Ok(MediaFileReleaseRow {
+        release: release_of(row)?,
         size_bytes: row.i64("size_bytes")?,
         signature_scheme: row.opt_text("source_signature_scheme")?,
         signature_value: row.opt_text("source_signature_value")?,
     })
 }
 
-/// Before the catalog changes the path of `file_ids`, keeps the data of those
-/// that have none yet, so the name they have now is not lost. The file rows
-/// are locked before they are read, and a row written meanwhile stays.
-pub(crate) async fn keep_releases_before_rename_tx(
+/// The ids of the files of `title_ids`, locked, before the titles are deleted
+/// and take them along. The caller holds the titles.
+pub(crate) async fn lock_release_files_of_titles_tx(
     tx: &mut SqlTx<'_>,
-    file_ids: &[String],
-) -> AppResult<()> {
+    title_ids: &[String],
+) -> AppResult<Vec<String>> {
     let lock = match tx {
         SqlTx::Sqlite(_) => "",
-        SqlTx::Postgres(_) => " ORDER BY m.id COLLATE \"C\" FOR NO KEY UPDATE OF m",
+        SqlTx::Postgres(_) => " ORDER BY id COLLATE \"C\" FOR UPDATE",
     };
-    let limit = max_binds(&SqlExec::Tx(tx));
-    let (ids, per_statement) = id_list_statements(file_ids, 1, 0, limit, ROWS_PER_STATEMENT);
-    for chunk in ids.chunks(per_statement) {
-        if chunk.is_empty() {
-            continue;
-        }
+    let mut ids = Vec::new();
+    for chunk in ordered(title_ids).chunks(ROWS_PER_STATEMENT) {
         let sql = format!(
-            "SELECT {CATALOG_COLUMNS} FROM media_files m
-              WHERE m.id IN ({}) AND {WITHOUT_RELEASE}{lock}",
+            "SELECT id FROM media_files WHERE title_id IN ({}){lock}",
             placeholders(chunk.len())
         );
-        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
-        let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
-            .await?
-            .iter()
-            .map(catalog_row)
-            .collect::<AppResult<Vec<_>>>()?;
-        insert_releases_tx(tx, &rows, "DO NOTHING").await?;
+        for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &text_args(chunk)).await? {
+            ids.push(row.text("id")?);
+        }
     }
-    Ok(())
+    Ok(ids)
 }
 
-/// Before a cataloged file takes `size_bytes` and a signature on a rescan: a
-/// downloaded name stays with them; a name that was only the one at the path
-/// is read again from that path. Writes nothing when neither changed.
-pub(super) async fn follow_changed_file_tx(
+/// The same for the files of a library's titles, locking the titles first.
+pub(crate) async fn lock_release_files_of_library_tx(
     tx: &mut SqlTx<'_>,
-    file_id: &str,
-    size_bytes: i64,
-    signature_scheme: Option<String>,
-    signature_value: Option<String>,
-) -> AppResult<()> {
-    let Some(row) = SqlRuntime::fetch_optional(
+    library_id: &str,
+) -> AppResult<Vec<String>> {
+    let lock = match tx {
+        SqlTx::Sqlite(_) => "",
+        SqlTx::Postgres(_) => " ORDER BY id COLLATE \"C\" FOR UPDATE",
+    };
+    let sql = format!("SELECT id FROM titles WHERE library_id = {{}}{lock}");
+    let title_ids = SqlRuntime::fetch_all(
         SqlExec::Tx(tx),
-        "SELECT m.file_path, r.name_source, r.size_bytes, r.source_signature_scheme,
-                r.source_signature_value
-           FROM ps_media_file_release r
-           JOIN media_files m ON m.id = r.media_file_id
-          WHERE r.media_file_id = {}",
-        &[SqlArg::Text(file_id.to_string())],
+        &sql,
+        &[SqlArg::Text(library_id.to_string())],
     )
     .await?
-    else {
-        return Ok(());
-    };
-    let kept_value = row.opt_text("source_signature_value")?;
-    let resigned = kept_value.is_some()
-        && signature_value.is_some()
-        && (kept_value != signature_value
-            || row.opt_text("source_signature_scheme")? != signature_scheme);
-    if row.i64("size_bytes")? == size_bytes && !resigned {
-        return Ok(());
-    }
-    if ReleaseNameSource::parse(&row.text("name_source")?) == ReleaseNameSource::Download {
-        SqlRuntime::execute(
-            SqlExec::Tx(tx),
-            "UPDATE ps_media_file_release
-                SET size_bytes = {},
-                    source_signature_scheme = COALESCE({}, source_signature_scheme),
-                    source_signature_value = COALESCE({}, source_signature_value)
-              WHERE media_file_id = {}",
-            &[
-                SqlArg::I64(size_bytes),
-                SqlArg::OptText(signature_scheme),
-                SqlArg::OptText(signature_value),
-                SqlArg::Text(file_id.to_string()),
-            ],
-        )
-        .await?;
-        return Ok(());
-    }
-    let file_path = row.text("file_path")?;
-    let release = derive_media_file_release(
-        release_file_name(&file_path),
-        ReleaseNameSource::Current,
-        ReleaseDataOrigin::Scan,
-        ReleaseNameHints::default(),
-    );
-    keep_releases_tx(
-        tx,
-        &[ReleaseRow {
-            file_id: file_id.to_string(),
-            release,
-            size_bytes,
-            signature_scheme,
-            signature_value,
-        }],
-    )
-    .await?;
-    Ok(())
+    .iter()
+    .map(|row| row.text("id"))
+    .collect::<AppResult<Vec<_>>>()?;
+    lock_release_files_of_titles_tx(tx, &title_ids).await
 }
 
 /// Removes the rows of those of `file_ids` the transaction has removed from
-/// the catalog.
+/// the catalog. A file that moved elsewhere meanwhile keeps its row.
 pub(crate) async fn delete_releases_of_removed_files_tx(
     tx: &mut SqlTx<'_>,
     file_ids: &[String],
 ) -> AppResult<()> {
-    let limit = max_binds(&SqlExec::Tx(tx));
-    let (ids, per_statement) = id_list_statements(file_ids, 1, 0, limit, ROWS_PER_STATEMENT);
-    for chunk in ids.chunks(per_statement) {
-        if chunk.is_empty() {
-            continue;
-        }
+    for chunk in ordered(file_ids).chunks(ROWS_PER_STATEMENT) {
         let sql = format!(
             "DELETE FROM ps_media_file_release
               WHERE media_file_id IN ({})
@@ -339,77 +322,14 @@ pub(crate) async fn delete_releases_of_removed_files_tx(
                                  WHERE m.id = ps_media_file_release.media_file_id)",
             placeholders(chunk.len())
         );
-        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
-        SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
+        SqlRuntime::execute(SqlExec::Tx(tx), &sql, &text_args(chunk)).await?;
     }
     Ok(())
-}
-
-/// Removes the rows of the files of `title_ids`, before the titles are
-/// deleted and take their files with them.
-pub(crate) async fn delete_releases_of_titles_tx(
-    tx: &mut SqlTx<'_>,
-    title_ids: &[String],
-) -> AppResult<()> {
-    if title_ids.is_empty() {
-        return Ok(());
-    }
-    let sql = format!(
-        "DELETE FROM ps_media_file_release WHERE media_file_id IN
-             (SELECT id FROM media_files WHERE title_id IN ({}))",
-        placeholders(title_ids.len())
-    );
-    let args = title_ids
-        .iter()
-        .cloned()
-        .map(SqlArg::Text)
-        .collect::<Vec<_>>();
-    SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
-    Ok(())
-}
-
-/// Removes the rows of the files of a library's titles, before it is deleted.
-pub(crate) async fn delete_releases_of_library_tx(
-    tx: &mut SqlTx<'_>,
-    library_id: &str,
-) -> AppResult<()> {
-    SqlRuntime::execute(
-        SqlExec::Tx(tx),
-        "DELETE FROM ps_media_file_release WHERE media_file_id IN
-             (SELECT m.id FROM media_files m
-                JOIN titles t ON t.id = m.title_id
-               WHERE t.library_id = {})",
-        &[SqlArg::Text(library_id.to_string())],
-    )
-    .await?;
-    Ok(())
-}
-
-const READ_COLUMNS: &str = "r.media_file_id, r.original_name, r.name_source, r.release_group,
-    r.streaming_service, r.source, r.edition, r.resolution, r.declared_audio,
-    r.declared_audio_channels, r.is_remux, r.origin";
-
-fn release_of(row: &SqlRow) -> AppResult<(String, MediaFileRelease)> {
-    Ok((
-        row.text("media_file_id")?,
-        MediaFileRelease {
-            original_name: row.text("original_name")?,
-            name_source: ReleaseNameSource::parse(&row.text("name_source")?),
-            release_group: row.opt_text("release_group")?,
-            streaming_service: row.opt_text("streaming_service")?,
-            source: row.opt_text("source")?,
-            edition: row.opt_text("edition")?,
-            resolution: row.opt_text("resolution")?,
-            declared_audio: row.opt_text("declared_audio")?,
-            declared_audio_channels: row.opt_text("declared_audio_channels")?,
-            is_remux: row.i64("is_remux")? != 0,
-            origin: ReleaseDataOrigin::parse(&row.text("origin")?),
-        },
-    ))
 }
 
 /// The rows `from` selects for `ids`, in as many statements as the binds
-/// need. `from` takes the id list as `{ids}` and then `extra`.
+/// need. `from` takes the id list as `{ids}` and then `{extra}`, both of which
+/// count toward the limit.
 async fn read_releases(
     datastore: &StoreDatastore,
     from: &str,
@@ -417,26 +337,34 @@ async fn read_releases(
     extra: &[String],
 ) -> AppResult<HashMap<String, MediaFileRelease>> {
     let limit = max_binds(&datastore.read_exec());
-    let (ids, per_statement) = id_list_statements(ids, 1, extra.len(), limit, ROWS_PER_STATEMENT);
     let mut releases = HashMap::new();
-    for chunk in ids.chunks(per_statement) {
-        if chunk.is_empty() {
-            continue;
-        }
-        let sql = format!(
-            "SELECT {READ_COLUMNS} FROM {}",
-            from.replace("{ids}", &placeholders(chunk.len()))
-                .replace("{extra}", &placeholders(extra.len()))
-        );
-        let args = chunk
-            .iter()
-            .chain(extra)
-            .cloned()
-            .map(SqlArg::Text)
-            .collect::<Vec<_>>();
-        for row in SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await? {
-            let (file_id, release) = release_of(&row)?;
-            releases.insert(file_id, release);
+    // Both lists share the limit: a long `extra` is read in parts too.
+    let extras: Vec<&[String]> = if extra.is_empty() {
+        vec![extra]
+    } else {
+        extra.chunks((limit / 2).max(1)).collect()
+    };
+    for extra in extras {
+        let chunk_size = ROWS_PER_STATEMENT.min(limit.saturating_sub(extra.len()).max(1));
+        let (ids, per_statement) = id_list_statements(ids, 1, extra.len(), limit, chunk_size);
+        for chunk in ids.chunks(per_statement) {
+            if chunk.is_empty() {
+                continue;
+            }
+            let sql = format!(
+                "SELECT {READ_COLUMNS} FROM {}",
+                from.replace("{ids}", &placeholders(chunk.len()))
+                    .replace("{extra}", &placeholders(extra.len()))
+            );
+            let args = chunk
+                .iter()
+                .chain(extra)
+                .cloned()
+                .map(SqlArg::Text)
+                .collect::<Vec<_>>();
+            for row in SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await? {
+                releases.insert(row.text("media_file_id")?, release_of(&row)?);
+            }
         }
     }
     Ok(releases)
@@ -466,14 +394,26 @@ pub(super) async fn list_releases_in_libraries(
     read_releases(datastore, from, file_ids, library_ids).await
 }
 
+/// The files of `title_ids` a rename plans: the live ones, and with
+/// `primary_only` those that are primary.
 pub(super) async fn list_releases_for_titles(
     datastore: &StoreDatastore,
     title_ids: &[String],
+    live: &str,
+    primary_only: bool,
 ) -> AppResult<HashMap<String, MediaFileRelease>> {
-    let from = "media_files m
-        JOIN ps_media_file_release r ON r.media_file_id = m.id
-       WHERE m.title_id IN ({ids})";
-    read_releases(datastore, from, title_ids, &[]).await
+    let primary = if primary_only {
+        " AND (m.role = 'primary' OR EXISTS (SELECT 1 FROM file_episode_map fem
+               WHERE fem.file_id = m.id AND fem.role = 'primary'))"
+    } else {
+        ""
+    };
+    let from = format!(
+        "media_files m
+         JOIN ps_media_file_release r ON r.media_file_id = m.id
+         WHERE m.title_id IN ({{ids}}) AND {live}{primary}"
+    );
+    read_releases(datastore, &from, title_ids, &[]).await
 }
 
 /// One batch of the backfill, in id order after `after`. Reads only files
@@ -527,31 +467,39 @@ pub(super) async fn backfill_releases(
         let ids = ids.clone();
         Box::pin(async move {
             lock_titles_of_files_tx(tx, &ids).await?;
-            keep_releases_before_rename_tx(tx, &ids).await
+            record_releases_tx(tx, &ids, Incoming::Catalog(ReleaseDataOrigin::Backfill))
+                .await
+                .map(|_| ())
         })
     })
     .await?;
     Ok(Some(last))
 }
 
-/// On Postgres, the titles of `file_ids` are locked before their files, in
-/// the order the catalog's own writes take them.
+/// On Postgres, the titles of `file_ids` are locked before their files, all
+/// of them in one order whatever the batches.
 async fn lock_titles_of_files_tx(tx: &mut SqlTx<'_>, file_ids: &[String]) -> AppResult<()> {
-    if file_ids.is_empty() || !matches!(tx, SqlTx::Postgres(_)) {
+    if !matches!(tx, SqlTx::Postgres(_)) {
         return Ok(());
     }
-    let sql = format!(
-        "SELECT id FROM titles
-          WHERE id IN (SELECT title_id FROM media_files WHERE id IN ({}))
-          ORDER BY id COLLATE \"C\" FOR NO KEY UPDATE",
-        placeholders(file_ids.len())
-    );
-    let args = file_ids
-        .iter()
-        .cloned()
-        .map(SqlArg::Text)
-        .collect::<Vec<_>>();
-    SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
+    let mut titles = Vec::new();
+    for chunk in ordered(file_ids).chunks(ROWS_PER_STATEMENT) {
+        let sql = format!(
+            "SELECT title_id FROM media_files WHERE id IN ({})",
+            placeholders(chunk.len())
+        );
+        for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &text_args(chunk)).await? {
+            titles.push(row.text("title_id")?);
+        }
+    }
+    for chunk in ordered(&titles).chunks(ROWS_PER_STATEMENT) {
+        let sql = format!(
+            "SELECT id FROM titles WHERE id IN ({})
+              ORDER BY id COLLATE \"C\" FOR NO KEY UPDATE",
+            placeholders(chunk.len())
+        );
+        SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &text_args(chunk)).await?;
+    }
     Ok(())
 }
 
@@ -562,53 +510,17 @@ pub(super) async fn save_release_history(
     if names.is_empty() {
         return Ok(0);
     }
-    let names = names.to_vec();
+    // One name per file.
+    let names = names.iter().cloned().collect::<HashMap<_, _>>();
     SqlRuntime::run_in_transaction(datastore, "save_media_file_release_history", move |tx| {
         let names = names.clone();
         Box::pin(async move {
-            let ids = names.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
+            let ids = names.keys().cloned().collect::<Vec<_>>();
             lock_titles_of_files_tx(tx, &ids).await?;
-            keep_releases_before_rename_tx(tx, &ids).await?;
-            let mut written = 0;
-            for chunk in names.chunks(ROWS_PER_STATEMENT) {
-                let sql = format!(
-                    "SELECT media_file_id, size_bytes FROM ps_media_file_release
-                      WHERE media_file_id IN ({})",
-                    placeholders(chunk.len())
-                );
-                let args = chunk
-                    .iter()
-                    .map(|(id, _)| SqlArg::Text(id.clone()))
-                    .collect::<Vec<_>>();
-                let mut sizes = HashMap::new();
-                for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await? {
-                    sizes.insert(row.text("media_file_id")?, row.i64("size_bytes")?);
-                }
-                // One name per file: a statement may not write a row twice.
-                let by_file = chunk
-                    .iter()
-                    .map(|(id, name)| (id, name))
-                    .collect::<HashMap<_, _>>();
-                let rows = by_file
-                    .into_iter()
-                    .filter_map(|(id, name)| {
-                        Some(ReleaseRow {
-                            file_id: id.clone(),
-                            release: derive_media_file_release(
-                                release_file_name(name),
-                                ReleaseNameSource::Download,
-                                ReleaseDataOrigin::History,
-                                ReleaseNameHints::default(),
-                            ),
-                            size_bytes: *sizes.get(id)?,
-                            signature_scheme: None,
-                            signature_value: None,
-                        })
-                    })
-                    .collect::<Vec<_>>();
-                written += keep_releases_tx(tx, &rows).await?;
-            }
-            Ok(written)
+            // A file with no row yet first gets the one its catalog row says,
+            // so a downloaded name recorded there is not lost to the history.
+            record_releases_tx(tx, &ids, Incoming::Catalog(ReleaseDataOrigin::Backfill)).await?;
+            record_releases_tx(tx, &ids, Incoming::History(&names)).await
         })
     })
     .await

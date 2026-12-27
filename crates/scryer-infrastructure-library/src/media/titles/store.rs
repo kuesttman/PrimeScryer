@@ -856,7 +856,7 @@ impl TitleStore {
                 // `monitor_selections` is keyed by (owner_kind, owner_id) with
                 // no foreign key, so the cascade has to be explicit.
                 replace_monitor_selection_tx(tx, OWNER_KIND_TITLE, &id, None).await?;
-                crate::media::search::media_file_store::release::delete_releases_of_titles_tx(
+                let release_files = crate::media::search::media_file_store::release::lock_release_files_of_titles_tx(
                     tx,
                     std::slice::from_ref(&id),
                 )
@@ -873,6 +873,11 @@ impl TitleStore {
                         format!("title {id}"),
                     ));
                 }
+                crate::media::search::media_file_store::release::delete_releases_of_removed_files_tx(
+                    tx,
+                    &release_files,
+                )
+                .await?;
                 Ok(())
             })
         })
@@ -4355,7 +4360,7 @@ impl TitleRepository for TitleStore {
                             &args,
                         )
                         .await?;
-                        crate::media::search::media_file_store::release::delete_releases_of_titles_tx(
+                        let release_files = crate::media::search::media_file_store::release::lock_release_files_of_titles_tx(
                             tx, chunk,
                         )
                         .await?;
@@ -4371,6 +4376,11 @@ impl TitleRepository for TitleStore {
                                 "a title in the batch no longer exists".to_string(),
                             ));
                         }
+                        crate::media::search::media_file_store::release::delete_releases_of_removed_files_tx(
+                            tx,
+                            &release_files,
+                        )
+                        .await?;
                     }
                     Ok(())
                 })

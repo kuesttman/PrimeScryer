@@ -77,3 +77,57 @@ fn a_catalog_original_path_is_the_downloaded_name() {
         ("Film (2024).mkv", ReleaseNameSource::Current)
     );
 }
+
+fn row(name: &str, source: ReleaseNameSource, size_bytes: i64) -> MediaFileReleaseRow {
+    MediaFileReleaseRow {
+        release: derive_media_file_release(
+            name,
+            source,
+            ReleaseDataOrigin::Scan,
+            ReleaseNameHints::default(),
+        ),
+        size_bytes,
+        signature_scheme: None,
+        signature_value: None,
+    }
+}
+
+#[test]
+fn a_name_is_replaced_only_by_a_stronger_source_or_by_other_content() {
+    use ReleaseNameSource::{Current, Download, History};
+    let decide = |kept: &MediaFileReleaseRow, incoming, content| {
+        decide_media_file_release(Some(kept), incoming, content)
+    };
+    let download = row("Film.2024.1080p.AMZN.WEB-DL-ONE.mkv", Download, 1);
+    // Neither another download name, a history nor a new size takes its place.
+    for (name, source) in [("Film-TWO.mkv", Download), ("Film-TWO.mkv", History)] {
+        let next = decide(&download, row(name, source, 1), ReleaseContent::Keep);
+        assert_eq!(next, None, "{name}");
+    }
+    let resized = decide(&download, row("Film.mkv", Current, 2), ReleaseContent::Keep)
+        .expect("the size is followed");
+    assert_eq!(resized.release, download.release);
+    // The importer's replacement does, whatever the size says.
+    let replaced = decide(
+        &download,
+        row("Film-TWO.mkv", Download, 1),
+        ReleaseContent::Replace,
+    )
+    .expect("replaced");
+    assert_eq!(replaced.release.original_name, "Film-TWO.mkv");
+    assert_eq!(replaced.release.streaming_service, None);
+
+    let current = row("Film.NF.mkv", Current, 1);
+    let history = decide(
+        &current,
+        row("Film-OLD.mkv", History, 1),
+        ReleaseContent::Keep,
+    )
+    .expect("a history promotes a current name");
+    assert_eq!(history.release.name_source, History);
+    assert_eq!(history.release.streaming_service.as_deref(), Some("NF"));
+    let redone = decide(&current, row("Other.mkv", Current, 2), ReleaseContent::Keep)
+        .expect("a changed file is read again");
+    assert_eq!(redone.release.original_name, "Other.mkv");
+    assert_eq!(redone.release.streaming_service, None);
+}

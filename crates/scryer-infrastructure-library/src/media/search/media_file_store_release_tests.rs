@@ -10,6 +10,7 @@ use scryer_infrastructure_datastore::{MigrationMode, SqliteServices, postgres::P
 
 const DOWNLOAD: &str = "Some.Show.S01E04.1080p.AMZN.WEB-DL.x265-GROUP.mkv";
 const RENAMED: &str = "/library/Some Show (2024) S01E04.mkv";
+const REPLACEMENT: &str = "Some.Show.S01E04.2160p.BluRay-NEW.mkv";
 
 fn input(title_id: &str, path: &str) -> InsertMediaFileInput {
     InsertMediaFileInput {
@@ -99,6 +100,20 @@ async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore
     store.insert_media_file(&rescanned).await.unwrap();
     assert_eq!(release(&store, &id).await.unwrap(), kept);
 
+    // Every scan insert records the row, from the path the catalog keeps.
+    run(&datastore, DROP_ROW, &id).await;
+    store.insert_media_file(&rescanned).await.unwrap();
+    assert_eq!(release(&store, &id).await.unwrap().original_name, DOWNLOAD);
+    let unlinked = input(&title.id, "/library/Unlinked.2024.NF.mkv");
+    let scanned = store
+        .insert_scanned_media_file(&unlinked)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(release(&store, &scanned).await.is_some());
+    store.delete_media_file(&scanned).await.unwrap();
+    let kept = release(&store, &id).await.unwrap();
+
     // Only the library that holds the file may read it.
     let ids = std::slice::from_ref(&id);
     let own = vec![title.library_id.clone()];
@@ -120,7 +135,7 @@ async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore
     );
     assert_eq!(
         store
-            .list_media_file_releases_for_titles(std::slice::from_ref(&title.id))
+            .list_media_file_releases_for_titles(std::slice::from_ref(&title.id), false)
             .await
             .unwrap()
             .get(&id),
@@ -131,7 +146,7 @@ async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore
     run(
         &datastore,
         &format!(
-            "UPDATE media_files SET original_file_path = '/incoming/{DOWNLOAD}' WHERE id = {{}}"
+            "UPDATE media_files SET original_file_path = '/incoming/{REPLACEMENT}' WHERE id = {{}}"
         ),
         &id,
     )
@@ -139,29 +154,61 @@ async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore
     let mut imported = input(&title.id, RENAMED);
     imported.size_bytes = 12_000;
     imported.source_signature_value = Some("five".into());
-    imported.original_file_path = Some(format!("/incoming/{DOWNLOAD}"));
-    imported.release_group = Some("NEW".into());
+    imported.original_file_path = Some(format!("/incoming/{REPLACEMENT}"));
     store
-        .claim_import_destination(&imported, &MediaFileAssociations::default(), None)
+        .claim_import_destination(
+            &imported,
+            &MediaFileAssociations::default(),
+            None,
+            ReleaseContent::Replace,
+        )
         .await
         .unwrap();
     let replaced = release(&store, &id).await.unwrap();
     assert_eq!(replaced.origin, ReleaseDataOrigin::Import);
+    assert_eq!(replaced.original_name, REPLACEMENT);
     assert_eq!(replaced.release_group.as_deref(), Some("NEW"));
+    assert_eq!(replaced.streaming_service, None);
 
-    // A history of names redoes the name and keeps what it lacks.
-    let changed = store
-        .save_media_file_release_history(&[(
-            id.clone(),
-            "Some.Show.S01E04.720p.HDTV.x264-OLD.mkv".into(),
-        )])
+    // A history of names never takes a downloaded name's place.
+    let history = [(
+        id.clone(),
+        "Some.Show.S01E04.720p.NF.HDTV.x264-OLD.mkv".to_string(),
+    )];
+    assert_eq!(
+        store
+            .save_media_file_release_history(&history)
+            .await
+            .unwrap(),
+        1
+    );
+    let filled_in = release(&store, &id).await.unwrap();
+    assert_eq!(filled_in.original_name, REPLACEMENT);
+    assert_eq!(filled_in.name_source, ReleaseNameSource::Download);
+    assert_eq!(filled_in.release_group.as_deref(), Some("NEW"));
+    assert_eq!(filled_in.streaming_service.as_deref(), Some("NF"));
+    run(&datastore, DROP_ROW, &id).await;
+    run(
+        &datastore,
+        "UPDATE media_files SET original_file_path = NULL WHERE id = {}",
+        &id,
+    )
+    .await;
+    store
+        .save_media_file_release_history(&history)
         .await
         .unwrap();
-    assert_eq!(changed, 1);
-    let history = release(&store, &id).await.unwrap();
-    assert_eq!(history.origin, ReleaseDataOrigin::History);
-    assert_eq!(history.release_group.as_deref(), Some("OLD"));
-    assert_eq!(history.streaming_service.as_deref(), Some("AMZN"));
+    let promoted = release(&store, &id).await.unwrap();
+    assert_eq!(promoted.name_source, ReleaseNameSource::History);
+    assert_eq!(promoted.release_group.as_deref(), Some("OLD"));
+    run(
+        &datastore,
+        &format!(
+            "UPDATE media_files SET original_file_path = '/incoming/{DOWNLOAD}' WHERE id = {{}}"
+        ),
+        &id,
+    )
+    .await;
 
     // The backfill takes the downloaded name the catalog still has, records
     // that it ended, and reads nothing again until that record is cleared.
@@ -225,24 +272,15 @@ async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore
 
 /// An import that writes a file's row while the backfill waits for that file
 /// is not overwritten by what the backfill read.
-async fn backfill_leaves_a_concurrent_write(datastore: StoreDatastore, pool: sqlx::PgPool) {
-    let title = make_test_series_title("title-race");
-    TitleStore::new(datastore.clone())
-        .create(title.clone())
-        .await
-        .unwrap();
+async fn backfill_leaves_a_concurrent_write(
+    datastore: StoreDatastore,
+    pool: sqlx::PgPool,
+    id: String,
+) {
     let store = MediaFileStore::new(datastore.clone());
-    let id = store
-        .insert_media_file(&input(&title.id, "/library/Race.mkv"))
-        .await
-        .unwrap();
     run(&datastore, DROP_ROW, &id).await;
-
-    let mut writer = pool.begin().await.unwrap();
-    let writer_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
-        .fetch_one(&mut *writer)
-        .await
-        .unwrap();
+    run(&datastore, DROP_MARKER, "").await;
+    let (mut writer, writer_pid) = gate(&pool).await;
     sqlx::query("UPDATE media_files SET size_bytes = 8192 WHERE id = $1")
         .bind(&id)
         .execute(&mut *writer)
@@ -257,20 +295,103 @@ async fn backfill_leaves_a_concurrent_write(datastore: StoreDatastore, pool: sql
     .execute(&mut *writer)
     .await
     .unwrap();
-
     let backfill = {
         let store = store.clone();
         tokio::spawn(async move { store.backfill_media_file_releases(None, 10).await })
     };
-    let bound = std::time::Duration::from_secs(60);
-    tokio::time::timeout(bound, async {
+    waits_for(&pool, writer_pid).await;
+    writer.commit().await.unwrap();
+    settled(backfill).await.unwrap();
+    let kept = release(&store, &id).await.unwrap();
+    assert_eq!(kept.original_name, "Written.Meanwhile.mkv");
+}
+
+/// A rescan's signature write waits for the file before it touches the kept
+/// row, so it cannot deadlock with a write that holds the file.
+async fn signature_write_locks_the_file_first(
+    datastore: StoreDatastore,
+    pool: sqlx::PgPool,
+    id: String,
+) {
+    let store = MediaFileStore::new(datastore);
+    let (mut writer, writer_pid) = gate(&pool).await;
+    sqlx::query("SELECT id FROM media_files WHERE id = $1 FOR NO KEY UPDATE")
+        .bind(&id)
+        .execute(&mut *writer)
+        .await
+        .unwrap();
+    let rescan = {
+        let (store, id) = (store.clone(), id.clone());
+        tokio::spawn(async move {
+            store
+                .update_media_file_source_signature(
+                    &id,
+                    16_384,
+                    Some("stat-v1".into()),
+                    Some("later".into()),
+                )
+                .await
+        })
+    };
+    waits_for(&pool, writer_pid).await;
+    sqlx::query("SELECT 1 FROM ps_media_file_release WHERE media_file_id = $1 FOR UPDATE NOWAIT")
+        .bind(&id)
+        .execute(&mut *writer)
+        .await
+        .expect("the waiting rescan holds no release row");
+    writer.commit().await.unwrap();
+    settled(rescan).await.unwrap();
+}
+
+/// A file that leaves a title while the title's deletion waits for it keeps
+/// its row.
+async fn a_deletion_keeps_the_row_of_a_file_that_moved(
+    datastore: StoreDatastore,
+    pool: sqlx::PgPool,
+    id: String,
+    from: String,
+) {
+    let titles = TitleStore::new(datastore.clone());
+    let store = MediaFileStore::new(datastore);
+    let to = make_test_series_title("title-release-target");
+    titles.create(to.clone()).await.unwrap();
+    let (mut writer, writer_pid) = gate(&pool).await;
+    sqlx::query("UPDATE media_files SET title_id = $1 WHERE id = $2")
+        .bind(&to.id)
+        .bind(&id)
+        .execute(&mut *writer)
+        .await
+        .unwrap();
+    let deletion = {
+        let titles = titles.clone();
+        tokio::spawn(async move { titles.delete(&from).await })
+    };
+    waits_for(&pool, writer_pid).await;
+    writer.commit().await.unwrap();
+    settled(deletion).await.unwrap();
+    assert!(release(&store, &id).await.is_some());
+}
+
+const RACE_BOUND: std::time::Duration = std::time::Duration::from_secs(60);
+
+async fn gate(pool: &sqlx::PgPool) -> (sqlx::Transaction<'static, sqlx::Postgres>, i32) {
+    let mut writer = pool.begin().await.unwrap();
+    let pid = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *writer)
+        .await
+        .unwrap();
+    (writer, pid)
+}
+
+async fn waits_for(pool: &sqlx::PgPool, holder: i32) {
+    tokio::time::timeout(RACE_BOUND, async {
         loop {
             let waiting: Option<i32> = sqlx::query_scalar(
                 "SELECT pid FROM pg_stat_activity
                   WHERE pg_blocking_pids(pid) && $1 LIMIT 1",
             )
-            .bind(vec![writer_pid])
-            .fetch_optional(&pool)
+            .bind(vec![holder])
+            .fetch_optional(pool)
             .await
             .unwrap();
             if waiting.is_some() {
@@ -280,15 +401,14 @@ async fn backfill_leaves_a_concurrent_write(datastore: StoreDatastore, pool: sql
         }
     })
     .await
-    .expect("the backfill waits for the write");
-    writer.commit().await.unwrap();
-    tokio::time::timeout(bound, backfill)
+    .expect("the write waits for the open transaction");
+}
+
+async fn settled<T>(write: tokio::task::JoinHandle<T>) -> T {
+    tokio::time::timeout(RACE_BOUND, write)
         .await
-        .expect("the backfill ends")
-        .unwrap()
-        .unwrap();
-    let kept = release(&store, &id).await.unwrap();
-    assert_eq!(kept.original_name, "Written.Meanwhile.mkv");
+        .expect("the write ends")
+        .expect("the write does not panic")
 }
 
 #[tokio::test]
@@ -319,8 +439,19 @@ async fn release_data_survives_the_life_of_a_file_on_postgres() {
         .unwrap();
     keeps_release_data_through_the_life_of_a_file(services.datastore()).await;
     let pool = sqlx::PgPool::connect(url.as_str()).await.unwrap();
-    run(&services.datastore(), DROP_MARKER, "").await;
-    backfill_leaves_a_concurrent_write(services.datastore(), pool.clone()).await;
+    let title = make_test_series_title("title-race");
+    TitleStore::new(services.datastore())
+        .create(title.clone())
+        .await
+        .unwrap();
+    let id = MediaFileStore::new(services.datastore())
+        .insert_media_file(&input(&title.id, "/library/Race.mkv"))
+        .await
+        .unwrap();
+    backfill_leaves_a_concurrent_write(services.datastore(), pool.clone(), id.clone()).await;
+    signature_write_locks_the_file_first(services.datastore(), pool.clone(), id.clone()).await;
+    a_deletion_keeps_the_row_of_a_file_that_moved(services.datastore(), pool.clone(), id, title.id)
+        .await;
     pool.close().await;
     drop(services);
     sqlx::query(sqlx::AssertSqlSafe(format!(

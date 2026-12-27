@@ -1165,6 +1165,7 @@ pub fn from_media_file_release(
         original_name: release.original_name,
         name_source: match release.name_source {
             ReleaseNameSource::Download => MediaFileReleaseNameSourceValue::Download,
+            ReleaseNameSource::History => MediaFileReleaseNameSourceValue::History,
             ReleaseNameSource::Current => MediaFileReleaseNameSourceValue::Current,
         },
         release_group: release.release_group,

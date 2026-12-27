@@ -11620,6 +11620,7 @@ pub trait MediaFileRepository: Send + Sync {
         input: &InsertMediaFileInput,
         associations: &MediaFileAssociations,
         hashes: Option<&crate::location::model::PersistedContentHashes>,
+        content: crate::ReleaseContent,
     ) -> AppResult<ClaimedMediaFile>;
 
     async fn link_file_to_episode(&self, file_id: &str, episode_id: &str) -> AppResult<()>;
@@ -12418,9 +12419,11 @@ pub trait MediaFileRepository: Send + Sync {
     }
 
     /// PrimeScryer: the release data of the files of `title_ids`, by file id.
+    /// `primary_only` leaves out the files no movie rename plans.
     async fn list_media_file_releases_for_titles(
         &self,
         _title_ids: &[String],
+        _primary_only: bool,
     ) -> AppResult<std::collections::HashMap<String, crate::MediaFileRelease>> {
         Ok(std::collections::HashMap::new())
     }

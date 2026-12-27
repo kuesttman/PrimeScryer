@@ -416,7 +416,12 @@ impl LocationOperationRepository for LocationOperationStore {
                     return Err(AppError::validation_refused(crate::error_reasons::MEDIA_SELECTED_ROOT_CHANGED, "Selected root changed"));
                 }
                 let renamed = plan.files.iter().map(|file| file.media.id.clone()).collect::<Vec<_>>();
-                crate::media::search::media_file_store::release::keep_releases_before_rename_tx(tx, &renamed).await?;
+                crate::media::search::media_file_store::release::record_releases_tx(
+                        tx,
+                        &renamed,
+                        crate::media::search::media_file_store::release::Incoming::Catalog(scryer_application::ReleaseDataOrigin::Backfill),
+                    )
+                    .await?;
                 for file in &plan.files {
                     let receipt = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                         "SELECT media_file_id, source_path, size_bytes, applied_depth, fell_back, outcome, full_blake3 FROM location_operation_verifications WHERE operation_id = {} AND title_id = {} AND destination_path = {}",

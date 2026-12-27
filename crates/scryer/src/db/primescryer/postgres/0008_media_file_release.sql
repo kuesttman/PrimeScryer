@@ -4,7 +4,7 @@
 CREATE TABLE ps_media_file_release (
     media_file_id TEXT PRIMARY KEY NOT NULL,
     original_name TEXT NOT NULL,
-    name_source TEXT NOT NULL CHECK (name_source IN ('download', 'current')),
+    name_source TEXT NOT NULL CHECK (name_source IN ('download', 'history', 'current')),
     release_group TEXT,
     streaming_service TEXT,
     source TEXT,

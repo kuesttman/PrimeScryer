@@ -568,6 +568,7 @@ impl MediaFileRepository for MockMediaFileRepo {
     async fn list_media_file_releases_for_titles(
         &self,
         _title_ids: &[String],
+        _primary_only: bool,
     ) -> AppResult<HashMap<String, crate::MediaFileRelease>> {
         self.release_reads
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -673,6 +674,7 @@ impl MediaFileRepository for MockMediaFileRepo {
         input: &InsertMediaFileInput,
         associations: &MediaFileAssociations,
         hashes: Option<&crate::location::model::PersistedContentHashes>,
+        _content: crate::ReleaseContent,
     ) -> AppResult<crate::ClaimedMediaFile> {
         // Like the store, what the file was made from is written with the
         // row, and a failure writes neither.

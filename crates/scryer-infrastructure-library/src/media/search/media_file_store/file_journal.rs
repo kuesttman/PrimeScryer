@@ -340,7 +340,12 @@ async fn write_outcomes(
         .filter(|outcome| outcome.state == scryer_application::file_journal::FileMoveState::Done)
         .filter_map(|outcome| outcome.intent.file_id.clone())
         .collect::<Vec<_>>();
-    super::release::keep_releases_before_rename_tx(tx, &renamed).await?;
+    super::release::record_releases_tx(
+        tx,
+        &renamed,
+        super::release::Incoming::Catalog(scryer_application::ReleaseDataOrigin::Backfill),
+    )
+    .await?;
     let files = tx
         .execute(
             &format!(

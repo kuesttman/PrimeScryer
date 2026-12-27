@@ -1453,11 +1453,12 @@ async fn retire_source_title(
     let removed = delete_monitor_selection_tx(tx, OWNER_KIND_TITLE, &map.source_title_id).await?;
     record(outcome, "retire:monitor_selections_title", removed);
     // PrimeScryer: the files the title still has leave with it.
-    crate::media::search::media_file_store::release::delete_releases_of_titles_tx(
-        tx,
-        std::slice::from_ref(&map.source_title_id),
-    )
-    .await?;
+    let release_files =
+        crate::media::search::media_file_store::release::lock_release_files_of_titles_tx(
+            tx,
+            std::slice::from_ref(&map.source_title_id),
+        )
+        .await?;
     let removed = tx
         .execute(
             "DELETE FROM titles WHERE id = {}",
@@ -1470,6 +1471,11 @@ async fn retire_source_title(
             map.source_title_id
         )));
     }
+    crate::media::search::media_file_store::release::delete_releases_of_removed_files_tx(
+        tx,
+        &release_files,
+    )
+    .await?;
     record(outcome, "retire:titles", removed);
     Ok(())
 }

@@ -53,9 +53,10 @@ pub async fn start_media_file_release_backfill_worker(
 /// Where the kept name came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReleaseNameSource {
-    /// The name the file was downloaded under, or one taken from a history
-    /// of it.
+    /// The name the file was downloaded under.
     Download,
+    /// A name taken from a history of the file's names.
+    History,
     /// The name the file had when its data was first read; an earlier name
     /// may be lost.
     Current,
@@ -65,6 +66,7 @@ impl ReleaseNameSource {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Download => "download",
+            Self::History => "history",
             Self::Current => "current",
         }
     }
@@ -72,9 +74,146 @@ impl ReleaseNameSource {
     pub fn parse(value: &str) -> Self {
         match value {
             "download" => Self::Download,
+            "history" => Self::History,
             _ => Self::Current,
         }
     }
+}
+
+impl ReleaseNameSource {
+    /// A name is replaced only by one of a stronger source.
+    fn strength(self) -> u8 {
+        match self {
+            Self::Download => 2,
+            Self::History => 1,
+            Self::Current => 0,
+        }
+    }
+}
+
+/// What an import says about the file it leaves at a path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReleaseContent {
+    /// The file the catalog already describes, or one that adds to what is
+    /// known of it.
+    Keep,
+    /// Other content took its place: the kept data is read anew.
+    Replace,
+}
+
+/// A kept row, with the size and signature of the file it was read for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MediaFileReleaseRow {
+    pub release: MediaFileRelease,
+    pub size_bytes: i64,
+    pub signature_scheme: Option<String>,
+    pub signature_value: Option<String>,
+}
+
+/// The one rule for what a file's row becomes when `incoming` is read for it.
+/// Returns the row to write, or `None` when the kept one already says it.
+///
+/// A name is replaced only by one of a stronger source, except when the
+/// importer says other content took the file's place. A name that was only
+/// ever the one at the path is read again when a rescan finds the file
+/// changed.
+pub fn decide_media_file_release(
+    kept: Option<&MediaFileReleaseRow>,
+    incoming: MediaFileReleaseRow,
+    content: ReleaseContent,
+) -> Option<MediaFileReleaseRow> {
+    let Some(kept) = kept else {
+        return Some(incoming);
+    };
+    let changed = kept.size_bytes != incoming.size_bytes
+        || (kept.signature_value.is_some()
+            && incoming.signature_value.is_some()
+            && (kept.signature_value != incoming.signature_value
+                || kept.signature_scheme != incoming.signature_scheme));
+    let read_anew = content == ReleaseContent::Replace
+        || (changed
+            && kept.release.name_source == ReleaseNameSource::Current
+            && incoming.release.name_source == ReleaseNameSource::Current);
+    let next = if read_anew {
+        MediaFileReleaseRow {
+            signature_scheme: incoming
+                .signature_scheme
+                .or_else(|| kept.signature_scheme.clone()),
+            signature_value: incoming
+                .signature_value
+                .or_else(|| kept.signature_value.clone()),
+            ..incoming
+        }
+    } else {
+        let promotes =
+            incoming.release.name_source.strength() > kept.release.name_source.strength();
+        let (first, other) = if promotes {
+            (incoming.release.clone(), kept.release.clone())
+        } else {
+            (kept.release.clone(), incoming.release.clone())
+        };
+        MediaFileReleaseRow {
+            release: filled(first, other),
+            size_bytes: incoming.size_bytes,
+            signature_scheme: incoming
+                .signature_scheme
+                .or_else(|| kept.signature_scheme.clone()),
+            signature_value: incoming
+                .signature_value
+                .or_else(|| kept.signature_value.clone()),
+        }
+    };
+    (next != *kept).then_some(next)
+}
+
+/// `first` with what it lacks taken from `other`. A current name may carry
+/// measured audio and resolution, so those are not taken from it.
+fn filled(first: MediaFileRelease, other: MediaFileRelease) -> MediaFileRelease {
+    let declares = other.name_source != ReleaseNameSource::Current
+        || first.name_source == ReleaseNameSource::Current;
+    let declared = |value: Option<String>| value.filter(|_| declares);
+    MediaFileRelease {
+        release_group: first.release_group.or(other.release_group),
+        streaming_service: first.streaming_service.or(other.streaming_service),
+        source: first.source.or(other.source),
+        edition: first.edition.or(other.edition),
+        resolution: first.resolution.or(declared(other.resolution)),
+        declared_audio: first.declared_audio.or(declared(other.declared_audio)),
+        declared_audio_channels: first
+            .declared_audio_channels
+            .or(declared(other.declared_audio_channels)),
+        is_remux: first.is_remux || other.is_remux,
+        ..first
+    }
+}
+
+/// What the catalog, or an import, says about a file.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ReleaseFileFacts<'a> {
+    pub file_path: &'a str,
+    pub original_file_path: Option<&'a str>,
+    pub release_group: Option<&'a str>,
+    pub source_type: Option<&'a str>,
+    pub edition: Option<&'a str>,
+    pub grabbed_release_title: Option<&'a str>,
+    pub scene_name: Option<&'a str>,
+}
+
+/// The release data of a file from what is recorded about it.
+pub fn release_of_file(facts: ReleaseFileFacts<'_>, origin: ReleaseDataOrigin) -> MediaFileRelease {
+    let (name, name_source) = release_original_name(facts.file_path, facts.original_file_path);
+    derive_media_file_release(
+        name,
+        name_source,
+        origin,
+        ReleaseNameHints {
+            release_group: facts.release_group,
+            source: facts.source_type,
+            edition: facts.edition,
+            other_names: [facts.grabbed_release_title, facts.scene_name],
+            current_name: Some(release_file_name(facts.file_path)),
+        },
+    )
 }
 
 /// What wrote the kept data.
@@ -238,22 +377,17 @@ impl InsertMediaFileInput {
     /// path the file was downloaded to names it; any other has only the name
     /// the file has now.
     pub fn media_file_release(&self, origin: ReleaseDataOrigin) -> MediaFileRelease {
-        let (name, name_source) =
-            release_original_name(&self.file_path, self.original_file_path.as_deref());
-        derive_media_file_release(
-            name,
-            name_source,
-            origin,
-            ReleaseNameHints {
+        release_of_file(
+            ReleaseFileFacts {
+                file_path: &self.file_path,
+                original_file_path: self.original_file_path.as_deref(),
                 release_group: self.release_group.as_deref(),
-                source: self.source_type.as_deref(),
+                source_type: self.source_type.as_deref(),
                 edition: self.edition.as_deref(),
-                other_names: [
-                    self.grabbed_release_title.as_deref(),
-                    self.scene_name.as_deref(),
-                ],
-                current_name: Some(release_file_name(&self.file_path)),
+                grabbed_release_title: self.grabbed_release_title.as_deref(),
+                scene_name: self.scene_name.as_deref(),
             },
+            origin,
         )
     }
 }
