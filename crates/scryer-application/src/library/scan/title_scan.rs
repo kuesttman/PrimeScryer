@@ -1,4 +1,6 @@
 use std::sync::Arc;
+use tokio::sync::watch;
+use tracing::Instrument;
 
 use super::scan_title_files::{TitleScanSourceReads, read_title_scan_source};
 use super::scan_title_finalize::{
@@ -23,6 +25,28 @@ use crate::library_scan_unmatched::{
     build_title_bound_unmatched_scan_item, persist_ignored_library_scan_item,
 };
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
+
+type TitleLibraryScanResult = watch::Receiver<Option<AppResult<LibraryScanSummary>>>;
+
+#[derive(Clone, Default)]
+pub(crate) struct TitleLibraryScans {
+    running: Arc<std::sync::Mutex<HashMap<String, TitleLibraryScanResult>>>,
+}
+
+struct TitleLibraryScanRun {
+    scans: TitleLibraryScans,
+    title_id: String,
+}
+
+impl Drop for TitleLibraryScanRun {
+    fn drop(&mut self) {
+        self.scans
+            .running
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&self.title_id);
+    }
+}
 
 fn hydration_source_for_scan_mode(
     mode: LibraryScanMode,
@@ -3162,15 +3186,14 @@ impl AppUseCase {
         &self,
         actor: &User,
         mut work: LibraryScanTitleWork,
+        cancel_token: Option<CancellationToken>,
     ) -> AppResult<LibraryScanSummary> {
         self.refresh_title_metadata_for_user_scan(&mut work.title)
             .await?;
-        self.execute_title_scan_work_with_policy(
-            actor,
-            work,
-            LibraryScanMediaAnalysisPolicy::user_title_refresh(self),
-        )
-        .await
+        let mut policy = LibraryScanMediaAnalysisPolicy::user_title_refresh(self);
+        policy.cancel_token = cancel_token;
+        self.execute_title_scan_work_with_policy(actor, work, policy)
+            .await
     }
 
     async fn refresh_title_metadata_for_user_scan(&self, title: &mut Title) -> AppResult<()> {
@@ -3376,7 +3399,78 @@ impl AppUseCase {
         actor: &User,
         title_id: &str,
     ) -> AppResult<LibraryScanSummary> {
-        let mut title = self
+        let title = self.title_for_library_scan(actor, title_id).await?;
+        let coordinator = self.restore_coordinator();
+        let shutdown = coordinator.shutdown_workers.clone();
+        if shutdown.is_cancelled() {
+            return Err(AppError::Canceled("library scan canceled".into()));
+        }
+
+        let (mut result, new_scan) = {
+            use std::collections::hash_map::Entry;
+
+            let scans = &self.runtime.library.title_library_scans;
+            let mut running = scans
+                .running
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            match running.entry(title.id.clone()) {
+                Entry::Occupied(entry) => (entry.get().clone(), None),
+                Entry::Vacant(entry) => {
+                    let (sender, result) = watch::channel(None);
+                    let run = TitleLibraryScanRun {
+                        scans: scans.clone(),
+                        title_id: entry.key().clone(),
+                    };
+                    entry.insert(result.clone());
+                    (result, Some((sender, run)))
+                }
+            }
+        };
+
+        if let Some((sender, run)) = new_scan {
+            let app = self.clone();
+            let actor = actor.clone();
+            let title_id = title.id.clone();
+            let work = async move {
+                let result = app
+                    .run_title_library_scan(&actor, title, Some(shutdown))
+                    .await;
+                drop(run);
+                if let Err(undelivered) = sender.send(Some(result))
+                    && let Some(Err(error)) = undelivered.0
+                {
+                    warn!(%title_id, %error, "title library scan failed after request ended");
+                }
+            };
+            coordinator.spawn_task(crate::folder_ownership::with_scan_ownership(
+                crate::folder_ownership::ScanOwnershipContext::current(),
+                work.in_current_span(),
+            ));
+        }
+
+        let completed = result
+            .wait_for(Option::is_some)
+            .await
+            .map_err(|_| AppError::Repository("title library scan task stopped".into()))?;
+        completed
+            .as_ref()
+            .expect("title library scan result is ready")
+            .clone()
+    }
+
+    // The rematch holds its location lease across the scan and subsequent writes.
+    pub(crate) async fn scan_title_library_for_rematch(
+        &self,
+        actor: &User,
+        title_id: &str,
+    ) -> AppResult<LibraryScanSummary> {
+        let title = self.title_for_library_scan(actor, title_id).await?;
+        self.run_title_library_scan(actor, title, None).await
+    }
+
+    async fn title_for_library_scan(&self, actor: &User, title_id: &str) -> AppResult<Title> {
+        let title = self
             .services
             .catalog
             .titles
@@ -3390,6 +3484,19 @@ impl AppUseCase {
             })?;
         self.require_library_management_permission(actor, &title.library_id)
             .await?;
+        Ok(title)
+    }
+
+    async fn run_title_library_scan(
+        &self,
+        actor: &User,
+        mut title: Title,
+        cancel_token: Option<CancellationToken>,
+    ) -> AppResult<LibraryScanSummary> {
+        if library_scan_cancel_requested(cancel_token.as_ref()) {
+            return Err(AppError::Canceled("library scan canceled".into()));
+        }
+        let title_id = title.id.clone();
         let folder_was_missing = !title_has_recorded_folder(&title);
         self.record_missing_title_folder_for_rescan(&mut title)
             .await?;
@@ -3405,11 +3512,16 @@ impl AppUseCase {
             pending_probe_signature: None,
         };
 
-        let summary = self.execute_user_title_refresh_work(actor, work).await?;
+        let summary = self
+            .execute_user_title_refresh_work(actor, work, cancel_token.clone())
+            .await?;
+        if library_scan_cancel_requested(cancel_token.as_ref()) {
+            return Err(AppError::Canceled("library scan canceled".into()));
+        }
         // Files this walk recorded can settle a folder the earlier ones could
         // not.
         if folder_was_missing
-            && let Some(mut title) = self.services.catalog.titles.get_by_id(title_id).await?
+            && let Some(mut title) = self.services.catalog.titles.get_by_id(&title_id).await?
             && !title_has_recorded_folder(&title)
         {
             self.record_missing_title_folder_for_rescan(&mut title)
