@@ -17024,6 +17024,135 @@ const uk: LocaleDictionary = {
   "catalogComparison.planLoadError": "Не вдалося завантажити план.",
   "catalogComparison.candidatesWithheld":
     "Кандидати, яких тут не пропонують (прихований тип медіа або недоступний тайтл): {{count}}",
+  "settings.googleDrive": "Google Диск",
+  "drive.intro":
+    "Під’єднайте облікові записи Google і виберіть теки, у яких може працювати Scryer. Scryer лише читає Диск.",
+  "drive.loadError": "Не вдалося завантажити підключення Google Диска.",
+  "drive.actionFailed": "Не вдалося виконати дію.",
+  "drive.denied": "У вас немає дозволу керувати підключеннями Google Диска.",
+  "drive.removed": "Вилучено. Жоден файл на Диску не змінено.",
+  "drive.guide.title": "Під’єднайте Google Диск за 3 кроки",
+  "drive.guide.step1Title": "Створіть сервісний обліковий запис",
+  "drive.guide.step1Body":
+    "У консолі Google Cloud увімкніть Google Drive API, створіть сервісний обліковий запис і завантажте для нього новий ключ JSON.",
+  "drive.guide.step2Title": "Надайте йому доступ до спільного диска",
+  "drive.guide.step2Body":
+    "У Google Диску додайте адресу сервісного облікового запису як учасника спільного диска. Достатньо ролі читача.",
+  "drive.guide.step3Title": "Завантажте сюди файл JSON",
+  "drive.guide.step3Body":
+    "Надішліть ключ нижче, перевірте обліковий запис і виберіть теку, у якій може працювати Scryer.",
+  "drive.guide.openConsole": "Відкрити консоль Google Cloud",
+  "drive.connect.title": "Додати облікові записи",
+  "drive.connect.help":
+    "Надішліть файл ключа JSON сервісного облікового запису. Ключ зберігається зашифрованим і більше не показується.",
+  "drive.upload.choose": "Вибрати файли JSON",
+  "drive.upload.sending": "Надсилання…",
+  "drive.upload.drop": "або перетягніть їх сюди (до 20 файлів по 64 КіБ)",
+  "drive.upload.unreadable":
+    "Не вдалося прочитати файл {{file}}. Нічого не надіслано; виберіть ще раз.",
+  "drive.upload.results": "Результат для кожного файлу",
+  "drive.upload.accepted": "Додано",
+  "drive.upload.duplicate": "Уже під’єднано",
+  "drive.upload.invalid": "Відхилено",
+  "drive.accounts.title": "Під’єднані облікові записи",
+  "drive.accounts.help":
+    "Основний обліковий запис Scryer використовує для перегляду й читання.",
+  "drive.accounts.primary": "Основний",
+  "drive.accounts.keyId": "Ключ {{id}}",
+  "drive.accounts.test": "Перевірити",
+  "drive.accounts.makePrimary": "Зробити основним",
+  "drive.accounts.replaceKey": "Замінити ключ",
+  "drive.accounts.remove": "Вилучити",
+  "drive.accounts.primaryDone": "{{email}} тепер основний обліковий запис.",
+  "drive.accounts.keyReplaced": "Ключ {{email}} замінено.",
+  "drive.accounts.removeTitle": "Вилучити обліковий запис",
+  "drive.accounts.removeConfirm":
+    "Вилучити {{email}}? Scryer забуде його ключ. Жоден файл на Диску не зміниться.",
+  "drive.status.ok": "Працює",
+  "drive.status.failed": "Остання перевірка невдала",
+  "drive.status.untested": "Не перевірено",
+  "drive.test.noDrives":
+    "Цей обліковий запис ще не бачить жодного спільного диска. Додайте його адресу як учасника диска й перевірте знову.",
+  "drive.test.drives": "Спільні диски, які бачить цей обліковий запис:",
+  "drive.test.moreDrives": "Дисків більше, ніж показано.",
+  "drive.roots.title": "Кореневі теки",
+  "drive.roots.help":
+    "Одна тека на кожному спільному диску, де може працювати Scryer.",
+  "drive.roots.add": "Вибрати теку",
+  "drive.roots.empty": "Теку ще не вибрано.",
+  "drive.roots.inDrive": "На диску {{drive}}",
+  "drive.roots.change": "Змінити теку",
+  "drive.roots.saved": "Кореневу теку збережено.",
+  "drive.roots.removeTitle": "Вилучити кореневу теку",
+  "drive.roots.removeConfirm":
+    "Вилучити теку, вибрану на диску {{drive}}? Жоден файл на Диску не зміниться.",
+  "drive.picker.title": "Виберіть кореневу теку",
+  "drive.picker.help": "Відкрийте спільний диск, а потім потрібну теку.",
+  "drive.picker.location": "Поточне розташування",
+  "drive.picker.sharedDrives": "Спільні диски",
+  "drive.picker.loadError": "Не вдалося завантажити цей список.",
+  "drive.picker.noDrives":
+    "Основний обліковий запис не бачить жодного спільного диска.",
+  "drive.picker.noFolders": "Тут немає тек.",
+  "drive.picker.loadMore": "Завантажити ще",
+  "drive.picker.choose": "Використати «{{folder}}»",
+  "drive.picker.chooseNone": "Спочатку відкрийте диск",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Цей файл ключа не можна використати. Надішліть ключ JSON сервісного облікового запису.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google не прийняв цей сервісний обліковий запис. Перевірте, чи ключ досі активний.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Обліковому запису не дозволено робити це на Диску.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Елемента не існує або обліковий запис його не бачить.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google Диск не прийняв запит.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Диск обмежує запити. Спробуйте пізніше.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Добову квоту Google Диска вичерпано. Спробуйте завтра.",
+  "error.reason.DRIVE_UNAVAILABLE": "Не вдалося зв’язатися з Google Диском.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Диск надіслав неочікувану відповідь.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Не вдалося повністю прочитати список Диска.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND": "Частину шляху не знайдено на Диску.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Кілька елементів на Диску мають таку назву.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Шлях проходить через ярлик Диска, за яким не переходять.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Вибраний елемент не є текою.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Цей обліковий запис може остаточно видаляти файли. Scryer це не потрібно; роль читача безпечніша.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Не вдалося прочитати дані спільного диска.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Обліковому запису не дозволено переглядати вміст цієї теки.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "Цього облікового запису Диска більше немає.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Цей ключ уже під’єднано.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Більше облікових записів Диска додати не можна.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Забагато файлів одразу. Надсилайте не більше 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Файл ключа завеликий.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Новий ключ належить іншому обліковому запису.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Сервер не має ключа шифрування для збереження облікових даних.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Збережені облікові дані не читаються поточним ключем сервера. Замініть ключ.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Жоден обліковий запис не визначено основним.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Теки немає на цьому спільному диску.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Більше спільних дисків додати не можна.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Основний обліковий запис використовується. Виберіть інший або спочатку вилучіть кореневі теки.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Цей обліковий запис не може відкрити всі вибрані теки.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Підключення Диска тим часом змінилися. Спробуйте ще раз.",
 };
 
 export default uk;

@@ -16581,6 +16581,131 @@ const ko: LocaleDictionary = {
   "catalogComparison.planLoadError": "계획을 불러올 수 없습니다.",
   "catalogComparison.candidatesWithheld":
     "여기서 제공되지 않는 후보(숨겨진 미디어 유형 또는 사용할 수 없는 타이틀): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Google 계정을 연결하고 Scryer가 작업할 수 있는 폴더를 선택하세요. Scryer는 Drive를 읽기만 합니다.",
+  "drive.loadError": "Google Drive 연결을 불러오지 못했습니다.",
+  "drive.actionFailed": "작업을 완료하지 못했습니다.",
+  "drive.denied": "Google Drive 연결을 관리할 권한이 없습니다.",
+  "drive.removed": "제거했습니다. Drive의 파일은 변경되지 않았습니다.",
+  "drive.guide.title": "3단계로 Google Drive 연결하기",
+  "drive.guide.step1Title": "서비스 계정 만들기",
+  "drive.guide.step1Body":
+    "Google Cloud 콘솔에서 Google Drive API를 사용 설정하고 서비스 계정을 만든 뒤 새 JSON 키를 내려받으세요.",
+  "drive.guide.step2Title": "공유 드라이브 접근 권한 주기",
+  "drive.guide.step2Body":
+    "Google Drive에서 서비스 계정의 이메일 주소를 공유 드라이브 멤버로 추가하세요. 뷰어 역할이면 충분합니다.",
+  "drive.guide.step3Title": "여기에 JSON 파일 업로드",
+  "drive.guide.step3Body":
+    "아래에서 키를 보내고 계정을 테스트한 다음 Scryer가 작업할 폴더를 선택하세요.",
+  "drive.guide.openConsole": "Google Cloud 콘솔 열기",
+  "drive.connect.title": "계정 추가",
+  "drive.connect.help":
+    "서비스 계정의 JSON 키 파일을 보내세요. 키는 암호화해 저장되며 다시 표시되지 않습니다.",
+  "drive.upload.choose": "JSON 파일 선택",
+  "drive.upload.sending": "보내는 중…",
+  "drive.upload.drop": "또는 여기에 끌어다 놓으세요(최대 20개, 각 64 KiB)",
+  "drive.upload.unreadable":
+    "{{file}} 파일을 읽지 못했습니다. 아무것도 보내지 않았습니다. 다시 선택하세요.",
+  "drive.upload.results": "파일별 결과",
+  "drive.upload.accepted": "추가됨",
+  "drive.upload.duplicate": "이미 연결됨",
+  "drive.upload.invalid": "거부됨",
+  "drive.accounts.title": "연결된 계정",
+  "drive.accounts.help": "Scryer는 탐색과 읽기에 기본 계정을 사용합니다.",
+  "drive.accounts.primary": "기본 계정",
+  "drive.accounts.keyId": "키 {{id}}",
+  "drive.accounts.test": "테스트",
+  "drive.accounts.makePrimary": "기본으로 지정",
+  "drive.accounts.replaceKey": "키 교체",
+  "drive.accounts.remove": "제거",
+  "drive.accounts.primaryDone": "이제 {{email}}이(가) 기본 계정입니다.",
+  "drive.accounts.keyReplaced": "{{email}}의 키를 교체했습니다.",
+  "drive.accounts.removeTitle": "계정 제거",
+  "drive.accounts.removeConfirm":
+    "{{email}}을(를) 제거할까요? Scryer가 키를 삭제합니다. Drive의 파일은 변경되지 않습니다.",
+  "drive.status.ok": "정상",
+  "drive.status.failed": "마지막 테스트 실패",
+  "drive.status.untested": "테스트 안 함",
+  "drive.test.noDrives":
+    "이 계정에는 아직 보이는 공유 드라이브가 없습니다. 이메일 주소를 공유 드라이브 멤버로 추가하고 다시 테스트하세요.",
+  "drive.test.drives": "이 계정에 보이는 공유 드라이브:",
+  "drive.test.moreDrives": "표시된 것 외에 드라이브가 더 있습니다.",
+  "drive.roots.title": "루트 폴더",
+  "drive.roots.help":
+    "Scryer가 작업할 수 있는 공유 드라이브마다 폴더 하나입니다.",
+  "drive.roots.add": "폴더 선택",
+  "drive.roots.empty": "아직 선택한 폴더가 없습니다.",
+  "drive.roots.inDrive": "{{drive}} 드라이브",
+  "drive.roots.change": "폴더 변경",
+  "drive.roots.saved": "루트 폴더를 저장했습니다.",
+  "drive.roots.removeTitle": "루트 폴더 제거",
+  "drive.roots.removeConfirm":
+    "{{drive}}에서 선택한 폴더를 제거할까요? Drive의 파일은 변경되지 않습니다.",
+  "drive.picker.title": "루트 폴더 선택",
+  "drive.picker.help": "공유 드라이브를 연 다음 원하는 폴더를 여세요.",
+  "drive.picker.location": "현재 위치",
+  "drive.picker.sharedDrives": "공유 드라이브",
+  "drive.picker.loadError": "이 목록을 불러오지 못했습니다.",
+  "drive.picker.noDrives": "기본 계정에 보이는 공유 드라이브가 없습니다.",
+  "drive.picker.noFolders": "여기에는 폴더가 없습니다.",
+  "drive.picker.loadMore": "더 불러오기",
+  "drive.picker.choose": "“{{folder}}” 사용",
+  "drive.picker.chooseNone": "먼저 드라이브를 여세요",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "이 키 파일은 사용할 수 없습니다. 서비스 계정의 JSON 키를 보내세요.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google이 이 서비스 계정을 허용하지 않았습니다. 키가 아직 활성 상태인지 확인하세요.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "이 계정은 Drive에서 이 작업을 할 수 없습니다.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND": "항목이 없거나 계정에 보이지 않습니다.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google Drive가 요청을 허용하지 않았습니다.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive가 요청을 제한하고 있습니다. 나중에 다시 시도하세요.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Google Drive 일일 할당량을 모두 사용했습니다. 내일 다시 시도하세요.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google Drive에 연결할 수 없습니다.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive가 예기치 않은 응답을 보냈습니다.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Drive 목록을 끝까지 읽지 못했습니다.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "경로의 일부를 Drive에서 찾지 못했습니다.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Drive에 같은 이름의 항목이 둘 이상 있습니다.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "경로가 Drive 바로가기를 거칩니다. 바로가기는 따라가지 않습니다.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "선택한 항목은 폴더가 아닙니다.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "이 계정은 파일을 영구 삭제할 수 있습니다. Scryer에는 필요 없으며 뷰어 역할이 더 안전합니다.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "공유 드라이브 정보를 읽지 못했습니다.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "이 계정은 이 폴더의 목록을 볼 수 없습니다.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "이 Drive 계정은 더 이상 없습니다.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "이 키는 이미 연결되어 있습니다.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Drive 계정을 더 추가할 수 없습니다.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "한 번에 파일이 너무 많습니다. 최대 20개까지 보내세요.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "키 파일이 너무 큽니다.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "새 키는 다른 계정의 것입니다.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "서버에 자격 증명을 저장할 암호화 키가 없습니다.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "저장된 자격 증명을 서버의 현재 키로 읽을 수 없습니다. 키를 교체하세요.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT": "기본으로 지정된 계정이 없습니다.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "폴더가 해당 공유 드라이브에 없습니다.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "공유 드라이브를 더 추가할 수 없습니다.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "기본 계정이 사용 중입니다. 다른 기본 계정을 지정하거나 먼저 루트 폴더를 제거하세요.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "이 계정은 선택한 폴더를 모두 열 수 없습니다.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "그사이에 Drive 연결이 변경되었습니다. 다시 시도하세요.",
 };
 
 export default ko;

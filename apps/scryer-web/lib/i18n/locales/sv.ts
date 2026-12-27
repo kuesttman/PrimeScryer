@@ -17038,6 +17038,132 @@ const sv: LocaleDictionary = {
   "catalogComparison.planLoadError": "Det gick inte att läsa in planen.",
   "catalogComparison.candidatesWithheld":
     "Kandidater som inte erbjuds här (dold medietyp eller titel inte tillgänglig): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Anslut Google-konton och välj de mappar som Scryer får arbeta i. Scryer läser bara från Drive.",
+  "drive.loadError": "Det gick inte att läsa in Google Drive-anslutningarna.",
+  "drive.actionFailed": "Åtgärden kunde inte slutföras.",
+  "drive.denied":
+    "Du har inte behörighet att hantera Google Drive-anslutningar.",
+  "drive.removed": "Borttaget. Ingen fil i Drive ändrades.",
+  "drive.guide.title": "Anslut Google Drive i 3 steg",
+  "drive.guide.step1Title": "Skapa ett tjänstkonto",
+  "drive.guide.step1Body":
+    "Aktivera Google Drive API i Google Cloud-konsolen, skapa ett tjänstkonto och ladda ned en ny JSON-nyckel för det.",
+  "drive.guide.step2Title": "Ge det åtkomst till din delade enhet",
+  "drive.guide.step2Body":
+    "Lägg till tjänstkontots e-postadress som medlem i den delade enheten i Google Drive. Rollen Läsare räcker.",
+  "drive.guide.step3Title": "Ladda upp JSON-filen här",
+  "drive.guide.step3Body":
+    "Skicka nyckeln nedan, testa kontot och välj mappen som Scryer får arbeta i.",
+  "drive.guide.openConsole": "Öppna Google Cloud-konsolen",
+  "drive.connect.title": "Lägg till konton",
+  "drive.connect.help":
+    "Skicka JSON-nyckelfilen för ett tjänstkonto. Nyckeln lagras krypterad och visas aldrig igen.",
+  "drive.upload.choose": "Välj JSON-filer",
+  "drive.upload.sending": "Skickar…",
+  "drive.upload.drop": "eller släpp dem här (upp till 20 filer på 64 KiB var)",
+  "drive.upload.unreadable":
+    "Det gick inte att läsa {{file}}. Inget skickades; välj igen.",
+  "drive.upload.results": "Resultat för varje fil",
+  "drive.upload.accepted": "Tillagd",
+  "drive.upload.duplicate": "Redan ansluten",
+  "drive.upload.invalid": "Avvisad",
+  "drive.accounts.title": "Anslutna konton",
+  "drive.accounts.help":
+    "Huvudkontot är det Scryer använder för att bläddra och läsa.",
+  "drive.accounts.primary": "Huvudkonto",
+  "drive.accounts.keyId": "Nyckel {{id}}",
+  "drive.accounts.test": "Testa",
+  "drive.accounts.makePrimary": "Gör till huvudkonto",
+  "drive.accounts.replaceKey": "Byt nyckel",
+  "drive.accounts.remove": "Ta bort",
+  "drive.accounts.primaryDone": "{{email}} är nu huvudkontot.",
+  "drive.accounts.keyReplaced": "Nyckeln för {{email}} har bytts.",
+  "drive.accounts.removeTitle": "Ta bort konto",
+  "drive.accounts.removeConfirm":
+    "Ta bort {{email}}? Scryer glömmer nyckeln. Ingen fil i Drive ändras.",
+  "drive.status.ok": "Fungerar",
+  "drive.status.failed": "Senaste testet misslyckades",
+  "drive.status.untested": "Inte testat",
+  "drive.test.noDrives":
+    "Kontot ser ännu ingen delad enhet. Lägg till dess adress som medlem i en delad enhet och testa igen.",
+  "drive.test.drives": "Delade enheter som kontot ser:",
+  "drive.test.moreDrives": "Det finns fler enheter än de som visas.",
+  "drive.roots.title": "Rotmappar",
+  "drive.roots.help": "En mapp i varje delad enhet där Scryer får arbeta.",
+  "drive.roots.add": "Välj mapp",
+  "drive.roots.empty": "Ingen mapp har valts ännu.",
+  "drive.roots.inDrive": "I enheten {{drive}}",
+  "drive.roots.change": "Byt mapp",
+  "drive.roots.saved": "Rotmappen har sparats.",
+  "drive.roots.removeTitle": "Ta bort rotmapp",
+  "drive.roots.removeConfirm":
+    "Ta bort den valda mappen i {{drive}}? Ingen fil i Drive ändras.",
+  "drive.picker.title": "Välj rotmapp",
+  "drive.picker.help": "Öppna en delad enhet och sedan önskad mapp.",
+  "drive.picker.location": "Aktuell plats",
+  "drive.picker.sharedDrives": "Delade enheter",
+  "drive.picker.loadError": "Listan kunde inte läsas in.",
+  "drive.picker.noDrives": "Huvudkontot ser ingen delad enhet.",
+  "drive.picker.noFolders": "Det finns inga mappar här.",
+  "drive.picker.loadMore": "Läs in fler",
+  "drive.picker.choose": "Använd ”{{folder}}”",
+  "drive.picker.chooseNone": "Öppna en enhet först",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Nyckelfilen kan inte användas. Skicka JSON-nyckeln för ett tjänstkonto.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google godtog inte tjänstkontot. Kontrollera att nyckeln fortfarande är aktiv.",
+  "error.reason.DRIVE_PERMISSION_DENIED": "Kontot får inte göra detta i Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Objektet finns inte eller så kan kontot inte se det.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google Drive godtog inte begäran.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive begränsar förfrågningarna. Försök igen senare.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Dagskvoten för Google Drive är förbrukad. Försök igen i morgon.",
+  "error.reason.DRIVE_UNAVAILABLE": "Det gick inte att nå Google Drive.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive skickade ett oväntat svar.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Drive-listan kunde inte läsas i sin helhet.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "En del av sökvägen hittades inte i Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "Flera objekt i Drive har det namnet.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Sökvägen går genom en Drive-genväg, som inte följs.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Det valda objektet är inte en mapp.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Kontot kan radera filer permanent. Scryer behöver inte det; rollen Läsare är säkrare.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Uppgifterna om den delade enheten kunde inte läsas.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Kontot får inte lista den här mappen.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Drive-kontot finns inte längre.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Nyckeln är redan ansluten.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Det går inte att lägga till fler Drive-konton.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "För många filer på en gång. Skicka högst 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Nyckelfilen är för stor.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Den nya nyckeln tillhör ett annat konto.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Servern har ingen krypteringsnyckel för att lagra inloggningsuppgiften.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Den lagrade inloggningsuppgiften kan inte läsas med serverns nuvarande nyckel. Byt nyckeln.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Inget konto är valt som huvudkonto.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Mappen finns inte i den delade enheten.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Det går inte att lägga till fler delade enheter.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Huvudkontot används. Välj ett annat eller ta först bort rotmapparna.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Kontot kan inte öppna alla valda mappar.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Drive-anslutningarna ändrades under tiden. Försök igen.",
 };
 
 export default sv;

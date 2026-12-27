@@ -17319,6 +17319,135 @@ const ro: LocaleDictionary = {
   "catalogComparison.planLoadError": "Nu s-a putut încărca planul.",
   "catalogComparison.candidatesWithheld":
     "Candidați neoferiți aici (tip media ascuns sau titlu indisponibil): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Conectați conturi Google și alegeți folderele în care Scryer poate lucra. Scryer doar citește din Drive.",
+  "drive.loadError": "Conexiunile Google Drive nu au putut fi încărcate.",
+  "drive.actionFailed": "Acțiunea nu a putut fi finalizată.",
+  "drive.denied":
+    "Nu aveți permisiunea de a gestiona conexiunile Google Drive.",
+  "drive.removed": "Eliminat. Niciun fișier din Drive nu a fost modificat.",
+  "drive.guide.title": "Conectați Google Drive în 3 pași",
+  "drive.guide.step1Title": "Creați un cont de serviciu",
+  "drive.guide.step1Body":
+    "În consola Google Cloud, activați API-ul Google Drive, creați un cont de serviciu și descărcați o cheie JSON nouă.",
+  "drive.guide.step2Title": "Dați-i acces la unitatea partajată",
+  "drive.guide.step2Body":
+    "În Google Drive, adăugați adresa de e-mail a contului de serviciu ca membru al unității partajate. Rolul de cititor este suficient.",
+  "drive.guide.step3Title": "Încărcați aici fișierul JSON",
+  "drive.guide.step3Body":
+    "Trimiteți cheia mai jos, testați contul și alegeți folderul în care Scryer poate lucra.",
+  "drive.guide.openConsole": "Deschideți consola Google Cloud",
+  "drive.connect.title": "Adăugați conturi",
+  "drive.connect.help":
+    "Trimiteți fișierul cheie JSON al unui cont de serviciu. Cheia este păstrată criptat și nu mai este afișată.",
+  "drive.upload.choose": "Alegeți fișiere JSON",
+  "drive.upload.sending": "Se trimite…",
+  "drive.upload.drop":
+    "sau trageți-le aici (până la 20 de fișiere a câte 64 KiB)",
+  "drive.upload.unreadable":
+    "Fișierul {{file}} nu a putut fi citit. Nu s-a trimis nimic; alegeți din nou.",
+  "drive.upload.results": "Rezultatul fiecărui fișier",
+  "drive.upload.accepted": "Adăugat",
+  "drive.upload.duplicate": "Deja conectat",
+  "drive.upload.invalid": "Refuzat",
+  "drive.accounts.title": "Conturi conectate",
+  "drive.accounts.help":
+    "Contul principal este cel folosit de Scryer pentru navigare și citire.",
+  "drive.accounts.primary": "Cont principal",
+  "drive.accounts.keyId": "Cheia {{id}}",
+  "drive.accounts.test": "Testați",
+  "drive.accounts.makePrimary": "Setați ca principal",
+  "drive.accounts.replaceKey": "Înlocuiți cheia",
+  "drive.accounts.remove": "Eliminați",
+  "drive.accounts.primaryDone": "{{email}} este acum contul principal.",
+  "drive.accounts.keyReplaced": "Cheia pentru {{email}} a fost înlocuită.",
+  "drive.accounts.removeTitle": "Eliminați contul",
+  "drive.accounts.removeConfirm":
+    "Eliminați {{email}}? Scryer îi uită cheia. Niciun fișier din Drive nu este modificat.",
+  "drive.status.ok": "Funcționează",
+  "drive.status.failed": "Ultimul test a eșuat",
+  "drive.status.untested": "Netestat",
+  "drive.test.noDrives":
+    "Acest cont nu vede încă nicio unitate partajată. Adăugați adresa lui ca membru al unei unități și testați din nou.",
+  "drive.test.drives": "Unități partajate vizibile pentru acest cont:",
+  "drive.test.moreDrives": "Există mai multe unități decât cele afișate.",
+  "drive.roots.title": "Foldere rădăcină",
+  "drive.roots.help":
+    "Un folder în fiecare unitate partajată în care Scryer poate lucra.",
+  "drive.roots.add": "Alegeți folderul",
+  "drive.roots.empty": "Niciun folder ales încă.",
+  "drive.roots.inDrive": "În unitatea {{drive}}",
+  "drive.roots.change": "Schimbați folderul",
+  "drive.roots.saved": "Folderul rădăcină a fost salvat.",
+  "drive.roots.removeTitle": "Eliminați folderul rădăcină",
+  "drive.roots.removeConfirm":
+    "Eliminați folderul ales în {{drive}}? Niciun fișier din Drive nu este modificat.",
+  "drive.picker.title": "Alegeți folderul rădăcină",
+  "drive.picker.help": "Deschideți o unitate partajată, apoi folderul dorit.",
+  "drive.picker.location": "Locația curentă",
+  "drive.picker.sharedDrives": "Unități partajate",
+  "drive.picker.loadError": "Lista nu a putut fi încărcată.",
+  "drive.picker.noDrives": "Contul principal nu vede nicio unitate partajată.",
+  "drive.picker.noFolders": "Nu există foldere aici.",
+  "drive.picker.loadMore": "Încărcați mai multe",
+  "drive.picker.choose": "Folosiți „{{folder}}”",
+  "drive.picker.chooseNone": "Deschideți mai întâi o unitate",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Acest fișier cheie nu poate fi folosit. Trimiteți cheia JSON a unui cont de serviciu.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google nu a acceptat acest cont de serviciu. Verificați dacă cheia este încă activă.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Contul nu are voie să facă acest lucru în Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Elementul nu există sau contul nu îl poate vedea.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google Drive nu a acceptat cererea.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive limitează cererile. Încercați mai târziu.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Cota zilnică Google Drive s-a epuizat. Încercați mâine.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google Drive nu a putut fi contactat.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive a trimis un răspuns neașteptat.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Lista din Drive nu a putut fi citită complet.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "O parte a căii nu a fost găsită în Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Mai multe elemente din Drive au acest nume.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Calea trece printr-o comandă rapidă Drive, care nu este urmată.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Elementul ales nu este un folder.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Acest cont poate șterge definitiv fișiere. Scryer nu are nevoie de asta; rolul de cititor este mai sigur.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Detaliile unității partajate nu au putut fi citite.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Contul nu poate lista acest folder.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Acest cont Drive nu mai există.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Această cheie este deja conectată.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Nu se mai pot adăuga conturi Drive.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Prea multe fișiere deodată. Trimiteți cel mult 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Fișierul cheie este prea mare.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "Cheia nouă aparține altui cont.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Serverul nu are o cheie de criptare pentru a păstra datele de autentificare.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Datele de autentificare păstrate nu pot fi citite cu cheia actuală a serverului. Înlocuiți cheia.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Niciun cont nu este setat ca principal.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Folderul nu se află în acea unitate partajată.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Nu se mai pot adăuga unități partajate.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Contul principal este folosit. Alegeți altul sau eliminați mai întâi folderele rădăcină.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Acest cont nu poate deschide toate folderele alese.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Conexiunile Drive s-au schimbat între timp. Încercați din nou.",
 };
 
 export default ro;

@@ -17281,6 +17281,139 @@ const es: LocaleDictionary = {
   "catalogComparison.planLoadError": "No se pudo cargar el plan.",
   "catalogComparison.candidatesWithheld":
     "Candidatos no ofrecidos aquí (tipo de medio oculto o título no disponible): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Conecta cuentas de Google y elige las carpetas en las que Scryer puede trabajar. Scryer solo lee Drive.",
+  "drive.loadError": "No se pudieron cargar las conexiones de Google Drive.",
+  "drive.actionFailed": "No se pudo completar la acción.",
+  "drive.denied":
+    "No tienes permiso para gestionar las conexiones de Google Drive.",
+  "drive.removed": "Eliminado. No se modificó ningún archivo de Drive.",
+  "drive.guide.title": "Conecta Google Drive en 3 pasos",
+  "drive.guide.step1Title": "Crea una cuenta de servicio",
+  "drive.guide.step1Body":
+    "En la consola de Google Cloud, activa la API de Google Drive, crea una cuenta de servicio y descarga una clave JSON nueva.",
+  "drive.guide.step2Title": "Dale acceso a tu unidad compartida",
+  "drive.guide.step2Body":
+    "En Google Drive, añade el correo de la cuenta de servicio como miembro de la unidad compartida. Basta el rol de lector.",
+  "drive.guide.step3Title": "Sube aquí el archivo JSON",
+  "drive.guide.step3Body":
+    "Envía la clave abajo, prueba la cuenta y elige la carpeta en la que Scryer puede trabajar.",
+  "drive.guide.openConsole": "Abrir la consola de Google Cloud",
+  "drive.connect.title": "Añadir cuentas",
+  "drive.connect.help":
+    "Envía el archivo de clave JSON de una cuenta de servicio. La clave se guarda cifrada y no se vuelve a mostrar.",
+  "drive.upload.choose": "Elegir archivos JSON",
+  "drive.upload.sending": "Enviando…",
+  "drive.upload.drop": "o suéltalos aquí (hasta 20 archivos, 64 KiB cada uno)",
+  "drive.upload.unreadable":
+    "No se pudo leer {{file}}. No se envió nada; vuelve a elegir.",
+  "drive.upload.results": "Resultado de cada archivo",
+  "drive.upload.accepted": "Añadido",
+  "drive.upload.duplicate": "Ya conectada",
+  "drive.upload.invalid": "Rechazado",
+  "drive.accounts.title": "Cuentas conectadas",
+  "drive.accounts.help":
+    "La cuenta principal es la que Scryer usa para explorar y leer.",
+  "drive.accounts.primary": "Cuenta principal",
+  "drive.accounts.keyId": "Clave {{id}}",
+  "drive.accounts.test": "Probar",
+  "drive.accounts.makePrimary": "Hacer principal",
+  "drive.accounts.replaceKey": "Cambiar clave",
+  "drive.accounts.remove": "Eliminar",
+  "drive.accounts.primaryDone": "{{email}} es ahora la cuenta principal.",
+  "drive.accounts.keyReplaced": "Se cambió la clave de {{email}}.",
+  "drive.accounts.removeTitle": "Eliminar cuenta",
+  "drive.accounts.removeConfirm":
+    "¿Eliminar {{email}}? Scryer olvida su clave. No se modifica ningún archivo de Drive.",
+  "drive.status.ok": "Funciona",
+  "drive.status.failed": "La última prueba falló",
+  "drive.status.untested": "Sin probar",
+  "drive.test.noDrives":
+    "Esta cuenta aún no ve ninguna unidad compartida. Añade su correo como miembro de una unidad y vuelve a probar.",
+  "drive.test.drives": "Unidades compartidas que ve esta cuenta:",
+  "drive.test.moreDrives": "Hay más unidades además de las listadas.",
+  "drive.roots.title": "Carpetas raíz",
+  "drive.roots.help":
+    "Una carpeta en cada unidad compartida donde Scryer puede trabajar.",
+  "drive.roots.add": "Elegir carpeta",
+  "drive.roots.empty": "Todavía no hay ninguna carpeta elegida.",
+  "drive.roots.inDrive": "En la unidad {{drive}}",
+  "drive.roots.change": "Cambiar carpeta",
+  "drive.roots.saved": "Carpeta raíz guardada.",
+  "drive.roots.removeTitle": "Eliminar carpeta raíz",
+  "drive.roots.removeConfirm":
+    "¿Eliminar la carpeta elegida en {{drive}}? No se modifica ningún archivo de Drive.",
+  "drive.picker.title": "Elegir la carpeta raíz",
+  "drive.picker.help":
+    "Abre una unidad compartida y después la carpeta que quieras.",
+  "drive.picker.location": "Ubicación actual",
+  "drive.picker.sharedDrives": "Unidades compartidas",
+  "drive.picker.loadError": "No se pudo cargar esta lista.",
+  "drive.picker.noDrives":
+    "La cuenta principal no ve ninguna unidad compartida.",
+  "drive.picker.noFolders": "No hay carpetas aquí.",
+  "drive.picker.loadMore": "Cargar más",
+  "drive.picker.choose": "Usar “{{folder}}”",
+  "drive.picker.chooseNone": "Abre primero una unidad",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Este archivo de clave no se puede usar. Envía la clave JSON de una cuenta de servicio.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google no aceptó esta cuenta de servicio. Comprueba que la clave siga activa.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "La cuenta no tiene permiso para hacer esto en Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "El elemento no existe o la cuenta no puede verlo.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google Drive no aceptó la solicitud.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive está limitando las solicitudes. Inténtalo más tarde.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Se agotó la cuota diaria de Google Drive. Inténtalo mañana.",
+  "error.reason.DRIVE_UNAVAILABLE": "No se pudo acceder a Google Drive.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive envió una respuesta inesperada.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "No se pudo leer el listado de Drive completo.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "No se encontró parte de la ruta en Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Hay más de un elemento de Drive con ese nombre.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "La ruta pasa por un acceso directo de Drive, que no se sigue.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER":
+    "El elemento elegido no es una carpeta.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Esta cuenta puede eliminar archivos definitivamente. Scryer no lo necesita; el rol de lector es más seguro.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "No se pudieron leer los datos de la unidad compartida.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "La cuenta no puede listar esta carpeta.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Esta cuenta de Drive ya no existe.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Esta clave ya está conectada.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "No se pueden añadir más cuentas de Drive.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Demasiados archivos a la vez. Envía hasta 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE":
+    "El archivo de clave es demasiado grande.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "La nueva clave es de otra cuenta.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "El servidor no tiene clave de cifrado para guardar la credencial.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "La credencial guardada no se puede leer con la clave actual del servidor. Cambia la clave.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Ninguna cuenta está definida como principal.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "La carpeta no está en esa unidad compartida.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "No se pueden añadir más unidades compartidas.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "La cuenta principal está en uso. Elige otra como principal o elimina antes las carpetas raíz.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Esta cuenta no puede abrir todas las carpetas elegidas.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Las conexiones de Drive cambiaron entretanto. Inténtalo de nuevo.",
 };
 
 export default es;

@@ -16776,6 +16776,129 @@ const cs: LocaleDictionary = {
   "catalogComparison.planLoadError": "Plán se nepodařilo načíst.",
   "catalogComparison.candidatesWithheld":
     "Kandidáti, kteří zde nejsou nabízeni (skrytý typ média nebo nedostupný titul): {{count}}",
+  "settings.googleDrive": "Disk Google",
+  "drive.intro":
+    "Připojte účty Google a vyberte složky, ve kterých smí Scryer pracovat. Scryer z Disku jen čte.",
+  "drive.loadError": "Připojení k Disku Google se nepodařilo načíst.",
+  "drive.actionFailed": "Akci se nepodařilo dokončit.",
+  "drive.denied": "Nemáte oprávnění spravovat připojení k Disku Google.",
+  "drive.removed": "Odebráno. Žádný soubor na Disku se nezměnil.",
+  "drive.guide.title": "Připojte Disk Google ve 3 krocích",
+  "drive.guide.step1Title": "Vytvořte servisní účet",
+  "drive.guide.step1Body":
+    "V konzoli Google Cloud zapněte Google Drive API, vytvořte servisní účet a stáhněte pro něj nový klíč JSON.",
+  "drive.guide.step2Title": "Dejte mu přístup ke sdílenému disku",
+  "drive.guide.step2Body":
+    "Na Disku Google přidejte e-mail servisního účtu jako člena sdíleného disku. Stačí role čtenáře.",
+  "drive.guide.step3Title": "Nahrajte sem soubor JSON",
+  "drive.guide.step3Body":
+    "Níže odešlete klíč, otestujte účet a vyberte složku, ve které smí Scryer pracovat.",
+  "drive.guide.openConsole": "Otevřít konzoli Google Cloud",
+  "drive.connect.title": "Přidat účty",
+  "drive.connect.help":
+    "Odešlete soubor s klíčem JSON servisního účtu. Klíč se ukládá šifrovaně a už se nikdy nezobrazí.",
+  "drive.upload.choose": "Vybrat soubory JSON",
+  "drive.upload.sending": "Odesílání…",
+  "drive.upload.drop": "nebo je sem přetáhněte (až 20 souborů po 64 KiB)",
+  "drive.upload.unreadable":
+    "Soubor {{file}} se nepodařilo přečíst. Nic se neodeslalo; vyberte znovu.",
+  "drive.upload.results": "Výsledek pro každý soubor",
+  "drive.upload.accepted": "Přidáno",
+  "drive.upload.duplicate": "Už připojeno",
+  "drive.upload.invalid": "Odmítnuto",
+  "drive.accounts.title": "Připojené účty",
+  "drive.accounts.help": "Hlavní účet používá Scryer k procházení a čtení.",
+  "drive.accounts.primary": "Hlavní účet",
+  "drive.accounts.keyId": "Klíč {{id}}",
+  "drive.accounts.test": "Otestovat",
+  "drive.accounts.makePrimary": "Nastavit jako hlavní",
+  "drive.accounts.replaceKey": "Vyměnit klíč",
+  "drive.accounts.remove": "Odebrat",
+  "drive.accounts.primaryDone": "{{email}} je nyní hlavní účet.",
+  "drive.accounts.keyReplaced": "Klíč účtu {{email}} byl vyměněn.",
+  "drive.accounts.removeTitle": "Odebrat účet",
+  "drive.accounts.removeConfirm":
+    "Odebrat {{email}}? Scryer jeho klíč zapomene. Žádný soubor na Disku se nezmění.",
+  "drive.status.ok": "Funguje",
+  "drive.status.failed": "Poslední test selhal",
+  "drive.status.untested": "Netestováno",
+  "drive.test.noDrives":
+    "Tento účet zatím nevidí žádný sdílený disk. Přidejte jeho e-mail jako člena disku a otestujte znovu.",
+  "drive.test.drives": "Sdílené disky, které tento účet vidí:",
+  "drive.test.moreDrives": "Disků je víc, než je uvedeno.",
+  "drive.roots.title": "Kořenové složky",
+  "drive.roots.help":
+    "Jedna složka na každém sdíleném disku, kde smí Scryer pracovat.",
+  "drive.roots.add": "Vybrat složku",
+  "drive.roots.empty": "Zatím není vybrána žádná složka.",
+  "drive.roots.inDrive": "Na disku {{drive}}",
+  "drive.roots.change": "Změnit složku",
+  "drive.roots.saved": "Kořenová složka uložena.",
+  "drive.roots.removeTitle": "Odebrat kořenovou složku",
+  "drive.roots.removeConfirm":
+    "Odebrat složku vybranou na disku {{drive}}? Žádný soubor na Disku se nezmění.",
+  "drive.picker.title": "Vyberte kořenovou složku",
+  "drive.picker.help": "Otevřete sdílený disk a potom požadovanou složku.",
+  "drive.picker.location": "Aktuální umístění",
+  "drive.picker.sharedDrives": "Sdílené disky",
+  "drive.picker.loadError": "Tento seznam se nepodařilo načíst.",
+  "drive.picker.noDrives": "Hlavní účet nevidí žádný sdílený disk.",
+  "drive.picker.noFolders": "Nejsou zde žádné složky.",
+  "drive.picker.loadMore": "Načíst další",
+  "drive.picker.choose": "Použít „{{folder}}“",
+  "drive.picker.chooseNone": "Nejprve otevřete disk",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Tento soubor s klíčem nelze použít. Odešlete klíč JSON servisního účtu.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google tento servisní účet nepřijal. Zkontrolujte, zda je klíč stále aktivní.",
+  "error.reason.DRIVE_PERMISSION_DENIED": "Účet to na Disku nesmí udělat.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Položka neexistuje nebo ji účet nevidí.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Disk Google požadavek nepřijal.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Disk Google omezuje požadavky. Zkuste to později.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Denní kvóta Disku Google je vyčerpána. Zkuste to zítra.",
+  "error.reason.DRIVE_UNAVAILABLE": "K Disku Google se nelze připojit.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Disk Google poslal neočekávanou odpověď.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Seznam z Disku se nepodařilo přečíst celý.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND": "Část cesty nebyla na Disku nalezena.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "Tento název má na Disku více položek.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Cesta vede přes zástupce na Disku, který se nesleduje.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Vybraná položka není složka.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Tento účet může soubory trvale mazat. Scryer to nepotřebuje; role čtenáře je bezpečnější.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Údaje o sdíleném disku se nepodařilo přečíst.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Účet nesmí vypsat obsah této složky.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Tento účet Disku už neexistuje.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Tento klíč už je připojen.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Další účty Disku už nelze přidat.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Příliš mnoho souborů najednou. Odešlete nejvýše 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Soubor s klíčem je příliš velký.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "Nový klíč patří jinému účtu.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Server nemá šifrovací klíč pro uložení přihlašovacích údajů.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Uložené přihlašovací údaje nelze přečíst současným klíčem serveru. Vyměňte klíč.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Žádný účet není nastaven jako hlavní.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Složka není na tomto sdíleném disku.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Další sdílené disky už nelze přidat.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Hlavní účet se používá. Vyberte jiný nebo nejprve odeberte kořenové složky.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Tento účet nemůže otevřít všechny vybrané složky.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Připojení k Disku se mezitím změnila. Zkuste to znovu.",
 };
 
 export default cs;

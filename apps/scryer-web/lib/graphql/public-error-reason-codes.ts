@@ -1,3 +1,7 @@
+import {
+  DRIVE_NOT_FOUND_REASONS,
+  DRIVE_REFUSAL_KEYS,
+} from "../utils/drive-refusal-keys.ts";
 import { FILM_LINK_REFUSAL_KEYS } from "../utils/film-link-error-message.ts";
 import { MEDIA_REFUSAL_KEYS } from "../utils/media-error-message.ts";
 import { QUALITY_PROFILE_REFUSAL_KEYS } from "../utils/quality-profile-refusal-keys.ts";
@@ -8,6 +12,13 @@ const GROUPS: readonly {
   codes: readonly string[];
   reasons: readonly string[];
 }[] = [
+  {
+    codes: ["VALIDATION_ERROR"],
+    reasons: Object.keys(DRIVE_REFUSAL_KEYS).filter(
+      (reason) => !DRIVE_NOT_FOUND_REASONS.includes(reason),
+    ),
+  },
+  { codes: ["NOT_FOUND"], reasons: DRIVE_NOT_FOUND_REASONS },
   {
     codes: ["VALIDATION_ERROR"],
     reasons: [

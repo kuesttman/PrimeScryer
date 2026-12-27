@@ -17381,6 +17381,143 @@ const el: LocaleDictionary = {
   "catalogComparison.planLoadError": "Δεν ήταν δυνατή η φόρτωση του πλάνου.",
   "catalogComparison.candidatesWithheld":
     "Υποψήφιοι που δεν προσφέρονται εδώ (κρυφός τύπος πολυμέσων ή μη διαθέσιμος τίτλος): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Συνδέστε λογαριασμούς Google και επιλέξτε τους φακέλους στους οποίους μπορεί να εργάζεται το Scryer. Το Scryer μόνο διαβάζει από το Drive.",
+  "drive.loadError": "Δεν ήταν δυνατή η φόρτωση των συνδέσεων Google Drive.",
+  "drive.actionFailed": "Η ενέργεια δεν ήταν δυνατό να ολοκληρωθεί.",
+  "drive.denied": "Δεν έχετε δικαίωμα διαχείρισης των συνδέσεων Google Drive.",
+  "drive.removed": "Αφαιρέθηκε. Κανένα αρχείο στο Drive δεν άλλαξε.",
+  "drive.guide.title": "Συνδέστε το Google Drive σε 3 βήματα",
+  "drive.guide.step1Title": "Δημιουργήστε λογαριασμό υπηρεσίας",
+  "drive.guide.step1Body":
+    "Στην κονσόλα Google Cloud, ενεργοποιήστε το Google Drive API, δημιουργήστε λογαριασμό υπηρεσίας και κατεβάστε νέο κλειδί JSON.",
+  "drive.guide.step2Title": "Δώστε του πρόσβαση στον κοινόχρηστο δίσκο",
+  "drive.guide.step2Body":
+    "Στο Google Drive, προσθέστε το email του λογαριασμού υπηρεσίας ως μέλος του κοινόχρηστου δίσκου. Αρκεί ο ρόλος αναγνώστη.",
+  "drive.guide.step3Title": "Ανεβάστε εδώ το αρχείο JSON",
+  "drive.guide.step3Body":
+    "Στείλτε το κλειδί παρακάτω, ελέγξτε τον λογαριασμό και επιλέξτε τον φάκελο στον οποίο μπορεί να εργάζεται το Scryer.",
+  "drive.guide.openConsole": "Άνοιγμα της κονσόλας Google Cloud",
+  "drive.connect.title": "Προσθήκη λογαριασμών",
+  "drive.connect.help":
+    "Στείλτε το αρχείο κλειδιού JSON ενός λογαριασμού υπηρεσίας. Το κλειδί αποθηκεύεται κρυπτογραφημένο και δεν εμφανίζεται ξανά.",
+  "drive.upload.choose": "Επιλογή αρχείων JSON",
+  "drive.upload.sending": "Αποστολή…",
+  "drive.upload.drop": "ή σύρετέ τα εδώ (έως 20 αρχεία, 64 KiB το καθένα)",
+  "drive.upload.unreadable":
+    "Δεν ήταν δυνατή η ανάγνωση του {{file}}. Δεν στάλθηκε τίποτα· επιλέξτε ξανά.",
+  "drive.upload.results": "Αποτέλεσμα ανά αρχείο",
+  "drive.upload.accepted": "Προστέθηκε",
+  "drive.upload.duplicate": "Ήδη συνδεδεμένο",
+  "drive.upload.invalid": "Απορρίφθηκε",
+  "drive.accounts.title": "Συνδεδεμένοι λογαριασμοί",
+  "drive.accounts.help":
+    "Το Scryer χρησιμοποιεί τον κύριο λογαριασμό για περιήγηση και ανάγνωση.",
+  "drive.accounts.primary": "Κύριος λογαριασμός",
+  "drive.accounts.keyId": "Κλειδί {{id}}",
+  "drive.accounts.test": "Έλεγχος",
+  "drive.accounts.makePrimary": "Ορισμός ως κύριου",
+  "drive.accounts.replaceKey": "Αντικατάσταση κλειδιού",
+  "drive.accounts.remove": "Αφαίρεση",
+  "drive.accounts.primaryDone": "Ο {{email}} είναι τώρα ο κύριος λογαριασμός.",
+  "drive.accounts.keyReplaced": "Το κλειδί του {{email}} αντικαταστάθηκε.",
+  "drive.accounts.removeTitle": "Αφαίρεση λογαριασμού",
+  "drive.accounts.removeConfirm":
+    "Αφαίρεση του {{email}}; Το Scryer ξεχνά το κλειδί του. Κανένα αρχείο στο Drive δεν αλλάζει.",
+  "drive.status.ok": "Λειτουργεί",
+  "drive.status.failed": "Ο τελευταίος έλεγχος απέτυχε",
+  "drive.status.untested": "Δεν έχει ελεγχθεί",
+  "drive.test.noDrives":
+    "Ο λογαριασμός δεν βλέπει ακόμη κανέναν κοινόχρηστο δίσκο. Προσθέστε τη διεύθυνσή του ως μέλος ενός δίσκου και ελέγξτε ξανά.",
+  "drive.test.drives": "Κοινόχρηστοι δίσκοι που βλέπει ο λογαριασμός:",
+  "drive.test.moreDrives":
+    "Υπάρχουν περισσότεροι δίσκοι από όσους εμφανίζονται.",
+  "drive.roots.title": "Ριζικοί φάκελοι",
+  "drive.roots.help":
+    "Ένας φάκελος σε κάθε κοινόχρηστο δίσκο όπου μπορεί να εργάζεται το Scryer.",
+  "drive.roots.add": "Επιλογή φακέλου",
+  "drive.roots.empty": "Δεν έχει επιλεγεί ακόμη φάκελος.",
+  "drive.roots.inDrive": "Στον δίσκο {{drive}}",
+  "drive.roots.change": "Αλλαγή φακέλου",
+  "drive.roots.saved": "Ο ριζικός φάκελος αποθηκεύτηκε.",
+  "drive.roots.removeTitle": "Αφαίρεση ριζικού φακέλου",
+  "drive.roots.removeConfirm":
+    "Αφαίρεση του φακέλου που επιλέχθηκε στον δίσκο {{drive}}; Κανένα αρχείο στο Drive δεν αλλάζει.",
+  "drive.picker.title": "Επιλογή ριζικού φακέλου",
+  "drive.picker.help":
+    "Ανοίξτε έναν κοινόχρηστο δίσκο και μετά τον φάκελο που θέλετε.",
+  "drive.picker.location": "Τρέχουσα θέση",
+  "drive.picker.sharedDrives": "Κοινόχρηστοι δίσκοι",
+  "drive.picker.loadError": "Δεν ήταν δυνατή η φόρτωση της λίστας.",
+  "drive.picker.noDrives":
+    "Ο κύριος λογαριασμός δεν βλέπει κανέναν κοινόχρηστο δίσκο.",
+  "drive.picker.noFolders": "Δεν υπάρχουν φάκελοι εδώ.",
+  "drive.picker.loadMore": "Φόρτωση περισσότερων",
+  "drive.picker.choose": "Χρήση του «{{folder}}»",
+  "drive.picker.chooseNone": "Ανοίξτε πρώτα έναν δίσκο",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Αυτό το αρχείο κλειδιού δεν μπορεί να χρησιμοποιηθεί. Στείλτε το κλειδί JSON ενός λογαριασμού υπηρεσίας.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Η Google δεν δέχτηκε τον λογαριασμό υπηρεσίας. Ελέγξτε ότι το κλειδί είναι ακόμη ενεργό.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Ο λογαριασμός δεν επιτρέπεται να το κάνει αυτό στο Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Το στοιχείο δεν υπάρχει ή ο λογαριασμός δεν το βλέπει.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Το Google Drive δεν δέχτηκε το αίτημα.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Το Google Drive περιορίζει τα αιτήματα. Δοκιμάστε αργότερα.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Το ημερήσιο όριο του Google Drive εξαντλήθηκε. Δοκιμάστε αύριο.",
+  "error.reason.DRIVE_UNAVAILABLE":
+    "Δεν ήταν δυνατή η σύνδεση με το Google Drive.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Το Google Drive έστειλε μη αναμενόμενη απάντηση.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Η λίστα του Drive δεν διαβάστηκε ολόκληρη.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Μέρος της διαδρομής δεν βρέθηκε στο Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Περισσότερα από ένα στοιχεία του Drive έχουν αυτό το όνομα.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Η διαδρομή περνά από συντόμευση του Drive, η οποία δεν ακολουθείται.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER":
+    "Το επιλεγμένο στοιχείο δεν είναι φάκελος.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Ο λογαριασμός μπορεί να διαγράφει οριστικά αρχεία. Το Scryer δεν το χρειάζεται· ο ρόλος αναγνώστη είναι ασφαλέστερος.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Δεν ήταν δυνατή η ανάγνωση των στοιχείων του κοινόχρηστου δίσκου.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Ο λογαριασμός δεν μπορεί να εμφανίσει τα περιεχόμενα του φακέλου.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "Αυτός ο λογαριασμός Drive δεν υπάρχει πια.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE":
+    "Αυτό το κλειδί είναι ήδη συνδεδεμένο.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Δεν μπορούν να προστεθούν άλλοι λογαριασμοί Drive.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Πάρα πολλά αρχεία μαζί. Στείλτε έως 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE":
+    "Το αρχείο κλειδιού είναι πολύ μεγάλο.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Το νέο κλειδί ανήκει σε άλλον λογαριασμό.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Ο διακομιστής δεν έχει κλειδί κρυπτογράφησης για την αποθήκευση των διαπιστευτηρίων.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Τα αποθηκευμένα διαπιστευτήρια δεν διαβάζονται με το τρέχον κλειδί του διακομιστή. Αντικαταστήστε το κλειδί.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Κανένας λογαριασμός δεν έχει οριστεί ως κύριος.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Ο φάκελος δεν βρίσκεται σε αυτόν τον κοινόχρηστο δίσκο.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Δεν μπορούν να προστεθούν άλλοι κοινόχρηστοι δίσκοι.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Ο κύριος λογαριασμός χρησιμοποιείται. Επιλέξτε άλλον ή αφαιρέστε πρώτα τους ριζικούς φακέλους.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Ο λογαριασμός δεν μπορεί να ανοίξει όλους τους επιλεγμένους φακέλους.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Οι συνδέσεις Drive άλλαξαν στο μεταξύ. Δοκιμάστε ξανά.",
 };
 
 export default el;
