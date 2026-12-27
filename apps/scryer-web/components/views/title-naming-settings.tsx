@@ -202,7 +202,10 @@ export function TitleNamingSettings({
           </form>
           {showDifference ? (
             <div className="space-y-2 rounded-md border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3 text-sm text-[var(--scry-warning-text)]">
-              <p>{t("title.naming.difference")}</p>
+              {/* The warning colour alone falls short of AA on its own tint. */}
+              <p className="text-foreground dark:text-[var(--scry-warning-text)]">
+                {t("title.naming.difference")}
+              </p>
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
