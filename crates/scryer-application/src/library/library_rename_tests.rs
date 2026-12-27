@@ -1320,6 +1320,7 @@ fn fingerprint_deterministic() {
         companion_of: None,
         episode_collision: None,
         moves_after: None,
+        facts: None,
     }];
     let fp1 = build_rename_plan_fingerprint(
         &items,
@@ -1335,6 +1336,110 @@ fn fingerprint_deterministic() {
     );
     assert_eq!(fp1, fp2);
     assert!(!fp1.is_empty());
+}
+
+#[test]
+fn rename_preview_labels_do_not_change_the_fingerprint() {
+    let mut item = rename_plan_item(
+        RenamePlanItemIds {
+            collection_id: None,
+            media_file_id: Some("file".into()),
+            series_movie_link_ids: Vec::new(),
+        },
+        "/library/Film/old.mkv".into(),
+        Some("/library/Film/new.mkv".into()),
+        Some("new.mkv".into()),
+        false,
+        "rename_move",
+        RenameWriteAction::Move,
+        Some(1024),
+        None,
+    );
+    let fingerprint = |item: &RenamePlanItem| {
+        build_rename_plan_fingerprint(
+            std::slice::from_ref(item),
+            "{title}.{ext}",
+            &RenameCollisionPolicy::Skip,
+            &RenameMissingMetadataPolicy::FallbackTitle,
+        )
+    };
+    let previous = fingerprint(&item);
+    item.facts = Some(RenameFileFacts {
+        audio: RenameAudio::Leg,
+        resolution: Some("4K".into()),
+        dynamic_range: Some("HDR10".into()),
+        video_codec: Some("x265".into()),
+        bitrate_bps: Some(8_300_123),
+    });
+    assert_eq!(item.situation(), RenameSituation::RenameOnly);
+    assert_eq!(fingerprint(&item), previous);
+
+    let serialized = serde_json::to_value(item).expect("serialize plan item");
+    assert!(serialized.get("facts").is_none());
+    assert!(serialized.get("situation").is_none());
+    let stored: RenamePlanItem = serde_json::from_value(serialized).expect("load plan item");
+    assert!(stored.facts.is_none());
+    assert_eq!(stored.situation(), RenameSituation::RenameOnly);
+}
+
+#[test]
+fn rename_preview_situations_describe_the_final_plan_decision() {
+    use RenameSituation::*;
+    use RenameWriteAction::*;
+
+    let cases = [
+        (Move, Some("/library/Old/new.mkv"), false, false, RenameOnly),
+        (
+            Move,
+            Some("/library/New/file.mkv"),
+            false,
+            false,
+            MoveFolder,
+        ),
+        (
+            Move,
+            Some("/library/New/new.mkv"),
+            false,
+            false,
+            MoveAndRename,
+        ),
+        (Move, Some("/library/New/file.srt"), false, true, Companion),
+        (Noop, Some("/library/Old/file.mkv"), false, false, Unchanged),
+        (Skip, Some("/library/New/file.srt"), true, true, Collision),
+        (Error, Some("/library/New/file.mkv"), true, false, Collision),
+        (
+            Replace,
+            Some("/library/New/file.mkv"),
+            false,
+            false,
+            Collision,
+        ),
+        (Skip, None, false, false, Blocked),
+        (Error, Some("/library/New/file.mkv"), false, false, Blocked),
+    ];
+    for (write_action, proposed, collision, companion, expected) in cases {
+        let mut item = rename_plan_item(
+            RenamePlanItemIds {
+                collection_id: None,
+                media_file_id: None,
+                series_movie_link_ids: Vec::new(),
+            },
+            if companion {
+                "/library/Old/file.srt".into()
+            } else {
+                "/library/Old/file.mkv".into()
+            },
+            proposed.map(str::to_owned),
+            None,
+            collision,
+            "test",
+            write_action,
+            None,
+            None,
+        );
+        item.companion_of = companion.then(|| "/library/Old/file.mkv".into());
+        assert_eq!(item.situation(), expected, "{item:?}");
+    }
 }
 
 #[test]
@@ -1959,6 +2064,7 @@ fn library_series_tokens(
         &rename_metadata,
         &FileNameTemplate::new(""),
     )
+    .0
 }
 
 #[test]
@@ -2400,6 +2506,58 @@ fn movie_rename_items_use_matched_media_file_analysis_instead_of_path_parse() {
         items[0].normalized_filename.as_deref(),
         Some("Movie (2024) [2160p H.265 DTS X 7.1].mkv")
     );
+}
+
+#[test]
+fn rename_preview_facts_share_the_filename_evidence() {
+    let current_path = "/library/Film/Film.2024.720p.H.264.mkv";
+    let title = test_movie_title("Film (2024)");
+    let collection = test_movie_collection(current_path);
+    let mut media_file = test_media_file(current_path);
+    media_file.analysis_details.overall_bitrate_bps = Some(8_300_123);
+    let mut planning = RenamePlanningState::default();
+    let options = MovieRenamePlanOptions {
+        colon_replacement: ColonReplacement::Remove,
+        recorded_folder: None,
+        destination_folder: Path::new("/library/Film"),
+        media_root: "/library",
+        template: "{title} [{audio_label}, {quality_label}, {dynamic_range_label}, {video_codec_label}, {bitrate}].{ext}",
+        missing_metadata_policy: &RenameMissingMetadataPolicy::FallbackTitle,
+        quality_profile_names: &Default::default(),
+        planning: &mut planning,
+    };
+
+    let analyzed = prepare_movie_rename(
+        &title,
+        &collection,
+        Some(&media_file),
+        &FileNameTemplate::new(options.template),
+        &options,
+    )
+    .expect("plan a catalog file without reading its path")
+    .finalize(&mut *options.planning);
+    let facts = analyzed.facts.expect("existing analysis");
+    assert_eq!(facts.audio, RenameAudio::Leg);
+    assert_eq!(facts.resolution.as_deref(), Some("4K"));
+    assert_eq!(facts.dynamic_range.as_deref(), Some("HDR10"));
+    assert_eq!(facts.video_codec.as_deref(), Some("x265"));
+    assert_eq!(facts.bitrate_bps, Some(8_300_123));
+    assert_eq!(
+        analyzed.normalized_filename.as_deref(),
+        Some("Film [LEG, 4K, HDR10, x265, 8.3 Mbps].mkv")
+    );
+
+    let only_name = prepare_movie_rename(
+        &title,
+        &collection,
+        None,
+        &FileNameTemplate::new(options.template),
+        &options,
+    )
+    .expect("plan an older collection using its filename")
+    .finalize(&mut *options.planning);
+    assert!(only_name.facts.is_none());
+    assert!(only_name.normalized_filename.is_some());
 }
 
 #[test]
