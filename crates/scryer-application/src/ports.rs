@@ -5154,6 +5154,14 @@ pub trait ShowRepository: Send + Sync {
         monitored: bool,
     ) -> AppResult<()>;
     async fn delete_collection(&self, collection_id: &str) -> AppResult<()>;
+    /// Deletes only the observed collection paths of a title with no open move.
+    async fn delete_stale_collections(
+        &self,
+        _title_id: &str,
+        _candidates: &[(String, Option<String>)],
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
     async fn delete_collections_for_title(&self, title_id: &str) -> AppResult<()>;
     async fn list_episodes_for_collection(&self, collection_id: &str) -> AppResult<Vec<Episode>>;
     /// Batch-load episodes for many collections. Returns a flat list (each
@@ -9748,6 +9756,21 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
         Ok(())
     }
     async fn delete_for_library(&self, library_id: &str) -> AppResult<u32>;
+
+    /// Clear folder scan rows bound to no title, only while they still have
+    /// the given status and, when supplied, reason. Repositories without a scan catalog have
+    /// nothing to clear.
+    async fn delete_library_scan_folder_rows(
+        &self,
+        _library_id: &str,
+        _facet: MediaFacet,
+        _item_paths: &[String],
+        _status: PendingImportStatus,
+        _reason_code: Option<&str>,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
     /// Remove every row bound to `title_id`; the title they point at is gone.
     async fn delete_for_title(&self, title_id: &str) -> AppResult<u32>;
 
@@ -11450,6 +11473,112 @@ pub struct MediaFileHashCandidate {
 
 #[async_trait]
 pub trait MediaFileRepository: Send + Sync {
+    /// Test and in-memory media stores can use the pre-journal rename path.
+    fn supports_file_journal(&self) -> bool {
+        false
+    }
+
+    async fn open_file_move_batch(
+        &self,
+        _batch: &crate::file_journal::FileMoveBatch,
+    ) -> AppResult<()> {
+        Err(AppError::Repository("file journal is unavailable".into()))
+    }
+
+    async fn prune_closed_file_move_batches(
+        &self,
+        _before: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn list_file_operations(
+        &self,
+        _libraries: &[String],
+        _filter: &crate::file_journal::FileOperationFilter,
+    ) -> AppResult<Vec<crate::file_journal::FileOperationRecord>> {
+        Ok(Vec::new())
+    }
+
+    async fn open_file_move_claims(&self) -> AppResult<crate::file_journal::OpenFileMoveClaims> {
+        Ok(Default::default())
+    }
+
+    async fn removable_orphan_file_ids(
+        &self,
+        candidates: &[(String, String)],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        let claims = self.open_file_move_claims().await?;
+        Ok(candidates
+            .iter()
+            .filter(|(id, _)| !claims.file_ids.contains(id))
+            .map(|(id, _)| id.clone())
+            .collect())
+    }
+
+    async fn delete_missing_media_file_if_unreserved(
+        &self,
+        file_id: &str,
+        _expected_path: Option<&str>,
+    ) -> AppResult<bool> {
+        self.delete_media_file(file_id).await.map(|()| true)
+    }
+
+    async fn open_file_move_batch_for_title(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Option<crate::file_journal::FileMoveBatch>> {
+        Ok(None)
+    }
+
+    async fn insert_scanned_media_file(
+        &self,
+        input: &InsertMediaFileInput,
+    ) -> AppResult<Option<String>> {
+        self.insert_media_file(input).await.map(Some)
+    }
+
+    async fn has_open_file_move_batch(&self, _title_id: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    /// Source paths proven not moved, with their dependency stage, in this batch.
+    async fn not_moved_file_move_sources(
+        &self,
+        _batch_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
+        Ok(Default::default())
+    }
+
+    async fn next_open_file_move_batch(
+        &self,
+        _after: &str,
+        _exact: bool,
+    ) -> AppResult<Option<crate::file_journal::FileMoveBatch>> {
+        Ok(None)
+    }
+
+    async fn refused_file_move_groups(
+        &self,
+        _batch_id: &str,
+        _groups: &[Vec<crate::file_journal::FileMoveOutcome>],
+        _now: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<usize>> {
+        Ok(Vec::new())
+    }
+
+    async fn close_file_move_level(
+        &self,
+        _batch: &crate::file_journal::FileMoveBatch,
+        _outcomes: &[crate::file_journal::FileMoveOutcome],
+        _folder: Option<crate::TitleFolderWrite>,
+        _closed_at: chrono::DateTime<chrono::Utc>,
+    ) -> Result<bool, crate::file_journal::FileJournalCloseError> {
+        Err(crate::file_journal::FileJournalCloseError::BeforeCommit(
+            AppError::Repository("file journal is unavailable".into()),
+        ))
+    }
+
     /// Stable, bounded pages of files in an explicit score-refresh selection.
     async fn score_refresh_page(
         &self,
@@ -11487,8 +11616,20 @@ pub trait MediaFileRepository: Send + Sync {
     /// already in the catalog returns None without changing any rows.
     async fn insert_scanned_media_file_if_missing(
         &self,
+        input: &InsertMediaFileInput,
+        verified_episode_ids: &[String],
+    ) -> AppResult<Option<String>> {
+        self.insert_scanned_media_file_with_episode_links(input, verified_episode_ids, false)
+            .await
+    }
+
+    /// When eligible for a first scan election, an empty episode/profile
+    /// starts with a primary link in the same transaction.
+    async fn insert_scanned_media_file_with_episode_links(
+        &self,
         _input: &InsertMediaFileInput,
         _verified_episode_ids: &[String],
+        _allow_initial_primary: bool,
     ) -> AppResult<Option<String>> {
         Err(AppError::Repository(
             "atomic scanned media file insertion is unavailable".into(),
@@ -11533,6 +11674,17 @@ pub trait MediaFileRepository: Send + Sync {
     ) -> AppResult<ClaimedMediaFile>;
 
     async fn link_file_to_episode(&self, file_id: &str, episode_id: &str) -> AppResult<()>;
+
+    /// Link a first-election scan candidate, returning whether it inserted
+    /// the first link as primary for the episode and the file's profile.
+    async fn link_first_scan_file_to_episode(
+        &self,
+        file_id: &str,
+        episode_id: &str,
+    ) -> AppResult<bool> {
+        self.link_file_to_episode(file_id, episode_id).await?;
+        Ok(false)
+    }
 
     /// Make `episode_ids` the complete episode link set of one file, in one
     /// transaction. Links whose episode stays in the set keep their row, role

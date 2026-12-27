@@ -513,6 +513,53 @@ impl ShowRepository for ShowStore {
         .await
     }
 
+    async fn delete_stale_collections(
+        &self,
+        title_id: &str,
+        candidates: &[(String, Option<String>)],
+    ) -> AppResult<bool> {
+        if candidates.is_empty() {
+            return Ok(false);
+        }
+        let title_id = title_id.to_owned();
+        let candidates = serde_json::json!(candidates);
+        SqlRuntime::run_in_transaction(&self.datastore, "delete_stale_collections", move |tx| {
+            let title_id = title_id.clone();
+            let candidates = candidates.clone();
+            Box::pin(async move {
+                // Journal admission and close take the same title lock.
+                lock_title_numbering_tx(tx, &title_id).await?;
+                let input = match tx {
+                    SqlTx::Sqlite(_) => "json_each({})",
+                    SqlTx::Postgres(_) => "jsonb_array_elements({})",
+                };
+                let deleted = tx
+                    .execute(
+                        &format!(
+                            "DELETE FROM collections AS c WHERE c.title_id = {{}}
+                             AND (c.id, c.ordered_path IS NULL, COALESCE(c.ordered_path, '')) IN (
+                                 SELECT value ->> 0, (value ->> 1) IS NULL,
+                                        COALESCE(value ->> 1, '')
+                                 FROM {input}
+                             )
+                             AND NOT EXISTS (
+                                 SELECT 1 FROM ps_file_batches
+                                 WHERE title_id = {{}} AND closed_at IS NULL
+                             )"
+                        ),
+                        &[
+                            SqlArg::Text(title_id.clone()),
+                            SqlArg::Json(candidates),
+                            SqlArg::Text(title_id),
+                        ],
+                    )
+                    .await?;
+                Ok(deleted != 0)
+            })
+        })
+        .await
+    }
+
     async fn delete_collections_for_title(&self, title_id: &str) -> AppResult<()> {
         let title_id = title_id.to_string();
         SqlRuntime::run_in_transaction(&self.datastore, "delete_collections_for_title", move |tx| {

@@ -6392,6 +6392,13 @@ const fi: LocaleDictionary = {
   "settings.downloadClientValidation": "Nimi ja isäntä vaaditaan.",
   "settings.downloadClientBaseUrlRequired":
     "Kelvollinen isäntä ja portti vaaditaan.",
+  "settings.keepMovieCategoryLabel": "Säilytä elokuvan luokka",
+  "settings.keepMovieCategoryHelp":
+    "Kun asetus on käytössä, elokuvat säilyttävät luokkakansionsa kaikissa nykyisissä elokuvakirjastoissa. Esimerkki: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Tätä elokuvien luokka-asetusta ei tueta, eikä sitä voitu muuttaa.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Tämä asetus on käytettävissä vain elokuville.",
   "settings.folderTemplateLabel": "Kansiomalli",
   "settings.folderTemplatePlaceholder": "Paikkamerkki",
   "settings.folderTemplateRequired": "Kansiomalli vaaditaan.",
@@ -6414,6 +6421,11 @@ const fi: LocaleDictionary = {
     "Mallin viimeisessä kansiossa on oltava nimikkeen tai ulkoisen tunnisteen tunnus",
   "settings.folderValidationIllegalCharacter":
     "Kansiomallissa on tiedostojärjestelmässä kielletty merkki: {{character}}",
+  "settings.colonReplacementLabel": "Korvaa kaksoispisteet nimissä",
+  "settings.colonReplacementRemove": "Poista (oletus)",
+  "settings.colonReplacementSmartDash":
+    "Yhdysmerkki ja välilyönnit, jos kaksoispisteen jälkeen on välilyönti ( - )",
+  "settings.colonReplacementDash": "Yhdysmerkki ilman välilyöntejä (-)",
   "settings.renameTemplateLabel": "Uudelleennimeämisen malli",
   "settings.renameTemplateNoExtensionTitle":
     "Tallennetaanko ilman tunnusta {ext}?",
@@ -6465,6 +6477,8 @@ const fi: LocaleDictionary = {
     "Nimikkeen nimi ilman lopussa olevaa vuotta",
   "settings.renameTokenTitleWithArticle":
     "Nimike, jonka alussa oleva artikkeli on siirretty loppuun sen metatietojen kielen mukaan",
+  "settings.renameTokenTitleInitial":
+    "Nimikkeen ensimmäinen kirjain kirjoitusasussa, isona ja ilman latinalaisten kirjainten tarkkeita. Alun symbolit ohitetaan. Alkunumero antaa arvon 0-9, ja ilman kirjainta tai numeroa käytetään merkkiä _.",
   "settings.renameTokenTitleFirstCharacter":
     "Ensimmäinen kirjain tai numero kielen mukaisen artikkelilajittelun jälkeen; säilyttää ei-latinalaiset merkit ja käyttää varalla merkkiä _",
   "rename.namingLanguage": "Nimeämisen kieli: {{language}}",
@@ -6493,6 +6507,7 @@ const fi: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Dynamiikka-alueen merkintä: Dolby Vision, HDR10; SDR:ssä tyhjä",
   "settings.renameTokenAudioLabel": "Äänimerkintä: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Äänimerkintä: Dual tai MULTi",
   "settings.renameTokenVideoCodecLabel": "Videokoodekin merkintä: x264, x265",
   "settings.renameModelLabel": "Käytä valmista mallia",
   "settings.renameModelPlaceholder": "Valitse malli",
@@ -13452,8 +13467,8 @@ const fi: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Näytesyvyys",
   "mediaInfo.colRoles": "Roolit",
   "mediaInfo.colName": "Nimi",
-  "mediaInfo.inferredLanguageFootnote":
-    "Päätelty raidan nimestä, koska raidalla ei ole kielikenttää.",
+  "mediaInfo.audioLanguageUnreported": "Kieltä ei ole ilmoitettu",
+  "mediaInfo.inferredLanguageFootnote": "Päätelty raidan nimestä.",
   "mediaInfo.colForced": "Pakotettu",
   "mediaInfo.colDefault": "Oletus",
   "mediaInfo.colStart": "Alku",

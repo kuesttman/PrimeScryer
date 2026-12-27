@@ -6470,6 +6470,13 @@ const pl: LocaleDictionary = {
   "settings.downloadClientValidation": "Nazwa i host są wymagane.",
   "settings.downloadClientBaseUrlRequired":
     "Wymagany jest prawidłowy host i port.",
+  "settings.keepMovieCategoryLabel": "Zachowaj kategorię filmu",
+  "settings.keepMovieCategoryHelp":
+    "Po włączeniu filmy zachowują folder kategorii we wszystkich istniejących bibliotekach filmów. Przykład: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Ta konfiguracja kategorii filmów nie jest obsługiwana i nie można jej zmienić.",
+  "settings.keepMovieCategoryMovieOnly":
+    "To ustawienie jest dostępne tylko dla filmów.",
   "settings.folderTemplateLabel": "Szablon folderu",
   "settings.folderTemplatePlaceholder": "Symbol zastępczy",
   "settings.folderTemplateRequired": "Szablon folderu jest wymagany.",
@@ -6494,6 +6501,11 @@ const pl: LocaleDictionary = {
     "Ostatni folder w szablonie musi zawierać token tytułu lub zewnętrznego ID",
   "settings.folderValidationIllegalCharacter":
     "Szablon folderu zawiera znak niedozwolony w systemie plików: {{character}}",
+  "settings.colonReplacementLabel": "Zastępuj dwukropki w nazwach",
+  "settings.colonReplacementRemove": "Usuń (domyślnie)",
+  "settings.colonReplacementSmartDash":
+    "Łącznik ze spacjami, jeśli po dwukropku jest spacja ( - )",
+  "settings.colonReplacementDash": "Łącznik bez spacji (-)",
   "settings.renameTemplateLabel": "Szablon zmiany nazwy",
   "settings.renameTemplateNoExtensionTitle": "Zapisać bez {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -6543,6 +6555,8 @@ const pl: LocaleDictionary = {
   "settings.renameTokenTitleWithoutYear": "Nazwa tytułu bez roku na końcu",
   "settings.renameTokenTitleWithArticle":
     "Tytuł z początkowym rodzajnikiem przeniesionym na koniec według języka metadanych",
+  "settings.renameTokenTitleInitial":
+    "Pierwsza litera tytułu w zapisanej kolejności, wielka i bez łacińskich znaków diakrytycznych. Początkowe symbole są pomijane. Początkowa cyfra daje 0-9, a brak litery i cyfry daje _.",
   "settings.renameTokenTitleFirstCharacter":
     "Pierwsza litera lub cyfra po sortowaniu rodzajników zależnym od języka; zachowuje znaki niełacińskie, a w razie braku używa _",
   "rename.namingLanguage": "Język nazewnictwa: {{language}}",
@@ -6570,6 +6584,7 @@ const pl: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Etykieta zakresu dynamiki: Dolby Vision, HDR10; pusta dla SDR",
   "settings.renameTokenAudioLabel": "Etykieta dźwięku: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Etykieta dźwięku: Dual lub MULTi",
   "settings.renameTokenVideoCodecLabel": "Etykieta kodeka wideo: x264, x265",
   "settings.renameModelLabel": "Użyj gotowego wzoru",
   "settings.renameModelPlaceholder": "Wybierz wzór",
@@ -13608,8 +13623,8 @@ const pl: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Głębia próbki",
   "mediaInfo.colRoles": "Role",
   "mediaInfo.colName": "Nazwa",
-  "mediaInfo.inferredLanguageFootnote":
-    "Wywnioskowany z nazwy ścieżki, ponieważ ścieżka nie ma pola języka.",
+  "mediaInfo.audioLanguageUnreported": "Nie podano języka",
+  "mediaInfo.inferredLanguageFootnote": "Wywnioskowano z nazwy ścieżki.",
   "mediaInfo.colForced": "Wymuszone",
   "mediaInfo.colDefault": "Domyślne",
   "mediaInfo.colStart": "Początek",

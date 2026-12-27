@@ -6525,6 +6525,13 @@ const el: LocaleDictionary = {
     "Απαιτούνται όνομα και κεντρικός υπολογιστής.",
   "settings.downloadClientBaseUrlRequired":
     "Απαιτούνται έγκυρος κεντρικός υπολογιστής και θύρα.",
+  "settings.keepMovieCategoryLabel": "Διατήρηση κατηγορίας ταινίας",
+  "settings.keepMovieCategoryHelp":
+    "Όταν είναι ενεργό, οι ταινίες διατηρούν τον φάκελο κατηγορίας τους σε όλες τις υπάρχουσες βιβλιοθήκες ταινιών. Παράδειγμα: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Αυτή η ρύθμιση κατηγορίας ταινιών δεν υποστηρίζεται και δεν ήταν δυνατό να αλλάξει.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Η ρύθμιση είναι διαθέσιμη μόνο για ταινίες.",
   "settings.folderTemplateLabel": "Πρότυπο φακέλου",
   "settings.folderTemplatePlaceholder": "Σύμβολο κράτησης θέσης",
   "settings.folderTemplateRequired": "Απαιτείται πρότυπο φακέλου.",
@@ -6548,6 +6555,12 @@ const el: LocaleDictionary = {
     "Ο τελευταίος φάκελος του προτύπου πρέπει να περιέχει διακριτικό τίτλου ή εξωτερικού αναγνωριστικού",
   "settings.folderValidationIllegalCharacter":
     "Το πρότυπο φακέλου περιέχει μη επιτρεπτό χαρακτήρα συστήματος αρχείων: {{character}}",
+  "settings.colonReplacementLabel":
+    "Αντικατάσταση άνω και κάτω τελείας στα ονόματα",
+  "settings.colonReplacementRemove": "Αφαίρεση (προεπιλογή)",
+  "settings.colonReplacementSmartDash":
+    "Παύλα με κενά αν μετά την άνω και κάτω τελεία υπάρχει κενό ( - )",
+  "settings.colonReplacementDash": "Παύλα χωρίς κενά (-)",
   "settings.renameTemplateLabel": "Πρότυπο μετονομασίας",
   "settings.renameTemplateNoExtensionTitle": "Αποθήκευση χωρίς {ext};",
   "settings.renameTemplateNoExtensionDescription":
@@ -6601,6 +6614,8 @@ const el: LocaleDictionary = {
     "Όνομα τίτλου χωρίς τυχόν έτος στο τέλος",
   "settings.renameTokenTitleWithArticle":
     "Τίτλος με το αρχικό άρθρο μετακινημένο στο τέλος σύμφωνα με τη γλώσσα μεταδεδομένων του",
+  "settings.renameTokenTitleInitial":
+    "Το πρώτο γράμμα του τίτλου όπως γράφεται, κεφαλαίο και χωρίς τόνους στα λατινικά γράμματα. Τα αρχικά σύμβολα παραλείπονται. Το αρχικό ψηφίο δίνει 0-9, ενώ χωρίς γράμμα ή ψηφίο χρησιμοποιείται _.",
   "settings.renameTokenTitleFirstCharacter":
     "Πρώτο γράμμα ή ψηφίο μετά την ταξινόμηση άρθρων ανάλογα με τη γλώσσα· διατηρεί τους μη λατινικούς χαρακτήρες και καταφεύγει στο _",
   "rename.namingLanguage": "Γλώσσα ονομασίας: {{language}}",
@@ -6628,6 +6643,7 @@ const el: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Ετικέτα δυναμικού εύρους: Dolby Vision, HDR10· κενή σε SDR",
   "settings.renameTokenAudioLabel": "Ετικέτα ήχου: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Ετικέτα ήχου: Dual ή MULTi",
   "settings.renameTokenVideoCodecLabel":
     "Ετικέτα κωδικοποιητή βίντεο: x264, x265",
   "settings.renameModelLabel": "Χρήση έτοιμου προτύπου",
@@ -13792,8 +13808,8 @@ const el: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Βάθος δείγματος",
   "mediaInfo.colRoles": "Ρόλοι",
   "mediaInfo.colName": "Όνομα",
-  "mediaInfo.inferredLanguageFootnote":
-    "Συνάγεται από το όνομα του κομματιού, επειδή το κομμάτι δεν έχει πεδίο γλώσσας.",
+  "mediaInfo.audioLanguageUnreported": "Δεν έχει δηλωθεί γλώσσα",
+  "mediaInfo.inferredLanguageFootnote": "Προέκυψε από το όνομα του κομματιού.",
   "mediaInfo.colForced": "Υποχρεωτικοί",
   "mediaInfo.colDefault": "Προεπιλογή",
   "mediaInfo.colStart": "Αρχή",

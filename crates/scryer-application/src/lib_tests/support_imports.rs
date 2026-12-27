@@ -560,6 +560,67 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
     .with_arr_media_fallback()
 }
 
+impl MockMediaFileRepo {
+    async fn link_episode(
+        &self,
+        file_id: &str,
+        episode_id: &str,
+        allow_initial_primary: bool,
+    ) -> AppResult<bool> {
+        let title_role = self.title_roles.lock().await.get(file_id).copied();
+        let mut list = self.store.lock().await;
+        if list
+            .iter()
+            .any(|entry| entry.id == file_id && entry.episode_id.as_deref() == Some(episode_id))
+        {
+            return Ok(false);
+        }
+        let template = list
+            .iter()
+            .find(|entry| entry.id == file_id)
+            .cloned()
+            .ok_or_else(|| AppError::NotFound(format!("media file {}", file_id)))?;
+        let role = mock_first_scan_episode_role(
+            &list,
+            &template,
+            episode_id,
+            allow_initial_primary && title_role.unwrap_or(template.role).is_primary(),
+        );
+        if let Some(entry) = list
+            .iter_mut()
+            .find(|entry| entry.id == file_id && entry.episode_id.is_none())
+        {
+            entry.episode_id = Some(episode_id.to_string());
+            entry.role = role;
+        } else {
+            list.push(TitleMediaFile {
+                episode_id: Some(episode_id.to_string()),
+                role,
+                ..template
+            });
+        }
+        Ok(role.is_primary())
+    }
+}
+
+fn mock_first_scan_episode_role(
+    files: &[TitleMediaFile],
+    file: &TitleMediaFile,
+    episode_id: &str,
+    allow_initial_primary: bool,
+) -> crate::MediaFileRole {
+    if allow_initial_primary
+        && !files.iter().any(|entry| {
+            entry.episode_id.as_deref() == Some(episode_id)
+                && entry.profile_slot == file.profile_slot
+        })
+    {
+        crate::MediaFileRole::Primary
+    } else {
+        crate::MediaFileRole::Additional
+    }
+}
+
 #[async_trait]
 impl MediaFileRepository for MockMediaFileRepo {
     async fn media_file_link_volumes(
@@ -620,10 +681,11 @@ impl MediaFileRepository for MockMediaFileRepo {
         Ok(id)
     }
 
-    async fn insert_scanned_media_file_if_missing(
+    async fn insert_scanned_media_file_with_episode_links(
         &self,
         input: &InsertMediaFileInput,
         verified_episode_ids: &[String],
+        allow_initial_primary: bool,
     ) -> AppResult<Option<String>> {
         let mut files = self.store.lock().await;
         if files.iter().any(|file| file.file_path == input.file_path) {
@@ -641,15 +703,19 @@ impl MediaFileRepository for MockMediaFileRepo {
         if verified_episode_ids.is_empty() {
             files.push(file);
         } else {
-            files.extend(
-                verified_episode_ids
-                    .iter()
-                    .map(|episode_id| TitleMediaFile {
-                        episode_id: Some(episode_id.clone()),
-                        role: crate::MediaFileRole::Additional,
-                        ..file.clone()
-                    }),
-            );
+            for episode_id in verified_episode_ids {
+                let role = mock_first_scan_episode_role(
+                    &files,
+                    &file,
+                    episode_id,
+                    allow_initial_primary && input.role.is_primary(),
+                );
+                files.push(TitleMediaFile {
+                    episode_id: Some(episode_id.clone()),
+                    role,
+                    ..file.clone()
+                });
+            }
         }
         drop(files);
         self.title_roles.lock().await.insert(id.clone(), input.role);
@@ -776,32 +842,17 @@ impl MediaFileRepository for MockMediaFileRepo {
     /// Like the store, a new link row starts Additional (the column default);
     /// it never inherits the file's title role. An existing link is left alone.
     async fn link_file_to_episode(&self, file_id: &str, episode_id: &str) -> AppResult<()> {
-        let mut list = self.store.lock().await;
-        if list
-            .iter()
-            .any(|entry| entry.id == file_id && entry.episode_id.as_deref() == Some(episode_id))
-        {
-            return Ok(());
-        }
-        if let Some(entry) = list
-            .iter_mut()
-            .find(|entry| entry.id == file_id && entry.episode_id.is_none())
-        {
-            entry.episode_id = Some(episode_id.to_string());
-            entry.role = crate::MediaFileRole::Additional;
-            return Ok(());
-        }
-        let template = list
-            .iter()
-            .find(|entry| entry.id == file_id)
-            .cloned()
-            .ok_or_else(|| AppError::NotFound(format!("media file {}", file_id)))?;
-        list.push(TitleMediaFile {
-            episode_id: Some(episode_id.to_string()),
-            role: crate::MediaFileRole::Additional,
-            ..template
-        });
-        Ok(())
+        self.link_episode(file_id, episode_id, false)
+            .await
+            .map(|_| ())
+    }
+
+    async fn link_first_scan_file_to_episode(
+        &self,
+        file_id: &str,
+        episode_id: &str,
+    ) -> AppResult<bool> {
+        self.link_episode(file_id, episode_id, true).await
     }
 
     async fn replace_file_episode_links(

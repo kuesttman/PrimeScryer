@@ -93,6 +93,7 @@ const TITLE_IDENTITY_FOLDER_TOKENS = new Set([
   "title",
   "title_with_year",
   "title_without_year",
+  "original_title",
   "title_with_article",
   "imdb_id",
   "tmdb_id",

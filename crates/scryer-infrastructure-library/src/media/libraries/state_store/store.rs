@@ -2205,7 +2205,9 @@ async fn delete_media_files_by_ids_shared(
     }
 
     let sql = format!(
-        "DELETE FROM media_files WHERE id IN ({})",
+        "DELETE FROM media_files WHERE id IN ({})
+         AND NOT EXISTS (SELECT 1 FROM ps_file_operations
+             WHERE file_id = media_files.id AND closed_at IS NULL)",
         placeholders(ids.len())
     );
     let args = ids.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
@@ -2592,6 +2594,8 @@ impl HousekeepingRepository for HousekeepingStore {
                FROM media_files
           LEFT JOIN titles ON titles.id = media_files.title_id
           LEFT JOIN library_roots ON library_roots.library_id = titles.library_id
+              WHERE NOT EXISTS (SELECT 1 FROM ps_file_operations
+                 WHERE file_id = media_files.id AND closed_at IS NULL)
            ORDER BY media_files.id ASC, library_roots.is_default DESC, library_roots.path ASC",
             &[],
         )

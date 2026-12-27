@@ -17,11 +17,13 @@ const VALID_MOVIE_FOLDER_TOKENS = new Set([
   "year",
   "title_with_article",
   "title_first_character",
+  "title_initial",
 ]);
 const SAMPLE_VALUES = {
   title: "The Grey Harbor",
   title_with_article: "Grey Harbor, The",
   title_first_character: "G",
+  title_initial: "T",
   edition: "IMAX",
   ext: "mkv",
 };
@@ -240,12 +242,41 @@ test("validateFolderTemplateSyntax supports safe nested movie folder components"
   }
 });
 
+test("the title initial previews the written initial or the shared digit folder", () => {
+  const template = "{title_initial}/{title}";
+  assert.equal(
+    validateFolderTemplateSyntax(
+      template,
+      VALID_MOVIE_FOLDER_TOKENS,
+      undefined,
+      true,
+    ),
+    null,
+  );
+  assert.equal(
+    applyRenameTemplatePreview(
+      template,
+      VALID_MOVIE_FOLDER_TOKENS,
+      SAMPLE_VALUES,
+    ),
+    "T/The Grey Harbor",
+  );
+  assert.equal(
+    applyRenameTemplatePreview(template, VALID_MOVIE_FOLDER_TOKENS, {
+      title: "86 EIGHTY-SIX",
+      title_initial: "0-9",
+    }),
+    "0-9/86 EIGHTY-SIX",
+  );
+});
+
 test("validateFolderTemplateSyntax requires a title token in the last title folder", () => {
   const tokens = new Set([
     "title",
     "title_with_year",
     "year",
     "title_first_character",
+    "title_initial",
     "imdb_id",
     "tvdb_id",
   ]);
@@ -263,6 +294,7 @@ test("validateFolderTemplateSyntax requires a title token in the last title fold
   }
   for (const template of [
     "{title_first_character}",
+    "{title_initial}",
     "{year}",
     "{title}/Movie",
     "{imdb_id}/x",
@@ -437,6 +469,8 @@ const BLOCK_TOKENS = new Set([
   "edition",
   "source_label",
   "audio_label",
+  "dual_audio_label",
+  "video_codec_label",
   "audio_codec",
   "audio_channels",
   "ext",
@@ -459,6 +493,24 @@ test("blocks write separators only between present parts", () => {
     }),
     "(Dual, 2.0)",
   );
+});
+
+test("dual_audio_label is valid in blocks and optional groups", () => {
+  const template =
+    "{[dual_audio_label, video_codec_label]}{?dual_audio_label: - {dual_audio_label}}";
+  assert.equal(validateRenameTemplateSyntax(template, BLOCK_TOKENS), null);
+  for (const [label, expected] of [
+    ["", "[x264]"],
+    ["Dual", "[Dual, x264] - Dual"],
+  ]) {
+    assert.equal(
+      applyRenameTemplatePreview(template, BLOCK_TOKENS, {
+        dual_audio_label: label,
+        video_codec_label: "x264",
+      }),
+      expected,
+    );
+  }
 });
 
 test("empty blocks leave no brackets, double space or dangling dash", () => {

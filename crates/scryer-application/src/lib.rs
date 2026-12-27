@@ -276,6 +276,7 @@ pub use import::upgrade::{
 };
 pub(crate) use integration::integration as app_usecase_integration;
 pub(crate) use library::discovery as library_discovery;
+pub use library::file_journal;
 pub(crate) use library::filename_parser as library_filename_parser;
 pub(crate) use library::nfo;
 pub(crate) use library::rename as library_rename;
@@ -476,10 +477,13 @@ pub use app_usecase_integration::{
 pub use app_usecase_integration::{DownloadSeedingState, derive_download_seeding_state};
 pub use app_usecase_post_processing::{PostProcessingContext, run_post_processing};
 pub use app_usecase_rss::RssSyncReport;
-pub use audio_requirements::inferred_audio_track_language;
 #[cfg(test)]
 pub(crate) use audio_requirements::missing_required_audio_languages;
 pub(crate) use audio_requirements::{RequiredAudioVerdict, classify_required_audio};
+pub use audio_requirements::{
+    ResolvedAudioTrack, inferred_audio_track_language, observed_file_audio_languages,
+    resolve_audio_track,
+};
 pub(crate) use audio_requirements::{
     normalize_required_audio_languages, normalize_required_audio_requirements,
     release_audio_language_hints_for_title, required_audio_languages_match,
@@ -593,12 +597,12 @@ pub use integration::workflow::{
 pub use jobs::jobs::start_background_custom_job_scheduler;
 pub use jobs::jobs::start_background_library_refresh_loop;
 pub use library::rename::{
-    LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer,
+    ColonReplacement, LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer,
     RENAME_COLLISION_WITH_OTHER_EPISODE, RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
-    RenameApplyItemResult, RenameApplyResult, RenameApplyStatus, RenameCollisionPolicy,
-    RenameMissingMetadataPolicy, RenamePlan, RenamePlanItem, RenamePlanTitleFolder,
-    RenameWriteAction, build_rename_plan_fingerprint, render_rename_file_name,
-    render_rename_template, sanitize_filesystem_component,
+    RENAME_SOURCE_MISSING, RenameApplyItemResult, RenameApplyResult, RenameApplyStatus,
+    RenameCollisionPolicy, RenameMissingMetadataPolicy, RenamePlan, RenamePlanItem,
+    RenamePlanTitleFolder, RenameWriteAction, build_rename_plan_fingerprint,
+    render_rename_file_name, render_rename_template, sanitize_filesystem_component,
 };
 pub(crate) use library::rename::{
     effective_title_folder_path, normalize_season_folder_template_or_default,
@@ -975,7 +979,7 @@ pub use settings::keys::{
     RECYCLE_BIN_FREE_SPACE_CLEARING_KEY, RECYCLE_BIN_PATH_KEY, RECYCLE_BIN_RETENTION_DAYS_KEY,
     RENAME_COLLISION_POLICY_ANIME_GLOBAL_KEY, RENAME_COLLISION_POLICY_GLOBAL_KEY,
     RENAME_COLLISION_POLICY_KEY, RENAME_COLLISION_POLICY_MOVIE_GLOBAL_KEY,
-    RENAME_COLLISION_POLICY_SERIES_GLOBAL_KEY, RENAME_ENABLED_KEY,
+    RENAME_COLLISION_POLICY_SERIES_GLOBAL_KEY, RENAME_COLON_REPLACEMENT_KEY, RENAME_ENABLED_KEY,
     RENAME_MISSING_METADATA_POLICY_ANIME_GLOBAL_KEY, RENAME_MISSING_METADATA_POLICY_GLOBAL_KEY,
     RENAME_MISSING_METADATA_POLICY_KEY, RENAME_MISSING_METADATA_POLICY_MOVIE_GLOBAL_KEY,
     RENAME_MISSING_METADATA_POLICY_SERIES_GLOBAL_KEY, RENAME_TEMPLATE_ANIME_GLOBAL_KEY,

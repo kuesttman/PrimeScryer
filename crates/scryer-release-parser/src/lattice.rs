@@ -551,14 +551,10 @@ fn identity_context_term(
             season,
             episode_numbers,
         } => {
-            let has_numbered = context
-                .season_episode_numbers
-                .values()
-                .any(|episodes| !episodes.is_empty());
             let hit = episode_numbers
                 .iter()
                 .any(|number| context.numbered.contains(&(*season, *number)));
-            judge(hit, has_numbered)
+            judge(hit, context.has_numbered_seasons())
         }
         ReleaseIdentity::AbsoluteIdentity {
             absolute_episode_numbers,
@@ -4408,11 +4404,13 @@ fn propose_identities(
         if INFERRED_IDENTITY_EVIDENCE.contains(&evidence) {
             rec_fv.push(B::inferred_identity as u16);
         }
-        // Former vetoes, now penalties: a channel-layout digit or split codec
-        // number, and numbering read from inside an exact known-title phrase.
+        // Former vetoes, now penalties: a channel-layout digit, split codec
+        // number or bitrate, and numbering read from inside an exact
+        // known-title phrase.
         if (start..=last).any(|index| {
             is_audio_channel_layout_digit(tokens, index)
                 || is_split_codec_number(tokens, index)
+                || is_bitrate_number(tokens, index)
                 || (part_number(tokens, index)
                     && !bracketed_range(tokens, start, last)
                     && evidence != COUR_RELATIVE_EVIDENCE)
@@ -6357,6 +6355,30 @@ fn propose_identities(
                 && !title_phrases
                     .iter()
                     .any(|range| (range.start_token..range.end_token).contains(&span.start)))
+        });
+    }
+    // A catalog miss on a written episode must not pick up a bare number.
+    if context.has_numbered_seasons()
+        && let Some((start, end)) = out.iter().find_map(|span| {
+            let ReleaseIdentity::StandardEpisodeIdentity {
+                season: Some(season),
+                episode_numbers,
+            } = &span.identity
+            else {
+                return None;
+            };
+            (token_writes_season_episode(&tokens[span.start].normalized, *season, episode_numbers)
+                && !episode_numbers
+                    .iter()
+                    .any(|number| context.has_episode(*season, *number))
+                && !title_phrases
+                    .iter()
+                    .any(|phrase| (phrase.start_token..phrase.end_token).contains(&span.start)))
+            .then_some((span.start, span.end))
+        })
+    {
+        out.retain(|span| {
+            numeric(tokens, span.start).is_none() || (span.start < end && start < span.end)
         });
     }
     out

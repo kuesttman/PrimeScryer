@@ -1656,15 +1656,14 @@ pub(crate) struct ImportExecutionCoordinator {
         >,
     >,
 
-    destination_permits: Arc<
-        tokio::sync::Mutex<
-            std::collections::HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>,
-        >,
-    >,
+    destination_permits: Arc<tokio::sync::Mutex<DestinationPermits>>,
     preparation_permit: Arc<tokio::sync::Semaphore>,
     finalization_permit: Arc<tokio::sync::Semaphore>,
     archive_extraction_permit: Arc<tokio::sync::Semaphore>,
 }
+
+type DestinationPermits =
+    std::collections::HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>;
 
 impl Default for ImportExecutionCoordinator {
     fn default() -> Self {
@@ -1784,23 +1783,44 @@ impl ImportExecutionCoordinator {
             .ok()
     }
 
+    pub(crate) async fn try_acquire_destinations(
+        &self,
+        destinations: &[std::path::PathBuf],
+    ) -> Vec<Option<tokio::sync::OwnedMutexGuard<()>>> {
+        let mut permits = self.destination_permits.lock().await;
+        permits.retain(|_, permit| permit.strong_count() > 0);
+        destinations
+            .iter()
+            .map(|path| {
+                Self::destination_permit_for(path, &mut permits)
+                    .try_lock_owned()
+                    .ok()
+            })
+            .collect()
+    }
+
     async fn destination_permit(
         &self,
         destination: &std::path::Path,
     ) -> Arc<tokio::sync::Mutex<()>> {
+        let mut permits = self.destination_permits.lock().await;
+        permits.retain(|_, permit| permit.strong_count() > 0);
+        Self::destination_permit_for(destination, &mut permits)
+    }
+
+    fn destination_permit_for(
+        destination: &std::path::Path,
+        permits: &mut DestinationPermits,
+    ) -> Arc<tokio::sync::Mutex<()>> {
         let stored_destination = crate::stored_paths::path_to_stored_string(destination);
         let key = crate::stored_paths::path_identity_key(&stored_destination)
             .unwrap_or(stored_destination);
-        {
-            let mut permits = self.destination_permits.lock().await;
-            permits.retain(|_, permit| permit.strong_count() > 0);
-            if let Some(permit) = permits.get(&key).and_then(std::sync::Weak::upgrade) {
-                permit
-            } else {
-                let permit = Arc::new(tokio::sync::Mutex::new(()));
-                permits.insert(key, Arc::downgrade(&permit));
-                permit
-            }
+        if let Some(permit) = permits.get(&key).and_then(std::sync::Weak::upgrade) {
+            permit
+        } else {
+            let permit = Arc::new(tokio::sync::Mutex::new(()));
+            permits.insert(key, Arc::downgrade(&permit));
+            permit
         }
     }
 
@@ -2675,6 +2695,9 @@ impl AppRuntimeLibraryState {
 
 #[derive(Clone)]
 pub struct AppRuntimeLibraryState {
+    pub(crate) file_journal_gate: Arc<tokio::sync::Mutex<()>>,
+    pub(crate) file_journal_worker: Arc<std::sync::atomic::AtomicBool>,
+    pub(crate) rename_holds: crate::file_journal::RenameHolds,
     pub library_scan_tracker: LibraryScanTracker,
     pub library_scan_cancellation_tokens:
         Arc<Mutex<HashMap<String, tokio_util::sync::CancellationToken>>>,
@@ -3150,6 +3173,9 @@ impl AppRuntimeState {
                 archive_workspace_upkeep: Default::default(),
             },
             library: AppRuntimeLibraryState {
+                file_journal_gate: Arc::default(),
+                file_journal_worker: Arc::default(),
+                rename_holds: Default::default(),
                 library_scan_tracker: LibraryScanTracker::new(),
                 library_scan_cancellation_tokens: Arc::new(Mutex::new(HashMap::new())),
                 library_scan_title_walk_limit: Arc::new(Semaphore::new(

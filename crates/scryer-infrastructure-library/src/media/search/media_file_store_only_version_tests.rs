@@ -878,3 +878,71 @@ async fn a_scan_insert_leaves_another_titles_file_on_postgres() {
     a_scanned_file_of_another_title_stays_its(database.services.datastore()).await;
     database.finish().await;
 }
+
+/// Several files of one title take new paths together: each row takes its own
+/// path, a file left out keeps its path, and a later pair may use the path an
+/// earlier one freed.
+async fn grouped_paths_reach_their_own_rows(datastore: StoreDatastore) {
+    define_the_setting(&datastore).await;
+    let case = Case::new(&datastore, "grouped-paths", Serves::Film).await;
+    let untouched = case
+        .add(
+            "untouched",
+            MediaFileRole::Additional,
+            &ProfileSlot::main(),
+            &[],
+        )
+        .await;
+    let kept_path = path_of(&case, &untouched).await;
+
+    let moves = [
+        (case.old.clone(), case.path("moved-old")),
+        (case.replacement.clone(), case.path("moved-replacement")),
+    ];
+    case.store
+        .update_media_file_paths(&moves)
+        .await
+        .expect("both files take free paths");
+    for (id, path) in &moves {
+        assert_eq!(&path_of(&case, id).await, path);
+    }
+    assert_eq!(path_of(&case, &untouched).await, kept_path);
+
+    let chained = [
+        (case.old.clone(), case.path("final-old")),
+        (case.replacement.clone(), case.path("moved-old")),
+    ];
+    case.store
+        .update_media_file_paths(&chained)
+        .await
+        .expect("the second file takes the path the first one freed");
+    for (id, path) in &chained {
+        assert_eq!(&path_of(&case, id).await, path);
+    }
+}
+
+async fn path_of(case: &Case, id: &str) -> String {
+    case.store
+        .get_media_file_by_id(id)
+        .await
+        .expect("the file reads")
+        .expect("the file is recorded")
+        .file_path
+}
+
+#[tokio::test]
+async fn grouped_paths_reach_their_own_rows_on_sqlite() {
+    let services = SqliteServices::new(":memory:")
+        .await
+        .expect("db should initialize");
+    grouped_paths_reach_their_own_rows(services.datastore()).await;
+}
+
+#[tokio::test]
+async fn grouped_paths_reach_their_own_rows_on_postgres() {
+    let Some(database) = PostgresDatabase::create().await else {
+        return;
+    };
+    grouped_paths_reach_their_own_rows(database.services.datastore()).await;
+    database.finish().await;
+}

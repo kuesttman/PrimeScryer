@@ -3280,6 +3280,13 @@ const cs: LocaleDictionary = {
   "settings.downloadClientValidation": "Název a hostitel jsou povinné.",
   "settings.downloadClientBaseUrlRequired":
     "Jsou vyžadovány platný hostitel a port.",
+  "settings.keepMovieCategoryLabel": "Zachovat kategorii filmu",
+  "settings.keepMovieCategoryHelp":
+    "Po zapnutí si filmy ve všech stávajících filmových knihovnách ponechají složku kategorie. Příklad: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Toto nastavení kategorie filmů není podporováno a nelze je změnit.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Toto nastavení je dostupné pouze pro filmy.",
   "settings.folderTemplateLabel": "Šablona složky",
   "settings.folderTemplatePlaceholder": "Zástupný symbol",
   "settings.folderTemplateRequired": "Šablona složky je povinná.",
@@ -3302,6 +3309,11 @@ const cs: LocaleDictionary = {
     "Poslední složka v šabloně musí obsahovat token titulu nebo externího ID",
   "settings.folderValidationIllegalCharacter":
     "Šablona složky obsahuje nepovolený znak souborového systému: {{character}}",
+  "settings.colonReplacementLabel": "Nahradit dvojtečky v názvech",
+  "settings.colonReplacementRemove": "Odstranit (výchozí)",
+  "settings.colonReplacementSmartDash":
+    "Pomlčka s mezerami, pokud po dvojtečce následuje mezera ( - )",
+  "settings.colonReplacementDash": "Pomlčka bez mezer (-)",
   "settings.renameTemplateLabel": "Šablona přejmenování",
   "settings.renameTemplateNoExtensionTitle": "Uložit bez {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -3349,6 +3361,8 @@ const cs: LocaleDictionary = {
     "Název titulu s odstraněným rokem na konci",
   "settings.renameTokenTitleWithArticle":
     "Titul s úvodním členem přesunutým na konec podle jazyka jeho metadat",
+  "settings.renameTokenTitleInitial":
+    "První písmeno zapsaného názvu jako velké a bez latinské diakritiky. Úvodní symboly se přeskočí. Počáteční číslice dá 0-9, bez písmene či číslice se použije _.",
   "settings.renameTokenTitleFirstCharacter":
     "První písmeno nebo číslice po jazykově citlivém řazení členů; zachovává nelatinské znaky a jinak použije _",
   "rename.namingLanguage": "Jazyk pojmenování: {{language}}",
@@ -3377,6 +3391,7 @@ const cs: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Označení dynamického rozsahu: Dolby Vision, HDR10; u SDR prázdné",
   "settings.renameTokenAudioLabel": "Označení zvuku: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Označení zvuku: Dual nebo MULTi",
   "settings.renameTokenVideoCodecLabel": "Označení video kodeku: x264, x265",
   "settings.renameModelLabel": "Použít hotový vzor",
   "settings.renameModelPlaceholder": "Vyberte vzor",
@@ -10788,8 +10803,8 @@ const cs: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Bitová hloubka vzorku",
   "mediaInfo.colRoles": "Role",
   "mediaInfo.colName": "Název",
-  "mediaInfo.inferredLanguageFootnote":
-    "Odvozeno z názvu stopy, protože stopa nemá pole jazyka.",
+  "mediaInfo.audioLanguageUnreported": "Jazyk neuveden",
+  "mediaInfo.inferredLanguageFootnote": "Odvozeno z názvu stopy.",
   "mediaInfo.colForced": "Vynucené",
   "mediaInfo.colDefault": "Výchozí",
   "mediaInfo.colStart": "Začátek",

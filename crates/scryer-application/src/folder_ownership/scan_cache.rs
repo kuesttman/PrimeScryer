@@ -41,6 +41,8 @@ pub(crate) async fn with_scan_ownership<F: std::future::Future>(
 const HELD_OWNERS_BYTE_BUDGET: usize = 512 * 1024 * 1024;
 
 pub(crate) struct ScanOwnershipContext {
+    pub(crate) file_moves:
+        tokio::sync::OnceCell<crate::AppResult<Arc<crate::file_journal::OpenFileMoveClaims>>>,
     admission: Arc<tokio::sync::Semaphore>,
     cache: Mutex<PathEvidence>,
     /// Read and changed only while holding the admission permit.
@@ -623,6 +625,7 @@ impl Drop for ScanClaimReservation {
 impl ScanOwnershipContext {
     pub(crate) fn new() -> Arc<Self> {
         Arc::new(Self {
+            file_moves: Default::default(),
             admission: Arc::new(tokio::sync::Semaphore::new(1)),
             cache: Mutex::new(PathEvidence::default()),
             owners: Mutex::new(HeldOwners::default()),

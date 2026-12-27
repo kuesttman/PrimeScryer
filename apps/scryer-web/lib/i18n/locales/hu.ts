@@ -6430,6 +6430,13 @@ const hu: LocaleDictionary = {
   "settings.downloadClientValidation": "A név és a gazdagép kötelező.",
   "settings.downloadClientBaseUrlRequired":
     "Érvényes gazdagép és port szükséges.",
+  "settings.keepMovieCategoryLabel": "Filmkategória megtartása",
+  "settings.keepMovieCategoryHelp":
+    "Bekapcsolva a filmek minden meglévő filmkönyvtárban megtartják a kategóriamappájukat. Példa: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Ez a filmkategória-beállítás nem támogatott, ezért nem módosítható.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Ez a beállítás csak filmekhez érhető el.",
   "settings.folderTemplateLabel": "Mappasablon",
   "settings.folderTemplatePlaceholder": "Helyőrző",
   "settings.folderTemplateRequired": "A mappasablon kötelező.",
@@ -6452,6 +6459,11 @@ const hu: LocaleDictionary = {
     "A sablon utolsó mappájának tartalmaznia kell egy cím- vagy külsőazonosító-tokent",
   "settings.folderValidationIllegalCharacter":
     "A mappasablon a fájlrendszerben nem megengedett karaktert tartalmaz: {{character}}",
+  "settings.colonReplacementLabel": "Kettőspontok cseréje a nevekben",
+  "settings.colonReplacementRemove": "Eltávolítás (alapértelmezett)",
+  "settings.colonReplacementSmartDash":
+    "Kötőjel szóközökkel, ha a kettőspont után szóköz áll ( - )",
+  "settings.colonReplacementDash": "Kötőjel szóközök nélkül (-)",
   "settings.renameTemplateLabel": "Átnevezési sablon",
   "settings.renameTemplateNoExtensionTitle": "Mentés {ext} nélkül?",
   "settings.renameTemplateNoExtensionDescription":
@@ -6502,6 +6514,8 @@ const hu: LocaleDictionary = {
     "A cím neve a végén lévő évszám nélkül",
   "settings.renameTokenTitleWithArticle":
     "A cím, a kezdő névelő a metaadatok nyelve szerint a végére helyezve",
+  "settings.renameTokenTitleInitial":
+    "A cím eredeti sorrend szerinti első betűje, nagybetűvel és latin ékezetek nélkül. A kezdő szimbólumokat kihagyja. Kezdő számjegynél 0-9, betű és számjegy hiányában _ az eredmény.",
   "settings.renameTokenTitleFirstCharacter":
     "Az első betű vagy számjegy a nyelvfüggő névelős rendezés után; a nem latin karaktereket megőrzi, egyébként _",
   "rename.namingLanguage": "Elnevezés nyelve: {{language}}",
@@ -6529,6 +6543,7 @@ const hu: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Dinamikatartomány címkéje: Dolby Vision, HDR10; SDR esetén üres",
   "settings.renameTokenAudioLabel": "Hang címkéje: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Hang címkéje: Dual vagy MULTi",
   "settings.renameTokenVideoCodecLabel": "Videokodek címkéje: x264, x265",
   "settings.renameModelLabel": "Kész minta használata",
   "settings.renameModelPlaceholder": "Válasszon mintát",
@@ -13494,8 +13509,8 @@ const hu: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Mintamélység",
   "mediaInfo.colRoles": "Szerepek",
   "mediaInfo.colName": "Név",
-  "mediaInfo.inferredLanguageFootnote":
-    "A sáv nevéből következtetve, mert a sávnak nincs nyelvmezője.",
+  "mediaInfo.audioLanguageUnreported": "A nyelv nincs megadva",
+  "mediaInfo.inferredLanguageFootnote": "A sáv nevéből következtetve.",
   "mediaInfo.colForced": "Kényszerített",
   "mediaInfo.colDefault": "Alapértelmezett",
   "mediaInfo.colStart": "Kezdet",

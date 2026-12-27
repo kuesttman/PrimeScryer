@@ -260,6 +260,13 @@ async fn sqlite_search_lanes_match_the_pattern_test_they_replaced() {
     )
     .await
     .unwrap();
+    // Deleting a title reads the fork's rename journal.
+    scryer_infrastructure_datastore::ps_migrations::sqlite::run_ps_migrations(
+        &pool,
+        scryer_infrastructure_datastore::MigrationMode::Apply,
+    )
+    .await
+    .unwrap();
     assert_search_lanes(StoreDatastore::sqlite(
         pool,
         std::sync::Arc::new(tokio::sync::Mutex::new(())),
@@ -287,6 +294,13 @@ async fn postgres_search_lanes_match_the_pattern_test_they_replaced() {
     scryer_infrastructure_datastore::postgres::replay_source_catalog_for_fresh_install(&pool, None)
         .await
         .unwrap();
+    // Deleting a title reads the fork's rename journal.
+    scryer_infrastructure_datastore::ps_migrations::postgres::run_ps_migrations(
+        &pool,
+        scryer_infrastructure_datastore::MigrationMode::Apply,
+    )
+    .await
+    .unwrap();
     assert_search_lanes(StoreDatastore::Postgres { pool: pool.clone() }).await;
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))

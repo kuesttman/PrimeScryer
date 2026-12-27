@@ -6294,6 +6294,13 @@ const tr: LocaleDictionary = {
   "settings.downloadClientValidation": "Ad ve ana makine gerekli.",
   "settings.downloadClientBaseUrlRequired":
     "Geçerli bir ana makine ve bağlantı noktası gerekli.",
+  "settings.keepMovieCategoryLabel": "Film kategorisini koru",
+  "settings.keepMovieCategoryHelp":
+    "Etkinleştirildiğinde filmler, mevcut tüm film kitaplıklarında kategori klasörünü korur. Örnek: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Bu film kategorisi yapılandırması desteklenmediği için değiştirilemedi.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Bu ayar yalnızca filmler için kullanılabilir.",
   "settings.folderTemplateLabel": "Klasör şablonu",
   "settings.folderTemplatePlaceholder": "Yer tutucu",
   "settings.folderTemplateRequired": "Klasör şablonu gerekli.",
@@ -6316,6 +6323,11 @@ const tr: LocaleDictionary = {
     "Şablondaki son klasör bir başlık veya dış kimlik belirteci içermelidir",
   "settings.folderValidationIllegalCharacter":
     "Klasör şablonu dosya sisteminde geçersiz bir karakter içeriyor: {{character}}",
+  "settings.colonReplacementLabel": "Adlardaki iki noktayı değiştir",
+  "settings.colonReplacementRemove": "Kaldır (varsayılan)",
+  "settings.colonReplacementSmartDash":
+    "İki noktadan sonra boşluk varsa boşluklu kısa çizgi ( - )",
+  "settings.colonReplacementDash": "Boşluksuz kısa çizgi (-)",
   "settings.renameTemplateLabel": "Yeniden adlandırma şablonu",
   "settings.renameTemplateNoExtensionTitle": "{ext} olmadan kaydedilsin mi?",
   "settings.renameTemplateNoExtensionDescription":
@@ -6365,6 +6377,8 @@ const tr: LocaleDictionary = {
   "settings.renameTokenTitleWithoutYear": "Sonundaki yıl kaldırılmış yapım adı",
   "settings.renameTokenTitleWithArticle":
     "Baştaki tanımlık, üst veri dili kullanılarak sona taşınmış başlık",
+  "settings.renameTokenTitleInitial":
+    "Başlığın yazıldığı biçimdeki ilk harfi, büyük ve Latin harflerindeki aksanlar kaldırılmış olarak alınır. Baştaki simgeler atlanır. İlk karakter rakamsa 0-9, harf veya rakam yoksa _ kullanılır.",
   "settings.renameTokenTitleFirstCharacter":
     "Dile duyarlı tanımlık sıralamasından sonraki ilk harf veya rakam; Latin olmayan karakterleri korur ve _ karakterine geri döner",
   "rename.namingLanguage": "Adlandırma dili: {{language}}",
@@ -6392,6 +6406,7 @@ const tr: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Dinamik aralık etiketi: Dolby Vision, HDR10; SDR için boş",
   "settings.renameTokenAudioLabel": "Ses etiketi: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Ses etiketi: Dual veya MULTi",
   "settings.renameTokenVideoCodecLabel": "Video kodeği etiketi: x264, x265",
   "settings.renameModelLabel": "Hazır bir model kullan",
   "settings.renameModelPlaceholder": "Bir model seçin",
@@ -13265,8 +13280,8 @@ const tr: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Örnek derinliği",
   "mediaInfo.colRoles": "Roller",
   "mediaInfo.colName": "Ad",
-  "mediaInfo.inferredLanguageFootnote":
-    "Parçanın dil alanı olmadığı için parça adından çıkarıldı.",
+  "mediaInfo.audioLanguageUnreported": "Dil belirtilmemiş",
+  "mediaInfo.inferredLanguageFootnote": "Parça adından çıkarıldı.",
   "mediaInfo.colForced": "Zorunlu",
   "mediaInfo.colDefault": "Varsayılan",
   "mediaInfo.colStart": "Başlangıç",

@@ -83,13 +83,14 @@ async fn import_series_download(
     let retain = crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed));
     let ImportPathSettings {
         media_root,
+        colon_replacement,
         rename_enabled,
         rename_template,
         folder_template,
         season_folder_template,
         specials_folder_template,
     } = resolve_import_paths(app, title).await?;
-    let full_folder_path = effective_title_folder_path(&media_root, title, &folder_template, None);
+    let full_folder_path = effective_title_folder_path(&media_root, title, &folder_template, None, colon_replacement);
     ensure_import_title_folder_available(app, title, &full_folder_path).await?;
 
     let quality_profile =
@@ -203,6 +204,7 @@ async fn import_series_download(
             import_id,
             rename_enabled,
             &rename_template,
+            colon_replacement,
             &season_folder_template,
             &specials_folder_template,
             &full_folder_path,
@@ -1159,6 +1161,20 @@ pub(crate) async fn cleanup_superseded_episode_incumbents(
     replacement_path: &Path,
     replacement_profile_slot: &scryer_domain::ProfileSlot,
 ) {
+    if superseded.is_empty() {
+        return;
+    }
+    let _renames_held = match app.hold_title_for_replacement(&title.id).await {
+        Ok(held) => held,
+        Err(error) => {
+            tracing::warn!(
+                error = %error,
+                title_id = %title.id,
+                "superseded episode incumbents stay: their title has an unfinished rename"
+            );
+            return;
+        }
+    };
     let depth = app.resolve_verification_depth().await;
     for incumbent in superseded {
         // A file another quality profile keeps is never this upgrade's to
@@ -1732,6 +1748,7 @@ async fn import_single_episode_file(
     import_id: &str,
     rename_enabled: bool,
     rename_template: &str,
+    colon_replacement: crate::ColonReplacement,
     season_folder_template: &str,
     specials_folder_template: &str,
     title_folder_path: &Path,
@@ -2208,6 +2225,7 @@ async fn import_single_episode_file(
         Some(completed),
         rename_enabled,
         rename_template,
+        colon_replacement,
         season_folder_template,
         specials_folder_template,
         title_folder_path,
@@ -2507,6 +2525,7 @@ pub(crate) async fn resolve_import_paths(
 
     let rename_enabled = app.resolve_rename_enabled(&title.facet).await?;
     let rename_template = app.resolve_rename_template(&title.facet).await?;
+    let colon_replacement = app.resolve_colon_replacement(&title.facet).await?;
     let folder_template = app
         .read_setting_string_value_for_scope(
             super::SETTINGS_SCOPE_SYSTEM,
@@ -2530,7 +2549,7 @@ pub(crate) async fn resolve_import_paths(
         .is_none_or(|path| path.trim().is_empty())
     {
         let naming_title = app.title_for_naming(title).await;
-        crate::library::rename::validate_title_folder_rendering(&naming_title, &folder_template)?;
+        crate::library::rename::validate_title_folder_rendering(&naming_title, &folder_template, colon_replacement)?;
     }
     let season_folder_template = crate::normalize_season_folder_template_or_default(
         app.read_setting_string_value_for_scope(
@@ -2551,6 +2570,7 @@ pub(crate) async fn resolve_import_paths(
 
     Ok(ImportPathSettings {
         media_root,
+        colon_replacement,
         rename_enabled,
         rename_template,
         folder_template,
@@ -2562,6 +2582,10 @@ pub(crate) async fn resolve_import_paths(
 /// Compute the parent directory for an episode import: the season or specials
 /// folder beneath the title folder, or the title folder itself when the library
 /// is not configured to use season folders.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "episode folder placement uses the resolved title, season and naming settings"
+)]
 pub(crate) fn episodic_import_parent_path(
     title: &scryer_domain::Title,
     use_season_folders: bool,
@@ -2570,6 +2594,7 @@ pub(crate) fn episodic_import_parent_path(
     specials_folder_template: &str,
     season_num: u32,
     season_name: Option<&str>,
+    colon_replacement: crate::ColonReplacement,
 ) -> PathBuf {
     if use_season_folders {
         let season_folder = crate::render_episode_folder_name(
@@ -2578,6 +2603,7 @@ pub(crate) fn episodic_import_parent_path(
             season_name,
             season_folder_template,
             specials_folder_template,
+            colon_replacement,
         );
         title_folder_path.join(season_folder)
     } else {
@@ -2644,6 +2670,7 @@ pub(crate) fn episode_import_dest_path(
     title_folder_path: &Path,
     rename_enabled: bool,
     rename_template: &str,
+    colon_replacement: crate::ColonReplacement,
     season_folder_template: &str,
     specials_folder_template: &str,
     season_num: u32,
@@ -2673,7 +2700,7 @@ pub(crate) fn episode_import_dest_path(
             crate::library::rename::QUALITY_PROFILE_RENAME_TOKEN.to_string(),
             quality_profile_token.to_string(),
         );
-        render_rename_file_name(rename_template, &tokens)
+        crate::library::rename::FileNameTemplate::new(rename_template).with_colon_replacement(colon_replacement).render_filename(&tokens)
     } else {
         preserved_import_filename(source_path)
     };
@@ -2685,6 +2712,7 @@ pub(crate) fn episode_import_dest_path(
         specials_folder_template,
         season_num,
         season_name,
+        colon_replacement,
     )
     .join(rendered)
 }
@@ -2739,7 +2767,9 @@ pub(crate) fn build_rename_tokens(
 ) -> BTreeMap<String, String> {
     let (mut tokens, edition) = crate::library::rename::title_rename_tokens(
         title,
-        analysis.map(crate::library::rename::RenameMediaEvidence::from_analysis),
+        analysis.map(|analysis| {
+            crate::library::rename::RenameMediaEvidence::from_analysis(analysis, title)
+        }),
         parsed,
         ext,
     );

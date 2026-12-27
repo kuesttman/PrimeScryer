@@ -1008,10 +1008,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Episode link repair adds its preview, episodeLinkRepairPreview: 263.
     assert!(query_field_names.contains(&"episodeLinkRepairPreview"));
     // Movie duration suspects add durationSuspects: 264.
-    // The episode merge adds its preview, episodeMergePreview: 265.
+    // The local rename journal adds `fileOperations`: 265.
+    assert!(query_field_names.contains(&"fileOperations"));
+    // The episode merge adds its preview, episodeMergePreview: 266.
     assert!(query_field_names.contains(&"episodeMergePreview"));
     assert_eq!(
-        query_field_count, 265,
+        query_field_count, 266,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2265,10 +2267,19 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // Movie duration suspects add their page, row, file and reason types:
     // 1376 + 4 = 1380.
+    // ColonReplacementValue adds one more: 1381.
+    // The local rename journal adds two payloads and one input: 1381->1384.
+    for name in [
+        "FileOperationPayload",
+        "FileOperationPagePayload",
+        "FileOperationFilterInput",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        // The episode merge adds seven objects and two inputs: 1380->1389.
-        1389,
+        // The episode merge adds seven objects and two inputs: 1384->1393.
+        1393,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2438,8 +2449,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // CatalogSourceComparisonPayload: 717->718.
     // Episode link repair adds four payloads: 718->722.
     // Movie duration suspects add their page, row and file objects: 722->725.
-    // The episode merge adds seven payload objects: 725->732.
-    assert_eq!(kind_count("OBJECT"), 732);
+    // The local rename journal adds two payloads: 725->727.
+    // The episode merge adds seven payload objects: 727->734.
+    assert_eq!(kind_count("OBJECT"), 734);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2486,8 +2498,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the two catalog source inputs on top of
     // its 309 make 311.
     // Episode link repair adds three inputs: 314->317.
-    // The episode merge adds its preview and apply inputs: 317->319.
-    assert_eq!(kind_count("INPUT_OBJECT"), 319);
+    // The local rename journal adds one input: 317->318.
+    // The episode merge adds its preview and apply inputs: 318->320.
+    assert_eq!(kind_count("INPUT_OBJECT"), 320);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2571,7 +2584,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the 11 catalog enums on top of its 312
     // make 323.
     // Movie duration suspects add DurationSuspectReasonValue: 324->325.
-    assert_eq!(kind_count("ENUM"), 325);
+    assert_eq!(kind_count("ENUM"), 326);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     assert_eq!(kind_count("SCALAR"), 11);
@@ -7872,6 +7885,8 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(media_names.contains(&"rootFolders"));
     assert!(media_names.contains(&"requiredAudioLanguages"));
     assert!(media_names.contains(&"renameTemplate"));
+    assert!(media_names.contains(&"keepMovieCategory"));
+    assert!(media_names.contains(&"colonReplacement"));
 
     let library_fields = body["data"]["libraryPaths"]["fields"]
         .as_array()

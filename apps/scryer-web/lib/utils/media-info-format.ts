@@ -266,23 +266,21 @@ export function resolveSourceType(source: string): string | null {
   return source;
 }
 
-/** The language to show for an audio track, and whether it was inferred from
- * the track name because the container has no language field. */
-export function resolveAudioLanguage(stream: AudioStreamDetail): {
-  label: string;
-  inferred: boolean;
-} {
-  const inferred = !stream.language && Boolean(stream.inferredLanguage);
-  return {
-    label: formatLanguage(
-      inferred ? (stream.inferredLanguage ?? null) : stream.language,
-    ),
-    inferred,
-  };
+/** Resolve the server's projected tag or track-name inference for display. */
+export function resolveAudioLanguage(
+  stream: Pick<AudioStreamDetail, "language" | "inferredLanguage">,
+  unreportedLabel: string,
+): { label: string; inferred: boolean } {
+  const inferred = Boolean(stream.inferredLanguage);
+  const label = formatLanguage(stream.inferredLanguage || stream.language);
+  return { label: label === "?" ? unreportedLabel : label, inferred };
 }
 
-export function formatSingleAudioTrack(stream: AudioStreamDetail): string {
-  const language = resolveAudioLanguage(stream);
+export function formatSingleAudioTrack(
+  stream: AudioStreamDetail,
+  unreportedLabel: string,
+): string {
+  const language = resolveAudioLanguage(stream, unreportedLabel);
   const parts = [
     language.inferred ? `${language.label}*` : language.label,
     resolveAudioCodec(stream.codec),
@@ -711,7 +709,10 @@ export function mediaInfoReleaseListingSection(
   );
 }
 
-export function audioTrackRows(file: MediaInfoFile): MediaInfoAudioTrackRow[] {
+export function audioTrackRows(
+  file: MediaInfoFile,
+  unreportedLabel: string,
+): MediaInfoAudioTrackRow[] {
   return audioStreamsForFile(file).map((stream, index) => {
     const disposition = stream.metadata?.disposition;
     const roleKeys: string[] = [];
@@ -723,7 +724,7 @@ export function audioTrackRows(file: MediaInfoFile): MediaInfoAudioTrackRow[] {
       roleKeys.push("mediaFile.audioDescription");
     if (disposition?.hearingImpaired)
       roleKeys.push("mediaFile.hearingImpaired");
-    const language = resolveAudioLanguage(stream);
+    const language = resolveAudioLanguage(stream, unreportedLabel);
     return {
       index: index + 1,
       language: language.label,

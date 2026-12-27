@@ -6405,6 +6405,13 @@ const sr: LocaleDictionary = {
   "indexerCategory.labelCategory": "Категорија",
   "settings.downloadClientValidation": "Име и хост су обавезни.",
   "settings.downloadClientBaseUrlRequired": "Потребни су важећи хост и порт.",
+  "settings.keepMovieCategoryLabel": "Zadrži kategoriju filma",
+  "settings.keepMovieCategoryHelp":
+    "Kada je uključeno, filmovi zadržavaju fasciklu kategorije u svim postojećim bibliotekama filmova. Primer: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Ovo podešavanje kategorija filmova nije podržano i nije moglo da se promeni.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Ovo podešavanje je dostupno samo za filmove.",
   "settings.folderTemplateLabel": "Шаблон фасцикле",
   "settings.folderTemplatePlaceholder": "Пример",
   "settings.folderTemplateRequired": "Шаблон фасцикле је обавезан.",
@@ -6428,6 +6435,11 @@ const sr: LocaleDictionary = {
     "Последња фасцикла у шаблону мора да садржи токен наслова или спољног ID-ја",
   "settings.folderValidationIllegalCharacter":
     "Шаблон фасцикле садржи знак недозвољен у систему датотека: {{character}}",
+  "settings.colonReplacementLabel": "Zameni dvotačke u nazivima",
+  "settings.colonReplacementRemove": "Ukloni (podrazumevano)",
+  "settings.colonReplacementSmartDash":
+    "Crtica sa razmacima ako posle dvotačke sledi razmak ( - )",
+  "settings.colonReplacementDash": "Crtica bez razmaka (-)",
   "settings.renameTemplateLabel": "Шаблон преименовања",
   "settings.renameTemplateNoExtensionTitle": "Сачувати без {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -6476,6 +6488,8 @@ const sr: LocaleDictionary = {
   "settings.renameTokenTitleWithoutYear": "Назив наслова без године на крају",
   "settings.renameTokenTitleWithArticle":
     "Наслов са почетним чланом премештеним на крај према језику метаподатака",
+  "settings.renameTokenTitleInitial":
+    "Прво слово наслова како је написан, велико и без латиничких дијакритичких знакова. Почетни симболи се прескачу. За почетну цифру користи се 0-9, а ако нема ни слова ни цифре, користи се _.",
   "settings.renameTokenTitleFirstCharacter":
     "Прво слово или цифра после сортирања чланова према језику; чува нелатинична слова, а у крајњем случају користи _",
   "rename.namingLanguage": "Језик именовања: {{language}}",
@@ -6504,6 +6518,7 @@ const sr: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Ознака динамичког опсега: Dolby Vision, HDR10; празно за SDR",
   "settings.renameTokenAudioLabel": "Ознака звука: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Ознака звука: Dual или MULTi",
   "settings.renameTokenVideoCodecLabel": "Ознака видео кодека: x264, x265",
   "settings.renameModelLabel": "Користи готов модел",
   "settings.renameModelPlaceholder": "Изаберите модел",
@@ -13512,8 +13527,8 @@ const sr: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Дубина узорка",
   "mediaInfo.colRoles": "Улоге",
   "mediaInfo.colName": "Име",
-  "mediaInfo.inferredLanguageFootnote":
-    "Изведено из имена записа јер запис нема поље језика.",
+  "mediaInfo.audioLanguageUnreported": "Језик није наведен",
+  "mediaInfo.inferredLanguageFootnote": "Закључено из назива записа.",
   "mediaInfo.colForced": "Принудно",
   "mediaInfo.colDefault": "Подразумевано",
   "mediaInfo.colStart": "Почетак",

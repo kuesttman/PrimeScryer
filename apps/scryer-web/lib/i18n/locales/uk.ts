@@ -6410,6 +6410,13 @@ const uk: LocaleDictionary = {
   "indexerCategory.labelCategory": "Категорія",
   "settings.downloadClientValidation": "Потрібні назва й хост.",
   "settings.downloadClientBaseUrlRequired": "Потрібні дійсні хост і порт.",
+  "settings.keepMovieCategoryLabel": "Зберігати категорію фільму",
+  "settings.keepMovieCategoryHelp":
+    "Коли увімкнено, фільми зберігають теку категорії в усіх наявних бібліотеках фільмів. Приклад: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Ця конфігурація категорій фільмів не підтримується, тому її не вдалося змінити.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Цей параметр доступний лише для фільмів.",
   "settings.folderTemplateLabel": "Шаблон папки",
   "settings.folderTemplatePlaceholder": "Заповнювач",
   "settings.folderTemplateRequired": "Потрібен шаблон папки.",
@@ -6432,6 +6439,11 @@ const uk: LocaleDictionary = {
     "Остання папка в шаблоні має містити токен назви або зовнішнього ідентифікатора",
   "settings.folderValidationIllegalCharacter":
     "Шаблон папки містить недопустимий для файлової системи символ: {{character}}",
+  "settings.colonReplacementLabel": "Замінювати двокрапки в назвах",
+  "settings.colonReplacementRemove": "Вилучати (типово)",
+  "settings.colonReplacementSmartDash":
+    "Дефіс із пробілами, якщо після двокрапки є пробіл ( - )",
+  "settings.colonReplacementDash": "Дефіс без пробілів (-)",
   "settings.renameTemplateLabel": "Шаблон перейменування",
   "settings.renameTemplateNoExtensionTitle": "Зберегти без {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -6479,6 +6491,8 @@ const uk: LocaleDictionary = {
   "settings.renameTokenTitleWithoutYear": "Назва тайтлу без року в кінці",
   "settings.renameTokenTitleWithArticle":
     "Назва з початковим артиклем, перенесеним у кінець відповідно до мови метаданих",
+  "settings.renameTokenTitleInitial":
+    "Перша літера назви в початковому порядку, велика й без діакритики в латинських літерах. Початкові символи пропускаються. Для початкової цифри використовується 0-9, а за відсутності літер і цифр — _.",
   "settings.renameTokenTitleFirstCharacter":
     "Перша літера чи цифра після сортування з урахуванням артиклів мови; нелатинські символи зберігаються, інакше використовується _",
   "rename.namingLanguage": "Мова назв: {{language}}",
@@ -6507,6 +6521,7 @@ const uk: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Позначка динамічного діапазону: Dolby Vision, HDR10; для SDR порожньо",
   "settings.renameTokenAudioLabel": "Позначка аудіо: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Позначка аудіо: Dual або MULTi",
   "settings.renameTokenVideoCodecLabel": "Позначка відеокодека: x264, x265",
   "settings.renameModelLabel": "Використати готовий зразок",
   "settings.renameModelPlaceholder": "Виберіть зразок",
@@ -13514,8 +13529,8 @@ const uk: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Розрядність",
   "mediaInfo.colRoles": "Ролі",
   "mediaInfo.colName": "Назва",
-  "mediaInfo.inferredLanguageFootnote":
-    "Визначено з назви доріжки, бо доріжка не має поля мови.",
+  "mediaInfo.audioLanguageUnreported": "Мову не вказано",
+  "mediaInfo.inferredLanguageFootnote": "Визначено за назвою доріжки.",
   "mediaInfo.colForced": "Примусові",
   "mediaInfo.colDefault": "Типова",
   "mediaInfo.colStart": "Початок",

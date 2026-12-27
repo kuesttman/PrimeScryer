@@ -118,7 +118,7 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
                 .into_iter()
                 .map(|file| file.file_path)
                 .collect::<HashSet<_>>();
-            Ok::<_, AppError>((file_scan.files, discovered_paths, existing_paths))
+            Ok::<_, AppError>((file_scan, discovered_paths, existing_paths))
         })
         .await
         .map_err(|error| {
@@ -133,10 +133,18 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
         BackgroundRefreshProbeOutcome::Unchanged => {
             summary.skipped += 1;
         }
-        BackgroundRefreshProbeOutcome::Changed(discovered_files) => {
+        BackgroundRefreshProbeOutcome::Changed(file_scan) => {
+            let scope = if file_scan.inventory_complete {
+                LibraryScanTitleWorkScope::CompleteEpisodicInventory {
+                    folder: folder_path.to_path_buf(),
+                    files: file_scan.files,
+                }
+            } else {
+                LibraryScanTitleWorkScope::ScopedFiles(file_scan.files)
+            };
             executor.enqueue(super::scan_candidates::episodic_title_work(
                 title.clone(),
-                discovered_files,
+                scope,
                 LibraryScanTitleWalkMode::Additive,
                 false,
             ));
@@ -234,7 +242,9 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
                 if movie_refresh_entry_contains_path(entry, ordered_path)
                     && !discovered_paths.contains(ordered_path)
                 {
-                    cleanup.stale_collection_ids.push(collection.id.clone());
+                    cleanup
+                        .stale_collection_paths
+                        .insert(collection.id.clone(), ordered_path.to_owned());
                 }
             }
 
@@ -312,7 +322,14 @@ async fn refresh_title_boundaries(
     let mut rejected_items = Vec::new();
     let library_path = path_to_stored_string(root);
     while let Some(batch) = receiver.recv().await {
-        for boundary in batch? {
+        let batch = batch?;
+        if *facet != MediaFacet::Movie {
+            crate::library_scan_unmatched::retire_recovered_series_boundary_rows(
+                app, facet, library_id, &batch,
+            )
+            .await?;
+        }
+        for boundary in batch {
             if let Some(reason) = boundary.rejection {
                 let path = path_to_stored_string(&boundary.path);
                 let name = boundary

@@ -6274,6 +6274,13 @@ const es: LocaleDictionary = {
   "settings.downloadClientValidation": "El nombre y el host son obligatorios.",
   "settings.downloadClientBaseUrlRequired":
     "Se requiere un host y un puerto válidos.",
+  "settings.keepMovieCategoryLabel": "Conservar la categoría de la película",
+  "settings.keepMovieCategoryHelp":
+    "Al activarlo, las películas conservan su carpeta de categoría en todas las bibliotecas de películas existentes. Ejemplo: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Esta configuración de categorías de películas no es compatible y no se pudo cambiar.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Este ajuste solo está disponible para películas.",
   "settings.folderTemplateLabel": "Plantilla de carpeta",
   "settings.folderTemplatePlaceholder": "Marcador",
   "settings.folderTemplateRequired": "La plantilla de carpeta es obligatoria.",
@@ -6290,6 +6297,11 @@ const es: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "Las plantillas de carpeta de temporada admiten {season}, título, año y tokens de ID externo. Token no válido: {{token}}",
   "settings.folderRenameSectionTitle": "Renombrado de carpetas",
+  "settings.colonReplacementLabel": "Reemplazar los dos puntos en los nombres",
+  "settings.colonReplacementRemove": "Eliminar (predeterminado)",
+  "settings.colonReplacementSmartDash":
+    "Guion con espacios si hay un espacio después de los dos puntos ( - )",
+  "settings.colonReplacementDash": "Guion sin espacios (-)",
   "settings.renameTemplateLabel": "Plantilla de renombrado",
   "settings.renameTemplateNoExtensionTitle": "¿Guardar sin {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -6344,6 +6356,8 @@ const es: LocaleDictionary = {
     "Nombre del título sin el año que pueda tener al final",
   "settings.renameTokenTitleWithArticle":
     "Título con el artículo inicial movido al final según su idioma de metadatos",
+  "settings.renameTokenTitleInitial":
+    "Primera letra del título tal como está escrito, en mayúscula y sin acentos latinos. Omite los símbolos iniciales y usa 0-9 si empieza por un dígito o _ si no hay letras ni dígitos.",
   "settings.renameTokenTitleFirstCharacter":
     "Primera letra o dígito tras ordenar los artículos según el idioma; conserva los caracteres no latinos y recurre a _",
   "rename.namingLanguage": "Idioma de nombres: {{language}}",
@@ -6373,6 +6387,7 @@ const es: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Etiqueta de rango dinámico: Dolby Vision, HDR10; vacía en SDR",
   "settings.renameTokenAudioLabel": "Etiqueta de audio: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Etiqueta de audio: Dual o MULTi",
   "settings.renameTokenVideoCodecLabel":
     "Etiqueta del códec de vídeo: x264, x265",
   "settings.renameModelLabel": "Usar un modelo listo",
@@ -12804,8 +12819,8 @@ const es: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Profundidad de muestra",
   "mediaInfo.colRoles": "Funciones",
   "mediaInfo.colName": "Nombre",
-  "mediaInfo.inferredLanguageFootnote":
-    "Inferido a partir del nombre de la pista porque la pista no tiene campo de idioma.",
+  "mediaInfo.audioLanguageUnreported": "Idioma sin especificar",
+  "mediaInfo.inferredLanguageFootnote": "Deducido del nombre de la pista.",
   "mediaInfo.colForced": "Forzado",
   "mediaInfo.colDefault": "Predeterminado",
   "mediaInfo.colStart": "Inicio",

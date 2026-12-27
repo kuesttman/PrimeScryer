@@ -5869,6 +5869,11 @@ const zh_CN: LocaleDictionary = {
   "indexerCategory.labelCategory": "分类",
   "settings.downloadClientValidation": "名称和主机为必填项。",
   "settings.downloadClientBaseUrlRequired": "需要有效的主机和端口。",
+  "settings.keepMovieCategoryLabel": "保留电影分类",
+  "settings.keepMovieCategoryHelp":
+    "启用后，所有现有电影库中的电影都会保留分类文件夹。示例：{{example}}。",
+  "settings.keepMovieCategoryUnsupported": "此电影分类配置不受支持，无法更改。",
+  "settings.keepMovieCategoryMovieOnly": "此设置仅适用于电影。",
   "settings.folderTemplateLabel": "文件夹模板",
   "settings.folderTemplatePlaceholder": "{Series Title} ({Series Year})",
   "settings.folderTemplateRequired": "文件夹模板为必填项。",
@@ -5883,6 +5888,11 @@ const zh_CN: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "季度文件夹模板支持 {season}、作品标题、年份以及外部 ID 标记。无效的标记：{{token}}",
   "settings.folderRenameSectionTitle": "文件夹重新命名",
+  "settings.colonReplacementLabel": "替换名称中的冒号",
+  "settings.colonReplacementRemove": "移除（默认）",
+  "settings.colonReplacementSmartDash":
+    "冒号后有空格时使用带空格的连字符（ - ）",
+  "settings.colonReplacementDash": "不带空格的连字符（-）",
   "settings.renameTemplateLabel": "重命名模板",
   "settings.renameTemplateNoExtensionTitle": "不含 {ext} 仍要保存？",
   "settings.renameTemplateNoExtensionDescription":
@@ -5928,6 +5938,8 @@ const zh_CN: LocaleDictionary = {
   "settings.renameTokenTitleWithoutYear": "去掉末尾年份的标题名称",
   "settings.renameTokenTitleWithArticle":
     "依中继数据语言将开头冠词移到结尾的作品名称",
+  "settings.renameTokenTitleInitial":
+    "按标题的原始写法取首字母并转为大写，去除拉丁字母的变音符号。跳过开头的符号，首个有效字符是数字时用 0-9，没有字母或数字时用 _。",
   "settings.renameTokenTitleFirstCharacter":
     "依语言感知的冠词排序后的第一个字母或数字；保留非拉丁字符，否则使用 _",
   "rename.namingLanguage": "命名语言：{{language}}",
@@ -5954,6 +5966,7 @@ const zh_CN: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "动态范围标签：Dolby Vision、HDR10；SDR 为空",
   "settings.renameTokenAudioLabel": "音频标签：Dual、LEG、MULTi",
+  "settings.renameTokenDualAudioLabel": "音频标签：Dual 或 MULTi",
   "settings.renameTokenVideoCodecLabel": "视频编码标签：x264、x265",
   "settings.renameModelLabel": "使用现成模板",
   "settings.renameModelPlaceholder": "选择模板",
@@ -11269,8 +11282,8 @@ const zh_CN: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "取样深度",
   "mediaInfo.colRoles": "角色",
   "mediaInfo.colName": "名称",
-  "mediaInfo.inferredLanguageFootnote":
-    "该音轨没有语言字段，因此根据音轨名称推断。",
+  "mediaInfo.audioLanguageUnreported": "未指定语言",
+  "mediaInfo.inferredLanguageFootnote": "根据音轨名称推断。",
   "mediaInfo.colForced": "强制",
   "mediaInfo.colDefault": "默认",
   "mediaInfo.colStart": "开始",

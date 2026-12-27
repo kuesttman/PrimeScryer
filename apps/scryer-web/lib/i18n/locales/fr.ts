@@ -6275,6 +6275,12 @@ const fr: LocaleDictionary = {
   "settings.downloadClientValidation": "Le nom et l'hôte sont requis.",
   "settings.downloadClientBaseUrlRequired":
     "Un hôte et un port valides sont requis.",
+  "settings.keepMovieCategoryLabel": "Conserver la catégorie du film",
+  "settings.keepMovieCategoryHelp":
+    "Une fois l’option activée, les films gardent leur dossier de catégorie dans toutes les bibliothèques de films existantes. Exemple : {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Cette configuration des catégories de films n’est pas prise en charge et n’a pas pu être modifiée.",
+  "settings.keepMovieCategoryMovieOnly": "Ce réglage est réservé aux films.",
   "settings.folderTemplateLabel": "Modèle de dossier",
   "settings.folderTemplatePlaceholder": "Espace réservé",
   "settings.folderTemplateRequired": "Le modèle de dossier est requis.",
@@ -6291,6 +6297,11 @@ const fr: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "Les modèles de dossier de saison prennent en charge {season} ainsi que les jetons de titre, d'année et d'identifiant externe. Jeton non valide : {{token}}",
   "settings.folderRenameSectionTitle": "Renommage des dossiers",
+  "settings.colonReplacementLabel": "Remplacer les deux-points dans les noms",
+  "settings.colonReplacementRemove": "Supprimer (par défaut)",
+  "settings.colonReplacementSmartDash":
+    "Tiret espacé si les deux-points sont suivis d’une espace ( - )",
+  "settings.colonReplacementDash": "Tiret sans espaces (-)",
   "settings.renameTemplateLabel": "Modèle de renommage",
   "settings.renameTemplateNoExtensionTitle": "Enregistrer sans {ext} ?",
   "settings.renameTemplateNoExtensionDescription":
@@ -6343,6 +6354,8 @@ const fr: LocaleDictionary = {
     "Nom du titre sans l'année éventuelle à la fin",
   "settings.renameTokenTitleWithArticle":
     "Titre dont l'article initial est déplacé à la fin selon sa langue de métadonnées",
+  "settings.renameTokenTitleInitial":
+    "Première lettre du titre tel qu’il est écrit, en majuscule et sans accent latin. Ignore les symboles initiaux et utilise 0-9 pour un chiffre initial ou _ en l’absence de lettre ou de chiffre.",
   "settings.renameTokenTitleFirstCharacter":
     "Première lettre ou premier chiffre après le tri tenant compte des articles de la langue ; conserve les caractères non latins et se rabat sur _",
   "rename.namingLanguage": "Langue de nommage : {{language}}",
@@ -6371,6 +6384,7 @@ const fr: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Libellé de plage dynamique : Dolby Vision, HDR10 ; vide en SDR",
   "settings.renameTokenAudioLabel": "Libellé audio : Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Libellé audio : Dual ou MULTi",
   "settings.renameTokenVideoCodecLabel": "Libellé du codec vidéo : x264, x265",
   "settings.renameModelLabel": "Utiliser un modèle prêt",
   "settings.renameModelPlaceholder": "Choisir un modèle",
@@ -12846,8 +12860,8 @@ const fr: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Profondeur d'échantillonnage",
   "mediaInfo.colRoles": "Rôles",
   "mediaInfo.colName": "Nom",
-  "mediaInfo.inferredLanguageFootnote":
-    "Déduit du nom de la piste, car la piste n'a pas de champ de langue.",
+  "mediaInfo.audioLanguageUnreported": "Langue non renseignée",
+  "mediaInfo.inferredLanguageFootnote": "Déduite du nom de la piste.",
   "mediaInfo.colForced": "Forcé",
   "mediaInfo.colDefault": "Par défaut",
   "mediaInfo.colStart": "Début",

@@ -147,7 +147,7 @@ export function MediaInfoDialog({
     no: t("label.no"),
   };
   const sections = mediaInfoSections(file, labels);
-  const audio = audioTrackRows(file);
+  const audio = audioTrackRows(file, t("mediaInfo.audioLanguageUnreported"));
   const subtitles = subtitleTrackRows(file);
   const chapters = chapterRows(file);
   const attachments = attachmentRows(file);

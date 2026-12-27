@@ -2832,6 +2832,11 @@ const zh_TW: LocaleDictionary = {
   "indexerCategory.labelCategory": "分類",
   "settings.downloadClientValidation": "名稱和主機為必填項。",
   "settings.downloadClientBaseUrlRequired": "需要有效的主機和埠。",
+  "settings.keepMovieCategoryLabel": "保留電影分類",
+  "settings.keepMovieCategoryHelp":
+    "啟用後，所有現有電影媒體庫中的電影都會保留分類資料夾。範例：{{example}}。",
+  "settings.keepMovieCategoryUnsupported": "不支援這項電影分類設定，無法變更。",
+  "settings.keepMovieCategoryMovieOnly": "這項設定僅適用於電影。",
   "settings.folderTemplateLabel": "資料夾範本",
   "settings.folderTemplatePlaceholder": "{Series Title} ({Series Year})",
   "settings.folderTemplateRequired": "資料夾範本為必填項。",
@@ -2853,6 +2858,11 @@ const zh_TW: LocaleDictionary = {
     "範本中的最後一個資料夾必須包含標題或外部 ID 標記",
   "settings.folderValidationIllegalCharacter":
     "資料夾範本包含非法的檔案系統字元：{{character}}",
+  "settings.colonReplacementLabel": "取代名稱中的冒號",
+  "settings.colonReplacementRemove": "移除（預設）",
+  "settings.colonReplacementSmartDash":
+    "冒號後有空格時，使用含空格的連字號（ - ）",
+  "settings.colonReplacementDash": "不含空格的連字號（-）",
   "settings.renameTemplateLabel": "重新命名模板",
   "settings.renameTemplateNoExtensionTitle": "不含 {ext} 仍要儲存？",
   "settings.renameTemplateNoExtensionDescription":
@@ -2898,6 +2908,8 @@ const zh_TW: LocaleDictionary = {
   "settings.renameTokenTitleWithoutYear": "移除結尾年份的作品名稱",
   "settings.renameTokenTitleWithArticle":
     "依中繼資料語言將開頭冠詞移到結尾的作品名稱",
+  "settings.renameTokenTitleInitial":
+    "依標題原本的寫法取首字母並轉成大寫，去除拉丁字母的變音符號。略過開頭的符號，第一個有效字元是數字時用 0-9，沒有字母或數字時用 _。",
   "settings.renameTokenTitleFirstCharacter":
     "依語言感知的冠詞排序後的第一個字母或數字；保留非拉丁字元，否則使用 _",
   "rename.namingLanguage": "命名語言：{{language}}",
@@ -2924,6 +2936,7 @@ const zh_TW: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "動態範圍標籤：Dolby Vision、HDR10；SDR 為空",
   "settings.renameTokenAudioLabel": "音訊標籤：Dual、LEG、MULTi",
+  "settings.renameTokenDualAudioLabel": "音訊標籤：Dual 或 MULTi",
   "settings.renameTokenVideoCodecLabel": "影片編碼標籤：x264、x265",
   "settings.renameModelLabel": "使用現成範本",
   "settings.renameModelPlaceholder": "選擇範本",
@@ -9829,8 +9842,8 @@ const zh_TW: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "取樣深度",
   "mediaInfo.colRoles": "角色",
   "mediaInfo.colName": "名稱",
-  "mediaInfo.inferredLanguageFootnote":
-    "該音軌沒有語言欄位，因此根據音軌名稱推斷。",
+  "mediaInfo.audioLanguageUnreported": "未指定語言",
+  "mediaInfo.inferredLanguageFootnote": "依音軌名稱推斷。",
   "mediaInfo.colForced": "強制",
   "mediaInfo.colDefault": "預設",
   "mediaInfo.colStart": "開始",

@@ -6310,6 +6310,13 @@ const en: LocaleDictionary = {
   "settings.downloadClientValidation": "Name and host are required.",
   "settings.downloadClientBaseUrlRequired":
     "A valid host and port are required.",
+  "settings.keepMovieCategoryLabel": "Keep the movie category",
+  "settings.keepMovieCategoryHelp":
+    "When enabled, movies keep their category folder in all existing movie libraries. Example: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "This movie category configuration is unsupported and could not be changed.",
+  "settings.keepMovieCategoryMovieOnly":
+    "This setting is only available for movies.",
   "settings.folderTemplateLabel": "Folder template",
   "settings.folderTemplatePlaceholder": "Placeholder",
   "settings.folderTemplateRequired": "Folder template is required.",
@@ -6333,6 +6340,11 @@ const en: LocaleDictionary = {
     "The last folder in the template must include a title or external ID token",
   "settings.folderValidationIllegalCharacter":
     "Folder template contains an illegal filesystem character: {{character}}",
+  "settings.colonReplacementLabel": "Replace colons in names",
+  "settings.colonReplacementRemove": "Remove (default)",
+  "settings.colonReplacementSmartDash":
+    "Spaced dash where there’s a space after the colon ( - )",
+  "settings.colonReplacementDash": "Dash without spaces (-)",
   "settings.renameTemplateLabel": "Rename template",
   "settings.renameTemplateNoExtensionTitle": "Save without {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -6382,6 +6394,8 @@ const en: LocaleDictionary = {
     "Title name with any year at the end removed",
   "settings.renameTokenTitleWithArticle":
     "Title with a leading article moved to the end using its metadata language",
+  "settings.renameTokenTitleInitial":
+    "First letter as written, uppercase and without Latin accents. Skips leading symbols and uses 0-9 for an initial digit or _ if there is no letter or digit.",
   "settings.renameTokenTitleFirstCharacter":
     "First letter or digit after language-aware article sorting; preserves non-Latin characters and falls back to _",
   "rename.namingLanguage": "Naming language: {{language}}",
@@ -6409,6 +6423,7 @@ const en: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Dynamic range label: Dolby Vision, HDR10; empty for SDR",
   "settings.renameTokenAudioLabel": "Audio label: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Audio label: Dual or MULTi",
   "settings.renameTokenVideoCodecLabel": "Video codec label: x264, x265",
   "settings.renameModelLabel": "Use a ready-made model",
   "settings.renameModelPlaceholder": "Choose a model",
@@ -13229,8 +13244,8 @@ const en: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Sample depth",
   "mediaInfo.colRoles": "Roles",
   "mediaInfo.colName": "Name",
-  "mediaInfo.inferredLanguageFootnote":
-    "Inferred from the track name because the track has no language field.",
+  "mediaInfo.audioLanguageUnreported": "Language not specified",
+  "mediaInfo.inferredLanguageFootnote": "Inferred from the track name.",
   "mediaInfo.colForced": "Forced",
   "mediaInfo.colDefault": "Default",
   "mediaInfo.colStart": "Start",

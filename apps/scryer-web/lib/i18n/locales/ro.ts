@@ -6521,6 +6521,13 @@ const ro: LocaleDictionary = {
   "settings.downloadClientValidation": "Numele și gazda sunt obligatorii.",
   "settings.downloadClientBaseUrlRequired":
     "Sunt necesare o gazdă și un port valide.",
+  "settings.keepMovieCategoryLabel": "Păstrează categoria filmului",
+  "settings.keepMovieCategoryHelp":
+    "Când opțiunea este activată, filmele își păstrează dosarul de categorie în toate bibliotecile de filme existente. Exemplu: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Această configurare a categoriilor de filme nu este acceptată și nu a putut fi modificată.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Această setare este disponibilă numai pentru filme.",
   "settings.folderTemplateLabel": "Șablon de folder",
   "settings.folderTemplatePlaceholder": "Substituent",
   "settings.folderTemplateRequired": "Șablonul de folder este obligatoriu.",
@@ -6545,6 +6552,11 @@ const ro: LocaleDictionary = {
     "Ultimul folder din șablon trebuie să includă un token de titlu sau de ID extern",
   "settings.folderValidationIllegalCharacter":
     "Șablonul de folder conține un caracter nepermis în sistemul de fișiere: {{character}}",
+  "settings.colonReplacementLabel": "Înlocuiește două puncte în nume",
+  "settings.colonReplacementRemove": "Elimină (implicit)",
+  "settings.colonReplacementSmartDash":
+    "Cratimă cu spații dacă după două puncte urmează un spațiu ( - )",
+  "settings.colonReplacementDash": "Cratimă fără spații (-)",
   "settings.renameTemplateLabel": "Șablon de redenumire",
   "settings.renameTemplateNoExtensionTitle": "Salvați fără {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -6596,6 +6608,8 @@ const ro: LocaleDictionary = {
     "Numele titlului fără anul de la sfârșit",
   "settings.renameTokenTitleWithArticle":
     "Titlul cu articolul inițial mutat la sfârșit conform limbii metadatelor",
+  "settings.renameTokenTitleInitial":
+    "Prima literă din titlu în ordinea scrisă, cu majusculă și fără diacritice latine. Simbolurile inițiale sunt ignorate. O cifră inițială dă 0-9, iar dacă nu există litere sau cifre se folosește _.",
   "settings.renameTokenTitleFirstCharacter":
     "Prima literă sau cifră după sortarea articolelor în funcție de limbă; păstrează caracterele non-latine și revine la _",
   "rename.namingLanguage": "Limba de denumire: {{language}}",
@@ -6623,6 +6637,7 @@ const ro: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Eticheta gamei dinamice: Dolby Vision, HDR10; goală pentru SDR",
   "settings.renameTokenAudioLabel": "Eticheta audio: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Etichetă audio: Dual sau MULTi",
   "settings.renameTokenVideoCodecLabel": "Eticheta codecului video: x264, x265",
   "settings.renameModelLabel": "Folosește un model gata făcut",
   "settings.renameModelPlaceholder": "Alege un model",
@@ -13768,8 +13783,8 @@ const ro: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Adâncime de eșantionare",
   "mediaInfo.colRoles": "Roluri",
   "mediaInfo.colName": "Nume",
-  "mediaInfo.inferredLanguageFootnote":
-    "Dedusă din numele pistei, deoarece pista nu are câmp de limbă.",
+  "mediaInfo.audioLanguageUnreported": "Limbă nespecificată",
+  "mediaInfo.inferredLanguageFootnote": "Deducere din numele pistei.",
   "mediaInfo.colForced": "Forțată",
   "mediaInfo.colDefault": "Implicită",
   "mediaInfo.colStart": "Început",

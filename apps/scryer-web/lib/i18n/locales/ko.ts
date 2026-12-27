@@ -6108,6 +6108,12 @@ const ko: LocaleDictionary = {
   "settings.downloadClientValidation": "이름과 호스트는 필수입니다.",
   "settings.downloadClientBaseUrlRequired":
     "유효한 호스트와 포트가 필요합니다.",
+  "settings.keepMovieCategoryLabel": "영화 카테고리 유지",
+  "settings.keepMovieCategoryHelp":
+    "켜면 기존의 모든 영화 라이브러리에서 영화의 카테고리 폴더가 유지됩니다. 예: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "지원하지 않는 영화 카테고리 설정이라 변경할 수 없습니다.",
+  "settings.keepMovieCategoryMovieOnly": "이 설정은 영화에만 적용됩니다.",
   "settings.folderTemplateLabel": "폴더 템플릿",
   "settings.folderTemplatePlaceholder": "자리 표시자",
   "settings.folderTemplateRequired": "폴더 템플릿이 필요합니다.",
@@ -6122,6 +6128,11 @@ const ko: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "시즌 폴더 템플릿은 {season}, 제목, 연도, 외부 ID 토큰을 지원합니다. 잘못된 토큰: {{token}}",
   "settings.folderRenameSectionTitle": "폴더 이름 변경",
+  "settings.colonReplacementLabel": "이름의 콜론 바꾸기",
+  "settings.colonReplacementRemove": "제거 (기본값)",
+  "settings.colonReplacementSmartDash":
+    "콜론 뒤에 공백이 있으면 공백을 넣은 하이픈 ( - )",
+  "settings.colonReplacementDash": "공백 없는 하이픈 (-)",
   "settings.renameTemplateLabel": "이름 변경 템플릿",
   "settings.renameTemplateNoExtensionTitle": "{ext} 없이 저장할까요?",
   "settings.renameTemplateNoExtensionDescription":
@@ -6167,6 +6178,8 @@ const ko: LocaleDictionary = {
   "settings.renameTokenTitleWithoutYear": "끝에 붙은 연도를 뺀 제목",
   "settings.renameTokenTitleWithArticle":
     "메타데이터 언어에 따라 앞의 관사를 끝으로 옮긴 제목",
+  "settings.renameTokenTitleInitial":
+    "제목에 적힌 순서대로 첫 글자를 대문자로 사용하며 라틴 문자의 악센트는 제거합니다. 앞의 기호는 건너뛰고 첫 문자가 숫자이면 0-9, 글자나 숫자가 없으면 _를 사용합니다.",
   "settings.renameTokenTitleFirstCharacter":
     "언어별 관사 정렬 후의 첫 글자 또는 숫자입니다. 비라틴 문자는 그대로 두며, 없으면 _를 사용합니다",
   "rename.namingLanguage": "이름 지정 언어: {{language}}",
@@ -6193,6 +6206,7 @@ const ko: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "다이내믹 레인지 라벨: Dolby Vision, HDR10, SDR은 비움",
   "settings.renameTokenAudioLabel": "오디오 라벨: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "오디오 라벨: Dual 또는 MULTi",
   "settings.renameTokenVideoCodecLabel": "비디오 코덱 라벨: x264, x265",
   "settings.renameModelLabel": "준비된 모델 사용",
   "settings.renameModelPlaceholder": "모델 선택",
@@ -12272,8 +12286,8 @@ const ko: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "샘플 비트 심도",
   "mediaInfo.colRoles": "역할",
   "mediaInfo.colName": "이름",
-  "mediaInfo.inferredLanguageFootnote":
-    "트랙에 언어 필드가 없어 트랙 이름에서 추정했습니다.",
+  "mediaInfo.audioLanguageUnreported": "언어가 지정되지 않음",
+  "mediaInfo.inferredLanguageFootnote": "트랙 이름에서 추정했습니다.",
   "mediaInfo.colForced": "강제",
   "mediaInfo.colDefault": "기본",
   "mediaInfo.colStart": "시작",

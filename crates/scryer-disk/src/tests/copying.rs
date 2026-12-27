@@ -347,6 +347,7 @@ async fn the_turn_is_given_back_before_the_copy_is_proven() {
         judged: false,
         wrote_dest: Default::default(),
         claims: Default::default(),
+        intermediate: None,
     };
     job.recorded_copy(Evidence {
         depth: Depth::Full,
@@ -458,6 +459,7 @@ fn a_move_that_would_need_a_recorded_copy_is_refused() {
         judged: false,
         wrote_dest: Default::default(),
         claims: Default::default(),
+        intermediate: None,
     };
     let crossing = DiskError::new(
         DiskVerb::Move,

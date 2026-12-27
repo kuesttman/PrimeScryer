@@ -74,6 +74,21 @@ pub(crate) struct FileSourceReadError {
     pub(crate) error: AppError,
 }
 
+pub(super) type TitleScanSourceRead =
+    Result<(FileSourceSnapshot, Option<VolumeToken>), FileSourceReadError>;
+pub(super) type TitleScanSourceReads = HashMap<String, TitleScanSourceRead>;
+
+pub(super) async fn read_title_scan_source(
+    file: &LibraryFile,
+    path: &Path,
+    reads: &mut TitleScanSourceReads,
+) -> TitleScanSourceRead {
+    if let Some(read) = reads.remove(&file.path) {
+        return read;
+    }
+    file_source_snapshot_and_volume_from_path(path).await
+}
+
 /// [`file_source_snapshot_from_path`], with the volume the file is on read
 /// from the same stat.
 // disk-guard: the source signature is built from the platform's own metadata

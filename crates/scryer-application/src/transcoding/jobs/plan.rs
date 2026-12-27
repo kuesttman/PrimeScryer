@@ -2819,8 +2819,8 @@ fn opus_fits_channels(stream: &StreamDetail, channels: TranscodeAudioChannels) -
 }
 
 /// Keep the audio tracks in `keep` and those whose language is not stated.
-/// When nothing is known to keep, or no track would remain, every track is
-/// kept: a transcode never writes a file without the source's audio.
+/// Keep every track when no languages are selected or the filter would
+/// otherwise leave the output without audio.
 fn keep_audio_languages(audio: &mut Vec<(u32, &StreamDetail)>, keep: &[String]) {
     if keep.is_empty() {
         return;
@@ -2829,14 +2829,14 @@ fn keep_audio_languages(audio: &mut Vec<(u32, &StreamDetail)>, keep: &[String]) 
         .iter()
         .copied()
         .filter(|(_, detail)| {
-            match detail
-                .language
-                .as_deref()
-                .and_then(crate::normalize_detected_audio_language_code)
-                .filter(|code| code != "und")
-            {
-                Some(code) => keep.contains(&code),
-                None => true,
+            // A language read from the track name is a guess: it never drops audio.
+            match crate::resolve_audio_track(
+                detail.language.as_deref(),
+                detail.name.as_deref(),
+                None,
+            ) {
+                crate::ResolvedAudioTrack::Tagged(code) => keep.contains(&code),
+                _ => true,
             }
         })
         .collect();
@@ -3937,6 +3937,29 @@ mod tests {
         )
         .unwrap();
         assert_eq!(audio_streams_planned(&plan), vec![1, 2]);
+    }
+
+    #[test]
+    fn audio_language_filter_drops_only_tracks_tagged_with_another_language() {
+        let mut named = audio_stream(Some("mul"));
+        named.name = Some("Áudio Inglês".into());
+        let known_foreign = audio_stream(Some("fra"));
+        let unknown = audio_stream(Some("bog"));
+        let doubtful = audio_stream(Some("new"));
+        let mut named_foreign = audio_stream(None);
+        named_foreign.name = Some("Japanese".into());
+        let mut tracks = vec![
+            (0, &named),
+            (1, &known_foreign),
+            (2, &unknown),
+            (3, &doubtful),
+            (4, &named_foreign),
+        ];
+        keep_audio_languages(&mut tracks, &["eng".into()]);
+        assert_eq!(
+            tracks.iter().map(|(index, _)| *index).collect::<Vec<_>>(),
+            [0, 2, 3, 4]
+        );
     }
 
     #[test]

@@ -449,7 +449,7 @@ test("audioTrackRows describes each track, roles included", () => {
     }),
   });
 
-  const rows = audioTrackRows(file);
+  const rows = audioTrackRows(file, "Language not specified");
   assert.equal(rows.length, 2);
   assert.deepEqual(
     { ...rows[0], language: undefined },
@@ -471,13 +471,13 @@ test("audioTrackRows describes each track, roles included", () => {
   assert.equal(rows[1].channels, "2ch");
 });
 
-test("audioTrackRows marks a language inferred only when the track has no language field", () => {
+test("audioTrackRows marks inferred languages and labels unreported audio", () => {
   const file = mediaFile({
     analysis: analysis({
       streams: [
         stream({
           codec: "truehd",
-          language: null,
+          language: "und",
           inferredLanguage: "eng",
           name: "English",
         }),
@@ -497,7 +497,7 @@ test("audioTrackRows marks a language inferred only when the track has no langua
     }),
   });
 
-  const rows = audioTrackRows(file);
+  const rows = audioTrackRows(file, "Language not specified");
   assert.deepEqual(
     rows.map((entry) => entry.languageInferred),
     [true, false, false],
@@ -506,7 +506,7 @@ test("audioTrackRows marks a language inferred only when the track has no langua
     rows[0].language,
     new Intl.DisplayNames(undefined, { type: "language" }).of("eng"),
   );
-  assert.equal(rows[2].language, "?");
+  assert.equal(rows[2].language, "Language not specified");
 });
 
 test("subtitleTrackRows fills in from the legacy language and codec columns", () => {

@@ -117,7 +117,9 @@ use scan_title_files::{
     merge_title_scan_option_tags, title_media_file_matches_snapshot,
     title_media_file_quick_proof_changed,
 };
-pub(crate) use scan_title_finalize::{ScannedEpisodeCompletions, finalize_title_scan_file};
+pub(crate) use scan_title_finalize::{
+    ScannedEpisodeCompletions, ScannedEpisodeLinks, finalize_title_scan_file,
+};
 #[cfg(test)]
 pub(crate) use scan_title_scan::movie_role_scoring_context;
 pub(crate) use scan_title_scan::{LibraryRootState, library_root_state};
@@ -151,7 +153,7 @@ impl LibraryScanTitleWalkMode {
 struct LibraryScanMovieCleanupContext {
     canonical_folder_path: Option<String>,
     scan_folder_path: Option<String>,
-    stale_collection_ids: Vec<String>,
+    stale_collection_paths: HashMap<String, String>,
     /// A folder of the title could not be read: nothing is retired for it.
     folder_partly_unread: bool,
 }
@@ -204,6 +206,11 @@ enum LibraryScanTitleWorkScope {
     FullFolder,
     PreEnumeratedFullFolder(Vec<LibraryFile>),
     ScopedFiles(Vec<LibraryFile>),
+    /// A single refresh inventory can reconcile paths without retiring files.
+    CompleteEpisodicInventory {
+        folder: PathBuf,
+        files: Vec<LibraryFile>,
+    },
 }
 
 impl LibraryScanTitleWorkScope {
@@ -214,14 +221,18 @@ impl LibraryScanTitleWorkScope {
     fn discovered_files(&self) -> Option<&Vec<LibraryFile>> {
         match self {
             Self::FullFolder => None,
-            Self::PreEnumeratedFullFolder(files) | Self::ScopedFiles(files) => Some(files),
+            Self::PreEnumeratedFullFolder(files)
+            | Self::ScopedFiles(files)
+            | Self::CompleteEpisodicInventory { files, .. } => Some(files),
         }
     }
 
     fn discovered_files_mut(&mut self) -> Option<&mut Vec<LibraryFile>> {
         match self {
             Self::FullFolder => None,
-            Self::PreEnumeratedFullFolder(files) | Self::ScopedFiles(files) => Some(files),
+            Self::PreEnumeratedFullFolder(files)
+            | Self::ScopedFiles(files)
+            | Self::CompleteEpisodicInventory { files, .. } => Some(files),
         }
     }
 
@@ -232,27 +243,37 @@ impl LibraryScanTitleWorkScope {
     fn into_discovered_files(self) -> Option<Vec<LibraryFile>> {
         match self {
             Self::FullFolder => None,
-            Self::PreEnumeratedFullFolder(files) | Self::ScopedFiles(files) => Some(files),
+            Self::PreEnumeratedFullFolder(files)
+            | Self::ScopedFiles(files)
+            | Self::CompleteEpisodicInventory { files, .. } => Some(files),
         }
     }
 
     fn merge(&mut self, other: Self) {
+        let full_folder = self.has_full_folder_coverage() || other.has_full_folder_coverage();
         let current = std::mem::replace(self, Self::ScopedFiles(Vec::new()));
-        *self = match (current, other) {
-            (Self::FullFolder, _) | (_, Self::FullFolder) => Self::FullFolder,
-            (Self::PreEnumeratedFullFolder(mut existing), Self::PreEnumeratedFullFolder(files))
-            | (Self::PreEnumeratedFullFolder(mut existing), Self::ScopedFiles(files)) => {
-                append_unique_library_files(&mut existing, files);
-                Self::PreEnumeratedFullFolder(existing)
+        *self = match (
+            current.into_discovered_files(),
+            other.into_discovered_files(),
+        ) {
+            (Some(mut existing), Some(files)) => {
+                let mut paths = existing
+                    .iter()
+                    .map(|file| file.path.clone())
+                    .collect::<HashSet<_>>();
+                existing.extend(
+                    files
+                        .into_iter()
+                        .filter(|file| paths.insert(file.path.clone())),
+                );
+                // A merged list is no longer a single refresh inventory.
+                if full_folder {
+                    Self::PreEnumeratedFullFolder(existing)
+                } else {
+                    Self::ScopedFiles(existing)
+                }
             }
-            (Self::ScopedFiles(mut existing), Self::ScopedFiles(files)) => {
-                append_unique_library_files(&mut existing, files);
-                Self::ScopedFiles(existing)
-            }
-            (Self::ScopedFiles(mut existing), Self::PreEnumeratedFullFolder(files)) => {
-                append_unique_library_files(&mut existing, files);
-                Self::PreEnumeratedFullFolder(existing)
-            }
+            _ => Self::FullFolder,
         };
     }
 }
@@ -260,21 +281,6 @@ impl LibraryScanTitleWorkScope {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct LibraryTitleWalkResult {
     summary: LibraryScanSummary,
-}
-
-fn append_unique_library_files(target: &mut Vec<LibraryFile>, files: Vec<LibraryFile>) -> usize {
-    let mut added = 0usize;
-
-    for file in files {
-        if target.iter().any(|existing| existing.path == file.path) {
-            continue;
-        }
-
-        target.push(file);
-        added = added.saturating_add(1);
-    }
-
-    added
 }
 
 fn normalized_movie_work_folder(path: Option<&str>) -> Option<String> {
@@ -314,16 +320,9 @@ fn merge_library_scan_title_work(
                     existing_folder_path,
                     new_cleanup.scan_folder_path.as_deref(),
                 ) {
-                    for collection_id in &new_cleanup.stale_collection_ids {
-                        if !existing_cleanup
-                            .stale_collection_ids
-                            .contains(collection_id)
-                        {
-                            existing_cleanup
-                                .stale_collection_ids
-                                .push(collection_id.clone());
-                        }
-                    }
+                    existing_cleanup
+                        .stale_collection_paths
+                        .extend(new_cleanup.stale_collection_paths.clone());
                     return false;
                 }
 
@@ -345,14 +344,9 @@ fn merge_library_scan_title_work(
                 LibraryScanTitleFacetPlan::Movie(new_cleanup),
             ) = (&mut existing.facet_plan, work.facet_plan)
             {
-                for collection_id in new_cleanup.stale_collection_ids {
-                    if !existing_cleanup
-                        .stale_collection_ids
-                        .contains(&collection_id)
-                    {
-                        existing_cleanup.stale_collection_ids.push(collection_id);
-                    }
-                }
+                existing_cleanup
+                    .stale_collection_paths
+                    .extend(new_cleanup.stale_collection_paths);
             }
 
             existing.title = work.title;
@@ -1460,6 +1454,7 @@ impl AppUseCase {
         clear_recycle_bin: bool,
     ) -> AppResult<usize> {
         let title_ids: Vec<String> = titles.iter().map(|title| title.id.clone()).collect();
+        let _renames_held = self.hold_titles_against_renames(title_ids.clone()).await?;
         let mut recycle_index = crate::recycle_bin::TitleRecycleEntryIndex::default();
         for title in titles {
             self.purge_title_logical_dependents(
@@ -1529,6 +1524,9 @@ impl AppUseCase {
         actor: DomainEventActor,
         tracker: &mut LibraryDeletionTracker,
     ) -> AppResult<()> {
+        let _renames_held = self
+            .hold_titles_against_renames(titles.iter().map(|title| title.id.clone()).collect())
+            .await?;
         tracker.total = titles.len();
         let mut processed = 0;
         for chunk in titles.chunks(crate::catalog::workflow::LIBRARY_DELETE_CHUNK) {

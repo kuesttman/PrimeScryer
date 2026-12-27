@@ -1,3 +1,4 @@
+import type { ColonReplacement } from "@/lib/types/settings";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { FileText, Folder, Save } from "lucide-react";
@@ -59,6 +60,7 @@ const COMMON_RENAME_TOKENS = [
   "title",
   "title_with_year",
   "title_without_year",
+  "original_title",
   "year",
   "quality",
   "source",
@@ -74,6 +76,7 @@ const COMMON_RENAME_TOKENS = [
   "ext",
   "title_with_article",
   "title_first_character",
+  "title_initial",
   "quality_profile",
   "quality_label",
   "bitrate",
@@ -81,6 +84,7 @@ const COMMON_RENAME_TOKENS = [
   "source_label",
   "dynamic_range_label",
   "audio_label",
+  "dual_audio_label",
   "video_codec_label",
 ];
 const EXTERNAL_ID_RENAME_TOKENS = [
@@ -114,9 +118,11 @@ const VALID_FOLDER_TOKENS = new Set([
   "title",
   "title_with_year",
   "title_without_year",
+  "original_title",
   "year",
   "title_with_article",
   "title_first_character",
+  "title_initial",
   "imdb_id",
   "tmdb_id",
   "tvdb_id",
@@ -132,6 +138,10 @@ const TITLE_ORDER_TOKENS = [
   {
     token: "title_first_character",
     labelKey: "settings.renameTokenTitleFirstCharacter",
+  },
+  {
+    token: "title_initial",
+    labelKey: "settings.renameTokenTitleInitial",
   },
 ];
 const VALID_SEASON_FOLDER_TOKENS = new Set([
@@ -152,6 +162,7 @@ const FOLDER_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] = [
   { token: "title", labelKey: "settings.renameTokenTitle" },
   ...TITLE_ORDER_TOKENS,
   ...TITLE_YEAR_TOKEN_DESCRIPTIONS,
+  { token: "original_title", labelKey: "discovery.originalTitle" },
   { token: "year", labelKey: "settings.renameTokenYear" },
   { token: "imdb_id", labelKey: "settings.renameTokenImdbId" },
   { token: "tmdb_id", labelKey: "settings.renameTokenTmdbId" },
@@ -172,6 +183,7 @@ const SHARED_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
     { token: "title", labelKey: "settings.renameTokenTitle" },
     ...TITLE_ORDER_TOKENS,
     ...TITLE_YEAR_TOKEN_DESCRIPTIONS,
+    { token: "original_title", labelKey: "discovery.originalTitle" },
     { token: "year", labelKey: "settings.renameTokenYear" },
     { token: "quality", labelKey: "settings.renameTokenQuality" },
     { token: "source", labelKey: "settings.renameTokenSource" },
@@ -206,6 +218,10 @@ const SHARED_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
       labelKey: "settings.renameTokenDynamicRangeLabel",
     },
     { token: "audio_label", labelKey: "settings.renameTokenAudioLabel" },
+    {
+      token: "dual_audio_label",
+      labelKey: "settings.renameTokenDualAudioLabel",
+    },
     {
       token: "video_codec_label",
       labelKey: "settings.renameTokenVideoCodecLabel",
@@ -465,11 +481,13 @@ const RENAME_PREVIEW_MOVIE_SAMPLE: Record<string, string> = {
   title: "The Grey Harbor",
   title_with_year: "The Grey Harbor (2008)",
   title_without_year: "The Grey Harbor",
+  original_title: "El puerto gris",
   year: "2008",
   quality: "2160p",
   edition: "IMAX",
   title_with_article: "Grey Harbor, The",
   title_first_character: "G",
+  title_initial: "T",
   source: "BluRay",
   dynamic_range: "HDR10",
   revision: "Proper",
@@ -496,13 +514,16 @@ const RENAME_PREVIEW_MOVIE_SAMPLE: Record<string, string> = {
   source_label: "WEB-DL",
   dynamic_range_label: "Dolby Vision",
   audio_label: "Dual",
+  dual_audio_label: "Dual",
   video_codec_label: "x265",
 };
 
 const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   title: "Harbor Lights",
+  title_initial: "H",
   title_with_year: "Harbor Lights (1994)",
   title_without_year: "Harbor Lights",
+  original_title: "Les feux du port",
   year: "1994",
   quality: "1080p",
   edition: "Director's Cut",
@@ -535,13 +556,16 @@ const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   source_label: "WEB-DL",
   dynamic_range_label: "",
   audio_label: "Dual",
+  dual_audio_label: "Dual",
   video_codec_label: "x264",
 };
 
 const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   title: "Tidebreaker",
+  title_initial: "T",
   title_with_year: "Tidebreaker (1999)",
   title_without_year: "Tidebreaker",
+  original_title: "Shio no Kiseki",
   year: "1999",
   quality: "1080p",
   edition: "Director's Cut",
@@ -574,6 +598,7 @@ const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   source_label: "WEB-DL",
   dynamic_range_label: "",
   audio_label: "LEG",
+  dual_audio_label: "",
   video_codec_label: "x264",
 };
 
@@ -1093,6 +1118,10 @@ export function RenameSettingsPanel({
   activeQualityScopeId,
   mediaSettingsLoading,
   mediaSettingsSaving,
+  colonReplacement,
+  onColonReplacementChange,
+  keepMovieCategory,
+  onKeepMovieCategoryChange,
   categoryFolderTemplates,
   handleFolderTemplateChange,
   categorySeasonFolderTemplates,
@@ -1114,6 +1143,10 @@ export function RenameSettingsPanel({
   activeQualityScopeId: ViewCategoryId;
   mediaSettingsLoading: boolean;
   mediaSettingsSaving: boolean;
+  colonReplacement: ColonReplacement;
+  onColonReplacementChange: (value: ColonReplacement) => void;
+  keepMovieCategory: boolean | null;
+  onKeepMovieCategoryChange: (checked: boolean) => void;
   categoryFolderTemplates: Record<ViewCategoryId, string>;
   handleFolderTemplateChange: (
     event: React.ChangeEvent<HTMLInputElement>,
@@ -1418,6 +1451,34 @@ export function RenameSettingsPanel({
 
             <TemplateExample value={folderPreview} />
 
+            {!episodicScope && (
+              <div className="flex items-center justify-between gap-4 rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-card2)] px-3.5 py-3">
+                <div>
+                  <Label htmlFor="rename-settings-keep-movie-category">
+                    {t("settings.keepMovieCategoryLabel")}
+                  </Label>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {keepMovieCategory === null
+                      ? t("settings.keepMovieCategoryUnsupported")
+                      : t("settings.keepMovieCategoryHelp", {
+                          example: "Sci-Fi/Dune (2021)",
+                        })}
+                  </p>
+                </div>
+                <SettingsToggleSwitch
+                  id="rename-settings-keep-movie-category"
+                  checked={keepMovieCategory === true}
+                  disabled={
+                    keepMovieCategory === null ||
+                    mediaSettingsLoading ||
+                    mediaSettingsSaving
+                  }
+                  ariaLabel={t("settings.keepMovieCategoryLabel")}
+                  onChange={onKeepMovieCategoryChange}
+                />
+              </div>
+            )}
+
             {episodicScope ? (
               <div className="space-y-5 border-t border-[var(--scry-border)] pt-5">
                 <div className="flex items-center justify-between gap-4 rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-card2)] px-3.5 py-3">
@@ -1552,6 +1613,42 @@ export function RenameSettingsPanel({
             />
           }
         >
+          <div className="space-y-2">
+            <Label htmlFor="rename-settings-colon-replacement">
+              {t("settings.colonReplacementLabel")}
+            </Label>
+            <Select
+              value={colonReplacement}
+              onValueChange={(value) => {
+                if (
+                  value === "REMOVE" ||
+                  value === "SMART_DASH" ||
+                  value === "DASH"
+                ) {
+                  onColonReplacementChange(value);
+                }
+              }}
+              disabled={mediaSettingsLoading || mediaSettingsSaving}
+            >
+              <SelectTrigger
+                id="rename-settings-colon-replacement"
+                className="w-full"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="REMOVE">
+                  {t("settings.colonReplacementRemove")}
+                </SelectItem>
+                <SelectItem value="SMART_DASH">
+                  {t("settings.colonReplacementSmartDash")}
+                </SelectItem>
+                <SelectItem value="DASH">
+                  {t("settings.colonReplacementDash")}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           {renameEnabled ? (
             <div className="space-y-5">
               <div className="space-y-3">

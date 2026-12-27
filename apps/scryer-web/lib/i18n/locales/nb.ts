@@ -6394,6 +6394,13 @@ const nb: LocaleDictionary = {
   "indexerCategory.labelCategory": "Kategori",
   "settings.downloadClientValidation": "Navn og vert kreves.",
   "settings.downloadClientBaseUrlRequired": "En gyldig vert og port kreves.",
+  "settings.keepMovieCategoryLabel": "Behold filmkategorien",
+  "settings.keepMovieCategoryHelp":
+    "Når dette er aktivert, beholder filmene kategorimappen sin i alle eksisterende filmbiblioteker. Eksempel: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Denne innstillingen for filmkategorier støttes ikke og kunne ikke endres.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Innstillingen er bare tilgjengelig for filmer.",
   "settings.folderTemplateLabel": "Mappemal",
   "settings.folderTemplatePlaceholder": "Plassholder",
   "settings.folderTemplateRequired": "Mappemal kreves.",
@@ -6416,6 +6423,11 @@ const nb: LocaleDictionary = {
     "Den siste mappen i malen må inneholde et tittel- eller eksternt ID-token",
   "settings.folderValidationIllegalCharacter":
     "Mappemalen inneholder et ulovlig tegn for filsystemet: {{character}}",
+  "settings.colonReplacementLabel": "Erstatt kolon i navn",
+  "settings.colonReplacementRemove": "Fjern (standard)",
+  "settings.colonReplacementSmartDash":
+    "Bindestrek med mellomrom dersom kolon etterfølges av mellomrom ( - )",
+  "settings.colonReplacementDash": "Bindestrek uten mellomrom (-)",
   "settings.renameTemplateLabel": "Navnemal",
   "settings.renameTemplateNoExtensionTitle": "Lagre uten {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -6464,6 +6476,8 @@ const nb: LocaleDictionary = {
     "Tittelnavn med eventuelt årstall på slutten fjernet",
   "settings.renameTokenTitleWithArticle":
     "Tittel med en innledende artikkel flyttet til slutten etter metadataspråket",
+  "settings.renameTokenTitleInitial":
+    "Første bokstav i tittelen slik den er skrevet, med stor bokstav og uten latinske aksenter. Innledende symboler hoppes over. Et innledende siffer gir 0-9, og uten bokstav eller siffer brukes _.",
   "settings.renameTokenTitleFirstCharacter":
     "Første bokstav eller siffer etter språkbevisst artikkelsortering; bevarer ikke-latinske tegn og faller tilbake på _",
   "rename.namingLanguage": "Navngivingsspråk: {{language}}",
@@ -6492,6 +6506,7 @@ const nb: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Merke for dynamisk område: Dolby Vision, HDR10; tomt ved SDR",
   "settings.renameTokenAudioLabel": "Lydmerke: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Lydmerke: Dual eller MULTi",
   "settings.renameTokenVideoCodecLabel": "Merke for videokodek: x264, x265",
   "settings.renameModelLabel": "Bruk en ferdig modell",
   "settings.renameModelPlaceholder": "Velg en modell",
@@ -13511,8 +13526,8 @@ const nb: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Samplingsdybde",
   "mediaInfo.colRoles": "Roller",
   "mediaInfo.colName": "Navn",
-  "mediaInfo.inferredLanguageFootnote":
-    "Utledet fra spornavnet fordi sporet ikke har noe språkfelt.",
+  "mediaInfo.audioLanguageUnreported": "Språk ikke oppgitt",
+  "mediaInfo.inferredLanguageFootnote": "Utledet fra spornavnet.",
   "mediaInfo.colForced": "Tvunget",
   "mediaInfo.colDefault": "Standard",
   "mediaInfo.colStart": "Start",

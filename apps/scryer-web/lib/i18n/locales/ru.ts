@@ -1236,6 +1236,13 @@ const ru: LocaleDictionary = {
     "Необходимо указать название и адрес хоста.",
   "settings.downloadClientBaseUrlRequired":
     "Необходимо указать корректные адрес хоста и порт.",
+  "settings.keepMovieCategoryLabel": "Сохранять категорию фильма",
+  "settings.keepMovieCategoryHelp":
+    "При включении фильмы сохраняют папку категории во всех существующих библиотеках фильмов. Пример: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Эта конфигурация категорий фильмов не поддерживается, поэтому изменить её не удалось.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Этот параметр доступен только для фильмов.",
   "settings.folderTemplateLabel": "Шаблон папки",
   "settings.folderTemplatePlaceholder": "Заполнитель",
   "settings.folderTemplateRequired": "Необходимо указать шаблон папки.",
@@ -1259,6 +1266,11 @@ const ru: LocaleDictionary = {
     "Последняя папка в шаблоне должна содержать токен названия или внешнего идентификатора",
   "settings.folderValidationIllegalCharacter":
     "Шаблон папки содержит недопустимый символ файловой системы: {{character}}",
+  "settings.colonReplacementLabel": "Заменять двоеточия в именах",
+  "settings.colonReplacementRemove": "Удалять (по умолчанию)",
+  "settings.colonReplacementSmartDash":
+    "Дефис с пробелами, если после двоеточия есть пробел ( - )",
+  "settings.colonReplacementDash": "Дефис без пробелов (-)",
   "settings.renameTemplateLabel": "Шаблон переименования",
   "settings.renameTemplateNoExtensionTitle": "Сохранить без {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -1327,6 +1339,7 @@ const ru: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Метка динамического диапазона: Dolby Vision, HDR10; для SDR пусто",
   "settings.renameTokenAudioLabel": "Метка аудио: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Метка аудио: Dual или MULTi",
   "settings.renameTokenVideoCodecLabel": "Метка видеокодека: x264, x265",
   "settings.renameModelLabel": "Использовать готовый образец",
   "settings.renameModelPlaceholder": "Выберите образец",
@@ -6798,8 +6811,8 @@ const ru: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Разрядность звука",
   "mediaInfo.colRoles": "Назначение",
   "mediaInfo.colName": "Имя",
-  "mediaInfo.inferredLanguageFootnote":
-    "Определено по названию дорожки, так как у дорожки нет поля языка.",
+  "mediaInfo.audioLanguageUnreported": "Язык не указан",
+  "mediaInfo.inferredLanguageFootnote": "Определён по названию дорожки.",
   "mediaInfo.colForced": "Принудительно",
   "mediaInfo.colDefault": "По умолчанию",
   "mediaInfo.colStart": "Начало",
@@ -12377,6 +12390,8 @@ const ru: LocaleDictionary = {
     "Выводить группу, только если её условный токен имеет значение. Необязательные группы нельзя вкладывать друг в друга.",
   "settings.renameTokenTitleWithArticle":
     "Название с переносом начального артикля в конец с учётом языка метаданных",
+  "settings.renameTokenTitleInitial":
+    "Первая буква названия в исходном порядке, в верхнем регистре и без диакритики у латинских букв. Начальные символы пропускаются. Для начальной цифры используется 0-9, при отсутствии букв и цифр — _.",
   "settings.renameTokenTitleFirstCharacter":
     "Первая буква или цифра после сортировки артиклей с учётом языка; сохраняет нелатинские символы, при отсутствии подходящего символа используется _",
   "rename.namingLanguage": "Язык именования: {{language}}",

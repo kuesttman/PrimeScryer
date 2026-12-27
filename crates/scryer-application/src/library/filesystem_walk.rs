@@ -44,6 +44,7 @@ pub struct WalkedDirectory {
     pub files: Vec<PathBuf>,
     pub filenames_lower: HashSet<String>,
     symlinked_subdirs: HashSet<PathBuf>,
+    unresolved_entries: bool,
 }
 
 /// The linked folders a walk listed, outermost only: a link inside a linked
@@ -174,7 +175,7 @@ impl FilesystemWalker {
     where
         F: FnMut(PathBuf) -> AppResult<()>,
     {
-        let listing = self.read_directory(root)?;
+        let (listing, _) = self.read_directory(root)?;
         let symlinked_subdirs = listing.symlinked_subdirs.clone();
         let subdirs = listing.subdirs;
         let root_visit_key = canonical(root)?;
@@ -203,18 +204,37 @@ impl FilesystemWalker {
     where
         F: FnMut(WalkedDirectory) -> AppResult<bool>,
     {
+        self.walk_with_status(root, &mut visitor)
+            .map(|(skipped, _)| skipped)
+    }
+
+    /// Whether the walk covered the complete inventory within its filters.
+    pub fn walk_with_completeness<F>(&self, root: &Path, mut visitor: F) -> AppResult<bool>
+    where
+        F: FnMut(WalkedDirectory) -> AppResult<bool>,
+    {
+        self.walk_with_status(root, &mut visitor)
+            .map(|(_, complete)| complete)
+    }
+
+    fn walk_with_status<F>(&self, root: &Path, visitor: &mut F) -> AppResult<(bool, bool)>
+    where
+        F: FnMut(WalkedDirectory) -> AppResult<bool>,
+    {
         let root_visit_key = canonical(root)?;
         let mut stack = vec![(root.to_path_buf(), root_visit_key.clone(), 0usize)];
         let mut visited = HashSet::new();
         let mut has_visited_root = false;
         let mut skipped = false;
+        let mut complete = true;
 
         while let Some((dir, visit_key, depth)) = stack.pop() {
             if !visited.insert(visit_key.clone()) {
+                complete = false;
                 continue;
             }
 
-            let mut listing = match self.read_directory(&dir) {
+            let (mut listing, entry_count) = match self.read_directory(&dir) {
                 Ok(listing) => listing,
                 Err(error)
                     if has_visited_root
@@ -232,6 +252,10 @@ impl FilesystemWalker {
             };
 
             has_visited_root = true;
+            // A subdirectory still empty after retries counts as complete.
+            // Rename reuse checks the old path directly, so a false empty read
+            // cannot move a live file's record.
+            complete &= !listing.unresolved_entries && (depth != 0 || entry_count != 0);
             self.apply_walk_filter(root, &mut listing);
             if self.max_depth.is_none_or(|max_depth| depth < max_depth) {
                 stack.extend(
@@ -250,18 +274,27 @@ impl FilesystemWalker {
                                 &path,
                                 listing.symlinked_subdirs.contains(&path),
                             )
-                            .unwrap_or_else(|_| path.clone());
-                            (!self.confine_to_root || child_visit_key.starts_with(&root_visit_key))
-                                .then_some((path, child_visit_key, depth.saturating_add(1)))
+                            .unwrap_or_else(|_| {
+                                complete = false;
+                                path.clone()
+                            });
+                            if self.confine_to_root && !child_visit_key.starts_with(&root_visit_key)
+                            {
+                                complete = false;
+                                return None;
+                            }
+                            Some((path, child_visit_key, depth.saturating_add(1)))
                         }),
                 );
+            } else if !listing.subdirs.is_empty() {
+                complete = false;
             }
             if !visitor(listing)? {
-                return Ok(skipped);
+                return Ok((skipped, false));
             }
         }
 
-        Ok(skipped)
+        Ok((skipped, complete && !skipped))
     }
 
     pub fn walk(&self, root: &Path) -> AppResult<Vec<WalkedDirectory>> {
@@ -282,7 +315,7 @@ impl FilesystemWalker {
     /// An empty listing is therefore re-read a bounded number of times before
     /// it is accepted; a genuinely empty directory only costs the extra
     /// readdirs.
-    fn read_directory(&self, dir: &Path) -> AppResult<WalkedDirectory> {
+    fn read_directory(&self, dir: &Path) -> AppResult<(WalkedDirectory, usize)> {
         let mut attempt = 1usize;
         loop {
             let (listing, entry_count) = self.read_directory_once(dir)?;
@@ -295,10 +328,10 @@ impl FilesystemWalker {
                         "directory listing was empty on an earlier read; a re-read returned entries"
                     );
                 }
-                return Ok(listing);
+                return Ok((listing, entry_count));
             }
             if attempt >= EMPTY_DIRECTORY_READ_ATTEMPTS {
-                return Ok(listing);
+                return Ok((listing, entry_count));
             }
             attempt = attempt.saturating_add(1);
         }
@@ -355,10 +388,16 @@ impl FilesystemWalker {
         let mut filenames_lower = HashSet::new();
         let mut symlinked_subdirs = HashSet::new();
         let entry_count = entries.len();
+        let mut unresolved_entries = false;
 
         for (path, kind) in entries {
-            let Some(kind) = classify_entry_kind(&disk, &path, kind) else {
-                continue;
+            let kind = match classify_entry_kind(&disk, &path, kind) {
+                Ok(Some(kind)) => kind,
+                Ok(None) => continue,
+                Err(()) => {
+                    unresolved_entries = true;
+                    continue;
+                }
             };
 
             match kind {
@@ -390,6 +429,7 @@ impl FilesystemWalker {
                 files,
                 filenames_lower,
                 symlinked_subdirs,
+                unresolved_entries,
             },
             entry_count,
         ))
@@ -466,17 +506,21 @@ fn path_has_extension(path: &Path, expected: &str) -> bool {
 }
 
 /// A link is classified by what it points at, with one probe.
-fn classify_entry_kind(disk: &Disk, path: &Path, kind: EntryKind) -> Option<WalkEntryKind> {
-    match kind {
+fn classify_entry_kind(
+    disk: &Disk,
+    path: &Path,
+    kind: EntryKind,
+) -> Result<Option<WalkEntryKind>, ()> {
+    Ok(match kind {
         EntryKind::Directory => Some(WalkEntryKind::Directory { via_symlink: false }),
         EntryKind::File => Some(WalkEntryKind::File),
         EntryKind::Other => None,
-        EntryKind::Symlink => match disk.follow_blocking(path).kind()? {
+        EntryKind::Symlink => match disk.follow_blocking(path).kind().ok_or(())? {
             EntryKind::Directory => Some(WalkEntryKind::Directory { via_symlink: true }),
             EntryKind::File => Some(WalkEntryKind::File),
             _ => None,
         },
-    }
+    })
 }
 
 fn canonical(path: &Path) -> AppResult<PathBuf> {
@@ -565,11 +609,16 @@ mod tests {
         let link = root.path().join("outside-link");
         symlink(outside.path(), &link).expect("symlink");
 
-        let walked = FilesystemWalker::new()
+        let mut walked = Vec::new();
+        let complete = FilesystemWalker::new()
             .confine_to_root()
-            .walk(root.path())
+            .walk_with_completeness(root.path(), |listing| {
+                walked.push(listing);
+                Ok(true)
+            })
             .expect("walk");
 
+        assert!(!complete);
         assert!(walked.iter().any(|entry| entry.path == root.path()));
         assert!(!walked.iter().any(|entry| entry.path == link));
         assert!(walked.iter().all(|entry| entry.files.is_empty()));
@@ -709,6 +758,16 @@ mod tests {
 
         assert_eq!(walked.len(), 1);
         assert!(walked[0].files.is_empty());
+    }
+
+    #[test]
+    fn walker_reports_an_empty_root_as_incomplete() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let complete = FilesystemWalker::new()
+            .walk_with_completeness(dir.path(), |_| Ok(true))
+            .expect("walk");
+
+        assert!(!complete);
     }
 
     #[test]
