@@ -5647,6 +5647,8 @@ pub mod jobs {
     /// Restore destination changed after confirmation; preview and retry this item.
     pub const RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION: &str =
         "JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION";
+    /// Another file took the destination while the restore was placing its payload.
+    pub const RESTORE_DESTINATION_OCCUPIED: &str = "JOB_RESTORE_DESTINATION_OCCUPIED";
     /// Emptying the recycle bin is already running.
     pub const EMPTYING_RECYCLE_BIN_ALREADY_RUNNING: &str =
         "JOB_EMPTYING_RECYCLE_BIN_ALREADY_RUNNING";
@@ -5719,6 +5721,7 @@ pub mod jobs {
         LIBRARY_ACCESS_DENIED,
         PATH_OUTSIDE_LIBRARY_ROOT,
         RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION,
+        RESTORE_DESTINATION_OCCUPIED,
         EMPTYING_RECYCLE_BIN_ALREADY_RUNNING,
         TASK_FAILED,
         RUN_NOT_ACTIVE,
@@ -6365,6 +6368,8 @@ pub mod import {
     pub const UNPARSEABLE_EPISODE_MEMBER: &str = "IMPORT_UNPARSEABLE_EPISODE_MEMBER";
     /// Preparing to replace the library file failed, so the new file was not placed and the existing file was kept.
     pub const UPGRADE_PREPARATION_FAILED: &str = "IMPORT_UPGRADE_PREPARATION_FAILED";
+    /// Another file took the destination while the upgrade was placing its replacement.
+    pub const UPGRADE_DESTINATION_OCCUPIED: &str = "IMPORT_UPGRADE_DESTINATION_OCCUPIED";
     /// A manual-import verdict request named more files, or more episodes for one file, than one request may carry.
     pub const MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE: &str =
         "IMPORT_MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE";
@@ -6442,6 +6447,7 @@ pub mod import {
         INCUMBENT_PLACED_BY_THIS_DOWNLOAD,
         UNPARSEABLE_EPISODE_MEMBER,
         UPGRADE_PREPARATION_FAILED,
+        UPGRADE_DESTINATION_OCCUPIED,
         OFFER_LINK_MISSING,
         OFFER_TITLE_MISSING,
         OFFER_EPISODE_MISSING,

@@ -315,6 +315,7 @@ pub(crate) struct MockMediaFileRepo {
     pub(super) pending_analysis_ids: Arc<Mutex<Vec<String>>>,
     pub(super) analysis_attempts: Arc<Mutex<Vec<(String, MediaFileAnalysis)>>>,
     pub(super) delete_media_file_error: Arc<Mutex<Option<String>>>,
+    pub(super) before_media_file_delete: CatalogHook,
     pub(super) fail_next_kept_role_swap: Arc<AtomicBool>,
     /// The library setting as the SQL store reads it inside its swap.
     pub(super) keeps_replaced_files: Arc<AtomicBool>,
@@ -1785,6 +1786,10 @@ impl MediaFileRepository for MockMediaFileRepo {
             .cloned())
     }
     async fn delete_media_file(&self, file_id: &str) -> AppResult<()> {
+        let hook = self.before_media_file_delete.lock().unwrap().take();
+        if let Some(hook) = hook {
+            hook(&mut *self.store.lock().await);
+        }
         if let Some(error) = self.delete_media_file_error.lock().await.clone() {
             return Err(AppError::Repository(error));
         }

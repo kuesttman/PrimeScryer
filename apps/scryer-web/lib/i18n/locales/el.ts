@@ -1702,6 +1702,8 @@ const el: LocaleDictionary = {
     "Μη ασφαλής διαδρομή εγγραφής αρχειοθήκης.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Το υπάρχον αρχείο διατηρήθηκε, επειδή η προετοιμασία της αντικατάστασής του απέτυχε.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Ένα άλλο αρχείο κατέλαβε τη θέση της αναβάθμισης. Το νέο αρχείο διατηρήθηκε.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Η αναβάθμιση δεν θα γίνει, επειδή η διαδρομή του κάδου ανακύκλωσης δεν είναι ασφαλής.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2053,6 +2055,8 @@ const el: LocaleDictionary = {
     "Το αρχείο δεν θα αντικατασταθεί, επειδή ο κάδος ανακύκλωσης δεν είναι διαθέσιμος.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Ο προορισμός επαναφοράς άλλαξε μετά την επιβεβαίωση· κάντε προεπισκόπηση και δοκιμάστε ξανά για αυτό το στοιχείο.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Ένα άλλο αρχείο κατέλαβε τη θέση επαναφοράς. Το επιλεγμένο αρχείο παραμένει στον κάδο ανακύκλωσης.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Αυτό το προγραμματισμένο σενάριο εκτελείται ήδη.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

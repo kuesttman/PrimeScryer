@@ -1137,6 +1137,8 @@ const ko: LocaleDictionary = {
     "압축 파일 항목 경로가 안전하지 않습니다.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "대체 파일 준비에 실패해 기존 파일을 유지했습니다.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "다른 파일이 업그레이드 대상 경로를 차지했습니다. 새 파일은 보존되었습니다.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "휴지통 경로가 안전하지 않아 업그레이드를 거부합니다.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1483,6 +1485,8 @@ const ko: LocaleDictionary = {
     "휴지통을 사용할 수 없어 파일을 교체하지 않습니다.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "확인 후 복원 대상이 변경되었습니다. 이 항목을 미리 보고 다시 시도하세요.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "다른 파일이 복원 대상 경로를 차지했습니다. 선택한 파일은 휴지통에 남아 있습니다.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "이 예약 스크립트는 이미 실행 중입니다.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

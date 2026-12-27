@@ -1666,6 +1666,8 @@ const fi: LocaleDictionary = {
     "Arkiston kohteen polku ei ole turvallinen.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Olemassa oleva tiedosto säilytettiin, koska sen korvaajan valmistelu epäonnistui.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Toinen tiedosto varasi päivityksen kohdepolun. Uusi tiedosto säilytettiin.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Päivitystä ei tehdä, koska roskakorin polku ei ole turvallinen.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2015,6 +2017,8 @@ const fi: LocaleDictionary = {
     "Tiedostoa ei korvata, koska roskakori ei ole käytettävissä.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Palautuskohde muuttui vahvistuksen jälkeen; esikatsele ja yritä tätä kohdetta uudelleen.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Toinen tiedosto varasi palautuksen kohdepolun. Valittu tiedosto on yhä roskakorissa.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Tämä ajastettu skripti on jo käynnissä.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

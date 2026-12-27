@@ -1155,6 +1155,8 @@ const ja: LocaleDictionary = {
     "アーカイブのエントリのパスが安全ではありません。",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "置き換えの準備に失敗したため、既存のファイルは保持されました。",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "アップグレード先が別のファイルに占有されました。新しいファイルは保持されています。",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "ごみ箱のパスが安全ではないため、アップグレードを拒否しました。",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1505,6 +1507,8 @@ const ja: LocaleDictionary = {
     "ごみ箱を利用できないため、ファイルの置き換えを拒否しました。",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "確認後に復元先が変更されました。この項目をプレビューして再試行してください。",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "復元先が別のファイルに占有されました。選択したファイルはごみ箱に残っています。",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "このスケジュールされたスクリプトはすでに実行中です。",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

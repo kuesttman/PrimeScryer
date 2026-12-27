@@ -1651,6 +1651,8 @@ const en: LocaleDictionary = {
   "error.reason.IMPORT_UNSAFE_ARCHIVE_ENTRY_PATH": "Unsafe archive entry path.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "The existing file was kept because preparing its replacement failed.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Another file took the upgrade destination. The incoming file was kept.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Refusing to upgrade because the recycle bin path is unsafe.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1996,6 +1998,8 @@ const en: LocaleDictionary = {
     "Refusing to replace the file because the recycle bin is unavailable.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Restore destination changed after confirmation; preview and retry this item.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Another file took the restore destination. The selected file is still in the recycle bin.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "This scheduled script is already running.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
