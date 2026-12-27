@@ -1454,7 +1454,7 @@ async fn retire_source_title(
     record(outcome, "retire:monitor_selections_title", removed);
     // PrimeScryer: the files the title still has leave with it.
     let release_files =
-        crate::media::search::media_file_store::release::lock_release_files_of_titles_tx(
+        crate::media::search::media_file_store::release::release_files_of_titles_tx(
             tx,
             std::slice::from_ref(&map.source_title_id),
         )

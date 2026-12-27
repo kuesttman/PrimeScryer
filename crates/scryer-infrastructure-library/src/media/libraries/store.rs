@@ -197,7 +197,7 @@ impl LibraryRepository for LibraryStore {
             Box::pin(async move {
                 delete_monitor_selections_for_library_tx(tx, &library_id).await?;
                 release_delay_profile_library_tx(tx, &library_id).await?;
-                let release_files = crate::media::search::media_file_store::release::lock_release_files_of_library_tx(
+                let release_files = crate::media::search::media_file_store::release::release_files_of_library_tx(
                     tx,
                     &library_id,
                 )

@@ -9,8 +9,8 @@
 use std::collections::{BTreeSet, HashMap};
 
 use scryer_application::{
-    AppResult, InsertMediaFileInput, MediaFileRelease, MediaFileReleaseRow, ReleaseContent,
-    ReleaseDataOrigin, ReleaseFileFacts, ReleaseNameHints, ReleaseNameSource,
+    AppResult, InsertMediaFileInput, MediaFileRelease, MediaFileReleaseRow, ReleaseBackfill,
+    ReleaseContent, ReleaseDataOrigin, ReleaseFileFacts, ReleaseNameHints, ReleaseNameSource,
     decide_media_file_release, derive_media_file_release, release_file_name, release_of_file,
 };
 
@@ -48,9 +48,6 @@ const READ_COLUMNS: &str = "r.media_file_id, r.original_name, r.name_source, r.r
 pub(crate) enum Incoming<'a> {
     /// The catalog row alone.
     Catalog(ReleaseDataOrigin),
-    /// The catalog row, read before a rename for a file that has no row yet.
-    /// A kept row is left as it is.
-    Capture,
     /// The catalog row, and what the import that just wrote it says.
     Import(&'a InsertMediaFileInput, &'a ReleaseContent),
     /// The kept data of the file a new name is a link to.
@@ -70,13 +67,6 @@ fn ordered(ids: &[String]) -> Vec<String> {
 
 fn text_args(ids: &[String]) -> Vec<SqlArg> {
     ids.iter().cloned().map(SqlArg::Text).collect()
-}
-
-/// What a write is about to do to the files it locks.
-#[derive(Clone, Copy)]
-pub(crate) enum FileLock {
-    Update,
-    Delete,
 }
 
 /// The row a file's data asks for.
@@ -103,10 +93,6 @@ fn incoming_row(
     };
     let (release, content) = match incoming {
         Incoming::Catalog(origin) => (release_of_file(catalog, origin), ReleaseContent::Keep),
-        Incoming::Capture => (
-            release_of_file(catalog, ReleaseDataOrigin::Backfill),
-            ReleaseContent::Keep,
-        ),
         Incoming::Linked(release) => (release.clone(), ReleaseContent::Replace),
         Incoming::Import(input, content) => {
             // Where other content took the file's place, what the catalog
@@ -228,9 +214,6 @@ pub(crate) async fn record_releases_tx(
         let mut rows = Vec::new();
         for file in &files {
             let file_id = file.text("id")?;
-            if matches!(incoming, Incoming::Capture) && kept.contains_key(&file_id) {
-                continue;
-            }
             let Some((row, content)) = incoming_row(file, incoming)? else {
                 continue;
             };
@@ -238,28 +221,69 @@ pub(crate) async fn record_releases_tx(
                 rows.push((file_id, next));
             }
         }
-        written += write_releases_tx(tx, &rows).await?;
+        written += write_releases_tx(tx, &rows, &replace_row()).await?;
     }
     Ok(written)
 }
 
-async fn write_releases_tx(
-    tx: &mut SqlTx<'_>,
-    rows: &[(String, MediaFileReleaseRow)],
-) -> AppResult<u64> {
-    if rows.is_empty() {
-        return Ok(0);
-    }
+/// The conflict clause that takes every column of the new row.
+fn replace_row() -> String {
     let assignments = COLUMNS
         .split(',')
         .skip(1)
         .map(|column| format!("{0} = excluded.{0}", column.trim()))
         .collect::<Vec<_>>()
         .join(", ");
+    format!("DO UPDATE SET {assignments}")
+}
+
+/// What the catalog says of those of `file_ids` that have no row, read
+/// before a rename changes their names. Nothing is locked.
+pub(crate) async fn read_unkept_releases_tx(
+    tx: &mut SqlTx<'_>,
+    file_ids: &[String],
+) -> AppResult<Vec<(String, MediaFileReleaseRow)>> {
+    let mut rows = Vec::new();
+    for chunk in ordered(file_ids).chunks(ROWS_PER_STATEMENT) {
+        let sql = format!(
+            "SELECT {CATALOG_COLUMNS} FROM media_files m
+              WHERE m.id IN ({}) AND {WITHOUT_RELEASE}",
+            placeholders(chunk.len())
+        );
+        for file in SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &text_args(chunk)).await? {
+            let incoming = Incoming::Catalog(ReleaseDataOrigin::Backfill);
+            if let Some((row, _)) = incoming_row(&file, incoming)? {
+                rows.push((file.text("id")?, row));
+            }
+        }
+    }
+    Ok(rows)
+}
+
+/// Writes what [`read_unkept_releases_tx`] read, once the transaction has
+/// renamed, and so holds, those files. A row written meanwhile stays.
+pub(crate) async fn insert_unkept_releases_tx(
+    tx: &mut SqlTx<'_>,
+    rows: &[(String, MediaFileReleaseRow)],
+) -> AppResult<()> {
+    for chunk in rows.chunks(ROWS_PER_STATEMENT) {
+        write_releases_tx(tx, chunk, "DO NOTHING").await?;
+    }
+    Ok(())
+}
+
+async fn write_releases_tx(
+    tx: &mut SqlTx<'_>,
+    rows: &[(String, MediaFileReleaseRow)],
+    on_conflict: &str,
+) -> AppResult<u64> {
+    if rows.is_empty() {
+        return Ok(0);
+    }
     let values = vec![format!("({})", placeholders(COLUMN_COUNT)); rows.len()].join(", ");
     let sql = format!(
         "INSERT INTO ps_media_file_release ({COLUMNS}) VALUES {values}
-         ON CONFLICT (media_file_id) DO UPDATE SET {assignments}"
+         ON CONFLICT (media_file_id) {on_conflict}"
     );
     let args = rows
         .iter()
@@ -318,35 +342,9 @@ fn kept_row(row: &SqlRow) -> AppResult<MediaFileReleaseRow> {
     })
 }
 
-/// Locks `file_ids` in id order, the order every write of several files
-/// takes them in, before a statement that would lock them as it finds them.
-/// `filter` narrows which of them are locked, as the statement itself does.
-pub(crate) async fn lock_media_files_tx(
-    tx: &mut SqlTx<'_>,
-    file_ids: &[String],
-    lock: FileLock,
-    filter: &str,
-) -> AppResult<()> {
-    if !matches!(tx, SqlTx::Postgres(_)) || file_ids.is_empty() {
-        return Ok(());
-    }
-    let strength = match lock {
-        FileLock::Update => "FOR NO KEY UPDATE",
-        FileLock::Delete => "FOR UPDATE",
-    };
-    let sql = format!(
-        "SELECT id FROM media_files
-          WHERE id IN (SELECT jsonb_array_elements_text({{}})) {filter}
-          ORDER BY id COLLATE \"C\" {strength}"
-    );
-    let ids = SqlArg::Json(serde_json::json!(file_ids));
-    SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &[ids]).await?;
-    Ok(())
-}
-
-/// The ids of the files of `title_ids`, locked, before the titles are deleted
-/// and take them along. The caller holds the titles.
-pub(crate) async fn lock_release_files_of_titles_tx(
+/// The ids of the files of `title_ids`, read before the titles are deleted
+/// and take them along. Nothing is locked: the deletion takes its own locks.
+pub(crate) async fn release_files_of_titles_tx(
     tx: &mut SqlTx<'_>,
     title_ids: &[String],
 ) -> AppResult<Vec<String>> {
@@ -360,31 +358,24 @@ pub(crate) async fn lock_release_files_of_titles_tx(
             ids.push(row.text("id")?);
         }
     }
-    // One lock over all of them: chunk by chunk would follow the titles.
-    lock_media_files_tx(tx, &ids, FileLock::Delete, "").await?;
     Ok(ids)
 }
 
-/// The same for the files of a library's titles, locking the titles first.
-pub(crate) async fn lock_release_files_of_library_tx(
+/// The same for the files of a library's titles.
+pub(crate) async fn release_files_of_library_tx(
     tx: &mut SqlTx<'_>,
     library_id: &str,
 ) -> AppResult<Vec<String>> {
-    let lock = match tx {
-        SqlTx::Sqlite(_) => "",
-        SqlTx::Postgres(_) => " ORDER BY id COLLATE \"C\" FOR UPDATE",
-    };
-    let sql = format!("SELECT id FROM titles WHERE library_id = {{}}{lock}");
-    let title_ids = SqlRuntime::fetch_all(
+    SqlRuntime::fetch_all(
         SqlExec::Tx(tx),
-        &sql,
+        "SELECT m.id FROM media_files m JOIN titles t ON t.id = m.title_id
+          WHERE t.library_id = {}",
         &[SqlArg::Text(library_id.to_string())],
     )
     .await?
     .iter()
     .map(|row| row.text("id"))
-    .collect::<AppResult<Vec<_>>>()?;
-    lock_release_files_of_titles_tx(tx, &title_ids).await
+    .collect()
 }
 
 /// Removes the rows of those of `file_ids` the transaction has removed from
@@ -488,14 +479,15 @@ pub(super) async fn list_releases_for_titles(
     read_releases(datastore, &from, title_ids, None).await
 }
 
-/// One batch of the backfill, in id order after `after`. Reads only files
-/// with no row. Reaching the end is recorded, and nothing is read or written
-/// again until a restore clears that record.
+/// One batch of the backfill, in id order after `after`. It waits for no one:
+/// a file another transaction holds is skipped, and the end is recorded only
+/// when no file is left without a row. It reads only such files, and writes
+/// nothing when there is none to take.
 pub(super) async fn backfill_releases(
     datastore: &StoreDatastore,
     after: Option<&str>,
     limit: u32,
-) -> AppResult<Option<String>> {
+) -> AppResult<ReleaseBackfill> {
     if after.is_none() {
         let done = SqlRuntime::fetch_optional(
             datastore.read_exec(),
@@ -504,48 +496,57 @@ pub(super) async fn backfill_releases(
         )
         .await?;
         if done.is_some() {
-            return Ok(None);
+            return Ok(ReleaseBackfill::Done);
         }
     }
-    let sql = format!(
-        "SELECT m.id FROM media_files m
-          WHERE m.id > {{}} AND {WITHOUT_RELEASE}
-          ORDER BY m.id LIMIT {{}}"
-    );
-    let ids = SqlRuntime::fetch_all(
-        datastore.read_exec(),
-        &sql,
-        &[
-            SqlArg::Text(after.unwrap_or_default().to_string()),
-            SqlArg::I64(i64::from(limit.max(1))),
-        ],
-    )
-    .await?
-    .iter()
-    .map(|row| row.text("id"))
-    .collect::<AppResult<Vec<_>>>()?;
-    let Some(last) = ids.last().cloned() else {
-        SqlRuntime::execute_write(
-            datastore,
-            "finish_media_file_release_backfill",
-            "INSERT INTO ps_media_file_release_backfill (name) VALUES ({})
-             ON CONFLICT (name) DO NOTHING",
-            vec![SqlArg::Text(BACKFILL_MARKER.to_string())],
-        )
-        .await?;
-        return Ok(None);
-    };
-    SqlRuntime::run_in_transaction(datastore, "backfill_media_file_releases", move |tx| {
-        let ids = ids.clone();
-        Box::pin(async move {
-            lock_titles_of_files_tx(tx, &ids).await?;
-            record_releases_tx(tx, &ids, Incoming::Catalog(ReleaseDataOrigin::Backfill))
-                .await
-                .map(|_| ())
+    let after = after.unwrap_or_default().to_string();
+    let limit = i64::from(limit.max(1));
+    let last =
+        SqlRuntime::run_in_transaction(datastore, "backfill_media_file_releases", move |tx| {
+            let after = after.clone();
+            Box::pin(async move {
+                // Only the holder of a file's row writes its release row, so
+                // with these held nothing below can wait either.
+                let lock = match tx {
+                    SqlTx::Sqlite(_) => "",
+                    SqlTx::Postgres(_) => " FOR NO KEY UPDATE OF m SKIP LOCKED",
+                };
+                let sql = format!(
+                    "SELECT m.id FROM media_files m
+                  WHERE m.id > {{}} AND {WITHOUT_RELEASE}
+                  ORDER BY m.id LIMIT {{}}{lock}"
+                );
+                let args = [SqlArg::Text(after), SqlArg::I64(limit)];
+                let ids = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
+                    .await?
+                    .iter()
+                    .map(|row| row.text("id"))
+                    .collect::<AppResult<Vec<_>>>()?;
+                record_releases_tx(tx, &ids, Incoming::Catalog(ReleaseDataOrigin::Backfill))
+                    .await?;
+                Ok(ids.into_iter().max())
+            })
         })
-    })
+        .await?;
+    if let Some(last) = last {
+        return Ok(ReleaseBackfill::Next(last));
+    }
+    let left = format!("SELECT m.id FROM media_files m WHERE {WITHOUT_RELEASE} LIMIT 1");
+    if SqlRuntime::fetch_optional(datastore.read_exec(), &left, &[])
+        .await?
+        .is_some()
+    {
+        return Ok(ReleaseBackfill::Waiting);
+    }
+    SqlRuntime::execute_write(
+        datastore,
+        "finish_media_file_release_backfill",
+        "INSERT INTO ps_media_file_release_backfill (name) VALUES ({})
+         ON CONFLICT (name) DO NOTHING",
+        vec![SqlArg::Text(BACKFILL_MARKER.to_string())],
+    )
     .await?;
-    Ok(Some(last))
+    Ok(ReleaseBackfill::Done)
 }
 
 /// On Postgres, the titles of `file_ids` are locked before their files, all

@@ -340,7 +340,7 @@ async fn write_outcomes(
         .filter(|outcome| outcome.state == scryer_application::file_journal::FileMoveState::Done)
         .filter_map(|outcome| outcome.intent.file_id.clone())
         .collect::<Vec<_>>();
-    super::release::record_releases_tx(tx, &renamed, super::release::Incoming::Capture).await?;
+    let unkept = super::release::read_unkept_releases_tx(tx, &renamed).await?;
     let files = tx
         .execute(
             &format!(
@@ -370,6 +370,7 @@ async fn write_outcomes(
     if files != expected_files as u64 || collections != expected_collections as u64 {
         return Err(catalog_conflict());
     }
+    super::release::insert_unkept_releases_tx(tx, &unkept).await?;
     let companions = outcomes
         .iter()
         .filter(|outcome| {

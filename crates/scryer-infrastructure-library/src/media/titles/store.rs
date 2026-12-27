@@ -856,7 +856,7 @@ impl TitleStore {
                 // `monitor_selections` is keyed by (owner_kind, owner_id) with
                 // no foreign key, so the cascade has to be explicit.
                 replace_monitor_selection_tx(tx, OWNER_KIND_TITLE, &id, None).await?;
-                let release_files = crate::media::search::media_file_store::release::lock_release_files_of_titles_tx(
+                let release_files = crate::media::search::media_file_store::release::release_files_of_titles_tx(
                     tx,
                     std::slice::from_ref(&id),
                 )
@@ -4333,8 +4333,8 @@ impl TitleRepository for TitleStore {
                         lock_deleted_titles_tx(tx, chunk).await?;
                         refuse_titles_with_open_moves_tx(tx, chunk).await?;
                     }
-                    // PrimeScryer: locked before any statement reaches a file.
-                    let release_files = crate::media::search::media_file_store::release::lock_release_files_of_titles_tx(
+                    // PrimeScryer: the files that leave with these titles.
+                    let release_files = crate::media::search::media_file_store::release::release_files_of_titles_tx(
                         tx, &ids,
                     )
                     .await?;

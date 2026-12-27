@@ -9,7 +9,7 @@ use crate::media::shows::store::ShowStore;
 use crate::media::titles::store::TitleStore;
 use chrono::Utc;
 use scryer_application::{HousekeepingRepository, ShowRepository};
-use scryer_application::{ReleaseNameSource, TitleRepository};
+use scryer_application::{ReleaseBackfill, ReleaseNameSource, TitleRepository};
 use scryer_domain::{Episode, EpisodeType};
 use scryer_infrastructure_datastore::{MigrationMode, SqliteServices, postgres::PostgresServices};
 
@@ -220,7 +220,7 @@ async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore
     run(&datastore, DROP_ROW, &id).await;
     assert_eq!(
         store.backfill_media_file_releases(None, 10).await.unwrap(),
-        Some(id.clone())
+        ReleaseBackfill::Next(id.clone())
     );
     let filled = release(&store, &id).await.unwrap();
     assert_eq!(filled.origin, ReleaseDataOrigin::Backfill);
@@ -231,18 +231,18 @@ async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore
             .backfill_media_file_releases(Some(&id), 10)
             .await
             .unwrap(),
-        None
+        ReleaseBackfill::Done
     );
     run(&datastore, DROP_ROW, &id).await;
     assert_eq!(
         store.backfill_media_file_releases(None, 10).await.unwrap(),
-        None
+        ReleaseBackfill::Done
     );
     assert!(release(&store, &id).await.is_none());
     run(&datastore, DROP_MARKER, "").await;
     assert_eq!(
         store.backfill_media_file_releases(None, 10).await.unwrap(),
-        Some(id.clone())
+        ReleaseBackfill::Next(id.clone())
     );
 
     // A rename before the data was kept keeps the downloaded name.
@@ -390,96 +390,51 @@ async fn a_later_name_declares_no_audio(datastore: StoreDatastore) {
     assert_eq!(release(&store, &id).await.unwrap(), kept);
 }
 
-/// A batch deletion takes its files in id order, so it never holds one a
-/// release write that came first still needs.
-async fn a_batch_deletion_locks_files_in_id_order(datastore: StoreDatastore, pool: sqlx::PgPool) {
-    let title = make_test_series_title("title-batch-delete");
-    TitleStore::new(datastore.clone())
-        .create(title.clone())
+/// The backfill passes over a file another transaction holds, without
+/// waiting, and takes it in a later pass.
+async fn backfill_skips_a_held_file(datastore: StoreDatastore, pool: sqlx::PgPool, id: String) {
+    let store = MediaFileStore::new(datastore.clone());
+    let title_id: String = sqlx::query_scalar("SELECT title_id FROM media_files WHERE id = $1")
+        .bind(&id)
+        .fetch_one(&pool)
         .await
         .unwrap();
-    let store = MediaFileStore::new(datastore.clone());
-    let mut ids = Vec::new();
-    for name in ["/library/Batch.A.mkv", "/library/Batch.B.mkv"] {
-        ids.push(
-            store
-                .insert_media_file(&input(&title.id, name))
-                .await
-                .unwrap(),
-        );
-    }
-    ids.sort();
-    // The lower id is now the later tuple, so a scan meets the other first.
-    run(
-        &datastore,
-        "UPDATE media_files SET scene_name = 'moved' WHERE id = {}",
-        &ids[0],
-    )
-    .await;
-    let stored: Vec<String> =
-        sqlx::query_scalar("SELECT id FROM media_files WHERE id = ANY($1) ORDER BY ctid")
-            .bind(&ids)
-            .fetch_all(&pool)
-            .await
-            .unwrap();
-    assert_eq!(stored, [ids[1].clone(), ids[0].clone()]);
-    let (mut writer, writer_pid) = gate(&pool).await;
-    sqlx::query("SELECT id FROM media_files WHERE id = $1 FOR NO KEY UPDATE")
-        .bind(&ids[0])
-        .execute(&mut *writer)
+    let free = store
+        .insert_media_file(&input(&title_id, "/library/Free.mkv"))
         .await
         .unwrap();
-    let deletion = {
-        let (housekeeping, ids) = (HousekeepingStore::new(datastore.clone()), ids.clone());
-        tokio::spawn(async move { housekeeping.delete_media_files_by_ids(&ids).await })
-    };
-    waits_for(&pool, writer_pid).await;
-    sqlx::query("SELECT id FROM media_files WHERE id = $1 FOR NO KEY UPDATE NOWAIT")
-        .bind(&ids[1])
-        .execute(&mut *writer)
-        .await
-        .expect("the waiting deletion holds no later file");
-    writer.commit().await.unwrap();
-    assert_eq!(settled(deletion).await.unwrap(), 2);
-    for id in &ids {
-        assert!(release(&store, id).await.is_none());
+    for file in [&id, &free] {
+        run(&datastore, DROP_ROW, file).await;
     }
-}
-
-/// An import that writes a file's row while the backfill waits for that file
-/// is not overwritten by what the backfill read.
-async fn backfill_leaves_a_concurrent_write(
-    datastore: StoreDatastore,
-    pool: sqlx::PgPool,
-    id: String,
-) {
-    let store = MediaFileStore::new(datastore.clone());
-    run(&datastore, DROP_ROW, &id).await;
     run(&datastore, DROP_MARKER, "").await;
-    let (mut writer, writer_pid) = gate(&pool).await;
-    sqlx::query("UPDATE media_files SET size_bytes = 8192 WHERE id = $1")
+    let (mut writer, _) = gate(&pool).await;
+    sqlx::query("SELECT id FROM media_files WHERE id = $1 FOR UPDATE")
         .bind(&id)
         .execute(&mut *writer)
         .await
         .unwrap();
-    sqlx::query(
-        "INSERT INTO ps_media_file_release
-             (media_file_id, original_name, name_source, is_remux, origin, size_bytes)
-         VALUES ($1, 'Written.Meanwhile.mkv', 'download', 0, 'import', 8192)",
-    )
-    .bind(&id)
-    .execute(&mut *writer)
-    .await
-    .unwrap();
-    let backfill = {
+    let step = |after: Option<String>| {
         let store = store.clone();
-        tokio::spawn(async move { store.backfill_media_file_releases(None, 10).await })
+        async move {
+            tokio::time::timeout(RACE_BOUND, async {
+                store
+                    .backfill_media_file_releases(after.as_deref(), 10)
+                    .await
+                    .unwrap()
+            })
+            .await
+            .expect("the backfill waits for no one")
+        }
     };
-    waits_for(&pool, writer_pid).await;
+    assert_eq!(step(None).await, ReleaseBackfill::Next(free.clone()));
+    assert_eq!(step(Some(free.clone())).await, ReleaseBackfill::Waiting);
+    assert!(release(&store, &free).await.is_some());
+    assert!(release(&store, &id).await.is_none());
     writer.commit().await.unwrap();
-    settled(backfill).await.unwrap();
-    let kept = release(&store, &id).await.unwrap();
-    assert_eq!(kept.original_name, "Written.Meanwhile.mkv");
+    assert_eq!(step(None).await, ReleaseBackfill::Next(id.clone()));
+    assert_eq!(step(Some(id.clone())).await, ReleaseBackfill::Done);
+    assert!(release(&store, &id).await.is_some());
+    assert_eq!(step(None).await, ReleaseBackfill::Done);
 }
 
 /// A rescan's signature write waits for the file before it touches the kept
@@ -633,6 +588,56 @@ async fn a_linked_name_keeps_the_data_of_its_source() {
     }
 }
 
+/// A batch deletion takes the rows of the files it removed and keeps the row
+/// of one it left, here for an open move.
+async fn a_batch_delete_keeps_the_row_of_a_file_it_left(datastore: StoreDatastore) {
+    let title = make_test_series_title("title-batch-delete");
+    TitleStore::new(datastore.clone())
+        .create(title.clone())
+        .await
+        .unwrap();
+    let store = MediaFileStore::new(datastore.clone());
+    let mut ids = Vec::new();
+    for name in ["/library/Batch.Gone.mkv", "/library/Batch.Moving.mkv"] {
+        ids.push(
+            store
+                .insert_media_file(&input(&title.id, name))
+                .await
+                .unwrap(),
+        );
+    }
+    run(
+        &datastore,
+        "INSERT INTO ps_file_batches (id, kind, title_id, created_at)
+         VALUES ('batch-open', 'rename', {}, '2026-01-01T00:00:00Z')",
+        &title.id,
+    )
+    .await;
+    run(
+        &datastore,
+        "INSERT INTO ps_file_operations (id, batch_id, sequence, stage, kind, medium, title_id,
+             file_id, source_path, destination_path, state, created_at)
+         VALUES ('operation-open', 'batch-open', 1, 1, 'rename', 'video', 'title-batch-delete',
+             {}, '/library/Batch.Moving.mkv', '/library/Batch.Moved.mkv', 'open',
+             '2026-01-01T00:00:00Z')",
+        &ids[1],
+    )
+    .await;
+    let housekeeping = HousekeepingStore::new(datastore);
+    assert_eq!(
+        housekeeping.delete_media_files_by_ids(&ids).await.unwrap(),
+        1
+    );
+    assert!(release(&store, &ids[0]).await.is_none());
+    assert!(release(&store, &ids[1]).await.is_some());
+}
+
+#[tokio::test]
+async fn a_batch_delete_leaves_no_orphan_and_keeps_what_stayed() {
+    let services = SqliteServices::new(":memory:").await.unwrap();
+    a_batch_delete_keeps_the_row_of_a_file_it_left(services.datastore()).await;
+}
+
 /// More ids than one statement may bind are still one deletion.
 #[tokio::test]
 async fn a_batch_delete_takes_more_ids_than_a_statement_binds() {
@@ -694,58 +699,13 @@ async fn release_data_survives_the_life_of_a_file_on_postgres() {
         .insert_media_file(&input(&title.id, "/library/Race.mkv"))
         .await
         .unwrap();
-    backfill_leaves_a_concurrent_write(services.datastore(), pool.clone(), id.clone()).await;
+    backfill_skips_a_held_file(services.datastore(), pool.clone(), id.clone()).await;
     signature_write_locks_the_file_first(services.datastore(), pool.clone(), id.clone()).await;
     a_deletion_keeps_the_row_of_a_file_that_moved(services.datastore(), pool.clone(), id, title.id)
         .await;
     replaced_content_leaves_no_old_provenance(services.datastore()).await;
     a_later_name_declares_no_audio(services.datastore()).await;
-    pool.close().await;
-    drop(services);
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "DROP DATABASE {name} WITH (FORCE)"
-    )))
-    .execute(&admin)
-    .await
-    .unwrap();
-}
-
-/// The scan order is what the lock order must not depend on, so this database
-/// reads its files in the order they are stored, not through the index.
-#[tokio::test]
-async fn a_batch_delete_takes_files_in_id_order_on_postgres() {
-    let Some(admin_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
-        .ok()
-        .filter(|url| !url.trim().is_empty())
-    else {
-        eprintln!("skipping PostgreSQL lock order test without SCRYER_TEST_POSTGRES_URL");
-        return;
-    };
-    let name = format!("scryer_release_{}", uuid::Uuid::new_v4().simple());
-    let admin = sqlx::PgPool::connect(&admin_url).await.unwrap();
-    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {name}")))
-        .execute(&admin)
-        .await
-        .unwrap();
-    for setting in [
-        "enable_indexscan",
-        "enable_indexonlyscan",
-        "enable_bitmapscan",
-    ] {
-        sqlx::query(sqlx::AssertSqlSafe(format!(
-            "ALTER DATABASE {name} SET {setting} = off"
-        )))
-        .execute(&admin)
-        .await
-        .unwrap();
-    }
-    let mut url = url::Url::parse(&admin_url).unwrap();
-    url.set_path(&format!("/{name}"));
-    let services = PostgresServices::new_with_mode(url.as_str(), MigrationMode::Apply)
-        .await
-        .unwrap();
-    let pool = sqlx::PgPool::connect(url.as_str()).await.unwrap();
-    a_batch_deletion_locks_files_in_id_order(services.datastore(), pool.clone()).await;
+    a_batch_delete_keeps_the_row_of_a_file_it_left(services.datastore()).await;
     pool.close().await;
     drop(services);
     sqlx::query(sqlx::AssertSqlSafe(format!(

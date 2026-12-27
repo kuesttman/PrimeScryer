@@ -13,9 +13,10 @@ use scryer_application::{
     MediaFileProfileMove, MediaFileProfileMoveOutcome, MediaFileProfileMoveRequest,
     MediaFileProfileRestore, MediaFileRelease, MediaFileRepository, MediaFileRole,
     MissingEpisodeCandidate, MissingScopeCandidates, MissingSeriesMovieLinkCandidate,
-    MissingTitleCandidate, ReleaseContent, ReleaseDataOrigin, SETTINGS_SCOPE_SYSTEM,
-    TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary,
-    TitleQualitySummary, derive_primary_quality_label, keep_replaced_files_is_on,
+    MissingTitleCandidate, ReleaseBackfill, ReleaseContent, ReleaseDataOrigin,
+    SETTINGS_SCOPE_SYSTEM, TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary,
+    TitleMovieMediaSummary, TitleQualitySummary, derive_primary_quality_label,
+    keep_replaced_files_is_on,
 };
 use scryer_domain::{Id, ProfileSlot};
 use serde::Deserialize;
@@ -2855,19 +2856,12 @@ impl MediaFileRepository for MediaFileStore {
             SqlArg::Text(canonical_json_text(&rows)?),
             SqlArg::Text(title_id.to_string()),
         ];
-        let adopted = rows
-            .iter()
-            .map(|row| row.file_id.to_string())
-            .collect::<Vec<_>>();
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "attach_arr_evidence_to_scanned_media_files",
             move |tx| {
                 let (query, args) = (query.clone(), args.clone());
-                let adopted = adopted.clone();
                 Box::pin(async move {
-                    release::lock_media_files_tx(tx, &adopted, release::FileLock::Update, "")
-                        .await?;
                     let ids = SqlRuntime::fetch_all(SqlExec::Tx(tx), &query, &args)
                         .await?
                         .iter()
@@ -4559,8 +4553,6 @@ impl MediaFileRepository for MediaFileStore {
             move |tx| {
                 let volumes = volumes.clone();
                 Box::pin(async move {
-                    let ids = volumes.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
-                    release::lock_media_files_tx(tx, &ids, release::FileLock::Update, "").await?;
                     for (file_id, volume) in volumes {
                         SqlRuntime::execute(
                             SqlExec::Tx(tx),
@@ -4631,7 +4623,7 @@ impl MediaFileRepository for MediaFileStore {
                     }
                 }
                 let ids = paths.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
-                release::record_releases_tx(tx, &ids, release::Incoming::Capture).await?;
+                let unkept = release::read_unkept_releases_tx(tx, &ids).await?;
                 if independent {
                     let args = [SqlArg::Json(serde_json::json!(paths))];
                     let occupied = SqlRuntime::fetch_optional(
@@ -4656,7 +4648,7 @@ impl MediaFileRepository for MediaFileStore {
                             &args,
                         )
                         .await?;
-                        return Ok(());
+                        return release::insert_unkept_releases_tx(tx, &unkept).await;
                     }
                 }
                 // Ordered moves may free a destination used by a later pair.
@@ -4668,7 +4660,7 @@ impl MediaFileRepository for MediaFileStore {
                     )
                     .await?;
                 }
-                Ok(())
+                release::insert_unkept_releases_tx(tx, &unkept).await
             })
         })
         .await
@@ -5582,7 +5574,7 @@ impl MediaFileRepository for MediaFileStore {
         &self,
         after: Option<&str>,
         limit: u32,
-    ) -> AppResult<Option<String>> {
+    ) -> AppResult<ReleaseBackfill> {
         release::backfill_releases(&self.datastore, after, limit).await
     }
 

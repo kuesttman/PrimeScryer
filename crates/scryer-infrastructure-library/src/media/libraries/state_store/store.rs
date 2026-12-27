@@ -2211,26 +2211,24 @@ async fn delete_media_files_by_ids_shared(
     };
     const HAS_NO_OPEN_MOVE: &str = "AND NOT EXISTS (SELECT 1 FROM ps_file_operations
              WHERE file_id = media_files.id AND closed_at IS NULL)";
-    let sql = format!("DELETE FROM media_files WHERE id IN ({listed}) {HAS_NO_OPEN_MOVE}");
+    let sql =
+        format!("DELETE FROM media_files WHERE id IN ({listed}) {HAS_NO_OPEN_MOVE} RETURNING id");
     let args = vec![SqlArg::Json(serde_json::json!(ids))];
-    // PrimeScryer: the release data goes in the same transaction.
-    let ids = ids.to_vec();
+    // PrimeScryer: the release data of the removed files goes in the same
+    // transaction.
     let deleted = SqlRuntime::run_in_transaction(datastore, "delete_media_files_by_ids", move |tx| {
-        let (sql, args, ids) = (sql.clone(), args.clone(), ids.clone());
+        let (sql, args) = (sql.clone(), args.clone());
         Box::pin(async move {
-            crate::media::search::media_file_store::release::lock_media_files_tx(
-                tx,
-                &ids,
-                crate::media::search::media_file_store::release::FileLock::Delete,
-                HAS_NO_OPEN_MOVE,
-            )
-            .await?;
-            let deleted = SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
+            let removed = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
+                .await?
+                .iter()
+                .map(|row| row.text("id"))
+                .collect::<AppResult<Vec<_>>>()?;
             crate::media::search::media_file_store::release::delete_releases_of_removed_files_tx(
-                tx, &ids,
+                tx, &removed,
             )
             .await?;
-            Ok(deleted)
+            Ok(removed.len())
         })
     })
     .await?;

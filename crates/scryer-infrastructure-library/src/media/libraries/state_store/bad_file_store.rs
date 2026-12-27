@@ -241,17 +241,6 @@ pub(super) async fn remove_and_unmark(
                 })
             })
             .collect::<AppResult<Vec<_>>>()?;
-            // PrimeScryer: files are locked in id order, as every write of
-            // several of them does.
-            if matches!(tx, crate::queries::sql_runtime::SqlTx::Postgres(_)) {
-                SqlRuntime::fetch_all(
-                    SqlExec::Tx(tx),
-                    "SELECT id FROM media_files WHERE bad_file_blocklist_id = {}
-                      ORDER BY id COLLATE \"C\" FOR NO KEY UPDATE",
-                    &args,
-                )
-                .await?;
-            }
             // The foreign keys clear both as well; doing it here does not
             // depend on them being enforced.
             SqlRuntime::execute(
@@ -796,13 +785,6 @@ pub(super) async fn confirm_media_issue(
                 .await?;
             }
 
-            crate::media::search::media_file_store::release::lock_media_files_tx(
-                tx,
-                &file_ids,
-                crate::media::search::media_file_store::release::FileLock::Update,
-                "",
-            )
-            .await?;
             let (ids, per_statement) =
                 id_list_statements(&file_ids, 1, 2, max_binds(&SqlExec::Tx(tx)), ID_CHUNK);
             let mut stamped = 0u64;

@@ -416,12 +416,7 @@ impl LocationOperationRepository for LocationOperationStore {
                     return Err(AppError::validation_refused(crate::error_reasons::MEDIA_SELECTED_ROOT_CHANGED, "Selected root changed"));
                 }
                 let renamed = plan.files.iter().map(|file| file.media.id.clone()).collect::<Vec<_>>();
-                crate::media::search::media_file_store::release::record_releases_tx(
-                        tx,
-                        &renamed,
-                        crate::media::search::media_file_store::release::Incoming::Capture,
-                    )
-                    .await?;
+                let unkept = crate::media::search::media_file_store::release::read_unkept_releases_tx(tx, &renamed).await?;
                 for file in &plan.files {
                     let receipt = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                         "SELECT media_file_id, source_path, size_bytes, applied_depth, fell_back, outcome, full_blake3 FROM location_operation_verifications WHERE operation_id = {} AND title_id = {} AND destination_path = {}",
@@ -445,6 +440,7 @@ impl LocationOperationRepository for LocationOperationStore {
                           SqlArg::Text(plan.title.id.clone()), SqlArg::Text(file.media.file_path.clone()), SqlArg::I64(file.media.size_bytes)]).await?;
                     if changed != 1 { return Err(AppError::validation_refused(crate::error_reasons::MEDIA_RECOVERY_MEDIA_CHANGED, "Media changed during recovery")); }
                 }
+                crate::media::search::media_file_store::release::insert_unkept_releases_tx(tx, &unkept).await?;
                 let folder_write = match plan.destination.clone() {
                     Some(destination) => scryer_application::TitleFolderWrite::assign(&plan.title.id, destination),
                     None => scryer_application::TitleFolderWrite::clear(&plan.title.id),

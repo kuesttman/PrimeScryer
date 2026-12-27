@@ -12467,14 +12467,14 @@ pub trait MediaFileRepository: Send + Sync {
     }
 
     /// PrimeScryer: keep release data for up to `limit` files that have
-    /// none, in id order after `after`, from the catalog alone. Returns the
-    /// last id handled, or `None` when no file is left.
+    /// none, in id order after `after`, from the catalog alone, skipping any
+    /// that another write holds.
     async fn backfill_media_file_releases(
         &self,
         _after: Option<&str>,
         _limit: u32,
-    ) -> AppResult<Option<String>> {
-        Ok(None)
+    ) -> AppResult<crate::ReleaseBackfill> {
+        Ok(crate::ReleaseBackfill::Done)
     }
 
     /// PrimeScryer: redo the release data of each `(file id, original name)`

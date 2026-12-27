@@ -13,9 +13,25 @@ use crate::{
 /// Files read, parsed and written in one batch of the backfill.
 const BACKFILL_BATCH: u32 = 200;
 
+/// How long the backfill leaves the files another write held before it looks
+/// for them again.
+const BACKFILL_RETRY: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Where one batch of the backfill left off.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReleaseBackfill {
+    /// The next batch starts after this file.
+    Next(String),
+    /// The pass ended with files still without a row, held by other writes.
+    Waiting,
+    /// Every file has its row.
+    Done,
+}
+
 /// Keeps release data for the files cataloged before it was kept, batch by
-/// batch, then ends. A restart reads only what still has none. New files get
-/// theirs as they are cataloged.
+/// batch, then ends. A file another write holds is taken in a later pass. A
+/// restart reads only what still has none. New files get theirs as they are
+/// cataloged.
 pub async fn start_media_file_release_backfill_worker(
     app: AppUseCase,
     shutdown: tokio_util::sync::CancellationToken,
@@ -28,12 +44,19 @@ pub async fn start_media_file_release_backfill_worker(
             .backfill_media_file_releases(after.as_deref(), BACKFILL_BATCH)
             .await
         {
-            Ok(Some(last)) => {
+            Ok(ReleaseBackfill::Next(last)) => {
                 batches += 1;
                 after = Some(last);
                 tokio::task::yield_now().await;
             }
-            Ok(None) => {
+            Ok(ReleaseBackfill::Waiting) => {
+                after = None;
+                tokio::select! {
+                    () = shutdown.cancelled() => {}
+                    () = tokio::time::sleep(BACKFILL_RETRY) => {}
+                }
+            }
+            Ok(ReleaseBackfill::Done) => {
                 if batches > 0 {
                     tracing::info!(batches, "media file release data backfill finished");
                 }
