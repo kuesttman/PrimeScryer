@@ -4,6 +4,10 @@ version = "0.23.3"
 edition.workspace = true
 description = "Read-only Google Drive v3 client for service accounts."
 
+[features]
+# Lets another crate's tests point a client at a local fake.
+test-endpoints = []
+
 [dependencies]
 async-trait = { workspace = true }
 aws-lc-rs = { workspace = true }

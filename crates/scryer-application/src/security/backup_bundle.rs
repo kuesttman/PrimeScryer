@@ -489,6 +489,14 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "ps_identify_artifact_refs",
         classification: BackupTableClassification::ResetOnRestore,
     },
+    BackupTableCatalogEntry {
+        table: "ps_drive_accounts",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_drive_roots",
+        classification: BackupTableClassification::Export,
+    },
     // PrimeScryer: end.
     // Legacy: no current migration creates this table, but installs that
     // upgraded through the pre-0122 schema may still carry it. The entry is
@@ -2209,6 +2217,16 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_identify_artifact_refs",
         references: &["ps_identify_working_blobs", "ps_identify_dossiers"],
         instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_drive_accounts",
+        references: &[],
+        instants: &["last_tested_at", "created_at", "updated_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_drive_roots",
+        references: &[],
+        instants: &["created_at", "updated_at"],
     },
 ];
 // PrimeScryer: end.

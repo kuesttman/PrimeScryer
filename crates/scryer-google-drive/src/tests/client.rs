@@ -3,7 +3,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::json;
-use tokio::sync::Barrier;
+use tokio::sync::{Barrier, oneshot};
+
+use crate::client::Pause;
 use wiremock::matchers::{header, method, path, query_param, query_param_is_missing};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -521,5 +523,264 @@ async fn a_token_lifetime_that_makes_no_sense_is_refused() {
         let error = fake.client().get_item("f1").await.unwrap_err();
 
         assert_eq!(error, DriveError::ResponseInvalid, "{expires_in}");
+    }
+}
+
+#[tokio::test]
+async fn shared_drives_are_listed_a_page_at_a_time() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    Mock::given(path("/drive/v3/drives"))
+        .and(query_param("pageSize", "100"))
+        .and(query_param("pageToken", "p2"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "drives": [{"id": "d1", "name": "Films",
+                        "capabilities": {"canRename": true}}],
+            "nextPageToken": "p3"
+        })))
+        .expect(1)
+        .mount(&fake.server)
+        .await;
+
+    let page = fake
+        .client()
+        .list_shared_drives_page(Some("p2"), 500)
+        .await
+        .unwrap();
+
+    assert!(page.drives[0].capabilities.can_rename);
+    assert_eq!(page.next_page_token.as_deref(), Some("p3"));
+}
+
+#[tokio::test]
+async fn only_folders_are_listed_for_browsing() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    Mock::given(path("/drive/v3/files"))
+        .and(query_param(
+            "q",
+            "'dir' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+        ))
+        .and(query_param("orderBy", "name_natural"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"files": []})))
+        .expect(1)
+        .mount(&fake.server)
+        .await;
+
+    fake.client()
+        .list_child_folders_page(&folder("dir"), None, 100)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_retired_client_asks_for_no_token() {
+    let fake = Fake::start().await;
+    let client = fake.client();
+
+    client.retire();
+
+    let refused = client.get_item("item1").await.unwrap_err();
+    assert_eq!(refused, DriveError::CredentialInvalid);
+    assert!(fake.requests_to("/token").await.is_empty());
+}
+
+#[tokio::test]
+async fn authenticating_asks_for_a_new_token_every_time() {
+    let fake = Fake::start().await;
+    fake.tokens(2).await;
+    let client = fake.client();
+
+    client.authenticate().await.unwrap();
+    client.authenticate().await.unwrap();
+
+    assert_eq!(fake.requests_to("/token").await.len(), 2);
+}
+
+#[tokio::test]
+async fn authenticating_reports_a_key_google_no_longer_accepts() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    let client = fake.client();
+    client.authenticate().await.unwrap();
+    token_endpoint_answers(
+        &fake,
+        ResponseTemplate::new(400).set_body_json(json!({"error": "invalid_grant"})),
+    )
+    .await;
+
+    // The token still held would pass; a new assertion does not.
+    let refused = client.authenticate().await.unwrap_err();
+    assert_eq!(refused, DriveError::AuthFailed);
+}
+
+/// An answer that is sent only when the test says so.
+struct Held {
+    url: String,
+    reached: oneshot::Receiver<()>,
+    release: oneshot::Sender<()>,
+    calls: Arc<AtomicUsize>,
+}
+
+async fn held(body: &'static str) -> Held {
+    let (reached_tx, reached) = oneshot::channel();
+    let (release, released) = oneshot::channel();
+    let reached_tx = Arc::new(Mutex::new(Some(reached_tx)));
+    let released = Arc::new(Mutex::new(Some(released)));
+    let calls = Arc::new(AtomicUsize::new(0));
+    let seen = calls.clone();
+    let url = raw_api(move |_| {
+        seen.fetch_add(1, Ordering::SeqCst);
+        let reached = reached_tx.lock().unwrap().take();
+        let released = released.lock().unwrap().take();
+        async move {
+            if let Some(reached) = reached {
+                let _ = reached.send(());
+            }
+            if let Some(released) = released {
+                let _ = released.await;
+            }
+            raw_reply("200 OK", body)
+        }
+    })
+    .await;
+    Held {
+        url,
+        reached,
+        release,
+        calls,
+    }
+}
+
+/// Only turns a step that never happens into a failure.
+async fn within<T>(step: impl std::future::Future<Output = T>) -> T {
+    tokio::time::timeout(Duration::from_secs(60), step)
+        .await
+        .expect("the step happens")
+}
+
+#[tokio::test]
+async fn retiring_a_client_ends_the_request_waiting_on_drive() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    let api = held(r#"{"id":"f1","name":"a","mimeType":"video/x-matroska"}"#).await;
+    let client = Arc::new(fake.client_for_api(api.url));
+    let running = client.clone();
+    let first = tokio::spawn(async move { running.get_item("f1").await });
+
+    within(api.reached).await.unwrap();
+    client.retire();
+    // The answer is still held: nothing waits for it.
+    let ended = within(first).await.unwrap().unwrap_err();
+    let refused = within(client.get_item("f1")).await.unwrap_err();
+
+    assert_eq!(ended, DriveError::CredentialInvalid);
+    assert_eq!(refused, DriveError::CredentialInvalid);
+    assert_eq!(api.calls.load(Ordering::SeqCst), 1);
+    drop(api.release);
+}
+
+fn pausing_client(fake: &Fake) -> (Arc<DriveClient>, Arc<Pause>) {
+    let pause = Arc::new(Pause::default());
+    let mut environment = fake.environment();
+    environment.before_dispatch = Some(pause.clone());
+    let client = DriveClient::with_environment(
+        ServiceAccountCredential::from_json(&key_file("x")).unwrap(),
+        DriveClientConfig::default(),
+        environment,
+    )
+    .unwrap();
+    (Arc::new(client), pause)
+}
+
+#[tokio::test]
+async fn a_read_is_not_handed_to_the_transport_after_retirement() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    let (client, pause) = pausing_client(&fake);
+    within(client.authenticate()).await.unwrap();
+    pause.armed.store(true, Ordering::SeqCst);
+    let running = client.clone();
+    let read = tokio::spawn(async move { running.get_item("f1").await });
+
+    within(pause.reached.notified()).await;
+    client.retire();
+    pause.release.notify_one();
+    let refused = within(read).await.unwrap().unwrap_err();
+
+    assert_eq!(refused, DriveError::CredentialInvalid);
+    assert!(fake.requests_to("/drive/v3/files/f1").await.is_empty());
+}
+
+#[tokio::test]
+async fn a_token_request_is_not_handed_to_the_transport_after_retirement() {
+    let fake = Fake::start().await;
+    fake.tokens(0).await;
+    let (client, pause) = pausing_client(&fake);
+    pause.armed.store(true, Ordering::SeqCst);
+    let running = client.clone();
+    let asking = tokio::spawn(async move { running.authenticate().await });
+
+    within(pause.reached.notified()).await;
+    client.retire();
+    pause.release.notify_one();
+    let refused = within(asking).await.unwrap().unwrap_err();
+
+    assert_eq!(refused, DriveError::CredentialInvalid);
+    assert!(fake.requests_to("/token").await.is_empty());
+}
+
+#[tokio::test]
+async fn a_token_that_arrives_after_retirement_is_discarded() {
+    let fake = Fake::start().await;
+    let token = held(r#"{"access_token":"late","expires_in":3600}"#).await;
+    let mut environment = fake.environment();
+    environment.token_url = token.url.replace("/drive/v3", "/token");
+    let client = Arc::new(
+        DriveClient::with_environment(
+            ServiceAccountCredential::from_json(&key_file("x")).unwrap(),
+            DriveClientConfig::default(),
+            environment,
+        )
+        .unwrap(),
+    );
+    let running = client.clone();
+    let first = tokio::spawn(async move { running.get_item("f1").await });
+
+    within(token.reached).await.unwrap();
+    client.retire();
+    token.release.send(()).unwrap();
+    let refused = within(first).await.unwrap().unwrap_err();
+
+    assert_eq!(refused, DriveError::CredentialInvalid);
+    assert!(fake.requests_to("/drive/v3/files/f1").await.is_empty());
+}
+
+#[tokio::test]
+async fn a_rate_limit_answered_within_the_budget_is_what_is_reported() {
+    // Only rate limits, then a rate limit followed by failures of the service.
+    for after in [429, 503] {
+        let fake = Fake::start().await;
+        fake.tokens(1).await;
+        mount_get(&fake, "f1", google_error(429, "rateLimitExceeded"), 1).await;
+        let rest = google_error(after, "rateLimitExceeded");
+        Mock::given(method("GET"))
+            .and(path("/drive/v3/files/f1"))
+            .respond_with(rest)
+            .mount(&fake.server)
+            .await;
+
+        let error = fake
+            .client()
+            .get_item_within("f1", Duration::from_secs(60))
+            .await
+            .unwrap_err();
+
+        assert!(
+            matches!(error, DriveError::RateLimited { .. }),
+            "{after}: {error:?}"
+        );
+        let waited: Duration = fake.clock.sleeps.lock().unwrap().iter().sum();
+        assert!(waited < Duration::from_secs(60), "{waited:?}");
     }
 }

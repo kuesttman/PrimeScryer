@@ -10,6 +10,7 @@ image-processing = ["dep:kamadak-exif", "dep:rayon", "dep:resvg", "dep:scryer-im
 
 [dependencies]
 scryer-domain = { path = "../scryer-domain" }
+scryer-google-drive = { path = "../scryer-google-drive" }
 scryer-application = { path = "../scryer-application" }
 scryer-media-types = { path = "../scryer-media-types" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
@@ -40,7 +41,12 @@ uuid = { workspace = true }
 zstd = { version = "0.14", default-features = false }
 
 [dev-dependencies]
+# Throwaway RSA keys for the Drive client cache test.
+aws-lc-rs = { workspace = true }
+base64 = { workspace = true }
 primescryer-m3u = { path = "../primescryer-m3u" }
+# Points a Drive client at a local fake.
+scryer-google-drive = { path = "../scryer-google-drive", features = ["test-endpoints"] }
 # The catalog source fetcher that also reaches local fixture servers.
 scryer-application = { path = "../scryer-application", features = ["test-support"] }
 # Reference decoders and encoders the artwork tests compare against.
