@@ -38,7 +38,9 @@ export function renameModels(scopeId: ViewCategoryId): RenameModel[] {
       labelKey: "settings.renameModelDetailed",
       folder: DETAILED_FOLDER,
       file: episodic
-        ? detailedEpisodeFile(scopeId === "ANIME" ? "dual_audio_label" : "audio_label")
+        ? detailedEpisodeFile(
+            scopeId === "ANIME" ? "dual_audio_label" : "audio_label",
+          )
         : DETAILED_MOVIE_FILE,
       ...(episodic && {
         season: "Temporada {season:2}{?season_name: - {season_name}}",

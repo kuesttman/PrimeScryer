@@ -212,7 +212,10 @@ const SHARED_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
       labelKey: "settings.renameTokenDynamicRangeLabel",
     },
     { token: "audio_label", labelKey: "settings.renameTokenAudioLabel" },
-    { token: "dual_audio_label", labelKey: "settings.renameTokenDualAudioLabel" },
+    {
+      token: "dual_audio_label",
+      labelKey: "settings.renameTokenDualAudioLabel",
+    },
     {
       token: "video_codec_label",
       labelKey: "settings.renameTokenVideoCodecLabel",
