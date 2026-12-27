@@ -133,6 +133,34 @@ fn a_name_is_replaced_only_by_a_stronger_source_or_by_other_content() {
 }
 
 #[test]
+fn a_current_name_does_not_make_a_known_source_a_remux() {
+    use ReleaseNameSource::{Current, Download};
+    let remux = "Film.2024.1080p.BluRay.REMUX-GRP.mkv";
+    let web = row("Film.2024.1080p.WEB-DL-GRP.mkv", Download, 1);
+    assert_eq!(
+        decide_media_file_release(Some(&web), row(remux, Current, 1), ReleaseContent::Keep),
+        None
+    );
+    let unknown = decide_media_file_release(
+        Some(&row("Film.2024.mkv", Download, 1)),
+        row(remux, Current, 1),
+        ReleaseContent::Keep,
+    )
+    .expect("an unknown source is filled");
+    assert!(unknown.release.is_remux);
+    assert_eq!(unknown.release.source.as_deref(), Some("Remux"));
+
+    let derived = InsertMediaFileInput {
+        file_path: format!("/library/{remux}"),
+        original_file_path: Some("/incoming/Film.2024.1080p.WEB-DL-GRP.mkv".into()),
+        ..Default::default()
+    }
+    .media_file_release(ReleaseDataOrigin::Import);
+    assert_eq!(derived.source.as_deref(), Some("WEB-DL"));
+    assert!(!derived.is_remux);
+}
+
+#[test]
 fn a_current_name_never_declares_audio_for_a_kept_row() {
     let kept = row("Film.mkv", ReleaseNameSource::Current, 1);
     let renamed = row("Film 1080p DTS 5.1.mkv", ReleaseNameSource::Current, 1);
