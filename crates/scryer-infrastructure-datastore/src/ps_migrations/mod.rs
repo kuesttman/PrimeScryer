@@ -153,12 +153,22 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
     },
     PsMigration {
         version: 8,
-        description: "media_file_release",
+        description: "drive_connections",
         sqlite: include_str!(
-            "../../../scryer/src/db/primescryer/sqlite/0008_media_file_release.sql"
+            "../../../scryer/src/db/primescryer/sqlite/0008_drive_connections.sql"
         ),
         postgres: include_str!(
-            "../../../scryer/src/db/primescryer/postgres/0008_media_file_release.sql"
+            "../../../scryer/src/db/primescryer/postgres/0008_drive_connections.sql"
+        ),
+    },
+    PsMigration {
+        version: 9,
+        description: "media_file_release",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0009_media_file_release.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0009_media_file_release.sql"
         ),
     },
 ];

@@ -5,7 +5,7 @@ use std::sync::{
 
 use chrono::{DateTime, SecondsFormat, Utc};
 use scryer_application::file_journal::{FileJournalCloseError, FileMoveBatch, FileMoveOutcome};
-use scryer_application::{AppError, AppResult, TitleFolderWrite};
+use scryer_application::{AppError, AppResult, ReconciledMediaPath, TitleFolderWrite};
 
 use super::{SqlArg, SqlExec, SqlRuntime, SqlTx, StoreDatastore};
 use crate::media::catalog_sources::time_arg;
@@ -430,26 +430,55 @@ async fn repoint_subtitles(tx: &mut SqlTx<'_>, companions: &[&FileMoveOutcome]) 
         if let Some(key) = path_identity_key(&current) {
             let primary_id = subtitle.text("primary_id")?;
             if let Some(new_path) = targets.get(&(primary_id.as_str(), key)) {
-                writes.push(serde_json::json!({"id": subtitle.text("id")?, "old": current, "new": new_path}));
+                writes.push(ReconciledMediaPath {
+                    id: subtitle.text("id")?,
+                    previous: current,
+                    destination: (*new_path).to_string(),
+                    previous_volume: None,
+                    destination_volume: None,
+                });
             }
         }
     }
-    if !writes.is_empty() {
-        let rows = match tx {
-            SqlTx::Sqlite(_) => "json_each({})",
-            SqlTx::Postgres(_) => "jsonb_array_elements({})",
-        };
-        tx.execute(
-            &format!(
-                "UPDATE subtitle_downloads AS s SET file_path = v.value ->> 'new'
-                      FROM {rows} AS v
-                      WHERE s.id = v.value ->> 'id' AND s.file_path = v.value ->> 'old'"
-            ),
-            &[SqlArg::Json(serde_json::json!(writes))],
-        )
-        .await?;
-    }
+    write_reconciled_paths(tx, "subtitle_downloads", "file_path", &writes, None).await?;
     Ok(())
+}
+
+pub(super) async fn write_reconciled_paths(
+    tx: &mut SqlTx<'_>,
+    table: &'static str,
+    column: &'static str,
+    writes: &[ReconciledMediaPath],
+    title_id: Option<&str>,
+) -> AppResult<u64> {
+    if writes.is_empty() {
+        return Ok(0);
+    }
+    let rows = match tx {
+        SqlTx::Sqlite(_) => "json_each({})",
+        SqlTx::Postgres(_) => "jsonb_array_elements({})",
+    };
+    let mut args = vec![SqlArg::Json(serde_json::json!(writes))];
+    let scope = if let Some(title_id) = title_id {
+        args.push(SqlArg::Text(title_id.to_string()));
+        "AND target.title_id = {}"
+    } else {
+        ""
+    };
+    let volume = if table == "media_files" {
+        ", link_volume = v.value ->> 'destination_volume'"
+    } else {
+        ""
+    };
+    tx.execute(
+        &format!(
+            "UPDATE {table} AS target SET {column} = v.value ->> 'destination'{volume}
+                   FROM {rows} AS v
+                   WHERE target.id = v.value ->> 'id' AND target.{column} = v.value ->> 'previous' {scope}"
+        ),
+        &args,
+    )
+    .await
 }
 
 /// Identify a refused principal and its companions after a level write

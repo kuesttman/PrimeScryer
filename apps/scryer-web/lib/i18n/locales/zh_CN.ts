@@ -1595,6 +1595,8 @@ const zh_CN: LocaleDictionary = {
     "比较期间目的地已变更。已保留来源；请在文件不再变动时再试一次。",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "目的地副本已不再保有此次移动证实与来源相同的内容。已保留来源；请重试以再次比较文件。",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "该文件夹中的一个媒体文件属于另一个作品。未做任何更改。",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "目的地没有足够的可用空间存放此文件。已保留来源；请释出空间后再试一次。",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -15293,6 +15295,117 @@ const zh_CN: LocaleDictionary = {
   "catalogComparison.planLoadError": "无法加载计划。",
   "catalogComparison.candidatesWithheld":
     "此处不提供的候选（媒体类型已隐藏或作品不可用）：{{count}}",
+  "settings.googleDrive": "Google 云端硬盘",
+  "drive.intro":
+    "连接 Google 账号并选择 Scryer 可以使用的文件夹。Scryer 只读取云端硬盘。",
+  "drive.loadError": "无法加载 Google 云端硬盘连接。",
+  "drive.actionFailed": "无法完成该操作。",
+  "drive.denied": "您无权管理 Google 云端硬盘连接。",
+  "drive.removed": "已移除。云端硬盘中的文件没有任何改动。",
+  "drive.guide.title": "三步连接 Google 云端硬盘",
+  "drive.guide.step1Title": "创建服务账号",
+  "drive.guide.step1Body":
+    "在 Google Cloud 控制台中启用 Google Drive API，创建服务账号并为其下载新的 JSON 密钥。",
+  "drive.guide.step2Title": "授权访问共享云端硬盘",
+  "drive.guide.step2Body":
+    "在 Google 云端硬盘中，将服务账号的邮箱地址添加为共享云端硬盘的成员。“查看者”角色即可。",
+  "drive.guide.step3Title": "在此上传 JSON 文件",
+  "drive.guide.step3Body":
+    "在下方发送密钥，测试账号，然后选择 Scryer 可以使用的文件夹。",
+  "drive.guide.openConsole": "打开 Google Cloud 控制台",
+  "drive.connect.title": "添加账号",
+  "drive.connect.help":
+    "发送服务账号的 JSON 密钥文件。密钥会加密保存，且不会再次显示。",
+  "drive.upload.choose": "选择 JSON 文件",
+  "drive.upload.sending": "正在发送…",
+  "drive.upload.drop": "或拖放到此处（最多 20 个文件，每个 64 KiB）",
+  "drive.upload.unreadable": "无法读取 {{file}}。未发送任何内容，请重新选择。",
+  "drive.upload.results": "各文件的结果",
+  "drive.upload.accepted": "已添加",
+  "drive.upload.duplicate": "已连接过",
+  "drive.upload.invalid": "已拒绝",
+  "drive.accounts.title": "已连接的账号",
+  "drive.accounts.help": "Scryer 使用主账号进行浏览和读取。",
+  "drive.accounts.primary": "主账号",
+  "drive.accounts.keyId": "密钥 {{id}}",
+  "drive.accounts.test": "测试",
+  "drive.accounts.makePrimary": "设为主账号",
+  "drive.accounts.replaceKey": "更换密钥",
+  "drive.accounts.remove": "移除",
+  "drive.accounts.primaryDone": "{{email}} 现在是主账号。",
+  "drive.accounts.keyReplaced": "已更换 {{email}} 的密钥。",
+  "drive.accounts.removeTitle": "移除账号",
+  "drive.accounts.removeConfirm":
+    "要移除 {{email}} 吗？Scryer 将丢弃其密钥。云端硬盘中的文件不会改动。",
+  "drive.status.ok": "正常",
+  "drive.status.failed": "上次测试失败",
+  "drive.status.untested": "未测试",
+  "drive.test.noDrives":
+    "此账号还看不到任何共享云端硬盘。请将其邮箱添加为某个共享云端硬盘的成员，然后重新测试。",
+  "drive.test.drives": "此账号可见的共享云端硬盘：",
+  "drive.test.moreDrives": "除所列外还有更多云端硬盘。",
+  "drive.roots.title": "根文件夹",
+  "drive.roots.help": "Scryer 可使用的每个共享云端硬盘各指定一个文件夹。",
+  "drive.roots.add": "选择文件夹",
+  "drive.roots.empty": "尚未选择文件夹。",
+  "drive.roots.inDrive": "位于云端硬盘 {{drive}}",
+  "drive.roots.change": "更改文件夹",
+  "drive.roots.saved": "根文件夹已保存。",
+  "drive.roots.removeTitle": "移除根文件夹",
+  "drive.roots.removeConfirm":
+    "要移除在 {{drive}} 中选择的文件夹吗？云端硬盘中的文件不会改动。",
+  "drive.picker.title": "选择根文件夹",
+  "drive.picker.help": "先打开共享云端硬盘，再打开所需的文件夹。",
+  "drive.picker.location": "当前位置",
+  "drive.picker.sharedDrives": "共享云端硬盘",
+  "drive.picker.loadError": "无法加载此列表。",
+  "drive.picker.noDrives": "主账号看不到任何共享云端硬盘。",
+  "drive.picker.noFolders": "这里没有文件夹。",
+  "drive.picker.loadMore": "加载更多",
+  "drive.picker.choose": "使用“{{folder}}”",
+  "drive.picker.chooseNone": "请先打开一个云端硬盘",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "无法使用此密钥文件。请发送服务账号的 JSON 密钥。",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google 未接受此服务账号。请检查密钥是否仍然有效。",
+  "error.reason.DRIVE_PERMISSION_DENIED": "该账号无权在云端硬盘中执行此操作。",
+  "error.reason.DRIVE_ITEM_NOT_FOUND": "该项目不存在，或账号无法看到它。",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google 云端硬盘未接受该请求。",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google 云端硬盘正在限制请求。请稍后重试。",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Google 云端硬盘的每日配额已用完。请明天再试。",
+  "error.reason.DRIVE_UNAVAILABLE": "无法连接 Google 云端硬盘。",
+  "error.reason.DRIVE_RESPONSE_INVALID": "Google 云端硬盘返回了意外的响应。",
+  "error.reason.DRIVE_LISTING_INCOMPLETE": "无法完整读取云端硬盘列表。",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND": "在云端硬盘中找不到路径的一部分。",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "云端硬盘中有多个同名项目。",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "路径经过云端硬盘快捷方式，系统不会跟随快捷方式。",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "所选项目不是文件夹。",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "此账号可以永久删除文件。Scryer 不需要该权限，“查看者”角色更安全。",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE": "无法读取共享云端硬盘的详细信息。",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE": "该账号无权列出此文件夹。",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "此云端硬盘账号已不存在。",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "此密钥已连接。",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED": "无法再添加云端硬盘账号。",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "一次发送的文件过多。最多发送 20 个。",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "密钥文件过大。",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "新密钥属于另一个账号。",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "服务器没有用于保存凭据的加密密钥。",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "无法用服务器当前的密钥读取已保存的凭据。请更换密钥。",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT": "尚未设置主账号。",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE": "该文件夹不在此共享云端硬盘中。",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED": "无法再添加共享云端硬盘。",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "主账号正在使用中。请先选择其他主账号或移除根文件夹。",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE": "此账号无法打开所有已选文件夹。",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "云端硬盘连接在此期间已更改。请重试。",
 };
 
 export default zh_CN;

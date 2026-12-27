@@ -75,7 +75,7 @@ fn films(count: usize) -> String {
 
 /// Records the fields of every event and span the application crates emit.
 #[derive(Clone, Default)]
-struct CapturedLogs(Arc<Mutex<String>>);
+pub(crate) struct CapturedLogs(pub(crate) Arc<Mutex<String>>);
 
 struct FieldWriter<'a>(&'a mut String);
 

@@ -4677,6 +4677,38 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn update_folder_media_paths(
+        &self,
+        title_id: &str,
+        changes: &scryer_application::FolderMediaPathChanges,
+    ) -> AppResult<()> {
+        let title_id = title_id.to_string();
+        let changes = changes.clone();
+        SqlRuntime::run_in_transaction(&self.datastore, "update_folder_media_paths", move |tx| {
+            let title_id = title_id.clone();
+            let changes = changes.clone();
+            Box::pin(async move {
+                lock_title_numbering_tx(tx, &title_id).await?;
+                for (table, column, paths) in [
+                    ("media_files", "file_path", &changes.media),
+                    ("collections", "ordered_path", &changes.collections),
+                    ("subtitle_downloads", "file_path", &changes.subtitles),
+                ] {
+                    let updated = file_journal::write_reconciled_paths(tx, table, column, paths, Some(&title_id)).await?;
+                    if updated != paths.len() as u64 {
+                        return Err(AppError::temporary_unavailable_reason(
+                            scryer_application::error_reasons::folder_ownership::TITLE_FOLDER_CHANGED,
+                            "a catalog path changed during folder media reconciliation",
+                            None,
+                        ));
+                    }
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
     async fn set_media_file_roles_for_title(
         &self,
         title_id: &str,
@@ -12221,6 +12253,174 @@ mod tests {
         exercise_stale_file_cleanup_after_rename(services.datastore()).await;
     }
 
+    #[tokio::test]
+    async fn folder_media_paths_commit_together_or_all_roll_back() {
+        let services = SqliteServices::new(":memory:").await.unwrap();
+        exercise_folder_media_paths(services.datastore()).await;
+    }
+
+    async fn exercise_folder_media_paths(datastore: StoreDatastore) {
+        use crate::media::libraries::state_store::SubtitleDownloadStore;
+        use scryer_application::{
+            FolderMediaPathChanges, ReconciledMediaPath, SubtitleDownloadRepository,
+        };
+        use scryer_domain::{ExternalSubtitleSourceKind, SubtitleDownload};
+
+        let title_id = "folder-media-transaction";
+        TitleStore::new(datastore.clone())
+            .create(make_test_series_title(title_id))
+            .await
+            .unwrap();
+        let shows = ShowStore::new(datastore.clone());
+        let subtitles = SubtitleDownloadStore::new(datastore.clone());
+        let media = MediaFileStore::new(datastore);
+        let old = "/synthetic/old/movie.mkv";
+        let new = "/synthetic/new/movie.mkv";
+        let file_id = media
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title_id.into(),
+                file_path: old.into(),
+                size_bytes: 3,
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        media
+            .record_media_file_link_volumes(&[(file_id.clone(), "fixture-old-volume".into())])
+            .await
+            .unwrap();
+        let collection = shows
+            .create_collection(Collection {
+                id: Id::new().0,
+                title_id: title_id.into(),
+                collection_type: CollectionType::Movie,
+                collection_index: "1".into(),
+                label: None,
+                ordered_path: Some(old.into()),
+                narrative_order: None,
+                first_episode_number: None,
+                last_episode_number: None,
+                monitored: true,
+                created_at: Utc::now(),
+            })
+            .await
+            .unwrap();
+        let subtitle = SubtitleDownload {
+            id: Id::new().0,
+            media_file_id: file_id.clone(),
+            title_id: title_id.into(),
+            episode_id: None,
+            source_kind: ExternalSubtitleSourceKind::Downloaded,
+            language: "eng".into(),
+            provider: Some("fixture".into()),
+            provider_file_id: Some("example".into()),
+            file_path: "/synthetic/old/movie.eng.srt".into(),
+            score: Some(90),
+            hearing_impaired: false,
+            forced: false,
+            ai_translated: false,
+            machine_translated: false,
+            uploader: None,
+            release_info: None,
+            synced: true,
+            downloaded_at: Utc::now().to_rfc3339(),
+        };
+        subtitles.insert(&subtitle).await.unwrap();
+
+        let moved = |id: &str, previous: &str, destination: &str| ReconciledMediaPath {
+            id: id.into(),
+            previous: previous.into(),
+            destination: destination.into(),
+            previous_volume: None,
+            destination_volume: None,
+        };
+        let mut changes = FolderMediaPathChanges {
+            media: vec![moved(&file_id, old, new)],
+            collections: vec![moved(&collection.id, old, new)],
+            subtitles: vec![moved(
+                &subtitle.id,
+                "/synthetic/stale.srt",
+                "/synthetic/new/movie.eng.srt",
+            )],
+        };
+        changes.media[0].destination_volume = Some("fixture-new-volume".into());
+        assert!(matches!(
+            media.update_folder_media_paths(title_id, &changes).await,
+            Err(AppError::TemporaryUnavailable { .. })
+        ));
+        let ids = std::slice::from_ref(&file_id);
+        assert_eq!(
+            media
+                .media_file_link_volumes(ids)
+                .await
+                .unwrap()
+                .get(&file_id)
+                .map(String::as_str),
+            Some("fixture-old-volume")
+        );
+        assert_eq!(
+            media
+                .get_media_file_by_id(&file_id)
+                .await
+                .unwrap()
+                .unwrap()
+                .file_path,
+            old
+        );
+        assert_eq!(
+            shows.list_collections_for_title(title_id).await.unwrap()[0]
+                .ordered_path
+                .as_deref(),
+            Some(old)
+        );
+        assert_eq!(
+            subtitles
+                .get(&subtitle.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .file_path,
+            subtitle.file_path
+        );
+
+        changes.subtitles[0]
+            .previous
+            .clone_from(&subtitle.file_path);
+        media
+            .update_folder_media_paths(title_id, &changes)
+            .await
+            .unwrap();
+        assert_eq!(
+            media
+                .media_file_link_volumes(ids)
+                .await
+                .unwrap()
+                .get(&file_id)
+                .map(String::as_str),
+            Some("fixture-new-volume")
+        );
+        assert_eq!(
+            media
+                .get_media_file_by_id(&file_id)
+                .await
+                .unwrap()
+                .unwrap()
+                .file_path,
+            new
+        );
+        assert_eq!(
+            shows.list_collections_for_title(title_id).await.unwrap()[0]
+                .ordered_path
+                .as_deref(),
+            Some(new)
+        );
+        let recorded = subtitles.get(&subtitle.id).await.unwrap().unwrap();
+        assert_eq!(recorded.file_path, changes.subtitles[0].destination);
+        assert_eq!(recorded.provider, subtitle.provider);
+        assert_eq!(recorded.score, subtitle.score);
+        assert!(recorded.synced);
+    }
+
     async fn exercise_stale_file_cleanup_after_rename(datastore: StoreDatastore) {
         use scryer_application::file_journal::{
             FileMoveBatch, FileMoveIntent, FileMoveOutcome, FileMoveState,
@@ -12670,6 +12870,7 @@ mod tests {
         };
         let datastore = StoreDatastore::Postgres { pool: pool.clone() };
         exercise_stale_file_cleanup_after_rename(datastore.clone()).await;
+        exercise_folder_media_paths(datastore.clone()).await;
         exercise_stale_collection_cleanup_after_rename(datastore.clone()).await;
         exercise_title_merge_with_open_rename(datastore.clone()).await;
         exercise_file_journal_instants(datastore.clone()).await;

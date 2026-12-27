@@ -1,19 +1,23 @@
 //! The HTTP side: access token, retries and the read calls.
 
+use std::future::{Future, poll_fn};
+use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::task::Poll;
 use std::time::{Duration, Instant};
 
 use reqwest::{Client, StatusCode, Url};
 use scryer_outbound_http::{BoundedBodyError, no_redirect_reqwest_client, read_body_bounded};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, watch};
 
 use crate::credential::ServiceAccountCredential;
 use crate::error::{DriveError, Failure, Source, classify};
 use crate::model::{
-    DRIVE_FIELDS, DriveItem, DriveItemKind, FolderPage, ITEM_FIELDS, SharedDrive, StartPageToken,
+    DRIVE_FIELDS, DriveItem, DriveItemKind, FolderPage, ITEM_FIELDS, SharedDrive, SharedDrivePage,
+    StartPageToken,
 };
 use crate::runtime::{Clock, Jitter, RandomJitter, SystemClock};
 
@@ -31,6 +35,7 @@ const MAX_TOKEN_LIFETIME_SECONDS: u64 = 24 * 3600;
 const MAX_ATTEMPTS: u32 = 8;
 const MAX_BACKOFF: Duration = Duration::from_secs(64);
 pub(crate) const MAX_PAGE_SIZE: u32 = 1000;
+const MAX_DRIVE_PAGE_SIZE: u32 = 100;
 
 /// OAuth scopes a caller may ask for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -80,6 +85,17 @@ pub(crate) struct Environment {
     pub(crate) api_base_url: String,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) jitter: Arc<dyn Jitter>,
+    /// Holds a request that is about to be sent.
+    #[cfg(test)]
+    pub(crate) before_dispatch: Option<Arc<Pause>>,
+}
+
+#[cfg(test)]
+#[derive(Default)]
+pub(crate) struct Pause {
+    pub(crate) armed: std::sync::atomic::AtomicBool,
+    pub(crate) reached: tokio::sync::Notify,
+    pub(crate) release: tokio::sync::Notify,
 }
 
 impl Environment {
@@ -90,6 +106,8 @@ impl Environment {
             api_base_url: API_BASE_URL.to_string(),
             clock: Arc::new(SystemClock),
             jitter: Arc::new(RandomJitter),
+            #[cfg(test)]
+            before_dispatch: None,
         }
     }
 }
@@ -134,8 +152,13 @@ struct ErrorReason {
 /// One failed attempt.
 enum Attempt {
     Network,
-    Answered { status: u16, reason: Option<String> },
+    Answered {
+        status: u16,
+        reason: Option<String>,
+    },
     BadBody,
+    /// The client was retired; nothing more is sent.
+    Retired,
 }
 
 /// A read-only Drive client for one service account.
@@ -146,6 +169,7 @@ pub struct DriveClient {
     token: Mutex<TokenSlot>,
     /// Read before queueing: a change means the renewal waited on failed.
     failed_renewals: AtomicU64,
+    retired: watch::Sender<bool>,
 }
 
 impl DriveClient {
@@ -154,6 +178,23 @@ impl DriveClient {
         config: DriveClientConfig,
     ) -> Result<Self, DriveError> {
         Self::with_environment(credential, config, Environment::official())
+    }
+
+    /// A client that asks these addresses instead of Google's, for the tests of
+    /// the crates that use this one. Not built into the product.
+    #[cfg(feature = "test-endpoints")]
+    pub fn with_endpoints(
+        credential: ServiceAccountCredential,
+        config: DriveClientConfig,
+        token_url: String,
+        api_base_url: String,
+    ) -> Result<Self, DriveError> {
+        let environment = Environment {
+            token_url,
+            api_base_url,
+            ..Environment::official()
+        };
+        Self::with_environment(credential, config, environment)
     }
 
     pub(crate) fn with_environment(
@@ -176,17 +217,37 @@ impl DriveClient {
             environment,
             token: Mutex::default(),
             failed_renewals: AtomicU64::new(0),
+            retired: watch::Sender::new(false),
         })
     }
 
     /// `files.get`.
     pub async fn get_item(&self, item_id: &str) -> Result<DriveItem, DriveError> {
+        self.item(item_id, None).await
+    }
+
+    /// [`Self::get_item`] that gives up, retries included, within `budget`, and
+    /// says what Google answered until then.
+    pub async fn get_item_within(
+        &self,
+        item_id: &str,
+        budget: Duration,
+    ) -> Result<DriveItem, DriveError> {
+        let deadline = self.environment.clock.now() + budget;
+        self.item(item_id, Some(deadline)).await
+    }
+
+    async fn item(
+        &self,
+        item_id: &str,
+        deadline: Option<Instant>,
+    ) -> Result<DriveItem, DriveError> {
         checked_id(item_id)?;
         let url = self.url(
             &format!("files/{item_id}"),
             &[("fields", ITEM_FIELDS), ("supportsAllDrives", "true")],
         )?;
-        self.get_json(url).await
+        self.get_json_until(url, deadline).await
     }
 
     /// One page of `files.list` over the children of a folder, trash excluded.
@@ -210,12 +271,65 @@ impl DriveClient {
             .await
     }
 
+    /// One page of the folders directly inside a folder, by name.
+    pub async fn list_child_folders_page(
+        &self,
+        folder: &DriveItem,
+        page_token: Option<&str>,
+        page_size: u32,
+    ) -> Result<FolderPage, DriveError> {
+        checked_id(&folder.id)?;
+        if !folder.capabilities.can_list_children {
+            return Err(DriveError::FolderNotListable);
+        }
+        let query = format!(
+            "'{}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+            folder.id
+        );
+        self.search_page_ordered(
+            &query,
+            folder.drive_id.as_deref(),
+            page_token,
+            page_size,
+            Some("name_natural"),
+        )
+        .await
+    }
+
+    /// `drives.list`. Like `drives.get`, Google accepts it only with
+    /// [`DriveScope::Readonly`] or [`DriveScope::Full`].
+    pub async fn list_shared_drives_page(
+        &self,
+        page_token: Option<&str>,
+        page_size: u32,
+    ) -> Result<SharedDrivePage, DriveError> {
+        let fields = format!("nextPageToken,drives({DRIVE_FIELDS})");
+        let page_size = page_size.clamp(1, MAX_DRIVE_PAGE_SIZE).to_string();
+        let mut parameters = vec![("fields", fields.as_str()), ("pageSize", &page_size)];
+        if let Some(token) = page_token {
+            parameters.push(("pageToken", token));
+        }
+        self.get_json(self.url("drives", &parameters)?).await
+    }
+
     pub(crate) async fn search_page(
         &self,
         query: &str,
         drive_id: Option<&str>,
         page_token: Option<&str>,
         page_size: u32,
+    ) -> Result<FolderPage, DriveError> {
+        self.search_page_ordered(query, drive_id, page_token, page_size, None)
+            .await
+    }
+
+    async fn search_page_ordered(
+        &self,
+        query: &str,
+        drive_id: Option<&str>,
+        page_token: Option<&str>,
+        page_size: u32,
+        order_by: Option<&str>,
     ) -> Result<FolderPage, DriveError> {
         let fields = format!("nextPageToken,incompleteSearch,files({ITEM_FIELDS})");
         let page_size = page_size.clamp(1, MAX_PAGE_SIZE).to_string();
@@ -234,6 +348,9 @@ impl DriveClient {
         }
         if let Some(token) = page_token {
             parameters.push(("pageToken", token));
+        }
+        if let Some(order_by) = order_by {
+            parameters.push(("orderBy", order_by));
         }
         let page: FolderPage = self.get_json(self.url("files", &parameters)?).await?;
         if page.incomplete_search {
@@ -272,14 +389,38 @@ impl DriveClient {
 
     /// A GET with token renewal and retries. Safe to repeat: it only reads.
     async fn get_json<T: DeserializeOwned>(&self, url: Url) -> Result<T, DriveError> {
+        self.get_json_until(url, None).await
+    }
+
+    /// The deadline bounds the reads and their retries; a token renewal keeps
+    /// its own, since its outcome is shared with other callers.
+    async fn get_json_until<T: DeserializeOwned>(
+        &self,
+        url: Url,
+        deadline: Option<Instant>,
+    ) -> Result<T, DriveError> {
         let mut attempts = 0;
+        // A rate limit Google answered with is not lost to a later silence.
+        let mut limited = false;
+        let ended = |error, limited| match error {
+            DriveError::Unavailable { attempts } if limited => DriveError::RateLimited { attempts },
+            other => other,
+        };
         let mut renewed = false;
         let mut refused_generation = None;
         loop {
             let (token, generation) = self.access_token(refused_generation).await?;
+            let timeout = deadline.map_or(REQUEST_TIMEOUT, |deadline| {
+                deadline
+                    .saturating_duration_since(self.environment.clock.now())
+                    .min(REQUEST_TIMEOUT)
+            });
+            if timeout.is_zero() {
+                return Err(ended(DriveError::Unavailable { attempts }, limited));
+            }
             attempts += 1;
             let request = self.environment.http.get(url.clone()).bearer_auth(token);
-            let failed = match self.send(request, REQUEST_TIMEOUT).await {
+            let failed = match self.send(request, timeout).await {
                 Ok(answer) => return Ok(answer),
                 Err(failed) => failed,
             };
@@ -291,9 +432,44 @@ impl DriveClient {
                     attempts -= 1;
                 }
                 Failure::TokenRefused => return Err(DriveError::AuthFailed),
-                failure => self.wait_or_give_up(failure, attempts, None).await?,
+                failure => {
+                    limited |= deadline.is_some() && matches!(failure, Failure::Quota);
+                    self.wait_or_give_up(failure, attempts, deadline)
+                        .await
+                        .map_err(|error| ended(error, limited))?;
+                }
             }
         }
+    }
+
+    /// Ends this client, for a credential that was replaced or removed. Once
+    /// this returns, no new request of it is handed to the HTTP transport, and
+    /// the calls waiting on Google end with an error, their answers unused.
+    ///
+    /// A request already handed to the transport may still be written to the
+    /// socket, as if it had been sent just before: the key is still good at
+    /// Google at that moment.
+    pub fn retire(&self) {
+        // Waits only for a request being advanced right now, never for Google.
+        self.retired.send_replace(true);
+    }
+
+    pub fn is_retired(&self) -> bool {
+        *self.retired.borrow()
+    }
+
+    fn refuse_if_retired(&self) -> Result<(), DriveError> {
+        if self.is_retired() {
+            return Err(DriveError::CredentialInvalid);
+        }
+        Ok(())
+    }
+
+    /// Signs a new assertion and exchanges it, whatever token is held: proof
+    /// that Google accepts this key for this account now.
+    pub async fn authenticate(&self) -> Result<(), DriveError> {
+        self.token.lock().await.current = None;
+        self.access_token(None).await.map(drop)
     }
 
     /// The cached token, renewed before it expires or when the caller says the
@@ -303,6 +479,7 @@ impl DriveClient {
         let deadline = self.environment.clock.now() + TOKEN_DEADLINE;
         let failed_before = self.failed_renewals.load(Ordering::Acquire);
         let mut slot = self.token.lock().await;
+        self.refuse_if_retired()?;
         if let Some(token) = &slot.current
             && refused != Some(token.generation)
             && self.environment.clock.now() < token.renew_at
@@ -326,6 +503,8 @@ impl DriveClient {
                 return Err(error);
             }
         };
+        // Retired while Google was answering: the token is not kept or used.
+        self.refuse_if_retired()?;
         let renew_at = renew_at(requested_at, answer.expires_in);
         let Some(renew_at) = renew_at else {
             slot.last_failure = Some(DriveError::ResponseInvalid);
@@ -347,6 +526,7 @@ impl DriveClient {
         let token_url = &self.environment.token_url;
         let mut attempts = 0;
         loop {
+            self.refuse_if_retired()?;
             attempts += 1;
             let requested_at = self.environment.clock.now();
             let assertion = self.credential.signed_assertion(
@@ -386,6 +566,47 @@ impl DriveClient {
         request: reqwest::RequestBuilder,
         timeout: Duration,
     ) -> Result<T, Attempt> {
+        #[cfg(test)]
+        if let Some(pause) = &self.environment.before_dispatch
+            && pause.armed.load(Ordering::Acquire)
+        {
+            pause.reached.notify_one();
+            pause.release.notified().await;
+        }
+        self.while_in_use(self.exchange(request, timeout))
+            .await
+            .unwrap_or(Err(Attempt::Retired))
+    }
+
+    /// Runs a call only while the client is in use. Each step of the call holds
+    /// the retirement mark for reading, so the call is not advanced, and hands
+    /// nothing to the transport, after `retire` returned.
+    async fn while_in_use<T>(&self, call: impl Future<Output = T>) -> Option<T> {
+        let mut changes = self.retired.subscribe();
+        let mut call = pin!(call);
+        let guarded = poll_fn(|context| {
+            let retired = self.retired.borrow();
+            if *retired {
+                return Poll::Ready(None);
+            }
+            call.as_mut().poll(context).map(Some)
+        });
+        let retirement = async move {
+            // The sender lives as long as the client.
+            let _ = changes.wait_for(|retired| *retired).await;
+        };
+        tokio::select! {
+            biased;
+            () = retirement => None,
+            answer = guarded => answer,
+        }
+    }
+
+    async fn exchange<T: DeserializeOwned>(
+        &self,
+        request: reqwest::RequestBuilder,
+        timeout: Duration,
+    ) -> Result<T, Attempt> {
         // Transport errors carry the URL, and with it file names: drop them.
         let response = request
             .timeout(timeout)
@@ -417,6 +638,7 @@ impl DriveClient {
         match failed {
             Attempt::Network => Failure::Transient,
             Attempt::BadBody => Failure::Final(DriveError::ResponseInvalid),
+            Attempt::Retired => Failure::Final(DriveError::CredentialInvalid),
             Attempt::Answered { status, reason } => {
                 tracing::debug!(status, ?source, "Google Drive refused a request");
                 classify(source, status, reason.as_deref())

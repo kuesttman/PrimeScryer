@@ -163,12 +163,21 @@ pub(super) fn title_media_file_matches_snapshot(
         // persisted analysis when size/status still match; finalization
         // backfills the current mtime signature without rerunning MediaInfo.
         (None, None) => true,
-        (Some(scheme), Some(value)) => snapshot
-            .signature
-            .as_ref()
-            .is_some_and(|signature| signature.scheme == *scheme && signature.value == *value),
+        (Some(_), Some(_)) => title_media_file_source_matches_snapshot(media_file, snapshot),
         _ => false,
     }
+}
+
+/// Moving a record to another path requires a recorded source signature.
+pub(super) fn title_media_file_source_matches_snapshot(
+    media_file: &TitleMediaFile,
+    snapshot: &FileSourceSnapshot,
+) -> bool {
+    media_file.size_bytes == snapshot.size_bytes
+        && snapshot.signature.as_ref().is_some_and(|signature| {
+            media_file.source_signature_scheme.as_ref() == Some(&signature.scheme)
+                && media_file.source_signature_value.as_ref() == Some(&signature.value)
+        })
 }
 
 /// Did the file's sampled quick proof *change* since the catalog last saw it?

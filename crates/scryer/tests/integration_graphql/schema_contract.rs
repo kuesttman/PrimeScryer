@@ -1010,8 +1010,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Movie duration suspects add durationSuspects: 264.
     // The local rename journal adds `fileOperations`: 265.
     assert!(query_field_names.contains(&"fileOperations"));
+    // Drive connections add four queries: 269.
     assert_eq!(
-        query_field_count, 265,
+        query_field_count, 269,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1325,8 +1326,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
+    // Drive connections add seven mutations: 388->395.
     assert_eq!(
-        mutation_field_count, 388,
+        mutation_field_count, 395,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2286,9 +2288,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Drive connections add eleven types and the key file scalar: 1388->1400.
+    // PrimeScryer: MediaFileReleasePayload and its two enums: 1400->1403.
     assert_eq!(
         public_types.len(),
-        1391,
+        1403,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2459,8 +2463,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Episode link repair adds four payloads: 718->722.
     // Movie duration suspects add their page, row and file objects: 722->725.
     // The local rename journal adds two payloads: 725->727.
-    // PrimeScryer: MediaFileReleasePayload: 729->730.
-    assert_eq!(kind_count("OBJECT"), 730);
+    // Drive connections add nine payloads: OBJECT 729->738.
+    // PrimeScryer: MediaFileReleasePayload: 738->739.
+    assert_eq!(kind_count("OBJECT"), 739);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2593,11 +2598,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // make 323.
     // Movie duration suspects add DurationSuspectReasonValue: 324->325.
     // Rename preview facts and situations add two enums: 326->328.
-    // PrimeScryer: the two release data enums: 328->330.
-    assert_eq!(kind_count("ENUM"), 330);
+    // Drive connections add the account kind and upload status: ENUM 328->330.
+    // PrimeScryer: the two release data enums: 330->332.
+    assert_eq!(kind_count("ENUM"), 332);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
-    assert_eq!(kind_count("SCALAR"), 11);
+    // Drive key files have their own scalar, whose errors quote nothing:
+    // SCALAR 11->12.
+    assert_eq!(kind_count("SCALAR"), 12);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
     assert!(mutation_field_names.contains(&"diagnoseMediaFile"));

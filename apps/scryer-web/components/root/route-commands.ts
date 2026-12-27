@@ -727,6 +727,15 @@ export function buildRouteCommands({
     ...(canManageSystemSettings
       ? [
           {
+            id: "settings-google-drive",
+            label: `${settingsGroupLabel} / ${t("settings.googleDrive")}`,
+            description: t("settings.googleDrive"),
+            groupLabel: settingsGroupLabel,
+            keywords: ["settings", "google", "drive", "service", "account"],
+            icon: Settings,
+            onSelect: buildNavigate(onNavigate, "settings", "googleDrive"),
+          } satisfies RouteCommand,
+          {
             id: "settings-lifecycle-rules",
             label: `${automationGroupLabel} / ${t("nav.rules")} / ${t("settings.lifecycleRules")}`,
             description: t("settings.lifecycleRules"),

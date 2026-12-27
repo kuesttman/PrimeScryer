@@ -21,8 +21,8 @@ use scryer_domain::{
 /// In-memory subtitle download store: the null repository cannot hold the row
 /// a delete or blocklist guard needs to resolve before it checks permission.
 #[derive(Default)]
-struct StubSubtitleDownloadRepo {
-    rows: Mutex<Vec<SubtitleDownload>>,
+pub(super) struct StubSubtitleDownloadRepo {
+    pub(super) rows: Mutex<Vec<SubtitleDownload>>,
     blocklist: Mutex<Vec<SubtitleBlocklistEntry>>,
     search_backoffs: Mutex<Vec<crate::subtitles::SubtitleSearchBackoff>>,
     /// One per `apply_search_backoffs` call: the backoff write transactions.

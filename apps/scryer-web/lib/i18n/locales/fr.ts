@@ -1781,6 +1781,8 @@ const fr: LocaleDictionary = {
     "La destination a changé pendant la comparaison. La source a été conservée ; réessayez lorsque les fichiers ne changeront plus.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "La copie de destination ne contient plus le contenu que ce déplacement avait prouvé identique à la source. La source a été conservée ; réessayez pour comparer de nouveau les fichiers.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Un fichier multimédia de ce dossier appartient à un autre titre. Rien n'a été modifié.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "La destination n'a pas assez d'espace libre pour ce fichier. La source a été conservée ; libérez de l'espace et réessayez.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -17348,6 +17350,138 @@ const fr: LocaleDictionary = {
   "catalogComparison.planLoadError": "Impossible de charger le plan.",
   "catalogComparison.candidatesWithheld":
     "Candidats non proposés ici (type de média masqué ou titre indisponible) : {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Connectez des comptes Google et choisissez les dossiers dans lesquels Scryer peut travailler. Scryer lit seulement Drive.",
+  "drive.loadError": "Impossible de charger les connexions Google Drive.",
+  "drive.actionFailed": "L'action n'a pas pu être effectuée.",
+  "drive.denied":
+    "Vous n'avez pas l'autorisation de gérer les connexions Google Drive.",
+  "drive.removed": "Supprimé. Aucun fichier de Drive n'a été modifié.",
+  "drive.guide.title": "Connectez Google Drive en 3 étapes",
+  "drive.guide.step1Title": "Créez un compte de service",
+  "drive.guide.step1Body":
+    "Dans la console Google Cloud, activez l'API Google Drive, créez un compte de service et téléchargez une nouvelle clé JSON.",
+  "drive.guide.step2Title": "Donnez-lui accès au Drive partagé",
+  "drive.guide.step2Body":
+    "Dans Google Drive, ajoutez l'adresse e-mail du compte de service comme membre du Drive partagé. Le rôle Lecteur suffit.",
+  "drive.guide.step3Title": "Envoyez le fichier JSON ici",
+  "drive.guide.step3Body":
+    "Envoyez la clé ci-dessous, testez le compte et choisissez le dossier dans lequel Scryer peut travailler.",
+  "drive.guide.openConsole": "Ouvrir la console Google Cloud",
+  "drive.connect.title": "Ajouter des comptes",
+  "drive.connect.help":
+    "Envoyez le fichier de clé JSON d'un compte de service. La clé est stockée chiffrée et n'est plus jamais affichée.",
+  "drive.upload.choose": "Choisir des fichiers JSON",
+  "drive.upload.sending": "Envoi…",
+  "drive.upload.drop":
+    "ou déposez-les ici (20 fichiers au maximum, 64 Kio chacun)",
+  "drive.upload.unreadable":
+    "Impossible de lire {{file}}. Rien n'a été envoyé ; choisissez à nouveau.",
+  "drive.upload.results": "Résultat pour chaque fichier",
+  "drive.upload.accepted": "Ajouté",
+  "drive.upload.duplicate": "Déjà connecté",
+  "drive.upload.invalid": "Refusé",
+  "drive.accounts.title": "Comptes connectés",
+  "drive.accounts.help":
+    "Le compte principal est celui que Scryer utilise pour parcourir et lire.",
+  "drive.accounts.primary": "Compte principal",
+  "drive.accounts.keyId": "Clé {{id}}",
+  "drive.accounts.test": "Tester",
+  "drive.accounts.makePrimary": "Définir comme principal",
+  "drive.accounts.replaceKey": "Remplacer la clé",
+  "drive.accounts.remove": "Supprimer",
+  "drive.accounts.primaryDone": "{{email}} est désormais le compte principal.",
+  "drive.accounts.keyReplaced": "La clé de {{email}} a été remplacée.",
+  "drive.accounts.removeTitle": "Supprimer le compte",
+  "drive.accounts.removeConfirm":
+    "Supprimer {{email}} ? Scryer oublie sa clé. Aucun fichier de Drive n'est modifié.",
+  "drive.status.ok": "Fonctionne",
+  "drive.status.failed": "Dernier test en échec",
+  "drive.status.untested": "Non testé",
+  "drive.test.noDrives":
+    "Ce compte ne voit encore aucun Drive partagé. Ajoutez son adresse comme membre d'un Drive partagé et testez à nouveau.",
+  "drive.test.drives": "Drive partagés visibles par ce compte :",
+  "drive.test.moreDrives": "Il y a d'autres Drive que ceux listés.",
+  "drive.roots.title": "Dossiers racine",
+  "drive.roots.help":
+    "Un dossier dans chaque Drive partagé où Scryer peut travailler.",
+  "drive.roots.add": "Choisir un dossier",
+  "drive.roots.empty": "Aucun dossier choisi pour le moment.",
+  "drive.roots.inDrive": "Dans le Drive {{drive}}",
+  "drive.roots.change": "Changer de dossier",
+  "drive.roots.saved": "Dossier racine enregistré.",
+  "drive.roots.removeTitle": "Supprimer le dossier racine",
+  "drive.roots.removeConfirm":
+    "Supprimer le dossier choisi dans {{drive}} ? Aucun fichier de Drive n'est modifié.",
+  "drive.picker.title": "Choisir le dossier racine",
+  "drive.picker.help": "Ouvrez un Drive partagé, puis le dossier voulu.",
+  "drive.picker.location": "Emplacement actuel",
+  "drive.picker.sharedDrives": "Drive partagés",
+  "drive.picker.loadError": "Impossible de charger cette liste.",
+  "drive.picker.noDrives": "Le compte principal ne voit aucun Drive partagé.",
+  "drive.picker.noFolders": "Il n'y a aucun dossier ici.",
+  "drive.picker.loadMore": "Charger plus",
+  "drive.picker.choose": "Utiliser « {{folder}} »",
+  "drive.picker.chooseNone": "Ouvrez d'abord un Drive",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Ce fichier de clé est inutilisable. Envoyez la clé JSON d'un compte de service.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google a refusé ce compte de service. Vérifiez que la clé est toujours active.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Le compte n'est pas autorisé à faire cela dans Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "L'élément n'existe pas ou le compte ne peut pas le voir.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google Drive a refusé la requête.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive limite les requêtes. Réessayez plus tard.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Le quota quotidien de Google Drive est épuisé. Réessayez demain.",
+  "error.reason.DRIVE_UNAVAILABLE": "Impossible de joindre Google Drive.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive a envoyé une réponse inattendue.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "La liste Drive n'a pas pu être lue en entier.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Une partie du chemin est introuvable dans Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Plusieurs éléments de Drive portent ce nom.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Le chemin passe par un raccourci Drive, qui n'est pas suivi.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER":
+    "L'élément choisi n'est pas un dossier.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Ce compte peut supprimer définitivement des fichiers. Scryer n'en a pas besoin ; le rôle Lecteur est plus sûr.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Impossible de lire les informations du Drive partagé.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Le compte ne peut pas lister ce dossier.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Ce compte Drive n'existe plus.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Cette clé est déjà connectée.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Impossible d'ajouter d'autres comptes Drive.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Trop de fichiers à la fois. Envoyez-en 20 au maximum.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE":
+    "Le fichier de clé est trop volumineux.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "La nouvelle clé appartient à un autre compte.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Le serveur n'a pas de clé de chiffrement pour protéger la clé du compte.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "La clé de compte enregistrée est illisible avec la clé de chiffrement actuelle du serveur. Remplacez-la.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Aucun compte n'est défini comme principal.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Le dossier n'est pas dans ce Drive partagé.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Impossible d'ajouter d'autres Drive partagés.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Le compte principal est utilisé. Choisissez-en un autre ou supprimez d'abord les dossiers racine.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Ce compte ne peut pas ouvrir tous les dossiers choisis.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Les connexions Drive ont changé entre-temps. Réessayez.",
 };
 
 export default fr;

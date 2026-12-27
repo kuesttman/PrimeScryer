@@ -119,6 +119,7 @@ impl Fake {
             api_base_url: format!("{}/drive/v3", self.server.uri()),
             clock: self.clock.clone(),
             jitter: Arc::new(FixedJitter),
+            before_dispatch: None,
         }
     }
 

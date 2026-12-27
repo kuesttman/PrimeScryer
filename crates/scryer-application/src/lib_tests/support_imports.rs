@@ -303,6 +303,9 @@ pub(crate) type CatalogHook =
 pub(crate) struct MockMediaFileRepo {
     /// PrimeScryer: reads of kept release data for titles.
     pub(super) release_reads: Arc<std::sync::atomic::AtomicUsize>,
+    pub(super) folder_path_shows: Option<Arc<MockShowRepo>>,
+    pub(super) folder_path_subtitles:
+        Option<Arc<super::subtitle_permissions::StubSubtitleDownloadRepo>>,
     pub(super) episode_link_repair_events: Option<Arc<super::MockDomainEventRepo>>,
     pub(super) score_evaluations: Arc<Mutex<HashMap<String, crate::FileScoreEvaluation>>>,
     pub(super) store: Arc<Mutex<Vec<TitleMediaFile>>>,
@@ -373,6 +376,7 @@ pub(crate) struct MockMediaFileRepo {
     pub(super) grouped_path_write_error: Arc<Mutex<Option<String>>>,
     /// How many grouped path writes were attempted.
     pub(super) grouped_path_writes: Arc<std::sync::atomic::AtomicUsize>,
+    pub(super) fail_folder_path_write_at: Arc<std::sync::atomic::AtomicUsize>,
     /// Each placed transcode's record, by file id, as its source row keeps it.
     pub(super) transcode_records:
         Arc<Mutex<HashMap<String, crate::transcoding::record::TranscodeRecord>>>,
@@ -1554,6 +1558,86 @@ impl MediaFileRepository for MockMediaFileRepo {
             // The same row the single write would change.
             if let Some(entry) = list.iter_mut().find(|entry| &entry.id == file_id) {
                 entry.file_path = file_path.clone();
+            }
+        }
+        Ok(())
+    }
+
+    async fn update_folder_media_paths(
+        &self,
+        title_id: &str,
+        changes: &crate::FolderMediaPathChanges,
+    ) -> AppResult<()> {
+        let attempt = self.grouped_path_writes.fetch_add(1, Ordering::SeqCst) + 1;
+        if attempt == self.fail_folder_path_write_at.load(Ordering::SeqCst) {
+            return Err(AppError::Repository(
+                "injected folder path write failure".into(),
+            ));
+        }
+        if let Some(message) = self.grouped_path_write_error.lock().await.clone() {
+            return Err(AppError::Repository(message));
+        }
+        let mut files = self.store.lock().await;
+        let mut collections = self
+            .folder_path_shows
+            .as_ref()
+            .unwrap()
+            .collections
+            .lock()
+            .await;
+        let mut subtitles = self
+            .folder_path_subtitles
+            .as_ref()
+            .unwrap()
+            .rows
+            .lock()
+            .await;
+        let media_paths: HashMap<&str, &crate::ReconciledMediaPath> = changes
+            .media
+            .iter()
+            .map(|entry| (entry.id.as_str(), entry))
+            .collect();
+        let collection_paths: HashMap<&str, &crate::ReconciledMediaPath> = changes
+            .collections
+            .iter()
+            .map(|entry| (entry.id.as_str(), entry))
+            .collect();
+        let subtitle_paths: HashMap<&str, &crate::ReconciledMediaPath> = changes
+            .subtitles
+            .iter()
+            .map(|entry| (entry.id.as_str(), entry))
+            .collect();
+        let mut volumes = self.link_volumes.lock().await;
+        for file in files.iter_mut().filter(|file| file.title_id == title_id) {
+            if let Some(path) = media_paths.get(file.id.as_str()) {
+                assert_eq!(file.file_path, path.previous);
+                file.file_path.clone_from(&path.destination);
+                if let Some(volume) = &path.destination_volume {
+                    volumes.insert(file.id.clone(), volume.clone());
+                } else {
+                    volumes.remove(&file.id);
+                }
+            }
+        }
+        for collection in collections
+            .iter_mut()
+            .filter(|collection| collection.title_id == title_id)
+        {
+            if let Some(path) = collection_paths.get(collection.id.as_str()) {
+                assert_eq!(
+                    collection.ordered_path.as_deref(),
+                    Some(path.previous.as_str())
+                );
+                collection.ordered_path = Some(path.destination.clone());
+            }
+        }
+        for subtitle in subtitles
+            .iter_mut()
+            .filter(|subtitle| subtitle.title_id == title_id)
+        {
+            if let Some(path) = subtitle_paths.get(subtitle.id.as_str()) {
+                assert_eq!(subtitle.file_path, path.previous);
+                subtitle.file_path.clone_from(&path.destination);
             }
         }
         Ok(())

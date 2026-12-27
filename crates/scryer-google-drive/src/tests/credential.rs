@@ -87,3 +87,61 @@ fn codes_are_distinct_screaming_snake_and_prefixed() {
         );
     }
 }
+
+#[test]
+fn the_stored_form_keeps_only_the_fields_in_use() {
+    let uploaded = json!({
+        "type": "service_account", "project_id": "proj", "client_id": "123",
+        "client_email": "robot@example.invalid", "private_key_id": "k1",
+        "private_key": KEY.pem, "token_uri": "https://attacker.invalid/token",
+    })
+    .to_string();
+
+    let (credential, stored) =
+        ServiceAccountCredential::from_json_with_stored_form(&uploaded).unwrap();
+
+    assert_eq!(credential.project_id(), Some("proj"));
+    assert_eq!(credential.private_key_id(), "k1");
+    let kept: Value = serde_json::from_str(stored.expose()).unwrap();
+    let mut names: Vec<&str> = kept
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        [
+            "client_email",
+            "private_key",
+            "private_key_id",
+            "project_id"
+        ]
+    );
+    assert!(!format!("{stored:?}").contains(&KEY.secret[..24]));
+    ServiceAccountCredential::from_json(stored.expose()).unwrap();
+}
+
+/// Both engines must store what is accepted, so metadata PostgreSQL would
+/// refuse, or no real key has, is refused at the file.
+#[test]
+fn metadata_with_control_characters_or_absurd_length_is_refused() {
+    let valid = json!({
+        "project_id": "proj", "client_email": "robot@example.invalid",
+        "private_key_id": "k1", "private_key": KEY.pem,
+    });
+    ServiceAccountCredential::from_json(&valid.to_string()).unwrap();
+    for field in ["project_id", "client_email", "private_key_id"] {
+        for value in ["a\u{0}b".to_owned(), "a\nb".to_owned(), "a".repeat(400)] {
+            let mut file = valid.clone();
+            file[field] = json!(value);
+            let refused = ServiceAccountCredential::from_json(&file.to_string());
+            assert_eq!(
+                refused.err(),
+                Some(DriveError::CredentialInvalid),
+                "{field}"
+            );
+        }
+    }
+}

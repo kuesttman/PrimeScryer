@@ -28,8 +28,8 @@
 //!    from the files still sitting untouched on disk.
 //!
 //! The rebuild is reversible precisely because associations are derived: the
-//! files never moved, so rescanning the original folder reproduces the rows the
-//! detach removed.
+//! files never moved during the operation. For an external folder rename,
+//! compensation also restores the paths this operation wrote directly.
 
 use std::path::Path;
 
@@ -41,6 +41,7 @@ use crate::folder_ownership::{
     detach_title_media_in_folder, detach_title_media_in_folder_except, title_folder_path,
     title_owns_folder,
 };
+use crate::library::FolderMediaPathChanges;
 use crate::library_scan_unmatched::{
     LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER, build_title_bound_unmatched_scan_item,
     clear_library_scan_unmatched_item, persist_library_scan_unmatched_item,
@@ -48,7 +49,7 @@ use crate::library_scan_unmatched::{
 use crate::stored_paths::{
     path_to_stored_string, stored_path_is_within_folder, stored_path_to_path_buf,
 };
-use crate::{AppError, AppResult, AppUseCase, LibraryScanSummary};
+use crate::{AppError, AppResult, AppUseCase, LibraryScanSummary, TitleMediaFile};
 
 /// How the selected folder relates to the title being edited (FR-002).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -603,7 +604,8 @@ impl AppUseCase {
                 displaced_title: None,
             }),
             (FolderMatchOwnership::Unowned, FolderMatchResolution::Assign) => {
-                self.apply_folder_assignment(actor, context).await
+                self.apply_folder_assignment(actor, context, &cached_media)
+                    .await
             }
             (FolderMatchOwnership::Unowned, resolution) => Err(AppError::validation_refused(
                 crate::error_reasons::location::FOLDER_NOT_OWNED_ANOTHER_TITLE,
@@ -689,6 +691,8 @@ impl AppUseCase {
         &self,
         actor: &User,
         restores: &[(&str, Option<&str>, Option<&str>)],
+        repointed: Option<(&str, &FolderMediaPathChanges)>,
+        rebuild_associations: bool,
     ) {
         let writes = restores
             .iter()
@@ -723,11 +727,43 @@ impl AppUseCase {
                 return;
             }
         }
+        if !rebuild_associations {
+            return;
+        }
+        // Undo catalog moves even when the former folder is absent on disk.
+        let mut paths_restored = false;
+        if let Some((title_id, changes)) = repointed
+            && !changes.media.is_empty()
+        {
+            match self
+                .restore_reconciled_folder_paths(title_id, changes)
+                .await
+            {
+                Ok(()) => paths_restored = true,
+                Err(error) => {
+                    tracing::error!(title_id, %error, "failed to restore reconciled media paths")
+                }
+            }
+        }
         for (title_id, folder, _) in restores {
             if folder.is_none() {
                 continue;
             }
-            if let Err(error) = self.reconcile_title_folder(actor, title_id).await {
+            let rebuilt = match repointed {
+                Some((repointed_title, changes))
+                    if *title_id == repointed_title && !changes.media.is_empty() =>
+                {
+                    self.reconcile_restored_title_folder(
+                        actor,
+                        title_id,
+                        &changes.media,
+                        paths_restored,
+                    )
+                    .await
+                }
+                _ => self.reconcile_title_folder(actor, title_id).await,
+            };
+            if let Err(error) = rebuilt {
                 tracing::error!(
                     title_id = %title_id,
                     %error,
@@ -742,6 +778,7 @@ impl AppUseCase {
         &self,
         actor: &User,
         context: FolderMatchContext,
+        cached_media: &[TitleMediaFile],
     ) -> AppResult<ChangeTitleFolderResult> {
         let previous_folder = context.current_folder().map(str::to_string);
         let title_id = context.title.id.clone();
@@ -758,44 +795,65 @@ impl AppUseCase {
             Some(context.selected_folder.as_str()),
         )];
 
-        let mut detached = 0;
-        if let Some(previous) = previous_folder.as_deref() {
-            detached = match detach_title_media_in_folder_except(
-                self,
-                &title_id,
-                &stored_path_to_path_buf(previous),
-                Some(&context.selected_folder),
-            )
-            .await
-            {
-                Ok(detached) => detached,
-                Err(error) => {
-                    self.restore_title_folders(actor, &restore).await;
-                    return Err(error);
-                }
+        let mut repointed = FolderMediaPathChanges::default();
+        let mut rebuild_associations = false;
+        let rebuilt: AppResult<(u32, LibraryScanSummary, Title)> = async {
+            let (detached, inventory) = if let Some(previous) = previous_folder.as_deref() {
+                let mut inventory = self
+                    .list_title_folder_reconciliation(actor, &title_id)
+                    .await?;
+                repointed = self
+                    .repoint_renamed_title_folder(
+                        &mut inventory,
+                        previous,
+                        &context.selected_folder,
+                        context.current_root.as_ref().map(|root| root.path.as_str()),
+                        &context.selected_root.path,
+                        cached_media,
+                    )
+                    .await?;
+                rebuild_associations = true;
+                let detached = detach_title_media_in_folder_except(
+                    self,
+                    &title_id,
+                    &stored_path_to_path_buf(previous),
+                    Some(&context.selected_folder),
+                )
+                .await?;
+                (detached, Some(inventory))
+            } else {
+                rebuild_associations = true;
+                (0, None)
             };
+            self.clear_folder_match_unmatched_item(&context, &context.selected_folder)
+                .await?;
+            let scan = match inventory {
+                Some(inventory) => {
+                    self.reconcile_title_folder_inventory(actor, inventory)
+                        .await?
+                }
+                None => self.reconcile_title_folder(actor, &title_id).await?,
+            };
+            let title = self.reload_folder_match_title(&title_id).await?;
+            Ok((detached, scan, title))
         }
-
-        // The folder now has an owner, so it is no longer awaiting a match. The
-        // old folder is left unowned, which is what puts it back in front of
-        // unmatched discovery on the next scan (FR-003).
-        if let Err(error) = self
-            .clear_folder_match_unmatched_item(&context, &context.selected_folder)
-            .await
-        {
-            self.restore_title_folders(actor, &restore).await;
-            return Err(error);
-        }
-
-        let scan = match self.reconcile_title_folder(actor, &title_id).await {
-            Ok(scan) => scan,
+        .await;
+        let (detached, scan, title) = match rebuilt {
+            Ok(rebuilt) => rebuilt,
             Err(error) => {
-                self.restore_title_folders(actor, &restore).await;
+                self.restore_title_folders(
+                    actor,
+                    &restore,
+                    Some((&title_id, &repointed)),
+                    rebuild_associations,
+                )
+                .await;
                 return Err(error);
             }
         };
+        self.emit_reconciled_folder_paths(actor, &title, &repointed, cached_media)
+            .await;
 
-        let title = self.reload_folder_match_title(&title_id).await?;
         Ok(ChangeTitleFolderResult {
             outcome: FolderMatchOutcome::Assigned,
             title: FolderMatchTitleRef::from_title(&title),
@@ -882,6 +940,8 @@ impl AppUseCase {
                             Some(title_folder.as_str()),
                         ),
                     ],
+                    None,
+                    true,
                 )
                 .await;
                 return Err(error);
@@ -974,6 +1034,8 @@ impl AppUseCase {
                         ),
                         (owner_id.as_str(), Some(owner_folder.as_str()), None),
                     ],
+                    None,
+                    true,
                 )
                 .await;
                 return Err(error);

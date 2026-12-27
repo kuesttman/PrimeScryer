@@ -14,12 +14,14 @@ mod contracts;
 pub mod delete_refusal;
 #[cfg(feature = "runtime-diagnostics")]
 pub mod diagnostics;
+pub mod drive_connections;
 pub mod identify;
 /// Read a media file's analysis with the probe Scryer analyses files with.
 #[cfg(feature = "runtime-media-analysis")]
 pub use mediaprobe::probe as probe_media_file;
 mod discovery;
 pub mod disk;
+pub use library::workflow::{FolderMediaPathChanges, ReconciledMediaPath};
 pub mod distribution;
 pub use discovery::{
     CatalogOwnershipDecisions, DISCOVERY_CREDIBLE_RATING_MIN_VOTES,

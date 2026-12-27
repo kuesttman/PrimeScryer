@@ -1784,6 +1784,8 @@ const pt_BR: LocaleDictionary = {
     "O destino mudou durante a comparação. A origem foi preservada; tente novamente quando os arquivos não estiverem mais mudando.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "A cópia no destino não contém mais o conteúdo que esta movimentação comprovou ser idêntico à origem. A origem foi preservada; tente novamente para comparar os arquivos de novo.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Um arquivo de mídia dessa pasta pertence a outro título. Nada foi alterado.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "O destino não tem espaço livre suficiente para este arquivo. A origem foi preservada; libere espaço lá e tente novamente.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -17166,6 +17168,138 @@ const pt_BR: LocaleDictionary = {
   "catalogComparison.planLoadError": "Não foi possível carregar o plano.",
   "catalogComparison.candidatesWithheld":
     "Candidatos não oferecidos aqui (tipo de mídia oculto ou título indisponível): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Conecte contas do Google e escolha as pastas em que o Scryer pode trabalhar. O Scryer só lê o Drive.",
+  "drive.loadError": "Não foi possível carregar as conexões do Google Drive.",
+  "drive.actionFailed": "Não foi possível concluir a ação.",
+  "drive.denied":
+    "Você não tem permissão para gerenciar as conexões do Google Drive.",
+  "drive.removed": "Removido. Nenhum arquivo do Drive foi alterado.",
+  "drive.guide.title": "Conecte o Google Drive em 3 passos",
+  "drive.guide.step1Title": "Crie uma conta de serviço",
+  "drive.guide.step1Body":
+    "No console do Google Cloud, ative a API do Google Drive, crie uma conta de serviço e baixe uma nova chave JSON dela.",
+  "drive.guide.step2Title": "Dê acesso ao drive compartilhado",
+  "drive.guide.step2Body":
+    "No Google Drive, adicione o e-mail da conta de serviço como membro do drive compartilhado. O papel de Leitor é suficiente.",
+  "drive.guide.step3Title": "Envie o arquivo JSON aqui",
+  "drive.guide.step3Body":
+    "Envie a chave abaixo, teste a conta e escolha a pasta em que o Scryer pode trabalhar.",
+  "drive.guide.openConsole": "Abrir o console do Google Cloud",
+  "drive.connect.title": "Adicionar contas",
+  "drive.connect.help":
+    "Envie o arquivo JSON com a chave de uma conta de serviço. A chave é guardada criptografada e nunca é mostrada de novo.",
+  "drive.upload.choose": "Escolher arquivos JSON",
+  "drive.upload.sending": "Enviando…",
+  "drive.upload.drop": "ou arraste-os para cá (até 20 arquivos, 64 KiB cada)",
+  "drive.upload.unreadable":
+    "Não foi possível ler {{file}}. Nada foi enviado; escolha de novo.",
+  "drive.upload.results": "Resultado de cada arquivo",
+  "drive.upload.accepted": "Incluído",
+  "drive.upload.duplicate": "Já conectada",
+  "drive.upload.invalid": "Recusado",
+  "drive.accounts.title": "Contas conectadas",
+  "drive.accounts.help":
+    "A conta principal é a que o Scryer usa para navegar e ler.",
+  "drive.accounts.primary": "Principal",
+  "drive.accounts.keyId": "Chave {{id}}",
+  "drive.accounts.test": "Testar",
+  "drive.accounts.makePrimary": "Tornar principal",
+  "drive.accounts.replaceKey": "Trocar chave",
+  "drive.accounts.remove": "Remover",
+  "drive.accounts.primaryDone": "{{email}} agora é a conta principal.",
+  "drive.accounts.keyReplaced": "A chave de {{email}} foi trocada.",
+  "drive.accounts.removeTitle": "Remover conta",
+  "drive.accounts.removeConfirm":
+    "Remover {{email}}? O Scryer esquece a chave. Nenhum arquivo do Drive é alterado.",
+  "drive.status.ok": "Funcionando",
+  "drive.status.failed": "Último teste falhou",
+  "drive.status.untested": "Não testada",
+  "drive.test.noDrives":
+    "Esta conta ainda não vê nenhum drive compartilhado. Adicione o e-mail dela como membro de um drive e teste de novo.",
+  "drive.test.drives": "Drives compartilhados que esta conta vê:",
+  "drive.test.moreDrives": "Há mais drives além dos listados.",
+  "drive.roots.title": "Pastas raiz",
+  "drive.roots.help":
+    "Uma pasta em cada drive compartilhado onde o Scryer pode trabalhar.",
+  "drive.roots.add": "Escolher pasta",
+  "drive.roots.empty": "Nenhuma pasta escolhida ainda.",
+  "drive.roots.inDrive": "No drive {{drive}}",
+  "drive.roots.change": "Trocar pasta",
+  "drive.roots.saved": "Pasta raiz salva.",
+  "drive.roots.removeTitle": "Remover pasta raiz",
+  "drive.roots.removeConfirm":
+    "Remover a pasta escolhida em {{drive}}? Nenhum arquivo do Drive é alterado.",
+  "drive.picker.title": "Escolher a pasta raiz",
+  "drive.picker.help": "Abra um drive compartilhado e depois a pasta desejada.",
+  "drive.picker.location": "Local atual",
+  "drive.picker.sharedDrives": "Drives compartilhados",
+  "drive.picker.loadError": "Não foi possível carregar esta lista.",
+  "drive.picker.noDrives":
+    "A conta principal não vê nenhum drive compartilhado.",
+  "drive.picker.noFolders": "Não há pastas aqui.",
+  "drive.picker.loadMore": "Carregar mais",
+  "drive.picker.choose": "Usar “{{folder}}”",
+  "drive.picker.chooseNone": "Abra um drive primeiro",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Este arquivo de chave não pode ser usado. Envie a chave JSON de uma conta de serviço.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "O Google não aceitou esta conta de serviço. Verifique se a chave continua ativa.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "A conta não tem permissão para fazer isso no Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "O item não existe ou a conta não consegue vê-lo.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "O Google Drive não aceitou a solicitação.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "O Google Drive está limitando as solicitações. Tente mais tarde.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "A cota diária do Google Drive acabou. Tente amanhã.",
+  "error.reason.DRIVE_UNAVAILABLE": "Não foi possível acessar o Google Drive.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "O Google Drive enviou uma resposta inesperada.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "A listagem do Drive não pôde ser lida por completo.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Parte do caminho não foi encontrada no Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Há mais de um item no Drive com esse nome.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "O caminho passa por um atalho do Drive, que não é seguido.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "O item escolhido não é uma pasta.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Esta conta pode excluir arquivos definitivamente. O Scryer não precisa disso; o papel de Leitor é mais seguro.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Não foi possível ler os dados do drive compartilhado.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "A conta não pode listar esta pasta.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "Esta conta do Drive não existe mais.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Esta chave já está conectada.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Não é possível adicionar mais contas do Drive.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Arquivos demais de uma vez. Envie até 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE":
+    "O arquivo de chave é grande demais.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "A nova chave é de outra conta.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "O servidor não tem chave de criptografia para guardar a credencial.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "A credencial guardada não pode ser lida com a chave atual do servidor. Troque a chave.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Nenhuma conta está definida como principal.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "A pasta não fica nesse drive compartilhado.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Não é possível adicionar mais drives compartilhados.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "A conta principal está em uso. Escolha outra como principal ou remova as pastas raiz antes.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Esta conta não consegue abrir todas as pastas escolhidas.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "As conexões do Drive mudaram nesse meio-tempo. Tente de novo.",
 };
 
 export default pt_BR;
