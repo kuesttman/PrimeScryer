@@ -3188,9 +3188,7 @@ fn infer_release_group_for_candidate(
     use crate::convention::groups;
     let stem = groups::strip_subtitle_suffix(raw_input);
     let tokens = if stem.len() < raw_input.len() {
-        // Token spans refer to the preprocessed name.
-        let end = crate::convention::with_input(|input| groups::strip_subtitle_suffix(input).len());
-        &tokens[..tokens.partition_point(|token| token.span.end <= end)]
+        &tokens[..groups::subtitle_tail_start(tokens)]
     } else {
         tokens
     };

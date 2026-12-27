@@ -753,6 +753,13 @@ pub(crate) fn strip_subtitle_suffix(name: &str) -> &str {
     stem
 }
 
+/// The first token of an external subtitle's tail in the lexed input, or the
+/// token count when the name has none.
+pub(crate) fn subtitle_tail_start(tokens: &[Token]) -> usize {
+    let end = super::with_input(|input| strip_subtitle_suffix(input).len());
+    tokens.partition_point(|token| token.span.end <= end)
+}
+
 /// A leading group's raw spelling where the reading changed a compatibility
 /// form (`³`). The bracket text is used only when its letters and digits are
 /// the reading's; a joint group's `&` stays read as `and` (`X and Y`).
