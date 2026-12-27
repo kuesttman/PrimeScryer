@@ -3442,7 +3442,7 @@ mod component_routing_tests {
             }),
         );
         for applied in [true, false] {
-            let manifest = |applied| {
+            let manifest = |applied: bool| {
                 json!([
                     { "index": 1, "relative_path": "E01.mkv", "size_bytes": 100, "progress": 0.0, "selected": !applied },
                     { "index": 7, "relative_path": "E02.mkv", "size_bytes": 100, "progress": 0.0, "selected": applied }
