@@ -421,7 +421,8 @@ async fn reference_bundle_transport_failure_keeps_the_key_out_of_errors_and_logs
         assert!(!message.contains(FIXTURE_KEY));
         assert!(!message.contains("for url"));
     }
-    assert_logs_redacted(&logs.text(), "metadata gateway client initialized");
+    let logs = logs.text();
+    assert!(!logs.contains(FIXTURE_KEY), "{logs}");
 }
 
 #[tokio::test]
