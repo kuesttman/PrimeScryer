@@ -2902,7 +2902,7 @@ fn a_rename_reads_kept_release_data_instead_of_the_lost_name() {
     };
     let mut media_file = test_media_file("/library/Movie (2024).mkv");
     media_file.source_type = None;
-    media_file.release_group = Some("COLUMN".into());
+    media_file.release_group = None;
     media_file.edition = None;
     media_file.release = Some(Box::new(crate::derive_media_file_release(
         "Movie.2024.Extended.1080p.AMZN.WEB-DL.x265-GROUP.mkv",
@@ -2918,9 +2918,38 @@ fn a_rename_reads_kept_release_data_instead_of_the_lost_name() {
     let second = render(&media_file, first.trim_end_matches(".mkv"));
     assert_eq!(second, first);
 
-    // With a row, the current name is not read for these.
-    let bare = render(&media_file, "Movie 2024 NF BluRay-OTHER");
-    assert_eq!(bare, first);
+    // A name that says nothing of them renders the same.
+    assert_eq!(render(&media_file, "Movie (2024)"), first);
+}
+
+// PrimeScryer: what the current name says comes before an older name.
+#[test]
+fn the_current_name_wins_over_the_kept_data() {
+    let title = test_movie_title("Movie");
+    let current = "Movie.2024.1080p.NF.WEB-DL-NEW.mkv";
+    let render = |media_file: &TitleMediaFile| {
+        let (tokens, _) = title_rename_tokens(
+            &title,
+            Some(RenameMediaEvidence::from_media_file(media_file, None)),
+            &parse_release_metadata(current),
+            "mkv",
+        );
+        render_rename_file_name("{title} {source_label} {streaming_service}-{group}.{ext}", &tokens)
+    };
+    let mut media_file = test_media_file(&format!("/library/{current}"));
+    media_file.source_type = None;
+    media_file.release_group = None;
+    media_file.edition = None;
+    media_file.release = None;
+    let before = render(&media_file);
+    media_file.release = Some(Box::new(crate::derive_media_file_release(
+        "Movie.2024.1080p.AMZN.BluRay-OLD.mkv",
+        crate::ReleaseNameSource::Download,
+        crate::ReleaseDataOrigin::Backfill,
+        crate::ReleaseNameHints::default(),
+    )));
+    assert_eq!(render(&media_file), before);
+    assert!(before.contains("NF"), "{before}");
 }
 
 // PrimeScryer: keeping a file's data must not change the name it renders.

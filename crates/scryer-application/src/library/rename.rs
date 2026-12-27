@@ -7009,8 +7009,8 @@ pub(crate) struct RenameMediaEvidence {
     release_group: Option<String>,
     edition: Option<String>,
     bitrate_kbps: Option<u64>,
-    /// PrimeScryer: the kept release data. With it, group, service, source
-    /// and edition are not read from the current name again.
+    /// PrimeScryer: the kept release data, for group, service, source and
+    /// edition the current name no longer says.
     kept: Option<Box<crate::MediaFileRelease>>,
     /// Release names recorded for the file, for facts its current name lost.
     origin_names: Vec<String>,
@@ -7172,25 +7172,19 @@ fn resolve_rename_common_metadata_from_evidence(
         kept,
         origin_names: _,
     } = evidence;
-    // What was kept comes before the recorded columns, and the current name
-    // is read for these only when nothing was kept.
-    let (release_group, source_type, edition, reread) = match kept {
-        Some(kept) => (
-            kept.release_group.or(release_group),
-            kept.source.or(source_type),
-            kept.edition.or(edition),
-            None,
-        ),
-        None => (release_group, source_type, edition, Some(parsed_current)),
-    };
-
+    // The recorded columns and the current name come first; the kept data
+    // only fills what neither says.
+    let (kept_group, kept_source, kept_edition) = kept.map_or((None, None, None), |kept| {
+        (kept.release_group, kept.source, kept.edition)
+    });
     let quality = analyzed
         .quality
         .or(quality_label)
         .or_else(|| parsed_current.quality.clone())
         .unwrap_or_default();
     let source = source_type
-        .or_else(|| reread.and_then(|parsed| parsed.source.as_ref().map(ToString::to_string)))
+        .or_else(|| parsed_current.source.as_ref().map(ToString::to_string))
+        .or(kept_source)
         .unwrap_or_default();
     let dynamic_range = dynamic_range_label(
         video_hdr_format.as_deref(),
@@ -7243,11 +7237,13 @@ fn resolve_rename_common_metadata_from_evidence(
         .map(|depth| depth.to_string())
         .unwrap_or_default();
     let group = release_group
-        .or_else(|| reread.and_then(|parsed| parsed.release_group.clone()))
+        .or_else(|| parsed_current.release_group.clone())
+        .or(kept_group)
         .unwrap_or_default();
     // Parse hints are parser diagnostics, never an edition label.
     let edition = edition
-        .or_else(|| reread.and_then(|parsed| non_empty_owned(parsed.edition.clone())))
+        .or_else(|| non_empty_owned(parsed_current.edition.clone()))
+        .or(kept_edition)
         .unwrap_or_default();
 
     ResolvedRenameCommonMetadata {
@@ -7401,15 +7397,15 @@ pub(crate) fn title_rename_tokens(
         .iter()
         .map(|name| parse_release_metadata(name))
         .collect::<Vec<_>>();
-    let streaming_service = match &evidence.kept {
-        Some(kept) => kept.streaming_service.clone(),
-        None => parsed_current
-            .streaming_service
-            .or_else(|| origins.iter().find_map(|origin| origin.streaming_service))
-            .map(|service| rename_labels::streaming_service_label(service).to_string()),
-    };
-    let is_remux =
-        parsed_current.is_remux || evidence.kept.as_ref().is_some_and(|kept| kept.is_remux);
+    let streaming_service = parsed_current
+        .streaming_service
+        .or_else(|| origins.iter().find_map(|origin| origin.streaming_service))
+        .map(|service| rename_labels::streaming_service_label(service).to_string())
+        .or_else(|| evidence.kept.as_ref()?.streaming_service.clone());
+    // A current name that says its source is not a remux by an older name.
+    let is_remux = parsed_current.is_remux
+        || (parsed_current.source.is_none()
+            && evidence.kept.as_ref().is_some_and(|kept| kept.is_remux));
     let audio_label = rename_labels::audio_label(
         &evidence.audio,
         evidence.audio_stream_count,
