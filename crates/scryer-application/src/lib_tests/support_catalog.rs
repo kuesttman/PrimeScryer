@@ -21,7 +21,7 @@ pub(super) type PausedDownloadRequests = Arc<Mutex<Vec<PausedDownloadRequest>>>;
 #[derive(Default)]
 pub(crate) struct MockTitleRepo {
     pub(crate) store: Arc<Mutex<Vec<Title>>>,
-    naming_names: Mutex<HashMap<String, String>>,
+    pub(super) naming_names: Mutex<HashMap<String, String>>,
     pub(super) fail_monitoring_for: Mutex<HashSet<String>>,
     /// The title tag registry, in definition order. Mirrors the store's
     /// behaviour rather than its SQL: unique labels, a rename that rewrites

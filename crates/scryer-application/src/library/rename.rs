@@ -324,6 +324,69 @@ pub struct RenamePlan {
     pub layout_checks: Vec<RenameLayoutCheck>,
 }
 
+impl RenamePlan {
+    fn omit_settled_folders(&mut self) {
+        let settled = self
+            .naming_context
+            .iter()
+            .filter(|context| context.omitted_preview_items.is_some())
+            .map(|context| context.title_id.as_str())
+            .collect::<HashSet<&str>>();
+        if !settled.is_empty() {
+            self.title_folders
+                .retain(|folder| !settled.contains(folder.title_id.as_str()));
+        }
+    }
+
+    fn items_for_file_work(&self) -> impl Iterator<Item = &RenamePlanItem> {
+        let mut omitted = settled_rename_item_indices(&self.naming_context);
+        self.items
+            .iter()
+            .enumerate()
+            .filter_map(move |(index, item)| omitted.next_if_eq(&index).is_none().then_some(item))
+    }
+
+    /// Omit settled titles from the display while keeping the apply fingerprint.
+    pub fn into_preview(mut self) -> Self {
+        if !self
+            .naming_context
+            .iter()
+            .any(|context| context.omitted_preview_items.is_some())
+        {
+            return self;
+        }
+        self.omit_settled_folders();
+        let omitted_count = {
+            let mut omitted = settled_rename_item_indices(&self.naming_context);
+            let mut index = 0;
+            let mut conflicts = 0;
+            self.items.retain(|item| {
+                let omit = omitted.next_if_eq(&index).is_some();
+                index += 1;
+                conflicts += usize::from(omit && item.collision);
+                !omit
+            });
+            self.conflicts -= conflicts;
+            self.total - self.items.len()
+        };
+        self.total -= omitted_count;
+        self.noop -= omitted_count;
+        self.naming_context
+            .retain(|context| context.omitted_preview_items.is_none());
+        self
+    }
+}
+
+fn settled_rename_item_indices(
+    contexts: &[RenameNamingContext],
+) -> std::iter::Peekable<impl Iterator<Item = usize> + '_> {
+    contexts
+        .iter()
+        .filter_map(|context| context.omitted_preview_items.clone())
+        .flatten()
+        .peekable()
+}
+
 /// Episode layouts a plan is built from in place of the stored ones, by
 /// episode id: the layout a Library numbering switch would write. An episode
 /// missing from the map has no layout.
@@ -456,6 +519,8 @@ pub struct RenameNamingContext {
     pub current_relative_path: Option<String>,
     pub proposed_relative_path: String,
     pub organizing_folder_changed: bool,
+    #[serde(skip)]
+    omitted_preview_items: Option<std::ops::Range<usize>>,
 }
 
 /// The destination folder a rename plan places one title's files under.
@@ -1785,7 +1850,7 @@ impl AppUseCase {
     async fn apply_rename_plan_in_task(
         &self,
         actor: &User,
-        preview: RenamePlan,
+        mut preview: RenamePlan,
         follow_film_links: bool,
     ) -> AppResult<RenameApplyResult> {
         // A rename rewrites the very paths an in-flight operation is copying
@@ -1807,6 +1872,8 @@ impl AppUseCase {
                 .await?
             }
         }
+        // Settled titles provide layout evidence without participating in folder operations.
+        preview.omit_settled_folders();
         self.preflight_additional_movie_folder_moves(&preview)
             .await?;
         // Applying is the point at which a title whose root id disagreed with
@@ -2458,8 +2525,7 @@ impl AppUseCase {
         item_title_ids: Option<&RenameItemTitleIds>,
     ) -> Vec<RenamePlanTitleFolder> {
         let probes = preview
-            .items
-            .iter()
+            .items_for_file_work()
             .map(rename_apply_probe_for_item)
             .collect::<Vec<_>>();
         // Healing one title writes only that title's row, so every title is
@@ -3790,6 +3856,7 @@ impl AppUseCase {
         let mut title_folders = Vec::new();
         let mut folder_repairs = Vec::new();
         let mut layout_checks = Vec::new();
+        let mut omitted_preview_items = HashMap::<&str, std::ops::Range<usize>>::new();
         // A failed read costs only the titles that hold an added quality
         // profile's file; the rest plan as they always have.
         let mut quality_profile_names = match self.rename_quality_profile_names(titles).await {
@@ -3845,9 +3912,11 @@ impl AppUseCase {
                     .iter()
                     .all(|item| item.write_action == RenameWriteAction::Noop)
             {
-                continue;
-            }
-            if let Some(planned) = title_folder.as_ref()
+                omitted_preview_items.insert(
+                    title.id.as_str(),
+                    items.len()..items.len() + title_items.len(),
+                );
+            } else if let Some(planned) = title_folder.as_ref()
                 && !title_items.is_empty()
                 && title_items
                     .iter()
@@ -3926,6 +3995,7 @@ impl AppUseCase {
                     != after.parent(),
                 current_relative_path: before.map(path_to_stored_string),
                 proposed_relative_path: path_to_stored_string(after),
+                omitted_preview_items: omitted_preview_items.remove(planned.title_id.as_str()),
             });
         }
         let context =
@@ -6055,7 +6125,9 @@ pub(crate) fn build_title_folder_tokens(
 ) -> BTreeMap<String, String> {
     let metadata = title.metadata();
     let (metadata_name, title_year_hint) = split_title_and_year_hint(&metadata.name);
-    let title_token = title.chosen_name().map_or(metadata_name, str::to_owned);
+    let title_token = title.chosen_name().map_or(metadata_name, |name| {
+        trailing_title_year_hint(name).unwrap_or(name).to_owned()
+    });
     let resolved_year = title_year_hint
         .or_else(|| metadata.year.map(|value| value.to_string()))
         .unwrap_or_default();
@@ -7519,7 +7591,10 @@ fn title_rename_tokens_with_facts(
 ) -> (BTreeMap<String, String>, String, Option<RenameFileFacts>) {
     let metadata = title.metadata();
     let (split_title, year_token) = split_title_and_year_hint(&metadata.name);
-    let title_token = title.chosen_name().unwrap_or_else(|| {
+    let chosen_name = title
+        .chosen_name()
+        .map(|name| trailing_title_year_hint(name).unwrap_or(name));
+    let title_token = chosen_name.unwrap_or_else(|| {
         if metadata.facet == MediaFacet::Movie {
             split_title.as_str()
         } else {
@@ -7545,6 +7620,7 @@ fn title_rename_tokens_with_facts(
         evidence.audio_stream_count,
         std::iter::once(parsed_current).chain(&origins),
         &split_title,
+        chosen_name,
         metadata.facet != MediaFacet::Movie,
     );
     let audio_label = audio.filename_label();
@@ -7573,7 +7649,7 @@ fn title_rename_tokens_with_facts(
     let value = |name: &str| tokens.get(name).map(String::as_str).unwrap_or_default();
     let quality = if !analyzed_quality
         && parsed_current.quality.is_none()
-        && rename_labels::names_4k(&parsed_current.raw_title, &metadata.name)
+        && rename_labels::names_4k(&parsed_current.raw_title, &metadata.name, chosen_name)
     {
         "2160p"
     } else {
@@ -7657,7 +7733,7 @@ fn insert_title_name_variant_tokens(
 
 /// The name before a four-digit year hint in parentheses or brackets that
 /// ends `name`, when there is one.
-pub(super) fn trailing_title_year_hint(name: &str) -> Option<&str> {
+pub(crate) fn trailing_title_year_hint(name: &str) -> Option<&str> {
     let (open, inner) = if let Some(inner) = name.strip_suffix(')') {
         ('(', inner)
     } else {
@@ -8825,10 +8901,7 @@ fn prepare_movie_rename(
                 .unwrap_or_default(),
         );
     }
-    let title_token = title.chosen_name().map_or_else(
-        || split_title_and_year_hint(&title.metadata().name).0,
-        str::to_owned,
-    );
+    let title_token = tokens.get("title").cloned().unwrap_or_default();
     tokens.insert("edition".to_string(), edition);
     tokens.insert(
         QUALITY_PROFILE_RENAME_TOKEN.to_string(),
@@ -9182,7 +9255,7 @@ mod library_rename_tests;
 /// Every plan the API can produce today is scoped to one title, so this only
 /// keeps the permission lookup honest if that ever changes.
 async fn first_library_id_in_plan(app: &AppUseCase, preview: &RenamePlan) -> Option<String> {
-    for item in &preview.items {
+    for item in preview.items_for_file_work() {
         let probe = RenameApplyItemResult {
             collection_id: item.collection_id.clone(),
             media_file_id: item.media_file_id.clone(),

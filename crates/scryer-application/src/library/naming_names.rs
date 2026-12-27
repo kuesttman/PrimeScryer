@@ -12,7 +12,10 @@ use crate::{
     stored_paths::stored_path_to_path_buf,
 };
 
-use super::{filename_parser::recorded_folder_title_name, rename::title_rename_guard_key};
+use super::{
+    filename_parser::recorded_folder_title_name,
+    rename::{sanitize_filesystem_component, title_rename_guard_key, trailing_title_year_hint},
+};
 
 const MAX_NAMING_NAME_BYTES: usize = 255;
 const MAX_NAMING_BATCH: usize = 100;
@@ -74,16 +77,15 @@ pub struct TitleNamingChoiceResult {
 
 fn validate_chosen_name(value: &str) -> AppResult<&str> {
     let name = value.trim();
-    if name.is_empty()
-        || name.len() > MAX_NAMING_NAME_BYTES
-        || name.chars().all(|ch| ch == '.' || ch.is_whitespace())
+    if name.len() > MAX_NAMING_NAME_BYTES
         || value
             .chars()
             .any(|ch| ch.is_control() || matches!(ch, '/' | '\\'))
+        || sanitize_filesystem_component(trailing_title_year_hint(name).unwrap_or(name)).is_empty()
     {
         return Err(AppError::validation_refused(
             RENAME_CHOSEN_NAME_INVALID,
-            "chosen name must contain 1 to 255 bytes, with no path separators or control characters, and cannot be only dots",
+            "chosen name must contain 1 to 255 bytes, with no path separators or control characters, and render a non-empty name",
         ));
     }
     Ok(name)
@@ -276,7 +278,8 @@ mod tests {
     fn validates_title_naming_names() {
         let oversized = "é".repeat(128);
         for invalid in [
-            "", "  ", ".", " . . ", "a/b", "a\\b", "a\0b", " name\n", &oversized,
+            "", "  ", ".", " . . ", "a/b", "a\\b", "a\0b", " name\n", "???", ":", ": (2020)",
+            &oversized,
         ] {
             assert_eq!(
                 validate_chosen_name(invalid)
@@ -311,7 +314,14 @@ mod tests {
             chosen_name_from_folder(Some("/library/1917")).as_deref(),
             Some("1917"),
         );
-        for folder in ["/library/[tvdbid=1234]", "/library/(2024)", "/library/___"] {
+        for folder in [
+            "/library/[tvdbid=1234]",
+            "/library/(2024)",
+            "/library/___",
+            "/library/Synthetic Show (2024) 93077",
+            "/library/Name (2020) [1080p]",
+            "/library/Synthetic Show [ 2024 ] 93077 (2025)",
+        ] {
             assert!(chosen_name_from_folder(Some(folder)).is_none(), "{folder}");
         }
     }

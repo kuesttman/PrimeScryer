@@ -387,7 +387,7 @@ fn chosen_name_controls_folder_and_file_title_tokens() {
     let parsed = parse_release_metadata("Source.2015.1080p.mkv");
     let (file, _) = title_rename_tokens(&title, None, &parsed, "mkv");
     for tokens in [folder, file] {
-        assert_eq!(tokens["title"], "The Zebra (1999)");
+        assert_eq!(tokens["title"], "The Zebra");
         assert_eq!(tokens["title_without_year"], "The Zebra");
         assert_eq!(tokens["title_with_year"], "The Zebra (2024)");
         assert_eq!(tokens["title_initial"], "T");
@@ -396,6 +396,34 @@ fn chosen_name_controls_folder_and_file_title_tokens() {
         assert_eq!(tokens["imdb_id"], "tt1234567");
     }
     assert_eq!(title.name, "Catalog Name");
+    assert_eq!(
+        configured_title_folder_path(
+            "/library",
+            &title,
+            "{title} ({year})",
+            None,
+            ColonReplacement::Remove,
+        ),
+        PathBuf::from("/library/The Zebra (2024)")
+    );
+}
+
+#[test]
+fn chosen_name_words_do_not_supply_media_labels() {
+    let title = TitleForNaming {
+        title: test_movie_title("Catalog Name"),
+        chosen_name: Some("Synthetic Dual 4K".into()),
+    };
+    let parsed = parse_release_metadata("Synthetic Dual 4K - WEB-DL.mkv");
+    assert!(parsed.quality.is_none());
+    let (tokens, _) = title_rename_tokens(&title, None, &parsed, "mkv");
+    assert_eq!(tokens["quality_label"], "");
+    assert_eq!(tokens["audio_label"], "");
+
+    let parsed = parse_release_metadata("Synthetic Dual 4K - 4K WEB-DL Dual.mkv");
+    let (tokens, _) = title_rename_tokens(&title, None, &parsed, "mkv");
+    assert_eq!(tokens["quality_label"], "4K");
+    assert_eq!(tokens["audio_label"], "Dual");
 }
 
 #[test]

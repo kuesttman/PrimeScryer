@@ -5267,6 +5267,87 @@ async fn a_clean_rename_apply_marks_the_files_as_following_the_layout() {
 }
 
 #[tokio::test]
+async fn a_chosen_name_already_in_place_marks_the_layout_applied() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Anime, root.path()).await;
+    let settings = gql(
+        &ctx,
+        r#"mutation {
+            updateMediaSettings(input: {
+                scope: ANIME, folderTemplate: "{title}", seasonFolderTemplate: "Season {season}",
+                renameTemplate: "{title} - {episode_code}.{ext}"
+            }) { renameTemplate }
+        }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&settings);
+    let title_id = seed_laid_out_cour(&ctx, root.path()).await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let initial = ctx
+        .app
+        .preview_rename_for_title(&actor, &title_id, MediaFacet::Anime)
+        .await
+        .unwrap();
+    assert_eq!(initial.renamable, 2);
+    let folder = std::path::Path::new(&initial.title_folders[0].folder_path);
+    for item in &initial.items {
+        let target = std::path::Path::new(item.proposed_path.as_ref().unwrap());
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::rename(&item.current_path, target).unwrap();
+        ctx.media_files
+            .update_media_file_path(
+                item.media_file_id.as_deref().unwrap(),
+                target.to_str().unwrap(),
+            )
+            .await
+            .unwrap();
+    }
+    set_title_folder_path(&ctx, &title_id, folder).await;
+    ctx.app
+        .set_title_naming_name(&actor, &title_id, MediaFacet::Anime, Some("Lantern Harbor"))
+        .await
+        .unwrap();
+    assert!(!layout_applied(&ctx, &title_id).await);
+
+    let body = gql(
+        &ctx,
+        r#"query($id: ID!) {
+            mediaRenamePreview(input: {facet: ANIME, titleId: $id}) {
+                fingerprint total noop items { currentPath } namingContext { titleId }
+            }
+        }"#,
+        json!({"id": title_id}),
+    )
+    .await;
+    assert_no_errors(&body);
+    let preview = &body["data"]["mediaRenamePreview"];
+    assert_eq!(preview["total"], 0);
+    assert_eq!(preview["noop"], 0);
+    assert_eq!(preview["items"], json!([]));
+    assert_eq!(preview["namingContext"], json!([]));
+
+    let result = ctx
+        .app
+        .apply_rename_for_title(
+            &actor,
+            &title_id,
+            MediaFacet::Anime,
+            preview["fingerprint"].as_str().unwrap(),
+        )
+        .await
+        .expect("apply the preview fingerprint");
+    assert_eq!((result.applied, result.failed), (0, 0));
+    assert!(layout_applied(&ctx, &title_id).await);
+    assert_eq!(result.items.len(), 2);
+}
+
+#[tokio::test]
 async fn a_rename_apply_that_leaves_a_laid_out_file_behind_keeps_the_rename_pending() {
     let mut ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;
@@ -7531,7 +7612,7 @@ async fn title_naming_choice_bulk_saves_clear_folders_and_returns_refusal() {
     let mut ids = Vec::new();
     for (name, folder) in [
         ("Catalog One", "The Old Name (2024) [tmdb-119]"),
-        ("Catalog Two", "[tmdb-121]"),
+        ("Catalog Two", "Synthetic Show (2024) 93077"),
         ("Catalog Three", "Other Old Name"),
     ] {
         let title = create_catalog_title(&ctx, name, MediaFacet::Movie, vec![], vec![], true).await;

@@ -1685,11 +1685,13 @@ pub(crate) fn recorded_folder_title_name(raw: &str) -> Option<String> {
     }
     let name = super::rename::trailing_title_year_hint(name).unwrap_or(name);
     let name = name.trim();
-    let only_year_marker = name.len() == 6
-        && ((name.starts_with('(') && name.ends_with(')'))
-            || (name.starts_with('[') && name.ends_with(']')))
-        && name.as_bytes()[1..5].iter().all(u8::is_ascii_digit);
-    (!only_year_marker && name.chars().any(char::is_alphanumeric)).then(|| name.to_owned())
+    static YEAR_MARKER: OnceLock<Regex> = OnceLock::new();
+    let year_marker = YEAR_MARKER.get_or_init(|| {
+        Regex::new(r"\(\s*[0-9]{4}\s*\)|\[\s*[0-9]{4}\s*\]")
+            .expect("valid folder year marker regex")
+    });
+    (!year_marker.is_match(name) && name.chars().any(char::is_alphanumeric))
+        .then(|| name.to_owned())
 }
 
 fn library_id_token_regex() -> &'static Regex {

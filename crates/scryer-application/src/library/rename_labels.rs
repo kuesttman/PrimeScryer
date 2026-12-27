@@ -213,7 +213,7 @@ const AFTER_RESOLUTION: &[&str] = &[
 /// resolution stands: closing an item of a block, before a number or a source,
 /// codec or audio word, or at the end. `from 4K master` or `4K Remaster` tells
 /// about the master, not about the file.
-pub(crate) fn names_4k(name: &str, title: &str) -> bool {
+pub(crate) fn names_4k(name: &str, title: &str, chosen_name: Option<&str>) -> bool {
     let count = |text: &str| {
         let mut words = Vec::new();
         let mut start = None;
@@ -254,7 +254,7 @@ pub(crate) fn names_4k(name: &str, title: &str) -> bool {
             })
             .count()
     };
-    count(name) > count(title)
+    count(name) > count(title).max(chosen_name.map_or(0, count))
 }
 
 /// One decimal below 10 Mbps, whole from there up, kbps below 1 Mbps.
@@ -309,6 +309,7 @@ pub(crate) fn audio_label<'a>(
     stream_count: usize,
     names: impl IntoIterator<Item = &'a crate::ParsedReleaseMetadata>,
     title: &str,
+    chosen_name: Option<&str>,
     episodic: bool,
 ) -> RenameAudio {
     let has_portuguese = audio.languages.iter().any(|code| code == "por");
@@ -333,6 +334,7 @@ pub(crate) fn audio_label<'a>(
                     named_audio_label(
                         &parsed.raw_title,
                         title,
+                        chosen_name,
                         &[RenameAudio::Dual, RenameAudio::Multi],
                     )
                 })
@@ -359,12 +361,17 @@ pub(crate) fn audio_label<'a>(
         };
         names
             .into_iter()
-            .find_map(|parsed| named_audio_label(&parsed.raw_title, title, labels))
+            .find_map(|parsed| named_audio_label(&parsed.raw_title, title, chosen_name, labels))
             .unwrap_or(RenameAudio::Unproven)
     }
 }
 
-fn named_audio_label(name: &str, title: &str, labels: &[RenameAudio]) -> Option<RenameAudio> {
+fn named_audio_label(
+    name: &str,
+    title: &str,
+    chosen_name: Option<&str>,
+    labels: &[RenameAudio],
+) -> Option<RenameAudio> {
     let count = |text: &str, marker: &str| {
         text.split(|ch: char| !ch.is_alphanumeric())
             .filter(|word| word.eq_ignore_ascii_case(marker))
@@ -392,7 +399,10 @@ fn named_audio_label(name: &str, title: &str, labels: &[RenameAudio]) -> Option<
             _ => continue,
         };
         // A film may be called "Dual": the title's own words are no marker.
-        if labels.contains(&label) && count(name, word) > count(title, word) {
+        if labels.contains(&label)
+            && count(name, word)
+                > count(title, word).max(chosen_name.map_or(0, |name| count(name, word)))
+        {
             return Some(label);
         }
     }

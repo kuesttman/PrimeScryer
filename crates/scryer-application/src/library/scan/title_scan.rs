@@ -2075,6 +2075,7 @@ struct LibraryScanTitleWalkTaskOutput {
 struct QueuedLibraryScanTitleAnalysisWork {
     work: LibraryScanTitleWork,
     coverage: LibraryScanWorkCoverage,
+    chosen_name: Option<String>,
 }
 
 pub(super) struct LibraryScanMediaWorkReservation {
@@ -2115,6 +2116,7 @@ pub(super) struct LibraryScanMediaAnalysisPool {
     reserved: HashMap<String, LibraryScanWorkCoverage>,
     pending_full: HashMap<String, LibraryScanTitleWork>,
     pending_scoped: HashMap<String, LibraryScanTitleWork>,
+    pending_reserved: Vec<LibraryScanMediaWorkReservation>,
     analysis_ready: std::collections::VecDeque<QueuedLibraryScanTitleAnalysisWork>,
     in_flight: HashMap<String, LibraryScanWorkCoverage>,
     completed: HashMap<String, LibraryScanWorkCoverage>,
@@ -2289,6 +2291,7 @@ impl LibraryScanMediaAnalysisPool {
             reserved: HashMap::new(),
             pending_full: HashMap::new(),
             pending_scoped: HashMap::new(),
+            pending_reserved: Vec::new(),
             analysis_ready: std::collections::VecDeque::new(),
             in_flight: HashMap::new(),
             completed: HashMap::new(),
@@ -2312,7 +2315,7 @@ impl LibraryScanMediaAnalysisPool {
             reserved: self.reserved.len(),
             pending_full: self.pending_full.len(),
             pending_scoped: self.pending_scoped.len(),
-            analysis_ready: self.analysis_ready.len(),
+            analysis_ready: self.analysis_ready.len() + self.pending_reserved.len(),
             in_flight: self.in_flight.len(),
             completed: self.completed.len(),
             walk_tasks: self.work_set.len(),
@@ -2392,9 +2395,7 @@ impl LibraryScanMediaAnalysisPool {
     }
 
     pub(super) fn commit_reserved(&mut self, reservation: LibraryScanMediaWorkReservation) {
-        let LibraryScanMediaWorkReservation { work, coverage, .. } = reservation;
-        self.analysis_ready
-            .push_back(QueuedLibraryScanTitleAnalysisWork { work, coverage });
+        self.pending_reserved.push(reservation);
     }
 
     pub(super) async fn fail_reserved(
@@ -2428,8 +2429,8 @@ impl LibraryScanMediaAnalysisPool {
         if library_scan_cancel_requested(self.cancel_token.as_ref()) {
             return Ok(());
         }
-        self.promote_pending().await;
-        self.launch_analysis().await?;
+        self.promote_pending().await?;
+        self.launch_analysis();
         self.mark_file_total_known_if_ready().await
     }
 
@@ -2446,8 +2447,8 @@ impl LibraryScanMediaAnalysisPool {
                 break;
             }
 
-            self.promote_pending().await;
-            self.launch_analysis().await?;
+            self.promote_pending().await?;
+            self.launch_analysis();
             self.mark_file_total_known_if_ready().await?;
 
             if self.pending_full.is_empty()
@@ -2480,6 +2481,7 @@ impl LibraryScanMediaAnalysisPool {
     async fn drain_cancelled_walks(&mut self) -> AppResult<()> {
         self.pending_full.clear();
         self.pending_scoped.clear();
+        self.pending_reserved.clear();
         self.reserved.clear();
         self.analysis_ready.clear();
         self.work_set.abort_all();
@@ -2536,7 +2538,36 @@ impl LibraryScanMediaAnalysisPool {
 
     /// Move merged pending work into the analysis queue, publishing file
     /// totals for work that already knows its file list.
-    async fn promote_pending(&mut self) {
+    async fn promote_pending(&mut self) -> AppResult<()> {
+        let ids: Vec<String> = self
+            .pending_full
+            .keys()
+            .chain(self.pending_scoped.keys())
+            .chain(
+                self.pending_reserved
+                    .iter()
+                    .map(|reserved| &reserved.work.title.id),
+            )
+            .collect::<HashSet<&String>>()
+            .into_iter()
+            .cloned()
+            .collect();
+        if ids.is_empty() {
+            return Ok(());
+        }
+        // Keep pending work queued until the batch read succeeds.
+        let chosen_names = self.app.load_title_naming_names(&ids).await?;
+        for reservation in self.pending_reserved.drain(..) {
+            let LibraryScanMediaWorkReservation { work, coverage, .. } = reservation;
+            let chosen_name = chosen_names.get(&work.title.id).cloned();
+            self.analysis_ready
+                .push_back(QueuedLibraryScanTitleAnalysisWork {
+                    work,
+                    coverage,
+                    chosen_name,
+                });
+        }
+
         let mut works = Vec::new();
         for (_, work) in self.pending_full.drain() {
             works.push(work);
@@ -2558,21 +2589,22 @@ impl LibraryScanMediaAnalysisPool {
                     .add_file_total_and_publish(discovered_file_count)
                     .await;
             }
+            let chosen_name = chosen_names.get(&work.title.id).cloned();
             self.analysis_ready
-                .push_back(QueuedLibraryScanTitleAnalysisWork { work, coverage });
+                .push_back(QueuedLibraryScanTitleAnalysisWork {
+                    work,
+                    coverage,
+                    chosen_name,
+                });
         }
+        Ok(())
     }
 
-    fn pop_analysis_ready_work(
-        &mut self,
-        ready_ids: &HashSet<String>,
-    ) -> Option<QueuedLibraryScanTitleAnalysisWork> {
+    fn pop_analysis_ready_work(&mut self) -> Option<QueuedLibraryScanTitleAnalysisWork> {
         let len = self.analysis_ready.len();
         for _ in 0..len {
             let queued = self.analysis_ready.pop_front()?;
-            if self.in_flight.contains_key(&queued.work.title.id)
-                || ready_ids.contains(&queued.work.title.id)
-            {
+            if self.in_flight.contains_key(&queued.work.title.id) {
                 self.analysis_ready.push_back(queued);
             } else {
                 return Some(queued);
@@ -2581,11 +2613,9 @@ impl LibraryScanMediaAnalysisPool {
         None
     }
 
-    async fn launch_analysis(&mut self) -> AppResult<()> {
-        let mut ready = Vec::new();
-        let mut ready_ids = HashSet::<String>::new();
+    fn launch_analysis(&mut self) {
         while !library_scan_cancel_requested(self.cancel_token.as_ref()) {
-            if self.in_flight.len() + ready.len() >= self.analysis_profile.title_group_concurrency {
+            if self.in_flight.len() >= self.analysis_profile.title_group_concurrency {
                 debug!(
                     analysis_ready = self.analysis_ready.len(),
                     in_flight = self.in_flight.len(),
@@ -2595,27 +2625,19 @@ impl LibraryScanMediaAnalysisPool {
                 );
                 break;
             }
-            let Some(queued) = self.pop_analysis_ready_work(&ready_ids) else {
+            let Some(queued) = self.pop_analysis_ready_work() else {
                 break;
             };
-            ready_ids.insert(queued.work.title.id.clone());
-            ready.push(queued);
+            self.spawn_walk(queued);
         }
-        let ids = ready_ids.into_iter().collect::<Vec<_>>();
-        let mut chosen_names = self.app.load_title_naming_names(&ids).await?;
-        for queued in ready {
-            let chosen_name = chosen_names.remove(&queued.work.title.id);
-            self.spawn_walk(queued, chosen_name).await?;
-        }
-        Ok(())
     }
 
-    async fn spawn_walk(
-        &mut self,
-        queued: QueuedLibraryScanTitleAnalysisWork,
-        chosen_name: Option<String>,
-    ) -> AppResult<()> {
-        let QueuedLibraryScanTitleAnalysisWork { mut work, coverage } = queued;
+    fn spawn_walk(&mut self, queued: QueuedLibraryScanTitleAnalysisWork) {
+        let QueuedLibraryScanTitleAnalysisWork {
+            mut work,
+            coverage,
+            chosen_name,
+        } = queued;
         let pending_probe_signature = work.pending_probe_signature.take();
         let title_id = work.title.id.clone();
         self.in_flight.insert(title_id.clone(), coverage.clone());
@@ -2679,7 +2701,6 @@ impl LibraryScanMediaAnalysisPool {
                 result,
             }
         });
-        Ok(())
     }
 
     async fn reap_completed_ready(&mut self) -> AppResult<()> {
@@ -5764,7 +5785,11 @@ mod tests {
             pending_probe_signature: None,
         };
         let coverage = LibraryScanWorkCoverage::from_work(&work);
-        QueuedLibraryScanTitleAnalysisWork { work, coverage }
+        QueuedLibraryScanTitleAnalysisWork {
+            work,
+            coverage,
+            chosen_name: None,
+        }
     }
 
     #[test]
