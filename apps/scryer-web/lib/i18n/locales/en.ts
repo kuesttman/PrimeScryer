@@ -6466,6 +6466,22 @@ const en: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Optional groups do not support fallback branches",
   "settings.mediaSettingsSaved": "Media settings saved.",
+  "title.naming.label": "Name used in folders and files",
+  "title.naming.source": "Name from the metadata source",
+  "title.naming.fixed": "Pinned name",
+  "title.naming.follow": "Follow the source again",
+  "title.naming.difference": "The source name differs from the pinned name.",
+  "title.naming.keep": "Keep the current name",
+  "title.naming.adopt": "Adopt the new name",
+  "title.naming.fromFolder": "Pin the current folder name",
+  "title.naming.help":
+    "Use the rename preview to rename existing folders and files.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Enter a name of 1 to 255 bytes that can be used in a file name, without path separators or control characters.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "The title or its folder changed before the name could be saved. Try again.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer could not determine the title name from the recorded folder.",
   "rename.previewButton": "Preview Rename",
   "rename.previewing": "Previewing…",
   "rename.applyButton": "Apply Rename",

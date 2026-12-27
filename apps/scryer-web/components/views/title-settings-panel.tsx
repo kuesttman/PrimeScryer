@@ -9,6 +9,7 @@ import {
 } from "@/components/common/title-options-settings-grid";
 import { MoveTitlesDialog } from "@/components/dialogs/move-titles-dialog";
 import { TitleArtworkSettingsRow } from "@/components/views/title-artwork-settings-row";
+import { TitleNamingSettings } from "@/components/views/title-naming-settings";
 import type { TitleSettingsFocusRequest } from "@/lib/hooks/use-title-settings-focus";
 import { useTitleSettingsOptions } from "@/lib/hooks/use-title-settings-options";
 import { movieAvailabilityQuery } from "@/lib/graphql/queries";
@@ -25,6 +26,7 @@ export type TitleSettingsPanelTitle = InlineTitleSettingsTitle & {
   rootFolderId?: string | null;
   rootFolderPath?: string | null;
   posterUrl?: string | null;
+  renameEnabled?: boolean;
 };
 
 /**
@@ -39,6 +41,7 @@ export function TitleSettingsPanel({
   libraries,
   onUpdateTitleOptions,
   onTitleChanged,
+  onNamingNameChanged,
   onOpenFixMatch,
   footerActions,
   footerContent,
@@ -57,6 +60,7 @@ export function TitleSettingsPanel({
   libraries: LibraryRecord[];
   onUpdateTitleOptions: (options: TitleOptionUpdates) => Promise<void>;
   onTitleChanged?: () => Promise<void> | void;
+  onNamingNameChanged?: () => void;
   onOpenFixMatch?: () => void;
   /** Extra buttons beside the panel's own footer actions. */
   footerActions?: React.ReactNode;
@@ -157,6 +161,11 @@ export function TitleSettingsPanel({
 
   return (
     <div id={id} className="p-4">
+      <TitleNamingSettings
+        key={title.id}
+        title={title}
+        onChanged={onNamingNameChanged}
+      />
       <TitleOptionsSettingsGrid
         title={{ ...title, movieAvailability }}
         qualityProfiles={qualityProfiles}

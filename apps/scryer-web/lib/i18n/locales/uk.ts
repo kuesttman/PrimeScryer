@@ -6567,6 +6567,22 @@ const uk: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Необов'язкові групи не підтримують резервних гілок",
   "settings.mediaSettingsSaved": "Параметри медіа збережено.",
+  "title.naming.label": "Назва для папок і файлів",
+  "title.naming.source": "Назва з джерела метаданих",
+  "title.naming.fixed": "Закріплена назва",
+  "title.naming.follow": "Знову використовувати назву з джерела",
+  "title.naming.difference": "Назва з джерела відрізняється від закріпленої.",
+  "title.naming.keep": "Зберегти поточну назву",
+  "title.naming.adopt": "Прийняти нову назву",
+  "title.naming.fromFolder": "Закріпити назву поточної папки",
+  "title.naming.help":
+    "Скористайтеся попереднім переглядом перейменування, щоб перейменувати наявні папки й файли.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Введіть придатну назву файлу завдовжки від 1 до 255 байтів, без роздільників шляху й керівних символів.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Тайтл або його папка змінилися до того, як вдалося зберегти назву. Спробуйте ще раз.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer не вдалося визначити назву твору за зареєстрованою папкою.",
   "rename.previewButton": "Попередній перегляд перейменування",
   "rename.previewing": "Попередній перегляд…",
   "rename.applyButton": "Застосувати перейменування",

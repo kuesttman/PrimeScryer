@@ -6555,6 +6555,23 @@ const sv: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Valfria grupper stöder inte reservgrenar",
   "settings.mediaSettingsSaved": "Medieinställningarna har sparats.",
+  "title.naming.label": "Namn som används i mappar och filer",
+  "title.naming.source": "Namn från metadatakällan",
+  "title.naming.fixed": "Låst namn",
+  "title.naming.follow": "Följ källan igen",
+  "title.naming.difference":
+    "Namnet från källan skiljer sig från det låsta namnet.",
+  "title.naming.keep": "Behåll det nuvarande namnet",
+  "title.naming.adopt": "Använd det nya namnet",
+  "title.naming.fromFolder": "Lås namnet från den nuvarande mappen",
+  "title.naming.help":
+    "Använd förhandsgranskningen av namnbytet för att byta namn på befintliga mappar och filer.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Ange ett giltigt filnamn på 1 till 255 byte, utan sökvägsavgränsare eller styrtecken.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Titeln eller dess mapp ändrades innan namnet kunde sparas. Försök igen.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer kunde inte härleda titelns namn från den registrerade mappen.",
   "rename.previewButton": "Förhandsgranska namnbyte",
   "rename.previewing": "Förhandsgranskar…",
   "rename.applyButton": "Verkställ namnbyte",

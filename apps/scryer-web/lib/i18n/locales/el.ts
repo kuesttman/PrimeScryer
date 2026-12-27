@@ -6694,6 +6694,23 @@ const el: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Οι προαιρετικές ομάδες δεν υποστηρίζουν εναλλακτικούς κλάδους",
   "settings.mediaSettingsSaved": "Οι ρυθμίσεις πολυμέσων αποθηκεύτηκαν.",
+  "title.naming.label": "Όνομα για φακέλους και αρχεία",
+  "title.naming.source": "Όνομα από την πηγή μεταδεδομένων",
+  "title.naming.fixed": "Σταθερό όνομα",
+  "title.naming.follow": "Χρήση της πηγής ξανά",
+  "title.naming.difference":
+    "Το όνομα της πηγής διαφέρει από το σταθερό όνομα.",
+  "title.naming.keep": "Διατήρηση του τρέχοντος ονόματος",
+  "title.naming.adopt": "Χρήση του νέου ονόματος",
+  "title.naming.fromFolder": "Ορισμός του τρέχοντος ονόματος φακέλου",
+  "title.naming.help":
+    "Χρησιμοποιήστε την προεπισκόπηση μετονομασίας για τους υπάρχοντες φακέλους και αρχεία.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Εισαγάγετε ένα έγκυρο όνομα αρχείου από 1 έως 255 byte, χωρίς διαχωριστικά διαδρομής ή χαρακτήρες ελέγχου.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Ο τίτλος ή ο φάκελός του άλλαξε πριν αποθηκευτεί το όνομα. Δοκιμάστε ξανά.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Το Scryer δεν μπόρεσε να προσδιορίσει το όνομα του τίτλου από τον καταγεγραμμένο φάκελο.",
   "rename.previewButton": "Προεπισκόπηση μετονομασίας",
   "rename.previewing": "Προεπισκόπηση…",
   "rename.applyButton": "Εφαρμογή μετονομασίας",
