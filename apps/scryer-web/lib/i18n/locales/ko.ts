@@ -6257,6 +6257,20 @@ const ko: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "선택적 그룹은 대체 분기를 지원하지 않습니다",
   "settings.mediaSettingsSaved": "미디어 설정이 저장되었습니다.",
+  "title.naming.label": "폴더와 파일에 사용할 이름",
+  "title.naming.source": "메타데이터 소스의 이름",
+  "title.naming.fixed": "고정된 이름",
+  "title.naming.follow": "소스 이름 다시 따르기",
+  "title.naming.difference": "소스 이름이 고정된 이름과 다릅니다.",
+  "title.naming.keep": "현재 이름 유지",
+  "title.naming.adopt": "새 이름 적용",
+  "title.naming.fromFolder": "현재 폴더 이름 고정",
+  "title.naming.help":
+    "기존 폴더와 파일의 이름을 바꾸려면 이름 변경 미리 보기를 사용하세요.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "경로 구분자나 제어 문자 없이 파일 이름으로 쓸 수 있는 1~255바이트의 이름을 입력하세요.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "기록된 폴더에서 제목의 이름을 확인할 수 없습니다.",
   "rename.previewButton": "이름 변경 미리보기",
   "rename.previewing": "미리보기 중…",
   "rename.applyButton": "이름 변경 적용",

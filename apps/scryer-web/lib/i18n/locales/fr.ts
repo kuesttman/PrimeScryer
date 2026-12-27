@@ -6443,6 +6443,20 @@ const fr: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Les groupes facultatifs ne prennent pas en charge les branches de repli",
   "settings.mediaSettingsSaved": "Paramètres des médias enregistrés.",
+  "title.naming.label": "Nom utilisé dans les dossiers et les fichiers",
+  "title.naming.source": "Nom de la source de métadonnées",
+  "title.naming.fixed": "Nom fixé",
+  "title.naming.follow": "Suivre à nouveau la source",
+  "title.naming.difference": "Le nom de la source diffère du nom fixé.",
+  "title.naming.keep": "Conserver le nom actuel",
+  "title.naming.adopt": "Adopter le nouveau nom",
+  "title.naming.fromFolder": "Fixer le nom du dossier actuel",
+  "title.naming.help":
+    "Utilisez l’aperçu du renommage pour renommer les dossiers et fichiers existants.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Saisissez un nom de fichier valide de 1 à 255 octets, sans séparateur de chemin ni caractère de contrôle.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer n’a pas pu déduire le nom du titre à partir du dossier enregistré.",
   "rename.previewButton": "Aperçu du renommage",
   "rename.previewing": "Aperçu en cours…",
   "rename.applyButton": "Appliquer le renommage",

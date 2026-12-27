@@ -6419,6 +6419,21 @@ const de: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Optionale Gruppen unterstützen keine Ersatzzweige",
   "settings.mediaSettingsSaved": "Medien-Einstellungen gespeichert.",
+  "title.naming.label": "Name für Ordner und Dateien",
+  "title.naming.source": "Name aus der Metadatenquelle",
+  "title.naming.fixed": "Festgelegter Name",
+  "title.naming.follow": "Wieder der Quelle folgen",
+  "title.naming.difference":
+    "Der Name aus der Quelle weicht vom festgelegten Namen ab.",
+  "title.naming.keep": "Aktuellen Namen behalten",
+  "title.naming.adopt": "Neuen Namen übernehmen",
+  "title.naming.fromFolder": "Aktuellen Ordnernamen festlegen",
+  "title.naming.help":
+    "Verwende die Umbenennungsvorschau, um vorhandene Ordner und Dateien umzubenennen.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Gib einen als Dateinamen verwendbaren Namen mit 1 bis 255 Bytes ein, ohne Pfadtrennzeichen oder Steuerzeichen.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer konnte den Titelnamen nicht aus dem erfassten Ordner ermitteln.",
   "rename.previewButton": "Umbenennung Vorschau",
   "rename.previewing": "Vorschau…",
   "rename.applyButton": "Umbenennung anwenden",

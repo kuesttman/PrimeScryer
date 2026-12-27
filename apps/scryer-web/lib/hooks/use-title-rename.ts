@@ -16,7 +16,7 @@ export type TitleRenameController = {
   plan: MediaRenamePlan | null;
   previewing: boolean;
   applying: boolean;
-  preview: () => Promise<void>;
+  preview: () => void;
   apply: () => Promise<void>;
   cancel: () => void;
 };
@@ -59,6 +59,10 @@ export function useTitleRename<
     plan: MediaRenamePlan;
   } | null>(null);
   const [previewingKey, setPreviewingKey] = React.useState<string | null>(null);
+  const previewRequest = React.useRef<{
+    titleKey: string;
+    unsubscribe?: () => void;
+  } | null>(null);
   const [applyingKey, setApplyingKey] = React.useState<string | null>(null);
   const plan =
     available && planState !== null && planState.titleKey === titleKey
@@ -70,50 +74,49 @@ export function useTitleRename<
     onAppliedRef.current = onApplied;
     onBeforeApplyRef.current = onBeforeApply;
   });
+  React.useEffect(() => () => previewRequest.current?.unsubscribe?.(), []);
 
-  const preview = React.useCallback(async () => {
+  const preview = React.useCallback(() => {
     if (!title || !available || !titleKey) {
       return;
     }
-    const requestedKey = titleKey;
-    setPreviewingKey(requestedKey);
-    try {
-      const { data, error } = await client
-        .query<{ mediaRenamePreview: MediaRenamePlan }>(
-          mediaRenamePreviewQuery,
-          {
-            input: { facet: title.facet, titleId: title.id, dryRun: true },
-          },
-        )
-        .toPromise();
-      if (error) {
-        throw error;
-      }
-      const nextPlan = data?.mediaRenamePreview ?? null;
-      if (!nextPlan) {
-        throw new Error(t("status.apiError"));
-      }
-      setPlanState({ titleKey: requestedKey, plan: nextPlan });
-      setGlobalStatus(
-        t("status.renamePreviewGenerated", {
-          total: nextPlan.total,
-          renamable: nextPlan.renamable,
-        }),
-        { level: "SUCCESS" },
-      );
-    } catch (error: unknown) {
-      setPlanState((current) =>
-        current?.titleKey === requestedKey ? null : current,
-      );
-      setGlobalStatus(
-        userFacingGraphQlErrorMessage(error, t("status.apiError"), t),
-        { level: "ERROR" },
-      );
-    } finally {
-      setPreviewingKey((current) =>
-        current === requestedKey ? null : current,
-      );
-    }
+    previewRequest.current?.unsubscribe?.();
+    const request: NonNullable<typeof previewRequest.current> = { titleKey };
+    previewRequest.current = request;
+    setPreviewingKey(titleKey);
+    const subscription = client
+      .query<{ mediaRenamePreview: MediaRenamePlan }>(
+        mediaRenamePreviewQuery,
+        { input: { facet: title.facet, titleId: title.id, dryRun: true } },
+        { requestPolicy: "network-only" },
+      )
+      .subscribe(({ data, error, stale, hasNext }) => {
+        if (stale || hasNext || previewRequest.current !== request) return;
+        previewRequest.current = null;
+        request.unsubscribe?.();
+        setPreviewingKey(null);
+        const nextPlan = data?.mediaRenamePreview;
+        if (error || !nextPlan) {
+          setPlanState((current) =>
+            current?.titleKey === titleKey ? null : current,
+          );
+          setGlobalStatus(
+            userFacingGraphQlErrorMessage(error, t("status.apiError"), t),
+            { level: "ERROR" },
+          );
+          return;
+        }
+        setPlanState({ titleKey, plan: nextPlan });
+        setGlobalStatus(
+          t("status.renamePreviewGenerated", {
+            total: nextPlan.total,
+            renamable: nextPlan.renamable,
+          }),
+          { level: "SUCCESS" },
+        );
+      });
+    request.unsubscribe = subscription.unsubscribe;
+    if (previewRequest.current !== request) request.unsubscribe();
   }, [available, client, setGlobalStatus, t, title, titleKey]);
 
   const apply = React.useCallback(async () => {
@@ -173,8 +176,16 @@ export function useTitleRename<
   }, [client, plan, setGlobalStatus, t, title, titleKey, trackJobRun]);
 
   const cancel = React.useCallback(() => {
-    setPlanState(null);
-  }, []);
+    const request = previewRequest.current;
+    if (request?.titleKey === titleKey) {
+      previewRequest.current = null;
+      request.unsubscribe?.();
+      setPreviewingKey(null);
+    }
+    setPlanState((current) =>
+      current?.titleKey === titleKey ? null : current,
+    );
+  }, [titleKey]);
 
   return {
     available,

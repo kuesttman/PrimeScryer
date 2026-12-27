@@ -2970,6 +2970,19 @@ const zh_HK: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "可選後備回退語法不受支援。",
   "settings.mediaSettingsSaved": "媒體設定已儲存。",
+  "title.naming.label": "資料夾和檔案使用的名稱",
+  "title.naming.source": "中繼資料來源的名稱",
+  "title.naming.fixed": "已固定的名稱",
+  "title.naming.follow": "重新跟隨來源",
+  "title.naming.difference": "來源的名稱與已固定的名稱不同。",
+  "title.naming.keep": "保留現時名稱",
+  "title.naming.adopt": "採用新名稱",
+  "title.naming.fromFolder": "固定現時資料夾的名稱",
+  "title.naming.help": "如要重新命名現有資料夾及檔案，請使用重新命名預覽。",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "請輸入可作檔案名稱的名稱，長度為 1 至 255 位元組，不可包含路徑分隔符號或控制字元。",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer 無法從記錄的資料夾判斷作品名稱。",
   "rename.previewButton": "預覽重命名",
   "rename.previewing": "預覽中…",
   "rename.applyButton": "應用重命名",

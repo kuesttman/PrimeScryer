@@ -6588,6 +6588,20 @@ const hu: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "A nem kötelező csoportok nem támogatják a tartalékágakat",
   "settings.mediaSettingsSaved": "Médiabeállítások mentve.",
+  "title.naming.label": "A mappákban és fájlokban használt név",
+  "title.naming.source": "A metaadatforrás neve",
+  "title.naming.fixed": "Rögzített név",
+  "title.naming.follow": "A forrás követése újra",
+  "title.naming.difference": "A forrás neve eltér a rögzített névtől.",
+  "title.naming.keep": "A jelenlegi név megtartása",
+  "title.naming.adopt": "Az új név átvétele",
+  "title.naming.fromFolder": "A jelenlegi mappanév rögzítése",
+  "title.naming.help":
+    "A meglévő mappák és fájlok átnevezéséhez használd az átnevezés előnézetét.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Adj meg fájlnévként használható, 1–255 bájtos nevet elérésiút-elválasztók és vezérlőkarakterek nélkül.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "A Scryer nem tudta megállapítani a cím nevét a nyilvántartott mappából.",
   "rename.previewButton": "Átnevezés előnézete",
   "rename.previewing": "Előnézet…",
   "rename.applyButton": "Átnevezés alkalmazása",

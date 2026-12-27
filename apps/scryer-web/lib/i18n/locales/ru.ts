@@ -1377,6 +1377,20 @@ const ru: LocaleDictionary = {
   "settings.renameValidationEmpty":
     "Шаблон переименования не может быть пустым.",
   "settings.mediaSettingsSaved": "Настройки медиаконтента сохранены.",
+  "title.naming.label": "Имя для папок и файлов",
+  "title.naming.source": "Имя из источника метаданных",
+  "title.naming.fixed": "Закреплённое имя",
+  "title.naming.follow": "Снова использовать имя из источника",
+  "title.naming.difference": "Имя из источника отличается от закреплённого.",
+  "title.naming.keep": "Оставить текущее имя",
+  "title.naming.adopt": "Принять новое имя",
+  "title.naming.fromFolder": "Закрепить имя текущей папки",
+  "title.naming.help":
+    "Чтобы переименовать существующие папки и файлы, воспользуйтесь предпросмотром переименования.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Введите допустимое имя файла длиной от 1 до 255 байт без разделителей пути и управляющих символов.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer не удалось определить имя произведения по зарегистрированной папке.",
   "rename.previewButton": "Предварительный просмотр",
   "rename.previewing": "Подготовка предпросмотра…",
   "rename.applyButton": "Применить переименование",

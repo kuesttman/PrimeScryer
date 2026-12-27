@@ -6550,6 +6550,21 @@ const nb: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Valgfrie grupper støtter ikke reservegrener",
   "settings.mediaSettingsSaved": "Medieinnstillinger lagret.",
+  "title.naming.label": "Navn brukt i mapper og filer",
+  "title.naming.source": "Navn fra metadatakilden",
+  "title.naming.fixed": "Fast navn",
+  "title.naming.follow": "Følg kilden igjen",
+  "title.naming.difference":
+    "Navnet fra kilden er forskjellig fra det faste navnet.",
+  "title.naming.keep": "Behold gjeldende navn",
+  "title.naming.adopt": "Bruk det nye navnet",
+  "title.naming.fromFolder": "Lås navnet fra gjeldende mappe",
+  "title.naming.help":
+    "Bruk forhåndsvisningen av navneendring for å gi eksisterende mapper og filer nye navn.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Skriv inn et gyldig filnavn på 1 til 255 byte, uten skilletegn for filbaner eller kontrolltegn.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer kunne ikke utlede tittelnavnet fra den registrerte mappen.",
   "rename.previewButton": "Forhåndsvis navneendring",
   "rename.previewing": "Forhåndsviser…",
   "rename.applyButton": "Bruk navneendring",

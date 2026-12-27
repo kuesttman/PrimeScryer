@@ -6385,6 +6385,20 @@ const ja: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "省略可能なグループはフォールバックの分岐をサポートしていません",
   "settings.mediaSettingsSaved": "メディア設定を保存しました。",
+  "title.naming.label": "フォルダーとファイルに使う名前",
+  "title.naming.source": "メタデータソースの名前",
+  "title.naming.fixed": "固定した名前",
+  "title.naming.follow": "ソースに再び追従",
+  "title.naming.difference": "ソースの名前が固定した名前と異なります。",
+  "title.naming.keep": "現在の名前を維持",
+  "title.naming.adopt": "新しい名前を採用",
+  "title.naming.fromFolder": "現在のフォルダー名を固定",
+  "title.naming.help":
+    "既存のフォルダーやファイルの名前を変更するには、名前変更のプレビューを使ってください。",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "ファイル名に使える1～255バイトの名前を入力してください。パス区切り文字と制御文字は使用できません。",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "記録されているフォルダーから作品の名前を特定できませんでした。",
   "rename.previewButton": "リネームプレビュー",
   "rename.previewing": "プレビュー中…",
   "rename.applyButton": "リネーム適用",

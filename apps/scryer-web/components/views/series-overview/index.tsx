@@ -1595,6 +1595,7 @@ function SeriesOverviewViewImpl({
                     libraries={libraries ?? []}
                     onUpdateTitleOptions={onUpdateTitleOptions}
                     onTitleChanged={onTitleChanged}
+                    onNamingNameChanged={rename?.cancel}
                     onOpenFixMatch={onOpenFixMatch}
                     footerActions={
                       rename ? (

@@ -6553,6 +6553,20 @@ const fi: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Valinnaiset ryhmät eivät tue varahaaroja",
   "settings.mediaSettingsSaved": "Media-asetukset tallennettu.",
+  "title.naming.label": "Kansioissa ja tiedostoissa käytettävä nimi",
+  "title.naming.source": "Nimi metatietolähteestä",
+  "title.naming.fixed": "Lukittu nimi",
+  "title.naming.follow": "Seuraa taas lähdettä",
+  "title.naming.difference": "Lähteen nimi poikkeaa lukitusta nimestä.",
+  "title.naming.keep": "Säilytä nykyinen nimi",
+  "title.naming.adopt": "Ota uusi nimi käyttöön",
+  "title.naming.fromFolder": "Lukitse nykyisen kansion nimi",
+  "title.naming.help":
+    "Nimeä olemassa olevat kansiot ja tiedostot uudelleen esikatselun kautta.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Anna tiedostonimeksi kelpaava 1–255 tavun nimi ilman polkuerottimia tai ohjausmerkkejä.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer ei pystynyt päättelemään nimikkeen nimeä tallennetusta kansiosta.",
   "rename.previewButton": "Esikatsele uudelleennimeäminen",
   "rename.previewing": "Esikatsellaan…",
   "rename.applyButton": "Nimeä uudelleen",

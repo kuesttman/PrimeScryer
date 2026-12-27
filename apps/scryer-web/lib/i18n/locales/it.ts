@@ -6412,6 +6412,20 @@ const it: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "I gruppi facoltativi non supportano rami alternativi",
   "settings.mediaSettingsSaved": "Impostazioni media salvate.",
+  "title.naming.label": "Nome usato nelle cartelle e nei file",
+  "title.naming.source": "Nome dalla fonte dei metadati",
+  "title.naming.fixed": "Nome fissato",
+  "title.naming.follow": "Segui di nuovo la fonte",
+  "title.naming.difference": "Il nome della fonte è diverso dal nome fissato.",
+  "title.naming.keep": "Mantieni il nome attuale",
+  "title.naming.adopt": "Adotta il nuovo nome",
+  "title.naming.fromFolder": "Fissa il nome della cartella attuale",
+  "title.naming.help":
+    "Usa l’anteprima di rinomina per rinominare le cartelle e i file esistenti.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Inserisci un nome valido per i file, da 1 a 255 byte, senza separatori di percorso o caratteri di controllo.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer non è riuscito a ricavare il nome del titolo dalla cartella registrata.",
   "rename.previewButton": "Anteprima rinomina",
   "rename.previewing": "Anteprima…",
   "rename.applyButton": "Applica rinomina",

@@ -6563,6 +6563,21 @@ const sr: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Опционе групе не подржавају резервне гране",
   "settings.mediaSettingsSaved": "Медијска подешавања су сачувана.",
+  "title.naming.label": "Назив за фасцикле и датотеке",
+  "title.naming.source": "Назив из извора метаподатака",
+  "title.naming.fixed": "Фиксирани назив",
+  "title.naming.follow": "Поново прати извор",
+  "title.naming.difference":
+    "Назив из извора се разликује од фиксираног назива.",
+  "title.naming.keep": "Задржи тренутни назив",
+  "title.naming.adopt": "Усвоји нови назив",
+  "title.naming.fromFolder": "Фиксирај назив тренутне фасцикле",
+  "title.naming.help":
+    "За преименовање постојећих фасцикли и датотека користи преглед преименовања.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Унеси назив од 1 до 255 бајтова који се може користити за датотеку, без раздвајача путање или контролних знакова.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer није могао да утврди назив наслова из евидентиране фасцикле.",
   "rename.previewButton": "Прегледај преименовање",
   "rename.previewing": "Преглед…",
   "rename.applyButton": "Примени преименовање",
