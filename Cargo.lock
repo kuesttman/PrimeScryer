@@ -6202,6 +6202,8 @@ name = "scryer-infrastructure-library"
 version = "0.23.3"
 dependencies = [
  "async-trait",
+ "aws-lc-rs",
+ "base64 0.23.1",
  "blake3",
  "chrono",
  "image",

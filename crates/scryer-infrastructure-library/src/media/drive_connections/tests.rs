@@ -2,17 +2,23 @@
 
 use std::sync::{Arc, RwLock};
 
+use aws_lc_rs::encoding::AsDer;
+use aws_lc_rs::rsa::{KeyPair, KeySize};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use chrono::{TimeZone, Utc};
 use scryer_application::drive_connections::ports::{
-    AccountWrite, DriveGateway, DriveRepository, DriveSecretCipher, NewDriveAccount,
+    AccountWrite, DriveGateway, DriveRepository, DriveSecretCipher, KeyReplacement, NewDriveAccount,
 };
 use scryer_application::drive_connections::{
-    DriveAccount, DriveAccountKind, DriveRoot, SealedSecret, SecretText, refusal,
+    DriveAccount, DriveAccountKind, DriveCredential, DriveRoot, SealedSecret, SecretText, refusal,
 };
 
 use super::{DriveConnectionStore, GoogleDriveGateway, KeyedDriveSecretCipher};
 use crate::encryption::EncryptionKey;
 use crate::media::catalog_sources::tests::Harness;
+use crate::queries::sql_runtime::StoreDatastore;
+use scryer_application::drive_connections::domain::{MAX_ACCOUNTS, MAX_ROOTS};
 
 fn new_account(id: &str, email: &str, key_id: &str) -> NewDriveAccount {
     let at = Utc.with_ymd_and_hms(2026, 1, 2, 3, 4, 5).unwrap();
@@ -23,6 +29,7 @@ fn new_account(id: &str, email: &str, key_id: &str) -> NewDriveAccount {
             email: email.into(),
             project_id: Some("proj".into()),
             key_id: key_id.into(),
+            credential_revision: 1,
             is_primary: false,
             last_tested_at: None,
             last_test_reason: None,
@@ -59,15 +66,15 @@ async fn accounts_and_roots(harness: &Harness) {
     assert_eq!((primary.id.as_str(), secret.stored()), ("b", "sealed-b"));
 
     assert_eq!(
-        store.set_primary("a", now).await.unwrap(),
+        store.set_primary("a", 1, vec![], now).await.unwrap(),
         AccountWrite::Done
     );
     assert_eq!(
-        store.set_primary("zz", now).await.unwrap(),
+        store.set_primary("zz", 1, vec![], now).await.unwrap(),
         AccountWrite::NotFound
     );
     store
-        .record_test("a", now, Some(refusal::AUTH_FAILED))
+        .record_test("a", 1, now, Some(refusal::AUTH_FAILED))
         .await
         .unwrap();
     let (tested, _) = store.account_secret("a").await.unwrap().unwrap();
@@ -78,12 +85,17 @@ async fn accounts_and_roots(harness: &Harness) {
         Some(refusal::AUTH_FAILED)
     );
 
-    let sealed = SealedSecret::new("sealed-new");
+    let replacement = KeyReplacement {
+        account_id: "a".into(),
+        expected_revision: 1,
+        key_id: "k3".into(),
+        project_id: None,
+        secret: SealedSecret::new("sealed-new"),
+        checked_roots: Vec::new(),
+        at: now,
+    };
     assert_eq!(
-        store
-            .replace_key("a", "k3", None, &sealed, now)
-            .await
-            .unwrap(),
+        store.replace_key(replacement.clone()).await.unwrap(),
         AccountWrite::Done
     );
     let (replaced, secret) = store.account_secret("a").await.unwrap().unwrap();
@@ -91,7 +103,17 @@ async fn accounts_and_roots(harness: &Harness) {
         (replaced.key_id.as_str(), secret.stored()),
         ("k3", "sealed-new")
     );
+    assert_eq!(replaced.credential_revision, 2);
     assert_eq!(replaced.last_tested_at, None);
+    // What was checked against the replaced revision no longer counts.
+    assert_eq!(
+        store.replace_key(replacement).await.unwrap(),
+        AccountWrite::Changed
+    );
+    assert_eq!(
+        store.record_test("a", 1, now, None).await.unwrap(),
+        AccountWrite::Changed
+    );
 
     assert_eq!(store.remove_account("a").await.unwrap(), AccountWrite::Done);
     let left = store.list_accounts().await.unwrap();
@@ -108,10 +130,39 @@ async fn accounts_and_roots(harness: &Harness) {
         folder_id: "f1".into(),
         folder_name: "Movies".into(),
     };
-    store.save_root(root.clone(), now).await.unwrap();
+    let main = (left[0].id.as_str(), left[0].credential_revision);
+    for stale in [("gone", 1), (main.0, main.1 + 1)] {
+        assert_eq!(
+            store.save_root(root.clone(), stale, now).await.unwrap(),
+            AccountWrite::Changed
+        );
+    }
+    store.save_root(root.clone(), main, now).await.unwrap();
     root.folder_id = "f2".into();
-    store.save_root(root.clone(), now).await.unwrap();
-    assert_eq!(store.list_roots().await.unwrap(), [root]);
+    store.save_root(root.clone(), main, now).await.unwrap();
+    assert_eq!(
+        store.list_roots().await.unwrap(),
+        std::slice::from_ref(&root)
+    );
+
+    // With folders chosen, the main account stays, and the mark only moves to
+    // an account checked against every one of them.
+    assert_eq!(
+        store.remove_account(main.0).await.unwrap(),
+        AccountWrite::InUse
+    );
+    store
+        .insert_accounts(vec![new_account("z", "z@x", "k9")])
+        .await
+        .unwrap();
+    assert_eq!(
+        store.set_primary("z", 1, vec![], now).await.unwrap(),
+        AccountWrite::Changed
+    );
+    assert_eq!(
+        store.set_primary("z", 1, vec![root], now).await.unwrap(),
+        AccountWrite::Done
+    );
     store.remove_root("d1").await.unwrap();
     assert!(store.list_roots().await.unwrap().is_empty());
 }
@@ -136,16 +187,77 @@ fn the_cipher_refuses_without_a_key_and_round_trips_with_one() {
     let secret = SecretText::new("FAKE-KEY");
     let none = KeyedDriveSecretCipher::new(Arc::new(RwLock::new(None)));
     assert_eq!(
-        none.seal(&secret).unwrap_err(),
+        none.seal("a", 1, &secret).unwrap_err(),
         refusal::ENCRYPTION_KEY_UNAVAILABLE
     );
 
     let keyed = KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(EncryptionKey::generate()))));
-    let sealed = keyed.seal(&secret).unwrap();
+    let sealed = keyed.seal("a", 1, &secret).unwrap();
     assert!(!sealed.stored().contains("FAKE-KEY"));
-    assert_eq!(keyed.open(&sealed).unwrap().expose(), "FAKE-KEY");
+    assert_eq!(keyed.open("a", 1, &sealed).unwrap().expose(), "FAKE-KEY");
+    // Copied to another account's row, or left from an earlier revision.
+    for (account, revision) in [("b", 1), ("a", 2)] {
+        assert_eq!(
+            keyed.open(account, revision, &sealed).unwrap_err(),
+            refusal::SECRET_UNREADABLE
+        );
+    }
+    let plain = SealedSecret::new("FAKE-KEY");
+    assert_eq!(
+        keyed.open("a", 1, &plain).unwrap_err(),
+        refusal::SECRET_UNREADABLE
+    );
     let other = KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(EncryptionKey::generate()))));
-    assert_eq!(other.open(&sealed).unwrap_err(), refusal::SECRET_UNREADABLE);
+    assert_eq!(
+        other.open("a", 1, &sealed).unwrap_err(),
+        refusal::SECRET_UNREADABLE
+    );
+}
+
+/// A key file with a key generated here.
+fn key_file() -> String {
+    let pair = KeyPair::generate(KeySize::Rsa2048).expect("test key");
+    let der = AsDer::as_der(&pair).expect("pkcs8");
+    let dashes = "-".repeat(5);
+    let body = STANDARD.encode(der.as_ref());
+    serde_json::json!({
+        "client_email": "robot@example.invalid",
+        "private_key_id": "k1",
+        "private_key": format!(
+            "{dashes}BEGIN {label}{dashes}\n{body}\n{dashes}END {label}{dashes}\n",
+            label = "PRIVATE KEY"
+        ),
+    })
+    .to_string()
+}
+
+#[test]
+fn a_replaced_or_forgotten_credential_never_reuses_its_client() {
+    let gateway = GoogleDriveGateway::new();
+    let credential = |account: &str, revision, key: &str| DriveCredential {
+        account_id: account.into(),
+        revision,
+        key: SecretText::new(key),
+    };
+    let key = key_file();
+    let first = gateway.client(&credential("a", 1, &key)).unwrap();
+    let again = gateway.client(&credential("a", 1, &key)).unwrap();
+    assert!(Arc::ptr_eq(&first, &again));
+
+    // Same email and key id, another key: the revision is what differs.
+    let next = key_file();
+    let replaced = gateway.client(&credential("a", 2, &next)).unwrap();
+    assert!(!Arc::ptr_eq(&first, &replaced));
+    gateway.forget("a");
+    let rebuilt = gateway.client(&credential("a", 2, &next)).unwrap();
+    assert!(!Arc::ptr_eq(&replaced, &rebuilt));
+
+    for account in 0..=MAX_ACCOUNTS {
+        gateway
+            .client(&credential(&format!("n{account}"), 1, &key))
+            .unwrap();
+    }
+    assert_eq!(gateway.clients().len(), MAX_ACCOUNTS);
 }
 
 /// Codes of the client reach clients of the API unchanged, so each one needs
@@ -167,4 +279,180 @@ fn an_unusable_key_file_is_refused_without_quoting_it() {
         .parse_key(r#"{"client_email": "a@x", "private_key": "FAKE-KEY"}"#)
         .unwrap_err();
     assert_eq!(error, refusal::CREDENTIAL_INVALID);
+}
+
+// ---------------------------------------------------------------------------
+// Races on PostgreSQL, where READ COMMITTED lets two writers read the same
+// state. A gate transaction holds a lock both writers need, so both are
+// inside their transaction before either may finish. No timing: the test
+// releases the gate once the database reports the two as blocked behind it.
+// ---------------------------------------------------------------------------
+
+struct Gate {
+    transaction: sqlx::Transaction<'static, sqlx::Postgres>,
+    pid: i32,
+    observer: sqlx::PgPool,
+}
+
+impl Gate {
+    async fn close(harness: &Harness, sql: &'static str) -> Self {
+        let StoreDatastore::Postgres { pool } = &harness.datastore else {
+            panic!("the gate is PostgreSQL only");
+        };
+        let mut transaction = pool.begin().await.unwrap();
+        let pid = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *transaction)
+            .await
+            .unwrap();
+        sqlx::query(sql).execute(&mut *transaction).await.unwrap();
+        let url = std::env::var("SCRYER_TEST_POSTGRES_URL").unwrap();
+        Self {
+            transaction,
+            pid,
+            observer: sqlx::PgPool::connect(&url).await.unwrap(),
+        }
+    }
+
+    /// Returns once `count` backends wait on the gate, directly or behind one
+    /// that does.
+    async fn wait_for(&self, count: i64) {
+        let blocked = "WITH RECURSIVE waiting(pid) AS (
+                SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))
+              UNION
+                SELECT a.pid FROM pg_stat_activity a
+                  JOIN waiting w ON w.pid = ANY(pg_blocking_pids(a.pid)))
+            SELECT COUNT(*) FROM waiting";
+        // The bound only turns a writer that never blocks into a failure.
+        tokio::time::timeout(std::time::Duration::from_secs(120), async {
+            loop {
+                let held: i64 = sqlx::query_scalar(blocked)
+                    .bind(self.pid)
+                    .fetch_one(&self.observer)
+                    .await
+                    .unwrap();
+                if held >= count {
+                    return;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the writers reach the gate");
+    }
+
+    async fn open(self) {
+        self.transaction.commit().await.unwrap();
+        self.observer.close().await;
+    }
+}
+
+fn root(drive: usize) -> DriveRoot {
+    DriveRoot {
+        drive_id: format!("d{drive}"),
+        drive_name: "Films".into(),
+        folder_id: "f1".into(),
+        folder_name: "Movies".into(),
+    }
+}
+
+async fn count_rows(harness: &Harness, table: &str) -> i64 {
+    harness
+        .count(&format!("SELECT COUNT(*) AS n FROM {table}"), &[])
+        .await
+}
+
+#[tokio::test]
+async fn postgres_two_writers_cannot_both_take_the_last_account_slot() {
+    let Some(harness) = Harness::postgres_with_catalog("drive_last_account").await else {
+        return;
+    };
+    let store = DriveConnectionStore::new(harness.datastore.clone());
+    for n in 1..MAX_ACCOUNTS {
+        let account = new_account(&format!("s{n}"), &format!("{n}@x"), "k");
+        store.insert_accounts(vec![account]).await.unwrap();
+    }
+
+    let gate = Gate::close(&harness, "LOCK TABLE ps_drive_accounts IN SHARE MODE").await;
+    let spawn = |id: &str| {
+        let (store, account) = (store.clone(), new_account(id, &format!("{id}@x"), "k"));
+        tokio::spawn(async move { store.insert_accounts(vec![account]).await.unwrap() })
+    };
+    let (one, two) = (spawn("one"), spawn("two"));
+    gate.wait_for(2).await;
+    gate.open().await;
+
+    let mut written = [one.await.unwrap(), two.await.unwrap()].concat();
+    written.sort_by_key(|write| *write != AccountWrite::Done);
+    assert_eq!(written, [AccountWrite::Done, AccountWrite::LimitReached]);
+    let held = count_rows(&harness, "ps_drive_accounts").await;
+    assert_eq!(held, MAX_ACCOUNTS as i64);
+    harness.finish().await;
+}
+
+#[tokio::test]
+async fn postgres_two_writers_cannot_both_take_the_last_root_slot() {
+    let Some(harness) = Harness::postgres_with_catalog("drive_last_root").await else {
+        return;
+    };
+    let store = DriveConnectionStore::new(harness.datastore.clone());
+    let now = Utc.with_ymd_and_hms(2026, 2, 1, 0, 0, 0).unwrap();
+    store
+        .insert_accounts(vec![new_account("a", "a@x", "k1")])
+        .await
+        .unwrap();
+    for n in 1..MAX_ROOTS {
+        store.save_root(root(n), ("a", 1), now).await.unwrap();
+    }
+
+    let gate = Gate::close(&harness, "LOCK TABLE ps_drive_roots IN SHARE MODE").await;
+    let spawn = |drive: usize| {
+        let store = store.clone();
+        tokio::spawn(async move { store.save_root(root(drive), ("a", 1), now).await.unwrap() })
+    };
+    let (one, two) = (spawn(MAX_ROOTS), spawn(MAX_ROOTS + 1));
+    gate.wait_for(2).await;
+    gate.open().await;
+
+    let mut written = [one.await.unwrap(), two.await.unwrap()];
+    written.sort_by_key(|write| *write != AccountWrite::Done);
+    assert_eq!(written, [AccountWrite::Done, AccountWrite::LimitReached]);
+    let held = count_rows(&harness, "ps_drive_roots").await;
+    assert_eq!(held, MAX_ROOTS as i64);
+    harness.finish().await;
+}
+
+#[tokio::test]
+async fn postgres_promoting_an_account_being_removed_keeps_a_primary_one() {
+    let Some(harness) = Harness::postgres_with_catalog("drive_promote_remove").await else {
+        return;
+    };
+    let store = DriveConnectionStore::new(harness.datastore.clone());
+    let now = Utc.with_ymd_and_hms(2026, 2, 1, 0, 0, 0).unwrap();
+    store
+        .insert_accounts(vec![
+            new_account("a", "a@x", "k1"),
+            new_account("b", "b@x", "k2"),
+        ])
+        .await
+        .unwrap();
+
+    let gate = Gate::close(
+        &harness,
+        "SELECT id FROM ps_drive_accounts WHERE id = 'b' FOR UPDATE",
+    )
+    .await;
+    let removing = store.clone();
+    let remove = tokio::spawn(async move { removing.remove_account("b").await.unwrap() });
+    gate.wait_for(1).await;
+    let promoting = store.clone();
+    let promote =
+        tokio::spawn(async move { promoting.set_primary("b", 1, vec![], now).await.unwrap() });
+    gate.wait_for(2).await;
+    gate.open().await;
+
+    assert_eq!(remove.await.unwrap(), AccountWrite::Done);
+    assert_eq!(promote.await.unwrap(), AccountWrite::NotFound);
+    let (primary, _) = store.primary_secret().await.unwrap().expect("a primary");
+    assert_eq!(primary.id, "a");
+    harness.finish().await;
 }

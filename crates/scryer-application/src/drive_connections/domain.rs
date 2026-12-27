@@ -45,6 +45,8 @@ pub struct DriveAccount {
     pub email: String,
     pub project_id: Option<String>,
     pub key_id: String,
+    /// Starts at 1 and grows with each replaced key.
+    pub credential_revision: i64,
     pub is_primary: bool,
     pub last_tested_at: Option<DateTime<Utc>>,
     /// The code the last test failed with; `None` when it passed.
@@ -91,6 +93,14 @@ impl fmt::Debug for SealedSecret {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("SealedSecret")
     }
+}
+
+/// The credential of one stored account, as one revision of it.
+#[derive(Clone, Debug)]
+pub struct DriveCredential {
+    pub account_id: String,
+    pub revision: i64,
+    pub key: SecretText,
 }
 
 /// What a key file says, reduced to what is kept.

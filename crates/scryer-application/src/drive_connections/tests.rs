@@ -69,24 +69,24 @@ impl DriveRepository for Store {
             .collect())
     }
 
-    async fn replace_key(
-        &self,
-        id: &str,
-        key_id: &str,
-        _project_id: Option<&str>,
-        secret: &SealedSecret,
-        _now: DateTime<Utc>,
-    ) -> AppResult<AccountWrite> {
+    async fn replace_key(&self, new: KeyReplacement) -> AppResult<AccountWrite> {
         let mut accounts = self.accounts.lock().unwrap();
-        let Some(entry) = accounts.iter_mut().find(|a| a.0.id == id) else {
+        let Some(entry) = accounts.iter_mut().find(|a| a.0.id == new.account_id) else {
             return Ok(AccountWrite::NotFound);
         };
-        entry.0.key_id = key_id.to_owned();
-        entry.1 = secret.clone();
+        entry.0.key_id = new.key_id;
+        entry.0.credential_revision = new.expected_revision + 1;
+        entry.1 = new.secret;
         Ok(AccountWrite::Done)
     }
 
-    async fn set_primary(&self, id: &str, _now: DateTime<Utc>) -> AppResult<AccountWrite> {
+    async fn set_primary(
+        &self,
+        id: &str,
+        _expected_revision: i64,
+        _checked_roots: Vec<DriveRoot>,
+        _now: DateTime<Utc>,
+    ) -> AppResult<AccountWrite> {
         let mut accounts = self.accounts.lock().unwrap();
         if !accounts.iter().any(|a| a.0.id == id) {
             return Ok(AccountWrite::NotFound);
@@ -105,23 +105,32 @@ impl DriveRepository for Store {
     async fn record_test(
         &self,
         id: &str,
+        revision: i64,
         at: DateTime<Utc>,
         reason: Option<&str>,
-    ) -> AppResult<()> {
+    ) -> AppResult<AccountWrite> {
         for entry in self.accounts.lock().unwrap().iter_mut() {
             if entry.0.id == id {
+                if entry.0.credential_revision != revision {
+                    return Ok(AccountWrite::Changed);
+                }
                 entry.0.last_tested_at = Some(at);
                 entry.0.last_test_reason = reason.map(str::to_owned);
             }
         }
-        Ok(())
+        Ok(AccountWrite::Done)
     }
 
     async fn list_roots(&self) -> AppResult<Vec<DriveRoot>> {
         Ok(self.roots.lock().unwrap().clone())
     }
 
-    async fn save_root(&self, root: DriveRoot, _now: DateTime<Utc>) -> AppResult<AccountWrite> {
+    async fn save_root(
+        &self,
+        root: DriveRoot,
+        _checked_with: (&str, i64),
+        _now: DateTime<Utc>,
+    ) -> AppResult<AccountWrite> {
         let mut roots = self.roots.lock().unwrap();
         roots.retain(|r| r.drive_id != root.drive_id);
         roots.push(root);
@@ -142,17 +151,30 @@ struct Cipher {
 }
 
 impl DriveSecretCipher for Cipher {
-    fn seal(&self, secret: &SecretText) -> DriveResult<SealedSecret> {
+    fn seal(
+        &self,
+        account_id: &str,
+        revision: i64,
+        secret: &SecretText,
+    ) -> DriveResult<SealedSecret> {
         if !self.has_key {
             return Err(refusal::ENCRYPTION_KEY_UNAVAILABLE);
         }
-        Ok(SealedSecret::new(format!("sealed:{}", secret.expose())))
+        Ok(SealedSecret::new(format!(
+            "{account_id}/{revision}/{}",
+            secret.expose()
+        )))
     }
 
-    fn open(&self, secret: &SealedSecret) -> DriveResult<SecretText> {
+    fn open(
+        &self,
+        account_id: &str,
+        revision: i64,
+        secret: &SealedSecret,
+    ) -> DriveResult<SecretText> {
         secret
             .stored()
-            .strip_prefix("sealed:")
+            .strip_prefix(&format!("{account_id}/{revision}/"))
             .map(SecretText::new)
             .ok_or(refusal::SECRET_UNREADABLE)
     }
@@ -163,6 +185,11 @@ impl DriveSecretCipher for Cipher {
 struct Gateway {
     calls: Mutex<u32>,
     failure: Mutex<Option<&'static str>>,
+    /// Folder checks refuse keys holding this text.
+    locked_out: Mutex<Option<&'static str>>,
+    forgotten: Mutex<Vec<String>>,
+    /// Run while a test listing is in flight.
+    meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl Gateway {
@@ -188,10 +215,13 @@ impl DriveGateway for Gateway {
 
     async fn shared_drives(
         &self,
-        _key: &SecretText,
+        _credential: &DriveCredential,
         _page_token: Option<&str>,
     ) -> DriveResult<SharedDrives> {
         self.call()?;
+        if let Some(change) = self.meanwhile.lock().unwrap().take() {
+            change();
+        }
         Ok(SharedDrives {
             drives: vec![SharedDriveSummary {
                 id: "d1".into(),
@@ -205,12 +235,20 @@ impl DriveGateway for Gateway {
         })
     }
 
-    async fn shared_drive_name(&self, _key: &SecretText, _id: &str) -> DriveResult<String> {
+    async fn shared_drive_name(
+        &self,
+        _credential: &DriveCredential,
+        _id: &str,
+    ) -> DriveResult<String> {
         self.call()?;
         Ok("Films".into())
     }
 
-    async fn folder(&self, _key: &SecretText, folder_id: &str) -> DriveResult<DriveFolder> {
+    async fn folder(
+        &self,
+        _credential: &DriveCredential,
+        folder_id: &str,
+    ) -> DriveResult<DriveFolder> {
         self.call()?;
         Ok(DriveFolder {
             id: folder_id.to_owned(),
@@ -223,9 +261,20 @@ impl DriveGateway for Gateway {
         })
     }
 
+    async fn open_folders(&self, key: &SecretText, _roots: &[DriveRoot]) -> DriveResult<()> {
+        match *self.locked_out.lock().unwrap() {
+            Some(marker) if key.expose().contains(marker) => Err(refusal::PERMISSION_DENIED),
+            _ => Ok(()),
+        }
+    }
+
+    fn forget(&self, account_id: &str) {
+        self.forgotten.lock().unwrap().push(account_id.to_owned());
+    }
+
     async fn folders(
         &self,
-        _key: &SecretText,
+        _credential: &DriveCredential,
         _parent_id: &str,
         _page_token: Option<&str>,
     ) -> DriveResult<DriveFolders> {
@@ -316,8 +365,8 @@ async fn a_bad_file_does_not_stop_the_others() {
     let accounts = fixture.service.accounts().await.unwrap();
     assert_eq!(accounts.len(), 2);
     assert!(accounts[0].is_primary && !accounts[1].is_primary);
-    // The store lists by creation time, so the upload order must be in it.
-    assert!(accounts[0].created_at < accounts[1].created_at);
+    // Both were created now: the order is the store's, not an invented time.
+    assert_eq!(accounts[0].created_at, accounts[1].created_at);
     assert_eq!(*fixture.gateway.calls.lock().unwrap(), 0);
     let shown = format!("{outcomes:?} {accounts:?}");
     assert!(!shown.contains(SECRET), "{shown}");
@@ -416,6 +465,62 @@ async fn a_root_is_checked_in_drive_before_it_is_saved() {
     let roots = fixture.service.roots().await.unwrap();
     assert_eq!(roots.len(), 1);
     assert_eq!(roots[0].folder_name, "Movies");
+}
+
+#[tokio::test]
+async fn a_new_credential_must_open_every_chosen_folder() {
+    let fixture = fixture_with(true);
+    fixture
+        .service
+        .add_service_accounts(files(&["a@x k1", "b@x k2"]), None)
+        .await
+        .unwrap();
+    let accounts = fixture.service.accounts().await.unwrap();
+    let (main, other) = (accounts[0].id.clone(), accounts[1].id.clone());
+    fixture.service.save_root("d1", "f1").await.unwrap();
+
+    *fixture.gateway.locked_out.lock().unwrap() = Some("b@x");
+    let refused = fixture.service.set_primary(&other).await.unwrap_err();
+    assert_eq!(reason(refused), refusal::ROOT_NOT_ACCESSIBLE);
+    *fixture.gateway.locked_out.lock().unwrap() = Some("k9");
+    let refused = fixture
+        .service
+        .replace_key(&main, SecretText::new("a@x k9"))
+        .await
+        .unwrap_err();
+    assert_eq!(reason(refused), refusal::ROOT_NOT_ACCESSIBLE);
+    let accounts = fixture.service.accounts().await.unwrap();
+    assert!(accounts[0].is_primary && accounts[0].key_id == "k1");
+    assert!(fixture.gateway.forgotten.lock().unwrap().is_empty());
+
+    // An account that is not the main one needs no access to replace its key.
+    fixture
+        .service
+        .replace_key(&other, SecretText::new("b@x k9"))
+        .await
+        .unwrap();
+    assert_eq!(*fixture.gateway.forgotten.lock().unwrap(), [other]);
+}
+
+#[tokio::test]
+async fn a_test_of_a_replaced_key_is_not_recorded() {
+    let fixture = fixture_with(true);
+    fixture
+        .service
+        .add_service_accounts(files(&["a@x k1"]), None)
+        .await
+        .unwrap();
+    let id = fixture.service.accounts().await.unwrap()[0].id.clone();
+    let store = fixture.store.clone();
+    *fixture.gateway.meanwhile.lock().unwrap() = Some(Box::new(move || {
+        store.accounts.lock().unwrap()[0].0.credential_revision = 2;
+    }));
+
+    let error = fixture.service.test_account(&id).await.unwrap_err();
+
+    assert_eq!(reason(error), refusal::CREDENTIAL_CHANGED);
+    let account = &fixture.service.accounts().await.unwrap()[0];
+    assert_eq!(account.last_tested_at, None);
 }
 
 #[test]

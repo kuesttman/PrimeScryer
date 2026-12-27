@@ -4,8 +4,8 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
 use super::domain::{
-    DriveAccount, DriveFolder, DriveFolders, DriveRoot, ParsedKey, SealedSecret, SecretText,
-    SharedDrives,
+    DriveAccount, DriveCredential, DriveFolder, DriveFolders, DriveRoot, ParsedKey, SealedSecret,
+    SecretText, SharedDrives,
 };
 use crate::AppResult;
 
@@ -26,11 +26,33 @@ pub enum AccountWrite {
     /// The same key of the same account is already stored.
     Duplicate,
     LimitReached,
+    /// The main account, while folders are chosen.
+    InUse,
+    /// The primary account, a credential or the chosen folders are no longer
+    /// what the caller checked.
+    Changed,
 }
 
+/// A new key for a stored account, and what it was checked against.
+#[derive(Clone, Debug)]
+pub struct KeyReplacement {
+    pub account_id: String,
+    /// The revision being replaced; the new one is the next.
+    pub expected_revision: i64,
+    pub key_id: String,
+    pub project_id: Option<String>,
+    pub secret: SealedSecret,
+    /// The folders the new key opened.
+    pub checked_roots: Vec<DriveRoot>,
+    pub at: DateTime<Utc>,
+}
+
+/// Every write is serialized against every other one, so limits, duplicates
+/// and the primary mark are decided on the state they change.
 #[async_trait]
 pub trait DriveRepository: Send + Sync {
-    /// At most [`super::domain::MAX_ACCOUNTS`], oldest first.
+    /// At most [`super::domain::MAX_ACCOUNTS`], in the order they were added.
+    /// Reads no credential.
     async fn list_accounts(&self) -> AppResult<Vec<DriveAccount>>;
     async fn account_secret(&self, id: &str) -> AppResult<Option<(DriveAccount, SealedSecret)>>;
     async fn primary_secret(&self) -> AppResult<Option<(DriveAccount, SealedSecret)>>;
@@ -38,30 +60,57 @@ pub trait DriveRepository: Send + Sync {
     /// stored while there is no primary one becomes it.
     async fn insert_accounts(&self, accounts: Vec<NewDriveAccount>)
     -> AppResult<Vec<AccountWrite>>;
-    async fn replace_key(
+    /// For the primary account, every chosen folder must be among the checked
+    /// ones.
+    async fn replace_key(&self, replacement: KeyReplacement) -> AppResult<AccountWrite>;
+    /// When the mark moves, every chosen folder must be among the checked
+    /// ones.
+    async fn set_primary(
         &self,
         id: &str,
-        key_id: &str,
-        project_id: Option<&str>,
-        secret: &SealedSecret,
+        expected_revision: i64,
+        checked_roots: Vec<DriveRoot>,
         now: DateTime<Utc>,
     ) -> AppResult<AccountWrite>;
-    async fn set_primary(&self, id: &str, now: DateTime<Utc>) -> AppResult<AccountWrite>;
     /// Removes the stored credential. Removing the primary account promotes
-    /// the oldest one left.
+    /// the first one left, and is refused while folders are chosen.
     async fn remove_account(&self, id: &str) -> AppResult<AccountWrite>;
-    async fn record_test(&self, id: &str, at: DateTime<Utc>, reason: Option<&str>)
-    -> AppResult<()>;
+    /// Recorded only if `revision` is still the stored one.
+    async fn record_test(
+        &self,
+        id: &str,
+        revision: i64,
+        at: DateTime<Utc>,
+        reason: Option<&str>,
+    ) -> AppResult<AccountWrite>;
     async fn list_roots(&self) -> AppResult<Vec<DriveRoot>>;
-    /// Adds or replaces the root of a drive.
-    async fn save_root(&self, root: DriveRoot, now: DateTime<Utc>) -> AppResult<AccountWrite>;
+    /// Adds or replaces the root of a drive, if the primary account and its
+    /// revision are still `checked_with`.
+    async fn save_root(
+        &self,
+        root: DriveRoot,
+        checked_with: (&str, i64),
+        now: DateTime<Utc>,
+    ) -> AppResult<AccountWrite>;
     async fn remove_root(&self, drive_id: &str) -> AppResult<()>;
 }
 
 /// Seals credentials with the instance key; refuses without one.
+/// What is sealed is bound to its account and revision, and opens for no
+/// other.
 pub trait DriveSecretCipher: Send + Sync {
-    fn seal(&self, secret: &SecretText) -> DriveResult<SealedSecret>;
-    fn open(&self, secret: &SealedSecret) -> DriveResult<SecretText>;
+    fn seal(
+        &self,
+        account_id: &str,
+        revision: i64,
+        secret: &SecretText,
+    ) -> DriveResult<SealedSecret>;
+    fn open(
+        &self,
+        account_id: &str,
+        revision: i64,
+        secret: &SealedSecret,
+    ) -> DriveResult<SecretText>;
 }
 
 /// Google, read only.
@@ -70,16 +119,29 @@ pub trait DriveGateway: Send + Sync {
     fn parse_key(&self, key_file: &str) -> DriveResult<ParsedKey>;
     async fn shared_drives(
         &self,
-        key: &SecretText,
+        credential: &DriveCredential,
         page_token: Option<&str>,
     ) -> DriveResult<SharedDrives>;
-    async fn shared_drive_name(&self, key: &SecretText, drive_id: &str) -> DriveResult<String>;
+    async fn shared_drive_name(
+        &self,
+        credential: &DriveCredential,
+        drive_id: &str,
+    ) -> DriveResult<String>;
     /// A folder by id; anything else is refused.
-    async fn folder(&self, key: &SecretText, folder_id: &str) -> DriveResult<DriveFolder>;
+    async fn folder(
+        &self,
+        credential: &DriveCredential,
+        folder_id: &str,
+    ) -> DriveResult<DriveFolder>;
+    /// Fails unless the key can list every chosen folder. The key may not be
+    /// stored yet, so nothing of it is kept.
+    async fn open_folders(&self, key: &SecretText, roots: &[DriveRoot]) -> DriveResult<()>;
+    /// Drops whatever is held for an account.
+    fn forget(&self, account_id: &str);
     /// One page of the folders directly inside `parent_id`.
     async fn folders(
         &self,
-        key: &SecretText,
+        credential: &DriveCredential,
         parent_id: &str,
         page_token: Option<&str>,
     ) -> DriveResult<DriveFolders>;

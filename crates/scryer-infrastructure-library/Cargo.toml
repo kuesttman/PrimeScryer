@@ -41,6 +41,9 @@ uuid = { workspace = true }
 zstd = { version = "0.14", default-features = false }
 
 [dev-dependencies]
+# Throwaway RSA keys for the Drive client cache test.
+aws-lc-rs = { workspace = true }
+base64 = { workspace = true }
 primescryer-m3u = { path = "../primescryer-m3u" }
 # The catalog source fetcher that also reaches local fixture servers.
 scryer-application = { path = "../scryer-application", features = ["test-support"] }

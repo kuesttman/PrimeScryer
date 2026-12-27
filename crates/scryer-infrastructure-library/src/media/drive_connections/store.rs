@@ -1,22 +1,30 @@
 //! Dual-dialect storage of `ps_drive_accounts` and `ps_drive_roots`. Both
 //! tables are bounded by the application's limits, so their lists are read
 //! whole. Errors never carry a column value.
+//!
+//! Every write takes one lock first: the writer gate on SQLite, a
+//! transaction-scoped advisory lock on PostgreSQL. What a write reads is
+//! therefore what it changes.
 
 use async_trait::async_trait;
 use chrono::{DateTime, SecondsFormat, Utc};
 use scryer_application::drive_connections::domain::{MAX_ACCOUNTS, MAX_ROOTS};
 use scryer_application::drive_connections::ports::{
-    AccountWrite, DriveRepository, NewDriveAccount,
+    AccountWrite, DriveRepository, KeyReplacement, NewDriveAccount,
 };
 use scryer_application::drive_connections::{
-    DriveAccount, DriveAccountKind, DriveRoot, SealedSecret,
+    DriveAccount, DriveAccountKind, DriveRoot, SealedSecret, refusal,
 };
 use scryer_application::{AppError, AppResult};
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
 
-const ACCOUNT_COLUMNS: &str = "id, kind, email, project_id, key_id, secret_encrypted, is_primary,
-    last_tested_at, last_test_reason, created_at, updated_at";
+/// Without the credential.
+const ACCOUNT_COLUMNS: &str = "id, kind, email, project_id, key_id, credential_revision,
+    is_primary, last_tested_at, last_test_reason, created_at, updated_at";
+
+/// Arbitrary key of the lock that serializes every Drive connection write.
+const DRIVE_LOCK_KEY: i64 = 0x6472_6976_6563_6f6e;
 
 #[derive(Clone)]
 pub struct DriveConnectionStore {
@@ -28,20 +36,22 @@ impl DriveConnectionStore {
         Self { datastore }
     }
 
-    async fn accounts_where(
+    /// One account and its sealed credential.
+    async fn account_with_secret(
         &self,
         filter: &str,
         args: &[SqlArg],
-    ) -> AppResult<Vec<(DriveAccount, SealedSecret)>> {
+    ) -> AppResult<Option<(DriveAccount, SealedSecret)>> {
         let sql = format!(
-            "SELECT {ACCOUNT_COLUMNS} FROM ps_drive_accounts {filter}
-             ORDER BY created_at, id LIMIT {MAX_ACCOUNTS}"
+            "SELECT {ACCOUNT_COLUMNS}, secret_encrypted FROM ps_drive_accounts {filter} LIMIT 1"
         );
-        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, args)
+        SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, args)
             .await?
-            .iter()
-            .map(account_from_row)
-            .collect()
+            .map(|row| {
+                let secret = SealedSecret::new(row.text("secret_encrypted")?);
+                Ok((account_from_row(&row)?, secret))
+            })
+            .transpose()
     }
 }
 
@@ -58,120 +68,221 @@ fn is_postgres_tx(tx: &SqlTx<'_>) -> bool {
     matches!(tx, SqlTx::Postgres(_))
 }
 
-fn account_from_row(row: &SqlRow) -> AppResult<(DriveAccount, SealedSecret)> {
+fn account_from_row(row: &SqlRow) -> AppResult<DriveAccount> {
     let kind = DriveAccountKind::parse(&row.text("kind")?)
         .ok_or_else(|| AppError::Repository("drive connections: unknown kind".to_owned()))?;
-    let account = DriveAccount {
+    Ok(DriveAccount {
         id: row.text("id")?,
         kind,
         email: row.text("email")?,
         project_id: row.opt_text("project_id")?,
         key_id: row.text("key_id")?,
+        credential_revision: row.i64("credential_revision")?,
         is_primary: row.i64("is_primary")? != 0,
         last_tested_at: row.opt_timestamp("last_tested_at")?,
         last_test_reason: row.opt_text("last_test_reason")?,
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
-    };
-    Ok((account, SealedSecret::new(row.text("secret_encrypted")?)))
+    })
 }
 
-async fn count(tx: &mut SqlTx<'_>, sql: &str) -> AppResult<i64> {
-    SqlRuntime::fetch_optional(SqlExec::Tx(tx), sql, &[])
-        .await?
-        .ok_or_else(|| AppError::Repository("drive connections: no count".to_owned()))?
-        .i64("held")
+/// Held until the transaction ends.
+async fn lock(tx: &mut SqlTx<'_>) -> AppResult<()> {
+    if is_postgres_tx(tx) {
+        SqlRuntime::execute(
+            SqlExec::Tx(tx),
+            "SELECT pg_advisory_xact_lock({})",
+            &[SqlArg::I64(DRIVE_LOCK_KEY)],
+        )
+        .await?;
+    }
+    Ok(())
 }
 
-async fn exists(tx: &mut SqlTx<'_>, sql: &str, args: &[SqlArg]) -> AppResult<bool> {
-    Ok(SqlRuntime::fetch_optional(SqlExec::Tx(tx), sql, args)
-        .await?
-        .is_some())
+/// The primary account and its revision.
+async fn primary_in_tx(tx: &mut SqlTx<'_>) -> AppResult<Option<(String, i64)>> {
+    SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT id, credential_revision FROM ps_drive_accounts WHERE is_primary = 1",
+        &[],
+    )
+    .await?
+    .map(|row| Ok((row.text("id")?, row.i64("credential_revision")?)))
+    .transpose()
 }
 
-/// One insert of every account, then the primary mark if none holds it.
+/// The chosen folders, as (drive, folder).
+async fn roots_in_tx(tx: &mut SqlTx<'_>) -> AppResult<Vec<(String, String)>> {
+    SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        "SELECT drive_id, folder_id FROM ps_drive_roots",
+        &[],
+    )
+    .await?
+    .iter()
+    .map(|row| Ok((row.text("drive_id")?, row.text("folder_id")?)))
+    .collect()
+}
+
+async fn all_checked(tx: &mut SqlTx<'_>, checked: &[DriveRoot]) -> AppResult<bool> {
+    Ok(roots_in_tx(tx).await?.iter().all(|(drive, folder)| {
+        checked
+            .iter()
+            .any(|root| &root.drive_id == drive && &root.folder_id == folder)
+    }))
+}
+
+async fn revision_of(tx: &mut SqlTx<'_>, id: &str) -> AppResult<Option<i64>> {
+    SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT credential_revision FROM ps_drive_accounts WHERE id = {}",
+        &[SqlArg::Text(id.to_owned())],
+    )
+    .await?
+    .map(|row| row.i64("credential_revision"))
+    .transpose()
+}
+
+/// One insert of every account that is new and fits. Repeated keys are set
+/// apart before the limit, so they take no room.
 async fn insert_in_tx(
     tx: &mut SqlTx<'_>,
     accounts: &[NewDriveAccount],
 ) -> AppResult<Vec<AccountWrite>> {
+    lock(tx).await?;
     let postgres = is_postgres_tx(tx);
-    let held = count(tx, "SELECT COUNT(*) AS held FROM ps_drive_accounts").await?;
-    let free = MAX_ACCOUNTS.saturating_sub(usize::try_from(held).unwrap_or(MAX_ACCOUNTS));
-    let fitting = &accounts[..accounts.len().min(free)];
-    let mut inserted = std::collections::HashSet::new();
-    if !fitting.is_empty() {
-        let rows = vec!["({}, {}, {}, {}, {}, {}, 0, {}, {}, {})"; fitting.len()].join(", ");
+    let stored = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        "SELECT kind, email, key_id, sort_order, is_primary FROM ps_drive_accounts",
+        &[],
+    )
+    .await?;
+    let mut identities = std::collections::HashSet::new();
+    let (mut held, mut next_order, mut has_primary) = (stored.len(), 0, false);
+    for row in &stored {
+        identities.insert((row.text("kind")?, row.text("email")?, row.text("key_id")?));
+        next_order = next_order.max(row.i64("sort_order")? + 1);
+        has_primary |= row.i64("is_primary")? != 0;
+    }
+    let mut outcomes = Vec::with_capacity(accounts.len());
+    let mut args = Vec::with_capacity(accounts.len() * 13);
+    let mut rows = Vec::with_capacity(accounts.len());
+    for new in accounts {
+        let account = &new.account;
+        let identity = (
+            account.kind.as_str().to_owned(),
+            account.email.clone(),
+            account.key_id.clone(),
+        );
+        if identities.contains(&identity) {
+            outcomes.push(AccountWrite::Duplicate);
+            continue;
+        }
+        if held >= MAX_ACCOUNTS {
+            outcomes.push(AccountWrite::LimitReached);
+            continue;
+        }
+        identities.insert(identity);
+        rows.push("({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})");
+        args.extend([
+            SqlArg::Text(account.id.clone()),
+            SqlArg::Text(account.kind.as_str().to_owned()),
+            SqlArg::Text(account.email.clone()),
+            SqlArg::OptText(account.project_id.clone()),
+            SqlArg::Text(account.key_id.clone()),
+            SqlArg::Text(new.secret.stored().to_owned()),
+            SqlArg::I64(account.credential_revision),
+            SqlArg::I64(next_order),
+            SqlArg::I64(i64::from(!has_primary)),
+            SqlArg::OptText(new.created_by_user_id.clone()),
+            time_arg(postgres, account.created_at),
+            time_arg(postgres, account.updated_at),
+        ]);
+        has_primary = true;
+        next_order += 1;
+        held += 1;
+        outcomes.push(AccountWrite::Done);
+    }
+    if !rows.is_empty() {
         let sql = format!(
             "INSERT INTO ps_drive_accounts (id, kind, email, project_id, key_id,
-                secret_encrypted, is_primary, created_by_user_id, created_at, updated_at)
-             VALUES {rows}
-             ON CONFLICT (kind, email, key_id) DO NOTHING RETURNING id"
+                secret_encrypted, credential_revision, sort_order, is_primary,
+                created_by_user_id, created_at, updated_at)
+             VALUES {}",
+            rows.join(", ")
         );
-        let mut args = Vec::with_capacity(fitting.len() * 9);
-        for new in fitting {
-            let account = &new.account;
-            args.extend([
-                SqlArg::Text(account.id.clone()),
-                SqlArg::Text(account.kind.as_str().to_owned()),
-                SqlArg::Text(account.email.clone()),
-                SqlArg::OptText(account.project_id.clone()),
-                SqlArg::Text(account.key_id.clone()),
-                SqlArg::Text(new.secret.stored().to_owned()),
-                SqlArg::OptText(new.created_by_user_id.clone()),
-                time_arg(postgres, account.created_at),
-                time_arg(postgres, account.updated_at),
-            ]);
-        }
-        for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await? {
-            inserted.insert(row.text("id")?);
-        }
+        tx.execute(&sql, &args).await?;
     }
-    if let Some(first) = fitting.iter().find(|n| inserted.contains(&n.account.id)) {
-        tx.execute(
-            "UPDATE ps_drive_accounts SET is_primary = 1 WHERE id = {}
-             AND NOT EXISTS (SELECT 1 FROM ps_drive_accounts WHERE is_primary = 1)",
-            &[SqlArg::Text(first.account.id.clone())],
-        )
-        .await?;
+    Ok(outcomes)
+}
+
+async fn replace_in_tx(tx: &mut SqlTx<'_>, new: &KeyReplacement) -> AppResult<AccountWrite> {
+    lock(tx).await?;
+    let Some(revision) = revision_of(tx, &new.account_id).await? else {
+        return Ok(AccountWrite::NotFound);
+    };
+    let primary = primary_in_tx(tx).await?;
+    let is_primary = primary.is_some_and(|(id, _)| id == new.account_id);
+    if revision != new.expected_revision
+        || (is_primary && !all_checked(tx, &new.checked_roots).await?)
+    {
+        return Ok(AccountWrite::Changed);
     }
-    Ok(accounts
-        .iter()
-        .enumerate()
-        .map(|(position, new)| {
-            if position >= free {
-                AccountWrite::LimitReached
-            } else if inserted.contains(&new.account.id) {
-                AccountWrite::Done
-            } else {
-                AccountWrite::Duplicate
-            }
-        })
-        .collect())
+    let held = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT other.id FROM ps_drive_accounts AS mine
+         JOIN ps_drive_accounts AS other
+           ON other.kind = mine.kind AND other.email = mine.email
+         WHERE mine.id = {} AND other.key_id = {} AND other.id <> mine.id",
+        &[
+            SqlArg::Text(new.account_id.clone()),
+            SqlArg::Text(new.key_id.clone()),
+        ],
+    )
+    .await?;
+    if held.is_some() {
+        return Ok(AccountWrite::Duplicate);
+    }
+    let at = time_arg(is_postgres_tx(tx), new.at);
+    tx.execute(
+        "UPDATE ps_drive_accounts SET key_id = {}, project_id = {},
+            secret_encrypted = {}, credential_revision = {}, last_tested_at = NULL,
+            last_test_reason = NULL, updated_at = {}
+         WHERE id = {}",
+        &[
+            SqlArg::Text(new.key_id.clone()),
+            SqlArg::OptText(new.project_id.clone()),
+            SqlArg::Text(new.secret.stored().to_owned()),
+            SqlArg::I64(revision + 1),
+            at,
+            SqlArg::Text(new.account_id.clone()),
+        ],
+    )
+    .await?;
+    Ok(AccountWrite::Done)
 }
 
 #[async_trait]
 impl DriveRepository for DriveConnectionStore {
     async fn list_accounts(&self) -> AppResult<Vec<DriveAccount>> {
-        Ok(self
-            .accounts_where("", &[])
+        let sql = format!(
+            "SELECT {ACCOUNT_COLUMNS} FROM ps_drive_accounts
+             ORDER BY sort_order, id LIMIT {MAX_ACCOUNTS}"
+        );
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &[])
             .await?
-            .into_iter()
-            .map(|(account, _)| account)
-            .collect())
+            .iter()
+            .map(account_from_row)
+            .collect()
     }
 
     async fn account_secret(&self, id: &str) -> AppResult<Option<(DriveAccount, SealedSecret)>> {
-        Ok(self
-            .accounts_where("WHERE id = {}", &[SqlArg::Text(id.to_owned())])
-            .await?
-            .pop())
+        self.account_with_secret("WHERE id = {}", &[SqlArg::Text(id.to_owned())])
+            .await
     }
 
     async fn primary_secret(&self) -> AppResult<Option<(DriveAccount, SealedSecret)>> {
-        Ok(self
-            .accounts_where("WHERE is_primary = 1", &[])
-            .await?
-            .pop())
+        self.account_with_secret("WHERE is_primary = 1", &[]).await
     }
 
     async fn insert_accounts(
@@ -185,66 +296,34 @@ impl DriveRepository for DriveConnectionStore {
         .await
     }
 
-    async fn replace_key(
-        &self,
-        id: &str,
-        key_id: &str,
-        project_id: Option<&str>,
-        secret: &SealedSecret,
-        now: DateTime<Utc>,
-    ) -> AppResult<AccountWrite> {
-        let (id, key_id) = (id.to_owned(), key_id.to_owned());
-        let project_id = project_id.map(str::to_owned);
-        let secret = secret.clone();
+    async fn replace_key(&self, replacement: KeyReplacement) -> AppResult<AccountWrite> {
         SqlRuntime::run_in_transaction(&self.datastore, "replace_drive_key", move |tx| {
-            let (id, key_id) = (id.clone(), key_id.clone());
-            let (project_id, secret) = (project_id.clone(), secret.clone());
-            Box::pin(async move {
-                let held = exists(
-                    tx,
-                    "SELECT other.id FROM ps_drive_accounts AS mine
-                     JOIN ps_drive_accounts AS other
-                       ON other.kind = mine.kind AND other.email = mine.email
-                     WHERE mine.id = {} AND other.key_id = {} AND other.id <> mine.id",
-                    &[SqlArg::Text(id.clone()), SqlArg::Text(key_id.clone())],
-                )
-                .await?;
-                if held {
-                    return Ok(AccountWrite::Duplicate);
-                }
-                let changed = tx
-                    .execute(
-                        "UPDATE ps_drive_accounts SET key_id = {}, project_id = {},
-                            secret_encrypted = {}, last_tested_at = NULL,
-                            last_test_reason = NULL, updated_at = {}
-                         WHERE id = {}",
-                        &[
-                            SqlArg::Text(key_id),
-                            SqlArg::OptText(project_id),
-                            SqlArg::Text(secret.stored().to_owned()),
-                            time_arg(is_postgres_tx(tx), now),
-                            SqlArg::Text(id),
-                        ],
-                    )
-                    .await?;
-                Ok(if changed == 0 {
-                    AccountWrite::NotFound
-                } else {
-                    AccountWrite::Done
-                })
-            })
+            let replacement = replacement.clone();
+            Box::pin(async move { replace_in_tx(tx, &replacement).await })
         })
         .await
     }
 
-    async fn set_primary(&self, id: &str, now: DateTime<Utc>) -> AppResult<AccountWrite> {
+    async fn set_primary(
+        &self,
+        id: &str,
+        expected_revision: i64,
+        checked_roots: Vec<DriveRoot>,
+        now: DateTime<Utc>,
+    ) -> AppResult<AccountWrite> {
         let id = id.to_owned();
         SqlRuntime::run_in_transaction(&self.datastore, "set_primary_drive_account", move |tx| {
-            let id = id.clone();
+            let (id, checked_roots) = (id.clone(), checked_roots.clone());
             Box::pin(async move {
-                let args = [SqlArg::Text(id.clone())];
-                if !exists(tx, "SELECT id FROM ps_drive_accounts WHERE id = {}", &args).await? {
+                lock(tx).await?;
+                let Some(revision) = revision_of(tx, &id).await? else {
                     return Ok(AccountWrite::NotFound);
+                };
+                if primary_in_tx(tx).await?.is_some_and(|(held, _)| held == id) {
+                    return Ok(AccountWrite::Done);
+                }
+                if revision != expected_revision || !all_checked(tx, &checked_roots).await? {
+                    return Ok(AccountWrite::Changed);
                 }
                 // Cleared first: only one row may hold the mark.
                 tx.execute(
@@ -252,11 +331,18 @@ impl DriveRepository for DriveConnectionStore {
                     &[],
                 )
                 .await?;
-                tx.execute(
-                    "UPDATE ps_drive_accounts SET is_primary = 1, updated_at = {} WHERE id = {}",
-                    &[time_arg(is_postgres_tx(tx), now), SqlArg::Text(id)],
-                )
-                .await?;
+                let at = time_arg(is_postgres_tx(tx), now);
+                let marked = tx
+                    .execute(
+                        "UPDATE ps_drive_accounts SET is_primary = 1, updated_at = {}
+                         WHERE id = {}",
+                        &[at, SqlArg::Text(id)],
+                    )
+                    .await?;
+                if marked == 0 {
+                    // An error, so that clearing the old mark is rolled back.
+                    return Err(refusal::refused(refusal::ACCOUNT_NOT_FOUND));
+                }
                 Ok(AccountWrite::Done)
             })
         })
@@ -268,6 +354,12 @@ impl DriveRepository for DriveConnectionStore {
         SqlRuntime::run_in_transaction(&self.datastore, "remove_drive_account", move |tx| {
             let id = id.clone();
             Box::pin(async move {
+                lock(tx).await?;
+                if primary_in_tx(tx).await?.is_some_and(|(held, _)| held == id)
+                    && !roots_in_tx(tx).await?.is_empty()
+                {
+                    return Ok(AccountWrite::InUse);
+                }
                 let removed = tx
                     .execute(
                         "DELETE FROM ps_drive_accounts WHERE id = {}",
@@ -279,7 +371,7 @@ impl DriveRepository for DriveConnectionStore {
                 }
                 tx.execute(
                     "UPDATE ps_drive_accounts SET is_primary = 1
-                     WHERE id = (SELECT id FROM ps_drive_accounts ORDER BY created_at, id LIMIT 1)
+                     WHERE id = (SELECT id FROM ps_drive_accounts ORDER BY sort_order, id LIMIT 1)
                      AND NOT EXISTS (SELECT 1 FROM ps_drive_accounts WHERE is_primary = 1)",
                     &[],
                 )
@@ -293,25 +385,30 @@ impl DriveRepository for DriveConnectionStore {
     async fn record_test(
         &self,
         id: &str,
+        revision: i64,
         at: DateTime<Utc>,
         reason: Option<&str>,
-    ) -> AppResult<()> {
+    ) -> AppResult<AccountWrite> {
         let id = id.to_owned();
         let reason = reason.map(str::to_owned);
         SqlRuntime::run_in_transaction(&self.datastore, "record_drive_test", move |tx| {
             let (id, reason) = (id.clone(), reason.clone());
             Box::pin(async move {
+                lock(tx).await?;
+                let Some(held) = revision_of(tx, &id).await? else {
+                    return Ok(AccountWrite::NotFound);
+                };
+                if held != revision {
+                    return Ok(AccountWrite::Changed);
+                }
+                let at = time_arg(is_postgres_tx(tx), at);
                 tx.execute(
                     "UPDATE ps_drive_accounts SET last_tested_at = {}, last_test_reason = {}
                      WHERE id = {}",
-                    &[
-                        time_arg(is_postgres_tx(tx), at),
-                        SqlArg::OptText(reason),
-                        SqlArg::Text(id),
-                    ],
+                    &[at, SqlArg::OptText(reason), SqlArg::Text(id)],
                 )
                 .await?;
-                Ok(())
+                Ok(AccountWrite::Done)
             })
         })
         .await
@@ -336,22 +433,25 @@ impl DriveRepository for DriveConnectionStore {
             .collect()
     }
 
-    async fn save_root(&self, root: DriveRoot, now: DateTime<Utc>) -> AppResult<AccountWrite> {
+    async fn save_root(
+        &self,
+        root: DriveRoot,
+        checked_with: (&str, i64),
+        now: DateTime<Utc>,
+    ) -> AppResult<AccountWrite> {
+        let checked_with = (checked_with.0.to_owned(), checked_with.1);
         SqlRuntime::run_in_transaction(&self.datastore, "save_drive_root", move |tx| {
-            let root = root.clone();
+            let (root, checked_with) = (root.clone(), checked_with.clone());
             Box::pin(async move {
-                let args = [SqlArg::Text(root.drive_id.clone())];
-                let known = exists(
-                    tx,
-                    "SELECT drive_id FROM ps_drive_roots WHERE drive_id = {}",
-                    &args,
-                )
-                .await?;
-                if !known {
-                    let held = count(tx, "SELECT COUNT(*) AS held FROM ps_drive_roots").await?;
-                    if usize::try_from(held).unwrap_or(MAX_ROOTS) >= MAX_ROOTS {
-                        return Ok(AccountWrite::LimitReached);
-                    }
+                lock(tx).await?;
+                if primary_in_tx(tx).await? != Some(checked_with) {
+                    return Ok(AccountWrite::Changed);
+                }
+                let roots = roots_in_tx(tx).await?;
+                if roots.len() >= MAX_ROOTS
+                    && !roots.iter().any(|(drive, _)| *drive == root.drive_id)
+                {
+                    return Ok(AccountWrite::LimitReached);
                 }
                 let postgres = is_postgres_tx(tx);
                 tx.execute(
@@ -382,6 +482,7 @@ impl DriveRepository for DriveConnectionStore {
         SqlRuntime::run_in_transaction(&self.datastore, "remove_drive_root", move |tx| {
             let drive_id = drive_id.clone();
             Box::pin(async move {
+                lock(tx).await?;
                 tx.execute(
                     "DELETE FROM ps_drive_roots WHERE drive_id = {}",
                     &[SqlArg::Text(drive_id)],

@@ -5,14 +5,14 @@
 
 use std::sync::Arc;
 
-use chrono::Duration;
-
 use super::domain::{
-    AccountTest, DriveAccount, DriveAccountKind, DriveFolders, DriveRoot, KeyUploadOutcome,
-    MAX_KEY_FILE_BYTES, MAX_UPLOAD_FILES, ParsedKey, SecretText, SharedDrives,
+    AccountTest, DriveAccount, DriveAccountKind, DriveCredential, DriveFolders, DriveRoot,
+    KeyUploadOutcome, MAX_KEY_FILE_BYTES, MAX_UPLOAD_FILES, ParsedKey, SealedSecret, SecretText,
+    SharedDrives,
 };
 use super::ports::{
-    AccountWrite, DriveClock, DriveGateway, DriveRepository, DriveSecretCipher, NewDriveAccount,
+    AccountWrite, DriveClock, DriveGateway, DriveRepository, DriveSecretCipher, KeyReplacement,
+    NewDriveAccount,
 };
 use super::refusal::{self, refused};
 use crate::AppResult;
@@ -71,21 +71,20 @@ impl DriveConnections {
                     continue;
                 }
             };
-            let secret = self.cipher.seal(&key.secret).map_err(refused)?;
-            // Accounts are listed by creation time: a millisecond apart, the
-            // precision both engines keep, holds the order of the upload.
-            let created = now + Duration::milliseconds(accepted.len() as i64);
+            let id = uuid::Uuid::new_v4().to_string();
+            let secret = self.cipher.seal(&id, 1, &key.secret).map_err(refused)?;
             let account = DriveAccount {
-                id: uuid::Uuid::new_v4().to_string(),
+                id,
                 kind: DriveAccountKind::ServiceAccount,
                 email: key.email,
                 project_id: key.project_id,
                 key_id: key.key_id,
+                credential_revision: 1,
                 is_primary: false,
                 last_tested_at: None,
                 last_test_reason: None,
-                created_at: created,
-                updated_at: created,
+                created_at: now,
+                updated_at: now,
             };
             positions.push(outcomes.len());
             outcomes.push(KeyUploadOutcome::Accepted {
@@ -116,49 +115,84 @@ impl DriveConnections {
                         reason: refusal::ACCOUNT_LIMIT_REACHED,
                     };
                 }
-                AccountWrite::Done | AccountWrite::NotFound => {}
+                AccountWrite::Done
+                | AccountWrite::NotFound
+                | AccountWrite::InUse
+                | AccountWrite::Changed => {}
             }
         }
         Ok(outcomes)
     }
 
-    /// Puts another key of the same account in place of the stored one.
+    /// Puts another key of the same account in place of the stored one. For
+    /// the primary account the new key must open every chosen folder.
     pub async fn replace_key(&self, account_id: &str, key_file: SecretText) -> AppResult<()> {
         let (account, _) = self.stored(account_id).await?;
         let key = self.parse(&key_file).map_err(refused)?;
         if key.email != account.email {
             return Err(refused(refusal::KEY_ACCOUNT_MISMATCH));
         }
-        let secret = self.cipher.seal(&key.secret).map_err(refused)?;
+        let checked_roots = if account.is_primary {
+            self.roots_opened_by(&key.secret).await?
+        } else {
+            Vec::new()
+        };
+        let secret = self
+            .cipher
+            .seal(account_id, account.credential_revision + 1, &key.secret)
+            .map_err(refused)?;
         let write = self
             .store
-            .replace_key(
-                account_id,
-                &key.key_id,
-                key.project_id.as_deref(),
-                &secret,
-                self.clock.now(),
-            )
+            .replace_key(KeyReplacement {
+                account_id: account_id.to_owned(),
+                expected_revision: account.credential_revision,
+                key_id: key.key_id,
+                project_id: key.project_id,
+                secret,
+                checked_roots,
+                at: self.clock.now(),
+            })
             .await?;
-        written(write)
+        written(write)?;
+        self.gateway.forget(account_id);
+        Ok(())
     }
 
+    /// Makes an account the main one. It must open every chosen folder.
     pub async fn set_primary(&self, account_id: &str) -> AppResult<()> {
-        written(self.store.set_primary(account_id, self.clock.now()).await?)
+        let (account, sealed) = self.stored(account_id).await?;
+        let checked_roots = if account.is_primary || self.store.list_roots().await?.is_empty() {
+            Vec::new()
+        } else {
+            let credential = self.credential(&account, &sealed)?;
+            self.roots_opened_by(&credential.key).await?
+        };
+        written(
+            self.store
+                .set_primary(
+                    account_id,
+                    account.credential_revision,
+                    checked_roots,
+                    self.clock.now(),
+                )
+                .await?,
+        )
     }
 
     /// Removes the stored credential. Nothing in Drive changes.
     pub async fn remove_account(&self, account_id: &str) -> AppResult<()> {
-        written(self.store.remove_account(account_id).await?)
+        written(self.store.remove_account(account_id).await?)?;
+        self.gateway.forget(account_id);
+        Ok(())
     }
 
     /// Authenticates and lists the drives of one account, and records how it
     /// went.
     pub async fn test_account(&self, account_id: &str) -> AppResult<AccountTest> {
-        let (_, sealed) = self.stored(account_id).await?;
-        let listed = match self.cipher.open(&sealed) {
-            Ok(key) => self.gateway.shared_drives(&key, None).await,
-            Err(reason) => Err(reason),
+        let (account, sealed) = self.stored(account_id).await?;
+        let listed = match self.credential(&account, &sealed) {
+            Ok(credential) => self.gateway.shared_drives(&credential, None).await,
+            Err(_) => Err(refusal::SECRET_UNREADABLE),
         };
         let test = match listed {
             Ok(page) => AccountTest {
@@ -172,17 +206,24 @@ impl DriveConnections {
                 more_drives: false,
             },
         };
-        self.store
-            .record_test(account_id, self.clock.now(), test.reason)
-            .await?;
+        written(
+            self.store
+                .record_test(
+                    account_id,
+                    account.credential_revision,
+                    self.clock.now(),
+                    test.reason,
+                )
+                .await?,
+        )?;
         Ok(test)
     }
 
     /// One page of the shared drives of the primary account.
     pub async fn shared_drives(&self, page_token: Option<&str>) -> AppResult<SharedDrives> {
-        let key = self.primary_key().await?;
+        let credential = self.primary_credential().await?;
         self.gateway
-            .shared_drives(&key, page_token)
+            .shared_drives(&credential, page_token)
             .await
             .map_err(refused)
     }
@@ -194,9 +235,9 @@ impl DriveConnections {
         parent_id: &str,
         page_token: Option<&str>,
     ) -> AppResult<DriveFolders> {
-        let key = self.primary_key().await?;
+        let credential = self.primary_credential().await?;
         self.gateway
-            .folders(&key, parent_id, page_token)
+            .folders(&credential, parent_id, page_token)
             .await
             .map_err(refused)
     }
@@ -204,10 +245,10 @@ impl DriveConnections {
     /// Chooses the folder to work in for one shared drive, after checking
     /// that the folder is there.
     pub async fn save_root(&self, drive_id: &str, folder_id: &str) -> AppResult<DriveRoot> {
-        let key = self.primary_key().await?;
+        let credential = self.primary_credential().await?;
         let folder = self
             .gateway
-            .folder(&key, folder_id)
+            .folder(&credential, folder_id)
             .await
             .map_err(refused)?;
         if folder.drive_id.as_deref() != Some(drive_id) {
@@ -218,7 +259,7 @@ impl DriveConnections {
         }
         let drive_name = self
             .gateway
-            .shared_drive_name(&key, drive_id)
+            .shared_drive_name(&credential, drive_id)
             .await
             .map_err(refused)?;
         // The top folder of a drive is named after nothing useful.
@@ -233,7 +274,12 @@ impl DriveConnections {
             folder_id: folder.id,
             folder_name,
         };
-        written(self.store.save_root(root.clone(), self.clock.now()).await?)?;
+        let checked_with = (credential.account_id.as_str(), credential.revision);
+        written(
+            self.store
+                .save_root(root.clone(), checked_with, self.clock.now())
+                .await?,
+        )?;
         Ok(root)
     }
 
@@ -248,23 +294,48 @@ impl DriveConnections {
         self.gateway.parse_key(file.expose())
     }
 
-    async fn stored(
-        &self,
-        account_id: &str,
-    ) -> AppResult<(DriveAccount, super::domain::SealedSecret)> {
+    async fn stored(&self, account_id: &str) -> AppResult<(DriveAccount, SealedSecret)> {
         self.store
             .account_secret(account_id)
             .await?
             .ok_or_else(|| refused(refusal::ACCOUNT_NOT_FOUND))
     }
 
-    async fn primary_key(&self) -> AppResult<SecretText> {
-        let (_, sealed) = self
+    fn credential(
+        &self,
+        account: &DriveAccount,
+        sealed: &SealedSecret,
+    ) -> AppResult<DriveCredential> {
+        let key = self
+            .cipher
+            .open(&account.id, account.credential_revision, sealed)
+            .map_err(refused)?;
+        Ok(DriveCredential {
+            account_id: account.id.clone(),
+            revision: account.credential_revision,
+            key,
+        })
+    }
+
+    async fn primary_credential(&self) -> AppResult<DriveCredential> {
+        let (account, sealed) = self
             .store
             .primary_secret()
             .await?
             .ok_or_else(|| refused(refusal::NO_PRIMARY_ACCOUNT))?;
-        self.cipher.open(&sealed).map_err(refused)
+        self.credential(&account, &sealed)
+    }
+
+    /// The chosen folders, once the key is shown to open all of them.
+    async fn roots_opened_by(&self, key: &SecretText) -> AppResult<Vec<DriveRoot>> {
+        let roots = self.store.list_roots().await?;
+        if !roots.is_empty() {
+            self.gateway
+                .open_folders(key, &roots)
+                .await
+                .map_err(|_| refused(refusal::ROOT_NOT_ACCESSIBLE))?;
+        }
+        Ok(roots)
     }
 }
 
@@ -274,6 +345,8 @@ fn written(write: AccountWrite) -> AppResult<()> {
         AccountWrite::NotFound => Err(refused(refusal::ACCOUNT_NOT_FOUND)),
         AccountWrite::Duplicate => Err(refused(refusal::ACCOUNT_DUPLICATE)),
         AccountWrite::LimitReached => Err(refused(refusal::ROOT_LIMIT_REACHED)),
+        AccountWrite::InUse => Err(refused(refusal::ACCOUNT_IN_USE)),
+        AccountWrite::Changed => Err(refused(refusal::CREDENTIAL_CHANGED)),
     }
 }
 

@@ -1,6 +1,7 @@
 -- Google accounts connected from the settings screen. `kind` leaves room for
 -- the OAuth user connection. `secret_encrypted` is sealed with the instance
--- key; nothing else of the uploaded file is kept.
+-- key; nothing else of the uploaded file is kept. `credential_revision` grows
+-- with each replaced key, and `sort_order` is the order accounts were added in.
 CREATE TABLE ps_drive_accounts (
     id TEXT COLLATE "C" PRIMARY KEY NOT NULL,
     kind TEXT COLLATE "C" NOT NULL CHECK (kind IN ('service_account', 'oauth_user')),
@@ -8,6 +9,8 @@ CREATE TABLE ps_drive_accounts (
     project_id TEXT,
     key_id TEXT COLLATE "C" NOT NULL,
     secret_encrypted TEXT NOT NULL,
+    credential_revision BIGINT NOT NULL DEFAULT 1 CHECK (credential_revision >= 1),
+    sort_order BIGINT NOT NULL,
     is_primary BIGINT NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
     last_tested_at TIMESTAMPTZ,
     last_test_reason TEXT,

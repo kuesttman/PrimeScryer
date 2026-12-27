@@ -62,6 +62,12 @@ pub const NO_PRIMARY_ACCOUNT: &str = "DRIVE_NO_PRIMARY_ACCOUNT";
 pub const ROOT_NOT_IN_DRIVE: &str = "DRIVE_ROOT_NOT_IN_DRIVE";
 /// The instance already has the most roots it may keep.
 pub const ROOT_LIMIT_REACHED: &str = "DRIVE_ROOT_LIMIT_REACHED";
+/// The main account cannot be removed while folders are chosen.
+pub const ACCOUNT_IN_USE: &str = "DRIVE_ACCOUNT_IN_USE";
+/// The new credential cannot open every chosen folder.
+pub const ROOT_NOT_ACCESSIBLE: &str = "DRIVE_ROOT_NOT_ACCESSIBLE";
+/// The connections changed while this request was being checked.
+pub const CREDENTIAL_CHANGED: &str = "DRIVE_CREDENTIAL_CHANGED";
 
 /// Every code and its English sentence, the fallback for a client that does
 /// not know the code.
@@ -139,6 +145,18 @@ pub const ALL: &[(&str, &str)] = &[
     ),
     (ROOT_NOT_IN_DRIVE, "the folder is not in that shared drive"),
     (ROOT_LIMIT_REACHED, "no more shared drives can be added"),
+    (
+        ACCOUNT_IN_USE,
+        "the main account is in use; choose another or remove the folders first",
+    ),
+    (
+        ROOT_NOT_ACCESSIBLE,
+        "the account cannot open every chosen folder",
+    ),
+    (
+        CREDENTIAL_CHANGED,
+        "the Drive connections changed meanwhile; try again",
+    ),
 ];
 
 /// The sentence of a code.
