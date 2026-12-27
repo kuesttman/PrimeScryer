@@ -8850,7 +8850,7 @@ fn prepare_movie_rename(
         options.missing_metadata_policy,
     )?;
     let target_parent = renamed_file_parent(
-        title,
+        title.metadata(),
         &source_file.current_file,
         options.media_root,
         options.destination_folder.to_path_buf(),

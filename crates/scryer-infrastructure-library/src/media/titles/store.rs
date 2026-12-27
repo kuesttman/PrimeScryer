@@ -8984,11 +8984,11 @@ pub mod catalog_conditions;
 #[cfg(test)]
 mod catalog_presence_tests;
 mod duration_reads;
-mod naming_names;
 #[cfg(test)]
 mod duration_reads_tests;
 #[cfg(test)]
 mod external_id_presence_tests;
+mod naming_names;
 
 #[cfg(test)]
 mod catalog_order_tests;

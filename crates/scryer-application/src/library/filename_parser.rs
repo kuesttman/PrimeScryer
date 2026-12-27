@@ -1660,12 +1660,17 @@ pub(crate) fn recorded_folder_title_name(raw: &str) -> Option<String> {
     }
     static ANIME_IDS: OnceLock<Regex> = OnceLock::new();
     let anime_ids = ANIME_IDS.get_or_init(|| {
-        Regex::new(r"(?ix) [\[\{\(] \s* (?:anidb|anilist|mal)(?:id)? \s* [:=\-] \s* [0-9]+ \s* [\]\}\)]")
-            .expect("valid anime folder id marker regex")
+        Regex::new(
+            r"(?ix) [\[\{\(] \s* (?:anidb|anilist|mal)(?:id)? \s* [:=\-] \s* [0-9]+ \s* [\]\}\)]",
+        )
+        .expect("valid anime folder id marker regex")
     });
     let without_ids = anime_ids.replace_all(&without_ids, " ");
     let mut name = trim_unpaired_brackets(&without_ids);
-    if let Some((base, bracket)) = name.strip_suffix(']').and_then(|value| value.rsplit_once('[')) {
+    if let Some((base, bracket)) = name
+        .strip_suffix(']')
+        .and_then(|value| value.rsplit_once('['))
+    {
         let mut ids = bracket.split_whitespace().peekable();
         let has_imdb = ids.clone().any(|id| id.starts_with("tt"));
         if ids.peek().is_some()
