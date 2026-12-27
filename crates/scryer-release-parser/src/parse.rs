@@ -1601,6 +1601,14 @@ impl ContextIndex {
         self.numbered.contains(&(Some(season), episode))
     }
 
+    fn has_numbered_seasons(&self) -> bool {
+        self.numbered_standard_seasons > 0
+            || self
+                .season_episode_numbers
+                .get(&0)
+                .is_some_and(|episodes| !episodes.is_empty())
+    }
+
     fn has_season(&self, season: u32) -> bool {
         self.season_episode_numbers.contains_key(&season)
     }
@@ -3921,6 +3929,11 @@ fn parse_identity_at(
     if family != ParseFamily::Movie && is_audio_channel_layout_digit(tokens, index) {
         return None;
     }
+    // The number of a written bitrate (`8.5 Mbps`, `902 kbps`) measures the
+    // stream. The library's own names carry one right after the episode.
+    if family != ParseFamily::Movie && is_bitrate_number(tokens, index) {
+        return None;
+    }
     // Likewise the number of a split video codec (`MPEG-2`, `H-264`) names the
     // video track, never an episode.
     if family != ParseFamily::Movie && is_split_codec_number(tokens, index) {
@@ -4768,6 +4781,34 @@ fn is_audio_channel_layout_digit(tokens: &[Token], index: usize) -> bool {
         .last()
         .is_some_and(u8::is_ascii_digit)
         && token_has_audio_codec(previous.normalized.as_str())
+}
+
+/// Whether the token is a number of a written bitrate: `902 kbps`, or either
+/// half of `8.5 Mbps`, which the lexer splits at the dot. A four-digit number
+/// before the dot is a year or an episode beside a whole bitrate
+/// (`2019.8.Mbps`), never the bitrate's own.
+fn is_bitrate_number(tokens: &[Token], index: usize) -> bool {
+    let is_number = |token: &Token| {
+        !token.normalized.is_empty() && token.normalized.bytes().all(|b| b.is_ascii_digit())
+    };
+    let Some(token) = tokens.get(index).filter(|token| is_number(token)) else {
+        return false;
+    };
+    let mut last = token;
+    let mut unit = tokens.get(index + 1);
+    if let Some(fraction) = unit
+        && token.normalized.len() <= 3
+        && is_number(fraction)
+        && fraction.separator_before == SeparatorKind::Dot
+        && !fraction.separator_before_has_space
+    {
+        last = fraction;
+        unit = tokens.get(index + 2);
+    }
+    unit.is_some_and(|unit| {
+        matches!(unit.normalized.as_str(), "KBPS" | "MBPS" | "GBPS")
+            && same_technical_scope(last, unit)
+    })
 }
 
 /// Whether the token is the number of a codec the lexer split from its name at
@@ -8495,6 +8536,13 @@ fn parse_standard_episode_token(token: &str) -> Option<(Option<u32>, Vec<u32>)> 
     None
 }
 
+fn token_writes_season_episode(token: &str, season: u32, episodes: &[u32]) -> bool {
+    !token.starts_with('E')
+        && parse_standard_episode_token(token).is_some_and(|(written_season, written)| {
+            written_season == Some(season) && episodes.starts_with(&written)
+        })
+}
+
 /// Candidate episode-title words after one exact season/episode marker,
 /// bounded by the first token with a technical or structural role.
 pub fn explicit_episode_title_text(raw: &str, season: u32, episode: u32) -> Option<String> {
@@ -11535,20 +11583,17 @@ fn detect_compound_metadata(token: &str) -> CompoundMetadata {
         metadata.audio_codec = Some("PCM");
     }
 
-    // These substring probes are deliberately loose ("2019" contains "20") and
-    // are only safe because of two invariants elsewhere: role annotation ranks
-    // Year (95) and Quality (100) above AudioChannels (88), so digit-bearing
-    // year/resolution tokens never take the channels role, and
-    // `consume_unit_metadata` only accepts an AudioChannels role when
-    // `audio_channel_has_audio_context` sees an audio codec within 3 tokens.
-    // Tighten those guards before loosening anything here.
-    if has_part(token, "71") || has_part(token, "7CH") || has_part(token, "8CH") {
-        metadata.audio_channels = Some("7.1");
+    // Keep glued codec layouts, but never offer an episode marker as channels.
+    let channels = if has_part(token, "71") || has_part(token, "7CH") || has_part(token, "8CH") {
+        Some("7.1")
     } else if has_part(token, "51") || has_part(token, "6CH") {
-        metadata.audio_channels = Some("5.1");
+        Some("5.1")
     } else if has_part(token, "20") || has_part(token, "2CH") {
-        metadata.audio_channels = Some("2.0");
-    }
+        Some("2.0")
+    } else {
+        None
+    };
+    metadata.audio_channels = channels.filter(|_| parse_standard_episode_token(token).is_none());
 
     metadata
 }

@@ -118,7 +118,7 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
                 .into_iter()
                 .map(|file| file.file_path)
                 .collect::<HashSet<_>>();
-            Ok::<_, AppError>((file_scan.files, discovered_paths, existing_paths))
+            Ok::<_, AppError>((file_scan, discovered_paths, existing_paths))
         })
         .await
         .map_err(|error| {
@@ -133,10 +133,18 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
         BackgroundRefreshProbeOutcome::Unchanged => {
             summary.skipped += 1;
         }
-        BackgroundRefreshProbeOutcome::Changed(discovered_files) => {
+        BackgroundRefreshProbeOutcome::Changed(file_scan) => {
+            let scope = if file_scan.inventory_complete {
+                LibraryScanTitleWorkScope::CompleteEpisodicInventory {
+                    folder: folder_path.to_path_buf(),
+                    files: file_scan.files,
+                }
+            } else {
+                LibraryScanTitleWorkScope::ScopedFiles(file_scan.files)
+            };
             executor.enqueue(super::scan_candidates::episodic_title_work(
                 title.clone(),
-                discovered_files,
+                scope,
                 LibraryScanTitleWalkMode::Additive,
                 false,
             ));

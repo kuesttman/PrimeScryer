@@ -1252,27 +1252,22 @@ async fn normalize_movie_file_roles_in_profile(
 
 /// The file the scan keeps or makes Primary for `episode_id`.
 ///
-/// Several Primaries resolve to the best of them. When the episode has no
-/// Primary, only a first election may fill it: a file with title role Primary
-/// that had no stored episode link before this scan
-/// (`previously_linked_file_ids`). Such a file has never been through an
-/// episode election: either this scan inserted it, or an earlier scan stored
-/// it before it could be linked (a series movie with no linked episode yet,
-/// or a failed link write). A file that already had a link and is Additional
-/// for the episode is never made Primary by a scan; only the operator does
-/// that.
+/// A primary inserted by this scan still takes part in the first election.
+/// Only title-primary files with no episode links before the scan qualify.
 fn select_primary_episodic_media_file(
     files: &[&crate::EpisodeScopedMediaFile],
     episode_id: &str,
-    previously_linked_file_ids: &HashSet<String>,
+    episode_links: &ScannedEpisodeLinks,
 ) -> Option<String> {
     let association_primary_files = files
         .iter()
         .copied()
         .filter(|file| {
-            file.primary_episode_ids
-                .iter()
-                .any(|primary_episode_id| primary_episode_id == episode_id)
+            !episode_links.may_be_initial_primary(&file.media_file.id, episode_id)
+                && file
+                    .primary_episode_ids
+                    .iter()
+                    .any(|primary_episode_id| primary_episode_id == episode_id)
         })
         .collect::<Vec<_>>();
     if let [file] = association_primary_files.as_slice() {
@@ -1288,7 +1283,9 @@ fn select_primary_episodic_media_file(
             .copied()
             .filter(|file| {
                 file.title_role.is_primary()
-                    && !previously_linked_file_ids.contains(&file.media_file.id)
+                    && !episode_links
+                        .previously_linked_file_ids
+                        .contains(&file.media_file.id)
             })
             .collect::<Vec<_>>();
         if first_election_files.is_empty() {
@@ -1315,7 +1312,7 @@ async fn normalize_episodic_file_roles_after_scan(
     app: &AppUseCase,
     title: &Title,
     episode_ids: &HashSet<String>,
-    previously_linked_file_ids: &HashSet<String>,
+    episode_links: &ScannedEpisodeLinks,
 ) -> bool {
     if episode_ids.is_empty() {
         return false;
@@ -1373,7 +1370,7 @@ async fn normalize_episodic_file_roles_after_scan(
                 title,
                 &episode_id,
                 &candidates,
-                previously_linked_file_ids,
+                episode_links,
             )
             .await;
         }
@@ -1387,10 +1384,10 @@ async fn normalize_episode_file_roles_in_profile(
     title: &Title,
     episode_id: &str,
     candidates: &[&crate::EpisodeScopedMediaFile],
-    previously_linked_file_ids: &HashSet<String>,
+    episode_links: &ScannedEpisodeLinks,
 ) -> bool {
     let Some(selected_primary_id) =
-        select_primary_episodic_media_file(candidates, episode_id, previously_linked_file_ids)
+        select_primary_episodic_media_file(candidates, episode_id, episode_links)
     else {
         return false;
     };
@@ -1411,7 +1408,8 @@ async fn normalize_episode_file_roles_in_profile(
         }
     });
     if !needs_update {
-        return false;
+        // Report the first election even when its winner was already written.
+        return episode_links.may_be_initial_primary(&selected_primary_id, episode_id);
     }
 
     match app
@@ -1512,6 +1510,10 @@ struct TitleScanPathChanges {
 
 /// Match an inventory against the title's stored paths before dispatching
 /// analysis. A repeated signature on either side disqualifies the whole key.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "path reconciliation carries scan inventory and policy"
+)]
 async fn reconcile_scan_path_changes(
     app: &AppUseCase,
     title: &Title,
@@ -1519,6 +1521,7 @@ async fn reconcile_scan_path_changes(
     records: &HashMap<String, TitleMediaFile>,
     cancel_token: Option<&CancellationToken>,
     actor: DomainEventActor,
+    require_verified_inventory: bool,
     eligible_pair: impl Fn(&TitleMediaFile, &LibraryFile) -> Option<(PathBuf, Vec<String>)>,
 ) -> AppResult<TitleScanPathChanges> {
     let mut changes = TitleScanPathChanges::default();
@@ -1556,6 +1559,7 @@ async fn reconcile_scan_path_changes(
 
     let mut new_by_old = HashMap::new();
     let mut visited = HashSet::new();
+    let mut source_read_failed = false;
     for file in files {
         if library_scan_cancel_requested(cancel_token) {
             return Ok(changes);
@@ -1591,8 +1595,12 @@ async fn reconcile_scan_path_changes(
         // Even refusals and failed reads go through the normal scan with the
         // evidence it would otherwise have to obtain again.
         if needs_read {
+            source_read_failed |= read.is_err();
             changes.source_reads.insert(file.path.clone(), read);
         }
+    }
+    if require_verified_inventory && source_read_failed {
+        return Ok(changes);
     }
     let mut pairs = new_by_old
         .into_values()
@@ -1680,6 +1688,16 @@ async fn reconcile_scan_path_changes(
             return Ok(changes);
         }
         if permits.iter().any(Option::is_none) {
+            continue;
+        }
+        // A different volume can be the directory underneath a lost mount.
+        if require_verified_inventory
+            && stale
+                .seen_on
+                .get(&record.id)
+                .zip(volume.as_ref())
+                .is_some_and(|(old, new)| old != new)
+        {
             continue;
         }
         if stale
@@ -1983,7 +2001,8 @@ impl LibraryScanWorkCoverage {
                 full_folder: true,
                 scoped_paths: files.iter().map(|file| file.path.clone()).collect(),
             },
-            LibraryScanTitleWorkScope::ScopedFiles(files) => Self {
+            LibraryScanTitleWorkScope::ScopedFiles(files)
+            | LibraryScanTitleWorkScope::CompleteEpisodicInventory { files, .. } => Self {
                 full_folder: false,
                 scoped_paths: files.iter().map(|file| file.path.clone()).collect(),
             },
@@ -2281,10 +2300,18 @@ impl LibraryScanMediaAnalysisPool {
         }
 
         let has_full_folder_coverage = work.has_full_folder_coverage();
+        let complete_inventory = matches!(
+            work.scope,
+            LibraryScanTitleWorkScope::CompleteEpisodicInventory { .. }
+        );
         if let Some(files) = work.discovered_files_mut() {
+            let original_count = files.len();
             files.retain(|file| !self.scoped_path_already_covered(&title_id, &file.path));
             if files.is_empty() && !has_full_folder_coverage {
                 return false;
+            }
+            if complete_inventory && files.len() != original_count {
+                work.scope = LibraryScanTitleWorkScope::ScopedFiles(std::mem::take(files));
             }
         }
 
@@ -2930,7 +2957,7 @@ struct TitleScanAnalysisFinalizeContext<'a> {
     app: &'a AppUseCase,
     title: &'a Title,
     scan_mode: &'a LibraryScanMode,
-    episode_links: &'a mut HashSet<(String, String)>,
+    episode_links: &'a mut ScannedEpisodeLinks,
     summary: &'a mut LibraryScanSummary,
     db_elapsed: &'a mut Duration,
     external_subtitle_cache: &'a mut crate::subtitles::ExternalSubtitleDirectoryCache,
@@ -3513,7 +3540,12 @@ impl AppUseCase {
             judge_library_layout,
             linked_folders,
         } = work;
-        let pre_scanned_files = scope.into_discovered_files();
+        let (pre_scanned_files, refresh_inventory_folder) = match scope {
+            LibraryScanTitleWorkScope::CompleteEpisodicInventory { folder, files } => {
+                (Some(files), Some(folder))
+            }
+            scope => (scope.into_discovered_files(), None),
+        };
         match facet_plan {
             LibraryScanTitleFacetPlan::Movie(cleanup) => {
                 let options = LibraryScanTitleWalkOptions {
@@ -3552,6 +3584,7 @@ impl AppUseCase {
                         actor,
                         title,
                         options,
+                        refresh_inventory_folder.as_deref(),
                         &mut cleared_unmatched,
                         &mut pending_progress,
                     )
@@ -3802,6 +3835,7 @@ impl AppUseCase {
         actor: &User,
         title: Title,
         options: LibraryScanTitleWalkOptions<'_>,
+        refresh_inventory_folder: Option<&Path>,
         cleared_unmatched: &mut ClearedLibraryScanUnmatchedItems,
         pending_progress: &mut TitleScanProgressDelta,
     ) -> AppResult<LibraryTitleWalkResult> {
@@ -4106,7 +4140,7 @@ impl AppUseCase {
         );
 
         let mut existing_records_by_path: HashMap<String, TitleMediaFile> = HashMap::new();
-        let mut episode_links: HashSet<(String, String)> = HashSet::new();
+        let mut episode_links = ScannedEpisodeLinks::default();
         // Every stored episode link per file. The title listing returns one
         // row per link, so this is the complete set without another read.
         let mut stored_episode_ids_by_file: HashMap<String, std::collections::BTreeSet<String>> =
@@ -4118,7 +4152,9 @@ impl AppUseCase {
                 .entry(file.file_path.clone())
                 .or_insert_with(|| file.clone());
             if let Some(episode_id) = file.episode_id.as_ref() {
-                episode_links.insert((file.id.clone(), episode_id.clone()));
+                episode_links
+                    .links
+                    .insert((file.id.clone(), episode_id.clone()));
                 stored_episode_ids_by_file
                     .entry(file.id.clone())
                     .or_default()
@@ -4126,7 +4162,7 @@ impl AppUseCase {
             }
         }
         // The files linked to an episode before this scan.
-        let previously_linked_file_ids = stored_episode_ids_by_file
+        episode_links.previously_linked_file_ids = stored_episode_ids_by_file
             .keys()
             .cloned()
             .collect::<HashSet<_>>();
@@ -4299,7 +4335,10 @@ impl AppUseCase {
 
         let arr_episodes = (!arr_files.is_empty()).then(|| ArrEpisodeLookup::new(&title_episodes));
         let mut arr_adoptions = ScannedArrAdoptions::default();
-        let mut path_changes = if let Some(anchor) = stale_cleanup_anchor.as_deref()
+        let refresh_rename_anchor = refresh_inventory_folder
+            .filter(|folder| title_has_recorded_folder(&title) && *folder == title_dir.as_path());
+        let mut path_changes = if let Some(anchor) =
+            stale_cleanup_anchor.as_deref().or(refresh_rename_anchor)
             && title_dir_present
             && catalog_context_complete
         {
@@ -4310,6 +4349,7 @@ impl AppUseCase {
                 &existing_records_by_path,
                 cancel_token.as_ref(),
                 actor_event.clone(),
+                refresh_rename_anchor.is_some(),
                 |record, file| {
                     let source_path = stored_path_to_path_buf(&file.path);
                     let old_path = stored_path_to_path_buf(&record.file_path);
@@ -4378,6 +4418,12 @@ impl AppUseCase {
         } else {
             TitleScanPathChanges::default()
         };
+        if refresh_rename_anchor.is_some()
+            && !path_changes.old_path_by_new.is_empty()
+            && let Some(stale) = path_changes.stale.take()
+        {
+            stale.record(self).await;
+        }
         for (new, old) in &path_changes.old_path_by_new {
             remaining_existing_paths.remove(old);
             if let Some(mut record) = existing_records_by_path.remove(old) {
@@ -5081,7 +5127,7 @@ impl AppUseCase {
                 self,
                 &title,
                 &role_normalization_episode_ids,
-                &previously_linked_file_ids,
+                &episode_links,
             )
             .await
             {
@@ -5603,6 +5649,44 @@ mod tests {
                 .iter()
                 .any(|file| file.path == "/library/show/s01e01.mkv")
         );
+    }
+
+    #[test]
+    fn merged_refresh_inventory_only_covers_scoped_paths() {
+        let listed = "/library/show/s01e01.mkv";
+        let partial = "/library/show/s01e02.mkv";
+        let complete_work = || LibraryScanTitleWork {
+            scope: LibraryScanTitleWorkScope::CompleteEpisodicInventory {
+                folder: PathBuf::from("/library/show"),
+                files: vec![ready_queue_test_file(listed)],
+            },
+            ..ready_queue_test_work("title", None).work
+        };
+        let partial_work =
+            || ready_queue_test_work("title", Some(vec![ready_queue_test_file(partial)])).work;
+        let coverage = LibraryScanWorkCoverage::from_work(&complete_work());
+        assert!(!coverage.full_folder);
+        assert_eq!(coverage.scoped_paths, HashSet::from([listed.to_owned()]));
+
+        for (first, second) in [
+            (complete_work(), partial_work()),
+            (partial_work(), complete_work()),
+        ] {
+            let mut pending = HashMap::new();
+            assert!(merge_library_scan_title_work(&mut pending, first));
+            assert!(merge_library_scan_title_work(&mut pending, second));
+            let merged = &pending["title"];
+            assert!(matches!(
+                merged.scope,
+                LibraryScanTitleWorkScope::ScopedFiles(_)
+            ));
+            let coverage = LibraryScanWorkCoverage::from_work(merged);
+            assert!(!coverage.full_folder);
+            assert_eq!(
+                coverage.scoped_paths,
+                HashSet::from([listed.to_owned(), partial.to_owned()])
+            );
+        }
     }
 
     #[tokio::test]

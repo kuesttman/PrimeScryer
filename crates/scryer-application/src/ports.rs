@@ -11592,8 +11592,20 @@ pub trait MediaFileRepository: Send + Sync {
     /// already in the catalog returns None without changing any rows.
     async fn insert_scanned_media_file_if_missing(
         &self,
+        input: &InsertMediaFileInput,
+        verified_episode_ids: &[String],
+    ) -> AppResult<Option<String>> {
+        self.insert_scanned_media_file_with_episode_links(input, verified_episode_ids, false)
+            .await
+    }
+
+    /// When eligible for a first scan election, an empty episode/profile
+    /// starts with a primary link in the same transaction.
+    async fn insert_scanned_media_file_with_episode_links(
+        &self,
         _input: &InsertMediaFileInput,
         _verified_episode_ids: &[String],
+        _allow_initial_primary: bool,
     ) -> AppResult<Option<String>> {
         Err(AppError::Repository(
             "atomic scanned media file insertion is unavailable".into(),
@@ -11639,6 +11651,17 @@ pub trait MediaFileRepository: Send + Sync {
     ) -> AppResult<ClaimedMediaFile>;
 
     async fn link_file_to_episode(&self, file_id: &str, episode_id: &str) -> AppResult<()>;
+
+    /// Link a first-election scan candidate, returning whether it inserted
+    /// the first link as primary for the episode and the file's profile.
+    async fn link_first_scan_file_to_episode(
+        &self,
+        file_id: &str,
+        episode_id: &str,
+    ) -> AppResult<bool> {
+        self.link_file_to_episode(file_id, episode_id).await?;
+        Ok(false)
+    }
 
     /// Make `episode_ids` the complete episode link set of one file, in one
     /// transaction. Links whose episode stays in the set keep their row, role

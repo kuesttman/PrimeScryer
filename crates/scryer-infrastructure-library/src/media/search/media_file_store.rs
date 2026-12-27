@@ -586,6 +586,15 @@ fn insert_file_episode_link_if_missing_args(file_id: &str, episode_id: &str) -> 
     ]
 }
 
+fn first_scan_episode_link_role_sql(episode_id: &str, profile_slot: &str) -> String {
+    format!(
+        "CASE WHEN NOT EXISTS (
+            SELECT 1 FROM file_episode_map linked
+            WHERE linked.episode_id = {episode_id} AND linked.profile_slot = {profile_slot}
+         ) THEN 'primary' ELSE 'additional' END"
+    )
+}
+
 /// [`INSERT_FILE_EPISODE_LINK_IF_MISSING_SQL`] for a caller that read the
 /// file row's quality profile in the same transaction and binds it.
 const INSERT_FILE_EPISODE_LINK_WITH_PROFILE_SLOT_IF_MISSING_SQL: &str =
@@ -2671,16 +2680,18 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
-    async fn insert_scanned_media_file_if_missing(
+    async fn insert_scanned_media_file_with_episode_links(
         &self,
         input: &InsertMediaFileInput,
         verified_episode_ids: &[String],
+        allow_initial_primary: bool,
     ) -> AppResult<Option<String>> {
         let id = Id::new().0;
         let mut args = media_file_insert_args(&self.datastore, input, &id)?;
         args.push(SqlArg::Text(input.file_path.clone()));
         let title_id = input.title_id.clone();
         let profile_slot = input.profile_slot.clone();
+        let allow_initial_primary = allow_initial_primary && input.role.is_primary();
         let mut episode_ids = verified_episode_ids.to_vec();
         episode_ids.sort_unstable();
         episode_ids.dedup();
@@ -2723,12 +2734,21 @@ impl MediaFileRepository for MediaFileStore {
                         ];
                         args.extend(episode_batch.iter().cloned().map(SqlArg::Text));
                         let placeholders = vec!["{}"; episode_batch.len()].join(", ");
+                        // The PostgreSQL insert already holds the title lock.
+                        let role = if allow_initial_primary {
+                            first_scan_episode_link_role_sql("e.id", "file.profile_slot")
+                        } else {
+                            "'additional'".to_string()
+                        };
                         let linked = SqlRuntime::execute(
                             SqlExec::Tx(tx),
                             &format!(
-                                "INSERT INTO file_episode_map (file_id, episode_id, profile_slot)
-                                 SELECT {{}}, id, {{}} FROM episodes
-                                 WHERE title_id = {{}} AND id IN ({placeholders})"
+                                "INSERT INTO file_episode_map (file_id, episode_id, profile_slot, role)
+                                 SELECT file.id, e.id, file.profile_slot, {role}
+                                 FROM episodes e
+                                 CROSS JOIN (SELECT CAST({{}} AS TEXT) AS id,
+                                                    CAST({{}} AS TEXT) AS profile_slot) file
+                                 WHERE e.title_id = {{}} AND e.id IN ({placeholders})"
                             ),
                             &args,
                         )
@@ -3036,6 +3056,80 @@ impl MediaFileRepository for MediaFileStore {
         )
         .await?;
         Ok(())
+    }
+
+    async fn link_first_scan_file_to_episode(
+        &self,
+        file_id: &str,
+        episode_id: &str,
+    ) -> AppResult<bool> {
+        let args = vec![
+            SqlArg::Text(file_id.to_string()),
+            SqlArg::Text(file_id.to_string()),
+            SqlArg::Text(episode_id.to_string()),
+        ];
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "link_first_scan_file_to_episode",
+            move |tx| {
+                let args = args.clone();
+                Box::pin(async move {
+                    let postgres = matches!(tx, SqlTx::Postgres(_));
+                    let owner = if postgres {
+                        "SELECT mf.role, mf.profile_slot FROM media_files mf
+                         JOIN titles t ON t.id = mf.title_id
+                         WHERE mf.id = {} FOR NO KEY UPDATE OF t"
+                    } else {
+                        "SELECT role, profile_slot FROM media_files WHERE id = {}"
+                    };
+                    let role = first_scan_episode_link_role_sql(
+                        "target.episode_id",
+                        "target.profile_slot",
+                    );
+                    let insert = format!(
+                        "INSERT INTO file_episode_map (file_id, episode_id, profile_slot, role)
+                         SELECT file_id, episode_id, profile_slot,
+                                CASE WHEN file_role = 'primary' THEN {role} ELSE 'additional' END
+                         FROM target WHERE TRUE"
+                    );
+                    let write = if postgres {
+                        // The statement snapshot may predate a concurrent primary.
+                        // Let the unique index arbitrate and insert the loser as additional.
+                        format!(
+                            ", inserted AS (
+                                {insert} ON CONFLICT DO NOTHING RETURNING role
+                             ), fallback AS (
+                                INSERT INTO file_episode_map (file_id, episode_id, profile_slot, role)
+                                SELECT file_id, episode_id, profile_slot, 'additional' FROM target
+                                WHERE NOT EXISTS (SELECT 1 FROM inserted)
+                                ON CONFLICT(file_id, episode_id) DO NOTHING
+                             )
+                             SELECT EXISTS (SELECT 1 FROM inserted WHERE role = 'primary')
+                                 AS initial_primary"
+                        )
+                    } else {
+                        format!(
+                            "{insert} ON CONFLICT(file_id, episode_id) DO NOTHING
+                             RETURNING role = 'primary' AS initial_primary"
+                        )
+                    };
+                    let query = format!(
+                        "WITH owner AS MATERIALIZED ({owner}), target AS (
+                            SELECT CAST({{}} AS TEXT) AS file_id, CAST({{}} AS TEXT) AS episode_id,
+                                   COALESCE((SELECT profile_slot FROM owner), '') AS profile_slot,
+                                   (SELECT role FROM owner) AS file_role
+                         ) {write}"
+                    );
+                    let row = SqlRuntime::fetch_optional(SqlExec::Tx(tx), &query, &args).await?;
+                    Ok(row
+                        .as_ref()
+                        .map(|row| row.bool("initial_primary"))
+                        .transpose()?
+                        .unwrap_or(false))
+                })
+            },
+        )
+        .await
     }
 
     async fn replace_file_episode_links(

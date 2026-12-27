@@ -6363,3 +6363,230 @@ fn a_stripped_date_is_not_read_for_a_movie_or_an_anime() {
         }
     }
 }
+
+/// `S01E20 - [1080p, 8.5 Mbps]`: the library writes the bitrate right after
+/// the episode. An episode whose digits spell a channel layout (`20`, `51`,
+/// `71`) must not lose its place to the bitrate's number.
+#[test]
+fn a_written_bitrate_is_never_an_episode_number() {
+    for facet in [ContextFacetHint::Series, ContextFacetHint::Anime] {
+        let mut target = context(facet, "Zarvik");
+        target.known_years = vec![2004];
+        target.episodes = [(1, 1..=210), (19, 860..=877), (20, 878..=891)]
+            .into_iter()
+            .flat_map(|(season, episodes)| {
+                episodes.map(move |episode| ContextEpisode {
+                    season: Some(season),
+                    episode: Some(episode),
+                    absolute_number: Some(episode),
+                    ..ContextEpisode::default()
+                })
+            })
+            .collect();
+        for (season, episode) in [
+            (1, 8),
+            (1, 19),
+            (1, 20),
+            (1, 51),
+            (1, 71),
+            (1, 120),
+            (1, 205),
+            (19, 871),
+            (20, 880),
+        ] {
+            for bitrate in ["8.5 Mbps", "2.6 Mbps", "11 Mbps", "899 kbps"] {
+                for tail in ["[Dual, x264, AC3 2.0]", "[WEB-DL] [x264, EAC3 5.1]"] {
+                    let raw = format!(
+                        "Zarvik (2004) S{season:02}E{episode:02} - [1080p, {bitrate}] {tail}"
+                    );
+                    let parsed = crate::best_parse_for_target(&raw, &target);
+                    let read = parsed.episode.expect(&raw);
+                    assert_eq!(read.season, Some(season), "{raw}: {read:?}");
+                    assert_eq!(read.episode_numbers, vec![episode], "{raw}: {read:?}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn psc179_keeps_written_episodes_missing_from_the_catalog() {
+    let title = "Joias Sobre Rodas";
+    let mut target = context(ContextFacetHint::Series, title);
+    target.known_years = vec![2003];
+    target.episodes = (1..=281u32)
+        .map(|absolute| {
+            let (season, episode) = if absolute > 272 {
+                (15, absolute - 272)
+            } else {
+                (absolute.div_ceil(20), (absolute - 1) % 20 + 1)
+            };
+            ContextEpisode {
+                season: Some(season),
+                episode: Some(episode),
+                absolute_number: Some(absolute),
+                ..ContextEpisode::default()
+            }
+        })
+        .collect();
+    let target = crate::PreparedReleaseTarget::new(&target);
+
+    for (marker, episodes) in [
+        ("S15E20", &[20][..]),
+        ("S15E21", &[21][..]),
+        ("S15E51", &[51][..]),
+        ("S15E71", &[71][..]),
+        ("15x20", &[20][..]),
+        ("S15E20-E21", &[20, 21][..]),
+        ("S15E50-E51", &[50, 51][..]),
+    ] {
+        for tail in [
+            "",
+            " - [1080p] [WEB-DL] [Dual, x264, AAC 2.0]",
+            " - [1080p, 4.3 Mbps] [WEB-DL] [Dual, x264, AAC 2.0]",
+            " - [1080p, 7.0 Mbps] [WEB-DL] [Dual, x264, AAC 2.0]",
+            " - [1080p, 10 Mbps] [WEB-DL] [Dual, x264, AAC 2.0]",
+        ] {
+            let raw = format!("{title} (2003) {marker}{tail}");
+            let analysis = target.analyze(&raw);
+            let candidate = analysis.best_candidate().expect(&raw);
+            let read = candidate.projected.episode.as_ref().expect(&raw);
+            assert_eq!(read.season, Some(15), "{raw}: {read:?}");
+            assert_eq!(read.episode_numbers.as_slice(), episodes, "{raw}: {read:?}");
+            assert_eq!(read.absolute_episode, None, "{raw}: {read:?}");
+            assert!(read.absolute_episode_numbers.is_empty(), "{raw}: {read:?}");
+        }
+    }
+
+    let raw = "Joias Sobre Rodas (2003) S15E06 - 278 [1080p]";
+    let analysis = target.analyze(raw);
+    let candidate = analysis.best_candidate().expect(raw);
+    let read = candidate.projected.episode.as_ref().expect(raw);
+    assert_eq!(read.season, Some(15), "{read:?}");
+    assert_eq!(read.episode_numbers, vec![6], "{read:?}");
+    assert_eq!(read.absolute_episode_numbers, vec![278], "{read:?}");
+}
+
+/// The absolute number written beside the marker still finds the episode when
+/// the catalog keeps every episode in one season.
+#[test]
+fn psc179_keeps_the_absolute_number_written_beside_a_missing_season() {
+    let mut target = context(ContextFacetHint::Anime, "Title Ember");
+    target.episodes = (1..=60u32)
+        .map(|absolute| ContextEpisode {
+            season: Some(1),
+            episode: Some(absolute),
+            absolute_number: Some(absolute),
+            ..ContextEpisode::default()
+        })
+        .collect();
+    let target = crate::PreparedReleaseTarget::new(&target);
+
+    for raw in [
+        "Title Ember S02E05 - 030 [1080p] [AAC 2.0]",
+        "Title Ember S02E20 - 045 [1080p] [AAC 2.0]",
+    ] {
+        let analysis = target.analyze(raw);
+        let candidate = analysis.best_candidate().expect(raw);
+        let read = candidate.projected.episode.as_ref().expect(raw);
+        let absolute = if raw.contains("030") { 30 } else { 45 };
+        assert_eq!(
+            read.absolute_episode_numbers,
+            vec![absolute],
+            "{raw}: {read:?}"
+        );
+    }
+}
+
+#[test]
+fn psc179_keeps_episode_markers_out_of_audio_channels() {
+    let target = context(ContextFacetHint::Series, "Joias Sobre Rodas");
+    for marker in ["S15E20", "S15E51", "S15E71", "15x20", "E20", "E51", "E71"] {
+        let raw = format!("Joias Sobre Rodas {marker} [1080p] [AAC]");
+        let analysis = analyze_release_for_target(&raw, &target);
+        let index = analysis
+            .tokens
+            .iter()
+            .position(|token| token.raw == marker)
+            .expect(&raw);
+        let roles = &analysis.annotations[index];
+        assert_eq!(roles.primary_role, TokenRole::EpisodeMarker, "{raw}");
+        assert!(
+            !roles.alternate_roles.contains(&TokenRole::AudioChannels),
+            "{raw}"
+        );
+        let candidate = analysis.best_candidate().expect(&raw);
+        assert_eq!(candidate.projected.audio_channels, None, "{raw}");
+    }
+
+    for (audio, channels) in [
+        ("DDP5.1", "5.1"),
+        ("AAC2.0", "2.0"),
+        ("DD51", "5.1"),
+        ("E-AC3 20", "2.0"),
+    ] {
+        let raw = format!("Joias Sobre Rodas S15E20 [1080p] [WEB-DL] [{audio}]");
+        let parsed = crate::best_parse_for_target(&raw, &target);
+        assert_eq!(parsed.audio_channels.as_deref(), Some(channels), "{raw}");
+    }
+
+    let analysis = analyze_release_for_target(
+        "Joias Sobre Rodas S15E20 [1080p] [WEB-DL] [EAC320]",
+        &target,
+    );
+    let index = analysis
+        .tokens
+        .iter()
+        .position(|token| token.raw == "EAC320")
+        .unwrap();
+    let roles = &analysis.annotations[index];
+    assert_eq!(roles.primary_role, TokenRole::AudioCodec);
+    assert!(roles.alternate_roles.contains(&TokenRole::AudioChannels));
+}
+
+/// The number before the brackets stays the absolute episode, also when it is
+/// the bitrate's own number.
+#[test]
+fn an_absolute_episode_keeps_its_number_beside_a_bitrate() {
+    let mut target = context(ContextFacetHint::Anime, "Zarvik");
+    target.episodes = (1..=24)
+        .map(|episode| ContextEpisode {
+            season: Some(1),
+            episode: Some(episode),
+            absolute_number: Some(episode),
+            ..ContextEpisode::default()
+        })
+        .collect();
+    for number in [2, 8, 20] {
+        let raw = format!("[Group] Zarvik - {number:02} [1080p, 8.5 Mbps, AAC 2.0]");
+        let parsed = crate::best_parse_for_target(&raw, &target);
+        let read = parsed.episode.expect(&raw);
+        assert_eq!(
+            read.absolute_episode_numbers,
+            vec![number],
+            "{raw}: {read:?}"
+        );
+    }
+}
+
+/// A year or a four-digit episode right before a whole bitrate is not the
+/// bitrate's integer part.
+#[test]
+fn a_year_or_long_episode_before_a_whole_bitrate_is_kept() {
+    let movie = context(ContextFacetHint::Movie, "Zarvik");
+    let parsed = crate::best_parse_for_target("Zarvik.2019.8.Mbps.1080p.WEB-DL.x264-GRP", &movie);
+    assert_eq!(parsed.year, Some(2019));
+
+    let mut anime = context(ContextFacetHint::Anime, "Zarvik");
+    anime.episodes = (1080..=1090)
+        .map(|episode| ContextEpisode {
+            season: Some(21),
+            episode: Some(episode),
+            absolute_number: Some(episode),
+            ..ContextEpisode::default()
+        })
+        .collect();
+    let parsed = crate::best_parse_for_target("Zarvik.1085.8.Mbps.1080p.WEB-DL.x264-GRP", &anime);
+    let read = parsed.episode.expect("the absolute episode is read");
+    assert_eq!(read.absolute_episode_numbers, vec![1085], "{read:?}");
+}
