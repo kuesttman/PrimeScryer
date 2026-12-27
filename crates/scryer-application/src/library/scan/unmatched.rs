@@ -459,7 +459,8 @@ pub(crate) async fn clear_library_scan_unmatched_item(
         .await
 }
 
-/// Retire an old scan refusal before processing the now admissible folder.
+/// Retire an old scan refusal before processing the now admissible folder,
+/// whether it was recorded for the title or for a folder now folded into it.
 /// Its folded episode folders are no longer standalone import candidates.
 pub(super) async fn retire_recovered_series_boundary_rows(
     app: &AppUseCase,
@@ -493,7 +494,6 @@ pub(super) async fn retire_recovered_series_boundary_rows(
         }
         if item.status == PendingImportStatus::Ignored
             && item.reason_code == LIBRARY_SCAN_INVALID_TITLE_BOUNDARY
-            && accepted.contains(&item.id)
         {
             recovered.push(item.item_path);
         } else if item.status == PendingImportStatus::Pending && folded.contains(&item.id) {

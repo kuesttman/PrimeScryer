@@ -1638,9 +1638,11 @@ async fn scan_retires_a_recovered_boundary_and_only_its_stale_pending_folders() 
         let title = tempdir.path().join("Emberfall (2020)");
         let stale = title.join("Season 22");
         let manually_ignored = title.join("S23");
+        let refused_season = title.join("S24");
         for (folder, file) in [
             (&stale, "Emberfall (2020) S22E1089.mkv"),
             (&manually_ignored, "Emberfall (2020) S23E1123.mkv"),
+            (&refused_season, "Emberfall (2020) S24E1156.mkv"),
         ] {
             std::fs::create_dir_all(folder).expect("create season folder");
             std::fs::write(folder.join(file), b"episode").expect("write episode");
@@ -1682,6 +1684,11 @@ async fn scan_retires_a_recovered_boundary_and_only_its_stale_pending_folders() 
         for (path, reason, status) in [
             (
                 &title,
+                LIBRARY_SCAN_INVALID_TITLE_BOUNDARY,
+                PendingImportStatus::Ignored,
+            ),
+            (
+                &refused_season,
                 LIBRARY_SCAN_INVALID_TITLE_BOUNDARY,
                 PendingImportStatus::Ignored,
             ),
