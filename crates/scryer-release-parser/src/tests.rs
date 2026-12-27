@@ -6446,7 +6446,6 @@ fn psc179_keeps_written_episodes_missing_from_the_catalog() {
             " - [1080p, 4.3 Mbps] [WEB-DL] [Dual, x264, AAC 2.0]",
             " - [1080p, 7.0 Mbps] [WEB-DL] [Dual, x264, AAC 2.0]",
             " - [1080p, 10 Mbps] [WEB-DL] [Dual, x264, AAC 2.0]",
-            " - 4 [1080p]",
         ] {
             let raw = format!("{title} (2003) {marker}{tail}");
             let analysis = target.analyze(&raw);
@@ -6466,6 +6465,37 @@ fn psc179_keeps_written_episodes_missing_from_the_catalog() {
     assert_eq!(read.season, Some(15), "{read:?}");
     assert_eq!(read.episode_numbers, vec![6], "{read:?}");
     assert_eq!(read.absolute_episode_numbers, vec![278], "{read:?}");
+}
+
+/// The absolute number written beside the marker still finds the episode when
+/// the catalog keeps every episode in one season.
+#[test]
+fn psc179_keeps_the_absolute_number_written_beside_a_missing_season() {
+    let mut target = context(ContextFacetHint::Anime, "Title Ember");
+    target.episodes = (1..=60u32)
+        .map(|absolute| ContextEpisode {
+            season: Some(1),
+            episode: Some(absolute),
+            absolute_number: Some(absolute),
+            ..ContextEpisode::default()
+        })
+        .collect();
+    let target = crate::PreparedReleaseTarget::new(&target);
+
+    for raw in [
+        "Title Ember S02E05 - 030 [1080p] [AAC 2.0]",
+        "Title Ember S02E20 - 045 [1080p] [AAC 2.0]",
+    ] {
+        let analysis = target.analyze(raw);
+        let candidate = analysis.best_candidate().expect(raw);
+        let read = candidate.projected.episode.as_ref().expect(raw);
+        let absolute = if raw.contains("030") { 30 } else { 45 };
+        assert_eq!(
+            read.absolute_episode_numbers,
+            vec![absolute],
+            "{raw}: {read:?}"
+        );
+    }
 }
 
 #[test]

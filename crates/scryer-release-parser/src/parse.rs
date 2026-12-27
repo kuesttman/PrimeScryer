@@ -7419,22 +7419,6 @@ fn contextual_absolute_companion(
     ) {
         return Vec::new();
     }
-    // An unmatched written episode cannot gain a target from a nearby number.
-    if let ReleaseIdentity::StandardEpisodeIdentity {
-        season: Some(season),
-        episode_numbers,
-    } = identity
-        && context.has_numbered_seasons()
-        && !episode_numbers
-            .iter()
-            .any(|number| context.has_episode(*season, *number))
-        && tokens.iter().enumerate().any(|(index, token)| {
-            !title_token_mask.contains(index)
-                && token_writes_season_episode(&token.normalized, *season, episode_numbers)
-        })
-    {
-        return Vec::new();
-    }
 
     // Numbers written with the season-and-episode marker (`[01x01-05 из 10]`,
     // `S02E20-21`) are that marker's range and total, never an absolute.
