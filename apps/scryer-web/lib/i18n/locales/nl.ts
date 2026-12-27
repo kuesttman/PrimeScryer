@@ -17113,6 +17113,18 @@ const nl: LocaleDictionary = {
   "drive.connect.title": "Accounts toevoegen",
   "drive.connect.help":
     "Verstuur het JSON-sleutelbestand van een serviceaccount. De sleutel wordt versleuteld bewaard en nooit meer getoond.",
+  "drive.oauth.connect": "Verbinden met Google",
+  "drive.oauth.replace": "Google-account wijzigen",
+  "drive.oauth.reconnect": "Opnieuw verbinden",
+  "drive.oauth.kind": "Google-account",
+  "drive.oauth.revoked": "Toegang ingetrokken",
+  "drive.oauth.clientJson": "JSON van OAuth-client",
+  "drive.oauth.useSaved": "Opgeslagen OAuth-client gebruiken",
+  "drive.oauth.clientHelp":
+    "Gebruik een OAuth-client met een omleiding naar localhost. Gebruik bij handmatige invoer http://localhost.",
+  "drive.oauth.returnHelp":
+    "Geef toestemming bij Google en kopieer daarna de localhost-URL uit de adresbalk, ook als de pagina niet laadt.",
+  "drive.oauth.callback": "Retour-URL of autorisatiecode",
   "drive.upload.choose": "JSON-bestanden kiezen",
   "drive.upload.sending": "Verzenden…",
   "drive.upload.drop":
@@ -17134,6 +17146,8 @@ const nl: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} is nu het hoofdaccount.",
   "drive.accounts.keyReplaced": "De sleutel van {{email}} is vervangen.",
   "drive.accounts.removeTitle": "Account verwijderen",
+  "drive.oauth.removeConfirm":
+    "{{email}} verwijderen? Scryer vergeet de autorisatie. Je kunt de toegang ook intrekken in je Google-account.",
   "drive.accounts.removeConfirm":
     "{{email}} verwijderen? Scryer vergeet de sleutel. Er wordt geen bestand in Drive gewijzigd.",
   "drive.status.ok": "Werkt",
@@ -17168,6 +17182,22 @@ const nl: LocaleDictionary = {
     "Dit sleutelbestand is niet bruikbaar. Verstuur de JSON-sleutel van een serviceaccount.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google heeft dit serviceaccount niet geaccepteerd. Controleer of de sleutel nog actief is.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Gebruik een geldige OAuth-client met een omleiding naar localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Alleen Google-gebruikersaccounts kunnen opnieuw worden gekoppeld via OAuth.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Log in met het eerder gekoppelde Google-account om opnieuw verbinding te maken.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Deze autorisatie is ongeldig of verlopen. Begin opnieuw.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google moet precies alleen-lezen toegang tot Drive geven.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google heeft de autorisatie niet voltooid. Begin opnieuw en geef toestemming.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google heeft de opgeslagen autorisatie geweigerd. Verbind opnieuw.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Er lopen te veel autorisaties. Wacht en probeer het opnieuw.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Het account mag dit niet in Drive doen.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

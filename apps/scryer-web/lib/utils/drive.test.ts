@@ -10,6 +10,7 @@ import {
   driveListingAnswered,
   driveListingAsked,
   driveLoadAnswered,
+  driveOAuthClientInput,
   runThenReload,
   settleDriveAction,
   uploadDriveKeys,
@@ -42,6 +43,26 @@ test("an account is untested, working or failing by its last test", () => {
     }),
     "failed",
   );
+});
+
+test("a revoked Google account calls for reconnection", () => {
+  assert.equal(
+    driveAccountStatus({
+      lastTestedAt: "2026-01-02T03:04:05Z",
+      lastTestReason: "DRIVE_OAUTH_REVOKED",
+    }),
+    "revoked",
+  );
+});
+
+test("the OAuth form passes client JSON through and packs manual credentials", () => {
+  const json = '{"installed":{"client_id":"app"}}';
+  assert.equal(driveOAuthClientInput(json, "", ""), json);
+  assert.deepEqual(JSON.parse(driveOAuthClientInput("", " app ", " secret ")), {
+    client_id: "app",
+    client_secret: "secret",
+  });
+  assert.equal(driveOAuthClientInput("", "app", ""), "");
 });
 
 test("an upload answers one row per file, in order, without the key text", async () => {

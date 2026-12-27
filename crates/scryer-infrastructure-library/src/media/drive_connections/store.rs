@@ -232,10 +232,11 @@ async fn replace_in_tx(tx: &mut SqlTx<'_>, new: &KeyReplacement) -> AppResult<Ac
         SqlExec::Tx(tx),
         "SELECT other.id FROM ps_drive_accounts AS mine
          JOIN ps_drive_accounts AS other
-           ON other.kind = mine.kind AND other.email = mine.email
-         WHERE mine.id = {} AND other.key_id = {} AND other.id <> mine.id",
+           ON other.kind = mine.kind
+         WHERE mine.id = {} AND other.email = {} AND other.key_id = {} AND other.id <> mine.id",
         &[
             SqlArg::Text(new.account_id.clone()),
+            SqlArg::Text(new.email.clone()),
             SqlArg::Text(new.key_id.clone()),
         ],
     )
@@ -245,11 +246,12 @@ async fn replace_in_tx(tx: &mut SqlTx<'_>, new: &KeyReplacement) -> AppResult<Ac
     }
     let at = time_arg(is_postgres_tx(tx), new.at);
     tx.execute(
-        "UPDATE ps_drive_accounts SET key_id = {}, project_id = {},
+        "UPDATE ps_drive_accounts SET email = {}, key_id = {}, project_id = {},
             secret_encrypted = {}, credential_revision = {}, last_tested_at = NULL,
             last_test_reason = NULL, updated_at = {}
          WHERE id = {}",
         &[
+            SqlArg::Text(new.email.clone()),
             SqlArg::Text(new.key_id.clone()),
             SqlArg::OptText(new.project_id.clone()),
             SqlArg::Text(new.secret.stored().to_owned()),

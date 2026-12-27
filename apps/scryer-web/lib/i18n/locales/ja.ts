@@ -17028,6 +17028,18 @@ const ja: LocaleDictionary = {
   "drive.connect.title": "アカウントを追加",
   "drive.connect.help":
     "サービスアカウントの JSON キーファイルを送信してください。キーは暗号化して保存され、再表示されることはありません。",
+  "drive.oauth.connect": "Google で接続",
+  "drive.oauth.replace": "Google アカウントを変更",
+  "drive.oauth.reconnect": "再接続",
+  "drive.oauth.kind": "Google アカウント",
+  "drive.oauth.revoked": "アクセスが取り消されました",
+  "drive.oauth.clientJson": "OAuth クライアントの JSON",
+  "drive.oauth.useSaved": "保存済みの OAuth クライアントを使用",
+  "drive.oauth.clientHelp":
+    "localhost へのリダイレクトが設定された OAuth クライアントを使ってください。手動入力の場合は http://localhost を使ってください。",
+  "drive.oauth.returnHelp":
+    "Google で許可した後、ページが読み込まれない場合でもアドレスバーから localhost の URL をコピーしてください。",
+  "drive.oauth.callback": "戻り先 URL または認可コード",
   "drive.upload.choose": "JSON ファイルを選択",
   "drive.upload.sending": "送信中…",
   "drive.upload.drop": "またはここにドロップ（最大 20 ファイル、各 64 KiB）",
@@ -17049,6 +17061,8 @@ const ja: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} がメインアカウントになりました。",
   "drive.accounts.keyReplaced": "{{email}} のキーを差し替えました。",
   "drive.accounts.removeTitle": "アカウントを削除",
+  "drive.oauth.removeConfirm":
+    "{{email}} を削除しますか？ Scryer は保存済みの認可情報を破棄します。Google アカウント側でもアクセス権を取り消せます。",
   "drive.accounts.removeConfirm":
     "{{email}} を削除しますか？Scryer はキーを破棄します。ドライブ上のファイルは変更されません。",
   "drive.status.ok": "正常",
@@ -17085,6 +17099,22 @@ const ja: LocaleDictionary = {
     "このキーファイルは使えません。サービスアカウントの JSON キーを送信してください。",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google がこのサービスアカウントを受け付けませんでした。キーが有効か確認してください。",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "localhost へのリダイレクトが設定された有効な OAuth クライアントを使ってください。",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "OAuth で再接続できるのは Google ユーザーアカウントのみです。",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "再接続するには、以前接続した Google アカウントでログインしてください。",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "この認可は無効か期限切れです。最初からやり直してください。",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google ドライブの読み取り専用権限だけを許可してください。",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google で認可が完了しませんでした。最初からやり直してアクセスを許可してください。",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google が保存済みの認可を拒否しました。再接続してください。",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "処理中の認可が多すぎます。しばらく待ってからやり直してください。",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "このアカウントはドライブでこの操作を行えません。",
   "error.reason.DRIVE_ITEM_NOT_FOUND":
