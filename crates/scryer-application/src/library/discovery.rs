@@ -1975,12 +1975,12 @@ async fn discover_title_folder_boundaries(
                 parent.evidence.merge(frame.evidence);
                 parent.episode_folders.extend(frame.episode_folders);
                 parent.episode_folders.push(frame.path);
-            } else if frame.localized_season {
+            } else if frame.localized_season && !frame.has_title_nfo {
                 // A conflicting season blocks its title. Its layout name
-                // cannot be looked up as an independent title.
+                // cannot be looked up as an independent title; only a sidecar
+                // of its own identifies one, as for any other folder.
                 parent.evidence.has_media |= frame.evidence.has_media;
-                parent.child_titles |=
-                    frame.evidence.has_media || frame.child_titles || frame.has_title_nfo;
+                parent.child_titles |= frame.evidence.has_media || frame.child_titles;
                 parent.blocked |= frame.blocked;
             } else {
                 let is_candidate = frame.evidence.has_media || frame.has_title_nfo;
@@ -5000,6 +5000,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_localized_season_with_its_own_sidecar_stays_a_candidate() {
+        for season in ["Season 2", "2ª Temporada"] {
+            let root = tempfile::tempdir().unwrap();
+            let title = root.path().join("Show (2019) [tmdbid-123]");
+            let nested = title.join(season);
+            write_discovery_fixture(&nested, "Foreign Series (2020) S01E01.mkv");
+            std::fs::write(
+                nested.join("tvshow.nfo"),
+                "<tvshow><title>Foreign Series</title><uniqueid type=\"tmdb\">999</uniqueid></tvshow>",
+            )
+            .unwrap();
+            let rows =
+                collect_nested_boundaries(root.path(), discovery_policy(MediaFacet::Anime)).await;
+            assert!(
+                rows.iter()
+                    .any(|row| row.path == nested && row.rejection.is_none()),
+                "{season}: {rows:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn strong_title_boundaries_do_not_absorb_unrelated_or_ambiguous_media() {
         assert!(named_episode_prefix("Show 2019 2160p").is_none());
         assert!(named_episode_prefix("Show (2019) 2160p").is_none());
@@ -5007,9 +5029,9 @@ mod tests {
             "Foreign Series (2020) [tmdbid-999]/Foreign Series (2020) S01E01.mkv",
             "S01/Show (2019) S01E01 [tmdbid-999].mkv",
             "22ª Temporada/Show (2019) S22E1089 [tmdbid-999].mkv",
-            "Other/Show (2020) S01E2019.mkv",
-            "Other/Show S01E2019.mkv",
-            "Other/Show (2019) S01E2160p.mkv",
+            "Misc/Show (2020) S01E2019.mkv",
+            "Misc/Show S01E2019.mkv",
+            "Misc/Show (2019) S01E2160p.mkv",
             "Archive/Season 1/Foreign Series (2019) S01E01.mkv",
         ] {
             let root = tempfile::tempdir().unwrap();
