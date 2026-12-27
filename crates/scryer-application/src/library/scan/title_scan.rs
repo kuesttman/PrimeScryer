@@ -1,14 +1,16 @@
 use std::sync::Arc;
 
+use super::scan_title_files::{TitleScanSourceReads, read_title_scan_source};
 use super::scan_title_finalize::{
     MovieScanReads, ScannedArrAdoptions, finalize_movie_scan_file, prepare_movie_scan_file,
 };
 use super::*;
+use crate::activity::NotificationMediaUpdate;
 use crate::arr_file_snapshot::{
     ArrFileSnapshot, ArrSnapshotEpisode, ArrSnapshotFileMatch, ArrSnapshotFileOwner,
 };
 use crate::disk::{Disk, EntryKind, MissingPath, MissingPathPass, VolumeToken};
-use crate::domain_events::DomainEventActor;
+use crate::domain_events::{DomainEventActor, new_title_domain_event};
 use crate::library::movie_scan_scope::MovieScanScope;
 use crate::library_filename_parser::{
     LibraryFilenameExistingRecord, LibraryFilenameFallbackPolicy, LibraryFilenameParseInput,
@@ -674,6 +676,10 @@ struct StaleFiles {
     renumbered: HashMap<VolumeToken, Option<VolumeToken>>,
     /// Records seen alive on a volume other than the one recorded.
     seen_now: Vec<(String, String)>,
+    /// Paths already checked during rename matching. Cleanup must not probe
+    /// them again or turn uncertain early evidence into a deletion.
+    rename_checked_paths: HashSet<PathBuf>,
+    rename_anchors: HashMap<PathBuf, bool>,
 }
 
 impl StaleFiles {
@@ -786,8 +792,11 @@ impl StaleFiles {
         let new = match seen_now {
             Some(new) => new,
             None => {
-                let sibling = siblings.first()?.clone();
-                let path = self.paths.get(&sibling)?.clone();
+                let (sibling, path) = siblings.iter().find_map(|id| {
+                    let path = self.paths.get(id)?;
+                    (!self.rename_checked_paths.contains(path))
+                        .then_some((id.clone(), path.clone()))
+                })?;
                 let (reading, volume) = Disk::process().follow_with_volume(&path).await;
                 if reading.exists() != Some(true) {
                     self.missing.insert(sibling);
@@ -851,6 +860,32 @@ impl StaleFiles {
         path: &Path,
         anchor_dir: &Path,
     ) -> bool {
+        if self.rename_checked_paths.contains(path) {
+            return false;
+        }
+        self.inspect_missing(id, path, anchor_dir, false).await
+    }
+
+    async fn rename_source_confirmed_missing(
+        &mut self,
+        id: &str,
+        path: &Path,
+        anchor_dir: &Path,
+    ) -> bool {
+        let missing = self.inspect_missing(Some(id), path, anchor_dir, true).await;
+        if !missing {
+            self.rename_checked_paths.insert(path.to_path_buf());
+        }
+        missing
+    }
+
+    async fn inspect_missing(
+        &mut self,
+        id: Option<&str>,
+        path: &Path,
+        anchor_dir: &Path,
+        for_rename: bool,
+    ) -> bool {
         let disk = Disk::process();
         let (reading, volume) = disk.follow_with_volume(path).await;
         match reading.exists() {
@@ -861,7 +896,19 @@ impl StaleFiles {
                 false
             }
             Some(false) => {
-                if !disk.follow(anchor_dir).await.is(EntryKind::Directory) {
+                let anchor_present = if let Some(&present) =
+                    self.rename_anchors.get(anchor_dir).filter(|_| for_rename)
+                {
+                    present
+                } else {
+                    let present = disk.follow(anchor_dir).await.is(EntryKind::Directory);
+                    if for_rename {
+                        self.rename_anchors
+                            .insert(anchor_dir.to_path_buf(), present);
+                    }
+                    present
+                };
+                if !anchor_present {
                     return false;
                 }
                 if let Some(id) = id {
@@ -874,7 +921,7 @@ impl StaleFiles {
                 // Out of reach may only mean the volume came back under
                 // another number: judge again by the number it carries now.
                 let judged = match (judged, id, seen_on) {
-                    (MissingPath::Unavailable, Some(id), Some(old)) => {
+                    (MissingPath::Unavailable, Some(id), Some(old)) if !for_rename => {
                         match self.renumbered_volume(id, &old).await {
                             Some(new) => {
                                 disk.judge_missing_path(
@@ -1454,6 +1501,251 @@ async fn journal_allows_stale_cleanup(app: &AppUseCase, title_id: &str) -> bool 
             false
         }
     }
+}
+
+#[derive(Default)]
+struct TitleScanPathChanges {
+    source_reads: TitleScanSourceReads,
+    old_path_by_new: HashMap<String, String>,
+    stale: Option<StaleFiles>,
+}
+
+/// Match an inventory against the title's stored paths before dispatching
+/// analysis. A repeated signature on either side disqualifies the whole key.
+async fn reconcile_scan_path_changes(
+    app: &AppUseCase,
+    title: &Title,
+    files: &[LibraryFile],
+    records: &HashMap<String, TitleMediaFile>,
+    cancel_token: Option<&CancellationToken>,
+    actor: DomainEventActor,
+    eligible_pair: impl Fn(&TitleMediaFile, &LibraryFile) -> Option<(PathBuf, Vec<String>)>,
+) -> AppResult<TitleScanPathChanges> {
+    let mut changes = TitleScanPathChanges::default();
+    if files.is_empty() {
+        return Ok(changes);
+    }
+    let listed: HashSet<&str> = files.iter().map(|file| file.path.as_str()).collect();
+    let mut old_by_signature = HashMap::new();
+    for record in records.values() {
+        if listed.contains(record.file_path.as_str()) {
+            continue;
+        }
+        let (Some(scheme), Some(value)) = (
+            record.source_signature_scheme.as_deref(),
+            record
+                .source_signature_value
+                .as_deref()
+                .filter(|v| !v.is_empty()),
+        ) else {
+            continue;
+        };
+        old_by_signature
+            .entry((record.size_bytes, scheme, value))
+            .and_modify(|record| *record = None)
+            .or_insert(Some(record));
+    }
+    let sizes: HashSet<i64> = old_by_signature
+        .values()
+        .flatten()
+        .map(|record| record.size_bytes)
+        .collect();
+    if sizes.is_empty() {
+        return Ok(changes);
+    }
+
+    let mut new_by_old = HashMap::new();
+    let mut visited = HashSet::new();
+    for file in files {
+        if library_scan_cancel_requested(cancel_token) {
+            return Ok(changes);
+        }
+        if file.path.trim().is_empty()
+            || records.contains_key(&file.path)
+            || file.size_bytes.is_some_and(|size| !sizes.contains(&size))
+            || !visited.insert(file.path.as_str())
+        {
+            continue;
+        }
+        let listed_snapshot = file_source_snapshot_from_library_file(file);
+        let needs_read = listed_snapshot.is_none();
+        let read = if let Some(snapshot) = listed_snapshot {
+            Ok((snapshot, None))
+        } else {
+            let path = stored_path_to_path_buf(&file.path);
+            file_source_snapshot_and_volume_from_path(&path).await
+        };
+        if let Ok((snapshot, volume)) = &read
+            && let Some(signature) = &snapshot.signature
+            && let Some(Some(record)) = old_by_signature.get(&(
+                snapshot.size_bytes,
+                signature.scheme.as_str(),
+                signature.value.as_str(),
+            ))
+        {
+            new_by_old
+                .entry(record.file_path.as_str())
+                .and_modify(|pair| *pair = None)
+                .or_insert(Some((*record, file, volume.clone())));
+        }
+        // Even refusals and failed reads go through the normal scan with the
+        // evidence it would otherwise have to obtain again.
+        if needs_read {
+            changes.source_reads.insert(file.path.clone(), read);
+        }
+    }
+    let mut pairs = new_by_old
+        .into_values()
+        .flatten()
+        .filter_map(|(record, file, volume)| {
+            let (anchor, episodes) = eligible_pair(record, file)?;
+            Some((record, file, volume, anchor, episodes))
+        })
+        .collect::<Vec<_>>();
+    if pairs.is_empty() || library_scan_cancel_requested(cancel_token) {
+        return Ok(changes);
+    }
+    let claims = match app.scan_file_move_claims().await {
+        Ok(claims) => claims,
+        Err(error) => {
+            warn!(%error, title_id = %title.id, "file journal could not confirm scan path changes are safe");
+            return Ok(changes);
+        }
+    };
+    if claims.title_ids.contains(&title.id) {
+        return Ok(changes);
+    }
+    pairs.retain(|(record, file, ..)| {
+        !claims.file_ids.contains(&record.id)
+            && !crate::stored_paths::path_identity_key(&file.path)
+                .is_some_and(|key| claims.destinations.contains(&key))
+    });
+    if pairs.is_empty() {
+        return Ok(changes);
+    }
+    pairs.sort_unstable_by(|left, right| left.1.path.cmp(&right.1.path));
+
+    // Unlike the scan's cached journal snapshot, this hold checks current
+    // claims and keeps new renames of the title out until the write is done.
+    let (hold, busy) = match app
+        .hold_free_titles_against_renames(vec![title.id.clone()])
+        .await
+    {
+        Ok(held) => held,
+        Err(error) => {
+            warn!(%error, title_id = %title.id, "file journal could not confirm scan path changes are safe");
+            return Ok(changes);
+        }
+    };
+    if !busy.is_empty() {
+        return Ok(changes);
+    }
+    let mut stale = StaleFiles::load(
+        app,
+        records
+            .values()
+            .map(|record| {
+                (
+                    record.id.clone(),
+                    stored_path_to_path_buf(&record.file_path),
+                )
+            })
+            .collect(),
+    )
+    .await;
+    let locked_paths = pairs
+        .iter()
+        .flat_map(|(record, file, ..)| {
+            [
+                stored_path_to_path_buf(&record.file_path),
+                stored_path_to_path_buf(&file.path),
+            ]
+        })
+        .collect::<Vec<_>>();
+    let permits = app
+        .runtime
+        .imports
+        .execution_coordinator
+        .try_acquire_destinations(&locked_paths)
+        .await;
+    let mut confirmed = Vec::new();
+    for ((record, file, volume, anchor, episodes), (paths, permits)) in pairs
+        .into_iter()
+        .zip(locked_paths.chunks_exact(2).zip(permits.chunks_exact(2)))
+    {
+        if library_scan_cancel_requested(cancel_token) {
+            return Ok(changes);
+        }
+        if permits.iter().any(Option::is_none) {
+            continue;
+        }
+        if stale
+            .rename_source_confirmed_missing(&record.id, &paths[0], &anchor)
+            .await
+        {
+            confirmed.push((record, file, paths[1].clone(), volume, episodes));
+        }
+    }
+    if !confirmed.is_empty() && !library_scan_cancel_requested(cancel_token) {
+        let media_files = &app.services.library.media_files;
+        let ids = confirmed
+            .iter()
+            .map(|(record, ..)| record.id.clone())
+            .collect::<Vec<_>>();
+        let current_paths: HashMap<_, _> = media_files
+            .list_media_file_paths(&ids)
+            .await?
+            .into_iter()
+            .collect();
+        if confirmed
+            .iter()
+            .any(|(record, ..)| current_paths.get(&record.id) != Some(&record.file_path))
+        {
+            return Err(AppError::temporary_unavailable(
+                "a tracked path changed while the title scan was reconciling renamed files",
+                None,
+            ));
+        }
+        if library_scan_cancel_requested(cancel_token) {
+            return Ok(changes);
+        }
+        let updates = confirmed
+            .iter()
+            .map(|(record, file, ..)| (record.id.clone(), file.path.clone()))
+            .collect::<Vec<_>>();
+        media_files.update_media_file_paths(&updates).await?;
+        drop(permits);
+        drop(hold);
+
+        let mut media_updates = Vec::with_capacity(confirmed.len() * 2);
+        let mut episode_ids = std::collections::BTreeSet::new();
+        for (record, file, path, volume, episodes) in confirmed {
+            stale.rename_checked_paths.insert(path.clone());
+            stale.paths.insert(record.id.clone(), path);
+            stale.missing.remove(&record.id);
+            stale.seen(&record.id, volume);
+            changes
+                .old_path_by_new
+                .insert(file.path.clone(), record.file_path.clone());
+            changes.source_reads.remove(&file.path);
+            media_updates.push(NotificationMediaUpdate::deleted(&record.file_path));
+            media_updates.push(NotificationMediaUpdate::created(&file.path));
+            episode_ids.extend(episodes);
+        }
+        let payload = crate::library_rename::media_file_renamed_payload(
+            title,
+            &media_updates,
+            episode_ids.into_iter().collect(),
+        );
+        if let Err(error) = app
+            .append_domain_event(new_title_domain_event(actor, title, payload))
+            .await
+        {
+            warn!(%error, title_id = %title.id, "failed to append media file renamed domain event");
+        }
+    }
+    changes.stale = Some(stale);
+    Ok(changes)
 }
 
 async fn cleanup_missing_movie_title_records(
@@ -4004,6 +4296,92 @@ impl AppUseCase {
 
         let arr_episodes = (!arr_files.is_empty()).then(|| ArrEpisodeLookup::new(&title_episodes));
         let mut arr_adoptions = ScannedArrAdoptions::default();
+        let mut path_changes = if let Some(anchor) = stale_cleanup_anchor.as_deref()
+            && title_dir_present
+            && catalog_context_complete
+        {
+            reconcile_scan_path_changes(
+                self,
+                &title,
+                &discovered_files,
+                &existing_records_by_path,
+                cancel_token.as_ref(),
+                actor_event.clone(),
+                |record, file| {
+                    let source_path = stored_path_to_path_buf(&file.path);
+                    let old_path = stored_path_to_path_buf(&record.file_path);
+                    if !old_path.starts_with(anchor)
+                        || !source_path.starts_with(anchor)
+                        || scryer_domain::is_disc_image(&source_path)
+                            != scryer_domain::is_disc_image(&old_path)
+                    {
+                        return None;
+                    }
+                    let stored_ids = stored_episode_ids_by_file.get(&record.id);
+                    let same_episodes = |episodes: &[Episode]| {
+                        stored_ids.map_or(episodes.is_empty(), |ids| {
+                            episodes.len() == ids.len()
+                                && episodes.iter().all(|episode| ids.contains(&episode.id))
+                        })
+                    };
+                    let parsed = parse_library_filename_with_index(
+                        &LibraryFilenameParseInput {
+                            path: &source_path,
+                            display_name: Some(&file.display_name),
+                            library_root: None,
+                            title: Some(&title),
+                            facet: Some(&title.facet),
+                            collections: &collections,
+                            series_movie_links: &series_movie_links,
+                            episodes: &title_episodes,
+                            existing_record: None,
+                            anime_numbering_bridge: anime_numbering_bridge.as_ref(),
+                            mode: LibraryFilenameParseMode::TitleScan,
+                            fallback_policy: LibraryFilenameFallbackPolicy::NeedReleaseMetadata,
+                        },
+                        Some(&title_filename_index),
+                    );
+                    // A name without episode evidence may keep its stored
+                    // links. A name that makes a claim must resolve exactly
+                    // to the full stored set, including multi-episode files.
+                    let same_target = if let Some(movie_id) = parsed.target_series_movie_link_id() {
+                        matches!(record.series_movie_link_ids.as_slice(), [id] if id == movie_id)
+                            && same_episodes(&parsed.target_episodes())
+                    } else {
+                        parsed.confident_episode_target().is_some_and(same_episodes)
+                            || parsed.unmatched_reason() == Some("episode_identity_missing")
+                    };
+                    if !same_target {
+                        return None;
+                    }
+                    if let Some(arr_match) = arr_files.get(&file.path) {
+                        let verified =
+                            arr_match.clone().verified(&title, record.size_bytes).ok()?;
+                        let ArrSnapshotFileOwner::Series { episodes, .. } = &verified.owner else {
+                            return None;
+                        };
+                        let targets = arr_episodes.as_ref()?.targets(episodes)?;
+                        if !same_episodes(&targets) {
+                            return None;
+                        }
+                    }
+                    Some((
+                        anchor.to_path_buf(),
+                        stored_ids.into_iter().flatten().cloned().collect(),
+                    ))
+                },
+            )
+            .await?
+        } else {
+            TitleScanPathChanges::default()
+        };
+        for (new, old) in &path_changes.old_path_by_new {
+            remaining_existing_paths.remove(old);
+            if let Some(mut record) = existing_records_by_path.remove(old) {
+                record.file_path = new.clone();
+                existing_records_by_path.insert(new.clone(), record);
+            }
+        }
         'file_chunks: for file_chunk in discovered_files.chunks(TITLE_SCAN_FILE_BATCH_SIZE) {
             if library_scan_cancel_requested(cancel_token.as_ref()) {
                 break;
@@ -4017,6 +4395,14 @@ impl AppUseCase {
                     !file.path.trim().is_empty() && seen_paths.insert(file.path.clone());
                 let tracked = remaining_existing_paths.remove(&file.path);
                 summary.scanned += 1;
+                if path_changes.old_path_by_new.contains_key(&file.path) {
+                    summary.matched += 1;
+                    unchanged_file_skips += 1;
+                    cleared_unmatched.push(&title.facet, &title.library_id, &file.path);
+                    pending_progress.absorb(TitleScanProgressDelta::completed(1));
+                    flush_title_scan_progress_batch(self, session_id, &mut *pending_progress).await;
+                    continue;
+                }
 
                 let source_path = stored_path_to_path_buf(&file.path);
                 let snapshot = if let Some(snapshot) = file_source_snapshot_from_library_file(&file)
@@ -4024,7 +4410,13 @@ impl AppUseCase {
                     snapshot
                 } else {
                     let stat_started = Instant::now();
-                    match file_source_snapshot_and_volume_from_path(&source_path).await {
+                    match read_title_scan_source(
+                        &file,
+                        &source_path,
+                        &mut path_changes.source_reads,
+                    )
+                    .await
+                    {
                         Ok((snapshot, volume)) => {
                             stat_elapsed = stat_elapsed.saturating_add(stat_started.elapsed());
                             if tracked && let Some(volume) = volume {
@@ -4539,6 +4931,7 @@ impl AppUseCase {
         if !library_scan_cancel_requested(cancel_token.as_ref()) {
             let (elapsed, mut title_updated_after_scan) =
                 arr_adoptions.apply(self, &title, &mut summary).await;
+            title_updated_after_scan |= !path_changes.old_path_by_new.is_empty();
             db_elapsed = db_elapsed.saturating_add(elapsed);
 
             if let Some(anchor_dir) = stale_cleanup_anchor.as_deref()
@@ -4552,24 +4945,29 @@ impl AppUseCase {
                 )
                 .await?;
                 let mut lost_scope_keys = Vec::new();
-                let mut stale = StaleFiles::load(
-                    self,
-                    existing_records_by_path
-                        .values()
-                        .map(|record| {
-                            (
-                                record.id.clone(),
-                                stored_path_to_path_buf(&record.file_path),
-                            )
-                        })
-                        .collect(),
-                )
-                .await;
+                let mut stale = if let Some(stale) = path_changes.stale {
+                    stale
+                } else {
+                    StaleFiles::load(
+                        self,
+                        existing_records_by_path
+                            .values()
+                            .map(|record| {
+                                (
+                                    record.id.clone(),
+                                    stored_path_to_path_buf(&record.file_path),
+                                )
+                            })
+                            .collect(),
+                    )
+                    .await
+                };
                 // A file the scan found has the volume it is on recorded once,
                 // so a link to it that later leads nowhere can be judged.
                 for (path, record) in &existing_records_by_path {
                     if path.starts_with(title_dir_str.as_str())
                         && !remaining_existing_paths.contains(path)
+                        && !path_changes.old_path_by_new.contains_key(path)
                     {
                         stale
                             .seen_alive(
@@ -4896,6 +5294,29 @@ mod tests {
     use crate::decision_pipeline::DecisionGate;
     use crate::library_filename_parser::parse_library_filename;
     use crate::quality::canonical_context::IncumbentFacts;
+
+    #[tokio::test]
+    async fn rename_source_is_kept_when_its_anchor_is_unavailable() {
+        let temporary = tempfile::tempdir().expect("test directory");
+        let anchor = temporary.path().join("unmounted");
+        let old_file = anchor.join("Season 01/Tracked Show S01E01.mkv");
+        let mut stale = StaleFiles::default();
+
+        assert!(
+            !stale
+                .rename_source_confirmed_missing("tracked", &old_file, &anchor)
+                .await
+        );
+
+        // A later mount must not turn the inconclusive reading made earlier
+        // in the same pass into a stale deletion.
+        std::fs::create_dir(&anchor).expect("restore anchor");
+        assert!(
+            !stale
+                .confirmed_missing(Some("tracked"), &old_file, &anchor)
+                .await
+        );
+    }
     use chrono::Utc;
     use scryer_domain::{Episode, ExternalId, MediaFacet, Title};
     use std::path::Path;
