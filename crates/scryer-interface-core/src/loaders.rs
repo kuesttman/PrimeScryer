@@ -716,6 +716,18 @@ loader!(
     }
 );
 
+loader!(
+    MediaFileTagsLoader,
+    String,
+    Vec<scryer_application::file_tags::FileTagAssignment>,
+    |ctx, keys| {
+        ctx.app
+            .media_file_tags(&ctx.actor, keys)
+            .await
+            .map_err(to_gql_error)
+    }
+);
+
 /// Everything a request needs to resolve relationships with batched reads.
 ///
 /// Build once per HTTP request; never store beyond it.
@@ -730,6 +742,7 @@ pub struct RequestLoaders {
     pub library_full_hash_backfill: DataLoader<LibraryFullHashBackfillLoader>,
     pub collection: DataLoader<CollectionLoader>,
     pub episode: DataLoader<EpisodeLoader>,
+    pub media_file_tags: DataLoader<MediaFileTagsLoader>,
     pub media_files_for_title: DataLoader<MediaFilesForTitleLoader>,
     pub collections_for_title: DataLoader<CollectionsForTitleLoader>,
     pub episodes_for_collection: DataLoader<EpisodesForCollectionLoader>,
@@ -793,6 +806,7 @@ impl RequestLoaders {
             library_full_hash_backfill: dl!(LibraryFullHashBackfillLoader),
             collection: dl!(CollectionLoader),
             episode: dl!(EpisodeLoader),
+            media_file_tags: dl!(MediaFileTagsLoader).max_batch_size(usize::MAX),
             media_files_for_title: dl!(MediaFilesForTitleLoader),
             collections_for_title: dl!(CollectionsForTitleLoader),
             episodes_for_collection: dl!(EpisodesForCollectionLoader),

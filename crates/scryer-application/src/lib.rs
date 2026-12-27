@@ -80,6 +80,7 @@ pub mod escalation_backoff;
 mod events;
 pub mod external_import;
 pub mod file_source_signature;
+pub mod file_tags;
 mod folder_create;
 pub mod folder_episode_map;
 mod folder_ownership;

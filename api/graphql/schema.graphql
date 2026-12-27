@@ -10290,6 +10290,94 @@ input FileScoreSelectionInput @oneOf {
 }
 
 """
+One source of a tag on a media file.
+"""
+type FileTagAssignmentPayload {
+	"""
+	The tag definition shared by all assignments of this tag.
+	"""
+	definition: FileTagDefinitionPayload!
+	"""
+	Whether an operator or a rule assigned the tag.
+	"""
+	origin: FileTagOrigin!
+	"""
+	ID of the rule that assigned the tag, or null for a manual assignment.
+	"""
+	ruleId: ID
+	"""
+	Evidence recorded by the rule, or null for a manual assignment.
+	"""
+	reason: FileTagReasonPayload
+	"""
+	Timestamp when this assignment was recorded.
+	"""
+	assignedAt: DateTime!
+}
+
+"""
+A label that can be assigned to media files.
+"""
+type FileTagDefinitionPayload {
+	"""
+	Unique ID of the file tag definition.
+	"""
+	id: ID!
+	"""
+	Stable code used to translate system labels.
+	"""
+	code: String!
+	"""
+	The operator's label, or null for a system definition.
+	"""
+	name: String
+	"""
+	Palette color used to display the tag.
+	"""
+	color: String!
+	"""
+	Icon name used to display the tag.
+	"""
+	symbol: String!
+	"""
+	Whether the tag is built into Scryer.
+	"""
+	system: Boolean!
+}
+
+"""
+How a file acquired a tag.
+"""
+enum FileTagOrigin {
+	"""
+	An operator assigned the tag.
+	"""
+	MANUAL
+	"""
+	A rule assigned the tag.
+	"""
+	RULE
+}
+
+"""
+The evidence recorded when a rule assigns a tag.
+"""
+type FileTagReasonPayload {
+	"""
+	Name of the measure that led the rule to assign the tag.
+	"""
+	measure: String!
+	"""
+	Value observed by the rule, when recorded.
+	"""
+	measuredValue: String
+	"""
+	Threshold used by the rule, when recorded.
+	"""
+	threshold: String
+}
+
+"""
 Policy for filler episodes or scenes.
 """
 enum FillerPolicyValue {
@@ -24999,6 +25087,76 @@ type MutationRoot {
 		id: ID!
 	): TitleTagDefinitionDeletionPayload!
 	"""
+	Defines a file tag with an immutable uppercase ASCII code.
+	Colors are gray, red, orange, yellow, green, blue and purple.
+	Symbols are tag, warning, quality, codec, subtitles and language.
+	"""
+	createFileTagDefinition(
+		"""
+		Unique uppercase ASCII code for the tag.
+		"""
+		code: String!,
+		"""
+		Name shown to operators.
+		"""
+		name: String!,
+		"""
+		Palette color used to display the tag.
+		"""
+		color: String!,
+		"""
+		Icon name used to display the tag.
+		"""
+		symbol: String!
+	): FileTagDefinitionPayload!
+	"""
+	Edits a file tag definition. Omitted values are preserved.
+	"""
+	updateFileTagDefinition(
+		"""
+		ID of the tag definition to edit.
+		"""
+		id: ID!,
+		"""
+		Replacement name for an operator-defined tag.
+		"""
+		name: String,
+		"""
+		Replacement palette color.
+		"""
+		color: String,
+		"""
+		Replacement icon name.
+		"""
+		symbol: String
+	): FileTagDefinitionPayload!
+	"""
+	Deletes an operator-defined tag and returns how many distinct files lost it.
+	"""
+	deleteFileTagDefinition(
+		"""
+		ID of the operator-defined tag to delete.
+		"""
+		id: ID!
+	): Long!
+	"""
+	Adds or removes a manual tag on up to 5000 files and returns the number of changed assignments.
+	"""
+	setManualFileTag(
+		"""
+		ID of the tag to add or remove.
+		"""
+		tagId: ID!,
+		"""
+		IDs of the media files to update.
+		"""
+		fileIds: [ID!]!,
+		"""
+		True to add manual assignments, false to remove them.
+		"""
+		apply: Boolean!
+	): Int!
+	"""
 	Saves media settings for one content scope, with nullable fields passed through as application update semantics.
 	"""
 	updateMediaSettings(
@@ -33124,6 +33282,45 @@ type QueryRoot {
 	any particular title.
 	"""
 	titleTagDefinitions: [TitleTagDefinitionPayload!]!
+	"""
+	Lists file tag definitions by code. The page size defaults to 50 and is capped at 200.
+	"""
+	fileTagDefinitions(
+		"""
+		Return definitions whose code sorts after this cursor.
+		"""
+		after: String,
+		"""
+		Maximum number of definitions to return.
+		"""
+		limit: Int
+	): [FileTagDefinitionPayload!]!
+	"""
+	Counts distinct visible media files carrying the tag.
+	"""
+	fileTagFileCount(
+		"""
+		ID of the tag whose files are counted.
+		"""
+		tagId: ID!
+	): Long!
+	"""
+	Lists visible media file IDs carrying the tag, ordered by ID. The page size defaults to 50 and is capped at 200.
+	"""
+	taggedMediaFileIds(
+		"""
+		ID of the tag whose files are listed.
+		"""
+		tagId: ID!,
+		"""
+		Return files whose ID sorts after this cursor.
+		"""
+		after: ID,
+		"""
+		Maximum number of file IDs to return.
+		"""
+		limit: Int
+	): [ID!]!
 	"""
 	Returns media settings for the requested content scope.
 	"""
@@ -42373,6 +42570,10 @@ type TitleMediaFilePayload {
 	Read saved evidence and its freshness; reading never runs the scorer.
 	"""
 	currentScoreEvaluation: FileScoreEvaluationPayload
+	"""
+	Tag assignments, including independent manual and rule sources.
+	"""
+	tags: [FileTagAssignmentPayload!]!
 	"""
 	Parent title for this media file, or null if it is no longer available to the caller.
 	"""

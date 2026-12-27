@@ -1,4 +1,5 @@
 mod file_journal;
+pub(crate) mod file_tags;
 
 use async_trait::async_trait;
 use chrono::Utc;
@@ -51,8 +52,8 @@ pub(crate) mod release;
 #[derive(Clone)]
 pub struct MediaFileStore {
     datastore: StoreDatastore,
-    /// PrimeScryer: where the next pass over kept release data starts.
-    release_sweep: std::sync::Arc<std::sync::Mutex<String>>,
+    /// PrimeScryer: where the next pass over release data and tags starts.
+    file_data_sweep: std::sync::Arc<std::sync::Mutex<release::OrphanFileDataCursor>>,
 }
 
 #[derive(Clone, Copy)]
@@ -65,7 +66,7 @@ impl MediaFileStore {
     pub fn new(datastore: StoreDatastore) -> Self {
         Self {
             datastore,
-            release_sweep: Default::default(),
+            file_data_sweep: Default::default(),
         }
     }
 }
@@ -1466,7 +1467,7 @@ async fn replace_media_file_for_upgrade_tx(
             "expected to delete one old media file during upgrade replacement, deleted {deleted}: {old_file_id}"
         )));
     }
-    release::delete_releases_of_removed_files_tx(tx, std::slice::from_ref(&old_file_id)).await?;
+    release::delete_removed_file_data_tx(tx, std::slice::from_ref(&old_file_id)).await?;
 
     if !primary_episode_ids.is_empty() {
         let mut transfer_args = vec![SqlArg::Text(replacement_file_id.clone())];
@@ -2369,6 +2370,10 @@ fn episode_progress_rows_sql(
 
 #[async_trait]
 impl MediaFileRepository for MediaFileStore {
+    fn file_tags(&self) -> AppResult<&dyn scryer_application::file_tags::FileTagRepository> {
+        Ok(self)
+    }
+
     fn supports_file_journal(&self) -> bool {
         true
     }
@@ -5577,11 +5582,8 @@ impl MediaFileRepository for MediaFileStore {
                 )
                 .await?;
                 if deleted != 0 {
-                    release::delete_releases_of_removed_files_tx(
-                        tx,
-                        std::slice::from_ref(&file_id),
-                    )
-                    .await?;
+                    release::delete_removed_file_data_tx(tx, std::slice::from_ref(&file_id))
+                        .await?;
                 }
                 Ok(deleted != 0)
             })
@@ -5627,14 +5629,14 @@ impl MediaFileRepository for MediaFileStore {
 
     async fn prune_orphan_media_file_releases(&self) -> AppResult<u64> {
         let after = self
-            .release_sweep
+            .file_data_sweep
             .lock()
             .map(|after| after.clone())
             .unwrap_or_default();
         let (removed, next) =
-            release::prune_orphan_releases(&self.datastore, &after, release::ORPHAN_ROWS_PER_PASS)
+            release::prune_orphan_file_data(&self.datastore, &after, release::ORPHAN_ROWS_PER_PASS)
                 .await?;
-        if let Ok(mut after) = self.release_sweep.lock() {
+        if let Ok(mut after) = self.file_data_sweep.lock() {
             *after = next;
         }
         Ok(removed)

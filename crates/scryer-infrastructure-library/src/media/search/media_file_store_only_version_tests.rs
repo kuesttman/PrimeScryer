@@ -946,3 +946,179 @@ async fn grouped_paths_reach_their_own_rows_on_postgres() {
     grouped_paths_reach_their_own_rows(database.services.datastore()).await;
     database.finish().await;
 }
+
+async fn file_tags_have_independent_sources(datastore: StoreDatastore) {
+    use scryer_application::file_tags::{
+        FileTagChange, FileTagDefinition, FileTagRepository, FileTagSource,
+    };
+
+    let case = Case::new(&datastore, "file-tags", Serves::Film).await;
+    let store = &case.store;
+    let definitions = store.list_definitions("", 20).await.unwrap();
+    assert_eq!(definitions.len(), 5);
+    assert!(
+        definitions
+            .iter()
+            .all(|tag| tag.name.is_none() && tag.created_by.is_none())
+    );
+    assert_eq!(
+        store
+            .delete_definition(&definitions[0].id)
+            .await
+            .unwrap_err()
+            .validation_reason(),
+        Some(scryer_application::file_tags::SYSTEM_IMMUTABLE)
+    );
+
+    let mut tag = FileTagDefinition {
+        id: "synthetic-tag".into(),
+        code: "SYNTHETIC_TAG".into(),
+        name: Some("Synthetic tag".into()),
+        color: "green".into(),
+        symbol: "tag".into(),
+        created_by: Some("synthetic-operator".into()),
+    };
+    assert_eq!(store.create_definition(&tag).await.unwrap(), tag);
+    assert_eq!(
+        store
+            .create_definition(&tag)
+            .await
+            .unwrap_err()
+            .validation_reason(),
+        Some(scryer_application::file_tags::CODE_TAKEN)
+    );
+    tag.name = Some("Edited tag".into());
+    assert_eq!(
+        store
+            .update_definition(&tag.id, tag.name.as_deref(), Some("green"), None)
+            .await
+            .unwrap(),
+        tag
+    );
+    let mut ids = vec![case.old.clone(), case.replacement.clone()];
+    ids.extend((0..66_000).map(|i| format!("missing-{i}")));
+    // A read larger than either backend's bind limit is still one statement.
+    assert!(store.list_assignments(&ids).await.unwrap().is_empty());
+
+    let allowed = vec![format!("library-{}", case.name)];
+    let files = vec![case.old.clone(), case.replacement.clone()];
+    let mut change = FileTagChange {
+        tag_id: tag.id.clone(),
+        file_ids: files.clone(),
+        source: FileTagSource::Manual,
+        apply: true,
+        assigned_at: Utc::now(),
+        allowed_libraries: vec![],
+    };
+    assert!(store.change_assignments(&change).await.is_err());
+    assert!(store.list_assignments(&files).await.unwrap().is_empty());
+    change.allowed_libraries = allowed.clone();
+    assert_eq!(store.change_assignments(&change).await.unwrap(), 2);
+    assert_eq!(store.change_assignments(&change).await.unwrap(), 0);
+
+    // 5000 files require 35,000 unchunked insert binds, above SQLite's limit.
+    let postgres = matches!(&datastore, StoreDatastore::Postgres { .. });
+    let input = if postgres {
+        "jsonb_array_elements_text({})"
+    } else {
+        "json_each({})"
+    };
+    let bulk: Vec<String> = (0..5000).map(|i| format!("file-tag-bulk-{i}")).collect();
+    run(
+        &datastore,
+        &format!(
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+                  SELECT value, {{}}, '/synthetic/file-tag-bulk/' || value, 512,
+                         '2026-01-01T00:00:00Z' FROM {input}"
+        ),
+        vec![text(&case.name), SqlArg::Json(serde_json::json!(&bulk))],
+    )
+    .await;
+    change.file_ids = bulk;
+    assert_eq!(store.change_assignments(&change).await.unwrap(), 5000);
+    change.apply = false;
+    assert_eq!(store.change_assignments(&change).await.unwrap(), 5000);
+    change.apply = true;
+    change.file_ids.clone_from(&files);
+
+    change.file_ids.truncate(1);
+    change.source = FileTagSource::Rule {
+        rule_id: "rule-1".into(),
+        measure: "bitrate_kbps".into(),
+        measured_value: Some("480".into()),
+        threshold: Some("1000".into()),
+    };
+    assert_eq!(store.change_assignments(&change).await.unwrap(), 1);
+    let assigned = store.list_assignments(&ids).await.unwrap();
+    assert_eq!(assigned.len(), 3);
+    assert!(
+        assigned
+            .iter()
+            .any(|row| row.assignment.source == change.source)
+    );
+    assert_eq!(
+        store.count_tagged_files(&tag.id, &allowed).await.unwrap(),
+        2
+    );
+    let first = store
+        .tagged_file_ids(&tag.id, &allowed, "", 1)
+        .await
+        .unwrap();
+    let second = store
+        .tagged_file_ids(&tag.id, &allowed, &first[0], 1)
+        .await
+        .unwrap();
+    assert_eq!(
+        HashSet::from([first[0].clone(), second[0].clone()]),
+        files.iter().cloned().collect()
+    );
+
+    let mut manual = change.clone();
+    manual.source = FileTagSource::Manual;
+    manual.apply = false;
+    assert_eq!(store.change_assignments(&manual).await.unwrap(), 1);
+    let remaining = store.list_assignments(&change.file_ids).await.unwrap();
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].assignment.source, change.source);
+    manual.apply = true;
+    assert_eq!(store.change_assignments(&manual).await.unwrap(), 1);
+
+    change.apply = false;
+    assert_eq!(store.change_assignments(&change).await.unwrap(), 1);
+    assert!(
+        store
+            .list_assignments(&files)
+            .await
+            .unwrap()
+            .iter()
+            .all(|row| row.assignment.source == FileTagSource::Manual)
+    );
+    store.delete_media_file(&case.old).await.unwrap();
+    let count = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        "SELECT COUNT(*) AS count FROM ps_file_tag_assignments WHERE file_id = {}",
+        &[text(&case.old)],
+    )
+    .await
+    .unwrap()[0]
+        .i64("count")
+        .unwrap();
+    assert_eq!(count, 0);
+    assert_eq!(store.delete_definition(&tag.id).await.unwrap(), 1);
+    assert!(store.list_assignments(&files).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn file_tags_sqlite() {
+    let services = SqliteServices::new(":memory:").await.unwrap();
+    file_tags_have_independent_sources(services.datastore()).await;
+}
+
+#[tokio::test]
+async fn file_tags_postgres() {
+    let Some(database) = PostgresDatabase::create().await else {
+        return;
+    };
+    file_tags_have_independent_sources(database.services.datastore()).await;
+    database.finish().await;
+}

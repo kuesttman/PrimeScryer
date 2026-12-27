@@ -862,11 +862,12 @@ impl TitleStore {
                 // `monitor_selections` is keyed by (owner_kind, owner_id) with
                 // no foreign key, so the cascade has to be explicit.
                 replace_monitor_selection_tx(tx, OWNER_KIND_TITLE, &id, None).await?;
-                let release_files = crate::media::search::media_file_store::release::release_files_of_titles_tx(
-                    tx,
-                    std::slice::from_ref(&id),
-                )
-                .await?;
+                let release_files =
+                    crate::media::search::media_file_store::release::release_files_of_titles_tx(
+                        tx,
+                        std::slice::from_ref(&id),
+                    )
+                    .await?;
                 let rows = SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "DELETE FROM titles WHERE id = {}",
@@ -879,7 +880,7 @@ impl TitleStore {
                         format!("title {id}"),
                     ));
                 }
-                crate::media::search::media_file_store::release::delete_releases_of_removed_files_tx(
+                crate::media::search::media_file_store::release::delete_removed_file_data_tx(
                     tx,
                     &release_files,
                 )
@@ -4409,7 +4410,7 @@ impl TitleRepository for TitleStore {
                             ));
                         }
                     }
-                    crate::media::search::media_file_store::release::delete_releases_of_removed_files_tx(
+                    crate::media::search::media_file_store::release::delete_removed_file_data_tx(
                         tx,
                         &release_files,
                     )
@@ -10683,10 +10684,11 @@ mod tests {
         .execute(&pool)
         .await
         .expect("ps_file_batches table should be created");
-        // A title delete also reads its files and removes their release data.
+        // A title delete also reads its files and removes their fork data.
         for table in [
             "CREATE TABLE media_files (id TEXT PRIMARY KEY, title_id TEXT NOT NULL)",
             "CREATE TABLE ps_media_file_release (media_file_id TEXT PRIMARY KEY)",
+            "CREATE TABLE ps_file_tag_assignments (file_id TEXT PRIMARY KEY)",
         ] {
             sqlx::query(table)
                 .execute(&pool)

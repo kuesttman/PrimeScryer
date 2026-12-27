@@ -1476,7 +1476,7 @@ async fn retire_source_title(
             map.source_title_id
         )));
     }
-    crate::media::search::media_file_store::release::delete_releases_of_removed_files_tx(
+    crate::media::search::media_file_store::release::delete_removed_file_data_tx(
         tx,
         &release_files,
     )

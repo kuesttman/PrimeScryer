@@ -13,6 +13,7 @@ use scryer_interface_core::{
     AuthRuntimeStateSnapshot, actor_from_ctx, api_key_management_actor_from_ctx, app_from_ctx,
     auth_runtime_from_ctx, default_persist_session_from_ctx, to_gql_error,
 };
+use scryer_interface_media::file_tags::FileTagDefinitionPayload;
 use scryer_interface_media::mappers::{
     from_download_client_config_with_fields, from_download_client_routing_entry,
     from_indexer_config_with_fields, from_indexer_routing_entry, from_jellyfin_server_user,
@@ -1592,6 +1593,62 @@ impl SettingsQueries {
                     .collect()
             })
             .map_err(to_gql_error)
+    }
+
+    /// Lists file tag definitions by code. The page size defaults to 50 and is capped at 200.
+    async fn file_tag_definitions(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Return definitions whose code sorts after this cursor.")] after: Option<
+            String,
+        >,
+        #[graphql(desc = "Maximum number of definitions to return.")] limit: Option<i32>,
+    ) -> GqlResult<Vec<FileTagDefinitionPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.file_tag_definitions(
+            &actor,
+            after.as_deref().unwrap_or_default(),
+            limit.unwrap_or(50),
+        )
+        .await
+        .map(|tags| tags.into_iter().map(Into::into).collect())
+        .map_err(to_gql_error)
+    }
+
+    /// Counts distinct visible media files carrying the tag.
+    async fn file_tag_file_count(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the tag whose files are counted.")] tag_id: ID,
+    ) -> GqlResult<Long> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.file_tag_file_count(&actor, tag_id.as_str())
+            .await
+            .map(Long)
+            .map_err(to_gql_error)
+    }
+
+    /// Lists visible media file IDs carrying the tag, ordered by ID. The page size defaults to 50 and is capped at 200.
+    async fn tagged_media_file_ids(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the tag whose files are listed.")] tag_id: ID,
+        #[graphql(desc = "Return files whose ID sorts after this cursor.")] after: Option<ID>,
+        #[graphql(desc = "Maximum number of file IDs to return.")] limit: Option<i32>,
+    ) -> GqlResult<Vec<ID>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.tagged_media_file_ids(
+            &actor,
+            tag_id.as_str(),
+            after.as_ref().map_or("", |id| id.as_str()),
+            limit.unwrap_or(50),
+        )
+        .await
+        .map(|ids| ids.into_iter().map(ID::from).collect())
+        .map_err(to_gql_error)
     }
 
     /// Returns media settings for the requested content scope.

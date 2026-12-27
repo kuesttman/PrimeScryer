@@ -11492,6 +11492,19 @@ pub struct MediaFileHashCandidate {
 
 #[async_trait]
 pub trait MediaFileRepository: Send + Sync {
+    fn file_tags(&self) -> AppResult<&dyn crate::file_tags::FileTagRepository> {
+        Err(AppError::Repository(
+            "file tag storage is unavailable".into(),
+        ))
+    }
+
+    async fn list_file_tag_assignments(
+        &self,
+        ids: &[String],
+    ) -> AppResult<Vec<crate::file_tags::FileTagRow>> {
+        self.file_tags()?.list_assignments(ids).await
+    }
+
     /// Test and in-memory media stores can use the pre-journal rename path.
     fn supports_file_journal(&self) -> bool {
         false
@@ -12537,7 +12550,7 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(0)
     }
 
-    /// PrimeScryer: remove release data of files the catalog no longer has,
+    /// PrimeScryer: remove release data and tags of files the catalog no longer has,
     /// such as those of a deleted title. Writes nothing when there is none.
     async fn prune_orphan_media_file_releases(&self) -> AppResult<u64> {
         Ok(0)

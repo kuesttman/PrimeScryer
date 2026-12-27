@@ -181,6 +181,12 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0010_media_file_release.sql"
         ),
     },
+    PsMigration {
+        version: 11,
+        description: "file_tags",
+        sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0011_file_tags.sql"),
+        postgres: include_str!("../../../scryer/src/db/primescryer/postgres/0011_file_tags.sql"),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

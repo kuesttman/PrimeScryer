@@ -36,6 +36,7 @@ use scryer_interface_core::{
     to_login_gql_error_after_timing, totp_enrollment_actor_from_ctx,
     totp_management_actor_from_ctx,
 };
+use scryer_interface_media::file_tags::FileTagDefinitionPayload;
 use scryer_interface_media::mappers::{
     from_download_client_routing_entry, from_indexer_routing_entry, from_media_server_connection,
     from_media_settings, from_plex_server_discovery, from_quality_profile_settings,
@@ -1994,6 +1995,85 @@ impl SettingsMutations {
             label: definition.definition.label,
             counts: from_title_tag_rewrite_counts(counts),
         })
+    }
+
+    /// Defines a file tag with an immutable uppercase ASCII code.
+    /// Colors are gray, red, orange, yellow, green, blue and purple.
+    /// Symbols are tag, warning, quality, codec, subtitles and language.
+    async fn create_file_tag_definition(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Unique uppercase ASCII code for the tag.")] code: String,
+        #[graphql(desc = "Name shown to operators.")] name: String,
+        #[graphql(desc = "Palette color used to display the tag.")] color: String,
+        #[graphql(desc = "Icon name used to display the tag.")] symbol: String,
+    ) -> GqlResult<FileTagDefinitionPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor =
+            require_config_app_permission(ctx, scryer_domain::AppPermission::ManageCatalogSettings)
+                .await?;
+        app.create_file_tag_definition(&actor, code, &name, color, symbol)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Edits a file tag definition. Omitted values are preserved.
+    async fn update_file_tag_definition(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the tag definition to edit.")] id: ID,
+        #[graphql(desc = "Replacement name for an operator-defined tag.")] name: Option<String>,
+        #[graphql(desc = "Replacement palette color.")] color: Option<String>,
+        #[graphql(desc = "Replacement icon name.")] symbol: Option<String>,
+    ) -> GqlResult<FileTagDefinitionPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor =
+            require_config_app_permission(ctx, scryer_domain::AppPermission::ManageCatalogSettings)
+                .await?;
+        app.update_file_tag_definition(
+            &actor,
+            id.as_str(),
+            name.as_deref(),
+            color.as_deref(),
+            symbol.as_deref(),
+        )
+        .await
+        .map(Into::into)
+        .map_err(to_gql_error)
+    }
+
+    /// Deletes an operator-defined tag and returns how many distinct files lost it.
+    async fn delete_file_tag_definition(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the operator-defined tag to delete.")] id: ID,
+    ) -> GqlResult<Long> {
+        let app = app_from_ctx(ctx)?;
+        let actor =
+            require_config_app_permission(ctx, scryer_domain::AppPermission::ManageCatalogSettings)
+                .await?;
+        app.delete_file_tag_definition(&actor, id.as_str())
+            .await
+            .map(Long)
+            .map_err(to_gql_error)
+    }
+
+    /// Adds or removes a manual tag on up to 5000 files and returns the number of changed assignments.
+    async fn set_manual_file_tag(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the tag to add or remove.")] tag_id: ID,
+        #[graphql(desc = "IDs of the media files to update.")] file_ids: Vec<ID>,
+        #[graphql(desc = "True to add manual assignments, false to remove them.")] apply: bool,
+    ) -> GqlResult<i32> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let ids: Vec<String> = file_ids.into_iter().map(|id| id.to_string()).collect();
+        app.set_manual_file_tag(&actor, tag_id.as_str(), &ids, apply)
+            .await
+            .map(|count| count as i32)
+            .map_err(to_gql_error)
     }
 
     /// Saves media settings for one content scope, with nullable fields passed through as application update semantics.

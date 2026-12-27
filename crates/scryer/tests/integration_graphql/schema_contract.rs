@@ -1011,8 +1011,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The local rename journal adds `fileOperations`: 265.
     assert!(query_field_names.contains(&"fileOperations"));
     // Drive connections add four queries: 269.
+    // File tags add three queries: 269->272.
     assert_eq!(
-        query_field_count, 269,
+        query_field_count, 272,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1335,8 +1336,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
+    // File tags add four mutations: 399->403.
     assert_eq!(
-        mutation_field_count, 399,
+        mutation_field_count, 403,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2300,9 +2302,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // PrimeScryer: MediaFileReleasePayload and its two enums: 1401->1404.
     // Google sign-in for Drive adds its start payload and its sensitive
     // scalar: 1404->1406.
+    // File tags add three payloads and FileTagOrigin: 1406->1410.
     assert_eq!(
         public_types.len(),
-        1406,
+        1410,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2477,7 +2480,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // PrimeScryer: MediaFileReleasePayload: 739->740.
     // Google sign-in for Drive adds DriveOAuthStartPayload: OBJECT 740->741.
     assert!(public_type_names.contains(&"DriveOAuthStartPayload"));
-    assert_eq!(kind_count("OBJECT"), 741);
+    // File tags add three payloads: 741->744.
+    assert_eq!(kind_count("OBJECT"), 744);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2612,7 +2616,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Rename preview facts and situations add two enums: 326->328.
     // Drive connections add the account kind and upload status: ENUM 328->330.
     // PrimeScryer: the two release data enums: 330->332.
-    assert_eq!(kind_count("ENUM"), 332);
+    // File tags add FileTagOrigin: 332->333.
+    assert_eq!(kind_count("ENUM"), 333);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:

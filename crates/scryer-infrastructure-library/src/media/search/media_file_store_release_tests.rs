@@ -1,6 +1,6 @@
 //! PrimeScryer: the release data kept for each file, on both databases.
 
-use super::release::prune_orphan_releases;
+use super::release::{OrphanFileDataCursor, prune_orphan_file_data};
 use super::tests::make_test_series_title;
 use super::*;
 
@@ -47,6 +47,27 @@ async fn run(datastore: &StoreDatastore, sql: &str, id: &str) {
     .unwrap();
 }
 
+async fn tag_file(datastore: &StoreDatastore, id: &str) {
+    run(
+        datastore,
+        "INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
+         VALUES ({}, 'system:low_quality', '', '2026-01-01T00:00:00.000Z')",
+        id,
+    )
+    .await;
+}
+
+async fn has_tag(datastore: &StoreDatastore, id: &str) -> bool {
+    SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT 1 FROM ps_file_tag_assignments WHERE file_id = {} LIMIT 1",
+        &[SqlArg::Text(id.to_string())],
+    )
+    .await
+    .unwrap()
+    .is_some()
+}
+
 const DROP_ROW: &str = "DELETE FROM ps_media_file_release WHERE media_file_id = {}";
 const DROP_MARKER: &str = "DELETE FROM ps_media_file_release_backfill WHERE name <> {}";
 
@@ -88,8 +109,10 @@ async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore
     let redone = release(&store, &current).await.unwrap();
     assert_eq!(redone.original_name, "Some Show (2024) S01E04.mkv");
     assert_eq!(redone.streaming_service, None);
+    tag_file(&datastore, &current).await;
     store.delete_media_file(&current).await.unwrap();
     assert!(release(&store, &current).await.is_none());
+    assert!(!has_tag(&datastore, &current).await);
 
     // A downloaded name survives a rename and every change a rescan sees.
     let mut downloaded = input(&title.id, &scanned_path);
@@ -259,20 +282,40 @@ async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore
         .insert_media_file(&input(&title.id, "/library/Second.mkv"))
         .await
         .unwrap();
+    tag_file(&datastore, &id).await;
+    tag_file(&datastore, &second).await;
     run(&datastore, "DELETE FROM media_files WHERE id = {}", &second).await;
-    let mut after = String::new();
+    let mut after = OrphanFileDataCursor::default();
     let mut removed = 0;
     for _ in 0..3 {
-        let (found, next) = prune_orphan_releases(&datastore, &after, 1).await.unwrap();
+        let (found, next) = prune_orphan_file_data(&datastore, &after, 1).await.unwrap();
         removed += found;
         after = next;
     }
     assert_eq!(removed, 1);
     assert!(release(&store, &second).await.is_none());
+    assert!(!has_tag(&datastore, &second).await);
+    assert!(has_tag(&datastore, &id).await);
+
+    // Assignments can outlive catalog rows even when there is no release to find.
+    let third = store
+        .insert_media_file(&input(&title.id, "/library/Third.mkv"))
+        .await
+        .unwrap();
+    tag_file(&datastore, &third).await;
+    run(&datastore, DROP_ROW, &third).await;
+    run(&datastore, "DELETE FROM media_files WHERE id = {}", &third).await;
+    assert!(release(&store, &third).await.is_none());
+    assert!(has_tag(&datastore, &third).await);
+    assert_eq!(store.prune_orphan_media_file_releases().await.unwrap(), 1);
+    assert!(!has_tag(&datastore, &third).await);
+    assert!(has_tag(&datastore, &id).await);
+    assert_eq!(store.prune_orphan_media_file_releases().await.unwrap(), 0);
 
     // A deleted title takes the rows of its files with it.
     titles.delete(&title.id).await.unwrap();
     assert!(release(&store, &id).await.is_none());
+    assert!(!has_tag(&datastore, &id).await);
 }
 
 /// An import that puts other content at a row's path leaves nothing of what
@@ -475,7 +518,7 @@ async fn signature_write_locks_the_file_first(
 }
 
 /// A file that leaves a title while the title's deletion waits for it keeps
-/// its row.
+/// its release data and tags.
 async fn a_deletion_keeps_the_row_of_a_file_that_moved(
     datastore: StoreDatastore,
     pool: sqlx::PgPool,
@@ -483,9 +526,10 @@ async fn a_deletion_keeps_the_row_of_a_file_that_moved(
     from: String,
 ) {
     let titles = TitleStore::new(datastore.clone());
-    let store = MediaFileStore::new(datastore);
+    let store = MediaFileStore::new(datastore.clone());
     let to = make_test_series_title("title-release-target");
     titles.create(to.clone()).await.unwrap();
+    tag_file(&datastore, &id).await;
     let (mut writer, writer_pid) = gate(&pool).await;
     sqlx::query("UPDATE media_files SET title_id = $1 WHERE id = $2")
         .bind(&to.id)
@@ -501,6 +545,7 @@ async fn a_deletion_keeps_the_row_of_a_file_that_moved(
     writer.commit().await.unwrap();
     settled(deletion).await.unwrap();
     assert!(release(&store, &id).await.is_some());
+    assert!(has_tag(&datastore, &id).await);
 }
 
 const RACE_BOUND: std::time::Duration = std::time::Duration::from_secs(60);
@@ -599,12 +644,12 @@ async fn a_batch_delete_keeps_the_row_of_a_file_it_left(datastore: StoreDatastor
     let store = MediaFileStore::new(datastore.clone());
     let mut ids = Vec::new();
     for name in ["/library/Batch.Gone.mkv", "/library/Batch.Moving.mkv"] {
-        ids.push(
-            store
-                .insert_media_file(&input(&title.id, name))
-                .await
-                .unwrap(),
-        );
+        let id = store
+            .insert_media_file(&input(&title.id, name))
+            .await
+            .unwrap();
+        tag_file(&datastore, &id).await;
+        ids.push(id);
     }
     run(
         &datastore,
@@ -623,13 +668,15 @@ async fn a_batch_delete_keeps_the_row_of_a_file_it_left(datastore: StoreDatastor
         &ids[1],
     )
     .await;
-    let housekeeping = HousekeepingStore::new(datastore);
+    let housekeeping = HousekeepingStore::new(datastore.clone());
     assert_eq!(
         housekeeping.delete_media_files_by_ids(&ids).await.unwrap(),
         1
     );
     assert!(release(&store, &ids[0]).await.is_none());
     assert!(release(&store, &ids[1]).await.is_some());
+    assert!(!has_tag(&datastore, &ids[0]).await);
+    assert!(has_tag(&datastore, &ids[1]).await);
 }
 
 #[tokio::test]
