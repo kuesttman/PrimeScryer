@@ -6608,6 +6608,8 @@ const ro: LocaleDictionary = {
     "Numele titlului fără anul de la sfârșit",
   "settings.renameTokenTitleWithArticle":
     "Titlul cu articolul inițial mutat la sfârșit conform limbii metadatelor",
+  "settings.renameTokenTitleInitial":
+    "Prima literă din titlu în ordinea scrisă, cu majusculă și fără diacritice latine. Simbolurile inițiale sunt ignorate. O cifră inițială dă 0-9, iar dacă nu există litere sau cifre se folosește _.",
   "settings.renameTokenTitleFirstCharacter":
     "Prima literă sau cifră după sortarea articolelor în funcție de limbă; păstrează caracterele non-latine și revine la _",
   "rename.namingLanguage": "Limba de denumire: {{language}}",

@@ -143,13 +143,25 @@ pub fn title_first_character(title: &str, language: Option<&str>) -> String {
     } else {
         &adjusted
     };
-    let normalized: String = initial_source.nfc().collect();
+    title_initial_character(initial_source, false)
+}
+
+/// The first letter in written order, or `0-9` for an initial decimal digit.
+pub fn title_initial(title: &str) -> String {
+    title_initial_character(title, true)
+}
+
+fn title_initial_character(title: &str, group_digits: bool) -> String {
+    let normalized: String = title.nfc().collect();
     let Some(grapheme) = normalized
         .graphemes(true)
         .find(|part| LETTER_OR_DIGIT.is_match(part))
     else {
         return "_".into();
     };
+    if group_digits && !LETTER.is_match(grapheme) {
+        return "0-9".into();
+    }
     if !LATIN.is_match(grapheme) {
         return grapheme.to_uppercase();
     }
@@ -277,5 +289,28 @@ mod tests {
                 "{title}"
             );
         }
+    }
+
+    #[test]
+    fn naming_title_initial_uses_written_order_and_groups_digits() {
+        for (title, expected) in [
+            ("A Certain Dark Item", "A"),
+            ("The Boys", "T"),
+            ("O Exorcista", "O"),
+            ("Ágata", "A"),
+            ("Øresund", "O"),
+            ("86 EIGHTY-SIX", "0-9"),
+            ("... ８６", "0-9"),
+            ("#I'm", "I"),
+            ("!!!", "_"),
+        ] {
+            assert_eq!(title_initial(title), expected, "{title}");
+        }
+
+        let japanese = "鋼の物語";
+        assert_eq!(
+            title_initial(japanese),
+            title_first_character(japanese, Some("ja"))
+        );
     }
 }

@@ -6488,6 +6488,8 @@ const sr: LocaleDictionary = {
   "settings.renameTokenTitleWithoutYear": "Назив наслова без године на крају",
   "settings.renameTokenTitleWithArticle":
     "Наслов са почетним чланом премештеним на крај према језику метаподатака",
+  "settings.renameTokenTitleInitial":
+    "Прво слово наслова како је написан, велико и без латиничких дијакритичких знакова. Почетни симболи се прескачу. За почетну цифру користи се 0-9, а ако нема ни слова ни цифре, користи се _.",
   "settings.renameTokenTitleFirstCharacter":
     "Прво слово или цифра после сортирања чланова према језику; чува нелатинична слова, а у крајњем случају користи _",
   "rename.namingLanguage": "Језик именовања: {{language}}",

@@ -6203,6 +6203,8 @@ const nl: LocaleDictionary = {
     "Titelnaam zonder een jaartal aan het einde",
   "settings.renameTokenTitleWithArticle":
     "Titel met een lidwoord aan het begin dat naar het einde is verplaatst volgens de metadatataal",
+  "settings.renameTokenTitleInitial":
+    "Eerste letter van de titel zoals geschreven, als hoofdletter en zonder Latijnse accenten. Negeert symbolen aan het begin en gebruikt 0-9 bij een begincijfer of _ als er geen letter of cijfer is.",
   "settings.renameTokenTitleFirstCharacter":
     "Eerste letter of cijfer na taalbewust sorteren op lidwoord; behoudt niet-Latijnse tekens en valt terug op _",
   "rename.namingLanguage": "Naamgevingstaal: {{language}}",

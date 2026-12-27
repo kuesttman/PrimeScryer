@@ -3361,6 +3361,8 @@ const cs: LocaleDictionary = {
     "Název titulu s odstraněným rokem na konci",
   "settings.renameTokenTitleWithArticle":
     "Titul s úvodním členem přesunutým na konec podle jazyka jeho metadat",
+  "settings.renameTokenTitleInitial":
+    "První písmeno zapsaného názvu jako velké a bez latinské diakritiky. Úvodní symboly se přeskočí. Počáteční číslice dá 0-9, bez písmene či číslice se použije _.",
   "settings.renameTokenTitleFirstCharacter":
     "První písmeno nebo číslice po jazykově citlivém řazení členů; zachovává nelatinské znaky a jinak použije _",
   "rename.namingLanguage": "Jazyk pojmenování: {{language}}",

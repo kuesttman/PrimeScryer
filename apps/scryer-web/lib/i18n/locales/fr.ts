@@ -6354,6 +6354,8 @@ const fr: LocaleDictionary = {
     "Nom du titre sans l'année éventuelle à la fin",
   "settings.renameTokenTitleWithArticle":
     "Titre dont l'article initial est déplacé à la fin selon sa langue de métadonnées",
+  "settings.renameTokenTitleInitial":
+    "Première lettre du titre tel qu’il est écrit, en majuscule et sans accent latin. Ignore les symboles initiaux et utilise 0-9 pour un chiffre initial ou _ en l’absence de lettre ou de chiffre.",
   "settings.renameTokenTitleFirstCharacter":
     "Première lettre ou premier chiffre après le tri tenant compte des articles de la langue ; conserve les caractères non latins et se rabat sur _",
   "rename.namingLanguage": "Langue de nommage : {{language}}",
