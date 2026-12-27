@@ -813,7 +813,7 @@ async fn checking_all_the_folders_has_one_deadline() {
         let asked = Arc::new(AtomicUsize::new(0));
         let counted = asked.clone();
         let started = tokio::time::Instant::now();
-        let code = check_all(&roots, move |root| {
+        let code = check_all(&roots, move |root, _| {
             counted.fetch_add(1, Ordering::SeqCst);
             async move {
                 if root.folder_id == "f1" {

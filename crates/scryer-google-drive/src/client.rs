@@ -223,12 +223,31 @@ impl DriveClient {
 
     /// `files.get`.
     pub async fn get_item(&self, item_id: &str) -> Result<DriveItem, DriveError> {
+        self.item(item_id, None).await
+    }
+
+    /// [`Self::get_item`] that gives up, retries included, within `budget`, and
+    /// says what Google answered until then.
+    pub async fn get_item_within(
+        &self,
+        item_id: &str,
+        budget: Duration,
+    ) -> Result<DriveItem, DriveError> {
+        let deadline = self.environment.clock.now() + budget;
+        self.item(item_id, Some(deadline)).await
+    }
+
+    async fn item(
+        &self,
+        item_id: &str,
+        deadline: Option<Instant>,
+    ) -> Result<DriveItem, DriveError> {
         checked_id(item_id)?;
         let url = self.url(
             &format!("files/{item_id}"),
             &[("fields", ITEM_FIELDS), ("supportsAllDrives", "true")],
         )?;
-        self.get_json(url).await
+        self.get_json_until(url, deadline).await
     }
 
     /// One page of `files.list` over the children of a folder, trash excluded.
@@ -370,14 +389,38 @@ impl DriveClient {
 
     /// A GET with token renewal and retries. Safe to repeat: it only reads.
     async fn get_json<T: DeserializeOwned>(&self, url: Url) -> Result<T, DriveError> {
+        self.get_json_until(url, None).await
+    }
+
+    /// The deadline bounds the reads and their retries; a token renewal keeps
+    /// its own, since its outcome is shared with other callers.
+    async fn get_json_until<T: DeserializeOwned>(
+        &self,
+        url: Url,
+        deadline: Option<Instant>,
+    ) -> Result<T, DriveError> {
         let mut attempts = 0;
+        // A rate limit Google answered with is not lost to a later silence.
+        let mut limited = false;
+        let ended = |error, limited| match error {
+            DriveError::Unavailable { attempts } if limited => DriveError::RateLimited { attempts },
+            other => other,
+        };
         let mut renewed = false;
         let mut refused_generation = None;
         loop {
             let (token, generation) = self.access_token(refused_generation).await?;
+            let timeout = deadline.map_or(REQUEST_TIMEOUT, |deadline| {
+                deadline
+                    .saturating_duration_since(self.environment.clock.now())
+                    .min(REQUEST_TIMEOUT)
+            });
+            if timeout.is_zero() {
+                return Err(ended(DriveError::Unavailable { attempts }, limited));
+            }
             attempts += 1;
             let request = self.environment.http.get(url.clone()).bearer_auth(token);
-            let failed = match self.send(request, REQUEST_TIMEOUT).await {
+            let failed = match self.send(request, timeout).await {
                 Ok(answer) => return Ok(answer),
                 Err(failed) => failed,
             };
@@ -389,7 +432,12 @@ impl DriveClient {
                     attempts -= 1;
                 }
                 Failure::TokenRefused => return Err(DriveError::AuthFailed),
-                failure => self.wait_or_give_up(failure, attempts, None).await?,
+                failure => {
+                    limited |= deadline.is_some() && matches!(failure, Failure::Quota);
+                    self.wait_or_give_up(failure, attempts, deadline)
+                        .await
+                        .map_err(|error| ended(error, limited))?;
+                }
             }
         }
     }

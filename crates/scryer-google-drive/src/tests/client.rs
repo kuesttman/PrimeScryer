@@ -755,3 +755,32 @@ async fn a_token_that_arrives_after_retirement_is_discarded() {
     assert_eq!(refused, DriveError::CredentialInvalid);
     assert!(fake.requests_to("/drive/v3/files/f1").await.is_empty());
 }
+
+#[tokio::test]
+async fn a_rate_limit_answered_within_the_budget_is_what_is_reported() {
+    // Only rate limits, then a rate limit followed by failures of the service.
+    for after in [429, 503] {
+        let fake = Fake::start().await;
+        fake.tokens(1).await;
+        mount_get(&fake, "f1", google_error(429, "rateLimitExceeded"), 1).await;
+        let rest = google_error(after, "rateLimitExceeded");
+        Mock::given(method("GET"))
+            .and(path("/drive/v3/files/f1"))
+            .respond_with(rest)
+            .mount(&fake.server)
+            .await;
+
+        let error = fake
+            .client()
+            .get_item_within("f1", Duration::from_secs(60))
+            .await
+            .unwrap_err();
+
+        assert!(
+            matches!(error, DriveError::RateLimited { .. }),
+            "{after}: {error:?}"
+        );
+        let waited: Duration = fake.clock.sleeps.lock().unwrap().iter().sum();
+        assert!(waited < Duration::from_secs(60), "{waited:?}");
+    }
+}

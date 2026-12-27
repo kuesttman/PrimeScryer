@@ -26,6 +26,9 @@ const ROOT_CHECKS: usize = 4;
 /// What checking all of them may take, retries included: less than a proxy in
 /// front of the panel waits.
 pub(super) const ROOT_CHECKS_TIME: Duration = Duration::from_secs(60);
+/// What a check is given past the deadline it was told, to answer with what it
+/// learned before being dropped.
+const ROOT_CHECKS_GRACE: Duration = Duration::from_secs(1);
 
 /// Retirements remembered. An operation still in flight after this many
 /// later ones is not a case.
@@ -156,11 +159,11 @@ fn failed(client: &DriveClient, code: &'static str) -> &'static str {
 
 /// Asks whether every chosen folder can be listed.
 async fn check_roots(client: Arc<DriveClient>, roots: &[DriveRoot]) -> DriveResult<()> {
-    check_all(roots, move |root| {
+    check_all(roots, move |root, budget| {
         let client = client.clone();
         async move {
             let item = client
-                .get_item(&root.folder_id)
+                .get_item_within(&root.folder_id, budget)
                 .await
                 .map_err(|error| root_refusal(code(error)))?;
             let folder = folder_of(item).map_err(root_refusal)?;
@@ -177,7 +180,7 @@ async fn check_roots(client: Arc<DriveClient>, roots: &[DriveRoot]) -> DriveResu
 /// Runs a check on every folder, a few at a time, under one deadline.
 pub(super) async fn check_all<F, Fut>(roots: &[DriveRoot], check: F) -> DriveResult<()>
 where
-    F: Fn(DriveRoot) -> Fut,
+    F: Fn(DriveRoot, Duration) -> Fut,
     Fut: Future<Output = DriveResult<()>> + Send + 'static,
 {
     // Every folder is asked about, so the code depends neither on which answer
@@ -192,9 +195,10 @@ where
         }
         let mut checks = tokio::task::JoinSet::new();
         for root in chunk {
-            let check = check(root.clone());
+            let budget = deadline.saturating_duration_since(Instant::now());
+            let check = check(root.clone(), budget);
             checks.spawn(async move {
-                tokio::time::timeout_at(deadline, check)
+                tokio::time::timeout_at(deadline + ROOT_CHECKS_GRACE, check)
                     .await
                     .unwrap_or(Err(refusal::UNAVAILABLE))
             });
