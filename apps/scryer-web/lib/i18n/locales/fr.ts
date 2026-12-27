@@ -6455,6 +6455,8 @@ const fr: LocaleDictionary = {
     "Utilisez l’aperçu du renommage pour renommer les dossiers et fichiers existants.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Saisissez un nom de fichier valide de 1 à 255 octets, sans séparateur de chemin ni caractère de contrôle.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Le titre ou son dossier a changé avant que le nom puisse être enregistré. Réessayez.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer n’a pas pu déduire le nom du titre à partir du dossier enregistré.",
   "rename.previewButton": "Aperçu du renommage",

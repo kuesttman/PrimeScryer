@@ -6644,6 +6644,8 @@ const pl: LocaleDictionary = {
     "Aby zmienić nazwy istniejących folderów i plików, użyj podglądu zmiany nazw.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Wpisz nazwę o długości od 1 do 255 bajtów, której można użyć jako nazwy pliku, bez separatorów ścieżek i znaków sterujących.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Tytuł lub jego folder zmienił się, zanim udało się zapisać nazwę. Spróbuj ponownie.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer nie mógł ustalić nazwy tytułu na podstawie zapisanego folderu.",
   "rename.previewButton": "Podgląd zmiany nazw",

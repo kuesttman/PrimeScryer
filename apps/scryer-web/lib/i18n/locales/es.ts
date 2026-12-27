@@ -6457,6 +6457,8 @@ const es: LocaleDictionary = {
     "Usa la vista previa del cambio de nombre para renombrar las carpetas y los archivos existentes.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Introduce un nombre de 1 a 255 bytes que pueda usarse como nombre de archivo, sin separadores de ruta ni caracteres de control.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "El título o su carpeta cambió antes de que se pudiera guardar el nombre. Vuelve a intentarlo.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer no pudo determinar el nombre del título a partir de la carpeta registrada.",
   "rename.previewButton": "Vista previa de renombrado",

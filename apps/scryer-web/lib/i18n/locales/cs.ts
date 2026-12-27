@@ -3444,6 +3444,8 @@ const cs: LocaleDictionary = {
     "Stávající složky a soubory přejmenujete pomocí náhledu přejmenování.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Zadejte název o délce 1 až 255 bajtů, který lze použít jako název souboru, bez oddělovačů cest a řídicích znaků.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Titul nebo jeho složka se změnily dřív, než bylo možné název uložit. Zkuste to znovu.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Z evidované složky se nepodařilo určit název titulu.",
   "rename.previewButton": "Náhled přejmenování",

@@ -6269,6 +6269,8 @@ const ko: LocaleDictionary = {
     "기존 폴더와 파일의 이름을 바꾸려면 이름 변경 미리 보기를 사용하세요.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "경로 구분자나 제어 문자 없이 파일 이름으로 쓸 수 있는 1~255바이트의 이름을 입력하세요.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "이름을 저장하기 전에 타이틀 또는 해당 폴더가 변경되었습니다. 다시 시도하세요.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "기록된 폴더에서 제목의 이름을 확인할 수 없습니다.",
   "rename.previewButton": "이름 변경 미리보기",

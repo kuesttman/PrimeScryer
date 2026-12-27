@@ -6397,6 +6397,8 @@ const ja: LocaleDictionary = {
     "既存のフォルダーやファイルの名前を変更するには、名前変更のプレビューを使ってください。",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "ファイル名に使える1～255バイトの名前を入力してください。パス区切り文字と制御文字は使用できません。",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "名前を保存する前に、作品またはそのフォルダーが変更されました。もう一度お試しください。",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "記録されているフォルダーから作品の名前を特定できませんでした。",
   "rename.previewButton": "リネームプレビュー",

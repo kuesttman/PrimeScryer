@@ -6576,6 +6576,8 @@ const sr: LocaleDictionary = {
     "За преименовање постојећих фасцикли и датотека користи преглед преименовања.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Унеси назив од 1 до 255 бајтова који се може користити за датотеку, без раздвајача путање или контролних знакова.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Наслов или његова фасцикла су се променили пре чувања назива. Покушај поново.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer није могао да утврди назив наслова из евидентиране фасцикле.",
   "rename.previewButton": "Прегледај преименовање",

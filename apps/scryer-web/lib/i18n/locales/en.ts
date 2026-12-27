@@ -6478,6 +6478,8 @@ const en: LocaleDictionary = {
     "Use the rename preview to rename existing folders and files.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Enter a name of 1 to 255 bytes that can be used in a file name, without path separators or control characters.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "The title or its folder changed before the name could be saved. Try again.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer could not determine the title name from the recorded folder.",
   "rename.previewButton": "Preview Rename",

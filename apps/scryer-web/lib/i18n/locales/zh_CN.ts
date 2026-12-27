@@ -6025,6 +6025,8 @@ const zh_CN: LocaleDictionary = {
   "title.naming.help": "请通过重命名预览来重命名现有文件夹和文件。",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "请输入可用作文件名的名称，长度为 1 至 255 字节，不得包含路径分隔符或控制字符。",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "在保存名称之前，作品或其文件夹已发生变化。请重试。",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer 无法从记录的文件夹中确定条目名称。",
   "rename.previewButton": "预览重命名",

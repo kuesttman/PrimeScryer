@@ -1389,6 +1389,8 @@ const ru: LocaleDictionary = {
     "Чтобы переименовать существующие папки и файлы, воспользуйтесь предпросмотром переименования.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Введите допустимое имя файла длиной от 1 до 255 байт без разделителей пути и управляющих символов.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Тайтл или его папка изменились до того, как имя удалось сохранить. Повторите попытку.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer не удалось определить имя произведения по зарегистрированной папке.",
   "rename.previewButton": "Предварительный просмотр",

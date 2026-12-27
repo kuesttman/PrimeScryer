@@ -6432,6 +6432,8 @@ const de: LocaleDictionary = {
     "Verwende die Umbenennungsvorschau, um vorhandene Ordner und Dateien umzubenennen.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Gib einen als Dateinamen verwendbaren Namen mit 1 bis 255 Bytes ein, ohne Pfadtrennzeichen oder Steuerzeichen.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Der Titel oder sein Ordner wurde geändert, bevor der Name gespeichert werden konnte. Versuche es erneut.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer konnte den Titelnamen nicht aus dem erfassten Ordner ermitteln.",
   "rename.previewButton": "Umbenennung Vorschau",

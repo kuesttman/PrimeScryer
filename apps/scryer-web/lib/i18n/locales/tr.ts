@@ -6462,6 +6462,8 @@ const tr: LocaleDictionary = {
     "Mevcut klasör ve dosyaları yeniden adlandırmak için yeniden adlandırma önizlemesini kullanın.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Dosya adı olarak kullanılabilecek, yol ayırıcı veya kontrol karakteri içermeyen 1 ila 255 baytlık bir ad girin.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Ad kaydedilemeden önce yapım veya klasörü değişti. Yeniden deneyin.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer, kayıtlı klasörden içeriğin adını belirleyemedi.",
   "rename.previewButton": "Yeniden adlandırmayı önizle",

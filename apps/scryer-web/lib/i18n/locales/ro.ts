@@ -6697,6 +6697,8 @@ const ro: LocaleDictionary = {
     "Folosește previzualizarea redenumirii pentru dosarele și fișierele existente.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Introdu un nume valid de fișier, de 1 până la 255 de octeți, fără separatori de cale sau caractere de control.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Titlul sau dosarul său s-a schimbat înainte ca numele să poată fi salvat. Încearcă din nou.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer nu a putut determina numele titlului din dosarul înregistrat.",
   "rename.previewButton": "Previzualizează redenumirea",

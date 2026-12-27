@@ -73,3 +73,17 @@ test("a sentence containing a code does not count as a refusal reason", () => {
     message,
   );
 });
+
+test("refusals returned in the folder pin payload are translated", () => {
+  for (const reason of [
+    "LIBRARY_RENAME_ALREADY_RUNNING",
+    "LIBRARY_RENAME_NAMING_TARGET_CHANGED",
+  ]) {
+    const key = `error.reason.${reason}`;
+    assert.ok(dictionary[key], key);
+    assert.equal(
+      rename.libraryRenameErrorMessage(null, t, fallback, reason),
+      dictionary[key],
+    );
+  }
+});

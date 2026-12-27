@@ -6549,6 +6549,8 @@ const da: LocaleDictionary = {
     "Brug forhåndsvisningen af omdøbning til at omdøbe eksisterende mapper og filer.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Indtast et navn på 1 til 255 byte, der kan bruges som filnavn, uden sti-separatorer eller kontroltegn.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Titlen eller dens mappe blev ændret, før navnet kunne gemmes. Prøv igen.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer kunne ikke udlede titlens navn fra den registrerede mappe.",
   "rename.previewButton": "Forhåndsvis omdøbning",

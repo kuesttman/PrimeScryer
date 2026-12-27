@@ -2982,6 +2982,8 @@ const zh_TW: LocaleDictionary = {
   "title.naming.help": "若要重新命名現有資料夾與檔案，請使用重新命名預覽。",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "請輸入可做為檔案名稱的名稱，長度須為 1 至 255 位元組，且不得包含路徑分隔符號或控制字元。",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "名稱儲存前，作品或其資料夾已有變更。請再試一次。",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer 無法從已記錄的資料夾判定作品名稱。",
   "rename.previewButton": "預覽重新命名",

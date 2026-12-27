@@ -6568,6 +6568,8 @@ const sv: LocaleDictionary = {
     "Använd förhandsgranskningen av namnbytet för att byta namn på befintliga mappar och filer.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Ange ett giltigt filnamn på 1 till 255 byte, utan sökvägsavgränsare eller styrtecken.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Titeln eller dess mapp ändrades innan namnet kunde sparas. Försök igen.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer kunde inte härleda titelns namn från den registrerade mappen.",
   "rename.previewButton": "Förhandsgranska namnbyte",

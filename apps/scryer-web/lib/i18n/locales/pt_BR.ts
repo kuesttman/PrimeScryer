@@ -6432,6 +6432,8 @@ const pt_BR: LocaleDictionary = {
     "Use a prévia de renomeação para renomear pastas e arquivos existentes.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Informe um nome de 1 a 255 bytes que possa ser usado em arquivos, sem separadores de caminho nem caracteres de controle.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "O título ou a pasta dele mudou antes que o nome pudesse ser salvo. Tente novamente.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "O Scryer não conseguiu identificar o nome do título pela pasta registrada.",
   "rename.previewButton": "Visualizar renomeação",

@@ -6292,6 +6292,8 @@ const nl: LocaleDictionary = {
     "Gebruik het voorbeeld van de naamswijziging om bestaande mappen en bestanden te hernoemen.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Voer een naam van 1 tot 255 bytes in die geschikt is als bestandsnaam, zonder padscheidingstekens of stuurtekens.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "De titel of de map is gewijzigd voordat de naam kon worden opgeslagen. Probeer het opnieuw.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer kon de titelnaam niet uit de geregistreerde map afleiden.",
   "rename.previewButton": "Hernoemen voorvertonen",

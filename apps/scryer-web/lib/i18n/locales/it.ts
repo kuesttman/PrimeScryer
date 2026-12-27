@@ -6424,6 +6424,8 @@ const it: LocaleDictionary = {
     "Usa l’anteprima di rinomina per rinominare le cartelle e i file esistenti.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Inserisci un nome valido per i file, da 1 a 255 byte, senza separatori di percorso o caratteri di controllo.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Il titolo o la sua cartella è cambiato prima che il nome potesse essere salvato. Riprova.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer non è riuscito a ricavare il nome del titolo dalla cartella registrata.",
   "rename.previewButton": "Anteprima rinomina",

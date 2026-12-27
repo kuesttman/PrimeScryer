@@ -6707,6 +6707,8 @@ const el: LocaleDictionary = {
     "Χρησιμοποιήστε την προεπισκόπηση μετονομασίας για τους υπάρχοντες φακέλους και αρχεία.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Εισαγάγετε ένα έγκυρο όνομα αρχείου από 1 έως 255 byte, χωρίς διαχωριστικά διαδρομής ή χαρακτήρες ελέγχου.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Ο τίτλος ή ο φάκελός του άλλαξε πριν αποθηκευτεί το όνομα. Δοκιμάστε ξανά.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Το Scryer δεν μπόρεσε να προσδιορίσει το όνομα του τίτλου από τον καταγεγραμμένο φάκελο.",
   "rename.previewButton": "Προεπισκόπηση μετονομασίας",

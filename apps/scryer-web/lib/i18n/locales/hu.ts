@@ -6600,6 +6600,8 @@ const hu: LocaleDictionary = {
     "A meglévő mappák és fájlok átnevezéséhez használd az átnevezés előnézetét.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Adj meg fájlnévként használható, 1–255 bájtos nevet elérésiút-elválasztók és vezérlőkarakterek nélkül.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "A cím vagy a mappája megváltozott, mielőtt a nevet menteni lehetett volna. Próbáld újra.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "A Scryer nem tudta megállapítani a cím nevét a nyilvántartott mappából.",
   "rename.previewButton": "Átnevezés előnézete",

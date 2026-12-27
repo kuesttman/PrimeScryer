@@ -6563,6 +6563,8 @@ const nb: LocaleDictionary = {
     "Bruk forhåndsvisningen av navneendring for å gi eksisterende mapper og filer nye navn.",
   "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
     "Skriv inn et gyldig filnavn på 1 til 255 byte, uten skilletegn for filbaner eller kontrolltegn.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Tittelen eller mappen ble endret før navnet kunne lagres. Prøv igjen.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer kunne ikke utlede tittelnavnet fra den registrerte mappen.",
   "rename.previewButton": "Forhåndsvis navneendring",
