@@ -747,9 +747,9 @@ async fn a_job_given_before_the_first_status_is_not_settled_by_it() {
         pass: copy_pass(),
         mapped: None,
     };
-    fixture.jobs.settle_later(WORKER);
+    fixture.jobs.settle_later(WORKER, None);
     assert!(fixture.jobs.start(WORKER, &start));
-    assert!(!fixture.jobs.take_settle(WORKER));
+    assert!(fixture.jobs.take_settle(WORKER).is_none());
 }
 
 /// The queue gives a job while a worker's control stream reads what the

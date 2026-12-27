@@ -333,14 +333,19 @@ impl LinkHandler {
             // A state this build does not know settles nothing.
             JobState::Unknown => return,
         };
-        if !self.jobs.take_settle(worker_id) {
+        let Some(settling) = self.jobs.take_settle(worker_id) else {
             return;
-        }
-        match self.app.transcode_worker_status(worker_id, running).await {
+        };
+        let expected = settling.as_ref().map(|(job, run)| (job.as_str(), *run));
+        match self
+            .app
+            .transcode_worker_status(worker_id, running, expected)
+            .await
+        {
             Ok(answer) => self.jobs.act(worker_id, answer),
             Err(error) => {
                 warn!(worker_id, error = %error, "could not settle a transcode worker's job");
-                self.jobs.settle_later(worker_id);
+                self.jobs.settle_later(worker_id, settling);
             }
         }
     }
@@ -620,9 +625,6 @@ impl LinkHandler {
             .iter()
             .map(|assignment| assignment.job_id.clone())
             .collect();
-        if !send_push(&mut stream, &Push::Retain { jobs: retained }).await {
-            return;
-        }
         // A job given while the stream opened is already among the pending
         // pushes, with its pass after it: it is not given twice, and its
         // run is not settled again from a status sent before the pass.
@@ -632,18 +634,29 @@ impl LinkHandler {
                 .any(|push| matches!(push, Push::Job { job, .. } if job == job_id))
         };
         let passed = pending.iter().any(|push| match push {
-            Push::Pass { job, .. } => assignment
+            Push::Pass { job, run, .. } => assignment
                 .as_ref()
-                .is_none_or(|assignment| &assignment.job_id == job),
+                .is_none_or(|assignment| &assignment.job_id == job && assignment.run == *run),
             _ => false,
         });
+        let job = assignment
+            .as_ref()
+            .filter(|assignment| !given(&assignment.job_id))
+            .map(|assignment| {
+                self.jobs
+                    .grant(&worker.worker_id, &assignment.job_id, &assignment.source)
+            });
         if !passed {
-            self.jobs.settle_later(&worker.worker_id);
+            // A delayed status can only restart the run seen at opening.
+            let settling = assignment
+                .as_ref()
+                .map(|assignment| (assignment.job_id.clone(), assignment.run));
+            self.jobs.settle_later(&worker.worker_id, settling);
         }
-        if let Some(assignment) = assignment.filter(|assignment| !given(&assignment.job_id)) {
-            let job = self
-                .jobs
-                .grant(&worker.worker_id, &assignment.job_id, &assignment.source);
+        if !send_push(&mut stream, &Push::Retain { jobs: retained }).await {
+            return;
+        }
+        if let Some(job) = job {
             if !send_push(&mut stream, &job).await {
                 return;
             }

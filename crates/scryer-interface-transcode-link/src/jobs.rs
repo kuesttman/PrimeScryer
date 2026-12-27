@@ -214,8 +214,8 @@ struct Inner {
     jobs: HashMap<String, Served>,
     /// How many grants have been made.
     grants: u64,
-    /// Workers whose run is settled at their next status.
-    settle: HashSet<String>,
+    /// Workers waiting for a status, with the only run it can restart.
+    settle: HashMap<String, Option<(String, u32)>>,
 }
 
 /// An upload block refused, with the bytes the target holds in order when
@@ -661,12 +661,12 @@ impl LinkJobs {
     }
 
     /// Settle the worker's run at its next status.
-    pub fn settle_later(&self, worker_id: &str) {
-        self.lock().settle.insert(worker_id.to_string());
+    pub fn settle_later(&self, worker_id: &str, run: Option<(String, u32)>) {
+        self.lock().settle.insert(worker_id.to_string(), run);
     }
 
-    /// Whether the worker's run is to be settled now.
-    pub fn take_settle(&self, worker_id: &str) -> bool {
+    /// The pending settlement, even if the worker held no run at opening.
+    pub fn take_settle(&self, worker_id: &str) -> Option<Option<(String, u32)>> {
         self.lock().settle.remove(worker_id)
     }
 
@@ -757,7 +757,7 @@ impl LinkJobs {
                     let job = self.grant(worker_id, &job_id, &source);
                     if !self.registry.push(worker_id, &job) {
                         debug!(job_id = %job_id, worker_id, "no control stream took a transcode job's new source");
-                        self.settle_later(worker_id);
+                        self.settle_later(worker_id, Some((job_id, run)));
                         return;
                     }
                 }
@@ -774,7 +774,7 @@ impl LinkJobs {
                 };
                 if !self.registry.push(worker_id, &pass) {
                     debug!(job_id = %job_id, worker_id, "no control stream took a transcode pass");
-                    self.settle_later(worker_id);
+                    self.settle_later(worker_id, Some((job_id, run)));
                 }
             }
             TranscodeRunAnswer::Drop { job_id } => self.stop(worker_id, &job_id),

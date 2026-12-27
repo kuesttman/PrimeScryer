@@ -1907,7 +1907,7 @@ async fn a_job_whose_worker_stays_away_goes_to_another_and_the_old_one_is_droppe
     f.link.connect(&away);
     assert_eq!(
         f.app
-            .transcode_worker_status(&away, Some((&job.id, Some(1))))
+            .transcode_worker_status(&away, Some((&job.id, Some(1))), None)
             .await
             .expect("answered"),
         TranscodeRunAnswer::Drop {
@@ -1983,9 +1983,10 @@ async fn a_worker_that_drops_off_keeps_its_job_and_continues_it() {
         .expect("read")
         .expect("the worker still holds the job");
     assert_eq!(assignment.job_id, job.id);
+    let settling = Some((assignment.job_id.as_str(), assignment.run));
     assert_eq!(
         f.app
-            .transcode_worker_status(&worker, Some((&job.id, Some(1))))
+            .transcode_worker_status(&worker, Some((&job.id, Some(1))), settling)
             .await
             .expect("answered"),
         TranscodeRunAnswer::Continue {
@@ -1995,7 +1996,7 @@ async fn a_worker_that_drops_off_keeps_its_job_and_continues_it() {
     );
     match f
         .app
-        .transcode_worker_status(&worker, None)
+        .transcode_worker_status(&worker, None, settling)
         .await
         .expect("answered")
     {
@@ -2005,6 +2006,46 @@ async fn a_worker_that_drops_off_keeps_its_job_and_continues_it() {
         }
         other => panic!("expected a new run, got {other:?}"),
     }
+    assert_eq!(
+        f.app
+            .transcode_worker_status(&worker, None, settling)
+            .await
+            .expect("answered a stale idle status"),
+        TranscodeRunAnswer::Nothing
+    );
+    assert_eq!(f.job(&job.id).await.run, 2);
+}
+
+#[tokio::test]
+async fn an_idle_status_from_opening_does_not_restart_a_later_assignment() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let f = fixture();
+        let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+        let worker = f.worker("Only", software_worker()).await;
+        let assignment = f
+            .app
+            .transcode_assignment_for_worker(&worker)
+            .await
+            .expect("read the opening assignment");
+        assert!(assignment.is_none());
+
+        let job = f.queue(&f.media_file("file-a").await, &profile).await;
+        f.pass().await;
+        assert_eq!(f.job(&job.id).await.run, 1);
+
+        let settling = assignment
+            .as_ref()
+            .map(|job| (job.job_id.as_str(), job.run));
+        let answer = f
+            .app
+            .transcode_worker_status(&worker, None, settling)
+            .await
+            .expect("answered the idle status");
+        assert_eq!(answer, TranscodeRunAnswer::Nothing);
+        assert_eq!(f.job(&job.id).await.run, 1);
+    })
+    .await
+    .expect("the opening and dispatch finished");
 }
 
 #[tokio::test]
@@ -3933,7 +3974,7 @@ async fn a_new_run_deletes_only_the_unfinished_uploads_of_earlier_runs() {
         .expect("handled");
     f.pass().await;
     f.app
-        .transcode_worker_status(&worker, None)
+        .transcode_worker_status(&worker, None, None)
         .await
         .expect("answered");
     f.pass().await;
@@ -3972,7 +4013,7 @@ async fn a_worker_holding_another_job_gets_none_until_it_is_idle() {
     assert_eq!(f.job(&job.id).await.worker_id, None);
 
     f.app
-        .transcode_worker_status(&worker, None)
+        .transcode_worker_status(&worker, None, None)
         .await
         .expect("answered");
     f.pass().await;

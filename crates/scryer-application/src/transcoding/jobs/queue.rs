@@ -4476,11 +4476,12 @@ impl AppUseCase {
     }
 
     /// What a worker that reconnected runs, as its status says: `running`
-    /// is the job and run it reports, if any.
+    /// is the job and run it reports, if any. Only `settling` can be restarted.
     pub async fn transcode_worker_status(
         &self,
         worker_id: &str,
         running: Option<(&str, Option<u32>)>,
+        settling: Option<(&str, u32)>,
     ) -> AppResult<TranscodeRunAnswer> {
         // A comparison is not the queue's. Its lease ended with the
         // connection it ran on, so the worker drops it and it ends.
@@ -4501,16 +4502,18 @@ impl AppUseCase {
         let wanted = {
             let mut state = queue.state.lock().await;
             self.load_transcode_queue(&mut state).await?;
-            state.job_of_worker(worker_id).and_then(|job| {
-                let continues =
-                    running.is_some_and(|(running, run)| running == job.id && run == Some(job.run));
-                (!continues && needs_proof(&queue, job, worker_id)).then(|| ProofWanted {
-                    job_id: job.id.clone(),
-                    worker_id: worker_id.to_string(),
-                    source_path: job.source_path.clone(),
-                    pictures: false,
+            state
+                .job_of_worker(worker_id)
+                .filter(|job| settling == Some((job.id.as_str(), job.run)))
+                .and_then(|job| {
+                    let continues = running == Some((job.id.as_str(), Some(job.run)));
+                    (!continues && needs_proof(&queue, job, worker_id)).then(|| ProofWanted {
+                        job_id: job.id.clone(),
+                        worker_id: worker_id.to_string(),
+                        source_path: job.source_path.clone(),
+                        pictures: false,
+                    })
                 })
-            })
         };
         if let Some(wanted) = wanted {
             self.prepare_transcode_proof(wanted).await;
@@ -4536,6 +4539,9 @@ impl AppUseCase {
                 job_id: job.id,
                 run: job.run,
             });
+        }
+        if settling != Some((job.id.as_str(), job.run)) {
+            return Ok(TranscodeRunAnswer::Nothing);
         }
         drop(state);
         self.next_transcode_run_read(worker_id, &job.id, job.run)
