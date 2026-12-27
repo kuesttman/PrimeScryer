@@ -137,6 +137,25 @@ test("a further page is added after the items already shown, once each", () => {
   ]);
 });
 
+test("an unreadable key file ends the upload while another is still read", async () => {
+  const outcome = await uploadDriveKeys(
+    [
+      { name: "slow.json", size: 2, text: () => new Promise<string>(() => {}) },
+      {
+        name: "gone.json",
+        size: 2,
+        text: async () => {
+          throw new Error("gone");
+        },
+      },
+    ],
+    async () => {
+      throw new Error("must not send");
+    },
+  );
+  assert.deepEqual(outcome, { kind: "unreadable", fileName: "gone.json" });
+});
+
 test("a key file that cannot be read is told apart from a failed request", async () => {
   const outcome = await uploadDriveKeys(
     [

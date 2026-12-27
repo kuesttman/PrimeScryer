@@ -80,13 +80,22 @@ export async function uploadDriveKeys(
   }
   const fits = (file: KeyFileSource) => file.size <= DRIVE_MAX_KEY_FILE_BYTES;
   const sent = files.filter(fits);
-  const reads = await Promise.allSettled(sent.map(async (file) => file.text()));
-  const texts: string[] = [];
-  for (const [index, read] of reads.entries()) {
-    if (read.status === "rejected") {
-      return { kind: "unreadable", fileName: sent[index].name };
-    }
-    texts.push(read.value);
+  let unreadable = "";
+  let texts: string[];
+  try {
+    // The first file that fails ends the wait for the others.
+    texts = await Promise.all(
+      sent.map(async (file) => {
+        try {
+          return await file.text();
+        } catch (error) {
+          unreadable ||= file.name;
+          throw error;
+        }
+      }),
+    );
+  } catch {
+    return { kind: "unreadable", fileName: unreadable };
   }
   try {
     const answers = texts.length > 0 ? await send(texts) : [];
