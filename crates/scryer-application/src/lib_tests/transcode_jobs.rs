@@ -7584,7 +7584,10 @@ async fn a_taken_destination_is_refused_before_anything_is_encoded() {
 /// A join that reads where held pieces end from their names: segment `n`
 /// holds frames from `150 s * n` to just before `150 s * (n + 1)`, and a
 /// stopped side stream ends every track at 280 s.
-struct ResumingAssembler;
+#[derive(Default)]
+struct ResumingAssembler {
+    first_segment_read: StdMutex<Option<Arc<crate::transcoding::jobs::ProofGate>>>,
+}
 
 #[async_trait::async_trait]
 impl crate::transcoding::jobs::TranscodeAssembler for ResumingAssembler {
@@ -7644,6 +7647,11 @@ impl crate::transcoding::jobs::TranscodeAssembler for ResumingAssembler {
         crate::transcoding::jobs::resume::SegmentTimes,
         crate::transcoding::jobs::resume::PieceReadFailure,
     > {
+        let gate = self.first_segment_read.lock().unwrap().take();
+        if let Some(gate) = gate {
+            gate.entered.add_permits(1);
+            gate.release.acquire().await.expect("gate open").forget();
+        }
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         let segment: i64 = name
             .trim_start_matches("r1-v")
@@ -7657,6 +7665,80 @@ impl crate::transcoding::jobs::TranscodeAssembler for ResumingAssembler {
     }
 }
 
+#[tokio::test]
+async fn a_status_reading_a_run_already_restarted_by_another_status_does_nothing() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let mut f = fixture();
+        let scratch = tempfile::tempdir().expect("scratch");
+        let gate = Arc::new(crate::transcoding::jobs::ProofGate::default());
+        f.app.services.config.transcode_assembler = Arc::new(ResumingAssembler {
+            first_segment_read: StdMutex::new(Some(gate.clone())),
+        });
+        f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+        f.app.services.config.transcode_scratch_floor = 0;
+        f.app.transcode_queue().set_scratch_free(u64::MAX);
+        let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+        let worker = f.worker("Only", software_worker()).await;
+        let job = f.queue(&f.media_file("file-a").await, &profile).await;
+        f.pass().await;
+
+        let job_dir = scratch.path().join(&job.id);
+        std::fs::create_dir_all(&job_dir).expect("job dir");
+        let segment = job_dir.join("r1-v0.mkv");
+        std::fs::write(&segment, b"synthetic segment").expect("segment");
+        assert!(
+            f.app
+                .record_transcode_piece(
+                    &worker,
+                    &job.id,
+                    TranscodePiece {
+                        run: 1,
+                        segment: Some(0),
+                        path: segment.to_string_lossy().into_owned(),
+                        size: 17,
+                        crc: Some(7),
+                        item: None,
+                    },
+                )
+                .await
+                .expect("recorded")
+        );
+        let assignment = f
+            .app
+            .transcode_assignment_for_worker(&worker)
+            .await
+            .expect("read at opening")
+            .expect("job held");
+        assert_eq!(
+            (assignment.job_id.as_str(), assignment.run),
+            (job.id.as_str(), 1)
+        );
+        let settling = Some((assignment.job_id.as_str(), assignment.run));
+        let (late, first_to_finish) = tokio::join!(
+            f.app.transcode_worker_status(&worker, None, settling),
+            async {
+                // The first status has passed the run check and is reading
+                // its resume plan with the queue lock released.
+                gate.entered.acquire().await.expect("gate open").forget();
+                let answer = f.app.transcode_worker_status(&worker, None, settling).await;
+                gate.release.add_permits(1);
+                answer
+            },
+        );
+        assert!(matches!(
+            first_to_finish.expect("answered"),
+            TranscodeRunAnswer::Start { job_id, run: 2, .. } if job_id == job.id
+        ));
+        assert_eq!(late.expect("answered"), TranscodeRunAnswer::Nothing);
+        let held = f.job(&job.id).await;
+        assert_eq!(held.state, TranscodeJobState::Running);
+        assert_eq!(held.worker_id.as_deref(), Some(worker.as_str()));
+        assert_eq!(held.run, 2);
+    })
+    .await
+    .expect("both statuses finished settling");
+}
+
 /// A job that copies the source's audio and adds a stereo Opus track,
 /// whose first run kept segments 0 and 1 and wrote part of its side
 /// stream, then was paused.
@@ -7664,7 +7746,7 @@ async fn paused_with_pieces(
     f: &mut Fixture,
     scratch: &std::path::Path,
 ) -> (TranscodeJob, String, String, Vec<PathBuf>) {
-    f.app.services.config.transcode_assembler = Arc::new(ResumingAssembler);
+    f.app.services.config.transcode_assembler = Arc::new(ResumingAssembler::default());
     f.app.services.config.transcode_scratch = Some(scratch.to_path_buf());
     f.app.services.config.transcode_scratch_floor = 0;
     let mut video = simple_video();

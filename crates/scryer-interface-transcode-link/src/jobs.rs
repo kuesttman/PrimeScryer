@@ -670,6 +670,14 @@ impl LinkJobs {
         }
     }
 
+    /// Retry a failed settlement if none is currently armed.
+    pub fn retry_settle(&self, worker_id: &str, run: Option<(String, u32)>) {
+        self.lock()
+            .settle
+            .entry(worker_id.to_string())
+            .or_insert(run);
+    }
+
     /// The pending settlement, even if the worker held no run at opening.
     pub fn take_settle(&self, worker_id: &str) -> Option<Option<(String, u32)>> {
         self.lock().settle.remove(worker_id)
@@ -781,9 +789,22 @@ impl LinkJobs {
                     keep_from: Some(KEEP_FROM),
                     mapped: mapped.as_ref().map(mapped_source),
                 };
-                if !self.registry.push(worker_id, &pass) {
+                let mut inner = self.lock();
+                if self.registry.push(worker_id, &pass) {
+                    // A status sent before this pass must not restart it.
+                    if inner
+                        .settle
+                        .get(worker_id)
+                        .and_then(Option::as_ref)
+                        .is_some_and(|(job, settling_run)| job == &job_id && *settling_run == run)
+                    {
+                        inner.settle.remove(worker_id);
+                    }
+                } else {
                     debug!(job_id = %job_id, worker_id, "no control stream took a transcode pass");
-                    self.settle_later(worker_id, Some((job_id, run)));
+                    inner
+                        .settle
+                        .insert(worker_id.to_string(), Some((job_id, run)));
                 }
             }
             TranscodeRunAnswer::Drop { job_id } => self.stop(worker_id, &job_id),
