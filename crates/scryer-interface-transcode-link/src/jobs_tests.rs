@@ -752,6 +752,37 @@ async fn a_job_given_before_the_first_status_is_not_settled_by_it() {
     assert!(fixture.jobs.take_settle(WORKER).is_none());
 }
 
+/// A worker's full control queue takes no pass. An opening that saw no run
+/// armed the settlement before it, and the worker's next status still
+/// restarts the run that was never delivered.
+#[tokio::test]
+async fn a_job_no_control_stream_took_is_settled_by_the_next_status() {
+    let mut fixture = Fixture::new("start-refused", 4096);
+    let start = TranscodeStart {
+        job_id: JOB.to_string(),
+        run: 1,
+        source: fixture.file_source(),
+        pass: copy_pass(),
+        mapped: None,
+    };
+    let undelivered = Some((JOB.to_string(), 1));
+    // One free place takes the job and leaves none for its pass.
+    for _ in 1..CONTROL_QUEUE {
+        fixture.jobs.stop(WORKER, "job-gone");
+    }
+    fixture.jobs.settle_later(WORKER, None);
+    assert!(!fixture.jobs.start(WORKER, &start));
+    assert_eq!(fixture.jobs.take_settle(WORKER), Some(undelivered.clone()));
+
+    // A queue with no place left, and no settlement armed before it.
+    assert!(!fixture.jobs.start(WORKER, &start));
+    assert_eq!(fixture.jobs.take_settle(WORKER), Some(undelivered));
+
+    while fixture.pushes.try_recv().is_ok() {}
+    assert!(fixture.jobs.start(WORKER, &start));
+    assert_eq!(fixture.jobs.take_settle(WORKER), None);
+}
+
 /// An older opening that saw no run finishes after a newer one that did:
 /// the run the newer one saw can still be restarted.
 #[tokio::test]

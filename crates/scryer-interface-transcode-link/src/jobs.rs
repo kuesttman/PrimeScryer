@@ -677,7 +677,7 @@ impl LinkJobs {
 
     /// Give a worker the job the queue chose for it: the job and its pass.
     /// Returns whether its control stream took them; the lease stands either
-    /// way, and the job is given again when the worker next connects.
+    /// way, and a run not taken is given again at the worker's next status.
     pub fn start(&self, worker_id: &str, start: &TranscodeStart) -> bool {
         if self.scratch.is_none() {
             return false;
@@ -699,6 +699,10 @@ impl LinkJobs {
             // A status the worker sent before this pass cannot say it runs
             // it, so it no longer settles the worker's run.
             self.lock().settle.remove(worker_id);
+        } else {
+            // The worker's next status restarts the run nothing delivered,
+            // also after an opening that saw no run.
+            self.settle_later(worker_id, Some((start.job_id.clone(), start.run)));
         }
         given
     }
