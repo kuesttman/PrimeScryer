@@ -49,6 +49,9 @@ const READ_COLUMNS: &str = "r.media_file_id, r.original_name, r.name_source, r.r
 pub(crate) enum Incoming<'a> {
     /// The catalog row alone.
     Catalog(ReleaseDataOrigin),
+    /// The catalog row, read before a rename for a file that has no row yet.
+    /// A kept row is left as it is.
+    Capture,
     /// The catalog row, and what the import that just wrote it says.
     Import(&'a InsertMediaFileInput, ReleaseContent),
     /// A name per file id, from a history of the files' names.
@@ -92,6 +95,10 @@ fn incoming_row(
     };
     let (release, content) = match incoming {
         Incoming::Catalog(origin) => (release_of_file(catalog, origin), ReleaseContent::Keep),
+        Incoming::Capture => (
+            release_of_file(catalog, ReleaseDataOrigin::Backfill),
+            ReleaseContent::Keep,
+        ),
         Incoming::Import(input, content) => {
             // Where other content took the file's place, what the catalog
             // recorded of the old one does not describe it.
@@ -176,6 +183,9 @@ pub(crate) async fn record_releases_tx(
         let mut rows = Vec::new();
         for file in &files {
             let file_id = file.text("id")?;
+            if matches!(incoming, Incoming::Capture) && kept.contains_key(&file_id) {
+                continue;
+            }
             let Some((row, content)) = incoming_row(file, incoming)? else {
                 continue;
             };

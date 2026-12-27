@@ -4517,12 +4517,7 @@ impl MediaFileRepository for MediaFileStore {
                     }
                 }
                 let ids = paths.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
-                release::record_releases_tx(
-                    tx,
-                    &ids,
-                    release::Incoming::Catalog(ReleaseDataOrigin::Backfill),
-                )
-                .await?;
+                release::record_releases_tx(tx, &ids, release::Incoming::Capture).await?;
                 if independent {
                     let args = [SqlArg::Json(serde_json::json!(paths))];
                     let occupied = SqlRuntime::fetch_optional(

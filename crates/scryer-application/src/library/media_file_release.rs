@@ -169,10 +169,10 @@ pub fn decide_media_file_release(
 }
 
 /// `first` with what it lacks taken from `other`. A current name may carry
-/// measured audio and resolution, so those are not taken from it.
+/// measured audio and resolution that a rename wrote, so a kept row never
+/// takes those from one.
 fn filled(first: MediaFileRelease, other: MediaFileRelease) -> MediaFileRelease {
-    let declares = other.name_source != ReleaseNameSource::Current
-        || first.name_source == ReleaseNameSource::Current;
+    let declares = other.name_source != ReleaseNameSource::Current;
     let declared = |value: Option<String>| value.filter(|_| declares);
     MediaFileRelease {
         release_group: first.release_group.or(other.release_group),

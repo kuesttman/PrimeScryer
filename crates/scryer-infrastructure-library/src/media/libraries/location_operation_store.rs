@@ -419,7 +419,7 @@ impl LocationOperationRepository for LocationOperationStore {
                 crate::media::search::media_file_store::release::record_releases_tx(
                         tx,
                         &renamed,
-                        crate::media::search::media_file_store::release::Incoming::Catalog(scryer_application::ReleaseDataOrigin::Backfill),
+                        crate::media::search::media_file_store::release::Incoming::Capture,
                     )
                     .await?;
                 for file in &plan.files {

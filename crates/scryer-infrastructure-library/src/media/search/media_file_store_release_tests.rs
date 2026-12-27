@@ -362,6 +362,33 @@ async fn replaced_content_leaves_no_old_provenance(datastore: StoreDatastore) {
     assert_eq!(again.streaming_service, None);
 }
 
+/// A name a rename wrote never declares audio or resolution for a row the
+/// file already has.
+async fn a_later_name_declares_no_audio(datastore: StoreDatastore) {
+    let title = make_test_series_title("title-later-name");
+    TitleStore::new(datastore.clone())
+        .create(title.clone())
+        .await
+        .unwrap();
+    let store = MediaFileStore::new(datastore.clone());
+    let id = store
+        .insert_media_file(&input(&title.id, "/library/Later S01E04.mkv"))
+        .await
+        .unwrap();
+    run(&datastore, DROP_ROW, &id).await;
+    store
+        .update_media_file_path(&id, "/library/Later S01E04 1080p DTS 5.1.mkv")
+        .await
+        .unwrap();
+    let kept = release(&store, &id).await.unwrap();
+    assert_eq!(kept.declared_audio, None);
+    store
+        .update_media_file_path(&id, "/library/Later 1x04.mkv")
+        .await
+        .unwrap();
+    assert_eq!(release(&store, &id).await.unwrap(), kept);
+}
+
 /// An import that writes a file's row while the backfill waits for that file
 /// is not overwritten by what the backfill read.
 async fn backfill_leaves_a_concurrent_write(
@@ -510,6 +537,12 @@ async fn replaced_content_keeps_no_old_provenance() {
 }
 
 #[tokio::test]
+async fn a_renamed_name_declares_no_audio_for_a_kept_row() {
+    let services = SqliteServices::new(":memory:").await.unwrap();
+    a_later_name_declares_no_audio(services.datastore()).await;
+}
+
+#[tokio::test]
 async fn release_data_survives_the_life_of_a_file() {
     let services = SqliteServices::new(":memory:").await.unwrap();
     keeps_release_data_through_the_life_of_a_file(services.datastore()).await;
@@ -551,6 +584,7 @@ async fn release_data_survives_the_life_of_a_file_on_postgres() {
     a_deletion_keeps_the_row_of_a_file_that_moved(services.datastore(), pool.clone(), id, title.id)
         .await;
     replaced_content_leaves_no_old_provenance(services.datastore()).await;
+    a_later_name_declares_no_audio(services.datastore()).await;
     pool.close().await;
     drop(services);
     sqlx::query(sqlx::AssertSqlSafe(format!(

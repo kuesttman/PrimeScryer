@@ -131,3 +131,13 @@ fn a_name_is_replaced_only_by_a_stronger_source_or_by_other_content() {
     assert_eq!(redone.release.original_name, "Other.mkv");
     assert_eq!(redone.release.streaming_service, None);
 }
+
+#[test]
+fn a_current_name_never_declares_audio_for_a_kept_row() {
+    let kept = row("Film.mkv", ReleaseNameSource::Current, 1);
+    let renamed = row("Film 1080p DTS 5.1.mkv", ReleaseNameSource::Current, 1);
+    assert_eq!(
+        decide_media_file_release(Some(&kept), renamed, ReleaseContent::Keep),
+        None
+    );
+}
