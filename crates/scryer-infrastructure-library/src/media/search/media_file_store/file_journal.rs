@@ -8,18 +8,23 @@ use scryer_application::file_journal::{FileJournalCloseError, FileMoveBatch, Fil
 use scryer_application::{AppError, AppResult, TitleFolderWrite};
 
 use super::{SqlArg, SqlExec, SqlRuntime, SqlTx, StoreDatastore};
+use crate::media::catalog_sources::time_arg;
 use crate::media::titles::store::{
     TitleFolderWriteScope, assign_title_folders_tx, lock_title_folder_writes_tx,
 };
 
+/// The text the history shows for an instant, the same from either engine.
 fn timestamp(time: DateTime<Utc>) -> String {
     time.to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
 pub(super) async fn open(datastore: &StoreDatastore, batch: &FileMoveBatch) -> AppResult<()> {
-    let timestamp = timestamp(batch.created_at);
+    let created_at = time_arg(
+        matches!(datastore, StoreDatastore::Postgres { .. }),
+        batch.created_at,
+    );
     SqlRuntime::run_in_transaction(datastore, "open_file_move_batch", |tx| {
-        let timestamp = timestamp.clone();
+        let created_at = created_at.clone();
         let batch = batch.clone();
         Box::pin(async move {
             // The title is held so that a deletion either sees this batch or
@@ -51,7 +56,7 @@ pub(super) async fn open(datastore: &StoreDatastore, batch: &FileMoveBatch) -> A
                         SqlArg::Text(batch.title_id.clone()),
                         SqlArg::OptText(batch.actor_user_id.clone()),
                         SqlArg::OptText(batch.destination_folder.clone()),
-                        SqlArg::Text(timestamp.clone()),
+                        created_at.clone(),
                     ],
                 )
                 .await?;
@@ -81,7 +86,7 @@ pub(super) async fn open(datastore: &StoreDatastore, batch: &FileMoveBatch) -> A
                         SqlArg::OptText(intent.intermediate_path.clone()),
                         SqlArg::OptI64(intent.size_bytes),
                         SqlArg::Text("open".into()),
-                        SqlArg::Text(timestamp.clone()),
+                        created_at.clone(),
                     ]
                 })
                 .collect();
@@ -128,7 +133,6 @@ pub(super) async fn close(
     folder: Option<TitleFolderWrite>,
     closed_at: DateTime<Utc>,
 ) -> Result<bool, FileJournalCloseError> {
-    let closed_at = timestamp(closed_at);
     let batch_id = batch.id.clone();
     let title_id = batch.title_id.clone();
     let outcomes = outcomes.to_vec();
@@ -139,7 +143,6 @@ pub(super) async fn close(
         body_finished.store(false, Ordering::Relaxed);
         let body_finished = Arc::clone(&body_finished);
         let proof = proof.clone();
-        let closed_at = closed_at.clone();
         let folder = folder.clone();
         let batch_id = batch_id.clone();
         let title_id = title_id.clone();
@@ -156,7 +159,7 @@ pub(super) async fn close(
                 )
                 .await?;
             }
-            write_outcomes(tx, &batch_id, &outcomes, &closed_at).await?;
+            write_outcomes(tx, &batch_id, &outcomes, closed_at).await?;
 
             let mut folder_refused = false;
             if let Some(folder) = folder {
@@ -215,7 +218,7 @@ pub(super) async fn close(
                  WHERE id = {} AND closed_at IS NULL",
                 &[
                     SqlArg::I32(i32::from(moved)),
-                    SqlArg::Text(closed_at),
+                    time_arg(matches!(tx, SqlTx::Postgres(_)), closed_at),
                     SqlArg::Text(batch_id),
                 ],
             )
@@ -238,7 +241,7 @@ async fn write_outcomes(
     tx: &mut SqlTx<'_>,
     batch_id: &str,
     outcomes: &[FileMoveOutcome],
-    closed_at: &str,
+    closed_at: DateTime<Utc>,
 ) -> AppResult<()> {
     let terminal = outcomes
         .iter()
@@ -292,7 +295,7 @@ async fn write_outcomes(
             ),
             &[
                 SqlArg::Json(data.clone()),
-                SqlArg::Text(closed_at.into()),
+                time_arg(matches!(tx, SqlTx::Postgres(_)), closed_at),
                 SqlArg::Text(batch_id.into()),
             ],
         )
@@ -450,9 +453,7 @@ pub(super) async fn refused_groups(
     groups: &[Vec<FileMoveOutcome>],
     now: DateTime<Utc>,
 ) -> AppResult<Vec<usize>> {
-    let closed_at = timestamp(now);
     SqlRuntime::run_in_transaction(datastore, "probe_file_move_groups", |tx| {
-        let closed_at = closed_at.clone();
         let batch_id = batch_id.to_owned();
         let groups = groups.to_vec();
         Box::pin(async move {
@@ -460,10 +461,7 @@ pub(super) async fn refused_groups(
             let mut refused = Vec::new();
             for (index, group) in groups.iter().enumerate() {
                 tx.execute("SAVEPOINT file_move_group", &[]).await?;
-                if write_outcomes(tx, &batch_id, group, &closed_at)
-                    .await
-                    .is_err()
-                {
+                if write_outcomes(tx, &batch_id, group, now).await.is_err() {
                     tx.execute("ROLLBACK TO SAVEPOINT file_move_group", &[])
                         .await?;
                     refused.push(index);
@@ -518,9 +516,7 @@ pub(super) async fn next_open(
     let Some(first) = rows.first() else {
         return Ok(None);
     };
-    let created_at = DateTime::parse_from_rfc3339(&first.text("created_at")?)
-        .map_err(|error| AppError::Repository(error.to_string()))?
-        .with_timezone(&Utc);
+    let created_at = first.timestamp("created_at")?;
     let operations = rows
         .iter()
         .map(|row| {
@@ -551,7 +547,7 @@ pub(super) async fn next_open(
 }
 
 pub(super) async fn prune(datastore: &StoreDatastore, before: DateTime<Utc>) -> AppResult<()> {
-    let cutoff = SqlArg::Text(timestamp(before));
+    let cutoff = time_arg(matches!(datastore, StoreDatastore::Postgres { .. }), before);
     let eligible = "SELECT id FROM ps_file_batches AS b
                     WHERE b.closed_at < {} AND NOT EXISTS (
                         SELECT 1 FROM ps_file_operations AS pending
@@ -606,9 +602,17 @@ pub(super) async fn list(
          WHERE t.library_id IN ({library_ids})"
     );
     let mut args = vec![SqlArg::Json(serde_json::json!(libraries))];
+    let postgres = matches!(datastore, StoreDatastore::Postgres { .. });
     for (condition, value) in [
-        (" AND op.created_at >= {}", filter.from.map(timestamp)),
-        (" AND op.created_at < {}", filter.until.map(timestamp)),
+        (" AND op.created_at >= {}", filter.from),
+        (" AND op.created_at < {}", filter.until),
+    ] {
+        if let Some(value) = value {
+            sql.push_str(condition);
+            args.push(time_arg(postgres, value));
+        }
+    }
+    for (condition, value) in [
         (" AND op.title_id = {}", filter.title_id.clone()),
         (" AND op.batch_id = {}", filter.batch_id.clone()),
         (" AND op.kind = {}", filter.kind.clone()),
@@ -641,8 +645,8 @@ pub(super) async fn list(
                 destination_path: row.text("destination_path")?,
                 intermediate_path: row.opt_text("intermediate_path")?,
                 reason_code: row.opt_text("reason_code")?,
-                created_at: row.text("created_at")?,
-                closed_at: row.opt_text("closed_at")?,
+                created_at: timestamp(row.timestamp("created_at")?),
+                closed_at: row.opt_timestamp("closed_at")?.map(timestamp),
             })
         })
         .collect()

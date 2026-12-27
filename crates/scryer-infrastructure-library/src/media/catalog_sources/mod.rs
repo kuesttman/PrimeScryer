@@ -82,7 +82,7 @@ fn to_millis(value: DateTime<Utc>) -> DateTime<Utc> {
 
 /// A timestamp bound for one engine: fixed-width UTC text on SQLite,
 /// `timestamptz` on PostgreSQL, both at millisecond precision.
-fn time_arg(postgres: bool, value: DateTime<Utc>) -> SqlArg {
+pub(crate) fn time_arg(postgres: bool, value: DateTime<Utc>) -> SqlArg {
     let value = to_millis(value);
     if postgres {
         SqlArg::Timestamp(value)

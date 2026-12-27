@@ -12130,6 +12130,153 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn file_journal_instants_filter_sort_and_expire_by_millisecond() {
+        let services = SqliteServices::new(":memory:").await.unwrap();
+        exercise_file_journal_instants(services.datastore()).await;
+    }
+
+    async fn exercise_file_journal_instants(datastore: StoreDatastore) {
+        use scryer_application::file_journal::{
+            FileMoveBatch, FileMoveIntent, FileMoveOutcome, FileMoveState, FileOperationFilter,
+        };
+        let title = make_test_series_title("journal-instants");
+        TitleStore::new(datastore.clone())
+            .create(title.clone())
+            .await
+            .unwrap();
+        let repo = MediaFileStore::new(datastore);
+        let instant = |text: &str| {
+            chrono::DateTime::parse_from_rfc3339(text)
+                .unwrap()
+                .with_timezone(&Utc)
+        };
+        // Digits below the millisecond are dropped, and a whole second keeps
+        // its three fraction digits.
+        let moves = [
+            ("instant-c", "2026-01-01T00:00:00Z", "2026-01-01T00:00:01Z"),
+            (
+                "instant-a",
+                "2026-01-01T00:00:00.120999Z",
+                "2026-01-01T00:00:02.500999Z",
+            ),
+            (
+                "instant-b",
+                "2026-01-01T00:00:00.120001Z",
+                "2026-01-01T00:00:02.501Z",
+            ),
+        ];
+        for (id, created_at, closed_at) in moves {
+            let intent = FileMoveIntent {
+                id: id.into(),
+                sequence: 0,
+                stage: 0,
+                file_id: None,
+                collection_id: None,
+                primary_operation_id: None,
+                source_path: format!("/synthetic/{id}/old"),
+                destination_path: format!("/synthetic/{id}/new"),
+                intermediate_path: None,
+                size_bytes: Some(3),
+                previous_reason: None,
+            };
+            let batch = FileMoveBatch {
+                id: format!("batch-{id}"),
+                title_id: title.id.clone(),
+                actor_user_id: None,
+                created_at: instant(created_at),
+                had_moves: false,
+                destination_folder: None,
+                operations: vec![intent.clone()],
+            };
+            repo.open_file_move_batch(&batch).await.unwrap();
+            let open = repo
+                .open_file_move_batch_for_title(&title.id)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                open.created_at.timestamp_micros(),
+                batch.created_at.timestamp_millis() * 1_000
+            );
+            let outcome = FileMoveOutcome {
+                intent,
+                state: FileMoveState::Failed,
+                reason_code: None,
+            };
+            repo.close_file_move_level(&batch, &[outcome], None, instant(closed_at))
+                .await
+                .unwrap();
+        }
+
+        let libraries = [title.library_id.clone()];
+        let list = async |filter: FileOperationFilter| {
+            let filter = FileOperationFilter {
+                title_id: Some(title.id.clone()),
+                ..filter
+            };
+            repo.list_file_operations(&libraries, &filter)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|row| (row.id, row.created_at, row.closed_at.unwrap()))
+                .collect::<Vec<_>>()
+        };
+        let row = |id: &str, created_at: &str, closed_at: &str| {
+            (id.to_owned(), created_at.to_owned(), closed_at.to_owned())
+        };
+        let b = row(
+            "instant-b",
+            "2026-01-01T00:00:00.120Z",
+            "2026-01-01T00:00:02.501Z",
+        );
+        let a = row(
+            "instant-a",
+            "2026-01-01T00:00:00.120Z",
+            "2026-01-01T00:00:02.500Z",
+        );
+        let c = row(
+            "instant-c",
+            "2026-01-01T00:00:00.000Z",
+            "2026-01-01T00:00:01.000Z",
+        );
+        assert_eq!(
+            list(FileOperationFilter::default()).await,
+            [b.clone(), a.clone(), c.clone()]
+        );
+        assert_eq!(
+            list(FileOperationFilter {
+                limit: Some(1),
+                offset: 1,
+                ..Default::default()
+            })
+            .await,
+            [a.clone()]
+        );
+        assert_eq!(
+            list(FileOperationFilter {
+                from: Some(instant("2026-01-01T00:00:00.120Z")),
+                ..Default::default()
+            })
+            .await,
+            [b.clone(), a]
+        );
+        assert_eq!(
+            list(FileOperationFilter {
+                until: Some(instant("2026-01-01T00:00:00.120Z")),
+                ..Default::default()
+            })
+            .await,
+            [c]
+        );
+
+        // Retention removes what closed before the cutoff, not at it.
+        repo.prune_closed_file_move_batches(instant("2026-01-01T00:00:02.501Z"))
+            .await
+            .unwrap();
+        assert_eq!(list(FileOperationFilter::default()).await, [b]);
+    }
+
+    #[tokio::test]
     #[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
     async fn postgres_file_journal_probes_closes_lists_and_prunes() {
         let url = std::env::var("SCRYER_TEST_POSTGRES_URL").expect("PostgreSQL test URL");
@@ -12163,6 +12310,7 @@ mod tests {
         exercise_stale_file_cleanup_after_rename(datastore.clone()).await;
         exercise_stale_collection_cleanup_after_rename(datastore.clone()).await;
         exercise_title_merge_with_open_rename(datastore.clone()).await;
+        exercise_file_journal_instants(datastore.clone()).await;
         let title = make_test_series_title("journal-title");
         TitleStore::new(datastore.clone())
             .create(title.clone())

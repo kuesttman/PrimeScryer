@@ -4,10 +4,10 @@ CREATE TABLE ps_file_batches (
     title_id TEXT COLLATE "C" NOT NULL,
     actor_user_id TEXT COLLATE "C",
     destination_folder TEXT COLLATE "C",
-    closed_at TEXT COLLATE "C",
+    closed_at TIMESTAMPTZ,
     had_moves INTEGER NOT NULL DEFAULT 0 CHECK (had_moves IN (0, 1)),
     undo_of TEXT COLLATE "C",
-    created_at TEXT COLLATE "C" NOT NULL
+    created_at TIMESTAMPTZ NOT NULL
 );
 
 CREATE TABLE ps_file_operations (
@@ -29,8 +29,8 @@ CREATE TABLE ps_file_operations (
     state TEXT COLLATE "C" NOT NULL CHECK (state IN ('open', 'done', 'failed', 'undone')),
     reason_code TEXT COLLATE "C",
     undone_by TEXT COLLATE "C",
-    created_at TEXT COLLATE "C" NOT NULL,
-    closed_at TEXT COLLATE "C",
+    created_at TIMESTAMPTZ NOT NULL,
+    closed_at TIMESTAMPTZ,
     CHECK ((state = 'open') = (closed_at IS NULL)),
     UNIQUE (batch_id, sequence)
 );
