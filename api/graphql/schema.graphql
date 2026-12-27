@@ -10271,20 +10271,6 @@ input FileScoreSelectionInput @oneOf {
 }
 
 """
-Policy for filler episodes or scenes.
-"""
-enum FillerPolicyValue {
-	"""
-	Download filler content.
-	"""
-	DOWNLOAD_ALL
-	"""
-	Skip filler content.
-	"""
-	SKIP_FILLER
-}
-
-"""
 One source of a tag on a media file.
 """
 type FileTagAssignmentPayload {
@@ -10370,6 +10356,20 @@ type FileTagReasonPayload {
 	Threshold used by the rule, when recorded.
 	"""
 	threshold: String
+}
+
+"""
+Policy for filler episodes or scenes.
+"""
+enum FillerPolicyValue {
+	"""
+	Download filler content.
+	"""
+	DOWNLOAD_ALL
+	"""
+	Skip filler content.
+	"""
+	SKIP_FILLER
 }
 
 """
