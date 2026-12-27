@@ -12250,7 +12250,7 @@ mod tests {
                 ..Default::default()
             })
             .await,
-            [a.clone()]
+            std::slice::from_ref(&a)
         );
         assert_eq!(
             list(FileOperationFilter {
