@@ -6541,6 +6541,7 @@ const hu: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Dinamikatartomány címkéje: Dolby Vision, HDR10; SDR esetén üres",
   "settings.renameTokenAudioLabel": "Hang címkéje: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Hang címkéje: Dual vagy MULTi",
   "settings.renameTokenVideoCodecLabel": "Videokodek címkéje: x264, x265",
   "settings.renameModelLabel": "Kész minta használata",
   "settings.renameModelPlaceholder": "Válasszon mintát",

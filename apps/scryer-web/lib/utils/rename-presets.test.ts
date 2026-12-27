@@ -22,6 +22,7 @@ const SAMPLE: Record<string, string> = {
   source_label: "WEB-DL",
   dynamic_range_label: "",
   audio_label: "Dual",
+  dual_audio_label: "Dual",
   video_codec_label: "x264",
   audio_codec: "EAC3",
   audio_channels: "5.1",
@@ -63,5 +64,17 @@ test("the detailed model tells an added quality profile apart", () => {
       (model) => model.id === "detailed",
     );
     assert.match(detailed?.file ?? "", / \{\[quality_profile\]\}\.\{ext\}$/);
+  }
+});
+
+test("the detailed anime model skips LEG while movies and series keep it", () => {
+  const sample = { ...SAMPLE, audio_label: "LEG", dual_audio_label: "" };
+  for (const scope of ["MOVIE", "SERIES", "ANIME"] as const) {
+    const [model] = renameModels(scope);
+    const name = applyRenameTemplatePreview(model.file, TOKENS, sample);
+    assert.ok(name);
+    const audioPrefix = scope === "ANIME" ? "" : "LEG, ";
+    const channels = scope === "MOVIE" ? "" : " 5.1";
+    assert.ok(name.endsWith(`[${audioPrefix}x264, EAC3${channels}].mkv`), name);
   }
 });

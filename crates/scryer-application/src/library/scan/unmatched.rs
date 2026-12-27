@@ -459,6 +459,70 @@ pub(crate) async fn clear_library_scan_unmatched_item(
         .await
 }
 
+/// Retire an old scan refusal before processing the now admissible folder,
+/// whether it was recorded for the title or for a folder now folded into it.
+/// Its folded episode folders are no longer standalone import candidates.
+pub(super) async fn retire_recovered_series_boundary_rows(
+    app: &AppUseCase,
+    facet: &MediaFacet,
+    library_id: &str,
+    boundaries: &[crate::library_discovery::TitleFolderBoundary],
+) -> AppResult<()> {
+    let mut accepted = HashSet::new();
+    let mut folded = HashSet::new();
+    for boundary in boundaries
+        .iter()
+        .filter(|boundary| boundary.rejection.is_none())
+    {
+        let id = |path: &Path| {
+            let path = crate::stored_paths::path_to_stored_string(path);
+            build_library_scan_unmatched_item_id(facet, library_id, path.trim())
+        };
+        accepted.insert(id(&boundary.path));
+        folded.extend(boundary.episode_folders.iter().map(|path| id(path)));
+    }
+    if accepted.is_empty() {
+        return Ok(());
+    }
+    let ids = accepted.iter().chain(&folded).cloned().collect::<Vec<_>>();
+    let repo = &app.services.library.library_scan_unmatched_items;
+    let mut recovered = Vec::new();
+    let mut stale = Vec::new();
+    for item in repo.get_library_scan_unmatched_items(&ids).await? {
+        if item.title_id.is_some() {
+            continue;
+        }
+        if item.status == PendingImportStatus::Ignored
+            && item.reason_code == LIBRARY_SCAN_INVALID_TITLE_BOUNDARY
+        {
+            recovered.push(item.item_path);
+        } else if item.status == PendingImportStatus::Pending && folded.contains(&item.id) {
+            stale.push(item.item_path);
+        }
+    }
+    if !recovered.is_empty() {
+        repo.delete_library_scan_folder_rows(
+            library_id,
+            facet.clone(),
+            &recovered,
+            PendingImportStatus::Ignored,
+            Some(LIBRARY_SCAN_INVALID_TITLE_BOUNDARY),
+        )
+        .await?;
+    }
+    if !stale.is_empty() {
+        repo.delete_library_scan_folder_rows(
+            library_id,
+            facet.clone(),
+            &stale,
+            PendingImportStatus::Pending,
+            None,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
 /// A title walk's cleared rows, removed together when the walk ends.
 ///
 /// A row that is persisted again before the walk ends is removed first, at

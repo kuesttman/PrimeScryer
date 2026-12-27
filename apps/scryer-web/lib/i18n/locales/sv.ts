@@ -6507,6 +6507,7 @@ const sv: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Etikett för dynamiskt omfång: Dolby Vision, HDR10; tom vid SDR",
   "settings.renameTokenAudioLabel": "Ljudetikett: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Ljudetikett: Dual eller MULTi",
   "settings.renameTokenVideoCodecLabel": "Etikett för videokodek: x264, x265",
   "settings.renameModelLabel": "Använd en färdig modell",
   "settings.renameModelPlaceholder": "Välj en modell",

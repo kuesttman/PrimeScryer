@@ -6505,6 +6505,7 @@ const fi: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Dynamiikka-alueen merkintä: Dolby Vision, HDR10; SDR:ssä tyhjä",
   "settings.renameTokenAudioLabel": "Äänimerkintä: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Äänimerkintä: Dual tai MULTi",
   "settings.renameTokenVideoCodecLabel": "Videokoodekin merkintä: x264, x265",
   "settings.renameModelLabel": "Käytä valmista mallia",
   "settings.renameModelPlaceholder": "Valitse malli",

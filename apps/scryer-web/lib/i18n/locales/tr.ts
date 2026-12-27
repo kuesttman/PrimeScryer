@@ -6404,6 +6404,7 @@ const tr: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Dinamik aralık etiketi: Dolby Vision, HDR10; SDR için boş",
   "settings.renameTokenAudioLabel": "Ses etiketi: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Ses etiketi: Dual veya MULTi",
   "settings.renameTokenVideoCodecLabel": "Video kodeği etiketi: x264, x265",
   "settings.renameModelLabel": "Hazır bir model kullan",
   "settings.renameModelPlaceholder": "Bir model seçin",

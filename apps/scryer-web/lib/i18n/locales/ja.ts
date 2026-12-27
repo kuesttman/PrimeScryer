@@ -6330,6 +6330,7 @@ const ja: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "ダイナミックレンジラベル: Dolby Vision、HDR10（SDR は空）",
   "settings.renameTokenAudioLabel": "音声ラベル: Dual、LEG、MULTi",
+  "settings.renameTokenDualAudioLabel": "音声ラベル: Dual または MULTi",
   "settings.renameTokenVideoCodecLabel": "映像コーデックラベル: x264、x265",
   "settings.renameModelLabel": "用意されたモデルを使う",
   "settings.renameModelPlaceholder": "モデルを選択",

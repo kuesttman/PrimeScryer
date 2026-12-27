@@ -106,6 +106,7 @@ enum ScanCandidateJobEvent {
     EvidenceDone {
         metrics: CandidateJobMetrics,
     },
+    FoldedEpisodeFolders(Vec<String>),
     DiscoveryFailed {
         error: AppError,
     },
@@ -387,10 +388,10 @@ async fn run_library_scan_pipeline_with_discovery(
     let mut candidates: HashMap<ScanCandidateKey, CandidateRuntime> = HashMap::new();
     let mut early_inventory: HashMap<ScanCandidateKey, CandidateInventoryState> = HashMap::new();
     let mut forward_queue: VecDeque<(ScanCandidateKey, ScanPipelineCandidate)> = VecDeque::new();
-    // Paths this scan recorded as ignored before they became candidates
-    // (refused title boundaries, unusable evidence). Reconcile must keep
-    // their rows, so they count as seen alongside the candidates.
-    let mut ignored_paths: HashSet<String> = HashSet::new();
+    // Refused boundaries and folded episode folders were observed by the
+    // walk. They have no standalone candidate, but reconciliation must
+    // preserve their remaining rows.
+    let mut observed_non_candidates: HashSet<String> = HashSet::new();
     let mut match_input_tx = Some(match_input_tx);
     let mut evidence_done = false;
     let mut inventory_done = false;
@@ -466,7 +467,7 @@ async fn run_library_scan_pipeline_with_discovery(
                             candidates: &mut candidates,
                             early_inventory: &mut early_inventory,
                             forward_queue: &mut forward_queue,
-                            ignored_paths: &mut ignored_paths,
+                            observed_non_candidates: &mut observed_non_candidates,
                             discovery_error: &mut discovery_error,
                             incomplete_discovery_error: &mut incomplete_discovery_error,
                         }, event).await {
@@ -709,7 +710,7 @@ async fn run_library_scan_pipeline_with_discovery(
                         candidates: &mut candidates,
                         early_inventory: &mut early_inventory,
                         forward_queue: &mut forward_queue,
-                        ignored_paths: &mut ignored_paths,
+                        observed_non_candidates: &mut observed_non_candidates,
                         discovery_error: &mut discovery_error,
                         incomplete_discovery_error: &mut incomplete_discovery_error,
                     },
@@ -916,7 +917,7 @@ async fn run_library_scan_pipeline_with_discovery(
 
         if !canceled {
             let mut seen_paths = report.seen_paths;
-            seen_paths.extend(ignored_paths);
+            seen_paths.extend(observed_non_candidates);
             for runtime in candidates.values() {
                 let trimmed = runtime.item_path.trim();
                 if !trimmed.is_empty() {
@@ -1065,7 +1066,7 @@ struct CandidateEventContext<'a> {
     candidates: &'a mut HashMap<ScanCandidateKey, CandidateRuntime>,
     early_inventory: &'a mut HashMap<ScanCandidateKey, CandidateInventoryState>,
     forward_queue: &'a mut VecDeque<(ScanCandidateKey, ScanPipelineCandidate)>,
-    ignored_paths: &'a mut HashSet<String>,
+    observed_non_candidates: &'a mut HashSet<String>,
     discovery_error: &'a mut Option<AppError>,
     incomplete_discovery_error: &'a mut Option<AppError>,
 }
@@ -1157,7 +1158,7 @@ async fn handle_candidate_job_event(
             } else {
                 let normalized = normalize_library_scan_item_path(&item_path);
                 if !normalized.is_empty() {
-                    ctx.ignored_paths.insert(normalized);
+                    ctx.observed_non_candidates.insert(normalized);
                 }
             }
             ctx.summary.scanned += 1;
@@ -1168,6 +1169,9 @@ async fn handle_candidate_job_event(
         }
         ScanCandidateJobEvent::EvidenceDone { .. } => {
             // The coordinator consumes this lifecycle event directly.
+        }
+        ScanCandidateJobEvent::FoldedEpisodeFolders(paths) => {
+            ctx.observed_non_candidates.extend(paths);
         }
         ScanCandidateJobEvent::DiscoveryFailed { error } => {
             *ctx.discovery_error = Some(error);
@@ -2597,6 +2601,20 @@ async fn run_series_candidate_jobs_from_discovery(
                 match maybe_batch {
                     Some(Ok(batch)) => {
                         let batch_len = batch.len();
+                        crate::library_scan_unmatched::retire_recovered_series_boundary_rows(
+                            &ctx.app, &ctx.facet, &ctx.library_id, &batch,
+                        ).await?;
+                        let folded = batch
+                            .iter()
+                            .filter(|boundary| boundary.rejection.is_none())
+                            .flat_map(|boundary| &boundary.episode_folders)
+                            .map(|path| normalize_library_scan_item_path(&path_to_stored_string(path)))
+                            .collect::<Vec<_>>();
+                        if !folded.is_empty()
+                            && ctx.candidate_events.send(ScanCandidateJobEvent::FoldedEpisodeFolders(folded)).is_err()
+                        {
+                            return Ok(());
+                        }
                         pending_folders.extend(batch);
                         debug!(
                             kind = ?ctx.kind,
@@ -3770,6 +3788,7 @@ mod tests {
                             rejection: None,
                             rejection_code: None,
                             linked: Vec::new(),
+                            episode_folders: Vec::new(),
                         },
                     )
                     .collect()))
@@ -3900,6 +3919,7 @@ mod tests {
                     rejection: None,
                     rejection_code: None,
                     linked: Vec::new(),
+                    episode_folders: Vec::new(),
                 })
                 .collect();
             let (source_tx, source_rx) = tokio::sync::mpsc::channel(2);

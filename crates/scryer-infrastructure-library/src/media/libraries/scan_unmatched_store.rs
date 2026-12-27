@@ -75,6 +75,62 @@ impl LibraryScanUnmatchedStore {
             self.datastore.timestamp_text_arg(&item.updated_at)?,
         ])
     }
+
+    async fn delete_paths(
+        &self,
+        library_id: &str,
+        facet: MediaFacet,
+        item_paths: &[String],
+        folder_state: Option<(PendingImportStatus, Option<&str>)>,
+    ) -> AppResult<()> {
+        const PATHS_PER_STATEMENT: usize = 500;
+        if item_paths.is_empty() {
+            return Ok(());
+        }
+        let mut filters = String::from("library_id = {} AND facet = {}");
+        let mut args = vec![
+            SqlArg::Text(library_id.to_string()),
+            SqlArg::Text(facet.as_str().to_string()),
+        ];
+        if let Some((status, reason_code)) = folder_state {
+            filters.push_str(" AND title_id IS NULL AND status = {}");
+            args.push(SqlArg::Text(status.as_str().to_string()));
+            if let Some(reason_code) = reason_code {
+                filters.push_str(" AND reason_code = {}");
+                args.push(SqlArg::Text(reason_code.to_string()));
+            }
+        }
+        let item_paths = item_paths.to_vec();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "delete_library_scan_unmatched_items",
+            move |tx| {
+                let filters = filters.clone();
+                let args = args.clone();
+                let item_paths = item_paths.clone();
+                Box::pin(async move {
+                    for chunk in item_paths.chunks(PATHS_PER_STATEMENT) {
+                        let placeholders = std::iter::repeat_n("{}", chunk.len())
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        let mut args = args.clone();
+                        args.extend(chunk.iter().cloned().map(SqlArg::Text));
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            &format!(
+                                "DELETE FROM library_scan_unmatched_items
+                                 WHERE {filters} AND item_path IN ({placeholders})"
+                            ),
+                            &args,
+                        )
+                        .await?;
+                    }
+                    Ok(())
+                })
+            },
+        )
+        .await
+    }
 }
 
 #[async_trait]
@@ -169,47 +225,19 @@ impl LibraryScanUnmatchedItemRepository for LibraryScanUnmatchedStore {
         facet: MediaFacet,
         item_paths: &[String],
     ) -> AppResult<()> {
-        // Keeps each statement well under both engines' bind limits.
-        const PATHS_PER_STATEMENT: usize = 500;
-        if item_paths.is_empty() {
-            return Ok(());
-        }
-        let library_id = library_id.to_string();
-        let facet = facet.as_str().to_string();
-        let item_paths = item_paths.to_vec();
-        SqlRuntime::run_in_transaction(
-            &self.datastore,
-            "delete_library_scan_unmatched_items",
-            move |tx| {
-                let library_id = library_id.clone();
-                let facet = facet.clone();
-                let item_paths = item_paths.clone();
-                Box::pin(async move {
-                    for chunk in item_paths.chunks(PATHS_PER_STATEMENT) {
-                        let placeholders = std::iter::repeat_n("{}", chunk.len())
-                            .collect::<Vec<_>>()
-                            .join(", ");
-                        let mut args = vec![
-                            SqlArg::Text(library_id.clone()),
-                            SqlArg::Text(facet.clone()),
-                        ];
-                        args.extend(chunk.iter().cloned().map(SqlArg::Text));
-                        SqlRuntime::execute(
-                            SqlExec::Tx(tx),
-                            &format!(
-                                "DELETE FROM library_scan_unmatched_items
-                                 WHERE library_id = {{}} AND facet = {{}}
-                                   AND item_path IN ({placeholders})"
-                            ),
-                            &args,
-                        )
-                        .await?;
-                    }
-                    Ok(())
-                })
-            },
-        )
-        .await
+        self.delete_paths(library_id, facet, item_paths, None).await
+    }
+
+    async fn delete_library_scan_folder_rows(
+        &self,
+        library_id: &str,
+        facet: MediaFacet,
+        item_paths: &[String],
+        status: PendingImportStatus,
+        reason_code: Option<&str>,
+    ) -> AppResult<()> {
+        self.delete_paths(library_id, facet, item_paths, Some((status, reason_code)))
+            .await
     }
 
     async fn delete_for_library(&self, library_id: &str) -> AppResult<u32> {
@@ -724,6 +752,59 @@ mod tests {
         )
         .await
         .expect("seed unmatched item");
+    }
+
+    #[tokio::test]
+    async fn scan_folder_cleanup_checks_the_current_state() {
+        let store = test_store().await;
+        let reason = "library_scan_invalid_title_boundary";
+        let library = "fixture-library";
+        for (id, status, title, reason) in [
+            ("recovered", "ignored", None, reason),
+            ("explicit-ignore", "ignored", None, "metadata_search_failed"),
+            ("stale-season", "pending", None, "metadata_search_failed"),
+            (
+                "bound",
+                "pending",
+                Some("fixture-title"),
+                "metadata_search_failed",
+            ),
+        ] {
+            seed_row(&store, id, Some(library), "series", status, title, reason).await;
+        }
+        let paths = ["recovered", "explicit-ignore", "stale-season", "bound"]
+            .map(|id| format!("/library/root/{id}"));
+        for (status, reason) in [
+            (PendingImportStatus::Ignored, Some(reason)),
+            (PendingImportStatus::Pending, None),
+        ] {
+            store
+                .delete_library_scan_folder_rows(
+                    library,
+                    MediaFacet::Series,
+                    &paths,
+                    status,
+                    reason,
+                )
+                .await
+                .expect("clear scan folder rows");
+        }
+        for (id, remains) in [
+            ("recovered", false),
+            ("explicit-ignore", true),
+            ("stale-season", false),
+            ("bound", true),
+        ] {
+            assert_eq!(
+                store
+                    .get_library_scan_unmatched_item(id)
+                    .await
+                    .unwrap()
+                    .is_some(),
+                remains,
+                "{id}"
+            );
+        }
     }
 
     /// The previous badge path: list every pending item per facet and keep

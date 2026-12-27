@@ -83,6 +83,7 @@ const COMMON_RENAME_TOKENS = [
   "source_label",
   "dynamic_range_label",
   "audio_label",
+  "dual_audio_label",
   "video_codec_label",
 ];
 const EXTERNAL_ID_RENAME_TOKENS = [
@@ -211,6 +212,10 @@ const SHARED_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
       labelKey: "settings.renameTokenDynamicRangeLabel",
     },
     { token: "audio_label", labelKey: "settings.renameTokenAudioLabel" },
+    {
+      token: "dual_audio_label",
+      labelKey: "settings.renameTokenDualAudioLabel",
+    },
     {
       token: "video_codec_label",
       labelKey: "settings.renameTokenVideoCodecLabel",
@@ -502,6 +507,7 @@ const RENAME_PREVIEW_MOVIE_SAMPLE: Record<string, string> = {
   source_label: "WEB-DL",
   dynamic_range_label: "Dolby Vision",
   audio_label: "Dual",
+  dual_audio_label: "Dual",
   video_codec_label: "x265",
 };
 
@@ -542,6 +548,7 @@ const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   source_label: "WEB-DL",
   dynamic_range_label: "",
   audio_label: "Dual",
+  dual_audio_label: "Dual",
   video_codec_label: "x264",
 };
 
@@ -582,6 +589,7 @@ const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   source_label: "WEB-DL",
   dynamic_range_label: "",
   audio_label: "LEG",
+  dual_audio_label: "",
   video_codec_label: "x264",
 };
 

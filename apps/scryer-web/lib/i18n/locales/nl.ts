@@ -6231,6 +6231,7 @@ const nl: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Label voor dynamisch bereik: Dolby Vision, HDR10; leeg bij SDR",
   "settings.renameTokenAudioLabel": "Audiolabel: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Audiolabel: Dual of MULTi",
   "settings.renameTokenVideoCodecLabel": "Videocodeclabel: x264, x265",
   "settings.renameModelLabel": "Een kant-en-klaar model gebruiken",
   "settings.renameModelPlaceholder": "Kies een model",

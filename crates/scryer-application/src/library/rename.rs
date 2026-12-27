@@ -6724,7 +6724,7 @@ pub(crate) fn is_kept_transcode(file: &TitleMediaFile) -> bool {
 const VERSION_TIE_TOKEN: &str = "\u{E003}version_tie";
 
 /// The label tokens that need the file's recorded release names.
-const ORIGIN_NAME_TOKENS: [&str; 2] = ["streaming_service", "audio_label"];
+const ORIGIN_NAME_TOKENS: [&str; 3] = ["streaming_service", "audio_label", "dual_audio_label"];
 
 /// The rename token naming the quality profile a file is kept for.
 pub(crate) const QUALITY_PROFILE_RENAME_TOKEN: &str = "quality_profile";
@@ -6817,6 +6817,7 @@ fn is_supported_rename_template_token(token: &str) -> bool {
             | "source_label"
             | "dynamic_range_label"
             | "audio_label"
+            | "dual_audio_label"
             | "video_codec_label"
             | "episode_code"
     ) || TITLE_EXTERNAL_ID_TOKENS
@@ -6851,6 +6852,7 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
             | "source_label"
             | "dynamic_range_label"
             | "audio_label"
+            | "dual_audio_label"
             | "video_codec_label"
     ) || TITLE_EXTERNAL_ID_TOKENS
         .iter()
@@ -7336,6 +7338,11 @@ pub(crate) fn title_rename_tokens(
         &split_title,
         title.facet != MediaFacet::Movie,
     );
+    let dual_audio_label = if audio_label == "LEG" {
+        ""
+    } else {
+        audio_label
+    };
     let common = resolve_rename_common_metadata_from_evidence(
         evidence,
         parsed_current,
@@ -7390,6 +7397,7 @@ pub(crate) fn title_rename_tokens(
             rename_labels::video_codec_label(value("video_codec")).to_string(),
         ),
         ("audio_label", audio_label.to_string()),
+        ("dual_audio_label", dual_audio_label.to_string()),
     ];
     tokens.extend(labels.map(|(name, value)| (name.to_string(), value)));
     (tokens, common.edition)
