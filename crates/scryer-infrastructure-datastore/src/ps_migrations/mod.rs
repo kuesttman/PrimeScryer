@@ -151,6 +151,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
         sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0007_file_journal.sql"),
         postgres: include_str!("../../../scryer/src/db/primescryer/postgres/0007_file_journal.sql"),
     },
+    PsMigration {
+        version: 8,
+        description: "title_naming_names",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0008_title_naming_names.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0008_title_naming_names.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

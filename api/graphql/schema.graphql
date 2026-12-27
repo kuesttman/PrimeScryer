@@ -25364,6 +25364,36 @@ type MutationRoot {
 		input: DeleteEpisodeFilesInput!
 	): DeleteEpisodeFilesPayload!
 	"""
+	Save or clear the title's chosen name for file and folder templates.
+	"""
+	setTitleNamingName(
+		"""
+		Title to update.
+		"""
+		titleId: ID!,
+		"""
+		Facet containing the title.
+		"""
+		facet: MediaFacetValue!,
+		"""
+		Name to save. Null or omission clears the choice.
+		"""
+		name: String
+	): String
+	"""
+	Choose each title's naming value from its recorded folder.
+	"""
+	fixTitleNamingNamesFromFolders(
+		"""
+		Up to 100 distinct titles, in result order.
+		"""
+		titleIds: [ID!]!,
+		"""
+		Facet shared by the titles.
+		"""
+		facet: MediaFacetValue!
+	): [TitleNamingChoicePayload!]!
+	"""
 	Start a background job renaming the files of the given titles.
 	"""
 	renameTitles(
@@ -41877,6 +41907,24 @@ type TitleMediaFilePayload {
 }
 
 """
+Result of choosing a title's naming value from its recorded folder.
+"""
+type TitleNamingChoicePayload {
+	"""
+	Title whose folder was considered.
+	"""
+	titleId: ID!
+	"""
+	Saved name, or null when the title was refused.
+	"""
+	chosenName: String
+	"""
+	Stable refusal reason, or null when the choice was saved.
+	"""
+	reasonCode: String
+}
+
+"""
 Optional title settings used when creating or updating a title.
 """
 input TitleOptionsInput {
@@ -42134,6 +42182,10 @@ type TitlePayload {
 	false for a title on `OFFICIAL` numbering.
 	"""
 	libraryLayoutApplied: Boolean!
+	"""
+	Name chosen for file and folder templates, or null to use the catalog name.
+	"""
+	namingName: String
 	"""
 	The title's quality profiles: the main one first, then each quality
 	profile its library adds, including those the title switched off.

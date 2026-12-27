@@ -918,9 +918,10 @@ impl AppUseCase {
             }
             let template = self.title_folder_template_for(&plan.title.facet).await?;
             let colon_replacement = self.resolve_colon_replacement(&plan.title.facet).await?;
+            let naming_title = self.title_for_naming(&plan.title).await?;
             path_to_stored_string(crate::library::rename::configured_title_folder_path(
                 &root.path,
-                &plan.title,
+                &naming_title,
                 &template,
                 plan.title.year,
                 colon_replacement,

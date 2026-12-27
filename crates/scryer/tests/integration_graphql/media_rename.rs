@@ -7428,3 +7428,175 @@ async fn file_journal_keeps_incomplete_listings_and_refused_restores_open() {
         }
     }
 }
+
+#[tokio::test]
+async fn title_naming_choice_removes_matching_paths_from_all_previews() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let settings = gql(
+        &ctx,
+        r#"mutation {
+            updateMediaSettings(input: {
+                scope: MOVIE, folderTemplate: "{title} ({year})", renameTemplate: "{title}.{ext}"
+            }) { renameTemplate }
+        }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&settings);
+
+    let title = create_catalog_title(
+        &ctx,
+        "New Metadata",
+        MediaFacet::Movie,
+        vec![],
+        vec![],
+        true,
+    )
+    .await;
+    let folder = root.path().join("Old Name (2024)");
+    std::fs::create_dir(&folder).unwrap();
+    set_title_folder_path(&ctx, &title.id, &folder).await;
+    let file = folder.join("Old Name.mkv");
+    std::fs::write(&file, b"synthetic movie").unwrap();
+    seed_movie_file(&ctx, &title, &file).await;
+
+    let preview = async || {
+        let body = gql(
+            &ctx,
+            r#"query($id: ID!) {
+                one: mediaRenamePreview(input: {facet: MOVIE, titleId: $id}) {
+                    total renamable namingContext { proposedRelativePath }
+                }
+                several: mediaRenamePreviewBulk(input: {facet: MOVIE, titleIds: [$id]}) {
+                    total renamable namingContext { proposedRelativePath }
+                }
+                facet: mediaRenamePreview(input: {facet: MOVIE}) {
+                    total renamable namingContext { proposedRelativePath }
+                }
+                title(id: $id) { name namingName }
+            }"#,
+            json!({"id": title.id}),
+        )
+        .await;
+        assert_no_errors(&body);
+        body["data"].clone()
+    };
+    let save = async |name: Option<&str>| {
+        let body = gql(
+            &ctx,
+            r#"mutation($id: ID!, $name: String) {
+                setTitleNamingName(titleId: $id, facet: MOVIE, name: $name)
+            }"#,
+            json!({"id": title.id, "name": name}),
+        )
+        .await;
+        assert_no_errors(&body);
+        assert_eq!(body["data"]["setTitleNamingName"], json!(name));
+    };
+    let before = preview().await;
+    for plan in [&before["one"], &before["several"][0], &before["facet"]] {
+        assert_eq!(plan["renamable"], 1, "{plan}");
+        assert_eq!(
+            plan["namingContext"][0]["proposedRelativePath"],
+            "New Metadata (2024)"
+        );
+    }
+    assert!(before["title"]["namingName"].is_null());
+
+    save(Some("Old Name")).await;
+    let fixed = preview().await;
+    for plan in [&fixed["one"], &fixed["several"][0], &fixed["facet"]] {
+        assert_eq!(plan["total"], 0, "{plan}");
+        assert_eq!(plan["namingContext"], json!([]));
+    }
+    assert_eq!(
+        fixed["title"],
+        json!({"name": "New Metadata", "namingName": "Old Name"})
+    );
+
+    save(None).await;
+    assert_eq!(preview().await, before);
+}
+
+#[tokio::test]
+async fn title_naming_choice_bulk_saves_clear_folders_and_returns_refusal() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+
+    let mut ids = Vec::new();
+    for (name, folder) in [
+        ("Catalog One", "The Old Name (2024) [tmdb-119]"),
+        ("Catalog Two", "[tmdb-121]"),
+        ("Catalog Three", "Other Old Name"),
+    ] {
+        let title = create_catalog_title(&ctx, name, MediaFacet::Movie, vec![], vec![], true).await;
+        let folder = root.path().join(folder);
+        std::fs::create_dir(&folder).unwrap();
+        set_title_folder_path(&ctx, &title.id, &folder).await;
+        ids.push(title.id);
+    }
+    let body = gql(
+        &ctx,
+        r#"mutation($ids: [ID!]!) {
+            fixTitleNamingNamesFromFolders(titleIds: $ids, facet: MOVIE) {
+                titleId chosenName reasonCode
+            }
+        }"#,
+        json!({"ids": ids}),
+    )
+    .await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["fixTitleNamingNamesFromFolders"],
+        json!([
+            {"titleId": ids[0], "chosenName": "The Old Name", "reasonCode": null},
+            {"titleId": ids[1], "chosenName": null, "reasonCode": "LIBRARY_RENAME_FOLDER_NAME_UNCLEAR"},
+            {"titleId": ids[2], "chosenName": "Other Old Name", "reasonCode": null},
+        ])
+    );
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    ctx.app
+        .update_title_metadata(
+            &actor,
+            &ids[0],
+            Some("Refreshed Catalog".into()),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    let body = gql(
+        &ctx,
+        r#"query($a: ID!, $b: ID!, $c: ID!) {
+            a: title(id: $a) { name namingName }
+            b: title(id: $b) { namingName }
+            c: title(id: $c) { namingName }
+        }"#,
+        json!({"a": ids[0], "b": ids[1], "c": ids[2]}),
+    )
+    .await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"],
+        json!({
+            "a": {"name": "Refreshed Catalog", "namingName": "The Old Name"},
+            "b": {"namingName": null},
+            "c": {"namingName": "Other Old Name"},
+        })
+    );
+    let invalid = gql(
+        &ctx,
+        r#"mutation($id: ID!) {setTitleNamingName(titleId: $id, facet: MOVIE, name: "../bad")}"#,
+        json!({"id": ids[0]}),
+    )
+    .await;
+    assert_eq!(
+        invalid["errors"][0]["extensions"]["reason"],
+        "LIBRARY_RENAME_CHOSEN_NAME_INVALID"
+    );
+}

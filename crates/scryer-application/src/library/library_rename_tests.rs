@@ -374,6 +374,31 @@ fn movie_title_order_tokens_move_leading_articles_and_bucket_by_sorted_title() {
 }
 
 #[test]
+fn chosen_name_controls_folder_and_file_title_tokens() {
+    let mut metadata = test_movie_title("Catalog Name");
+    metadata.metadata_language = Some("eng".into());
+    metadata.imdb_id = Some("tt1234567".into());
+    metadata.year = Some(2024);
+    let title = TitleForNaming {
+        title: metadata,
+        chosen_name: Some("The Zebra (1999)".into()),
+    };
+    let folder = build_title_folder_tokens(&title, None);
+    let parsed = parse_release_metadata("Source.2015.1080p.mkv");
+    let (file, _) = title_rename_tokens(&title, None, &parsed, "mkv");
+    for tokens in [folder, file] {
+        assert_eq!(tokens["title"], "The Zebra (1999)");
+        assert_eq!(tokens["title_without_year"], "The Zebra");
+        assert_eq!(tokens["title_with_year"], "The Zebra (2024)");
+        assert_eq!(tokens["title_initial"], "T");
+        assert_eq!(tokens["title_first_character"], "Z");
+        assert_eq!(tokens["year"], "2024");
+        assert_eq!(tokens["imdb_id"], "tt1234567");
+    }
+    assert_eq!(title.name, "Catalog Name");
+}
+
+#[test]
 fn title_initial_renders_the_configured_title_folder_path() {
     let template = "{title_initial}/{title}";
     for (name, expected) in [

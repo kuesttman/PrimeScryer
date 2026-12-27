@@ -271,10 +271,9 @@ pub(super) async fn title_requires_scan_hydration(
 /// it, which the title walk converts.
 async fn discover_episodic_title_files_for_progress(
     app: &AppUseCase,
-    title: &Title,
+    title: &crate::library::naming_names::TitleForNaming,
     links: TitleFolderLinks<'_>,
 ) -> AppResult<(Vec<LibraryFile>, Vec<PathBuf>)> {
-    let title = &app.title_for_naming(title).await;
     let import_paths = crate::import_workflow::resolve_import_paths(app, title).await?;
     let title_dir = crate::effective_title_folder_path(
         &import_paths.media_root,
@@ -351,7 +350,7 @@ pub(crate) async fn library_root_state(root: &Path) -> AppResult<LibraryRootStat
 /// the folder the title records, which the title walk converts.
 async fn discover_movie_title_files(
     app: &AppUseCase,
-    title: &Title,
+    title: &crate::library::naming_names::TitleForNaming,
     links: TitleFolderLinks<'_>,
 ) -> AppResult<(Vec<LibraryFile>, Vec<PathBuf>, bool)> {
     let (files, linked_folders, partly_unread) = find_movie_title_files(app, title, links).await?;
@@ -403,10 +402,9 @@ async fn one_spelling_of_each(
 /// spelling. The flag is true when a folder of the title could not be read.
 async fn find_movie_title_files(
     app: &AppUseCase,
-    title: &Title,
+    title: &crate::library::naming_names::TitleForNaming,
     links: TitleFolderLinks<'_>,
 ) -> AppResult<(Vec<LibraryFile>, Vec<PathBuf>, bool)> {
-    let title = &app.title_for_naming(title).await;
     let import_paths = crate::import_workflow::resolve_import_paths(app, title).await?;
     let media_root_path = PathBuf::from(&import_paths.media_root);
     let collections = app
@@ -2252,6 +2250,7 @@ impl LibraryScanMediaAnalysisPolicy {
 }
 
 struct LibraryScanTitleWalkOptions<'a> {
+    chosen_name: Option<String>,
     session_id: Option<&'a str>,
     pre_scanned_files: Option<Vec<LibraryFile>>,
     mode: LibraryScanTitleWalkMode,
@@ -2564,11 +2563,16 @@ impl LibraryScanMediaAnalysisPool {
         }
     }
 
-    fn pop_analysis_ready_work(&mut self) -> Option<QueuedLibraryScanTitleAnalysisWork> {
+    fn pop_analysis_ready_work(
+        &mut self,
+        ready_ids: &HashSet<String>,
+    ) -> Option<QueuedLibraryScanTitleAnalysisWork> {
         let len = self.analysis_ready.len();
         for _ in 0..len {
             let queued = self.analysis_ready.pop_front()?;
-            if self.in_flight.contains_key(&queued.work.title.id) {
+            if self.in_flight.contains_key(&queued.work.title.id)
+                || ready_ids.contains(&queued.work.title.id)
+            {
                 self.analysis_ready.push_back(queued);
             } else {
                 return Some(queued);
@@ -2578,8 +2582,10 @@ impl LibraryScanMediaAnalysisPool {
     }
 
     async fn launch_analysis(&mut self) -> AppResult<()> {
+        let mut ready = Vec::new();
+        let mut ready_ids = HashSet::<String>::new();
         while !library_scan_cancel_requested(self.cancel_token.as_ref()) {
-            if self.in_flight.len() >= self.analysis_profile.title_group_concurrency {
+            if self.in_flight.len() + ready.len() >= self.analysis_profile.title_group_concurrency {
                 debug!(
                     analysis_ready = self.analysis_ready.len(),
                     in_flight = self.in_flight.len(),
@@ -2589,15 +2595,26 @@ impl LibraryScanMediaAnalysisPool {
                 );
                 break;
             }
-            let Some(queued) = self.pop_analysis_ready_work() else {
+            let Some(queued) = self.pop_analysis_ready_work(&ready_ids) else {
                 break;
             };
-            self.spawn_walk(queued).await?;
+            ready_ids.insert(queued.work.title.id.clone());
+            ready.push(queued);
+        }
+        let ids = ready_ids.into_iter().collect::<Vec<_>>();
+        let mut chosen_names = self.app.load_title_naming_names(&ids).await?;
+        for queued in ready {
+            let chosen_name = chosen_names.remove(&queued.work.title.id);
+            self.spawn_walk(queued, chosen_name).await?;
         }
         Ok(())
     }
 
-    async fn spawn_walk(&mut self, queued: QueuedLibraryScanTitleAnalysisWork) -> AppResult<()> {
+    async fn spawn_walk(
+        &mut self,
+        queued: QueuedLibraryScanTitleAnalysisWork,
+        chosen_name: Option<String>,
+    ) -> AppResult<()> {
         let QueuedLibraryScanTitleAnalysisWork { mut work, coverage } = queued;
         let pending_probe_signature = work.pending_probe_signature.take();
         let title_id = work.title.id.clone();
@@ -2632,6 +2649,7 @@ impl LibraryScanMediaAnalysisPool {
                 &actor,
                 work,
                 LibraryScanTitleWalkTaskContext {
+                    chosen_name,
                     session_id,
                     coordinator,
                     cancel_token,
@@ -2794,6 +2812,7 @@ impl LibraryScanTitleWorkQueue for LibraryScanMediaAnalysisPool {
 }
 
 struct LibraryScanTitleWalkTaskContext {
+    chosen_name: Option<String>,
     session_id: Option<String>,
     coordinator: Option<LibraryScanCoordinator>,
     cancel_token: Option<CancellationToken>,
@@ -2860,6 +2879,7 @@ async fn hydrate_enumerate_and_walk_title_work(
         match enumerate_library_scan_title_work(
             app,
             work,
+            ctx.chosen_name.clone(),
             ctx.session_id.as_deref(),
             ctx.cancel_token.clone(),
         )
@@ -2894,6 +2914,7 @@ async fn hydrate_enumerate_and_walk_title_work(
     let result = app
         .walk_library_title(
             actor,
+            ctx.chosen_name,
             LibraryScanTitleWalkRequest {
                 work,
                 session_id: ctx.session_id,
@@ -2911,6 +2932,7 @@ async fn hydrate_enumerate_and_walk_title_work(
 async fn enumerate_library_scan_title_work(
     app: &AppUseCase,
     mut work: LibraryScanTitleWork,
+    chosen_name: Option<String>,
     session_id: Option<&str>,
     cancel_token: Option<CancellationToken>,
 ) -> AppResult<LibraryScanTitleWork> {
@@ -2922,15 +2944,18 @@ async fn enumerate_library_scan_title_work(
     }
 
     let links = TitleFolderLinks::for_walk(session_id, work.mode);
+    let naming_title = app
+        .title_for_naming_with_choice(&work.title, chosen_name)
+        .await;
     let (files, linked) = match &mut work.facet_plan {
         LibraryScanTitleFacetPlan::Movie(cleanup) => {
             let (files, linked, partly_unread) =
-                discover_movie_title_files(app, &work.title, links).await?;
+                discover_movie_title_files(app, &naming_title, links).await?;
             cleanup.folder_partly_unread = partly_unread;
             (files, linked)
         }
         LibraryScanTitleFacetPlan::Episodic => {
-            discover_episodic_title_files_for_progress(app, &work.title, links).await?
+            discover_episodic_title_files_for_progress(app, &naming_title, links).await?
         }
     };
     work.scope = LibraryScanTitleWorkScope::PreEnumeratedFullFolder(files);
@@ -3373,9 +3398,14 @@ impl AppUseCase {
             linked_folders: Vec::new(),
             pending_probe_signature: None,
         };
+        let chosen_name = self
+            .load_title_naming_names(std::slice::from_ref(&work.title.id))
+            .await?
+            .remove(&work.title.id);
         let result = self
             .walk_library_title(
                 actor,
+                chosen_name,
                 LibraryScanTitleWalkRequest {
                     work,
                     session_id: None,
@@ -3656,13 +3686,14 @@ impl AppUseCase {
     pub(crate) async fn walk_library_title(
         &self,
         actor: &User,
+        chosen_name: Option<String>,
         request: LibraryScanTitleWalkRequest,
     ) -> AppResult<LibraryTitleWalkResult> {
         let context = crate::folder_ownership::ScanOwnershipContext::current()
             .unwrap_or_else(crate::folder_ownership::ScanOwnershipContext::new);
         crate::folder_ownership::with_scan_ownership(
             Some(context),
-            self.walk_library_title_with_scan_context(actor, request),
+            self.walk_library_title_with_scan_context(actor, chosen_name, request),
         )
         .await
     }
@@ -3670,6 +3701,7 @@ impl AppUseCase {
     async fn walk_library_title_with_scan_context(
         &self,
         actor: &User,
+        chosen_name: Option<String>,
         request: LibraryScanTitleWalkRequest,
     ) -> AppResult<LibraryTitleWalkResult> {
         let LibraryScanTitleWalkRequest {
@@ -3701,6 +3733,7 @@ impl AppUseCase {
         match facet_plan {
             LibraryScanTitleFacetPlan::Movie(cleanup) => {
                 let options = LibraryScanTitleWalkOptions {
+                    chosen_name,
                     session_id,
                     pre_scanned_files,
                     mode,
@@ -3716,6 +3749,7 @@ impl AppUseCase {
             }
             LibraryScanTitleFacetPlan::Episodic => {
                 let options = LibraryScanTitleWalkOptions {
+                    chosen_name,
                     session_id,
                     pre_scanned_files,
                     mode,
@@ -3759,6 +3793,7 @@ impl AppUseCase {
         use futures_util::StreamExt;
 
         let LibraryScanTitleWalkOptions {
+            chosen_name,
             session_id,
             pre_scanned_files,
             mode,
@@ -3820,8 +3855,9 @@ impl AppUseCase {
         let discovered_files = match pre_scanned_files {
             Some(files) => files,
             None => {
+                let naming_title = self.title_for_naming_with_choice(&title, chosen_name).await;
                 let (files, linked, partly_unread) =
-                    discover_movie_title_files(self, &title, links).await?;
+                    discover_movie_title_files(self, &naming_title, links).await?;
                 cleanup.folder_partly_unread = partly_unread;
                 linked_folders.extend(linked);
                 if file_total_mode == LibraryScanFileTotalMode::MarkKnownAfterThisWalk
@@ -4000,6 +4036,7 @@ impl AppUseCase {
         pending_progress: &mut TitleScanProgressDelta,
     ) -> AppResult<LibraryTitleWalkResult> {
         let LibraryScanTitleWalkOptions {
+            chosen_name,
             session_id,
             pre_scanned_files,
             mode,
@@ -4031,7 +4068,7 @@ impl AppUseCase {
             ));
         }
 
-        let mut title = self.title_for_naming(&title).await;
+        let mut title = self.title_for_naming_with_choice(&title, chosen_name).await;
         let import_paths = crate::import_workflow::resolve_import_paths(self, &title).await?;
         let media_root_path = PathBuf::from(&import_paths.media_root);
         let title_dir = crate::effective_title_folder_path(
@@ -4424,7 +4461,7 @@ impl AppUseCase {
                         .await
                     {
                         Ok((adopted, episodes)) => {
-                            title = adopted;
+                            *title = adopted;
                             if let Some(episodes) = episodes {
                                 title_episodes = episodes;
                             }
@@ -5466,7 +5503,8 @@ impl AppUseCase {
             session_id: None,
             asked,
         };
-        let (files, ..) = discover_movie_title_files(self, title, links).await?;
+        let naming_title = self.title_for_naming(title).await?;
+        let (files, ..) = discover_movie_title_files(self, &naming_title, links).await?;
         Ok(files.into_iter().map(|file| file.path).collect())
     }
 
@@ -5488,8 +5526,13 @@ impl AppUseCase {
             linked_folders: Vec::new(),
             pending_probe_signature: None,
         };
+        let chosen_name = self
+            .load_title_naming_names(std::slice::from_ref(&work.title.id))
+            .await?
+            .remove(&work.title.id);
         self.walk_library_title(
             actor,
+            chosen_name,
             LibraryScanTitleWalkRequest {
                 work,
                 session_id: None,

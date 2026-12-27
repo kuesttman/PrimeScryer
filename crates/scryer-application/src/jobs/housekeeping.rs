@@ -2644,6 +2644,9 @@ impl AppUseCase {
         if !matches!(self.resolve_use_season_folders(&title).await, Ok(true)) {
             return unchanged(original_path);
         }
+        let Ok(title) = self.title_for_naming(&title).await else {
+            return unchanged(original_path);
+        };
         let Ok(paths) = crate::import_workflow::resolve_import_paths(self, &title).await else {
             return unchanged(original_path);
         };
@@ -2687,7 +2690,7 @@ impl AppUseCase {
     /// `None` when the template renders none.
     async fn restored_episode_file_name(
         &self,
-        title: &scryer_domain::Title,
+        title: &crate::library::naming_names::TitleForNaming,
         manifest: &crate::recycle_bin::RecycleManifest,
         original_path: &Path,
         episodes: &[scryer_domain::Episode],
@@ -2708,7 +2711,6 @@ impl AppUseCase {
                 return None;
             }
         };
-        let naming_title = self.title_for_naming(title).await;
         let media_row = manifest.media_row.clone().unwrap_or_default();
         // A file of an added quality profile is named with that profile, so
         // it never takes the main profile's name in a shared folder.
@@ -2716,7 +2718,7 @@ impl AppUseCase {
             crate::library::rename::RenameQualityProfileNames::new()
         } else {
             match self
-                .rename_quality_profile_names(std::slice::from_ref(title))
+                .rename_quality_profile_names(std::slice::from_ref(&**title))
                 .await
             {
                 Ok(mut names) => names.remove(&title.id).unwrap_or_default(),
@@ -2753,7 +2755,7 @@ impl AppUseCase {
             ..crate::TitleMediaFile::default()
         };
         let rendered = crate::library::rename::series_file_name_for_episodes(
-            &naming_title,
+            title,
             &media_file,
             episodes,
             &collections,

@@ -180,6 +180,14 @@ pub mod library {
         "LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET";
     /// Renamer_disabled.
     pub const RENAMER_DISABLED: &str = "LIBRARY_RENAMER_DISABLED";
+    /// The chosen name is not a valid naming token.
+    pub const RENAME_CHOSEN_NAME_INVALID: &str = "LIBRARY_RENAME_CHOSEN_NAME_INVALID";
+    /// The title's recorded folder does not yield a clear name.
+    pub const RENAME_FOLDER_NAME_UNCLEAR: &str = "LIBRARY_RENAME_FOLDER_NAME_UNCLEAR";
+    /// The title or its recorded folder changed before the naming choice was saved.
+    pub const RENAME_NAMING_TARGET_CHANGED: &str = "LIBRARY_RENAME_NAMING_TARGET_CHANGED";
+    /// Too many titles were submitted in one naming request.
+    pub const RENAME_NAMING_BATCH_TOO_LARGE: &str = "LIBRARY_RENAME_NAMING_BATCH_TOO_LARGE";
     /// Rename_stale_plan.
     pub const RENAME_STALE_PLAN: &str = "LIBRARY_RENAME_STALE_PLAN";
     /// A title with files changes Library numbering only together with the
@@ -432,6 +440,10 @@ pub mod library {
         DEFAULT_LIBRARY_NOT_FOUND,
         REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
         RENAMER_DISABLED,
+        RENAME_CHOSEN_NAME_INVALID,
+        RENAME_FOLDER_NAME_UNCLEAR,
+        RENAME_NAMING_TARGET_CHANGED,
+        RENAME_NAMING_BATCH_TOO_LARGE,
         RENAME_STALE_PLAN,
         NUMBERING_CHANGE_REQUIRES_RENAME,
         NUMBERING_SWITCH_PLAN_BLOCKED,

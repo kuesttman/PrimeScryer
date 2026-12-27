@@ -1767,10 +1767,12 @@ impl AppUseCase {
             .get_by_id(&title.id)
             .await?
             .unwrap_or(title);
-        let import_paths = crate::import_workflow::resolve_import_paths(self, &title).await?;
+        let naming_title = self.title_for_naming(&title).await?;
+        let import_paths =
+            crate::import_workflow::resolve_import_paths(self, &naming_title).await?;
         let title_dir = crate::effective_title_folder_path(
             &import_paths.media_root,
-            &title,
+            &naming_title,
             &import_paths.folder_template,
             None,
             import_paths.colon_replacement,

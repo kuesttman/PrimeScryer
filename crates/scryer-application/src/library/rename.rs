@@ -1,5 +1,7 @@
 mod journal;
 
+use super::naming_names::{NamingTitle, TitleForNaming};
+
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::ControlFlow;
@@ -830,6 +832,8 @@ impl AppUseCase {
         }
         let settings = self.read_rename_plan_settings(&facet).await?;
         let effective_languages = self.resolve_metadata_languages_for_titles(&titles).await;
+        let chosen_names = self.load_title_naming_names(title_ids).await?;
+        let chosen_names = &chosen_names;
 
         // Each title plans against its own state, so they are independent and
         // run concurrently. Planning one title at a time would serialize work
@@ -839,13 +843,14 @@ impl AppUseCase {
             let settings = settings.clone();
             let effective_languages = effective_languages.clone();
             async move {
-                self.build_rename_plan_for_titles(
+                self.build_rename_plan_with_names(
                     title.facet.clone(),
                     std::slice::from_ref(&title),
                     Some(title.id.clone()),
                     settings,
                     &effective_languages,
                     None,
+                    chosen_names,
                 )
                 .await
             }
@@ -1364,7 +1369,19 @@ impl AppUseCase {
         Ok(())
     }
 
-    pub(crate) async fn title_for_naming(&self, title: &Title) -> Title {
+    pub(crate) async fn title_for_naming(&self, title: &Title) -> AppResult<TitleForNaming> {
+        let chosen_name = self
+            .load_title_naming_names(std::slice::from_ref(&title.id))
+            .await?
+            .remove(&title.id);
+        Ok(self.title_for_naming_with_choice(title, chosen_name).await)
+    }
+
+    pub(crate) async fn title_for_naming_with_choice(
+        &self,
+        title: &Title,
+        chosen_name: Option<String>,
+    ) -> TitleForNaming {
         let mut naming_title = title.clone();
         if naming_title
             .metadata_language
@@ -1374,7 +1391,10 @@ impl AppUseCase {
             naming_title.metadata_language =
                 Some(self.resolve_metadata_language_for_title(title).await);
         }
-        naming_title
+        TitleForNaming {
+            title: naming_title,
+            chosen_name,
+        }
     }
 
     async fn read_rename_plan_settings(&self, facet: &MediaFacet) -> AppResult<RenamePlanSettings> {
@@ -3737,6 +3757,34 @@ impl AppUseCase {
         effective_languages: &HashMap<String, String>,
         proposed_layouts: Option<&ProposedEpisodeLayouts>,
     ) -> AppResult<RenamePlan> {
+        let ids = titles
+            .iter()
+            .map(|title| title.id.clone())
+            .collect::<Vec<_>>();
+        let chosen_names = self.load_title_naming_names(&ids).await?;
+        self.build_rename_plan_with_names(
+            facet,
+            titles,
+            title_id,
+            settings,
+            effective_languages,
+            proposed_layouts,
+            &chosen_names,
+        )
+        .await
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "shared inputs for a rename plan")]
+    async fn build_rename_plan_with_names(
+        &self,
+        facet: MediaFacet,
+        titles: &[Title],
+        title_id: Option<String>,
+        settings: RenamePlanSettings,
+        effective_languages: &HashMap<String, String>,
+        proposed_layouts: Option<&ProposedEpisodeLayouts>,
+        chosen_names: &HashMap<String, String>,
+    ) -> AppResult<RenamePlan> {
         let mut planning = RenamePlanningState::default();
         let mut items = Vec::new();
         let mut title_folders = Vec::new();
@@ -3767,6 +3815,7 @@ impl AppUseCase {
                     quality_profile_names
                         .as_mut()
                         .map(|names| names.remove(&title.id).unwrap_or_default()),
+                    chosen_names.get(&title.id).cloned(),
                 )
                 .await?;
             // A movie whose folder move would strand an Additional is blocked
@@ -3788,6 +3837,15 @@ impl AppUseCase {
                     item.reason_code =
                         crate::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED.into();
                 }
+            }
+            if chosen_names.contains_key(&title.id)
+                && let Some(planned) = title_folder.as_ref()
+                && title.folder_path.as_deref().map(str::trim) == Some(planned.folder_path.as_str())
+                && title_items
+                    .iter()
+                    .all(|item| item.write_action == RenameWriteAction::Noop)
+            {
+                continue;
             }
             if let Some(planned) = title_folder.as_ref()
                 && !title_items.is_empty()
@@ -4005,8 +4063,12 @@ impl AppUseCase {
         layout_checks: &mut Vec<RenameLayoutCheck>,
         proposed_layouts: Option<&ProposedEpisodeLayouts>,
         quality_profile_names: Option<RenameQualityProfileNames>,
+        chosen_name: Option<String>,
     ) -> AppResult<(Vec<RenamePlanItem>, Option<RenamePlanTitleFolder>)> {
-        let mut title = title.clone();
+        let mut title = TitleForNaming {
+            title: title.clone(),
+            chosen_name,
+        };
         if title
             .metadata_language
             .as_deref()
@@ -4790,7 +4852,7 @@ fn parse_missing_metadata_policy(raw: &str) -> Option<RenameMissingMetadataPolic
 }
 
 fn build_movie_rename_plan_items(
-    title: &Title,
+    title: &impl NamingTitle,
     mut collections: Vec<Collection>,
     media_files: Vec<TitleMediaFile>,
     options: &mut MovieRenamePlanOptions<'_>,
@@ -5375,7 +5437,7 @@ fn render_title_folder_template_components(
 }
 
 pub(crate) fn validate_title_folder_rendering(
-    title: &Title,
+    title: &impl NamingTitle,
     template: &str,
     colon_replacement: ColonReplacement,
 ) -> AppResult<()> {
@@ -5384,7 +5446,7 @@ pub(crate) fn validate_title_folder_rendering(
     // separators in metadata are sanitized and cannot change this depth.
     let rendered = render_title_folder_template_components(
         template,
-        &build_title_folder_tokens(title, title.year),
+        &build_title_folder_tokens(title, title.metadata().year),
         colon_replacement,
     );
     let components = rendered.split('/').collect::<Vec<_>>();
@@ -5988,25 +6050,27 @@ fn strip_empty_folder_template_groups(raw: &str) -> String {
 }
 
 pub(crate) fn build_title_folder_tokens(
-    title: &Title,
+    title: &impl NamingTitle,
     _parsed_year: Option<i32>,
 ) -> BTreeMap<String, String> {
-    let (title_token, title_year_hint) = split_title_and_year_hint(&title.name);
+    let metadata = title.metadata();
+    let (metadata_name, title_year_hint) = split_title_and_year_hint(&metadata.name);
+    let title_token = title.chosen_name().map_or(metadata_name, str::to_owned);
     let resolved_year = title_year_hint
-        .or_else(|| title.year.map(|value| value.to_string()))
+        .or_else(|| metadata.year.map(|value| value.to_string()))
         .unwrap_or_default();
     let title_order_source = title_token.clone();
     let mut tokens = BTreeMap::from([
         ("title".to_string(), title_token),
-        ("year".to_string(), resolved_year),
+        ("year".to_string(), resolved_year.clone()),
     ]);
-    insert_title_name_variant_tokens(&mut tokens, title);
+    insert_title_name_variant_tokens(&mut tokens, title, &resolved_year);
     insert_title_order_tokens(
         &mut tokens,
         &title_order_source,
-        title.metadata_language.as_deref(),
+        metadata.metadata_language.as_deref(),
     );
-    insert_title_external_id_tokens(&mut tokens, title);
+    insert_title_external_id_tokens(&mut tokens, metadata);
     tokens
 }
 
@@ -6030,7 +6094,7 @@ fn insert_title_order_tokens(
 }
 
 pub(crate) fn render_episode_folder_name(
-    title: &Title,
+    title: &impl NamingTitle,
     season: u32,
     season_name: Option<&str>,
     season_template: &str,
@@ -6042,7 +6106,7 @@ pub(crate) fn render_episode_folder_name(
     } else {
         (season_template, DEFAULT_SEASON_FOLDER_TEMPLATE)
     };
-    let mut tokens = build_title_folder_tokens(title, title.year);
+    let mut tokens = build_title_folder_tokens(title, title.metadata().year);
     tokens.insert("season".to_string(), season.to_string());
     tokens.insert(
         "season_name".to_string(),
@@ -6058,7 +6122,7 @@ pub(crate) fn render_episode_folder_name(
 
 pub(crate) fn configured_title_folder_path(
     media_root: &str,
-    title: &Title,
+    title: &impl NamingTitle,
     folder_template: &str,
     parsed_year: Option<i32>,
     colon_replacement: ColonReplacement,
@@ -6081,12 +6145,13 @@ pub(crate) fn configured_title_folder_path(
 
 pub(crate) fn effective_title_folder_path(
     media_root: &str,
-    title: &Title,
+    title: &impl NamingTitle,
     folder_template: &str,
     parsed_year: Option<i32>,
     colon_replacement: ColonReplacement,
 ) -> PathBuf {
     title
+        .metadata()
         .folder_path
         .as_deref()
         .map(str::trim)
@@ -6104,7 +6169,7 @@ pub(crate) fn effective_title_folder_path(
 }
 
 pub(crate) fn title_folder_path_for_renamed_file(
-    title: &Title,
+    title: &impl NamingTitle,
     current_file: &Path,
     media_root: &str,
     folder_template: &str,
@@ -6114,10 +6179,10 @@ pub(crate) fn title_folder_path_for_renamed_file(
         media_root,
         title,
         folder_template,
-        title.year,
+        title.metadata().year,
         colon_replacement,
     );
-    renamed_file_parent(title, current_file, media_root, desired_root)
+    renamed_file_parent(title.metadata(), current_file, media_root, desired_root)
 }
 
 fn renamed_file_parent(
@@ -6158,7 +6223,7 @@ fn renamed_file_parent(
     reason = "episode rename placement needs its title, resolved layout, and template inputs explicitly"
 )]
 fn episode_parent_path_for_renamed_file(
-    title: &Title,
+    title: &impl NamingTitle,
     use_season_folders: bool,
     current_file: &Path,
     media_root: &str,
@@ -6173,7 +6238,7 @@ fn episode_parent_path_for_renamed_file(
         media_root,
         title,
         folder_template,
-        title.year,
+        title.metadata().year,
         colon_replacement,
     );
     if !use_season_folders {
@@ -7436,7 +7501,7 @@ fn dolby_vision_label(
 /// render `{year}` themselves, so a movie's `title` drops that year hint.
 /// `year` is populated either way.
 pub(crate) fn title_rename_tokens(
-    title: &Title,
+    title: &impl NamingTitle,
     evidence: Option<RenameMediaEvidence>,
     parsed_current: &ParsedReleaseMetadata,
     extension: &str,
@@ -7447,18 +7512,22 @@ pub(crate) fn title_rename_tokens(
 }
 
 fn title_rename_tokens_with_facts(
-    title: &Title,
+    title: &impl NamingTitle,
     evidence: Option<RenameMediaEvidence>,
     parsed_current: &ParsedReleaseMetadata,
     extension: &str,
 ) -> (BTreeMap<String, String>, String, Option<RenameFileFacts>) {
-    let (split_title, year_token) = split_title_and_year_hint(&title.name);
-    let title_token = if title.facet == MediaFacet::Movie {
-        split_title.as_str()
-    } else {
-        title.name.trim()
-    };
-    let fallback_year = title.year.map(|value| value.to_string());
+    let metadata = title.metadata();
+    let (split_title, year_token) = split_title_and_year_hint(&metadata.name);
+    let title_token = title.chosen_name().unwrap_or_else(|| {
+        if metadata.facet == MediaFacet::Movie {
+            split_title.as_str()
+        } else {
+            metadata.name.trim()
+        }
+    });
+    let fallback_year = metadata.year.map(|value| value.to_string());
+    let year = year_token.as_deref().or(fallback_year.as_deref());
     let evidence = evidence.unwrap_or_default();
     let bitrate_bps = evidence.bitrate_bps;
     let has_analysis = evidence.has_analysis;
@@ -7476,7 +7545,7 @@ fn title_rename_tokens_with_facts(
         evidence.audio_stream_count,
         std::iter::once(parsed_current).chain(&origins),
         &split_title,
-        title.facet != MediaFacet::Movie,
+        metadata.facet != MediaFacet::Movie,
     );
     let audio_label = audio.filename_label();
     let dual_audio_label = if audio == RenameAudio::Leg {
@@ -7488,23 +7557,23 @@ fn title_rename_tokens_with_facts(
         evidence,
         parsed_current,
         title_token,
-        year_token.as_deref().or(fallback_year.as_deref()),
+        year,
         extension,
     );
     let mut tokens = BTreeMap::new();
     insert_common_rename_tokens(&mut tokens, common.common);
-    insert_title_name_variant_tokens(&mut tokens, title);
+    insert_title_name_variant_tokens(&mut tokens, title, year.unwrap_or_default());
     let title_token = tokens.get("title").cloned().unwrap_or_default();
     insert_title_order_tokens(
         &mut tokens,
         &title_token,
-        title.metadata_language.as_deref(),
+        metadata.metadata_language.as_deref(),
     );
-    insert_title_external_id_tokens(&mut tokens, title);
+    insert_title_external_id_tokens(&mut tokens, metadata);
     let value = |name: &str| tokens.get(name).map(String::as_str).unwrap_or_default();
     let quality = if !analyzed_quality
         && parsed_current.quality.is_none()
-        && rename_labels::names_4k(&parsed_current.raw_title, &title.name)
+        && rename_labels::names_4k(&parsed_current.raw_title, &metadata.name)
     {
         "2160p"
     } else {
@@ -7552,28 +7621,43 @@ fn title_rename_tokens_with_facts(
 /// `title_with_year` is the title name followed by ` (year)`, unless the name
 /// already ends with a year hint such as "Name (2018)", so the year is never
 /// written twice. `title_without_year` drops such a trailing year hint.
-fn insert_title_name_variant_tokens(tokens: &mut BTreeMap<String, String>, title: &Title) {
-    let name = title.name.trim();
-    let (with_year, without_year) = match trailing_title_year_hint(name) {
-        Some(base) => (name.to_string(), base.to_string()),
-        None => (
-            match title.year {
-                Some(year) => format!("{name} ({year})"),
-                None => name.to_string(),
-            },
-            name.to_string(),
-        ),
+fn insert_title_name_variant_tokens(
+    tokens: &mut BTreeMap<String, String>,
+    title: &impl NamingTitle,
+    resolved_year: &str,
+) {
+    let metadata = title.metadata();
+    let name = title.naming_name().trim();
+    let (with_year, without_year) = if title.chosen_name().is_some() {
+        let base = trailing_title_year_hint(name).unwrap_or(name);
+        let with_year = if resolved_year.is_empty() {
+            base.to_owned()
+        } else {
+            format!("{base} ({resolved_year})")
+        };
+        (with_year, base.to_owned())
+    } else {
+        match trailing_title_year_hint(name) {
+            Some(base) => (name.to_owned(), base.to_owned()),
+            None => (
+                match metadata.year {
+                    Some(year) => format!("{name} ({year})"),
+                    None => name.to_owned(),
+                },
+                name.to_owned(),
+            ),
+        }
     };
     tokens.insert("title_with_year".to_string(), with_year);
     tokens.insert("title_without_year".to_string(), without_year);
-    if let Some(original) = super::nfo::title_original_title(title) {
+    if let Some(original) = super::nfo::title_original_title(metadata) {
         tokens.insert("original_title".to_string(), original.to_string());
     }
 }
 
 /// The name before a four-digit year hint in parentheses or brackets that
 /// ends `name`, when there is one.
-fn trailing_title_year_hint(name: &str) -> Option<&str> {
+pub(super) fn trailing_title_year_hint(name: &str) -> Option<&str> {
     let (open, inner) = if let Some(inner) = name.strip_suffix(')') {
         ('(', inner)
     } else {
@@ -7745,7 +7829,7 @@ fn finalize_rename_plan_item(
     reason = "series rename planning needs the full title, template, and collision context together"
 )]
 pub(crate) fn build_series_rename_plan_items_from_media_files(
-    title: &Title,
+    title: &impl NamingTitle,
     use_season_folders: bool,
     mut collections: Vec<Collection>,
     episodes: Vec<Episode>,
@@ -8077,7 +8161,7 @@ fn group_title_media_files(media_files: Vec<TitleMediaFile>) -> Vec<GroupedTitle
     reason = "single-file rename planning combines media, collection, and collision context in one decision point"
 )]
 fn prepare_series_media_file_rename(
-    title: &Title,
+    title: &impl NamingTitle,
     use_season_folders: bool,
     collections: &[Collection],
     collections_by_id: &HashMap<String, Collection>,
@@ -8155,7 +8239,7 @@ type RenderedSeriesName = (
     reason = "naming one file combines its episodes, collections, media facts and template in one step"
 )]
 fn render_series_media_file_name(
-    title: &Title,
+    title: &impl NamingTitle,
     collections: &[Collection],
     collections_by_id: &HashMap<String, Collection>,
     episodes_by_id: &HashMap<String, Episode>,
@@ -8178,7 +8262,7 @@ fn render_series_media_file_name(
         episodes_by_id,
         source,
         &parsed,
-        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+        scryer_domain::LibraryNumbering::from_title_tags(&title.metadata().tags),
     );
     let (mut tokens, facts) = series_media_file_rename_tokens(
         title,
@@ -8217,7 +8301,7 @@ fn render_series_media_file_name(
 /// quality profiles. `None` when the file has no path or the template renders
 /// no name.
 pub(crate) fn series_file_name_for_episodes(
-    title: &Title,
+    title: &impl NamingTitle,
     media_file: &TitleMediaFile,
     episodes: &[Episode],
     collections_by_id: &HashMap<String, Collection>,
@@ -8262,7 +8346,7 @@ pub(crate) fn series_file_name_for_episodes(
 }
 
 fn series_media_file_rename_tokens(
-    title: &Title,
+    title: &impl NamingTitle,
     media_file: &TitleMediaFile,
     parsed: &ParsedReleaseMetadata,
     extension: &str,
@@ -8272,7 +8356,9 @@ fn series_media_file_rename_tokens(
     let (mut tokens, _, facts) = title_rename_tokens_with_facts(
         title,
         Some(RenameMediaEvidence::for_template(
-            media_file, template, title,
+            media_file,
+            template,
+            title.metadata(),
         )),
         parsed,
         extension,
@@ -8679,7 +8765,7 @@ pub(crate) fn build_rename_plan_from_items(
 }
 
 fn prepare_movie_rename(
-    title: &Title,
+    title: &impl NamingTitle,
     collection: &Collection,
     media_file: Option<&TitleMediaFile>,
     template: &FileNameTemplate<'_>,
@@ -8720,10 +8806,11 @@ fn prepare_movie_rename(
         .and_then(|stem| stem.to_str())
         .unwrap_or_default();
     let parsed = parse_release_metadata(current_stem);
-    let (title_token, _) = split_title_and_year_hint(&title.name);
     let (mut tokens, edition, facts) = title_rename_tokens_with_facts(
         title,
-        media_file.map(|media_file| RenameMediaEvidence::for_template(media_file, template, title)),
+        media_file.map(|media_file| {
+            RenameMediaEvidence::for_template(media_file, template, title.metadata())
+        }),
         &parsed,
         &source_file.extension,
     );
@@ -8738,6 +8825,10 @@ fn prepare_movie_rename(
                 .unwrap_or_default(),
         );
     }
+    let title_token = title.chosen_name().map_or_else(
+        || split_title_and_year_hint(&title.metadata().name).0,
+        str::to_owned,
+    );
     tokens.insert("edition".to_string(), edition);
     tokens.insert(
         QUALITY_PROFILE_RENAME_TOKEN.to_string(),
@@ -9159,7 +9250,7 @@ struct TitleRenameFailure {
 }
 
 /// The guard key reserving one title against concurrent renames.
-fn title_rename_guard_key(title_id: &str) -> String {
+pub(super) fn title_rename_guard_key(title_id: &str) -> String {
     format!("title-rename:{title_id}")
 }
 
