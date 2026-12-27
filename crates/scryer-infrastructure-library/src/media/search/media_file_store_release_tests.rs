@@ -633,6 +633,18 @@ async fn a_linked_name_keeps_the_data_of_its_source() {
     }
 }
 
+/// More ids than one statement may bind are still one deletion.
+#[tokio::test]
+async fn a_batch_delete_takes_more_ids_than_a_statement_binds() {
+    let services = SqliteServices::new(":memory:").await.unwrap();
+    let ids = (0..40_000).map(|n| format!("gone-{n}")).collect::<Vec<_>>();
+    let housekeeping = HousekeepingStore::new(services.datastore());
+    assert_eq!(
+        housekeeping.delete_media_files_by_ids(&ids).await.unwrap(),
+        0
+    );
+}
+
 #[tokio::test]
 async fn replaced_content_keeps_no_old_provenance() {
     let services = SqliteServices::new(":memory:").await.unwrap();
