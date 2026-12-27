@@ -205,10 +205,7 @@ async fn execute_resolved_episode_import(
             .collect();
         let targets: std::collections::BTreeSet<_> = target_episode_ids.iter().collect();
         if mapped.is_empty() || mapped != targets {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::import::DISC_IMPORT_TARGETS_INVALID,
-                "disc import targets must exactly match its explicit episode mappings",
-            ));
+            return Err(AppError::validation_refused(crate::error_reasons::import::DISC_IMPORT_TARGETS_INVALID, "disc import targets must exactly match its explicit episode mappings"));
         }
     }
     let is_filler = target_episodes.iter().any(|episode| episode.is_filler);
@@ -229,15 +226,11 @@ async fn execute_resolved_episode_import(
                     && incumbent.media_file.original_file_path.as_deref()
                         == offer_source_path.as_deref()
             });
-            let has_other_primary =
-                all_profile_incumbents
-                    .iter()
-                    .enumerate()
-                    .any(|(index, row)| {
-                        Some(index) != recoverable
-                            && row.media_file.profile_slot == *profile_slot
-                            && row.media_file.role.is_primary()
-                    });
+            let has_other_primary = all_profile_incumbents.iter().enumerate().any(|(index, row)| {
+                Some(index) != recoverable
+                    && row.media_file.profile_slot == *profile_slot
+                    && row.media_file.role.is_primary()
+            });
             crate::catalog_sources::offer_downloads::require_empty_offer_target(
                 completed,
                 recoverable.is_none() || has_other_primary,
@@ -248,9 +241,10 @@ async fn execute_resolved_episode_import(
         None
     };
     // Another quality profile's files are never this import's incumbents.
-    let (existing_incumbents, other_profile_incumbents): (Vec<_>, Vec<_>) = all_profile_incumbents
-        .into_iter()
-        .partition(|incumbent| incumbent.media_file.profile_slot == *profile_slot);
+    let (existing_incumbents, other_profile_incumbents): (Vec<_>, Vec<_>) =
+        all_profile_incumbents
+            .into_iter()
+            .partition(|incumbent| incumbent.media_file.profile_slot == *profile_slot);
     let existing_files = existing_incumbents
         .iter()
         .map(|incumbent| incumbent.media_file.clone())
@@ -451,8 +445,8 @@ async fn execute_resolved_episode_import(
         }
 
         persist_title_folder_path_if_missing(app, title, title_folder_path).await?;
-        let destination_ownership =
-            ImportDestinationOwnership::episodes(&target_episode_ids).in_profile_slot(profile_slot);
+        let destination_ownership = ImportDestinationOwnership::episodes(&target_episode_ids)
+            .in_profile_slot(profile_slot);
         let file_result = import_file_with_record_progress(
             app,
             import_id,
@@ -611,19 +605,11 @@ async fn execute_resolved_episode_import(
         completed,
     )
     .await?;
-    let retained_check_file = retained_incumbent
-        .as_ref()
-        .filter(|incumbent| {
-            incumbent.episode_ids.len() == target_episode_ids.len()
-                && incumbent
-                    .episode_ids
-                    .iter()
-                    .all(|id| target_episode_ids.contains(id))
-        })
-        .map(|incumbent| incumbent.media_file.clone());
-    let check_files = retained_check_file
-        .as_ref()
-        .map_or(existing_files.as_slice(), std::slice::from_ref);
+    let retained_check_file = retained_incumbent.as_ref().filter(|incumbent| {
+        incumbent.episode_ids.len() == target_episode_ids.len()
+            && incumbent.episode_ids.iter().all(|id| target_episode_ids.contains(id))
+    }).map(|incumbent| incumbent.media_file.clone());
+    let check_files = retained_check_file.as_ref().map_or(existing_files.as_slice(), std::slice::from_ref);
     let check_ctx = crate::import_checks::ImportCheckContext {
         import_mode,
         source_path: source_video,
@@ -634,8 +620,7 @@ async fn execute_resolved_episode_import(
         content_qualified_video: content_qualified.is_some(),
     };
     if let crate::import_checks::ImportVerdict::Reject { reason, code } =
-        crate::import_checks::run_import_checks_and_report(app, &check_ctx, completed, title)
-            .await?
+        crate::import_checks::run_import_checks_and_report(app, &check_ctx, completed, title).await?
     {
         tracing::debug!(file = %precheck_dest_path.display(), %code, %reason, "skipping episode file");
         return Ok(EpisodeImportOutcome::Skipped {
@@ -886,10 +871,7 @@ async fn execute_resolved_episode_import(
                     && incumbent.media_file.original_file_path.as_deref()
                         != offer_source_path.as_deref())
                 || incumbent.episode_ids.len() != target_episode_ids.len()
-                || incumbent
-                    .episode_ids
-                    .iter()
-                    .any(|id| !target_episode_ids.contains(id))
+                || incumbent.episode_ids.iter().any(|id| !target_episode_ids.contains(id))
         }),
     )?;
 
@@ -1027,9 +1009,12 @@ async fn execute_resolved_episode_import(
             .collect();
         // A file an earlier pass of this same download placed is never an
         // incumbent to replace, whatever its bytes are now.
-        if let Some(own) = superseded.iter().find(|incumbent| {
-            placed_files.placed_incumbent(completed, source_video, &incumbent.media_file.id)
-        }) {
+        if let Some(own) = superseded
+            .iter()
+            .find(|incumbent| {
+                placed_files.placed_incumbent(completed, source_video, &incumbent.media_file.id)
+            })
+        {
             let rejection = crate::import_decide::placed_by_this_download_rejection(
                 "this episode",
                 &own.media_file.file_path,
@@ -1306,16 +1291,9 @@ async fn execute_resolved_episode_import(
     if let Some(offer_source_path) = offer_source_path.as_deref()
         && (retained_incumbent.is_none() || needs_offer_promotion)
     {
-        app.services
-            .library
-            .media_files
-            .promote_episode_file_without_replacement(
-                &title.id,
-                &target_episode_ids,
-                &media_file_id,
-                offer_source_path,
-            )
-            .await?;
+        app.services.library.media_files.promote_episode_file_without_replacement(
+            &title.id, &target_episode_ids, &media_file_id, offer_source_path,
+        ).await?;
     }
     crate::post_download_gate::persist_media_analysis_result(
         &app.services.library.media_files,
@@ -1352,8 +1330,7 @@ async fn execute_resolved_episode_import(
     // per-episode writes leave.
     // Retained rows already have their final roles at this point.
     let assign_roles = !retain_offer_files;
-    let roles_batched = assign_roles
-        && target_episodes.len() > 1
+    let roles_batched = assign_roles && target_episodes.len() > 1
         && app
             .services
             .library
@@ -1361,10 +1338,7 @@ async fn execute_resolved_episode_import(
             .set_primary_media_file_for_episodes(&title.id, &target_episode_ids, &media_file_id)
             .await
             .is_ok();
-    for episode in target_episodes
-        .iter()
-        .filter(|_| assign_roles && !roles_batched)
-    {
+    for episode in target_episodes.iter().filter(|_| assign_roles && !roles_batched) {
         if let Err(err) = app
             .services
             .library
@@ -1410,7 +1384,8 @@ async fn execute_resolved_episode_import(
             .await
             .is_ok();
     for episode in target_episodes.iter().filter(|_| !completion_batched) {
-        mark_wanted_completed_in_slot(app, &title.id, Some(&episode.id), profile_slot, true).await;
+        mark_wanted_completed_in_slot(app, &title.id, Some(&episode.id), profile_slot, true)
+            .await;
     }
 
     Ok(EpisodeImportOutcome::Imported {
