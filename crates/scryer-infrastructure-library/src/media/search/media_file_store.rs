@@ -4623,7 +4623,7 @@ impl MediaFileRepository for MediaFileStore {
                     }
                 }
                 let ids = paths.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
-                let unkept = release::read_unkept_releases_tx(tx, &ids).await?;
+                let mut unkept = release::read_unkept_releases_tx(tx, &ids).await?;
                 if independent {
                     let args = [SqlArg::Json(serde_json::json!(paths))];
                     let occupied = SqlRuntime::fetch_optional(
@@ -4639,27 +4639,38 @@ impl MediaFileRepository for MediaFileStore {
                     .await?
                     .is_some();
                     if !occupied {
-                        SqlRuntime::execute(
+                        let updated = SqlRuntime::fetch_all(
                             SqlExec::Tx(tx),
                             &format!(
                                 "UPDATE media_files AS f SET file_path = entry.value ->> 1
-                                 FROM {incoming} AS entry WHERE f.id = entry.value ->> 0"
+                                 FROM {incoming} AS entry WHERE f.id = entry.value ->> 0
+                                 RETURNING id"
                             ),
                             &args,
                         )
-                        .await?;
+                        .await?
+                        .iter()
+                        .map(|row| row.text("id"))
+                        .collect::<AppResult<HashSet<_>>>()?;
+                        unkept.retain(|(id, _)| updated.contains(id));
                         return release::insert_unkept_releases_tx(tx, &unkept).await;
                     }
                 }
                 // Ordered moves may free a destination used by a later pair.
+                let mut updated = HashSet::new();
                 for (file_id, file_path) in paths {
-                    SqlRuntime::execute(
+                    let row = SqlRuntime::fetch_optional(
                         SqlExec::Tx(tx),
-                        "UPDATE media_files SET file_path = {} WHERE id = {}",
+                        "UPDATE media_files SET file_path = {} WHERE id = {} RETURNING id",
                         &[SqlArg::Text(file_path), SqlArg::Text(file_id)],
                     )
                     .await?;
+                    if let Some(row) = row {
+                        updated.insert(row.text("id")?);
+                    }
                 }
+                // A file deleted since its name was read gets no row.
+                unkept.retain(|(id, _)| updated.contains(id));
                 release::insert_unkept_releases_tx(tx, &unkept).await
             })
         })
