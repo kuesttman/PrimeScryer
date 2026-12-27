@@ -7,8 +7,7 @@ use aws_lc_rs::encoding::AsDer;
 use aws_lc_rs::rsa::{KeyPair, KeySize};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use chrono::{TimeZone, Utc};
-use scryer_application::AppError;
+use chrono::{DateTime, TimeZone, Utc};
 use scryer_application::drive_connections::domain::ParsedKey;
 use scryer_application::drive_connections::ports::{
     AccountWrite, DriveGateway, DriveRepository, DriveResult, DriveSecretCipher, KeyReplacement,
@@ -18,6 +17,7 @@ use scryer_application::drive_connections::{
     DriveAbilities, DriveAccount, DriveAccountKind, DriveConnections, DriveCredential, DriveFolder,
     DriveFolders, DriveRoot, SealedSecret, SecretText, SharedDrives, refusal,
 };
+use scryer_application::{AppError, AppResult};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{mpsc, oneshot, watch};
 
@@ -625,6 +625,152 @@ async fn removing_an_account_being_promoted_stops_its_folder_checks() {
         "{error:?}"
     );
     assert_eq!(drive.asked.lock().unwrap().len(), 4);
+}
+
+/// The real store, which does not answer a write until released, after it has
+/// committed.
+struct SlowAnswer {
+    inner: DriveConnectionStore,
+    committed: mpsc::UnboundedSender<()>,
+    release: watch::Receiver<bool>,
+}
+
+impl SlowAnswer {
+    async fn hold<T>(&self, answer: T) -> T {
+        let _ = self.committed.send(());
+        let _ = self.release.clone().wait_for(|open| *open).await;
+        answer
+    }
+}
+
+#[async_trait]
+impl DriveRepository for SlowAnswer {
+    async fn list_accounts(&self) -> AppResult<Vec<DriveAccount>> {
+        self.inner.list_accounts().await
+    }
+
+    async fn account_secret(&self, id: &str) -> AppResult<Option<(DriveAccount, SealedSecret)>> {
+        self.inner.account_secret(id).await
+    }
+
+    async fn primary_secret(&self) -> AppResult<Option<(DriveAccount, SealedSecret)>> {
+        self.inner.primary_secret().await
+    }
+
+    async fn insert_accounts(
+        &self,
+        accounts: Vec<NewDriveAccount>,
+    ) -> AppResult<Vec<AccountWrite>> {
+        self.inner.insert_accounts(accounts).await
+    }
+
+    async fn replace_key(&self, replacement: KeyReplacement) -> AppResult<AccountWrite> {
+        let written = self.inner.replace_key(replacement).await;
+        self.hold(written).await
+    }
+
+    async fn set_primary(
+        &self,
+        id: &str,
+        expected_revision: i64,
+        checked_roots: Vec<DriveRoot>,
+        now: DateTime<Utc>,
+    ) -> AppResult<AccountWrite> {
+        self.inner
+            .set_primary(id, expected_revision, checked_roots, now)
+            .await
+    }
+
+    async fn remove_account(&self, id: &str) -> AppResult<AccountWrite> {
+        let written = self.inner.remove_account(id).await;
+        self.hold(written).await
+    }
+
+    async fn record_test(
+        &self,
+        id: &str,
+        revision: i64,
+        at: DateTime<Utc>,
+        reason: Option<&str>,
+    ) -> AppResult<AccountWrite> {
+        self.inner.record_test(id, revision, at, reason).await
+    }
+
+    async fn list_roots(&self) -> AppResult<Vec<DriveRoot>> {
+        self.inner.list_roots().await
+    }
+
+    async fn save_root(
+        &self,
+        root: DriveRoot,
+        checked_with: (&str, i64),
+        now: DateTime<Utc>,
+    ) -> AppResult<AccountWrite> {
+        self.inner.save_root(root, checked_with, now).await
+    }
+
+    async fn remove_root(&self, drive_id: &str) -> AppResult<()> {
+        self.inner.remove_root(drive_id).await
+    }
+}
+
+#[tokio::test]
+async fn a_request_dropped_after_the_commit_still_retires_the_key() {
+    for replacing in [false, true] {
+        let harness = Harness::sqlite_with_catalog().await;
+        let drive = fake_drive(false).await;
+        let (committed, mut was_committed) = mpsc::unbounded_channel();
+        let (release, released) = watch::channel(false);
+        let gateway = Arc::new(drive.gateway());
+        let service = DriveConnections::new(
+            Arc::new(SlowAnswer {
+                inner: DriveConnectionStore::new(harness.datastore.clone()),
+                committed,
+                release: released,
+            }),
+            Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+                EncryptionKey::generate(),
+            ))))),
+            gateway.clone(),
+            Arc::new(SystemDriveClock),
+        );
+        let key = key_file();
+        service
+            .add_service_accounts(vec![SecretText::new(key.clone())], None)
+            .await
+            .unwrap();
+        let id = service.accounts().await.unwrap()[0].id.clone();
+        // What an operation in flight holds.
+        let old = gateway
+            .client(&DriveCredential {
+                account_id: id.clone(),
+                revision: 1,
+                key: SecretText::new(key),
+            })
+            .unwrap();
+
+        let request = async {
+            if replacing {
+                service.replace_key(&id, SecretText::new(key_file())).await
+            } else {
+                service.remove_account(&id).await
+            }
+        };
+        // The request is dropped as soon as the commit is done.
+        within(async {
+            tokio::select! {
+                _ = request => panic!("the store has not answered yet"),
+                _ = was_committed.recv() => {}
+            }
+        })
+        .await;
+        release.send(true).unwrap();
+        within(service.finish_writes()).await;
+
+        assert!(old.is_retired(), "replacing: {replacing}");
+        assert!(old.get_item("f1").await.is_err());
+        assert!(drive.asked.lock().unwrap().is_empty());
+    }
 }
 
 #[tokio::test]

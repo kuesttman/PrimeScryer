@@ -3,7 +3,10 @@
 //! Nothing here writes to Drive, and only an explicit test or browse calls
 //! Google: listing accounts and roots reads the database alone.
 
+use std::future::Future;
 use std::sync::Arc;
+
+use tokio_util::task::TaskTracker;
 
 use super::domain::{
     AccountTest, DriveAccount, DriveAccountKind, DriveCredential, DriveFolders, DriveRoot,
@@ -15,7 +18,7 @@ use super::ports::{
     KeyReplacement, NewDriveAccount,
 };
 use super::refusal::{self, refused};
-use crate::AppResult;
+use crate::{AppError, AppResult};
 
 const MAX_ID_BYTES: usize = 128;
 
@@ -24,6 +27,8 @@ pub struct DriveConnections {
     cipher: Arc<dyn DriveSecretCipher>,
     gateway: Arc<dyn DriveGateway>,
     clock: Arc<dyn DriveClock>,
+    /// Writes that end the use of a key, kept apart from the request.
+    writes: TaskTracker,
 }
 
 impl DriveConnections {
@@ -38,6 +43,7 @@ impl DriveConnections {
             cipher,
             gateway,
             clock,
+            writes: TaskTracker::new(),
         }
     }
 
@@ -146,21 +152,23 @@ impl DriveConnections {
             .cipher
             .seal(account_id, account.credential_revision + 1, &key.secret)
             .map_err(refused)?;
-        let write = self
-            .store
-            .replace_key(KeyReplacement {
-                account_id: account_id.to_owned(),
-                expected_revision: account.credential_revision,
-                key_id: key.key_id,
-                project_id: key.project_id,
-                secret,
-                checked_roots,
-                at: self.clock.now(),
-            })
-            .await?;
-        written(write)?;
-        self.gateway.retire(account_id, account.credential_revision);
-        Ok(())
+        let replacement = KeyReplacement {
+            account_id: account_id.to_owned(),
+            expected_revision: account.credential_revision,
+            key_id: key.key_id,
+            project_id: key.project_id,
+            secret,
+            checked_roots,
+            at: self.clock.now(),
+        };
+        let (store, gateway) = (self.store.clone(), self.gateway.clone());
+        self.to_the_end(async move {
+            let id = replacement.account_id.clone();
+            written(store.replace_key(replacement).await?)?;
+            gateway.retire(&id, account.credential_revision);
+            Ok(())
+        })
+        .await
     }
 
     /// Makes an account the main one. It must open every chosen folder.
@@ -192,9 +200,14 @@ impl DriveConnections {
     /// Removes the stored credential. Nothing in Drive changes.
     pub async fn remove_account(&self, account_id: &str) -> AppResult<()> {
         checked_id(account_id)?;
-        written(self.store.remove_account(account_id).await?)?;
-        self.gateway.retire(account_id, i64::MAX);
-        Ok(())
+        let (store, gateway) = (self.store.clone(), self.gateway.clone());
+        let id = account_id.to_owned();
+        self.to_the_end(async move {
+            written(store.remove_account(&id).await?)?;
+            gateway.retire(&id, i64::MAX);
+            Ok(())
+        })
+        .await
     }
 
     /// Authenticates and lists the drives of one account, and records how it
@@ -301,6 +314,24 @@ impl DriveConnections {
         self.store.remove_root(drive_id).await
     }
 
+    /// Waits for the writes still running, at shutdown.
+    pub async fn finish_writes(&self) {
+        self.writes.close();
+        self.writes.wait().await;
+    }
+
+    /// Runs a write and what must follow it in a task of its own: a request
+    /// dropped after the commit still ends the use of the old key.
+    async fn to_the_end(
+        &self,
+        write: impl Future<Output = AppResult<()>> + Send + 'static,
+    ) -> AppResult<()> {
+        self.writes
+            .spawn(write)
+            .await
+            .map_err(|_| AppError::Repository("drive connections: write failed".to_owned()))?
+    }
+
     fn parse(&self, file: &SecretText) -> Result<ParsedKey, &'static str> {
         if file.expose().len() > MAX_KEY_FILE_BYTES {
             return Err(refusal::KEY_FILE_TOO_LARGE);
@@ -386,8 +417,9 @@ fn written(write: AccountWrite) -> AppResult<()> {
 impl crate::AppUseCase {
     /// The Drive connections, when the assembly installed them.
     pub fn drive_connections(&self) -> AppResult<&Arc<DriveConnections>> {
-        self.services.drive_connections.as_ref().ok_or_else(|| {
-            crate::AppError::Repository("drive connections are not configured".to_owned())
-        })
+        self.services
+            .drive_connections
+            .as_ref()
+            .ok_or_else(|| AppError::Repository("drive connections are not configured".to_owned()))
     }
 }

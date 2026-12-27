@@ -1382,6 +1382,9 @@ async fn run_application() {
     if let Some(app) = script_shutdown.get() {
         app.stop_transcoding_for_shutdown().await;
         app.shutdown_scripts().await;
+        if let Ok(drive) = app.drive_connections() {
+            drive.finish_writes().await;
+        }
     }
     drain_indexer_accounting_on_shutdown(&indexer_accounting_shutdown).await;
 }
