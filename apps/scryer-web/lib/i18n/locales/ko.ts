@@ -6179,7 +6179,7 @@ const ko: LocaleDictionary = {
   "settings.renameTokenTitleWithArticle":
     "메타데이터 언어에 따라 앞의 관사를 끝으로 옮긴 제목",
   "settings.renameTokenTitleInitial":
-    "제목에 적힌 순서대로 첫 글자를 사용하며 라틴 문자는 대문자로 바꾸고 악센트를 제거합니다. 앞의 기호는 건너뛰고 첫 문자가 숫자이면 0-9, 글자나 숫자가 없으면 _를 사용합니다.",
+    "제목에 적힌 순서대로 첫 글자를 대문자로 사용하며 라틴 문자의 악센트는 제거합니다. 앞의 기호는 건너뛰고 첫 문자가 숫자이면 0-9, 글자나 숫자가 없으면 _를 사용합니다.",
   "settings.renameTokenTitleFirstCharacter":
     "언어별 관사 정렬 후의 첫 글자 또는 숫자입니다. 비라틴 문자는 그대로 두며, 없으면 _를 사용합니다",
   "rename.namingLanguage": "이름 지정 언어: {{language}}",
