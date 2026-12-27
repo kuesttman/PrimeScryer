@@ -16,6 +16,9 @@ use crate::error::DriveError;
 const MAX_CREDENTIAL_BYTES: usize = 64 * 1024;
 const PEM_LABEL: &str = "PRIVATE KEY";
 const ASSERTION_LIFETIME_SECONDS: u64 = 3600;
+/// Longest real values are well under these.
+const MAX_EMAIL_BYTES: usize = 320;
+const MAX_ID_BYTES: usize = 128;
 
 /// The three fields read from the file. `token_uri` and everything else are
 /// ignored, so an altered file cannot redirect the signed assertion.
@@ -86,6 +89,13 @@ impl ServiceAccountCredential {
         if file.client_email.trim().is_empty() || file.private_key_id.trim().is_empty() {
             return Err(invalid);
         }
+        let project_id = file.project_id.as_deref().unwrap_or_default();
+        if !(storable(&file.client_email, MAX_EMAIL_BYTES)
+            && storable(&file.private_key_id, MAX_ID_BYTES)
+            && storable(project_id, MAX_ID_BYTES))
+        {
+            return Err(invalid);
+        }
         let der = decode_pem(&file.private_key).ok_or(invalid)?;
         let key = KeyPair::from_pkcs8(&der).map_err(|_| invalid)?;
         let credential = Self {
@@ -146,6 +156,11 @@ impl ServiceAccountCredential {
         assertion.push_str(&URL_SAFE_NO_PAD.encode(signature));
         Ok(assertion)
     }
+}
+
+/// PostgreSQL refuses U+0000, and no control character belongs in these.
+fn storable(value: &str, max_bytes: usize) -> bool {
+    value.len() <= max_bytes && !value.chars().any(char::is_control)
 }
 
 /// PKCS#8 bytes of a `PRIVATE KEY` PEM block.

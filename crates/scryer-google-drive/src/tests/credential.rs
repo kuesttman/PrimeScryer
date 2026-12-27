@@ -122,3 +122,26 @@ fn the_stored_form_keeps_only_the_fields_in_use() {
     assert!(!format!("{stored:?}").contains(&KEY.secret[..24]));
     ServiceAccountCredential::from_json(stored.expose()).unwrap();
 }
+
+/// Both engines must store what is accepted, so metadata PostgreSQL would
+/// refuse, or no real key has, is refused at the file.
+#[test]
+fn metadata_with_control_characters_or_absurd_length_is_refused() {
+    let valid = json!({
+        "project_id": "proj", "client_email": "robot@example.invalid",
+        "private_key_id": "k1", "private_key": KEY.pem,
+    });
+    ServiceAccountCredential::from_json(&valid.to_string()).unwrap();
+    for field in ["project_id", "client_email", "private_key_id"] {
+        for value in ["a\u{0}b".to_owned(), "a\nb".to_owned(), "a".repeat(400)] {
+            let mut file = valid.clone();
+            file[field] = json!(value);
+            let refused = ServiceAccountCredential::from_json(&file.to_string());
+            assert_eq!(
+                refused.err(),
+                Some(DriveError::CredentialInvalid),
+                "{field}"
+            );
+        }
+    }
+}
