@@ -197,12 +197,23 @@ impl LibraryRepository for LibraryStore {
             Box::pin(async move {
                 delete_monitor_selections_for_library_tx(tx, &library_id).await?;
                 release_delay_profile_library_tx(tx, &library_id).await?;
-                tx.execute(
-                    "DELETE FROM libraries WHERE id = {}",
-                    &[SqlArg::Text(library_id)],
+                let release_files = crate::media::search::media_file_store::release::release_files_of_library_tx(
+                    tx,
+                    &library_id,
                 )
-                .await
-                .map(|rows| rows > 0)
+                .await?;
+                let rows = tx
+                    .execute(
+                        "DELETE FROM libraries WHERE id = {}",
+                        &[SqlArg::Text(library_id)],
+                    )
+                    .await?;
+                crate::media::search::media_file_store::release::delete_releases_of_removed_files_tx(
+                    tx,
+                    &release_files,
+                )
+                .await?;
+                Ok(rows > 0)
             })
         })
         .await

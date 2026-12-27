@@ -760,7 +760,18 @@ impl CoordinatedImportFileResult {
             .services
             .library
             .media_files
-            .claim_import_destination(&input, &associations, hashes.as_ref())
+            .claim_import_destination(
+                &input,
+                &associations,
+                hashes.as_ref(),
+                // A destination this import placed holds other content than
+                // any row already at its path described.
+                if destination_created {
+                    crate::ReleaseContent::Replace
+                } else {
+                    crate::ReleaseContent::Keep
+                },
+            )
             .await
             .map_err(|error| match error {
                 AppError::ManualReconciliationRequired(message) if self.retain_offer_files => {
