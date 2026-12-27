@@ -16871,6 +16871,38 @@ pub trait DownloadClient: Send + Sync {
         request: &DownloadClientAddRequest,
     ) -> AppResult<DownloadGrabResult>;
 
+    /// Add without transferring payload. Callers must explicitly start the
+    /// item after configuring and verifying the selection.
+    async fn submit_download_paused(
+        &self,
+        _request: &DownloadClientAddRequest,
+    ) -> AppResult<DownloadGrabResult> {
+        Err(crate::package_selection::unsupported_download_file_selection())
+    }
+
+    /// List all files for an item on this client, including deselected files.
+    async fn list_files(
+        &self,
+        _item_id: &str,
+    ) -> AppResult<Vec<crate::package_selection::DownloadClientFile>> {
+        Err(crate::package_selection::unsupported_download_file_selection())
+    }
+
+    /// Replace the selection on a stopped item. Leaves the item stopped.
+    async fn set_file_selection(&self, _item_id: &str, _selected_indices: &[u32]) -> AppResult<()> {
+        Err(crate::package_selection::unsupported_download_file_selection())
+    }
+
+    /// Re-read the file list and verify the exact set of selected indices.
+    async fn verify_file_selection(
+        &self,
+        item_id: &str,
+        selected_indices: &[u32],
+    ) -> AppResult<()> {
+        let files = self.list_files(item_id).await?;
+        crate::package_selection::verify_selection(&files, selected_indices)
+    }
+
     /// Resolve the release's own file without submitting it anywhere (D17).
     ///
     /// The submit path deliberately leaves NZB URLs unfetched so the download

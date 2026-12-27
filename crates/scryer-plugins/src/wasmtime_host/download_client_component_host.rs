@@ -63,6 +63,7 @@ pub(crate) struct DownloadClientComponentInvocation<'a> {
     pub(crate) plugin_id: &'a str,
     pub(crate) plugin_version: &'a str,
     pub(crate) operation: &'a str,
+    pub(crate) suppress_guest_details: bool,
 }
 
 /// Compile-and-link validation for a download-client component artifact,
@@ -77,6 +78,7 @@ pub(crate) struct DownloadClientComponentCtx {
     wasi: WasiCtx,
     limits: HostLimits,
     command_host: CommandHost,
+    suppress_guest_details: bool,
 }
 
 impl WasiView for DownloadClientComponentCtx {
@@ -100,22 +102,26 @@ impl ServicesHost for DownloadClientComponentCtx {
         match family_component_host::dispatch_host_call(&self.command_host, request).await {
             Ok(response) => Ok(response),
             Err(HostCallError::Service { failure, error }) => {
-                tracing::debug!(
-                    target: "scryer_plugins::download_client",
-                    error = error.as_str(),
-                    "download client component host-call failed",
-                );
+                if !self.suppress_guest_details {
+                    tracing::debug!(
+                        target: "scryer_plugins::download_client",
+                        error = error.as_str(),
+                        "download client component host-call failed",
+                    );
+                }
                 Err(match failure {
                     HostCallFailure::InvalidRequest => HostError::InvalidRequest,
                     HostCallFailure::Failed => HostError::Failed,
                 })
             }
             Err(HostCallError::Task(error)) => {
-                tracing::debug!(
-                    target: "scryer_plugins::download_client",
-                    error = %error,
-                    "download client component host-call task failed",
-                );
+                if !self.suppress_guest_details {
+                    tracing::debug!(
+                        target: "scryer_plugins::download_client",
+                        error = %error,
+                        "download client component host-call task failed",
+                    );
+                }
                 Err(HostError::Failed)
             }
         }
@@ -185,6 +191,7 @@ impl DownloadClientComponentRuntime {
         command_host: CommandHost,
         memory_max_bytes: Option<usize>,
         timeout: Duration,
+        suppress_guest_details: bool,
     ) -> Result<
         (
             Store<DownloadClientComponentCtx>,
@@ -199,6 +206,7 @@ impl DownloadClientComponentRuntime {
                 wasi,
                 limits: HostLimits::new(memory_max_bytes),
                 command_host,
+                suppress_guest_details,
             },
         );
         store.limiter(|ctx: &mut DownloadClientComponentCtx| &mut ctx.limits);
@@ -242,7 +250,7 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
     // reaches for the host during describe is told `Unsupported` in-band rather
     // than being handed a configured client.
     let (mut store, plugin) = runtime
-        .instantiate(wasi, CommandHost::disabled(), None, DESCRIBE_TIMEOUT)
+        .instantiate(wasi, CommandHost::disabled(), None, DESCRIBE_TIMEOUT, false)
         .await
         .map_err(|error| {
             format!("failed to instantiate download client component for describe: {error:#}")
@@ -343,6 +351,7 @@ async fn instrumented_download_client_component(
             spec.command_host.for_invocation(spec.timeout),
             spec.memory_max_bytes,
             spec.timeout,
+            invocation.suppress_guest_details,
         )
         .await
     {
@@ -362,7 +371,11 @@ async fn instrumented_download_client_component(
 
     let call_result = plugin.call_process(&mut store, &request_bytes).await;
     let denied = store.data().limits.memory_denied;
-    let stderr_tail = tail_of(&stderr);
+    let stderr_tail = if invocation.suppress_guest_details {
+        String::new()
+    } else {
+        tail_of(&stderr)
+    };
 
     if !stderr_tail.is_empty() {
         tracing::debug!(
@@ -490,6 +503,12 @@ fn finish_error(
         disposition = ?failure.kind,
         "download client plugin invocation failed",
     );
+    if invocation.suppress_guest_details {
+        return AppError::Repository(format!(
+            "download client plugin failed during {} ({:?})",
+            invocation.operation, failure.kind,
+        ));
+    }
     error::to_app_error(
         failure,
         &error::InvocationContext {
@@ -862,6 +881,7 @@ pub(crate) mod tests {
             plugin_id: "fixture-download-client",
             plugin_version: "1.0.0",
             operation: "test_connection",
+            suppress_guest_details: false,
         }
     }
 

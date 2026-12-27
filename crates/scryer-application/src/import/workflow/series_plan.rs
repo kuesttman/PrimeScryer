@@ -1187,7 +1187,7 @@ fn missing_catalog_member(label: &str) -> PlannedMemberDraft {
     }
 }
 
-fn parsed_absolute_numbers(identity: &crate::ParsedEpisodeMetadata) -> Vec<u32> {
+pub(crate) fn parsed_absolute_numbers(identity: &crate::ParsedEpisodeMetadata) -> Vec<u32> {
     if !identity.absolute_episode_numbers.is_empty() {
         identity.absolute_episode_numbers.clone()
     } else if let Some(number) = identity.absolute_episode {
@@ -1199,7 +1199,7 @@ fn parsed_absolute_numbers(identity: &crate::ParsedEpisodeMetadata) -> Vec<u32> 
     }
 }
 
-fn catalog_episode_season(episode: &scryer_domain::Episode) -> Option<u32> {
+pub(crate) fn catalog_episode_season(episode: &scryer_domain::Episode) -> Option<u32> {
     episode
         .season_number
         .as_deref()
@@ -1207,7 +1207,7 @@ fn catalog_episode_season(episode: &scryer_domain::Episode) -> Option<u32> {
         .and_then(|value| value.parse::<u32>().ok())
 }
 
-fn catalog_episode_number(episode: &scryer_domain::Episode) -> Option<u32> {
+pub(crate) fn catalog_episode_number(episode: &scryer_domain::Episode) -> Option<u32> {
     episode
         .episode_number
         .as_deref()
@@ -1586,7 +1586,7 @@ fn finalize_pack_member_disposition(
     }
 }
 
-fn nearest_explicit_season_ancestor(
+pub(crate) fn nearest_explicit_season_ancestor(
     source_root: &Path,
     source_path: &Path,
 ) -> Result<Option<u32>, ()> {
@@ -1626,7 +1626,7 @@ fn single_season_folder_number(folder_name: &str) -> Option<u32> {
     .then_some(season)
 }
 
-fn member_names_different_title(
+pub(crate) fn member_names_different_title(
     title: &scryer_domain::Title,
     source_root: &Path,
     source_path: &Path,
