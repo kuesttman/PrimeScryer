@@ -4408,11 +4408,13 @@ fn propose_identities(
         if INFERRED_IDENTITY_EVIDENCE.contains(&evidence) {
             rec_fv.push(B::inferred_identity as u16);
         }
-        // Former vetoes, now penalties: a channel-layout digit or split codec
-        // number, and numbering read from inside an exact known-title phrase.
+        // Former vetoes, now penalties: a channel-layout digit, split codec
+        // number or bitrate, and numbering read from inside an exact
+        // known-title phrase.
         if (start..=last).any(|index| {
             is_audio_channel_layout_digit(tokens, index)
                 || is_split_codec_number(tokens, index)
+                || is_bitrate_number(tokens, index)
                 || (part_number(tokens, index)
                     && !bracketed_range(tokens, start, last)
                     && evidence != COUR_RELATIVE_EVIDENCE)
