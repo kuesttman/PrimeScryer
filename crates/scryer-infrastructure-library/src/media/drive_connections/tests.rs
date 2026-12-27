@@ -189,6 +189,52 @@ async fn postgres_store() {
     harness.finish().await;
 }
 
+/// An id no engine would find is refused the same way on both, before a query.
+async fn invalid_ids_are_refused(harness: &Harness) {
+    let service = DriveConnections::new(
+        Arc::new(DriveConnectionStore::new(harness.datastore.clone())),
+        Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(None)))),
+        Arc::new(GoogleDriveGateway::new()),
+        Arc::new(SystemDriveClock),
+    );
+    for id in ["a\u{0}b", "", "a b"] {
+        let refusals = [
+            service.remove_root(id).await.err(),
+            service.remove_account(id).await.err(),
+            service.set_primary(id).await.err(),
+            service.test_account(id).await.err(),
+            service.replace_key(id, SecretText::new("{}")).await.err(),
+            service.save_root(id, "f1").await.err(),
+        ];
+        for error in refusals {
+            assert!(
+                matches!(
+                    error,
+                    Some(AppError::ValidationRefused {
+                        reason: refusal::REQUEST_INVALID,
+                        ..
+                    })
+                ),
+                "{id:?}: {error:?}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn sqlite_invalid_ids() {
+    invalid_ids_are_refused(&Harness::sqlite_with_catalog().await).await;
+}
+
+#[tokio::test]
+async fn postgres_invalid_ids() {
+    let Some(harness) = Harness::postgres_with_catalog("drive_invalid_ids").await else {
+        return;
+    };
+    invalid_ids_are_refused(&harness).await;
+    harness.finish().await;
+}
+
 #[test]
 fn the_cipher_refuses_without_a_key_and_round_trips_with_one() {
     let secret = SecretText::new("FAKE-KEY");

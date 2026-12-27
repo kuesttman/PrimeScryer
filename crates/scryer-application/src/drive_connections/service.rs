@@ -17,6 +17,8 @@ use super::ports::{
 use super::refusal::{self, refused};
 use crate::AppResult;
 
+const MAX_ID_BYTES: usize = 128;
+
 pub struct DriveConnections {
     store: Arc<dyn DriveRepository>,
     cipher: Arc<dyn DriveSecretCipher>,
@@ -184,6 +186,7 @@ impl DriveConnections {
 
     /// Removes the stored credential. Nothing in Drive changes.
     pub async fn remove_account(&self, account_id: &str) -> AppResult<()> {
+        checked_id(account_id)?;
         written(self.store.remove_account(account_id).await?)?;
         self.gateway.retire(account_id, i64::MAX);
         Ok(())
@@ -248,6 +251,8 @@ impl DriveConnections {
     /// Chooses the folder to work in for one shared drive, after checking
     /// that the folder is there.
     pub async fn save_root(&self, drive_id: &str, folder_id: &str) -> AppResult<DriveRoot> {
+        checked_id(drive_id)?;
+        checked_id(folder_id)?;
         let credential = self.primary_credential().await?;
         let folder = self
             .gateway
@@ -287,6 +292,7 @@ impl DriveConnections {
     }
 
     pub async fn remove_root(&self, drive_id: &str) -> AppResult<()> {
+        checked_id(drive_id)?;
         self.store.remove_root(drive_id).await
     }
 
@@ -298,6 +304,7 @@ impl DriveConnections {
     }
 
     async fn stored(&self, account_id: &str) -> AppResult<(DriveAccount, SealedSecret)> {
+        checked_id(account_id)?;
         self.store
             .account_secret(account_id)
             .await?
@@ -343,6 +350,21 @@ impl DriveConnections {
         }
         Ok(roots)
     }
+}
+
+/// The shape of the ids of Drive and of this instance. Anything else is
+/// refused before a query: PostgreSQL rejects U+0000 where SQLite would only
+/// find nothing.
+fn checked_id(id: &str) -> AppResult<()> {
+    let valid = !id.is_empty()
+        && id.len() <= MAX_ID_BYTES
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    if !valid {
+        return Err(refused(refusal::REQUEST_INVALID));
+    }
+    Ok(())
 }
 
 fn written(write: AccountWrite) -> AppResult<()> {
