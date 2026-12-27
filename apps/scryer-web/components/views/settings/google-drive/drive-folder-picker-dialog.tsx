@@ -13,6 +13,7 @@ import {
 import { useTranslate } from "@/lib/context/translate-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { useDriveFolderPages } from "@/lib/hooks/use-drive-folder-pages";
+import { isDriveOAuthRevoked } from "@/lib/utils/drive-error-message";
 import type { DriveEntry } from "@/lib/utils/drive";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +28,7 @@ type DriveFolderPickerDialogProps = {
   saving: boolean;
   error: string | null;
   onChoose: (driveId: string, folderId: string) => void;
+  onRevoked: () => void;
   onClose: () => void;
 };
 
@@ -34,15 +36,20 @@ function PlaceEntries({
   parentId,
   takeFocus,
   onOpen,
+  onRevoked,
 }: {
   parentId: string | null;
   /** Whether the entry just followed left the page, and the focus with it. */
   takeFocus: boolean;
   onOpen: (entry: DriveEntry) => void;
+  onRevoked: () => void;
 }) {
   const t = useTranslate();
   const { items, nextPageToken, loading, failed, error, loadMore, retry } =
     useDriveFolderPages(parentId);
+  React.useEffect(() => {
+    if (isDriveOAuthRevoked(error)) onRevoked();
+  }, [error, onRevoked]);
   const Icon = parentId === null ? HardDrive : Folder;
   const listRef = React.useRef<HTMLDivElement>(null);
   // Where the focus goes once the page asked for has answered.
@@ -160,6 +167,7 @@ export function DriveFolderPickerDialog({
   saving,
   error,
   onChoose,
+  onRevoked,
   onClose,
 }: DriveFolderPickerDialogProps) {
   const t = useTranslate();
@@ -238,6 +246,7 @@ export function DriveFolderPickerDialog({
           key={current?.id ?? ""}
           parentId={current?.id ?? null}
           takeFocus={navigated}
+          onRevoked={onRevoked}
           onOpen={(entry) => {
             setNavigated(true);
             setPath([...path, { id: entry.id, name: entry.name }]);

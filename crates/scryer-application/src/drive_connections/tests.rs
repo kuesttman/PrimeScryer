@@ -74,7 +74,13 @@ impl DriveRepository for Store {
         let Some(entry) = accounts.iter_mut().find(|a| a.0.id == new.account_id) else {
             return Ok(AccountWrite::NotFound);
         };
+        if entry.0.credential_revision != new.expected_revision {
+            return Ok(AccountWrite::Changed);
+        }
+        entry.0.email = new.email;
         entry.0.key_id = new.key_id;
+        entry.0.last_tested_at = None;
+        entry.0.last_test_reason = None;
         entry.0.credential_revision = new.expected_revision + 1;
         entry.1 = new.secret;
         Ok(AccountWrite::Done)
@@ -194,6 +200,7 @@ struct Gateway {
     retired: Mutex<Vec<(String, i64)>>,
     /// Run while a test listing is in flight.
     meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    oauth_exchange_barrier: Option<tokio::sync::Barrier>,
 }
 
 impl Gateway {
@@ -214,6 +221,52 @@ impl DriveGateway for Gateway {
             project_id: None,
             key_id: key_id.to_owned(),
             secret: SecretText::new(format!("{SECRET} {key_file}")),
+        })
+    }
+
+    fn begin_oauth(
+        &self,
+        input: Option<&SecretText>,
+        stored: Option<&SecretText>,
+        state: &str,
+        login_hint: Option<&str>,
+    ) -> DriveResult<PendingAuthorization> {
+        let mut url = format!("https://example.invalid/?state={state}");
+        if let Some(email) = login_hint {
+            url.push_str(&format!("&login_hint={email}"));
+        }
+        Ok(PendingAuthorization {
+            url,
+            continuation: input
+                .or(stored)
+                .ok_or(refusal::OAUTH_CLIENT_INVALID)?
+                .clone(),
+        })
+    }
+
+    async fn finish_oauth(
+        &self,
+        _continuation: &SecretText,
+        _state: &str,
+        response: &SecretText,
+    ) -> DriveResult<ParsedKey> {
+        self.call()?;
+        if let Some(barrier) = &self.oauth_exchange_barrier {
+            barrier.wait().await;
+        }
+        Ok(ParsedKey {
+            email: if response.expose() == "other" {
+                "other@example.invalid".into()
+            } else {
+                "user@example.invalid".into()
+            },
+            project_id: None,
+            key_id: match response.expose() {
+                "other" | "different-id" => "other-id",
+                _ => "user-id",
+            }
+            .to_owned(),
+            secret: SecretText::new(format!("refresh-secret {}", response.expose())),
         })
     }
 
@@ -278,7 +331,12 @@ impl DriveGateway for Gateway {
         Ok(())
     }
 
-    async fn open_folders(&self, key: &SecretText, _roots: &[DriveRoot]) -> DriveResult<()> {
+    async fn open_folders(
+        &self,
+        _kind: DriveAccountKind,
+        key: &SecretText,
+        _roots: &[DriveRoot],
+    ) -> DriveResult<()> {
         match *self.locked_out.lock().unwrap() {
             Some(marker) if key.expose().contains(marker) => Err(refusal::ROOT_NOT_ACCESSIBLE),
             _ => self.failure.lock().unwrap().map_or(Ok(()), Err),
@@ -290,7 +348,8 @@ impl DriveGateway for Gateway {
         credential: &DriveCredential,
         roots: &[DriveRoot],
     ) -> DriveResult<()> {
-        self.open_folders(&credential.key, roots).await
+        self.open_folders(credential.kind, &credential.key, roots)
+            .await
     }
 
     fn retire(&self, account_id: &str, revisions_up_to: i64) {
@@ -614,4 +673,293 @@ fn codes_are_distinct_screaming_snake_and_prefixed() {
         assert!(code.bytes().all(|b| b.is_ascii_uppercase() || b == b'_'));
         assert!(!sentence.is_empty());
     }
+}
+
+#[tokio::test]
+async fn oauth_flow_is_bound_to_its_actor_and_consumed_once() {
+    let fixture = fixture_with(true);
+    let service = &fixture.service;
+    let start = service
+        .begin_oauth("admin", None, Some(SecretText::new("client-secret")), false)
+        .await
+        .unwrap();
+    for (actor, flow_id) in [
+        ("another-admin", start.flow_id.as_str()),
+        ("admin", "wrong"),
+    ] {
+        let error = service
+            .finish_oauth(actor, flow_id, SecretText::new("return-code"))
+            .await
+            .unwrap_err();
+        assert_eq!(reason(error), refusal::OAUTH_STATE_INVALID);
+    }
+    assert_eq!(*fixture.gateway.calls.lock().unwrap(), 0);
+    service
+        .finish_oauth("admin", &start.flow_id, SecretText::new("return-code"))
+        .await
+        .unwrap();
+    let error = service
+        .finish_oauth("admin", &start.flow_id, SecretText::new("return-code"))
+        .await
+        .unwrap_err();
+    assert_eq!(reason(error), refusal::OAUTH_STATE_INVALID);
+    assert_eq!(*fixture.gateway.calls.lock().unwrap(), 1);
+    let accounts = service.accounts().await.unwrap();
+    assert_eq!(accounts[0].kind, DriveAccountKind::OauthUser);
+    let visible = format!("{accounts:?}");
+    for secret in ["client-secret", "return-code", "refresh-secret"] {
+        assert!(!visible.contains(secret));
+    }
+}
+
+#[tokio::test]
+async fn oauth_flow_expires_on_the_injected_clock() {
+    let mut fixture = fixture_with(true);
+    let clock = Arc::new(TestClock(Mutex::new(Clock.now())));
+    fixture.service = DriveConnections::new(
+        fixture.store.clone(),
+        Arc::new(Cipher { has_key: true }),
+        fixture.gateway.clone(),
+        clock.clone(),
+    );
+    let start = fixture
+        .service
+        .begin_oauth("admin", None, Some(SecretText::new("client-secret")), false)
+        .await
+        .unwrap();
+    *clock.0.lock().unwrap() += chrono::TimeDelta::minutes(10);
+    let error = fixture
+        .service
+        .finish_oauth("admin", &start.flow_id, SecretText::new("return-code"))
+        .await
+        .unwrap_err();
+    assert_eq!(reason(error), refusal::OAUTH_STATE_INVALID);
+    assert_eq!(*fixture.gateway.calls.lock().unwrap(), 0);
+}
+
+struct TestClock(Mutex<DateTime<Utc>>);
+
+impl DriveClock for TestClock {
+    fn now(&self) -> DateTime<Utc> {
+        *self.0.lock().unwrap()
+    }
+}
+
+#[tokio::test]
+async fn oauth_reconnection_refuses_a_different_permission_id_without_writing() {
+    let fixture = fixture_with(true);
+    let service = &fixture.service;
+    let first = service
+        .begin_oauth("admin", None, Some(SecretText::new("client-secret")), false)
+        .await
+        .unwrap();
+    service
+        .finish_oauth("admin", &first.flow_id, SecretText::new("first"))
+        .await
+        .unwrap();
+    let id = service.accounts().await.unwrap()[0].id.clone();
+    fixture
+        .store
+        .record_test(&id, 1, Clock.now(), Some(refusal::OAUTH_REVOKED))
+        .await
+        .unwrap();
+    let before = fixture.store.account_secret(&id).await.unwrap().unwrap();
+    let reconnect = service
+        .begin_oauth("admin", Some(&id), None, false)
+        .await
+        .unwrap();
+    assert!(
+        reconnect
+            .authorization_url
+            .ends_with("&login_hint=user@example.invalid")
+    );
+
+    // Google reports the same email but a different permission id.
+    let error = service
+        .finish_oauth("admin", &reconnect.flow_id, SecretText::new("different-id"))
+        .await
+        .unwrap_err();
+
+    assert_eq!(reason(error), "DRIVE_OAUTH_ACCOUNT_CHANGED");
+    assert_eq!(
+        fixture.store.account_secret(&id).await.unwrap(),
+        Some(before)
+    );
+    assert!(fixture.gateway.retired.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn oauth_cannot_reconnect_a_service_account() {
+    let fixture = fixture_with(true);
+    let service = &fixture.service;
+    service
+        .add_service_accounts(files(&["service@example.invalid key"]), None)
+        .await
+        .unwrap();
+    let id = service.accounts().await.unwrap()[0].id.clone();
+    let error = service
+        .begin_oauth("admin", Some(&id), None, false)
+        .await
+        .unwrap_err();
+    assert_eq!(reason(error), "DRIVE_OAUTH_ACCOUNT_KIND");
+}
+
+#[tokio::test]
+async fn competing_oauth_reconnections_commit_only_one_credential() {
+    let fixture = fixture_with(true);
+    let first = fixture
+        .service
+        .begin_oauth("admin", None, Some(SecretText::new("client-secret")), false)
+        .await
+        .unwrap();
+    fixture
+        .service
+        .finish_oauth("admin", &first.flow_id, SecretText::new("first"))
+        .await
+        .unwrap();
+    let id = fixture.service.accounts().await.unwrap()[0].id.clone();
+    let gateway = Arc::new(Gateway {
+        oauth_exchange_barrier: Some(tokio::sync::Barrier::new(2)),
+        ..Gateway::default()
+    });
+    let service = DriveConnections::new(
+        fixture.store.clone(),
+        Arc::new(Cipher { has_key: true }),
+        gateway.clone(),
+        Arc::new(Clock),
+    );
+
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let a = service
+            .begin_oauth("admin", Some(&id), None, false)
+            .await
+            .unwrap();
+        let b = service
+            .begin_oauth("admin", Some(&id), None, false)
+            .await
+            .unwrap();
+        let (a, b) = tokio::join!(
+            service.finish_oauth("admin", &a.flow_id, SecretText::new("a")),
+            service.finish_oauth("admin", &b.flow_id, SecretText::new("b")),
+        );
+        let (error, winner) = match (a, b) {
+            (Ok(()), Err(error)) => (error, "a"),
+            (Err(error), Ok(())) => (error, "b"),
+            results => panic!("expected exactly one successful reconnection: {results:?}"),
+        };
+        assert_eq!(reason(error), refusal::CREDENTIAL_CHANGED);
+        let (account, sealed) = fixture.store.account_secret(&id).await.unwrap().unwrap();
+        assert_eq!(account.credential_revision, 2);
+        assert_eq!(sealed.stored(), format!("{id}/2/refresh-secret {winner}"));
+        assert_eq!(*gateway.retired.lock().unwrap(), [(id, 1)]);
+    })
+    .await
+    .expect("both reconnections finish");
+}
+
+#[tokio::test]
+async fn oauth_replacement_checks_and_preserves_primary_folders() {
+    let fixture = fixture_with(true);
+    let service = &fixture.service;
+    let first = service
+        .begin_oauth("admin", None, Some(SecretText::new("client-secret")), false)
+        .await
+        .unwrap();
+    service
+        .finish_oauth("admin", &first.flow_id, SecretText::new("first"))
+        .await
+        .unwrap();
+    let id = service.accounts().await.unwrap()[0].id.clone();
+    service.save_root("d1", "folder1").await.unwrap();
+    let roots = service.roots().await.unwrap();
+
+    *fixture.gateway.locked_out.lock().unwrap() = Some("other");
+    let blocked = service
+        .begin_oauth("admin", Some(&id), None, true)
+        .await
+        .unwrap();
+    let error = service
+        .finish_oauth("admin", &blocked.flow_id, SecretText::new("other"))
+        .await
+        .unwrap_err();
+    assert_eq!(reason(error), refusal::ROOT_NOT_ACCESSIBLE);
+    assert_eq!(service.accounts().await.unwrap()[0].credential_revision, 1);
+
+    *fixture.gateway.locked_out.lock().unwrap() = None;
+    let start = service
+        .begin_oauth("admin", Some(&id), None, true)
+        .await
+        .unwrap();
+    assert!(!start.authorization_url.contains("login_hint"));
+    service
+        .finish_oauth("admin", &start.flow_id, SecretText::new("other"))
+        .await
+        .unwrap();
+
+    let accounts = service.accounts().await.unwrap();
+    assert_eq!(accounts[0].id, id);
+    assert_eq!(accounts[0].email, "other@example.invalid");
+    assert!(accounts[0].is_primary);
+    assert_eq!(accounts[0].credential_revision, 2);
+    assert_eq!(service.roots().await.unwrap(), roots);
+}
+
+#[tokio::test]
+async fn oauth_start_requires_encryption_and_a_revoked_refresh_is_recorded() {
+    let unkeyed = fixture_with(false);
+    let result = unkeyed
+        .service
+        .begin_oauth("admin", None, Some(SecretText::new("client-secret")), false)
+        .await;
+    assert_eq!(
+        reason(result.unwrap_err()),
+        refusal::ENCRYPTION_KEY_UNAVAILABLE
+    );
+
+    let fixture = fixture_with(true);
+    let start = fixture
+        .service
+        .begin_oauth("admin", None, Some(SecretText::new("client-secret")), false)
+        .await
+        .unwrap();
+    fixture
+        .service
+        .finish_oauth("admin", &start.flow_id, SecretText::new("return-code"))
+        .await
+        .unwrap();
+    *fixture.gateway.failure.lock().unwrap() = Some(refusal::OAUTH_REVOKED);
+    let error = fixture.service.shared_drives(None).await.unwrap_err();
+    assert_eq!(reason(error), refusal::OAUTH_REVOKED);
+    assert_eq!(
+        fixture.service.accounts().await.unwrap()[0]
+            .last_test_reason
+            .as_deref(),
+        Some(refusal::OAUTH_REVOKED)
+    );
+}
+
+#[tokio::test]
+async fn pending_oauth_flows_are_bounded_and_expiry_frees_the_slots() {
+    let mut fixture = fixture_with(true);
+    let clock = Arc::new(TestClock(Mutex::new(Clock.now())));
+    fixture.service = DriveConnections::new(
+        fixture.store.clone(),
+        Arc::new(Cipher { has_key: true }),
+        fixture.gateway.clone(),
+        clock.clone(),
+    );
+    let begin = || {
+        fixture
+            .service
+            .begin_oauth("admin", None, Some(SecretText::new("client")), false)
+    };
+    for _ in 0..32 {
+        begin().await.unwrap();
+    }
+    assert_eq!(
+        reason(begin().await.unwrap_err()),
+        refusal::OAUTH_LIMIT_REACHED
+    );
+    *clock.0.lock().unwrap() += chrono::TimeDelta::minutes(10);
+    begin().await.unwrap();
 }

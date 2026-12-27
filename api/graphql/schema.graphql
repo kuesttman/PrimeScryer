@@ -8084,6 +8084,25 @@ enum DriveKeyUploadStatus {
 }
 
 """
+Sensitive OAuth client JSON or returned URL or code. Input only.
+"""
+scalar DriveOAuthSecret
+
+"""
+A pending Google authorization.
+"""
+type DriveOAuthStartPayload {
+	"""
+	ID of the pending authorization, for the return submission.
+	"""
+	flowId: ID!
+	"""
+	Google URL to open in the browser.
+	"""
+	authorizationUrl: String!
+}
+
+"""
 The folder chosen in one shared drive.
 """
 type DriveRootPayload {
@@ -27865,6 +27884,37 @@ type MutationRoot {
 		The text of the new JSON key file. Never returned.
 		"""
 		keyFile: DriveKeyFile!
+	): Boolean!
+	"""
+	Starts a read-only Google sign-in. The pending authorization expires
+	after ten minutes and can only be completed by the initiating user.
+	"""
+	beginDriveOAuth(
+		"""
+		The Google account to reconnect, when replacing credentials.
+		"""
+		accountId: ID,
+		"""
+		OAuth client JSON, or JSON with client_id and client_secret. Omit to reuse the existing client.
+		"""
+		client: DriveOAuthSecret,
+		"""
+		Allow replacing the connected Google account with a different account.
+		"""
+		allowAccountChange: Boolean
+	): DriveOAuthStartPayload!
+	"""
+	Exchanges the Google return and seals the credentials.
+	"""
+	finishDriveOAuth(
+		"""
+		The pending authorization returned when signing in.
+		"""
+		flowId: ID!,
+		"""
+		The returned URL or the authorization code. Never returned.
+		"""
+		response: DriveOAuthSecret!
 	): Boolean!
 	"""
 	Makes an account the one the instance uses.

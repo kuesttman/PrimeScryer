@@ -16620,6 +16620,18 @@ const ko: LocaleDictionary = {
   "drive.connect.title": "계정 추가",
   "drive.connect.help":
     "서비스 계정의 JSON 키 파일을 보내세요. 키는 암호화해 저장되며 다시 표시되지 않습니다.",
+  "drive.oauth.connect": "Google로 연결",
+  "drive.oauth.replace": "Google 계정 변경",
+  "drive.oauth.reconnect": "다시 연결",
+  "drive.oauth.kind": "Google 계정",
+  "drive.oauth.revoked": "액세스 취소됨",
+  "drive.oauth.clientJson": "OAuth 클라이언트 JSON",
+  "drive.oauth.useSaved": "저장된 OAuth 클라이언트 사용",
+  "drive.oauth.clientHelp":
+    "localhost로 리디렉션되는 OAuth 클라이언트를 사용하세요. 직접 입력할 때는 http://localhost를 사용하세요.",
+  "drive.oauth.returnHelp":
+    "Google에서 승인한 다음 페이지가 로드되지 않더라도 주소 표시줄에서 localhost URL을 복사하세요.",
+  "drive.oauth.callback": "반환 URL 또는 승인 코드",
   "drive.upload.choose": "JSON 파일 선택",
   "drive.upload.sending": "보내는 중…",
   "drive.upload.drop": "또는 여기에 끌어다 놓으세요(최대 20개, 각 64 KiB)",
@@ -16640,6 +16652,8 @@ const ko: LocaleDictionary = {
   "drive.accounts.primaryDone": "이제 {{email}}이(가) 기본 계정입니다.",
   "drive.accounts.keyReplaced": "{{email}}의 키를 교체했습니다.",
   "drive.accounts.removeTitle": "계정 제거",
+  "drive.oauth.removeConfirm":
+    "{{email}}을(를) 제거할까요? Scryer에서 저장된 승인 정보가 삭제됩니다. Google 계정에서도 액세스 권한을 취소할 수 있습니다.",
   "drive.accounts.removeConfirm":
     "{{email}}을(를) 제거할까요? Scryer가 키를 삭제합니다. Drive의 파일은 변경되지 않습니다.",
   "drive.status.ok": "정상",
@@ -16674,6 +16688,22 @@ const ko: LocaleDictionary = {
     "이 키 파일은 사용할 수 없습니다. 서비스 계정의 JSON 키를 보내세요.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google이 이 서비스 계정을 허용하지 않았습니다. 키가 아직 활성 상태인지 확인하세요.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "localhost로 리디렉션되는 유효한 OAuth 클라이언트를 사용하세요.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Google 사용자 계정만 OAuth로 다시 연결할 수 있습니다.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "다시 연결하려면 이전에 연결한 Google 계정으로 로그인하세요.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "이 승인은 유효하지 않거나 만료되었습니다. 다시 시작하세요.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google에서 드라이브 읽기 전용 권한만 허용해야 합니다.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google에서 승인을 완료하지 못했습니다. 다시 시작하여 동의하세요.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google이 저장된 승인을 거부했습니다. 다시 연결하세요.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "진행 중인 승인이 너무 많습니다. 잠시 후 다시 시도하세요.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "이 계정은 Drive에서 이 작업을 할 수 없습니다.",
   "error.reason.DRIVE_ITEM_NOT_FOUND": "항목이 없거나 계정에 보이지 않습니다.",
