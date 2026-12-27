@@ -4,7 +4,7 @@
 //! the replacement is imported and validated before the old file is recycled
 //! or deleted.
 
-use crate::disk::{Access, Disk, EntryKind, Mark, Parents, Remove, Replace, reason};
+use crate::disk::{Access, Disk, EntryKind, Mark, Parents, PathReading, Remove, Replace, reason};
 use crate::domain_events::{
     DomainEventActor, created_media_update, deleted_media_update, modified_media_update,
     new_title_domain_event, title_context_snapshot,
@@ -1311,17 +1311,32 @@ async fn reconcile_same_path_upgrade_guard(
         UPGRADE_GUARD_PHASE_PLACING => {
             reconcile_placing_upgrade_guard(app, guard_path, &validated).await
         }
-        UPGRADE_GUARD_PHASE_PLANNED => {
-            if !same_path_guard_entry_exists(&validated.backup_path, "backup").await? {
+        phase @ (UPGRADE_GUARD_PHASE_PLANNED
+        | UPGRADE_GUARD_PHASE_OLD_MOVED
+        | UPGRADE_GUARD_PHASE_REPLACEMENT_MOVED) => {
+            let planned = phase == UPGRADE_GUARD_PHASE_PLANNED;
+            let backup_seen =
+                planned && same_path_guard_entry_exists(&validated.backup_path, "backup").await?;
+            if planned && !backup_seen {
                 remove_same_path_upgrade_guard_file(guard_path).await;
                 return Ok(true);
             }
             if old_media_row_active(app, &validated.manifest).await? {
+                let backup_present = backup_seen
+                    || same_path_guard_entry_exists(&validated.backup_path, "backup").await?;
                 return restore_same_path_guard_before_db_swap(
+                    app,
+                    guard_path,
+                    &validated,
+                    backup_present,
+                )
+                .await;
+            }
+            if phase == UPGRADE_GUARD_PHASE_REPLACEMENT_MOVED {
+                return dispose_same_path_guard_after_confirmed_db_swap(
                     app,
                     &validated.manifest,
                     guard_path,
-                    &validated.final_path,
                     &validated.backup_path,
                 )
                 .await;
@@ -1329,48 +1344,10 @@ async fn reconcile_same_path_upgrade_guard(
             tracing::warn!(
                 guard = %guard_path.display(),
                 old_file_id = %validated.manifest.old_file_id,
-                "same-path upgrade guard is planned with backup present but old row is inactive; leaving in place"
+                phase,
+                "same-path upgrade guard has an inactive old row; leaving guard and backup in place"
             );
             Ok(false)
-        }
-        UPGRADE_GUARD_PHASE_OLD_MOVED => {
-            if old_media_row_active(app, &validated.manifest).await? {
-                restore_same_path_guard_before_db_swap(
-                    app,
-                    &validated.manifest,
-                    guard_path,
-                    &validated.final_path,
-                    &validated.backup_path,
-                )
-                .await
-            } else {
-                tracing::warn!(
-                    guard = %guard_path.display(),
-                    old_file_id = %validated.manifest.old_file_id,
-                    "same-path upgrade guard is old_moved but old row is inactive; leaving in place"
-                );
-                Ok(false)
-            }
-        }
-        UPGRADE_GUARD_PHASE_REPLACEMENT_MOVED => {
-            if old_media_row_active(app, &validated.manifest).await? {
-                restore_same_path_guard_before_db_swap(
-                    app,
-                    &validated.manifest,
-                    guard_path,
-                    &validated.final_path,
-                    &validated.backup_path,
-                )
-                .await
-            } else {
-                dispose_same_path_guard_after_confirmed_db_swap(
-                    app,
-                    &validated.manifest,
-                    guard_path,
-                    &validated.backup_path,
-                )
-                .await
-            }
         }
         UPGRADE_GUARD_PHASE_DB_SWAPPED => {
             dispose_same_path_guard_after_confirmed_db_swap(
@@ -1396,16 +1373,6 @@ async fn reconcile_same_path_upgrade_guard(
     }
 }
 
-fn same_renamed_entry(expected: &Mark, current: &Mark) -> bool {
-    // A rename can change ctime.
-    matches!(expected.kind(), Some(EntryKind::File | EntryKind::Symlink))
-        && expected.kind() == current.kind()
-        && expected.still_marks(current)
-        && expected.len() == current.len()
-        && expected.modified().is_some()
-        && expected.modified() == current.modified()
-}
-
 async fn reconcile_placing_upgrade_guard(
     app: &AppUseCase,
     guard_path: &Path,
@@ -1420,7 +1387,7 @@ async fn reconcile_placing_upgrade_guard(
         if !backup_present
             && let Ok(current) = &final_mark
             && let Some(old) = manifest.old_mark.as_deref().and_then(Mark::from_stored)
-            && same_renamed_entry(&old, current)
+            && old.matches_renamed_entry(current)
         {
             return finish_placing_rollback(app, manifest, guard_path, true).await;
         }
@@ -1444,7 +1411,20 @@ async fn reconcile_placing_upgrade_guard(
     }
 
     let staged = stored_path_to_path_buf(&manifest.staged_replacement_path);
-    match disk.uncached(&staged).await.exists() {
+    let staged_read = disk.uncached(&staged).await;
+    if old_active
+        && !backup_present
+        && matches!(
+            staged_read.kind(),
+            Some(EntryKind::File | EntryKind::Symlink)
+        )
+        && final_mark
+            .as_ref()
+            .is_ok_and(|mark| matches!(mark.kind(), Some(EntryKind::File | EntryKind::Symlink)))
+    {
+        return finish_placing_rollback(app, manifest, guard_path, true).await;
+    }
+    match staged_read.exists() {
         Some(true) => {
             tracing::warn!(guard = %guard_path.display(), staged = %staged.display(), "same-path upgrade could not restore the old name and the staged replacement still exists. Leaving guard in place");
             return Ok(false);
@@ -1456,23 +1436,31 @@ async fn reconcile_placing_upgrade_guard(
         }
     }
 
-    let Some(current) = final_mark.ok().filter(|current| {
-        manifest
-            .replacement_mark
-            .as_deref()
-            .and_then(Mark::from_stored)
-            .is_some_and(|expected| same_renamed_entry(&expected, current))
-    }) else {
+    let replacement_mark = manifest
+        .replacement_mark
+        .as_deref()
+        .and_then(Mark::from_stored);
+    if !final_mark.as_ref().is_ok_and(|current| {
+        replacement_mark
+            .as_ref()
+            .is_some_and(|expected| expected.matches_renamed_entry(current))
+    }) {
         tracing::warn!(guard = %guard_path.display(), final_path = %guard.final_path.display(), "same-path upgrade cannot prove the final occupant is its replacement. Leaving guard in place");
         return Ok(false);
-    };
+    }
 
     if old_active {
         if !backup_present {
             tracing::warn!(guard = %guard_path.display(), "same-path upgrade cannot restore because backup is missing");
             return Ok(false);
         }
-        restore_same_path_backup(&guard.final_path, &guard.backup_path, Some(&current)).await?;
+        restore_same_path_backup(
+            &guard.final_path,
+            &guard.backup_path,
+            final_mark,
+            replacement_mark.as_ref(),
+        )
+        .await?;
         finish_placing_rollback(app, manifest, guard_path, false).await
     } else {
         dispose_same_path_guard_after_confirmed_db_swap(
@@ -1515,21 +1503,39 @@ async fn finish_placing_rollback(
 
 async fn restore_same_path_guard_before_db_swap(
     app: &AppUseCase,
-    manifest: &SamePathUpgradeGuardManifest,
     guard_path: &Path,
-    final_path: &Path,
-    backup_path: &Path,
+    guard: &ValidatedSamePathUpgradeGuard,
+    backup_present: bool,
 ) -> AppResult<bool> {
-    if !same_path_guard_entry_exists(backup_path, "backup").await? {
+    let manifest = &guard.manifest;
+    let final_mark = Disk::process().fingerprint(&guard.final_path).await;
+    if !backup_present {
+        if manifest.phase == UPGRADE_GUARD_PHASE_REPLACEMENT_MOVED
+            && let Ok(current) = &final_mark
+            && let Some(old) = manifest.old_mark.as_deref().and_then(Mark::from_stored)
+            && old.matches_renamed_entry(current)
+        {
+            return finish_placing_rollback(app, manifest, guard_path, false).await;
+        }
         tracing::warn!(
             guard = %guard_path.display(),
-            backup = %backup_path.display(),
-            "same-path upgrade guard cannot restore because backup is missing"
+            backup = %guard.backup_path.display(),
+            "same-path upgrade cannot prove the missing backup was restored; leaving guard in place"
         );
         return Ok(false);
     }
 
-    restore_same_path_backup(final_path, backup_path, None).await?;
+    let replacement_mark = manifest
+        .replacement_mark
+        .as_deref()
+        .and_then(Mark::from_stored);
+    restore_same_path_backup(
+        &guard.final_path,
+        &guard.backup_path,
+        final_mark,
+        replacement_mark.as_ref(),
+    )
+    .await?;
 
     let staged_replacement_path = stored_path_to_path_buf(&manifest.staged_replacement_path);
     remove_imported_replacement(&staged_replacement_path).await;
@@ -2798,21 +2804,32 @@ async fn finalize_same_path_upgrade(
     if let Err(error) =
         swap_replaced_media_file(app, existing_file, replacement, replaced_file).await
     {
-        if let Err(restore_error) = restore_same_path_backup(old_path, &backup_path, None).await {
+        let restore = async {
+            if !same_path_guard_entry_exists(&backup_path, "backup").await? {
+                return Err(AppError::Repository(format!(
+                    "same-path upgrade backup is missing at {}; leaving final path untouched",
+                    backup_path.display()
+                )));
+            }
+            let final_mark = Disk::process().fingerprint(old_path).await;
+            restore_same_path_backup(
+                old_path,
+                &backup_path,
+                final_mark,
+                replacement.staged_mark.as_ref(),
+            )
+            .await
+        }
+        .await;
+        if let Err(restore_error) = restore {
             tracing::error!(
                 error = %restore_error,
+                guard = %guard_path.display(),
                 backup = %backup_path.display(),
                 final_path = %old_path.display(),
-                "failed to restore old file after same-path DB swap failure; the original is preserved at the backup path"
+                "failed to restore old file after same-path DB swap failure; leaving guard in place"
             );
-            rollback_new_replacement(
-                app,
-                &replacement.new_file_id,
-                &replacement.import_path,
-                replacement.reused_existing,
-                replacement.destination_created,
-            )
-            .await;
+            rollback_record().await;
             return Err(AppError::Repository(format!(
                 "failed to replace same-path media file record after guarded swap: {error}; failed to restore old file from backup {} to {}: {restore_error}",
                 backup_path.display(),
@@ -2820,14 +2837,7 @@ async fn finalize_same_path_upgrade(
             )));
         }
         remove_same_path_upgrade_guard_file(&guard_path).await;
-        rollback_new_replacement(
-            app,
-            &replacement.new_file_id,
-            &replacement.import_path,
-            replacement.reused_existing,
-            replacement.destination_created,
-        )
-        .await;
+        rollback_record().await;
         if has_kept_versions(&error) {
             return Err(error);
         }
@@ -3104,59 +3114,59 @@ fn sibling_guard_path(path: &Path, kind: &str) -> PathBuf {
     parent.join(format!("{prefix}{file_name}"))
 }
 
+pub(crate) async fn move_proven_rollback_occupant_aside(
+    final_path: &Path,
+    expected: &Mark,
+) -> AppResult<PathBuf> {
+    let disk = Disk::process();
+    let moved_aside = sibling_guard_path(final_path, UPGRADE_ROLLBACK_OCCUPANT_PREFIX);
+    disk.move_exclusive(final_path, &moved_aside)
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!("failed to move rollback occupant aside: {error}"))
+        })?;
+    // The final name can change between the read and the move.
+    if disk
+        .fingerprint(&moved_aside)
+        .await
+        .is_ok_and(|current| expected.matches_renamed_entry(&current))
+    {
+        return Ok(moved_aside);
+    }
+    let put_back = disk.move_exclusive(&moved_aside, final_path).await;
+    Err(AppError::Repository(match put_back {
+        Ok(_) => "final occupant changed during rollback and was put back".into(),
+        Err(error) => format!(
+            "final occupant changed during rollback and was kept at {}: {error}",
+            moved_aside.display()
+        ),
+    }))
+}
+
 async fn restore_same_path_backup(
     final_path: &Path,
     backup_path: &Path,
-    proven_replacement: Option<&Mark>,
+    final_mark: Result<Mark, PathReading>,
+    replacement_mark: Option<&Mark>,
 ) -> AppResult<()> {
     let disk = Disk::process();
-    if proven_replacement.is_none() && !same_path_guard_entry_exists(backup_path, "backup").await? {
-        return Err(AppError::Repository(format!(
-            "failed to restore old file after guarded same-path upgrade failure because backup is missing: {}",
-            backup_path.display()
-        )));
-    }
-
-    let moved_occupant = if proven_replacement.is_some()
-        || same_path_guard_entry_exists(final_path, "final occupant").await?
-    {
-        let moved_aside = sibling_guard_path(final_path, UPGRADE_ROLLBACK_OCCUPANT_PREFIX);
-        disk.move_exclusive(final_path, &moved_aside)
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!(
-                    "failed to move occupied final path aside before restoring backup: {} -> {}: {}",
-                    final_path.display(),
-                    moved_aside.display(),
-                    error
-                ))
-            })?;
-        // The final name may have changed since reconciliation read it.
-        if let Some(expected) = proven_replacement
-            && !disk
-                .fingerprint(&moved_aside)
-                .await
-                .is_ok_and(|current| same_renamed_entry(expected, &current))
-        {
-            let put_back = disk.move_exclusive(&moved_aside, final_path).await;
-            return Err(AppError::Repository(match put_back {
-                Ok(_) => {
-                    "same-path upgrade final occupant changed during recovery and was put back"
-                        .into()
-                }
-                Err(error) => format!(
-                    "same-path upgrade final occupant changed during recovery and was kept at {}: {error}",
-                    moved_aside.display()
-                ),
-            }));
+    let moved_occupant = match (final_mark, replacement_mark) {
+        (Err(reading), _) if reading.exists() == Some(false) => None,
+        (Ok(current), Some(expected)) if expected.matches_renamed_entry(&current) => Some((
+            move_proven_rollback_occupant_aside(final_path, expected).await?,
+            expected,
+        )),
+        _ => {
+            return Err(AppError::Repository(format!(
+                "same-path upgrade cannot prove the final occupant is its replacement at {}; leaving final path and backup {} untouched",
+                final_path.display(),
+                backup_path.display()
+            )));
         }
-        Some(moved_aside)
-    } else {
-        None
     };
 
     if let Err(error) = disk.move_exclusive(backup_path, final_path).await {
-        if let Some(moved_aside) = moved_occupant.as_ref() {
+        if let Some((moved_aside, _)) = moved_occupant.as_ref() {
             match disk.move_exclusive(moved_aside, final_path).await {
                 Ok(_) => {
                     return Err(AppError::Repository(format!(
@@ -3188,14 +3198,22 @@ async fn restore_same_path_backup(
         )));
     }
 
-    if let Some(moved_aside) = moved_occupant
-        && let Err(error) = crate::fs_safety::remove_file_safely_if_exists(&moved_aside).await
-    {
-        tracing::warn!(
-            error = %error,
-            path = %moved_aside.display(),
-            "old file restored but moved-aside same-path replacement could not be removed"
-        );
+    if let Some((moved_aside, expected)) = moved_occupant {
+        if !disk
+            .fingerprint(&moved_aside)
+            .await
+            .is_ok_and(|current| expected.matches_renamed_entry(&current))
+        {
+            tracing::warn!(path = %moved_aside.display(), "old file restored but the moved-aside replacement could not be proven; leaving that name untouched");
+        } else if let Err(error) =
+            crate::fs_safety::remove_file_safely_if_exists(&moved_aside).await
+        {
+            tracing::warn!(
+                error = %error,
+                path = %moved_aside.display(),
+                "old file restored but moved-aside same-path replacement could not be removed"
+            );
+        }
     }
 
     Ok(())
@@ -3668,7 +3686,9 @@ mod old_link_tests {
             .expect("set the old link aside");
         std::os::unix::fs::symlink(&new_payload, &link).expect("the replacement link lands");
 
-        restore_same_path_backup(&link, &backup, None)
+        let final_mark = Disk::process().fingerprint(&link).await;
+        let expected = final_mark.as_ref().unwrap().clone();
+        restore_same_path_backup(&link, &backup, final_mark, Some(&expected))
             .await
             .expect("the old link is restored");
 

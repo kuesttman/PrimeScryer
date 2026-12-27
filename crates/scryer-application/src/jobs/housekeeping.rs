@@ -1,5 +1,5 @@
 use super::*;
-use crate::disk::{Disk, EntryKind, PathReading};
+use crate::disk::{Disk, EntryKind, Mark, PathReading};
 use crate::domain_events::{
     DomainEventActor, created_media_update, deleted_media_update, new_title_domain_event,
     title_context_snapshot,
@@ -3402,54 +3402,66 @@ impl AppUseCase {
 
         #[cfg(any(test, feature = "test-support"))]
         crate::testing::upgrade_restore_name_freed(original_path);
-        if let Err(error) = crate::recycle_bin::link_recycled_file_to_exact_destination(
+        let placed_mark = match crate::recycle_bin::link_recycled_file_to_exact_destination(
             recycled_file,
             original_path,
             depth,
         )
         .await
         {
-            let mut occupied = error.validation_reason()
-                == Some(crate::error_reasons::library::DESTINATION_OCCUPIED);
-            match crate::recycle_bin::restore_recycled_file_exact(
-                &displaced.recycled_path,
-                original_path,
-                depth,
-            )
-            .await
-            {
-                Ok(()) => {
-                    let _ = crate::fs_safety::remove_dir_all_safely_if_exists(&displaced.entry_dir)
-                        .await;
-                }
-                Err(rollback_error) => {
-                    occupied |= rollback_error.validation_reason()
-                        == Some(crate::error_reasons::library::DESTINATION_OCCUPIED);
-                    if !occupied {
-                        return Err(AppError::Repository(format!(
-                            "failed to restore recycled file after moving the current file aside: {error}; rollback also failed: {rollback_error}"
-                        )));
+            Ok(mark) => mark,
+            Err(error) => {
+                let mut occupied = error.validation_reason()
+                    == Some(crate::error_reasons::library::DESTINATION_OCCUPIED);
+                match crate::recycle_bin::restore_recycled_file_exact(
+                    &displaced.recycled_path,
+                    original_path,
+                    depth,
+                )
+                .await
+                {
+                    Ok(()) => {
+                        let _ =
+                            crate::fs_safety::remove_dir_all_safely_if_exists(&displaced.entry_dir)
+                                .await;
                     }
-                    tracing::warn!(%rollback_error, entry_id = %displaced.entry_id, "the displaced file remains in the recycle bin");
-                    if let Err(error) =
-                        crate::recycle_bin::preserve_recycle_entry_for_restore(&displaced).await
-                    {
-                        tracing::warn!(%error, entry_id = %displaced.entry_id, "could not mark displaced restore file for recovery");
+                    Err(rollback_error) => {
+                        occupied |= rollback_error.validation_reason()
+                            == Some(crate::error_reasons::library::DESTINATION_OCCUPIED);
+                        if !occupied {
+                            return Err(AppError::Repository(format!(
+                                "failed to restore recycled file after moving the current file aside: {error}; rollback also failed: {rollback_error}"
+                            )));
+                        }
+                        tracing::warn!(%rollback_error, entry_id = %displaced.entry_id, "the displaced file remains in the recycle bin");
+                        if let Err(error) =
+                            crate::recycle_bin::preserve_recycle_entry_for_restore(&displaced).await
+                        {
+                            tracing::warn!(%error, entry_id = %displaced.entry_id, "could not mark displaced restore file for recovery");
+                        }
                     }
                 }
+                if occupied {
+                    return Err(restore_destination_occupied());
+                }
+                return Err(error);
             }
-            if occupied {
-                return Err(restore_destination_occupied());
-            }
-            return Err(error);
-        }
+        };
 
         if let Some(incumbent) = incumbent
             && let Err(error) = self
                 .delete_media_file_record_with_dependents(&incumbent.id)
                 .await
         {
-            if let Err(remove_error) = crate::fs_safety::remove_file_safely(original_path).await {
+            if let Err(remove_error) =
+                remove_proven_restore_occupant(original_path, placed_mark.as_ref()).await
+            {
+                if let Err(preserve_error) =
+                    crate::recycle_bin::preserve_recycle_entry_for_restore(&displaced).await
+                {
+                    tracing::warn!(%preserve_error, entry_id = %displaced.entry_id, "could not mark displaced restore file for recovery");
+                }
+                tracing::warn!(%remove_error, path = %original_path.display(), entry_id = %displaced.entry_id, "restore rollback stopped; the displaced file remains in the recycle bin");
                 return Err(AppError::Repository(format!(
                     "failed to clean up the replaced media record after restoring {}: {error}; the restored file could not be removed for rollback: {remove_error}",
                     original_path.display()
@@ -4095,6 +4107,30 @@ async fn live_file_exists(path: &Path) -> bool {
     #[cfg(test)]
     test_upgrade_purge_probes::record(path);
     Disk::process().follow(path).await.exists() == Some(true)
+}
+
+async fn remove_proven_restore_occupant(path: &Path, expected: Option<&Mark>) -> AppResult<()> {
+    let disk = Disk::process();
+    let aside = if let Some(expected) = expected
+        && disk
+            .fingerprint(path)
+            .await
+            .is_ok_and(|current| expected.matches_renamed_entry(&current))
+    {
+        crate::import::upgrade::move_proven_rollback_occupant_aside(path, expected).await?
+    } else {
+        return Err(AppError::Repository(
+            "restore rollback could not prove the final occupant; leaving the name untouched"
+                .into(),
+        ));
+    };
+    if let Err(error) = crate::fs_safety::remove_file_safely(&aside).await {
+        if let Err(put_back) = disk.move_exclusive(&aside, path).await {
+            tracing::warn!(%put_back, path = %aside.display(), "restore rollback could not put the moved-aside file back");
+        }
+        return Err(error);
+    }
+    Ok(())
 }
 
 fn restore_destination_occupied() -> AppError {
