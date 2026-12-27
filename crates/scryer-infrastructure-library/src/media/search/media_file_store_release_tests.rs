@@ -416,6 +416,13 @@ async fn a_batch_deletion_locks_files_in_id_order(datastore: StoreDatastore, poo
         &ids[0],
     )
     .await;
+    let stored: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM media_files WHERE id = ANY($1) ORDER BY ctid")
+            .bind(&ids)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(stored, [ids[1].clone(), ids[0].clone()]);
     let (mut writer, writer_pid) = gate(&pool).await;
     sqlx::query("SELECT id FROM media_files WHERE id = $1 FOR NO KEY UPDATE")
         .bind(&ids[0])
@@ -635,6 +642,51 @@ async fn release_data_survives_the_life_of_a_file_on_postgres() {
         .await;
     replaced_content_leaves_no_old_provenance(services.datastore()).await;
     a_later_name_declares_no_audio(services.datastore()).await;
+    pool.close().await;
+    drop(services);
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE {name} WITH (FORCE)"
+    )))
+    .execute(&admin)
+    .await
+    .unwrap();
+}
+
+/// The scan order is what the lock order must not depend on, so this database
+/// reads its files in the order they are stored, not through the index.
+#[tokio::test]
+async fn a_batch_delete_takes_files_in_id_order_on_postgres() {
+    let Some(admin_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+        .ok()
+        .filter(|url| !url.trim().is_empty())
+    else {
+        eprintln!("skipping PostgreSQL lock order test without SCRYER_TEST_POSTGRES_URL");
+        return;
+    };
+    let name = format!("scryer_release_{}", uuid::Uuid::new_v4().simple());
+    let admin = sqlx::PgPool::connect(&admin_url).await.unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {name}")))
+        .execute(&admin)
+        .await
+        .unwrap();
+    for setting in [
+        "enable_indexscan",
+        "enable_indexonlyscan",
+        "enable_bitmapscan",
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "ALTER DATABASE {name} SET {setting} = off"
+        )))
+        .execute(&admin)
+        .await
+        .unwrap();
+    }
+    let mut url = url::Url::parse(&admin_url).unwrap();
+    url.set_path(&format!("/{name}"));
+    let services = PostgresServices::new_with_mode(url.as_str(), MigrationMode::Apply)
+        .await
+        .unwrap();
+    let pool = sqlx::PgPool::connect(url.as_str()).await.unwrap();
     a_batch_deletion_locks_files_in_id_order(services.datastore(), pool.clone()).await;
     pool.close().await;
     drop(services);
