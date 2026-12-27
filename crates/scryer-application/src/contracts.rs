@@ -1656,6 +1656,25 @@ pub struct FileEpisodeLinkRecord {
     pub is_filler: bool,
 }
 
+/// One link of a title's files to its episodes, with the path the file has.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleEpisodeFileLink {
+    pub link: FileEpisodeLinkRecord,
+    pub file_path: String,
+    /// False for a recycled or superseded file.
+    pub live: bool,
+}
+
+/// The number a kept episode row takes in a union of doubled rows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeRowNumber {
+    pub episode_id: String,
+    pub season_number: String,
+    pub episode_number: String,
+    pub collection_id: String,
+    pub episode_type: scryer_domain::EpisodeType,
+}
+
 /// An operator's request to make `episode_ids` the episodes one file serves.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EpisodeFileReassignRequest {

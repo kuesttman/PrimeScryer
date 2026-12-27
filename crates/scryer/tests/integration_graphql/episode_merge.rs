@@ -646,6 +646,33 @@ async fn exercise_renumbering_and_roles(world: World) {
         preview["refusals"],
         json!([{ "reason": "EPISODE_MERGE_SPECIAL", "pairs": 1 }])
     );
+    // A rename that lands between the check and the transaction: the store
+    // reads the approved path again under its locks.
+    let unchanged = world.dump().await;
+    let refused = world
+        .shows
+        .apply_episode_union(
+            &world.title.id,
+            None,
+            Vec::new(),
+            &[scryer_application::EpisodeMerge {
+                from: folded.clone(),
+                into: moved.clone(),
+            }],
+            &[(
+                leaving.clone(),
+                "/synthetic/approved-before.mkv".to_string(),
+            )],
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.validation_reason(),
+        Some("EPISODE_MERGE_PREVIEW_STALE"),
+        "{refused}"
+    );
+    assert_eq!(world.dump().await, unchanged);
+
     // The path the preview showed is part of what was approved.
     world.rename(&leaving, "/synthetic/renamed.mkv").await;
     let stale = world.apply(&preview["fingerprint"]).await;
@@ -746,9 +773,9 @@ async fn exercise_inactive_primary(world: World) {
     world.close().await;
 }
 
-/// One offer is being downloaded for both rows of a pair: the preview already
-/// refuses it, and moves nothing of it.
-async fn exercise_offer_conflict(world: World) {
+/// A reserved download that may still submit for an old row holds its pair: the
+/// preview already refuses it, and moves nothing of it.
+async fn exercise_held_by_submission(world: World) {
     let s1 = world.season(1).await;
     let s2 = world.season(2).await;
     let kept = world.episode(&s1, 1, 1, 11, None, 1).await;
@@ -786,8 +813,7 @@ async fn exercise_offer_conflict(world: World) {
         "{body}"
     );
 
-    // A conflict that appears after the approval, seen only inside the write
-    // transaction, writes nothing.
+    // Asked for the held pair all the same, the store writes nothing.
     let merge = scryer_application::EpisodeMerge {
         from: old.clone(),
         into: kept.clone(),
@@ -798,14 +824,9 @@ async fn exercise_offer_conflict(world: World) {
         .apply_episode_union(
             &world.title.id,
             Some(None),
-            vec![(
-                kept.clone(),
-                scryer_application::EpisodeUpdate {
-                    episode_number: Some("9".to_string()),
-                    ..Default::default()
-                },
-            )],
+            vec![row_number(&world, &kept, 1, 9).await],
             &[merge],
+            &[],
         )
         .await
         .unwrap_err();
@@ -833,17 +854,197 @@ async fn postgres_graphql_episode_merge_counts_a_primary_that_is_not_live() {
 }
 
 #[tokio::test]
-async fn graphql_episode_merge_refuses_a_pair_a_download_holds() {
-    exercise_offer_conflict(World::sqlite(MediaFacet::Series).await).await;
+async fn graphql_episode_merge_refuses_a_pair_a_pending_submission_holds() {
+    exercise_held_by_submission(World::sqlite(MediaFacet::Series).await).await;
 }
 
 #[tokio::test]
 #[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
-async fn postgres_graphql_episode_merge_refuses_a_pair_a_download_holds() {
+async fn postgres_graphql_episode_merge_refuses_a_pair_a_pending_submission_holds() {
     let Some(world) = World::postgres(MediaFacet::Series).await else {
         return;
     };
-    exercise_offer_conflict(world).await;
+    exercise_held_by_submission(world).await;
+}
+
+async fn row_number(
+    world: &World,
+    episode: &str,
+    season: i32,
+    number: i32,
+) -> scryer_application::EpisodeRowNumber {
+    let row = world
+        .shows
+        .get_episode_by_id(episode)
+        .await
+        .unwrap()
+        .unwrap();
+    scryer_application::EpisodeRowNumber {
+        episode_id: row.id,
+        season_number: season.to_string(),
+        episode_number: number.to_string(),
+        collection_id: row.collection_id.unwrap(),
+        episode_type: row.episode_type,
+    }
+}
+
+/// Two accepted downloads of one offer, one per row of a pair: once folded they
+/// would name the same target, which only the collision check catches.
+async fn exercise_offer_collision(world: World) {
+    let s1 = world.season(1).await;
+    let s2 = world.season(2).await;
+    let kept = world.episode(&s1, 1, 1, 11, None, 1).await;
+    let old = world.episode(&s2, 2, 1, 11, None, 1).await;
+    world.file("held.mkv", &old).await;
+    world.serve(&[(1, 1, 11)]).await;
+    let preview = world.preview().await;
+    assert_eq!(preview["pairsToMerge"], 1, "{preview}");
+
+    // Both appear after the approval.
+    world
+        .exec(
+            "INSERT INTO ps_catalog_sources (id, name, adapter, origin, created_at, updated_at)
+             VALUES ('src', 'Synthetic', 'm3u', 'url', '2026-01-01T00:00:00Z',
+                     '2026-01-01T00:00:00Z')"
+                .to_string(),
+        )
+        .await;
+    // Once the old row is folded, both name the kept row alone.
+    for (id, episodes) in [("d-old", vec![&old]), ("d-both", vec![&kept, &old])] {
+        let episodes = episodes.iter().map(|id| id.as_str()).collect::<Vec<_>>();
+        world.offer_download(id, &episodes).await;
+        world
+            .exec(format!(
+                "INSERT INTO downloads (id, origin, created_at)
+                 VALUES ('{id}', 'scryer_submission', '2026-01-01T00:00:00Z')"
+            ))
+            .await;
+        world
+            .exec(format!(
+                "INSERT INTO download_submissions (id, title_id, facet, download_client_id,
+                     download_client_type, download_client_item_id)
+                 VALUES ('{id}', '{}', 'series', 'client', 'synthetic', 'job-{id}')",
+                world.title.id
+            ))
+            .await;
+    }
+
+    let before = world.dump().await;
+    let merge = scryer_application::EpisodeMerge {
+        from: old.clone(),
+        into: kept.clone(),
+    };
+    let refused = world
+        .shows
+        .apply_episode_union(
+            &world.title.id,
+            None,
+            vec![row_number(&world, &kept, 1, 9).await],
+            &[merge],
+            &[],
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.validation_reason(),
+        Some("EPISODE_MERGE_PREVIEW_STALE"),
+        "{refused}"
+    );
+    let stale = world.apply(&preview["fingerprint"]).await;
+    assert_eq!(reason(&stale), "EPISODE_MERGE_PREVIEW_STALE");
+    assert_eq!(world.dump().await, before);
+    let again = world.preview().await;
+    assert_eq!(
+        again["refusals"],
+        json!([{ "reason": "EPISODE_MERGE_OFFER_CONFLICT", "pairs": 1 }])
+    );
+    world.close().await;
+}
+
+/// The batched renumbering leaves the episodes as writing them one by one does,
+/// past one chunk.
+async fn exercise_batched_renumbering(world: World) {
+    let s1 = world.season(1).await;
+    let s2 = world.season(2).await;
+    let mut before = Vec::new();
+    for number in 1..=130 {
+        before.push(
+            world
+                .episode(&s1, 1, number, i64::from(number), None, i64::from(number))
+                .await,
+        );
+    }
+    let mut rows = Vec::new();
+    for (at, id) in before.iter().enumerate() {
+        rows.push(scryer_application::EpisodeRowNumber {
+            episode_id: id.clone(),
+            season_number: "2".to_string(),
+            episode_number: (at + 1).to_string(),
+            collection_id: s2.clone(),
+            episode_type: scryer_domain::EpisodeType::Special,
+        });
+    }
+    world
+        .shows
+        .apply_episode_union(&world.title.id, None, rows.clone(), &[], &[])
+        .await
+        .unwrap();
+    let batched = world.dump().await["episodes"].clone();
+
+    let restore = |season: &str, collection: &str, kind: scryer_domain::EpisodeType| {
+        before
+            .iter()
+            .enumerate()
+            .map(|(at, id)| scryer_application::EpisodeWrite::Update {
+                episode_id: id.clone(),
+                update: scryer_application::EpisodeUpdate {
+                    season_number: Some(season.to_string()),
+                    episode_number: Some((at + 1).to_string()),
+                    collection_id: Some(collection.to_string()),
+                    episode_type: Some(kind),
+                    ..Default::default()
+                },
+            })
+            .collect::<Vec<_>>()
+    };
+    for writes in [
+        restore("1", &s1, scryer_domain::EpisodeType::Standard),
+        restore("2", &s2, scryer_domain::EpisodeType::Special),
+    ] {
+        for written in world.shows.apply_episode_writes(writes).await {
+            written.unwrap();
+        }
+    }
+    assert_eq!(world.dump().await["episodes"], batched);
+    world.close().await;
+}
+
+#[tokio::test]
+async fn graphql_episode_merge_refuses_accepted_offers_that_would_collide() {
+    exercise_offer_collision(World::sqlite(MediaFacet::Series).await).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_graphql_episode_merge_refuses_accepted_offers_that_would_collide() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    exercise_offer_collision(world).await;
+}
+
+#[tokio::test]
+async fn graphql_episode_merge_batched_renumbering_writes_what_single_writes_do() {
+    exercise_batched_renumbering(World::sqlite(MediaFacet::Series).await).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_graphql_episode_merge_batched_renumbering_writes_what_single_writes_do() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    exercise_batched_renumbering(world).await;
 }
 
 #[tokio::test]

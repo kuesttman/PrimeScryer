@@ -525,7 +525,7 @@ pub use contracts::{
     DownloadSubmissionActorSnapshot, DownloadSubmissionIdentity, DownloadSubmissionPurpose,
     EpisodeFileReassignOutcome, EpisodeFileReassignRequest, EpisodeFileReassignment,
     EpisodeLinkMove, EpisodeLinkMoveOutcome, EpisodeLinkMoveRequest, EpisodeLinkReplacement,
-    EpisodeUpdate, FileEpisodeLinkRecord, ImportArtifact, IndexerArtifactLease,
+    EpisodeRowNumber, EpisodeUpdate, FileEpisodeLinkRecord, ImportArtifact, IndexerArtifactLease,
     IndexerArtifactResolutionRequest, IndexerConfigSyncResult, IndexerConfigUpdate,
     IndexerDownloadClientMappingCatalog, IndexerDownloadClientMappingClient,
     IndexerDownloadClientMappingIndexer, IndexerDownloadClientProviderCompatibility,
@@ -542,9 +542,9 @@ pub use contracts::{
     SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice, StandbyQueueOutcome, StorageRootUsage,
     SubmissionConflictPolicy, SubmissionScope, SubmissionScopeConflict, SubtitleGenerationInput,
     SubtitleProviderConfigUpdate, SubtitleProviderValidationResult, SubtitleStreamDetail,
-    SuccessfulGrabCommit, TerminalDownloadHistoryRow, TitleHistoryConditions, TitleHistoryFilter,
-    TitleHistoryOccurred, TitleHistoryPage, UnconfirmedDownloadSubmission, UnmarkedMediaIssue,
-    WantedSearchOutcome, indexer_search_eligibility,
+    SuccessfulGrabCommit, TerminalDownloadHistoryRow, TitleEpisodeFileLink, TitleHistoryConditions,
+    TitleHistoryFilter, TitleHistoryOccurred, TitleHistoryPage, UnconfirmedDownloadSubmission,
+    UnmarkedMediaIssue, WantedSearchOutcome, indexer_search_eligibility,
 };
 pub use disk::capacity::{CapacityCaveat, sampled_available_bytes, start_storage_capacity_sampler};
 pub use domain_events::DomainEventActor;

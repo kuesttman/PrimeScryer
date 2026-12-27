@@ -3,9 +3,9 @@ use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, CalendarEntryKind, CalendarFilter, CatalogOwnedProbe,
     CatalogOwnedSeriesMovieRecord, CollectionUpdate, EpisodeImageUrlUpdate, EpisodeMerge,
-    EpisodeUpdate, EpisodeWrite, FilmFileLink, FilmFileLinkState, PrimaryCollectionSummary,
-    ScopedExternalId, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, ShowRepository,
-    TitleCatalogFilter, TitleExternalIdLookup,
+    EpisodeRowNumber, EpisodeUpdate, EpisodeWrite, FilmFileLink, FilmFileLinkState,
+    PrimaryCollectionSummary, ScopedExternalId, SeriesMovieExternalIdLookupMatch,
+    SeriesMovieTmdbMatch, ShowRepository, TitleCatalogFilter, TitleExternalIdLookup,
 };
 use scryer_domain::{
     AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, CalendarEpisode, Collection,
@@ -806,20 +806,23 @@ impl ShowRepository for ShowStore {
         &self,
         title_id: &str,
         bridge: Option<Option<&AnimeNumberingBridge>>,
-        renumber: Vec<(String, EpisodeUpdate)>,
+        renumber: Vec<EpisodeRowNumber>,
         merges: &[EpisodeMerge],
+        approved_paths: &[(String, String)],
     ) -> AppResult<Vec<String>> {
         let cache_key = title_id.to_string();
         let title_id = title_id.to_string();
         let writes_bridge = bridge.is_some();
         let bridge = bridge.map(|bridge| bridge.cloned());
         let merges = merges.to_vec();
+        let approved_paths = approved_paths.to_vec();
         let result =
             SqlRuntime::run_in_transaction(&self.datastore, "apply_episode_union", move |tx| {
                 let title_id = title_id.clone();
                 let bridge = bridge.clone();
                 let renumber = renumber.clone();
                 let merges = merges.clone();
+                let approved_paths = approved_paths.clone();
                 Box::pin(async move {
                     lock_title_numbering_tx(tx, &title_id).await?;
                     if let Some(bridge) = bridge {
@@ -827,7 +830,7 @@ impl ShowRepository for ShowStore {
                     }
                     let locked = renumber
                         .iter()
-                        .map(|(id, _)| id.clone())
+                        .map(|row| row.episode_id.clone())
                         .chain(
                             merges
                                 .iter()
@@ -835,14 +838,10 @@ impl ShowRepository for ShowStore {
                         )
                         .collect();
                     lock_episodes_tx(tx, locked, EpisodeLock::Write).await?;
-                    let mut numbers = EpisodeNumberChanges::default();
-                    let mut renumbered = BTreeSet::new();
-                    for (episode_id, update) in renumber {
-                        update_episode_tx(tx, &episode_id, update, &mut numbers, &mut renumbered)
-                            .await?;
-                    }
-                    numbers.record_tx(tx).await?;
-                    retry_parked_episodes_tx(tx, renumbered).await?;
+                    // The preview showed these paths. Checked here, where a
+                    // rename cannot land in between.
+                    episode_merge::require_approved_paths_tx(tx, &approved_paths).await?;
+                    episode_merge::renumber_rows_tx(tx, &renumber).await?;
                     let retired = episode_merge::merge_episodes_tx(tx, &title_id, &merges).await?;
                     if retired.len() != merges.len() {
                         return Err(AppError::validation_refused(

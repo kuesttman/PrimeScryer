@@ -23,19 +23,21 @@
 //! * `ps_catalog_matches`: the next comparison computes them again, and until
 //!   then a download whose episode is gone is refused.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use scryer_application::catalog_sources::refusal::ACQUISITION_TARGET_BUSY;
 use scryer_application::location::merge::engine::EPISODE_BEARING_EVENT_TYPES;
-use scryer_application::{AppError, AppResult, EpisodeMerge};
+use scryer_application::{AppError, AppResult, EpisodeMerge, EpisodeRowNumber};
 use scryer_infrastructure_sql::domain_event_payload::{
     DomainEventPayloadEncoder, decode_domain_event_payload,
 };
 use serde_json::Value;
 
-use super::{SQL_BIND_CHUNK, bind_placeholders};
+use super::{EPISODE_COLUMNS, SQL_BIND_CHUNK, bind_placeholders, row_to_episode};
 use crate::media::catalog_sources::EpisodeNumberChanges;
-use crate::media::episode_lookup_retry::retry_parked_episodes_of_title_tx;
+use crate::media::episode_lookup_retry::{
+    episode_numbering_changed, retry_parked_episodes_of_title_tx, retry_parked_episodes_tx,
+};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTarget, SqlTx};
 
 /// Merges one statement carries. Each binds two ids.
@@ -866,7 +868,118 @@ async fn rewrite_offer_downloads(
     .await
 }
 
+/// Refuses when a file of `approved` (id, path) is gone or was renamed. On
+/// PostgreSQL the rows stay locked, so a rename waits for this transaction;
+/// SQLite has one writer.
+pub(super) async fn require_approved_paths_tx(
+    tx: &mut SqlTx<'_>,
+    approved: &[(String, String)],
+) -> AppResult<()> {
+    let expected = approved
+        .iter()
+        .map(|(id, path)| (id.as_str(), path.as_str()))
+        .collect::<BTreeMap<_, _>>();
+    let lock = match tx {
+        SqlTx::Postgres(_) => r#" ORDER BY id COLLATE "C" FOR UPDATE"#,
+        SqlTx::Sqlite(_) => "",
+    };
+    let ids = expected.keys().map(|id| id.to_string()).collect::<Vec<_>>();
+    let mut found = 0;
+    for chunk in ids.chunks(SQL_BIND_CHUNK) {
+        let sql = format!(
+            "SELECT id, file_path FROM media_files WHERE id IN ({}){lock}",
+            bind_placeholders(chunk.len())
+        );
+        for row in fetch(tx, &sql, &text_args(chunk)).await? {
+            if expected.get(row.text("id")?.as_str()) == Some(&row.text("file_path")?.as_str()) {
+                found += 1;
+            }
+        }
+    }
+    if found != expected.len() {
+        return Err(AppError::validation_refused(
+            scryer_application::episode_merge_refusal::PREVIEW_STALE,
+            "a file changed since this merge was previewed; preview it again",
+        ));
+    }
+    Ok(())
+}
+
+/// What `update_episode_tx` does for a new number, season and type, with one
+/// read and one write per chunk.
+pub(super) async fn renumber_rows_tx(
+    tx: &mut SqlTx<'_>,
+    rows: &[EpisodeRowNumber],
+) -> AppResult<()> {
+    let mut numbers = EpisodeNumberChanges::default();
+    let mut renumbered = BTreeSet::new();
+    for chunk in rows.chunks(REWRITE_CHUNK) {
+        let ids = chunk
+            .iter()
+            .map(|row| row.episode_id.clone())
+            .collect::<Vec<_>>();
+        let sql = format!(
+            "SELECT {EPISODE_COLUMNS} FROM episodes WHERE id IN ({})",
+            bind_placeholders(chunk.len())
+        );
+        let mut before = HashMap::new();
+        for row in fetch(tx, &sql, &text_args(&ids)).await? {
+            let episode = row_to_episode(&row)?;
+            before.insert(episode.id.clone(), episode);
+        }
+        for row in chunk {
+            let old = before.get(&row.episode_id).ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::MEDIA_EPISODE_NOT_FOUND,
+                    format!("episode {}", row.episode_id),
+                )
+            })?;
+            let mut new = old.clone();
+            new.season_number = Some(row.season_number.clone());
+            new.episode_number = Some(row.episode_number.clone());
+            new.collection_id = Some(row.collection_id.clone());
+            new.episode_type = row.episode_type;
+            numbers.renumbered(
+                &new.title_id,
+                (old.season_number.as_deref(), old.episode_number.as_deref()),
+                (new.season_number.as_deref(), new.episode_number.as_deref()),
+            );
+            if episode_numbering_changed(old, &new) {
+                renumbered.extend([old.title_id.clone(), new.title_id]);
+            }
+        }
+        let values = chunk
+            .iter()
+            .map(|row| {
+                vec![
+                    SqlArg::Text(row.episode_id.clone()),
+                    SqlArg::Text(row.season_number.clone()),
+                    SqlArg::Text(row.episode_number.clone()),
+                    SqlArg::Text(row.collection_id.clone()),
+                    SqlArg::Text(row.episode_type.as_str().to_string()),
+                ]
+            })
+            .collect();
+        rewrite(
+            tx,
+            "UPDATE episodes
+                SET season_number = changed.s, episode_number = changed.e,
+                    collection_id = changed.c, episode_type = changed.t
+               FROM changed WHERE episodes.id = changed.id",
+            &["id", "s", "e", "c", "t"],
+            values,
+        )
+        .await?;
+    }
+    numbers.record_tx(tx).await?;
+    retry_parked_episodes_tx(tx, renumbered).await
+}
+
 /// History names episodes inside the compressed event payloads.
+///
+/// Read in pages, to bound memory, but inside the union's transaction all the
+/// same: history naming a row that is gone would be left behind by a commit
+/// between pages.
 async fn rewrite_domain_events(
     tx: &mut SqlTx<'_>,
     title_id: &str,

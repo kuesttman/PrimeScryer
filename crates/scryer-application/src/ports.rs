@@ -5348,15 +5348,17 @@ pub trait ShowRepository: Send + Sync {
     /// One union on demand, all in one transaction or nothing: the release
     /// numbering `bridge` when it changes (`Some(None)` clears it), the
     /// numbers the kept rows take, and [`Self::merge_episodes`]. When the
-    /// store would leave one of `merges` out, nothing is written and the
-    /// request is refused with `EPISODE_MERGE_PREVIEW_STALE`. Returns the rows
-    /// that went.
+    /// store would leave one of `merges` out, or a file of `approved_paths`
+    /// (id, path) is no longer at that path, nothing is written and the request
+    /// is refused with `EPISODE_MERGE_PREVIEW_STALE`. Returns the rows that
+    /// went.
     async fn apply_episode_union(
         &self,
         _title_id: &str,
         _bridge: Option<Option<&scryer_domain::AnimeNumberingBridge>>,
-        _renumber: Vec<(String, EpisodeUpdate)>,
+        _renumber: Vec<EpisodeRowNumber>,
         _merges: &[EpisodeMerge],
+        _approved_paths: &[(String, String)],
     ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
     }
@@ -11787,6 +11789,15 @@ pub trait MediaFileRepository: Send + Sync {
     ) -> AppResult<()>;
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>>;
+
+    /// Every episode link of a title's files, live or not, and nothing else
+    /// about the files: no analysis is read.
+    async fn list_title_episode_file_links(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Vec<TitleEpisodeFileLink>> {
+        Ok(Vec::new())
+    }
 
     /// Primary link slots still reserved by recycled or superseded files.
     async fn list_inactive_episode_primaries(

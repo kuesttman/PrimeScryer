@@ -16,7 +16,7 @@ use crate::catalog::workflow::episode_identity::{self, EpisodeRowMatcher, Episod
 use crate::episode_merge_refusal as refusal;
 use crate::{
     EpisodeMergeFileChange, EpisodeMergePair, EpisodeMergePreview, EpisodeMergeRefusalCount,
-    EpisodeMergeRenumbering, EpisodeMergeRun, EpisodeMergeSeason, MediaFileRole,
+    EpisodeMergeRenumbering, EpisodeMergeRun, EpisodeMergeSeason, EpisodeRowNumber, MediaFileRole,
 };
 use scryer_domain::{Episode, LibraryNumbering, ReleaseNumbering};
 
@@ -461,7 +461,20 @@ impl AppUseCase {
             let renumber = plan
                 .renumber
                 .into_iter()
-                .map(|row| (row.shown.episode_id, row.update))
+                .filter_map(|row| {
+                    Some(EpisodeRowNumber {
+                        episode_id: row.shown.episode_id,
+                        season_number: row.shown.to_season,
+                        episode_number: row.shown.to_episode,
+                        collection_id: row.update.collection_id?,
+                        episode_type: row.update.episode_type?,
+                    })
+                })
+                .collect::<Vec<_>>();
+            let approved_paths = plan
+                .file_changes
+                .iter()
+                .map(|change| (change.file_id.clone(), change.file_path.clone()))
                 .collect::<Vec<_>>();
             run.rows_renumbered = renumber.len();
             // One transaction: the rows are the only proof of the old numbers,
@@ -476,6 +489,7 @@ impl AppUseCase {
                         .then_some(plan.numbering.bridge.as_ref()),
                     renumber,
                     &plan.merges,
+                    &approved_paths,
                 )
                 .await?;
             run.pairs_merged = retired.len();
@@ -605,18 +619,14 @@ impl AppUseCase {
                 )
             })?;
 
+        // The plan is per title, so it reads the title's episodes and seasons
+        // whole; of its files only the links and paths.
         let collections = shows.list_collections_for_title(&title.id).await?;
-        let rows = self
+        let file_links = self
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
-            .await?;
-        let inactive = self
-            .services
-            .library
-            .media_files
-            .list_inactive_episode_primaries(&title.id)
+            .list_title_episode_file_links(&title.id)
             .await?;
 
         // The catalog as it stands once the kept rows took their numbers.
@@ -727,25 +737,19 @@ impl AppUseCase {
         let mut links = EpisodeFiles::new();
         let mut primaries = HashSet::new();
         let mut paths = HashMap::new();
-        for row in &rows {
-            let Some(episode_id) = &row.episode_id else {
-                continue;
-            };
-            let slot = row.profile_slot.as_str().to_string();
-            if row.role.is_primary() {
-                primaries.insert((episode_id.clone(), slot.clone()));
-            }
-            paths.insert(row.id.as_str(), row.file_path.as_str());
-            links
-                .entry(episode_id.clone())
-                .or_default()
-                .insert(row.id.clone(), (slot, row.role));
-        }
         // A primary whose file is not live moves like any other and takes the
         // place; only its change is left out of the answer.
-        for link in &inactive {
+        for file in &file_links {
+            let link = &file.link;
             let slot = link.profile_slot.as_str().to_string();
-            primaries.insert((link.episode_id.clone(), slot.clone()));
+            if link.role.is_primary() {
+                primaries.insert((link.episode_id.clone(), slot.clone()));
+            } else if !file.live {
+                continue;
+            }
+            if file.live {
+                paths.insert(link.file_id.as_str(), file.file_path.as_str());
+            }
             links
                 .entry(link.episode_id.clone())
                 .or_default()

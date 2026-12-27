@@ -13,9 +13,9 @@ use scryer_application::{
     MediaFileProfileMove, MediaFileProfileMoveOutcome, MediaFileProfileMoveRequest,
     MediaFileProfileRestore, MediaFileRepository, MediaFileRole, MissingEpisodeCandidate,
     MissingScopeCandidates, MissingSeriesMovieLinkCandidate, MissingTitleCandidate,
-    SETTINGS_SCOPE_SYSTEM, TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary,
-    TitleMovieMediaSummary, TitleQualitySummary, derive_primary_quality_label,
-    keep_replaced_files_is_on,
+    SETTINGS_SCOPE_SYSTEM, TitleEpisodeFileLink, TitleEpisodeProgressSummary, TitleMediaFile,
+    TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary,
+    derive_primary_quality_label, keep_replaced_files_is_on,
 };
 use scryer_domain::{Id, ProfileSlot};
 use serde::Deserialize;
@@ -3185,6 +3185,34 @@ impl MediaFileRepository for MediaFileStore {
         )
         .await?;
         Ok(())
+    }
+
+    async fn list_title_episode_file_links(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<TitleEpisodeFileLink>> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let live = live_media_file_predicate(dialect, "mf");
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT fem.file_id, fem.episode_id, fem.role, fem.profile_slot, fem.is_filler,
+                        mf.file_path, CASE WHEN {live} THEN 1 ELSE 0 END AS live
+                   FROM media_files mf JOIN file_episode_map fem ON fem.file_id = mf.id
+                  WHERE mf.title_id = {{}}"
+            ),
+            &[SqlArg::Text(title_id.to_string())],
+        )
+        .await?;
+        rows.iter()
+            .map(|row| {
+                Ok(TitleEpisodeFileLink {
+                    link: row_to_file_episode_link(row)?,
+                    file_path: row.text("file_path")?,
+                    live: row.i64("live")? != 0,
+                })
+            })
+            .collect()
     }
 
     async fn list_inactive_episode_primaries(
