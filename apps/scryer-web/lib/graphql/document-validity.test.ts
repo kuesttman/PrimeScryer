@@ -5,6 +5,7 @@ import test from "node:test";
 import { buildSchema, Kind, parse, validate, type DocumentNode } from "graphql";
 
 import * as pendingImportConflicts from "../pending-import-conflicts.ts";
+import * as drive from "./drive.ts";
 import * as indexerClients from "./indexer-clients.ts";
 import * as mutations from "./mutations.ts";
 import * as operationsCenter from "./operations-center.ts";
@@ -52,6 +53,7 @@ const documents = collectDocuments({
   queries,
   mutations,
   operationsCenter,
+  drive,
   indexerClients,
   pendingImportConflicts,
   transcoding,
