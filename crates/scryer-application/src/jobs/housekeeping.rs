@@ -1,5 +1,5 @@
 use super::*;
-use crate::disk::{Disk, EntryKind, PathReading};
+use crate::disk::{Disk, EntryKind, Mark, PathReading};
 use crate::domain_events::{
     DomainEventActor, created_media_update, deleted_media_update, new_title_domain_event,
     title_context_snapshot,
@@ -702,6 +702,9 @@ impl AppUseCase {
         actor: impl Into<DomainEventActor>,
         upgrades: &mut UpgradePurgeContext,
     ) -> AppResult<bool> {
+        if entry.manifest.is_recovery() {
+            return Ok(false);
+        }
         let actor = actor.into();
         if let Err(reason) = self
             .validate_recycle_entry_before_permanent_delete(&entry.manifest, upgrades)
@@ -2644,6 +2647,9 @@ impl AppUseCase {
         if !matches!(self.resolve_use_season_folders(&title).await, Ok(true)) {
             return unchanged(original_path);
         }
+        let Ok(title) = self.title_for_naming(&title).await else {
+            return unchanged(original_path);
+        };
         let Ok(paths) = crate::import_workflow::resolve_import_paths(self, &title).await else {
             return unchanged(original_path);
         };
@@ -2687,7 +2693,7 @@ impl AppUseCase {
     /// `None` when the template renders none.
     async fn restored_episode_file_name(
         &self,
-        title: &scryer_domain::Title,
+        title: &crate::library::naming_names::TitleForNaming,
         manifest: &crate::recycle_bin::RecycleManifest,
         original_path: &Path,
         episodes: &[scryer_domain::Episode],
@@ -2708,7 +2714,6 @@ impl AppUseCase {
                 return None;
             }
         };
-        let naming_title = self.title_for_naming(title).await;
         let media_row = manifest.media_row.clone().unwrap_or_default();
         // A file of an added quality profile is named with that profile, so
         // it never takes the main profile's name in a shared folder.
@@ -2716,7 +2721,7 @@ impl AppUseCase {
             crate::library::rename::RenameQualityProfileNames::new()
         } else {
             match self
-                .rename_quality_profile_names(std::slice::from_ref(title))
+                .rename_quality_profile_names(std::slice::from_ref(&**title))
                 .await
             {
                 Ok(mut names) => names.remove(&title.id).unwrap_or_default(),
@@ -2753,7 +2758,7 @@ impl AppUseCase {
             ..crate::TitleMediaFile::default()
         };
         let rendered = crate::library::rename::series_file_name_for_episodes(
-            &naming_title,
+            title,
             &media_file,
             episodes,
             &collections,
@@ -3325,7 +3330,16 @@ impl AppUseCase {
         let occupant = restore_target(original_path).await?;
         if occupant.exists() != Some(true) {
             crate::recycle_bin::restore_recycled_file_exact(recycled_file, original_path, depth)
-                .await?;
+                .await
+                .map_err(|error| {
+                    if error.validation_reason()
+                        == Some(crate::error_reasons::library::DESTINATION_OCCUPIED)
+                    {
+                        restore_destination_occupied()
+                    } else {
+                        error
+                    }
+                })?;
             return Ok(original_path.to_path_buf());
         }
 
@@ -3388,39 +3402,68 @@ impl AppUseCase {
             ))
         })?;
 
-        if let Err(error) = crate::recycle_bin::link_recycled_file_to_exact_destination(
+        #[cfg(any(test, feature = "test-support"))]
+        crate::testing::upgrade_restore_name_freed(original_path);
+        let placed_mark = match crate::recycle_bin::link_recycled_file_to_exact_destination(
             recycled_file,
             original_path,
             depth,
         )
         .await
         {
-            match crate::recycle_bin::restore_recycled_file_exact(
-                &displaced.recycled_path,
-                original_path,
-                depth,
-            )
-            .await
-            {
-                Ok(()) => {
-                    let _ = crate::fs_safety::remove_dir_all_safely_if_exists(&displaced.entry_dir)
-                        .await;
+            Ok(mark) => mark,
+            Err(error) => {
+                let mut occupied = error.validation_reason()
+                    == Some(crate::error_reasons::library::DESTINATION_OCCUPIED);
+                match crate::recycle_bin::restore_recycled_file_exact(
+                    &displaced.recycled_path,
+                    original_path,
+                    depth,
+                )
+                .await
+                {
+                    Ok(()) => {
+                        let _ =
+                            crate::fs_safety::remove_dir_all_safely_if_exists(&displaced.entry_dir)
+                                .await;
+                    }
+                    Err(rollback_error) => {
+                        occupied |= rollback_error.validation_reason()
+                            == Some(crate::error_reasons::library::DESTINATION_OCCUPIED);
+                        if !occupied {
+                            return Err(AppError::Repository(format!(
+                                "failed to restore recycled file after moving the current file aside: {error}; rollback also failed: {rollback_error}"
+                            )));
+                        }
+                        tracing::warn!(%rollback_error, entry_id = %displaced.entry_id, "the displaced file remains in the recycle bin");
+                        if let Err(error) =
+                            crate::recycle_bin::preserve_recycle_entry_for_restore(&displaced).await
+                        {
+                            tracing::warn!(%error, entry_id = %displaced.entry_id, "could not mark displaced restore file for recovery");
+                        }
+                    }
                 }
-                Err(rollback_error) => {
-                    return Err(AppError::Repository(format!(
-                        "failed to restore recycled file after moving the current file aside: {error}; rollback also failed: {rollback_error}"
-                    )));
+                if occupied {
+                    return Err(restore_destination_occupied());
                 }
+                return Err(error);
             }
-            return Err(error);
-        }
+        };
 
         if let Some(incumbent) = incumbent
             && let Err(error) = self
                 .delete_media_file_record_with_dependents(&incumbent.id)
                 .await
         {
-            if let Err(remove_error) = crate::fs_safety::remove_file_safely(original_path).await {
+            if let Err(remove_error) =
+                remove_proven_restore_occupant(original_path, placed_mark.as_ref()).await
+            {
+                if let Err(preserve_error) =
+                    crate::recycle_bin::preserve_recycle_entry_for_restore(&displaced).await
+                {
+                    tracing::warn!(%preserve_error, entry_id = %displaced.entry_id, "could not mark displaced restore file for recovery");
+                }
+                tracing::warn!(%remove_error, path = %original_path.display(), entry_id = %displaced.entry_id, "restore rollback stopped; the displaced file remains in the recycle bin");
                 return Err(AppError::Repository(format!(
                     "failed to clean up the replaced media record after restoring {}: {error}; the restored file could not be removed for rollback: {remove_error}",
                     original_path.display()
@@ -3439,6 +3482,11 @@ impl AppUseCase {
                         .await;
                 }
                 Err(rollback_error) => {
+                    if let Err(preserve_error) =
+                        crate::recycle_bin::preserve_recycle_entry_for_restore(&displaced).await
+                    {
+                        tracing::warn!(%preserve_error, entry_id = %displaced.entry_id, "could not mark displaced restore file for recovery");
+                    }
                     return Err(AppError::Repository(format!(
                         "failed to clean up the replaced media record after restoring {}: {error}; rollback also failed: {rollback_error}",
                         original_path.display()
@@ -3513,6 +3561,7 @@ impl AppUseCase {
                     "id": entry_id,
                     "status": "failed",
                     "error": error.to_string(),
+                    "reason": error.reason(),
                 })),
             }
             if let Err(error) = self
@@ -4065,6 +4114,37 @@ async fn live_file_exists(path: &Path) -> bool {
     #[cfg(test)]
     test_upgrade_purge_probes::record(path);
     Disk::process().follow(path).await.exists() == Some(true)
+}
+
+async fn remove_proven_restore_occupant(path: &Path, expected: Option<&Mark>) -> AppResult<()> {
+    let disk = Disk::process();
+    let aside = if let Some(expected) = expected
+        && disk
+            .fingerprint(path)
+            .await
+            .is_ok_and(|current| expected.matches_renamed_entry(&current))
+    {
+        crate::import::upgrade::move_proven_rollback_occupant_aside(path, expected).await?
+    } else {
+        return Err(AppError::Repository(
+            "restore rollback could not prove the final occupant; leaving the name untouched"
+                .into(),
+        ));
+    };
+    if let Err(error) = crate::fs_safety::remove_file_safely(&aside).await {
+        if let Err(put_back) = disk.move_exclusive(&aside, path).await {
+            tracing::warn!(%put_back, path = %aside.display(), "restore rollback could not put the moved-aside file back");
+        }
+        return Err(error);
+    }
+    Ok(())
+}
+
+fn restore_destination_occupied() -> AppError {
+    AppError::validation_refused(
+        crate::error_reasons::jobs::RESTORE_DESTINATION_OCCUPIED,
+        "the restore destination became occupied; the selected file remains in the recycle bin",
+    )
 }
 
 /// Whether `path` names a library file rather than a recycled copy or an

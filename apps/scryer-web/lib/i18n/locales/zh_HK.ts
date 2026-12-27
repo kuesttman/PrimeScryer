@@ -11011,6 +11011,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.IMPORT_UNSAFE_ARCHIVE_ENTRY_PATH": "壓縮檔項目路徑不安全。",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "由於準備替換檔案失敗，已保留現有檔案。",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "另一個檔案佔用了升級的目標位置。新檔案已保留。",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "拒絕升級，因為垃圾桶路徑不安全。",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -11332,6 +11334,8 @@ const zh_HK: LocaleDictionary = {
     "拒絕取代檔案，因為垃圾桶無法使用。",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "確認後還原目的地已變更；請預覽後重試此項目。",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "另一個檔案佔用了還原的目標位置。所選檔案仍在資源回收筒內。",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "此排程指令碼已在執行中。",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED": "此排程指令碼已停用。",
@@ -11569,6 +11573,8 @@ const zh_HK: LocaleDictionary = {
     "比較期間目的地已變更。已保留來源；請在檔案不再變動時再試一次。",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "目的地副本已不再保有此次移動證實與來源相同的內容。已保留來源；請重試以再次比較檔案。",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "該資料夾中的一個媒體檔案屬於另一個作品。未作任何變更。",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "目的地沒有足夠的可用空間存放此檔案。已保留來源；請釋出空間後再試一次。",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -15311,6 +15317,118 @@ const zh_HK: LocaleDictionary = {
   "catalogComparison.planLoadError": "無法載入計劃。",
   "catalogComparison.candidatesWithheld":
     "此處不提供的候選（媒體類型已隱藏或作品無法使用）：{{count}}",
+  "settings.googleDrive": "Google 雲端硬碟",
+  "drive.intro":
+    "連接 Google 帳戶並選擇 Scryer 可使用的資料夾。Scryer 只會讀取雲端硬碟。",
+  "drive.loadError": "無法載入 Google 雲端硬碟連接。",
+  "drive.actionFailed": "無法完成此操作。",
+  "drive.denied": "您沒有管理 Google 雲端硬碟連接的權限。",
+  "drive.removed": "已移除。雲端硬碟內的檔案沒有任何更改。",
+  "drive.guide.title": "三步連接 Google 雲端硬碟",
+  "drive.guide.step1Title": "建立服務帳戶",
+  "drive.guide.step1Body":
+    "在 Google Cloud 控制台啟用 Google Drive API，建立服務帳戶並下載新的 JSON 金鑰。",
+  "drive.guide.step2Title": "給予共用雲端硬碟存取權",
+  "drive.guide.step2Body":
+    "在 Google 雲端硬碟中，將服務帳戶的電郵地址加為共用雲端硬碟成員。「檢視者」角色已足夠。",
+  "drive.guide.step3Title": "在此上載 JSON 檔案",
+  "drive.guide.step3Body":
+    "在下方傳送金鑰、測試帳戶，然後選擇 Scryer 可使用的資料夾。",
+  "drive.guide.openConsole": "開啟 Google Cloud 控制台",
+  "drive.connect.title": "新增帳戶",
+  "drive.connect.help":
+    "傳送服務帳戶的 JSON 金鑰檔案。金鑰會加密儲存，並且不會再次顯示。",
+  "drive.upload.choose": "選擇 JSON 檔案",
+  "drive.upload.sending": "傳送中…",
+  "drive.upload.drop": "或拖放到此處（最多 20 個檔案，每個 64 KiB）",
+  "drive.upload.unreadable":
+    "無法讀取 {{file}}。沒有傳送任何內容，請重新選擇。",
+  "drive.upload.results": "各檔案的結果",
+  "drive.upload.accepted": "已新增",
+  "drive.upload.duplicate": "已連接過",
+  "drive.upload.invalid": "已拒絕",
+  "drive.accounts.title": "已連接的帳戶",
+  "drive.accounts.help": "Scryer 使用主要帳戶瀏覽及讀取。",
+  "drive.accounts.primary": "主要帳戶",
+  "drive.accounts.keyId": "金鑰 {{id}}",
+  "drive.accounts.test": "測試",
+  "drive.accounts.makePrimary": "設為主要帳戶",
+  "drive.accounts.replaceKey": "更換金鑰",
+  "drive.accounts.remove": "移除",
+  "drive.accounts.primaryDone": "{{email}} 現在是主要帳戶。",
+  "drive.accounts.keyReplaced": "已更換 {{email}} 的金鑰。",
+  "drive.accounts.removeTitle": "移除帳戶",
+  "drive.accounts.removeConfirm":
+    "要移除 {{email}} 嗎？Scryer 會棄置其金鑰。雲端硬碟內的檔案不會更改。",
+  "drive.status.ok": "正常",
+  "drive.status.failed": "上次測試失敗",
+  "drive.status.untested": "未測試",
+  "drive.test.noDrives":
+    "此帳戶仍未看到任何共用雲端硬碟。請將其電郵加為某個共用雲端硬碟的成員後再測試。",
+  "drive.test.drives": "此帳戶可看到的共用雲端硬碟：",
+  "drive.test.moreDrives": "除列出的以外還有更多雲端硬碟。",
+  "drive.roots.title": "根資料夾",
+  "drive.roots.help": "Scryer 可使用的每個共用雲端硬碟各指定一個資料夾。",
+  "drive.roots.add": "選擇資料夾",
+  "drive.roots.empty": "尚未選擇資料夾。",
+  "drive.roots.inDrive": "位於雲端硬碟 {{drive}}",
+  "drive.roots.change": "更改資料夾",
+  "drive.roots.saved": "已儲存根資料夾。",
+  "drive.roots.removeTitle": "移除根資料夾",
+  "drive.roots.removeConfirm":
+    "要移除在 {{drive}} 中選擇的資料夾嗎？雲端硬碟內的檔案不會更改。",
+  "drive.picker.title": "選擇根資料夾",
+  "drive.picker.help": "先開啟共用雲端硬碟，再開啟所需資料夾。",
+  "drive.picker.location": "目前位置",
+  "drive.picker.sharedDrives": "共用雲端硬碟",
+  "drive.picker.loadError": "無法載入此清單。",
+  "drive.picker.noDrives": "主要帳戶看不到任何共用雲端硬碟。",
+  "drive.picker.noFolders": "這裡沒有資料夾。",
+  "drive.picker.loadMore": "載入更多",
+  "drive.picker.choose": "使用「{{folder}}」",
+  "drive.picker.chooseNone": "請先開啟一個雲端硬碟",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "無法使用此金鑰檔案。請傳送服務帳戶的 JSON 金鑰。",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google 不接受此服務帳戶。請確認金鑰仍然有效。",
+  "error.reason.DRIVE_PERMISSION_DENIED": "此帳戶無權在雲端硬碟中進行此操作。",
+  "error.reason.DRIVE_ITEM_NOT_FOUND": "項目不存在，或帳戶看不到它。",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google 雲端硬碟不接受此要求。",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google 雲端硬碟正在限制要求。請稍後再試。",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Google 雲端硬碟的每日配額已用盡。請明天再試。",
+  "error.reason.DRIVE_UNAVAILABLE": "無法連接 Google 雲端硬碟。",
+  "error.reason.DRIVE_RESPONSE_INVALID": "Google 雲端硬碟傳回非預期的回應。",
+  "error.reason.DRIVE_LISTING_INCOMPLETE": "無法完整讀取雲端硬碟清單。",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND": "在雲端硬碟中找不到路徑的一部分。",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "雲端硬碟中有多個同名項目。",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "路徑經過雲端硬碟捷徑，系統不會跟隨捷徑。",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "所選項目不是資料夾。",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "此帳戶可以永久刪除檔案。Scryer 不需要此權限，「檢視者」角色較安全。",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE": "無法讀取共用雲端硬碟的詳細資料。",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE": "此帳戶無權列出此資料夾。",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "此雲端硬碟帳戶已不存在。",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "此金鑰已連接。",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED": "無法再新增雲端硬碟帳戶。",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "一次傳送的檔案過多。最多傳送 20 個。",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "金鑰檔案過大。",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "新金鑰屬於另一個帳戶。",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "伺服器沒有用來儲存憑證的加密金鑰。",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "無法以伺服器目前的金鑰讀取已儲存的憑證。請更換金鑰。",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT": "尚未設定主要帳戶。",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE": "該資料夾不在此共用雲端硬碟中。",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED": "無法再新增共用雲端硬碟。",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "主要帳戶使用中。請先選擇其他主要帳戶或移除根資料夾。",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE": "此帳戶無法開啟所有已選資料夾。",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "雲端硬碟連接在此期間已更改。請再試一次。",
 };
 
 export default zh_HK;

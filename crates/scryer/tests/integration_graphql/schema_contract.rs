@@ -1010,10 +1010,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Movie duration suspects add durationSuspects: 264.
     // The local rename journal adds `fileOperations`: 265.
     assert!(query_field_names.contains(&"fileOperations"));
-    // The episode merge adds its preview, episodeMergePreview: 266.
+    // Drive connections add four queries: 269.
+    // The episode merge adds its preview, episodeMergePreview: 269->270.
     assert!(query_field_names.contains(&"episodeMergePreview"));
     assert_eq!(
-        query_field_count, 266,
+        query_field_count, 270,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1327,10 +1328,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
-    // The episode merge adds applyEpisodeMerge: 389.
+    // Drive connections add seven mutations: 388->395.
+    // The episode merge adds applyEpisodeMerge: 397->398.
     assert!(mutation_field_names.contains(&"applyEpisodeMerge"));
     assert_eq!(
-        mutation_field_count, 389,
+        mutation_field_count, 398,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2285,10 +2287,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Drive connections add eleven types and the key file scalar: 1388->1400.
     assert_eq!(
         public_types.len(),
-        // The episode merge adds seven objects and two inputs: 1388->1397.
-        1397,
+        // The episode merge adds seven objects and two inputs: 1401->1410.
+        1410,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2459,8 +2462,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Episode link repair adds four payloads: 718->722.
     // Movie duration suspects add their page, row and file objects: 722->725.
     // The local rename journal adds two payloads: 725->727.
-    // The episode merge adds seven payload objects: 729->736.
-    assert_eq!(kind_count("OBJECT"), 736);
+    // Drive connections add nine payloads: OBJECT 729->738.
+    // The episode merge adds seven payload objects: 739->746.
+    assert_eq!(kind_count("OBJECT"), 746);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2593,10 +2597,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the 11 catalog enums on top of its 312
     // make 323.
     // Movie duration suspects add DurationSuspectReasonValue: 324->325.
-    assert_eq!(kind_count("ENUM"), 328);
+    // Drive connections add the account kind and upload status: ENUM 328->330.
+    assert_eq!(kind_count("ENUM"), 330);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
-    assert_eq!(kind_count("SCALAR"), 11);
+    // Drive key files have their own scalar, whose errors quote nothing:
+    // SCALAR 11->12.
+    assert_eq!(kind_count("SCALAR"), 12);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
     assert!(mutation_field_names.contains(&"diagnoseMediaFile"));

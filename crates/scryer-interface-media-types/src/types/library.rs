@@ -1403,6 +1403,17 @@ pub struct RenameTitlesPayload {
     pub accepted_title_ids: Vec<ID>,
 }
 
+#[derive(SimpleObject, Clone)]
+/// Result of choosing a title's naming value from its recorded folder.
+pub struct TitleNamingChoicePayload {
+    /// Title whose folder was considered.
+    pub title_id: ID,
+    /// Saved name, or null when the title was refused.
+    pub chosen_name: Option<String>,
+    /// Stable refusal reason, or null when the choice was saved.
+    pub reason_code: Option<String>,
+}
+
 #[derive(InputObject, Clone)]
 /// Scope and mode for previewing renames across several titles at once.
 pub struct MediaRenamePreviewBulkInput {

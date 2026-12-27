@@ -1644,6 +1644,8 @@ const tr: LocaleDictionary = {
     "Güvenli olmayan arşiv girdisi yolu.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Yerine geçecek dosya hazırlanamadığı için mevcut dosya tutuldu.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Yükseltme hedefini başka bir dosya aldı. Yeni dosya korundu.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Geri dönüşüm kutusu yolu güvenli olmadığı için yükseltme reddediliyor.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1988,6 +1990,8 @@ const tr: LocaleDictionary = {
     "Geri dönüşüm kutusu kullanılamadığı için dosyanın yerine yenisini koyma reddediliyor.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Geri yükleme hedefi onaydan sonra değişti; bu öğeyi önizleyip yeniden deneyin.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Geri yükleme hedefini başka bir dosya aldı. Seçilen dosya hâlâ geri dönüşüm kutusunda.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Bu zamanlanmış betik zaten çalışıyor.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -2254,6 +2258,8 @@ const tr: LocaleDictionary = {
     "Karşılaştırma sırasında hedef değişti. Kaynak korundu; dosyalar artık değişmediğinde yeniden deneyin.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Hedef kopya artık bu taşımanın kaynakla aynı olduğunu kanıtladığı içeriği tutmuyor. Kaynak korundu; dosyaları yeniden karşılaştırmak için yeniden deneyin.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Bu klasördeki bir medya dosyası başka bir yapıma ait. Hiçbir şey değiştirilmedi.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Hedefte bu dosya için yeterli boş alan yok. Kaynak korundu; orada yer açıp yeniden deneyin.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -16718,6 +16724,128 @@ const tr: LocaleDictionary = {
   "catalogComparison.planLoadError": "Plan yüklenemedi.",
   "catalogComparison.candidatesWithheld":
     "Burada sunulmayan adaylar (gizli medya türü veya kullanılamayan başlık): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Google hesaplarını bağlayın ve Scryer'ın çalışabileceği klasörleri seçin. Scryer Drive'ı yalnızca okur.",
+  "drive.loadError": "Google Drive bağlantıları yüklenemedi.",
+  "drive.actionFailed": "İşlem tamamlanamadı.",
+  "drive.denied": "Google Drive bağlantılarını yönetme izniniz yok.",
+  "drive.removed": "Kaldırıldı. Drive'daki hiçbir dosya değiştirilmedi.",
+  "drive.guide.title": "Google Drive'ı 3 adımda bağlayın",
+  "drive.guide.step1Title": "Hizmet hesabı oluşturun",
+  "drive.guide.step1Body":
+    "Google Cloud konsolunda Google Drive API'yi etkinleştirin, bir hizmet hesabı oluşturun ve ona yeni bir JSON anahtarı indirin.",
+  "drive.guide.step2Title": "Ortak drive'ınıza erişim verin",
+  "drive.guide.step2Body":
+    "Google Drive'da hizmet hesabının e-posta adresini ortak drive'a üye olarak ekleyin. Görüntüleyen rolü yeterlidir.",
+  "drive.guide.step3Title": "JSON dosyasını buraya yükleyin",
+  "drive.guide.step3Body":
+    "Anahtarı aşağıdan gönderin, hesabı test edin ve Scryer'ın çalışabileceği klasörü seçin.",
+  "drive.guide.openConsole": "Google Cloud konsolunu aç",
+  "drive.connect.title": "Hesap ekle",
+  "drive.connect.help":
+    "Bir hizmet hesabının JSON anahtar dosyasını gönderin. Anahtar şifreli saklanır ve bir daha gösterilmez.",
+  "drive.upload.choose": "JSON dosyaları seç",
+  "drive.upload.sending": "Gönderiliyor…",
+  "drive.upload.drop":
+    "veya buraya bırakın (en fazla 20 dosya, her biri 64 KiB)",
+  "drive.upload.unreadable":
+    "{{file}} okunamadı. Hiçbir şey gönderilmedi; yeniden seçin.",
+  "drive.upload.results": "Her dosyanın sonucu",
+  "drive.upload.accepted": "Eklendi",
+  "drive.upload.duplicate": "Zaten bağlı",
+  "drive.upload.invalid": "Reddedildi",
+  "drive.accounts.title": "Bağlı hesaplar",
+  "drive.accounts.help": "Scryer gezinmek ve okumak için ana hesabı kullanır.",
+  "drive.accounts.primary": "Ana hesap",
+  "drive.accounts.keyId": "Anahtar {{id}}",
+  "drive.accounts.test": "Test et",
+  "drive.accounts.makePrimary": "Ana hesap yap",
+  "drive.accounts.replaceKey": "Anahtarı değiştir",
+  "drive.accounts.remove": "Kaldır",
+  "drive.accounts.primaryDone": "{{email}} artık ana hesap.",
+  "drive.accounts.keyReplaced": "{{email}} hesabının anahtarı değiştirildi.",
+  "drive.accounts.removeTitle": "Hesabı kaldır",
+  "drive.accounts.removeConfirm":
+    "{{email}} kaldırılsın mı? Scryer anahtarını unutur. Drive'daki hiçbir dosya değişmez.",
+  "drive.status.ok": "Çalışıyor",
+  "drive.status.failed": "Son test başarısız",
+  "drive.status.untested": "Test edilmedi",
+  "drive.test.noDrives":
+    "Bu hesap henüz hiçbir ortak drive görmüyor. Adresini bir ortak drive'a üye olarak ekleyip yeniden test edin.",
+  "drive.test.drives": "Bu hesabın gördüğü ortak drive'lar:",
+  "drive.test.moreDrives": "Listelenenlerden daha fazla drive var.",
+  "drive.roots.title": "Kök klasörler",
+  "drive.roots.help": "Scryer'ın çalışabileceği her ortak drive'da bir klasör.",
+  "drive.roots.add": "Klasör seç",
+  "drive.roots.empty": "Henüz klasör seçilmedi.",
+  "drive.roots.inDrive": "{{drive}} drive'ında",
+  "drive.roots.change": "Klasörü değiştir",
+  "drive.roots.saved": "Kök klasör kaydedildi.",
+  "drive.roots.removeTitle": "Kök klasörü kaldır",
+  "drive.roots.removeConfirm":
+    "{{drive}} içinde seçilen klasör kaldırılsın mı? Drive'daki hiçbir dosya değişmez.",
+  "drive.picker.title": "Kök klasörü seçin",
+  "drive.picker.help": "Bir ortak drive, ardından istediğiniz klasörü açın.",
+  "drive.picker.location": "Geçerli konum",
+  "drive.picker.sharedDrives": "Ortak drive'lar",
+  "drive.picker.loadError": "Bu liste yüklenemedi.",
+  "drive.picker.noDrives": "Ana hesap hiçbir ortak drive görmüyor.",
+  "drive.picker.noFolders": "Burada klasör yok.",
+  "drive.picker.loadMore": "Daha fazla yükle",
+  "drive.picker.choose": "“{{folder}}” klasörünü kullan",
+  "drive.picker.chooseNone": "Önce bir drive açın",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Bu anahtar dosyası kullanılamaz. Bir hizmet hesabının JSON anahtarını gönderin.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google bu hizmet hesabını kabul etmedi. Anahtarın hâlâ etkin olduğunu kontrol edin.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Hesabın Drive'da bunu yapmasına izin verilmiyor.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND": "Öğe yok veya hesap onu göremiyor.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google Drive isteği kabul etmedi.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive istekleri sınırlıyor. Daha sonra yeniden deneyin.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Günlük Google Drive kotası doldu. Yarın yeniden deneyin.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google Drive'a ulaşılamadı.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive beklenmeyen bir yanıt gönderdi.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE": "Drive listesi tamamen okunamadı.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Yolun bir bölümü Drive'da bulunamadı.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Drive'da bu ada sahip birden fazla öğe var.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Yol, izlenmeyen bir Drive kısayolundan geçiyor.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Seçilen öğe bir klasör değil.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Bu hesap dosyaları kalıcı olarak silebilir. Scryer'ın buna ihtiyacı yok; Görüntüleyen rolü daha güvenlidir.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE": "Ortak drive bilgileri okunamadı.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Hesap bu klasörün içeriğini listeleyemez.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Bu Drive hesabı artık yok.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Bu anahtar zaten bağlı.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Daha fazla Drive hesabı eklenemez.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Bir defada çok fazla dosya. En fazla 20 gönderin.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Anahtar dosyası çok büyük.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Yeni anahtar başka bir hesaba ait.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Sunucuda kimlik bilgisini saklayacak şifreleme anahtarı yok.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Saklanan kimlik bilgisi sunucunun mevcut anahtarıyla okunamıyor. Anahtarı değiştirin.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Ana hesap olarak ayarlanmış hesap yok.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE": "Klasör bu ortak drive'da değil.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED": "Daha fazla ortak drive eklenemez.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Ana hesap kullanımda. Başka bir ana hesap seçin veya önce kök klasörleri kaldırın.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Bu hesap seçilen tüm klasörleri açamıyor.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Drive bağlantıları bu arada değişti. Yeniden deneyin.",
 };
 
 export default tr;

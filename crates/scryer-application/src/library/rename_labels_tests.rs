@@ -145,9 +145,9 @@ fn label_values() {
         "Film - [WEB-DL, 4K, Dual]",
         "Film [WEB-DL (AMZN), 4K, IMAX]",
     ] {
-        assert!(names_4k(name, "Film"), "{name}");
+        assert!(names_4k(name, "Film", None), "{name}");
     }
-    assert!(!names_4k("Film [4KIDS Mbps]", "Film"));
+    assert!(!names_4k("Film [4KIDS Mbps]", "Film", None));
     for name in [
         "Film 4K Remaster",
         "Film.2021.WEB-DL.from.4K.master",
@@ -156,10 +156,10 @@ fn label_values() {
         "Film - 4K Kids",
         "Film.WEB-DL.4K,Remaster",
     ] {
-        assert!(!names_4k(name, "Film"), "{name}");
+        assert!(!names_4k(name, "Film", None), "{name}");
     }
-    assert!(!names_4k("The 4K Story (2021)", "The 4K Story"));
-    assert!(names_4k("The 4K Story - 4K", "The 4K Story"));
+    assert!(!names_4k("The 4K Story (2021)", "The 4K Story", None));
+    assert!(names_4k("The 4K Story - 4K", "The 4K Story", None));
 }
 
 #[test]
@@ -454,6 +454,129 @@ fn remux_reads_the_same_before_and_after_it_is_recorded() {
     let mut file = bare_file("a", &format!("/media/Movies/Film/{release}.mkv"));
     file.source_type = Some("Remux".to_string());
     assert!(settled(file).contains("[Remux]"));
+}
+
+#[test]
+fn rename_bitrate_prefers_measurement_then_estimate_then_current_name() {
+    let title = film();
+    let label = |file: &TitleMediaFile, name: &str| {
+        title_rename_tokens(
+            &title,
+            Some(RenameMediaEvidence::from_media_file(file, Some(&title))),
+            &parse_release_metadata(name),
+            "mkv",
+        )
+        .0["bitrate"]
+            .clone()
+    };
+    let name = "Dune.2021.902.kbps";
+    let mut file = bare_file("a", "/media/Movies/Film/Dune.2021.902.kbps.mkv");
+    file.size_bytes = 1_250_000_000;
+    file.duration_seconds = Some(1_000);
+    file.audio_bitrate_kbps = Some(1_000);
+    file.audio_streams = [Some(1_000), None, Some(700)]
+        .into_iter()
+        .map(|bitrate_kbps| crate::AudioStreamDetail {
+            codec: None,
+            profile: None,
+            channels: None,
+            language: None,
+            name: None,
+            bitrate_kbps,
+        })
+        .collect();
+    assert_eq!(label(&file, name), "8.3 Mbps");
+
+    file.video_bitrate_kbps = Some(12_000);
+    assert_eq!(label(&file, name), "12 Mbps");
+    file.analysis_details.overall_bitrate_bps = Some(13_000_000);
+    assert_eq!(label(&file, name), "13 Mbps");
+
+    file.video_bitrate_kbps = Some(0);
+    file.analysis_details.overall_bitrate_bps = None;
+    file.audio_streams.clear();
+    file.audio_bitrate_kbps = Some(1_700);
+    assert_eq!(label(&file, name), "8.3 Mbps");
+
+    file.size_bytes = 125_000_000;
+    assert_eq!(label(&file, name), "902 kbps");
+    file.size_bytes = 1_250_000_000;
+    file.duration_seconds = Some(0);
+    assert_eq!(label(&file, name), "902 kbps");
+    file.duration_seconds = Some(1_000);
+    file.size_bytes = 0;
+    assert_eq!(label(&file, "Dune.2021.[8.3 Mbps]"), "8.3 Mbps");
+    file.duration_seconds = None;
+    file.audio_bitrate_kbps = None;
+    assert_eq!(label(&file, "Dune.2021"), "");
+}
+
+#[test]
+fn rename_repeated_audio_language_keeps_only_current_name_markers() {
+    use MediaFacet::{Movie, Series};
+
+    for (facet, title_name, suffix, second_language, commentary, expected) in [
+        (Movie, "Dune", "[Dual]", "eng", false, "Dual"),
+        (Series, "Dune", "[Dual]", "eng", false, "Dual"),
+        (Movie, "Dune", "[LEG, Multi-Audio]", "eng", false, "MULTi"),
+        (Series, "Dune", "[MULTi]", "eng", false, "MULTi"),
+        (Movie, "Dune", "1080p", "eng", false, "LEG"),
+        (Movie, "Dune", "[Multi Subs]", "eng", false, "LEG"),
+        (Movie, "Dune", "[Dual]", "spa", false, "LEG"),
+        (Movie, "Dual", "1080p", "eng", false, "LEG"),
+        (Movie, "Dual", "[Dual]", "eng", false, "Dual"),
+        (Movie, "Dune", "[Dual]", "eng", true, "LEG"),
+    ] {
+        let mut title = film();
+        let numbering = if facet == Movie { "2021" } else { "S01E01" };
+        let name = format!("{title_name}.{numbering}.{suffix}");
+        title.facet = facet;
+        title.name = title_name.to_string();
+        let mut file = bare_file("a", &format!("/media/Movies/Film/{name}.mkv"));
+        file.scene_name = Some("Dune.2021.Dual".to_string());
+        file.audio_streams = ["eng", second_language]
+            .into_iter()
+            .map(|language| crate::AudioStreamDetail {
+                codec: None,
+                profile: None,
+                channels: None,
+                language: Some(language.to_string()),
+                name: None,
+                bitrate_kbps: None,
+            })
+            .collect();
+        file.analysis_details.streams = [false, commentary]
+            .into_iter()
+            .map(|commentary| {
+                let mut track = scryer_media_types::StreamDetail {
+                    kind: scryer_media_types::StreamKind::Audio,
+                    ..Default::default()
+                };
+                track.metadata.disposition.commentary = Some(commentary);
+                track
+            })
+            .collect();
+        let evidence = RenameMediaEvidence::for_template(
+            &file,
+            &FileNameTemplate::new("{audio_label}"),
+            &title,
+        );
+        let (tokens, _) = title_rename_tokens(
+            &title,
+            Some(evidence),
+            &parse_release_metadata(&name),
+            "mkv",
+        );
+        assert_eq!(
+            tokens["audio_label"], expected,
+            "{name} ({second_language}, {commentary})"
+        );
+        assert_eq!(
+            tokens["dual_audio_label"],
+            if expected == "LEG" { "" } else { expected },
+            "{name}"
+        );
+    }
 }
 
 #[test]

@@ -1,0 +1,1099 @@
+//! The store on both engines, and the mapping of the gateway. No network.
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
+
+use async_trait::async_trait;
+use aws_lc_rs::encoding::AsDer;
+use aws_lc_rs::rsa::{KeyPair, KeySize};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use chrono::{DateTime, TimeZone, Utc};
+use scryer_application::drive_connections::domain::ParsedKey;
+use scryer_application::drive_connections::ports::{
+    AccountWrite, DriveGateway, DriveRepository, DriveResult, DriveSecretCipher, KeyReplacement,
+    NewDriveAccount, SystemDriveClock,
+};
+use scryer_application::drive_connections::{
+    DriveAbilities, DriveAccount, DriveAccountKind, DriveConnections, DriveCredential, DriveFolder,
+    DriveFolders, DriveRoot, SealedSecret, SecretText, SharedDrives, refusal,
+};
+use scryer_application::{AppError, AppResult};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::sync::{mpsc, oneshot, watch};
+
+use super::gateway::{ROOT_CHECKS_TIME, check_all, gravest, root_refusal};
+use super::{DriveConnectionStore, GoogleDriveGateway, KeyedDriveSecretCipher};
+use crate::encryption::EncryptionKey;
+use crate::media::catalog_sources::tests::Harness;
+use crate::queries::sql_runtime::StoreDatastore;
+use scryer_application::drive_connections::domain::{MAX_ACCOUNTS, MAX_ROOTS};
+
+fn new_account(id: &str, email: &str, key_id: &str) -> NewDriveAccount {
+    let at = Utc.with_ymd_and_hms(2026, 1, 2, 3, 4, 5).unwrap();
+    NewDriveAccount {
+        account: DriveAccount {
+            id: id.into(),
+            kind: DriveAccountKind::ServiceAccount,
+            email: email.into(),
+            project_id: Some("proj".into()),
+            key_id: key_id.into(),
+            credential_revision: 1,
+            is_primary: false,
+            last_tested_at: None,
+            last_test_reason: None,
+            created_at: at,
+            updated_at: at,
+        },
+        secret: SealedSecret::new(format!("sealed-{id}")),
+        created_by_user_id: None,
+    }
+}
+
+async fn accounts_and_roots(harness: &Harness) {
+    let store = DriveConnectionStore::new(harness.datastore.clone());
+    let now = Utc.with_ymd_and_hms(2026, 2, 1, 0, 0, 0).unwrap();
+
+    let written = store
+        .insert_accounts(vec![
+            new_account("b", "a@x", "k1"),
+            new_account("a", "b@x", "k2"),
+            new_account("c", "a@x", "k1"),
+        ])
+        .await
+        .unwrap();
+    assert_eq!(
+        written,
+        [
+            AccountWrite::Done,
+            AccountWrite::Done,
+            AccountWrite::Duplicate
+        ]
+    );
+    // The first file of the upload, whatever the ids sort like.
+    let (primary, secret) = store.primary_secret().await.unwrap().unwrap();
+    assert_eq!((primary.id.as_str(), secret.stored()), ("b", "sealed-b"));
+
+    assert_eq!(
+        store.set_primary("a", 1, vec![], now).await.unwrap(),
+        AccountWrite::Done
+    );
+    assert_eq!(
+        store.set_primary("zz", 1, vec![], now).await.unwrap(),
+        AccountWrite::NotFound
+    );
+    store
+        .record_test("a", 1, now, Some(refusal::AUTH_FAILED))
+        .await
+        .unwrap();
+    let (tested, _) = store.account_secret("a").await.unwrap().unwrap();
+    assert!(tested.is_primary);
+    assert_eq!(tested.last_tested_at, Some(now));
+    assert_eq!(
+        tested.last_test_reason.as_deref(),
+        Some(refusal::AUTH_FAILED)
+    );
+
+    let replacement = KeyReplacement {
+        account_id: "a".into(),
+        expected_revision: 1,
+        key_id: "k3".into(),
+        project_id: None,
+        secret: SealedSecret::new("sealed-new"),
+        checked_roots: Vec::new(),
+        at: now,
+    };
+    assert_eq!(
+        store.replace_key(replacement.clone()).await.unwrap(),
+        AccountWrite::Done
+    );
+    let (replaced, secret) = store.account_secret("a").await.unwrap().unwrap();
+    assert_eq!(
+        (replaced.key_id.as_str(), secret.stored()),
+        ("k3", "sealed-new")
+    );
+    assert_eq!(replaced.credential_revision, 2);
+    assert_eq!(replaced.last_tested_at, None);
+    // What was checked against the replaced revision no longer counts.
+    assert_eq!(
+        store.replace_key(replacement).await.unwrap(),
+        AccountWrite::Changed
+    );
+    assert_eq!(
+        store.record_test("a", 1, now, None).await.unwrap(),
+        AccountWrite::Changed
+    );
+
+    assert_eq!(store.remove_account("a").await.unwrap(), AccountWrite::Done);
+    let left = store.list_accounts().await.unwrap();
+    assert_eq!(left.len(), 1);
+    assert!(left[0].is_primary, "the oldest one left is promoted");
+    assert_eq!(
+        store.remove_account("a").await.unwrap(),
+        AccountWrite::NotFound
+    );
+
+    let mut root = DriveRoot {
+        drive_id: "d1".into(),
+        drive_name: "Films".into(),
+        folder_id: "f1".into(),
+        folder_name: "Movies".into(),
+    };
+    let main = (left[0].id.as_str(), left[0].credential_revision);
+    for stale in [("gone", 1), (main.0, main.1 + 1)] {
+        assert_eq!(
+            store.save_root(root.clone(), stale, now).await.unwrap(),
+            AccountWrite::Changed
+        );
+    }
+    store.save_root(root.clone(), main, now).await.unwrap();
+    root.folder_id = "f2".into();
+    store.save_root(root.clone(), main, now).await.unwrap();
+    assert_eq!(
+        store.list_roots().await.unwrap(),
+        std::slice::from_ref(&root)
+    );
+
+    // With folders chosen, the main account stays, and the mark only moves to
+    // an account checked against every one of them.
+    assert_eq!(
+        store.remove_account(main.0).await.unwrap(),
+        AccountWrite::InUse
+    );
+    store
+        .insert_accounts(vec![new_account("z", "z@x", "k9")])
+        .await
+        .unwrap();
+    assert_eq!(
+        store.set_primary("z", 1, vec![], now).await.unwrap(),
+        AccountWrite::Changed
+    );
+    assert_eq!(
+        store.set_primary("z", 1, vec![root], now).await.unwrap(),
+        AccountWrite::Done
+    );
+    store.remove_root("d1").await.unwrap();
+    assert!(store.list_roots().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn sqlite_store() {
+    let harness = Harness::sqlite_with_catalog().await;
+    accounts_and_roots(&harness).await;
+}
+
+#[tokio::test]
+async fn postgres_store() {
+    let Some(harness) = Harness::postgres_with_catalog("drive_connections").await else {
+        return;
+    };
+    accounts_and_roots(&harness).await;
+    harness.finish().await;
+}
+
+/// An id no engine would find is refused the same way on both, before a query.
+async fn invalid_ids_are_refused(harness: &Harness) {
+    let service = DriveConnections::new(
+        Arc::new(DriveConnectionStore::new(harness.datastore.clone())),
+        Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(None)))),
+        Arc::new(GoogleDriveGateway::new()),
+        Arc::new(SystemDriveClock),
+    );
+    for id in ["a\u{0}b", "", "a b"] {
+        let refusals = [
+            service.remove_root(id).await.err(),
+            service.remove_account(id).await.err(),
+            service.set_primary(id).await.err(),
+            service.test_account(id).await.err(),
+            service.replace_key(id, SecretText::new("{}")).await.err(),
+            service.save_root(id, "f1").await.err(),
+        ];
+        for error in refusals {
+            assert!(
+                matches!(
+                    error,
+                    Some(AppError::ValidationRefused {
+                        reason: refusal::REQUEST_INVALID,
+                        ..
+                    })
+                ),
+                "{id:?}: {error:?}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn sqlite_invalid_ids() {
+    invalid_ids_are_refused(&Harness::sqlite_with_catalog().await).await;
+}
+
+#[tokio::test]
+async fn postgres_invalid_ids() {
+    let Some(harness) = Harness::postgres_with_catalog("drive_invalid_ids").await else {
+        return;
+    };
+    invalid_ids_are_refused(&harness).await;
+    harness.finish().await;
+}
+
+#[test]
+fn the_cipher_refuses_without_a_key_and_round_trips_with_one() {
+    let secret = SecretText::new("FAKE-KEY");
+    let none = KeyedDriveSecretCipher::new(Arc::new(RwLock::new(None)));
+    assert_eq!(
+        none.seal("a", 1, &secret).unwrap_err(),
+        refusal::ENCRYPTION_KEY_UNAVAILABLE
+    );
+
+    let keyed = KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(EncryptionKey::generate()))));
+    let sealed = keyed.seal("a", 1, &secret).unwrap();
+    assert!(!sealed.stored().contains("FAKE-KEY"));
+    assert_eq!(keyed.open("a", 1, &sealed).unwrap().expose(), "FAKE-KEY");
+    // Copied to another account's row, or left from an earlier revision.
+    for (account, revision) in [("b", 1), ("a", 2)] {
+        assert_eq!(
+            keyed.open(account, revision, &sealed).unwrap_err(),
+            refusal::SECRET_UNREADABLE
+        );
+    }
+    let plain = SealedSecret::new("FAKE-KEY");
+    assert_eq!(
+        keyed.open("a", 1, &plain).unwrap_err(),
+        refusal::SECRET_UNREADABLE
+    );
+    let other = KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(EncryptionKey::generate()))));
+    assert_eq!(
+        other.open("a", 1, &sealed).unwrap_err(),
+        refusal::SECRET_UNREADABLE
+    );
+}
+
+/// A key file with a key generated here.
+fn key_file() -> String {
+    key_file_for("robot@example.invalid")
+}
+
+fn key_file_for(email: &str) -> String {
+    let pair = KeyPair::generate(KeySize::Rsa2048).expect("test key");
+    let der = AsDer::as_der(&pair).expect("pkcs8");
+    let dashes = "-".repeat(5);
+    let body = STANDARD.encode(der.as_ref());
+    serde_json::json!({
+        "client_email": email,
+        "private_key_id": "k1",
+        "private_key": format!(
+            "{dashes}BEGIN {label}{dashes}\n{body}\n{dashes}END {label}{dashes}\n",
+            label = "PRIVATE KEY"
+        ),
+    })
+    .to_string()
+}
+
+#[test]
+fn a_replaced_or_forgotten_credential_never_reuses_its_client() {
+    let gateway = GoogleDriveGateway::new();
+    let credential = |account: &str, revision, key: &str| DriveCredential {
+        account_id: account.into(),
+        revision,
+        key: SecretText::new(key),
+    };
+    let key = key_file();
+    let first = gateway.client(&credential("a", 1, &key)).unwrap();
+    let again = gateway.client(&credential("a", 1, &key)).unwrap();
+    assert!(Arc::ptr_eq(&first, &again));
+
+    // Same email and key id, another key: the revision is what differs.
+    let next = key_file();
+    let replaced = gateway.client(&credential("a", 2, &next)).unwrap();
+    assert!(!Arc::ptr_eq(&first, &replaced));
+    // Whoever still holds the earlier one can do nothing more with it, even
+    // before `retire` is called.
+    assert!(first.is_retired() && !replaced.is_retired());
+    gateway.retire("a", 1);
+    let kept = gateway.client(&credential("a", 2, &next)).unwrap();
+    assert!(Arc::ptr_eq(&replaced, &kept));
+    // A late caller with the old revision builds nothing.
+    assert_eq!(
+        gateway.client(&credential("a", 1, &key)).err(),
+        Some(refusal::CREDENTIAL_CHANGED)
+    );
+    gateway.retire("a", i64::MAX);
+    assert_eq!(
+        gateway.client(&credential("a", 2, &next)).err(),
+        Some(refusal::CREDENTIAL_CHANGED)
+    );
+    assert!(gateway.clients().held.is_empty());
+
+    for account in 0..=MAX_ACCOUNTS {
+        gateway
+            .client(&credential(&format!("n{account}"), 1, &key))
+            .unwrap();
+    }
+    assert_eq!(gateway.clients().held.len(), MAX_ACCOUNTS);
+}
+
+/// The real client cache behind a first Drive call that waits to be released.
+struct PausedGateway {
+    inner: GoogleDriveGateway,
+    reached: Mutex<Option<oneshot::Sender<()>>>,
+    release: Mutex<Option<oneshot::Receiver<()>>>,
+}
+
+#[async_trait]
+impl DriveGateway for PausedGateway {
+    fn parse_key(&self, key_file: &str) -> DriveResult<ParsedKey> {
+        self.inner.parse_key(key_file)
+    }
+
+    async fn folder(
+        &self,
+        credential: &DriveCredential,
+        folder_id: &str,
+    ) -> DriveResult<DriveFolder> {
+        self.inner.client(credential)?;
+        let (reached, release) = (
+            self.reached.lock().unwrap().take().unwrap(),
+            self.release.lock().unwrap().take().unwrap(),
+        );
+        reached.send(()).unwrap();
+        release.await.unwrap();
+        Ok(DriveFolder {
+            id: folder_id.into(),
+            name: "Movies".into(),
+            drive_id: Some("d1".into()),
+            abilities: DriveAbilities {
+                read: true,
+                ..DriveAbilities::default()
+            },
+        })
+    }
+
+    async fn shared_drive_name(
+        &self,
+        credential: &DriveCredential,
+        _drive_id: &str,
+    ) -> DriveResult<String> {
+        // What the real call does before anything reaches Google.
+        self.inner.client(credential)?;
+        Ok("Films".into())
+    }
+
+    fn retire(&self, account_id: &str, revisions_up_to: i64) {
+        self.inner.retire(account_id, revisions_up_to);
+    }
+
+    async fn check_account(&self, _credential: &DriveCredential) -> DriveResult<SharedDrives> {
+        unreachable!("not part of saving a folder")
+    }
+
+    async fn shared_drives(
+        &self,
+        _credential: &DriveCredential,
+        _page_token: Option<&str>,
+    ) -> DriveResult<SharedDrives> {
+        unreachable!("not part of saving a folder")
+    }
+
+    async fn folders(
+        &self,
+        _credential: &DriveCredential,
+        _parent_id: &str,
+        _page_token: Option<&str>,
+    ) -> DriveResult<DriveFolders> {
+        unreachable!("not part of saving a folder")
+    }
+
+    async fn check_key(&self, _key: &SecretText) -> DriveResult<()> {
+        unreachable!("not part of saving a folder")
+    }
+
+    async fn open_folders(&self, _key: &SecretText, _roots: &[DriveRoot]) -> DriveResult<()> {
+        unreachable!("not part of saving a folder")
+    }
+
+    async fn open_stored_folders(
+        &self,
+        _credential: &DriveCredential,
+        _roots: &[DriveRoot],
+    ) -> DriveResult<()> {
+        unreachable!("not part of saving a folder")
+    }
+}
+
+/// Only turns a step that never happens into a failure.
+async fn within<T>(step: impl std::future::Future<Output = T>) -> T {
+    tokio::time::timeout(std::time::Duration::from_secs(60), step)
+        .await
+        .expect("the step happens")
+}
+
+#[tokio::test]
+async fn a_request_in_flight_cannot_bring_a_removed_key_back() {
+    let harness = Harness::sqlite_with_catalog().await;
+    let (reached, was_reached) = oneshot::channel();
+    let (release, released) = oneshot::channel();
+    let gateway = Arc::new(PausedGateway {
+        inner: GoogleDriveGateway::new(),
+        reached: Mutex::new(Some(reached)),
+        release: Mutex::new(Some(released)),
+    });
+    let service = Arc::new(DriveConnections::new(
+        Arc::new(DriveConnectionStore::new(harness.datastore.clone())),
+        Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+            EncryptionKey::generate(),
+        ))))),
+        gateway.clone(),
+        Arc::new(SystemDriveClock),
+    ));
+    service
+        .add_service_accounts(vec![SecretText::new(key_file())], None)
+        .await
+        .unwrap();
+    let id = service.accounts().await.unwrap()[0].id.clone();
+
+    let saving = service.clone();
+    let save = tokio::spawn(async move { saving.save_root("d1", "f1").await });
+    within(was_reached).await.unwrap();
+    within(service.remove_account(&id)).await.unwrap();
+    release.send(()).unwrap();
+
+    let error = within(save).await.unwrap().unwrap_err();
+    assert!(
+        matches!(
+            error,
+            AppError::ValidationRefused {
+                reason: refusal::CREDENTIAL_CHANGED,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+    assert!(gateway.inner.clients().held.is_empty());
+}
+
+/// A Drive that answers from this machine. Folder `fN` is the top of the
+/// shared drive `dN`, except as its name says.
+struct FakeDrive {
+    token_url: String,
+    api_base_url: String,
+    /// The folders asked about, in the order the requests arrived.
+    asked: Arc<Mutex<Vec<String>>>,
+    arrived: mpsc::UnboundedReceiver<()>,
+    /// Folder answers wait until this is true.
+    release: watch::Sender<bool>,
+}
+
+async fn fake_drive(held: bool) -> FakeDrive {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let (arrival, arrived) = mpsc::unbounded_channel();
+    let (release, released) = watch::channel(!held);
+    let seen = asked.clone();
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let (seen, arrival, mut released) = (seen.clone(), arrival.clone(), released.clone());
+            tokio::spawn(async move {
+                let mut head = Vec::new();
+                let mut chunk = [0_u8; 1024];
+                while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match stream.read(&mut chunk).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(read) => head.extend_from_slice(&chunk[..read]),
+                    }
+                }
+                let head = String::from_utf8_lossy(&head);
+                let folder = head
+                    .split_once("/drive/v3/files/")
+                    .and_then(|(_, rest)| rest.split_once('?'))
+                    .map(|(id, _)| id.to_owned());
+                let (status, body) = match folder {
+                    None => (
+                        "200 OK",
+                        serde_json::json!({"access_token": "t", "expires_in": 3600}),
+                    ),
+                    Some(id) => {
+                        seen.lock().unwrap().push(id.clone());
+                        let _ = arrival.send(());
+                        if released.wait_for(|open| *open).await.is_err() {
+                            return;
+                        }
+                        fake_folder(&id)
+                    }
+                };
+                let body = body.to_string();
+                let reply = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(reply.as_bytes()).await;
+                let _ = stream.shutdown().await;
+            });
+        }
+    });
+    FakeDrive {
+        token_url: format!("{base}/token"),
+        api_base_url: format!("{base}/drive/v3"),
+        asked,
+        arrived,
+        release,
+    }
+}
+
+fn fake_folder(id: &str) -> (&'static str, serde_json::Value) {
+    let refused = |status, reason| {
+        (
+            status,
+            serde_json::json!({"error": {"errors": [{"reason": reason}]}}),
+        )
+    };
+    match id {
+        "gone" => refused("404 Not Found", "notFound"),
+        "spent" => refused("403 Forbidden", "dailyLimitExceeded"),
+        _ => (
+            "200 OK",
+            serde_json::json!({
+                "id": id,
+                "name": id,
+                "mimeType": "application/vnd.google-apps.folder",
+                "driveId": id.replace('f', "d"),
+                "capabilities": {"canListChildren": true},
+            }),
+        ),
+    }
+}
+
+impl FakeDrive {
+    fn gateway(&self) -> GoogleDriveGateway {
+        let mut gateway = GoogleDriveGateway::new();
+        gateway.endpoints = Some((self.token_url.clone(), self.api_base_url.clone()));
+        gateway
+    }
+}
+
+#[tokio::test]
+async fn removing_an_account_being_promoted_stops_its_folder_checks() {
+    let harness = Harness::sqlite_with_catalog().await;
+    let mut drive = fake_drive(true).await;
+    let store = Arc::new(DriveConnectionStore::new(harness.datastore.clone()));
+    let service = Arc::new(DriveConnections::new(
+        store.clone(),
+        Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+            EncryptionKey::generate(),
+        ))))),
+        Arc::new(drive.gateway()),
+        Arc::new(SystemDriveClock),
+    ));
+    for email in ["a@example.invalid", "b@example.invalid"] {
+        service
+            .add_service_accounts(vec![SecretText::new(key_file_for(email))], None)
+            .await
+            .unwrap();
+    }
+    let accounts = service.accounts().await.unwrap();
+    let (main, other) = (accounts[0].id.clone(), accounts[1].id.clone());
+    for n in 1..=5 {
+        let chosen = DriveRoot {
+            folder_id: format!("f{n}"),
+            ..root(n)
+        };
+        let written = store
+            .save_root(chosen, (&main, 1), Utc::now())
+            .await
+            .unwrap();
+        assert_eq!(written, AccountWrite::Done);
+    }
+
+    let promoting = (service.clone(), other.clone());
+    let promotion = tokio::spawn(async move { promoting.0.set_primary(&promoting.1).await });
+    // The first group is waiting for Google.
+    for _ in 0..4 {
+        within(drive.arrived.recv()).await.unwrap();
+    }
+    within(service.remove_account(&other)).await.unwrap();
+    drive.release.send(true).unwrap();
+
+    let error = within(promotion).await.unwrap().unwrap_err();
+    assert!(
+        matches!(
+            error,
+            AppError::ValidationRefused {
+                reason: refusal::CREDENTIAL_CHANGED,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+    assert_eq!(drive.asked.lock().unwrap().len(), 4);
+}
+
+/// The real store, which does not answer a write until released, after it has
+/// committed.
+struct SlowAnswer {
+    inner: DriveConnectionStore,
+    committed: mpsc::UnboundedSender<()>,
+    release: watch::Receiver<bool>,
+}
+
+impl SlowAnswer {
+    async fn hold<T>(&self, answer: T) -> T {
+        let _ = self.committed.send(());
+        let _ = self.release.clone().wait_for(|open| *open).await;
+        answer
+    }
+}
+
+#[async_trait]
+impl DriveRepository for SlowAnswer {
+    async fn list_accounts(&self) -> AppResult<Vec<DriveAccount>> {
+        self.inner.list_accounts().await
+    }
+
+    async fn account_secret(&self, id: &str) -> AppResult<Option<(DriveAccount, SealedSecret)>> {
+        self.inner.account_secret(id).await
+    }
+
+    async fn primary_secret(&self) -> AppResult<Option<(DriveAccount, SealedSecret)>> {
+        self.inner.primary_secret().await
+    }
+
+    async fn insert_accounts(
+        &self,
+        accounts: Vec<NewDriveAccount>,
+    ) -> AppResult<Vec<AccountWrite>> {
+        self.inner.insert_accounts(accounts).await
+    }
+
+    async fn replace_key(&self, replacement: KeyReplacement) -> AppResult<AccountWrite> {
+        let written = self.inner.replace_key(replacement).await;
+        self.hold(written).await
+    }
+
+    async fn set_primary(
+        &self,
+        id: &str,
+        expected_revision: i64,
+        checked_roots: Vec<DriveRoot>,
+        now: DateTime<Utc>,
+    ) -> AppResult<AccountWrite> {
+        self.inner
+            .set_primary(id, expected_revision, checked_roots, now)
+            .await
+    }
+
+    async fn remove_account(&self, id: &str) -> AppResult<AccountWrite> {
+        let written = self.inner.remove_account(id).await;
+        self.hold(written).await
+    }
+
+    async fn record_test(
+        &self,
+        id: &str,
+        revision: i64,
+        at: DateTime<Utc>,
+        reason: Option<&str>,
+    ) -> AppResult<AccountWrite> {
+        self.inner.record_test(id, revision, at, reason).await
+    }
+
+    async fn list_roots(&self) -> AppResult<Vec<DriveRoot>> {
+        self.inner.list_roots().await
+    }
+
+    async fn save_root(
+        &self,
+        root: DriveRoot,
+        checked_with: (&str, i64),
+        now: DateTime<Utc>,
+    ) -> AppResult<AccountWrite> {
+        self.inner.save_root(root, checked_with, now).await
+    }
+
+    async fn remove_root(&self, drive_id: &str) -> AppResult<()> {
+        self.inner.remove_root(drive_id).await
+    }
+}
+
+#[tokio::test]
+async fn a_request_dropped_after_the_commit_still_retires_the_key() {
+    for replacing in [false, true] {
+        let harness = Harness::sqlite_with_catalog().await;
+        let drive = fake_drive(false).await;
+        let (committed, mut was_committed) = mpsc::unbounded_channel();
+        let (release, released) = watch::channel(false);
+        let gateway = Arc::new(drive.gateway());
+        let service = DriveConnections::new(
+            Arc::new(SlowAnswer {
+                inner: DriveConnectionStore::new(harness.datastore.clone()),
+                committed,
+                release: released,
+            }),
+            Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+                EncryptionKey::generate(),
+            ))))),
+            gateway.clone(),
+            Arc::new(SystemDriveClock),
+        );
+        let key = key_file();
+        service
+            .add_service_accounts(vec![SecretText::new(key.clone())], None)
+            .await
+            .unwrap();
+        let id = service.accounts().await.unwrap()[0].id.clone();
+        // What an operation in flight holds.
+        let old = gateway
+            .client(&DriveCredential {
+                account_id: id.clone(),
+                revision: 1,
+                key: SecretText::new(key),
+            })
+            .unwrap();
+
+        let request = async {
+            if replacing {
+                service.replace_key(&id, SecretText::new(key_file())).await
+            } else {
+                service.remove_account(&id).await
+            }
+        };
+        // The request is dropped as soon as the commit is done.
+        within(async {
+            tokio::select! {
+                _ = request => panic!("the store has not answered yet"),
+                _ = was_committed.recv() => {}
+            }
+        })
+        .await;
+        release.send(true).unwrap();
+        within(service.finish_writes()).await;
+
+        assert!(old.is_retired(), "replacing: {replacing}");
+        assert!(old.get_item("f1").await.is_err());
+        assert!(drive.asked.lock().unwrap().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn failures_in_different_groups_give_one_code_in_any_order() {
+    let drive = fake_drive(false).await;
+    let gateway = drive.gateway();
+    let key = SecretText::new(key_file());
+    let chosen = |folder: &str, n: usize| DriveRoot {
+        folder_id: folder.to_owned(),
+        ..root(n)
+    };
+    let fine = (2..=5)
+        .map(|n| chosen(&format!("f{n}"), n))
+        .collect::<Vec<_>>();
+    for (first, last) in [("gone", "spent"), ("spent", "gone")] {
+        let mut roots = vec![chosen(first, 1)];
+        roots.extend(fine.clone());
+        roots.push(chosen(last, 6));
+        let code = within(gateway.open_folders(&key, &roots))
+            .await
+            .unwrap_err();
+        assert_eq!(code, refusal::DAILY_LIMIT_EXCEEDED);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn checking_all_the_folders_has_one_deadline() {
+    let roots = (1..=MAX_ROOTS)
+        .map(|n| DriveRoot {
+            folder_id: format!("f{n}"),
+            ..root(n)
+        })
+        .collect::<Vec<_>>();
+    // One folder answers; the others never do.
+    for (answer, expected) in [
+        (refusal::ROOT_NOT_ACCESSIBLE, refusal::UNAVAILABLE),
+        (refusal::AUTH_FAILED, refusal::AUTH_FAILED),
+    ] {
+        let asked = Arc::new(AtomicUsize::new(0));
+        let counted = asked.clone();
+        let started = tokio::time::Instant::now();
+        let code = check_all(&roots, move |root, _| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            async move {
+                if root.folder_id == "f1" {
+                    return Err(answer);
+                }
+                std::future::pending().await
+            }
+        })
+        .await
+        .unwrap_err();
+
+        assert_eq!(code, expected);
+        let took = started.elapsed();
+        assert!(
+            took >= ROOT_CHECKS_TIME && took < ROOT_CHECKS_TIME * 2,
+            "{took:?}"
+        );
+        assert_eq!(asked.load(Ordering::SeqCst), 5);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_slow_folder_does_not_keep_the_others_from_being_asked() {
+    let roots = (1..=MAX_ROOTS)
+        .map(|n| DriveRoot {
+            folder_id: format!("f{n}"),
+            ..root(n)
+        })
+        .collect::<Vec<_>>();
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = asked.clone();
+    let code = check_all(&roots, move |root, _| {
+        counted.fetch_add(1, Ordering::SeqCst);
+        async move {
+            match root.folder_id.as_str() {
+                "f1" => std::future::pending().await,
+                "f5" => Err(refusal::DAILY_LIMIT_EXCEEDED),
+                _ => Ok(()),
+            }
+        }
+    })
+    .await
+    .unwrap_err();
+
+    assert_eq!(code, refusal::DAILY_LIMIT_EXCEEDED);
+    assert_eq!(asked.load(Ordering::SeqCst), MAX_ROOTS);
+}
+
+#[test]
+fn only_what_a_key_cannot_open_is_a_folder_refusal() {
+    for code in [
+        refusal::ITEM_NOT_FOUND,
+        refusal::PERMISSION_DENIED,
+        refusal::ROOT_NOT_FOLDER,
+        refusal::FOLDER_NOT_LISTABLE,
+    ] {
+        assert_eq!(root_refusal(code), refusal::ROOT_NOT_ACCESSIBLE);
+    }
+    for code in [
+        refusal::UNAVAILABLE,
+        refusal::RATE_LIMITED,
+        refusal::DAILY_LIMIT_EXCEEDED,
+        refusal::AUTH_FAILED,
+    ] {
+        assert_eq!(root_refusal(code), code);
+    }
+}
+
+#[test]
+fn an_operational_failure_outranks_a_folder_refusal_in_any_order() {
+    let ranked = [
+        refusal::AUTH_FAILED,
+        refusal::DAILY_LIMIT_EXCEEDED,
+        refusal::RATE_LIMITED,
+        refusal::UNAVAILABLE,
+        refusal::RESPONSE_INVALID,
+        refusal::ROOT_NOT_ACCESSIBLE,
+    ];
+    for (position, first) in ranked.iter().enumerate() {
+        for later in &ranked[position..] {
+            assert_eq!(gravest(vec![first, later]), Some(*first));
+            assert_eq!(gravest(vec![later, first]), Some(*first));
+        }
+    }
+    assert_eq!(gravest(Vec::new()), None);
+}
+
+/// Codes of the client reach clients of the API unchanged, so each one needs
+/// its sentence in the application.
+#[test]
+fn every_client_code_is_known_to_the_application() {
+    for code in scryer_google_drive::codes::ALL {
+        assert!(
+            refusal::ALL.iter().any(|(known, _)| known == code),
+            "{code}"
+        );
+    }
+}
+
+#[test]
+fn an_unusable_key_file_is_refused_without_quoting_it() {
+    let gateway = GoogleDriveGateway::new();
+    let error = gateway
+        .parse_key(r#"{"client_email": "a@x", "private_key": "FAKE-KEY"}"#)
+        .unwrap_err();
+    assert_eq!(error, refusal::CREDENTIAL_INVALID);
+}
+
+// ---------------------------------------------------------------------------
+// Races on PostgreSQL, where READ COMMITTED lets two writers read the same
+// state. A gate transaction holds a lock both writers need, so both are
+// inside their transaction before either may finish. No timing: the test
+// releases the gate once the database reports the two as blocked behind it.
+// ---------------------------------------------------------------------------
+
+struct Gate {
+    transaction: sqlx::Transaction<'static, sqlx::Postgres>,
+    pid: i32,
+    observer: sqlx::PgPool,
+}
+
+impl Gate {
+    async fn close(harness: &Harness, sql: &'static str) -> Self {
+        let StoreDatastore::Postgres { pool } = &harness.datastore else {
+            panic!("the gate is PostgreSQL only");
+        };
+        let mut transaction = pool.begin().await.unwrap();
+        let pid = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *transaction)
+            .await
+            .unwrap();
+        sqlx::query(sql).execute(&mut *transaction).await.unwrap();
+        let url = std::env::var("SCRYER_TEST_POSTGRES_URL").unwrap();
+        Self {
+            transaction,
+            pid,
+            observer: sqlx::PgPool::connect(&url).await.unwrap(),
+        }
+    }
+
+    /// Returns once `count` backends wait on the gate, directly or behind one
+    /// that does.
+    async fn wait_for(&self, count: i64) {
+        let blocked = "WITH RECURSIVE waiting(pid) AS (
+                SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))
+              UNION
+                SELECT a.pid FROM pg_stat_activity a
+                  JOIN waiting w ON w.pid = ANY(pg_blocking_pids(a.pid)))
+            SELECT COUNT(*) FROM waiting";
+        // The bound only turns a writer that never blocks into a failure.
+        tokio::time::timeout(std::time::Duration::from_secs(120), async {
+            loop {
+                let held: i64 = sqlx::query_scalar(blocked)
+                    .bind(self.pid)
+                    .fetch_one(&self.observer)
+                    .await
+                    .unwrap();
+                if held >= count {
+                    return;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the writers reach the gate");
+    }
+
+    async fn open(self) {
+        self.transaction.commit().await.unwrap();
+        self.observer.close().await;
+    }
+}
+
+fn root(drive: usize) -> DriveRoot {
+    DriveRoot {
+        drive_id: format!("d{drive}"),
+        drive_name: "Films".into(),
+        folder_id: "f1".into(),
+        folder_name: "Movies".into(),
+    }
+}
+
+async fn count_rows(harness: &Harness, table: &str) -> i64 {
+    harness
+        .count(&format!("SELECT COUNT(*) AS n FROM {table}"), &[])
+        .await
+}
+
+#[tokio::test]
+async fn postgres_two_writers_cannot_both_take_the_last_account_slot() {
+    let Some(harness) = Harness::postgres_with_catalog("drive_last_account").await else {
+        return;
+    };
+    let store = DriveConnectionStore::new(harness.datastore.clone());
+    for n in 1..MAX_ACCOUNTS {
+        let account = new_account(&format!("s{n}"), &format!("{n}@x"), "k");
+        store.insert_accounts(vec![account]).await.unwrap();
+    }
+
+    let gate = Gate::close(&harness, "LOCK TABLE ps_drive_accounts IN SHARE MODE").await;
+    let spawn = |id: &str| {
+        let (store, account) = (store.clone(), new_account(id, &format!("{id}@x"), "k"));
+        tokio::spawn(async move { store.insert_accounts(vec![account]).await.unwrap() })
+    };
+    let (one, two) = (spawn("one"), spawn("two"));
+    gate.wait_for(2).await;
+    gate.open().await;
+
+    let mut written = [one.await.unwrap(), two.await.unwrap()].concat();
+    written.sort_by_key(|write| *write != AccountWrite::Done);
+    assert_eq!(written, [AccountWrite::Done, AccountWrite::LimitReached]);
+    let held = count_rows(&harness, "ps_drive_accounts").await;
+    assert_eq!(held, MAX_ACCOUNTS as i64);
+    harness.finish().await;
+}
+
+#[tokio::test]
+async fn postgres_two_writers_cannot_both_take_the_last_root_slot() {
+    let Some(harness) = Harness::postgres_with_catalog("drive_last_root").await else {
+        return;
+    };
+    let store = DriveConnectionStore::new(harness.datastore.clone());
+    let now = Utc.with_ymd_and_hms(2026, 2, 1, 0, 0, 0).unwrap();
+    store
+        .insert_accounts(vec![new_account("a", "a@x", "k1")])
+        .await
+        .unwrap();
+    for n in 1..MAX_ROOTS {
+        store.save_root(root(n), ("a", 1), now).await.unwrap();
+    }
+
+    let gate = Gate::close(&harness, "LOCK TABLE ps_drive_roots IN SHARE MODE").await;
+    let spawn = |drive: usize| {
+        let store = store.clone();
+        tokio::spawn(async move { store.save_root(root(drive), ("a", 1), now).await.unwrap() })
+    };
+    let (one, two) = (spawn(MAX_ROOTS), spawn(MAX_ROOTS + 1));
+    gate.wait_for(2).await;
+    gate.open().await;
+
+    let mut written = [one.await.unwrap(), two.await.unwrap()];
+    written.sort_by_key(|write| *write != AccountWrite::Done);
+    assert_eq!(written, [AccountWrite::Done, AccountWrite::LimitReached]);
+    let held = count_rows(&harness, "ps_drive_roots").await;
+    assert_eq!(held, MAX_ROOTS as i64);
+    harness.finish().await;
+}
+
+#[tokio::test]
+async fn postgres_promoting_an_account_being_removed_keeps_a_primary_one() {
+    let Some(harness) = Harness::postgres_with_catalog("drive_promote_remove").await else {
+        return;
+    };
+    let store = DriveConnectionStore::new(harness.datastore.clone());
+    let now = Utc.with_ymd_and_hms(2026, 2, 1, 0, 0, 0).unwrap();
+    store
+        .insert_accounts(vec![
+            new_account("a", "a@x", "k1"),
+            new_account("b", "b@x", "k2"),
+        ])
+        .await
+        .unwrap();
+
+    let gate = Gate::close(
+        &harness,
+        "SELECT id FROM ps_drive_accounts WHERE id = 'b' FOR UPDATE",
+    )
+    .await;
+    let removing = store.clone();
+    let remove = tokio::spawn(async move { removing.remove_account("b").await.unwrap() });
+    gate.wait_for(1).await;
+    let promoting = store.clone();
+    let promote =
+        tokio::spawn(async move { promoting.set_primary("b", 1, vec![], now).await.unwrap() });
+    gate.wait_for(2).await;
+    gate.open().await;
+
+    assert_eq!(remove.await.unwrap(), AccountWrite::Done);
+    assert_eq!(promote.await.unwrap(), AccountWrite::NotFound);
+    let (primary, _) = store.primary_secret().await.unwrap().expect("a primary");
+    assert_eq!(primary.id, "a");
+    harness.finish().await;
+}

@@ -571,6 +571,17 @@ impl Disk {
         MissingPath::Gone
     }
 
+    /// Judge ancestors after an unfollowed read already found the name missing.
+    pub async fn judge_absent_path(
+        &self,
+        path: &Path,
+        anchor: &Path,
+        seen_on: Option<&VolumeToken>,
+        pass: &mut MissingPathPass,
+    ) -> MissingPath {
+        self.missing_below(path, anchor, seen_on, pass).await
+    }
+
     /// Where the link at `link`, whose target is written `raw`, points: a
     /// relative target is read against the link's folder as resolved, as
     /// [`Self::resolve_link_blocking`] reads it. `None` when that folder

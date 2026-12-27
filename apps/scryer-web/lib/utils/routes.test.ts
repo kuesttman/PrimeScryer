@@ -156,3 +156,14 @@ test("list exclusions are a list-management surface only", () => {
   assert.equal(canAccessListExclusions(true), true);
   assert.equal(canAccessListExclusions(false), false);
 });
+
+test("the Google Drive page asks for system settings access", () => {
+  assert.equal(
+    canAccessSettingsSection("googleDrive", false, false, true, false),
+    true,
+  );
+  assert.equal(
+    canAccessSettingsSection("googleDrive", true, true, false, true),
+    false,
+  );
+});

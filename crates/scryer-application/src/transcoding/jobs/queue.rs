@@ -1255,6 +1255,14 @@ const NAMED_PASS_ENDS: &[&str] = &[
     "PASS_STOP_TIMED_OUT",
 ];
 
+fn upgrade_collision_keeps_output(facts: &[RefusalFact]) -> bool {
+    facts.iter().any(|fact| {
+        fact.key == refusal::IMPORT_REASON_FACT
+            && matches!(&fact.value, crate::RefusalFactValue::Text(reason)
+                if reason == crate::error_reasons::import::UPGRADE_DESTINATION_OCCUPIED)
+    })
+}
+
 /// The outcome code a run shows: a refused pass shows the builder's guard
 /// code, and a job that kept failing the end code of its last pass, when
 /// Activity names it; the job's reason otherwise.
@@ -3224,20 +3232,21 @@ impl AppUseCase {
         self.discard_pieces(&mut job, None);
         let job_id = job.id.clone();
         let id = || job_id.clone();
-        if let Some(output) = job.output_path.take() {
+        let keep_output = upgrade_collision_keeps_output(&facts);
+        if !keep_output && let Some(output) = job.output_path.take() {
             self.tidy_scratch(Tidy::File {
                 job_id: id(),
                 path: output,
             });
         }
-        if job.disc.is_some() {
+        if !keep_output && job.disc.is_some() {
             self.tidy_scratch(Tidy::DiscTitle { job_id: id() });
         }
         // With a worker, its run may still be writing: what that run leaves
         // goes when it reports its end (see `transcode_pass_ended`). A job
         // that never ran made nothing there.
         if ran {
-            if worker.is_none() || runs_died {
+            if !keep_output && (worker.is_none() || runs_died) {
                 self.tidy_scratch(Tidy::EndedRuns { job_id: id() });
             }
             self.tidy_scratch(Tidy::EmptyFolder { job_id: id() });
@@ -4467,11 +4476,12 @@ impl AppUseCase {
     }
 
     /// What a worker that reconnected runs, as its status says: `running`
-    /// is the job and run it reports, if any.
+    /// is the job and run it reports, if any. Only `settling` can be restarted.
     pub async fn transcode_worker_status(
         &self,
         worker_id: &str,
         running: Option<(&str, Option<u32>)>,
+        settling: Option<(&str, u32)>,
     ) -> AppResult<TranscodeRunAnswer> {
         // A comparison is not the queue's. Its lease ended with the
         // connection it ran on, so the worker drops it and it ends.
@@ -4492,16 +4502,18 @@ impl AppUseCase {
         let wanted = {
             let mut state = queue.state.lock().await;
             self.load_transcode_queue(&mut state).await?;
-            state.job_of_worker(worker_id).and_then(|job| {
-                let continues =
-                    running.is_some_and(|(running, run)| running == job.id && run == Some(job.run));
-                (!continues && needs_proof(&queue, job, worker_id)).then(|| ProofWanted {
-                    job_id: job.id.clone(),
-                    worker_id: worker_id.to_string(),
-                    source_path: job.source_path.clone(),
-                    pictures: false,
+            state
+                .job_of_worker(worker_id)
+                .filter(|job| settling == Some((job.id.as_str(), job.run)))
+                .and_then(|job| {
+                    let continues = running == Some((job.id.as_str(), Some(job.run)));
+                    (!continues && needs_proof(&queue, job, worker_id)).then(|| ProofWanted {
+                        job_id: job.id.clone(),
+                        worker_id: worker_id.to_string(),
+                        source_path: job.source_path.clone(),
+                        pictures: false,
+                    })
                 })
-            })
         };
         if let Some(wanted) = wanted {
             self.prepare_transcode_proof(wanted).await;
@@ -4527,6 +4539,9 @@ impl AppUseCase {
                 job_id: job.id,
                 run: job.run,
             });
+        }
+        if settling != Some((job.id.as_str(), job.run)) {
+            return Ok(TranscodeRunAnswer::Nothing);
         }
         drop(state);
         self.next_transcode_run_read(worker_id, &job.id, job.run)
@@ -4662,7 +4677,12 @@ impl AppUseCase {
                     | TranscodeJobState::Cancelled
             )
         });
-        if ended {
+        if ended
+            && !state
+                .jobs
+                .get(job_id)
+                .is_some_and(|job| upgrade_collision_keeps_output(&job.reason_facts))
+        {
             // The job ended while this run still cleared its folder, as a
             // cancel does; the run is over, so what it left is gone now.
             self.tidy_scratch(Tidy::EndedRuns {
@@ -6084,6 +6104,12 @@ impl AppUseCase {
                 detail: result.error_message.clone(),
                 message: "the import did not place the disc's title",
             }),
+            Err(error)
+                if error.reason()
+                    == Some(crate::error_reasons::import::UPGRADE_DESTINATION_OCCUPIED) =>
+            {
+                Err(super::place::PlacementFailure::placement(error))
+            }
             Err(error) => Err(super::place::PlacementFailure {
                 code: refusal::PLACEMENT_FAILED,
                 facts: Vec::new(),

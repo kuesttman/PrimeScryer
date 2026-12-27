@@ -1452,6 +1452,11 @@ async fn retire_source_title(
     // cleared the way a title delete clears them.
     let removed = delete_monitor_selection_tx(tx, OWNER_KIND_TITLE, &map.source_title_id).await?;
     record(outcome, "retire:monitor_selections_title", removed);
+    tx.execute(
+        "DELETE FROM ps_title_naming_names WHERE title_id = {}",
+        &[SqlArg::Text(map.source_title_id.clone())],
+    )
+    .await?;
     let removed = tx
         .execute(
             "DELETE FROM titles WHERE id = {}",

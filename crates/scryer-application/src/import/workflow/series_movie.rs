@@ -112,6 +112,15 @@ async fn run_import(
         ))
         .await;
 
+    let collision = crate::error_reasons::import::UPGRADE_DESTINATION_OCCUPIED;
+    let upgrade_collision = match &result {
+        Ok(result) => result.reason_code.as_deref() == Some(collision),
+        Err(error) => error.reason() == Some(collision),
+    };
+    if upgrade_collision {
+        workspace_reference.retain();
+    }
+
     // Delivery uses the original names captured before a move import. A
     // failure retains extracted subtitles for inspection and a safe retry.
     let mut delivered_sources = Vec::new();
@@ -136,7 +145,8 @@ async fn run_import(
     // A cleanup refusal that needs reconciliation ends the import so, and
     // records no hold an operator could release.
     let mut cleanup_refused = false;
-    if !subtitles_pending
+    if !upgrade_collision
+        && !subtitles_pending
         && result
             .as_ref()
             .is_ok_and(|result| result.decision == ImportDecision::Imported)
@@ -208,7 +218,8 @@ async fn run_import(
             }
         }
     }
-    if source_hold
+    if !upgrade_collision
+        && source_hold
         && !subtitles_pending
         && result
             .as_ref()
@@ -276,7 +287,8 @@ async fn run_import(
     // outlives it: a pack imported in part is retried by later passes of the
     // same download, which reuse the workspace instead of extracting again.
     // It goes when the download settles.
-    if result
+    if !upgrade_collision
+        && result
         .as_ref()
         .is_ok_and(|result| result.decision == ImportDecision::Imported)
         && !subtitles_pending
@@ -592,7 +604,7 @@ pub(super) async fn archive_extraction_destination_for_title(
     download: Option<&crate::import::archive_extraction::DownloadExtractionKey>,
     title: &scryer_domain::Title,
 ) -> AppResult<crate::archive_extractor::ArchiveExtractionDestination> {
-    let title = &app.title_for_naming(title).await;
+    let title = &app.title_for_naming(title).await?;
     let ImportPathSettings {
         media_root,
         colon_replacement,
@@ -2045,7 +2057,7 @@ struct PriorAdditionalImport {
 async fn import_additional_movie_download(
     app: &AppUseCase,
     actor: &User,
-    title: &scryer_domain::Title,
+    title: &crate::library::naming_names::TitleForNaming,
     import_id: &str,
     completed: &CompletedDownload,
     release_evidence: &ReleaseEvidence,
@@ -2108,7 +2120,6 @@ async fn import_additional_movie_download(
         }
     };
     let parsed = &prepared.parsed;
-    let title = &app.title_for_naming(title).await;
     let full_folder_path =
         effective_title_folder_path(media_root, title, folder_template, parsed.year, colon_replacement);
     ensure_import_title_folder_available(app, title, &full_folder_path).await?;
@@ -2532,7 +2543,7 @@ async fn import_movie_download(
     started_at: chrono::DateTime<Utc>,
     runtime_sample_mode: crate::post_download_gate::RuntimeSampleValidationMode,
 ) -> AppResult<ImportResult> {
-    let title = &app.title_for_naming(title).await;
+    let title = &app.title_for_naming(title).await?;
     let largest = pick_largest_import_video_file(video_files)?;
     // Only release parsing reads the recovered name; every path below is the
     // physical file.
@@ -3629,7 +3640,7 @@ async fn import_series_movie_download(
         }
     };
     let movie = &link.movie;
-    let title = &app.title_for_naming(title).await;
+    let title = &app.title_for_naming(title).await?;
 
     let largest = pick_largest_import_video_file(video_files)?;
     // Only release parsing reads the recovered name; every path below is the
@@ -3683,7 +3694,7 @@ async fn import_series_movie_download(
         .and_then(series_movie_season_episode_token);
     let rendered_filename = if rename_enabled {
         sanitize_filesystem_component(&series_movie_import_filename_for_profile(
-            &title.name,
+            title.naming_name(),
             season_episode.as_deref(),
             &movie.title,
             added_quality_profile.as_ref().map(|profile| profile.name.as_str()),

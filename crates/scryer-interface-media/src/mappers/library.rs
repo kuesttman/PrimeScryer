@@ -825,6 +825,7 @@ pub fn from_media_rename_plan(
     plan: RenamePlan,
     selection: &mut RenamePreviewSelection,
 ) -> MediaRenamePlanPayload {
+    let plan = plan.into_preview();
     let mut items = Vec::new();
     let mut counts: BTreeMap<RenameSituation, i32> = BTreeMap::new();
     if selection.items || selection.counts {

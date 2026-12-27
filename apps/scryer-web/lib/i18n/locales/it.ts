@@ -1151,6 +1151,8 @@ const it: LocaleDictionary = {
     "Percorso di una voce dell'archivio non sicuro.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Il file esistente è stato mantenuto perché la preparazione della sua sostituzione non è riuscita.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Un altro file ha occupato la destinazione dell’aggiornamento. Il nuovo file è stato conservato.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Aggiornamento rifiutato perché il percorso del cestino non è sicuro.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1502,6 +1504,8 @@ const it: LocaleDictionary = {
     "Sostituzione del file rifiutata perché il cestino non è disponibile.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "La destinazione del ripristino è cambiata dopo la conferma; visualizza l'anteprima e riprova questo elemento.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Un altro file ha occupato la destinazione del ripristino. Il file selezionato è ancora nel cestino.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Questo script pianificato è già in esecuzione.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -1776,6 +1780,8 @@ const it: LocaleDictionary = {
     "La destinazione è cambiata durante il confronto. L'origine è stata conservata; riprova quando i file non cambiano più.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "La copia nella destinazione non contiene più il contenuto che questo spostamento aveva verificato identico all'origine. L'origine è stata conservata; riprova per confrontare di nuovo i file.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Un file multimediale in quella cartella appartiene a un altro titolo. Non è stato modificato nulla.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "La destinazione non ha spazio libero sufficiente per questo file. L'origine è stata conservata; libera spazio e riprova.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -17220,6 +17226,140 @@ const it: LocaleDictionary = {
   "catalogComparison.planLoadError": "Impossibile caricare il piano.",
   "catalogComparison.candidatesWithheld":
     "Candidati non proposti qui (tipo di media nascosto o titolo non disponibile): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Collega account Google e scegli le cartelle in cui Scryer può lavorare. Scryer legge soltanto Drive.",
+  "drive.loadError": "Impossibile caricare le connessioni Google Drive.",
+  "drive.actionFailed": "Impossibile completare l'azione.",
+  "drive.denied":
+    "Non hai l'autorizzazione per gestire le connessioni Google Drive.",
+  "drive.removed": "Rimosso. Nessun file di Drive è stato modificato.",
+  "drive.guide.title": "Collega Google Drive in 3 passaggi",
+  "drive.guide.step1Title": "Crea un account di servizio",
+  "drive.guide.step1Body":
+    "Nella console Google Cloud, abilita l'API Google Drive, crea un account di servizio e scarica una nuova chiave JSON.",
+  "drive.guide.step2Title": "Dagli accesso al Drive condiviso",
+  "drive.guide.step2Body":
+    "In Google Drive, aggiungi l'email dell'account di servizio come membro del Drive condiviso. Basta il ruolo di visualizzatore.",
+  "drive.guide.step3Title": "Carica qui il file JSON",
+  "drive.guide.step3Body":
+    "Invia la chiave qui sotto, prova l'account e scegli la cartella in cui Scryer può lavorare.",
+  "drive.guide.openConsole": "Apri la console Google Cloud",
+  "drive.connect.title": "Aggiungi account",
+  "drive.connect.help":
+    "Invia il file della chiave JSON di un account di servizio. La chiave è conservata cifrata e non viene più mostrata.",
+  "drive.upload.choose": "Scegli file JSON",
+  "drive.upload.sending": "Invio…",
+  "drive.upload.drop":
+    "oppure trascinali qui (fino a 20 file, 64 KiB ciascuno)",
+  "drive.upload.unreadable":
+    "Impossibile leggere {{file}}. Non è stato inviato nulla; scegli di nuovo.",
+  "drive.upload.results": "Risultato per ogni file",
+  "drive.upload.accepted": "Aggiunto",
+  "drive.upload.duplicate": "Già collegato",
+  "drive.upload.invalid": "Rifiutato",
+  "drive.accounts.title": "Account collegati",
+  "drive.accounts.help":
+    "L'account principale è quello che Scryer usa per sfogliare e leggere.",
+  "drive.accounts.primary": "Account principale",
+  "drive.accounts.keyId": "Chiave {{id}}",
+  "drive.accounts.test": "Prova",
+  "drive.accounts.makePrimary": "Imposta come principale",
+  "drive.accounts.replaceKey": "Sostituisci chiave",
+  "drive.accounts.remove": "Rimuovi",
+  "drive.accounts.primaryDone": "{{email}} è ora l'account principale.",
+  "drive.accounts.keyReplaced": "La chiave di {{email}} è stata sostituita.",
+  "drive.accounts.removeTitle": "Rimuovi account",
+  "drive.accounts.removeConfirm":
+    "Rimuovere {{email}}? Scryer ne dimentica la chiave. Nessun file di Drive viene modificato.",
+  "drive.status.ok": "Funziona",
+  "drive.status.failed": "Ultima prova non riuscita",
+  "drive.status.untested": "Non provato",
+  "drive.test.noDrives":
+    "Questo account non vede ancora nessun Drive condiviso. Aggiungi la sua email come membro di un Drive e riprova.",
+  "drive.test.drives": "Drive condivisi visibili a questo account:",
+  "drive.test.moreDrives": "Ci sono altri Drive oltre a quelli elencati.",
+  "drive.roots.title": "Cartelle principali",
+  "drive.roots.help":
+    "Una cartella in ogni Drive condiviso in cui Scryer può lavorare.",
+  "drive.roots.add": "Scegli cartella",
+  "drive.roots.empty": "Nessuna cartella scelta.",
+  "drive.roots.inDrive": "Nel Drive {{drive}}",
+  "drive.roots.change": "Cambia cartella",
+  "drive.roots.saved": "Cartella principale salvata.",
+  "drive.roots.removeTitle": "Rimuovi cartella principale",
+  "drive.roots.removeConfirm":
+    "Rimuovere la cartella scelta in {{drive}}? Nessun file di Drive viene modificato.",
+  "drive.picker.title": "Scegli la cartella principale",
+  "drive.picker.help": "Apri un Drive condiviso e poi la cartella desiderata.",
+  "drive.picker.location": "Posizione attuale",
+  "drive.picker.sharedDrives": "Drive condivisi",
+  "drive.picker.loadError": "Impossibile caricare questo elenco.",
+  "drive.picker.noDrives":
+    "L'account principale non vede nessun Drive condiviso.",
+  "drive.picker.noFolders": "Qui non ci sono cartelle.",
+  "drive.picker.loadMore": "Carica altri",
+  "drive.picker.choose": "Usa “{{folder}}”",
+  "drive.picker.chooseNone": "Apri prima un Drive",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Questo file di chiave non è utilizzabile. Invia la chiave JSON di un account di servizio.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google non ha accettato questo account di servizio. Controlla che la chiave sia ancora attiva.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "L'account non è autorizzato a farlo in Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "L'elemento non esiste o l'account non può vederlo.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google Drive non ha accettato la richiesta.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive sta limitando le richieste. Riprova più tardi.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "La quota giornaliera di Google Drive è esaurita. Riprova domani.",
+  "error.reason.DRIVE_UNAVAILABLE": "Impossibile raggiungere Google Drive.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive ha inviato una risposta inattesa.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Non è stato possibile leggere l'intero elenco di Drive.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Una parte del percorso non è stata trovata in Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Più elementi di Drive hanno questo nome.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Il percorso passa per una scorciatoia di Drive, che non viene seguita.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "L'elemento scelto non è una cartella.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Questo account può eliminare file in modo definitivo. A Scryer non serve; il ruolo di visualizzatore è più sicuro.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Impossibile leggere i dati del Drive condiviso.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "L'account non può elencare questa cartella.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "Questo account Drive non esiste più.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Questa chiave è già collegata.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Non è possibile aggiungere altri account Drive.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Troppi file insieme. Inviane al massimo 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE":
+    "Il file della chiave è troppo grande.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "La nuova chiave appartiene a un altro account.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Il server non ha una chiave di cifratura per conservare la credenziale.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "La credenziale conservata non è leggibile con la chiave attuale del server. Sostituisci la chiave.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Nessun account è impostato come principale.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "La cartella non è in quel Drive condiviso.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Non è possibile aggiungere altri Drive condivisi.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "L'account principale è in uso. Scegline un altro o rimuovi prima le cartelle principali.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Questo account non può aprire tutte le cartelle scelte.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Le connessioni Drive sono cambiate nel frattempo. Riprova.",
 };
 
 export default it;

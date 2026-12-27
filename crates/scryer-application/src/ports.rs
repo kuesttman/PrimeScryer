@@ -2090,8 +2090,51 @@ pub struct TitleRecyclePurge {
     pub recorded_at: DateTime<Utc>,
 }
 
+/// Catalog facts used to authorize a naming choice and check its folder snapshot.
+#[derive(Clone)]
+pub struct TitleNamingTarget {
+    pub id: String,
+    pub library_id: String,
+    pub facet: MediaFacet,
+    pub folder_path: Option<String>,
+}
+
 #[async_trait]
 pub trait TitleRepository: Send + Sync {
+    async fn title_naming_names(
+        &self,
+        _ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, String>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    async fn title_naming_targets(&self, ids: &[String]) -> AppResult<Vec<TitleNamingTarget>> {
+        Ok(self
+            .get_by_ids(ids)
+            .await?
+            .into_iter()
+            .map(|title| TitleNamingTarget {
+                id: title.id,
+                library_id: title.library_id,
+                facet: title.facet,
+                folder_path: title.folder_path,
+            })
+            .collect())
+    }
+
+    /// Return the ids written. A changed catalog snapshot is skipped.
+    async fn write_title_naming_names(
+        &self,
+        _choices: &[(TitleNamingTarget, Option<String>)],
+        _actor_id: &str,
+        _chosen_at: DateTime<Utc>,
+        _check_folder: bool,
+    ) -> AppResult<std::collections::HashSet<String>> {
+        Err(AppError::Repository(
+            "title naming writes are unavailable".into(),
+        ))
+    }
+
     /// Movies of one library, in catalog title order after `after`, that have
     /// a live file outside the duration tolerance of their runtime.
     async fn list_duration_candidates(
@@ -12322,6 +12365,17 @@ pub trait MediaFileRepository: Send + Sync {
             self.update_media_file_path(file_id, file_path).await?;
         }
         Ok(())
+    }
+
+    /// Repoint verified media, movie collections and subtitle downloads in one transaction.
+    async fn update_folder_media_paths(
+        &self,
+        _title_id: &str,
+        _changes: &crate::FolderMediaPathChanges,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "folder media path reconciliation is unavailable".into(),
+        ))
     }
 
     async fn set_media_file_roles_for_title(

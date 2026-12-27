@@ -1062,9 +1062,14 @@ impl<'a> Lattice<'a> {
         let units = build_parse_unit_index(tokens, cst, annotations);
         let mut group_spans = Vec::new();
         let mut group_extra: Vec<Fv> = Vec::new();
+        // The region of `.pt-BR.srt` is hyphen-joined like a group.
+        let subtitle_tail = crate::convention::groups::subtitle_tail_start(tokens);
         for list in &units {
             for unit in list {
-                if unit.token_range.start_token == 0 || in_leading(unit.token_range.start_token) {
+                if unit.token_range.start_token == 0
+                    || unit.token_range.start_token >= subtitle_tail
+                    || in_leading(unit.token_range.start_token)
+                {
                     continue;
                 }
                 if unit_can_be_release_group(unit, tokens) {

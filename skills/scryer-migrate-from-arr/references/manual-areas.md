@@ -118,12 +118,16 @@ for file templates only. Where versions of a movie or episode would get labels
 Jellyfin cuts inside a block, a rename plan writes `WEBDL` and spaces for the
 block separators. The settings screen offers ready-made models.
 `audio_label` never names a language. `LEG` means every track has a verified
-language and none is Portuguese. Other episodes count tracks: two give
+language and none is Portuguese; where several tracks repeat one language, a
+`Dual` or `MULTi` marker in the current file name is kept instead. Other
+episodes count tracks: two give
 `Dual`, three or more, or two Portuguese ones, give `MULTi`, even where a
 track's language is unreported. A movie with Portuguese beside any other
 track is `Dual`. When a movie's tracks leave Portuguese unverified, a `Dual`
 or `LEG` marker in the file or release name is kept, with `Dual` requiring
 more than one track. Commentary tracks do not count.
+`bitrate` is the measured rate. Without one it is estimated from the file's
+size and duration less its audio, then read from the current file name.
 `dual_audio_label` uses the same evidence as `audio_label` and is empty
 whenever `audio_label` is empty or `LEG`. The detailed anime model uses
 `dual_audio_label` so a block such as `{[dual_audio_label, video_codec_label]}`

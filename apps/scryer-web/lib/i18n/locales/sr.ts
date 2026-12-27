@@ -1667,6 +1667,8 @@ const sr: LocaleDictionary = {
     "Небезбедна путања ставке архиве.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Постојећа датотека је задржана јер припрема њене замене није успела.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Друга датотека заузела је одредиште надоградње. Нова датотека је сачувана.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Надоградња је одбијена јер путања корпе за отпатке није безбедна.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2011,6 +2013,8 @@ const sr: LocaleDictionary = {
     "Датотека неће бити замењена јер корпа за отпатке није доступна.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Одредиште враћања се променило након потврде; прегледајте и поново покушајте ову ставку.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Друга датотека заузела је одредиште враћања. Изабрана датотека је и даље у корпи.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Ова заказана скрипта је већ у току.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -2281,6 +2285,8 @@ const sr: LocaleDictionary = {
     "Одредиште се променило током поређења. Извор је сачуван; покушајте поново када датотеке престану да се мењају.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Копија на одредишту више не садржи садржај за који је ово премештање доказало да је истоветан извору. Извор је сачуван; покушајте поново да се датотеке опет упореде.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Медијска датотека у тој фасцикли припада другом наслову. Ништа није промењено.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Одредиште нема довољно слободног простора за ову датотеку. Извор је сачуван; ослободите простор тамо и покушајте поново.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -16999,6 +17005,129 @@ const sr: LocaleDictionary = {
   "catalogComparison.planLoadError": "Није могуће учитати план.",
   "catalogComparison.candidatesWithheld":
     "Кандидати који се овде не нуде (скривени тип медија или недоступан наслов): {{count}}",
+  "settings.googleDrive": "Google диск",
+  "drive.intro":
+    "Повежите Google налоге и изаберите фасцикле у којима Scryer сме да ради. Scryer само чита са диска.",
+  "drive.loadError": "Везе са Google диском нису могле да се учитају.",
+  "drive.actionFailed": "Радња није могла да се изврши.",
+  "drive.denied": "Немате дозволу да управљате везама са Google диском.",
+  "drive.removed": "Уклоњено. Ниједна датотека на диску није измењена.",
+  "drive.guide.title": "Повежите Google диск у 3 корака",
+  "drive.guide.step1Title": "Направите сервисни налог",
+  "drive.guide.step1Body":
+    "У Google Cloud конзоли омогућите Google Drive API, направите сервисни налог и преузмите нови JSON кључ за њега.",
+  "drive.guide.step2Title": "Дајте му приступ дељеном диску",
+  "drive.guide.step2Body":
+    "На Google диску додајте имејл адресу сервисног налога као члана дељеног диска. Улога читаоца је довољна.",
+  "drive.guide.step3Title": "Овде отпремите JSON датотеку",
+  "drive.guide.step3Body":
+    "Пошаљите кључ испод, испробајте налог и изаберите фасциклу у којој Scryer сме да ради.",
+  "drive.guide.openConsole": "Отвори Google Cloud конзолу",
+  "drive.connect.title": "Додајте налоге",
+  "drive.connect.help":
+    "Пошаљите JSON датотеку кључа сервисног налога. Кључ се чува шифрован и више се не приказује.",
+  "drive.upload.choose": "Изабери JSON датотеке",
+  "drive.upload.sending": "Слање…",
+  "drive.upload.drop": "или их превуците овде (до 20 датотека по 64 KiB)",
+  "drive.upload.unreadable":
+    "Датотека {{file}} није могла да се прочита. Ништа није послато; изаберите поново.",
+  "drive.upload.results": "Исход за сваку датотеку",
+  "drive.upload.accepted": "Додато",
+  "drive.upload.duplicate": "Већ повезано",
+  "drive.upload.invalid": "Одбијено",
+  "drive.accounts.title": "Повезани налози",
+  "drive.accounts.help": "Главни налог Scryer користи за прегледање и читање.",
+  "drive.accounts.primary": "Главни налог",
+  "drive.accounts.keyId": "Кључ {{id}}",
+  "drive.accounts.test": "Испробај",
+  "drive.accounts.makePrimary": "Постави као главни",
+  "drive.accounts.replaceKey": "Замени кључ",
+  "drive.accounts.remove": "Уклони",
+  "drive.accounts.primaryDone": "{{email}} је сада главни налог.",
+  "drive.accounts.keyReplaced": "Кључ налога {{email}} је замењен.",
+  "drive.accounts.removeTitle": "Уклони налог",
+  "drive.accounts.removeConfirm":
+    "Уклонити {{email}}? Scryer заборавља његов кључ. Ниједна датотека на диску се не мења.",
+  "drive.status.ok": "Ради",
+  "drive.status.failed": "Последња проба није успела",
+  "drive.status.untested": "Није испробан",
+  "drive.test.noDrives":
+    "Овај налог још не види ниједан дељени диск. Додајте његову адресу као члана диска и пробајте поново.",
+  "drive.test.drives": "Дељени дискови које овај налог види:",
+  "drive.test.moreDrives": "Дискова има више од наведених.",
+  "drive.roots.title": "Коренске фасцикле",
+  "drive.roots.help":
+    "По једна фасцикла на сваком дељеном диску на коме Scryer сме да ради.",
+  "drive.roots.add": "Изабери фасциклу",
+  "drive.roots.empty": "Још ниједна фасцикла није изабрана.",
+  "drive.roots.inDrive": "На диску {{drive}}",
+  "drive.roots.change": "Промени фасциклу",
+  "drive.roots.saved": "Коренска фасцикла је сачувана.",
+  "drive.roots.removeTitle": "Уклони коренску фасциклу",
+  "drive.roots.removeConfirm":
+    "Уклонити фасциклу изабрану на диску {{drive}}? Ниједна датотека на диску се не мења.",
+  "drive.picker.title": "Изаберите коренску фасциклу",
+  "drive.picker.help": "Отворите дељени диск, а затим жељену фасциклу.",
+  "drive.picker.location": "Тренутна локација",
+  "drive.picker.sharedDrives": "Дељени дискови",
+  "drive.picker.loadError": "Овај списак није могао да се учита.",
+  "drive.picker.noDrives": "Главни налог не види ниједан дељени диск.",
+  "drive.picker.noFolders": "Овде нема фасцикли.",
+  "drive.picker.loadMore": "Учитај још",
+  "drive.picker.choose": "Користи „{{folder}}“",
+  "drive.picker.chooseNone": "Прво отворите диск",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Ова датотека кључа не може да се користи. Пошаљите JSON кључ сервисног налога.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google није прихватио овај сервисни налог. Проверите да ли је кључ још активан.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Налог нема дозволу да ово уради на диску.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Ставка не постоји или је налог не види.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google диск није прихватио захтев.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google диск ограничава захтеве. Покушајте касније.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Дневна квота Google диска је потрошена. Покушајте сутра.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google диск није доступан.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google диск је послао неочекиван одговор.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Списак са диска није могао да се прочита у целини.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND": "Део путање није пронађен на диску.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "Више ставки на диску има тај назив.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Путања води преко пречице на диску, која се не прати.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Изабрана ставка није фасцикла.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Овај налог може трајно да брише датотеке. Scryer то не захтева; улога читаоца је безбеднија.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Подаци о дељеном диску нису могли да се прочитају.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Налог не сме да излиста ову фасциклу.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Овај налог диска више не постоји.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Овај кључ је већ повезан.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Не може се додати више налога диска.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Превише датотека одједном. Пошаљите највише 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Датотека кључа је превелика.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "Нови кључ припада другом налогу.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Сервер нема кључ за шифровање за чување приступних података.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Сачувани приступни подаци не могу да се прочитају тренутним кључем сервера. Замените кључ.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Ниједан налог није постављен као главни.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE": "Фасцикла није на том дељеном диску.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Не може се додати више дељених дискова.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Главни налог се користи. Изаберите други или прво уклоните коренске фасцикле.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Овај налог не може да отвори све изабране фасцикле.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Везе са диском су се у међувремену промениле. Покушајте поново.",
 };
 
 export default sr;

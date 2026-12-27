@@ -1602,6 +1602,61 @@ async fn reassign_episode_file_serializes_different_files_through_compensation()
 }
 
 #[tokio::test]
+async fn reassign_episode_file_keeps_a_correctly_named_file_with_a_chosen_name() {
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Fixed Series", "97109").await;
+    let settings = gql(
+        &ctx,
+        r#"mutation {
+            updateMediaSettings(input: {
+                scope: SERIES, folderTemplate: "{title} ({year})", seasonFolderTemplate: "Season {season}",
+                renameTemplate: "{title} - S{season:2}E{episode:2}.{ext}"
+            }) { renameTemplate }
+        }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&settings);
+    let (file_id, path) = seed_primary_file(
+        &ctx,
+        &fixture,
+        "Fixed Series - S01E02.mkv",
+        &fixture.episodes[0],
+    )
+    .await;
+    let app = app_with_filesystem_renamer(&ctx);
+    let actor = app.find_or_create_default_user().await.unwrap();
+    app.set_title_naming_name(
+        &actor,
+        &fixture.title.id,
+        MediaFacet::Series,
+        Some("Fixed Series"),
+    )
+    .await
+    .unwrap();
+
+    let result = app
+        .reassign_episode_file(
+            &actor,
+            &file_id,
+            std::slice::from_ref(&fixture.episodes[1].id),
+            false,
+        )
+        .await
+        .expect("reassign a file already in place");
+    assert_eq!(result.previous_path, path.to_string_lossy());
+    assert_eq!(result.file.file_path, result.previous_path);
+    assert_eq!(
+        file_links(&ctx, &fixture.title.id, &file_id).await,
+        vec![(fixture.episodes[1].id.clone(), "primary".into())]
+    );
+    assert_eq!(
+        std::fs::read(path).unwrap(),
+        b"synthetic Fixed Series - S01E02.mkv"
+    );
+}
+
+#[tokio::test]
 async fn reassign_episode_file_renames_the_file_on_disk_and_records_history() {
     let ctx = TestContext::new().await;
     let fixture = reassign_fixture(&ctx, "Reassign Fixture", "97101").await;

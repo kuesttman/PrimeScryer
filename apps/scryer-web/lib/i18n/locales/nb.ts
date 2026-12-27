@@ -1669,6 +1669,8 @@ const nb: LocaleDictionary = {
     "Utrygg sti for arkivoppføring.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Den eksisterende filen ble beholdt fordi klargjøringen av erstatningen mislyktes.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "En annen fil tok plassen til oppgraderingen. Den nye filen ble beholdt.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Nekter å oppgradere fordi stien til papirkurven er utrygg.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2016,6 +2018,8 @@ const nb: LocaleDictionary = {
     "Nekter å erstatte filen fordi papirkurven er utilgjengelig.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Gjenopprettingsmålet ble endret etter bekreftelsen; forhåndsvis og prøv dette elementet på nytt.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "En annen fil tok plassen til gjenopprettingen. Den valgte filen ligger fortsatt i papirkurven.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Dette planlagte skriptet kjører allerede.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -2282,6 +2286,8 @@ const nb: LocaleDictionary = {
     "Målet ble endret under sammenligningen. Kilden ble bevart; prøv igjen når filene ikke lenger endres.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopien på målet har ikke lenger innholdet denne flyttingen bekreftet var identisk med kilden. Kilden ble bevart; prøv igjen for å sammenligne filene på nytt.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "En mediefil i den mappen tilhører en annen tittel. Ingenting ble endret.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Målet har ikke nok ledig plass til denne filen. Kilden ble bevart; frigjør plass der og prøv igjen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -17014,6 +17020,134 @@ const nb: LocaleDictionary = {
   "catalogComparison.planLoadError": "Kunne ikke laste inn planen.",
   "catalogComparison.candidatesWithheld":
     "Kandidater som ikke tilbys her (skjult medietype eller tittel ikke tilgjengelig): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Koble til Google-kontoer og velg mappene Scryer kan arbeide i. Scryer bare leser fra Drive.",
+  "drive.loadError": "Kunne ikke laste inn Google Drive-tilkoblingene.",
+  "drive.actionFailed": "Handlingen kunne ikke fullføres.",
+  "drive.denied":
+    "Du har ikke tillatelse til å administrere Google Drive-tilkoblinger.",
+  "drive.removed": "Fjernet. Ingen filer i Drive ble endret.",
+  "drive.guide.title": "Koble til Google Drive i 3 trinn",
+  "drive.guide.step1Title": "Opprett en tjenestekonto",
+  "drive.guide.step1Body":
+    "Aktiver Google Drive API i Google Cloud-konsollen, opprett en tjenestekonto og last ned en ny JSON-nøkkel for den.",
+  "drive.guide.step2Title": "Gi den tilgang til den delte disken",
+  "drive.guide.step2Body":
+    "Legg til tjenestekontoens e-postadresse som medlem av den delte disken i Google Drive. Rollen Leser er nok.",
+  "drive.guide.step3Title": "Last opp JSON-filen her",
+  "drive.guide.step3Body":
+    "Send nøkkelen nedenfor, test kontoen og velg mappen Scryer kan arbeide i.",
+  "drive.guide.openConsole": "Åpne Google Cloud-konsollen",
+  "drive.connect.title": "Legg til kontoer",
+  "drive.connect.help":
+    "Send JSON-nøkkelfilen til en tjenestekonto. Nøkkelen lagres kryptert og vises aldri igjen.",
+  "drive.upload.choose": "Velg JSON-filer",
+  "drive.upload.sending": "Sender…",
+  "drive.upload.drop": "eller slipp dem her (opptil 20 filer på 64 KiB hver)",
+  "drive.upload.unreadable":
+    "Kunne ikke lese {{file}}. Ingenting ble sendt; velg på nytt.",
+  "drive.upload.results": "Resultat for hver fil",
+  "drive.upload.accepted": "Lagt til",
+  "drive.upload.duplicate": "Allerede tilkoblet",
+  "drive.upload.invalid": "Avvist",
+  "drive.accounts.title": "Tilkoblede kontoer",
+  "drive.accounts.help": "Hovedkontoen er den Scryer bruker til å bla og lese.",
+  "drive.accounts.primary": "Hovedkonto",
+  "drive.accounts.keyId": "Nøkkel {{id}}",
+  "drive.accounts.test": "Test",
+  "drive.accounts.makePrimary": "Gjør til hovedkonto",
+  "drive.accounts.replaceKey": "Bytt nøkkel",
+  "drive.accounts.remove": "Fjern",
+  "drive.accounts.primaryDone": "{{email}} er nå hovedkontoen.",
+  "drive.accounts.keyReplaced": "Nøkkelen til {{email}} ble byttet.",
+  "drive.accounts.removeTitle": "Fjern konto",
+  "drive.accounts.removeConfirm":
+    "Fjerne {{email}}? Scryer glemmer nøkkelen. Ingen filer i Drive endres.",
+  "drive.status.ok": "Virker",
+  "drive.status.failed": "Siste test mislyktes",
+  "drive.status.untested": "Ikke testet",
+  "drive.test.noDrives":
+    "Kontoen ser ingen delt disk ennå. Legg til adressen som medlem av en delt disk og test på nytt.",
+  "drive.test.drives": "Delte disker kontoen ser:",
+  "drive.test.moreDrives": "Det finnes flere disker enn de som vises.",
+  "drive.roots.title": "Rotmapper",
+  "drive.roots.help": "Én mappe i hver delte disk der Scryer kan arbeide.",
+  "drive.roots.add": "Velg mappe",
+  "drive.roots.empty": "Ingen mappe er valgt ennå.",
+  "drive.roots.inDrive": "På disken {{drive}}",
+  "drive.roots.change": "Bytt mappe",
+  "drive.roots.saved": "Rotmappen er lagret.",
+  "drive.roots.removeTitle": "Fjern rotmappe",
+  "drive.roots.removeConfirm":
+    "Fjerne den valgte mappen på {{drive}}? Ingen filer i Drive endres.",
+  "drive.picker.title": "Velg rotmappe",
+  "drive.picker.help": "Åpne en delt disk og deretter mappen du vil ha.",
+  "drive.picker.location": "Gjeldende plassering",
+  "drive.picker.sharedDrives": "Delte disker",
+  "drive.picker.loadError": "Kunne ikke laste inn listen.",
+  "drive.picker.noDrives": "Hovedkontoen ser ingen delt disk.",
+  "drive.picker.noFolders": "Det finnes ingen mapper her.",
+  "drive.picker.loadMore": "Last inn flere",
+  "drive.picker.choose": "Bruk «{{folder}}»",
+  "drive.picker.chooseNone": "Åpne en disk først",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Nøkkelfilen kan ikke brukes. Send JSON-nøkkelen til en tjenestekonto.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google godtok ikke tjenestekontoen. Kontroller at nøkkelen fortsatt er aktiv.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Kontoen har ikke lov til å gjøre dette i Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Elementet finnes ikke, eller kontoen kan ikke se det.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google Drive godtok ikke forespørselen.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive begrenser forespørslene. Prøv igjen senere.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Den daglige Google Drive-kvoten er brukt opp. Prøv igjen i morgen.",
+  "error.reason.DRIVE_UNAVAILABLE": "Fikk ikke kontakt med Google Drive.",
+  "error.reason.DRIVE_RESPONSE_INVALID": "Google Drive sendte et uventet svar.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Drive-listen kunne ikke leses fullstendig.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "En del av banen ble ikke funnet i Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Flere elementer i Drive har det navnet.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Banen går gjennom en Drive-snarvei, som ikke følges.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER":
+    "Det valgte elementet er ikke en mappe.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Kontoen kan slette filer permanent. Scryer trenger ikke det; rollen Leser er tryggere.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Opplysningene om den delte disken kunne ikke leses.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Kontoen har ikke lov til å vise innholdet i mappen.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Drive-kontoen finnes ikke lenger.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Nøkkelen er allerede tilkoblet.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Det kan ikke legges til flere Drive-kontoer.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "For mange filer samtidig. Send høyst 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Nøkkelfilen er for stor.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Den nye nøkkelen tilhører en annen konto.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Serveren har ingen krypteringsnøkkel for å lagre legitimasjonen.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Den lagrede legitimasjonen kan ikke leses med serverens nåværende nøkkel. Bytt nøkkelen.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Ingen konto er satt som hovedkonto.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Mappen ligger ikke på den delte disken.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Det kan ikke legges til flere delte disker.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Hovedkontoen er i bruk. Velg en annen eller fjern rotmappene først.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Kontoen kan ikke åpne alle de valgte mappene.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Drive-tilkoblingene ble endret i mellomtiden. Prøv igjen.",
 };
 
 export default nb;

@@ -180,6 +180,14 @@ pub mod library {
         "LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET";
     /// Renamer_disabled.
     pub const RENAMER_DISABLED: &str = "LIBRARY_RENAMER_DISABLED";
+    /// The chosen name is not a valid naming token.
+    pub const RENAME_CHOSEN_NAME_INVALID: &str = "LIBRARY_RENAME_CHOSEN_NAME_INVALID";
+    /// The title's recorded folder does not yield a clear name.
+    pub const RENAME_FOLDER_NAME_UNCLEAR: &str = "LIBRARY_RENAME_FOLDER_NAME_UNCLEAR";
+    /// The title or its recorded folder changed before the naming choice was saved.
+    pub const RENAME_NAMING_TARGET_CHANGED: &str = "LIBRARY_RENAME_NAMING_TARGET_CHANGED";
+    /// Too many titles were submitted in one naming request.
+    pub const RENAME_NAMING_BATCH_TOO_LARGE: &str = "LIBRARY_RENAME_NAMING_BATCH_TOO_LARGE";
     /// Rename_stale_plan.
     pub const RENAME_STALE_PLAN: &str = "LIBRARY_RENAME_STALE_PLAN";
     /// A title with files changes Library numbering only together with the
@@ -432,6 +440,10 @@ pub mod library {
         DEFAULT_LIBRARY_NOT_FOUND,
         REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
         RENAMER_DISABLED,
+        RENAME_CHOSEN_NAME_INVALID,
+        RENAME_FOLDER_NAME_UNCLEAR,
+        RENAME_NAMING_TARGET_CHANGED,
+        RENAME_NAMING_BATCH_TOO_LARGE,
         RENAME_STALE_PLAN,
         NUMBERING_CHANGE_REQUIRES_RENAME,
         NUMBERING_SWITCH_PLAN_BLOCKED,
@@ -2455,6 +2467,9 @@ pub mod location {
     /// Selected folder overlaps another title's folder; no ownership was changed.
     pub const SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER: &str =
         "LOCATION_SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER";
+    /// A media file in the destination folder is registered to another title.
+    pub const DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE: &str =
+        "LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE";
     /// The folder is not owned by another title, so this resolution does not apply.
     pub const FOLDER_NOT_OWNED_ANOTHER_TITLE: &str = "LOCATION_FOLDER_NOT_OWNED_ANOTHER_TITLE";
     /// The folder is already owned by another title; choose swap or take over.
@@ -2735,6 +2750,7 @@ pub mod location {
         FOLDER_NOT_TITLE_BOUNDARY,
         PATH_OUTSIDE_LIBRARY_ROOT,
         SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER,
+        DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE,
         FOLDER_NOT_OWNED_ANOTHER_TITLE,
         FOLDER_ALREADY_OWNED_TITLE,
         TITLE_OWNS_NO_FOLDER_SWAP,
@@ -5643,6 +5659,8 @@ pub mod jobs {
     /// Restore destination changed after confirmation; preview and retry this item.
     pub const RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION: &str =
         "JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION";
+    /// Another file took the destination while the restore was placing its payload.
+    pub const RESTORE_DESTINATION_OCCUPIED: &str = "JOB_RESTORE_DESTINATION_OCCUPIED";
     /// Emptying the recycle bin is already running.
     pub const EMPTYING_RECYCLE_BIN_ALREADY_RUNNING: &str =
         "JOB_EMPTYING_RECYCLE_BIN_ALREADY_RUNNING";
@@ -5715,6 +5733,7 @@ pub mod jobs {
         LIBRARY_ACCESS_DENIED,
         PATH_OUTSIDE_LIBRARY_ROOT,
         RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION,
+        RESTORE_DESTINATION_OCCUPIED,
         EMPTYING_RECYCLE_BIN_ALREADY_RUNNING,
         TASK_FAILED,
         RUN_NOT_ACTIVE,
@@ -6361,6 +6380,8 @@ pub mod import {
     pub const UNPARSEABLE_EPISODE_MEMBER: &str = "IMPORT_UNPARSEABLE_EPISODE_MEMBER";
     /// Preparing to replace the library file failed, so the new file was not placed and the existing file was kept.
     pub const UPGRADE_PREPARATION_FAILED: &str = "IMPORT_UPGRADE_PREPARATION_FAILED";
+    /// Another file took the destination while the upgrade was placing its replacement.
+    pub const UPGRADE_DESTINATION_OCCUPIED: &str = "IMPORT_UPGRADE_DESTINATION_OCCUPIED";
     /// A manual-import verdict request named more files, or more episodes for one file, than one request may carry.
     pub const MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE: &str =
         "IMPORT_MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE";
@@ -6438,6 +6459,7 @@ pub mod import {
         INCUMBENT_PLACED_BY_THIS_DOWNLOAD,
         UNPARSEABLE_EPISODE_MEMBER,
         UPGRADE_PREPARATION_FAILED,
+        UPGRADE_DESTINATION_OCCUPIED,
         OFFER_LINK_MISSING,
         OFFER_TITLE_MISSING,
         OFFER_EPISODE_MISSING,

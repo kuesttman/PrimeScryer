@@ -1693,6 +1693,8 @@ const pl: LocaleDictionary = {
     "Niebezpieczna ścieżka wpisu archiwum.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Istniejący plik zachowano, ponieważ przygotowanie jego zamiennika nie powiodło się.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Inny plik zajął ścieżkę docelową aktualizacji. Nowy plik został zachowany.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Odmowa aktualizacji, ponieważ ścieżka kosza jest niebezpieczna.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2041,6 +2043,8 @@ const pl: LocaleDictionary = {
     "Odmowa zastąpienia pliku, ponieważ kosz jest niedostępny.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Miejsce docelowe przywracania zmieniło się po potwierdzeniu; wyświetl podgląd i ponów ten element.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Inny plik zajął ścieżkę docelową przywracania. Wybrany plik nadal znajduje się w koszu.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Ten zaplanowany skrypt już działa.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -2313,6 +2317,8 @@ const pl: LocaleDictionary = {
     "Miejsce docelowe zmieniło się podczas porównywania. Źródło zostało zachowane; spróbuj ponownie, gdy pliki przestaną się zmieniać.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopia docelowa nie zawiera już treści, którą to przeniesienie uznało za identyczną ze źródłem. Źródło zostało zachowane; ponów, aby ponownie porównać pliki.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Plik multimedialny w tym folderze należy do innego tytułu. Nic nie zostało zmienione.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "W miejscu docelowym brakuje wolnego miejsca na ten plik. Źródło zostało zachowane; zwolnij tam miejsce i spróbuj ponownie.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -17123,6 +17129,136 @@ const pl: LocaleDictionary = {
   "catalogComparison.planLoadError": "Nie udało się wczytać planu.",
   "catalogComparison.candidatesWithheld":
     "Kandydaci niedostępni tutaj (ukryty typ multimediów lub niedostępny tytuł): {{count}}",
+  "settings.googleDrive": "Dysk Google",
+  "drive.intro":
+    "Połącz konta Google i wybierz foldery, w których Scryer może pracować. Scryer tylko odczytuje Dysk.",
+  "drive.loadError": "Nie udało się wczytać połączeń z Dyskiem Google.",
+  "drive.actionFailed": "Nie udało się wykonać działania.",
+  "drive.denied":
+    "Nie masz uprawnień do zarządzania połączeniami z Dyskiem Google.",
+  "drive.removed": "Usunięto. Żaden plik na Dysku nie został zmieniony.",
+  "drive.guide.title": "Połącz Dysk Google w 3 krokach",
+  "drive.guide.step1Title": "Utwórz konto usługi",
+  "drive.guide.step1Body":
+    "W konsoli Google Cloud włącz Google Drive API, utwórz konto usługi i pobierz dla niego nowy klucz JSON.",
+  "drive.guide.step2Title": "Daj mu dostęp do dysku współdzielonego",
+  "drive.guide.step2Body":
+    "Na Dysku Google dodaj adres e-mail konta usługi jako członka dysku współdzielonego. Wystarczy rola przeglądającego.",
+  "drive.guide.step3Title": "Prześlij tutaj plik JSON",
+  "drive.guide.step3Body":
+    "Wyślij klucz poniżej, przetestuj konto i wybierz folder, w którym Scryer może pracować.",
+  "drive.guide.openConsole": "Otwórz konsolę Google Cloud",
+  "drive.connect.title": "Dodaj konta",
+  "drive.connect.help":
+    "Wyślij plik klucza JSON konta usługi. Klucz jest przechowywany w postaci zaszyfrowanej i nigdy więcej nie jest pokazywany.",
+  "drive.upload.choose": "Wybierz pliki JSON",
+  "drive.upload.sending": "Wysyłanie…",
+  "drive.upload.drop": "lub upuść je tutaj (do 20 plików po 64 KiB)",
+  "drive.upload.unreadable":
+    "Nie udało się odczytać pliku {{file}}. Nic nie wysłano; wybierz ponownie.",
+  "drive.upload.results": "Wynik dla każdego pliku",
+  "drive.upload.accepted": "Dodano",
+  "drive.upload.duplicate": "Już połączone",
+  "drive.upload.invalid": "Odrzucono",
+  "drive.accounts.title": "Połączone konta",
+  "drive.accounts.help":
+    "Konta głównego Scryer używa do przeglądania i odczytu.",
+  "drive.accounts.primary": "Konto główne",
+  "drive.accounts.keyId": "Klucz {{id}}",
+  "drive.accounts.test": "Testuj",
+  "drive.accounts.makePrimary": "Ustaw jako główne",
+  "drive.accounts.replaceKey": "Zmień klucz",
+  "drive.accounts.remove": "Usuń",
+  "drive.accounts.primaryDone": "{{email}} jest teraz kontem głównym.",
+  "drive.accounts.keyReplaced": "Zmieniono klucz konta {{email}}.",
+  "drive.accounts.removeTitle": "Usuń konto",
+  "drive.accounts.removeConfirm":
+    "Usunąć {{email}}? Scryer zapomni jego klucz. Żaden plik na Dysku nie zostanie zmieniony.",
+  "drive.status.ok": "Działa",
+  "drive.status.failed": "Ostatni test nieudany",
+  "drive.status.untested": "Nie testowano",
+  "drive.test.noDrives":
+    "To konto nie widzi jeszcze żadnego dysku współdzielonego. Dodaj jego adres jako członka dysku i przetestuj ponownie.",
+  "drive.test.drives": "Dyski współdzielone widoczne dla tego konta:",
+  "drive.test.moreDrives": "Dysków jest więcej niż na liście.",
+  "drive.roots.title": "Foldery główne",
+  "drive.roots.help":
+    "Jeden folder na każdym dysku współdzielonym, na którym Scryer może pracować.",
+  "drive.roots.add": "Wybierz folder",
+  "drive.roots.empty": "Nie wybrano jeszcze folderu.",
+  "drive.roots.inDrive": "Na dysku {{drive}}",
+  "drive.roots.change": "Zmień folder",
+  "drive.roots.saved": "Zapisano folder główny.",
+  "drive.roots.removeTitle": "Usuń folder główny",
+  "drive.roots.removeConfirm":
+    "Usunąć folder wybrany na dysku {{drive}}? Żaden plik na Dysku nie zostanie zmieniony.",
+  "drive.picker.title": "Wybierz folder główny",
+  "drive.picker.help": "Otwórz dysk współdzielony, a potem wybrany folder.",
+  "drive.picker.location": "Bieżąca lokalizacja",
+  "drive.picker.sharedDrives": "Dyski współdzielone",
+  "drive.picker.loadError": "Nie udało się wczytać tej listy.",
+  "drive.picker.noDrives":
+    "Konto główne nie widzi żadnego dysku współdzielonego.",
+  "drive.picker.noFolders": "Nie ma tu folderów.",
+  "drive.picker.loadMore": "Wczytaj więcej",
+  "drive.picker.choose": "Użyj „{{folder}}”",
+  "drive.picker.chooseNone": "Najpierw otwórz dysk",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Nie można użyć tego pliku klucza. Wyślij klucz JSON konta usługi.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google nie zaakceptował tego konta usługi. Sprawdź, czy klucz jest nadal aktywny.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Konto nie ma uprawnień, by zrobić to na Dysku.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Element nie istnieje lub konto go nie widzi.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Dysk Google nie przyjął żądania.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Dysk Google ogranicza żądania. Spróbuj później.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Dzienny limit Dysku Google został wyczerpany. Spróbuj jutro.",
+  "error.reason.DRIVE_UNAVAILABLE": "Nie można połączyć się z Dyskiem Google.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Dysk Google przysłał nieoczekiwaną odpowiedź.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Nie udało się odczytać całej listy z Dysku.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Części ścieżki nie znaleziono na Dysku.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Więcej niż jeden element na Dysku ma tę nazwę.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Ścieżka prowadzi przez skrót na Dysku, który nie jest śledzony.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Wybrany element nie jest folderem.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "To konto może trwale usuwać pliki. Scryer tego nie potrzebuje; rola przeglądającego jest bezpieczniejsza.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Nie udało się odczytać danych dysku współdzielonego.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Konto nie może wyświetlić zawartości tego folderu.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "To konto Dysku już nie istnieje.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Ten klucz jest już połączony.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Nie można dodać więcej kont Dysku.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Zbyt wiele plików naraz. Wyślij najwyżej 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Plik klucza jest za duży.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Nowy klucz należy do innego konta.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Serwer nie ma klucza szyfrującego do przechowania poświadczeń.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Zapisanych poświadczeń nie można odczytać obecnym kluczem serwera. Zmień klucz.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Żadne konto nie jest ustawione jako główne.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Folder nie znajduje się na tym dysku współdzielonym.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Nie można dodać więcej dysków współdzielonych.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Konto główne jest używane. Wybierz inne lub najpierw usuń foldery główne.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "To konto nie może otworzyć wszystkich wybranych folderów.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Połączenia z Dyskiem zmieniły się w międzyczasie. Spróbuj ponownie.",
 };
 
 export default pl;

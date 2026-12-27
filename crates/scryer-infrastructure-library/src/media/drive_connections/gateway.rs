@@ -1,0 +1,398 @@
+//! The read-only Drive client behind the application's port.
+
+use std::collections::{HashMap, VecDeque};
+use std::future::Future;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use scryer_application::drive_connections::domain::{MAX_ACCOUNTS, ParsedKey};
+use scryer_application::drive_connections::ports::{DriveGateway, DriveResult};
+use scryer_application::drive_connections::{
+    DriveAbilities, DriveCredential, DriveFolder, DriveFolders, DriveRoot, SecretText,
+    SharedDriveSummary, SharedDrives, refusal,
+};
+use scryer_google_drive::{
+    DriveCapabilities, DriveClient, DriveClientConfig, DriveError, DriveItem, DriveItemKind,
+    DriveScope, ItemCapabilities, ServiceAccountCredential,
+};
+use tokio::time::Instant;
+
+/// Shared drives per page: the most `drives.list` gives.
+const DRIVE_PAGE_SIZE: u32 = 100;
+const FOLDER_PAGE_SIZE: u32 = 100;
+/// Chosen folders checked at once.
+const ROOT_CHECKS: usize = 4;
+/// What checking all of them may take, retries included: less than a proxy in
+/// front of the panel waits.
+pub(super) const ROOT_CHECKS_TIME: Duration = Duration::from_secs(60);
+/// What a check is given past the deadline it was told, to answer with what it
+/// learned before being dropped.
+const ROOT_CHECKS_GRACE: Duration = Duration::from_secs(1);
+
+/// Retirements remembered. An operation still in flight after this many
+/// later ones is not a case.
+const MAX_RETIRED: usize = 10 * MAX_ACCOUNTS;
+
+#[derive(Default)]
+pub(super) struct Clients {
+    pub(super) held: HashMap<String, (i64, Arc<DriveClient>)>,
+    /// The first revision of an account still in use, for retired ones.
+    first_live: HashMap<String, i64>,
+    retired_order: VecDeque<String>,
+}
+
+/// One client per account, at the revision it was built for, so its access
+/// token is reused while browsing. Never more than the accounts there can be.
+#[derive(Default)]
+pub struct GoogleDriveGateway {
+    clients: Mutex<Clients>,
+    /// The token and API addresses of a local fake.
+    #[cfg(test)]
+    pub(super) endpoints: Option<(String, String)>,
+}
+
+impl GoogleDriveGateway {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub(super) fn clients(&self) -> MutexGuard<'_, Clients> {
+        self.clients.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn client(&self, credential: &DriveCredential) -> DriveResult<Arc<DriveClient>> {
+        let id = &credential.account_id;
+        let mut clients = self.clients();
+        if clients
+            .first_live
+            .get(id)
+            .is_some_and(|first| credential.revision < *first)
+        {
+            return Err(refusal::CREDENTIAL_CHANGED);
+        }
+        match clients.held.get(id) {
+            Some((revision, client)) if *revision == credential.revision => {
+                return Ok(client.clone());
+            }
+            Some((revision, _)) if *revision > credential.revision => {
+                return Err(refusal::CREDENTIAL_CHANGED);
+            }
+            _ => {}
+        }
+        let client = self.new_client(&credential.key)?;
+        if clients.held.len() >= MAX_ACCOUNTS
+            && !clients.held.contains_key(id)
+            && let Some(other) = clients.held.keys().next().cloned()
+            && let Some((_, evicted)) = clients.held.remove(&other)
+        {
+            evicted.retire();
+        }
+        // An operation may still hold the client of an earlier revision, and
+        // `retire` would not find it here any more.
+        if let Some((_, earlier)) = clients
+            .held
+            .insert(id.clone(), (credential.revision, client.clone()))
+        {
+            earlier.retire();
+        }
+        Ok(client)
+    }
+
+    fn new_client(&self, key: &SecretText) -> DriveResult<Arc<DriveClient>> {
+        let credential = ServiceAccountCredential::from_json(key.expose()).map_err(code)?;
+        // `drives.list` refuses the metadata-only scope. The client has no call
+        // that reads content or writes.
+        let config = DriveClientConfig {
+            scopes: vec![DriveScope::Readonly],
+        };
+        #[cfg(test)]
+        if let Some((token_url, api_base_url)) = self.endpoints.clone() {
+            return DriveClient::with_endpoints(credential, config, token_url, api_base_url)
+                .map(Arc::new)
+                .map_err(code);
+        }
+        DriveClient::new(credential, config)
+            .map(Arc::new)
+            .map_err(code)
+    }
+
+    fn end(&self, account_id: &str, revisions_up_to: i64) {
+        let mut clients = self.clients();
+        if clients
+            .held
+            .get(account_id)
+            .is_some_and(|(revision, _)| *revision <= revisions_up_to)
+            && let Some((_, client)) = clients.held.remove(account_id)
+        {
+            client.retire();
+        }
+        let first = revisions_up_to.saturating_add(1);
+        match clients.first_live.get_mut(account_id) {
+            Some(held) => *held = first.max(*held),
+            None => {
+                clients.first_live.insert(account_id.to_owned(), first);
+                clients.retired_order.push_back(account_id.to_owned());
+            }
+        }
+        if clients.retired_order.len() > MAX_RETIRED
+            && let Some(oldest) = clients.retired_order.pop_front()
+        {
+            clients.first_live.remove(&oldest);
+        }
+    }
+}
+
+fn code(error: DriveError) -> &'static str {
+    error.code()
+}
+
+/// The failure of a call made with a stored credential. Once the client is
+/// retired, that is why it failed.
+fn failed(client: &DriveClient, code: &'static str) -> &'static str {
+    if client.is_retired() {
+        refusal::CREDENTIAL_CHANGED
+    } else {
+        code
+    }
+}
+
+/// Asks whether every chosen folder can be listed.
+async fn check_roots(client: Arc<DriveClient>, roots: &[DriveRoot]) -> DriveResult<()> {
+    check_all(roots, move |root, budget| {
+        let client = client.clone();
+        async move {
+            let item = client
+                .get_item_within(&root.folder_id, budget)
+                .await
+                .map_err(|error| root_refusal(code(error)))?;
+            let folder = folder_of(item).map_err(root_refusal)?;
+            if folder.drive_id.as_deref() != Some(root.drive_id.as_str()) || !folder.abilities.read
+            {
+                return Err(refusal::ROOT_NOT_ACCESSIBLE);
+            }
+            Ok(())
+        }
+    })
+    .await
+}
+
+/// Runs a check on every folder, a few at a time, under one deadline.
+pub(super) async fn check_all<F, Fut>(roots: &[DriveRoot], check: F) -> DriveResult<()>
+where
+    F: Fn(DriveRoot, Duration) -> Fut,
+    Fut: Future<Output = DriveResult<()>> + Send + 'static,
+{
+    // Every folder is asked about, so the code depends neither on which answer
+    // came first nor on the order of the folders.
+    let deadline = Instant::now() + ROOT_CHECKS_TIME;
+    let mut refused = Vec::new();
+    let mut waiting = roots.iter();
+    let mut checks = tokio::task::JoinSet::new();
+    loop {
+        // A place is filled as soon as it is free: a slow folder holds only its own.
+        while checks.len() < ROOT_CHECKS && Instant::now() < deadline {
+            let Some(root) = waiting.next() else { break };
+            let budget = deadline.saturating_duration_since(Instant::now());
+            let check = check(root.clone(), budget);
+            checks.spawn(async move {
+                tokio::time::timeout_at(deadline + ROOT_CHECKS_GRACE, check)
+                    .await
+                    .unwrap_or(Err(refusal::UNAVAILABLE))
+            });
+        }
+        let Some(done) = checks.join_next().await else {
+            break;
+        };
+        if let Err(code) = done.unwrap_or(Err(refusal::UNAVAILABLE)) {
+            refused.push(code);
+        }
+    }
+    // What was not asked in time counts as Drive not answering.
+    if waiting.next().is_some() {
+        refused.push(refusal::UNAVAILABLE);
+    }
+    gravest(refused).map_or(Ok(()), Err)
+}
+
+/// What the key cannot open is said as such; a failure to ask keeps its code.
+pub(super) fn root_refusal(code: &'static str) -> &'static str {
+    match code {
+        refusal::ITEM_NOT_FOUND
+        | refusal::PERMISSION_DENIED
+        | refusal::ROOT_NOT_FOLDER
+        | refusal::FOLDER_NOT_LISTABLE => refusal::ROOT_NOT_ACCESSIBLE,
+        other => other,
+    }
+}
+
+/// Of several failures, the one to report. What stops Google from being asked
+/// comes before a folder refusal: until it is solved, nothing was learned about
+/// the folders.
+pub(super) fn gravest(codes: Vec<&'static str>) -> Option<&'static str> {
+    let rank = |code: &str| match code {
+        refusal::AUTH_FAILED => 0,
+        refusal::DAILY_LIMIT_EXCEEDED => 1,
+        refusal::RATE_LIMITED => 2,
+        refusal::UNAVAILABLE => 3,
+        refusal::ROOT_NOT_ACCESSIBLE => 5,
+        _ => 4,
+    };
+    codes.into_iter().min_by_key(|code| (rank(code), *code))
+}
+
+fn drive_abilities(capabilities: DriveCapabilities) -> DriveAbilities {
+    DriveAbilities {
+        read: capabilities.can_list_children,
+        create: capabilities.can_add_children,
+        rename_and_move: capabilities.can_rename,
+        trash: capabilities.can_trash_children,
+        delete_permanently: capabilities.can_delete_children,
+    }
+}
+
+fn folder_abilities(capabilities: ItemCapabilities) -> DriveAbilities {
+    DriveAbilities {
+        read: capabilities.can_list_children,
+        create: capabilities.can_add_children,
+        rename_and_move: capabilities.can_rename && capabilities.can_move_item_within_drive,
+        trash: capabilities.can_trash,
+        delete_permanently: capabilities.can_delete || capabilities.can_delete_children,
+    }
+}
+
+fn folder_of(item: DriveItem) -> DriveResult<DriveFolder> {
+    if item.trashed {
+        return Err(refusal::ITEM_NOT_FOUND);
+    }
+    if item.kind() != DriveItemKind::Folder {
+        return Err(refusal::ROOT_NOT_FOLDER);
+    }
+    Ok(DriveFolder {
+        abilities: folder_abilities(item.capabilities),
+        id: item.id,
+        name: item.name,
+        drive_id: item.drive_id,
+    })
+}
+
+#[async_trait]
+impl DriveGateway for GoogleDriveGateway {
+    fn parse_key(&self, key_file: &str) -> DriveResult<ParsedKey> {
+        let (credential, stored) =
+            ServiceAccountCredential::from_json_with_stored_form(key_file).map_err(code)?;
+        Ok(ParsedKey {
+            email: credential.client_email().to_owned(),
+            project_id: credential.project_id().map(str::to_owned),
+            key_id: credential.private_key_id().to_owned(),
+            secret: SecretText::new(stored.expose()),
+        })
+    }
+
+    async fn check_account(&self, credential: &DriveCredential) -> DriveResult<SharedDrives> {
+        let client = self.client(credential)?;
+        client
+            .authenticate()
+            .await
+            .map_err(|error| failed(&client, code(error)))?;
+        self.shared_drives(credential, None).await
+    }
+
+    async fn shared_drives(
+        &self,
+        credential: &DriveCredential,
+        page_token: Option<&str>,
+    ) -> DriveResult<SharedDrives> {
+        let client = self.client(credential)?;
+        let page = client
+            .list_shared_drives_page(page_token, DRIVE_PAGE_SIZE)
+            .await
+            .map_err(|error| failed(&client, code(error)))?;
+        Ok(SharedDrives {
+            drives: page
+                .drives
+                .into_iter()
+                .map(|drive| SharedDriveSummary {
+                    abilities: drive_abilities(drive.capabilities),
+                    id: drive.id,
+                    name: drive.name,
+                })
+                .collect(),
+            next_page_token: page.next_page_token,
+        })
+    }
+
+    async fn shared_drive_name(
+        &self,
+        credential: &DriveCredential,
+        drive_id: &str,
+    ) -> DriveResult<String> {
+        let client = self.client(credential)?;
+        let drive = client
+            .get_shared_drive(drive_id)
+            .await
+            .map_err(|error| failed(&client, code(error)))?;
+        Ok(drive.name)
+    }
+
+    async fn folder(
+        &self,
+        credential: &DriveCredential,
+        folder_id: &str,
+    ) -> DriveResult<DriveFolder> {
+        let client = self.client(credential)?;
+        let item = client
+            .get_item(folder_id)
+            .await
+            .map_err(|error| failed(&client, code(error)))?;
+        folder_of(item)
+    }
+
+    async fn check_key(&self, key: &SecretText) -> DriveResult<()> {
+        self.new_client(key)?.authenticate().await.map_err(code)
+    }
+
+    async fn open_folders(&self, key: &SecretText, roots: &[DriveRoot]) -> DriveResult<()> {
+        check_roots(self.new_client(key)?, roots).await
+    }
+
+    async fn open_stored_folders(
+        &self,
+        credential: &DriveCredential,
+        roots: &[DriveRoot],
+    ) -> DriveResult<()> {
+        let client = self.client(credential)?;
+        check_roots(client.clone(), roots)
+            .await
+            .map_err(|code| failed(&client, code))
+    }
+
+    fn retire(&self, account_id: &str, revisions_up_to: i64) {
+        self.end(account_id, revisions_up_to);
+    }
+
+    async fn folders(
+        &self,
+        credential: &DriveCredential,
+        parent_id: &str,
+        page_token: Option<&str>,
+    ) -> DriveResult<DriveFolders> {
+        let client = self.client(credential)?;
+        let parent = client
+            .get_item(parent_id)
+            .await
+            .map_err(|error| failed(&client, code(error)))?;
+        let page = client
+            .list_child_folders_page(&parent, page_token, FOLDER_PAGE_SIZE)
+            .await
+            .map_err(|error| failed(&client, code(error)))?;
+        Ok(DriveFolders {
+            folders: page
+                .items
+                .into_iter()
+                .map(folder_of)
+                .collect::<DriveResult<_>>()?,
+            next_page_token: page.next_page_token,
+        })
+    }
+}

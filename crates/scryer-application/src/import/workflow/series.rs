@@ -79,7 +79,7 @@ async fn import_series_download(
     subtitle_deliveries: &mut Vec<(PathBuf, PathBuf)>,
     offer_episodes: Option<&[scryer_domain::Episode]>,
 ) -> AppResult<ImportResult> {
-    let title = &app.title_for_naming(title).await;
+    let title = &app.title_for_naming(title).await?;
     let retain = crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed));
     let ImportPathSettings {
         media_root,
@@ -335,6 +335,13 @@ async fn import_series_download(
                     "failed to import episode file"
                 );
                 use crate::error_reasons::import as reasons;
+                if err.reason() == Some(reasons::UPGRADE_DESTINATION_OCCUPIED) {
+                    needs_reconciliation = true;
+                    reconciliation_code = Some(reasons::UPGRADE_DESTINATION_OCCUPIED.to_string());
+                    last_error = Some(err.to_string());
+                    failed_count += 1;
+                    break;
+                }
                 let code = match err.reason() {
                     Some(reasons::PERMISSION_DENIED | crate::disk::reason::DISK_PERMISSION_DENIED)
                         if retain => Some(reasons::OFFER_DESTINATION_UNWRITABLE),
@@ -1744,7 +1751,7 @@ fn unresolved_episode_import_message(
 async fn import_single_episode_file(
     app: &AppUseCase,
     actor: &User,
-    title: &scryer_domain::Title,
+    title: &impl NamingTitle,
     import_id: &str,
     rename_enabled: bool,
     rename_template: &str,
@@ -1766,6 +1773,8 @@ async fn import_single_episode_file(
     placed_files: &DownloadPlacedFiles,
     bad_files: &crate::post_download_gate::TitleBadFiles,
 ) -> AppResult<EpisodeImportOutcome> {
+    let naming_title = title;
+    let title = naming_title.metadata();
     // The physical path is what every transfer, artifact and cleanup call sees.
     // `parse_video` differs from it only when srrdb recovered the original
     // filename, and only identity parsing ever reads it.
@@ -2220,7 +2229,7 @@ async fn import_single_episode_file(
     let outcome = execute_resolved_episode_import(
         app,
         actor,
-        title,
+        naming_title,
         import_id,
         Some(completed),
         rename_enabled,
@@ -2519,8 +2528,10 @@ mod episode_number_token_for_import_tests {
 /// Resolve media root path and rename template for a title's facet.
 pub(crate) async fn resolve_import_paths(
     app: &AppUseCase,
-    title: &scryer_domain::Title,
+    title: &impl NamingTitle,
 ) -> AppResult<ImportPathSettings> {
+    let naming_title = title;
+    let title = naming_title.metadata();
     let media_root = app.title_root_folder_path_override(title).await?;
 
     let rename_enabled = app.resolve_rename_enabled(&title.facet).await?;
@@ -2548,8 +2559,11 @@ pub(crate) async fn resolve_import_paths(
         .as_deref()
         .is_none_or(|path| path.trim().is_empty())
     {
-        let naming_title = app.title_for_naming(title).await;
-        crate::library::rename::validate_title_folder_rendering(&naming_title, &folder_template, colon_replacement)?;
+        crate::library::rename::validate_title_folder_rendering(
+            naming_title,
+            &folder_template,
+            colon_replacement,
+        )?;
     }
     let season_folder_template = crate::normalize_season_folder_template_or_default(
         app.read_setting_string_value_for_scope(
@@ -2587,7 +2601,7 @@ pub(crate) async fn resolve_import_paths(
     reason = "episode folder placement uses the resolved title, season and naming settings"
 )]
 pub(crate) fn episodic_import_parent_path(
-    title: &scryer_domain::Title,
+    title: &impl NamingTitle,
     use_season_folders: bool,
     title_folder_path: &Path,
     season_folder_template: &str,
@@ -2661,7 +2675,7 @@ pub(crate) fn import_absolute_episode_token(
     reason = "episode rename rendering uses the full canonical token set explicitly"
 )]
 pub(crate) fn episode_import_dest_path(
-    title: &scryer_domain::Title,
+    title: &impl NamingTitle,
     use_season_folders: bool,
     parsed: &crate::ParsedReleaseMetadata,
     analysis: Option<&crate::MediaFileAnalysis>,
@@ -2723,7 +2737,7 @@ pub(crate) fn episode_import_dest_path(
     reason = "episode rename tokens combine media evidence with the resolved episode numbering"
 )]
 pub(crate) fn episode_import_rename_tokens(
-    title: &scryer_domain::Title,
+    title: &impl NamingTitle,
     parsed: &crate::ParsedReleaseMetadata,
     analysis: Option<&crate::MediaFileAnalysis>,
     ext: &str,
@@ -2760,7 +2774,7 @@ pub(crate) fn episode_import_rename_tokens(
 /// The title and media rename tokens of a file being imported, rendered by the
 /// same builder library rename uses so both passes name a file alike.
 pub(crate) fn build_rename_tokens(
-    title: &scryer_domain::Title,
+    title: &impl NamingTitle,
     parsed: &crate::ParsedReleaseMetadata,
     analysis: Option<&crate::MediaFileAnalysis>,
     ext: &str,
@@ -2768,12 +2782,12 @@ pub(crate) fn build_rename_tokens(
     let (mut tokens, edition) = crate::library::rename::title_rename_tokens(
         title,
         analysis.map(|analysis| {
-            crate::library::rename::RenameMediaEvidence::from_analysis(analysis, title)
+            crate::library::rename::RenameMediaEvidence::from_analysis(analysis, title.metadata())
         }),
         parsed,
         ext,
     );
-    if title.facet == MediaFacet::Movie {
+    if title.metadata().facet == MediaFacet::Movie {
         tokens.insert("edition".to_string(), edition);
     }
     tokens

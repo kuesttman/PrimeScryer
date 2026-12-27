@@ -8,6 +8,7 @@ pub mod leftover_title_folders;
 pub(crate) mod linked_adoption;
 pub(crate) mod movie_placement;
 pub(crate) mod movie_scan_scope;
+pub(crate) mod naming_names;
 pub(crate) mod nfo;
 pub(crate) mod pending_imports;
 pub mod profile_slots;
