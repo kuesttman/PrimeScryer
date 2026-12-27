@@ -220,6 +220,31 @@ fn a_double_episode_reports_existing_coverage_and_excludes_samples_and_extras() 
 }
 
 #[test]
+fn companion_absolute_must_belong_to_the_proven_seasonal_range() {
+    let mut first = catalog_episode("first", 1, 1);
+    first.absolute_number = None;
+    let episodes = [
+        first,
+        catalog_episode("second", 2, 2),
+        catalog_episode("third", 3, 3),
+    ];
+    let catalog = EpisodeIndex::new(&episodes, AbsoluteScale::Raw);
+    let mut identity = crate::ParsedEpisodeMetadata {
+        season: Some(1),
+        episode_numbers: vec![1, 2],
+        absolute_episode_numbers: vec![2],
+        ..Default::default()
+    };
+    let Some(PlannedMemberDraft::Resolved(covered)) = catalog.resolve(&identity, None, true) else {
+        panic!("the explicit seasonal range proves both episodes");
+    };
+    assert_eq!(covered, [&episodes[0], &episodes[1]]);
+
+    identity.absolute_episode_numbers = vec![3];
+    assert!(catalog.resolve(&identity, None, true).is_none());
+}
+
+#[test]
 fn marks_both_video_versions_ambiguous_and_does_not_select_their_subtitle() {
     let title = anime_pack_title();
     let episodes = [catalog_episode("ep", 1, 1)];
@@ -399,6 +424,45 @@ fn ignores_auxiliaries_inside_a_pack_whose_root_is_named_extras() {
     for file in &plan.files[1..] {
         assert_eq!(file.action, ignore(reasons::AUXILIARY_FILE));
     }
+}
+
+#[test]
+fn selects_missing_special_only_with_explicit_season_zero_in_specials_directory() {
+    let title = anime_pack_title();
+    let mut special = catalog_episode("special", 1, 1);
+    special.collection_id = Some("season-0".into());
+    special.episode_type = scryer_domain::EpisodeType::Special;
+    special.season_number = Some("0".into());
+    special.episode_label = Some("S00E01".into());
+    special.absolute_number = None;
+    let episodes = [special, catalog_episode("regular", 1, 1)];
+    let manifest = files(&[
+        ("Pack/Specials/Lantern Verge.S00E01.mkv", 100),
+        ("Pack/Specials/Lantern Verge.S01E01.mkv", 10),
+        ("Pack/Specials/Lantern Verge.SP01.mkv", 10),
+        ("Pack/Extras/Lantern Verge.S00E01.mkv", 10),
+        ("Pack/Sample/Lantern Verge.S00E01.mkv", 10),
+        ("Pack/Featurettes/Lantern Verge.S00E01.mkv", 10),
+        ("Pack/Specials/Extras/Lantern Verge.S00E01.mkv", 10),
+    ]);
+    let plan = match_package_files(
+        &manifest,
+        &title,
+        &episodes,
+        &missing(&["special", "regular"]),
+    );
+    assert_eq!(picked(&plan), [0]);
+    assert_eq!(
+        plan.files[0].action,
+        PackageFileAction::Select {
+            missing_episode_ids: vec!["special".into()],
+            existing_episode_ids: Vec::new(),
+        }
+    );
+    for file in &plan.files[1..] {
+        assert_eq!(file.action, ignore(reasons::AUXILIARY_FILE));
+    }
+    assert_eq!(plan.uncovered_missing_episode_ids, ["regular"]);
 }
 
 #[test]

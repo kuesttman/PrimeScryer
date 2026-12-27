@@ -6,7 +6,9 @@ use std::path::Path;
 use scryer_domain::{
     AbsoluteScale, AnimeNumberingBridge, Episode, MediaFacet, ReleaseNumbering, Title,
 };
-use scryer_release_parser::PreparedReleaseTarget;
+use scryer_release_parser::{
+    ParsedEpisodeReleaseType, PreparedReleaseTarget, ReleaseParseAnalysis, ReleaseParseCandidate,
+};
 
 use crate::anime_numbering::{
     FolderNumberingIndex, NumberingInput, NumberingResolution, resolve_numbering,
@@ -14,9 +16,9 @@ use crate::anime_numbering::{
 };
 use crate::error_reasons::package_selection as reasons;
 use crate::import::workflow::{
-    PlannedMemberDraft, catalog_episode_number, catalog_episode_season,
-    has_auxiliary_pack_directory, is_sample_named_file, member_names_different_title,
-    nearest_explicit_season_ancestor, pack_member_episode_identity, parse_import_release_for_title,
+    PackDirectoryKind, PlannedMemberDraft, catalog_episode_number, catalog_episode_season,
+    is_sample_named_file, member_names_different_title, nearest_explicit_season_ancestor,
+    pack_directory_kind, pack_member_episode_identity, parse_import_release_for_title,
     parsed_absolute_numbers, proven_pack_numbering,
 };
 use crate::{AppError, AppResult, ParsedSpecialKind, build_release_parse_context_for_title};
@@ -180,16 +182,19 @@ impl<'a> EpisodeIndex<'a> {
                 return None;
             }
             let seasonal = self.lookup(Some(season), &identity.episode_numbers)?;
-            // A companion absolute may be stated on the catalog's raw or
-            // contiguous scale even when the explicit season is definitive.
+            // Companion absolutes may cover only part of a proven seasonal range.
+            // They must all agree on the same catalog scale.
             let agrees_on_scale = |scale: AbsoluteScale| {
-                let mut numbers: HashSet<_> = seasonal
+                let mut counts = HashMap::new();
+                for number in seasonal
                     .iter()
                     .filter_map(|episode| scale.episode_absolute(episode))
-                    .collect();
-                numbers.len() == seasonal.len()
-                    && absolutes.iter().all(|number| numbers.remove(number))
-                    && numbers.is_empty()
+                {
+                    *counts.entry(number).or_insert(0) += 1;
+                }
+                absolutes
+                    .iter()
+                    .all(|number| counts.remove(number) == Some(1))
             };
             return (absolutes.is_empty()
                 || agrees_on_scale(AbsoluteScale::Raw)
@@ -351,6 +356,41 @@ struct PackageMatcher<'a, 'r> {
 
 type ParsedMember<'a> = Result<(bool, PlannedMemberDraft<&'a Episode>), PackageFileAction>;
 
+fn agrees_on_seasonal_range(analysis: &ReleaseParseAnalysis, best: &ReleaseParseCandidate) -> bool {
+    let Some(episode) = best.projected.episode.as_ref() else {
+        return false;
+    };
+    let is_range = |release_type| {
+        matches!(
+            release_type,
+            ParsedEpisodeReleaseType::RangePack | ParsedEpisodeReleaseType::MultiEpisode
+        )
+    };
+    // S01E01-E02 can have both a range and a multi-episode reading. Only
+    // disregard the format difference when every reading proves the same identity.
+    episode
+        .season
+        .is_some_and(|season| episode.season_numbers == [season])
+        && episode.episode_numbers.len() > 1
+        && is_range(episode.release_type)
+        && analysis.candidates.len() > 1
+        && analysis.candidates.iter().all(|candidate| {
+            let Some(other) = candidate.projected.episode.as_ref() else {
+                return false;
+            };
+            candidate.projected.normalized_title == best.projected.normalized_title
+                && candidate.projected.year == best.projected.year
+                && is_range(other.release_type)
+                && *episode
+                    == crate::ParsedEpisodeMetadata {
+                        release_type: episode.release_type,
+                        is_split_episode: episode.is_split_episode,
+                        raw: episode.raw.clone(),
+                        ..other.clone()
+                    }
+        })
+}
+
 impl<'a> PackageMatcher<'a, '_> {
     fn classify(&self, file: &DownloadClientFile) -> ParsedMember<'a> {
         let unresolved = || ambiguous(reasons::UNRESOLVED_EPISODE);
@@ -364,7 +404,8 @@ impl<'a> PackageMatcher<'a, '_> {
         }
         let auxiliary = ignore(reasons::AUXILIARY_FILE);
         let relative_path = path.strip_prefix(self.root).unwrap_or(path);
-        if is_sample_named_file(path) || has_auxiliary_pack_directory(relative_path) {
+        let directory = pack_directory_kind(relative_path);
+        if is_sample_named_file(path) || directory == PackDirectoryKind::Auxiliary {
             return Err(auxiliary);
         }
 
@@ -376,10 +417,24 @@ impl<'a> PackageMatcher<'a, '_> {
         };
         let name = name.and_then(|name| name.to_str()).ok_or_else(unresolved)?;
         let analysis = self.target.analyze(name);
-        let parsed = analysis
-            .best_candidate()
-            .map(|candidate| &candidate.projected)
-            .ok_or_else(unresolved)?;
+        let best = analysis.best_candidate();
+        if directory == PackDirectoryKind::Specials
+            && !(best
+                .and_then(|candidate| candidate.projected.episode.as_ref())
+                .is_some_and(|identity| {
+                    identity.season == Some(0) && !identity.episode_numbers.is_empty()
+                })
+                && analysis.tokens.iter().any(|token| {
+                    token.normalized == "S00"
+                        || token.normalized.strip_prefix("S00E").is_some_and(|suffix| {
+                            suffix.starts_with(|ch: char| ch.is_ascii_digit())
+                        })
+                }))
+        {
+            return Err(auxiliary);
+        }
+        let best = best.ok_or_else(unresolved)?;
+        let parsed = &best.projected;
         if parsed.episode.as_ref().is_some_and(|identity| {
             identity.is_season_extra
                 || matches!(
@@ -393,7 +448,7 @@ impl<'a> PackageMatcher<'a, '_> {
         }) {
             return Err(auxiliary);
         }
-        if analysis.is_ambiguous
+        if (analysis.is_ambiguous && !agrees_on_seasonal_range(&analysis, best))
             || member_names_different_title(self.title, self.root, path, parsed)
         {
             return Err(unresolved());

@@ -916,32 +916,32 @@ fn leading_numbered_pack_body(source_path: &Path) -> Option<(u32, &str)> {
     ))
 }
 
-/// The package's own directory is outside the auxiliary-name check.
-pub(crate) fn has_auxiliary_pack_directory(relative_path: &Path) -> bool {
-    relative_path.parent().is_some_and(|parent| {
-        parent.components().any(|component| {
-            component.as_os_str().to_str().is_some_and(|name| {
-                matches!(
-                    name.trim().to_ascii_uppercase().as_str(),
-                    "NCED"
-                        | "NCOP"
-                        | "OP"
-                        | "ED"
-                        | "EXTRA"
-                        | "EXTRAS"
-                        | "SPECIALS"
-                        | "BONUS"
-                        | "MENU"
-                        | "PV"
-                        | "CM"
-                        | "SAMPLE"
-                        | "SAMPLES"
-                        | "FEATURETTE"
-                        | "FEATURETTES"
-                )
-            })
-        })
-    })
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PackDirectoryKind {
+    Regular,
+    Specials,
+    Auxiliary,
+}
+
+/// The caller should strip the package's own directory from `relative_path`.
+pub(crate) fn pack_directory_kind(relative_path: &Path) -> PackDirectoryKind {
+    let mut kind = PackDirectoryKind::Regular;
+    if let Some(parent) = relative_path.parent() {
+        for name in parent
+            .components()
+            .filter_map(|part| part.as_os_str().to_str())
+        {
+            match name.trim().to_ascii_uppercase().as_str() {
+                "SPECIALS" => kind = PackDirectoryKind::Specials,
+                "NCED" | "NCOP" | "OP" | "ED" | "EXTRA" | "EXTRAS" | "BONUS" | "MENU" | "PV"
+                | "CM" | "SAMPLE" | "SAMPLES" | "FEATURETTE" | "FEATURETTES" => {
+                    return PackDirectoryKind::Auxiliary;
+                }
+                _ => {}
+            }
+        }
+    }
+    kind
 }
 
 fn leading_numbered_pack_episode(
@@ -959,7 +959,7 @@ fn leading_numbered_pack_episode(
         return None;
     }
     let relative_path = source_path.strip_prefix(source_root).ok()?;
-    if has_auxiliary_pack_directory(relative_path) {
+    if pack_directory_kind(relative_path) != PackDirectoryKind::Regular {
         return None;
     }
     let season = *seasons.iter().next()?;
