@@ -1347,8 +1347,7 @@ type AudioStreamDetailPayload {
 	"""
 	language: String
 	"""
-	Language inferred from the track name when the container has no language
-	field for this track, or null when the track is tagged or nothing can be inferred.
+	Language inferred from the track name when it has no usable language tag.
 	"""
 	inferredLanguage: String
 	"""
@@ -3189,6 +3188,24 @@ enum CollectionTypeValue {
 	A specials grouping.
 	"""
 	SPECIALS
+}
+
+"""
+Replacement for colons in values used to name media files and folders.
+"""
+enum ColonReplacementValue {
+	"""
+	Use the default filesystem sanitization.
+	"""
+	REMOVE
+	"""
+	Use a spaced dash when the colon is followed by whitespace, or a tight dash otherwise.
+	"""
+	SMART_DASH
+	"""
+	Use a tight dash.
+	"""
+	DASH
 }
 
 """
@@ -22656,6 +22673,14 @@ type MediaSettingsPayload {
 	facets other than Movie.
 	"""
 	movieAvailabilityDelayDays: Int
+	"""
+	Whether category preservation is configured. Null outside Movie or for unsupported settings.
+	"""
+	keepMovieCategory: Boolean
+	"""
+	How colons in naming values are replaced for this scope.
+	"""
+	colonReplacement: ColonReplacementValue!
 }
 
 """
@@ -22687,8 +22712,7 @@ type MediaStreamDetailPayload {
 	"""
 	language: String
 	"""
-	Language inferred from the track name when an audio stream has no language
-	field in the container; null when the stream is tagged or nothing can be inferred.
+	Language inferred from the track name of an audio stream without a usable language tag.
 	"""
 	inferredLanguage: String
 	"""
@@ -47729,6 +47753,10 @@ input UpdateMediaSettingsInput {
 	"""
 	folderTemplate: String
 	"""
+	Keep the category for all existing Movie libraries. Movie scope only.
+	"""
+	keepMovieCategory: Boolean
+	"""
 	Optional season folder template.
 	"""
 	seasonFolderTemplate: String
@@ -47744,6 +47772,10 @@ input UpdateMediaSettingsInput {
 	Optional file and folder rename template.
 	"""
 	renameTemplate: String
+	"""
+	How colons in naming values are replaced for this scope.
+	"""
+	colonReplacement: ColonReplacementValue
 	"""
 	Collision policy for generated paths.
 	"""

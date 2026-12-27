@@ -17,8 +17,7 @@
 //! and admission comparison degrades to the behaviour without preferences.
 
 use crate::audio_requirements::{
-    normalize_required_audio_languages, resolve_required_audio_requirements,
-    resolved_track_languages,
+    ResolvedFileAudio, normalize_required_audio_languages, resolve_required_audio_requirements,
 };
 
 /// The resolved preferences for one title: concrete, normalized language codes
@@ -147,6 +146,16 @@ impl AudioLanguagePreferences {
         }
     }
 
+    pub(crate) fn rank_file(&self, audio: &ResolvedFileAudio) -> AudioLanguageRank {
+        let mut rank = AudioLanguageRank::new(self, self.evaluate(&audio.languages));
+        if audio.has_unproven_tracks && !audio.has_valid_legacy_language_list {
+            rank.wanted = false;
+            rank.preferred_wanted = false;
+            rank.optional_wanted = false;
+        }
+        rank
+    }
+
     /// Whether a file with this match has nothing left to gain from another
     /// search on language grounds.
     ///
@@ -169,47 +178,6 @@ impl AudioLanguagePreferences {
 
 fn saturating_u16(value: usize) -> u16 {
     u16::try_from(value).unwrap_or(u16::MAX)
-}
-
-/// The audio languages a probed file carries, for ranking.
-///
-/// Per-track tags win, then track titles. When any track stays unresolved, or
-/// the file reports no tracks at all, the release-name and indexer hints fill
-/// in, the same way the required-audio gate treats an untagged file.
-pub(crate) fn file_audio_languages(
-    audio_streams: &[crate::AudioStreamDetail],
-    tagged_languages: &[String],
-    release_hints: &[String],
-) -> Vec<String> {
-    let mut resolved = Vec::new();
-    let mut has_unresolved_track = audio_streams.is_empty();
-    for stream in audio_streams {
-        let languages = resolved_track_languages(stream);
-        if languages.is_empty() {
-            has_unresolved_track = true;
-        }
-        for code in languages {
-            if !resolved.contains(&code) {
-                resolved.push(code);
-            }
-        }
-    }
-    if audio_streams.is_empty() {
-        for code in normalize_required_audio_languages(tagged_languages.iter().cloned()) {
-            if !resolved.contains(&code) {
-                resolved.push(code);
-            }
-        }
-        has_unresolved_track = resolved.is_empty();
-    }
-    if has_unresolved_track {
-        for hint in normalize_required_audio_languages(release_hints.iter().cloned()) {
-            if !resolved.contains(&hint) {
-                resolved.push(hint);
-            }
-        }
-    }
-    resolved
 }
 
 #[cfg(test)]
@@ -370,38 +338,42 @@ mod tests {
     }
 
     #[test]
-    fn file_languages_prefer_track_tags_over_release_hints() {
-        let streams = [stream(Some("eng"), None)];
-        assert_eq!(
-            file_audio_languages(&streams, &[], &langs(&["deu"])),
-            langs(&["eng"])
-        );
-    }
+    fn unproven_track_keeps_rank_but_does_not_trigger_language_upgrades() {
+        let preferences = prefs(&["deu"], &["jpn"]);
+        let mut preferences = preferences;
+        preferences.optional_keep_searching = true;
+        let details = scryer_media_types::AnalysisDetails::default();
+        let resolve = |streams: &[crate::AudioStreamDetail], tags: &[String]| {
+            crate::audio_requirements::resolve_file_audio(streams, &details, tags, Some("eng"))
+        };
 
-    #[test]
-    fn untagged_tracks_fall_back_to_release_hints() {
-        let streams = [stream(Some("und"), None), stream(Some("eng"), None)];
-        assert_eq!(
-            file_audio_languages(&streams, &[], &langs(&["deu"])),
-            langs(&["eng", "deu"])
-        );
-    }
+        let tagged = resolve(&[stream(Some("eng"), Some("German 5.1"))], &[]);
+        assert!(preferences.rank_file(&tagged).wanted);
 
-    #[test]
-    fn track_titles_resolve_untagged_streams() {
-        let streams = [stream(None, Some("German 5.1"))];
-        assert_eq!(file_audio_languages(&streams, &[], &[]), langs(&["deu"]));
-    }
+        for tag in [None, Some("und"), Some("unk"), Some("new")] {
+            let mixed = resolve(
+                &[stream(Some("eng"), None), stream(tag, None)],
+                &langs(&["deu"]),
+            );
+            assert_eq!(mixed.languages, ["eng"]);
+            let rank = preferences.rank_file(&mixed);
+            assert_eq!(rank.matched.preferred_rank, 1);
+            assert!(!rank.wanted && !rank.preferred_wanted && !rank.optional_wanted);
+        }
 
-    #[test]
-    fn files_without_stream_detail_use_tagged_languages_then_hints() {
-        assert_eq!(
-            file_audio_languages(&[], &langs(&["ger"]), &langs(&["eng"])),
-            langs(&["deu"])
-        );
-        assert_eq!(
-            file_audio_languages(&[], &[], &langs(&["eng"])),
-            langs(&["eng"])
-        );
+        let named = resolve(&[stream(Some("und"), Some("German 5.1"))], &[]);
+        assert_eq!(named.languages, ["deu"]);
+        let rank = preferences.rank_file(&named);
+        assert!(!rank.preferred_wanted);
+        assert!(rank.optional_wanted);
+
+        let legacy = resolve(&[], &langs(&["ger", "unk"]));
+        assert_eq!(legacy.languages, ["deu"]);
+        assert!(!preferences.rank_file(&legacy).wanted);
+
+        let legacy = resolve(&[], &langs(&["en", "zul"]));
+        assert_eq!(legacy.languages, ["eng", "zul"]);
+        let rank = preferences.rank_file(&legacy);
+        assert!(rank.preferred_wanted && rank.optional_wanted);
     }
 }

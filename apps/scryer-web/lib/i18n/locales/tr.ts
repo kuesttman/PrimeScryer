@@ -6294,6 +6294,13 @@ const tr: LocaleDictionary = {
   "settings.downloadClientValidation": "Ad ve ana makine gerekli.",
   "settings.downloadClientBaseUrlRequired":
     "Geçerli bir ana makine ve bağlantı noktası gerekli.",
+  "settings.keepMovieCategoryLabel": "Film kategorisini koru",
+  "settings.keepMovieCategoryHelp":
+    "Etkinleştirildiğinde filmler, mevcut tüm film kitaplıklarında kategori klasörünü korur. Örnek: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Bu film kategorisi yapılandırması desteklenmediği için değiştirilemedi.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Bu ayar yalnızca filmler için kullanılabilir.",
   "settings.folderTemplateLabel": "Klasör şablonu",
   "settings.folderTemplatePlaceholder": "Yer tutucu",
   "settings.folderTemplateRequired": "Klasör şablonu gerekli.",
@@ -6316,6 +6323,11 @@ const tr: LocaleDictionary = {
     "Şablondaki son klasör bir başlık veya dış kimlik belirteci içermelidir",
   "settings.folderValidationIllegalCharacter":
     "Klasör şablonu dosya sisteminde geçersiz bir karakter içeriyor: {{character}}",
+  "settings.colonReplacementLabel": "Adlardaki iki noktayı değiştir",
+  "settings.colonReplacementRemove": "Kaldır (varsayılan)",
+  "settings.colonReplacementSmartDash":
+    "İki noktadan sonra boşluk varsa boşluklu kısa çizgi ( - )",
+  "settings.colonReplacementDash": "Boşluksuz kısa çizgi (-)",
   "settings.renameTemplateLabel": "Yeniden adlandırma şablonu",
   "settings.renameTemplateNoExtensionTitle": "{ext} olmadan kaydedilsin mi?",
   "settings.renameTemplateNoExtensionDescription":
@@ -13265,8 +13277,8 @@ const tr: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Örnek derinliği",
   "mediaInfo.colRoles": "Roller",
   "mediaInfo.colName": "Ad",
-  "mediaInfo.inferredLanguageFootnote":
-    "Parçanın dil alanı olmadığı için parça adından çıkarıldı.",
+  "mediaInfo.audioLanguageUnreported": "Dil belirtilmemiş",
+  "mediaInfo.inferredLanguageFootnote": "Parça adından çıkarıldı.",
   "mediaInfo.colForced": "Zorunlu",
   "mediaInfo.colDefault": "Varsayılan",
   "mediaInfo.colStart": "Başlangıç",

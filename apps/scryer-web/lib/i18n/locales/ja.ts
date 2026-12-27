@@ -6226,6 +6226,12 @@ const ja: LocaleDictionary = {
   "indexerCategory.labelCategory": "カテゴリ",
   "settings.downloadClientValidation": "名前とホストは必須です。",
   "settings.downloadClientBaseUrlRequired": "有効なホストとポートが必要です。",
+  "settings.keepMovieCategoryLabel": "映画のカテゴリを維持",
+  "settings.keepMovieCategoryHelp":
+    "有効にすると、既存のすべての映画ライブラリでカテゴリフォルダーが維持されます。例: {{example}}。",
+  "settings.keepMovieCategoryUnsupported":
+    "この映画カテゴリ設定はサポートされていないため変更できませんでした。",
+  "settings.keepMovieCategoryMovieOnly": "この設定は映画専用です。",
   "settings.folderTemplateLabel": "フォルダーのテンプレート",
   "settings.folderTemplatePlaceholder": "プレースホルダー",
   "settings.folderTemplateRequired": "フォルダーのテンプレートは必須です。",
@@ -6242,6 +6248,11 @@ const ja: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "シーズンフォルダーのテンプレートで使えるのは、{season}、タイトル、年、外部 ID のトークンです。無効なトークン: {{token}}",
   "settings.folderRenameSectionTitle": "フォルダーの名前変更",
+  "settings.colonReplacementLabel": "名前に含まれるコロンを置換",
+  "settings.colonReplacementRemove": "削除（既定）",
+  "settings.colonReplacementSmartDash":
+    "コロンの後に空白がある場合は空白付きハイフン（ - ）",
+  "settings.colonReplacementDash": "空白なしのハイフン（-）",
   "settings.renameTemplateLabel": "リネームテンプレート",
   "settings.renameTemplateNoExtensionTitle": "{ext} なしで保存しますか？",
   "settings.renameTemplateNoExtensionDescription":
@@ -12588,8 +12599,8 @@ const ja: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "サンプル深度",
   "mediaInfo.colRoles": "役割",
   "mediaInfo.colName": "名前",
-  "mediaInfo.inferredLanguageFootnote":
-    "トラックに言語フィールドがないため、トラック名から推定しました。",
+  "mediaInfo.audioLanguageUnreported": "言語の指定なし",
+  "mediaInfo.inferredLanguageFootnote": "トラック名から推定しました。",
   "mediaInfo.colForced": "強制",
   "mediaInfo.colDefault": "デフォルト",
   "mediaInfo.colStart": "開始",

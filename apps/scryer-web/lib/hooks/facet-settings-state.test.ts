@@ -77,12 +77,15 @@ function harness(client: object) {
   }
   return {
     messages,
-    render<T>(file: string, name: string): T {
+    render<T>(file: string, name: string, scope = "ANIME"): T {
       cursor = 0;
       const hook = load(path.join(webRoot, "lib/hooks", file))[name] as (
         args: object,
       ) => T;
-      return hook({ activeQualityScopeId: "ANIME", view: "anime" });
+      return hook({
+        activeQualityScopeId: scope,
+        view: scope === "MOVIE" ? "movies" : scope.toLowerCase(),
+      });
     },
     load,
   };
@@ -431,5 +434,123 @@ test(
         replaceExisting: false,
       },
     ]);
+  },
+);
+
+test(
+  "movie category placement saves explicitly and reopens with the saved value",
+  { timeout: 10_000 },
+  async () => {
+    let saved = false;
+    const media = () => ({
+      scope: "MOVIE",
+      libraryPath: "",
+      rootFolders: [],
+      requiredAudioLanguages: [],
+      keepMovieCategory: saved,
+    });
+    const inputs: Array<{ keepMovieCategory?: boolean }> = [];
+    const client = {
+      query: (query: string) => ({
+        toPromise: async () => {
+          assert.match(query, /\bkeepMovieCategory\b/);
+          return { data: { mediaSettings: media() } };
+        },
+      }),
+      mutation: (
+        query: string,
+        { input }: { input: (typeof inputs)[number] },
+      ) => ({
+        toPromise: async () => {
+          assert.match(query, /\bkeepMovieCategory\b/);
+          inputs.push(input);
+          saved = input.keepMovieCategory ?? saved;
+          return { data: { updateMediaSettings: media() } };
+        },
+      }),
+    };
+    const open = () => {
+      const h = harness(client);
+      return () =>
+        h.render<UseMediaSettingsResult>(
+          "use-media-settings.ts",
+          "useMediaSettings",
+          "MOVIE",
+        );
+    };
+    const submit = { preventDefault() {} } as React.FormEvent<HTMLFormElement>;
+    const render = open();
+    await render().refreshMediaSettings();
+    await render().updateCategoryMediaProfileSettings(submit);
+    assert.equal(inputs.at(-1)?.keepMovieCategory, undefined);
+
+    render().setKeepMovieCategory(true);
+    await render().updateCategoryMediaProfileSettings(submit);
+    assert.equal(inputs.at(-1)?.keepMovieCategory, true);
+    const reopened = open();
+    await reopened().refreshMediaSettings();
+    assert.equal(reopened().keepMovieCategory, true);
+    reopened().setKeepMovieCategory(false);
+    await reopened().updateCategoryMediaProfileSettings(submit);
+    assert.equal(inputs.at(-1)?.keepMovieCategory, false);
+    assert.equal(reopened().keepMovieCategory, false);
+  },
+);
+
+test(
+  "colon replacement saves per facet and reopens with the saved value",
+  { timeout: 20_000 },
+  async () => {
+    const saved = new Map<string, string>();
+    const media = (scope: string) => ({
+      scope,
+      libraryPath: "",
+      rootFolders: [],
+      requiredAudioLanguages: [],
+      colonReplacement: saved.get(scope) ?? "REMOVE",
+    });
+    const client = {
+      query: (query: string, { scope }: { scope: string }) => ({
+        toPromise: async () => {
+          assert.match(query, /\bcolonReplacement\b/);
+          return { data: { mediaSettings: media(scope) } };
+        },
+      }),
+      mutation: (
+        query: string,
+        { input }: { input: { scope: string; colonReplacement?: string } },
+      ) => ({
+        toPromise: async () => {
+          assert.match(query, /\bcolonReplacement\b/);
+          if (input.colonReplacement)
+            saved.set(input.scope, input.colonReplacement);
+          return { data: { updateMediaSettings: media(input.scope) } };
+        },
+      }),
+    };
+    const open = (scope: string) => {
+      const h = harness(client);
+      return () =>
+        h.render<UseMediaSettingsResult>(
+          "use-media-settings.ts",
+          "useMediaSettings",
+          scope,
+        );
+    };
+    const submit = { preventDefault() {} } as React.FormEvent<HTMLFormElement>;
+    const movie = open("MOVIE");
+    await movie().refreshMediaSettings();
+    assert.equal(movie().colonReplacement, "REMOVE");
+    movie().setColonReplacement("SMART_DASH");
+    await movie().updateCategoryMediaProfileSettings(submit);
+    const anime = open("ANIME");
+    await anime().refreshMediaSettings();
+    assert.equal(anime().colonReplacement, "REMOVE");
+    anime().setColonReplacement("DASH");
+    await anime().updateCategoryMediaProfileSettings(submit);
+    const reopened = open("MOVIE");
+    await reopened().refreshMediaSettings();
+    assert.equal(reopened().colonReplacement, "SMART_DASH");
+    assert.equal(saved.get("ANIME"), "DASH");
   },
 );

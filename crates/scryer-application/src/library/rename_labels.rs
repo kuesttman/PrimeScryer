@@ -296,37 +296,68 @@ pub(crate) fn video_codec_label(video_codec: &str) -> &str {
     }
 }
 
-/// `Dual` is Portuguese beside another language, `LEG` no Portuguese audio,
-/// `MULTi` two Portuguese tracks in an episode. `languages` come from the
-/// file; without them only `Dual` can be told, from `named_languages`.
-pub(crate) fn audio_label(
-    languages: &[String],
-    portuguese_tracks: usize,
-    named_languages: &[String],
+/// `LEG`: every track has a proven language and none is Portuguese. An
+/// episode with other audio counts tracks: two are `Dual`, more (or two
+/// Portuguese dubs) `MULTi`, whether or not each states its language. A film
+/// is `Dual` with Portuguese beside any other track. Where the tracks leave
+/// Portuguese open, a film keeps the marker its name carries.
+pub(crate) fn audio_label<'a>(
+    audio: &crate::audio_requirements::ResolvedFileAudio,
+    stream_count: usize,
+    names: impl IntoIterator<Item = &'a crate::ParsedReleaseMetadata>,
+    title: &str,
     episodic: bool,
 ) -> &'static str {
-    let portuguese = |code: &String| is_portuguese(code);
-    let dual = |languages: &[String]| {
-        languages.iter().any(portuguese) && !languages.iter().all(portuguese)
-    };
-    if languages.is_empty() {
-        return if dual(named_languages) { "Dual" } else { "" };
-    }
-    if episodic && portuguese_tracks > 1 {
-        "MULTi"
-    } else if !languages.iter().any(portuguese) {
-        "LEG"
-    } else if dual(languages) {
-        "Dual"
+    let has_portuguese = audio.languages.iter().any(|code| code == "por");
+    // A file analyzed before track details were kept only lists languages.
+    let tracks = if audio.track_count == 0 && has_portuguese {
+        audio.languages.len()
     } else {
-        ""
+        audio.track_count
+    };
+    let main_tracks = if audio.track_count == 0 {
+        stream_count
+    } else {
+        audio.track_count
+    };
+    if !audio.languages.is_empty() && !has_portuguese && !audio.has_unproven_tracks {
+        "LEG"
+    } else if episodic && tracks > 1 {
+        if tracks > 2 || audio.portuguese_tracks > 1 {
+            "MULTi"
+        } else {
+            "Dual"
+        }
+    } else if has_portuguese {
+        if tracks > audio.portuguese_tracks.max(1) {
+            "Dual"
+        } else {
+            ""
+        }
+    } else {
+        names
+            .into_iter()
+            .find_map(|parsed| named_audio_label(&parsed.raw_title, title, main_tracks == 1))
+            .unwrap_or_default()
     }
 }
 
-pub(crate) fn is_portuguese(code: &str) -> bool {
-    ["por", "pob", "pt", "pt-br"]
-        .iter()
-        .any(|known| code.eq_ignore_ascii_case(known))
+fn named_audio_label(name: &str, title: &str, single_track: bool) -> Option<&'static str> {
+    let count = |text: &str, marker: &str| {
+        text.split(|ch: char| !ch.is_alphanumeric())
+            .filter(|word| word.eq_ignore_ascii_case(marker))
+            .count()
+    };
+    name.split(|ch: char| !ch.is_alphanumeric())
+        .find_map(|word| {
+            let label = match word.to_lowercase().as_str() {
+                "dual" | "dualaudio" | "dualáudio" if !single_track => "Dual",
+                "leg" | "legendado" => "LEG",
+                _ => return None,
+            };
+            // A film may be called "Dual": the title's own words are no marker.
+            (count(name, word) > count(title, word)).then_some(label)
+        })
 }
 
 /// The short name of a service, one the release parser reads back as the same

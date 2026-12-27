@@ -2970,6 +2970,43 @@ fn language_rank_follows_the_announcement_until_the_tracks_are_measured() {
     assert!(measured.language.wanted);
 }
 
+#[test]
+fn unknown_audio_neither_blocks_the_profile_nor_keeps_searching() {
+    let profile = movie_profile();
+    let preferences = german_first();
+    let required = ["deu".to_string()];
+    let context = ScoringContext {
+        required_audio_languages: &required,
+        language_preferences: &preferences,
+        original_language: Some("eng"),
+        ..ctx(&profile, &[])
+    };
+    let release = ReleaseEvidence::announced(
+        parse_release_metadata("Movie.2024.German.DL.1080p.WEB-DL.H.264"),
+        Some(8 * GIB),
+    );
+    let mut facts = analyzed(8.0, Some("h264"));
+    facts.analysis.audio_streams = vec![stream("eng"), stream("und")];
+    let uncertain = score_release(&release.clone().with_analysis(facts.clone()), &context);
+    assert!(!uncertain.language.wanted);
+    assert_eq!(uncertain.language.matched.preferred_rank, 1);
+    let blocks_audio = |scored: &ScoredRelease| {
+        scored
+            .analyzed_decision
+            .as_ref()
+            .unwrap()
+            .scoring_log
+            .iter()
+            .any(|entry| entry.code == "required_audio_language_missing")
+    };
+    assert!(!blocks_audio(&uncertain));
+
+    facts.analysis.audio_streams.pop();
+    let known = score_release(&release.with_analysis(facts), &context);
+    assert!(known.language.wanted);
+    assert!(blocks_audio(&known));
+}
+
 /// An unlabelled release is ranked as the title's original language, not as
 /// carrying none at all.
 #[test]

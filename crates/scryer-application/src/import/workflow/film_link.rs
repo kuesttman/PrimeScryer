@@ -404,6 +404,7 @@ async fn film_destination(
 ) -> AppResult<(PathBuf, PathBuf)> {
     let ImportPathSettings {
         media_root,
+        colon_replacement,
         folder_template,
         season_folder_template,
         specials_folder_template,
@@ -411,14 +412,25 @@ async fn film_destination(
     } = resolve_import_paths(app, target).await?;
     match side {
         FilmSide::Movie => {
-            let folder =
-                effective_title_folder_path(&media_root, target, &folder_template, target.year);
+            let folder = effective_title_folder_path(
+                &media_root,
+                target,
+                &folder_template,
+                target.year,
+                colon_replacement,
+            );
             ensure_import_title_folder_available(app, target, &folder).await?;
             let destination = folder.join(file_name);
             Ok((folder, destination))
         }
         FilmSide::Series => {
-            let folder = effective_title_folder_path(&media_root, target, &folder_template, None);
+            let folder = effective_title_folder_path(
+                &media_root,
+                target,
+                &folder_template,
+                None,
+                colon_replacement,
+            );
             ensure_import_title_folder_available(app, target, &folder).await?;
             let use_season_folders = app.resolve_use_season_folders(target).await?;
             let destination = episodic_import_parent_path(
@@ -429,6 +441,7 @@ async fn film_destination(
                 &specials_folder_template,
                 0,
                 None,
+                colon_replacement,
             )
             .join(file_name);
             Ok((folder, destination))

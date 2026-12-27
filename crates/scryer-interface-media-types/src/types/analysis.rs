@@ -720,8 +720,7 @@ pub struct MediaStreamDetailPayload {
     pub channels: Option<i32>,
     /// Normalized language tag, when known.
     pub language: Option<String>,
-    /// Language inferred from the track name when an audio stream has no language
-    /// field in the container; null when the stream is tagged or nothing can be inferred.
+    /// Language inferred from the track name of an audio stream without a usable language tag.
     pub inferred_language: Option<String>,
     /// Name supplied by the container metadata.
     pub name: Option<String>,
@@ -730,21 +729,24 @@ pub struct MediaStreamDetailPayload {
 }
 impl From<scryer_media_types::StreamDetail> for MediaStreamDetailPayload {
     fn from(value: scryer_media_types::StreamDetail) -> Self {
-        let inferred_language = matches!(value.kind, scryer_media_types::StreamKind::Audio)
-            .then(|| {
-                scryer_application::inferred_audio_track_language(
+        let (language, inferred_language) =
+            if matches!(value.kind, scryer_media_types::StreamKind::Audio) {
+                scryer_application::resolve_audio_track(
                     value.language.as_deref(),
                     value.name.as_deref(),
+                    None,
                 )
-            })
-            .flatten();
+                .into_language_fields()
+            } else {
+                (value.language, None)
+            };
         Self {
             kind: value.kind.into(),
             codec: value.codec.map(String::from),
             width: value.width,
             height: value.height,
             channels: value.channels,
-            language: value.language,
+            language,
             inferred_language,
             name: value.name,
             metadata: value.metadata.into(),

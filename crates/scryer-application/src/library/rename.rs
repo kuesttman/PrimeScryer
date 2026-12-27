@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
@@ -32,6 +33,47 @@ use crate::{
     ParsedEpisodeMetadata, ParsedReleaseMetadata, SEASON_FOLDER_TEMPLATE_KEY,
     SPECIALS_FOLDER_TEMPLATE_KEY, TitleMediaFile, parse_release_metadata,
 };
+
+/// How colons in template values are rendered in generated paths.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ColonReplacement {
+    #[default]
+    Remove,
+    SmartDash,
+    Dash,
+}
+
+impl ColonReplacement {
+    pub(crate) fn apply(self, value: &str) -> Cow<'_, str> {
+        if self == Self::Remove || !value.contains(':') {
+            return Cow::Borrowed(value);
+        }
+
+        let mut rendered = String::with_capacity(value.len());
+        for part in value.split(':') {
+            let text = part.trim();
+            if !text.chars().any(|ch| {
+                !is_forbidden_filesystem_character(ch)
+                    && !ch.is_whitespace()
+                    && !matches!(ch, '.' | '-' | '_')
+            }) {
+                continue;
+            }
+            if !rendered.is_empty() {
+                let separator = if self == Self::SmartDash && part.starts_with(char::is_whitespace)
+                {
+                    " - "
+                } else {
+                    "-"
+                };
+                rendered.push_str(separator);
+            }
+            rendered.push_str(text);
+        }
+        Cow::Owned(rendered)
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -568,6 +610,7 @@ fn rebase_rename_item_into_folder(item: &mut RenamePlanItem, planned: &Path, rec
 #[derive(Clone)]
 struct RenamePlanSettings {
     movie_placement: super::movie_placement::MoviePlacement,
+    colon_replacement: ColonReplacement,
     template: String,
     folder_template: String,
     season_folder_template: String,
@@ -1242,6 +1285,7 @@ impl AppUseCase {
                 Default::default()
             },
             template: self.resolve_rename_template(facet).await?,
+            colon_replacement: self.resolve_colon_replacement(facet).await?,
             folder_template: self.read_folder_template(facet_settings).await?,
             season_folder_template: normalize_season_folder_template_or_default(
                 self.read_setting_string_value(
@@ -3721,8 +3765,12 @@ impl AppUseCase {
         {
             title.metadata_language = Some(effective_language.to_string());
         }
-        let rendering_error =
-            validate_title_folder_rendering(&title, &settings.folder_template).err();
+        let rendering_error = validate_title_folder_rendering(
+            &title,
+            &settings.folder_template,
+            settings.colon_replacement,
+        )
+        .err();
         let use_season_folders = self.resolve_use_season_folders(&title).await?;
         let collections = self
             .services
@@ -3800,6 +3848,7 @@ impl AppUseCase {
             &title,
             &settings.folder_template,
             title.year,
+            settings.colon_replacement,
         );
         let root = Path::new(&media_root);
         let kept_folder =
@@ -3892,6 +3941,7 @@ impl AppUseCase {
                                 .as_deref()
                                 .unwrap_or(&configured_folder),
                             template: &settings.template,
+                            colon_replacement: settings.colon_replacement,
                             missing_metadata_policy: &settings.missing_metadata_policy,
                             quality_profile_names: &quality_profile_names,
                             planning: &mut owned_planning,
@@ -3915,6 +3965,7 @@ impl AppUseCase {
                             &settings.season_folder_template,
                             &settings.specials_folder_template,
                             &settings.template,
+                            settings.colon_replacement,
                             &settings.missing_metadata_policy,
                             &quality_profile_names,
                             &mut owned_planning,
@@ -4520,7 +4571,8 @@ fn build_movie_rename_plan_items(
         (profile_slot, collection.id.clone())
     });
 
-    let template = FileNameTemplate::new(options.template);
+    let template =
+        FileNameTemplate::new(options.template).with_colon_replacement(options.colon_replacement);
     let mut pending = collections
         .into_iter()
         .filter_map(|collection| {
@@ -4642,6 +4694,7 @@ struct MovieRenamePlanOptions<'a> {
     destination_folder: &'a Path,
     media_root: &'a str,
     template: &'a str,
+    colon_replacement: ColonReplacement,
     missing_metadata_policy: &'a RenameMissingMetadataPolicy,
     quality_profile_names: &'a RenameQualityProfileNames,
     planning: &'a mut RenamePlanningState,
@@ -4739,9 +4792,13 @@ fn parse_rename_template_optional_group(
 }
 
 /// The rendered text, split wherever a block had no value.
-fn render_rename_template_tokens(template: &str, tokens: &BTreeMap<String, String>) -> Vec<String> {
+fn render_rename_template_tokens(
+    template: &str,
+    tokens: &BTreeMap<String, String>,
+    colon_replacement: ColonReplacement,
+) -> Vec<String> {
     let mut pieces = vec![String::new()];
-    render_rename_template_tokens_into(&mut pieces, template, tokens, false);
+    render_rename_template_tokens_into(&mut pieces, template, tokens, false, colon_replacement);
     pieces
 }
 
@@ -4750,6 +4807,7 @@ fn render_rename_template_tokens_into(
     template: &str,
     tokens: &BTreeMap<String, String>,
     folder_path: bool,
+    colon_replacement: ColonReplacement,
 ) {
     let mut out = pieces.pop().unwrap_or_default();
     let chars: Vec<char> = template.chars().collect();
@@ -4774,7 +4832,13 @@ fn render_rename_template_tokens_into(
                     .is_some_and(|value| !value.trim().is_empty())
                 {
                     pieces.push(std::mem::take(&mut out));
-                    render_rename_template_tokens_into(pieces, &group.body, tokens, folder_path);
+                    render_rename_template_tokens_into(
+                        pieces,
+                        &group.body,
+                        tokens,
+                        folder_path,
+                        colon_replacement,
+                    );
                     out = pieces.pop().unwrap_or_default();
                 }
                 cursor = group.end_index + 1;
@@ -4787,7 +4851,11 @@ fn render_rename_template_tokens_into(
                 match rename_labels::render_block(
                     &block,
                     tokens.contains_key(VERSION_TIE_TOKEN),
-                    |name| tokens.get(name).cloned().unwrap_or_default(),
+                    |name| {
+                        colon_replacement
+                            .apply(tokens.get(name).map(String::as_str).unwrap_or_default())
+                            .into_owned()
+                    },
                 ) {
                     Some(text) => out.push_str(&text),
                     None => pieces.push(std::mem::take(&mut out)),
@@ -4799,7 +4867,7 @@ fn render_rename_template_tokens_into(
             if let Some(end) = chars[cursor + 1..].iter().position(|c| *c == '}') {
                 let end_index = cursor + 1 + end;
                 let token_spec: String = chars[cursor + 1..end_index].iter().collect();
-                let resolved = resolve_template_token(tokens, token_spec.trim());
+                let resolved = resolve_template_token(tokens, token_spec.trim(), colon_replacement);
                 if folder_path {
                     if resolved == "_" {
                         out.push('_');
@@ -4837,6 +4905,7 @@ fn render_rename_template_tokens_into(
 /// A file name template, analyzed once for every file it names.
 pub(crate) struct FileNameTemplate<'a> {
     text: &'a str,
+    colon_replacement: ColonReplacement,
     /// Every token it reads, in lower case.
     tokens: HashSet<String>,
     has_blocks: bool,
@@ -4865,9 +4934,15 @@ impl<'a> FileNameTemplate<'a> {
         }
         Self {
             text,
+            colon_replacement: ColonReplacement::Remove,
             tokens: tokens.into_inner(),
             has_blocks,
         }
+    }
+
+    pub(crate) fn with_colon_replacement(mut self, colon_replacement: ColonReplacement) -> Self {
+        self.colon_replacement = colon_replacement;
+        self
     }
 
     fn reads(&self, token: &str) -> bool {
@@ -4876,7 +4951,7 @@ impl<'a> FileNameTemplate<'a> {
 
     fn render(&self, tokens: &BTreeMap<String, String>) -> String {
         let render = |tokens: &BTreeMap<String, String>| {
-            let pieces = render_rename_template_tokens(self.text, tokens)
+            let pieces = render_rename_template_tokens(self.text, tokens, self.colon_replacement)
                 .iter()
                 .map(|piece| restore_rename_literal_sentinels(piece))
                 .collect::<Vec<_>>();
@@ -4909,6 +4984,7 @@ impl<'a> FileNameTemplate<'a> {
             "title",
             "title_with_year",
             "title_without_year",
+            "original_title",
             "title_with_article",
         ] {
             if let Some(value) = shortened.get_mut(name) {
@@ -4932,6 +5008,21 @@ impl<'a> FileNameTemplate<'a> {
         }
         finalize_generated_filename_component(&format!("{name}{suffix}"))
     }
+
+    pub(crate) fn render_filename(&self, tokens: &BTreeMap<String, String>) -> String {
+        let mut rendered = self.render(tokens);
+        if rendered.is_empty() {
+            rendered = self
+                .colon_replacement
+                .apply(tokens.get("title").map(String::as_str).unwrap_or_default())
+                .into_owned();
+        }
+        if rendered.is_empty() {
+            return rendered;
+        }
+        let extension = tokens.get("ext").map(String::as_str).unwrap_or_default();
+        finalize_generated_filename_component(&with_file_extension(rendered, extension))
+    }
 }
 
 fn ends_with_extension(name: &str, extension: &str) -> bool {
@@ -4953,15 +5044,7 @@ fn with_file_extension(name: String, extension: &str) -> String {
 /// The name of a file as `template` writes it, with its extension. The title
 /// when the template writes nothing, as the rename plan does.
 pub fn render_rename_file_name(template: &str, tokens: &BTreeMap<String, String>) -> String {
-    let mut rendered = render_rename_template(template, tokens);
-    if rendered.is_empty() {
-        rendered = tokens.get("title").cloned().unwrap_or_default();
-    }
-    if rendered.is_empty() {
-        return rendered;
-    }
-    let extension = tokens.get("ext").map(String::as_str).unwrap_or_default();
-    finalize_generated_filename_component(&with_file_extension(rendered, extension))
+    FileNameTemplate::new(template).render_filename(tokens)
 }
 
 pub fn render_rename_template(template: &str, tokens: &BTreeMap<String, String>) -> String {
@@ -4996,8 +5079,20 @@ fn finalize_generated_filename_component(value: &str) -> String {
     truncate_generated_filename_component(&sanitize_filesystem_component(value))
 }
 
-pub fn render_title_folder_template(template: &str, tokens: &BTreeMap<String, String>) -> String {
-    render_title_folder_template_components(template, tokens)
+#[cfg(test)]
+pub(crate) fn render_title_folder_template(
+    template: &str,
+    tokens: &BTreeMap<String, String>,
+) -> String {
+    render_title_folder_with_colons(template, tokens, ColonReplacement::Remove)
+}
+
+fn render_title_folder_with_colons(
+    template: &str,
+    tokens: &BTreeMap<String, String>,
+    colon_replacement: ColonReplacement,
+) -> String {
+    render_title_folder_template_components(template, tokens, colon_replacement)
         .split('/')
         .map(|component| if component.is_empty() { "_" } else { component })
         .collect::<Vec<_>>()
@@ -5007,9 +5102,10 @@ pub fn render_title_folder_template(template: &str, tokens: &BTreeMap<String, St
 fn render_title_folder_template_components(
     template: &str,
     tokens: &BTreeMap<String, String>,
+    colon_replacement: ColonReplacement,
 ) -> String {
     let mut pieces = vec![String::new()];
-    render_rename_template_tokens_into(&mut pieces, template, tokens, true);
+    render_rename_template_tokens_into(&mut pieces, template, tokens, true, colon_replacement);
     let raw = restore_rename_literal_sentinels(&pieces.concat());
     let cleaned = strip_empty_folder_template_groups(&raw);
     cleaned
@@ -5033,13 +5129,18 @@ fn render_title_folder_template_components(
         .join("/")
 }
 
-pub(crate) fn validate_title_folder_rendering(title: &Title, template: &str) -> AppResult<()> {
+pub(crate) fn validate_title_folder_rendering(
+    title: &Title,
+    template: &str,
+    colon_replacement: ColonReplacement,
+) -> AppResult<()> {
     validate_title_folder_template(template)?;
     // Validation establishes structural separators before token substitution;
     // separators in metadata are sanitized and cannot change this depth.
     let rendered = render_title_folder_template_components(
         template,
         &build_title_folder_tokens(title, title.year),
+        colon_replacement,
     );
     let components = rendered.split('/').collect::<Vec<_>>();
     if components.len() != template.split('/').count()
@@ -5220,7 +5321,11 @@ struct RenameTemplateValidationState {
 fn is_title_identity_token(token: &str) -> bool {
     matches!(
         token,
-        "title" | "title_with_year" | "title_without_year" | "title_with_article"
+        "title"
+            | "title_with_year"
+            | "title_without_year"
+            | "original_title"
+            | "title_with_article"
     ) || TITLE_EXTERNAL_ID_TOKENS
         .iter()
         .any(|(token_name, _)| *token_name == token)
@@ -5650,7 +5755,7 @@ pub(crate) fn build_title_folder_tokens(
         ("title".to_string(), title_token),
         ("year".to_string(), resolved_year),
     ]);
-    insert_title_year_variant_tokens(&mut tokens, title);
+    insert_title_name_variant_tokens(&mut tokens, title);
     insert_title_order_tokens(
         &mut tokens,
         &title_order_source,
@@ -5681,6 +5786,7 @@ pub(crate) fn render_episode_folder_name(
     season_name: Option<&str>,
     season_template: &str,
     specials_template: &str,
+    colon_replacement: ColonReplacement,
 ) -> String {
     let (template, default_template) = if season == 0 {
         (specials_template, DEFAULT_SPECIALS_FOLDER_TEMPLATE)
@@ -5693,9 +5799,9 @@ pub(crate) fn render_episode_folder_name(
         "season_name".to_string(),
         season_name.unwrap_or_default().to_string(),
     );
-    let rendered = render_title_folder_template_components(template, &tokens);
+    let rendered = render_title_folder_template_components(template, &tokens, colon_replacement);
     if rendered.is_empty() {
-        render_title_folder_template(default_template, &tokens)
+        render_title_folder_with_colons(default_template, &tokens, colon_replacement)
     } else {
         rendered
     }
@@ -5706,15 +5812,16 @@ pub(crate) fn configured_title_folder_path(
     title: &Title,
     folder_template: &str,
     parsed_year: Option<i32>,
+    colon_replacement: ColonReplacement,
 ) -> PathBuf {
     let tokens = build_title_folder_tokens(title, parsed_year);
-    let folder_name = render_title_folder_template(folder_template, &tokens);
+    let folder_name = render_title_folder_with_colons(folder_template, &tokens, colon_replacement);
     // A template that renders to nothing (empty, or a single placeholder with
     // no metadata) falls back to the title name rather than a lone `_` folder.
     PathBuf::from(media_root).join(if folder_name.is_empty() || folder_name == "_" {
         tokens
             .get("title")
-            .map(|value| sanitize_filesystem_component(value))
+            .map(|value| sanitize_filesystem_component(&colon_replacement.apply(value)))
             .map(|value| truncate_generated_folder_component(&value))
             .filter(|value| !value.is_empty())
             .unwrap_or_else(|| "untitled".to_string())
@@ -5728,6 +5835,7 @@ pub(crate) fn effective_title_folder_path(
     title: &Title,
     folder_template: &str,
     parsed_year: Option<i32>,
+    colon_replacement: ColonReplacement,
 ) -> PathBuf {
     title
         .folder_path
@@ -5736,7 +5844,13 @@ pub(crate) fn effective_title_folder_path(
         .filter(|value| !value.is_empty())
         .map(stored_path_to_path_buf)
         .unwrap_or_else(|| {
-            configured_title_folder_path(media_root, title, folder_template, parsed_year)
+            configured_title_folder_path(
+                media_root,
+                title,
+                folder_template,
+                parsed_year,
+                colon_replacement,
+            )
         })
 }
 
@@ -5745,8 +5859,15 @@ pub(crate) fn title_folder_path_for_renamed_file(
     current_file: &Path,
     media_root: &str,
     folder_template: &str,
+    colon_replacement: ColonReplacement,
 ) -> PathBuf {
-    let desired_root = configured_title_folder_path(media_root, title, folder_template, title.year);
+    let desired_root = configured_title_folder_path(
+        media_root,
+        title,
+        folder_template,
+        title.year,
+        colon_replacement,
+    );
     renamed_file_parent(title, current_file, media_root, desired_root)
 }
 
@@ -5797,8 +5918,15 @@ fn episode_parent_path_for_renamed_file(
     season_name: Option<&str>,
     season_folder_template: &str,
     specials_folder_template: &str,
+    colon_replacement: ColonReplacement,
 ) -> PathBuf {
-    let desired_root = configured_title_folder_path(media_root, title, folder_template, title.year);
+    let desired_root = configured_title_folder_path(
+        media_root,
+        title,
+        folder_template,
+        title.year,
+        colon_replacement,
+    );
     if !use_season_folders {
         return desired_root;
     }
@@ -5808,6 +5936,7 @@ fn episode_parent_path_for_renamed_file(
             current_file,
             media_root,
             folder_template,
+            colon_replacement,
         );
     };
     desired_root.join(render_episode_folder_name(
@@ -5816,6 +5945,7 @@ fn episode_parent_path_for_renamed_file(
         season_name,
         season_folder_template,
         specials_folder_template,
+        colon_replacement,
     ))
 }
 
@@ -6487,6 +6617,7 @@ fn is_supported_rename_template_token(token: &str) -> bool {
         "title"
             | "title_with_year"
             | "title_without_year"
+            | "original_title"
             | "title_with_article"
             | "title_first_character"
             | "year"
@@ -6529,6 +6660,7 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
         "title"
             | "title_with_year"
             | "title_without_year"
+            | "original_title"
             | "year"
             | "quality"
             | "source"
@@ -6577,6 +6709,7 @@ fn is_supported_title_folder_token(token: &str) -> bool {
         "title"
             | "title_with_year"
             | "title_without_year"
+            | "original_title"
             | "title_with_article"
             | "title_first_character"
             | "year"
@@ -6633,7 +6766,7 @@ fn title_external_id_value(title: &Title, source: &str) -> Option<String> {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct RenameMediaEvidence {
     analyzed: crate::media::release_labels::ResolvedAnalysisReleaseLabels,
-    has_audio_stream_evidence: bool,
+    audio_stream_count: usize,
     quality_label: Option<String>,
     source_type: Option<String>,
     video_hdr_format: Option<String>,
@@ -6642,17 +6775,13 @@ pub(crate) struct RenameMediaEvidence {
     video_codec_parsed: Option<crate::release_parser::VideoCodec>,
     audio_codec_parsed: Option<String>,
     audio_channels_parsed: Option<String>,
-    audio_languages: Vec<String>,
+    audio: crate::audio_requirements::ResolvedFileAudio,
     video_bit_depth: Option<i32>,
     release_group: Option<String>,
     edition: Option<String>,
     bitrate_kbps: Option<u64>,
-    portuguese_tracks: usize,
     /// Release names recorded for the file, for facts its current name lost.
     origin_names: Vec<String>,
-    /// The name being parsed is the library file's own, so it is no proof of
-    /// the languages its audio carries.
-    names_current_file: bool,
 }
 
 fn file_bitrate_kbps(
@@ -6666,25 +6795,16 @@ fn file_bitrate_kbps(
         .or_else(|| video_bitrate_kbps.and_then(|kbps| u64::try_from(kbps).ok()))
 }
 
-/// Portuguese audio tracks, commentary left out as in the file's languages.
-fn portuguese_track_count(
-    streams: &[crate::AudioStreamDetail],
-    details: &scryer_media_types::AnalysisDetails,
-) -> usize {
-    crate::media::release_labels::main_audio_streams(streams, details)
-        .filter_map(|stream| stream.language.as_deref())
-        .filter(|language| {
-            crate::media::language::normalize_detected_audio_languages([*language])
-                .iter()
-                .any(|code| rename_labels::is_portuguese(code))
-        })
-        .count()
-}
-
 impl RenameMediaEvidence {
-    pub(crate) fn from_media_file(media_file: &TitleMediaFile) -> Self {
+    pub(crate) fn from_media_file(media_file: &TitleMediaFile, title: Option<&Title>) -> Self {
+        let original_language = title.and_then(|title| {
+            crate::audio_requirements::known_original_language(
+                title.language.as_deref(),
+                title.country.as_deref(),
+            )
+        });
         Self {
-            has_audio_stream_evidence: !media_file.audio_streams.is_empty(),
+            audio_stream_count: media_file.audio_streams.len(),
             analyzed: resolve_release_labels_from_analysis(
                 media_file.video_width,
                 media_file.video_height,
@@ -6703,7 +6823,12 @@ impl RenameMediaEvidence {
             video_codec_parsed: media_file.video_codec_parsed,
             audio_codec_parsed: non_empty_owned(media_file.audio_codec_parsed.clone()),
             audio_channels_parsed: non_empty_owned(media_file.audio_channels_parsed.clone()),
-            audio_languages: media_file.audio_languages.clone(),
+            audio: crate::audio_requirements::resolve_file_audio(
+                &media_file.audio_streams,
+                &media_file.analysis_details,
+                &media_file.audio_languages,
+                original_language.as_deref(),
+            ),
             video_bit_depth: media_file.video_bit_depth,
             release_group: non_empty_owned(media_file.release_group.clone()),
             edition: non_empty_owned(media_file.edition.clone()),
@@ -6711,12 +6836,7 @@ impl RenameMediaEvidence {
                 &media_file.analysis_details,
                 media_file.video_bitrate_kbps,
             ),
-            portuguese_tracks: portuguese_track_count(
-                &media_file.audio_streams,
-                &media_file.analysis_details,
-            ),
             origin_names: Vec::new(),
-            names_current_file: true,
         }
     }
 
@@ -6725,8 +6845,9 @@ impl RenameMediaEvidence {
     pub(crate) fn for_template(
         media_file: &TitleMediaFile,
         template: &FileNameTemplate<'_>,
+        title: &Title,
     ) -> Self {
-        let mut evidence = Self::from_media_file(media_file);
+        let mut evidence = Self::from_media_file(media_file, Some(title));
         if ORIGIN_NAME_TOKENS.iter().any(|name| template.reads(name)) {
             evidence.origin_names = [&media_file.scene_name, &media_file.grabbed_release_title]
                 .into_iter()
@@ -6739,9 +6860,13 @@ impl RenameMediaEvidence {
     /// A file still being imported has its probe but no recorded row yet; the
     /// parsed release name supplies missing facts, except unknown fields of
     /// an explicitly analyzed primary audio track.
-    pub(crate) fn from_analysis(analysis: &crate::MediaFileAnalysis) -> Self {
+    pub(crate) fn from_analysis(analysis: &crate::MediaFileAnalysis, title: &Title) -> Self {
+        let original_language = crate::audio_requirements::known_original_language(
+            title.language.as_deref(),
+            title.country.as_deref(),
+        );
         Self {
-            has_audio_stream_evidence: !analysis.audio_streams.is_empty(),
+            audio_stream_count: analysis.audio_streams.len(),
             analyzed: resolve_release_labels_from_analysis(
                 analysis.video_width,
                 analysis.video_height,
@@ -6755,10 +6880,14 @@ impl RenameMediaEvidence {
             video_hdr_format: non_empty_owned(analysis.video_hdr_format.clone()),
             dovi_profile: analysis.dovi_profile,
             dovi_bl_compat_id: analysis.dovi_bl_compat_id,
-            audio_languages: analysis.audio_languages.clone(),
+            audio: crate::audio_requirements::resolve_file_audio(
+                &analysis.audio_streams,
+                &analysis.details,
+                &analysis.audio_languages,
+                original_language.as_deref(),
+            ),
             video_bit_depth: analysis.video_bit_depth,
             bitrate_kbps: file_bitrate_kbps(&analysis.details, analysis.video_bitrate_kbps),
-            portuguese_tracks: portuguese_track_count(&analysis.audio_streams, &analysis.details),
             ..Self::default()
         }
     }
@@ -6773,7 +6902,7 @@ fn resolve_rename_common_metadata(
     extension: &str,
 ) -> ResolvedRenameCommonMetadata {
     let evidence = media_file
-        .map(RenameMediaEvidence::from_media_file)
+        .map(|file| RenameMediaEvidence::from_media_file(file, None))
         .unwrap_or_default();
     resolve_rename_common_metadata_from_evidence(
         evidence,
@@ -6793,7 +6922,7 @@ fn resolve_rename_common_metadata_from_evidence(
 ) -> ResolvedRenameCommonMetadata {
     let RenameMediaEvidence {
         analyzed,
-        has_audio_stream_evidence,
+        audio_stream_count,
         quality_label,
         source_type,
         video_hdr_format,
@@ -6802,14 +6931,12 @@ fn resolve_rename_common_metadata_from_evidence(
         video_codec_parsed,
         audio_codec_parsed,
         audio_channels_parsed,
-        audio_languages,
+        audio,
         video_bit_depth,
         release_group,
         edition,
         bitrate_kbps: _,
-        portuguese_tracks: _,
         origin_names: _,
-        names_current_file: _,
     } = evidence;
 
     let quality = analyzed
@@ -6844,7 +6971,7 @@ fn resolve_rename_common_metadata_from_evidence(
     let audio_codec = analyzed
         .audio_codec
         .or_else(|| {
-            (!has_audio_stream_evidence)
+            (audio_stream_count == 0)
                 .then(|| {
                     audio_codec_parsed
                         .or_else(|| parsed_current.audio.as_ref().map(ToString::to_string))
@@ -6855,18 +6982,17 @@ fn resolve_rename_common_metadata_from_evidence(
     let audio_channels = analyzed
         .audio_channels
         .or_else(|| {
-            (!has_audio_stream_evidence)
+            (audio_stream_count == 0)
                 .then(|| audio_channels_parsed.or_else(|| parsed_current.audio_channels.clone()))
                 .flatten()
         })
         .unwrap_or_default();
-    let audio_languages = crate::media::language::normalize_detected_audio_languages(
-        audio_languages.iter().map(String::as_str),
-    )
-    .iter()
-    .map(|code| code.to_ascii_uppercase())
-    .collect::<Vec<_>>()
-    .join("+");
+    let audio_languages = audio
+        .languages
+        .iter()
+        .map(|code| code.to_ascii_uppercase())
+        .collect::<Vec<_>>()
+        .join("+");
     let video_bit_depth = video_bit_depth
         .filter(|depth| *depth > 0)
         .map(|depth| depth.to_string())
@@ -7017,14 +7143,13 @@ pub(crate) fn title_rename_tokens(
 ) -> (BTreeMap<String, String>, String) {
     let (split_title, year_token) = split_title_and_year_hint(&title.name);
     let title_token = if title.facet == MediaFacet::Movie {
-        split_title
+        split_title.as_str()
     } else {
-        title.name.trim().to_string()
+        title.name.trim()
     };
     let fallback_year = title.year.map(|value| value.to_string());
     let evidence = evidence.unwrap_or_default();
     let bitrate_kbps = evidence.bitrate_kbps;
-    let portuguese_tracks = evidence.portuguese_tracks;
     let analyzed_quality = evidence.analyzed.quality.is_some() || evidence.quality_label.is_some();
     let origins = evidence
         .origin_names
@@ -7034,23 +7159,23 @@ pub(crate) fn title_rename_tokens(
     let streaming_service = parsed_current
         .streaming_service
         .or_else(|| origins.iter().find_map(|origin| origin.streaming_service));
-    let named_languages = crate::media::language::normalize_detected_audio_languages(
-        (!evidence.names_current_file)
-            .then_some(parsed_current)
-            .into_iter()
-            .chain(&origins)
-            .flat_map(|parsed| parsed.languages_audio.iter().map(String::as_str)),
+    let audio_label = rename_labels::audio_label(
+        &evidence.audio,
+        evidence.audio_stream_count,
+        std::iter::once(parsed_current).chain(&origins),
+        &split_title,
+        title.facet != MediaFacet::Movie,
     );
     let common = resolve_rename_common_metadata_from_evidence(
         evidence,
         parsed_current,
-        &title_token,
+        title_token,
         year_token.as_deref().or(fallback_year.as_deref()),
         extension,
     );
     let mut tokens = BTreeMap::new();
     insert_common_rename_tokens(&mut tokens, common.common);
-    insert_title_year_variant_tokens(&mut tokens, title);
+    insert_title_name_variant_tokens(&mut tokens, title);
     let title_token = tokens.get("title").cloned().unwrap_or_default();
     insert_title_order_tokens(
         &mut tokens,
@@ -7059,11 +7184,6 @@ pub(crate) fn title_rename_tokens(
     );
     insert_title_external_id_tokens(&mut tokens, title);
     let value = |name: &str| tokens.get(name).map(String::as_str).unwrap_or_default();
-    let audio_languages = value("audio_languages")
-        .split('+')
-        .filter(|code| !code.is_empty())
-        .map(str::to_string)
-        .collect::<Vec<_>>();
     let quality = if !analyzed_quality
         && parsed_current.quality.is_none()
         && rename_labels::names_4k(&parsed_current.raw_title, &title.name)
@@ -7099,16 +7219,7 @@ pub(crate) fn title_rename_tokens(
             "video_codec_label",
             rename_labels::video_codec_label(value("video_codec")).to_string(),
         ),
-        (
-            "audio_label",
-            rename_labels::audio_label(
-                &audio_languages,
-                portuguese_tracks,
-                &named_languages,
-                title.facet != MediaFacet::Movie,
-            )
-            .to_string(),
-        ),
+        ("audio_label", audio_label.to_string()),
     ];
     tokens.extend(labels.map(|(name, value)| (name.to_string(), value)));
     (tokens, common.edition)
@@ -7120,7 +7231,7 @@ pub(crate) fn title_rename_tokens(
 /// `title_with_year` is the title name followed by ` (year)`, unless the name
 /// already ends with a year hint such as "Name (2018)", so the year is never
 /// written twice. `title_without_year` drops such a trailing year hint.
-fn insert_title_year_variant_tokens(tokens: &mut BTreeMap<String, String>, title: &Title) {
+fn insert_title_name_variant_tokens(tokens: &mut BTreeMap<String, String>, title: &Title) {
     let name = title.name.trim();
     let (with_year, without_year) = match trailing_title_year_hint(name) {
         Some(base) => (name.to_string(), base.to_string()),
@@ -7134,6 +7245,9 @@ fn insert_title_year_variant_tokens(tokens: &mut BTreeMap<String, String>, title
     };
     tokens.insert("title_with_year".to_string(), with_year);
     tokens.insert("title_without_year".to_string(), without_year);
+    if let Some(original) = super::nfo::title_original_title(title) {
+        tokens.insert("original_title".to_string(), original.to_string());
+    }
 }
 
 /// The name before a four-digit year hint in parentheses or brackets that
@@ -7208,7 +7322,10 @@ fn resolve_rendered_rename_filename(
                 RenameWriteAction::Skip,
             )));
         }
-        rendered = fallback_title.to_string();
+        rendered = template
+            .colon_replacement
+            .apply(fallback_title)
+            .into_owned();
     }
 
     rendered = with_file_extension(rendered, &source.extension);
@@ -7317,6 +7434,7 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
     season_folder_template: &str,
     specials_folder_template: &str,
     template: &str,
+    colon_replacement: ColonReplacement,
     missing_metadata_policy: &RenameMissingMetadataPolicy,
     quality_profile_names: &RenameQualityProfileNames,
     planning: &mut RenamePlanningState,
@@ -7355,7 +7473,7 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
         .map(|source| source.episode_ids.clone())
         .collect::<Vec<_>>();
 
-    let template = FileNameTemplate::new(template);
+    let template = FileNameTemplate::new(template).with_colon_replacement(colon_replacement);
     let mut pending = grouped_files
         .into_iter()
         .map(|source| {
@@ -7686,6 +7804,7 @@ fn prepare_series_media_file_rename(
         Some(rename_metadata.season_name.as_str()).filter(|name| !name.is_empty()),
         season_folder_template,
         specials_folder_template,
+        template.colon_replacement,
     );
 
     let fallback_title = tokens.get("title").cloned().unwrap_or_default();
@@ -7781,6 +7900,7 @@ pub(crate) fn series_file_name_for_episodes(
     episodes: &[Episode],
     collections_by_id: &HashMap<String, Collection>,
     template: &str,
+    colon_replacement: ColonReplacement,
     quality_profile_names: &RenameQualityProfileNames,
 ) -> Option<String> {
     let source = GroupedTitleMediaFile {
@@ -7811,7 +7931,7 @@ pub(crate) fn series_file_name_for_episodes(
         &source,
         &source_file,
         item_ids,
-        &FileNameTemplate::new(template),
+        &FileNameTemplate::new(template).with_colon_replacement(colon_replacement),
         &RenameMissingMetadataPolicy::Skip,
         quality_profile_names,
     )
@@ -7829,7 +7949,9 @@ fn series_media_file_rename_tokens(
 ) -> BTreeMap<String, String> {
     let (mut tokens, _) = title_rename_tokens(
         title,
-        Some(RenameMediaEvidence::for_template(media_file, template)),
+        Some(RenameMediaEvidence::for_template(
+            media_file, template, title,
+        )),
         parsed,
         extension,
     );
@@ -8279,7 +8401,7 @@ fn prepare_movie_rename(
     let (title_token, _) = split_title_and_year_hint(&title.name);
     let (mut tokens, edition) = title_rename_tokens(
         title,
-        media_file.map(|media_file| RenameMediaEvidence::for_template(media_file, template)),
+        media_file.map(|media_file| RenameMediaEvidence::for_template(media_file, template, title)),
         &parsed,
         &source_file.extension,
     );
@@ -8360,11 +8482,22 @@ struct RenameTemplateTokenSpec {
     filters: Vec<RenameTemplateTokenFilter>,
 }
 
-fn resolve_template_token(tokens: &BTreeMap<String, String>, token_spec: &str) -> String {
+fn resolve_template_token(
+    tokens: &BTreeMap<String, String>,
+    token_spec: &str,
+    colon_replacement: ColonReplacement,
+) -> String {
     let Some(spec) = parse_rename_template_token_spec(token_spec) else {
         return String::new();
     };
-    let raw = tokens.get(&spec.name).cloned().unwrap_or_default();
+    let raw = colon_replacement.apply(
+        tokens
+            .get(&spec.name)
+            .map(String::as_str)
+            .unwrap_or_default(),
+    );
+    let replaced_colon = matches!(&raw, Cow::Owned(_));
+    let raw = raw.into_owned();
     let mut rendered = match spec.pad_width {
         Some(width) if width > 0 => {
             if raw.chars().all(|c| c.is_ascii_digit()) && !raw.is_empty() {
@@ -8382,7 +8515,12 @@ fn resolve_template_token(tokens: &BTreeMap<String, String>, token_spec: &str) -
                 rendered = replace_token_whitespace(&rendered, &replacement);
             }
             RenameTemplateTokenFilter::Truncate(limit) => {
-                rendered = truncate_token_chars(&rendered, limit);
+                let shortened = truncate_token_chars(&rendered, limit);
+                rendered = if replaced_colon && shortened.len() < rendered.len() {
+                    trim_truncated_component_end(&shortened)
+                } else {
+                    shortened
+                };
             }
         }
     }
@@ -8465,10 +8603,14 @@ fn truncate_token_chars(value: &str, limit: usize) -> String {
     value.chars().take(limit).collect()
 }
 
+fn is_forbidden_filesystem_character(ch: char) -> bool {
+    matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || ch <= '\u{1f}'
+}
+
 pub fn sanitize_filesystem_component(raw: &str) -> String {
     let mut sanitized = String::with_capacity(raw.len());
     for ch in raw.chars() {
-        if matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || ch <= '\u{1f}' {
+        if is_forbidden_filesystem_character(ch) {
             sanitized.push(' ');
         } else {
             sanitized.push(ch);

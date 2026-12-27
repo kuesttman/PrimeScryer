@@ -6245,6 +6245,13 @@ const it: LocaleDictionary = {
   "settings.downloadClientValidation": "Nome e host sono obbligatori.",
   "settings.downloadClientBaseUrlRequired":
     "Un host e una porta validi sono obbligatori.",
+  "settings.keepMovieCategoryLabel": "Mantieni la categoria del film",
+  "settings.keepMovieCategoryHelp":
+    "Se attivata, l’opzione mantiene i film nelle cartelle di categoria in tutte le librerie di film esistenti. Esempio: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Questa configurazione delle categorie dei film non è supportata e non è stato possibile modificarla.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Questa impostazione è disponibile solo per i film.",
   "settings.folderTemplateLabel": "Modello della cartella",
   "settings.folderTemplatePlaceholder": "Segnaposto",
   "settings.folderTemplateRequired":
@@ -6263,6 +6270,11 @@ const it: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "I modelli delle cartelle delle stagioni supportano {season}, i token di titolo, anno e ID esterno. Token non valido: {{token}}",
   "settings.folderRenameSectionTitle": "Rinomina delle cartelle",
+  "settings.colonReplacementLabel": "Sostituisci i due punti nei nomi",
+  "settings.colonReplacementRemove": "Rimuovi (predefinito)",
+  "settings.colonReplacementSmartDash":
+    "Trattino con spazi se i due punti sono seguiti da uno spazio ( - )",
+  "settings.colonReplacementDash": "Trattino senza spazi (-)",
   "settings.renameTemplateLabel": "Template di rinomina",
   "settings.renameTemplateNoExtensionTitle": "Salvare senza {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -12749,8 +12761,8 @@ const it: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Profondità di campionamento",
   "mediaInfo.colRoles": "Ruoli",
   "mediaInfo.colName": "Nome",
-  "mediaInfo.inferredLanguageFootnote":
-    "Dedotto dal nome della traccia perché la traccia non ha un campo lingua.",
+  "mediaInfo.audioLanguageUnreported": "Lingua non indicata",
+  "mediaInfo.inferredLanguageFootnote": "Deducibile dal nome della traccia.",
   "mediaInfo.colForced": "Forzato",
   "mediaInfo.colDefault": "Predefinito",
   "mediaInfo.colStart": "Inizio",

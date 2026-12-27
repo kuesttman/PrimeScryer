@@ -584,6 +584,7 @@ pub(crate) struct ImportPathSettings {
     pub(crate) media_root: String,
     pub(crate) rename_enabled: bool,
     pub(crate) rename_template: String,
+    pub(crate) colon_replacement: crate::ColonReplacement,
     pub(crate) folder_template: String,
     pub(crate) season_folder_template: String,
     pub(crate) specials_folder_template: String,
