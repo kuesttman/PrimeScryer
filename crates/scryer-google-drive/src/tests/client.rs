@@ -694,7 +694,7 @@ fn pausing_client(fake: &Fake) -> (Arc<DriveClient>, Arc<Pause>) {
 }
 
 #[tokio::test]
-async fn a_read_about_to_be_sent_does_not_leave_after_retirement() {
+async fn a_read_is_not_handed_to_the_transport_after_retirement() {
     let fake = Fake::start().await;
     fake.tokens(1).await;
     let (client, pause) = pausing_client(&fake);
@@ -713,7 +713,7 @@ async fn a_read_about_to_be_sent_does_not_leave_after_retirement() {
 }
 
 #[tokio::test]
-async fn a_token_request_about_to_be_sent_does_not_leave_after_retirement() {
+async fn a_token_request_is_not_handed_to_the_transport_after_retirement() {
     let fake = Fake::start().await;
     fake.tokens(0).await;
     let (client, pause) = pausing_client(&fake);

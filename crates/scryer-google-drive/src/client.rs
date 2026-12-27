@@ -395,8 +395,12 @@ impl DriveClient {
     }
 
     /// Ends this client, for a credential that was replaced or removed. Once
-    /// this returns, nothing more of it is sent, and the requests waiting on
-    /// Google end without waiting for an answer.
+    /// this returns, no new request of it is handed to the HTTP transport, and
+    /// the calls waiting on Google end with an error, their answers unused.
+    ///
+    /// A request already handed to the transport may still be written to the
+    /// socket, as if it had been sent just before: the key is still good at
+    /// Google at that moment.
     pub fn retire(&self) {
         // Waits only for a request being advanced right now, never for Google.
         self.retired.send_replace(true);
@@ -527,7 +531,8 @@ impl DriveClient {
     }
 
     /// Runs a call only while the client is in use. Each step of the call holds
-    /// the retirement mark for reading, so none runs after `retire` returned.
+    /// the retirement mark for reading, so the call is not advanced, and hands
+    /// nothing to the transport, after `retire` returned.
     async fn while_in_use<T>(&self, call: impl Future<Output = T>) -> Option<T> {
         let mut changes = self.retired.subscribe();
         let mut call = pin!(call);
