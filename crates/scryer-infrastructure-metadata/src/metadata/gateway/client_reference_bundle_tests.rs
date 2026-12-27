@@ -1,5 +1,5 @@
 use base64::Engine as _;
-use wiremock::matchers::{header, method, path};
+use wiremock::matchers::{header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::*;
@@ -127,6 +127,70 @@ async fn the_check_is_signed_and_the_download_is_not() {
         !has_instance_auth(&requests[1]),
         "the public download carried instance auth"
     );
+}
+
+#[tokio::test]
+async fn a_key_without_enrollment_authenticates_only_the_check() {
+    let server = MockServer::start().await;
+    let hash = hash_of(DOCUMENT);
+    let download_path = file_path(&hash);
+    Mock::given(method("GET"))
+        .and(path(REFERENCE_BUNDLE_PATH))
+        .and(query_param("key", "fixture+key&value"))
+        .and(header("if-none-match", "\"previous\""))
+        .respond_with(ResponseTemplate::new(302).insert_header("location", download_path.as_str()))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path(download_path.as_str()))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(packed(DOCUMENT)))
+        .mount(&server)
+        .await;
+
+    let client = MetadataGatewayClient::new_without_enrollment_store(
+        format!(
+            "{}/nested/graphql?ignored=1&key=fixture%2Bkey%26value",
+            server.uri()
+        ),
+        SmgEnrollmentConfig {
+            registration_secret: None,
+        },
+    );
+    assert_eq!(
+        client
+            .fetch_reference_bundle(Some("previous"))
+            .await
+            .unwrap(),
+        ReferenceBundleFetch::Bundle {
+            blake3: hash,
+            json: DOCUMENT.to_vec(),
+        }
+    );
+
+    let requests = server.received_requests().await.unwrap();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[0].url.path(), REFERENCE_BUNDLE_PATH);
+    assert_eq!(requests[0].url.query_pairs().count(), 1);
+    assert_eq!(requests[1].url.path(), download_path);
+    assert!(requests[1].url.query().is_none());
+    assert!(!requests[1].headers.contains_key("referer"));
+    assert!(requests.iter().all(|request| !has_instance_auth(request)));
+}
+
+#[tokio::test]
+async fn without_enrollment_or_a_key_the_bundle_is_not_requested() {
+    let server = MockServer::start().await;
+    let client = MetadataGatewayClient::new_without_enrollment_store(
+        format!("{}/graphql?ignored=1", server.uri()),
+        SmgEnrollmentConfig {
+            registration_secret: None,
+        },
+    );
+    assert_eq!(
+        client.fetch_reference_bundle(None).await.unwrap(),
+        ReferenceBundleFetch::NotAvailable
+    );
+    assert!(server.received_requests().await.unwrap().is_empty());
 }
 
 #[tokio::test]

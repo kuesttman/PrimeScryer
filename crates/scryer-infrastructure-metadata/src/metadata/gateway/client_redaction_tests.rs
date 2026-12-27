@@ -403,6 +403,28 @@ async fn echoed_request_uri_is_redacted_in_previews_messages_and_decode_errors()
 }
 
 #[tokio::test]
+async fn reference_bundle_transport_failure_keeps_the_key_out_of_errors_and_logs() {
+    let logs = CapturedLogs::default();
+    let _logging = tracing::dispatcher::set_default(&tracing::Dispatch::new(logs.clone()));
+    let (base, request_lines, server) = non_http_server().await;
+
+    let result = keyed_client(&base).fetch_reference_bundle(None).await;
+    server.abort();
+    let error = result.expect_err("the bundle check against a non-HTTP server must fail");
+
+    let request_lines = request_lines.lock().unwrap();
+    assert_eq!(request_lines.len(), 1);
+    let path = super::reference_bundle::REFERENCE_BUNDLE_PATH;
+    assert!(request_lines[0] == format!("GET {path}?key={FIXTURE_KEY} HTTP/1.1"));
+    for message in [error.to_string(), format!("{error:?}")] {
+        assert!(message.contains("SMG reference bundle check failed"));
+        assert!(!message.contains(FIXTURE_KEY));
+        assert!(!message.contains("for url"));
+    }
+    assert_logs_redacted(&logs.text(), "metadata gateway client initialized");
+}
+
+#[tokio::test]
 async fn a_two_byte_key_omits_echoed_remote_text_whole() {
     for echo in [Echo::HttpError, Echo::GraphqlError] {
         let logs = CapturedLogs::default();
