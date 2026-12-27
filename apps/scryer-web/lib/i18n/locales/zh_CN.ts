@@ -5964,6 +5964,7 @@ const zh_CN: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "动态范围标签：Dolby Vision、HDR10；SDR 为空",
   "settings.renameTokenAudioLabel": "音频标签：Dual、LEG、MULTi",
+  "settings.renameTokenDualAudioLabel": "音频标签：Dual 或 MULTi",
   "settings.renameTokenVideoCodecLabel": "视频编码标签：x264、x265",
   "settings.renameModelLabel": "使用现成模板",
   "settings.renameModelPlaceholder": "选择模板",

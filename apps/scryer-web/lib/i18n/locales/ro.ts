@@ -6635,6 +6635,7 @@ const ro: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Eticheta gamei dinamice: Dolby Vision, HDR10; goală pentru SDR",
   "settings.renameTokenAudioLabel": "Eticheta audio: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Etichetă audio: Dual sau MULTi",
   "settings.renameTokenVideoCodecLabel": "Eticheta codecului video: x264, x265",
   "settings.renameModelLabel": "Folosește un model gata făcut",
   "settings.renameModelPlaceholder": "Alege un model",

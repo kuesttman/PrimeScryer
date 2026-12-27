@@ -1339,6 +1339,7 @@ const ru: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Метка динамического диапазона: Dolby Vision, HDR10; для SDR пусто",
   "settings.renameTokenAudioLabel": "Метка аудио: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Метка аудио: Dual или MULTi",
   "settings.renameTokenVideoCodecLabel": "Метка видеокодека: x264, x265",
   "settings.renameModelLabel": "Использовать готовый образец",
   "settings.renameModelPlaceholder": "Выберите образец",

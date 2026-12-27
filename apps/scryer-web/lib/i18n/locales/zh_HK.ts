@@ -2933,6 +2933,7 @@ const zh_HK: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "動態範圍標籤：Dolby Vision、HDR10；SDR 為空",
   "settings.renameTokenAudioLabel": "音訊標籤：Dual、LEG、MULTi",
+  "settings.renameTokenDualAudioLabel": "音訊標籤：Dual 或 MULTi",
   "settings.renameTokenVideoCodecLabel": "視像編碼標籤：x264、x265",
   "settings.renameModelLabel": "使用現成範本",
   "settings.renameModelPlaceholder": "選擇範本",

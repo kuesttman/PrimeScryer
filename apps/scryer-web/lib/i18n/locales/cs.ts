@@ -3389,6 +3389,7 @@ const cs: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Označení dynamického rozsahu: Dolby Vision, HDR10; u SDR prázdné",
   "settings.renameTokenAudioLabel": "Označení zvuku: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Označení zvuku: Dual nebo MULTi",
   "settings.renameTokenVideoCodecLabel": "Označení video kodeku: x264, x265",
   "settings.renameModelLabel": "Použít hotový vzor",
   "settings.renameModelPlaceholder": "Vyberte vzor",

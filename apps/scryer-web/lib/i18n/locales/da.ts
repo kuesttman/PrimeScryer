@@ -6490,6 +6490,7 @@ const da: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Mærke for dynamikområde: Dolby Vision, HDR10; tomt ved SDR",
   "settings.renameTokenAudioLabel": "Lydmærke: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Lydmærke: Dual eller MULTi",
   "settings.renameTokenVideoCodecLabel": "Mærke for videocodec: x264, x265",
   "settings.renameModelLabel": "Brug en færdig model",
   "settings.renameModelPlaceholder": "Vælg en model",

@@ -6516,6 +6516,7 @@ const sr: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Ознака динамичког опсега: Dolby Vision, HDR10; празно за SDR",
   "settings.renameTokenAudioLabel": "Ознака звука: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Ознака звука: Dual или MULTi",
   "settings.renameTokenVideoCodecLabel": "Ознака видео кодека: x264, x265",
   "settings.renameModelLabel": "Користи готов модел",
   "settings.renameModelPlaceholder": "Изаберите модел",

@@ -437,6 +437,8 @@ const BLOCK_TOKENS = new Set([
   "edition",
   "source_label",
   "audio_label",
+  "dual_audio_label",
+  "video_codec_label",
   "audio_codec",
   "audio_channels",
   "ext",
@@ -459,6 +461,24 @@ test("blocks write separators only between present parts", () => {
     }),
     "(Dual, 2.0)",
   );
+});
+
+test("dual_audio_label is valid in blocks and optional groups", () => {
+  const template =
+    "{[dual_audio_label, video_codec_label]}{?dual_audio_label: - {dual_audio_label}}";
+  assert.equal(validateRenameTemplateSyntax(template, BLOCK_TOKENS), null);
+  for (const [label, expected] of [
+    ["", "[x264]"],
+    ["Dual", "[Dual, x264] - Dual"],
+  ]) {
+    assert.equal(
+      applyRenameTemplatePreview(template, BLOCK_TOKENS, {
+        dual_audio_label: label,
+        video_codec_label: "x264",
+      }),
+      expected,
+    );
+  }
 });
 
 test("empty blocks leave no brackets, double space or dangling dash", () => {
