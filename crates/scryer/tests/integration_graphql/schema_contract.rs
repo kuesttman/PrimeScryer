@@ -2292,9 +2292,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
     // Drive connections add eleven types and the key file scalar: 1388->1400.
+    // Google sign-in for Drive adds its start payload and its sensitive
+    // scalar: 1401->1403.
     assert_eq!(
         public_types.len(),
-        1401,
+        1403,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
