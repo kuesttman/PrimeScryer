@@ -3706,7 +3706,10 @@ impl AppUseCase {
             None => return Err(unavailable("source_folder_unreachable")),
         };
 
-        let sources = futures_util::stream::iter(paths.iter().step_by(2).map(|path| {
+        // Owned paths: a borrowed one keeps this future from being `Send` for
+        // every lifetime, which the GraphQL resolver needs.
+        let source_paths: Vec<PathBuf> = paths.iter().step_by(2).cloned().collect();
+        let sources = futures_util::stream::iter(source_paths.into_iter().map(|path: PathBuf| {
             let disk = &disk;
             async move {
                 if folder_missing {
