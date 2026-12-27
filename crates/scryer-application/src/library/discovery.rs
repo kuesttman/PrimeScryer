@@ -108,6 +108,8 @@ pub(crate) struct TitleFolderBoundary {
     /// Linked folders of this boundary, its own path first when it is one:
     /// converted into real folders of links once a title is matched to it.
     pub(crate) linked: Vec<LinkedFolder>,
+    /// Folders inspected and folded into this accepted episodic boundary.
+    pub(crate) episode_folders: Vec<PathBuf>,
 }
 
 /// A complete leaf-directory inspection, carried only within one scan.
@@ -808,6 +810,56 @@ struct ScanBoundaryOwner<'a> {
     identity: BoundaryEvidence,
 }
 
+/// Folder identity strong enough to carry through a season directory.
+#[derive(Clone)]
+struct EpisodeBoundaryTitle {
+    name: String,
+    year: Option<u32>,
+    ids: BoundaryEvidence,
+}
+
+impl EpisodeBoundaryTitle {
+    fn from_folder(name: &str) -> Option<Self> {
+        let (walk, conflict) =
+            crate::library_filename_parser::library_title_walk_with_id_conflicts(name);
+        let walk = walk?;
+        let name = crate::title_matching::canonical_lookup_key(walk.title.as_deref()?);
+        if name.is_empty() || conflict || (walk.year.is_none() && !walk.has_external_ids()) {
+            return None;
+        }
+        Some(Self {
+            name,
+            year: walk.year,
+            ids: BoundaryEvidence {
+                ids: [walk.imdb_id, walk.tmdb_id, walk.tvdb_id],
+                ..Default::default()
+            },
+        })
+    }
+
+    fn conflicts_with_name(&self, name: &str, year: Option<u32>) -> bool {
+        self.name != name || self.year.zip(year).is_some_and(|(a, b)| a != b)
+    }
+}
+
+fn named_episode_prefix(stem: &str) -> Option<(&str, bool)> {
+    use std::sync::LazyLock;
+
+    // Use the explicit marker and the prefix it delimits. The release title
+    // heuristic can classify an eight-character token such as S22E1089 or a
+    // transcode's hash as obfuscation, even in an ordinary library filename.
+    static MARKER: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(
+            r"(?i)(?:^|[^\p{L}\p{N}])S[0-9]{1,2}E([0-9]{1,4})(?:E[0-9]{1,4})*(?:V[0-9]+)?(?:$|[^\p{L}\p{N}])",
+        )
+        .expect("valid season and episode marker")
+    });
+    let marker = MARKER.captures(stem)?;
+    let prefix = stem[..marker.get(0)?.start()].trim_end_matches([' ', '.', '_', '-']);
+    let number = marker.get(1)?.as_str().parse::<u32>().ok()?;
+    Some((prefix, (1888..=2100).contains(&number)))
+}
+
 /// Entries kept from a frame's single directory listing for child traversal
 /// and the extras pass: directories, links, and entries whose type could not
 /// be read. Plain files are consumed by the frame's own inspection.
@@ -907,12 +959,16 @@ struct BoundaryFrame {
     entries: BoundaryEntries,
     depth: usize,
     season: bool,
+    localized_season: bool,
     part: bool,
     evidence: BoundaryEvidence,
     has_title_nfo: bool,
     local_identity: Option<BoundaryEvidence>,
     matches_folder: bool,
     matches_parent: bool,
+    episode_title: Option<EpisodeBoundaryTitle>,
+    matches_episode_title: bool,
+    episode_folders: Vec<PathBuf>,
     child_titles: bool,
     blocked: bool,
     inspection_error: Option<String>,
@@ -938,6 +994,23 @@ fn conventional_season(path: &Path) -> bool {
         .is_some_and(|name| {
             crate::library::workflow::scan_title_files::recognize_season_folder_name(name).is_some()
         })
+}
+
+fn portuguese_season_folder(path: &Path) -> bool {
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    let name = name.trim().to_ascii_lowercase();
+    if name == "especiais" {
+        return true;
+    }
+    let digits = name
+        .strip_prefix("temporada ")
+        .or_else(|| name.strip_suffix("ª temporada"));
+    digits.is_some_and(|digits| {
+        let digits = digits.trim();
+        !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+    })
 }
 
 /// Disc, disc-structure and anime bonus folders that hold part of their
@@ -1077,7 +1150,8 @@ impl BoundaryFrame {
             return false;
         }
         // A season holds its parent's episodes whatever its files are named.
-        if self.season {
+        // Explicit episode names can also corroborate an otherwise unknown layout.
+        if self.season || self.localized_season || self.matches_episode_title {
             return true;
         }
         let matches_owner = owner.is_some_and(|title| {
@@ -1114,17 +1188,19 @@ impl BoundaryFrame {
         path: PathBuf,
         depth: usize,
         season: bool,
+        localized_season: bool,
         part: bool,
         episodic: bool,
         reusable: bool,
         titles: bool,
         settle: bool,
+        episode_parent: Option<&EpisodeBoundaryTitle>,
         cancel: &tokio_util::sync::CancellationToken,
     ) -> AppResult<Self> {
         #[cfg(test)]
         let titles = titles || BOUNDARY_ALL_TITLES.with(std::cell::Cell::get);
         let folded = season || part;
-        let reusable = reusable && !folded;
+        let reusable = reusable && !folded && !localized_season;
         // The directory is stamped before it is listed, so any entry change
         // during or after the listing invalidates the evidence.
         #[cfg(unix)]
@@ -1169,6 +1245,24 @@ impl BoundaryFrame {
             .and_then(|name| BoundaryEvidence::title_from_name(&name.to_string_lossy()));
         let mut matches_folder = false;
         let mut matches_parent = false;
+        let folder = path.file_name().unwrap_or_default().to_string_lossy();
+        let episode_title = if season || localized_season {
+            episode_parent.cloned()
+        } else if episodic && !part {
+            EpisodeBoundaryTitle::from_folder(&folder)
+        } else {
+            None
+        };
+        let episode_parent = episode_parent.filter(|_| !part);
+        let mut matches_episode_title = episode_parent.is_some_and(|parent| {
+            let folder_ids = BoundaryEvidence::ids_from_name(&folder);
+            !parent.ids.conflicts_with(&folder_ids)
+                && (season
+                    || localized_season
+                    || !episode_title
+                        .as_ref()
+                        .is_some_and(|child| parent.conflicts_with_name(&child.name, child.year)))
+        });
         let mut inspection_error = None;
         let mut has_links = false;
         let mut leftovers = Vec::new();
@@ -1278,6 +1372,20 @@ impl BoundaryFrame {
                 let mut file = BoundaryEvidence::ids_from_name(&stem);
                 if titles {
                     file.title = BoundaryEvidence::title_from_name(&stem);
+                }
+                if let Some(parent) = episode_parent.filter(|_| matches_episode_title) {
+                    matches_episode_title = !parent.ids.conflicts_with(&file)
+                        && named_episode_prefix(&stem).is_some_and(|(prefix, year_like)| {
+                            let walk = crate::library_filename_parser::library_title_walk(prefix);
+                            let name = walk.as_ref().and_then(|walk| walk.title.as_deref());
+                            let name =
+                                crate::title_matching::canonical_lookup_key(name.unwrap_or(prefix));
+                            let year = walk.and_then(|walk| walk.year);
+                            // A year-like counter needs a separate year in the prefix.
+                            name == parent.name
+                                && year == parent.year
+                                && (!year_like || year.is_some())
+                        });
                 }
                 file.has_media = true;
                 matches_folder |= file
@@ -1390,12 +1498,16 @@ impl BoundaryFrame {
             },
             depth,
             season,
+            localized_season,
             part,
             evidence,
             has_title_nfo,
             local_identity,
             matches_folder,
             matches_parent,
+            episode_title,
+            matches_episode_title,
+            episode_folders: Vec::new(),
             child_titles: false,
             blocked: inspection_error.is_some(),
             inspection_error,
@@ -1440,7 +1552,8 @@ async fn linked_child_is_folder(folder: &Path, child: &Path) -> bool {
 }
 
 /// Discover existing title boundaries independently of future naming settings.
-/// Only immediate-directory summaries are retained along the active DFS path.
+/// The active DFS path holds directory summaries and the folded folder paths
+/// needed to reconcile each emitted boundary.
 pub(crate) fn stream_title_folder_boundaries(
     root: PathBuf,
     policy: TitleFolderBoundaryPolicy,
@@ -1477,8 +1590,10 @@ async fn discover_title_folder_boundaries(
         .map_err(|error| AppError::Repository(error.words().to_string()))?;
     let episodic = policy.facet != MediaFacet::Movie;
     let ownership_index = FolderOwnershipIndex::new(&policy);
-    let mut root_frame =
-        BoundaryFrame::open(root, 0, false, false, episodic, false, false, true, cancel).await?;
+    let mut root_frame = BoundaryFrame::open(
+        root, 0, false, false, false, episodic, false, false, true, None, cancel,
+    )
+    .await?;
     root_frame.resolved = Some(resolved_root.clone());
     let mut stack = vec![root_frame];
     // The library roots as resolved, read when the walk first meets a link.
@@ -1502,6 +1617,7 @@ async fn discover_title_folder_boundaries(
                 rejection: Some(format!("cannot inspect title boundary: {error}")),
                 rejection_code: None,
                 linked: Vec::new(),
+                episode_folders: Vec::new(),
             });
             if batch.len() >= batch_size {
                 tokio::select! { _ = cancel.cancelled() => return Ok(()), result = sender.send(Ok(std::mem::take(&mut batch))) => if result.is_err() { return Ok(()); } }
@@ -1520,6 +1636,7 @@ async fn discover_title_folder_boundaries(
                         rejection: Some(format!("cannot inspect title boundary: {error}")),
                         rejection_code: None,
                         linked: Vec::new(),
+                        episode_folders: Vec::new(),
                     });
                 }
                 None
@@ -1538,6 +1655,7 @@ async fn discover_title_folder_boundaries(
                         rejection: Some(format!("cannot inspect title boundary: {error}")),
                         rejection_code: None,
                         linked: Vec::new(),
+                        episode_folders: Vec::new(),
                     });
                     // Flush errors through the same bounded channel below.
                     if !batch.is_empty() {
@@ -1581,18 +1699,26 @@ async fn discover_title_folder_boundaries(
             }
             // A conventional season is evidence inside its parent title, not
             // another title level. Inspect it even at the discovery limit.
-            let season = episodic
+            let allows_season = episodic
                 && frame.depth > 0
                 && frame.depth <= MAX_UNOWNED_TITLE_DEPTH
                 && !frame.season
                 && !frame.part
-                && conventional_season(&path)
                 && !contains_owner;
+            let season = allows_season && conventional_season(&path);
+            // Preserve the walk and filename evidence used for these paths
+            // before localized seasons were eligible to fold into the title.
+            let localized_season =
+                allows_season && frame.episode_title.is_some() && portuguese_season_folder(&path);
             // Disc and bonus folders hold part of the parent title's media.
             // Root-level buckets with these names stay organizing folders.
             let part = frame.depth > 0
-                && (frame.depth <= MAX_UNOWNED_TITLE_DEPTH || frame.season || frame.part)
+                && (frame.depth <= MAX_UNOWNED_TITLE_DEPTH
+                    || frame.season
+                    || frame.localized_season
+                    || frame.part)
                 && !season
+                && !localized_season
                 && title_part_folder(&path)
                 && !contains_owner;
             // A recorded title may own a linked folder. It is emitted, never
@@ -1605,38 +1731,41 @@ async fn discover_title_folder_boundaries(
             // the root, as one whose conversion failed after the title
             // recorded it: its owner's pass converts it.
             let mut owned_link = None;
-            let mut rejection =
-                if depth > MAX_UNOWNED_TITLE_DEPTH && !owned && !contains_owner && !season && !part
-                {
-                    Some("automatic title discovery depth limit reached".to_owned())
-                } else if !owned || (!kind.is_symlink() && !parent_reached_by_link) {
-                    // An owned folder reached from the root through directories
-                    // resolves strictly inside the root without a probe. Unowned
-                    // candidates reached through a link are refused when they
-                    // are emitted.
-                    None
-                } else {
-                    note_boundary_probe(&path, BoundaryProbe::Canonicalize);
-                    match Disk::process().canonicalize(&path).await {
-                        Ok(resolved)
-                            if resolved != resolved_root
-                                && resolved.starts_with(&resolved_root) =>
-                        {
-                            None
-                        }
-                        Ok(resolved) if kind.is_symlink() && !parent_reached_by_link => {
-                            owned_link = Some(resolved);
-                            None
-                        }
-                        Ok(_) => Some("folder resolves outside its library root".to_owned()),
-                        Err(error) => {
-                            let error = error.words();
-                            first_io_error
-                                .get_or_insert_with(|| format!("{}: {error}", path.display()));
-                            Some(format!("cannot inspect title boundary: {error}"))
-                        }
+            let mut rejection = if depth > MAX_UNOWNED_TITLE_DEPTH
+                && !owned
+                && !contains_owner
+                && !season
+                && !localized_season
+                && !part
+            {
+                Some("automatic title discovery depth limit reached".to_owned())
+            } else if !owned || (!kind.is_symlink() && !parent_reached_by_link) {
+                // An owned folder reached from the root through directories
+                // resolves strictly inside the root without a probe. Unowned
+                // candidates reached through a link are refused when they
+                // are emitted.
+                None
+            } else {
+                note_boundary_probe(&path, BoundaryProbe::Canonicalize);
+                match Disk::process().canonicalize(&path).await {
+                    Ok(resolved)
+                        if resolved != resolved_root && resolved.starts_with(&resolved_root) =>
+                    {
+                        None
                     }
-                };
+                    Ok(resolved) if kind.is_symlink() && !parent_reached_by_link => {
+                        owned_link = Some(resolved);
+                        None
+                    }
+                    Ok(_) => Some("folder resolves outside its library root".to_owned()),
+                    Err(error) => {
+                        let error = error.words();
+                        first_io_error
+                            .get_or_insert_with(|| format!("{}: {error}", path.display()));
+                        Some(format!("cannot inspect title boundary: {error}"))
+                    }
+                }
+            };
             let mut rejection_code = None;
             // A linked folder no title owns is resolved once before it is
             // walked. One that leads into a library root, holds one, or leads
@@ -1719,6 +1848,7 @@ async fn discover_title_folder_boundaries(
                     rejection: Some(rejection),
                     rejection_code,
                     linked: Vec::new(),
+                    episode_folders: Vec::new(),
                 });
             } else if owned {
                 stack
@@ -1740,11 +1870,10 @@ async fn discover_title_folder_boundaries(
                         .then(|| "folder contains another recorded title boundary".into()),
                     rejection_code: None,
                     linked,
+                    episode_folders: Vec::new(),
                 });
             } else {
-                // Season and part file names are folded into their parent and
-                // never compared; every other frame may become a candidate
-                // whose names decide it.
+                // Keep the original filename evidence for non-conventional folders.
                 let titles = !season && !part;
                 // Only a real folder reached through real folders settles a
                 // conversion cut short in it.
@@ -1753,11 +1882,16 @@ async fn discover_title_folder_boundaries(
                     path.clone(),
                     depth,
                     season,
+                    localized_season,
                     part,
                     episodic,
                     true,
                     titles,
                     settle,
+                    stack
+                        .last()
+                        .filter(|parent| parent.depth > 0)
+                        .and_then(|parent| parent.episode_title.as_ref()),
                     cancel,
                 )
                 .await
@@ -1792,6 +1926,7 @@ async fn discover_title_folder_boundaries(
                                 crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE,
                             ),
                             linked: Vec::new(),
+                            episode_folders: Vec::new(),
                         });
                     }
                     Err(error) => {
@@ -1804,6 +1939,7 @@ async fn discover_title_folder_boundaries(
                             rejection: Some(format!("cannot inspect title boundary: {error}")),
                             rejection_code: None,
                             linked: Vec::new(),
+                            episode_folders: Vec::new(),
                         });
                     }
                 }
@@ -1827,6 +1963,7 @@ async fn discover_title_folder_boundaries(
                 }
                 parent.skip_extras |= parent.depth > 0 && frame.evidence.has_media;
                 parent.evidence.has_media |= frame.evidence.has_media;
+                parent.matches_episode_title &= !frame.evidence.has_media;
                 parent.child_titles |= frame.child_titles;
                 parent.blocked |= frame.blocked;
             } else if episodic && parent.depth > 0 && frame.is_episode_container_of(parent, None) {
@@ -1834,8 +1971,16 @@ async fn discover_title_folder_boundaries(
                     parent.links.extend(frame.links);
                 }
                 parent.skip_extras |= parent.depth > 0 && frame.evidence.has_media;
+                parent.matches_episode_title &= frame.matches_episode_title;
                 parent.evidence.merge(frame.evidence);
-                parent.child_titles |= frame.child_titles;
+                parent.episode_folders.extend(frame.episode_folders);
+                parent.episode_folders.push(frame.path);
+            } else if frame.localized_season {
+                // A conflicting season blocks its title. Its layout name
+                // cannot be looked up as an independent title.
+                parent.evidence.has_media |= frame.evidence.has_media;
+                parent.child_titles |=
+                    frame.evidence.has_media || frame.child_titles || frame.has_title_nfo;
                 parent.blocked |= frame.blocked;
             } else {
                 let is_candidate = frame.evidence.has_media || frame.has_title_nfo;
@@ -1870,6 +2015,7 @@ async fn discover_title_folder_boundaries(
                         rejection,
                         rejection_code: None,
                         linked: frame.links,
+                        episode_folders: frame.episode_folders,
                     });
                 }
             }
@@ -2196,10 +2342,12 @@ async fn verify_scan_boundary(
             0,
             false,
             false,
+            false,
             episodic,
             false,
             false,
             false,
+            None,
             &cancel,
         )
         .await?,
@@ -2264,19 +2412,30 @@ async fn verify_scan_boundary(
                 ));
             }
             let season = episodic && !frame.part && conventional_season(&child);
-            let part = !season && title_part_folder(&child);
-            // Names are compared only for an episodic folder below the title
-            // folder. A season's file names reach that comparison only when
-            // the season merges into such a folder, never into the title
-            // folder itself.
+            let localized_season = episodic
+                && !frame.part
+                && frame.episode_title.is_some()
+                && portuguese_season_folder(&child);
+            let part = !season && !localized_season && title_part_folder(&child);
+            // The full release parse is needed for the legacy comparisons
+            // below the title, including the evidence from localized folders.
             let titles = episodic && !part && (!season || depth >= 2);
             timing.frames_opened += 1;
-            stack.push(
-                BoundaryFrame::open(
-                    child, depth, season, part, episodic, false, titles, false, &cancel,
-                )
-                .await?,
-            );
+            let child = BoundaryFrame::open(
+                child,
+                depth,
+                season,
+                localized_season,
+                part,
+                episodic,
+                false,
+                titles,
+                false,
+                frame.episode_title.as_ref(),
+                &cancel,
+            )
+            .await?;
+            stack.push(child);
         } else {
             let child = stack.pop().unwrap();
             let Some(parent) = stack.last_mut() else {
@@ -2289,6 +2448,7 @@ async fn verify_scan_boundary(
             // anything else with media below one is another title.
             if child.part {
                 parent.evidence.has_media |= child.evidence.has_media;
+                parent.matches_episode_title &= !child.evidence.has_media;
                 continue;
             }
             if parent.part {
@@ -2299,6 +2459,7 @@ async fn verify_scan_boundary(
                 return Err(AppError::validation_refused(crate::error_reasons::library::DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY, "destination folder contains an independent or unresolved title boundary"
                         ));
             }
+            parent.matches_episode_title &= child.matches_episode_title;
             parent.evidence.merge(child.evidence);
         }
     }
@@ -4669,6 +4830,210 @@ mod tests {
         assert!(results.iter().all(|entry| entry.rejection.is_none()));
         for (path, hash) in before {
             assert_eq!(blake3::hash(&std::fs::read(path).unwrap()), hash);
+        }
+    }
+
+    #[tokio::test]
+    async fn nested_anime_four_digit_episodes_keep_the_title_boundary() {
+        let root = tempfile::tempdir().unwrap();
+        let title = "O/One Piece (1999) [tmdbid-37854]";
+        for file in [
+            "21ª Temporada/One Piece (1999) S21E892.mkv",
+            "21ª Temporada/One Piece (1999) S21E1088.mkv",
+            "22ª Temporada/One Piece (1999) S22E1089 - [CR.WEB-DL] [1080p FHD, x264 , AAC 2.0, 8.1 Mbps].mkv",
+            "22ª Temporada/One Piece (1999) S22E1090.mkv",
+            "23ª Temporada/One Piece (1999) S23E1123.mkv",
+            "Arco especial/One Piece (1999) S22E1.mkv",
+            "Arco especial/One Piece (1999) S22E10.mkv",
+            "Arco especial/One Piece (1999) S22E100.mkv",
+            "Arco especial/One Piece (1999) S22E1100.mkv",
+            "Especiais/One Piece (1999) S00E01.mkv",
+        ] {
+            write_discovery_fixture(root.path(), &format!("{title}/{file}"));
+        }
+        assert_eq!(
+            accepted_boundaries(root.path(), MediaFacet::Anime).await,
+            [PathBuf::from(title)]
+        );
+        scan_verify_outcome(
+            &root.path().join(title),
+            "One Piece",
+            MediaFacet::Anime,
+            &[("tmdb", "37854")],
+        )
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn nested_anime_converted_episodes_keep_the_title_boundary() {
+        let root = tempfile::tempdir().unwrap();
+        let name = "Mushoku Tensei - Jobless Reincarnation";
+        let title = format!("M/{name} (2021) [tmdbid-94664]");
+        for (folder, marker) in [("2ª Temporada", "S02E01"), ("Season 3", "S03E01")] {
+            let episode = format!(
+                "{name} (2021) {marker} - [Dual] [AMZN.WEB-DL] [1080p, x264, EAC3 2.0, 8.0 Mbps]"
+            );
+            for file in [
+                format!("{title}/{folder}/{episode}.mkv"),
+                format!(
+                    "{title}/{folder}/_primecine_convertidos/{episode}.primecine.1080p.h264.3800k.bebc19e9e9.mkv"
+                ),
+            ] {
+                write_discovery_fixture(root.path(), &file);
+            }
+        }
+        assert_eq!(
+            accepted_boundaries(root.path(), MediaFacet::Anime).await,
+            [PathBuf::from(&title)]
+        );
+        scan_verify_outcome(
+            &root.path().join(&title),
+            name,
+            MediaFacet::Anime,
+            &[("tmdb", "94664")],
+        )
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn episodic_boundaries_preserve_previously_accepted_layouts() {
+        for (title, name, ids, files) in [
+            (
+                "Hell's Paradise (2023) [tmdbid-117465]",
+                "Hell's Paradise",
+                &[("tmdb", "117465")][..],
+                &["Season 01/Jigokuraku S01E01.mkv"][..],
+            ),
+            (
+                "Show (2019)",
+                "Show",
+                &[],
+                &["Season 01/Show 2020 S01E01.mkv"],
+            ),
+            (
+                "Show (2019)",
+                "Show",
+                &[],
+                &[
+                    "S01/001.mkv",
+                    "Series 02/Alternate Name S02E01.mkv",
+                    "Special Episodes/Alternate Name (2020).mkv",
+                    "Disc 1/bonus.mkv",
+                ],
+            ),
+            (
+                "Show (2019)",
+                "Show",
+                &[],
+                &[
+                    "Archive/Show S01E01.mkv",
+                    "Archive/Alternate Name (2020) S01E02.mkv",
+                ],
+            ),
+            (
+                "Show (2019)",
+                "Show",
+                &[],
+                &["Especiais/Show S00E01.mkv", "Especiais/Season 01/001.mkv"],
+            ),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            for file in files {
+                write_discovery_fixture(root.path(), &format!("{title}/{file}"));
+            }
+            assert_eq!(
+                accepted_boundaries(root.path(), MediaFacet::Anime).await,
+                [PathBuf::from(title)],
+                "{files:?}"
+            );
+            scan_verify_outcome(&root.path().join(title), name, MediaFacet::Anime, ids)
+                .await
+                .unwrap_or_else(|error| panic!("{files:?}: {error}"));
+        }
+    }
+
+    #[tokio::test]
+    async fn identified_titles_accept_portuguese_seasons_with_other_file_names() {
+        let root = tempfile::tempdir().unwrap();
+        let title = "Diários de uma Apotecária (2023) [tmdbid-220542]";
+        for file in [
+            "1ª Temporada/The Apothecary Diaries S01E01.mkv",
+            "22ª Temporada/Kusuriya no Hitorigoto S22E1089.mkv",
+            "Especiais/The Apothecary Diaries (2024) S00E01.mkv",
+        ] {
+            write_discovery_fixture(root.path(), &format!("{title}/{file}"));
+        }
+        assert_eq!(
+            accepted_boundaries(root.path(), MediaFacet::Anime).await,
+            [PathBuf::from(title)]
+        );
+        scan_verify_outcome(
+            &root.path().join(title),
+            "Diários de uma Apotecária",
+            MediaFacet::Anime,
+            &[("tmdb", "220542")],
+        )
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn scan_verification_preserves_owner_aliases_in_arbitrary_folders() {
+        let root = tempfile::tempdir().unwrap();
+        write_discovery_fixture(
+            root.path(),
+            "Show (2019)/Alternate Name/Alternate Name S01E01.mkv",
+        );
+        verify_scan_boundary(
+            &root.path().join("Show (2019)"),
+            &MediaFacet::Series,
+            ScanBoundaryOwner {
+                name: "Show",
+                aliases: &["Alternate Name".to_owned()],
+                identity: BoundaryEvidence::default(),
+            },
+        )
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn strong_title_boundaries_do_not_absorb_unrelated_or_ambiguous_media() {
+        assert!(named_episode_prefix("Show 2019 2160p").is_none());
+        assert!(named_episode_prefix("Show (2019) 2160p").is_none());
+        for nested_file in [
+            "Foreign Series (2020) [tmdbid-999]/Foreign Series (2020) S01E01.mkv",
+            "S01/Show (2019) S01E01 [tmdbid-999].mkv",
+            "22ª Temporada/Show (2019) S22E1089 [tmdbid-999].mkv",
+            "Other/Show (2020) S01E2019.mkv",
+            "Other/Show S01E2019.mkv",
+            "Other/Show (2019) S01E2160p.mkv",
+            "Archive/Season 1/Foreign Series (2019) S01E01.mkv",
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let title = "Show (2019) [tmdbid-123]";
+            write_discovery_fixture(root.path(), &format!("{title}/Show (2019) S01E02.mkv"));
+            write_discovery_fixture(root.path(), &format!("{title}/{nested_file}"));
+            let rows =
+                collect_nested_boundaries(root.path(), discovery_policy(MediaFacet::Anime)).await;
+            assert!(
+                rows.iter()
+                    .any(|row| row.path == root.path().join(title) && row.rejection.is_some()),
+                "{nested_file}: {rows:?}"
+            );
+            assert!(
+                scan_verify_outcome(
+                    &root.path().join(title),
+                    "Show",
+                    MediaFacet::Anime,
+                    &[("tmdb", "123")],
+                )
+                .await
+                .is_err(),
+                "{nested_file}"
+            );
         }
     }
 

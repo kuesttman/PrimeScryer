@@ -312,7 +312,14 @@ async fn refresh_title_boundaries(
     let mut rejected_items = Vec::new();
     let library_path = path_to_stored_string(root);
     while let Some(batch) = receiver.recv().await {
-        for boundary in batch? {
+        let batch = batch?;
+        if *facet != MediaFacet::Movie {
+            crate::library_scan_unmatched::retire_recovered_series_boundary_rows(
+                app, facet, library_id, &batch,
+            )
+            .await?;
+        }
+        for boundary in batch {
             if let Some(reason) = boundary.rejection {
                 let path = path_to_stored_string(&boundary.path);
                 let name = boundary

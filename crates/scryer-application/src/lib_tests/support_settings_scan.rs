@@ -760,6 +760,29 @@ impl LibraryScanUnmatchedItemRepository for TrackingLibraryScanUnmatchedItemRepo
         Ok((before - items.len()) as u32)
     }
 
+    async fn delete_library_scan_folder_rows(
+        &self,
+        library_id: &str,
+        facet: MediaFacet,
+        item_paths: &[String],
+        status: PendingImportStatus,
+        reason_code: Option<&str>,
+    ) -> AppResult<()> {
+        if let Some(message) = self.delete_error.lock().await.clone() {
+            return Err(AppError::Repository(message));
+        }
+        let paths: std::collections::HashSet<_> = item_paths.iter().collect();
+        self.items.lock().await.retain(|item| {
+            !(item.library_id == library_id
+                && item.facet == facet
+                && item.title_id.is_none()
+                && item.status == status
+                && reason_code.is_none_or(|reason| item.reason_code == reason)
+                && paths.contains(&item.item_path))
+        });
+        Ok(())
+    }
+
     async fn delete_for_title(&self, title_id: &str) -> AppResult<u32> {
         let mut items = self.items.lock().await;
         let before = items.len();
