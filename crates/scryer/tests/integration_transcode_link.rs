@@ -1863,11 +1863,12 @@ async fn an_eight_bit_source_raised_to_ten_goes_only_to_a_worker_that_reads_the_
     // A worker that reads it is given the pass with the output depth.
     let (_newer, mut control, newer_id) =
         wire.enrol(&ctx, &admin, "Newer worker", check_in()).await;
-    let (_, spec) = given_spec(&mut control, &job_id).await;
+    let (run, spec) = given_spec(&mut control, &job_id).await;
     let video = spec.video.as_ref().expect("an encoded video");
     assert_eq!(video.bit_depth, BitDepth::Ten);
     assert!(spec.fields_used().contains(&fields::BIT_DEPTH));
     let held = job(&ctx, &admin, &job_id).await;
+    assert_eq!(held.run, run);
     assert_eq!(held.worker_id.as_deref(), Some(newer_id.as_str()));
     assert_ne!(held.worker_id.as_deref(), Some(older_id.as_str()));
 
