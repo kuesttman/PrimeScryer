@@ -140,6 +140,21 @@ pub(super) fn root_refusal(code: &'static str) -> &'static str {
     }
 }
 
+/// Of several failures, the one to report. What stops Google from being asked
+/// comes before a folder refusal: until it is solved, nothing was learned about
+/// the folders.
+pub(super) fn gravest(codes: Vec<&'static str>) -> Option<&'static str> {
+    let rank = |code: &str| match code {
+        refusal::AUTH_FAILED => 0,
+        refusal::DAILY_LIMIT_EXCEEDED => 1,
+        refusal::RATE_LIMITED => 2,
+        refusal::UNAVAILABLE => 3,
+        refusal::ROOT_NOT_ACCESSIBLE => 5,
+        _ => 4,
+    };
+    codes.into_iter().min_by_key(|code| (rank(code), *code))
+}
+
 fn drive_abilities(capabilities: DriveCapabilities) -> DriveAbilities {
     DriveAbilities {
         read: capabilities.can_list_children,
@@ -270,8 +285,16 @@ impl DriveGateway for GoogleDriveGateway {
                     Ok(())
                 });
             }
+            // The whole batch is read, so the code does not depend on which
+            // answer came first.
+            let mut refused = Vec::new();
             while let Some(check) = checks.join_next().await {
-                check.map_err(|_| refusal::UNAVAILABLE)??;
+                if let Err(code) = check.unwrap_or(Err(refusal::UNAVAILABLE)) {
+                    refused.push(code);
+                }
+            }
+            if let Some(code) = gravest(refused) {
+                return Err(code);
             }
         }
         Ok(())

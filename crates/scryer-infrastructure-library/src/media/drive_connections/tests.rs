@@ -20,7 +20,7 @@ use scryer_application::drive_connections::{
 };
 use tokio::sync::oneshot;
 
-use super::gateway::root_refusal;
+use super::gateway::{gravest, root_refusal};
 use super::{DriveConnectionStore, GoogleDriveGateway, KeyedDriveSecretCipher};
 use crate::encryption::EncryptionKey;
 use crate::media::catalog_sources::tests::Harness;
@@ -423,6 +423,25 @@ fn only_what_a_key_cannot_open_is_a_folder_refusal() {
     ] {
         assert_eq!(root_refusal(code), code);
     }
+}
+
+#[test]
+fn an_operational_failure_outranks_a_folder_refusal_in_any_order() {
+    let ranked = [
+        refusal::AUTH_FAILED,
+        refusal::DAILY_LIMIT_EXCEEDED,
+        refusal::RATE_LIMITED,
+        refusal::UNAVAILABLE,
+        refusal::RESPONSE_INVALID,
+        refusal::ROOT_NOT_ACCESSIBLE,
+    ];
+    for (position, first) in ranked.iter().enumerate() {
+        for later in &ranked[position..] {
+            assert_eq!(gravest(vec![first, later]), Some(*first));
+            assert_eq!(gravest(vec![later, first]), Some(*first));
+        }
+    }
+    assert_eq!(gravest(Vec::new()), None);
 }
 
 /// Codes of the client reach clients of the API unchanged, so each one needs
