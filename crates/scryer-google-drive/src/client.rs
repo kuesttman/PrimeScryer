@@ -1,14 +1,17 @@
 //! The HTTP side: access token, retries and the read calls.
 
+use std::future::{Future, poll_fn};
+use std::pin::pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::task::Poll;
 use std::time::{Duration, Instant};
 
 use reqwest::{Client, StatusCode, Url};
 use scryer_outbound_http::{BoundedBodyError, no_redirect_reqwest_client, read_body_bounded};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, watch};
 
 use crate::credential::ServiceAccountCredential;
 use crate::error::{DriveError, Failure, Source, classify};
@@ -82,6 +85,17 @@ pub(crate) struct Environment {
     pub(crate) api_base_url: String,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) jitter: Arc<dyn Jitter>,
+    /// Holds a request that is about to be sent.
+    #[cfg(test)]
+    pub(crate) before_dispatch: Option<Arc<Pause>>,
+}
+
+#[cfg(test)]
+#[derive(Default)]
+pub(crate) struct Pause {
+    pub(crate) armed: std::sync::atomic::AtomicBool,
+    pub(crate) reached: tokio::sync::Notify,
+    pub(crate) release: tokio::sync::Notify,
 }
 
 impl Environment {
@@ -92,6 +106,8 @@ impl Environment {
             api_base_url: API_BASE_URL.to_string(),
             clock: Arc::new(SystemClock),
             jitter: Arc::new(RandomJitter),
+            #[cfg(test)]
+            before_dispatch: None,
         }
     }
 }
@@ -136,8 +152,13 @@ struct ErrorReason {
 /// One failed attempt.
 enum Attempt {
     Network,
-    Answered { status: u16, reason: Option<String> },
+    Answered {
+        status: u16,
+        reason: Option<String>,
+    },
     BadBody,
+    /// The client was retired; nothing more is sent.
+    Retired,
 }
 
 /// A read-only Drive client for one service account.
@@ -148,7 +169,7 @@ pub struct DriveClient {
     token: Mutex<TokenSlot>,
     /// Read before queueing: a change means the renewal waited on failed.
     failed_renewals: AtomicU64,
-    retired: AtomicBool,
+    retired: watch::Sender<bool>,
 }
 
 impl DriveClient {
@@ -196,7 +217,7 @@ impl DriveClient {
             environment,
             token: Mutex::default(),
             failed_renewals: AtomicU64::new(0),
-            retired: AtomicBool::new(false),
+            retired: watch::Sender::new(false),
         })
     }
 
@@ -373,14 +394,16 @@ impl DriveClient {
         }
     }
 
-    /// Ends this client: no request of it asks for or uses a token again.
-    /// For a credential that was replaced or removed.
+    /// Ends this client, for a credential that was replaced or removed. Once
+    /// this returns, nothing more of it is sent, and the requests waiting on
+    /// Google end without waiting for an answer.
     pub fn retire(&self) {
-        self.retired.store(true, Ordering::Release);
+        // Waits only for a request being advanced right now, never for Google.
+        self.retired.send_replace(true);
     }
 
     pub fn is_retired(&self) -> bool {
-        self.retired.load(Ordering::Acquire)
+        *self.retired.borrow()
     }
 
     fn refuse_if_retired(&self) -> Result<(), DriveError> {
@@ -491,6 +514,46 @@ impl DriveClient {
         request: reqwest::RequestBuilder,
         timeout: Duration,
     ) -> Result<T, Attempt> {
+        #[cfg(test)]
+        if let Some(pause) = &self.environment.before_dispatch
+            && pause.armed.load(Ordering::Acquire)
+        {
+            pause.reached.notify_one();
+            pause.release.notified().await;
+        }
+        self.while_in_use(self.exchange(request, timeout))
+            .await
+            .unwrap_or(Err(Attempt::Retired))
+    }
+
+    /// Runs a call only while the client is in use. Each step of the call holds
+    /// the retirement mark for reading, so none runs after `retire` returned.
+    async fn while_in_use<T>(&self, call: impl Future<Output = T>) -> Option<T> {
+        let mut changes = self.retired.subscribe();
+        let mut call = pin!(call);
+        let guarded = poll_fn(|context| {
+            let retired = self.retired.borrow();
+            if *retired {
+                return Poll::Ready(None);
+            }
+            call.as_mut().poll(context).map(Some)
+        });
+        let retirement = async move {
+            // The sender lives as long as the client.
+            let _ = changes.wait_for(|retired| *retired).await;
+        };
+        tokio::select! {
+            biased;
+            () = retirement => None,
+            answer = guarded => answer,
+        }
+    }
+
+    async fn exchange<T: DeserializeOwned>(
+        &self,
+        request: reqwest::RequestBuilder,
+        timeout: Duration,
+    ) -> Result<T, Attempt> {
         // Transport errors carry the URL, and with it file names: drop them.
         let response = request
             .timeout(timeout)
@@ -522,6 +585,7 @@ impl DriveClient {
         match failed {
             Attempt::Network => Failure::Transient,
             Attempt::BadBody => Failure::Final(DriveError::ResponseInvalid),
+            Attempt::Retired => Failure::Final(DriveError::CredentialInvalid),
             Attempt::Answered { status, reason } => {
                 tracing::debug!(status, ?source, "Google Drive refused a request");
                 classify(source, status, reason.as_deref())

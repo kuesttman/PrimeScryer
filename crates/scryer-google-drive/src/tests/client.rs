@@ -4,6 +4,8 @@ use std::time::Duration;
 
 use serde_json::json;
 use tokio::sync::{Barrier, oneshot};
+
+use crate::client::Pause;
 use wiremock::matchers::{header, method, path, query_param, query_param_is_missing};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -658,7 +660,7 @@ async fn within<T>(step: impl std::future::Future<Output = T>) -> T {
 }
 
 #[tokio::test]
-async fn a_client_retired_while_drive_answers_sends_nothing_more() {
+async fn retiring_a_client_ends_the_request_waiting_on_drive() {
     let fake = Fake::start().await;
     fake.tokens(1).await;
     let api = held(r#"{"id":"f1","name":"a","mimeType":"video/x-matroska"}"#).await;
@@ -668,13 +670,64 @@ async fn a_client_retired_while_drive_answers_sends_nothing_more() {
 
     within(api.reached).await.unwrap();
     client.retire();
-    api.release.send(()).unwrap();
-    // The request already sent may finish; the next one never leaves.
-    within(first).await.unwrap().unwrap();
+    // The answer is still held: nothing waits for it.
+    let ended = within(first).await.unwrap().unwrap_err();
     let refused = within(client.get_item("f1")).await.unwrap_err();
 
+    assert_eq!(ended, DriveError::CredentialInvalid);
     assert_eq!(refused, DriveError::CredentialInvalid);
     assert_eq!(api.calls.load(Ordering::SeqCst), 1);
+    drop(api.release);
+}
+
+fn pausing_client(fake: &Fake) -> (Arc<DriveClient>, Arc<Pause>) {
+    let pause = Arc::new(Pause::default());
+    let mut environment = fake.environment();
+    environment.before_dispatch = Some(pause.clone());
+    let client = DriveClient::with_environment(
+        ServiceAccountCredential::from_json(&key_file("x")).unwrap(),
+        DriveClientConfig::default(),
+        environment,
+    )
+    .unwrap();
+    (Arc::new(client), pause)
+}
+
+#[tokio::test]
+async fn a_read_about_to_be_sent_does_not_leave_after_retirement() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    let (client, pause) = pausing_client(&fake);
+    within(client.authenticate()).await.unwrap();
+    pause.armed.store(true, Ordering::SeqCst);
+    let running = client.clone();
+    let read = tokio::spawn(async move { running.get_item("f1").await });
+
+    within(pause.reached.notified()).await;
+    client.retire();
+    pause.release.notify_one();
+    let refused = within(read).await.unwrap().unwrap_err();
+
+    assert_eq!(refused, DriveError::CredentialInvalid);
+    assert!(fake.requests_to("/drive/v3/files/f1").await.is_empty());
+}
+
+#[tokio::test]
+async fn a_token_request_about_to_be_sent_does_not_leave_after_retirement() {
+    let fake = Fake::start().await;
+    fake.tokens(0).await;
+    let (client, pause) = pausing_client(&fake);
+    pause.armed.store(true, Ordering::SeqCst);
+    let running = client.clone();
+    let asking = tokio::spawn(async move { running.authenticate().await });
+
+    within(pause.reached.notified()).await;
+    client.retire();
+    pause.release.notify_one();
+    let refused = within(asking).await.unwrap().unwrap_err();
+
+    assert_eq!(refused, DriveError::CredentialInvalid);
+    assert!(fake.requests_to("/token").await.is_empty());
 }
 
 #[tokio::test]
