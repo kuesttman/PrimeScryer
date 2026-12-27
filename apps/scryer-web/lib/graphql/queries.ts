@@ -2523,6 +2523,12 @@ export const mediaRenamePreviewBulkQuery = `query MediaRenamePreviewBulk($input:
   }
 }`;
 
+export const titleNamingNameQuery = `query TitleNamingName($id: ID!) {
+  title(id: $id) {
+    namingName
+  }
+}`;
+
 export const mediaRenamePreviewQuery = `query MediaRenamePreview($input: MediaRenamePreviewInput!) {
   mediaRenamePreview(input: $input) {
     fingerprint

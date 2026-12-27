@@ -1783,6 +1783,7 @@ function TitleContextPanel({
                 onTitleChanged={() =>
                   Promise.resolve(onTitleOptionsChanged(title))
                 }
+                onNamingNameChanged={rename.cancel}
                 onOpenFixMatch={() => setFixMatchOpen(true)}
               />
             }
