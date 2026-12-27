@@ -1,3 +1,5 @@
+mod file_journal;
+
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
@@ -77,7 +79,8 @@ macro_rules! hash_column_kept_while_unchanged {
 }
 
 macro_rules! insert_media_file_values {
-    ($title:literal) => {
+    ($title:literal) => { insert_media_file_values!($title, "VALUES (", ")") };
+    ($title:literal, $start:literal, $end:literal) => {
         concat!(
         "INSERT INTO media_files
      (id, title_id, file_path, size_bytes, announced_size_bytes, role, profile_slot, quality_id, scan_status, created_at,
@@ -87,27 +90,32 @@ macro_rules! insert_media_file_values {
       acquisition_score, scoring_log,
       indexer_source, grabbed_release_title, grabbed_at,
       edition, original_file_path, release_hash, release_listing_json, arr_file_evidence)
-     VALUES ({}, ", $title, ", {}, {}, {}, {}, {}, {}, 'imported', {},
+     ", $start, "{}, ", $title, ", {}, {}, {}, {}, {}, {}, 'imported', {},
              {}, {},
              {}, {}, {}, {},
              {}, {}, {},
              {}, {},
              {}, {}, {},
-             {}, {}, {}, {}, {})"
+             {}, {}, {}, {}, {}", $end
         )
     };
 }
 
+macro_rules! guarded_scanned_values {
+    ($title:literal) => {
+        insert_media_file_values!($title, "SELECT ",
+            " WHERE NOT EXISTS (SELECT 1 FROM ps_file_operations WHERE destination_path = {} AND closed_at IS NULL)")
+    };
+}
+
 const INSERT_MEDIA_FILE_IF_MISSING_SQL: &str = concat!(
-    insert_media_file_values!("{}"),
+    guarded_scanned_values!("{}"),
     " ON CONFLICT(file_path) DO NOTHING RETURNING id",
 );
 
-// Take the title lock within the existing scan insert statement. The fallback
-// keeps the original foreign-key check when the title no longer exists.
 const POSTGRES_INSERT_SCANNED_MEDIA_FILE_SQL: &str = concat!(
     "WITH owner AS MATERIALIZED (SELECT id FROM titles WHERE id = {} FOR NO KEY UPDATE) ",
-    insert_media_file_values!("COALESCE((SELECT id FROM owner), {})"),
+    guarded_scanned_values!("COALESCE((SELECT id FROM owner), {})"),
     " ON CONFLICT(file_path) DO NOTHING RETURNING id",
 );
 
@@ -165,6 +173,23 @@ const POSTGRES_UPSERT_SCANNED_MEDIA_FILE_SQL: &str = concat!(
     // Count all owners so a path reassignment takes both title locks in order.
     insert_media_file_values!("(SELECT CAST({} AS TEXT) FROM owners HAVING COUNT(*) >= 0)"),
     update_media_file_on_path_conflict!(),
+);
+
+const SQLITE_SCANNED_UPSERT: &str = concat!(
+    guarded_scanned_values!("{}"),
+    update_media_file_on_path_conflict!(),
+    " RETURNING id",
+);
+
+const POSTGRES_SCANNED_UPSERT: &str = concat!(
+    r#"WITH owners AS MATERIALIZED (
+         SELECT id FROM titles
+         WHERE id = {} OR id = (SELECT title_id FROM media_files WHERE file_path = {})
+         ORDER BY id COLLATE "C" FOR NO KEY UPDATE
+     ) "#,
+    guarded_scanned_values!("(SELECT CAST({} AS TEXT) FROM owners HAVING COUNT(*) >= 0)"),
+    update_media_file_on_path_conflict!(),
+    " RETURNING id",
 );
 
 /// Clear one row's stored hash unless the size and signature it is about to
@@ -1261,6 +1286,9 @@ async fn replace_media_file_for_upgrade_tx(
     replacement_file_path: String,
     replaced_file_ids: Vec<String>,
 ) -> AppResult<()> {
+    if file_journal::reserves_row(SqlExec::Tx(tx), &old_file_id).await? {
+        return Err(scryer_application::file_journal::open_moves_refusal());
+    }
     // A replacement takes over only within its own quality
     // profile; one for another quality profile is refused
     // before the old row is touched.
@@ -2275,6 +2303,151 @@ fn episode_progress_rows_sql(
 
 #[async_trait]
 impl MediaFileRepository for MediaFileStore {
+    fn supports_file_journal(&self) -> bool {
+        true
+    }
+
+    async fn open_file_move_batch(
+        &self,
+        batch: &scryer_application::file_journal::FileMoveBatch,
+    ) -> AppResult<()> {
+        file_journal::open(&self.datastore, batch).await
+    }
+
+    async fn prune_closed_file_move_batches(&self, before: chrono::DateTime<Utc>) -> AppResult<()> {
+        file_journal::prune(&self.datastore, before).await
+    }
+
+    async fn list_file_operations(
+        &self,
+        libraries: &[String],
+        filter: &scryer_application::file_journal::FileOperationFilter,
+    ) -> AppResult<Vec<scryer_application::file_journal::FileOperationRecord>> {
+        file_journal::list(&self.datastore, libraries, filter).await
+    }
+
+    async fn open_file_move_claims(
+        &self,
+    ) -> AppResult<scryer_application::file_journal::OpenFileMoveClaims> {
+        let mut claims = scryer_application::file_journal::OpenFileMoveClaims::default();
+        for row in SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT title_id, file_id, destination_path FROM ps_file_operations
+             WHERE closed_at IS NULL",
+            &[],
+        )
+        .await?
+        {
+            claims.title_ids.insert(row.text("title_id")?);
+            if let Some(id) = row.opt_text("file_id")? {
+                claims.file_ids.insert(id);
+            }
+            if let Some(key) =
+                scryer_application::stored_paths::path_identity_key(&row.text("destination_path")?)
+            {
+                claims.destinations.insert(key);
+            }
+        }
+        Ok(claims)
+    }
+
+    async fn removable_orphan_file_ids(
+        &self,
+        candidates: &[(String, String)],
+    ) -> AppResult<HashSet<String>> {
+        let candidate_rows = match self.datastore {
+            StoreDatastore::Sqlite { .. } => "json_each({})",
+            StoreDatastore::Postgres { .. } => "jsonb_array_elements({})",
+        };
+        let sql = format!(
+            "SELECT f.id FROM {candidate_rows} AS candidate
+            JOIN media_files AS f ON f.id = candidate.value ->> 0
+                                 AND f.file_path = candidate.value ->> 1
+            WHERE NOT EXISTS (
+                SELECT 1 FROM ps_file_operations WHERE file_id = f.id AND closed_at IS NULL
+            )"
+        );
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &sql,
+            &[SqlArg::Json(serde_json::json!(candidates))],
+        )
+        .await?
+        .iter()
+        .map(|row| row.text("id"))
+        .collect()
+    }
+
+    async fn open_file_move_batch_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Option<scryer_application::file_journal::FileMoveBatch>> {
+        file_journal::next_open(
+            &self.datastore,
+            title_id,
+            file_journal::OpenBatchFilter::Title,
+        )
+        .await
+    }
+
+    async fn has_open_file_move_batch(&self, title_id: &str) -> AppResult<bool> {
+        Ok(SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT 1 FROM ps_file_batches WHERE title_id = {} AND closed_at IS NULL",
+            &[SqlArg::Text(title_id.to_owned())],
+        )
+        .await?
+        .is_some())
+    }
+
+    async fn not_moved_file_move_sources(&self, batch_id: &str) -> AppResult<HashMap<String, i64>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT source_path, stage FROM ps_file_operations
+             WHERE batch_id = {} AND state = 'failed' AND reason_code = {}",
+            &[
+                SqlArg::Text(batch_id.to_owned()),
+                SqlArg::Text(scryer_application::file_journal::refusal::NOT_MOVED.into()),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| Ok((row.text("source_path")?, row.i64("stage")?)))
+        .collect()
+    }
+
+    async fn next_open_file_move_batch(
+        &self,
+        after: &str,
+        exact: bool,
+    ) -> AppResult<Option<scryer_application::file_journal::FileMoveBatch>> {
+        let filter = if exact {
+            file_journal::OpenBatchFilter::Id
+        } else {
+            file_journal::OpenBatchFilter::After
+        };
+        file_journal::next_open(&self.datastore, after, filter).await
+    }
+
+    async fn refused_file_move_groups(
+        &self,
+        batch_id: &str,
+        groups: &[Vec<scryer_application::file_journal::FileMoveOutcome>],
+        now: chrono::DateTime<Utc>,
+    ) -> AppResult<Vec<usize>> {
+        file_journal::refused_groups(&self.datastore, batch_id, groups, now).await
+    }
+
+    async fn close_file_move_level(
+        &self,
+        batch: &scryer_application::file_journal::FileMoveBatch,
+        outcomes: &[scryer_application::file_journal::FileMoveOutcome],
+        folder: Option<scryer_application::TitleFolderWrite>,
+        closed_at: chrono::DateTime<Utc>,
+    ) -> Result<bool, scryer_application::file_journal::FileJournalCloseError> {
+        file_journal::close(&self.datastore, batch, outcomes, folder, closed_at).await
+    }
+
     async fn score_refresh_page(
         &self,
         selection: &scryer_application::ScoreRefreshSelection,
@@ -2400,13 +2573,42 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn insert_scanned_media_file(
+        &self,
+        input: &InsertMediaFileInput,
+    ) -> AppResult<Option<String>> {
+        let id = Id::new().0;
+        let mut args = media_file_insert_args(&self.datastore, input, &id)?;
+        if matches!(self.datastore, StoreDatastore::Postgres { .. }) {
+            args.insert(0, SqlArg::Text(input.file_path.clone()));
+            args.insert(0, SqlArg::Text(input.title_id.clone()));
+        }
+        args.push(SqlArg::Text(input.file_path.clone()));
+        SqlRuntime::run_in_transaction(&self.datastore, "insert_scanned_media_file", move |tx| {
+            let args = args.clone();
+            Box::pin(async move {
+                let query = if matches!(tx, SqlTx::Postgres(_)) {
+                    POSTGRES_SCANNED_UPSERT
+                } else {
+                    SQLITE_SCANNED_UPSERT
+                };
+                SqlRuntime::fetch_optional(SqlExec::Tx(tx), query, &args)
+                    .await?
+                    .map(|row| row.text("id"))
+                    .transpose()
+            })
+        })
+        .await
+    }
+
     async fn insert_scanned_media_file_if_missing(
         &self,
         input: &InsertMediaFileInput,
         verified_episode_ids: &[String],
     ) -> AppResult<Option<String>> {
         let id = Id::new().0;
-        let args = media_file_insert_args(&self.datastore, input, &id)?;
+        let mut args = media_file_insert_args(&self.datastore, input, &id)?;
+        args.push(SqlArg::Text(input.file_path.clone()));
         let title_id = input.title_id.clone();
         let profile_slot = input.profile_slot.clone();
         let mut episode_ids = verified_episode_ids.to_vec();
@@ -5039,14 +5241,34 @@ impl MediaFileRepository for MediaFileStore {
     }
 
     async fn delete_media_file(&self, file_id: &str) -> AppResult<()> {
+        if !self
+            .delete_missing_media_file_if_unreserved(file_id, None)
+            .await?
+            && file_journal::reserves_row(self.datastore.read_exec(), file_id).await?
+        {
+            return Err(scryer_application::file_journal::open_moves_refusal());
+        }
+        Ok(())
+    }
+
+    async fn delete_missing_media_file_if_unreserved(
+        &self,
+        file_id: &str,
+        expected_path: Option<&str>,
+    ) -> AppResult<bool> {
         execute_write(
             &self.datastore,
             "delete_media_file",
-            "DELETE FROM media_files WHERE id = {}",
-            vec![SqlArg::Text(file_id.to_string())],
+            "DELETE FROM media_files WHERE id = {} AND file_path = COALESCE({}, file_path)
+             AND NOT EXISTS (SELECT 1 FROM ps_file_operations
+                 WHERE file_id = media_files.id AND closed_at IS NULL)",
+            vec![
+                SqlArg::Text(file_id.to_string()),
+                SqlArg::OptText(expected_path.map(str::to_owned)),
+            ],
         )
-        .await?;
-        Ok(())
+        .await
+        .map(|count| count != 0)
     }
 
     async fn list_media_files_missing_full_hash(
@@ -11629,6 +11851,606 @@ mod tests {
             .execute(&admin)
             .await
             .expect("drop synthetic test schema");
+    }
+
+    #[tokio::test]
+    async fn stale_file_cleanup_preserves_a_path_updated_after_the_probe() {
+        let services = SqliteServices::new(":memory:").await.unwrap();
+        exercise_stale_file_cleanup_after_rename(services.datastore()).await;
+    }
+
+    async fn exercise_stale_file_cleanup_after_rename(datastore: StoreDatastore) {
+        use scryer_application::file_journal::{
+            FileMoveBatch, FileMoveIntent, FileMoveOutcome, FileMoveState,
+        };
+        let title = make_test_series_title("stale-file-cleanup");
+        TitleStore::new(datastore.clone())
+            .create(title.clone())
+            .await
+            .unwrap();
+        let repo = MediaFileStore::new(datastore);
+        let source = "/synthetic/stale.mkv";
+        let destination = "/synthetic/renamed.mkv";
+        let file_id = repo
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: source.into(),
+                size_bytes: 3,
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let candidate = (file_id.clone(), source.to_owned());
+        assert!(
+            repo.removable_orphan_file_ids(std::slice::from_ref(&candidate))
+                .await
+                .unwrap()
+                .contains(&file_id)
+        );
+        let intent = FileMoveIntent {
+            id: Id::new().0,
+            sequence: 0,
+            stage: 0,
+            file_id: Some(file_id.clone()),
+            collection_id: None,
+            primary_operation_id: None,
+            source_path: source.into(),
+            destination_path: destination.into(),
+            intermediate_path: None,
+            size_bytes: Some(3),
+            previous_reason: None,
+        };
+        let now = Utc::now();
+        let batch = FileMoveBatch {
+            id: Id::new().0,
+            title_id: title.id,
+            actor_user_id: None,
+            created_at: now,
+            had_moves: false,
+            destination_folder: None,
+            operations: vec![intent.clone()],
+        };
+        repo.open_file_move_batch(&batch).await.unwrap();
+        assert!(
+            !repo
+                .delete_missing_media_file_if_unreserved(&file_id, Some(source))
+                .await
+                .unwrap()
+        );
+        repo.close_file_move_level(
+            &batch,
+            &[FileMoveOutcome {
+                intent,
+                state: FileMoveState::Done,
+                reason_code: None,
+            }],
+            None,
+            now,
+        )
+        .await
+        .unwrap();
+        assert!(
+            !repo
+                .delete_missing_media_file_if_unreserved(&file_id, Some(source))
+                .await
+                .unwrap()
+        );
+        let kept = repo.get_media_file_by_id(&file_id).await.unwrap().unwrap();
+        assert_eq!(kept.file_path, destination);
+        assert!(
+            repo.delete_missing_media_file_if_unreserved(&file_id, Some(destination))
+                .await
+                .unwrap()
+        );
+    }
+
+    #[tokio::test]
+    async fn stale_collection_cleanup_preserves_open_moves_and_changed_paths() {
+        let services = SqliteServices::new(":memory:").await.unwrap();
+        exercise_stale_collection_cleanup_after_rename(services.datastore()).await;
+    }
+
+    async fn exercise_stale_collection_cleanup_after_rename(datastore: StoreDatastore) {
+        use scryer_application::file_journal::{
+            FileMoveBatch, FileMoveIntent, FileMoveOutcome, FileMoveState,
+        };
+        let mut title = make_test_series_title("stale-collection-cleanup");
+        title.facet = MediaFacet::Movie;
+        title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+        title.root_folder_id = scryer_domain::root_folder_id_for_path("/data/movies");
+        TitleStore::new(datastore.clone())
+            .create(title.clone())
+            .await
+            .unwrap();
+        let shows = ShowStore::new(datastore.clone());
+        let repo = MediaFileStore::new(datastore);
+        let now = Utc::now();
+        let source = "/synthetic/old-collection.mkv";
+        let destination = "/synthetic/new-collection.mkv";
+        let changed_id = "collection-renamed";
+        let missing_id = "collection-missing";
+        let candidates = vec![
+            (changed_id.to_owned(), Some(source.to_owned())),
+            (missing_id.to_owned(), None),
+        ];
+        for (index, (id, path)) in candidates.iter().enumerate() {
+            shows
+                .create_collection(Collection {
+                    id: id.clone(),
+                    title_id: title.id.clone(),
+                    collection_type: CollectionType::Movie,
+                    collection_index: index.to_string(),
+                    label: None,
+                    ordered_path: path.clone(),
+                    narrative_order: None,
+                    first_episode_number: None,
+                    last_episode_number: None,
+                    monitored: true,
+                    created_at: now,
+                })
+                .await
+                .unwrap();
+        }
+        let intent = FileMoveIntent {
+            id: Id::new().0,
+            sequence: 0,
+            stage: 0,
+            file_id: None,
+            collection_id: Some(changed_id.into()),
+            primary_operation_id: None,
+            source_path: source.into(),
+            destination_path: destination.into(),
+            intermediate_path: None,
+            size_bytes: Some(3),
+            previous_reason: None,
+        };
+        let batch = FileMoveBatch {
+            id: Id::new().0,
+            title_id: title.id.clone(),
+            actor_user_id: None,
+            created_at: now,
+            had_moves: false,
+            destination_folder: None,
+            operations: vec![intent.clone()],
+        };
+        repo.open_file_move_batch(&batch).await.unwrap();
+        assert!(
+            !shows
+                .delete_stale_collections(&title.id, &candidates)
+                .await
+                .unwrap()
+        );
+        repo.close_file_move_level(
+            &batch,
+            &[FileMoveOutcome {
+                intent,
+                state: FileMoveState::Done,
+                reason_code: None,
+            }],
+            None,
+            now,
+        )
+        .await
+        .unwrap();
+        assert!(
+            shows
+                .delete_stale_collections(&title.id, &candidates)
+                .await
+                .unwrap()
+        );
+        let remaining = shows.list_collections_for_title(&title.id).await.unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].id, changed_id);
+        assert_eq!(remaining[0].ordered_path.as_deref(), Some(destination));
+    }
+
+    #[tokio::test]
+    async fn title_merge_refuses_open_renames_of_either_title() {
+        let services = SqliteServices::new(":memory:").await.unwrap();
+        exercise_title_merge_with_open_rename(services.datastore()).await;
+    }
+
+    async fn exercise_title_merge_with_open_rename(datastore: StoreDatastore) {
+        use crate::media::libraries::title_merge_store::TitleMergeStore;
+        use scryer_application::file_journal::{FileMoveBatch, FileMoveIntent, refusal};
+        use scryer_application::location::merge::engine::{TitleMergeRepository, plan_merge};
+
+        let titles = TitleStore::new(datastore.clone());
+        let files = MediaFileStore::new(datastore.clone());
+        let merges = TitleMergeStore::new(datastore);
+        for held in ["source", "destination"] {
+            let source = format!("merge-{held}-source");
+            let destination = format!("merge-{held}-destination");
+            for id in [&source, &destination] {
+                let mut title = make_test_series_title(id);
+                title.facet = MediaFacet::Movie;
+                title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+                title.root_folder_id = scryer_domain::root_folder_id_for_path("/data/movies");
+                titles.create(title).await.unwrap();
+            }
+            let held_title = if held == "source" {
+                &source
+            } else {
+                &destination
+            };
+            let old_path = format!("/synthetic/{held}/old.mkv");
+            let file_id = files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: held_title.clone(),
+                    file_path: old_path.clone(),
+                    size_bytes: 3,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            let snapshot = merges
+                .load_merge_snapshot(&source, &destination, None)
+                .await
+                .unwrap();
+            let plan = plan_merge(&snapshot);
+            assert!(!plan.is_blocked(), "blocked: {:?}", plan.blocked());
+            files
+                .open_file_move_batch(&FileMoveBatch {
+                    id: Id::new().0,
+                    title_id: held_title.clone(),
+                    actor_user_id: None,
+                    created_at: Utc::now(),
+                    had_moves: false,
+                    destination_folder: None,
+                    operations: vec![FileMoveIntent {
+                        id: Id::new().0,
+                        sequence: 0,
+                        stage: 0,
+                        file_id: Some(file_id.clone()),
+                        collection_id: None,
+                        primary_operation_id: None,
+                        source_path: old_path.clone(),
+                        destination_path: format!("/synthetic/{held}/new.mkv"),
+                        intermediate_path: None,
+                        size_bytes: Some(3),
+                        previous_reason: None,
+                    }],
+                })
+                .await
+                .unwrap();
+            assert_eq!(
+                merges
+                    .execute_title_merge(&plan)
+                    .await
+                    .unwrap_err()
+                    .reason(),
+                Some(refusal::TITLE_HAS_OPEN_MOVES),
+                "open rename on the {held}"
+            );
+            assert!(titles.get_by_id(&source).await.unwrap().is_some());
+            let kept = files.get_media_file_by_id(&file_id).await.unwrap().unwrap();
+            assert_eq!(&kept.title_id, held_title);
+            assert_eq!(kept.file_path, old_path);
+        }
+    }
+
+    #[tokio::test]
+    async fn file_journal_instants_filter_sort_and_expire_by_millisecond() {
+        let services = SqliteServices::new(":memory:").await.unwrap();
+        exercise_file_journal_instants(services.datastore()).await;
+    }
+
+    async fn exercise_file_journal_instants(datastore: StoreDatastore) {
+        use scryer_application::file_journal::{
+            FileMoveBatch, FileMoveIntent, FileMoveOutcome, FileMoveState, FileOperationFilter,
+        };
+        let title = make_test_series_title("journal-instants");
+        TitleStore::new(datastore.clone())
+            .create(title.clone())
+            .await
+            .unwrap();
+        let repo = MediaFileStore::new(datastore);
+        let instant = |text: &str| {
+            chrono::DateTime::parse_from_rfc3339(text)
+                .unwrap()
+                .with_timezone(&Utc)
+        };
+        // Digits below the millisecond are dropped, and a whole second keeps
+        // its three fraction digits.
+        let moves = [
+            ("instant-c", "2026-01-01T00:00:00Z", "2026-01-01T00:00:01Z"),
+            (
+                "instant-a",
+                "2026-01-01T00:00:00.120999Z",
+                "2026-01-01T00:00:02.500999Z",
+            ),
+            (
+                "instant-b",
+                "2026-01-01T00:00:00.120001Z",
+                "2026-01-01T00:00:02.501Z",
+            ),
+        ];
+        for (id, created_at, closed_at) in moves {
+            let intent = FileMoveIntent {
+                id: id.into(),
+                sequence: 0,
+                stage: 0,
+                file_id: None,
+                collection_id: None,
+                primary_operation_id: None,
+                source_path: format!("/synthetic/{id}/old"),
+                destination_path: format!("/synthetic/{id}/new"),
+                intermediate_path: None,
+                size_bytes: Some(3),
+                previous_reason: None,
+            };
+            let batch = FileMoveBatch {
+                id: format!("batch-{id}"),
+                title_id: title.id.clone(),
+                actor_user_id: None,
+                created_at: instant(created_at),
+                had_moves: false,
+                destination_folder: None,
+                operations: vec![intent.clone()],
+            };
+            repo.open_file_move_batch(&batch).await.unwrap();
+            let open = repo
+                .open_file_move_batch_for_title(&title.id)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                open.created_at.timestamp_micros(),
+                batch.created_at.timestamp_millis() * 1_000
+            );
+            let outcome = FileMoveOutcome {
+                intent,
+                state: FileMoveState::Failed,
+                reason_code: None,
+            };
+            repo.close_file_move_level(&batch, &[outcome], None, instant(closed_at))
+                .await
+                .unwrap();
+        }
+
+        let libraries = [title.library_id.clone()];
+        let list = async |filter: FileOperationFilter| {
+            let filter = FileOperationFilter {
+                title_id: Some(title.id.clone()),
+                ..filter
+            };
+            repo.list_file_operations(&libraries, &filter)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|row| (row.id, row.created_at, row.closed_at.unwrap()))
+                .collect::<Vec<_>>()
+        };
+        let row = |id: &str, created_at: &str, closed_at: &str| {
+            (id.to_owned(), created_at.to_owned(), closed_at.to_owned())
+        };
+        let b = row(
+            "instant-b",
+            "2026-01-01T00:00:00.120Z",
+            "2026-01-01T00:00:02.501Z",
+        );
+        let a = row(
+            "instant-a",
+            "2026-01-01T00:00:00.120Z",
+            "2026-01-01T00:00:02.500Z",
+        );
+        let c = row(
+            "instant-c",
+            "2026-01-01T00:00:00.000Z",
+            "2026-01-01T00:00:01.000Z",
+        );
+        assert_eq!(
+            list(FileOperationFilter::default()).await,
+            [b.clone(), a.clone(), c.clone()]
+        );
+        assert_eq!(
+            list(FileOperationFilter {
+                limit: Some(1),
+                offset: 1,
+                ..Default::default()
+            })
+            .await,
+            std::slice::from_ref(&a)
+        );
+        assert_eq!(
+            list(FileOperationFilter {
+                from: Some(instant("2026-01-01T00:00:00.120Z")),
+                ..Default::default()
+            })
+            .await,
+            [b.clone(), a]
+        );
+        assert_eq!(
+            list(FileOperationFilter {
+                until: Some(instant("2026-01-01T00:00:00.120Z")),
+                ..Default::default()
+            })
+            .await,
+            [c]
+        );
+
+        // Retention removes what closed before the cutoff, not at it.
+        repo.prune_closed_file_move_batches(instant("2026-01-01T00:00:02.501Z"))
+            .await
+            .unwrap();
+        assert_eq!(list(FileOperationFilter::default()).await, [b]);
+    }
+
+    #[tokio::test]
+    #[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+    async fn postgres_file_journal_probes_closes_lists_and_prunes() {
+        let url = std::env::var("SCRYER_TEST_POSTGRES_URL").expect("PostgreSQL test URL");
+        let admin = sqlx::PgPool::connect(&url).await.unwrap();
+        let schema = format!("journal_{}", uuid::Uuid::new_v4().simple());
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+            .execute(&admin)
+            .await
+            .unwrap();
+        let options: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_with(options.options([("search_path", schema.as_str())]))
+            .await
+            .unwrap();
+        scryer_infrastructure_datastore::postgres::replay_source_catalog_for_fresh_install(
+            &pool, None,
+        )
+        .await
+        .unwrap();
+        scryer_infrastructure_datastore::ps_migrations::postgres::run_ps_migrations(
+            &pool,
+            scryer_infrastructure_datastore::MigrationMode::Apply,
+        )
+        .await
+        .unwrap();
+
+        use scryer_application::file_journal::{
+            FileMoveBatch, FileMoveIntent, FileMoveOutcome, FileMoveState, FileOperationFilter,
+        };
+        let datastore = StoreDatastore::Postgres { pool: pool.clone() };
+        exercise_stale_file_cleanup_after_rename(datastore.clone()).await;
+        exercise_stale_collection_cleanup_after_rename(datastore.clone()).await;
+        exercise_title_merge_with_open_rename(datastore.clone()).await;
+        exercise_file_journal_instants(datastore.clone()).await;
+        let title = make_test_series_title("journal-title");
+        TitleStore::new(datastore.clone())
+            .create(title.clone())
+            .await
+            .unwrap();
+        let repo = MediaFileStore::new(datastore);
+        let now = Utc::now();
+        let mut operations = Vec::new();
+        for (sequence, (source, destination)) in [
+            ("/synthetic/a", "/synthetic/new-a"),
+            ("/synthetic/b", "/synthetic/new-b"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let id = repo
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: source.into(),
+                    size_bytes: 3,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            operations.push(FileMoveIntent {
+                id: Id::new().0,
+                sequence: sequence as i64,
+                stage: 0,
+                file_id: Some(id),
+                collection_id: None,
+                primary_operation_id: None,
+                source_path: source.into(),
+                destination_path: destination.into(),
+                intermediate_path: None,
+                size_bytes: Some(3),
+                previous_reason: None,
+            });
+        }
+        let batch = FileMoveBatch {
+            id: Id::new().0,
+            title_id: title.id.clone(),
+            actor_user_id: None,
+            created_at: now,
+            had_moves: false,
+            destination_folder: None,
+            operations: operations.clone(),
+        };
+        repo.open_file_move_batch(&batch).await.unwrap();
+        let titles = TitleStore::new(StoreDatastore::Postgres { pool: pool.clone() });
+        let file_id = operations[0].file_id.clone().unwrap();
+        for refused in [
+            repo.delete_media_file(&file_id).await,
+            titles.delete(&title.id).await,
+            titles
+                .delete_titles_with_records(std::slice::from_ref(&title.id), None)
+                .await
+                .map(|_| ()),
+        ] {
+            assert_eq!(
+                refused.unwrap_err().reason(),
+                Some(scryer_application::file_journal::refusal::TITLE_HAS_OPEN_MOVES)
+            );
+        }
+        sqlx::raw_sql("CREATE FUNCTION reject_journal_update() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN IF NEW.file_path = '/synthetic/new-a' THEN RAISE EXCEPTION 'fixture refusal'; END IF;
+            RETURN NEW; END $$;
+            CREATE TRIGGER reject_journal_update BEFORE UPDATE OF file_path ON media_files
+            FOR EACH ROW EXECUTE FUNCTION reject_journal_update();").execute(&pool).await.unwrap();
+
+        let mut outcomes = operations
+            .into_iter()
+            .map(|intent| FileMoveOutcome {
+                intent,
+                state: FileMoveState::Done,
+                reason_code: None,
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            repo.close_file_move_level(&batch, &outcomes, None, now)
+                .await
+                .is_err()
+        );
+        let groups = outcomes
+            .iter()
+            .cloned()
+            .map(|outcome| vec![outcome])
+            .collect::<Vec<_>>();
+        assert_eq!(
+            repo.refused_file_move_groups(&batch.id, &groups, now)
+                .await
+                .unwrap(),
+            vec![0]
+        );
+        repo.prune_closed_file_move_batches(now + chrono::Duration::days(1))
+            .await
+            .unwrap();
+        assert!(
+            repo.open_file_move_batch_for_title(&title.id)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        outcomes[0].state = FileMoveState::Failed;
+        repo.close_file_move_level(&batch, &outcomes, None, now)
+            .await
+            .unwrap();
+        let filter = FileOperationFilter {
+            batch_id: Some(batch.id.clone()),
+            ..Default::default()
+        };
+        let libraries = [title.library_id.clone()];
+        let rows = repo
+            .list_file_operations(&libraries, &filter)
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().any(|row| row.state == "done"));
+        assert!(rows.iter().any(|row| row.state == "failed"));
+        repo.prune_closed_file_move_batches(now + chrono::Duration::days(1))
+            .await
+            .unwrap();
+        assert!(
+            repo.list_file_operations(&libraries, &filter)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        titles.delete(&title.id).await.unwrap();
+        assert_eq!(
+            repo.open_file_move_batch(&batch)
+                .await
+                .unwrap_err()
+                .reason(),
+            Some(scryer_application::file_journal::refusal::INTENT_REFUSED)
+        );
+        pool.close().await;
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+            .execute(&admin)
+            .await
+            .unwrap();
     }
 
     async fn exercise_episode_link_move_transaction(datastore: StoreDatastore) {

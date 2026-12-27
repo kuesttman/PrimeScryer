@@ -1,3 +1,5 @@
+mod journal;
+
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::ControlFlow;
@@ -197,6 +199,8 @@ pub struct RenameEpisodeCollision {
 /// Reason code of an item skipped because another episode's file of the same
 /// title sits at its destination.
 pub const RENAME_COLLISION_WITH_OTHER_EPISODE: &str = "collision_with_other_episode";
+/// The file to move is not at its recorded path. Nothing was moved.
+pub const RENAME_SOURCE_MISSING: &str = "source_missing";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RenamePlan {
@@ -415,10 +419,25 @@ pub trait LibraryRenamer: Send + Sync {
         plan: &RenamePlan,
         permissions: &crate::ImportFilePermissions,
     ) -> AppResult<Vec<RenameApplyItemResult>>;
+    async fn apply_plan_with_intermediates(
+        &self,
+        plan: &RenamePlan,
+        permissions: &crate::ImportFilePermissions,
+        _intermediates: &HashMap<String, String>,
+    ) -> AppResult<Vec<RenameApplyItemResult>> {
+        self.apply_plan(plan, permissions).await
+    }
     async fn rollback(
         &self,
         applied_items: &[RenameApplyItemResult],
     ) -> AppResult<Vec<RenameApplyItemResult>>;
+    async fn rollback_with_intermediate(
+        &self,
+        item: &RenameApplyItemResult,
+        _intermediate: Option<&str>,
+    ) -> AppResult<Vec<RenameApplyItemResult>> {
+        self.rollback(std::slice::from_ref(item)).await
+    }
 }
 
 #[derive(Default)]
@@ -1628,7 +1647,40 @@ impl AppUseCase {
     /// shares its bytes with the paired title of the same film has that
     /// title's name renamed too, by that title's own library format and only
     /// when its renamer is on.
+    ///
+    /// The plan is applied in a task of its own. A move goes on at the disk
+    /// after its caller stops waiting, so a request that is dropped must not
+    /// take with it the journal gate and the catalog write that follow.
     async fn apply_rename_plan_with(
+        &self,
+        actor: &User,
+        preview: RenamePlan,
+        follow_film_links: bool,
+    ) -> AppResult<RenameApplyResult> {
+        use tracing::Instrument;
+        let (app, actor) = (self.clone(), actor.clone());
+        // Boxed with a stated type: a followed film is renamed through here
+        // again, which would otherwise make the type depend on itself.
+        let apply: std::pin::Pin<
+            Box<dyn std::future::Future<Output = AppResult<RenameApplyResult>> + Send>,
+        > = Box::pin(rename_overlap::with_rename_overlap_context(
+            rename_overlap::current_rename_overlap_context(),
+            async move {
+                app.apply_rename_plan_in_task(&actor, preview, follow_film_links)
+                    .await
+            }
+            .instrument(tracing::Span::current()),
+        ));
+        match tokio::spawn(apply).await {
+            Ok(result) => result,
+            Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
+            Err(error) => Err(AppError::Repository(format!(
+                "the rename stopped before it finished: {error}"
+            ))),
+        }
+    }
+
+    async fn apply_rename_plan_in_task(
         &self,
         actor: &User,
         preview: RenamePlan,
@@ -1706,6 +1758,14 @@ impl AppUseCase {
             .map(|item| item.current_path.as_str())
             .collect::<HashSet<_>>();
         let stages = rename_apply_stages(&preview.items);
+        let mut journal_application = if self.services.library.media_files.supports_file_journal() {
+            Some(journal::JournalApplication::lock(self).await)
+        } else {
+            None
+        };
+        let mut journal = self
+            .open_rename_journal(actor, &preview, &stages, item_title_ids)
+            .await?;
         let mut slots: Vec<Option<RenameApplyItemResult>> =
             (0..preview.items.len()).map(|_| None).collect();
         let mut settled_occupants = HashSet::<String>::new();
@@ -1713,12 +1773,46 @@ impl AppUseCase {
             items: Vec::new(),
             ..preview.clone()
         };
+        let stages = if let Some(journal) = &journal {
+            stages
+                .into_iter()
+                .flat_map(|stage| journal.stage_by_title(&preview, stage))
+                .collect()
+        } else {
+            stages
+        };
         for stage in stages {
             let mut stage_plan = stage_template.clone();
             let mut indexes = Vec::with_capacity(stage.len());
             stage_plan.items = Vec::with_capacity(stage.len());
-            for index in stage {
+            for &index in &stage {
                 let item = &preview.items[index];
+                if let Some(journal) = &mut journal {
+                    if journal.unowned.contains(&index) {
+                        let mut result = rename_apply_probe_for_item(item);
+                        result.status = RenameApplyStatus::Failed;
+                        result.reason_code = crate::file_journal::refusal::OWNER_MISSING.into();
+                        slots[index] = Some(result);
+                        continue;
+                    }
+                    if journal.intents[index].is_some() {
+                        if let Some(application) = &mut journal_application {
+                            application.touched = true;
+                        }
+                        self.admit_rename_title(journal, index).await;
+                    }
+                }
+
+                if let Some(reason) = journal.as_ref().and_then(|journal| {
+                    let (title_id, _) = journal.intents[index].as_ref()?;
+                    journal.refused.get(title_id)
+                }) {
+                    let mut result = rename_apply_probe_for_item(item);
+                    result.status = RenameApplyStatus::Failed;
+                    result.reason_code.clone_from(reason);
+                    slots[index] = Some(result);
+                    continue;
+                }
                 match item.moves_after.as_deref() {
                     Some(occupant) if primary_paths.contains(occupant) => {
                         if !settled_occupants.contains(occupant) {
@@ -1733,35 +1827,61 @@ impl AppUseCase {
                 }
                 indexes.push(index);
             }
-            if stage_plan.items.is_empty() {
-                continue;
+            if !stage_plan.items.is_empty() {
+                let intermediates = journal
+                    .as_ref()
+                    .map(|journal| {
+                        indexes
+                            .iter()
+                            .filter_map(|&index| {
+                                let (_, intent) = journal.intents[index].as_ref()?;
+                                let name = journal::intermediate_name(intent)?;
+                                Some((intent.source_path.clone(), name))
+                            })
+                            .collect::<HashMap<_, _>>()
+                    })
+                    .unwrap_or_default();
+                let mut stage_results = self
+                    .services
+                    .library
+                    .library_renamer
+                    .apply_plan_with_intermediates(&stage_plan, &permissions, &intermediates)
+                    .await?;
+                if journal.is_none() {
+                    self.persist_rename_stage_paths(&mut stage_results, &companions_by_primary)
+                        .await;
+                }
+                for (index, result) in indexes.into_iter().zip(stage_results) {
+                    slots[index] = Some(result);
+                }
             }
-            let mut stage_results = self
-                .services
-                .library
-                .library_renamer
-                .apply_plan(&stage_plan, &permissions)
-                .await?;
-            self.persist_rename_stage_paths(&mut stage_results, &companions_by_primary)
-                .await;
-            for (index, result) in indexes.into_iter().zip(stage_results) {
-                if preview.items[index].companion_of.is_none()
+            if let Some(journal) = &mut journal {
+                self.close_rename_journal_level(journal, &stage, &mut slots)
+                    .await;
+            }
+            for index in stage {
+                if let Some(result) = &slots[index]
+                    && preview.items[index].companion_of.is_none()
                     && result.status == RenameApplyStatus::Applied
                 {
                     settled_occupants.insert(result.current_path.clone());
                 }
-                slots[index] = Some(result);
             }
         }
         let mut item_results = slots.into_iter().flatten().collect::<Vec<_>>();
 
-        let unrecorded_titles = self
-            .persist_rename_title_folders(&preview, &item_results, item_title_ids)
+        let journaled_titles = journal.as_ref().map(|journal| &journal.batches);
+        let mut unrecorded_titles = self
+            .persist_rename_title_folders(&preview, &item_results, item_title_ids, journaled_titles)
             .await;
+        if let Some(journal) = journal {
+            unrecorded_titles.extend(journal.folders_failed);
+            unrecorded_titles.extend(journal.refused.into_keys());
+        } else {
+            self.repoint_rename_external_subtitles(&item_results).await;
+        }
 
-        // The files did move and their rows say so, so subtitle rows and
-        // notifications follow them before the items are reported failed.
-        self.repoint_rename_external_subtitles(&item_results).await;
+        // Notifications follow the catalog before folder failures are reported.
         self.emit_rename_notifications(actor, &item_results, item_title_ids)
             .await;
         self.fail_rename_items_of_unrecorded_titles(
@@ -1823,6 +1943,8 @@ impl AppUseCase {
 
         self.remove_emptied_rename_source_folders(&result.items, &cleanup_folders, &kept_folders)
             .await;
+
+        drop(journal_application);
 
         if follow_film_links {
             self.follow_renames_into_paired_titles(actor, &result.items, item_title_ids)
@@ -2715,6 +2837,7 @@ impl AppUseCase {
         preview: &RenamePlan,
         item_results: &[RenameApplyItemResult],
         item_title_ids: Option<&RenameItemTitleIds>,
+        journaled_titles: Option<&HashMap<String, crate::file_journal::FileMoveBatch>>,
     ) -> HashSet<String> {
         if preview.title_folders.is_empty() {
             return HashSet::new();
@@ -2736,7 +2859,9 @@ impl AppUseCase {
 
         let mut unrecorded = HashSet::new();
         for planned in &preview.title_folders {
-            if !moved_titles.contains(&planned.title_id) {
+            if !moved_titles.contains(&planned.title_id)
+                || journaled_titles.is_some_and(|titles| titles.contains_key(&planned.title_id))
+            {
                 continue;
             }
             if let Err(error) = self.persist_rename_title_folder(planned).await {
@@ -2834,6 +2959,24 @@ impl AppUseCase {
     }
 
     async fn persist_rename_title_folder(&self, planned: &RenamePlanTitleFolder) -> AppResult<()> {
+        if let (Some(write), _) = self
+            .plan_rename_title_folder_write(planned, &HashMap::new())
+            .await?
+        {
+            self.services
+                .catalog
+                .titles
+                .assign_title_folders(&[write])
+                .await?;
+        }
+        Ok(())
+    }
+
+    async fn plan_rename_title_folder_write(
+        &self,
+        planned: &RenamePlanTitleFolder,
+        moved_files: &HashMap<&str, &str>,
+    ) -> AppResult<(Option<crate::TitleFolderWrite>, Option<&'static str>)> {
         let Some(title) = self
             .services
             .catalog
@@ -2841,7 +2984,7 @@ impl AppUseCase {
             .get_by_id(&planned.title_id)
             .await?
         else {
-            return Ok(());
+            return Ok((None, None));
         };
         let planned_path = stored_path_to_path_buf(&planned.folder_path);
         let folder_path = if Self::rename_folder_differs_only_by_case(
@@ -2859,7 +3002,7 @@ impl AppUseCase {
             .as_deref()
             .is_some_and(|current| crate::stored_paths::folder_paths_match(current, folder_path))
         {
-            return Ok(());
+            return Ok((None, None));
         }
         if let Some(violation) = self
             .rename_title_folder_root_violation(&title, folder_path)
@@ -2871,7 +3014,10 @@ impl AppUseCase {
                 violation = violation.as_str(),
                 "not recording a renamed title folder that is not a title folder"
             );
-            return Ok(());
+            return Ok((
+                None,
+                Some(crate::file_journal::refusal::FOLDER_ROOT_REFUSED),
+            ));
         }
         // A file linked to several episodes is listed once per episode; it is
         // still one file, so it is counted once.
@@ -2887,7 +3033,10 @@ impl AppUseCase {
             .partition(|file| {
                 crate::title_folder_rules::stored_path_is_inside_folder(
                     folder_path,
-                    &file.file_path,
+                    moved_files
+                        .get(file.id.as_str())
+                        .copied()
+                        .unwrap_or(&file.file_path),
                 )
             });
         if inside.len() < outside.len() || inside.is_empty() {
@@ -2898,7 +3047,10 @@ impl AppUseCase {
                 left_behind = outside.len(),
                 "keeping the title's previous folder: most of its media files are not in the renamed folder"
             );
-            return Ok(());
+            return Ok((
+                None,
+                Some(crate::file_journal::refusal::FOLDER_MAJORITY_REFUSED),
+            ));
         }
         if let Some(left_behind) = outside.first() {
             warn!(
@@ -2924,7 +3076,13 @@ impl AppUseCase {
                 ),
             ));
         }
-        self.record_renamed_title_folder(&title, folder_path).await
+        Ok((
+            Some(
+                crate::TitleFolderWrite::assign(&title.id, folder_path)
+                    .expecting(title.folder_path),
+            ),
+            None,
+        ))
     }
 
     /// The on-disk spelling lookup scans the planned folder's parent, which is
@@ -3426,6 +3584,15 @@ impl AppUseCase {
         item: &RenameApplyItemResult,
         state: &RenamePersistenceState,
     ) -> RenameRollbackOutcome {
+        self.rollback_rename_item(item, state, None).await
+    }
+
+    async fn rollback_rename_item(
+        &self,
+        item: &RenameApplyItemResult,
+        state: &RenamePersistenceState,
+        intermediate: Option<&str>,
+    ) -> RenameRollbackOutcome {
         let mut details = Vec::new();
         let mut fully_restored = true;
         let mut filesystem_restored = false;
@@ -3435,7 +3602,7 @@ impl AppUseCase {
                 .services
                 .library
                 .library_renamer
-                .rollback(std::slice::from_ref(item))
+                .rollback_with_intermediate(item, intermediate)
                 .await
             {
                 Ok(_) => {
@@ -4105,7 +4272,7 @@ impl AppUseCase {
         mut items: Vec<RenamePlanItem>,
         planning: &mut RenamePlanningState,
     ) -> AppResult<Vec<RenamePlanItem>> {
-        let mut directory_cache: HashMap<PathBuf, Vec<String>> = HashMap::new();
+        let mut directory_cache: HashMap<PathBuf, Vec<(String, Option<u64>)>> = HashMap::new();
         let mut planned_sources: HashSet<String> = HashSet::new();
         let mut companions = Vec::new();
 
@@ -4137,28 +4304,24 @@ impl AppUseCase {
                 continue;
             }
 
-            let names = match directory_cache.get(source_dir) {
-                Some(names) => names.clone(),
-                None => {
-                    let names = rename_companion_directory_entries(source_dir).await;
-                    directory_cache.insert(source_dir.to_path_buf(), names.clone());
-                    names
-                }
-            };
+            if !directory_cache.contains_key(source_dir) {
+                let entries = rename_companion_directory_entries(source_dir).await;
+                directory_cache.insert(source_dir.to_path_buf(), entries);
+            }
 
-            for name in names {
-                if name == source_name {
+            for (name, size) in &directory_cache[source_dir] {
+                if name == &source_name {
                     continue;
                 }
                 let Some(new_name) = rename_companion_target_name(
-                    &name,
+                    name,
                     &source_stem,
                     &target_stem,
                     directory_changed,
                 ) else {
                     continue;
                 };
-                let companion_current = path_to_stored_string(source_dir.join(&name));
+                let companion_current = path_to_stored_string(source_dir.join(name));
                 let companion_proposed = path_to_stored_string(target_dir.join(&new_name));
                 if crate::stored_paths::paths_match(&companion_current, &companion_proposed) {
                     continue;
@@ -4192,7 +4355,7 @@ impl AppUseCase {
                     collision,
                     reason_code,
                     write_action,
-                    None,
+                    *size,
                     None,
                 );
                 companion.companion_of = Some(item.current_path.clone());
@@ -6418,7 +6581,7 @@ fn path_file_stem(path: &Path) -> Option<String> {
 /// Every plain file name in `directory`, or an empty list when it cannot be
 /// read. Planning is otherwise database-only, but external subtitles have no
 /// catalog rows at all, so the source directory is the only place they exist.
-async fn rename_companion_directory_entries(directory: &Path) -> Vec<String> {
+async fn rename_companion_directory_entries(directory: &Path) -> Vec<(String, Option<u64>)> {
     // Names read before an entry the listing failed on are kept.
     let disk = Disk::process();
     let names = disk.visit(directory, Vec::new(), |names, entry| {
@@ -6428,7 +6591,14 @@ async fn rename_companion_directory_entries(directory: &Path) -> Vec<String> {
         if entry.kind().is_ok_and(|kind| kind == EntryKind::File)
             && let Some(name) = entry.name().to_str()
         {
-            names.push(name.to_string());
+            // Windows directory entries carry their size; on Unix len()
+            // would add a probe for every listed file.
+            let size = if cfg!(windows) {
+                entry.len().ok()
+            } else {
+                None
+            };
+            names.push((name.to_string(), size));
         }
         ControlFlow::Continue(())
     });

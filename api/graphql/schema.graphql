@@ -10100,6 +10100,120 @@ type FacetScoringPersonaSelectionPayload {
 }
 
 """
+Optional filters and paging for the local rename journal.
+"""
+input FileOperationFilterInput {
+	"""
+	Earliest creation time to include.
+	"""
+	from: DateTime
+	"""
+	Creation time before which operations are included; an operation at this exact time is left out.
+	"""
+	until: DateTime
+	"""
+	Title whose operations are returned.
+	"""
+	titleId: ID
+	"""
+	Batch whose operations are returned; one rename of one title is one batch.
+	"""
+	batchId: ID
+	"""
+	Operation kind to include, as reported by `kind` on the operation.
+	"""
+	kind: String
+	"""
+	Operation state to include: `open`, `done` or `failed`.
+	"""
+	state: String
+	"""
+	Maximum operations to return; defaults to 50 and is clamped to 1 through 200.
+	"""
+	limit: Int
+	"""
+	Number of operations to skip; defaults to 0.
+	"""
+	offset: Int
+}
+
+"""
+A newest-first page of journaled file operations.
+"""
+type FileOperationPagePayload {
+	"""
+	Operations in newest-first order.
+	"""
+	items: [FileOperationPayload!]!
+	"""
+	Whether more operations follow this page.
+	"""
+	hasMore: Boolean!
+}
+
+"""
+One file move recorded in the journal before the file was touched.
+"""
+type FileOperationPayload {
+	"""
+	Operation ID.
+	"""
+	id: ID!
+	"""
+	ID of the batch the operation belongs to; one rename of one title is one batch.
+	"""
+	batchId: ID!
+	"""
+	Position of the operation within its batch.
+	"""
+	sequence: Int!
+	"""
+	ID of the title that owns the file.
+	"""
+	titleId: ID!
+	"""
+	Catalog media file ID; null for a file without a media file record, such as a subtitle.
+	"""
+	fileId: ID
+	"""
+	ID of the operation that moves the media file this companion follows; null for the media file itself.
+	"""
+	primaryOperationId: ID
+	"""
+	Operation kind; `move` is the only one recorded.
+	"""
+	kind: String!
+	"""
+	`open` while the outcome is not proven, `done` once the file and the catalog are at the new path, `failed` when the rename did not take effect.
+	"""
+	state: String!
+	"""
+	Path of the file before the rename.
+	"""
+	sourcePath: String!
+	"""
+	Path the rename gives the file.
+	"""
+	destinationPath: String!
+	"""
+	Temporary path a rename that only changes letter case goes through; null for any other rename.
+	"""
+	intermediatePath: String
+	"""
+	Stable code that explains the state; null when there is nothing to explain.
+	"""
+	reasonCode: String
+	"""
+	RFC 3339 time at which the operation was recorded.
+	"""
+	createdAt: String!
+	"""
+	RFC 3339 time at which the operation was settled; null while it is open.
+	"""
+	closedAt: String
+}
+
+"""
 Current-rule evaluation, separate from the score recorded on acquisition.
 """
 type FileScoreEvaluationPayload {
@@ -32032,6 +32146,15 @@ type QueryRoot {
 		"""
 		id: ID!
 	): InteractiveReleaseSearchPayload
+	"""
+	List journaled local rename operations. Imports, upgrades and the recycle bin are outside this history.
+	"""
+	fileOperations(
+		"""
+		Identity, time, kind, state, and pagination filters.
+		"""
+		filter: FileOperationFilterInput!
+	): FileOperationPagePayload!
 	"""
 	List title history events with optional identity, event, grouping, and offset filters.
 	"""

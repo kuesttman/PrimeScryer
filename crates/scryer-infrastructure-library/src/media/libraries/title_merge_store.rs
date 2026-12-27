@@ -269,6 +269,14 @@ impl TitleMergeRepository for TitleMergeStore {
                         )
                         .await?;
                     }
+                    crate::media::titles::store::refuse_titles_with_open_moves_tx(
+                        tx,
+                        &[
+                            map.source_title_id.clone(),
+                            map.destination_title_id.clone(),
+                        ],
+                    )
+                    .await?;
                     let mut outcome = MergeOutcome {
                         source_title_id: map.source_title_id.clone(),
                         destination_title_id: map.destination_title_id.clone(),

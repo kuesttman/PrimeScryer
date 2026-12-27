@@ -1008,9 +1008,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Episode link repair adds its preview, episodeLinkRepairPreview: 263.
     assert!(query_field_names.contains(&"episodeLinkRepairPreview"));
     // Movie duration suspects add durationSuspects: 264.
-    // Drive connections add four queries: 268.
+    // The local rename journal adds `fileOperations`: 265.
+    assert!(query_field_names.contains(&"fileOperations"));
+    // Drive connections add four queries: 269.
     assert_eq!(
-        query_field_count, 268,
+        query_field_count, 269,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2262,11 +2264,20 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
     // Movie duration suspects add their page, row, file and reason types:
-    // 1376 + 4 = 1380. ColonReplacementValue adds one more.
-    // Drive connections add eleven types: 1381->1392.
+    // 1376 + 4 = 1380.
+    // ColonReplacementValue adds one more: 1381.
+    // The local rename journal adds two payloads and one input: 1381->1384.
+    for name in [
+        "FileOperationPayload",
+        "FileOperationPagePayload",
+        "FileOperationFilterInput",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // Drive connections add eleven types: 1384->1395.
     assert_eq!(
         public_types.len(),
-        1392,
+        1395,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2436,8 +2447,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // CatalogSourceComparisonPayload: 717->718.
     // Episode link repair adds four payloads: 718->722.
     // Movie duration suspects add their page, row and file objects: 722->725.
-    // Drive connections add nine payloads: OBJECT 725->734.
-    assert_eq!(kind_count("OBJECT"), 734);
+    // The local rename journal adds two payloads: 725->727.
+    // Drive connections add nine payloads: OBJECT 727->736.
+    assert_eq!(kind_count("OBJECT"), 736);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2484,7 +2496,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the two catalog source inputs on top of
     // its 309 make 311.
     // Episode link repair adds three inputs: 314->317.
-    assert_eq!(kind_count("INPUT_OBJECT"), 317);
+    // The local rename journal adds one input: 317->318.
+    assert_eq!(kind_count("INPUT_OBJECT"), 318);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule

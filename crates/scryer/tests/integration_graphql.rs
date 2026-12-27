@@ -548,13 +548,103 @@ async fn set_folder_template(ctx: &TestContext, scope: &str, template: &str) {
     );
 }
 
+struct FileJournalCommitFault {
+    committed: bool,
+    first_close: std::sync::atomic::AtomicBool,
+    reconciled: tokio::sync::Notify,
+}
+
 struct FailingMediaFileRepo {
     inner: MediaFileStore,
     fail_file_id: String,
+    commit_fault: Option<std::sync::Arc<FileJournalCommitFault>>,
 }
 
 #[async_trait]
 impl MediaFileRepository for FailingMediaFileRepo {
+    fn supports_file_journal(&self) -> bool {
+        self.commit_fault.is_some()
+    }
+
+    async fn delete_missing_media_file_if_unreserved(
+        &self,
+        file_id: &str,
+        expected_path: Option<&str>,
+    ) -> AppResult<bool> {
+        self.inner
+            .delete_missing_media_file_if_unreserved(file_id, expected_path)
+            .await
+    }
+
+    async fn open_file_move_batch(
+        &self,
+        batch: &scryer_application::file_journal::FileMoveBatch,
+    ) -> AppResult<()> {
+        self.inner.open_file_move_batch(batch).await
+    }
+
+    async fn not_moved_file_move_sources(&self, batch_id: &str) -> AppResult<HashMap<String, i64>> {
+        self.inner.not_moved_file_move_sources(batch_id).await
+    }
+
+    async fn next_open_file_move_batch(
+        &self,
+        key: &str,
+        exact: bool,
+    ) -> AppResult<Option<scryer_application::file_journal::FileMoveBatch>> {
+        let batch = self.inner.next_open_file_move_batch(key, exact).await?;
+        // A pass after the lost answer ends here, whether the lost COMMIT had
+        // closed the batch or the pass closed it.
+        if batch.is_none()
+            && let Some(fault) = &self.commit_fault
+            && !fault.first_close.load(std::sync::atomic::Ordering::SeqCst)
+            && self
+                .inner
+                .next_open_file_move_batch("", false)
+                .await?
+                .is_none()
+        {
+            fault.reconciled.notify_one();
+        }
+        Ok(batch)
+    }
+
+    async fn close_file_move_level(
+        &self,
+        batch: &scryer_application::file_journal::FileMoveBatch,
+        outcomes: &[scryer_application::file_journal::FileMoveOutcome],
+        folder: Option<scryer_application::TitleFolderWrite>,
+        closed_at: chrono::DateTime<chrono::Utc>,
+    ) -> Result<bool, scryer_application::file_journal::FileJournalCloseError> {
+        use scryer_application::file_journal::FileJournalCloseError;
+        let Some(fault) = &self.commit_fault else {
+            return self
+                .inner
+                .close_file_move_level(batch, outcomes, folder, closed_at)
+                .await;
+        };
+        let inject = fault
+            .first_close
+            .swap(false, std::sync::atomic::Ordering::SeqCst);
+        let lost_response = || {
+            FileJournalCloseError::CommitUnknown(AppError::Repository(
+                "synthetic lost COMMIT response".into(),
+            ))
+        };
+        if inject && !fault.committed {
+            return Err(lost_response());
+        }
+        let result = self
+            .inner
+            .close_file_move_level(batch, outcomes, folder, closed_at)
+            .await?;
+        if inject {
+            Err(lost_response())
+        } else {
+            Ok(result)
+        }
+    }
+
     async fn insert_media_file(&self, input: &InsertMediaFileInput) -> AppResult<String> {
         self.inner.insert_media_file(input).await
     }

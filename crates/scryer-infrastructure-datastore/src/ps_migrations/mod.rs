@@ -147,12 +147,18 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
     },
     PsMigration {
         version: 7,
+        description: "file_journal",
+        sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0007_file_journal.sql"),
+        postgres: include_str!("../../../scryer/src/db/primescryer/postgres/0007_file_journal.sql"),
+    },
+    PsMigration {
+        version: 8,
         description: "drive_connections",
         sqlite: include_str!(
-            "../../../scryer/src/db/primescryer/sqlite/0007_drive_connections.sql"
+            "../../../scryer/src/db/primescryer/sqlite/0008_drive_connections.sql"
         ),
         postgres: include_str!(
-            "../../../scryer/src/db/primescryer/postgres/0007_drive_connections.sql"
+            "../../../scryer/src/db/primescryer/postgres/0008_drive_connections.sql"
         ),
     },
 ];

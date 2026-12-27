@@ -151,7 +151,7 @@ impl LibraryScanTitleWalkMode {
 struct LibraryScanMovieCleanupContext {
     canonical_folder_path: Option<String>,
     scan_folder_path: Option<String>,
-    stale_collection_ids: Vec<String>,
+    stale_collection_paths: HashMap<String, String>,
     /// A folder of the title could not be read: nothing is retired for it.
     folder_partly_unread: bool,
 }
@@ -314,16 +314,9 @@ fn merge_library_scan_title_work(
                     existing_folder_path,
                     new_cleanup.scan_folder_path.as_deref(),
                 ) {
-                    for collection_id in &new_cleanup.stale_collection_ids {
-                        if !existing_cleanup
-                            .stale_collection_ids
-                            .contains(collection_id)
-                        {
-                            existing_cleanup
-                                .stale_collection_ids
-                                .push(collection_id.clone());
-                        }
-                    }
+                    existing_cleanup
+                        .stale_collection_paths
+                        .extend(new_cleanup.stale_collection_paths.clone());
                     return false;
                 }
 
@@ -345,14 +338,9 @@ fn merge_library_scan_title_work(
                 LibraryScanTitleFacetPlan::Movie(new_cleanup),
             ) = (&mut existing.facet_plan, work.facet_plan)
             {
-                for collection_id in new_cleanup.stale_collection_ids {
-                    if !existing_cleanup
-                        .stale_collection_ids
-                        .contains(&collection_id)
-                    {
-                        existing_cleanup.stale_collection_ids.push(collection_id);
-                    }
-                }
+                existing_cleanup
+                    .stale_collection_paths
+                    .extend(new_cleanup.stale_collection_paths);
             }
 
             existing.title = work.title;
@@ -1460,6 +1448,7 @@ impl AppUseCase {
         clear_recycle_bin: bool,
     ) -> AppResult<usize> {
         let title_ids: Vec<String> = titles.iter().map(|title| title.id.clone()).collect();
+        let _renames_held = self.hold_titles_against_renames(title_ids.clone()).await?;
         let mut recycle_index = crate::recycle_bin::TitleRecycleEntryIndex::default();
         for title in titles {
             self.purge_title_logical_dependents(
@@ -1529,6 +1518,9 @@ impl AppUseCase {
         actor: DomainEventActor,
         tracker: &mut LibraryDeletionTracker,
     ) -> AppResult<()> {
+        let _renames_held = self
+            .hold_titles_against_renames(titles.iter().map(|title| title.id.clone()).collect())
+            .await?;
         tracker.total = titles.len();
         let mut processed = 0;
         for chunk in titles.chunks(crate::catalog::workflow::LIBRARY_DELETE_CHUNK) {
