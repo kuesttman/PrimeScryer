@@ -6430,6 +6430,13 @@ const hu: LocaleDictionary = {
   "settings.downloadClientValidation": "A név és a gazdagép kötelező.",
   "settings.downloadClientBaseUrlRequired":
     "Érvényes gazdagép és port szükséges.",
+  "settings.keepMovieCategoryLabel": "Filmkategória megtartása",
+  "settings.keepMovieCategoryHelp":
+    "Bekapcsolva a filmek minden meglévő filmkönyvtárban megtartják a kategóriamappájukat. Példa: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Ez a filmkategória-beállítás nem támogatott, ezért nem módosítható.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Ez a beállítás csak filmekhez érhető el.",
   "settings.folderTemplateLabel": "Mappasablon",
   "settings.folderTemplatePlaceholder": "Helyőrző",
   "settings.folderTemplateRequired": "A mappasablon kötelező.",
@@ -6452,6 +6459,11 @@ const hu: LocaleDictionary = {
     "A sablon utolsó mappájának tartalmaznia kell egy cím- vagy külsőazonosító-tokent",
   "settings.folderValidationIllegalCharacter":
     "A mappasablon a fájlrendszerben nem megengedett karaktert tartalmaz: {{character}}",
+  "settings.colonReplacementLabel": "Kettőspontok cseréje a nevekben",
+  "settings.colonReplacementRemove": "Eltávolítás (alapértelmezett)",
+  "settings.colonReplacementSmartDash":
+    "Kötőjel szóközökkel, ha a kettőspont után szóköz áll ( - )",
+  "settings.colonReplacementDash": "Kötőjel szóközök nélkül (-)",
   "settings.renameTemplateLabel": "Átnevezési sablon",
   "settings.renameTemplateNoExtensionTitle": "Mentés {ext} nélkül?",
   "settings.renameTemplateNoExtensionDescription":

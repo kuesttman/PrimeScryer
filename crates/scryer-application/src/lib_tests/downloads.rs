@@ -5830,6 +5830,7 @@ async fn duplicate_destination_case(identical: bool) {
         &title_folder,
         path_settings.rename_enabled,
         &path_settings.rename_template,
+        crate::ColonReplacement::Remove,
         &path_settings.season_folder_template,
         &path_settings.specials_folder_template,
         1,
@@ -15159,6 +15160,7 @@ async fn path_manual_import_rejects_another_title_folder_before_source_mutation(
         &candidate,
         &import_paths.folder_template,
         None,
+        crate::ColonReplacement::Remove,
     );
     app.services
         .catalog

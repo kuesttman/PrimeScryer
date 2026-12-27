@@ -6470,6 +6470,13 @@ const pl: LocaleDictionary = {
   "settings.downloadClientValidation": "Nazwa i host są wymagane.",
   "settings.downloadClientBaseUrlRequired":
     "Wymagany jest prawidłowy host i port.",
+  "settings.keepMovieCategoryLabel": "Zachowaj kategorię filmu",
+  "settings.keepMovieCategoryHelp":
+    "Po włączeniu filmy zachowują folder kategorii we wszystkich istniejących bibliotekach filmów. Przykład: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Ta konfiguracja kategorii filmów nie jest obsługiwana i nie można jej zmienić.",
+  "settings.keepMovieCategoryMovieOnly":
+    "To ustawienie jest dostępne tylko dla filmów.",
   "settings.folderTemplateLabel": "Szablon folderu",
   "settings.folderTemplatePlaceholder": "Symbol zastępczy",
   "settings.folderTemplateRequired": "Szablon folderu jest wymagany.",
@@ -6494,6 +6501,11 @@ const pl: LocaleDictionary = {
     "Ostatni folder w szablonie musi zawierać token tytułu lub zewnętrznego ID",
   "settings.folderValidationIllegalCharacter":
     "Szablon folderu zawiera znak niedozwolony w systemie plików: {{character}}",
+  "settings.colonReplacementLabel": "Zastępuj dwukropki w nazwach",
+  "settings.colonReplacementRemove": "Usuń (domyślnie)",
+  "settings.colonReplacementSmartDash":
+    "Łącznik ze spacjami, jeśli po dwukropku jest spacja ( - )",
+  "settings.colonReplacementDash": "Łącznik bez spacji (-)",
   "settings.renameTemplateLabel": "Szablon zmiany nazwy",
   "settings.renameTemplateNoExtensionTitle": "Zapisać bez {ext}?",
   "settings.renameTemplateNoExtensionDescription":

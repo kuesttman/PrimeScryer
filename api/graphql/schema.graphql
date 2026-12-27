@@ -3192,6 +3192,24 @@ enum CollectionTypeValue {
 }
 
 """
+Replacement for colons in values used to name media files and folders.
+"""
+enum ColonReplacementValue {
+	"""
+	Use the default filesystem sanitization.
+	"""
+	REMOVE
+	"""
+	Use a spaced dash when the colon is followed by whitespace, or a tight dash otherwise.
+	"""
+	SMART_DASH
+	"""
+	Use a tight dash.
+	"""
+	DASH
+}
+
+"""
 The operator's explicit first-run authentication decision.
 """
 input CompleteInitialAuthenticationInput {
@@ -22544,6 +22562,14 @@ type MediaSettingsPayload {
 	facets other than Movie.
 	"""
 	movieAvailabilityDelayDays: Int
+	"""
+	Whether category preservation is configured. Null outside Movie or for unsupported settings.
+	"""
+	keepMovieCategory: Boolean
+	"""
+	How colons in naming values are replaced for this scope.
+	"""
+	colonReplacement: ColonReplacementValue!
 }
 
 """
@@ -47522,6 +47548,10 @@ input UpdateMediaSettingsInput {
 	"""
 	folderTemplate: String
 	"""
+	Keep the category for all existing Movie libraries. Movie scope only.
+	"""
+	keepMovieCategory: Boolean
+	"""
 	Optional season folder template.
 	"""
 	seasonFolderTemplate: String
@@ -47537,6 +47567,10 @@ input UpdateMediaSettingsInput {
 	Optional file and folder rename template.
 	"""
 	renameTemplate: String
+	"""
+	How colons in naming values are replaced for this scope.
+	"""
+	colonReplacement: ColonReplacementValue
 	"""
 	Collision policy for generated paths.
 	"""

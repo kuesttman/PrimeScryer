@@ -235,10 +235,12 @@ pub struct UpdateMediaSettings {
     pub optional_audio_languages_keep_searching: Option<bool>,
     pub use_season_folders: Option<bool>,
     pub folder_template: Option<String>,
+    pub keep_movie_category: Option<bool>,
     pub season_folder_template: Option<String>,
     pub specials_folder_template: Option<String>,
     pub rename_enabled: Option<bool>,
     pub rename_template: Option<String>,
+    pub colon_replacement: Option<crate::ColonReplacement>,
     pub rename_collision_policy: Option<String>,
     pub rename_missing_metadata_policy: Option<String>,
     pub filler_policy: Option<String>,
@@ -908,6 +910,26 @@ impl AppUseCase {
             .unwrap_or_else(|| default_rename_template(facet).to_string()))
     }
 
+    /// Reads the colon replacement mode for a content facet.
+    pub async fn resolve_colon_replacement(
+        &self,
+        facet: &MediaFacet,
+    ) -> AppResult<crate::ColonReplacement> {
+        let raw = self
+            .services
+            .config
+            .settings
+            .get_setting_json_explicit(
+                SETTINGS_SCOPE_SYSTEM,
+                crate::RENAME_COLON_REPLACEMENT_KEY,
+                Some(facet.as_str().to_string()),
+            )
+            .await?;
+        Ok(raw
+            .and_then(|json| serde_json::from_str(&json).ok())
+            .unwrap_or_default())
+    }
+
     pub(crate) async fn resolve_import_mode(
         &self,
         library_id: Option<&str>,
@@ -1553,6 +1575,10 @@ impl AppUseCase {
         {
             return Err(AppError::validation_refused(crate::error_reasons::settings::SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME, "season folder templates are only supported for series and anime".to_string()));
         }
+        let movie_category = match input.keep_movie_category {
+            Some(keep) => Some(self.prepare_movie_category_setting(&facet, keep).await?),
+            None => None,
+        };
         let movie_availability = input.movie_availability.clone().normalized()?;
         if facet != MediaFacet::Movie && !movie_availability.is_empty() {
             return Err(AppError::validation_refused(crate::error_reasons::settings::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE, "movie availability settings require scope movie".to_string()));
@@ -1651,6 +1677,22 @@ impl AppUseCase {
                 )
                 .await?;
             changed_keys.push(RENAME_ENABLED_KEY.to_string());
+        }
+
+        if let Some(colon_replacement) = input.colon_replacement {
+            self.services
+                .config
+                .settings
+                .upsert_setting_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    crate::RENAME_COLON_REPLACEMENT_KEY,
+                    Some(facet.as_str().to_string()),
+                    encode_setting_json(&colon_replacement)?,
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            changed_keys.push(crate::RENAME_COLON_REPLACEMENT_KEY.to_string());
         }
 
         if let Some(rename_template) = rename_template {
@@ -2042,6 +2084,22 @@ impl AppUseCase {
             let after = self.movie_availability_policies().await?;
             self.queue_movie_release_market_refresh_where_changed(&before, &after)
                 .await?;
+        }
+
+        if let Some(value_json) = movie_category {
+            self.services
+                .config
+                .settings
+                .upsert_setting_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    crate::MOVIE_PLACEMENT_KEY,
+                    None,
+                    value_json,
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            changed_keys.push(crate::MOVIE_PLACEMENT_KEY.to_string());
         }
 
         if changed_keys.is_empty() {

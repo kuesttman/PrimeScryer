@@ -6394,6 +6394,13 @@ const nb: LocaleDictionary = {
   "indexerCategory.labelCategory": "Kategori",
   "settings.downloadClientValidation": "Navn og vert kreves.",
   "settings.downloadClientBaseUrlRequired": "En gyldig vert og port kreves.",
+  "settings.keepMovieCategoryLabel": "Behold filmkategorien",
+  "settings.keepMovieCategoryHelp":
+    "Når dette er aktivert, beholder filmene kategorimappen sin i alle eksisterende filmbiblioteker. Eksempel: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Denne innstillingen for filmkategorier støttes ikke og kunne ikke endres.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Innstillingen er bare tilgjengelig for filmer.",
   "settings.folderTemplateLabel": "Mappemal",
   "settings.folderTemplatePlaceholder": "Plassholder",
   "settings.folderTemplateRequired": "Mappemal kreves.",
@@ -6416,6 +6423,11 @@ const nb: LocaleDictionary = {
     "Den siste mappen i malen må inneholde et tittel- eller eksternt ID-token",
   "settings.folderValidationIllegalCharacter":
     "Mappemalen inneholder et ulovlig tegn for filsystemet: {{character}}",
+  "settings.colonReplacementLabel": "Erstatt kolon i navn",
+  "settings.colonReplacementRemove": "Fjern (standard)",
+  "settings.colonReplacementSmartDash":
+    "Bindestrek med mellomrom dersom kolon etterfølges av mellomrom ( - )",
+  "settings.colonReplacementDash": "Bindestrek uten mellomrom (-)",
   "settings.renameTemplateLabel": "Navnemal",
   "settings.renameTemplateNoExtensionTitle": "Lagre uten {ext}?",
   "settings.renameTemplateNoExtensionDescription":

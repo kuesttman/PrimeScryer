@@ -2652,6 +2652,7 @@ impl AppUseCase {
             &title,
             &paths.folder_template,
             None,
+            paths.colon_replacement,
         );
         if original_path.parent().and_then(Path::parent) != Some(title_folder.as_path()) {
             return unchanged(original_path);
@@ -2664,6 +2665,7 @@ impl AppUseCase {
             &paths.specials_folder_template,
             placement.season_number,
             placement.season_name,
+            paths.colon_replacement,
         );
         if !layout_renumbers_episodes(&episodes) {
             return unchanged(season_folder.join(file_name));
@@ -2756,6 +2758,7 @@ impl AppUseCase {
             episodes,
             &collections,
             &paths.rename_template,
+            paths.colon_replacement,
             &quality_profile_names,
         );
         if rendered.is_none() {

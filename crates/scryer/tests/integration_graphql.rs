@@ -1589,6 +1589,15 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
     ctx.settings_store
         .batch_ensure_setting_definitions(vec![
             SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "system".into(),
+                key_name: scryer_application::RENAME_COLON_REPLACEMENT_KEY.into(),
+                data_type: "string".into(),
+                default_value_json: "\"remove\"".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
                 category: "general".into(),
                 scope: "system".into(),
                 key_name: scryer_application::SOURCE_IMPORT_PROBE_CONCURRENCY_KEY.into(),
