@@ -3480,6 +3480,11 @@ impl AppUseCase {
                         .await;
                 }
                 Err(rollback_error) => {
+                    if let Err(preserve_error) =
+                        crate::recycle_bin::preserve_recycle_entry_for_restore(&displaced).await
+                    {
+                        tracing::warn!(%preserve_error, entry_id = %displaced.entry_id, "could not mark displaced restore file for recovery");
+                    }
                     return Err(AppError::Repository(format!(
                         "failed to clean up the replaced media record after restoring {}: {error}; rollback also failed: {rollback_error}",
                         original_path.display()
