@@ -2043,6 +2043,7 @@ struct LibraryScanTitleWalkTaskOutput {
     absorb_walk_summary: bool,
     created_in_scan: bool,
     arr_files_conflicted: usize,
+    pending_probe_signature: Option<crate::LibraryProbeSignature>,
     result: AppResult<LibraryTitleWalkResult>,
 }
 
@@ -2310,8 +2311,12 @@ impl LibraryScanMediaAnalysisPool {
             if files.is_empty() && !has_full_folder_coverage {
                 return false;
             }
-            if complete_inventory && files.len() != original_count {
-                work.scope = LibraryScanTitleWorkScope::ScopedFiles(std::mem::take(files));
+            if files.len() != original_count {
+                if complete_inventory {
+                    work.scope = LibraryScanTitleWorkScope::ScopedFiles(std::mem::take(files));
+                }
+                // A different walk may still fail on the omitted paths.
+                work.pending_probe_signature = None;
             }
         }
 
@@ -2566,7 +2571,8 @@ impl LibraryScanMediaAnalysisPool {
     }
 
     async fn spawn_walk(&mut self, queued: QueuedLibraryScanTitleAnalysisWork) -> AppResult<()> {
-        let QueuedLibraryScanTitleAnalysisWork { work, coverage } = queued;
+        let QueuedLibraryScanTitleAnalysisWork { mut work, coverage } = queued;
+        let pending_probe_signature = work.pending_probe_signature.take();
         let title_id = work.title.id.clone();
         self.in_flight.insert(title_id.clone(), coverage.clone());
         let absorb_walk_summary = self.summary_mode == LibraryScanTitleWorkSummaryMode::OneOff
@@ -2624,6 +2630,7 @@ impl LibraryScanMediaAnalysisPool {
                 absorb_walk_summary,
                 created_in_scan,
                 arr_files_conflicted,
+                pending_probe_signature,
                 result,
             }
         });
@@ -2695,6 +2702,23 @@ impl LibraryScanMediaAnalysisPool {
         self.in_flight.remove(&output.title_id);
         match output.result {
             Ok(walk_result) => {
+                if walk_result.can_record_probe
+                    && !library_scan_cancel_requested(self.cancel_token.as_ref())
+                    && let Some(probe) = output.pending_probe_signature
+                    && let Err(error) = self
+                        .app
+                        .services
+                        .library
+                        .library_probe_signatures
+                        .upsert_probe_signature(&probe)
+                        .await
+                {
+                    warn!(
+                        %error,
+                        title_id = %output.title_id,
+                        "failed to record background refresh probe after title scan"
+                    );
+                }
                 self.completed
                     .entry(output.title_id)
                     .or_default()
@@ -2967,6 +2991,7 @@ struct TitleScanAnalysisFinalizeContext<'a> {
     title_updated_since_emit: &'a mut bool,
     cancel_token: Option<&'a CancellationToken>,
     cleared_unmatched: &'a mut ClearedLibraryScanUnmatchedItems,
+    can_record_probe: &'a mut bool,
 }
 
 async fn finalize_title_scan_analysis_task_result(
@@ -3018,6 +3043,7 @@ async fn finalize_title_scan_analysis_task_result(
         ctx.episode_completions,
     )
     .await?;
+    *ctx.can_record_probe &= outcome.file_id.is_some();
     if outcome.progress.failed == 0 {
         ctx.cleared_unmatched
             .push(&ctx.title.facet, &ctx.title.library_id, &file_path);
@@ -3062,6 +3088,7 @@ async fn finalize_failed_title_scan_analysis(
         ctx.episode_completions,
     )
     .await?;
+    *ctx.can_record_probe &= outcome.file_id.is_some();
 
     let files = &ctx.app.services.library.media_files;
     let file_id = if guarded_insert {
@@ -3318,6 +3345,7 @@ impl AppUseCase {
             created_in_scan: false,
             judge_library_layout: true,
             linked_folders: Vec::new(),
+            pending_probe_signature: None,
         };
         let result = self
             .walk_library_title(
@@ -3374,6 +3402,7 @@ impl AppUseCase {
             created_in_scan: false,
             judge_library_layout: true,
             linked_folders: Vec::new(),
+            pending_probe_signature: None,
         };
 
         let summary = self.execute_user_title_refresh_work(actor, work).await?;
@@ -3498,6 +3527,7 @@ impl AppUseCase {
             created_in_scan: false,
             judge_library_layout,
             linked_folders: Vec::new(),
+            pending_probe_signature: None,
         };
         self.execute_scoped_media_scan_work(actor, work).await
     }
@@ -3539,6 +3569,7 @@ impl AppUseCase {
             created_in_scan: _,
             judge_library_layout,
             linked_folders,
+            pending_probe_signature: _,
         } = work;
         let (pre_scanned_files, refresh_inventory_folder) = match scope {
             LibraryScanTitleWorkScope::CompleteEpisodicInventory { folder, files } => {
@@ -3657,7 +3688,10 @@ impl AppUseCase {
                 }
                 coordinator.publish_progress().await;
             }
-            return Ok(LibraryTitleWalkResult { summary });
+            return Ok(LibraryTitleWalkResult {
+                summary,
+                can_record_probe: false,
+            });
         }
 
         let mut summary = summary;
@@ -3715,6 +3749,7 @@ impl AppUseCase {
         // can tell whether all of its files are new.
         let mut newly_imported_paths = HashSet::new();
         let mut reads = MovieScanReads::default();
+        let mut can_record_probe = true;
         // Keep other movie walks serial. Full scans use the movie-specific
         // profile. Only the probes overlap within each bounded window.
         let file_analysis_concurrency = if matches!(mode, LibraryScanTitleWalkMode::Full) {
@@ -3743,6 +3778,7 @@ impl AppUseCase {
                     &mut reads,
                 )
                 .await?;
+                can_record_probe &= prepared.is_some() || reads.gone.contains(&file.path);
                 if summary.imported > imported_before {
                     newly_imported_paths.insert(file.path.clone());
                 }
@@ -3827,7 +3863,10 @@ impl AppUseCase {
             coordinator.publish_progress().await;
         }
 
-        Ok(LibraryTitleWalkResult { summary })
+        Ok(LibraryTitleWalkResult {
+            summary,
+            can_record_probe,
+        })
     }
 
     async fn walk_episodic_library_title(
@@ -3934,9 +3973,7 @@ impl AppUseCase {
                         }
                         coordinator.publish_progress().await;
                     }
-                    return Ok(LibraryTitleWalkResult {
-                        summary: LibraryScanSummary::default(),
-                    });
+                    return Ok(LibraryTitleWalkResult::default());
                 }
                 Err(error) => return Err(error),
             }
@@ -3982,6 +4019,7 @@ impl AppUseCase {
             && (scoped_discovered_files
                 || episodic_title_directory_present_converting(self, &title, &title_dir, links)
                     .await?);
+        let mut can_record_probe = title_dir_present;
         if !title_dir_present {
             debug!(
                 title_id = %title.id,
@@ -4110,6 +4148,7 @@ impl AppUseCase {
             && series_movie_links.is_ok()
             && title_episodes.is_ok()
             && anime_numbering_bridge.is_ok();
+        can_record_probe &= catalog_context_complete;
         if !catalog_context_complete {
             warn!(
                 title_id = %title.id,
@@ -4495,6 +4534,7 @@ impl AppUseCase {
                             continue;
                         }
                         Err(super::scan_title_files::FileSourceReadError { error, .. }) => {
+                            can_record_probe = false;
                             stat_elapsed = stat_elapsed.saturating_add(stat_started.elapsed());
                             warn!(
                                 error = %error,
@@ -4851,6 +4891,7 @@ impl AppUseCase {
                         &mut episode_completions,
                     )
                     .await?;
+                    can_record_probe &= outcome.file_id.is_some();
                     if outcome.progress.failed == 0 {
                         cleared_unmatched.push(&title.facet, &title.library_id, &file_path);
                     }
@@ -4886,6 +4927,7 @@ impl AppUseCase {
                             title_updated_since_emit: &mut title_updated_since_emit,
                             cancel_token: cancel_token.as_ref(),
                             cleared_unmatched: &mut *cleared_unmatched,
+                            can_record_probe: &mut can_record_probe,
                         },
                         result,
                     )
@@ -4951,6 +4993,7 @@ impl AppUseCase {
                     title_updated_since_emit: &mut title_updated_since_emit,
                     cancel_token: cancel_token.as_ref(),
                     cleared_unmatched: &mut *cleared_unmatched,
+                    can_record_probe: &mut can_record_probe,
                 },
                 result,
             )
@@ -5161,7 +5204,10 @@ impl AppUseCase {
             "title library scan completed"
         );
 
-        Ok(LibraryTitleWalkResult { summary })
+        Ok(LibraryTitleWalkResult {
+            summary,
+            can_record_probe,
+        })
     }
 }
 
@@ -5319,6 +5365,7 @@ impl AppUseCase {
             created_in_scan: false,
             judge_library_layout: true,
             linked_folders: Vec::new(),
+            pending_probe_signature: None,
         };
         self.walk_library_title(
             actor,
@@ -5550,6 +5597,7 @@ mod tests {
             created_in_scan: false,
             judge_library_layout: true,
             linked_folders: Vec::new(),
+            pending_probe_signature: None,
         };
         let coverage = LibraryScanWorkCoverage::from_work(&work);
         QueuedLibraryScanTitleAnalysisWork { work, coverage }
@@ -5618,6 +5666,7 @@ mod tests {
             created_in_scan: false,
             judge_library_layout: true,
             linked_folders: Vec::new(),
+            pending_probe_signature: None,
         };
 
         let coverage = LibraryScanWorkCoverage::from_work(&work);
