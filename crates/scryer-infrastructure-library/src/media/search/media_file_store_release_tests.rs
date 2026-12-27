@@ -4,10 +4,11 @@ use super::release::prune_orphan_releases;
 use super::tests::make_test_series_title;
 use super::*;
 
+use crate::media::libraries::state_store::HousekeepingStore;
 use crate::media::shows::store::ShowStore;
 use crate::media::titles::store::TitleStore;
 use chrono::Utc;
-use scryer_application::ShowRepository;
+use scryer_application::{HousekeepingRepository, ShowRepository};
 use scryer_application::{ReleaseNameSource, TitleRepository};
 use scryer_domain::{Episode, EpisodeType};
 use scryer_infrastructure_datastore::{MigrationMode, SqliteServices, postgres::PostgresServices};
@@ -389,6 +390,55 @@ async fn a_later_name_declares_no_audio(datastore: StoreDatastore) {
     assert_eq!(release(&store, &id).await.unwrap(), kept);
 }
 
+/// A batch deletion takes its files in id order, so it never holds one a
+/// release write that came first still needs.
+async fn a_batch_deletion_locks_files_in_id_order(datastore: StoreDatastore, pool: sqlx::PgPool) {
+    let title = make_test_series_title("title-batch-delete");
+    TitleStore::new(datastore.clone())
+        .create(title.clone())
+        .await
+        .unwrap();
+    let store = MediaFileStore::new(datastore.clone());
+    let mut ids = Vec::new();
+    for name in ["/library/Batch.A.mkv", "/library/Batch.B.mkv"] {
+        ids.push(
+            store
+                .insert_media_file(&input(&title.id, name))
+                .await
+                .unwrap(),
+        );
+    }
+    ids.sort();
+    // The lower id is now the later tuple, so a scan meets the other first.
+    run(
+        &datastore,
+        "UPDATE media_files SET scene_name = 'moved' WHERE id = {}",
+        &ids[0],
+    )
+    .await;
+    let (mut writer, writer_pid) = gate(&pool).await;
+    sqlx::query("SELECT id FROM media_files WHERE id = $1 FOR NO KEY UPDATE")
+        .bind(&ids[0])
+        .execute(&mut *writer)
+        .await
+        .unwrap();
+    let deletion = {
+        let (housekeeping, ids) = (HousekeepingStore::new(datastore.clone()), ids.clone());
+        tokio::spawn(async move { housekeeping.delete_media_files_by_ids(&ids).await })
+    };
+    waits_for(&pool, writer_pid).await;
+    sqlx::query("SELECT id FROM media_files WHERE id = $1 FOR NO KEY UPDATE NOWAIT")
+        .bind(&ids[1])
+        .execute(&mut *writer)
+        .await
+        .expect("the waiting deletion holds no later file");
+    writer.commit().await.unwrap();
+    assert_eq!(settled(deletion).await.unwrap(), 2);
+    for id in &ids {
+        assert!(release(&store, id).await.is_none());
+    }
+}
+
 /// An import that writes a file's row while the backfill waits for that file
 /// is not overwritten by what the backfill read.
 async fn backfill_leaves_a_concurrent_write(
@@ -585,6 +635,7 @@ async fn release_data_survives_the_life_of_a_file_on_postgres() {
         .await;
     replaced_content_leaves_no_old_provenance(services.datastore()).await;
     a_later_name_declares_no_audio(services.datastore()).await;
+    a_batch_deletion_locks_files_in_id_order(services.datastore(), pool.clone()).await;
     pool.close().await;
     drop(services);
     sqlx::query(sqlx::AssertSqlSafe(format!(

@@ -2204,18 +2204,25 @@ async fn delete_media_files_by_ids_shared(
         return Ok(0);
     }
 
-    let sql = format!(
-        "DELETE FROM media_files WHERE id IN ({})
+    let eligible = format!(
+        "FROM media_files WHERE id IN ({})
          AND NOT EXISTS (SELECT 1 FROM ps_file_operations
              WHERE file_id = media_files.id AND closed_at IS NULL)",
         placeholders(ids.len())
     );
+    let sql = format!("DELETE {eligible}");
+    // PrimeScryer: the release data writes lock files in id order, so the
+    // ones to delete are locked in that order first.
+    let lock = format!("SELECT id {eligible} ORDER BY id COLLATE \"C\" FOR UPDATE");
     let args = ids.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
     // PrimeScryer: the release data goes in the same transaction.
     let ids = ids.to_vec();
     let deleted = SqlRuntime::run_in_transaction(datastore, "delete_media_files_by_ids", move |tx| {
-        let (sql, args, ids) = (sql.clone(), args.clone(), ids.clone());
+        let (sql, lock, args, ids) = (sql.clone(), lock.clone(), args.clone(), ids.clone());
         Box::pin(async move {
+            if matches!(tx, crate::queries::sql_runtime::SqlTx::Postgres(_)) {
+                SqlRuntime::fetch_all(SqlExec::Tx(tx), &lock, &args).await?;
+            }
             let deleted = SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
             crate::media::search::media_file_store::release::delete_releases_of_removed_files_tx(
                 tx, &ids,
