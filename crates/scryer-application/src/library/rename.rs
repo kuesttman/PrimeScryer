@@ -5941,6 +5941,10 @@ fn insert_title_order_tokens(
         "title_first_character".into(),
         scryer_domain::title_naming::title_first_character(title, language),
     );
+    tokens.insert(
+        "title_initial".into(),
+        scryer_domain::title_naming::title_initial(title),
+    );
 }
 
 pub(crate) fn render_episode_folder_name(
@@ -6790,6 +6794,7 @@ fn is_supported_rename_template_token(token: &str) -> bool {
             | "original_title"
             | "title_with_article"
             | "title_first_character"
+            | "title_initial"
             | "year"
             | "quality"
             | "edition"
@@ -6859,7 +6864,10 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
         .any(|(token_name, _)| *token_name == token);
 
     common
-        || matches!(token, "title_with_article" | "title_first_character")
+        || matches!(
+            token,
+            "title_with_article" | "title_first_character" | "title_initial"
+        )
         || match facet {
             MediaFacet::Movie => token == "edition",
             MediaFacet::Series | MediaFacet::Anime => matches!(
@@ -6884,6 +6892,7 @@ fn is_supported_title_folder_token(token: &str) -> bool {
             | "original_title"
             | "title_with_article"
             | "title_first_character"
+            | "title_initial"
             | "year"
     ) || TITLE_EXTERNAL_ID_TOKENS
         .iter()

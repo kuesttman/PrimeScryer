@@ -76,6 +76,7 @@ const COMMON_RENAME_TOKENS = [
   "ext",
   "title_with_article",
   "title_first_character",
+  "title_initial",
   "quality_profile",
   "quality_label",
   "bitrate",
@@ -121,6 +122,7 @@ const VALID_FOLDER_TOKENS = new Set([
   "year",
   "title_with_article",
   "title_first_character",
+  "title_initial",
   "imdb_id",
   "tmdb_id",
   "tvdb_id",
@@ -136,6 +138,10 @@ const TITLE_ORDER_TOKENS = [
   {
     token: "title_first_character",
     labelKey: "settings.renameTokenTitleFirstCharacter",
+  },
+  {
+    token: "title_initial",
+    labelKey: "settings.renameTokenTitleInitial",
   },
 ];
 const VALID_SEASON_FOLDER_TOKENS = new Set([
@@ -481,6 +487,7 @@ const RENAME_PREVIEW_MOVIE_SAMPLE: Record<string, string> = {
   edition: "IMAX",
   title_with_article: "Grey Harbor, The",
   title_first_character: "G",
+  title_initial: "T",
   source: "BluRay",
   dynamic_range: "HDR10",
   revision: "Proper",
@@ -513,6 +520,7 @@ const RENAME_PREVIEW_MOVIE_SAMPLE: Record<string, string> = {
 
 const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   title: "Harbor Lights",
+  title_initial: "H",
   title_with_year: "Harbor Lights (1994)",
   title_without_year: "Harbor Lights",
   original_title: "Les feux du port",
@@ -554,6 +562,7 @@ const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
 
 const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   title: "Tidebreaker",
+  title_initial: "T",
   title_with_year: "Tidebreaker (1999)",
   title_without_year: "Tidebreaker",
   original_title: "Shio no Kiseki",

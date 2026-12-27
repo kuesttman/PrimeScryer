@@ -14164,6 +14164,7 @@ enum RelinkCatalog {
 struct EpisodeRelinkFixture {
     app: AppUseCase,
     user: User,
+    scanner: Arc<MutableLibraryScanner>,
     shows: Arc<MockShowRepo>,
     media_files: Arc<MockMediaFileRepo>,
     unmatched_items: Arc<TrackingLibraryScanUnmatchedItemRepo>,
@@ -14246,7 +14247,7 @@ async fn episode_relink_fixture_in(
     let (app, user, _, shows, media_files) =
         bootstrap_with_scan_unmatched_and_metadata_tracking_and_repos(
             settings,
-            library_scanner,
+            library_scanner.clone(),
             unmatched_items.clone(),
             Arc::new(EmptySearchMetadataGateway),
         );
@@ -14393,6 +14394,7 @@ async fn episode_relink_fixture_in(
     EpisodeRelinkFixture {
         app,
         user,
+        scanner: library_scanner,
         shows,
         media_files,
         unmatched_items,
@@ -14591,6 +14593,246 @@ async fn reassigning_a_file_to_no_episodes_is_refused_with_a_reason() {
             Some(crate::episode_file_reassign_refusal::NO_EPISODES)
         );
     }
+    assert_eq!(fixture.linked_episode_ids().await, fixture.episodes(&[1]));
+}
+
+#[tokio::test]
+async fn title_scan_reuses_a_renamed_episode_file() {
+    let mut fixture = episode_relink_fixture("Relink Harbor - S01E01 - Tide 1.mkv", None).await;
+    let before = fixture.tracked_row().await;
+    let analyzer = Arc::new(CountingValidMediaAnalyzer::default());
+    fixture.app = fixture
+        .app
+        .with_test_overrides(|builder| builder.with_media_analyzer(analyzer.clone()));
+    let new_path = fixture
+        .episode_path
+        .with_file_name("Relink Harbor - S01E01.mkv");
+    std::fs::rename(&fixture.episode_path, &new_path).expect("rename episode");
+    fixture
+        .scanner
+        .set_library_files(build_test_library_files(&[new_path.as_path()]))
+        .await;
+
+    let summary = fixture.rescan().await;
+
+    assert_eq!(summary.imported, 0);
+    assert_eq!(summary.matched, 1);
+    assert_eq!(analyzer.analyze_calls(), 0);
+    let files = fixture
+        .media_files
+        .list_media_files_for_title(&fixture.title_id)
+        .await
+        .expect("read renamed file");
+    assert_eq!(files.len(), 1);
+    let after = &files[0];
+    assert_eq!(after.id, before.id);
+    assert_eq!(after.file_path, new_path.to_string_lossy());
+    assert_eq!(after.created_at, before.created_at);
+    assert_eq!(after.role, before.role);
+    assert_eq!(after.video_width, Some(1920));
+    assert_eq!(after.duration_seconds, Some(60));
+    assert_eq!(after.source_signature_value, before.source_signature_value);
+    assert_eq!(fixture.linked_episode_ids().await, fixture.episodes(&[1]));
+    assert!(fixture.analyzed_event_episode_ids().await.is_empty());
+    let events = fixture
+        .app
+        .services
+        .events
+        .domain_events
+        .list(&DomainEventFilter {
+            event_types: Some(vec![DomainEventType::MediaFileRenamed]),
+            limit: 10,
+            ..DomainEventFilter::default()
+        })
+        .await
+        .expect("list rename events");
+    assert_eq!(events.len(), 1);
+    let scryer_domain::DomainEventPayload::MediaFileRenamed(event) = &events[0].payload else {
+        panic!("expected a media file rename event");
+    };
+    assert_eq!(event.renamed_count, 1);
+    assert_eq!(event.episode_ids, fixture.episodes(&[1]));
+}
+
+#[tokio::test]
+async fn title_scan_reuses_all_files_in_a_renamed_season_folder() {
+    let fixture = episode_relink_fixture("Relink Harbor - S01E01 - Tide 1.mkv", None).await;
+    let old_folder = fixture.episode_path.parent().expect("old season folder");
+    let second = old_folder.join("Relink Harbor - S01E02 - Tide 2.mkv");
+    std::fs::write(&second, b"second episode").expect("write second episode");
+    let signature = crate::file_source_signature::file_source_signature_from_metadata(
+        &std::fs::metadata(&second).expect("stat second episode"),
+    )
+    .expect("sign second episode");
+    let second_id = fixture
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: fixture.title_id.clone(),
+            file_path: second.to_string_lossy().into_owned(),
+            size_bytes: 14,
+            role: MediaFileRole::Primary,
+            source_signature_scheme: Some(signature.scheme),
+            source_signature_value: Some(signature.value),
+            ..Default::default()
+        })
+        .await
+        .expect("seed second episode");
+    fixture
+        .media_files
+        .update_media_file_analysis(&second_id, test_valid_media_analysis())
+        .await
+        .expect("seed second episode analysis");
+    fixture
+        .media_files
+        .link_file_to_episode(&second_id, &fixture.episode_ids[1])
+        .await
+        .expect("link second episode");
+    let new_folder = old_folder.with_file_name("Season 1");
+    std::fs::rename(old_folder, &new_folder).expect("rename season folder");
+    let first = new_folder.join(fixture.episode_path.file_name().expect("first file name"));
+    let second = new_folder.join(second.file_name().expect("second file name"));
+    fixture
+        .scanner
+        .set_library_files(build_test_library_files(&[
+            first.as_path(),
+            second.as_path(),
+        ]))
+        .await;
+
+    let summary = fixture.rescan().await;
+
+    assert_eq!(summary.imported, 0);
+    assert_eq!(summary.matched, 2);
+    let files = fixture
+        .media_files
+        .list_media_files_for_title(&fixture.title_id)
+        .await
+        .expect("read moved season files");
+    assert_eq!(files.len(), 2);
+    for (id, path, episode_id) in [
+        (fixture.file_id(), first, &fixture.episode_ids[0]),
+        (&second_id, second, &fixture.episode_ids[1]),
+    ] {
+        let file = files
+            .iter()
+            .find(|file| file.id == id)
+            .expect("same file id");
+        assert_eq!(file.file_path, path.to_string_lossy());
+        assert_eq!(file.episode_id.as_ref(), Some(episode_id));
+        assert_eq!(file.video_width, Some(1920));
+    }
+    assert!(fixture.analyzed_event_episode_ids().await.is_empty());
+}
+
+#[derive(Clone, Copy)]
+enum UnpairedEpisodeRename {
+    Duplicate,
+    DifferentSignature,
+    DifferentEpisode,
+}
+
+async fn assert_title_scan_uses_the_normal_flow_for_a_refused_rename(case: UnpairedEpisodeRename) {
+    let fixture = episode_relink_fixture("Relink Harbor - S01E01 - Tide 1.mkv", None).await;
+    let new_name = match case {
+        UnpairedEpisodeRename::DifferentEpisode => "Relink Harbor - S01E02.mkv",
+        _ => "Relink Harbor - S01E01.mkv",
+    };
+    let new_path = fixture.episode_path.with_file_name(new_name);
+    let mtime = std::fs::metadata(&fixture.episode_path)
+        .expect("read original metadata")
+        .modified()
+        .expect("read original mtime");
+    std::fs::rename(&fixture.episode_path, &new_path).expect("rename episode");
+    let mut paths = vec![new_path.as_path()];
+    let duplicate = new_path.with_file_name("Relink Harbor - S01E01 - Copy.mkv");
+    match case {
+        UnpairedEpisodeRename::Duplicate => {
+            std::fs::copy(&new_path, &duplicate).expect("copy episode");
+            std::fs::File::options()
+                .write(true)
+                .open(&duplicate)
+                .expect("open copy")
+                .set_times(std::fs::FileTimes::new().set_modified(mtime))
+                .expect("copy original mtime");
+            paths.push(&duplicate);
+        }
+        UnpairedEpisodeRename::DifferentSignature => {
+            std::fs::File::options()
+                .write(true)
+                .open(&new_path)
+                .expect("open episode")
+                .set_times(std::fs::FileTimes::new().set_modified(mtime - Duration::from_secs(60)))
+                .expect("change mtime while keeping the size");
+        }
+        UnpairedEpisodeRename::DifferentEpisode => {}
+    }
+    fixture
+        .scanner
+        .set_library_files(build_test_library_files(&paths))
+        .await;
+
+    let summary = fixture.rescan().await;
+
+    assert_eq!(summary.imported, paths.len());
+    let files = fixture
+        .media_files
+        .list_media_files_for_title(&fixture.title_id)
+        .await
+        .expect("read scanned files");
+    assert_eq!(files.len(), paths.len());
+    let expected_episode = match case {
+        UnpairedEpisodeRename::DifferentEpisode => &fixture.episode_ids[1],
+        _ => &fixture.episode_ids[0],
+    };
+    for file in files {
+        assert_ne!(file.id, fixture.file_id());
+        assert_eq!(file.episode_id.as_ref(), Some(expected_episode));
+    }
+}
+
+#[tokio::test]
+async fn title_scan_does_not_choose_between_two_matching_new_paths() {
+    assert_title_scan_uses_the_normal_flow_for_a_refused_rename(UnpairedEpisodeRename::Duplicate)
+        .await;
+}
+
+#[tokio::test]
+async fn title_scan_does_not_reuse_a_renamed_file_with_a_different_signature() {
+    assert_title_scan_uses_the_normal_flow_for_a_refused_rename(
+        UnpairedEpisodeRename::DifferentSignature,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn title_scan_does_not_reuse_a_renamed_file_for_another_episode() {
+    assert_title_scan_uses_the_normal_flow_for_a_refused_rename(
+        UnpairedEpisodeRename::DifferentEpisode,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn title_scan_preserves_the_record_when_the_library_anchor_disappears() {
+    let fixture = episode_relink_fixture("Relink Harbor - S01E01 - Tide 1.mkv", None).await;
+    let before = fixture.tracked_row().await;
+    let unmounted = tempfile::tempdir().expect("unmounted library");
+    let title_folder = fixture
+        .episode_path
+        .ancestors()
+        .nth(2)
+        .expect("title folder");
+    std::fs::rename(title_folder, unmounted.path().join("Title")).expect("move title tree away");
+    std::fs::remove_dir(&fixture.library_root).expect("remove the empty mount directory");
+
+    let summary = fixture.rescan().await;
+
+    assert_eq!(summary.imported, 0);
+    let after = fixture.tracked_row().await;
+    assert_eq!(after.id, before.id);
+    assert_eq!(after.file_path, before.file_path);
+    assert_eq!(after.created_at, before.created_at);
+    assert_eq!(after.video_width, before.video_width);
     assert_eq!(fixture.linked_episode_ids().await, fixture.episodes(&[1]));
 }
 
