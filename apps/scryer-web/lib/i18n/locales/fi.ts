@@ -13464,8 +13464,8 @@ const fi: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Näytesyvyys",
   "mediaInfo.colRoles": "Roolit",
   "mediaInfo.colName": "Nimi",
-  "mediaInfo.inferredLanguageFootnote":
-    "Päätelty raidan nimestä, koska raidalla ei ole kielikenttää.",
+  "mediaInfo.audioLanguageUnreported": "Kieltä ei ole ilmoitettu",
+  "mediaInfo.inferredLanguageFootnote": "Päätelty raidan nimestä.",
   "mediaInfo.colForced": "Pakotettu",
   "mediaInfo.colDefault": "Oletus",
   "mediaInfo.colStart": "Alku",

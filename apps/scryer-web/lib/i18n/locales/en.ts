@@ -13241,8 +13241,8 @@ const en: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Sample depth",
   "mediaInfo.colRoles": "Roles",
   "mediaInfo.colName": "Name",
-  "mediaInfo.inferredLanguageFootnote":
-    "Inferred from the track name because the track has no language field.",
+  "mediaInfo.audioLanguageUnreported": "Language not specified",
+  "mediaInfo.inferredLanguageFootnote": "Inferred from the track name.",
   "mediaInfo.colForced": "Forced",
   "mediaInfo.colDefault": "Default",
   "mediaInfo.colStart": "Start",

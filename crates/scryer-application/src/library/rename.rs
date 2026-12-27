@@ -6936,7 +6936,7 @@ fn title_external_id_value(title: &Title, source: &str) -> Option<String> {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct RenameMediaEvidence {
     analyzed: crate::media::release_labels::ResolvedAnalysisReleaseLabels,
-    has_audio_stream_evidence: bool,
+    audio_stream_count: usize,
     quality_label: Option<String>,
     source_type: Option<String>,
     video_hdr_format: Option<String>,
@@ -6945,17 +6945,13 @@ pub(crate) struct RenameMediaEvidence {
     video_codec_parsed: Option<crate::release_parser::VideoCodec>,
     audio_codec_parsed: Option<String>,
     audio_channels_parsed: Option<String>,
-    audio_languages: Vec<String>,
+    audio: crate::audio_requirements::ResolvedFileAudio,
     video_bit_depth: Option<i32>,
     release_group: Option<String>,
     edition: Option<String>,
     bitrate_kbps: Option<u64>,
-    portuguese_tracks: usize,
     /// Release names recorded for the file, for facts its current name lost.
     origin_names: Vec<String>,
-    /// The name being parsed is the library file's own, so it is no proof of
-    /// the languages its audio carries.
-    names_current_file: bool,
 }
 
 fn file_bitrate_kbps(
@@ -6969,25 +6965,16 @@ fn file_bitrate_kbps(
         .or_else(|| video_bitrate_kbps.and_then(|kbps| u64::try_from(kbps).ok()))
 }
 
-/// Portuguese audio tracks, commentary left out as in the file's languages.
-fn portuguese_track_count(
-    streams: &[crate::AudioStreamDetail],
-    details: &scryer_media_types::AnalysisDetails,
-) -> usize {
-    crate::media::release_labels::main_audio_streams(streams, details)
-        .filter_map(|stream| stream.language.as_deref())
-        .filter(|language| {
-            crate::media::language::normalize_detected_audio_languages([*language])
-                .iter()
-                .any(|code| rename_labels::is_portuguese(code))
-        })
-        .count()
-}
-
 impl RenameMediaEvidence {
-    pub(crate) fn from_media_file(media_file: &TitleMediaFile) -> Self {
+    pub(crate) fn from_media_file(media_file: &TitleMediaFile, title: Option<&Title>) -> Self {
+        let original_language = title.and_then(|title| {
+            crate::audio_requirements::known_original_language(
+                title.language.as_deref(),
+                title.country.as_deref(),
+            )
+        });
         Self {
-            has_audio_stream_evidence: !media_file.audio_streams.is_empty(),
+            audio_stream_count: media_file.audio_streams.len(),
             analyzed: resolve_release_labels_from_analysis(
                 media_file.video_width,
                 media_file.video_height,
@@ -7006,7 +6993,12 @@ impl RenameMediaEvidence {
             video_codec_parsed: media_file.video_codec_parsed,
             audio_codec_parsed: non_empty_owned(media_file.audio_codec_parsed.clone()),
             audio_channels_parsed: non_empty_owned(media_file.audio_channels_parsed.clone()),
-            audio_languages: media_file.audio_languages.clone(),
+            audio: crate::audio_requirements::resolve_file_audio(
+                &media_file.audio_streams,
+                &media_file.analysis_details,
+                &media_file.audio_languages,
+                original_language.as_deref(),
+            ),
             video_bit_depth: media_file.video_bit_depth,
             release_group: non_empty_owned(media_file.release_group.clone()),
             edition: non_empty_owned(media_file.edition.clone()),
@@ -7014,12 +7006,7 @@ impl RenameMediaEvidence {
                 &media_file.analysis_details,
                 media_file.video_bitrate_kbps,
             ),
-            portuguese_tracks: portuguese_track_count(
-                &media_file.audio_streams,
-                &media_file.analysis_details,
-            ),
             origin_names: Vec::new(),
-            names_current_file: true,
         }
     }
 
@@ -7028,8 +7015,9 @@ impl RenameMediaEvidence {
     pub(crate) fn for_template(
         media_file: &TitleMediaFile,
         template: &FileNameTemplate<'_>,
+        title: &Title,
     ) -> Self {
-        let mut evidence = Self::from_media_file(media_file);
+        let mut evidence = Self::from_media_file(media_file, Some(title));
         if ORIGIN_NAME_TOKENS.iter().any(|name| template.reads(name)) {
             evidence.origin_names = [&media_file.scene_name, &media_file.grabbed_release_title]
                 .into_iter()
@@ -7042,9 +7030,13 @@ impl RenameMediaEvidence {
     /// A file still being imported has its probe but no recorded row yet; the
     /// parsed release name supplies missing facts, except unknown fields of
     /// an explicitly analyzed primary audio track.
-    pub(crate) fn from_analysis(analysis: &crate::MediaFileAnalysis) -> Self {
+    pub(crate) fn from_analysis(analysis: &crate::MediaFileAnalysis, title: &Title) -> Self {
+        let original_language = crate::audio_requirements::known_original_language(
+            title.language.as_deref(),
+            title.country.as_deref(),
+        );
         Self {
-            has_audio_stream_evidence: !analysis.audio_streams.is_empty(),
+            audio_stream_count: analysis.audio_streams.len(),
             analyzed: resolve_release_labels_from_analysis(
                 analysis.video_width,
                 analysis.video_height,
@@ -7058,10 +7050,14 @@ impl RenameMediaEvidence {
             video_hdr_format: non_empty_owned(analysis.video_hdr_format.clone()),
             dovi_profile: analysis.dovi_profile,
             dovi_bl_compat_id: analysis.dovi_bl_compat_id,
-            audio_languages: analysis.audio_languages.clone(),
+            audio: crate::audio_requirements::resolve_file_audio(
+                &analysis.audio_streams,
+                &analysis.details,
+                &analysis.audio_languages,
+                original_language.as_deref(),
+            ),
             video_bit_depth: analysis.video_bit_depth,
             bitrate_kbps: file_bitrate_kbps(&analysis.details, analysis.video_bitrate_kbps),
-            portuguese_tracks: portuguese_track_count(&analysis.audio_streams, &analysis.details),
             ..Self::default()
         }
     }
@@ -7076,7 +7072,7 @@ fn resolve_rename_common_metadata(
     extension: &str,
 ) -> ResolvedRenameCommonMetadata {
     let evidence = media_file
-        .map(RenameMediaEvidence::from_media_file)
+        .map(|file| RenameMediaEvidence::from_media_file(file, None))
         .unwrap_or_default();
     resolve_rename_common_metadata_from_evidence(
         evidence,
@@ -7096,7 +7092,7 @@ fn resolve_rename_common_metadata_from_evidence(
 ) -> ResolvedRenameCommonMetadata {
     let RenameMediaEvidence {
         analyzed,
-        has_audio_stream_evidence,
+        audio_stream_count,
         quality_label,
         source_type,
         video_hdr_format,
@@ -7105,14 +7101,12 @@ fn resolve_rename_common_metadata_from_evidence(
         video_codec_parsed,
         audio_codec_parsed,
         audio_channels_parsed,
-        audio_languages,
+        audio,
         video_bit_depth,
         release_group,
         edition,
         bitrate_kbps: _,
-        portuguese_tracks: _,
         origin_names: _,
-        names_current_file: _,
     } = evidence;
 
     let quality = analyzed
@@ -7147,7 +7141,7 @@ fn resolve_rename_common_metadata_from_evidence(
     let audio_codec = analyzed
         .audio_codec
         .or_else(|| {
-            (!has_audio_stream_evidence)
+            (audio_stream_count == 0)
                 .then(|| {
                     audio_codec_parsed
                         .or_else(|| parsed_current.audio.as_ref().map(ToString::to_string))
@@ -7158,18 +7152,17 @@ fn resolve_rename_common_metadata_from_evidence(
     let audio_channels = analyzed
         .audio_channels
         .or_else(|| {
-            (!has_audio_stream_evidence)
+            (audio_stream_count == 0)
                 .then(|| audio_channels_parsed.or_else(|| parsed_current.audio_channels.clone()))
                 .flatten()
         })
         .unwrap_or_default();
-    let audio_languages = crate::media::language::normalize_detected_audio_languages(
-        audio_languages.iter().map(String::as_str),
-    )
-    .iter()
-    .map(|code| code.to_ascii_uppercase())
-    .collect::<Vec<_>>()
-    .join("+");
+    let audio_languages = audio
+        .languages
+        .iter()
+        .map(|code| code.to_ascii_uppercase())
+        .collect::<Vec<_>>()
+        .join("+");
     let video_bit_depth = video_bit_depth
         .filter(|depth| *depth > 0)
         .map(|depth| depth.to_string())
@@ -7320,14 +7313,13 @@ pub(crate) fn title_rename_tokens(
 ) -> (BTreeMap<String, String>, String) {
     let (split_title, year_token) = split_title_and_year_hint(&title.name);
     let title_token = if title.facet == MediaFacet::Movie {
-        split_title
+        split_title.as_str()
     } else {
-        title.name.trim().to_string()
+        title.name.trim()
     };
     let fallback_year = title.year.map(|value| value.to_string());
     let evidence = evidence.unwrap_or_default();
     let bitrate_kbps = evidence.bitrate_kbps;
-    let portuguese_tracks = evidence.portuguese_tracks;
     let analyzed_quality = evidence.analyzed.quality.is_some() || evidence.quality_label.is_some();
     let origins = evidence
         .origin_names
@@ -7337,17 +7329,17 @@ pub(crate) fn title_rename_tokens(
     let streaming_service = parsed_current
         .streaming_service
         .or_else(|| origins.iter().find_map(|origin| origin.streaming_service));
-    let named_languages = crate::media::language::normalize_detected_audio_languages(
-        (!evidence.names_current_file)
-            .then_some(parsed_current)
-            .into_iter()
-            .chain(&origins)
-            .flat_map(|parsed| parsed.languages_audio.iter().map(String::as_str)),
+    let audio_label = rename_labels::audio_label(
+        &evidence.audio,
+        evidence.audio_stream_count,
+        std::iter::once(parsed_current).chain(&origins),
+        &split_title,
+        title.facet != MediaFacet::Movie,
     );
     let common = resolve_rename_common_metadata_from_evidence(
         evidence,
         parsed_current,
-        &title_token,
+        title_token,
         year_token.as_deref().or(fallback_year.as_deref()),
         extension,
     );
@@ -7362,11 +7354,6 @@ pub(crate) fn title_rename_tokens(
     );
     insert_title_external_id_tokens(&mut tokens, title);
     let value = |name: &str| tokens.get(name).map(String::as_str).unwrap_or_default();
-    let audio_languages = value("audio_languages")
-        .split('+')
-        .filter(|code| !code.is_empty())
-        .map(str::to_string)
-        .collect::<Vec<_>>();
     let quality = if !analyzed_quality
         && parsed_current.quality.is_none()
         && rename_labels::names_4k(&parsed_current.raw_title, &title.name)
@@ -7402,16 +7389,7 @@ pub(crate) fn title_rename_tokens(
             "video_codec_label",
             rename_labels::video_codec_label(value("video_codec")).to_string(),
         ),
-        (
-            "audio_label",
-            rename_labels::audio_label(
-                &audio_languages,
-                portuguese_tracks,
-                &named_languages,
-                title.facet != MediaFacet::Movie,
-            )
-            .to_string(),
-        ),
+        ("audio_label", audio_label.to_string()),
     ];
     tokens.extend(labels.map(|(name, value)| (name.to_string(), value)));
     (tokens, common.edition)
@@ -8141,7 +8119,9 @@ fn series_media_file_rename_tokens(
 ) -> BTreeMap<String, String> {
     let (mut tokens, _) = title_rename_tokens(
         title,
-        Some(RenameMediaEvidence::for_template(media_file, template)),
+        Some(RenameMediaEvidence::for_template(
+            media_file, template, title,
+        )),
         parsed,
         extension,
     );
@@ -8591,7 +8571,7 @@ fn prepare_movie_rename(
     let (title_token, _) = split_title_and_year_hint(&title.name);
     let (mut tokens, edition) = title_rename_tokens(
         title,
-        media_file.map(|media_file| RenameMediaEvidence::for_template(media_file, template)),
+        media_file.map(|media_file| RenameMediaEvidence::for_template(media_file, template, title)),
         &parsed,
         &source_file.extension,
     );

@@ -11474,8 +11474,8 @@ const nl: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Bitdiepte van samples",
   "mediaInfo.colRoles": "Rollen",
   "mediaInfo.colName": "Naam",
-  "mediaInfo.inferredLanguageFootnote":
-    "Afgeleid van de tracknaam omdat de track geen taalveld heeft.",
+  "mediaInfo.audioLanguageUnreported": "Taal niet opgegeven",
+  "mediaInfo.inferredLanguageFootnote": "Afgeleid van de naam van het spoor.",
   "mediaInfo.colForced": "Geforceerd",
   "mediaInfo.colDefault": "Standaard",
   "mediaInfo.colStart": "Begin",

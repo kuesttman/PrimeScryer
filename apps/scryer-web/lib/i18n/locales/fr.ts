@@ -12857,8 +12857,8 @@ const fr: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Profondeur d'échantillonnage",
   "mediaInfo.colRoles": "Rôles",
   "mediaInfo.colName": "Nom",
-  "mediaInfo.inferredLanguageFootnote":
-    "Déduit du nom de la piste, car la piste n'a pas de champ de langue.",
+  "mediaInfo.audioLanguageUnreported": "Langue non renseignée",
+  "mediaInfo.inferredLanguageFootnote": "Déduite du nom de la piste.",
   "mediaInfo.colForced": "Forcé",
   "mediaInfo.colDefault": "Par défaut",
   "mediaInfo.colStart": "Début",

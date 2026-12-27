@@ -12759,8 +12759,8 @@ const de: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Abtasttiefe",
   "mediaInfo.colRoles": "Rollen",
   "mediaInfo.colName": "Name",
-  "mediaInfo.inferredLanguageFootnote":
-    "Aus dem Spurnamen abgeleitet, da die Spur kein Sprachfeld hat.",
+  "mediaInfo.audioLanguageUnreported": "Sprache nicht angegeben",
+  "mediaInfo.inferredLanguageFootnote": "Aus dem Spurnamen abgeleitet.",
   "mediaInfo.colForced": "Erzwungen",
   "mediaInfo.colDefault": "Standard",
   "mediaInfo.colStart": "Beginn",

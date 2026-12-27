@@ -2767,7 +2767,9 @@ pub(crate) fn build_rename_tokens(
 ) -> BTreeMap<String, String> {
     let (mut tokens, edition) = crate::library::rename::title_rename_tokens(
         title,
-        analysis.map(crate::library::rename::RenameMediaEvidence::from_analysis),
+        analysis.map(|analysis| {
+            crate::library::rename::RenameMediaEvidence::from_analysis(analysis, title)
+        }),
         parsed,
         ext,
     );

@@ -1523,7 +1523,7 @@ async fn evaluate_import_analysis(
     // Required audio language gate (post-download, file truth). Distinguishes a
     // provable absence (reject) from an untagged/indeterminate result (accept +
     // flag), so a correctly-dubbed file with "und"/untagged tracks is not falsely
-    // rejected. Uses the same title context + release hints as the search gate.
+    // rejected. Only track evidence can verify imported audio.
     //
     // Manual imports (operator-chosen files) always land: they bypass this gate
     // entirely, exactly as they bypass the runtime-sample check.
@@ -1537,23 +1537,15 @@ async fn evaluate_import_analysis(
         );
     }
     if enforce_required_audio && !required_audio_languages.is_empty() {
-        let title_audio_context = crate::title_audio_language_context(
+        let original_language = crate::audio_requirements::known_original_language(
             title.language.as_deref(),
             title.country.as_deref(),
-            Some(category_hint),
-            &title.tags,
-        );
-        let release_audio_hints = crate::release_audio_language_hints_for_title(
-            parsed,
-            None,
-            Some(&title_audio_context),
-            false,
         );
         for scoped_analysis in &scoring_analyses {
             match crate::classify_required_audio(
                 &required_audio_languages,
                 &crate::media::release_labels::eligible_audio_streams(scoped_analysis),
-                &release_audio_hints,
+                original_language.as_deref(),
             ) {
                 crate::RequiredAudioVerdict::Satisfied => {}
                 crate::RequiredAudioVerdict::Missing(missing) => {

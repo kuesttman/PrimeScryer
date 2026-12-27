@@ -1347,8 +1347,7 @@ type AudioStreamDetailPayload {
 	"""
 	language: String
 	"""
-	Language inferred from the track name when the container has no language
-	field for this track, or null when the track is tagged or nothing can be inferred.
+	Language inferred from the track name when it has no usable language tag.
 	"""
 	inferredLanguage: String
 	"""
@@ -22601,8 +22600,7 @@ type MediaStreamDetailPayload {
 	"""
 	language: String
 	"""
-	Language inferred from the track name when an audio stream has no language
-	field in the container; null when the stream is tagged or nothing can be inferred.
+	Language inferred from the track name of an audio stream without a usable language tag.
 	"""
 	inferredLanguage: String
 	"""

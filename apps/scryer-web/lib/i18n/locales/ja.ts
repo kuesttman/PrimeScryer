@@ -12599,8 +12599,8 @@ const ja: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "サンプル深度",
   "mediaInfo.colRoles": "役割",
   "mediaInfo.colName": "名前",
-  "mediaInfo.inferredLanguageFootnote":
-    "トラックに言語フィールドがないため、トラック名から推定しました。",
+  "mediaInfo.audioLanguageUnreported": "言語の指定なし",
+  "mediaInfo.inferredLanguageFootnote": "トラック名から推定しました。",
   "mediaInfo.colForced": "強制",
   "mediaInfo.colDefault": "デフォルト",
   "mediaInfo.colStart": "開始",

@@ -13506,8 +13506,8 @@ const da: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Samplingsdybde",
   "mediaInfo.colRoles": "Roller",
   "mediaInfo.colName": "Navn",
-  "mediaInfo.inferredLanguageFootnote":
-    "Udledt af sporets navn, fordi sporet ikke har et sprogfelt.",
+  "mediaInfo.audioLanguageUnreported": "Sprog ikke angivet",
+  "mediaInfo.inferredLanguageFootnote": "Udledt af sporets navn.",
   "mediaInfo.colForced": "Tvunget",
   "mediaInfo.colDefault": "Standard",
   "mediaInfo.colStart": "Start",

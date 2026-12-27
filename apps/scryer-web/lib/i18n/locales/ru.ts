@@ -6810,8 +6810,8 @@ const ru: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Разрядность звука",
   "mediaInfo.colRoles": "Назначение",
   "mediaInfo.colName": "Имя",
-  "mediaInfo.inferredLanguageFootnote":
-    "Определено по названию дорожки, так как у дорожки нет поля языка.",
+  "mediaInfo.audioLanguageUnreported": "Язык не указан",
+  "mediaInfo.inferredLanguageFootnote": "Определён по названию дорожки.",
   "mediaInfo.colForced": "Принудительно",
   "mediaInfo.colDefault": "По умолчанию",
   "mediaInfo.colStart": "Начало",

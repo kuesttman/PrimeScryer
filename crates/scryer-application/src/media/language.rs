@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+use unicode_normalization::UnicodeNormalization;
+
 use crate::media_language_data::ISO6392_LANGUAGE_ENTRIES;
 use crate::subtitles::normalize_subtitle_language_code;
 
@@ -60,22 +62,29 @@ where
 }
 
 fn normalize_release_language_code(code: &str) -> Option<String> {
-    let upper = code.trim().replace('_', "-").to_ascii_uppercase();
+    let upper = code.trim().replace('_', "-").to_uppercase();
+    let upper = if upper.is_ascii() {
+        upper
+    } else {
+        upper.nfc().collect()
+    };
     normalize_release_language_token(&upper).map(str::to_string)
 }
 
 fn normalize_release_language_token(token: &str) -> Option<&'static str> {
     match token {
-        "EN" | "ENG" | "ENGLISH" | "EN-GB" => Some("eng"),
+        "EN" | "ENG" | "ENGLISH" | "INGLÊS" | "INGLES" | "EN-GB" => Some("eng"),
         "JA" | "JP" | "JPN" | "JAP" | "JAPANESE" => Some("jpn"),
         "FR" | "FRA" | "FRE" | "FRENCH" | "TRUEFRENCH" | "VF" | "VF2" | "VFF" | "VFQ" => {
             Some("fra")
         }
         "DE" | "DEU" | "GER" | "GERMAN" | "SWISSGERMAN" => Some("deu"),
-        "ES" | "SPA" | "ESP" | "SPANISH" | "ESPANOL" | "ESPAÑOL" | "CASTELLANO" => Some("spa"),
+        "ES" | "SPA" | "ESP" | "SPANISH" | "ESPANHOL" | "ESPANOL" | "ESPAÑOL" | "CASTELLANO" => {
+            Some("spa")
+        }
         "IT" | "ITA" | "ITALIAN" => Some("ita"),
         "RU" | "RUS" | "RUSSIAN" => Some("rus"),
-        "PT" | "POR" | "PORTUGUESE" => Some("por"),
+        "PT" | "POR" | "PORTUGUESE" | "PORTUGUÊS" | "PORTUGUES" => Some("por"),
         "PTBR" | "POR-BR" | "PT-BR" | "BRAZILIAN" | "DUBLADO" => Some("por"),
         "LATINO" | "LAT" => Some("spa"),
         "PL" | "POL" | "POLISH" | "PLLEK" | "LEKPL" | "PLDUB" | "DUBPL" => Some("pol"),
@@ -188,6 +197,7 @@ pub fn normalize_known_audio_language_code(code: &str) -> Option<String> {
                 .split_once('-')
                 .and_then(|(primary, _)| normalize_release_language_code(primary))
         })
+        .filter(|code| !matches!(code.as_str(), "und" | "unk" | "mis" | "mul" | "zxx"))
 }
 
 /// The languages Scryer's metadata-language picker offers.

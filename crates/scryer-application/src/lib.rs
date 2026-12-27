@@ -476,10 +476,13 @@ pub use app_usecase_integration::{
 pub use app_usecase_integration::{DownloadSeedingState, derive_download_seeding_state};
 pub use app_usecase_post_processing::{PostProcessingContext, run_post_processing};
 pub use app_usecase_rss::RssSyncReport;
-pub use audio_requirements::inferred_audio_track_language;
 #[cfg(test)]
 pub(crate) use audio_requirements::missing_required_audio_languages;
 pub(crate) use audio_requirements::{RequiredAudioVerdict, classify_required_audio};
+pub use audio_requirements::{
+    ResolvedAudioTrack, inferred_audio_track_language, observed_file_audio_languages,
+    resolve_audio_track,
+};
 pub(crate) use audio_requirements::{
     normalize_required_audio_languages, normalize_required_audio_requirements,
     release_audio_language_hints_for_title, required_audio_languages_match,
