@@ -1,5 +1,6 @@
 //! The store on both engines, and the mapping of the gateway. No network.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 use async_trait::async_trait;
@@ -21,7 +22,7 @@ use scryer_application::{AppError, AppResult};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{mpsc, oneshot, watch};
 
-use super::gateway::{gravest, root_refusal};
+use super::gateway::{ROOT_CHECKS_TIME, check_all, gravest, root_refusal};
 use super::{DriveConnectionStore, GoogleDriveGateway, KeyedDriveSecretCipher};
 use crate::encryption::EncryptionKey;
 use crate::media::catalog_sources::tests::Harness;
@@ -793,6 +794,44 @@ async fn failures_in_different_groups_give_one_code_in_any_order() {
             .await
             .unwrap_err();
         assert_eq!(code, refusal::DAILY_LIMIT_EXCEEDED);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn checking_all_the_folders_has_one_deadline() {
+    let roots = (1..=MAX_ROOTS)
+        .map(|n| DriveRoot {
+            folder_id: format!("f{n}"),
+            ..root(n)
+        })
+        .collect::<Vec<_>>();
+    // One folder answers; the others never do.
+    for (answer, expected) in [
+        (refusal::ROOT_NOT_ACCESSIBLE, refusal::UNAVAILABLE),
+        (refusal::AUTH_FAILED, refusal::AUTH_FAILED),
+    ] {
+        let asked = Arc::new(AtomicUsize::new(0));
+        let counted = asked.clone();
+        let started = tokio::time::Instant::now();
+        let code = check_all(&roots, move |root| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            async move {
+                if root.folder_id == "f1" {
+                    return Err(answer);
+                }
+                std::future::pending().await
+            }
+        })
+        .await
+        .unwrap_err();
+
+        assert_eq!(code, expected);
+        let took = started.elapsed();
+        assert!(
+            took >= ROOT_CHECKS_TIME && took < ROOT_CHECKS_TIME * 2,
+            "{took:?}"
+        );
+        assert_eq!(asked.load(Ordering::SeqCst), 4);
     }
 }
 
