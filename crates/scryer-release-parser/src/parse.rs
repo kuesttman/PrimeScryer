@@ -1601,6 +1601,14 @@ impl ContextIndex {
         self.numbered.contains(&(Some(season), episode))
     }
 
+    fn has_numbered_seasons(&self) -> bool {
+        self.numbered_standard_seasons > 0
+            || self
+                .season_episode_numbers
+                .get(&0)
+                .is_some_and(|episodes| !episodes.is_empty())
+    }
+
     fn has_season(&self, season: u32) -> bool {
         self.season_episode_numbers.contains_key(&season)
     }
@@ -7411,6 +7419,22 @@ fn contextual_absolute_companion(
     ) {
         return Vec::new();
     }
+    // An unmatched written episode cannot gain a target from a nearby number.
+    if let ReleaseIdentity::StandardEpisodeIdentity {
+        season: Some(season),
+        episode_numbers,
+    } = identity
+        && context.has_numbered_seasons()
+        && !episode_numbers
+            .iter()
+            .any(|number| context.has_episode(*season, *number))
+        && tokens.iter().enumerate().any(|(index, token)| {
+            !title_token_mask.contains(index)
+                && token_writes_season_episode(&token.normalized, *season, episode_numbers)
+        })
+    {
+        return Vec::new();
+    }
 
     // Numbers written with the season-and-episode marker (`[01x01-05 из 10]`,
     // `S02E20-21`) are that marker's range and total, never an absolute.
@@ -8526,6 +8550,13 @@ fn parse_standard_episode_token(token: &str) -> Option<(Option<u32>, Vec<u32>)> 
         return (!episode_numbers.is_empty()).then_some((Some(season), episode_numbers));
     }
     None
+}
+
+fn token_writes_season_episode(token: &str, season: u32, episodes: &[u32]) -> bool {
+    !token.starts_with('E')
+        && parse_standard_episode_token(token).is_some_and(|(written_season, written)| {
+            written_season == Some(season) && episodes.starts_with(&written)
+        })
 }
 
 /// Candidate episode-title words after one exact season/episode marker,
@@ -11568,20 +11599,17 @@ fn detect_compound_metadata(token: &str) -> CompoundMetadata {
         metadata.audio_codec = Some("PCM");
     }
 
-    // These substring probes are deliberately loose ("2019" contains "20") and
-    // are only safe because of two invariants elsewhere: role annotation ranks
-    // Year (95) and Quality (100) above AudioChannels (88), so digit-bearing
-    // year/resolution tokens never take the channels role, and
-    // `consume_unit_metadata` only accepts an AudioChannels role when
-    // `audio_channel_has_audio_context` sees an audio codec within 3 tokens.
-    // Tighten those guards before loosening anything here.
-    if has_part(token, "71") || has_part(token, "7CH") || has_part(token, "8CH") {
-        metadata.audio_channels = Some("7.1");
+    // Keep glued codec layouts, but never offer an episode marker as channels.
+    let channels = if has_part(token, "71") || has_part(token, "7CH") || has_part(token, "8CH") {
+        Some("7.1")
     } else if has_part(token, "51") || has_part(token, "6CH") {
-        metadata.audio_channels = Some("5.1");
+        Some("5.1")
     } else if has_part(token, "20") || has_part(token, "2CH") {
-        metadata.audio_channels = Some("2.0");
-    }
+        Some("2.0")
+    } else {
+        None
+    };
+    metadata.audio_channels = channels.filter(|_| parse_standard_episode_token(token).is_none());
 
     metadata
 }
