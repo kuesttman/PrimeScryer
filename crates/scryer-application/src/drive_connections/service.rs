@@ -11,8 +11,8 @@ use super::domain::{
     SharedDrives,
 };
 use super::ports::{
-    AccountWrite, DriveClock, DriveGateway, DriveRepository, DriveSecretCipher, KeyReplacement,
-    NewDriveAccount,
+    AccountWrite, DriveClock, DriveGateway, DriveRepository, DriveResult, DriveSecretCipher,
+    KeyReplacement, NewDriveAccount,
 };
 use super::refusal::{self, refused};
 use crate::AppResult;
@@ -190,9 +190,9 @@ impl DriveConnections {
     /// went.
     pub async fn test_account(&self, account_id: &str) -> AppResult<AccountTest> {
         let (account, sealed) = self.stored(account_id).await?;
-        let listed = match self.credential(&account, &sealed) {
+        let listed = match self.open(&account, &sealed) {
             Ok(credential) => self.gateway.shared_drives(&credential, None).await,
-            Err(_) => Err(refusal::SECRET_UNREADABLE),
+            Err(reason) => Err(reason),
         };
         let test = match listed {
             Ok(page) => AccountTest {
@@ -306,10 +306,13 @@ impl DriveConnections {
         account: &DriveAccount,
         sealed: &SealedSecret,
     ) -> AppResult<DriveCredential> {
+        self.open(account, sealed).map_err(refused)
+    }
+
+    fn open(&self, account: &DriveAccount, sealed: &SealedSecret) -> DriveResult<DriveCredential> {
         let key = self
             .cipher
-            .open(&account.id, account.credential_revision, sealed)
-            .map_err(refused)?;
+            .open(&account.id, account.credential_revision, sealed)?;
         Ok(DriveCredential {
             account_id: account.id.clone(),
             revision: account.credential_revision,
@@ -333,7 +336,7 @@ impl DriveConnections {
             self.gateway
                 .open_folders(key, &roots)
                 .await
-                .map_err(|_| refused(refusal::ROOT_NOT_ACCESSIBLE))?;
+                .map_err(refused)?;
         }
         Ok(roots)
     }

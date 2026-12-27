@@ -14,6 +14,7 @@ use scryer_application::drive_connections::{
     DriveAccount, DriveAccountKind, DriveCredential, DriveRoot, SealedSecret, SecretText, refusal,
 };
 
+use super::gateway::root_refusal;
 use super::{DriveConnectionStore, GoogleDriveGateway, KeyedDriveSecretCipher};
 use crate::encryption::EncryptionKey;
 use crate::media::catalog_sources::tests::Harness;
@@ -258,6 +259,26 @@ fn a_replaced_or_forgotten_credential_never_reuses_its_client() {
             .unwrap();
     }
     assert_eq!(gateway.clients().len(), MAX_ACCOUNTS);
+}
+
+#[test]
+fn only_what_a_key_cannot_open_is_a_folder_refusal() {
+    for code in [
+        refusal::ITEM_NOT_FOUND,
+        refusal::PERMISSION_DENIED,
+        refusal::ROOT_NOT_FOLDER,
+        refusal::FOLDER_NOT_LISTABLE,
+    ] {
+        assert_eq!(root_refusal(code), refusal::ROOT_NOT_ACCESSIBLE);
+    }
+    for code in [
+        refusal::UNAVAILABLE,
+        refusal::RATE_LIMITED,
+        refusal::DAILY_LIMIT_EXCEEDED,
+        refusal::AUTH_FAILED,
+    ] {
+        assert_eq!(root_refusal(code), code);
+    }
 }
 
 /// Codes of the client reach clients of the API unchanged, so each one needs

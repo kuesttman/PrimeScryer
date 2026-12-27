@@ -172,6 +172,9 @@ impl DriveSecretCipher for Cipher {
         revision: i64,
         secret: &SealedSecret,
     ) -> DriveResult<SecretText> {
+        if !self.has_key {
+            return Err(refusal::ENCRYPTION_KEY_UNAVAILABLE);
+        }
         secret
             .stored()
             .strip_prefix(&format!("{account_id}/{revision}/"))
@@ -263,8 +266,8 @@ impl DriveGateway for Gateway {
 
     async fn open_folders(&self, key: &SecretText, _roots: &[DriveRoot]) -> DriveResult<()> {
         match *self.locked_out.lock().unwrap() {
-            Some(marker) if key.expose().contains(marker) => Err(refusal::PERMISSION_DENIED),
-            _ => Ok(()),
+            Some(marker) if key.expose().contains(marker) => Err(refusal::ROOT_NOT_ACCESSIBLE),
+            _ => self.failure.lock().unwrap().map_or(Ok(()), Err),
         }
     }
 
@@ -500,6 +503,32 @@ async fn a_new_credential_must_open_every_chosen_folder() {
         .await
         .unwrap();
     assert_eq!(*fixture.gateway.forgotten.lock().unwrap(), [other]);
+}
+
+#[tokio::test]
+async fn an_outage_or_a_missing_instance_key_keeps_its_own_code() {
+    let fixture = fixture_with(true);
+    fixture
+        .service
+        .add_service_accounts(files(&["a@x k1", "b@x k2"]), None)
+        .await
+        .unwrap();
+    let accounts = fixture.service.accounts().await.unwrap();
+    let (main, other) = (accounts[0].id.clone(), accounts[1].id.clone());
+    fixture.service.save_root("d1", "f1").await.unwrap();
+
+    *fixture.gateway.failure.lock().unwrap() = Some(refusal::RATE_LIMITED);
+    let refused = fixture.service.set_primary(&other).await.unwrap_err();
+    assert_eq!(reason(refused), refusal::RATE_LIMITED);
+
+    let keyless = DriveConnections::new(
+        fixture.store.clone(),
+        Arc::new(Cipher { has_key: false }),
+        fixture.gateway.clone(),
+        Arc::new(Clock),
+    );
+    let test = keyless.test_account(&main).await.unwrap();
+    assert_eq!(test.reason, Some(refusal::ENCRYPTION_KEY_UNAVAILABLE));
 }
 
 #[tokio::test]

@@ -133,7 +133,9 @@ pub trait DriveGateway: Send + Sync {
         credential: &DriveCredential,
         folder_id: &str,
     ) -> DriveResult<DriveFolder>;
-    /// Fails unless the key can list every chosen folder. The key may not be
+    /// Fails unless the key can list every chosen folder:
+    /// `DRIVE_ROOT_NOT_ACCESSIBLE` when it cannot, and the code of the
+    /// failure when Google could not be asked. The key may not be
     /// stored yet, so nothing of it is kept.
     async fn open_folders(&self, key: &SecretText, roots: &[DriveRoot]) -> DriveResult<()>;
     /// Drops whatever is held for an account.

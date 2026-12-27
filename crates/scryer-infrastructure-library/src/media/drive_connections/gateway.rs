@@ -75,6 +75,17 @@ fn code(error: DriveError) -> &'static str {
     error.code()
 }
 
+/// What the key cannot open is said as such; a failure to ask keeps its code.
+pub(super) fn root_refusal(code: &'static str) -> &'static str {
+    match code {
+        refusal::ITEM_NOT_FOUND
+        | refusal::PERMISSION_DENIED
+        | refusal::ROOT_NOT_FOLDER
+        | refusal::FOLDER_NOT_LISTABLE => refusal::ROOT_NOT_ACCESSIBLE,
+        other => other,
+    }
+}
+
 fn drive_abilities(capabilities: DriveCapabilities) -> DriveAbilities {
     DriveAbilities {
         read: capabilities.can_list_children,
@@ -180,8 +191,11 @@ impl DriveGateway for GoogleDriveGateway {
             for root in chunk {
                 let (client, root) = (client.clone(), root.clone());
                 checks.spawn(async move {
-                    let item = client.get_item(&root.folder_id).await.map_err(code)?;
-                    let folder = folder_of(item)?;
+                    let item = client
+                        .get_item(&root.folder_id)
+                        .await
+                        .map_err(|error| root_refusal(code(error)))?;
+                    let folder = folder_of(item).map_err(root_refusal)?;
                     if folder.drive_id.as_deref() != Some(root.drive_id.as_str())
                         || !folder.abilities.read
                     {
