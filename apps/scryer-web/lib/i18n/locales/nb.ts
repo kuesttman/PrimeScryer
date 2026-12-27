@@ -13523,8 +13523,8 @@ const nb: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Samplingsdybde",
   "mediaInfo.colRoles": "Roller",
   "mediaInfo.colName": "Navn",
-  "mediaInfo.inferredLanguageFootnote":
-    "Utledet fra spornavnet fordi sporet ikke har noe språkfelt.",
+  "mediaInfo.audioLanguageUnreported": "Språk ikke oppgitt",
+  "mediaInfo.inferredLanguageFootnote": "Utledet fra spornavnet.",
   "mediaInfo.colForced": "Tvunget",
   "mediaInfo.colDefault": "Standard",
   "mediaInfo.colStart": "Start",

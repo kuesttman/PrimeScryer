@@ -1158,6 +1158,11 @@ pub fn from_episode_link_repair_run(
 }
 
 pub fn from_title_media_file(file: scryer_application::TitleMediaFile) -> TitleMediaFilePayload {
+    let audio_languages = scryer_application::observed_file_audio_languages(
+        &file.audio_streams,
+        &file.analysis_details,
+        &file.audio_languages,
+    );
     TitleMediaFilePayload {
         profile_slot: file.profile_slot,
         analysis: file.analysis_details.into(),
@@ -1187,21 +1192,26 @@ pub fn from_title_media_file(file: scryer_application::TitleMediaFile) -> TitleM
         audio_codec: file.audio_codec,
         audio_channels: file.audio_channels,
         audio_bitrate_kbps: file.audio_bitrate_kbps,
-        audio_languages: file.audio_languages,
+        audio_languages,
         audio_streams: file
             .audio_streams
             .into_iter()
-            .map(|s| crate::types::AudioStreamDetailPayload {
-                inferred_language: scryer_application::inferred_audio_track_language(
+            .map(|s| {
+                let (language, inferred_language) = scryer_application::resolve_audio_track(
                     s.language.as_deref(),
                     s.name.as_deref(),
-                ),
-                profile: s.profile,
-                name: s.name,
-                codec: s.codec,
-                channels: s.channels,
-                language: s.language,
-                bitrate_kbps: s.bitrate_kbps,
+                    None,
+                )
+                .into_language_fields();
+                crate::types::AudioStreamDetailPayload {
+                    inferred_language,
+                    profile: s.profile,
+                    name: s.name,
+                    codec: s.codec,
+                    channels: s.channels,
+                    language,
+                    bitrate_kbps: s.bitrate_kbps,
+                }
             })
             .collect(),
         subtitle_languages: file.subtitle_languages,

@@ -1614,7 +1614,11 @@ fn file_doc(file: &TitleMediaFile) -> LifecycleFileDoc {
             .map(|codec| codec.as_str().to_string()),
         video_width: file.video_width,
         video_height: file.video_height,
-        audio_languages: file.audio_languages.clone(),
+        audio_languages: crate::observed_file_audio_languages(
+            &file.audio_streams,
+            &file.analysis_details,
+            &file.audio_languages,
+        ),
         subtitle_languages: file.subtitle_languages.clone(),
         audio_codec: file.audio_codec.clone(),
         audio_channels: file.audio_channels,

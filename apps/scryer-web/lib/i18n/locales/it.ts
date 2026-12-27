@@ -12761,8 +12761,8 @@ const it: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Profondità di campionamento",
   "mediaInfo.colRoles": "Ruoli",
   "mediaInfo.colName": "Nome",
-  "mediaInfo.inferredLanguageFootnote":
-    "Dedotto dal nome della traccia perché la traccia non ha un campo lingua.",
+  "mediaInfo.audioLanguageUnreported": "Lingua non indicata",
+  "mediaInfo.inferredLanguageFootnote": "Deducibile dal nome della traccia.",
   "mediaInfo.colForced": "Forzato",
   "mediaInfo.colDefault": "Predefinito",
   "mediaInfo.colStart": "Inizio",

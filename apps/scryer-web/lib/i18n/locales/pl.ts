@@ -13620,8 +13620,8 @@ const pl: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Głębia próbki",
   "mediaInfo.colRoles": "Role",
   "mediaInfo.colName": "Nazwa",
-  "mediaInfo.inferredLanguageFootnote":
-    "Wywnioskowany z nazwy ścieżki, ponieważ ścieżka nie ma pola języka.",
+  "mediaInfo.audioLanguageUnreported": "Nie podano języka",
+  "mediaInfo.inferredLanguageFootnote": "Wywnioskowano z nazwy ścieżki.",
   "mediaInfo.colForced": "Wymuszone",
   "mediaInfo.colDefault": "Domyślne",
   "mediaInfo.colStart": "Początek",

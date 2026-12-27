@@ -1563,7 +1563,10 @@ fn analysed_dolby_vision_names_its_base_layer() {
         media_file.dovi_bl_compat_id = dovi_bl_compat_id;
         let tokens = title_rename_tokens(
             &title,
-            Some(RenameMediaEvidence::from_media_file(&media_file)),
+            Some(RenameMediaEvidence::from_media_file(
+                &media_file,
+                Some(&title),
+            )),
             &parsed,
             "mkv",
         )
@@ -1628,11 +1631,15 @@ fn rename_tokens_expose_audio_languages_and_video_bit_depth() {
     let parsed = parse_release_metadata("Movie.2024.1080p.WEB-DL-GROUP");
     let mut media_file = test_media_file("/library/Movie.2024.1080p.WEB-DL-GROUP.mkv");
     media_file.video_bit_depth = Some(10);
+    media_file.audio_streams.clear();
     media_file.audio_languages = vec!["jpn".into(), "eng".into(), "und".into(), "jpn".into()];
 
     let tokens = title_rename_tokens(
         &title,
-        Some(RenameMediaEvidence::from_media_file(&media_file)),
+        Some(RenameMediaEvidence::from_media_file(
+            &media_file,
+            Some(&title),
+        )),
         &parsed,
         "mkv",
     )
@@ -1653,7 +1660,7 @@ fn rename_tokens_expose_audio_languages_and_video_bit_depth() {
     };
     let tokens = title_rename_tokens(
         &title,
-        Some(RenameMediaEvidence::from_analysis(&analysis)),
+        Some(RenameMediaEvidence::from_analysis(&analysis, &title)),
         &parsed,
         "mkv",
     )
@@ -1669,7 +1676,10 @@ fn rename_tokens_expose_audio_languages_and_video_bit_depth() {
     media_file.audio_languages.clear();
     for evidence in [
         None,
-        Some(RenameMediaEvidence::from_media_file(&media_file)),
+        Some(RenameMediaEvidence::from_media_file(
+            &media_file,
+            Some(&title),
+        )),
     ] {
         let tokens = title_rename_tokens(&title, evidence, &parsed, "mkv").0;
         assert_eq!(tokens.get("audio_languages").map(String::as_str), Some(""));

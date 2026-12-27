@@ -12283,8 +12283,8 @@ const ko: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "샘플 비트 심도",
   "mediaInfo.colRoles": "역할",
   "mediaInfo.colName": "이름",
-  "mediaInfo.inferredLanguageFootnote":
-    "트랙에 언어 필드가 없어 트랙 이름에서 추정했습니다.",
+  "mediaInfo.audioLanguageUnreported": "언어가 지정되지 않음",
+  "mediaInfo.inferredLanguageFootnote": "트랙 이름에서 추정했습니다.",
   "mediaInfo.colForced": "강제",
   "mediaInfo.colDefault": "기본",
   "mediaInfo.colStart": "시작",
