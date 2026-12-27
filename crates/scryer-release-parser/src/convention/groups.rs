@@ -718,6 +718,48 @@ pub(crate) fn strip_media_extension(s: &str) -> &str {
     }
 }
 
+/// External subtitle tails such as `.por.srt`, `.pt-BR.ass`, and `.en.forced.vtt`.
+pub(crate) fn strip_subtitle_suffix(name: &str) -> &str {
+    let Some((mut stem, extension)) = name.trim_end().rsplit_once('.') else {
+        return name;
+    };
+    if stem.is_empty()
+        || !["srt", "ass", "sub", "vtt"]
+            .iter()
+            .any(|ext| extension.eq_ignore_ascii_case(ext))
+    {
+        return name;
+    }
+    if let Some((head, flag)) = stem.rsplit_once('.')
+        && flag.eq_ignore_ascii_case("forced")
+    {
+        stem = head;
+    }
+    if let Some((head, tag)) = stem.rsplit_once('.') {
+        let language = match tag.split_once('-') {
+            Some((language, region))
+                if region.len() == 2 && region.bytes().all(|byte| byte.is_ascii_alphabetic()) =>
+            {
+                language
+            }
+            _ => tag,
+        };
+        if (2..=3).contains(&language.len())
+            && language_word(&language.to_ascii_uppercase()).is_some()
+        {
+            stem = head;
+        }
+    }
+    stem
+}
+
+/// The first token of an external subtitle's tail in the lexed input, or the
+/// token count when the name has none.
+pub(crate) fn subtitle_tail_start(tokens: &[Token]) -> usize {
+    let end = super::with_input(|input| strip_subtitle_suffix(input).len());
+    tokens.partition_point(|token| token.span.end <= end)
+}
+
 /// A leading group's raw spelling where the reading changed a compatibility
 /// form (`³`). The bracket text is used only when its letters and digits are
 /// the reading's; a joint group's `&` stays read as `and` (`X and Y`).

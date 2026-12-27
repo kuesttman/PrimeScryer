@@ -1,11 +1,8 @@
 //! Fetching the reference bundle.
 //!
-//! Two requests. The first is signed and never cached: it names the bundle this
-//! instance already holds and is answered `304` when that is still the current
-//! one, or with a redirect to the current bundle's own URL. That URL carries the
-//! BLAKE3 hash of the unpacked document and is served without instance auth so a
-//! CDN can keep it; the second request fetches it with no auth headers, unpacks
-//! it and checks the unpacked document against the hash in the URL.
+//! The check authenticates with instance signing or a gateway key. It sends the
+//! held bundle's hash and receives `304` or a redirect to the current bundle.
+//! The cacheable download sends neither credential and verifies the unpacked hash.
 
 use std::io::Read as _;
 
@@ -99,19 +96,32 @@ impl MetadataGatewayClient {
         &self,
         known_blake3: Option<&str>,
     ) -> AppResult<ReferenceBundleFetch> {
-        // Only an enrolled instance may ask; development builds without a
-        // registration secret have no bundle to fetch.
-        if self.enrollment_config.registration_secret.is_none() {
-            return Ok(ReferenceBundleFetch::NotAvailable);
-        }
-        let pointer = smg_enrollment::derive_registration_endpoint(
-            &self.registration_url,
-            REFERENCE_BUNDLE_PATH,
-        )
-        .map_err(|error| AppError::Repository(error.to_string()))?;
-        let pointer_url = reqwest::Url::parse(&pointer).map_err(|error| {
-            AppError::Repository(format!("invalid reference bundle URL: {error}"))
-        })?;
+        let pointer_url = if self.enrollment_config.registration_secret.is_some() {
+            let pointer = smg_enrollment::derive_registration_endpoint(
+                &self.registration_url,
+                REFERENCE_BUNDLE_PATH,
+            )
+            .map_err(|error| AppError::Repository(error.to_string()))?;
+            reqwest::Url::parse(&pointer).map_err(|error| {
+                AppError::Repository(format!("invalid reference bundle URL: {error}"))
+            })?
+        } else {
+            let Ok(mut url) = reqwest::Url::parse(&self.endpoint) else {
+                return Ok(ReferenceBundleFetch::NotAvailable);
+            };
+            let Some(key) = url
+                .query_pairs()
+                .find(|(name, value)| name == "key" && !value.is_empty())
+                .map(|(_, value)| value.into_owned())
+            else {
+                return Ok(ReferenceBundleFetch::NotAvailable);
+            };
+            url.set_path(REFERENCE_BUNDLE_PATH);
+            url.set_fragment(None);
+            url.set_query(None);
+            url.query_pairs_mut().append_pair("key", &key);
+            url
+        };
         let if_none_match = known_blake3.map(|hash| format!("\"{hash}\""));
 
         let mut retried_after_reenrollment = false;
