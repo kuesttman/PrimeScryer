@@ -17123,6 +17123,78 @@ const pl: LocaleDictionary = {
   "catalogComparison.planLoadError": "Nie udało się wczytać planu.",
   "catalogComparison.candidatesWithheld":
     "Kandydaci niedostępni tutaj (ukryty typ multimediów lub niedostępny tytuł): {{count}}",
+  "settings.googleDrive": "Dysk Google",
+  "drive.intro":
+    "Połącz konta Google i wybierz foldery, w których Scryer może pracować. Scryer tylko odczytuje Dysk.",
+  "drive.loadError": "Nie udało się wczytać połączeń z Dyskiem Google.",
+  "drive.actionFailed": "Nie udało się wykonać działania.",
+  "drive.denied":
+    "Nie masz uprawnień do zarządzania połączeniami z Dyskiem Google.",
+  "drive.removed": "Usunięto. Żaden plik na Dysku nie został zmieniony.",
+  "drive.guide.title": "Połącz Dysk Google w 3 krokach",
+  "drive.guide.step1Title": "Utwórz konto usługi",
+  "drive.guide.step1Body":
+    "W konsoli Google Cloud włącz Google Drive API, utwórz konto usługi i pobierz dla niego nowy klucz JSON.",
+  "drive.guide.step2Title": "Daj mu dostęp do dysku współdzielonego",
+  "drive.guide.step2Body":
+    "Na Dysku Google dodaj adres e-mail konta usługi jako członka dysku współdzielonego. Wystarczy rola przeglądającego.",
+  "drive.guide.step3Title": "Prześlij tutaj plik JSON",
+  "drive.guide.step3Body":
+    "Wyślij klucz poniżej, przetestuj konto i wybierz folder, w którym Scryer może pracować.",
+  "drive.guide.openConsole": "Otwórz konsolę Google Cloud",
+  "drive.connect.title": "Dodaj konta",
+  "drive.connect.help":
+    "Wyślij plik klucza JSON konta usługi. Klucz jest przechowywany w postaci zaszyfrowanej i nigdy więcej nie jest pokazywany.",
+  "drive.upload.choose": "Wybierz pliki JSON",
+  "drive.upload.sending": "Wysyłanie…",
+  "drive.upload.drop": "lub upuść je tutaj (do 20 plików po 64 KiB)",
+  "drive.upload.results": "Wynik dla każdego pliku",
+  "drive.upload.accepted": "Dodano",
+  "drive.upload.duplicate": "Już połączone",
+  "drive.upload.invalid": "Odrzucono",
+  "drive.accounts.title": "Połączone konta",
+  "drive.accounts.help":
+    "Konta głównego Scryer używa do przeglądania i odczytu.",
+  "drive.accounts.primary": "Konto główne",
+  "drive.accounts.keyId": "Klucz {{id}}",
+  "drive.accounts.test": "Testuj",
+  "drive.accounts.makePrimary": "Ustaw jako główne",
+  "drive.accounts.replaceKey": "Zmień klucz",
+  "drive.accounts.remove": "Usuń",
+  "drive.accounts.primaryDone": "{{email}} jest teraz kontem głównym.",
+  "drive.accounts.keyReplaced": "Zmieniono klucz konta {{email}}.",
+  "drive.accounts.removeTitle": "Usuń konto",
+  "drive.accounts.removeConfirm":
+    "Usunąć {{email}}? Scryer zapomni jego klucz. Żaden plik na Dysku nie zostanie zmieniony.",
+  "drive.status.ok": "Działa",
+  "drive.status.failed": "Ostatni test nieudany",
+  "drive.status.untested": "Nie testowano",
+  "drive.test.noDrives":
+    "To konto nie widzi jeszcze żadnego dysku współdzielonego. Dodaj jego adres jako członka dysku i przetestuj ponownie.",
+  "drive.test.drives": "Dyski współdzielone widoczne dla tego konta:",
+  "drive.test.moreDrives": "Dysków jest więcej niż na liście.",
+  "drive.roots.title": "Foldery główne",
+  "drive.roots.help":
+    "Jeden folder na każdym dysku współdzielonym, na którym Scryer może pracować.",
+  "drive.roots.add": "Wybierz folder",
+  "drive.roots.empty": "Nie wybrano jeszcze folderu.",
+  "drive.roots.inDrive": "Na dysku {{drive}}",
+  "drive.roots.change": "Zmień folder",
+  "drive.roots.saved": "Zapisano folder główny.",
+  "drive.roots.removeTitle": "Usuń folder główny",
+  "drive.roots.removeConfirm":
+    "Usunąć folder wybrany na dysku {{drive}}? Żaden plik na Dysku nie zostanie zmieniony.",
+  "drive.picker.title": "Wybierz folder główny",
+  "drive.picker.help": "Otwórz dysk współdzielony, a potem wybrany folder.",
+  "drive.picker.location": "Bieżąca lokalizacja",
+  "drive.picker.sharedDrives": "Dyski współdzielone",
+  "drive.picker.loadError": "Nie udało się wczytać tej listy.",
+  "drive.picker.noDrives":
+    "Konto główne nie widzi żadnego dysku współdzielonego.",
+  "drive.picker.noFolders": "Nie ma tu folderów.",
+  "drive.picker.loadMore": "Wczytaj więcej",
+  "drive.picker.choose": "Użyj „{{folder}}”",
+  "drive.picker.chooseNone": "Najpierw otwórz dysk",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Nie można użyć tego pliku klucza. Wyślij klucz JSON konta usługi.",
   "error.reason.DRIVE_AUTH_FAILED":

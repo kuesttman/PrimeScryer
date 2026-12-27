@@ -17024,6 +17024,77 @@ const hu: LocaleDictionary = {
   "catalogComparison.planLoadError": "Nem sikerült betölteni a tervet.",
   "catalogComparison.candidatesWithheld":
     "Itt nem választható jelöltek (rejtett médiatípus vagy nem elérhető cím): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Csatlakoztasson Google-fiókokat, és válassza ki a mappákat, amelyekben a Scryer dolgozhat. A Scryer csak olvas a Drive-ból.",
+  "drive.loadError": "Nem sikerült betölteni a Google Drive-kapcsolatokat.",
+  "drive.actionFailed": "A műveletet nem sikerült végrehajtani.",
+  "drive.denied": "Nincs jogosultsága a Google Drive-kapcsolatok kezeléséhez.",
+  "drive.removed": "Eltávolítva. A Drive-ban egy fájl sem változott.",
+  "drive.guide.title": "Google Drive csatlakoztatása 3 lépésben",
+  "drive.guide.step1Title": "Hozzon létre szolgáltatásfiókot",
+  "drive.guide.step1Body":
+    "A Google Cloud konzolban engedélyezze a Google Drive API-t, hozzon létre szolgáltatásfiókot, és töltsön le hozzá egy új JSON-kulcsot.",
+  "drive.guide.step2Title": "Adjon hozzáférést a megosztott meghajtóhoz",
+  "drive.guide.step2Body":
+    "A Google Drive-ban adja hozzá a szolgáltatásfiók e-mail-címét a megosztott meghajtó tagjaként. A Megtekintő szerepkör elég.",
+  "drive.guide.step3Title": "Töltse fel ide a JSON-fájlt",
+  "drive.guide.step3Body":
+    "Küldje el lent a kulcsot, tesztelje a fiókot, és válassza ki a mappát, amelyben a Scryer dolgozhat.",
+  "drive.guide.openConsole": "Google Cloud konzol megnyitása",
+  "drive.connect.title": "Fiókok hozzáadása",
+  "drive.connect.help":
+    "Küldje el egy szolgáltatásfiók JSON-kulcsfájlját. A kulcs titkosítva tárolódik, és soha többé nem jelenik meg.",
+  "drive.upload.choose": "JSON-fájlok kiválasztása",
+  "drive.upload.sending": "Küldés…",
+  "drive.upload.drop":
+    "vagy húzza ide őket (legfeljebb 20 fájl, egyenként 64 KiB)",
+  "drive.upload.results": "Eredmény fájlonként",
+  "drive.upload.accepted": "Hozzáadva",
+  "drive.upload.duplicate": "Már csatlakoztatva",
+  "drive.upload.invalid": "Elutasítva",
+  "drive.accounts.title": "Csatlakoztatott fiókok",
+  "drive.accounts.help": "A Scryer a fő fiókkal tallóz és olvas.",
+  "drive.accounts.primary": "Fő fiók",
+  "drive.accounts.keyId": "Kulcs: {{id}}",
+  "drive.accounts.test": "Tesztelés",
+  "drive.accounts.makePrimary": "Legyen ez a fő",
+  "drive.accounts.replaceKey": "Kulcs cseréje",
+  "drive.accounts.remove": "Eltávolítás",
+  "drive.accounts.primaryDone": "Mostantól {{email}} a fő fiók.",
+  "drive.accounts.keyReplaced": "A(z) {{email}} fiók kulcsa lecserélve.",
+  "drive.accounts.removeTitle": "Fiók eltávolítása",
+  "drive.accounts.removeConfirm":
+    "Eltávolítja ezt: {{email}}? A Scryer elfelejti a kulcsát. A Drive-ban egy fájl sem változik.",
+  "drive.status.ok": "Működik",
+  "drive.status.failed": "Az utolsó teszt sikertelen",
+  "drive.status.untested": "Nincs tesztelve",
+  "drive.test.noDrives":
+    "Ez a fiók még nem lát megosztott meghajtót. Adja hozzá a címét egy meghajtó tagjaként, majd tesztelje újra.",
+  "drive.test.drives": "A fiók által látott megosztott meghajtók:",
+  "drive.test.moreDrives": "A felsoroltakon kívül további meghajtók is vannak.",
+  "drive.roots.title": "Gyökérmappák",
+  "drive.roots.help":
+    "Egy mappa minden megosztott meghajtón, ahol a Scryer dolgozhat.",
+  "drive.roots.add": "Mappa választása",
+  "drive.roots.empty": "Még nincs kiválasztott mappa.",
+  "drive.roots.inDrive": "A(z) {{drive}} meghajtón",
+  "drive.roots.change": "Mappa módosítása",
+  "drive.roots.saved": "A gyökérmappa mentve.",
+  "drive.roots.removeTitle": "Gyökérmappa eltávolítása",
+  "drive.roots.removeConfirm":
+    "Eltávolítja a(z) {{drive}} meghajtón választott mappát? A Drive-ban egy fájl sem változik.",
+  "drive.picker.title": "Gyökérmappa választása",
+  "drive.picker.help":
+    "Nyisson meg egy megosztott meghajtót, majd a kívánt mappát.",
+  "drive.picker.location": "Jelenlegi hely",
+  "drive.picker.sharedDrives": "Megosztott meghajtók",
+  "drive.picker.loadError": "Ezt a listát nem sikerült betölteni.",
+  "drive.picker.noDrives": "A fő fiók nem lát megosztott meghajtót.",
+  "drive.picker.noFolders": "Itt nincsenek mappák.",
+  "drive.picker.loadMore": "Továbbiak betöltése",
+  "drive.picker.choose": "„{{folder}}” használata",
+  "drive.picker.chooseNone": "Előbb nyisson meg egy meghajtót",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Ez a kulcsfájl nem használható. Egy szolgáltatásfiók JSON-kulcsát küldje el.",
   "error.reason.DRIVE_AUTH_FAILED":

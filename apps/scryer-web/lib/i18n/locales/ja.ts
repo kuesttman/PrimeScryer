@@ -16985,6 +16985,78 @@ const ja: LocaleDictionary = {
   "catalogComparison.planLoadError": "計画を読み込めませんでした。",
   "catalogComparison.candidatesWithheld":
     "ここでは選択できない候補（非表示のメディアタイプ、または利用できないタイトル）: {{count}}",
+  "settings.googleDrive": "Google ドライブ",
+  "drive.intro":
+    "Google アカウントを接続し、Scryer が作業できるフォルダを選びます。Scryer はドライブを読み取るだけです。",
+  "drive.loadError": "Google ドライブの接続を読み込めませんでした。",
+  "drive.actionFailed": "操作を完了できませんでした。",
+  "drive.denied": "Google ドライブの接続を管理する権限がありません。",
+  "drive.removed": "削除しました。ドライブ上のファイルは変更されていません。",
+  "drive.guide.title": "3 ステップで Google ドライブを接続",
+  "drive.guide.step1Title": "サービスアカウントを作成",
+  "drive.guide.step1Body":
+    "Google Cloud コンソールで Google Drive API を有効にし、サービスアカウントを作成して新しい JSON キーをダウンロードします。",
+  "drive.guide.step2Title": "共有ドライブへのアクセスを付与",
+  "drive.guide.step2Body":
+    "Google ドライブで、サービスアカウントのメールアドレスを共有ドライブのメンバーに追加します。閲覧者の権限で十分です。",
+  "drive.guide.step3Title": "JSON ファイルをここにアップロード",
+  "drive.guide.step3Body":
+    "下からキーを送信し、アカウントをテストして、Scryer が作業できるフォルダを選びます。",
+  "drive.guide.openConsole": "Google Cloud コンソールを開く",
+  "drive.connect.title": "アカウントを追加",
+  "drive.connect.help":
+    "サービスアカウントの JSON キーファイルを送信してください。キーは暗号化して保存され、再表示されることはありません。",
+  "drive.upload.choose": "JSON ファイルを選択",
+  "drive.upload.sending": "送信中…",
+  "drive.upload.drop": "またはここにドロップ（最大 20 ファイル、各 64 KiB）",
+  "drive.upload.results": "ファイルごとの結果",
+  "drive.upload.accepted": "追加しました",
+  "drive.upload.duplicate": "接続済み",
+  "drive.upload.invalid": "拒否されました",
+  "drive.accounts.title": "接続済みアカウント",
+  "drive.accounts.help":
+    "Scryer は参照と読み取りにメインアカウントを使います。",
+  "drive.accounts.primary": "メイン",
+  "drive.accounts.keyId": "キー {{id}}",
+  "drive.accounts.test": "テスト",
+  "drive.accounts.makePrimary": "メインにする",
+  "drive.accounts.replaceKey": "キーを差し替え",
+  "drive.accounts.remove": "削除",
+  "drive.accounts.primaryDone": "{{email}} がメインアカウントになりました。",
+  "drive.accounts.keyReplaced": "{{email}} のキーを差し替えました。",
+  "drive.accounts.removeTitle": "アカウントを削除",
+  "drive.accounts.removeConfirm":
+    "{{email}} を削除しますか？Scryer はキーを破棄します。ドライブ上のファイルは変更されません。",
+  "drive.status.ok": "正常",
+  "drive.status.failed": "前回のテストは失敗",
+  "drive.status.untested": "未テスト",
+  "drive.test.noDrives":
+    "このアカウントから見える共有ドライブはまだありません。メールアドレスを共有ドライブのメンバーに追加して、もう一度テストしてください。",
+  "drive.test.drives": "このアカウントから見える共有ドライブ：",
+  "drive.test.moreDrives": "一覧のほかにもドライブがあります。",
+  "drive.roots.title": "ルートフォルダ",
+  "drive.roots.help":
+    "Scryer が作業できる共有ドライブごとに 1 つのフォルダです。",
+  "drive.roots.add": "フォルダを選択",
+  "drive.roots.empty": "フォルダはまだ選ばれていません。",
+  "drive.roots.inDrive": "ドライブ {{drive}} 内",
+  "drive.roots.change": "フォルダを変更",
+  "drive.roots.saved": "ルートフォルダを保存しました。",
+  "drive.roots.removeTitle": "ルートフォルダを削除",
+  "drive.roots.removeConfirm":
+    "{{drive}} で選んだフォルダを削除しますか？ドライブ上のファイルは変更されません。",
+  "drive.picker.title": "ルートフォルダを選択",
+  "drive.picker.help":
+    "共有ドライブを開いてから、目的のフォルダを開いてください。",
+  "drive.picker.location": "現在の場所",
+  "drive.picker.sharedDrives": "共有ドライブ",
+  "drive.picker.loadError": "この一覧を読み込めませんでした。",
+  "drive.picker.noDrives":
+    "メインアカウントから見える共有ドライブはありません。",
+  "drive.picker.noFolders": "ここにフォルダはありません。",
+  "drive.picker.loadMore": "さらに読み込む",
+  "drive.picker.choose": "「{{folder}}」を使う",
+  "drive.picker.chooseNone": "先にドライブを開いてください",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "このキーファイルは使えません。サービスアカウントの JSON キーを送信してください。",
   "error.reason.DRIVE_AUTH_FAILED":

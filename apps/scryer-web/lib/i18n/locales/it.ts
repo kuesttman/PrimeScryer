@@ -17220,6 +17220,79 @@ const it: LocaleDictionary = {
   "catalogComparison.planLoadError": "Impossibile caricare il piano.",
   "catalogComparison.candidatesWithheld":
     "Candidati non proposti qui (tipo di media nascosto o titolo non disponibile): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Collega account Google e scegli le cartelle in cui Scryer può lavorare. Scryer legge soltanto Drive.",
+  "drive.loadError": "Impossibile caricare le connessioni Google Drive.",
+  "drive.actionFailed": "Impossibile completare l'azione.",
+  "drive.denied":
+    "Non hai l'autorizzazione per gestire le connessioni Google Drive.",
+  "drive.removed": "Rimosso. Nessun file di Drive è stato modificato.",
+  "drive.guide.title": "Collega Google Drive in 3 passaggi",
+  "drive.guide.step1Title": "Crea un account di servizio",
+  "drive.guide.step1Body":
+    "Nella console Google Cloud, abilita l'API Google Drive, crea un account di servizio e scarica una nuova chiave JSON.",
+  "drive.guide.step2Title": "Dagli accesso al Drive condiviso",
+  "drive.guide.step2Body":
+    "In Google Drive, aggiungi l'email dell'account di servizio come membro del Drive condiviso. Basta il ruolo di visualizzatore.",
+  "drive.guide.step3Title": "Carica qui il file JSON",
+  "drive.guide.step3Body":
+    "Invia la chiave qui sotto, prova l'account e scegli la cartella in cui Scryer può lavorare.",
+  "drive.guide.openConsole": "Apri la console Google Cloud",
+  "drive.connect.title": "Aggiungi account",
+  "drive.connect.help":
+    "Invia il file della chiave JSON di un account di servizio. La chiave è conservata cifrata e non viene più mostrata.",
+  "drive.upload.choose": "Scegli file JSON",
+  "drive.upload.sending": "Invio…",
+  "drive.upload.drop":
+    "oppure trascinali qui (fino a 20 file, 64 KiB ciascuno)",
+  "drive.upload.results": "Risultato per ogni file",
+  "drive.upload.accepted": "Aggiunto",
+  "drive.upload.duplicate": "Già collegato",
+  "drive.upload.invalid": "Rifiutato",
+  "drive.accounts.title": "Account collegati",
+  "drive.accounts.help":
+    "L'account principale è quello che Scryer usa per sfogliare e leggere.",
+  "drive.accounts.primary": "Account principale",
+  "drive.accounts.keyId": "Chiave {{id}}",
+  "drive.accounts.test": "Prova",
+  "drive.accounts.makePrimary": "Imposta come principale",
+  "drive.accounts.replaceKey": "Sostituisci chiave",
+  "drive.accounts.remove": "Rimuovi",
+  "drive.accounts.primaryDone": "{{email}} è ora l'account principale.",
+  "drive.accounts.keyReplaced": "La chiave di {{email}} è stata sostituita.",
+  "drive.accounts.removeTitle": "Rimuovi account",
+  "drive.accounts.removeConfirm":
+    "Rimuovere {{email}}? Scryer ne dimentica la chiave. Nessun file di Drive viene modificato.",
+  "drive.status.ok": "Funziona",
+  "drive.status.failed": "Ultima prova non riuscita",
+  "drive.status.untested": "Non provato",
+  "drive.test.noDrives":
+    "Questo account non vede ancora nessun Drive condiviso. Aggiungi la sua email come membro di un Drive e riprova.",
+  "drive.test.drives": "Drive condivisi visibili a questo account:",
+  "drive.test.moreDrives": "Ci sono altri Drive oltre a quelli elencati.",
+  "drive.roots.title": "Cartelle principali",
+  "drive.roots.help":
+    "Una cartella in ogni Drive condiviso in cui Scryer può lavorare.",
+  "drive.roots.add": "Scegli cartella",
+  "drive.roots.empty": "Nessuna cartella scelta.",
+  "drive.roots.inDrive": "Nel Drive {{drive}}",
+  "drive.roots.change": "Cambia cartella",
+  "drive.roots.saved": "Cartella principale salvata.",
+  "drive.roots.removeTitle": "Rimuovi cartella principale",
+  "drive.roots.removeConfirm":
+    "Rimuovere la cartella scelta in {{drive}}? Nessun file di Drive viene modificato.",
+  "drive.picker.title": "Scegli la cartella principale",
+  "drive.picker.help": "Apri un Drive condiviso e poi la cartella desiderata.",
+  "drive.picker.location": "Posizione attuale",
+  "drive.picker.sharedDrives": "Drive condivisi",
+  "drive.picker.loadError": "Impossibile caricare questo elenco.",
+  "drive.picker.noDrives":
+    "L'account principale non vede nessun Drive condiviso.",
+  "drive.picker.noFolders": "Qui non ci sono cartelle.",
+  "drive.picker.loadMore": "Carica altri",
+  "drive.picker.choose": "Usa “{{folder}}”",
+  "drive.picker.chooseNone": "Apri prima un Drive",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Questo file di chiave non è utilizzabile. Invia la chiave JSON di un account di servizio.",
   "error.reason.DRIVE_AUTH_FAILED":

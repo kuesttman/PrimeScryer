@@ -17068,6 +17068,77 @@ const nl: LocaleDictionary = {
   "catalogComparison.planLoadError": "Kan het plan niet laden.",
   "catalogComparison.candidatesWithheld":
     "Kandidaten die hier niet worden aangeboden (verborgen mediatype of titel niet beschikbaar): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Koppel Google-accounts en kies de mappen waarin Scryer mag werken. Scryer leest alleen uit Drive.",
+  "drive.loadError": "De Google Drive-koppelingen konden niet worden geladen.",
+  "drive.actionFailed": "De actie kon niet worden voltooid.",
+  "drive.denied":
+    "Je hebt geen toestemming om Google Drive-koppelingen te beheren.",
+  "drive.removed": "Verwijderd. Er is geen bestand in Drive gewijzigd.",
+  "drive.guide.title": "Koppel Google Drive in 3 stappen",
+  "drive.guide.step1Title": "Maak een serviceaccount",
+  "drive.guide.step1Body":
+    "Schakel in de Google Cloud-console de Google Drive API in, maak een serviceaccount en download er een nieuwe JSON-sleutel voor.",
+  "drive.guide.step2Title": "Deel je gedeelde drive ermee",
+  "drive.guide.step2Body":
+    "Voeg in Google Drive het e-mailadres van het serviceaccount toe als lid van de gedeelde drive. De rol Kijker is genoeg.",
+  "drive.guide.step3Title": "Upload hier het JSON-bestand",
+  "drive.guide.step3Body":
+    "Verstuur de sleutel hieronder, test het account en kies de map waarin Scryer mag werken.",
+  "drive.guide.openConsole": "Google Cloud-console openen",
+  "drive.connect.title": "Accounts toevoegen",
+  "drive.connect.help":
+    "Verstuur het JSON-sleutelbestand van een serviceaccount. De sleutel wordt versleuteld bewaard en nooit meer getoond.",
+  "drive.upload.choose": "JSON-bestanden kiezen",
+  "drive.upload.sending": "Verzenden…",
+  "drive.upload.drop":
+    "of sleep ze hierheen (maximaal 20 bestanden van 64 KiB)",
+  "drive.upload.results": "Resultaat per bestand",
+  "drive.upload.accepted": "Toegevoegd",
+  "drive.upload.duplicate": "Al gekoppeld",
+  "drive.upload.invalid": "Geweigerd",
+  "drive.accounts.title": "Gekoppelde accounts",
+  "drive.accounts.help": "Met het hoofdaccount bladert en leest Scryer.",
+  "drive.accounts.primary": "Hoofdaccount",
+  "drive.accounts.keyId": "Sleutel {{id}}",
+  "drive.accounts.test": "Testen",
+  "drive.accounts.makePrimary": "Als hoofdaccount instellen",
+  "drive.accounts.replaceKey": "Sleutel vervangen",
+  "drive.accounts.remove": "Verwijderen",
+  "drive.accounts.primaryDone": "{{email}} is nu het hoofdaccount.",
+  "drive.accounts.keyReplaced": "De sleutel van {{email}} is vervangen.",
+  "drive.accounts.removeTitle": "Account verwijderen",
+  "drive.accounts.removeConfirm":
+    "{{email}} verwijderen? Scryer vergeet de sleutel. Er wordt geen bestand in Drive gewijzigd.",
+  "drive.status.ok": "Werkt",
+  "drive.status.failed": "Laatste test mislukt",
+  "drive.status.untested": "Niet getest",
+  "drive.test.noDrives":
+    "Dit account ziet nog geen gedeelde drive. Voeg het adres toe als lid van een gedeelde drive en test opnieuw.",
+  "drive.test.drives": "Gedeelde drives die dit account ziet:",
+  "drive.test.moreDrives": "Er zijn meer drives dan hier staan.",
+  "drive.roots.title": "Hoofdmappen",
+  "drive.roots.help":
+    "Eén map in elke gedeelde drive waarin Scryer mag werken.",
+  "drive.roots.add": "Map kiezen",
+  "drive.roots.empty": "Nog geen map gekozen.",
+  "drive.roots.inDrive": "In de drive {{drive}}",
+  "drive.roots.change": "Map wijzigen",
+  "drive.roots.saved": "Hoofdmap opgeslagen.",
+  "drive.roots.removeTitle": "Hoofdmap verwijderen",
+  "drive.roots.removeConfirm":
+    "De gekozen map in {{drive}} verwijderen? Er wordt geen bestand in Drive gewijzigd.",
+  "drive.picker.title": "Hoofdmap kiezen",
+  "drive.picker.help": "Open een gedeelde drive en daarna de gewenste map.",
+  "drive.picker.location": "Huidige locatie",
+  "drive.picker.sharedDrives": "Gedeelde drives",
+  "drive.picker.loadError": "Deze lijst kon niet worden geladen.",
+  "drive.picker.noDrives": "Het hoofdaccount ziet geen gedeelde drive.",
+  "drive.picker.noFolders": "Hier zijn geen mappen.",
+  "drive.picker.loadMore": "Meer laden",
+  "drive.picker.choose": "“{{folder}}” gebruiken",
+  "drive.picker.chooseNone": "Open eerst een drive",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Dit sleutelbestand is niet bruikbaar. Verstuur de JSON-sleutel van een serviceaccount.",
   "error.reason.DRIVE_AUTH_FAILED":

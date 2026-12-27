@@ -17020,6 +17020,77 @@ const uk: LocaleDictionary = {
   "catalogComparison.planLoadError": "Не вдалося завантажити план.",
   "catalogComparison.candidatesWithheld":
     "Кандидати, яких тут не пропонують (прихований тип медіа або недоступний тайтл): {{count}}",
+  "settings.googleDrive": "Google Диск",
+  "drive.intro":
+    "Під’єднайте облікові записи Google і виберіть теки, у яких може працювати Scryer. Scryer лише читає Диск.",
+  "drive.loadError": "Не вдалося завантажити підключення Google Диска.",
+  "drive.actionFailed": "Не вдалося виконати дію.",
+  "drive.denied": "У вас немає дозволу керувати підключеннями Google Диска.",
+  "drive.removed": "Вилучено. Жоден файл на Диску не змінено.",
+  "drive.guide.title": "Під’єднайте Google Диск за 3 кроки",
+  "drive.guide.step1Title": "Створіть сервісний обліковий запис",
+  "drive.guide.step1Body":
+    "У консолі Google Cloud увімкніть Google Drive API, створіть сервісний обліковий запис і завантажте для нього новий ключ JSON.",
+  "drive.guide.step2Title": "Надайте йому доступ до спільного диска",
+  "drive.guide.step2Body":
+    "У Google Диску додайте адресу сервісного облікового запису як учасника спільного диска. Достатньо ролі читача.",
+  "drive.guide.step3Title": "Завантажте сюди файл JSON",
+  "drive.guide.step3Body":
+    "Надішліть ключ нижче, перевірте обліковий запис і виберіть теку, у якій може працювати Scryer.",
+  "drive.guide.openConsole": "Відкрити консоль Google Cloud",
+  "drive.connect.title": "Додати облікові записи",
+  "drive.connect.help":
+    "Надішліть файл ключа JSON сервісного облікового запису. Ключ зберігається зашифрованим і більше не показується.",
+  "drive.upload.choose": "Вибрати файли JSON",
+  "drive.upload.sending": "Надсилання…",
+  "drive.upload.drop": "або перетягніть їх сюди (до 20 файлів по 64 КіБ)",
+  "drive.upload.results": "Результат для кожного файлу",
+  "drive.upload.accepted": "Додано",
+  "drive.upload.duplicate": "Уже під’єднано",
+  "drive.upload.invalid": "Відхилено",
+  "drive.accounts.title": "Під’єднані облікові записи",
+  "drive.accounts.help":
+    "Основний обліковий запис Scryer використовує для перегляду й читання.",
+  "drive.accounts.primary": "Основний",
+  "drive.accounts.keyId": "Ключ {{id}}",
+  "drive.accounts.test": "Перевірити",
+  "drive.accounts.makePrimary": "Зробити основним",
+  "drive.accounts.replaceKey": "Замінити ключ",
+  "drive.accounts.remove": "Вилучити",
+  "drive.accounts.primaryDone": "{{email}} тепер основний обліковий запис.",
+  "drive.accounts.keyReplaced": "Ключ {{email}} замінено.",
+  "drive.accounts.removeTitle": "Вилучити обліковий запис",
+  "drive.accounts.removeConfirm":
+    "Вилучити {{email}}? Scryer забуде його ключ. Жоден файл на Диску не зміниться.",
+  "drive.status.ok": "Працює",
+  "drive.status.failed": "Остання перевірка невдала",
+  "drive.status.untested": "Не перевірено",
+  "drive.test.noDrives":
+    "Цей обліковий запис ще не бачить жодного спільного диска. Додайте його адресу як учасника диска й перевірте знову.",
+  "drive.test.drives": "Спільні диски, які бачить цей обліковий запис:",
+  "drive.test.moreDrives": "Дисків більше, ніж показано.",
+  "drive.roots.title": "Кореневі теки",
+  "drive.roots.help":
+    "Одна тека на кожному спільному диску, де може працювати Scryer.",
+  "drive.roots.add": "Вибрати теку",
+  "drive.roots.empty": "Теку ще не вибрано.",
+  "drive.roots.inDrive": "На диску {{drive}}",
+  "drive.roots.change": "Змінити теку",
+  "drive.roots.saved": "Кореневу теку збережено.",
+  "drive.roots.removeTitle": "Вилучити кореневу теку",
+  "drive.roots.removeConfirm":
+    "Вилучити теку, вибрану на диску {{drive}}? Жоден файл на Диску не зміниться.",
+  "drive.picker.title": "Виберіть кореневу теку",
+  "drive.picker.help": "Відкрийте спільний диск, а потім потрібну теку.",
+  "drive.picker.location": "Поточне розташування",
+  "drive.picker.sharedDrives": "Спільні диски",
+  "drive.picker.loadError": "Не вдалося завантажити цей список.",
+  "drive.picker.noDrives":
+    "Основний обліковий запис не бачить жодного спільного диска.",
+  "drive.picker.noFolders": "Тут немає тек.",
+  "drive.picker.loadMore": "Завантажити ще",
+  "drive.picker.choose": "Використати «{{folder}}»",
+  "drive.picker.chooseNone": "Спочатку відкрийте диск",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Цей файл ключа не можна використати. Надішліть ключ JSON сервісного облікового запису.",
   "error.reason.DRIVE_AUTH_FAILED":
