@@ -17377,6 +17377,68 @@ const el: LocaleDictionary = {
   "catalogComparison.planLoadError": "Δεν ήταν δυνατή η φόρτωση του πλάνου.",
   "catalogComparison.candidatesWithheld":
     "Υποψήφιοι που δεν προσφέρονται εδώ (κρυφός τύπος πολυμέσων ή μη διαθέσιμος τίτλος): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Αυτό το αρχείο κλειδιού δεν μπορεί να χρησιμοποιηθεί. Στείλτε το κλειδί JSON ενός λογαριασμού υπηρεσίας.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Η Google δεν δέχτηκε τον λογαριασμό υπηρεσίας. Ελέγξτε ότι το κλειδί είναι ακόμη ενεργό.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Ο λογαριασμός δεν επιτρέπεται να το κάνει αυτό στο Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Το στοιχείο δεν υπάρχει ή ο λογαριασμός δεν το βλέπει.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Το Google Drive δεν δέχτηκε το αίτημα.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Το Google Drive περιορίζει τα αιτήματα. Δοκιμάστε αργότερα.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Το ημερήσιο όριο του Google Drive εξαντλήθηκε. Δοκιμάστε αύριο.",
+  "error.reason.DRIVE_UNAVAILABLE":
+    "Δεν ήταν δυνατή η σύνδεση με το Google Drive.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Το Google Drive έστειλε μη αναμενόμενη απάντηση.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Η λίστα του Drive δεν διαβάστηκε ολόκληρη.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Μέρος της διαδρομής δεν βρέθηκε στο Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Περισσότερα από ένα στοιχεία του Drive έχουν αυτό το όνομα.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Η διαδρομή περνά από συντόμευση του Drive, η οποία δεν ακολουθείται.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER":
+    "Το επιλεγμένο στοιχείο δεν είναι φάκελος.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Ο λογαριασμός μπορεί να διαγράφει οριστικά αρχεία. Το Scryer δεν το χρειάζεται· ο ρόλος αναγνώστη είναι ασφαλέστερος.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Δεν ήταν δυνατή η ανάγνωση των στοιχείων του κοινόχρηστου δίσκου.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Ο λογαριασμός δεν μπορεί να εμφανίσει τα περιεχόμενα του φακέλου.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "Αυτός ο λογαριασμός Drive δεν υπάρχει πια.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE":
+    "Αυτό το κλειδί είναι ήδη συνδεδεμένο.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Δεν μπορούν να προστεθούν άλλοι λογαριασμοί Drive.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Πάρα πολλά αρχεία μαζί. Στείλτε έως 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE":
+    "Το αρχείο κλειδιού είναι πολύ μεγάλο.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Το νέο κλειδί ανήκει σε άλλον λογαριασμό.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Ο διακομιστής δεν έχει κλειδί κρυπτογράφησης για την αποθήκευση των διαπιστευτηρίων.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Τα αποθηκευμένα διαπιστευτήρια δεν διαβάζονται με το τρέχον κλειδί του διακομιστή. Αντικαταστήστε το κλειδί.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Κανένας λογαριασμός δεν έχει οριστεί ως κύριος.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Ο φάκελος δεν βρίσκεται σε αυτόν τον κοινόχρηστο δίσκο.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Δεν μπορούν να προστεθούν άλλοι κοινόχρηστοι δίσκοι.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Ο κύριος λογαριασμός χρησιμοποιείται. Επιλέξτε άλλον ή αφαιρέστε πρώτα τους ριζικούς φακέλους.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Ο λογαριασμός δεν μπορεί να ανοίξει όλους τους επιλεγμένους φακέλους.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Οι συνδέσεις Drive άλλαξαν στο μεταξύ. Δοκιμάστε ξανά.",
 };
 
 export default el;

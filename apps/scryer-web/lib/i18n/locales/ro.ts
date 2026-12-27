@@ -17315,6 +17315,61 @@ const ro: LocaleDictionary = {
   "catalogComparison.planLoadError": "Nu s-a putut încărca planul.",
   "catalogComparison.candidatesWithheld":
     "Candidați neoferiți aici (tip media ascuns sau titlu indisponibil): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Acest fișier cheie nu poate fi folosit. Trimiteți cheia JSON a unui cont de serviciu.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google nu a acceptat acest cont de serviciu. Verificați dacă cheia este încă activă.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Contul nu are voie să facă acest lucru în Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Elementul nu există sau contul nu îl poate vedea.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google Drive nu a acceptat cererea.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive limitează cererile. Încercați mai târziu.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Cota zilnică Google Drive s-a epuizat. Încercați mâine.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google Drive nu a putut fi contactat.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive a trimis un răspuns neașteptat.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Lista din Drive nu a putut fi citită complet.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "O parte a căii nu a fost găsită în Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Mai multe elemente din Drive au acest nume.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Calea trece printr-o comandă rapidă Drive, care nu este urmată.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Elementul ales nu este un folder.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Acest cont poate șterge definitiv fișiere. Scryer nu are nevoie de asta; rolul de cititor este mai sigur.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Detaliile unității partajate nu au putut fi citite.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Contul nu poate lista acest folder.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Acest cont Drive nu mai există.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Această cheie este deja conectată.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Nu se mai pot adăuga conturi Drive.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Prea multe fișiere deodată. Trimiteți cel mult 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Fișierul cheie este prea mare.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "Cheia nouă aparține altui cont.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Serverul nu are o cheie de criptare pentru a păstra acreditarea.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Acreditarea păstrată nu poate fi citită cu cheia actuală a serverului. Înlocuiți cheia.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Niciun cont nu este setat ca principal.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Folderul nu se află în acea unitate partajată.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Nu se mai pot adăuga unități partajate.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Contul principal este folosit. Alegeți altul sau eliminați mai întâi folderele rădăcină.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Acest cont nu poate deschide toate folderele alese.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Conexiunile Drive s-au schimbat între timp. Încercați din nou.",
 };
 
 export default ro;

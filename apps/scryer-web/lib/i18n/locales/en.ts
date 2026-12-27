@@ -16671,6 +16671,63 @@ const en: LocaleDictionary = {
   "catalogComparison.planLoadError": "Could not load the plan.",
   "catalogComparison.candidatesWithheld":
     "Candidates not offered here (hidden media type or title not available): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "This key file cannot be used. Send the JSON key of a service account.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google did not accept this service account. Check that the key is still active.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "The account is not allowed to do this in Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "The item does not exist or the account cannot see it.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google Drive did not accept the request.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive is limiting requests. Try again later.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "The daily Google Drive quota is used up. Try again tomorrow.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google Drive could not be reached.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive sent an unexpected answer.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "The Drive listing could not be read completely.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Part of the path was not found in Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "More than one Drive item has that name.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "The path goes through a Drive shortcut, which is not followed.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "The chosen item is not a folder.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "This account can delete files permanently. Scryer does not need that; a Viewer role is safer.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "The shared drive details could not be read.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "The account may not list this folder.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "This Drive account no longer exists.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "This key is already connected.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "No more Drive accounts can be added.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Too many files at once. Send up to 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "The key file is too large.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "The new key belongs to another account.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "The server has no encryption key to store the credential.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "The stored credential cannot be read with the server's current key. Replace the key.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT": "No account is set as the main one.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "The folder is not in that shared drive.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "No more shared drives can be added.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "The main account is in use. Choose another main account or remove the root folders first.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "This account cannot open every chosen folder.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "The Drive connections changed in the meantime. Try again.",
 };
 
 export default en;

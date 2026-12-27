@@ -17020,6 +17020,62 @@ const uk: LocaleDictionary = {
   "catalogComparison.planLoadError": "Не вдалося завантажити план.",
   "catalogComparison.candidatesWithheld":
     "Кандидати, яких тут не пропонують (прихований тип медіа або недоступний тайтл): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Цей файл ключа не можна використати. Надішліть ключ JSON сервісного облікового запису.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google не прийняв цей сервісний обліковий запис. Перевірте, чи ключ досі активний.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Обліковому запису не дозволено робити це на Диску.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Елемента не існує або обліковий запис його не бачить.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google Диск не прийняв запит.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Диск обмежує запити. Спробуйте пізніше.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Добову квоту Google Диска вичерпано. Спробуйте завтра.",
+  "error.reason.DRIVE_UNAVAILABLE": "Не вдалося зв’язатися з Google Диском.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Диск надіслав неочікувану відповідь.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Не вдалося повністю прочитати список Диска.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND": "Частину шляху не знайдено на Диску.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Кілька елементів на Диску мають таку назву.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Шлях проходить через ярлик Диска, за яким не переходять.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Вибраний елемент не є текою.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Цей обліковий запис може остаточно видаляти файли. Scryer це не потрібно; роль читача безпечніша.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Не вдалося прочитати дані спільного диска.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Обліковому запису не дозволено переглядати вміст цієї теки.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "Цього облікового запису Диска більше немає.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Цей ключ уже під’єднано.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Більше облікових записів Диска додати не можна.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Забагато файлів одразу. Надсилайте не більше 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Файл ключа завеликий.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Новий ключ належить іншому обліковому запису.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Сервер не має ключа шифрування для збереження облікових даних.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Збережені облікові дані не читаються поточним ключем сервера. Замініть ключ.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Жоден обліковий запис не визначено основним.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Теки немає на цьому спільному диску.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Більше спільних дисків додати не можна.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Основний обліковий запис використовується. Виберіть інший або спочатку вилучіть кореневі теки.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Цей обліковий запис не може відкрити всі вибрані теки.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Підключення Диска тим часом змінилися. Спробуйте ще раз.",
 };
 
 export default uk;

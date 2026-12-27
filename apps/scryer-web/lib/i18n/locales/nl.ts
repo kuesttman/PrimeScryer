@@ -17068,6 +17068,63 @@ const nl: LocaleDictionary = {
   "catalogComparison.planLoadError": "Kan het plan niet laden.",
   "catalogComparison.candidatesWithheld":
     "Kandidaten die hier niet worden aangeboden (verborgen mediatype of titel niet beschikbaar): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Dit sleutelbestand is niet bruikbaar. Verstuur de JSON-sleutel van een serviceaccount.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google heeft dit serviceaccount niet geaccepteerd. Controleer of de sleutel nog actief is.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Het account mag dit niet in Drive doen.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Het item bestaat niet of het account kan het niet zien.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google Drive heeft het verzoek niet geaccepteerd.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive beperkt de verzoeken. Probeer het later opnieuw.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Het dagelijkse Google Drive-quotum is op. Probeer het morgen opnieuw.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google Drive is niet bereikbaar.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive stuurde een onverwacht antwoord.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "De Drive-lijst kon niet volledig worden gelezen.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Een deel van het pad is niet gevonden in Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "Meerdere Drive-items hebben die naam.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Het pad loopt via een Drive-snelkoppeling, die niet wordt gevolgd.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Het gekozen item is geen map.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Dit account kan bestanden definitief verwijderen. Scryer heeft dat niet nodig; de rol Kijker is veiliger.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "De gegevens van de gedeelde drive konden niet worden gelezen.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Het account mag deze map niet weergeven.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "Dit Drive-account bestaat niet meer.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Deze sleutel is al gekoppeld.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Er kunnen geen Drive-accounts meer worden toegevoegd.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Te veel bestanden tegelijk. Verstuur er maximaal 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Het sleutelbestand is te groot.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "De nieuwe sleutel hoort bij een ander account.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "De server heeft geen versleutelingssleutel om de referentie te bewaren.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "De bewaarde referentie is niet leesbaar met de huidige serversleutel. Vervang de sleutel.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Geen account is als hoofdaccount ingesteld.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "De map staat niet in die gedeelde drive.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Er kunnen geen gedeelde drives meer worden toegevoegd.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Het hoofdaccount is in gebruik. Kies een ander of verwijder eerst de hoofdmappen.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Dit account kan niet alle gekozen mappen openen.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "De Drive-koppelingen zijn intussen gewijzigd. Probeer het opnieuw.",
 };
 
 export default nl;

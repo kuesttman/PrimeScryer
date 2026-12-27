@@ -16978,6 +16978,61 @@ const da: LocaleDictionary = {
   "catalogComparison.planLoadError": "Kunne ikke indlæse planen.",
   "catalogComparison.candidatesWithheld":
     "Kandidater, der ikke tilbydes her (skjult medietype eller titel ikke tilgængelig): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Nøglefilen kan ikke bruges. Send JSON-nøglen til en tjenestekonto.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google accepterede ikke tjenestekontoen. Kontrollér, at nøglen stadig er aktiv.",
+  "error.reason.DRIVE_PERMISSION_DENIED": "Kontoen må ikke gøre dette i Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Elementet findes ikke, eller kontoen kan ikke se det.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google Drive accepterede ikke forespørgslen.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive begrænser forespørgslerne. Prøv igen senere.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Den daglige Google Drive-kvote er brugt op. Prøv igen i morgen.",
+  "error.reason.DRIVE_UNAVAILABLE":
+    "Der kunne ikke oprettes forbindelse til Google Drive.",
+  "error.reason.DRIVE_RESPONSE_INVALID": "Google Drive sendte et uventet svar.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Drive-listen kunne ikke læses helt.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "En del af stien blev ikke fundet i Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "Flere elementer i Drive har det navn.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Stien går gennem en Drive-genvej, som ikke følges.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Det valgte element er ikke en mappe.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Kontoen kan slette filer permanent. Det behøver Scryer ikke; rollen Læser er sikrere.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Oplysningerne om det delte drev kunne ikke læses.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Kontoen må ikke vise indholdet af mappen.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Drive-kontoen findes ikke længere.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Nøglen er allerede forbundet.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Der kan ikke tilføjes flere Drive-konti.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "For mange filer på én gang. Send højst 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Nøglefilen er for stor.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Den nye nøgle tilhører en anden konto.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Serveren har ingen krypteringsnøgle til at gemme legitimationsoplysningen.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Den gemte legitimationsoplysning kan ikke læses med serverens nuværende nøgle. Udskift nøglen.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Ingen konto er angivet som hovedkonto.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Mappen ligger ikke i det delte drev.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Der kan ikke tilføjes flere delte drev.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Hovedkontoen er i brug. Vælg en anden, eller fjern rodmapperne først.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Kontoen kan ikke åbne alle de valgte mapper.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Drive-forbindelserne blev ændret imens. Prøv igen.",
 };
 
 export default da;

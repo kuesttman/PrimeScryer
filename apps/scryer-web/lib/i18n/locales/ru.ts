@@ -17154,6 +17154,61 @@ const ru: LocaleDictionary = {
   "catalogComparison.planLoadError": "Не удалось загрузить план.",
   "catalogComparison.candidatesWithheld":
     "Кандидаты, не предлагаемые здесь (скрытый тип медиа или недоступный тайтл): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Этот файл ключа нельзя использовать. Отправьте ключ JSON сервисного аккаунта.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google не принял этот сервисный аккаунт. Убедитесь, что ключ всё ещё активен.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Аккаунту не разрешено делать это на Диске.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Объект не существует или аккаунт его не видит.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google Диск не принял запрос.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Диск ограничивает запросы. Повторите позже.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Суточная квота Google Диска исчерпана. Повторите завтра.",
+  "error.reason.DRIVE_UNAVAILABLE": "Не удалось связаться с Google Диском.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Диск прислал неожиданный ответ.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Не удалось полностью прочитать список Диска.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND": "Часть пути не найдена на Диске.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Несколько объектов на Диске носят это имя.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Путь проходит через ярлык Диска, переход по которому не выполняется.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Выбранный объект не является папкой.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Этот аккаунт может окончательно удалять файлы. Scryer это не нужно; роль читателя безопаснее.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Не удалось прочитать сведения об общем диске.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Аккаунту не разрешено просматривать содержимое этой папки.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Этого аккаунта Диска больше нет.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Этот ключ уже подключён.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Больше аккаунтов Диска добавить нельзя.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Слишком много файлов за раз. Отправляйте не более 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Файл ключа слишком большой.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Новый ключ принадлежит другому аккаунту.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "На сервере нет ключа шифрования для хранения учётных данных.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Сохранённые учётные данные не читаются текущим ключом сервера. Замените ключ.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Ни один аккаунт не назначен основным.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Папка не находится на этом общем диске.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Больше общих дисков добавить нельзя.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Основной аккаунт используется. Выберите другой или сначала удалите корневые папки.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Этот аккаунт не может открыть все выбранные папки.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Подключения Диска тем временем изменились. Повторите попытку.",
 };
 
 export default ru;

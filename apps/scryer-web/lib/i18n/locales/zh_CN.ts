@@ -15289,6 +15289,48 @@ const zh_CN: LocaleDictionary = {
   "catalogComparison.planLoadError": "无法加载计划。",
   "catalogComparison.candidatesWithheld":
     "此处不提供的候选（媒体类型已隐藏或作品不可用）：{{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "无法使用此密钥文件。请发送服务账号的 JSON 密钥。",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google 未接受此服务账号。请检查密钥是否仍然有效。",
+  "error.reason.DRIVE_PERMISSION_DENIED": "该账号无权在云端硬盘中执行此操作。",
+  "error.reason.DRIVE_ITEM_NOT_FOUND": "该项目不存在，或账号无法看到它。",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google 云端硬盘未接受该请求。",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google 云端硬盘正在限制请求。请稍后重试。",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Google 云端硬盘的每日配额已用完。请明天再试。",
+  "error.reason.DRIVE_UNAVAILABLE": "无法连接 Google 云端硬盘。",
+  "error.reason.DRIVE_RESPONSE_INVALID": "Google 云端硬盘返回了意外的响应。",
+  "error.reason.DRIVE_LISTING_INCOMPLETE": "无法完整读取云端硬盘列表。",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND": "在云端硬盘中找不到路径的一部分。",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "云端硬盘中有多个同名项目。",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "路径经过云端硬盘快捷方式，系统不会跟随快捷方式。",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "所选项目不是文件夹。",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "此账号可以永久删除文件。Scryer 不需要该权限，“查看者”角色更安全。",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE": "无法读取共享云端硬盘的详细信息。",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE": "该账号无权列出此文件夹。",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "此云端硬盘账号已不存在。",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "此密钥已连接。",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED": "无法再添加云端硬盘账号。",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "一次发送的文件过多。最多发送 20 个。",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "密钥文件过大。",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "新密钥属于另一个账号。",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "服务器没有用于保存凭据的加密密钥。",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "无法用服务器当前的密钥读取已保存的凭据。请更换密钥。",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT": "尚未设置主账号。",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE": "该文件夹不在此共享云端硬盘中。",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED": "无法再添加共享云端硬盘。",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "主账号正在使用中。请先选择其他主账号或移除根文件夹。",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE": "此账号无法打开所有已选文件夹。",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "云端硬盘连接在此期间已更改。请重试。",
 };
 
 export default zh_CN;

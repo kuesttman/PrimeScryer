@@ -16718,6 +16718,57 @@ const tr: LocaleDictionary = {
   "catalogComparison.planLoadError": "Plan yüklenemedi.",
   "catalogComparison.candidatesWithheld":
     "Burada sunulmayan adaylar (gizli medya türü veya kullanılamayan başlık): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Bu anahtar dosyası kullanılamaz. Bir hizmet hesabının JSON anahtarını gönderin.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google bu hizmet hesabını kabul etmedi. Anahtarın hâlâ etkin olduğunu kontrol edin.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Hesabın Drive'da bunu yapmasına izin verilmiyor.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND": "Öğe yok veya hesap onu göremiyor.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google Drive isteği kabul etmedi.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive istekleri sınırlıyor. Daha sonra yeniden deneyin.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Günlük Google Drive kotası doldu. Yarın yeniden deneyin.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google Drive'a ulaşılamadı.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive beklenmeyen bir yanıt gönderdi.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE": "Drive listesi tamamen okunamadı.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Yolun bir bölümü Drive'da bulunamadı.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Drive'da bu ada sahip birden fazla öğe var.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Yol, izlenmeyen bir Drive kısayolundan geçiyor.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Seçilen öğe bir klasör değil.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Bu hesap dosyaları kalıcı olarak silebilir. Scryer'ın buna ihtiyacı yok; Görüntüleyen rolü daha güvenlidir.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE": "Ortak drive bilgileri okunamadı.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Hesap bu klasörün içeriğini listeleyemez.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Bu Drive hesabı artık yok.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Bu anahtar zaten bağlı.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Daha fazla Drive hesabı eklenemez.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Bir defada çok fazla dosya. En fazla 20 gönderin.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Anahtar dosyası çok büyük.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Yeni anahtar başka bir hesaba ait.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Sunucuda kimlik bilgisini saklayacak şifreleme anahtarı yok.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Saklanan kimlik bilgisi sunucunun mevcut anahtarıyla okunamıyor. Anahtarı değiştirin.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Ana hesap olarak ayarlanmış hesap yok.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE": "Klasör bu ortak drive'da değil.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED": "Daha fazla ortak drive eklenemez.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Ana hesap kullanımda. Başka bir ana hesap seçin veya önce kök klasörleri kaldırın.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Bu hesap seçilen tüm klasörleri açamıyor.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Drive bağlantıları bu arada değişti. Yeniden deneyin.",
 };
 
 export default tr;

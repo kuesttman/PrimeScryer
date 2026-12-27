@@ -17123,6 +17123,62 @@ const pl: LocaleDictionary = {
   "catalogComparison.planLoadError": "Nie udało się wczytać planu.",
   "catalogComparison.candidatesWithheld":
     "Kandydaci niedostępni tutaj (ukryty typ multimediów lub niedostępny tytuł): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Nie można użyć tego pliku klucza. Wyślij klucz JSON konta usługi.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google nie zaakceptował tego konta usługi. Sprawdź, czy klucz jest nadal aktywny.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Konto nie ma uprawnień, by zrobić to na Dysku.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Element nie istnieje lub konto go nie widzi.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Dysk Google nie przyjął żądania.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Dysk Google ogranicza żądania. Spróbuj później.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Dzienny limit Dysku Google został wyczerpany. Spróbuj jutro.",
+  "error.reason.DRIVE_UNAVAILABLE": "Nie można połączyć się z Dyskiem Google.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Dysk Google przysłał nieoczekiwaną odpowiedź.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Nie udało się odczytać całej listy z Dysku.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Części ścieżki nie znaleziono na Dysku.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Więcej niż jeden element na Dysku ma tę nazwę.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Ścieżka prowadzi przez skrót na Dysku, który nie jest śledzony.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Wybrany element nie jest folderem.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "To konto może trwale usuwać pliki. Scryer tego nie potrzebuje; rola przeglądającego jest bezpieczniejsza.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Nie udało się odczytać danych dysku współdzielonego.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Konto nie może wyświetlić zawartości tego folderu.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "To konto Dysku już nie istnieje.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Ten klucz jest już połączony.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Nie można dodać więcej kont Dysku.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Zbyt wiele plików naraz. Wyślij najwyżej 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Plik klucza jest za duży.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Nowy klucz należy do innego konta.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Serwer nie ma klucza szyfrującego do przechowania poświadczeń.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Zapisanych poświadczeń nie można odczytać obecnym kluczem serwera. Zmień klucz.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Żadne konto nie jest ustawione jako główne.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Folder nie znajduje się na tym dysku współdzielonym.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Nie można dodać więcej dysków współdzielonych.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Konto główne jest używane. Wybierz inne lub najpierw usuń foldery główne.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "To konto nie może otworzyć wszystkich wybranych folderów.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Połączenia z Dyskiem zmieniły się w międzyczasie. Spróbuj ponownie.",
 };
 
 export default pl;

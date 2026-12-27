@@ -16999,6 +16999,58 @@ const sr: LocaleDictionary = {
   "catalogComparison.planLoadError": "Није могуће учитати план.",
   "catalogComparison.candidatesWithheld":
     "Кандидати који се овде не нуде (скривени тип медија или недоступан наслов): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Ова датотека кључа не може да се користи. Пошаљите JSON кључ сервисног налога.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google није прихватио овај сервисни налог. Проверите да ли је кључ још активан.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Налог нема дозволу да ово уради на диску.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Ставка не постоји или је налог не види.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google диск није прихватио захтев.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google диск ограничава захтеве. Покушајте касније.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Дневна квота Google диска је потрошена. Покушајте сутра.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google диск није доступан.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google диск је послао неочекиван одговор.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Списак са диска није могао да се прочита у целини.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND": "Део путање није пронађен на диску.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "Више ставки на диску има тај назив.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Путања води преко пречице на диску, која се не прати.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Изабрана ставка није фасцикла.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Овај налог може трајно да брише датотеке. Scryer то не захтева; улога читаоца је безбеднија.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Подаци о дељеном диску нису могли да се прочитају.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Налог не сме да излиста ову фасциклу.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Овај налог диска више не постоји.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Овај кључ је већ повезан.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Не може се додати више налога диска.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Превише датотека одједном. Пошаљите највише 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Датотека кључа је превелика.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "Нови кључ припада другом налогу.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Сервер нема кључ за шифровање за чување акредитива.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Сачувани акредитив не може да се прочита тренутним кључем сервера. Замените кључ.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Ниједан налог није постављен као главни.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE": "Фасцикла није на том дељеном диску.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Не може се додати више дељених дискова.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Главни налог се користи. Изаберите други или прво уклоните коренске фасцикле.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Овај налог не може да отвори све изабране фасцикле.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Везе са диском су се у међувремену промениле. Покушајте поново.",
 };
 
 export default sr;

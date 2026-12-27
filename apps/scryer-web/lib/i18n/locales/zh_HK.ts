@@ -15311,6 +15311,48 @@ const zh_HK: LocaleDictionary = {
   "catalogComparison.planLoadError": "無法載入計劃。",
   "catalogComparison.candidatesWithheld":
     "此處不提供的候選（媒體類型已隱藏或作品無法使用）：{{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "無法使用此金鑰檔案。請傳送服務帳戶的 JSON 金鑰。",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google 不接受此服務帳戶。請確認金鑰仍然有效。",
+  "error.reason.DRIVE_PERMISSION_DENIED": "此帳戶無權在雲端硬碟中進行此操作。",
+  "error.reason.DRIVE_ITEM_NOT_FOUND": "項目不存在，或帳戶看不到它。",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google 雲端硬碟不接受此要求。",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google 雲端硬碟正在限制要求。請稍後再試。",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Google 雲端硬碟的每日配額已用盡。請明天再試。",
+  "error.reason.DRIVE_UNAVAILABLE": "無法連接 Google 雲端硬碟。",
+  "error.reason.DRIVE_RESPONSE_INVALID": "Google 雲端硬碟傳回非預期的回應。",
+  "error.reason.DRIVE_LISTING_INCOMPLETE": "無法完整讀取雲端硬碟清單。",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND": "在雲端硬碟中找不到路徑的一部分。",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "雲端硬碟中有多個同名項目。",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "路徑經過雲端硬碟捷徑，系統不會跟隨捷徑。",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "所選項目不是資料夾。",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "此帳戶可以永久刪除檔案。Scryer 不需要此權限，「檢視者」角色較安全。",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE": "無法讀取共用雲端硬碟的詳細資料。",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE": "此帳戶無權列出此資料夾。",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "此雲端硬碟帳戶已不存在。",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "此金鑰已連接。",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED": "無法再新增雲端硬碟帳戶。",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "一次傳送的檔案過多。最多傳送 20 個。",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "金鑰檔案過大。",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "新金鑰屬於另一個帳戶。",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "伺服器沒有用來儲存憑證的加密金鑰。",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "無法以伺服器目前的金鑰讀取已儲存的憑證。請更換金鑰。",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT": "尚未設定主要帳戶。",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE": "該資料夾不在此共用雲端硬碟中。",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED": "無法再新增共用雲端硬碟。",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "主要帳戶使用中。請先選擇其他主要帳戶或移除根資料夾。",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE": "此帳戶無法開啟所有已選資料夾。",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "雲端硬碟連接在此期間已更改。請再試一次。",
 };
 
 export default zh_HK;

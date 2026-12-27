@@ -16577,6 +16577,60 @@ const ko: LocaleDictionary = {
   "catalogComparison.planLoadError": "계획을 불러올 수 없습니다.",
   "catalogComparison.candidatesWithheld":
     "여기서 제공되지 않는 후보(숨겨진 미디어 유형 또는 사용할 수 없는 타이틀): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "이 키 파일은 사용할 수 없습니다. 서비스 계정의 JSON 키를 보내세요.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google이 이 서비스 계정을 허용하지 않았습니다. 키가 아직 활성 상태인지 확인하세요.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "이 계정은 Drive에서 이 작업을 할 수 없습니다.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND": "항목이 없거나 계정에 보이지 않습니다.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google Drive가 요청을 허용하지 않았습니다.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive가 요청을 제한하고 있습니다. 나중에 다시 시도하세요.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Google Drive 일일 할당량을 모두 사용했습니다. 내일 다시 시도하세요.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google Drive에 연결할 수 없습니다.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive가 예기치 않은 응답을 보냈습니다.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Drive 목록을 끝까지 읽지 못했습니다.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "경로의 일부를 Drive에서 찾지 못했습니다.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Drive에 같은 이름의 항목이 둘 이상 있습니다.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "경로가 Drive 바로가기를 거칩니다. 바로가기는 따라가지 않습니다.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "선택한 항목은 폴더가 아닙니다.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "이 계정은 파일을 영구 삭제할 수 있습니다. Scryer에는 필요 없으며 뷰어 역할이 더 안전합니다.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "공유 드라이브 정보를 읽지 못했습니다.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "이 계정은 이 폴더의 목록을 볼 수 없습니다.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "이 Drive 계정은 더 이상 없습니다.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "이 키는 이미 연결되어 있습니다.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Drive 계정을 더 추가할 수 없습니다.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "한 번에 파일이 너무 많습니다. 최대 20개까지 보내세요.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "키 파일이 너무 큽니다.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "새 키는 다른 계정의 것입니다.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "서버에 자격 증명을 저장할 암호화 키가 없습니다.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "저장된 자격 증명을 서버의 현재 키로 읽을 수 없습니다. 키를 교체하세요.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT": "기본으로 지정된 계정이 없습니다.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "폴더가 해당 공유 드라이브에 없습니다.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "공유 드라이브를 더 추가할 수 없습니다.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "기본 계정이 사용 중입니다. 다른 기본 계정을 지정하거나 먼저 루트 폴더를 제거하세요.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "이 계정은 선택한 폴더를 모두 열 수 없습니다.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "그사이에 Drive 연결이 변경되었습니다. 다시 시도하세요.",
 };
 
 export default ko;

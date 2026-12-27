@@ -17220,6 +17220,65 @@ const it: LocaleDictionary = {
   "catalogComparison.planLoadError": "Impossibile caricare il piano.",
   "catalogComparison.candidatesWithheld":
     "Candidati non proposti qui (tipo di media nascosto o titolo non disponibile): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Questo file di chiave non è utilizzabile. Invia la chiave JSON di un account di servizio.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google non ha accettato questo account di servizio. Controlla che la chiave sia ancora attiva.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "L'account non è autorizzato a farlo in Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "L'elemento non esiste o l'account non può vederlo.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google Drive non ha accettato la richiesta.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive sta limitando le richieste. Riprova più tardi.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "La quota giornaliera di Google Drive è esaurita. Riprova domani.",
+  "error.reason.DRIVE_UNAVAILABLE": "Impossibile raggiungere Google Drive.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive ha inviato una risposta inattesa.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Non è stato possibile leggere l'intero elenco di Drive.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Una parte del percorso non è stata trovata in Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Più elementi di Drive hanno questo nome.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Il percorso passa per una scorciatoia di Drive, che non viene seguita.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "L'elemento scelto non è una cartella.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Questo account può eliminare file in modo definitivo. A Scryer non serve; il ruolo di visualizzatore è più sicuro.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Impossibile leggere i dati del Drive condiviso.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "L'account non può elencare questa cartella.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "Questo account Drive non esiste più.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Questa chiave è già collegata.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Non è possibile aggiungere altri account Drive.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Troppi file insieme. Inviane al massimo 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE":
+    "Il file della chiave è troppo grande.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "La nuova chiave appartiene a un altro account.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Il server non ha una chiave di cifratura per conservare la credenziale.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "La credenziale conservata non è leggibile con la chiave attuale del server. Sostituisci la chiave.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Nessun account è impostato come principale.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "La cartella non è in quel Drive condiviso.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Non è possibile aggiungere altri Drive condivisi.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "L'account principale è in uso. Scegline un altro o rimuovi prima le cartelle principali.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Questo account non può aprire tutte le cartelle scelte.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Le connessioni Drive sono cambiate nel frattempo. Riprova.",
 };
 
 export default it;

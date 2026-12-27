@@ -17226,6 +17226,65 @@ const de: LocaleDictionary = {
   "catalogComparison.planLoadError": "Der Plan konnte nicht geladen werden.",
   "catalogComparison.candidatesWithheld":
     "Hier nicht angebotene Kandidaten (Medientyp ausgeblendet oder Titel nicht verfügbar): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Diese Schlüsseldatei ist nicht verwendbar. Laden Sie den JSON-Schlüssel eines Dienstkontos hoch.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google hat dieses Dienstkonto nicht akzeptiert. Prüfen Sie, ob der Schlüssel noch aktiv ist.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Das Konto darf das in Drive nicht tun.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Das Element existiert nicht oder das Konto kann es nicht sehen.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google Drive hat die Anfrage nicht akzeptiert.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive begrenzt die Anfragen. Versuchen Sie es später erneut.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Das tägliche Google-Drive-Kontingent ist aufgebraucht. Versuchen Sie es morgen erneut.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google Drive ist nicht erreichbar.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive hat eine unerwartete Antwort gesendet.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Die Drive-Liste konnte nicht vollständig gelesen werden.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Ein Teil des Pfads wurde in Drive nicht gefunden.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Mehrere Drive-Elemente haben diesen Namen.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Der Pfad führt über eine Drive-Verknüpfung, der nicht gefolgt wird.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Das gewählte Element ist kein Ordner.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Dieses Konto kann Dateien endgültig löschen. Scryer braucht das nicht; die Rolle „Betrachter“ ist sicherer.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Die Daten der geteilten Ablage konnten nicht gelesen werden.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Das Konto darf diesen Ordner nicht auflisten.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "Dieses Drive-Konto gibt es nicht mehr.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE":
+    "Dieser Schlüssel ist bereits verbunden.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Es können keine weiteren Drive-Konten hinzugefügt werden.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Zu viele Dateien auf einmal. Senden Sie höchstens 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Die Schlüsseldatei ist zu groß.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Der neue Schlüssel gehört zu einem anderen Konto.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Der Server hat keinen Verschlüsselungsschlüssel zum Speichern der Zugangsdaten.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Die gespeicherten Zugangsdaten sind mit dem aktuellen Serverschlüssel nicht lesbar. Ersetzen Sie den Schlüssel.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Kein Konto ist als Hauptkonto festgelegt.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Der Ordner liegt nicht in dieser geteilten Ablage.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Es können keine weiteren geteilten Ablagen hinzugefügt werden.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Das Hauptkonto wird verwendet. Wählen Sie ein anderes oder entfernen Sie zuerst die Stammordner.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Dieses Konto kann nicht alle gewählten Ordner öffnen.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Die Drive-Verbindungen haben sich inzwischen geändert. Versuchen Sie es erneut.",
 };
 
 export default de;

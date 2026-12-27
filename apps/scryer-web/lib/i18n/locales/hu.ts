@@ -17024,6 +17024,61 @@ const hu: LocaleDictionary = {
   "catalogComparison.planLoadError": "Nem sikerült betölteni a tervet.",
   "catalogComparison.candidatesWithheld":
     "Itt nem választható jelöltek (rejtett médiatípus vagy nem elérhető cím): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Ez a kulcsfájl nem használható. Egy szolgáltatásfiók JSON-kulcsát küldje el.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "A Google nem fogadta el ezt a szolgáltatásfiókot. Ellenőrizze, hogy a kulcs még aktív-e.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "A fiók ezt nem teheti meg a Drive-ban.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Az elem nem létezik, vagy a fiók nem látja.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "A Google Drive nem fogadta el a kérést.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "A Google Drive korlátozza a kéréseket. Próbálja később.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "A Google Drive napi kvótája elfogyott. Próbálja holnap.",
+  "error.reason.DRIVE_UNAVAILABLE": "A Google Drive nem érhető el.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "A Google Drive váratlan választ küldött.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "A Drive-listát nem sikerült teljesen beolvasni.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Az útvonal egy része nem található a Drive-ban.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "Több Drive-elemnek is ez a neve.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Az útvonal egy Drive-parancsikonon halad át, amelyet a rendszer nem követ.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "A kiválasztott elem nem mappa.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Ez a fiók véglegesen törölhet fájlokat. A Scryernek erre nincs szüksége; a Megtekintő szerepkör biztonságosabb.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "A megosztott meghajtó adatait nem sikerült beolvasni.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "A fiók nem listázhatja ezt a mappát.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Ez a Drive-fiók már nem létezik.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Ez a kulcs már csatlakoztatva van.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Nem adható hozzá több Drive-fiók.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Túl sok fájl egyszerre. Legfeljebb 20-at küldjön.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "A kulcsfájl túl nagy.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Az új kulcs egy másik fiókhoz tartozik.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "A kiszolgálónak nincs titkosítási kulcsa a hitelesítő adat tárolásához.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "A tárolt hitelesítő adat nem olvasható a kiszolgáló jelenlegi kulcsával. Cserélje le a kulcsot.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT": "Nincs fő fióknak beállított fiók.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "A mappa nem ezen a megosztott meghajtón van.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Nem adható hozzá több megosztott meghajtó.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "A fő fiók használatban van. Válasszon másikat, vagy előbb távolítsa el a gyökérmappákat.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Ez a fiók nem tudja megnyitni az összes kiválasztott mappát.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "A Drive-kapcsolatok közben megváltoztak. Próbálja újra.",
 };
 
 export default hu;

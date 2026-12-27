@@ -16947,6 +16947,58 @@ const fi: LocaleDictionary = {
   "catalogComparison.planLoadError": "Suunnitelmaa ei voitu ladata.",
   "catalogComparison.candidatesWithheld":
     "Ehdokkaat, joita ei tarjota tässä (piilotettu mediatyyppi tai nimike ei saatavilla): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Avaintiedostoa ei voi käyttää. Lähetä palvelutilin JSON-avain.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google ei hyväksynyt palvelutiliä. Tarkista, että avain on yhä käytössä.",
+  "error.reason.DRIVE_PERMISSION_DENIED": "Tili ei saa tehdä tätä Drivessa.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND": "Kohdetta ei ole tai tili ei näe sitä.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google Drive ei hyväksynyt pyyntöä.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive rajoittaa pyyntöjä. Yritä myöhemmin uudelleen.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Google Driven päiväkiintiö on käytetty. Yritä huomenna uudelleen.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google Driveen ei saatu yhteyttä.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive lähetti odottamattoman vastauksen.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Driven luetteloa ei voitu lukea kokonaan.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND": "Osaa polusta ei löytynyt Drivesta.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "Usealla Driven kohteella on sama nimi.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Polku kulkee Driven pikakuvakkeen kautta, eikä sitä seurata.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Valittu kohde ei ole kansio.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Tili voi poistaa tiedostoja pysyvästi. Scryer ei tarvitse sitä; katselijan rooli on turvallisempi.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Jaetun Driven tietoja ei voitu lukea.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Tili ei saa luetella tätä kansiota.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Tätä Drive-tiliä ei enää ole.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Avain on jo yhdistetty.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Drive-tilejä ei voi lisätä enempää.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Liikaa tiedostoja kerralla. Lähetä enintään 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Avaintiedosto on liian suuri.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Uusi avain kuuluu toiselle tilille.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Palvelimella ei ole salausavainta tunnistetiedon tallentamiseen.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Tallennettua tunnistetietoa ei voi lukea palvelimen nykyisellä avaimella. Vaihda avain.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Yhtään tiliä ei ole asetettu päätiliksi.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Kansio ei ole kyseisessä jaetussa Drivessa.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Jaettuja Driveja ei voi lisätä enempää.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Päätili on käytössä. Valitse toinen päätili tai poista ensin juurikansiot.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Tili ei pysty avaamaan kaikkia valittuja kansioita.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Drive-yhteydet muuttuivat sillä välin. Yritä uudelleen.",
 };
 
 export default fi;

@@ -16985,6 +16985,65 @@ const ja: LocaleDictionary = {
   "catalogComparison.planLoadError": "計画を読み込めませんでした。",
   "catalogComparison.candidatesWithheld":
     "ここでは選択できない候補（非表示のメディアタイプ、または利用できないタイトル）: {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "このキーファイルは使えません。サービスアカウントの JSON キーを送信してください。",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google がこのサービスアカウントを受け付けませんでした。キーが有効か確認してください。",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "このアカウントはドライブでこの操作を行えません。",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "項目が存在しないか、このアカウントからは見えません。",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google ドライブがリクエストを受け付けませんでした。",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google ドライブがリクエストを制限しています。しばらくしてから再試行してください。",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Google ドライブの 1 日の割り当てを使い切りました。明日もう一度お試しください。",
+  "error.reason.DRIVE_UNAVAILABLE": "Google ドライブに接続できませんでした。",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google ドライブから予期しない応答がありました。",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "ドライブの一覧をすべて読み取れませんでした。",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "パスの一部がドライブに見つかりません。",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "ドライブに同じ名前の項目が複数あります。",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "パスがドライブのショートカットを経由しています。ショートカットはたどりません。",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER":
+    "選択した項目はフォルダではありません。",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "このアカウントはファイルを完全に削除できます。Scryer には不要なため、閲覧者の権限のほうが安全です。",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "共有ドライブの詳細を読み取れませんでした。",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "このアカウントはこのフォルダの中身を一覧表示できません。",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "このドライブアカウントは存在しません。",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "このキーはすでに接続されています。",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "これ以上ドライブアカウントを追加できません。",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "一度に送るファイルが多すぎます。20 個までにしてください。",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "キーファイルが大きすぎます。",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "新しいキーは別のアカウントのものです。",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "サーバーに認証情報を保存するための暗号鍵がありません。",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "保存された認証情報をサーバーの現在の鍵で読み取れません。キーを差し替えてください。",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "メインに設定されたアカウントがありません。",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "フォルダはその共有ドライブ内にありません。",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "これ以上共有ドライブを追加できません。",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "メインアカウントは使用中です。別のアカウントをメインにするか、先にルートフォルダを削除してください。",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "このアカウントは選択済みのすべてのフォルダを開けません。",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "その間にドライブの接続が変更されました。もう一度お試しください。",
 };
 
 export default ja;

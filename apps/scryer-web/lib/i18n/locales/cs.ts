@@ -16772,6 +16772,58 @@ const cs: LocaleDictionary = {
   "catalogComparison.planLoadError": "Plán se nepodařilo načíst.",
   "catalogComparison.candidatesWithheld":
     "Kandidáti, kteří zde nejsou nabízeni (skrytý typ média nebo nedostupný titul): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Tento soubor s klíčem nelze použít. Odešlete klíč JSON servisního účtu.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google tento servisní účet nepřijal. Zkontrolujte, zda je klíč stále aktivní.",
+  "error.reason.DRIVE_PERMISSION_DENIED": "Účet to na Disku nesmí udělat.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Položka neexistuje nebo ji účet nevidí.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Disk Google požadavek nepřijal.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Disk Google omezuje požadavky. Zkuste to později.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Denní kvóta Disku Google je vyčerpána. Zkuste to zítra.",
+  "error.reason.DRIVE_UNAVAILABLE": "K Disku Google se nelze připojit.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Disk Google poslal neočekávanou odpověď.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Seznam z Disku se nepodařilo přečíst celý.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND": "Část cesty nebyla na Disku nalezena.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "Tento název má na Disku více položek.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Cesta vede přes zástupce na Disku, který se nesleduje.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Vybraná položka není složka.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Tento účet může soubory trvale mazat. Scryer to nepotřebuje; role čtenáře je bezpečnější.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Údaje o sdíleném disku se nepodařilo přečíst.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Účet nesmí vypsat obsah této složky.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Tento účet Disku už neexistuje.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Tento klíč už je připojen.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Další účty Disku už nelze přidat.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Příliš mnoho souborů najednou. Odešlete nejvýše 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Soubor s klíčem je příliš velký.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "Nový klíč patří jinému účtu.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Server nemá šifrovací klíč pro uložení přihlašovacích údajů.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Uložené přihlašovací údaje nelze přečíst současným klíčem serveru. Vyměňte klíč.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Žádný účet není nastaven jako hlavní.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Složka není na tomto sdíleném disku.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Další sdílené disky už nelze přidat.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Hlavní účet se používá. Vyberte jiný nebo nejprve odeberte kořenové složky.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Tento účet nemůže otevřít všechny vybrané složky.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Připojení k Disku se mezitím změnila. Zkuste to znovu.",
 };
 
 export default cs;

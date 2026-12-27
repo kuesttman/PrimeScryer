@@ -17034,6 +17034,60 @@ const sv: LocaleDictionary = {
   "catalogComparison.planLoadError": "Det gick inte att läsa in planen.",
   "catalogComparison.candidatesWithheld":
     "Kandidater som inte erbjuds här (dold medietyp eller titel inte tillgänglig): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Nyckelfilen kan inte användas. Skicka JSON-nyckeln för ett tjänstkonto.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google godtog inte tjänstkontot. Kontrollera att nyckeln fortfarande är aktiv.",
+  "error.reason.DRIVE_PERMISSION_DENIED": "Kontot får inte göra detta i Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Objektet finns inte eller så kan kontot inte se det.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google Drive godtog inte begäran.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive begränsar förfrågningarna. Försök igen senare.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Dagskvoten för Google Drive är förbrukad. Försök igen i morgon.",
+  "error.reason.DRIVE_UNAVAILABLE": "Det gick inte att nå Google Drive.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive skickade ett oväntat svar.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Drive-listan kunde inte läsas i sin helhet.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "En del av sökvägen hittades inte i Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "Flera objekt i Drive har det namnet.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Sökvägen går genom en Drive-genväg, som inte följs.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Det valda objektet är inte en mapp.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Kontot kan radera filer permanent. Scryer behöver inte det; rollen Läsare är säkrare.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Uppgifterna om den delade enheten kunde inte läsas.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Kontot får inte lista den här mappen.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Drive-kontot finns inte längre.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Nyckeln är redan ansluten.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Det går inte att lägga till fler Drive-konton.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "För många filer på en gång. Skicka högst 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Nyckelfilen är för stor.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Den nya nyckeln tillhör ett annat konto.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Servern har ingen krypteringsnyckel för att lagra inloggningsuppgiften.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Den lagrade inloggningsuppgiften kan inte läsas med serverns nuvarande nyckel. Byt nyckeln.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Inget konto är valt som huvudkonto.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Mappen finns inte i den delade enheten.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Det går inte att lägga till fler delade enheter.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Huvudkontot används. Välj ett annat eller ta först bort rotmapparna.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Kontot kan inte öppna alla valda mappar.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Drive-anslutningarna ändrades under tiden. Försök igen.",
 };
 
 export default sv;

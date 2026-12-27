@@ -17014,6 +17014,63 @@ const nb: LocaleDictionary = {
   "catalogComparison.planLoadError": "Kunne ikke laste inn planen.",
   "catalogComparison.candidatesWithheld":
     "Kandidater som ikke tilbys her (skjult medietype eller tittel ikke tilgjengelig): {{count}}",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Nøkkelfilen kan ikke brukes. Send JSON-nøkkelen til en tjenestekonto.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google godtok ikke tjenestekontoen. Kontroller at nøkkelen fortsatt er aktiv.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Kontoen har ikke lov til å gjøre dette i Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Elementet finnes ikke, eller kontoen kan ikke se det.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google Drive godtok ikke forespørselen.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive begrenser forespørslene. Prøv igjen senere.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Den daglige Google Drive-kvoten er brukt opp. Prøv igjen i morgen.",
+  "error.reason.DRIVE_UNAVAILABLE": "Fikk ikke kontakt med Google Drive.",
+  "error.reason.DRIVE_RESPONSE_INVALID": "Google Drive sendte et uventet svar.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Drive-listen kunne ikke leses fullstendig.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "En del av banen ble ikke funnet i Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Flere elementer i Drive har det navnet.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Banen går gjennom en Drive-snarvei, som ikke følges.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER":
+    "Det valgte elementet er ikke en mappe.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Kontoen kan slette filer permanent. Scryer trenger ikke det; rollen Leser er tryggere.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Opplysningene om den delte disken kunne ikke leses.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Kontoen har ikke lov til å vise innholdet i mappen.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Drive-kontoen finnes ikke lenger.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Nøkkelen er allerede tilkoblet.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Det kan ikke legges til flere Drive-kontoer.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "For mange filer samtidig. Send høyst 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Nøkkelfilen er for stor.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Den nye nøkkelen tilhører en annen konto.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Serveren har ingen krypteringsnøkkel for å lagre legitimasjonen.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Den lagrede legitimasjonen kan ikke leses med serverens nåværende nøkkel. Bytt nøkkelen.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Ingen konto er satt som hovedkonto.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Mappen ligger ikke på den delte disken.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Det kan ikke legges til flere delte disker.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Hovedkontoen er i bruk. Velg en annen eller fjern rotmappene først.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Kontoen kan ikke åpne alle de valgte mappene.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Drive-tilkoblingene ble endret i mellomtiden. Prøv igjen.",
 };
 
 export default nb;
