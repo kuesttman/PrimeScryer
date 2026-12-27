@@ -194,7 +194,7 @@ impl DriveConnections {
     pub async fn test_account(&self, account_id: &str) -> AppResult<AccountTest> {
         let (account, sealed) = self.stored(account_id).await?;
         let listed = match self.open(&account, &sealed) {
-            Ok(credential) => self.gateway.shared_drives(&credential, None).await,
+            Ok(credential) => self.gateway.check_account(&credential).await,
             Err(reason) => Err(reason),
         };
         let test = match listed {

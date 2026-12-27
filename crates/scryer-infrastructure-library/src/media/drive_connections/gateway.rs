@@ -182,6 +182,14 @@ impl DriveGateway for GoogleDriveGateway {
         })
     }
 
+    async fn check_account(&self, credential: &DriveCredential) -> DriveResult<SharedDrives> {
+        self.client(credential)?
+            .authenticate()
+            .await
+            .map_err(code)?;
+        self.shared_drives(credential, None).await
+    }
+
     async fn shared_drives(
         &self,
         credential: &DriveCredential,

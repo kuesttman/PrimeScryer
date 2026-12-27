@@ -187,6 +187,7 @@ impl DriveSecretCipher for Cipher {
 #[derive(Default)]
 struct Gateway {
     calls: Mutex<u32>,
+    fresh_tokens: Mutex<u32>,
     failure: Mutex<Option<&'static str>>,
     /// Folder checks refuse keys holding this text.
     locked_out: Mutex<Option<&'static str>>,
@@ -214,6 +215,11 @@ impl DriveGateway for Gateway {
             key_id: key_id.to_owned(),
             secret: SecretText::new(format!("{SECRET} {key_file}")),
         })
+    }
+
+    async fn check_account(&self, credential: &DriveCredential) -> DriveResult<SharedDrives> {
+        *self.fresh_tokens.lock().unwrap() += 1;
+        self.shared_drives(credential, None).await
     }
 
     async fn shared_drives(
@@ -417,6 +423,10 @@ async fn a_failed_test_is_reported_and_recorded() {
     let passed = fixture.service.test_account(&id).await.unwrap();
     assert_eq!(passed.reason, None);
     assert!(passed.more_drives && passed.drives[0].abilities.read);
+    // The explicit test does not ride on a token browsing left behind.
+    assert_eq!(*fixture.gateway.fresh_tokens.lock().unwrap(), 1);
+    fixture.service.shared_drives(None).await.unwrap();
+    assert_eq!(*fixture.gateway.fresh_tokens.lock().unwrap(), 1);
 
     *fixture.gateway.failure.lock().unwrap() = Some(refusal::AUTH_FAILED);
     let failed = fixture.service.test_account(&id).await.unwrap();

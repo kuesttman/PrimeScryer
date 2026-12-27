@@ -117,6 +117,9 @@ pub trait DriveSecretCipher: Send + Sync {
 #[async_trait]
 pub trait DriveGateway: Send + Sync {
     fn parse_key(&self, key_file: &str) -> DriveResult<ParsedKey>;
+    /// The first page of shared drives, with a token asked for now: a held
+    /// one would pass a key that was revoked since.
+    async fn check_account(&self, credential: &DriveCredential) -> DriveResult<SharedDrives>;
     async fn shared_drives(
         &self,
         credential: &DriveCredential,

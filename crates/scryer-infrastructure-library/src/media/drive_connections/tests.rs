@@ -328,6 +328,10 @@ impl DriveGateway for PausedGateway {
         self.inner.retire(account_id, revisions_up_to);
     }
 
+    async fn check_account(&self, _credential: &DriveCredential) -> DriveResult<SharedDrives> {
+        unreachable!("not part of saving a folder")
+    }
+
     async fn shared_drives(
         &self,
         _credential: &DriveCredential,
