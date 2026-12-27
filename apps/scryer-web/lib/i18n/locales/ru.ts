@@ -9533,6 +9533,8 @@ const ru: LocaleDictionary = {
     "Файл назначения изменился во время сравнения. Источник сохранён; повторите попытку, когда файлы перестанут изменяться.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Копия в месте назначения больше не содержит данные, тождественность которых источнику была подтверждена при этом перемещении. Источник сохранён; повторите попытку, чтобы сравнить файлы заново.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Медиафайл в этой папке принадлежит другому тайтлу. Ничего не изменено.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "В месте назначения недостаточно свободного места для этого файла. Источник сохранён; освободите место и повторите попытку.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

@@ -1783,6 +1783,8 @@ const de: LocaleDictionary = {
     "Das Ziel hat sich während des Vergleichs geändert. Die Quelle wurde behalten; versuche es erneut, wenn sich die Dateien nicht mehr ändern.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Die Kopie am Ziel enthält nicht mehr den Inhalt, den diese Verschiebung als identisch mit der Quelle nachgewiesen hat. Die Quelle wurde behalten; versuche es erneut, um die Dateien neu zu vergleichen.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Eine Mediendatei in diesem Ordner gehört zu einem anderen Titel. Es wurde nichts geändert.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Am Ziel ist nicht genug freier Speicher für diese Datei. Die Quelle wurde behalten; schaffe dort Platz und versuche es erneut.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

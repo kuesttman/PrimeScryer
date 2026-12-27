@@ -2291,6 +2291,8 @@ const da: LocaleDictionary = {
     "Destinationen blev ændret under sammenligningen. Kilden blev bevaret; prøv igen, når filerne ikke længere ændres.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopien på destinationen har ikke længere det indhold, som denne flytning beviste var identisk med kilden. Kilden blev bevaret; prøv igen for at sammenligne filerne på ny.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "En mediefil i den mappe tilhører en anden titel. Intet blev ændret.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Destinationen har ikke nok ledig plads til denne fil. Kilden blev bevaret; frigør plads der, og prøv igen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

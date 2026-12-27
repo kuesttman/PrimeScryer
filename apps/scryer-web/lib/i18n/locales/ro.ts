@@ -2323,6 +2323,8 @@ const ro: LocaleDictionary = {
     "Destinația s-a schimbat în timpul comparației. Sursa a fost păstrată; încercați din nou când fișierele nu se mai schimbă.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Copia de la destinație nu mai conține conținutul pe care această mutare l-a dovedit identic cu sursa. Sursa a fost păstrată; reîncercați pentru a compara din nou fișierele.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Un fișier media din acel folder aparține altui titlu. Nu s-a modificat nimic.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Destinația nu are suficient spațiu liber pentru acest fișier. Sursa a fost păstrată; eliberați spațiu acolo și încercați din nou.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

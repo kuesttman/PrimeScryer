@@ -2267,6 +2267,8 @@ const en: LocaleDictionary = {
     "The destination changed during comparison. The source was preserved; try again when the files are no longer changing.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "The destination copy no longer holds the content this move proved identical to the source. The source was preserved; retry to compare the files again.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "A media file in that folder belongs to another title. Nothing was changed.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "The destination does not have enough free space for this file. The source was preserved; free space there and try again.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

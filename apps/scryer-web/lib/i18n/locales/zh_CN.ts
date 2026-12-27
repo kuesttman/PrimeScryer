@@ -1595,6 +1595,8 @@ const zh_CN: LocaleDictionary = {
     "比较期间目的地已变更。已保留来源；请在文件不再变动时再试一次。",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "目的地副本已不再保有此次移动证实与来源相同的内容。已保留来源；请重试以再次比较文件。",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "该文件夹中的一个媒体文件属于另一个作品。未做任何更改。",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "目的地没有足够的可用空间存放此文件。已保留来源；请释出空间后再试一次。",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

@@ -2330,6 +2330,8 @@ const el: LocaleDictionary = {
     "Ο προορισμός άλλαξε κατά τη σύγκριση. Η πηγή διατηρήθηκε· δοκιμάστε ξανά όταν τα αρχεία δεν αλλάζουν πλέον.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Το αντίγραφο στον προορισμό δεν περιέχει πλέον το περιεχόμενο που αυτή η μετακίνηση επιβεβαίωσε ως πανομοιότυπο με την πηγή. Η πηγή διατηρήθηκε· δοκιμάστε ξανά για νέα σύγκριση των αρχείων.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Ένα αρχείο πολυμέσων σε αυτόν τον φάκελο ανήκει σε άλλον τίτλο. Δεν άλλαξε τίποτα.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Ο προορισμός δεν έχει αρκετό ελεύθερο χώρο για αυτό το αρχείο. Η πηγή διατηρήθηκε· ελευθερώστε χώρο εκεί και δοκιμάστε ξανά.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

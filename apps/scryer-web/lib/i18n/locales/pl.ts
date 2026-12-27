@@ -2317,6 +2317,8 @@ const pl: LocaleDictionary = {
     "Miejsce docelowe zmieniło się podczas porównywania. Źródło zostało zachowane; spróbuj ponownie, gdy pliki przestaną się zmieniać.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopia docelowa nie zawiera już treści, którą to przeniesienie uznało za identyczną ze źródłem. Źródło zostało zachowane; ponów, aby ponownie porównać pliki.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Plik multimedialny w tym folderze należy do innego tytułu. Nic nie zostało zmienione.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "W miejscu docelowym brakuje wolnego miejsca na ten plik. Źródło zostało zachowane; zwolnij tam miejsce i spróbuj ponownie.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
