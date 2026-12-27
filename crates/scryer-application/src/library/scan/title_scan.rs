@@ -1669,10 +1669,13 @@ async fn reconcile_scan_path_changes(
         .try_acquire_destinations(&locked_paths)
         .await;
     let mut confirmed = Vec::new();
-    for ((record, file, volume, anchor, episodes), (paths, permits)) in pairs
-        .into_iter()
-        .zip(locked_paths.chunks_exact(2).zip(permits.chunks_exact(2)))
-    {
+    for ((record, file, volume, anchor, episodes), (paths, permits)) in pairs.into_iter().zip(
+        locked_paths
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .zip(permits.as_chunks::<2>().0),
+    ) {
         if library_scan_cancel_requested(cancel_token) {
             return Ok(changes);
         }
