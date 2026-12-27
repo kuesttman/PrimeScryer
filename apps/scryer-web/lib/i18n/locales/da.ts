@@ -1671,6 +1671,8 @@ const da: LocaleDictionary = {
     "Usikker sti til element i arkiv.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Den eksisterende fil blev beholdt, fordi forberedelsen af erstatningen mislykkedes.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "En anden fil optog placeringen til opgraderingen. Den nye fil blev bevaret.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Nægter at opgradere, fordi stien til papirkurven er usikker.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2018,6 +2020,8 @@ const da: LocaleDictionary = {
     "Nægter at erstatte filen, fordi papirkurven ikke er tilgængelig.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Gendannelsesdestinationen blev ændret efter bekræftelsen; forhåndsvis, og prøv dette element igen.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "En anden fil optog placeringen til gendannelsen. Den valgte fil ligger stadig i papirkurven.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Dette planlagte script kører allerede.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

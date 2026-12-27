@@ -1675,6 +1675,8 @@ const sv: LocaleDictionary = {
     "Osäker sökväg för arkivpost.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Den befintliga filen behölls eftersom förberedelsen av ersättningen misslyckades.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "En annan fil tog platsen för uppgraderingen. Den nya filen behölls.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Vägrar att uppgradera eftersom sökvägen till papperskorgen är osäker.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2022,6 +2024,8 @@ const sv: LocaleDictionary = {
     "Vägrar att ersätta filen eftersom papperskorgen inte är tillgänglig.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Återställningsmålet ändrades efter bekräftelsen; förhandsgranska och försök igen med det här objektet.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "En annan fil tog platsen för återställningen. Den valda filen ligger kvar i papperskorgen.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Det här schemalagda skriptet körs redan.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

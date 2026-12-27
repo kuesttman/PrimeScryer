@@ -702,6 +702,9 @@ impl AppUseCase {
         actor: impl Into<DomainEventActor>,
         upgrades: &mut UpgradePurgeContext,
     ) -> AppResult<bool> {
+        if entry.manifest.is_recovery() {
+            return Ok(false);
+        }
         let actor = actor.into();
         if let Err(reason) = self
             .validate_recycle_entry_before_permanent_delete(&entry.manifest, upgrades)
@@ -3325,7 +3328,16 @@ impl AppUseCase {
         let occupant = restore_target(original_path).await?;
         if occupant.exists() != Some(true) {
             crate::recycle_bin::restore_recycled_file_exact(recycled_file, original_path, depth)
-                .await?;
+                .await
+                .map_err(|error| {
+                    if error.validation_reason()
+                        == Some(crate::error_reasons::library::DESTINATION_OCCUPIED)
+                    {
+                        restore_destination_occupied()
+                    } else {
+                        error
+                    }
+                })?;
             return Ok(original_path.to_path_buf());
         }
 
@@ -3388,6 +3400,8 @@ impl AppUseCase {
             ))
         })?;
 
+        #[cfg(any(test, feature = "test-support"))]
+        crate::testing::upgrade_restore_name_freed(original_path);
         if let Err(error) = crate::recycle_bin::link_recycled_file_to_exact_destination(
             recycled_file,
             original_path,
@@ -3395,6 +3409,8 @@ impl AppUseCase {
         )
         .await
         {
+            let mut occupied = error.validation_reason()
+                == Some(crate::error_reasons::library::DESTINATION_OCCUPIED);
             match crate::recycle_bin::restore_recycled_file_exact(
                 &displaced.recycled_path,
                 original_path,
@@ -3407,10 +3423,23 @@ impl AppUseCase {
                         .await;
                 }
                 Err(rollback_error) => {
-                    return Err(AppError::Repository(format!(
-                        "failed to restore recycled file after moving the current file aside: {error}; rollback also failed: {rollback_error}"
-                    )));
+                    occupied |= rollback_error.validation_reason()
+                        == Some(crate::error_reasons::library::DESTINATION_OCCUPIED);
+                    if !occupied {
+                        return Err(AppError::Repository(format!(
+                            "failed to restore recycled file after moving the current file aside: {error}; rollback also failed: {rollback_error}"
+                        )));
+                    }
+                    tracing::warn!(%rollback_error, entry_id = %displaced.entry_id, "the displaced file remains in the recycle bin");
+                    if let Err(error) =
+                        crate::recycle_bin::preserve_recycle_entry_for_restore(&displaced).await
+                    {
+                        tracing::warn!(%error, entry_id = %displaced.entry_id, "could not mark displaced restore file for recovery");
+                    }
                 }
+            }
+            if occupied {
+                return Err(restore_destination_occupied());
             }
             return Err(error);
         }
@@ -3513,6 +3542,7 @@ impl AppUseCase {
                     "id": entry_id,
                     "status": "failed",
                     "error": error.to_string(),
+                    "reason": error.reason(),
                 })),
             }
             if let Err(error) = self
@@ -4065,6 +4095,13 @@ async fn live_file_exists(path: &Path) -> bool {
     #[cfg(test)]
     test_upgrade_purge_probes::record(path);
     Disk::process().follow(path).await.exists() == Some(true)
+}
+
+fn restore_destination_occupied() -> AppError {
+    AppError::validation_refused(
+        crate::error_reasons::jobs::RESTORE_DESTINATION_OCCUPIED,
+        "the restore destination became occupied; the selected file remains in the recycle bin",
+    )
 }
 
 /// Whether `path` names a library file rather than a recycled copy or an

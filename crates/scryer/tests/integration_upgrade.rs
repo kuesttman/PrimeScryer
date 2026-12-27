@@ -1563,6 +1563,97 @@ async fn recycle_bin_same_path_upgrade_recycles_original_filename() {
 }
 
 #[tokio::test]
+async fn psc144_upgrade_collision_preserves_all_files() {
+    for fuse in [false, true] {
+        let ctx = TestContext::new().await;
+        let app = app_with_real_fs(&ctx);
+        let title = seed_title(&ctx, "psc144-film").await;
+        let media = tempfile::tempdir().unwrap();
+        let source = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(media.path()).unwrap();
+        let bin = root.join(".scryer-recycle");
+        let old_path = root.join("Movie.mkv");
+        let new_source = source.path().join("Movie.1080p.mkv");
+        std::fs::write(&old_path, b"old").unwrap();
+        std::fs::write(&new_source, b"replacement").unwrap();
+        let existing = seed_media_file(&ctx, &title.id, &old_path, 3, 300).await;
+        let recycle_config = make_recycle_config(&bin, &root);
+        let root_text = root.to_string_lossy();
+        let _mount = fuse.then(|| scryer_application::testing::simulate_fuse(&root));
+        let _arrival =
+            scryer_application::testing::on_upgrade_restore_name_freed(&old_path, |path| {
+                use std::io::Write as _;
+                std::fs::File::create_new(path)
+                    .unwrap()
+                    .write_all(b"arrival")
+                    .unwrap();
+            });
+
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(60),
+            execute_upgrade_for_test_with_import_mode(
+                &app,
+                UpgradeForTestInput {
+                    actor: &test_actor(),
+                    title: &title,
+                    existing_file: &existing,
+                    source_path: &new_source,
+                    dest_path: &old_path,
+                    parsed: scryer_application::parse_release_metadata("Movie.1080p.WEB-DL"),
+                    final_score: 650,
+                    target_episode_ids: &[],
+                    media_root: Some(root_text.as_ref()),
+                    recycle_config: &recycle_config,
+                },
+                ImportMode::Move,
+            ),
+        )
+        .await
+        .expect("upgrade finishes");
+        assert_eq!(std::fs::read(&old_path).unwrap(), b"arrival", "fuse={fuse}");
+        assert_eq!(
+            result.err().expect("occupied upgrade is refused").reason(),
+            Some("IMPORT_UPGRADE_DESTINATION_OCCUPIED")
+        );
+        assert_eq!(std::fs::read(&new_source).unwrap(), b"replacement");
+        let staged = std::fs::read_dir(&root)
+            .unwrap()
+            .map(Result::unwrap)
+            .find(|entry| {
+                entry
+                    .file_name()
+                    .to_str()
+                    .is_some_and(scryer_application::is_upgrade_replacement_name)
+            })
+            .expect("verified replacement remains staged");
+        assert_eq!(std::fs::read(staged.path()).unwrap(), b"replacement");
+        let entries = scryer_application::recycle_bin::list_entries(&recycle_config, &root_text)
+            .await
+            .unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(
+            entries[0].manifest.original_file_id.as_deref(),
+            Some(existing.id.as_str())
+        );
+        assert_eq!(
+            entries[0].manifest.original_path,
+            scryer_application::stored_paths::path_to_stored_string(&old_path)
+        );
+        assert_eq!(
+            std::fs::read(bin.join(&entries[0].entry_id).join("Movie.mkv")).unwrap(),
+            b"old"
+        );
+        let rows = ctx
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, existing.id);
+    }
+}
+
+#[tokio::test]
 async fn disabled_recycle_bin_same_path_path_update_failure_preserves_old_file() {
     let ctx = TestContext::new().await;
     let title = seed_title(&ctx, "title-4b").await;

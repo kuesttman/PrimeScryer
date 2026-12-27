@@ -112,6 +112,15 @@ async fn run_import(
         ))
         .await;
 
+    let collision = crate::error_reasons::import::UPGRADE_DESTINATION_OCCUPIED;
+    let upgrade_collision = match &result {
+        Ok(result) => result.reason_code.as_deref() == Some(collision),
+        Err(error) => error.reason() == Some(collision),
+    };
+    if upgrade_collision {
+        workspace_reference.retain();
+    }
+
     // Delivery uses the original names captured before a move import. A
     // failure retains extracted subtitles for inspection and a safe retry.
     let mut delivered_sources = Vec::new();
@@ -136,7 +145,8 @@ async fn run_import(
     // A cleanup refusal that needs reconciliation ends the import so, and
     // records no hold an operator could release.
     let mut cleanup_refused = false;
-    if !subtitles_pending
+    if !upgrade_collision
+        && !subtitles_pending
         && result
             .as_ref()
             .is_ok_and(|result| result.decision == ImportDecision::Imported)
@@ -208,7 +218,8 @@ async fn run_import(
             }
         }
     }
-    if source_hold
+    if !upgrade_collision
+        && source_hold
         && !subtitles_pending
         && result
             .as_ref()
@@ -276,7 +287,8 @@ async fn run_import(
     // outlives it: a pack imported in part is retried by later passes of the
     // same download, which reuse the workspace instead of extracting again.
     // It goes when the download settles.
-    if result
+    if !upgrade_collision
+        && result
         .as_ref()
         .is_ok_and(|result| result.decision == ImportDecision::Imported)
         && !subtitles_pending

@@ -513,6 +513,8 @@ const cs: LocaleDictionary = {
     "Soubor nebyl nahrazen, protože koš není dostupný.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Cíl obnovení se po potvrzení změnil; zobrazte náhled a zkuste tuto položku znovu.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Cílové místo pro obnovení obsadil jiný soubor. Vybraný soubor zůstal v koši.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Tento plánovaný skript už běží.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -12347,6 +12349,8 @@ const cs: LocaleDictionary = {
     "Nebezpečná cesta položky archivu.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Existující soubor byl ponechán, protože příprava jeho náhrady selhala.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Cílové místo pro novou verzi obsadil jiný soubor. Nový soubor zůstal zachován.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Upgrade byl odmítnut, protože cesta ke koši není bezpečná.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":

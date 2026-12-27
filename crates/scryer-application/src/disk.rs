@@ -42,7 +42,7 @@ pub use scryer_disk::{
     ReadTimes, StoreFuture, StoredHash,
 };
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub(crate) use scryer_disk::test_support;
 pub(crate) use scryer_disk::{
     DiskClock, Offloaded, SystemClock, configured_volumes, offload, read, reusable,

@@ -2,6 +2,54 @@ use std::path::Path;
 
 use crate::{AppServicesBuilder, AppUseCase};
 
+#[cfg(any(test, feature = "test-support"))]
+pub use crate::disk::test_support::simulate_fuse;
+
+#[cfg(any(test, feature = "test-support"))]
+mod freed_name {
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+    use std::sync::{LazyLock, Mutex};
+
+    type Hook = Box<dyn FnOnce(&Path) + Send>;
+    static HOOKS: LazyLock<Mutex<HashMap<PathBuf, Hook>>> =
+        LazyLock::new(|| Mutex::new(HashMap::new()));
+
+    pub struct FreedNameHook(PathBuf);
+
+    impl Drop for FreedNameHook {
+        fn drop(&mut self) {
+            HOOKS.lock().unwrap().remove(&self.0);
+        }
+    }
+
+    pub fn on_upgrade_restore_name_freed(
+        path: &Path,
+        hook: impl FnOnce(&Path) + Send + 'static,
+    ) -> FreedNameHook {
+        assert!(
+            HOOKS
+                .lock()
+                .unwrap()
+                .insert(path.into(), Box::new(hook))
+                .is_none()
+        );
+        FreedNameHook(path.into())
+    }
+
+    pub(crate) fn upgrade_restore_name_freed(path: &Path) {
+        let hook = HOOKS.lock().unwrap().remove(path);
+        if let Some(hook) = hook {
+            hook(path);
+        }
+    }
+}
+
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) use freed_name::upgrade_restore_name_freed;
+#[cfg(any(test, feature = "test-support"))]
+pub use freed_name::{FreedNameHook, on_upgrade_restore_name_freed};
+
 pub struct UpgradeForTestInput<'a> {
     pub actor: &'a scryer_domain::User,
     pub title: &'a scryer_domain::Title,

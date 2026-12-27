@@ -1151,6 +1151,8 @@ const de: LocaleDictionary = {
     "Unsicherer Pfad eines Archiveintrags.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Die vorhandene Datei wurde behalten, weil die Vorbereitung ihres Ersatzes fehlgeschlagen ist.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Eine andere Datei belegt das Ziel der Aktualisierung. Die neue Datei wurde beibehalten.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Das Upgrade wird verweigert, weil der Papierkorbpfad unsicher ist.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1502,6 +1504,8 @@ const de: LocaleDictionary = {
     "Die Datei wird nicht ersetzt, weil der Papierkorb nicht verfügbar ist.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Das Wiederherstellungsziel hat sich nach der Bestätigung geändert; erstelle eine neue Vorschau und versuche dieses Element erneut.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Eine andere Datei belegt das Wiederherstellungsziel. Die ausgewählte Datei liegt weiterhin im Papierkorb.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Dieses geplante Skript läuft bereits.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

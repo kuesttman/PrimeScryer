@@ -1151,6 +1151,8 @@ const it: LocaleDictionary = {
     "Percorso di una voce dell'archivio non sicuro.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Il file esistente è stato mantenuto perché la preparazione della sua sostituzione non è riuscita.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Un altro file ha occupato la destinazione dell’aggiornamento. Il nuovo file è stato conservato.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Aggiornamento rifiutato perché il percorso del cestino non è sicuro.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1502,6 +1504,8 @@ const it: LocaleDictionary = {
     "Sostituzione del file rifiutata perché il cestino non è disponibile.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "La destinazione del ripristino è cambiata dopo la conferma; visualizza l'anteprima e riprova questo elemento.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Un altro file ha occupato la destinazione del ripristino. Il file selezionato è ancora nel cestino.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Questo script pianificato è già in esecuzione.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

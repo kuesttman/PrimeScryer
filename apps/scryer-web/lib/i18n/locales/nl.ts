@@ -1144,6 +1144,8 @@ const nl: LocaleDictionary = {
     "Onveilig pad van een archiefitem.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Het bestaande bestand is behouden, omdat het voorbereiden van de vervanging is mislukt.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Een ander bestand heeft de locatie voor de upgrade ingenomen. Het nieuwe bestand is bewaard.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Upgraden wordt geweigerd, omdat het pad van de prullenbak onveilig is.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1491,6 +1493,8 @@ const nl: LocaleDictionary = {
     "Het bestand wordt niet vervangen, omdat de prullenbak niet beschikbaar is.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "De herstelbestemming is na de bevestiging gewijzigd; bekijk het voorbeeld en probeer dit item opnieuw.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Een ander bestand heeft de locatie voor het herstel ingenomen. Het geselecteerde bestand staat nog in de prullenbak.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Dit geplande script draait al.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

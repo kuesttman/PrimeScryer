@@ -1695,6 +1695,8 @@ const ro: LocaleDictionary = {
     "Cale nesigură pentru o intrare din arhivă.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Fișierul existent a fost păstrat, deoarece pregătirea înlocuitorului său a eșuat.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Un alt fișier a ocupat destinația actualizării. Fișierul nou a fost păstrat.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Îmbunătățirea este refuzată, deoarece calea coșului de reciclare nu este sigură.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2046,6 +2048,8 @@ const ro: LocaleDictionary = {
     "Se refuză înlocuirea fișierului, deoarece coșul de reciclare nu este disponibil.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Destinația restaurării s-a schimbat după confirmare; previzualizați și reîncercați acest element.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Un alt fișier a ocupat destinația restaurării. Fișierul selectat se află încă în coșul de reciclare.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Acest script programat rulează deja.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

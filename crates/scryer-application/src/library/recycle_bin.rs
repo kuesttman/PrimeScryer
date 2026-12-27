@@ -32,6 +32,7 @@ use tracing::{info, warn};
 
 pub const RECYCLE_MANIFEST_SCHEMA: &str = "scryer.recycle-entry.v1";
 pub const RECYCLE_STATUS_PENDING: &str = "pending";
+const RECYCLE_STATUS_RECOVERY: &str = "recovery";
 /// Only the owning conflict journal may commit these entries; stale-entry
 /// reconciliation and retention must leave interrupted/ambiguous staging alone.
 pub const RECYCLE_STATUS_CONFLICT_PENDING: &str = "conflict_pending";
@@ -307,6 +308,10 @@ impl RecycleManifest {
         self.status.as_deref() == Some(RECYCLE_STATUS_COMMITTED)
     }
 
+    pub(crate) fn is_recovery(&self) -> bool {
+        self.status.as_deref() == Some(RECYCLE_STATUS_RECOVERY)
+    }
+
     fn is_quarantined(&self) -> bool {
         self.status.as_deref() == Some(RECYCLE_STATUS_QUARANTINED)
     }
@@ -560,7 +565,7 @@ fn trusted_committed_entry(
 }
 
 fn committed_status(manifest: &RecycleManifest) -> Result<(), String> {
-    if !manifest.is_committed() {
+    if !manifest.is_committed() && !manifest.is_recovery() {
         return Err("recycle entry is not committed".to_string());
     }
     Ok(())
@@ -2023,17 +2028,7 @@ pub(crate) async fn restore_recycled_file_exact(
     destination: &Path,
     depth: VerificationDepth,
 ) -> AppResult<()> {
-    link_recycled_file_to_exact_destination(recycled_path, destination, depth).await?;
-    crate::fs_safety::remove_file_safely(recycled_path)
-        .await
-        .map_err(|error| {
-            AppError::Repository(format!(
-                "failed to remove recycled source {} after exact restore to {}: {}",
-                recycled_path.display(),
-                destination.display(),
-                error
-            ))
-        })
+    place_recycled_file_exact(recycled_path, destination, depth, true).await
 }
 
 /// Creates an exact restore destination without consuming the recycle entry.
@@ -2044,6 +2039,15 @@ pub(crate) async fn link_recycled_file_to_exact_destination(
     recycled_path: &Path,
     destination: &Path,
     depth: VerificationDepth,
+) -> AppResult<()> {
+    place_recycled_file_exact(recycled_path, destination, depth, false).await
+}
+
+async fn place_recycled_file_exact(
+    recycled_path: &Path,
+    destination: &Path,
+    depth: VerificationDepth,
+    consume: bool,
 ) -> AppResult<()> {
     let source = recycled_restore_source(recycled_path).await?;
     let occupied = || {
@@ -2057,18 +2061,6 @@ pub(crate) async fn link_recycled_file_to_exact_destination(
         )
     };
     let disk = Disk::process();
-    let reading = disk.uncached(destination).await;
-    match reading.exists() {
-        Some(true) => return Err(occupied()),
-        Some(false) => {}
-        None => {
-            return Err(AppError::Repository(format!(
-                "failed to stat recycle restore destination {}: {}",
-                destination.display(),
-                reading.describe_absence()
-            )));
-        }
-    }
 
     if let Some(parent) = destination.parent() {
         let made = disk.create_dir(parent, Parents::Create).await;
@@ -2081,41 +2073,68 @@ pub(crate) async fn link_recycled_file_to_exact_destination(
         })?;
     }
 
-    // A recycled link goes back as a new link naming the file it named; the
-    // bin's link stays as the rollback source.
-    if let RecycledSource::Link(link) = source {
-        return match place_link(&link.text_at(destination), destination).await? {
-            LinkPlaced::Placed => Ok(()),
-            LinkPlaced::Occupied => Err(occupied()),
-        };
+    let needs_copy = match source {
+        RecycledSource::Link(link) => {
+            if place_link(&link.text_at(destination), destination).await? == LinkPlaced::Occupied {
+                return Err(occupied());
+            }
+            false
+        }
+        RecycledSource::File(_) if consume => {
+            match disk.move_exclusive(recycled_path, destination).await {
+                Ok(_) => return Ok(()),
+                Err(error) => match error.reason() {
+                    DISK_DESTINATION_EXISTS | crate::disk::reason::DISK_DIRECTORY_NOT_EMPTY => {
+                        return Err(occupied());
+                    }
+                    crate::disk::reason::DISK_MOVE_NEEDS_COPY => true,
+                    _ => return Err(repository(error)),
+                },
+            }
+        }
+        RecycledSource::File(_) => match disk
+            .place(
+                recycled_path,
+                destination,
+                placement::recycle_restore_link(),
+            )
+            .await
+        {
+            Ok(_) => false,
+            Err(error) if error.refused == Refused::DestinationExists => return Err(occupied()),
+            Err(_) => true,
+        },
+    };
+    if needs_copy {
+        proven_copy(
+            recycled_path,
+            destination,
+            CopyTarget::Unclaimed,
+            CopyProgress::none(),
+            depth,
+        )
+        .await
+        .map_err(|error| {
+            if error.reason() == Some(DISK_DESTINATION_EXISTS) {
+                occupied()
+            } else {
+                error
+            }
+        })?;
     }
-
-    let policy = placement::recycle_restore_link();
-    match disk.place(recycled_path, destination, policy).await {
-        Ok(_) => Ok(()),
-        Err(link_error) => {
-            // Same fallback as restore_without_overwrite; either way the
-            // recycled source is retained, so callers keep their rollback
-            // point until they explicitly remove it.
-            let claimed = disk.open(destination, Open::create_new()).await;
-            let claimed = claimed.map_err(std::io::Error::from).map_err(|error| {
+    if consume {
+        crate::fs_safety::remove_file_safely(recycled_path)
+            .await
+            .map_err(|error| {
                 AppError::Repository(format!(
-                    "failed to claim exact restore destination {} after hard link failed ({}): {}",
+                    "failed to remove recycled source {} after exact restore to {}: {}",
+                    recycled_path.display(),
                     destination.display(),
-                    link_error,
                     error
                 ))
             })?;
-            drop(claimed);
-            copy_recycled_to_claimed_destination(
-                recycled_path,
-                destination,
-                CopyProgress::none(),
-                depth,
-            )
-            .await
-        }
     }
+    Ok(())
 }
 
 /// Restore across filesystems onto `original_path`, replacing whatever file
@@ -2536,6 +2555,14 @@ pub(crate) async fn commit_recycle_entry_without_replacement(
         })?;
     manifest.status = Some(RECYCLE_STATUS_COMMITTED.to_string());
     write_manifest(&recycle_result.entry_dir, &manifest).await
+}
+
+pub(crate) async fn preserve_recycle_entry_for_restore(entry: &RecycleResult) -> AppResult<()> {
+    let mut manifest = read_manifest(&entry.entry_dir).await?.ok_or_else(|| {
+        AppError::Repository(format!("missing recycle manifest {}", entry.entry_id))
+    })?;
+    manifest.status = Some(RECYCLE_STATUS_RECOVERY.to_string());
+    write_manifest(&entry.entry_dir, &manifest).await
 }
 
 pub async fn quarantine_entry(
@@ -2963,7 +2990,7 @@ pub(crate) fn recycled_before(
     entry: &CommittedRecycleEntry,
     cutoff: chrono::DateTime<Utc>,
 ) -> bool {
-    entry.manifest.recycled_before(cutoff)
+    !entry.manifest.is_recovery() && entry.manifest.recycled_before(cutoff)
 }
 
 pub async fn list_expired_committed_entries(
@@ -3052,6 +3079,9 @@ pub(crate) async fn purge_committed_entry(
     config: &RecycleBinConfig,
     entry: &CommittedRecycleEntry,
 ) -> AppResult<bool> {
+    if entry.manifest.is_recovery() {
+        return Ok(false);
+    }
     #[cfg(test)]
     test_bin_calls::record(test_bin_calls::PURGE, &config.base_path);
     if let Err(reason) = trusted_committed_entry(config, &entry.entry_dir, &entry.manifest) {
