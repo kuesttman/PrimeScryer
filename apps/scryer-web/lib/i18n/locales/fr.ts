@@ -1781,6 +1781,8 @@ const fr: LocaleDictionary = {
     "La destination a changé pendant la comparaison. La source a été conservée ; réessayez lorsque les fichiers ne changeront plus.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "La copie de destination ne contient plus le contenu que ce déplacement avait prouvé identique à la source. La source a été conservée ; réessayez pour comparer de nouveau les fichiers.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Un fichier multimédia de ce dossier appartient à un autre titre. Rien n'a été modifié.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "La destination n'a pas assez d'espace libre pour ce fichier. La source a été conservée ; libérez de l'espace et réessayez.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

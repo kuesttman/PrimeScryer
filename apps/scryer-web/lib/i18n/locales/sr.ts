@@ -2285,6 +2285,8 @@ const sr: LocaleDictionary = {
     "Одредиште се променило током поређења. Извор је сачуван; покушајте поново када датотеке престану да се мењају.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Копија на одредишту више не садржи садржај за који је ово премештање доказало да је истоветан извору. Извор је сачуван; покушајте поново да се датотеке опет упореде.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Медијска датотека у тој фасцикли припада другом наслову. Ништа није промењено.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Одредиште нема довољно слободног простора за ову датотеку. Извор је сачуван; ослободите простор тамо и покушајте поново.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

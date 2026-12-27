@@ -2258,6 +2258,8 @@ const tr: LocaleDictionary = {
     "Karşılaştırma sırasında hedef değişti. Kaynak korundu; dosyalar artık değişmediğinde yeniden deneyin.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Hedef kopya artık bu taşımanın kaynakla aynı olduğunu kanıtladığı içeriği tutmuyor. Kaynak korundu; dosyaları yeniden karşılaştırmak için yeniden deneyin.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Bu klasördeki bir medya dosyası başka bir yapıma ait. Hiçbir şey değiştirilmedi.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Hedefte bu dosya için yeterli boş alan yok. Kaynak korundu; orada yer açıp yeniden deneyin.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

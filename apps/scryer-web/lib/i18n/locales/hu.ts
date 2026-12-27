@@ -2304,6 +2304,8 @@ const hu: LocaleDictionary = {
     "A cél az összehasonlítás közben megváltozott. A forrás megmaradt; próbálja újra, amikor a fájlok már nem változnak.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "A célpéldány már nem azt a tartalmat tartalmazza, amelyről ez az áthelyezés igazolta, hogy azonos a forrással. A forrás megmaradt; próbálja újra a fájlok ismételt összehasonlításához.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "A mappában lévő egyik médiafájl egy másik címhez tartozik. Semmi sem változott.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "A célhelyen nincs elég szabad hely ehhez a fájlhoz. A forrás megmaradt; szabadítson fel helyet, és próbálja újra.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

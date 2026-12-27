@@ -2287,6 +2287,8 @@ const fi: LocaleDictionary = {
     "Kohde muuttui vertailun aikana. Lähde säilytettiin; yritä uudelleen, kun tiedostot eivät enää muutu.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kohteen kopio ei enää sisällä sisältöä, jonka tämä siirto todensi lähteen kanssa identtiseksi. Lähde säilytettiin; yritä uudelleen verrataksesi tiedostot uudelleen.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Kansiossa oleva mediatiedosto kuuluu toiselle nimikkeelle. Mitään ei muutettu.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Kohteessa ei ole riittävästi vapaata tilaa tälle tiedostolle. Lähde säilytettiin; vapauta sieltä tilaa ja yritä uudelleen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

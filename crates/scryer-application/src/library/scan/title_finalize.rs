@@ -1,3 +1,4 @@
+use super::scan_title_files::{TitleScanSourceReads, read_title_scan_source};
 use super::*;
 use crate::arr_file_snapshot::{ArrSnapshotFile, ArrSnapshotFileMatch};
 use crate::library_scan_unmatched::{
@@ -18,6 +19,7 @@ struct ExistingScannedMediaFile<'a> {
 /// What a movie walk's reads of its files found, for the cleanup after it.
 #[derive(Default)]
 pub(super) struct MovieScanReads {
+    pub(super) source_reads: TitleScanSourceReads,
     /// The volume each file read was on.
     pub(super) volumes: HashMap<String, crate::disk::VolumeToken>,
     /// Files with nothing at their name.
@@ -27,6 +29,13 @@ pub(super) struct MovieScanReads {
 }
 
 impl MovieScanReads {
+    pub(super) fn with_source_reads(source_reads: TitleScanSourceReads) -> Self {
+        Self {
+            source_reads,
+            ..Default::default()
+        }
+    }
+
     async fn records(&mut self, app: &AppUseCase, title_id: &str) -> AppResult<&[TitleMediaFile]> {
         let records = match self.records.take() {
             Some(records) => records,
@@ -1205,7 +1214,7 @@ pub(super) async fn prepare_movie_scan_file(
     let snapshot = if let Some(snapshot) = file_source_snapshot_from_library_file(file) {
         snapshot
     } else {
-        match file_source_snapshot_and_volume_from_path(&file_path).await {
+        match read_title_scan_source(file, &file_path, &mut reads.source_reads).await {
             Ok((snapshot, volume)) => {
                 if let Some(volume) = volume {
                     reads.volumes.insert(file.path.clone(), volume);

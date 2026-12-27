@@ -2289,6 +2289,8 @@ const uk: LocaleDictionary = {
     "Місце призначення змінилося під час порівняння. Джерело збережено; спробуйте знову, коли файли перестануть змінюватися.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Копія в місці призначення більше не містить вмісту, ідентичність якого джерелу довело це переміщення. Джерело збережено; повторіть, щоб порівняти файли знову.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Медіафайл у цій папці належить іншому тайтлу. Нічого не змінено.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "У місці призначення недостатньо вільного місця для цього файлу. Джерело збережено; звільніть там місце й спробуйте ще раз.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
