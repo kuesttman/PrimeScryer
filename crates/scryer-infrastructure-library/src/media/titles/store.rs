@@ -10650,6 +10650,16 @@ mod tests {
         .execute(&pool)
         .await
         .expect("ps_file_batches table should be created");
+        // A title delete also reads its files and removes their release data.
+        for table in [
+            "CREATE TABLE media_files (id TEXT PRIMARY KEY, title_id TEXT NOT NULL)",
+            "CREATE TABLE ps_media_file_release (media_file_id TEXT PRIMARY KEY)",
+        ] {
+            sqlx::query(table)
+                .execute(&pool)
+                .await
+                .expect("file tables should be created");
+        }
 
         let store = TitleStore::new(StoreDatastore::Sqlite {
             pool: pool.clone(),
