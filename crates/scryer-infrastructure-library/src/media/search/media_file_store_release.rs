@@ -334,43 +334,31 @@ pub(crate) async fn delete_releases_of_removed_files_tx(
 }
 
 /// The rows `from` selects for `ids`, in as many statements as the binds
-/// need. `from` takes the id list as `{ids}` and then `{extra}`, both of which
-/// count toward the limit.
+/// need. `from` takes the id list as `{ids}`, and `extra` is the one bind
+/// after it.
 async fn read_releases(
     datastore: &StoreDatastore,
     from: &str,
     ids: &[String],
-    extra: &[String],
+    extra: Option<SqlArg>,
 ) -> AppResult<HashMap<String, MediaFileRelease>> {
     let limit = max_binds(&datastore.read_exec());
+    let extras = usize::from(extra.is_some());
+    let chunk_size = ROWS_PER_STATEMENT.min(limit.saturating_sub(extras).max(1));
+    let (ids, per_statement) = id_list_statements(ids, 1, extras, limit, chunk_size);
     let mut releases = HashMap::new();
-    // Both lists share the limit: a long `extra` is read in parts too.
-    let extras: Vec<&[String]> = if extra.is_empty() {
-        vec![extra]
-    } else {
-        extra.chunks((limit / 2).max(1)).collect()
-    };
-    for extra in extras {
-        let chunk_size = ROWS_PER_STATEMENT.min(limit.saturating_sub(extra.len()).max(1));
-        let (ids, per_statement) = id_list_statements(ids, 1, extra.len(), limit, chunk_size);
-        for chunk in ids.chunks(per_statement) {
-            if chunk.is_empty() {
-                continue;
-            }
-            let sql = format!(
-                "SELECT {READ_COLUMNS} FROM {}",
-                from.replace("{ids}", &placeholders(chunk.len()))
-                    .replace("{extra}", &placeholders(extra.len()))
-            );
-            let args = chunk
-                .iter()
-                .chain(extra)
-                .cloned()
-                .map(SqlArg::Text)
-                .collect::<Vec<_>>();
-            for row in SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await? {
-                releases.insert(row.text("media_file_id")?, release_of(&row)?);
-            }
+    for chunk in ids.chunks(per_statement) {
+        if chunk.is_empty() {
+            continue;
+        }
+        let sql = format!(
+            "SELECT {READ_COLUMNS} FROM {}",
+            from.replace("{ids}", &placeholders(chunk.len()))
+        );
+        let mut args = text_args(chunk);
+        args.extend(extra.clone());
+        for row in SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await? {
+            releases.insert(row.text("media_file_id")?, release_of(&row)?);
         }
     }
     Ok(releases)
@@ -381,7 +369,7 @@ pub(super) async fn list_releases(
     file_ids: &[String],
 ) -> AppResult<HashMap<String, MediaFileRelease>> {
     let from = "ps_media_file_release r WHERE r.media_file_id IN ({ids})";
-    read_releases(datastore, from, file_ids, &[]).await
+    read_releases(datastore, from, file_ids, None).await
 }
 
 /// The library is judged by the same statement that reads the data.
@@ -393,11 +381,19 @@ pub(super) async fn list_releases_in_libraries(
     if library_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let from = "ps_media_file_release r
-        JOIN media_files m ON m.id = r.media_file_id
-        JOIN titles t ON t.id = m.title_id
-       WHERE r.media_file_id IN ({ids}) AND t.library_id IN ({extra})";
-    read_releases(datastore, from, file_ids, library_ids).await
+    // The libraries are one structured bind, however many the actor has.
+    let libraries = match datastore {
+        StoreDatastore::Postgres { .. } => "SELECT jsonb_array_elements_text({})",
+        StoreDatastore::Sqlite { .. } => "SELECT value FROM json_each({})",
+    };
+    let from = format!(
+        "ps_media_file_release r
+         JOIN media_files m ON m.id = r.media_file_id
+         JOIN titles t ON t.id = m.title_id
+        WHERE r.media_file_id IN ({{ids}}) AND t.library_id IN ({libraries})"
+    );
+    let libraries = SqlArg::Json(serde_json::json!(library_ids));
+    read_releases(datastore, &from, file_ids, Some(libraries)).await
 }
 
 /// The files of `title_ids` a rename plans: the live ones, and with
@@ -419,7 +415,7 @@ pub(super) async fn list_releases_for_titles(
          JOIN ps_media_file_release r ON r.media_file_id = m.id
          WHERE m.title_id IN ({{ids}}) AND {live}{primary}"
     );
-    read_releases(datastore, &from, title_ids, &[]).await
+    read_releases(datastore, &from, title_ids, None).await
 }
 
 /// One batch of the backfill, in id order after `after`. Reads only files
