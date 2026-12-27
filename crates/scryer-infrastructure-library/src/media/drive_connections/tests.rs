@@ -407,6 +407,13 @@ impl DriveGateway for PausedGateway {
     }
 }
 
+/// Only turns a step that never happens into a failure.
+async fn within<T>(step: impl std::future::Future<Output = T>) -> T {
+    tokio::time::timeout(std::time::Duration::from_secs(60), step)
+        .await
+        .expect("the step happens")
+}
+
 #[tokio::test]
 async fn a_request_in_flight_cannot_bring_a_removed_key_back() {
     let harness = Harness::sqlite_with_catalog().await;
@@ -433,11 +440,11 @@ async fn a_request_in_flight_cannot_bring_a_removed_key_back() {
 
     let saving = service.clone();
     let save = tokio::spawn(async move { saving.save_root("d1", "f1").await });
-    was_reached.await.unwrap();
-    service.remove_account(&id).await.unwrap();
+    within(was_reached).await.unwrap();
+    within(service.remove_account(&id)).await.unwrap();
     release.send(()).unwrap();
 
-    let error = save.await.unwrap().unwrap_err();
+    let error = within(save).await.unwrap().unwrap_err();
     assert!(
         matches!(
             error,
