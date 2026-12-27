@@ -4333,6 +4333,11 @@ impl TitleRepository for TitleStore {
                         lock_deleted_titles_tx(tx, chunk).await?;
                         refuse_titles_with_open_moves_tx(tx, chunk).await?;
                     }
+                    // PrimeScryer: locked before any statement reaches a file.
+                    let release_files = crate::media::search::media_file_store::release::lock_release_files_of_titles_tx(
+                        tx, &ids,
+                    )
+                    .await?;
                     for chunk in ids.chunks(per_statement) {
                         let placeholders = sql_placeholders(chunk.len());
                         if let Some(recorded_at) = recycle_purge_recorded_at {
@@ -4360,10 +4365,6 @@ impl TitleRepository for TitleStore {
                             &args,
                         )
                         .await?;
-                        let release_files = crate::media::search::media_file_store::release::lock_release_files_of_titles_tx(
-                            tx, chunk,
-                        )
-                        .await?;
                         let rows = SqlRuntime::execute(
                             SqlExec::Tx(tx),
                             &format!("DELETE FROM titles WHERE id IN ({placeholders})"),
@@ -4376,12 +4377,12 @@ impl TitleRepository for TitleStore {
                                 "a title in the batch no longer exists".to_string(),
                             ));
                         }
-                        crate::media::search::media_file_store::release::delete_releases_of_removed_files_tx(
-                            tx,
-                            &release_files,
-                        )
-                        .await?;
                     }
+                    crate::media::search::media_file_store::release::delete_releases_of_removed_files_tx(
+                        tx,
+                        &release_files,
+                    )
+                    .await?;
                     Ok(())
                 })
             },

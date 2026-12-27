@@ -73,6 +73,13 @@ fn text_args(ids: &[String]) -> Vec<SqlArg> {
     ids.iter().cloned().map(SqlArg::Text).collect()
 }
 
+/// What a write is about to do to the files it locks.
+#[derive(Clone, Copy)]
+pub(crate) enum FileLock {
+    Update,
+    Delete,
+}
+
 /// The row a file's data asks for.
 fn incoming_row(
     row: &SqlRow,
@@ -299,26 +306,50 @@ fn kept_row(row: &SqlRow) -> AppResult<MediaFileReleaseRow> {
     })
 }
 
+/// Locks `file_ids` in id order, the order every write of several files
+/// takes them in, before a statement that would lock them as it finds them.
+/// `filter` narrows which of them are locked, as the statement itself does.
+pub(crate) async fn lock_media_files_tx(
+    tx: &mut SqlTx<'_>,
+    file_ids: &[String],
+    lock: FileLock,
+    filter: &str,
+) -> AppResult<()> {
+    if !matches!(tx, SqlTx::Postgres(_)) || file_ids.is_empty() {
+        return Ok(());
+    }
+    let strength = match lock {
+        FileLock::Update => "FOR NO KEY UPDATE",
+        FileLock::Delete => "FOR UPDATE",
+    };
+    let sql = format!(
+        "SELECT id FROM media_files
+          WHERE id IN (SELECT jsonb_array_elements_text({{}})) {filter}
+          ORDER BY id COLLATE \"C\" {strength}"
+    );
+    let ids = SqlArg::Json(serde_json::json!(file_ids));
+    SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &[ids]).await?;
+    Ok(())
+}
+
 /// The ids of the files of `title_ids`, locked, before the titles are deleted
 /// and take them along. The caller holds the titles.
 pub(crate) async fn lock_release_files_of_titles_tx(
     tx: &mut SqlTx<'_>,
     title_ids: &[String],
 ) -> AppResult<Vec<String>> {
-    let lock = match tx {
-        SqlTx::Sqlite(_) => "",
-        SqlTx::Postgres(_) => " ORDER BY id COLLATE \"C\" FOR UPDATE",
-    };
     let mut ids = Vec::new();
     for chunk in ordered(title_ids).chunks(ROWS_PER_STATEMENT) {
         let sql = format!(
-            "SELECT id FROM media_files WHERE title_id IN ({}){lock}",
+            "SELECT id FROM media_files WHERE title_id IN ({})",
             placeholders(chunk.len())
         );
         for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &text_args(chunk)).await? {
             ids.push(row.text("id")?);
         }
     }
+    // One lock over all of them: chunk by chunk would follow the titles.
+    lock_media_files_tx(tx, &ids, FileLock::Delete, "").await?;
     Ok(ids)
 }
 

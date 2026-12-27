@@ -2855,12 +2855,19 @@ impl MediaFileRepository for MediaFileStore {
             SqlArg::Text(canonical_json_text(&rows)?),
             SqlArg::Text(title_id.to_string()),
         ];
+        let adopted = rows
+            .iter()
+            .map(|row| row.file_id.to_string())
+            .collect::<Vec<_>>();
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "attach_arr_evidence_to_scanned_media_files",
             move |tx| {
                 let (query, args) = (query.clone(), args.clone());
+                let adopted = adopted.clone();
                 Box::pin(async move {
+                    release::lock_media_files_tx(tx, &adopted, release::FileLock::Update, "")
+                        .await?;
                     let ids = SqlRuntime::fetch_all(SqlExec::Tx(tx), &query, &args)
                         .await?
                         .iter()
@@ -4552,6 +4559,8 @@ impl MediaFileRepository for MediaFileStore {
             move |tx| {
                 let volumes = volumes.clone();
                 Box::pin(async move {
+                    let ids = volumes.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
+                    release::lock_media_files_tx(tx, &ids, release::FileLock::Update, "").await?;
                     for (file_id, volume) in volumes {
                         SqlRuntime::execute(
                             SqlExec::Tx(tx),
