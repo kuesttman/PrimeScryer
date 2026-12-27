@@ -4,8 +4,12 @@ use super::release::prune_orphan_releases;
 use super::tests::make_test_series_title;
 use super::*;
 
+use crate::media::shows::store::ShowStore;
 use crate::media::titles::store::TitleStore;
+use chrono::Utc;
+use scryer_application::ShowRepository;
 use scryer_application::{ReleaseNameSource, TitleRepository};
+use scryer_domain::{Episode, EpisodeType};
 use scryer_infrastructure_datastore::{MigrationMode, SqliteServices, postgres::PostgresServices};
 
 const DOWNLOAD: &str = "Some.Show.S01E04.1080p.AMZN.WEB-DL.x265-GROUP.mkv";
@@ -270,6 +274,94 @@ async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore
     assert!(release(&store, &id).await.is_none());
 }
 
+/// An import that puts other content at a row's path leaves nothing of what
+/// the catalog recorded of the old one.
+async fn replaced_content_leaves_no_old_provenance(datastore: StoreDatastore) {
+    let title = make_test_series_title("title-replaced");
+    TitleStore::new(datastore.clone())
+        .create(title.clone())
+        .await
+        .unwrap();
+    let episode = ShowStore::new(datastore.clone())
+        .create_episode(Episode {
+            id: "episode-replaced".into(),
+            title_id: title.id.clone(),
+            collection_id: None,
+            episode_type: EpisodeType::Standard,
+            episode_number: Some("4".into()),
+            season_number: Some("1".into()),
+            episode_label: None,
+            title: None,
+            air_date: None,
+            duration_seconds: None,
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: None,
+            contiguous_absolute_number: None,
+            overview: None,
+            tvdb_id: None,
+            tmdb_id: None,
+            image_url: None,
+            monitored: true,
+            created_at: Utc::now(),
+            layout: None,
+        })
+        .await
+        .unwrap();
+    let associations = MediaFileAssociations {
+        episode_ids: vec![episode.id],
+        series_movie_link_ids: Vec::new(),
+    };
+    let store = MediaFileStore::new(datastore.clone());
+    let mut first = input(&title.id, RENAMED);
+    first.original_file_path = Some(format!("/incoming/{DOWNLOAD}"));
+    first.scene_name = Some(DOWNLOAD.into());
+    first.grabbed_release_title = Some(DOWNLOAD.into());
+    first.release_group = Some("GROUP".into());
+    first.source_type = Some("WEB-DL".into());
+    first.edition = Some("Extended".into());
+    let claim = |input: InsertMediaFileInput, content| {
+        let (store, associations) = (store.clone(), associations.clone());
+        async move {
+            store
+                .claim_import_destination(&input, &associations, None, content)
+                .await
+                .unwrap()
+                .media_file_id
+        }
+    };
+    let id = claim(first, ReleaseContent::Keep).await;
+
+    let mut second = input(&title.id, RENAMED);
+    second.size_bytes = 12_000;
+    second.source_signature_value = Some("two".into());
+    assert_eq!(claim(second, ReleaseContent::Replace).await, id);
+    let file = store.get_media_file_by_id(&id).await.unwrap().unwrap();
+    assert_eq!(file.original_file_path, None);
+    assert_eq!(file.scene_name, None);
+    assert_eq!(file.grabbed_release_title, None);
+    assert_eq!(file.release_group, None);
+    assert_eq!(file.source_type, None);
+    assert_eq!(file.edition, None);
+    let replaced = release(&store, &id).await.unwrap();
+    assert_eq!(replaced.name_source, ReleaseNameSource::Current);
+    assert_eq!(replaced.release_group, None);
+    assert_eq!(replaced.streaming_service, None);
+    assert_eq!(replaced.source, None);
+
+    // Nothing read again from the catalog brings the old content back.
+    run(&datastore, DROP_ROW, &id).await;
+    store
+        .update_media_file_path(&id, "/library/Moved.mkv")
+        .await
+        .unwrap();
+    let again = release(&store, &id).await.unwrap();
+    assert_eq!(again.original_name, "Some Show (2024) S01E04.mkv");
+    assert_eq!(again.streaming_service, None);
+}
+
 /// An import that writes a file's row while the backfill waits for that file
 /// is not overwritten by what the backfill read.
 async fn backfill_leaves_a_concurrent_write(
@@ -412,6 +504,12 @@ async fn settled<T>(write: tokio::task::JoinHandle<T>) -> T {
 }
 
 #[tokio::test]
+async fn replaced_content_keeps_no_old_provenance() {
+    let services = SqliteServices::new(":memory:").await.unwrap();
+    replaced_content_leaves_no_old_provenance(services.datastore()).await;
+}
+
+#[tokio::test]
 async fn release_data_survives_the_life_of_a_file() {
     let services = SqliteServices::new(":memory:").await.unwrap();
     keeps_release_data_through_the_life_of_a_file(services.datastore()).await;
@@ -452,6 +550,7 @@ async fn release_data_survives_the_life_of_a_file_on_postgres() {
     signature_write_locks_the_file_first(services.datastore(), pool.clone(), id.clone()).await;
     a_deletion_keeps_the_row_of_a_file_that_moved(services.datastore(), pool.clone(), id, title.id)
         .await;
+    replaced_content_leaves_no_old_provenance(services.datastore()).await;
     pool.close().await;
     drop(services);
     sqlx::query(sqlx::AssertSqlSafe(format!(

@@ -130,11 +130,13 @@ pub fn decide_media_file_release(
             && incoming.signature_value.is_some()
             && (kept.signature_value != incoming.signature_value
                 || kept.signature_scheme != incoming.signature_scheme));
-    let read_anew = content == ReleaseContent::Replace
-        || (changed
-            && kept.release.name_source == ReleaseNameSource::Current
-            && incoming.release.name_source == ReleaseNameSource::Current);
-    let next = if read_anew {
+    let read_anew = changed
+        && kept.release.name_source == ReleaseNameSource::Current
+        && incoming.release.name_source == ReleaseNameSource::Current;
+    let next = if content == ReleaseContent::Replace {
+        // Nothing of the replaced content, its signature included.
+        incoming
+    } else if read_anew {
         MediaFileReleaseRow {
             signature_scheme: incoming
                 .signature_scheme

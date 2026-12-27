@@ -94,13 +94,9 @@ fn incoming_row(
         Incoming::Catalog(origin) => (release_of_file(catalog, origin), ReleaseContent::Keep),
         Incoming::Import(input, content) => {
             // Where other content took the file's place, what the catalog
-            // recorded of the old one does not describe it; only the path it
-            // was made from stays when the import names none.
+            // recorded of the old one does not describe it.
             let old = if content == ReleaseContent::Replace {
-                ReleaseFileFacts {
-                    original_file_path: original.as_deref(),
-                    ..ReleaseFileFacts::default()
-                }
+                ReleaseFileFacts::default()
             } else {
                 catalog
             };

@@ -304,6 +304,52 @@ fn media_file_insert_args(
     ])
 }
 
+/// PrimeScryer: what the catalog recorded of a file's content and where it
+/// came from, rewritten when an import put other content at the row's path.
+const REPLACED_CONTENT_SQL: &str = "UPDATE media_files
+    SET announced_size_bytes = {}, quality_id = {}, scene_name = {},
+        release_group = {}, source_type = {}, resolution = {},
+        video_codec_parsed = {}, audio_codec_parsed = {},
+        audio_channels_parsed = {}, acquisition_score = {}, scoring_log = {},
+        indexer_source = {}, grabbed_release_title = {}, grabbed_at = {},
+        edition = {}, original_file_path = {}, release_hash = {},
+        release_listing_json = {}, arr_file_evidence = {}
+  WHERE id = {}";
+
+/// The arguments of [`REPLACED_CONTENT_SQL`], all but the row's id.
+fn replaced_content_args(
+    datastore: &StoreDatastore,
+    input: &InsertMediaFileInput,
+) -> AppResult<Vec<SqlArg>> {
+    Ok(vec![
+        SqlArg::OptI64(input.announced_size_bytes),
+        SqlArg::OptText(input.quality_label.clone()),
+        SqlArg::OptText(input.scene_name.clone()),
+        SqlArg::OptText(input.release_group.clone()),
+        SqlArg::OptText(input.source_type.clone()),
+        SqlArg::OptText(input.resolution.clone()),
+        SqlArg::OptText(input.video_codec_parsed.as_ref().map(ToString::to_string)),
+        SqlArg::OptText(input.audio_codec_parsed.clone()),
+        SqlArg::OptText(input.audio_channels_parsed.clone()),
+        SqlArg::OptI32(input.acquisition_score),
+        SqlArg::OptText(input.scoring_log.clone()),
+        SqlArg::OptText(input.indexer_source.clone()),
+        SqlArg::OptText(input.grabbed_release_title.clone()),
+        datastore.opt_timestamp_text_arg(input.grabbed_at.as_deref())?,
+        SqlArg::OptText(input.edition.clone()),
+        SqlArg::OptText(input.original_file_path.clone()),
+        SqlArg::OptText(input.release_hash.clone()),
+        SqlArg::OptText(input.release_listing_json.clone()),
+        SqlArg::OptText(
+            input
+                .arr_file_evidence
+                .as_deref()
+                .map(canonical_json_text)
+                .transpose()?,
+        ),
+    ])
+}
+
 /// Write what a claimed row was made from, from `source_args` as
 /// `media_file_source_insert_args` built them, under the row's id. A row
 /// that already has a source keeps it.
@@ -2830,6 +2876,9 @@ impl MediaFileRepository for MediaFileStore {
             .as_ref()
             .map(|source| media_file_source_insert_args(&self.datastore, source))
             .transpose()?;
+        let replaced = (content == ReleaseContent::Replace)
+            .then(|| replaced_content_args(&self.datastore, input))
+            .transpose()?;
         let file_path = input.file_path.clone();
         let input = input.clone();
         let associations = associations.clone();
@@ -2840,6 +2889,7 @@ impl MediaFileRepository for MediaFileStore {
             move |tx| {
                 let args = args.clone();
                 let source_args = source_args.clone();
+                let replaced = replaced.clone();
                 let file_path = file_path.clone();
                 let input = input.clone();
                 let associations = associations.clone();
@@ -2897,6 +2947,11 @@ impl MediaFileRepository for MediaFileStore {
                             ],
                         )
                         .await?;
+                        if let Some(mut replaced) = replaced {
+                            replaced.push(SqlArg::Text(existing.media_file_id.clone()));
+                            SqlRuntime::execute(SqlExec::Tx(tx), REPLACED_CONTENT_SQL, &replaced)
+                                .await?;
+                        }
                         if let Some(hashes) = &hashes {
                             SqlRuntime::execute(
                                 SqlExec::Tx(tx),
