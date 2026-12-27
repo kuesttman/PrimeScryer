@@ -656,10 +656,10 @@ impl LinkHandler {
         if !send_push(&mut stream, &Push::Retain { jobs: retained }).await {
             return;
         }
-        if let Some(job) = job {
-            if !send_push(&mut stream, &job).await {
-                return;
-            }
+        if let Some(job) = job
+            && !send_push(&mut stream, &job).await
+        {
+            return;
         }
         for push in &pending {
             if !send_push(&mut stream, push).await {
