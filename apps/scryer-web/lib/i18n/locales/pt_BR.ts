@@ -1154,6 +1154,8 @@ const pt_BR: LocaleDictionary = {
     "Caminho de entrada do arquivo compactado inseguro.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "O arquivo existente foi mantido porque a preparação do substituto falhou.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Outro arquivo ocupou o destino da atualização. O arquivo novo foi preservado.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "A atualização foi recusada porque o caminho da lixeira é inseguro.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1506,6 +1508,8 @@ const pt_BR: LocaleDictionary = {
     "A substituição do arquivo foi recusada porque a lixeira não está disponível.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "O destino da restauração mudou após a confirmação; gere a prévia e tente este item novamente.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Outro arquivo ocupou o destino da restauração. O arquivo selecionado continua na lixeira.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Este script agendado já está em execução.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

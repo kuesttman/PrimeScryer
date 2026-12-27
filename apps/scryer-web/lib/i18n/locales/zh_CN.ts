@@ -1036,6 +1036,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_UNSAFE_ARCHIVE_ENTRY_PATH": "压缩包项目路径不安全。",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "由于准备替换文件失败，已保留现有文件。",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "另一个文件占用了升级目标位置。新文件已保留。",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "拒绝升级，因为回收站路径不安全。",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1357,6 +1359,8 @@ const zh_CN: LocaleDictionary = {
     "拒绝取代文件，因为回收站无法使用。",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "确认后还原目的地已变更；请预览后重试此项目。",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "另一个文件占用了还原目标位置。所选文件仍在回收站中。",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING": "此计划脚本已在执行中。",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED": "此计划脚本已禁用。",
   "error.reason.JOB_SCHEDULED_SCRIPT_NO_LONGER_EXISTS": "此计划脚本已不存在。",

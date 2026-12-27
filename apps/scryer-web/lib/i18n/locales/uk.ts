@@ -1675,6 +1675,8 @@ const uk: LocaleDictionary = {
     "Небезпечний шлях елемента архіву.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Наявний файл збережено, бо підготовка його заміни не вдалася.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Інший файл зайняв місце, призначене для оновлення. Новий файл збережено.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Оновлення відхилено, бо шлях до кошика небезпечний.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2019,6 +2021,8 @@ const uk: LocaleDictionary = {
     "Заміну файлу відхилено, бо кошик недоступний.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Місце відновлення змінилося після підтвердження; перегляньте й повторіть для цього елемента.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Інший файл зайняв місце, призначене для відновлення. Вибраний файл залишився в кошику.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Цей скрипт за розкладом уже виконується.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

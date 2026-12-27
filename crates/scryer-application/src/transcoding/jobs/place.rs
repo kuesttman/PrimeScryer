@@ -194,6 +194,17 @@ impl PlacementFailure {
     /// A step of placement failed with `error`: tried again when the error
     /// may pass, a verdict otherwise.
     pub(crate) fn placement(error: AppError) -> Self {
+        if error.reason() == Some(crate::error_reasons::import::UPGRADE_DESTINATION_OCCUPIED) {
+            let mut failure = Self::new(
+                refusal::DESTINATION_TAKEN,
+                "the upgrade destination became occupied; the verified transcode was kept",
+            );
+            failure.facts.push(RefusalFact::new(
+                refusal::IMPORT_REASON_FACT,
+                crate::error_reasons::import::UPGRADE_DESTINATION_OCCUPIED,
+            ));
+            return failure;
+        }
         let failure = Self::new(
             refusal::PLACEMENT_FAILED,
             "the verified transcode could not be placed; the original was left as it was",

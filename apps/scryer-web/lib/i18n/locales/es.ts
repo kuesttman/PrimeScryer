@@ -1154,6 +1154,8 @@ const es: LocaleDictionary = {
     "Ruta de entrada del archivo comprimido no segura.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Se conservó el archivo existente porque falló la preparación de su reemplazo.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Otro archivo ocupó el destino de la actualización. Se conservó el archivo nuevo.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Se rechaza la mejora porque la ruta de la papelera de reciclaje no es segura.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1505,6 +1507,8 @@ const es: LocaleDictionary = {
     "Se rechaza reemplazar el archivo porque la papelera de reciclaje no está disponible.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "El destino de la restauración cambió después de la confirmación; previsualiza y reintenta este elemento.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Otro archivo ocupó el destino de la restauración. El archivo seleccionado sigue en la papelera.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Este script programado ya está en ejecución.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

@@ -5877,6 +5877,7 @@ dependencies = [
  "rmcp",
  "rustls",
  "scryer-application",
+ "scryer-disk",
  "scryer-domain",
  "scryer-infrastructure-acquisition",
  "scryer-infrastructure-configuration",

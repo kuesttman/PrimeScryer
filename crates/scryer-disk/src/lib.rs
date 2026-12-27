@@ -2820,6 +2820,37 @@ fn fixed_staging_path_for(dest: &Path) -> PathBuf {
 pub mod test_support {
     use super::*;
 
+    static FUSE_ROOTS: Mutex<Vec<(PathBuf, u64)>> = Mutex::new(Vec::new());
+
+    /// A synthetic FUSE root for the process disk, scoped to a fixture.
+    pub struct SimulatedFuse(PathBuf);
+
+    pub fn simulate_fuse(root: &Path) -> SimulatedFuse {
+        static NEXT_DEVICE: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(u64::MAX);
+        let device = NEXT_DEVICE.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+        FUSE_ROOTS.lock().unwrap().push((root.into(), device));
+        SimulatedFuse(root.into())
+    }
+
+    impl Drop for SimulatedFuse {
+        fn drop(&mut self) {
+            FUSE_ROOTS
+                .lock()
+                .unwrap()
+                .retain(|(root, _)| root != &self.0);
+        }
+    }
+
+    pub(crate) fn simulated_fuse_device(path: &Path) -> Option<u64> {
+        FUSE_ROOTS
+            .lock()
+            .unwrap()
+            .iter()
+            .rev()
+            .find_map(|(root, device)| path.starts_with(root).then_some(*device))
+    }
+
     /// An owner of its own on the real filesystem and clock, for a test that
     /// installs its own hash table or counts its own reads.
     pub fn standalone() -> Disk {

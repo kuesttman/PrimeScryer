@@ -1684,6 +1684,8 @@ const hu: LocaleDictionary = {
     "Nem biztonságos archívumbejegyzés-útvonal.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "A meglévő fájl megmaradt, mert a helyettesítőjének előkészítése sikertelen volt.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Egy másik fájl elfoglalta a frissítés célhelyét. Az új fájl megmaradt.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "A frissítés megtagadva, mert a lomtár útvonala nem biztonságos.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2032,6 +2034,8 @@ const hu: LocaleDictionary = {
     "A fájl cseréje megtagadva, mert a lomtár nem érhető el.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "A visszaállítási cél megváltozott a megerősítés után; tekintse meg az előnézetet, és próbálja újra ezt az elemet.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Egy másik fájl elfoglalta a visszaállítás célhelyét. A kiválasztott fájl továbbra is a lomtárban van.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Ez az ütemezett szkript már fut.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

@@ -1693,6 +1693,8 @@ const pl: LocaleDictionary = {
     "Niebezpieczna ścieżka wpisu archiwum.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Istniejący plik zachowano, ponieważ przygotowanie jego zamiennika nie powiodło się.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Inny plik zajął ścieżkę docelową aktualizacji. Nowy plik został zachowany.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Odmowa aktualizacji, ponieważ ścieżka kosza jest niebezpieczna.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2041,6 +2043,8 @@ const pl: LocaleDictionary = {
     "Odmowa zastąpienia pliku, ponieważ kosz jest niedostępny.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Miejsce docelowe przywracania zmieniło się po potwierdzeniu; wyświetl podgląd i ponów ten element.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Inny plik zajął ścieżkę docelową przywracania. Wybrany plik nadal znajduje się w koszu.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Ten zaplanowany skrypt już działa.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

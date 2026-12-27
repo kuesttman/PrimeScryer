@@ -1644,6 +1644,8 @@ const tr: LocaleDictionary = {
     "Güvenli olmayan arşiv girdisi yolu.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Yerine geçecek dosya hazırlanamadığı için mevcut dosya tutuldu.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Yükseltme hedefini başka bir dosya aldı. Yeni dosya korundu.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Geri dönüşüm kutusu yolu güvenli olmadığı için yükseltme reddediliyor.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1988,6 +1990,8 @@ const tr: LocaleDictionary = {
     "Geri dönüşüm kutusu kullanılamadığı için dosyanın yerine yenisini koyma reddediliyor.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Geri yükleme hedefi onaydan sonra değişti; bu öğeyi önizleyip yeniden deneyin.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Geri yükleme hedefini başka bir dosya aldı. Seçilen dosya hâlâ geri dönüşüm kutusunda.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Bu zamanlanmış betik zaten çalışıyor.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
