@@ -103,6 +103,76 @@ async fn add_episode_file(
     file_id
 }
 
+#[tokio::test]
+async fn psc180_sqlite_first_scan_links_respect_existing_links_and_profiles() {
+    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        let (services, store) = services().await;
+        let main = ProfileSlot::main();
+        let episode_id = episode(1);
+        let first = add_file(&store, SERIES, "first-scan", &main).await;
+        let second = add_file(&store, SERIES, "second-scan", &main).await;
+        assert!(
+            store
+                .link_first_scan_file_to_episode(&first, &episode_id)
+                .await
+                .unwrap()
+        );
+        assert!(
+            !store
+                .link_first_scan_file_to_episode(&second, &episode_id)
+                .await
+                .unwrap()
+        );
+        assert!(
+            !store
+                .link_first_scan_file_to_episode(&first, &episode_id)
+                .await
+                .unwrap()
+        );
+
+        let uhd = uhd();
+        let verified = store
+            .insert_scanned_media_file_with_episode_links(
+                &InsertMediaFileInput {
+                    title_id: SERIES.into(),
+                    file_path: path_of("verified-uhd"),
+                    profile_slot: uhd.clone(),
+                    ..Default::default()
+                },
+                &[episode_id],
+                true,
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        let mut expected = [
+            (first, "primary".to_string(), main.as_str().to_string()),
+            (
+                second.clone(),
+                "additional".to_string(),
+                main.as_str().to_string(),
+            ),
+            (verified, "primary".to_string(), uhd.as_str().to_string()),
+        ];
+        expected.sort_unstable();
+        assert_eq!(episode_roles(&services, 1).await, expected);
+
+        let additional = add_episode_file(&store, "stored-additional", &main, &[2]).await;
+        assert!(
+            !store
+                .link_first_scan_file_to_episode(&second, &episode(2))
+                .await
+                .unwrap()
+        );
+        let rows = episode_roles(&services, 2).await;
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().any(|row| row.0 == additional));
+        assert!(rows.iter().all(|row| row.1 == "additional"));
+    })
+    .await
+    .expect("scan links should finish");
+}
+
 async fn episode_roles(services: &SqliteServices, number: u32) -> Vec<RoleRow> {
     sqlx::query_as::<_, RoleRow>(
         "SELECT file_id, role, profile_slot FROM file_episode_map

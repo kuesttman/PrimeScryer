@@ -4556,6 +4556,189 @@ const REGULAR_EPISODE_FILES: [&str; 2] = [
 ];
 
 #[tokio::test]
+async fn psc180_interrupted_scan_leaves_committed_episode_covered() {
+    use crate::library::library::{
+        PlannedTitleScanFile, PlannedTitleScanRecord, ScannedEpisodeCompletions,
+        file_source_snapshot_from_path, finalize_title_scan_file,
+    };
+
+    timeout(TEST_WAIT_DEADLINE, async {
+        let series = lantern_vale_series(&[
+            (REGULAR_EPISODE_FILES[0], 512),
+            (SERIES_MOVIE_FILES[0], 256),
+        ])
+        .await;
+        let file = build_test_library_file(series.paths[0].to_string_lossy().as_ref());
+        let episodes = series
+            .app
+            .services
+            .catalog
+            .shows
+            .list_episodes_for_title(&series.title.id)
+            .await
+            .unwrap();
+        let snapshot = file_source_snapshot_from_path(&series.paths[0])
+            .await
+            .unwrap();
+        let parsed = crate::release_parser::parse_release_metadata(&file.display_name);
+        let mut summary = LibraryScanSummary::default();
+        let mut db_elapsed = std::time::Duration::ZERO;
+
+        // Persist just the first file, then drop the scan's state before election.
+        finalize_title_scan_file(
+            &series.app,
+            &series.title,
+            PlannedTitleScanFile {
+                file,
+                parsed,
+                target_episodes: episodes
+                    .into_iter()
+                    .filter(|episode| episode.id == series.episode_ids[1])
+                    .collect(),
+                series_movie_link_id: None,
+                snapshot,
+                record: PlannedTitleScanRecord::New,
+                arr_file: None,
+                original_file_path: None,
+            },
+            None,
+            LibraryScanMode::Full,
+            &mut Default::default(),
+            &mut summary,
+            &mut db_elapsed,
+            &mut Default::default(),
+            &mut ScannedEpisodeCompletions::default(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(summary.imported, 1);
+        assert!(series.episode_has_primary(&series.episode_ids[1]).await);
+        assert!(!series.episode_has_primary(&series.episode_ids[0]).await);
+
+        series
+            .app
+            .scan_title_library(&series.user, &series.title.id)
+            .await
+            .unwrap();
+        for episode_id in &series.episode_ids {
+            assert!(series.episode_has_primary(episode_id).await, "{episode_id}");
+        }
+    })
+    .await
+    .expect("scan should finish");
+}
+
+#[tokio::test]
+async fn psc180_episode_election_keeps_ranking_in_both_write_orders() {
+    timeout(TEST_WAIT_DEADLINE, async {
+        let mut files = [
+            (REGULAR_EPISODE_FILES[0], 512),
+            (REGULAR_EPISODE_FILES[1], 256),
+        ];
+        for winner_index in [0, 1] {
+            let series = lantern_vale_series(&files).await;
+            // Folder reconciliation finalizes files in discovery order.
+            series
+                .app
+                .reconcile_title_folder(&series.user, &series.title.id)
+                .await
+                .unwrap();
+            let written = series
+                .app
+                .services
+                .library
+                .media_files
+                .list_media_files_for_title(&series.title.id)
+                .await
+                .unwrap();
+            assert_eq!(written.len(), 2);
+            for (file, path) in written.iter().zip(&series.paths) {
+                assert_eq!(file.file_path, path.to_string_lossy());
+            }
+            assert_eq!(written[winner_index].role, MediaFileRole::Primary);
+            assert_eq!(written[1 - winner_index].role, MediaFileRole::Additional);
+            files.reverse();
+        }
+    })
+    .await
+    .expect("scans should finish");
+}
+
+#[tokio::test]
+async fn psc180_new_episode_file_does_not_replace_existing_primary() {
+    timeout(TEST_WAIT_DEADLINE, async {
+        let mut series = lantern_vale_series(&[(REGULAR_EPISODE_FILES[1], 256)]).await;
+        series
+            .app
+            .scan_title_library(&series.user, &series.title.id)
+            .await
+            .unwrap();
+        series.add_file(REGULAR_EPISODE_FILES[0], 512).await;
+        series
+            .app
+            .scan_title_library(&series.user, &series.title.id)
+            .await
+            .unwrap();
+        assert_eq!(
+            series.roles().await,
+            [MediaFileRole::Primary, MediaFileRole::Additional]
+        );
+    })
+    .await
+    .expect("scans should finish");
+}
+
+#[tokio::test]
+async fn psc180_episode_scan_elects_a_primary_in_each_profile() {
+    timeout(TEST_WAIT_DEADLINE, async {
+        let series = lantern_vale_series(&[
+            (REGULAR_EPISODE_FILES[0], 512),
+            (REGULAR_EPISODE_FILES[1], 256),
+        ])
+        .await;
+        let store = &series.app.services.library.media_files;
+        let uhd = scryer_domain::ProfileSlot::parse_added("q00000000000000a1").unwrap();
+        let uhd_file_id = store
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: series.title.id.clone(),
+                file_path: series.paths[0].to_string_lossy().into_owned(),
+                size_bytes: 512,
+                profile_slot: uhd.clone(),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        series
+            .app
+            .scan_title_library(&series.user, &series.title.id)
+            .await
+            .unwrap();
+        let files = store
+            .list_media_files_for_title(&series.title.id)
+            .await
+            .unwrap();
+        assert_eq!(files.len(), 2);
+        for file in files {
+            assert_eq!(
+                file.episode_id.as_deref(),
+                Some(series.episode_ids[1].as_str())
+            );
+            assert!(file.role.is_primary());
+            assert_eq!(
+                file.profile_slot,
+                if file.id == uhd_file_id {
+                    uhd.clone()
+                } else {
+                    scryer_domain::ProfileSlot::main()
+                },
+            );
+        }
+    })
+    .await
+    .expect("scan should finish");
+}
+
+#[tokio::test]
 async fn movie_full_scan_uses_configured_evidence_and_title_walk_windows() {
     const TITLES: usize = 40;
     const WALKS: u32 = 5;
