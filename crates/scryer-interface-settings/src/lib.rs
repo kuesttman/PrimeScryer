@@ -1599,8 +1599,10 @@ impl SettingsQueries {
     async fn file_tag_definitions(
         &self,
         ctx: &Context<'_>,
-        after: Option<String>,
-        limit: Option<i32>,
+        #[graphql(desc = "Return definitions whose code sorts after this cursor.")] after: Option<
+            String,
+        >,
+        #[graphql(desc = "Maximum number of definitions to return.")] limit: Option<i32>,
     ) -> GqlResult<Vec<FileTagDefinitionPayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -1615,7 +1617,11 @@ impl SettingsQueries {
     }
 
     /// Counts distinct visible media files carrying the tag.
-    async fn file_tag_file_count(&self, ctx: &Context<'_>, tag_id: ID) -> GqlResult<Long> {
+    async fn file_tag_file_count(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the tag whose files are counted.")] tag_id: ID,
+    ) -> GqlResult<Long> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         app.file_tag_file_count(&actor, tag_id.as_str())
@@ -1628,9 +1634,9 @@ impl SettingsQueries {
     async fn tagged_media_file_ids(
         &self,
         ctx: &Context<'_>,
-        tag_id: ID,
-        after: Option<ID>,
-        limit: Option<i32>,
+        #[graphql(desc = "ID of the tag whose files are listed.")] tag_id: ID,
+        #[graphql(desc = "Return files whose ID sorts after this cursor.")] after: Option<ID>,
+        #[graphql(desc = "Maximum number of file IDs to return.")] limit: Option<i32>,
     ) -> GqlResult<Vec<ID>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;

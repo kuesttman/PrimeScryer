@@ -52,8 +52,8 @@ pub(crate) mod release;
 #[derive(Clone)]
 pub struct MediaFileStore {
     datastore: StoreDatastore,
-    /// PrimeScryer: where the next pass over kept release data starts.
-    release_sweep: std::sync::Arc<std::sync::Mutex<String>>,
+    /// PrimeScryer: where the next pass over release data and tags starts.
+    file_data_sweep: std::sync::Arc<std::sync::Mutex<release::OrphanFileDataCursor>>,
 }
 
 #[derive(Clone, Copy)]
@@ -66,7 +66,7 @@ impl MediaFileStore {
     pub fn new(datastore: StoreDatastore) -> Self {
         Self {
             datastore,
-            release_sweep: Default::default(),
+            file_data_sweep: Default::default(),
         }
     }
 }
@@ -5629,14 +5629,14 @@ impl MediaFileRepository for MediaFileStore {
 
     async fn prune_orphan_media_file_releases(&self) -> AppResult<u64> {
         let after = self
-            .release_sweep
+            .file_data_sweep
             .lock()
             .map(|after| after.clone())
             .unwrap_or_default();
         let (removed, next) =
-            release::prune_orphan_releases(&self.datastore, &after, release::ORPHAN_ROWS_PER_PASS)
+            release::prune_orphan_file_data(&self.datastore, &after, release::ORPHAN_ROWS_PER_PASS)
                 .await?;
-        if let Ok(mut after) = self.release_sweep.lock() {
+        if let Ok(mut after) = self.file_data_sweep.lock() {
             *after = next;
         }
         Ok(removed)

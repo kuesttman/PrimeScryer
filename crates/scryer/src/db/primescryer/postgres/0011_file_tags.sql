@@ -10,8 +10,9 @@ CREATE TABLE ps_file_tag_definitions (
 
 -- Manual uses the empty rule key. Each rule gets its own independent row.
 -- File ids are logical references to media_files, cleaned by the catalog writer.
+-- Match media_files.id's collation so joins can use its primary key index.
 CREATE TABLE ps_file_tag_assignments (
-    file_id TEXT COLLATE "C" NOT NULL,
+    file_id TEXT NOT NULL,
     tag_id TEXT COLLATE "C" NOT NULL REFERENCES ps_file_tag_definitions (id) ON DELETE CASCADE,
     rule_id TEXT COLLATE "C" NOT NULL,
     measure TEXT,
@@ -25,7 +26,7 @@ CREATE TABLE ps_file_tag_assignments (
     )
 );
 
-CREATE INDEX ps_idx_file_tag_assignments_tag_file ON ps_file_tag_assignments (tag_id, file_id);
+CREATE INDEX ps_idx_file_tag_assignments_tag_file ON ps_file_tag_assignments (tag_id, file_id, rule_id);
 
 INSERT INTO ps_file_tag_definitions (id, code, color, symbol) VALUES
     ('system:missing_medium', 'MISSING_MEDIUM', 'orange', 'warning'),

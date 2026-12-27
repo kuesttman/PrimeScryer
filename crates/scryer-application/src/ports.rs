@@ -12550,7 +12550,7 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(0)
     }
 
-    /// PrimeScryer: remove release data of files the catalog no longer has,
+    /// PrimeScryer: remove release data and tags of files the catalog no longer has,
     /// such as those of a deleted title. Writes nothing when there is none.
     async fn prune_orphan_media_file_releases(&self) -> AppResult<u64> {
         Ok(0)

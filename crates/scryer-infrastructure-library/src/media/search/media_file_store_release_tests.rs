@@ -1,6 +1,6 @@
 //! PrimeScryer: the release data kept for each file, on both databases.
 
-use super::release::prune_orphan_releases;
+use super::release::{OrphanFileDataCursor, prune_orphan_file_data};
 use super::tests::make_test_series_title;
 use super::*;
 
@@ -285,10 +285,10 @@ async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore
     tag_file(&datastore, &id).await;
     tag_file(&datastore, &second).await;
     run(&datastore, "DELETE FROM media_files WHERE id = {}", &second).await;
-    let mut after = String::new();
+    let mut after = OrphanFileDataCursor::default();
     let mut removed = 0;
     for _ in 0..3 {
-        let (found, next) = prune_orphan_releases(&datastore, &after, 1).await.unwrap();
+        let (found, next) = prune_orphan_file_data(&datastore, &after, 1).await.unwrap();
         removed += found;
         after = next;
     }
@@ -296,6 +296,21 @@ async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore
     assert!(release(&store, &second).await.is_none());
     assert!(!has_tag(&datastore, &second).await);
     assert!(has_tag(&datastore, &id).await);
+
+    // Assignments can outlive catalog rows even when there is no release to find.
+    let third = store
+        .insert_media_file(&input(&title.id, "/library/Third.mkv"))
+        .await
+        .unwrap();
+    tag_file(&datastore, &third).await;
+    run(&datastore, DROP_ROW, &third).await;
+    run(&datastore, "DELETE FROM media_files WHERE id = {}", &third).await;
+    assert!(release(&store, &third).await.is_none());
+    assert!(has_tag(&datastore, &third).await);
+    assert_eq!(store.prune_orphan_media_file_releases().await.unwrap(), 1);
+    assert!(!has_tag(&datastore, &third).await);
+    assert!(has_tag(&datastore, &id).await);
+    assert_eq!(store.prune_orphan_media_file_releases().await.unwrap(), 0);
 
     // A deleted title takes the rows of its files with it.
     titles.delete(&title.id).await.unwrap();

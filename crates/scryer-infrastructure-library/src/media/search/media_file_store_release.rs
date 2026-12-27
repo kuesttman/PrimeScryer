@@ -20,8 +20,14 @@ use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, St
 
 const ROWS_PER_STATEMENT: usize = 500;
 
-/// Kept rows one pass of the safety net reads.
+/// Rows per table that one pass of the safety net reads.
 pub(super) const ORPHAN_ROWS_PER_PASS: u32 = 5_000;
+
+#[derive(Clone, Default)]
+pub(super) struct OrphanFileDataCursor {
+    releases: String,
+    assignments: String,
+}
 
 /// The marker that every file cataloged before the table has its row.
 const BACKFILL_MARKER: &str = "release_data";
@@ -399,18 +405,25 @@ pub(crate) async fn delete_removed_file_data_tx(
         );
         SqlRuntime::execute(SqlExec::Tx(tx), &sql, &text_args(chunk)).await?;
     }
-    let ids = json_values(matches!(tx, SqlTx::Postgres(_)));
-    SqlRuntime::execute(
-        SqlExec::Tx(tx),
-        &format!(
-            "DELETE FROM ps_file_tag_assignments
-              WHERE file_id IN ({ids})
-                AND NOT EXISTS (SELECT 1 FROM media_files m
-                                 WHERE m.id = ps_file_tag_assignments.file_id)"
-        ),
-        &[SqlArg::Json(serde_json::json!(file_ids))],
-    )
-    .await?;
+    let postgres = matches!(tx, SqlTx::Postgres(_));
+    let ids = json_values(postgres);
+    let assignments = format!(
+        "FROM ps_file_tag_assignments
+          WHERE file_id IN ({ids})
+            AND NOT EXISTS (SELECT 1 FROM media_files m
+                             WHERE m.id = ps_file_tag_assignments.file_id)"
+    );
+    let args = [SqlArg::Json(serde_json::json!(file_ids))];
+    if postgres {
+        // Use the same assignment lock order as deleting a tag definition.
+        SqlRuntime::execute(
+            SqlExec::Tx(tx),
+            &format!("SELECT 1 {assignments} ORDER BY file_id, tag_id, rule_id FOR UPDATE"),
+            &args,
+        )
+        .await?;
+    }
+    SqlRuntime::execute(SqlExec::Tx(tx), &format!("DELETE {assignments}"), &args).await?;
     Ok(())
 }
 
@@ -568,7 +581,10 @@ pub(super) async fn backfill_releases(
 
 /// On Postgres, the titles of `file_ids` are locked before their files, all
 /// of them in one order whatever the batches.
-async fn lock_titles_of_files_tx(tx: &mut SqlTx<'_>, file_ids: &[String]) -> AppResult<()> {
+pub(super) async fn lock_titles_of_files_tx(
+    tx: &mut SqlTx<'_>,
+    file_ids: &[String],
+) -> AppResult<()> {
     if !matches!(tx, SqlTx::Postgres(_)) {
         return Ok(());
     }
@@ -616,46 +632,41 @@ pub(super) async fn save_release_history(
     .await
 }
 
-/// The safety net for a row whose file left the catalog by a path that did
-/// not remove it. One pass reads at most `limit` rows after `after` and
-/// returns how many it removed and where the next pass starts.
-pub(super) async fn prune_orphan_releases(
+/// Finds orphaned file data even when only one of the two tables has a row.
+/// One pass reads at most `limit` rows from each table.
+pub(super) async fn prune_orphan_file_data(
     datastore: &StoreDatastore,
-    after: &str,
+    after: &OrphanFileDataCursor,
     limit: u32,
-) -> AppResult<(u64, String)> {
-    let rows = SqlRuntime::fetch_all(
-        datastore.read_exec(),
-        "SELECT r.media_file_id,
-                CAST(CASE WHEN EXISTS (SELECT 1 FROM media_files m
-                                        WHERE m.id = r.media_file_id)
-                          THEN 1 ELSE 0 END AS BIGINT) AS present
-           FROM ps_media_file_release r
-          WHERE r.media_file_id > {}
-          ORDER BY r.media_file_id LIMIT {}",
-        &[
-            SqlArg::Text(after.to_string()),
-            SqlArg::I64(i64::from(limit.max(1))),
-        ],
+) -> AppResult<(u64, OrphanFileDataCursor)> {
+    let limit = limit.clamp(1, ORPHAN_ROWS_PER_PASS);
+    let mut orphans = BTreeSet::new();
+    let releases = orphan_page(
+        datastore,
+        "ps_media_file_release",
+        "media_file_id",
+        &after.releases,
+        limit,
+        &mut orphans,
     )
     .await?;
-    let mut orphans = Vec::new();
-    let mut last = String::new();
-    for row in &rows {
-        last = row.text("media_file_id")?;
-        if row.i64("present")? == 0 {
-            orphans.push(last.clone());
-        }
-    }
-    // A short read reached the end: the next pass starts over.
-    let next = if rows.len() < limit as usize {
-        String::new()
-    } else {
-        last
+    let assignments = orphan_page(
+        datastore,
+        "ps_file_tag_assignments",
+        "file_id",
+        &after.assignments,
+        limit,
+        &mut orphans,
+    )
+    .await?;
+    let next = OrphanFileDataCursor {
+        releases,
+        assignments,
     };
     if orphans.is_empty() {
         return Ok((0, next));
     }
+    let orphans: Vec<_> = orphans.into_iter().collect();
     let removed = orphans.len() as u64;
     SqlRuntime::run_in_transaction(datastore, "prune_orphan_media_file_releases", move |tx| {
         let orphans = orphans.clone();
@@ -663,4 +674,46 @@ pub(super) async fn prune_orphan_releases(
     })
     .await?;
     Ok((removed, next))
+}
+
+// Both scan keys lead their table's primary key and use the catalog collation.
+async fn orphan_page(
+    datastore: &StoreDatastore,
+    table: &str,
+    key: &str,
+    after: &str,
+    limit: u32,
+    orphans: &mut BTreeSet<String>,
+) -> AppResult<String> {
+    let rows = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        &format!(
+            "SELECT r.{key} AS file_id,
+                CAST(CASE WHEN EXISTS (SELECT 1 FROM media_files m
+                                        WHERE m.id = r.{key})
+                          THEN 1 ELSE 0 END AS BIGINT) AS present
+               FROM {table} r
+              WHERE r.{key} > {{}}
+              ORDER BY r.{key} LIMIT {{}}"
+        ),
+        &[
+            SqlArg::Text(after.to_string()),
+            SqlArg::I64(i64::from(limit)),
+        ],
+    )
+    .await?;
+    let mut last = String::new();
+    for row in &rows {
+        last = row.text("file_id")?;
+        if row.i64("present")? == 0 {
+            orphans.insert(last.clone());
+        }
+    }
+    // A short read reached the end. If a full page stops within a file's
+    // assignments, the remaining rows share the same presence result.
+    Ok(if rows.len() < limit as usize {
+        String::new()
+    } else {
+        last
+    })
 }

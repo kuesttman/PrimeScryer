@@ -2003,10 +2003,10 @@ impl SettingsMutations {
     async fn create_file_tag_definition(
         &self,
         ctx: &Context<'_>,
-        code: String,
-        name: String,
-        color: String,
-        symbol: String,
+        #[graphql(desc = "Unique uppercase ASCII code for the tag.")] code: String,
+        #[graphql(desc = "Name shown to operators.")] name: String,
+        #[graphql(desc = "Palette color used to display the tag.")] color: String,
+        #[graphql(desc = "Icon name used to display the tag.")] symbol: String,
     ) -> GqlResult<FileTagDefinitionPayload> {
         let app = app_from_ctx(ctx)?;
         let actor =
@@ -2022,10 +2022,10 @@ impl SettingsMutations {
     async fn update_file_tag_definition(
         &self,
         ctx: &Context<'_>,
-        id: ID,
-        name: Option<String>,
-        color: Option<String>,
-        symbol: Option<String>,
+        #[graphql(desc = "ID of the tag definition to edit.")] id: ID,
+        #[graphql(desc = "Replacement name for an operator-defined tag.")] name: Option<String>,
+        #[graphql(desc = "Replacement palette color.")] color: Option<String>,
+        #[graphql(desc = "Replacement icon name.")] symbol: Option<String>,
     ) -> GqlResult<FileTagDefinitionPayload> {
         let app = app_from_ctx(ctx)?;
         let actor =
@@ -2044,7 +2044,11 @@ impl SettingsMutations {
     }
 
     /// Deletes an operator-defined tag and returns how many distinct files lost it.
-    async fn delete_file_tag_definition(&self, ctx: &Context<'_>, id: ID) -> GqlResult<Long> {
+    async fn delete_file_tag_definition(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the operator-defined tag to delete.")] id: ID,
+    ) -> GqlResult<Long> {
         let app = app_from_ctx(ctx)?;
         let actor =
             require_config_app_permission(ctx, scryer_domain::AppPermission::ManageCatalogSettings)
@@ -2059,9 +2063,9 @@ impl SettingsMutations {
     async fn set_manual_file_tag(
         &self,
         ctx: &Context<'_>,
-        tag_id: ID,
-        file_ids: Vec<ID>,
-        apply: bool,
+        #[graphql(desc = "ID of the tag to add or remove.")] tag_id: ID,
+        #[graphql(desc = "IDs of the media files to update.")] file_ids: Vec<ID>,
+        #[graphql(desc = "True to add manual assignments, false to remove them.")] apply: bool,
     ) -> GqlResult<i32> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;

@@ -7,7 +7,7 @@ use scryer_application::file_tags::{
 };
 use scryer_application::{AppError, AppResult};
 
-use super::{MediaFileStore, live_media_file_predicate_for};
+use super::{MediaFileStore, live_media_file_predicate_for, release::lock_titles_of_files_tx};
 use crate::media::catalog_sources::time_arg;
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
 
@@ -168,18 +168,23 @@ impl FileTagRepository for MediaFileStore {
                         "System file tags cannot be deleted",
                     ));
                 }
-                // Serialize the count with catalog cleanup on PostgreSQL. SQLite already holds
-                // the writer gate. The definition lock keeps new assignments out on both.
-                let lock = write_lock(tx);
                 let args = [SqlArg::Text(id)];
+                // The cascade deletes orphaned assignments too. Lock all of them in
+                // the catalog cleanup's order before counting the live files.
+                if matches!(tx, SqlTx::Postgres(_)) {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "SELECT 1 FROM ps_file_tag_assignments WHERE tag_id = {}
+                          ORDER BY file_id, tag_id, rule_id FOR UPDATE",
+                        &args,
+                    )
+                    .await?;
+                }
                 let count = SqlRuntime::fetch_all(
                     SqlExec::Tx(tx),
-                    &format!(
-                        "SELECT COUNT(DISTINCT file_id) AS count FROM (
-                              SELECT a.file_id FROM ps_file_tag_assignments a WHERE a.tag_id = {{}}
-                                AND EXISTS (SELECT 1 FROM media_files mf WHERE mf.id = a.file_id){lock}
-                              ) AS affected"
-                    ),
+                    "SELECT COUNT(DISTINCT a.file_id) AS count
+                       FROM ps_file_tag_assignments a WHERE a.tag_id = {}
+                        AND EXISTS (SELECT 1 FROM media_files mf WHERE mf.id = a.file_id)",
                     &args,
                 )
                 .await?[0]
@@ -292,14 +297,19 @@ async fn change_assignments(
     live: &str,
 ) -> AppResult<u64> {
     lock_definition(tx, &change.tag_id).await?;
+    lock_titles_of_files_tx(tx, &change.file_ids).await?;
     let postgres = matches!(tx, SqlTx::Postgres(_));
     let ids = json_values(postgres);
     let file_ids = SqlArg::Json(serde_json::json!(&change.file_ids));
-    let lock = if postgres { " FOR UPDATE OF mf" } else { "" };
+    let order_and_lock = if postgres {
+        r#"ORDER BY mf.id COLLATE "C" FOR NO KEY UPDATE OF mf"#
+    } else {
+        "ORDER BY mf.id"
+    };
     let targets = SqlRuntime::fetch_all(
         SqlExec::Tx(tx),
         &format!("SELECT {LIBRARY_ID} AS library_id FROM media_files mf JOIN titles t ON t.id = mf.title_id
-                  WHERE mf.id IN ({ids}) AND {live} ORDER BY mf.id{lock}"),
+                  WHERE mf.id IN ({ids}) AND {live} {order_and_lock}"),
         std::slice::from_ref(&file_ids),
     ).await?;
     let allowed: HashSet<_> = change

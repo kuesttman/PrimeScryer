@@ -6693,10 +6693,62 @@ async fn file_tags_match_title_tag_permissions_and_batch_atomically() {
 
     let applied = schema_exec(&ctx, &apply(&format!(r#""{allowed}""#)), Some(manager)).await;
     assert_no_errors(&applied);
-    let tagged = schema_exec(&ctx, &read, Some(viewer)).await;
+    let tagged = schema_exec(&ctx, &read, Some(viewer.clone())).await;
     assert_no_errors(&tagged);
     assert_eq!(
         tagged["data"]["title"]["mediaFiles"][0]["tags"],
         json!([{ "origin": "MANUAL", "definition": { "code": "CHECK_ME" } }])
     );
+
+    let applied = gql(&ctx, &apply(&format!(r#""{denied}""#)), json!({})).await;
+    assert_no_errors(&applied);
+    assert_eq!(applied["data"]["setManualFileTag"], 1);
+
+    let tagged_files = format!(
+        r#"{{
+            fileTagFileCount(tagId: "{tag}")
+            taggedMediaFileIds(tagId: "{tag}")
+            next: taggedMediaFileIds(tagId: "{tag}", after: "{allowed}", limit: 1)
+        }}"#
+    );
+    let visible = schema_exec(&ctx, &tagged_files, Some(viewer.clone())).await;
+    assert_no_errors(&visible);
+    assert_eq!(visible["data"]["fileTagFileCount"], 1);
+    assert_eq!(visible["data"]["taggedMediaFileIds"], json!([allowed]));
+    assert_eq!(visible["data"]["next"], json!([]));
+
+    let all = gql(&ctx, &tagged_files, json!({})).await;
+    assert_no_errors(&all);
+    assert_eq!(all["data"]["fileTagFileCount"], 2);
+    let mut both_files = [allowed, denied];
+    both_files.sort_unstable();
+    assert_eq!(all["data"]["taggedMediaFileIds"], json!(both_files));
+
+    let update = format!(
+        r#"mutation {{
+            updateFileTagDefinition(id: "{tag}", name: "Reviewed", color: "green") {{
+                id code name color symbol
+            }}
+        }}"#
+    );
+    let updated = gql(&ctx, &update, json!({})).await;
+    assert_no_errors(&updated);
+    assert_eq!(
+        updated["data"]["updateFileTagDefinition"],
+        json!({
+            "id": tag, "code": "CHECK_ME", "name": "Reviewed", "color": "green", "symbol": "tag"
+        })
+    );
+
+    let delete = format!(r#"mutation {{ deleteFileTagDefinition(id: "{tag}") }}"#);
+    let deleted = gql(&ctx, &delete, json!({})).await;
+    assert_no_errors(&deleted);
+    assert_eq!(deleted["data"]["deleteFileTagDefinition"], 2);
+    let cleared = gql(&ctx, &tagged_files, json!({})).await;
+    assert_no_errors(&cleared);
+    assert_eq!(cleared["data"]["fileTagFileCount"], 0);
+    assert_eq!(cleared["data"]["taggedMediaFileIds"], json!([]));
+    let cleared = schema_exec(&ctx, &read, Some(viewer)).await;
+    assert_no_errors(&cleared);
+    assert_eq!(cleared["data"]["title"]["mediaFiles"][0]["tags"], json!([]));
 }
