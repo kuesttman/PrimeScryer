@@ -17,6 +17,7 @@ struct SeededFile {
 /// A scanned media-file row for `path`, with no signature and no full hash.
 pub(super) fn seed_row(id: &str, path: &Path, title_id: &str) -> TitleMediaFile {
     TitleMediaFile {
+        release: None,
         analysis_details: Default::default(),
         analysis_attempt: None,
         id: id.to_string(),

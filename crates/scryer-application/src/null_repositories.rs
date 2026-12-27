@@ -1534,6 +1534,7 @@ impl MediaFileRepository for NullMediaFileRepository {
         _input: &InsertMediaFileInput,
         _associations: &crate::MediaFileAssociations,
         _hashes: Option<&crate::location::model::PersistedContentHashes>,
+        _content: crate::ReleaseContent,
     ) -> AppResult<crate::ClaimedMediaFile> {
         Err(AppError::Repository(
             "media file repository is not configured".to_string(),

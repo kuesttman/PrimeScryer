@@ -897,6 +897,8 @@ impl AppUseCase {
         }
         let settings = self.read_rename_plan_settings(&facet).await?;
         let effective_languages = self.resolve_metadata_languages_for_titles(&titles).await;
+        // PrimeScryer: one read for every title's kept release data.
+        let releases = self.read_rename_releases(title_ids, &facet).await?;
         let chosen_names = self.load_title_naming_names(title_ids).await?;
         let chosen_names = &chosen_names;
 
@@ -907,6 +909,7 @@ impl AppUseCase {
         futures_util::stream::iter(titles.into_iter().map(|title| {
             let settings = settings.clone();
             let effective_languages = effective_languages.clone();
+            let releases = releases.clone();
             async move {
                 self.build_rename_plan_with_names(
                     title.facet.clone(),
@@ -916,6 +919,7 @@ impl AppUseCase {
                     &effective_languages,
                     None,
                     chosen_names,
+                    releases,
                 )
                 .await
             }
@@ -3828,6 +3832,7 @@ impl AppUseCase {
             .map(|title| title.id.clone())
             .collect::<Vec<_>>();
         let chosen_names = self.load_title_naming_names(&ids).await?;
+        let releases = self.read_rename_releases(&ids, &facet).await?;
         self.build_rename_plan_with_names(
             facet,
             titles,
@@ -3836,6 +3841,7 @@ impl AppUseCase {
             effective_languages,
             proposed_layouts,
             &chosen_names,
+            releases,
         )
         .await
     }
@@ -3850,8 +3856,12 @@ impl AppUseCase {
         effective_languages: &HashMap<String, String>,
         proposed_layouts: Option<&ProposedEpisodeLayouts>,
         chosen_names: &HashMap<String, String>,
+        releases: RenameReleases,
     ) -> AppResult<RenamePlan> {
-        let mut planning = RenamePlanningState::default();
+        let mut planning = RenamePlanningState {
+            releases,
+            ..RenamePlanningState::default()
+        };
         let mut items = Vec::new();
         let mut title_folders = Vec::new();
         let mut folder_repairs = Vec::new();
@@ -4120,6 +4130,21 @@ impl AppUseCase {
             .collect())
     }
 
+    /// PrimeScryer: one read for the files of every planned title.
+    async fn read_rename_releases(
+        &self,
+        title_ids: &[String],
+        facet: &MediaFacet,
+    ) -> AppResult<RenameReleases> {
+        Ok(std::sync::Arc::new(
+            self.services
+                .library
+                .media_files
+                .list_media_file_releases_for_titles(title_ids, *facet == MediaFacet::Movie)
+                .await?,
+        ))
+    }
+
     #[expect(
         clippy::too_many_arguments,
         reason = "per-title rename planning takes the batch's shared state explicitly"
@@ -4194,6 +4219,11 @@ impl AppUseCase {
         let can_render = |file: &TitleMediaFile| {
             file.profile_slot.is_main() || quality_profile_names.contains_key(&file.profile_slot)
         };
+        // PrimeScryer: the kept data, read for the whole preview.
+        let mut all_media_files = all_media_files;
+        for file in &mut all_media_files {
+            file.release = planning.releases.get(&file.id).cloned().map(Box::new);
+        }
         let media_files = all_media_files
             .iter()
             .filter(|file| {
@@ -6354,7 +6384,12 @@ fn planned_rename_title_folder<'a>(plan: &'a RenamePlan, title_id: &str) -> Opti
 #[derive(Debug, Default)]
 pub(crate) struct RenamePlanningState {
     planned_targets: HashSet<String>,
+    /// PrimeScryer: the kept release data of the planned titles' files.
+    releases: RenameReleases,
 }
+
+/// PrimeScryer: kept release data by file id, read once for a whole preview.
+type RenameReleases = std::sync::Arc<HashMap<String, crate::MediaFileRelease>>;
 
 impl RenamePlanningState {
     /// Claims `key` as a plan target, returning false when it is already taken.
@@ -7184,6 +7219,9 @@ pub(crate) struct RenameMediaEvidence {
     video_bit_depth: Option<i32>,
     release_group: Option<String>,
     edition: Option<String>,
+    /// PrimeScryer: the kept release data, for group, service, source and
+    /// edition the current name no longer says.
+    kept: Option<Box<crate::MediaFileRelease>>,
     bitrate_bps: Option<u64>,
     has_analysis: bool,
     /// Release names recorded for the file, for facts its current name lost.
@@ -7266,6 +7304,7 @@ impl RenameMediaEvidence {
                 media_file.video_bitrate_kbps,
             )
             .or_else(|| estimated_video_bitrate_bps(media_file)),
+            kept: media_file.release.clone(),
             has_analysis: media_file.has_published_local_analysis()
                 || media_file.video_codec.is_some()
                 || media_file.video_height.is_some()
@@ -7371,11 +7410,16 @@ fn resolve_rename_common_metadata_from_evidence(
         video_bit_depth,
         release_group,
         edition,
+        kept,
         bitrate_bps: _,
         has_analysis: _,
         origin_names: _,
     } = evidence;
-
+    // The recorded columns and the current name come first; the kept data
+    // only fills what neither says.
+    let (kept_group, kept_source, kept_edition) = kept.map_or((None, None, None), |kept| {
+        (kept.release_group, kept.source, kept.edition)
+    });
     let quality = analyzed
         .quality
         .or(quality_label)
@@ -7383,6 +7427,7 @@ fn resolve_rename_common_metadata_from_evidence(
         .unwrap_or_default();
     let source = source_type
         .or_else(|| parsed_current.source.as_ref().map(ToString::to_string))
+        .or(kept_source)
         .unwrap_or_default();
     let dynamic_range = dynamic_range_label(
         video_hdr_format.as_deref(),
@@ -7436,10 +7481,12 @@ fn resolve_rename_common_metadata_from_evidence(
         .unwrap_or_default();
     let group = release_group
         .or_else(|| parsed_current.release_group.clone())
+        .or(kept_group)
         .unwrap_or_default();
     // Parse hints are parser diagnostics, never an edition label.
     let edition = edition
         .or_else(|| non_empty_owned(parsed_current.edition.clone()))
+        .or(kept_edition)
         .unwrap_or_default();
 
     ResolvedRenameCommonMetadata {
@@ -7563,6 +7610,11 @@ fn dolby_vision_label(
     }
 }
 
+/// Whether a source label allows a streaming service beside it.
+fn from_streaming_service(source_label: &str) -> bool {
+    matches!(source_label, "" | "WEB-DL" | "WEBRip")
+}
+
 /// The tokens every rename template can use for `title`'s file: title, year,
 /// media labels, extension, and the title's external ids.
 ///
@@ -7607,7 +7659,7 @@ fn title_rename_tokens_with_facts(
     });
     let fallback_year = metadata.year.map(|value| value.to_string());
     let year = year_token.as_deref().or(fallback_year.as_deref());
-    let evidence = evidence.unwrap_or_default();
+    let mut evidence = evidence.unwrap_or_default();
     let bitrate_bps = evidence.bitrate_bps;
     let has_analysis = evidence.has_analysis;
     let analyzed_quality = evidence.analyzed.quality.is_some() || evidence.quality_label.is_some();
@@ -7616,9 +7668,33 @@ fn title_rename_tokens_with_facts(
         .iter()
         .map(|name| parse_release_metadata(name))
         .collect::<Vec<_>>();
-    let streaming_service = parsed_current
+    let named_service = parsed_current
         .streaming_service
-        .or_else(|| origins.iter().find_map(|origin| origin.streaming_service));
+        .or_else(|| origins.iter().find_map(|origin| origin.streaming_service))
+        .map(|service| rename_labels::streaming_service_label(service).to_string());
+    // Keeping a file's data must not take away a service its names already
+    // give: a kept disc or broadcast source would, so it is left out.
+    if named_service.is_some()
+        && let Some(kept) = evidence.kept.as_deref_mut()
+        && !from_streaming_service(&rename_labels::source_label(
+            kept.source.as_deref().unwrap_or_default(),
+            kept.is_remux,
+        ))
+    {
+        kept.source = None;
+        kept.is_remux = false;
+    }
+    let streaming_service =
+        named_service.or_else(|| evidence.kept.as_ref()?.streaming_service.clone());
+    // A recorded source, or one the current name says, is not a remux by an
+    // older name.
+    let is_remux = parsed_current.is_remux
+        || (parsed_current.source.is_none()
+            && evidence
+                .source_type
+                .as_deref()
+                .is_none_or(|source| source.trim().is_empty())
+            && evidence.kept.as_ref().is_some_and(|kept| kept.is_remux));
     let audio = rename_labels::audio_label(
         &evidence.audio,
         evidence.audio_stream_count,
@@ -7659,11 +7735,10 @@ fn title_rename_tokens_with_facts(
     } else {
         value("quality")
     };
-    let source_label = rename_labels::source_label(value("source"), parsed_current.is_remux);
+    let source_label = rename_labels::source_label(value("source"), is_remux);
     let service = streaming_service
         // A disc or broadcast source did not come from a streaming service.
-        .filter(|_| matches!(source_label.as_str(), "" | "WEB-DL" | "WEBRip"))
-        .map(rename_labels::streaming_service_label)
+        .filter(|_| from_streaming_service(&source_label))
         .unwrap_or_default();
     let resolution = rename_labels::quality_label(quality);
     let dynamic_range = rename_labels::dynamic_range_label(value("dynamic_range"));
@@ -7684,7 +7759,7 @@ fn title_rename_tokens_with_facts(
                 .or_else(|| scryer_release_parser::named_bitrate_label(&parsed_current.raw_title))
                 .unwrap_or_default(),
         ),
-        ("streaming_service", service.to_string()),
+        ("streaming_service", service),
         ("source_label", source_label),
         ("dynamic_range_label", dynamic_range.to_string()),
         ("video_codec_label", video_codec.to_string()),
@@ -9244,7 +9319,7 @@ fn collapse_separators(raw: &str) -> String {
 mod rename_overlap;
 
 #[path = "rename_labels.rs"]
-mod rename_labels;
+pub(crate) mod rename_labels;
 
 #[cfg(test)]
 #[path = "rename_labels_tests.rs"]

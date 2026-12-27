@@ -1421,6 +1421,16 @@ impl AppUseCase {
                 )
                 .await?;
         }
+        // PrimeScryer: rows of files a deleted title took with it.
+        if let Err(error) = self
+            .services
+            .library
+            .media_files
+            .prune_orphan_media_file_releases()
+            .await
+        {
+            tracing::warn!(%error, "pruning release data of removed files failed");
+        }
         if !general_settings.keep_history_forever {
             self.services
                 .library

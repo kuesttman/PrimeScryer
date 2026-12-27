@@ -862,6 +862,11 @@ impl TitleStore {
                 // `monitor_selections` is keyed by (owner_kind, owner_id) with
                 // no foreign key, so the cascade has to be explicit.
                 replace_monitor_selection_tx(tx, OWNER_KIND_TITLE, &id, None).await?;
+                let release_files = crate::media::search::media_file_store::release::release_files_of_titles_tx(
+                    tx,
+                    std::slice::from_ref(&id),
+                )
+                .await?;
                 let rows = SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "DELETE FROM titles WHERE id = {}",
@@ -874,6 +879,11 @@ impl TitleStore {
                         format!("title {id}"),
                     ));
                 }
+                crate::media::search::media_file_store::release::delete_releases_of_removed_files_tx(
+                    tx,
+                    &release_files,
+                )
+                .await?;
                 Ok(())
             })
         })
@@ -4354,6 +4364,11 @@ impl TitleRepository for TitleStore {
                         lock_deleted_titles_tx(tx, chunk).await?;
                         refuse_titles_with_open_moves_tx(tx, chunk).await?;
                     }
+                    // PrimeScryer: the files that leave with these titles.
+                    let release_files = crate::media::search::media_file_store::release::release_files_of_titles_tx(
+                        tx, &ids,
+                    )
+                    .await?;
                     for chunk in ids.chunks(per_statement) {
                         let placeholders = sql_placeholders(chunk.len());
                         if let Some(recorded_at) = recycle_purge_recorded_at {
@@ -4394,6 +4409,11 @@ impl TitleRepository for TitleStore {
                             ));
                         }
                     }
+                    crate::media::search::media_file_store::release::delete_releases_of_removed_files_tx(
+                        tx,
+                        &release_files,
+                    )
+                    .await?;
                     Ok(())
                 })
             },
@@ -10663,6 +10683,16 @@ mod tests {
         .execute(&pool)
         .await
         .expect("ps_file_batches table should be created");
+        // A title delete also reads its files and removes their release data.
+        for table in [
+            "CREATE TABLE media_files (id TEXT PRIMARY KEY, title_id TEXT NOT NULL)",
+            "CREATE TABLE ps_media_file_release (media_file_id TEXT PRIMARY KEY)",
+        ] {
+            sqlx::query(table)
+                .execute(&pool)
+                .await
+                .expect("file tables should be created");
+        }
         sqlx::query("CREATE TABLE ps_title_naming_names (title_id TEXT PRIMARY KEY NOT NULL)")
             .execute(&pool)
             .await
