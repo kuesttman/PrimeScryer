@@ -119,6 +119,8 @@ metrics-util = { version = "0.21", default-features = false, features = ["debugg
 wiremock = { workspace = true }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "http2", "gzip", "brotli", "deflate"] }
 tempfile = "3"
+# The Drive connection tests build a PEM from a freshly generated key.
+base64 = { workspace = true }
 
 [build-dependencies]
 embed-resource = "3.0.12"

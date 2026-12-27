@@ -7907,6 +7907,237 @@ type DownloadSubtitlePayload {
 }
 
 """
+What an account may do in a shared drive or folder.
+"""
+type DriveAbilitiesPayload {
+	"""
+	List what is inside.
+	"""
+	read: Boolean!
+	"""
+	Add files and folders.
+	"""
+	create: Boolean!
+	"""
+	Rename and move items.
+	"""
+	renameAndMove: Boolean!
+	"""
+	Send items to the Drive trash.
+	"""
+	trash: Boolean!
+	"""
+	Delete items for good, which the instance never needs.
+	"""
+	deletePermanently: Boolean!
+}
+
+"""
+How an account is connected.
+"""
+enum DriveAccountKindValue {
+	"""
+	A service account key file.
+	"""
+	SERVICE_ACCOUNT
+	"""
+	A Google sign-in.
+	"""
+	OAUTH_USER
+}
+
+"""
+A connected Google account. Its credential is never returned.
+"""
+type DriveAccountPayload {
+	"""
+	ID of the stored account.
+	"""
+	id: ID!
+	"""
+	How the account is connected.
+	"""
+	kind: DriveAccountKindValue!
+	"""
+	Email address of the account.
+	"""
+	email: String!
+	"""
+	Google project of the key, when the key file names one.
+	"""
+	projectId: String
+	"""
+	The first characters of the key id.
+	"""
+	shortKeyId: String!
+	"""
+	Whether this is the account the instance uses.
+	"""
+	isPrimary: Boolean!
+	"""
+	When the account was last tested.
+	"""
+	lastTestedAt: DateTime
+	"""
+	Stable reason code of the last test when it failed.
+	"""
+	lastTestReason: String
+}
+
+"""
+The result of testing one account.
+"""
+type DriveAccountTestPayload {
+	"""
+	Whether Google accepted the account and listed its drives.
+	"""
+	passed: Boolean!
+	"""
+	Stable reason code when the test failed.
+	"""
+	reason: String
+	"""
+	The first shared drives of the account.
+	"""
+	drives: [DriveSharedDrivePayload!]!
+	"""
+	Whether the account has more drives than these.
+	"""
+	moreDrives: Boolean!
+}
+
+"""
+One page of the folders inside a folder.
+"""
+type DriveFolderPagePayload {
+	"""
+	The folders of this page.
+	"""
+	folders: [DriveFolderPayload!]!
+	"""
+	Token of the next page, when there is one.
+	"""
+	nextPageToken: String
+}
+
+"""
+A Drive folder.
+"""
+type DriveFolderPayload {
+	"""
+	Folder ID.
+	"""
+	id: ID!
+	"""
+	Folder name.
+	"""
+	name: String!
+	"""
+	What the account may do with it.
+	"""
+	abilities: DriveAbilitiesPayload!
+}
+
+"""
+The text of a service account JSON key file. Input only.
+"""
+scalar DriveKeyFile
+
+"""
+Result for one file of a key upload, in the order sent.
+"""
+type DriveKeyUploadPayload {
+	"""
+	Whether the file was stored, repeated or refused.
+	"""
+	status: DriveKeyUploadStatus!
+	"""
+	ID of the stored account.
+	"""
+	accountId: ID
+	"""
+	Email address, when the file could be read.
+	"""
+	email: String
+	"""
+	Stable reason code when the file was refused.
+	"""
+	reason: String
+}
+
+"""
+How one uploaded key file ended.
+"""
+enum DriveKeyUploadStatus {
+	"""
+	The account was stored.
+	"""
+	ACCEPTED
+	"""
+	This key is already connected.
+	"""
+	DUPLICATE
+	"""
+	The file was refused.
+	"""
+	INVALID
+}
+
+"""
+The folder chosen in one shared drive.
+"""
+type DriveRootPayload {
+	"""
+	Drive ID.
+	"""
+	driveId: ID!
+	"""
+	Drive name when the folder was chosen.
+	"""
+	driveName: String!
+	"""
+	ID of the chosen folder.
+	"""
+	folderId: ID!
+	"""
+	Folder name when it was chosen.
+	"""
+	folderName: String!
+}
+
+"""
+One page of shared drives.
+"""
+type DriveSharedDrivePagePayload {
+	"""
+	The drives of this page.
+	"""
+	drives: [DriveSharedDrivePayload!]!
+	"""
+	Token of the next page, when there is one.
+	"""
+	nextPageToken: String
+}
+
+"""
+A shared drive the account is a member of.
+"""
+type DriveSharedDrivePayload {
+	"""
+	Drive ID.
+	"""
+	id: ID!
+	"""
+	Drive name.
+	"""
+	name: String!
+	"""
+	What the account may do there.
+	"""
+	abilities: DriveAbilitiesPayload!
+}
+
+"""
 One live file of a suspect movie.
 """
 type DurationSuspectFilePayload {
@@ -27525,6 +27756,80 @@ type MutationRoot {
 		sourceId: ID!
 	): CatalogRecomputeResult!
 	"""
+	Connects service accounts from their JSON key files. One result per
+	file, in order. The upload is not all or nothing: the usable files are
+	stored even when others are refused.
+	"""
+	addDriveServiceAccounts(
+		"""
+		The text of each service account JSON key file.
+		"""
+		keyFiles: [DriveKeyFile!]!
+	): [DriveKeyUploadPayload!]!
+	"""
+	Replaces the stored key of an account with another key of the same
+	account.
+	"""
+	replaceDriveAccountKey(
+		"""
+		The connected account.
+		"""
+		accountId: ID!,
+		"""
+		The text of the new JSON key file. Never returned.
+		"""
+		keyFile: DriveKeyFile!
+	): Boolean!
+	"""
+	Makes an account the one the instance uses.
+	"""
+	setPrimaryDriveAccount(
+		"""
+		The connected account.
+		"""
+		accountId: ID!
+	): Boolean!
+	"""
+	Forgets the stored credential of an account. No Drive file changes.
+	"""
+	removeDriveAccount(
+		"""
+		The connected account.
+		"""
+		accountId: ID!
+	): Boolean!
+	"""
+	Signs in with an account and lists what it can do in each shared drive.
+	"""
+	testDriveAccount(
+		"""
+		The connected account.
+		"""
+		accountId: ID!
+	): DriveAccountTestPayload!
+	"""
+	Chooses the folder the instance may work in for one shared drive.
+	"""
+	saveDriveRoot(
+		"""
+		The shared drive.
+		"""
+		driveId: ID!,
+		"""
+		The folder to work in; it must be in that shared drive.
+		"""
+		folderId: ID!
+	): DriveRootPayload!
+	"""
+	Forgets the chosen folder of a shared drive. No Drive file changes.
+	"""
+	removeDriveRoot(
+		"""
+		The shared drive.
+		"""
+		driveId: ID!
+	): Boolean!
+	"""
 	Turn poster and episode overlays on or off for a library and choose
 	its template. Enabling starts a render pass; disabling serves
 	originals at once.
@@ -33957,6 +34262,37 @@ type QueryRoot {
 		"""
 		cursor: String
 	): CatalogOfferDecisionPagePayload!
+	"""
+	The connected Google accounts, without their credentials.
+	"""
+	driveAccounts: [DriveAccountPayload!]!
+	"""
+	The folder chosen in each shared drive.
+	"""
+	driveRoots: [DriveRootPayload!]!
+	"""
+	One page of the shared drives of the main account. Calls Google.
+	"""
+	driveSharedDrives(
+		"""
+		The token of the next page, from the previous one.
+		"""
+		pageToken: String
+	): DriveSharedDrivePagePayload!
+	"""
+	One page of the folders inside a folder, by name; a shared drive's ID
+	names its top folder. Calls Google.
+	"""
+	driveFolders(
+		"""
+		The folder to list, or a shared drive ID for its top folder.
+		"""
+		parentId: ID!,
+		"""
+		The token of the next page, from the previous one.
+		"""
+		pageToken: String
+	): DriveFolderPagePayload!
 	"""
 	Overlay settings, libraries, templates and progress. Only the parts
 	selected are read. Requires catalog or library settings access.
