@@ -4776,15 +4776,20 @@ fn is_audio_channel_layout_digit(tokens: &[Token], index: usize) -> bool {
 }
 
 /// Whether the token is a number of a written bitrate: `902 kbps`, or either
-/// half of `8.5 Mbps`, which the lexer splits at the dot.
+/// half of `8.5 Mbps`, which the lexer splits at the dot. A four-digit number
+/// before the dot is a year or an episode beside a whole bitrate
+/// (`2019.8.Mbps`), never the bitrate's own.
 fn is_bitrate_number(tokens: &[Token], index: usize) -> bool {
-    let is_number = |token: &Token| token.normalized.bytes().all(|b| b.is_ascii_digit());
+    let is_number = |token: &Token| {
+        !token.normalized.is_empty() && token.normalized.bytes().all(|b| b.is_ascii_digit())
+    };
     let Some(token) = tokens.get(index).filter(|token| is_number(token)) else {
         return false;
     };
     let mut last = token;
     let mut unit = tokens.get(index + 1);
     if let Some(fraction) = unit
+        && token.normalized.len() <= 3
         && is_number(fraction)
         && fraction.separator_before == SeparatorKind::Dot
         && !fraction.separator_before_has_space

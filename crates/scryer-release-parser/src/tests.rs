@@ -6433,3 +6433,25 @@ fn an_absolute_episode_keeps_its_number_beside_a_bitrate() {
         );
     }
 }
+
+/// A year or a four-digit episode right before a whole bitrate is not the
+/// bitrate's integer part.
+#[test]
+fn a_year_or_long_episode_before_a_whole_bitrate_is_kept() {
+    let movie = context(ContextFacetHint::Movie, "Zarvik");
+    let parsed = crate::best_parse_for_target("Zarvik.2019.8.Mbps.1080p.WEB-DL.x264-GRP", &movie);
+    assert_eq!(parsed.year, Some(2019));
+
+    let mut anime = context(ContextFacetHint::Anime, "Zarvik");
+    anime.episodes = (1080..=1090)
+        .map(|episode| ContextEpisode {
+            season: Some(21),
+            episode: Some(episode),
+            absolute_number: Some(episode),
+            ..ContextEpisode::default()
+        })
+        .collect();
+    let parsed = crate::best_parse_for_target("Zarvik.1085.8.Mbps.1080p.WEB-DL.x264-GRP", &anime);
+    let read = parsed.episode.expect("the absolute episode is read");
+    assert_eq!(read.absolute_episode_numbers, vec![1085], "{read:?}");
+}
