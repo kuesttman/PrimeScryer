@@ -206,6 +206,11 @@ enum LibraryScanTitleWorkScope {
     FullFolder,
     PreEnumeratedFullFolder(Vec<LibraryFile>),
     ScopedFiles(Vec<LibraryFile>),
+    /// A single refresh inventory can reconcile paths without retiring files.
+    CompleteEpisodicInventory {
+        folder: PathBuf,
+        files: Vec<LibraryFile>,
+    },
 }
 
 impl LibraryScanTitleWorkScope {
@@ -216,14 +221,18 @@ impl LibraryScanTitleWorkScope {
     fn discovered_files(&self) -> Option<&Vec<LibraryFile>> {
         match self {
             Self::FullFolder => None,
-            Self::PreEnumeratedFullFolder(files) | Self::ScopedFiles(files) => Some(files),
+            Self::PreEnumeratedFullFolder(files)
+            | Self::ScopedFiles(files)
+            | Self::CompleteEpisodicInventory { files, .. } => Some(files),
         }
     }
 
     fn discovered_files_mut(&mut self) -> Option<&mut Vec<LibraryFile>> {
         match self {
             Self::FullFolder => None,
-            Self::PreEnumeratedFullFolder(files) | Self::ScopedFiles(files) => Some(files),
+            Self::PreEnumeratedFullFolder(files)
+            | Self::ScopedFiles(files)
+            | Self::CompleteEpisodicInventory { files, .. } => Some(files),
         }
     }
 
@@ -234,27 +243,37 @@ impl LibraryScanTitleWorkScope {
     fn into_discovered_files(self) -> Option<Vec<LibraryFile>> {
         match self {
             Self::FullFolder => None,
-            Self::PreEnumeratedFullFolder(files) | Self::ScopedFiles(files) => Some(files),
+            Self::PreEnumeratedFullFolder(files)
+            | Self::ScopedFiles(files)
+            | Self::CompleteEpisodicInventory { files, .. } => Some(files),
         }
     }
 
     fn merge(&mut self, other: Self) {
+        let full_folder = self.has_full_folder_coverage() || other.has_full_folder_coverage();
         let current = std::mem::replace(self, Self::ScopedFiles(Vec::new()));
-        *self = match (current, other) {
-            (Self::FullFolder, _) | (_, Self::FullFolder) => Self::FullFolder,
-            (Self::PreEnumeratedFullFolder(mut existing), Self::PreEnumeratedFullFolder(files))
-            | (Self::PreEnumeratedFullFolder(mut existing), Self::ScopedFiles(files)) => {
-                append_unique_library_files(&mut existing, files);
-                Self::PreEnumeratedFullFolder(existing)
+        *self = match (
+            current.into_discovered_files(),
+            other.into_discovered_files(),
+        ) {
+            (Some(mut existing), Some(files)) => {
+                let mut paths = existing
+                    .iter()
+                    .map(|file| file.path.clone())
+                    .collect::<HashSet<_>>();
+                existing.extend(
+                    files
+                        .into_iter()
+                        .filter(|file| paths.insert(file.path.clone())),
+                );
+                // A merged list is no longer a single refresh inventory.
+                if full_folder {
+                    Self::PreEnumeratedFullFolder(existing)
+                } else {
+                    Self::ScopedFiles(existing)
+                }
             }
-            (Self::ScopedFiles(mut existing), Self::ScopedFiles(files)) => {
-                append_unique_library_files(&mut existing, files);
-                Self::ScopedFiles(existing)
-            }
-            (Self::ScopedFiles(mut existing), Self::PreEnumeratedFullFolder(files)) => {
-                append_unique_library_files(&mut existing, files);
-                Self::PreEnumeratedFullFolder(existing)
-            }
+            _ => Self::FullFolder,
         };
     }
 }
@@ -262,21 +281,6 @@ impl LibraryScanTitleWorkScope {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct LibraryTitleWalkResult {
     summary: LibraryScanSummary,
-}
-
-fn append_unique_library_files(target: &mut Vec<LibraryFile>, files: Vec<LibraryFile>) -> usize {
-    let mut added = 0usize;
-
-    for file in files {
-        if target.iter().any(|existing| existing.path == file.path) {
-            continue;
-        }
-
-        target.push(file);
-        added = added.saturating_add(1);
-    }
-
-    added
 }
 
 fn normalized_movie_work_folder(path: Option<&str>) -> Option<String> {

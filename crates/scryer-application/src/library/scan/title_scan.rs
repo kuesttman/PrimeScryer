@@ -1510,6 +1510,10 @@ struct TitleScanPathChanges {
 
 /// Match an inventory against the title's stored paths before dispatching
 /// analysis. A repeated signature on either side disqualifies the whole key.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "path reconciliation carries scan inventory and policy"
+)]
 async fn reconcile_scan_path_changes(
     app: &AppUseCase,
     title: &Title,
@@ -1517,6 +1521,7 @@ async fn reconcile_scan_path_changes(
     records: &HashMap<String, TitleMediaFile>,
     cancel_token: Option<&CancellationToken>,
     actor: DomainEventActor,
+    require_verified_inventory: bool,
     eligible_pair: impl Fn(&TitleMediaFile, &LibraryFile) -> Option<(PathBuf, Vec<String>)>,
 ) -> AppResult<TitleScanPathChanges> {
     let mut changes = TitleScanPathChanges::default();
@@ -1554,6 +1559,7 @@ async fn reconcile_scan_path_changes(
 
     let mut new_by_old = HashMap::new();
     let mut visited = HashSet::new();
+    let mut source_read_failed = false;
     for file in files {
         if library_scan_cancel_requested(cancel_token) {
             return Ok(changes);
@@ -1589,8 +1595,12 @@ async fn reconcile_scan_path_changes(
         // Even refusals and failed reads go through the normal scan with the
         // evidence it would otherwise have to obtain again.
         if needs_read {
+            source_read_failed |= read.is_err();
             changes.source_reads.insert(file.path.clone(), read);
         }
+    }
+    if require_verified_inventory && source_read_failed {
+        return Ok(changes);
     }
     let mut pairs = new_by_old
         .into_values()
@@ -1678,6 +1688,16 @@ async fn reconcile_scan_path_changes(
             return Ok(changes);
         }
         if permits.iter().any(Option::is_none) {
+            continue;
+        }
+        // A different volume can be the directory underneath a lost mount.
+        if require_verified_inventory
+            && stale
+                .seen_on
+                .get(&record.id)
+                .zip(volume.as_ref())
+                .is_some_and(|(old, new)| old != new)
+        {
             continue;
         }
         if stale
@@ -1981,7 +2001,8 @@ impl LibraryScanWorkCoverage {
                 full_folder: true,
                 scoped_paths: files.iter().map(|file| file.path.clone()).collect(),
             },
-            LibraryScanTitleWorkScope::ScopedFiles(files) => Self {
+            LibraryScanTitleWorkScope::ScopedFiles(files)
+            | LibraryScanTitleWorkScope::CompleteEpisodicInventory { files, .. } => Self {
                 full_folder: false,
                 scoped_paths: files.iter().map(|file| file.path.clone()).collect(),
             },
@@ -2279,10 +2300,18 @@ impl LibraryScanMediaAnalysisPool {
         }
 
         let has_full_folder_coverage = work.has_full_folder_coverage();
+        let complete_inventory = matches!(
+            work.scope,
+            LibraryScanTitleWorkScope::CompleteEpisodicInventory { .. }
+        );
         if let Some(files) = work.discovered_files_mut() {
+            let original_count = files.len();
             files.retain(|file| !self.scoped_path_already_covered(&title_id, &file.path));
             if files.is_empty() && !has_full_folder_coverage {
                 return false;
+            }
+            if complete_inventory && files.len() != original_count {
+                work.scope = LibraryScanTitleWorkScope::ScopedFiles(std::mem::take(files));
             }
         }
 
@@ -3511,7 +3540,12 @@ impl AppUseCase {
             judge_library_layout,
             linked_folders,
         } = work;
-        let pre_scanned_files = scope.into_discovered_files();
+        let (pre_scanned_files, refresh_inventory_folder) = match scope {
+            LibraryScanTitleWorkScope::CompleteEpisodicInventory { folder, files } => {
+                (Some(files), Some(folder))
+            }
+            scope => (scope.into_discovered_files(), None),
+        };
         match facet_plan {
             LibraryScanTitleFacetPlan::Movie(cleanup) => {
                 let options = LibraryScanTitleWalkOptions {
@@ -3550,6 +3584,7 @@ impl AppUseCase {
                         actor,
                         title,
                         options,
+                        refresh_inventory_folder.as_deref(),
                         &mut cleared_unmatched,
                         &mut pending_progress,
                     )
@@ -3800,6 +3835,7 @@ impl AppUseCase {
         actor: &User,
         title: Title,
         options: LibraryScanTitleWalkOptions<'_>,
+        refresh_inventory_folder: Option<&Path>,
         cleared_unmatched: &mut ClearedLibraryScanUnmatchedItems,
         pending_progress: &mut TitleScanProgressDelta,
     ) -> AppResult<LibraryTitleWalkResult> {
@@ -4299,7 +4335,10 @@ impl AppUseCase {
 
         let arr_episodes = (!arr_files.is_empty()).then(|| ArrEpisodeLookup::new(&title_episodes));
         let mut arr_adoptions = ScannedArrAdoptions::default();
-        let mut path_changes = if let Some(anchor) = stale_cleanup_anchor.as_deref()
+        let refresh_rename_anchor = refresh_inventory_folder
+            .filter(|folder| title_has_recorded_folder(&title) && *folder == title_dir.as_path());
+        let mut path_changes = if let Some(anchor) =
+            stale_cleanup_anchor.as_deref().or(refresh_rename_anchor)
             && title_dir_present
             && catalog_context_complete
         {
@@ -4310,6 +4349,7 @@ impl AppUseCase {
                 &existing_records_by_path,
                 cancel_token.as_ref(),
                 actor_event.clone(),
+                refresh_rename_anchor.is_some(),
                 |record, file| {
                     let source_path = stored_path_to_path_buf(&file.path);
                     let old_path = stored_path_to_path_buf(&record.file_path);
@@ -4378,6 +4418,12 @@ impl AppUseCase {
         } else {
             TitleScanPathChanges::default()
         };
+        if refresh_rename_anchor.is_some()
+            && !path_changes.old_path_by_new.is_empty()
+            && let Some(stale) = path_changes.stale.take()
+        {
+            stale.record(self).await;
+        }
         for (new, old) in &path_changes.old_path_by_new {
             remaining_existing_paths.remove(old);
             if let Some(mut record) = existing_records_by_path.remove(old) {
@@ -5603,6 +5649,44 @@ mod tests {
                 .iter()
                 .any(|file| file.path == "/library/show/s01e01.mkv")
         );
+    }
+
+    #[test]
+    fn merged_refresh_inventory_only_covers_scoped_paths() {
+        let listed = "/library/show/s01e01.mkv";
+        let partial = "/library/show/s01e02.mkv";
+        let complete_work = || LibraryScanTitleWork {
+            scope: LibraryScanTitleWorkScope::CompleteEpisodicInventory {
+                folder: PathBuf::from("/library/show"),
+                files: vec![ready_queue_test_file(listed)],
+            },
+            ..ready_queue_test_work("title", None).work
+        };
+        let partial_work =
+            || ready_queue_test_work("title", Some(vec![ready_queue_test_file(partial)])).work;
+        let coverage = LibraryScanWorkCoverage::from_work(&complete_work());
+        assert!(!coverage.full_folder);
+        assert_eq!(coverage.scoped_paths, HashSet::from([listed.to_owned()]));
+
+        for (first, second) in [
+            (complete_work(), partial_work()),
+            (partial_work(), complete_work()),
+        ] {
+            let mut pending = HashMap::new();
+            assert!(merge_library_scan_title_work(&mut pending, first));
+            assert!(merge_library_scan_title_work(&mut pending, second));
+            let merged = &pending["title"];
+            assert!(matches!(
+                merged.scope,
+                LibraryScanTitleWorkScope::ScopedFiles(_)
+            ));
+            let coverage = LibraryScanWorkCoverage::from_work(merged);
+            assert!(!coverage.full_folder);
+            assert_eq!(
+                coverage.scoped_paths,
+                HashSet::from([listed.to_owned(), partial.to_owned()])
+            );
+        }
     }
 
     #[tokio::test]

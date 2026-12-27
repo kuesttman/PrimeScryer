@@ -24,6 +24,8 @@ pub type LibraryFileBatchReceiver = mpsc::Receiver<AppResult<LibraryFileBatch>>;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LibraryDirectoryScanResult {
     pub files: Vec<LibraryFile>,
+    /// Whether the scanner verified the entire inventory within its filters.
+    pub inventory_complete: bool,
     pub walk_ms: u64,
     pub stat_ms: u64,
     pub elapsed_ms: u64,

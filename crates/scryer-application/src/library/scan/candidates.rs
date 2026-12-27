@@ -865,14 +865,14 @@ fn movie_refresh_title_work_scope(
 
 pub(super) fn episodic_title_work(
     title: Title,
-    pre_scanned_files: Vec<LibraryFile>,
+    scope: LibraryScanTitleWorkScope,
     mode: LibraryScanTitleWalkMode,
     created_in_scan: bool,
 ) -> LibraryScanTitleWork {
     LibraryScanTitleWork {
         title,
         facet_plan: LibraryScanTitleFacetPlan::Episodic,
-        scope: LibraryScanTitleWorkScope::ScopedFiles(pre_scanned_files),
+        scope,
         mode,
         created_in_scan,
         judge_library_layout: true,
@@ -2640,6 +2640,7 @@ mod tests {
                 .expect("scripted scan response");
             Ok(LibraryDirectoryScanResult {
                 files,
+                inventory_complete: false,
                 walk_ms: 1,
                 stat_ms: 0,
                 elapsed_ms: 1,
@@ -2693,6 +2694,7 @@ mod tests {
             self.metrics_calls.lock().unwrap().push(root.to_string());
             Ok(LibraryDirectoryScanResult {
                 files: vec![build_library_file(&format!("{root}/Episode.mkv"))],
+                inventory_complete: false,
                 walk_ms: 1,
                 stat_ms: 1,
                 elapsed_ms: 2,
@@ -2707,6 +2709,7 @@ mod tests {
             self.progress_calls.lock().unwrap().push(root.to_string());
             Ok(LibraryDirectoryScanResult {
                 files: vec![build_library_file(&format!("{root}/Episode.mkv"))],
+                inventory_complete: false,
                 walk_ms: 1,
                 stat_ms: 0,
                 elapsed_ms: 1,
@@ -3621,7 +3624,9 @@ mod tests {
             &mut merged_work,
             episodic_title_work(
                 title.clone(),
-                vec![build_library_file("/library/Show/loose.mkv")],
+                LibraryScanTitleWorkScope::ScopedFiles(vec![build_library_file(
+                    "/library/Show/loose.mkv"
+                )]),
                 LibraryScanTitleWalkMode::Full,
                 false,
             ),
@@ -3649,7 +3654,9 @@ mod tests {
             &mut merged_work,
             episodic_title_work(
                 title,
-                vec![build_library_file("/library/Show/another.mkv")],
+                LibraryScanTitleWorkScope::ScopedFiles(vec![build_library_file(
+                    "/library/Show/another.mkv"
+                )]),
                 LibraryScanTitleWalkMode::Full,
                 false,
             ),
