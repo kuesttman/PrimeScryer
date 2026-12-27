@@ -105,7 +105,8 @@ show and empty when unknown: `quality_label` (`4K` for 2160p, else the
 quality), `bitrate` (`8.3 Mbps`), `streaming_service` (`AMZN`, `CR`),
 `source_label` (`WEB-DL`, `BluRay`, `Remux`), `dynamic_range_label`
 (`Dolby Vision`, `HDR10`; empty for SDR), `audio_label` (`Dual`, `LEG`,
-`MULTi`), `video_codec_label` (`x264`, `x265`) and, for series and anime,
+`MULTi`), `dual_audio_label` (`Dual`, `MULTi`), `video_codec_label` (`x264`,
+`x265`) and, for series and anime,
 `episode_code` (`S01E05`, or `S01E02-E03`). A block, `{[quality_label,
 bitrate]}` or `{(...)}`, writes its tokens inside one pair of brackets, each
 separator only between present parts; an empty block disappears. Blocks are
@@ -119,6 +120,10 @@ track's language is unreported. A movie with Portuguese beside any other
 track is `Dual`. When a movie's tracks leave Portuguese unverified, a `Dual`
 or `LEG` marker in the file or release name is kept, with `Dual` requiring
 more than one track. Commentary tracks do not count.
+`dual_audio_label` uses the same evidence as `audio_label` and is empty
+whenever `audio_label` is empty or `LEG`. The detailed anime model uses
+`dual_audio_label` so a block such as `{[dual_audio_label, video_codec_label]}`
+can render `[x264]` or `[Dual, x264]`.
 `audio_languages` joins verified language tags or track-name inferences as
 upper-case codes (`JPN+ENG`; arr `{MediaInfo AudioLanguages}`), and
 `video_bit_depth` is the bit depth as a number (`10`; arr

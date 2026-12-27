@@ -6519,6 +6519,7 @@ const uk: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Позначка динамічного діапазону: Dolby Vision, HDR10; для SDR порожньо",
   "settings.renameTokenAudioLabel": "Позначка аудіо: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Позначка аудіо: Dual або MULTi",
   "settings.renameTokenVideoCodecLabel": "Позначка відеокодека: x264, x265",
   "settings.renameModelLabel": "Використати готовий зразок",
   "settings.renameModelPlaceholder": "Виберіть зразок",

@@ -6421,6 +6421,7 @@ const en: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Dynamic range label: Dolby Vision, HDR10; empty for SDR",
   "settings.renameTokenAudioLabel": "Audio label: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Audio label: Dual or MULTi",
   "settings.renameTokenVideoCodecLabel": "Video codec label: x264, x265",
   "settings.renameModelLabel": "Use a ready-made model",
   "settings.renameModelPlaceholder": "Choose a model",

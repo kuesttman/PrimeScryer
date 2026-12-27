@@ -504,6 +504,13 @@ fn rename_audio_labels_use_track_evidence_before_name_markers() {
         ),
         (
             MediaFacet::Anime,
+            &[("jpn", "")][..],
+            "Dune.S01E01",
+            "LEG",
+            "JPN",
+        ),
+        (
+            MediaFacet::Anime,
             &[("und", "Japanese")][..],
             "Dune.S01E01.Dual",
             "LEG",
@@ -614,7 +621,31 @@ fn rename_audio_labels_use_track_evidence_before_name_markers() {
             "mkv",
         );
         assert_eq!(tokens["audio_label"], label, "{name} {tracks:?}");
+        assert_eq!(
+            tokens["dual_audio_label"],
+            if label == "LEG" { "" } else { label },
+            "{name} {tracks:?}"
+        );
         assert_eq!(tokens["audio_languages"], languages, "{name} {tracks:?}");
+    }
+}
+
+#[test]
+fn dual_audio_label_renders_in_blocks_and_optional_groups() {
+    let template =
+        "{[dual_audio_label, video_codec_label]}{?dual_audio_label: - {dual_audio_label}}";
+    validate_rename_template(template).unwrap();
+    for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        validate_rename_template_for_facet(template, &facet).unwrap();
+    }
+    for (label, expected) in [("", "[x264]"), ("Dual", "[Dual, x264] - Dual")] {
+        assert_eq!(
+            render(
+                template,
+                &[("dual_audio_label", label), ("video_codec_label", "x264")]
+            ),
+            expected
+        );
     }
 }
 
@@ -622,6 +653,12 @@ fn rename_audio_labels_use_track_evidence_before_name_markers() {
 fn rename_audio_falls_back_to_recorded_release_markers() {
     let mut file = bare_file("a", "/media/Movies/Dune.2021.1080p.mkv");
     file.scene_name = Some("Dune.2021.1080p.Dual.x264-GRP".into());
+    let template = FileNameTemplate::new("{title}{?dual_audio_label: - dubbed}.{ext}");
+    let title = film();
+    let evidence = RenameMediaEvidence::for_template(&file, &template, &title);
+    let parsed = parse_release_metadata("Dune.2021.1080p.mkv");
+    let (tokens, _) = title_rename_tokens(&title, Some(evidence), &parsed, "mkv");
+    assert_eq!(tokens["dual_audio_label"], "Dual");
     assert!(settled(file).contains("Dual"));
     let file = bare_file("a", "/media/Movies/Dune.2021.1080p.Dual.x264.mkv");
     assert!(settled(file).contains("Dual"));

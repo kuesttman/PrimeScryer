@@ -17,8 +17,8 @@ const DETAILED_FOLDER =
 
 const DETAILED_MOVIE_FILE = `${DETAILED_FOLDER} - {[quality_label, bitrate]} {[edition]} {[streaming_service.source_label]} {[dynamic_range_label]} {[audio_label, video_codec_label, audio_codec]} {[quality_profile]}.{ext}`;
 
-const DETAILED_EPISODE_FILE =
-  "{title_without_year}{?year: ({year})} {episode_code} - {[quality_label, bitrate]} {[streaming_service.source_label]} {[dynamic_range_label]} {[audio_label, video_codec_label, audio_codec audio_channels]} {[quality_profile]}.{ext}";
+const detailedEpisodeFile = (audioLabel: "audio_label" | "dual_audio_label") =>
+  `{title_without_year}{?year: ({year})} {episode_code} - {[quality_label, bitrate]} {[streaming_service.source_label]} {[dynamic_range_label]} {[${audioLabel}, video_codec_label, audio_codec audio_channels]} {[quality_profile]}.{ext}`;
 
 // The defaults a new installation starts with, as the server defines them.
 const DEFAULT_FILE: Record<ViewCategoryId, string> = {
@@ -37,7 +37,9 @@ export function renameModels(scopeId: ViewCategoryId): RenameModel[] {
       id: "detailed",
       labelKey: "settings.renameModelDetailed",
       folder: DETAILED_FOLDER,
-      file: episodic ? DETAILED_EPISODE_FILE : DETAILED_MOVIE_FILE,
+      file: episodic
+        ? detailedEpisodeFile(scopeId === "ANIME" ? "dual_audio_label" : "audio_label")
+        : DETAILED_MOVIE_FILE,
       ...(episodic && {
         season: "Temporada {season:2}{?season_name: - {season_name}}",
         specials: "Temporada 00",

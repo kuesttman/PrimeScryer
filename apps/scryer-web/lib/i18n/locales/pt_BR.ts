@@ -6362,6 +6362,7 @@ const pt_BR: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Rótulo de faixa dinâmica: Dolby Vision, HDR10; vazio em SDR",
   "settings.renameTokenAudioLabel": "Rótulo de áudio: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Rótulo de áudio: Dual ou MULTi",
   "settings.renameTokenVideoCodecLabel": "Rótulo do codec de vídeo: x264, x265",
   "settings.renameModelLabel": "Usar um modelo pronto",
   "settings.renameModelPlaceholder": "Escolha um modelo",

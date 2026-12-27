@@ -6204,6 +6204,7 @@ const ko: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "다이내믹 레인지 라벨: Dolby Vision, HDR10, SDR은 비움",
   "settings.renameTokenAudioLabel": "오디오 라벨: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "오디오 라벨: Dual 또는 MULTi",
   "settings.renameTokenVideoCodecLabel": "비디오 코덱 라벨: x264, x265",
   "settings.renameModelLabel": "준비된 모델 사용",
   "settings.renameModelPlaceholder": "모델 선택",

@@ -6641,6 +6641,7 @@ const el: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Ετικέτα δυναμικού εύρους: Dolby Vision, HDR10· κενή σε SDR",
   "settings.renameTokenAudioLabel": "Ετικέτα ήχου: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Ετικέτα ήχου: Dual ή MULTi",
   "settings.renameTokenVideoCodecLabel":
     "Ετικέτα κωδικοποιητή βίντεο: x264, x265",
   "settings.renameModelLabel": "Χρήση έτοιμου προτύπου",
