@@ -1,5 +1,6 @@
 //! PrimeScryer: the release data kept for each file, on both databases.
 
+use super::release::prune_orphan_releases;
 use super::tests::make_test_series_title;
 use super::*;
 
@@ -40,67 +41,93 @@ async fn run(datastore: &StoreDatastore, sql: &str, id: &str) {
     .unwrap();
 }
 
-async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore) {
-    let title = make_test_series_title("title-release");
-    TitleStore::new(datastore.clone())
-        .create(title.clone())
+const DROP_ROW: &str = "DELETE FROM ps_media_file_release WHERE media_file_id = {}";
+const DROP_MARKER: &str = "DELETE FROM ps_media_file_release_backfill WHERE name <> {}";
+
+async fn resign(store: &MediaFileStore, id: &str, size: i64, signature: &str) {
+    store
+        .update_media_file_source_signature(
+            id,
+            size,
+            Some("stat-v1".into()),
+            Some(signature.into()),
+        )
         .await
         .unwrap();
-    let store = MediaFileStore::new(datastore.clone());
+}
 
-    // A scan keeps the name the file has.
+async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore) {
+    let title = make_test_series_title("title-release");
+    let titles = TitleStore::new(datastore.clone());
+    titles.create(title.clone()).await.unwrap();
+    let store = MediaFileStore::new(datastore.clone());
     let scanned_path = format!("/library/{DOWNLOAD}");
-    let id = store
+
+    // A name that was only the one at the path follows a change of the file.
+    let current = store
         .insert_scanned_media_file_if_missing(&input(&title.id, &scanned_path), &[])
         .await
         .unwrap()
         .unwrap();
-    let kept = release(&store, &id).await.unwrap();
-    assert_eq!(kept.original_name, DOWNLOAD);
+    let kept = release(&store, &current).await.unwrap();
     assert_eq!(kept.name_source, ReleaseNameSource::Current);
-    assert_eq!(kept.origin, ReleaseDataOrigin::Scan);
-    assert_eq!(kept.release_group.as_deref(), Some("GROUP"));
     assert_eq!(kept.streaming_service.as_deref(), Some("AMZN"));
+    store
+        .update_media_file_path(&current, RENAMED)
+        .await
+        .unwrap();
+    resign(&store, &current, 4096, "one").await;
+    assert_eq!(release(&store, &current).await.unwrap(), kept);
+    resign(&store, &current, 4096, "two").await;
+    let redone = release(&store, &current).await.unwrap();
+    assert_eq!(redone.original_name, "Some Show (2024) S01E04.mkv");
+    assert_eq!(redone.streaming_service, None);
+    store.delete_media_file(&current).await.unwrap();
+    assert!(release(&store, &current).await.is_none());
 
-    // Renaming, a rescan and a new modification time lose nothing.
+    // A downloaded name survives a rename and every change a rescan sees.
+    let mut downloaded = input(&title.id, &scanned_path);
+    downloaded.original_file_path = Some(format!("/incoming/{DOWNLOAD}"));
+    let id = store.insert_media_file(&downloaded).await.unwrap();
+    let kept = release(&store, &id).await.unwrap();
+    assert_eq!(kept.name_source, ReleaseNameSource::Download);
     store.update_media_file_path(&id, RENAMED).await.unwrap();
-    store
-        .insert_media_file(&input(&title.id, RENAMED))
-        .await
-        .unwrap();
-    store
-        .update_media_file_source_signature(&id, 4096, Some("stat-v1".into()), Some("two".into()))
-        .await
-        .unwrap();
+    resign(&store, &id, 8192, "three").await;
+    let mut rescanned = input(&title.id, RENAMED);
+    rescanned.size_bytes = 9000;
+    rescanned.source_signature_value = Some("four".into());
+    store.insert_media_file(&rescanned).await.unwrap();
     assert_eq!(release(&store, &id).await.unwrap(), kept);
 
-    // A history of names fills the download name, keeping what it lacks.
-    let changed = store
-        .save_media_file_release_history(&[(
-            id.clone(),
-            "Some.Show.S01E04.Extended.720p.HDTV.x264-OLD.mkv".into(),
-        )])
-        .await
-        .unwrap();
-    assert_eq!(changed, 1);
-    let history = release(&store, &id).await.unwrap();
-    assert_eq!(history.origin, ReleaseDataOrigin::History);
-    assert_eq!(history.name_source, ReleaseNameSource::Download);
-    assert_eq!(history.release_group.as_deref(), Some("OLD"));
-    assert_eq!(history.streaming_service.as_deref(), Some("AMZN"));
+    // Only the library that holds the file may read it.
+    let ids = std::slice::from_ref(&id);
+    let own = vec![title.library_id.clone()];
+    let other = vec!["library-without-it".to_string()];
+    assert_eq!(
+        store
+            .list_media_file_releases_in_libraries(ids, &own)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(
+        store
+            .list_media_file_releases_in_libraries(ids, &other)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        store
+            .list_media_file_releases_for_titles(std::slice::from_ref(&title.id))
+            .await
+            .unwrap()
+            .get(&id),
+        Some(&kept)
+    );
 
-    // Another size is another file.
-    store
-        .update_media_file_source_signature(&id, 8192, Some("stat-v1".into()), Some("three".into()))
-        .await
-        .unwrap();
-    let replaced = release(&store, &id).await.unwrap();
-    assert_eq!(replaced.original_name, "Some Show (2024) S01E04.mkv");
-    assert_eq!(replaced.streaming_service, None);
-    assert_eq!(replaced.release_group, None);
-
-    // An import over the same path brings the downloaded name. A file with no
-    // episode is reclaimed only by the source it came from.
+    // The importer's replacement is what redoes a downloaded name.
     run(
         &datastore,
         &format!(
@@ -110,56 +137,158 @@ async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore
     )
     .await;
     let mut imported = input(&title.id, RENAMED);
-    imported.size_bytes = 8192;
-    imported.source_signature_value = Some("four".into());
+    imported.size_bytes = 12_000;
+    imported.source_signature_value = Some("five".into());
     imported.original_file_path = Some(format!("/incoming/{DOWNLOAD}"));
+    imported.release_group = Some("NEW".into());
     store
         .claim_import_destination(&imported, &MediaFileAssociations::default(), None)
         .await
         .unwrap();
-    let kept = release(&store, &id).await.unwrap();
-    assert_eq!(kept.original_name, DOWNLOAD);
-    assert_eq!(kept.origin, ReleaseDataOrigin::Import);
-    assert_eq!(kept.streaming_service.as_deref(), Some("AMZN"));
+    let replaced = release(&store, &id).await.unwrap();
+    assert_eq!(replaced.origin, ReleaseDataOrigin::Import);
+    assert_eq!(replaced.release_group.as_deref(), Some("NEW"));
 
-    // A file cataloged before the table: the backfill reads it once.
-    let drop_row = "DELETE FROM ps_media_file_release WHERE media_file_id = {}";
-    run(&datastore, drop_row, &id).await;
+    // A history of names redoes the name and keeps what it lacks.
+    let changed = store
+        .save_media_file_release_history(&[(
+            id.clone(),
+            "Some.Show.S01E04.720p.HDTV.x264-OLD.mkv".into(),
+        )])
+        .await
+        .unwrap();
+    assert_eq!(changed, 1);
+    let history = release(&store, &id).await.unwrap();
+    assert_eq!(history.origin, ReleaseDataOrigin::History);
+    assert_eq!(history.release_group.as_deref(), Some("OLD"));
+    assert_eq!(history.streaming_service.as_deref(), Some("AMZN"));
+
+    // The backfill takes the downloaded name the catalog still has, records
+    // that it ended, and reads nothing again until that record is cleared.
+    run(&datastore, DROP_ROW, &id).await;
     assert_eq!(
         store.backfill_media_file_releases(None, 10).await.unwrap(),
         Some(id.clone())
     );
     let filled = release(&store, &id).await.unwrap();
     assert_eq!(filled.origin, ReleaseDataOrigin::Backfill);
-    assert_eq!(filled.name_source, ReleaseNameSource::Current);
-    assert_eq!(filled.original_name, "Some Show (2024) S01E04.mkv");
+    assert_eq!(filled.name_source, ReleaseNameSource::Download);
+    assert_eq!(filled.original_name, DOWNLOAD);
+    assert_eq!(
+        store
+            .backfill_media_file_releases(Some(&id), 10)
+            .await
+            .unwrap(),
+        None
+    );
+    run(&datastore, DROP_ROW, &id).await;
     assert_eq!(
         store.backfill_media_file_releases(None, 10).await.unwrap(),
         None
     );
+    assert!(release(&store, &id).await.is_none());
+    run(&datastore, DROP_MARKER, "").await;
+    assert_eq!(
+        store.backfill_media_file_releases(None, 10).await.unwrap(),
+        Some(id.clone())
+    );
 
-    // A rename before the backfill reaches a file keeps the name it had.
-    run(&datastore, drop_row, &id).await;
+    // A rename before the data was kept keeps the downloaded name.
+    run(&datastore, DROP_ROW, &id).await;
     store
         .update_media_file_path(&id, "/library/Other.mkv")
         .await
         .unwrap();
-    assert_eq!(
-        release(&store, &id).await.unwrap().original_name,
-        "Some Show (2024) S01E04.mkv"
-    );
+    assert_eq!(release(&store, &id).await.unwrap().original_name, DOWNLOAD);
 
-    // A cascade leaves a row the prune removes; a delete takes it at once.
+    // The safety net reads a bounded slice and moves on.
     assert_eq!(store.prune_orphan_media_file_releases().await.unwrap(), 0);
-    run(&datastore, "DELETE FROM media_files WHERE id = {}", &id).await;
-    assert_eq!(store.prune_orphan_media_file_releases().await.unwrap(), 1);
     let second = store
-        .insert_media_file(&input(&title.id, &scanned_path))
+        .insert_media_file(&input(&title.id, "/library/Second.mkv"))
         .await
         .unwrap();
-    assert!(release(&store, &second).await.is_some());
-    store.delete_media_file(&second).await.unwrap();
+    run(&datastore, "DELETE FROM media_files WHERE id = {}", &second).await;
+    let mut after = String::new();
+    let mut removed = 0;
+    for _ in 0..3 {
+        let (found, next) = prune_orphan_releases(&datastore, &after, 1).await.unwrap();
+        removed += found;
+        after = next;
+    }
+    assert_eq!(removed, 1);
     assert!(release(&store, &second).await.is_none());
+
+    // A deleted title takes the rows of its files with it.
+    titles.delete(&title.id).await.unwrap();
+    assert!(release(&store, &id).await.is_none());
+}
+
+/// An import that writes a file's row while the backfill waits for that file
+/// is not overwritten by what the backfill read.
+async fn backfill_leaves_a_concurrent_write(datastore: StoreDatastore, pool: sqlx::PgPool) {
+    let title = make_test_series_title("title-race");
+    TitleStore::new(datastore.clone())
+        .create(title.clone())
+        .await
+        .unwrap();
+    let store = MediaFileStore::new(datastore.clone());
+    let id = store
+        .insert_media_file(&input(&title.id, "/library/Race.mkv"))
+        .await
+        .unwrap();
+    run(&datastore, DROP_ROW, &id).await;
+
+    let mut writer = pool.begin().await.unwrap();
+    let writer_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *writer)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE media_files SET size_bytes = 8192 WHERE id = $1")
+        .bind(&id)
+        .execute(&mut *writer)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO ps_media_file_release
+             (media_file_id, original_name, name_source, is_remux, origin, size_bytes)
+         VALUES ($1, 'Written.Meanwhile.mkv', 'download', 0, 'import', 8192)",
+    )
+    .bind(&id)
+    .execute(&mut *writer)
+    .await
+    .unwrap();
+
+    let backfill = {
+        let store = store.clone();
+        tokio::spawn(async move { store.backfill_media_file_releases(None, 10).await })
+    };
+    let bound = std::time::Duration::from_secs(60);
+    tokio::time::timeout(bound, async {
+        loop {
+            let waiting: Option<i32> = sqlx::query_scalar(
+                "SELECT pid FROM pg_stat_activity
+                  WHERE pg_blocking_pids(pid) && $1 LIMIT 1",
+            )
+            .bind(vec![writer_pid])
+            .fetch_optional(&pool)
+            .await
+            .unwrap();
+            if waiting.is_some() {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the backfill waits for the write");
+    writer.commit().await.unwrap();
+    tokio::time::timeout(bound, backfill)
+        .await
+        .expect("the backfill ends")
+        .unwrap()
+        .unwrap();
+    let kept = release(&store, &id).await.unwrap();
+    assert_eq!(kept.original_name, "Written.Meanwhile.mkv");
 }
 
 #[tokio::test]
@@ -189,6 +318,10 @@ async fn release_data_survives_the_life_of_a_file_on_postgres() {
         .await
         .unwrap();
     keeps_release_data_through_the_life_of_a_file(services.datastore()).await;
+    let pool = sqlx::PgPool::connect(url.as_str()).await.unwrap();
+    run(&services.datastore(), DROP_MARKER, "").await;
+    backfill_leaves_a_concurrent_write(services.datastore(), pool.clone()).await;
+    pool.close().await;
     drop(services);
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "DROP DATABASE {name} WITH (FORCE)"

@@ -2893,7 +2893,7 @@ fn a_rename_reads_kept_release_data_instead_of_the_lost_name() {
         let parsed = parse_release_metadata(name);
         let (mut tokens, edition) = title_rename_tokens(
             &title,
-            Some(RenameMediaEvidence::from_media_file(media_file)),
+            Some(RenameMediaEvidence::from_media_file(media_file, None)),
             &parsed,
             "mkv",
         );
@@ -2919,8 +2919,42 @@ fn a_rename_reads_kept_release_data_instead_of_the_lost_name() {
     assert_eq!(second, first);
 
     // With a row, the current name is not read for these.
-    let bare = render(&media_file, "Movie 2024 NF BluRay Remux-OTHER");
+    let bare = render(&media_file, "Movie 2024 NF BluRay-OTHER");
     assert_eq!(bare, first);
+}
+
+// PrimeScryer: keeping a file's data must not change the name it renders.
+#[test]
+fn a_remux_renders_the_same_before_and_after_its_data_is_kept() {
+    let title = test_movie_title("Movie");
+    let current = "Movie.2024.1080p.BluRay.REMUX-GRP.mkv";
+    let render = |media_file: &TitleMediaFile| {
+        let parsed = parse_release_metadata(current);
+        let (tokens, _) = title_rename_tokens(
+            &title,
+            Some(RenameMediaEvidence::from_media_file(media_file, None)),
+            &parsed,
+            "mkv",
+        );
+        render_rename_file_name("{title} {source_label}-{group}.{ext}", &tokens)
+    };
+    let mut media_file = test_media_file(&format!("/library/{current}"));
+    media_file.source_type = Some("BluRay".into());
+    media_file.release_group = None;
+    media_file.edition = None;
+    media_file.release = None;
+    let before = render(&media_file);
+    media_file.release = Some(Box::new(crate::derive_media_file_release(
+        current,
+        crate::ReleaseNameSource::Current,
+        crate::ReleaseDataOrigin::Backfill,
+        crate::ReleaseNameHints {
+            source: Some("BluRay"),
+            ..Default::default()
+        },
+    )));
+    assert_eq!(render(&media_file), before);
+    assert!(before.contains("Remux"), "{before}");
 }
 
 #[test]

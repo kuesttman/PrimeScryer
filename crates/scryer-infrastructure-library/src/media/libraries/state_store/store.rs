@@ -2211,7 +2211,21 @@ async fn delete_media_files_by_ids_shared(
         placeholders(ids.len())
     );
     let args = ids.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
-    execute_housekeeping_delete(datastore, "delete_media_files_by_ids", sql, args).await
+    // PrimeScryer: the release data goes in the same transaction.
+    let ids = ids.to_vec();
+    let deleted = SqlRuntime::run_in_transaction(datastore, "delete_media_files_by_ids", move |tx| {
+        let (sql, args, ids) = (sql.clone(), args.clone(), ids.clone());
+        Box::pin(async move {
+            let deleted = SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
+            crate::media::search::media_file_store::release::delete_releases_of_removed_files_tx(
+                tx, &ids,
+            )
+            .await?;
+            Ok(deleted)
+        })
+    })
+    .await?;
+    Ok(deleted as u32)
 }
 
 #[async_trait]

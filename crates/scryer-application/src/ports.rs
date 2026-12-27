@@ -12407,6 +12407,24 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(std::collections::HashMap::new())
     }
 
+    /// PrimeScryer: the release data of those of `file_ids` whose title is in
+    /// one of `library_ids`, judged by the same read.
+    async fn list_media_file_releases_in_libraries(
+        &self,
+        _file_ids: &[String],
+        _library_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, crate::MediaFileRelease>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    /// PrimeScryer: the release data of the files of `title_ids`, by file id.
+    async fn list_media_file_releases_for_titles(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, crate::MediaFileRelease>> {
+        Ok(std::collections::HashMap::new())
+    }
+
     /// PrimeScryer: keep release data for up to `limit` files that have
     /// none, in id order after `after`, from the catalog alone. Returns the
     /// last id handled, or `None` when no file is left.

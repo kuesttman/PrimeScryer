@@ -20849,6 +20849,14 @@ type MediaFileReleasePayload {
 	"""
 	resolution: String
 	"""
+	Audio format written in the downloaded name, not the measured one.
+	"""
+	declaredAudio: String
+	"""
+	Audio channels written in the downloaded name, not the measured ones.
+	"""
+	declaredAudioChannels: String
+	"""
 	What wrote the data.
 	"""
 	origin: MediaFileReleaseOriginValue!

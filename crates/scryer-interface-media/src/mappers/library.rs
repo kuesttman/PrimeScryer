@@ -1172,6 +1172,8 @@ pub fn from_media_file_release(
         source: release.source,
         edition: release.edition,
         resolution: release.resolution,
+        declared_audio: release.declared_audio,
+        declared_audio_channels: release.declared_audio_channels,
         origin: match release.origin {
             ReleaseDataOrigin::Scan => MediaFileReleaseOriginValue::Scan,
             ReleaseDataOrigin::Import => MediaFileReleaseOriginValue::Import,

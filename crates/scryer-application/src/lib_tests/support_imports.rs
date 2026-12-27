@@ -301,6 +301,8 @@ pub(crate) type CatalogHook =
 
 #[derive(Default, Clone)]
 pub(crate) struct MockMediaFileRepo {
+    /// PrimeScryer: reads of kept release data for titles.
+    pub(super) release_reads: Arc<std::sync::atomic::AtomicUsize>,
     pub(super) episode_link_repair_events: Option<Arc<super::MockDomainEventRepo>>,
     pub(super) score_evaluations: Arc<Mutex<HashMap<String, crate::FileScoreEvaluation>>>,
     pub(super) store: Arc<Mutex<Vec<TitleMediaFile>>>,
@@ -563,6 +565,15 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
 
 #[async_trait]
 impl MediaFileRepository for MockMediaFileRepo {
+    async fn list_media_file_releases_for_titles(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<HashMap<String, crate::MediaFileRelease>> {
+        self.release_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(HashMap::new())
+    }
+
     async fn media_file_link_volumes(
         &self,
         file_ids: &[String],

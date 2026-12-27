@@ -1000,6 +1000,10 @@ pub struct MediaFileReleasePayload {
     pub edition: Option<String>,
     /// Resolution written in the name, not the measured one.
     pub resolution: Option<String>,
+    /// Audio format written in the downloaded name, not the measured one.
+    pub declared_audio: Option<String>,
+    /// Audio channels written in the downloaded name, not the measured ones.
+    pub declared_audio_channels: Option<String>,
     /// What wrote the data.
     pub origin: MediaFileReleaseOriginValue,
 }

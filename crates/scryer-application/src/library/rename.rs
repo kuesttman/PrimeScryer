@@ -748,6 +748,8 @@ impl AppUseCase {
         }
         let settings = self.read_rename_plan_settings(&facet).await?;
         let effective_languages = self.resolve_metadata_languages_for_titles(&titles).await;
+        // PrimeScryer: one read for every title's kept release data.
+        let releases = self.read_rename_releases(title_ids).await?;
 
         // Each title plans against its own state, so they are independent and
         // run concurrently. Planning one title at a time would serialize work
@@ -756,14 +758,16 @@ impl AppUseCase {
         futures_util::stream::iter(titles.into_iter().map(|title| {
             let settings = settings.clone();
             let effective_languages = effective_languages.clone();
+            let releases = releases.clone();
             async move {
-                self.build_rename_plan_for_titles(
+                self.build_rename_plan_with_releases(
                     title.facet.clone(),
                     std::slice::from_ref(&title),
                     Some(title.id.clone()),
                     settings,
                     &effective_languages,
                     None,
+                    releases,
                 )
                 .await
             }
@@ -3655,7 +3659,41 @@ impl AppUseCase {
         effective_languages: &HashMap<String, String>,
         proposed_layouts: Option<&ProposedEpisodeLayouts>,
     ) -> AppResult<RenamePlan> {
-        let mut planning = RenamePlanningState::default();
+        let title_ids = titles
+            .iter()
+            .map(|title| title.id.clone())
+            .collect::<Vec<_>>();
+        let releases = self.read_rename_releases(&title_ids).await?;
+        self.build_rename_plan_with_releases(
+            facet,
+            titles,
+            title_id,
+            settings,
+            effective_languages,
+            proposed_layouts,
+            releases,
+        )
+        .await
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "PrimeScryer: the planner also takes the preview's kept release data"
+    )]
+    async fn build_rename_plan_with_releases(
+        &self,
+        facet: MediaFacet,
+        titles: &[Title],
+        title_id: Option<String>,
+        settings: RenamePlanSettings,
+        effective_languages: &HashMap<String, String>,
+        proposed_layouts: Option<&ProposedEpisodeLayouts>,
+        releases: RenameReleases,
+    ) -> AppResult<RenamePlan> {
+        let mut planning = RenamePlanningState {
+            releases,
+            ..RenamePlanningState::default()
+        };
         let mut items = Vec::new();
         let mut title_folders = Vec::new();
         let mut folder_repairs = Vec::new();
@@ -3910,19 +3948,15 @@ impl AppUseCase {
             .collect())
     }
 
-    /// PrimeScryer: fills each file's kept release data in one read.
-    async fn attach_media_file_releases(&self, files: &mut [TitleMediaFile]) -> AppResult<()> {
-        let ids = files.iter().map(|file| file.id.clone()).collect::<Vec<_>>();
-        let mut releases = self
-            .services
-            .library
-            .media_files
-            .list_media_file_releases(&ids)
-            .await?;
-        for file in files {
-            file.release = releases.remove(&file.id).map(Box::new);
-        }
-        Ok(())
+    /// PrimeScryer: one read for the files of every planned title.
+    async fn read_rename_releases(&self, title_ids: &[String]) -> AppResult<RenameReleases> {
+        Ok(std::sync::Arc::new(
+            self.services
+                .library
+                .media_files
+                .list_media_file_releases_for_titles(title_ids)
+                .await?,
+        ))
     }
 
     #[expect(
@@ -3995,10 +4029,11 @@ impl AppUseCase {
         let can_render = |file: &TitleMediaFile| {
             file.profile_slot.is_main() || quality_profile_names.contains_key(&file.profile_slot)
         };
-        // PrimeScryer: one read for the title's files.
+        // PrimeScryer: the kept data, read for the whole preview.
         let mut all_media_files = all_media_files;
-        self.attach_media_file_releases(&mut all_media_files)
-            .await?;
+        for file in &mut all_media_files {
+            file.release = planning.releases.get(&file.id).cloned().map(Box::new);
+        }
         let media_files = all_media_files
             .iter()
             .filter(|file| {
@@ -6150,7 +6185,12 @@ fn planned_rename_title_folder<'a>(plan: &'a RenamePlan, title_id: &str) -> Opti
 #[derive(Debug, Default)]
 pub(crate) struct RenamePlanningState {
     planned_targets: HashSet<String>,
+    /// PrimeScryer: the kept release data of the planned titles' files.
+    releases: RenameReleases,
 }
+
+/// PrimeScryer: kept release data by file id, read once for a whole preview.
+type RenameReleases = std::sync::Arc<HashMap<String, crate::MediaFileRelease>>;
 
 impl RenamePlanningState {
     /// Claims `key` as a plan target, returning false when it is already taken.
@@ -7368,7 +7408,8 @@ pub(crate) fn title_rename_tokens(
             .or_else(|| origins.iter().find_map(|origin| origin.streaming_service))
             .map(|service| rename_labels::streaming_service_label(service).to_string()),
     };
-    let is_remux = evidence.kept.is_none() && parsed_current.is_remux;
+    let is_remux =
+        parsed_current.is_remux || evidence.kept.as_ref().is_some_and(|kept| kept.is_remux);
     let audio_label = rename_labels::audio_label(
         &evidence.audio,
         evidence.audio_stream_count,

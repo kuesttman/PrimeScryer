@@ -50,6 +50,8 @@ pub(crate) mod release;
 #[derive(Clone)]
 pub struct MediaFileStore {
     datastore: StoreDatastore,
+    /// PrimeScryer: where the next pass over kept release data starts.
+    release_sweep: std::sync::Arc<std::sync::Mutex<String>>,
 }
 
 #[derive(Clone, Copy)]
@@ -60,7 +62,10 @@ enum SqlDialect {
 
 impl MediaFileStore {
     pub fn new(datastore: StoreDatastore) -> Self {
-        Self { datastore }
+        Self {
+            datastore,
+            release_sweep: Default::default(),
+        }
     }
 }
 
@@ -1405,7 +1410,7 @@ async fn replace_media_file_for_upgrade_tx(
             "expected to delete one old media file during upgrade replacement, deleted {deleted}: {old_file_id}"
         )));
     }
-    release::delete_release_tx(tx, &old_file_id).await?;
+    release::delete_releases_of_removed_files_tx(tx, std::slice::from_ref(&old_file_id)).await?;
 
     if !primary_episode_ids.is_empty() {
         let mut transfer_args = vec![SqlArg::Text(replacement_file_id.clone())];
@@ -4301,7 +4306,7 @@ impl MediaFileRepository for MediaFileStore {
                 let scheme = source_signature_scheme.clone();
                 let value = source_signature_value.clone();
                 Box::pin(async move {
-                    release::redo_release_of_resized_file_tx(
+                    release::follow_changed_file_tx(
                         tx,
                         &file_id,
                         size_bytes,
@@ -5326,7 +5331,11 @@ impl MediaFileRepository for MediaFileStore {
                 )
                 .await?;
                 if deleted != 0 {
-                    release::delete_release_tx(tx, &file_id).await?;
+                    release::delete_releases_of_removed_files_tx(
+                        tx,
+                        std::slice::from_ref(&file_id),
+                    )
+                    .await?;
                 }
                 Ok(deleted != 0)
             })
@@ -5339,6 +5348,21 @@ impl MediaFileRepository for MediaFileStore {
         file_ids: &[String],
     ) -> AppResult<HashMap<String, MediaFileRelease>> {
         release::list_releases(&self.datastore, file_ids).await
+    }
+
+    async fn list_media_file_releases_in_libraries(
+        &self,
+        file_ids: &[String],
+        library_ids: &[String],
+    ) -> AppResult<HashMap<String, MediaFileRelease>> {
+        release::list_releases_in_libraries(&self.datastore, file_ids, library_ids).await
+    }
+
+    async fn list_media_file_releases_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, MediaFileRelease>> {
+        release::list_releases_for_titles(&self.datastore, title_ids).await
     }
 
     async fn backfill_media_file_releases(
@@ -5354,7 +5378,18 @@ impl MediaFileRepository for MediaFileStore {
     }
 
     async fn prune_orphan_media_file_releases(&self) -> AppResult<u64> {
-        release::prune_orphan_releases(&self.datastore).await
+        let after = self
+            .release_sweep
+            .lock()
+            .map(|after| after.clone())
+            .unwrap_or_default();
+        let (removed, next) =
+            release::prune_orphan_releases(&self.datastore, &after, release::ORPHAN_ROWS_PER_PASS)
+                .await?;
+        if let Ok(mut after) = self.release_sweep.lock() {
+            *after = next;
+        }
+        Ok(removed)
     }
 
     async fn list_media_files_missing_full_hash(

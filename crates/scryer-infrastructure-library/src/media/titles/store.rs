@@ -856,6 +856,11 @@ impl TitleStore {
                 // `monitor_selections` is keyed by (owner_kind, owner_id) with
                 // no foreign key, so the cascade has to be explicit.
                 replace_monitor_selection_tx(tx, OWNER_KIND_TITLE, &id, None).await?;
+                crate::media::search::media_file_store::release::delete_releases_of_titles_tx(
+                    tx,
+                    std::slice::from_ref(&id),
+                )
+                .await?;
                 let rows = SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "DELETE FROM titles WHERE id = {}",
@@ -4348,6 +4353,10 @@ impl TitleRepository for TitleStore {
                                  WHERE owner_kind = {{}} AND owner_id IN ({placeholders})"
                             ),
                             &args,
+                        )
+                        .await?;
+                        crate::media::search::media_file_store::release::delete_releases_of_titles_tx(
+                            tx, chunk,
                         )
                         .await?;
                         let rows = SqlRuntime::execute(

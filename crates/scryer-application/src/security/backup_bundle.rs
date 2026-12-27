@@ -454,6 +454,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "ps_media_file_release_backfill",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
         table: "ps_identify_budgets",
         classification: BackupTableClassification::Export,
     },
@@ -2166,6 +2170,11 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
     },
     PrimeScryerBackupTable {
         table: "ps_media_file_release",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_media_file_release_backfill",
         references: &[],
         instants: &[],
     },

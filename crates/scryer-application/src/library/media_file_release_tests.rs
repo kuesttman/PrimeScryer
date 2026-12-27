@@ -37,3 +37,43 @@ fn recorded_values_come_before_the_names() {
     assert_eq!(release.source.as_deref(), Some("Remux"));
     assert!(release.edition.is_some());
 }
+
+#[test]
+fn the_downloaded_name_declares_audio_and_remux_and_the_current_one_does_not_declare_audio() {
+    let release = InsertMediaFileInput {
+        file_path: "/library/Some Movie (2024) DTS-HD MA 7.1.mkv".into(),
+        original_file_path: Some("/incoming/Some.Movie.2024.1080p.WEB-DL.DDP5.1-GRP.mkv".into()),
+        ..Default::default()
+    }
+    .media_file_release(ReleaseDataOrigin::Import);
+    assert_eq!(release.declared_audio.as_deref(), Some("DDP"));
+    assert_eq!(release.declared_audio_channels.as_deref(), Some("5.1"));
+    assert!(!release.is_remux);
+
+    let current_only = derive_media_file_release(
+        "Some.Movie.2024.mkv",
+        ReleaseNameSource::Download,
+        ReleaseDataOrigin::Backfill,
+        ReleaseNameHints {
+            current_name: Some("Some Movie (2024) Remux-GRP DDP5.1.mkv"),
+            ..Default::default()
+        },
+    );
+    assert_eq!(current_only.declared_audio, None);
+    assert!(current_only.is_remux);
+}
+
+#[test]
+fn a_catalog_original_path_is_the_downloaded_name() {
+    assert_eq!(
+        release_original_name(
+            "/library/Film (2024).mkv",
+            Some("C:\\in\\Film.2024-GRP.mkv")
+        ),
+        ("Film.2024-GRP.mkv", ReleaseNameSource::Download)
+    );
+    assert_eq!(
+        release_original_name("/library/Film (2024).mkv", None),
+        ("Film (2024).mkv", ReleaseNameSource::Current)
+    );
+}
