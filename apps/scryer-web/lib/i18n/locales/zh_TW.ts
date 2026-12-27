@@ -11024,6 +11024,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.IMPORT_UNSAFE_ARCHIVE_ENTRY_PATH": "壓縮檔項目路徑不安全。",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "由於準備替換檔案失敗，已保留現有檔案。",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "另一個檔案占用了升級的目標位置。新檔案已保留。",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "拒絕升級，因為資源回收筒路徑不安全。",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -11346,6 +11348,8 @@ const zh_TW: LocaleDictionary = {
     "拒絕取代檔案，因為資源回收筒無法使用。",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "確認後還原目的地已變更；請預覽後重試此項目。",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "另一個檔案占用了還原的目標位置。選取的檔案仍在資源回收筒中。",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "此排程指令碼已在執行中。",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED": "此排程指令碼已停用。",

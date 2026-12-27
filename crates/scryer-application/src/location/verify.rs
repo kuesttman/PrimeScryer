@@ -332,6 +332,10 @@ pub trait FileVerificationRecorder: Send + Sync {
 
 pub(super) fn copy_refusal(refused: Refused, sentence: String) -> AppError {
     match refused {
+        Refused::DestinationExists => AppError::RepositoryFailed {
+            message: sentence,
+            reason: refused.reason(),
+        },
         Refused::StagingOccupied => AppError::validation_refused(
             crate::error_reasons::location::DESTINATION_OCCUPIED,
             sentence,

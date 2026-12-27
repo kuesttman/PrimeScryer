@@ -8914,6 +8914,8 @@ const ru: LocaleDictionary = {
     "Небезопасный путь элемента архива.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Существующий файл сохранён: подготовка его замены не удалась.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Другой файл занял место, предназначенное для обновления. Новый файл сохранён.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Замена улучшенной версией запрещена: путь к корзине небезопасен.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -9260,6 +9262,8 @@ const ru: LocaleDictionary = {
     "Замена файла запрещена: корзина недоступна.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Путь назначения восстановления изменился после подтверждения; просмотрите этот элемент и повторите попытку.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Другой файл занял место, предназначенное для восстановления. Выбранный файл остался в корзине.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Этот скрипт по расписанию уже выполняется.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

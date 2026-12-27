@@ -2461,6 +2461,120 @@ async fn restore_replacing_existing(
     .await
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn psc144_restore_collision_preserves_all_files() {
+    for fuse in [false, true] {
+        let fixture = TitleDeleteFixture::new().await;
+        let (app, original, entry_id) = recycled_kept_feature(&fixture).await;
+        let root = fixture.fixture.root_a();
+        let bin = root.join(".scryer-recycle");
+        let payload_name = original.file_name().unwrap();
+        let selected = bin.join(&entry_id);
+        let selected_manifest = std::fs::read(selected.join("manifest.json")).unwrap();
+        std::fs::write(&original, b"old").unwrap();
+        let _mount = fuse.then(|| crate::disk::test_support::simulate_fuse(&root));
+        let _arrival = crate::testing::on_upgrade_restore_name_freed(&original, |path| {
+            use std::io::Write as _;
+            std::fs::File::create_new(path)
+                .unwrap()
+                .write_all(b"arrival")
+                .unwrap();
+        });
+
+        let run = restore_replacing_existing(&fixture, &app, &entry_id).await;
+        assert_eq!(std::fs::read(&original).unwrap(), b"arrival", "fuse={fuse}");
+        let summary: serde_json::Value =
+            serde_json::from_str(run.summary_json.as_deref().expect("restore result")).unwrap();
+        assert_eq!(
+            summary["items"][0]["reason"],
+            "JOB_RESTORE_DESTINATION_OCCUPIED"
+        );
+        assert_eq!(
+            std::fs::read(selected.join("manifest.json")).unwrap(),
+            selected_manifest
+        );
+        assert_eq!(
+            std::fs::read(selected.join(payload_name)).unwrap(),
+            b"synthetic-other-feature content"
+        );
+        let items = app.list_recycled_items(&fixture.user, None).await.unwrap();
+        let displaced = items
+            .iter()
+            .find(|item| item.id != entry_id)
+            .expect("the displaced entry is recoverable");
+        assert_eq!(displaced.reason, "restore_replaced");
+        assert_eq!(
+            std::fs::read(bin.join(&displaced.id).join(payload_name)).unwrap(),
+            b"old"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn psc144_restore_db_failure_keeps_foreign_occupant() {
+    let fixture = TitleDeleteFixture::new().await;
+    let (app, original, entry_id) = recycled_kept_feature(&fixture).await;
+    let bin = fixture.fixture.root_a().join(".scryer-recycle");
+    let payload = original.file_name().unwrap();
+    let selected = bin.join(&entry_id).join(payload);
+    let neighbor = original.with_file_name("keep.txt");
+    std::fs::write(&original, b"old").unwrap();
+    std::fs::write(&neighbor, b"neighbor").unwrap();
+
+    let files = Arc::new(MockMediaFileRepo::default());
+    let incumbent = files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: fixture.kept.id.clone(),
+            file_path: crate::stored_paths::path_to_stored_string(&original),
+            size_bytes: 3,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    *files.delete_media_file_error.lock().await = Some("injected delete refusal".into());
+    *files.before_media_file_delete.lock().unwrap() = Some(Box::new({
+        let original = original.clone();
+        move |_| {
+            assert_eq!(
+                std::fs::read(&original).unwrap(),
+                b"synthetic-other-feature content"
+            );
+            let arrival = original.with_extension("arrival");
+            std::fs::write(&arrival, b"foreign").unwrap();
+            std::fs::rename(arrival, &original).unwrap();
+        }
+    }));
+    let app = app.with_test_overrides(|services| services.with_media_files(files.clone()));
+
+    restore_replacing_existing(&fixture, &app, &entry_id).await;
+
+    assert!(files.before_media_file_delete.lock().unwrap().is_none());
+    assert_eq!(std::fs::read(&original).unwrap(), b"foreign");
+    assert_eq!(std::fs::read(neighbor).unwrap(), b"neighbor");
+    assert_eq!(
+        std::fs::read(selected).unwrap(),
+        b"synthetic-other-feature content"
+    );
+    let items = app.list_recycled_items(&fixture.user, None).await.unwrap();
+    let displaced = items
+        .iter()
+        .find(|item| item.id != entry_id)
+        .expect("displaced entry kept");
+    assert_eq!(
+        std::fs::read(bin.join(&displaced.id).join(payload)).unwrap(),
+        b"old"
+    );
+    assert!(
+        files
+            .get_media_file_by_id(&incumbent)
+            .await
+            .unwrap()
+            .is_some()
+    );
+}
+
 /// The bin entry a "replace existing" restore made for the displaced occupant
 /// of `original`, and the path of what it holds.
 #[cfg(unix)]

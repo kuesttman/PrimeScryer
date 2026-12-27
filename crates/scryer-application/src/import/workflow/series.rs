@@ -335,6 +335,13 @@ async fn import_series_download(
                     "failed to import episode file"
                 );
                 use crate::error_reasons::import as reasons;
+                if err.reason() == Some(reasons::UPGRADE_DESTINATION_OCCUPIED) {
+                    needs_reconciliation = true;
+                    reconciliation_code = Some(reasons::UPGRADE_DESTINATION_OCCUPIED.to_string());
+                    last_error = Some(err.to_string());
+                    failed_count += 1;
+                    break;
+                }
                 let code = match err.reason() {
                     Some(reasons::PERMISSION_DENIED | crate::disk::reason::DISK_PERMISSION_DENIED)
                         if retain => Some(reasons::OFFER_DESTINATION_UNWRITABLE),
