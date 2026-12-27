@@ -2983,6 +2983,35 @@ fn keeping_the_data_does_not_change_a_name_that_already_had_its_service() {
     }
 }
 
+// PrimeScryer: a recorded source is not turned into a remux by the kept name.
+#[test]
+fn keeping_the_data_does_not_change_a_recorded_source() {
+    let title = test_movie_title("Movie");
+    let template = "{title} {source_label}-{group}.{ext}";
+    let render = |media_file: &TitleMediaFile| {
+        let (tokens, _) = title_rename_tokens(
+            &title,
+            Some(RenameMediaEvidence::from_media_file(media_file, None)),
+            &parse_release_metadata("Movie (2024)"),
+            "mkv",
+        );
+        render_rename_file_name(template, &tokens)
+    };
+    let mut media_file = test_media_file("/library/Movie (2024).mkv");
+    media_file.source_type = Some("BluRay".into());
+    media_file.release_group = Some("GRP".into());
+    media_file.edition = None;
+    media_file.release = None;
+    let before = render(&media_file);
+    media_file.release = Some(Box::new(crate::derive_media_file_release(
+        "Movie.2024.BluRay.REMUX-GRP.mkv",
+        crate::ReleaseNameSource::Download,
+        crate::ReleaseDataOrigin::Backfill,
+        crate::ReleaseNameHints::default(),
+    )));
+    assert_eq!(render(&media_file), before);
+}
+
 // PrimeScryer: what the current name says comes before an older name.
 #[test]
 fn the_current_name_wins_over_the_kept_data() {

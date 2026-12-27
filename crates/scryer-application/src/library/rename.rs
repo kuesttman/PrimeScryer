@@ -7435,9 +7435,14 @@ pub(crate) fn title_rename_tokens(
     }
     let streaming_service =
         named_service.or_else(|| evidence.kept.as_ref()?.streaming_service.clone());
-    // A current name that says its source is not a remux by an older name.
+    // A recorded source, or one the current name says, is not a remux by an
+    // older name.
     let is_remux = parsed_current.is_remux
         || (parsed_current.source.is_none()
+            && evidence
+                .source_type
+                .as_deref()
+                .is_none_or(|source| source.trim().is_empty())
             && evidence.kept.as_ref().is_some_and(|kept| kept.is_remux));
     let audio_label = rename_labels::audio_label(
         &evidence.audio,
