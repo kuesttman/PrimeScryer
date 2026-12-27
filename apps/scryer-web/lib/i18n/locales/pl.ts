@@ -17153,7 +17153,7 @@ const pl: LocaleDictionary = {
   "drive.upload.sending": "Wysyłanie…",
   "drive.upload.drop": "lub upuść je tutaj (do 20 plików po 64 KiB)",
   "drive.upload.unreadable":
-    "Nie udało się odczytać pliku. Wybierz go ponownie.",
+    "Nie udało się odczytać pliku {{file}}. Nic nie wysłano; wybierz ponownie.",
   "drive.upload.results": "Wynik dla każdego pliku",
   "drive.upload.accepted": "Dodano",
   "drive.upload.duplicate": "Już połączone",

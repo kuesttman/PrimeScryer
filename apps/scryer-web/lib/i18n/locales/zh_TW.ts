@@ -15357,7 +15357,7 @@ const zh_TW: LocaleDictionary = {
   "drive.upload.choose": "選擇 JSON 檔案",
   "drive.upload.sending": "傳送中…",
   "drive.upload.drop": "或拖放到此處（最多 20 個檔案，每個 64 KiB）",
-  "drive.upload.unreadable": "無法讀取檔案。請重新選擇。",
+  "drive.upload.unreadable": "無法讀取 {{file}}。未傳送任何內容，請重新選擇。",
   "drive.upload.results": "各檔案的結果",
   "drive.upload.accepted": "已新增",
   "drive.upload.duplicate": "已連接過",

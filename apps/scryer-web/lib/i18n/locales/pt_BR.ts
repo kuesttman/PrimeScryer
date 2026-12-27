@@ -17192,7 +17192,7 @@ const pt_BR: LocaleDictionary = {
   "drive.upload.sending": "Enviando…",
   "drive.upload.drop": "ou arraste-os para cá (até 20 arquivos, 64 KiB cada)",
   "drive.upload.unreadable":
-    "Não foi possível ler o arquivo. Escolha-o de novo.",
+    "Não foi possível ler {{file}}. Nada foi enviado; escolha de novo.",
   "drive.upload.results": "Resultado de cada arquivo",
   "drive.upload.accepted": "Incluído",
   "drive.upload.duplicate": "Já conectada",

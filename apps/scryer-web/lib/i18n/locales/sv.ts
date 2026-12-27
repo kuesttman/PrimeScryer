@@ -17063,7 +17063,8 @@ const sv: LocaleDictionary = {
   "drive.upload.choose": "Välj JSON-filer",
   "drive.upload.sending": "Skickar…",
   "drive.upload.drop": "eller släpp dem här (upp till 20 filer på 64 KiB var)",
-  "drive.upload.unreadable": "Filen kunde inte läsas. Välj den igen.",
+  "drive.upload.unreadable":
+    "Det gick inte att läsa {{file}}. Inget skickades; välj igen.",
   "drive.upload.results": "Resultat för varje fil",
   "drive.upload.accepted": "Tillagd",
   "drive.upload.duplicate": "Redan ansluten",

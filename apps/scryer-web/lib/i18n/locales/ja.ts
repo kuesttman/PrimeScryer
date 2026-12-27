@@ -17014,7 +17014,7 @@ const ja: LocaleDictionary = {
   "drive.upload.sending": "送信中…",
   "drive.upload.drop": "またはここにドロップ（最大 20 ファイル、各 64 KiB）",
   "drive.upload.unreadable":
-    "ファイルを読み取れませんでした。もう一度選択してください。",
+    "{{file}} を読み取れませんでした。何も送信していません。もう一度選択してください。",
   "drive.upload.results": "ファイルごとの結果",
   "drive.upload.accepted": "追加しました",
   "drive.upload.duplicate": "接続済み",

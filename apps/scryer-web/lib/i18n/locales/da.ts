@@ -17007,7 +17007,8 @@ const da: LocaleDictionary = {
   "drive.upload.choose": "Vælg JSON-filer",
   "drive.upload.sending": "Sender…",
   "drive.upload.drop": "eller slip dem her (op til 20 filer på hver 64 KiB)",
-  "drive.upload.unreadable": "Filen kunne ikke læses. Vælg den igen.",
+  "drive.upload.unreadable":
+    "{{file}} kunne ikke læses. Intet blev sendt; vælg igen.",
   "drive.upload.results": "Resultat for hver fil",
   "drive.upload.accepted": "Tilføjet",
   "drive.upload.duplicate": "Allerede forbundet",

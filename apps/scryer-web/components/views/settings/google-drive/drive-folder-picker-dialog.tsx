@@ -56,9 +56,11 @@ function PlaceEntries({
     const from = focusFrom.current;
     if (loading || from === null) return;
     focusFrom.current = null;
+    // Whoever moved on while the page loaded keeps the focus where it is.
+    if (document.activeElement !== listRef.current) return;
     const entry =
       listRef.current?.querySelectorAll<HTMLButtonElement>("li button")[from];
-    (entry ?? listRef.current)?.focus();
+    entry?.focus();
   }, [loading]);
 
   // The button pressed goes away while the page loads.
@@ -202,7 +204,11 @@ export function DriveFolderPickerDialog({
                 type="button"
                 className={crumbClass}
                 aria-current={path.length === 0 ? "location" : undefined}
-                onClick={() => setPath([])}
+                onClick={() => {
+                  // The crumb stays on screen, and the focus with it.
+                  setNavigated(false);
+                  setPath([]);
+                }}
               >
                 {t("drive.picker.sharedDrives")}
               </button>
@@ -216,7 +222,10 @@ export function DriveFolderPickerDialog({
                   aria-current={
                     index === path.length - 1 ? "location" : undefined
                   }
-                  onClick={() => setPath(path.slice(0, index + 1))}
+                  onClick={() => {
+                    setNavigated(false);
+                    setPath(path.slice(0, index + 1));
+                  }}
                 >
                   {place.name}
                 </button>

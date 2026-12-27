@@ -17048,7 +17048,8 @@ const uk: LocaleDictionary = {
   "drive.upload.choose": "Вибрати файли JSON",
   "drive.upload.sending": "Надсилання…",
   "drive.upload.drop": "або перетягніть їх сюди (до 20 файлів по 64 КіБ)",
-  "drive.upload.unreadable": "Не вдалося прочитати файл. Виберіть його ще раз.",
+  "drive.upload.unreadable":
+    "Не вдалося прочитати файл {{file}}. Нічого не надіслано; виберіть ще раз.",
   "drive.upload.results": "Результат для кожного файлу",
   "drive.upload.accepted": "Додано",
   "drive.upload.duplicate": "Уже під’єднано",

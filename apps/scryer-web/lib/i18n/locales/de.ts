@@ -17257,7 +17257,7 @@ const de: LocaleDictionary = {
   "drive.upload.sending": "Wird gesendet…",
   "drive.upload.drop": "oder hier ablegen (bis zu 20 Dateien, je 64 KiB)",
   "drive.upload.unreadable":
-    "Die Datei konnte nicht gelesen werden. Wählen Sie sie erneut aus.",
+    "{{file}} konnte nicht gelesen werden. Es wurde nichts gesendet; wählen Sie erneut aus.",
   "drive.upload.results": "Ergebnis je Datei",
   "drive.upload.accepted": "Hinzugefügt",
   "drive.upload.duplicate": "Bereits verbunden",

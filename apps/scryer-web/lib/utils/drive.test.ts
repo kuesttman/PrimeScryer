@@ -10,6 +10,7 @@ import {
   driveListingAnswered,
   driveListingAsked,
   driveLoadAnswered,
+  runThenReload,
   settleDriveAction,
   uploadDriveKeys,
 } from "./drive.ts";
@@ -149,7 +150,7 @@ test("a key file that cannot be read is told apart from a failed request", async
       throw new Error("must not send");
     },
   );
-  assert.deepEqual(outcome, { kind: "unreadable" });
+  assert.deepEqual(outcome, { kind: "unreadable", fileName: "gone.json" });
 });
 
 test("an action settles as failed when it rejects or answers false", async () => {
@@ -216,4 +217,66 @@ test("a retry asks for the page that failed, even after an empty one", () => {
   assert.equal(failed.askedToken, "p2");
   assert.equal(failed.failed, true);
   assert.equal(failed.nextPageToken, "p2");
+});
+
+test("the mutation mark is released before a reload that is still pending", async () => {
+  const steps: string[] = [];
+  let release = () => {};
+  const done = runThenReload(
+    (running) => steps.push(running ? "mark" : "unmark"),
+    async () => {
+      steps.push("mutate");
+      return true;
+    },
+    () => {
+      steps.push("reload");
+      return new Promise<void>((resolve) => (release = resolve));
+    },
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(steps, ["mark", "mutate", "unmark", "reload"]);
+  release();
+  await done;
+});
+
+test("a reload that rejects leaves no mark, and a refused mutation reloads nothing", async () => {
+  const marks: boolean[] = [];
+  const mark = (running: boolean) => marks.push(running);
+  await assert.rejects(
+    runThenReload(
+      mark,
+      async () => true,
+      () => Promise.reject(new Error("reload")),
+    ),
+  );
+  assert.deepEqual(marks, [true, false]);
+  await runThenReload(
+    mark,
+    async () => false,
+    async () => assert.fail("must not reload"),
+  );
+  await assert.rejects(
+    runThenReload(
+      mark,
+      () => Promise.reject(new Error("mutation")),
+      async () => assert.fail("must not reload"),
+    ),
+  );
+  assert.deepEqual(marks, [true, false, true, false, true, false]);
+});
+
+test("a reload asked while one that rejects runs is still made", async () => {
+  let runs = 0;
+  let reject = (_: Error) => {};
+  const run = createCoalescedRun(() => {
+    runs += 1;
+    return runs === 1
+      ? new Promise<void>((_, no) => (reject = no))
+      : Promise.resolve();
+  });
+  const first = run();
+  const second = run();
+  reject(new Error("first"));
+  await Promise.all([first, second]);
+  assert.equal(runs, 2);
 });

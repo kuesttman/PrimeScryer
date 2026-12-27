@@ -40,6 +40,7 @@ import {
   type DriveUploadRow,
   createCoalescedRun,
   driveLoadAnswered,
+  runThenReload,
   settleDriveAction,
   uploadDriveKeys,
 } from "@/lib/utils/drive";
@@ -98,7 +99,11 @@ export function SettingsGoogleDriveContainer() {
         {},
         { requestPolicy: "network-only" },
       )
-      .toPromise();
+      .toPromise()
+      .then(
+        ({ data, error }) => ({ data, error: error as unknown }),
+        (error: unknown) => ({ data: undefined, error }),
+      );
     if (!mounted.current) return;
     setLoad((current) =>
       driveLoadAnswered(
@@ -140,52 +145,57 @@ export function SettingsGoogleDriveContainer() {
       return next;
     });
 
-  const handleFiles = async (files: File[]) => {
-    setUploading(true);
-    setUploadError(null);
-    setResults(null);
-    try {
-      const outcome = await uploadDriveKeys(files, async (keyFiles) => {
-        const result = await client
-          .mutation<{ addDriveServiceAccounts?: DriveUploadPayload[] }>(
-            addDriveServiceAccountsMutation,
-            { keyFiles },
-          )
-          .toPromise();
-        const rows = result.data?.addDriveServiceAccounts;
-        if (result.error || !rows) throw result.error;
-        return rows;
-      });
-      if (outcome.kind === "done") {
-        setResults(outcome.rows);
-        if (outcome.rows.some((row) => row.status === "ACCEPTED")) {
-          await reload();
+  const handleFiles = (files: File[]) =>
+    runThenReload(
+      setUploading,
+      async () => {
+        setUploadError(null);
+        setResults(null);
+        const outcome = await uploadDriveKeys(files, async (keyFiles) => {
+          const result = await client
+            .mutation<{ addDriveServiceAccounts?: DriveUploadPayload[] }>(
+              addDriveServiceAccountsMutation,
+              { keyFiles },
+            )
+            .toPromise();
+          const rows = result.data?.addDriveServiceAccounts;
+          if (result.error || !rows) throw result.error;
+          return rows;
+        });
+        if (outcome.kind === "done") {
+          setResults(outcome.rows);
+          return outcome.rows.some((row) => row.status === "ACCEPTED");
         }
-      } else if (outcome.kind === "refused") {
-        setUploadError(driveReasonText(outcome.reason, t));
-      } else if (outcome.kind === "unreadable") {
-        setUploadError(t("drive.upload.unreadable"));
-      } else {
-        setUploadError(message(outcome.error));
-      }
-    } finally {
-      setUploading(false);
-    }
-  };
+        setUploadError(
+          outcome.kind === "refused"
+            ? driveReasonText(outcome.reason, t)
+            : outcome.kind === "unreadable"
+              ? t("drive.upload.unreadable", { file: outcome.fileName })
+              : message(outcome.error),
+        );
+        return false;
+      },
+      reload,
+    );
 
-  /** One action on one account, what it has to say shown on that account. */
-  const onAccount = async (account: DriveAccount, act: () => Promise<void>) => {
-    setBusyId(account.id);
-    setNotice(account.id, null);
-    try {
-      await act();
-    } finally {
-      setBusyId(null);
-    }
-  };
+  /**
+   * One action on one account, what it has to say shown on that account. It
+   * answers whether the lists have to be read again.
+   */
+  const onAccount = (account: DriveAccount, act: () => Promise<boolean>) =>
+    runThenReload(
+      (running) => setBusyId(running ? account.id : null),
+      () => {
+        setNotice(account.id, null);
+        return act();
+      },
+      reload,
+    );
 
-  const fail = (account: DriveAccount, text: string) =>
+  const fail = (account: DriveAccount, text: string) => {
     setNotice(account.id, { kind: "error", message: text });
+    return false;
+  };
 
   const handleTest = (account: DriveAccount) =>
     onAccount(account, async () => {
@@ -201,7 +211,7 @@ export function SettingsGoogleDriveContainer() {
       );
       if (!outcome.ok) return fail(account, message(outcome.error));
       setNotice(account.id, { kind: "test", test: outcome.value });
-      await reload();
+      return true;
     });
 
   /** A change of one account that answers whether it was made. */
@@ -224,7 +234,7 @@ export function SettingsGoogleDriveContainer() {
     );
     if (!outcome.ok) return fail(account, message(outcome.error));
     showStatus(done, { level: "SUCCESS" });
-    await reload();
+    return true;
   };
 
   const handleMakePrimary = (account: DriveAccount) =>
@@ -250,9 +260,9 @@ export function SettingsGoogleDriveContainer() {
       try {
         keyFile = await file.text();
       } catch {
-        return fail(account, t("drive.upload.unreadable"));
+        return fail(account, t("drive.upload.unreadable", { file: file.name }));
       }
-      await change(
+      return change(
         account,
         replaceDriveAccountKeyMutation,
         "replaceDriveAccountKey",
@@ -267,9 +277,7 @@ export function SettingsGoogleDriveContainer() {
     setRemoval(next);
   };
 
-  const confirmRemoval = async () => {
-    if (!removal) return;
-    setRemoving(true);
+  const removeChosen = async (removal: Removal) => {
     setRemoveError(null);
     const outcome = await settleDriveAction<boolean>(
       () =>
@@ -288,12 +296,16 @@ export function SettingsGoogleDriveContainer() {
     );
     if (!outcome.ok) {
       setRemoveError(message(outcome.error));
-    } else {
-      setRemoval(null);
-      showStatus(t("drive.removed"), { level: "SUCCESS" });
-      await reload();
+      return false;
     }
-    setRemoving(false);
+    setRemoval(null);
+    showStatus(t("drive.removed"), { level: "SUCCESS" });
+    return true;
+  };
+
+  const confirmRemoval = async () => {
+    if (!removal) return;
+    await runThenReload(setRemoving, () => removeChosen(removal), reload);
   };
 
   const openPicker = (path: DrivePlace[]) => {
@@ -301,28 +313,31 @@ export function SettingsGoogleDriveContainer() {
     setPicker(path);
   };
 
-  const handleChooseRoot = async (driveId: string, folderId: string) => {
-    setSavingRoot(true);
-    setRootError(null);
-    const outcome = await settleDriveAction<{ driveId: string }>(
-      () =>
-        client
-          .mutation<{ saveDriveRoot?: { driveId: string } }>(
-            saveDriveRootMutation,
-            { driveId, folderId },
-          )
-          .toPromise(),
-      "saveDriveRoot",
+  const handleChooseRoot = (driveId: string, folderId: string) =>
+    runThenReload(
+      setSavingRoot,
+      async () => {
+        setRootError(null);
+        const outcome = await settleDriveAction<{ driveId: string }>(
+          () =>
+            client
+              .mutation<{ saveDriveRoot?: { driveId: string } }>(
+                saveDriveRootMutation,
+                { driveId, folderId },
+              )
+              .toPromise(),
+          "saveDriveRoot",
+        );
+        if (!outcome.ok) {
+          setRootError(message(outcome.error));
+          return false;
+        }
+        setPicker(null);
+        showStatus(t("drive.roots.saved"), { level: "SUCCESS" });
+        return true;
+      },
+      reload,
     );
-    if (!outcome.ok) {
-      setRootError(message(outcome.error));
-    } else {
-      setPicker(null);
-      showStatus(t("drive.roots.saved"), { level: "SUCCESS" });
-      await reload();
-    }
-    setSavingRoot(false);
-  };
 
   const { data } = load;
   const loadError = load.failed

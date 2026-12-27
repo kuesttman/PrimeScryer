@@ -17345,7 +17345,8 @@ const ro: LocaleDictionary = {
   "drive.upload.sending": "Se trimite…",
   "drive.upload.drop":
     "sau trageți-le aici (până la 20 de fișiere a câte 64 KiB)",
-  "drive.upload.unreadable": "Fișierul nu a putut fi citit. Alegeți-l din nou.",
+  "drive.upload.unreadable":
+    "Fișierul {{file}} nu a putut fi citit. Nu s-a trimis nimic; alegeți din nou.",
   "drive.upload.results": "Rezultatul fiecărui fișier",
   "drive.upload.accepted": "Adăugat",
   "drive.upload.duplicate": "Deja conectat",

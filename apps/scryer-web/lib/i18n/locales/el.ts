@@ -17406,7 +17406,7 @@ const el: LocaleDictionary = {
   "drive.upload.sending": "Αποστολή…",
   "drive.upload.drop": "ή σύρετέ τα εδώ (έως 20 αρχεία, 64 KiB το καθένα)",
   "drive.upload.unreadable":
-    "Δεν ήταν δυνατή η ανάγνωση του αρχείου. Επιλέξτε το ξανά.",
+    "Δεν ήταν δυνατή η ανάγνωση του {{file}}. Δεν στάλθηκε τίποτα· επιλέξτε ξανά.",
   "drive.upload.results": "Αποτέλεσμα ανά αρχείο",
   "drive.upload.accepted": "Προστέθηκε",
   "drive.upload.duplicate": "Ήδη συνδεδεμένο",

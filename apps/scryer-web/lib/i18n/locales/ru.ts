@@ -17182,7 +17182,8 @@ const ru: LocaleDictionary = {
   "drive.upload.choose": "Выбрать файлы JSON",
   "drive.upload.sending": "Отправка…",
   "drive.upload.drop": "или перетащите их сюда (до 20 файлов по 64 КиБ)",
-  "drive.upload.unreadable": "Не удалось прочитать файл. Выберите его ещё раз.",
+  "drive.upload.unreadable":
+    "Не удалось прочитать файл {{file}}. Ничего не отправлено; выберите ещё раз.",
   "drive.upload.results": "Результат по каждому файлу",
   "drive.upload.accepted": "Добавлен",
   "drive.upload.duplicate": "Уже подключён",

@@ -17099,7 +17099,7 @@ const nl: LocaleDictionary = {
   "drive.upload.drop":
     "of sleep ze hierheen (maximaal 20 bestanden van 64 KiB)",
   "drive.upload.unreadable":
-    "Het bestand kon niet worden gelezen. Kies het opnieuw.",
+    "{{file}} kon niet worden gelezen. Er is niets verzonden; kies opnieuw.",
   "drive.upload.results": "Resultaat per bestand",
   "drive.upload.accepted": "Toegevoegd",
   "drive.upload.duplicate": "Al gekoppeld",

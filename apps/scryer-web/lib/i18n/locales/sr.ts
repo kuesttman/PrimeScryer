@@ -17028,7 +17028,7 @@ const sr: LocaleDictionary = {
   "drive.upload.sending": "Слање…",
   "drive.upload.drop": "или их превуците овде (до 20 датотека по 64 KiB)",
   "drive.upload.unreadable":
-    "Датотека није могла да се прочита. Изаберите је поново.",
+    "Датотека {{file}} није могла да се прочита. Ништа није послато; изаберите поново.",
   "drive.upload.results": "Исход за сваку датотеку",
   "drive.upload.accepted": "Додато",
   "drive.upload.duplicate": "Већ повезано",

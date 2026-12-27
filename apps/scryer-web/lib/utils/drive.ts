@@ -63,7 +63,7 @@ type KeyFileSource = {
 export type DriveUploadOutcome =
   | { kind: "done"; rows: DriveUploadRow[] }
   | { kind: "refused"; reason: string }
-  | { kind: "unreadable" }
+  | { kind: "unreadable"; fileName: string }
   | { kind: "failed"; error: unknown };
 
 /**
@@ -79,11 +79,14 @@ export async function uploadDriveKeys(
     return { kind: "refused", reason: "DRIVE_UPLOAD_TOO_MANY_FILES" };
   }
   const fits = (file: KeyFileSource) => file.size <= DRIVE_MAX_KEY_FILE_BYTES;
-  let texts: string[];
-  try {
-    texts = await Promise.all(files.filter(fits).map((file) => file.text()));
-  } catch {
-    return { kind: "unreadable" };
+  const sent = files.filter(fits);
+  const reads = await Promise.allSettled(sent.map(async (file) => file.text()));
+  const texts: string[] = [];
+  for (const [index, read] of reads.entries()) {
+    if (read.status === "rejected") {
+      return { kind: "unreadable", fileName: sent[index].name };
+    }
+    texts.push(read.value);
   }
   try {
     const answers = texts.length > 0 ? await send(texts) : [];
@@ -141,6 +144,26 @@ export async function settleDriveAction<T>(
   }
 }
 
+/**
+ * A mutation, then the read of what it changed. The mark covers the mutation
+ * alone: nothing stays locked while the read is pending or after it fails.
+ * `mutate` answers whether there is anything to read again.
+ */
+export async function runThenReload(
+  mark: (running: boolean) => void,
+  mutate: () => Promise<boolean>,
+  reload: () => Promise<void>,
+): Promise<void> {
+  mark(true);
+  let changed: boolean;
+  try {
+    changed = await mutate();
+  } finally {
+    mark(false);
+  }
+  if (changed) await reload();
+}
+
 export type DriveLoad<T> = {
   loading: boolean;
   data: T | null;
@@ -169,9 +192,9 @@ export function driveLoadAnswered<T>(
 }
 
 /**
- * One run at a time. Asks made while it runs add a single further run, so
- * the last thing read is never older than the last ask, and every caller
- * waits for it.
+ * One run at a time. Asks made while it runs add a single further run, even
+ * when that run fails, so the last thing read is never older than the last
+ * ask. Every caller waits for it and gets its outcome.
  */
 export function createCoalescedRun(
   run: () => Promise<void>,
@@ -180,10 +203,12 @@ export function createCoalescedRun(
   let again = false;
   const drain = async () => {
     try {
+      let last: PromiseSettledResult<void>;
       do {
         again = false;
-        await run();
+        [last] = await Promise.allSettled([run()]);
       } while (again);
+      if (last.status === "rejected") throw last.reason;
     } finally {
       running = null;
     }

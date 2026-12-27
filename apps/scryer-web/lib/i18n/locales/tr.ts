@@ -16747,7 +16747,8 @@ const tr: LocaleDictionary = {
   "drive.upload.sending": "Gönderiliyor…",
   "drive.upload.drop":
     "veya buraya bırakın (en fazla 20 dosya, her biri 64 KiB)",
-  "drive.upload.unreadable": "Dosya okunamadı. Yeniden seçin.",
+  "drive.upload.unreadable":
+    "{{file}} okunamadı. Hiçbir şey gönderilmedi; yeniden seçin.",
   "drive.upload.results": "Her dosyanın sonucu",
   "drive.upload.accepted": "Eklendi",
   "drive.upload.duplicate": "Zaten bağlı",
