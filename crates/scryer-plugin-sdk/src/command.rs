@@ -214,6 +214,19 @@ pub struct PluginDownloadGetCompletedRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct PluginPrimeDownloadListFilesRequest {
+    pub client_item_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct PluginPrimeDownloadSetFileSelectionRequest {
+    pub client_item_id: String,
+    /// Complete desired set. All omitted indices must be deselected.
+    /// Unknown indices must be refused before changing any selection.
+    pub selected_indices: Vec<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "operation", content = "request", rename_all = "snake_case")]
 #[allow(clippy::large_enum_variant)]
 pub enum PluginDownloadClientCommand {
@@ -232,6 +245,11 @@ pub enum PluginDownloadClientCommand {
     MarkImportedNonDestructive(PluginDownloadClientMarkImportedRequest),
     Status,
     TestConnection,
+    /// Return every file, including deselected files. Refuse if metadata is
+    /// not ready. Never return a partial listing or tracker information.
+    PrimeListFiles(PluginPrimeDownloadListFilesRequest),
+    /// Replace the selection on a stopped item without starting it.
+    PrimeSetFileSelection(PluginPrimeDownloadSetFileSelectionRequest),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -254,6 +272,8 @@ pub enum PluginDownloadClientCommandResult {
     MarkImportedNonDestructive(PluginResult<()>),
     Status(PluginResult<PluginDownloadClientStatus>),
     TestConnection(PluginResult<String>),
+    PrimeListFiles(PluginResult<Vec<crate::PluginPrimeDownloadFile>>),
+    PrimeSetFileSelection(PluginResult<()>),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

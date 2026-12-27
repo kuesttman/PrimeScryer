@@ -3363,6 +3363,42 @@ pub mod plugins {
     ];
 }
 
+pub mod package_selection {
+    /// The client did not declare support for the required file selection operation.
+    pub const UNSUPPORTED: &str = "PACKAGE_SELECTION_UNSUPPORTED";
+    /// The live selection differs from the requested set.
+    pub const SELECTION_MISMATCH: &str = "PACKAGE_SELECTION_SELECTION_MISMATCH";
+    /// The file listing is missing or contains invalid or duplicate entries.
+    pub const INVALID_MANIFEST: &str = "PACKAGE_SELECTION_INVALID_MANIFEST";
+    /// The torrent has no supported, complete file manifest.
+    pub const INVALID_TORRENT: &str = "PACKAGE_SELECTION_INVALID_TORRENT";
+    /// A sample or extra is outside the episode selection.
+    pub const AUXILIARY_FILE: &str = "PACKAGE_SELECTION_AUXILIARY_FILE";
+    /// The member is neither an episode video nor an external subtitle.
+    pub const NON_MEDIA_FILE: &str = "PACKAGE_SELECTION_NON_MEDIA_FILE";
+    /// None of the episodes covered by the file is missing.
+    pub const EPISODES_ALREADY_PRESENT: &str = "PACKAGE_SELECTION_EPISODES_ALREADY_PRESENT";
+    /// No selected video covers this subtitle's episodes.
+    pub const NO_SELECTED_VIDEO: &str = "PACKAGE_SELECTION_NO_SELECTED_VIDEO";
+    /// The file could not be matched uniquely to the title's catalog.
+    pub const UNRESOLVED_EPISODE: &str = "PACKAGE_SELECTION_UNRESOLVED_EPISODE";
+    /// Multiple videos claim an episode covered by this file.
+    pub const DUPLICATE_EPISODE: &str = "PACKAGE_SELECTION_DUPLICATE_EPISODE";
+    /// Every reason owned by this policy area.
+    pub const ALL: &[&str] = &[
+        UNSUPPORTED,
+        SELECTION_MISMATCH,
+        INVALID_MANIFEST,
+        INVALID_TORRENT,
+        AUXILIARY_FILE,
+        NON_MEDIA_FILE,
+        EPISODES_ALREADY_PRESENT,
+        NO_SELECTED_VIDEO,
+        UNRESOLVED_EPISODE,
+        DUPLICATE_EPISODE,
+    ];
+}
+
 pub mod ports {
     /// Multiple titles found for slug lookup.
     pub const MULTIPLE_TITLES_FOUND_SLUG_LOOKUP: &str = "PORTS_MULTIPLE_TITLES_FOUND_SLUG_LOOKUP";
@@ -7272,6 +7308,7 @@ mod tests {
             ("STANDBY_", standby::ALL),
             ("LOCATION_", location::ALL),
             ("PLUGIN_", plugins::ALL),
+            ("PACKAGE_SELECTION_", package_selection::ALL),
             ("PORTS_", ports::ALL),
             ("FOLDER_OWNERSHIP_", folder_ownership::ALL),
             ("INDEXER_CATEGORY_", indexer_category::ALL),
