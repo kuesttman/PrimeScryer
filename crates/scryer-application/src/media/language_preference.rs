@@ -148,7 +148,7 @@ impl AudioLanguagePreferences {
 
     pub(crate) fn rank_file(&self, audio: &ResolvedFileAudio) -> AudioLanguageRank {
         let mut rank = AudioLanguageRank::new(self, self.evaluate(&audio.languages));
-        if audio.has_unproven_tracks {
+        if audio.has_unproven_tracks && !audio.has_valid_legacy_language_list {
             rank.wanted = false;
             rank.preferred_wanted = false;
             rank.optional_wanted = false;
@@ -370,5 +370,10 @@ mod tests {
         let legacy = resolve(&[], &langs(&["ger", "unk"]));
         assert_eq!(legacy.languages, ["deu"]);
         assert!(!preferences.rank_file(&legacy).wanted);
+
+        let legacy = resolve(&[], &langs(&["en", "zul"]));
+        assert_eq!(legacy.languages, ["eng", "zul"]);
+        let rank = preferences.rank_file(&legacy);
+        assert!(rank.preferred_wanted && rank.optional_wanted);
     }
 }

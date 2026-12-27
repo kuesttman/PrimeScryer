@@ -1,3 +1,5 @@
+use unicode_normalization::char::is_combining_mark;
+
 use crate::{ParsedReleaseMetadata, normalize_detected_audio_language_code};
 
 const DEFAULT_NON_ANIME_AUDIO_LANGUAGE: &str = "eng";
@@ -316,7 +318,7 @@ pub(crate) fn resolve_audio_languages_from_track_title(title: &str) -> Vec<Strin
     let mut previous_delimiter = None;
     while !remaining.is_empty() {
         let end = remaining
-            .find(|ch: char| !ch.is_alphanumeric())
+            .find(|ch: char| !ch.is_alphanumeric() && !is_combining_mark(ch))
             .unwrap_or(remaining.len());
         let (token, suffix) = remaining.split_at(end);
         let delimiter = suffix.chars().next();
@@ -441,22 +443,20 @@ pub(crate) struct ResolvedFileAudio {
     pub track_count: usize,
     pub portuguese_tracks: usize,
     pub has_unproven_tracks: bool,
+    /// The stored summary is nonempty and every listed code is known.
+    pub has_valid_legacy_language_list: bool,
 }
 
 /// Read existing analysis. Stream detail preserves both track order and
-/// uncertainty. The old distinct-language summary can only prove presence.
+/// uncertainty. The old distinct-language summary can rank preferences,
+/// but lacks the track coverage needed to prove absence.
 pub(crate) fn resolve_file_audio(
     streams: &[crate::AudioStreamDetail],
     details: &scryer_media_types::AnalysisDetails,
     legacy_languages: &[String],
     original_language: Option<&str>,
 ) -> ResolvedFileAudio {
-    let mut audio = ResolvedFileAudio {
-        languages: Vec::new(),
-        track_count: 0,
-        portuguese_tracks: 0,
-        has_unproven_tracks: false,
-    };
+    let mut audio = ResolvedFileAudio::default();
     for stream in crate::media::release_labels::main_audio_streams(streams, details) {
         audio.track_count += 1;
         let track = resolved_track_language(stream, original_language);
@@ -474,10 +474,12 @@ pub(crate) fn resolve_file_audio(
     if audio.track_count == 0 {
         audio.has_unproven_tracks = true;
         if streams.is_empty() {
+            audio.has_valid_legacy_language_list = !legacy_languages.is_empty();
             for tag in legacy_languages {
-                let track = resolve_audio_track(Some(tag), None, original_language);
-                for code in track.proven_languages() {
-                    push_language(&mut audio.languages, code);
+                if let Some(code) = crate::normalize_known_audio_language_code(tag) {
+                    push_language(&mut audio.languages, &code);
+                } else {
+                    audio.has_valid_legacy_language_list = false;
                 }
             }
         }
@@ -1013,6 +1015,7 @@ mod tests {
                     "English",
                     "Inglês",
                     "Inglês 5.1",
+                    "Ingle\u{302}s 5.1",
                     "INGLÊS 5.1",
                     "Áudio Inglês",
                     "English [Original]",
@@ -1023,6 +1026,7 @@ mod tests {
                 "por",
                 &[
                     "Português",
+                    "Portugue\u{302}s 2.0",
                     "Português 2.0 - by Interligado",
                     "PTBR aplicado delay -19723",
                     "WWW.BLUDV.COM 5.1 [br]",

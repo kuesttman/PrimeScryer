@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+use unicode_normalization::UnicodeNormalization;
+
 use crate::media_language_data::ISO6392_LANGUAGE_ENTRIES;
 use crate::subtitles::normalize_subtitle_language_code;
 
@@ -60,7 +62,12 @@ where
 }
 
 fn normalize_release_language_code(code: &str) -> Option<String> {
-    let upper = code.trim().replace('_', "-").to_ascii_uppercase();
+    let upper = code.trim().replace('_', "-").to_uppercase();
+    let upper = if upper.is_ascii() {
+        upper
+    } else {
+        upper.nfc().collect()
+    };
     normalize_release_language_token(&upper).map(str::to_string)
 }
 

@@ -155,6 +155,7 @@ pub(crate) struct ReleaseEvidence {
     pub announced_size_bytes: Option<i64>,
     pub analyzed: Option<AnalyzedFacts>,
     pub listing: Option<ListingFacts>,
+    is_unprobed_file: bool,
 }
 
 impl ReleaseEvidence {
@@ -165,6 +166,7 @@ impl ReleaseEvidence {
             announced_size_bytes: size_bytes,
             analyzed: None,
             listing: None,
+            is_unprobed_file: false,
         }
     }
 
@@ -497,6 +499,7 @@ fn score_disc_scope_with_rules(
                 rule_file_doc,
             }),
             listing: evidence.listing.clone(),
+            is_unprobed_file: false,
         };
         scores.push(score_single_release_with_rules(&scoped, ctx, rules));
     }
@@ -558,6 +561,7 @@ fn score_unresolved_disc(
         announced_size_bytes: evidence.announced_size_bytes,
         analyzed: None,
         listing: evidence.listing.clone(),
+        is_unprobed_file: false,
     };
     let mut score = score_single_release_with_rules(&announced, ctx, rules);
     score.truth_verdict = TruthVerdict::ReviewRequired {
@@ -634,7 +638,17 @@ fn score_single_release_with_rules(
                 rules,
             );
             if let Some(audio) = audio {
-                analyzed_pass.language = ctx.language_preferences.rank_file(&audio);
+                let analysis = &analyzed.analysis;
+                analyzed_pass.language = if evidence.is_unprobed_file
+                    && analysis.audio_streams.is_empty()
+                    && analysis.audio_languages.is_empty()
+                    && !evidence.parsed.languages_audio.is_empty()
+                {
+                    // Preserve preference ranking from explicit release labels until a probe.
+                    language_rank(&evidence.parsed.languages_audio, ctx)
+                } else {
+                    ctx.language_preferences.rank_file(&audio)
+                };
             }
             let mut classified = classify_truth(
                 &evidence.parsed,
@@ -1436,14 +1450,16 @@ pub(crate) fn evidence_from_media_file(file: &crate::TitleMediaFile) -> ReleaseE
     let file = file.ladder_view();
     let file = file.as_ref();
     let analyzed = analyzed_facts_from_media_file(file);
-    ReleaseEvidence::announced(
+    let mut evidence = ReleaseEvidence::announced(
         parse_stored_release(file, Some(&analyzed.analysis)),
         Some(size_basis_bytes(file.size_bytes, file.announced_size_bytes)),
     )
     .with_analysis(analyzed)
     .with_listing(ListingFacts::grabbed_from_json(
         file.release_listing_json.as_deref(),
-    ))
+    ));
+    evidence.is_unprobed_file = !file.has_published_local_analysis();
+    evidence
 }
 
 /// Re-derive a stored file's canonical score.
