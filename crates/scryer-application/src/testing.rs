@@ -3,9 +3,6 @@ use std::path::Path;
 use crate::{AppServicesBuilder, AppUseCase};
 
 #[cfg(any(test, feature = "test-support"))]
-pub use crate::disk::test_support::simulate_fuse;
-
-#[cfg(any(test, feature = "test-support"))]
 mod freed_name {
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};

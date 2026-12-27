@@ -1579,10 +1579,32 @@ async fn psc144_upgrade_collision_preserves_all_files() {
         let existing = seed_media_file(&ctx, &title.id, &old_path, 3, 300).await;
         let recycle_config = make_recycle_config(&bin, &root);
         let root_text = root.to_string_lossy();
-        let _mount = fuse.then(|| scryer_application::testing::simulate_fuse(&root));
+        let _mount = fuse.then(|| scryer_disk::test_support::simulate_fuse(&root));
         let _arrival =
             scryer_application::testing::on_upgrade_restore_name_freed(&old_path, |path| {
                 use std::io::Write as _;
+                let guard =
+                    std::fs::read_dir(path.parent().unwrap().join(".scryer-upgrade-guards"))
+                        .unwrap()
+                        .next()
+                        .unwrap()
+                        .unwrap();
+                let manifest: serde_json::Value =
+                    serde_json::from_slice(&std::fs::read(guard.path()).unwrap()).unwrap();
+                assert_eq!(manifest["phase"], "placing");
+                let staged = scryer_application::stored_paths::stored_path_to_path_buf(
+                    manifest["staged_replacement_path"].as_str().unwrap(),
+                );
+                let mark = scryer_disk::Disk::process()
+                    .fingerprint_blocking(&staged)
+                    .unwrap();
+                let expected = scryer_disk::Mark::from_stored(
+                    manifest["replacement_mark"]
+                        .as_str()
+                        .expect("saved replacement mark"),
+                )
+                .unwrap();
+                assert!(expected.still_marks(&mark));
                 std::fs::File::create_new(path)
                     .unwrap()
                     .write_all(b"arrival")
@@ -1882,6 +1904,63 @@ async fn disabled_recycle_distinct_path_rollback_refuses_occupied_original_path(
 
 #[tokio::test]
 async fn housekeeping_reconciles_same_path_guard_before_db_swap() {
+    check_same_path_guard_recovery(SamePathGuardCase::LegacyReplacementMoved).await;
+}
+
+#[tokio::test]
+async fn housekeeping_placing_keeps_old_final_and_untracks_staging() {
+    check_same_path_guard_recovery(SamePathGuardCase::OldStillAtFinal).await;
+}
+
+#[tokio::test]
+async fn housekeeping_placing_restores_backup_to_free_final() {
+    check_same_path_guard_recovery(SamePathGuardCase::FinalFree).await;
+}
+
+#[tokio::test]
+async fn housekeeping_placing_keeps_reused_staging_record() {
+    check_same_path_guard_recovery(SamePathGuardCase::FinalFreeWithReusedRow).await;
+}
+
+#[tokio::test]
+async fn housekeeping_placing_keeps_occupant_when_staging_exists() {
+    check_same_path_guard_recovery(SamePathGuardCase::OccupiedWithStaging).await;
+}
+
+#[tokio::test]
+async fn housekeeping_placing_keeps_unproven_occupant_without_staging() {
+    check_same_path_guard_recovery(SamePathGuardCase::OccupiedWithoutStaging).await;
+}
+
+#[tokio::test]
+async fn housekeeping_placing_legacy_guard_keeps_unproven_occupant() {
+    check_same_path_guard_recovery(SamePathGuardCase::LegacyPlacing).await;
+}
+
+#[tokio::test]
+async fn housekeeping_placing_rolls_back_proven_replacement_before_swap() {
+    check_same_path_guard_recovery(SamePathGuardCase::ReplacementBeforeSwap).await;
+}
+
+#[tokio::test]
+async fn housekeeping_placing_disposes_backup_after_confirmed_swap() {
+    check_same_path_guard_recovery(SamePathGuardCase::ReplacementAfterSwap).await;
+}
+
+#[derive(Clone, Copy)]
+enum SamePathGuardCase {
+    LegacyReplacementMoved,
+    LegacyPlacing,
+    OldStillAtFinal,
+    FinalFree,
+    FinalFreeWithReusedRow,
+    OccupiedWithStaging,
+    OccupiedWithoutStaging,
+    ReplacementBeforeSwap,
+    ReplacementAfterSwap,
+}
+
+async fn check_same_path_guard_recovery(case: SamePathGuardCase) {
     let ctx = TestContext::new().await;
     let media_dir = tempfile::tempdir().expect("media dir");
     let catalog_actor = app_permission_actor("catalog", [AppPermission::ManageCatalogSettings]);
@@ -1903,70 +1982,80 @@ async fn housekeeping_reconciles_same_path_guard_before_db_swap() {
         .await
         .expect("create library");
 
-    let title = Title {
-        id: "title-recovery".to_string(),
-        name: "Recovery Movie".to_string(),
-        facet: MediaFacet::Movie,
-        library_id: library.id.clone(),
-        monitored: true,
-        tags: vec![],
-        canonical_tags: vec![],
-        external_ids: vec![],
-        created_by: None,
-        created_at: chrono::Utc::now(),
-        year: Some(2024),
-        overview: None,
-        poster_url: None,
-        poster_source_url: None,
-        background_url: None,
-        background_source_url: None,
-        sort_title: None,
-        catalog_sort_key: String::new(),
-        slug: None,
-        imdb_id: None,
-        runtime_minutes: None,
-        popularity: None,
-        content_status: None,
-        language: None,
-        first_aired: None,
-        network: None,
-        studio: None,
-        country: None,
-        aliases: vec![],
-        tagged_aliases: vec![],
-        metadata_language: None,
-        metadata_fetched_at: None,
-        min_availability: None,
-        digital_release_date: None,
-        movie_release_dates: None,
-        // Root ids are allocated, not derived from the path, so take the library's own.
-        root_folder_id: library
-            .roots
-            .first()
-            .map(|root| root.id.clone())
-            .expect("created library should expose its root"),
-        folder_path: None,
-    };
-    ctx.titles.create(title.clone()).await.expect("seed title");
+    let title = seed_title_for_library(
+        &ctx,
+        "title-recovery",
+        "Recovery Movie",
+        &library.id,
+        media_dir.path(),
+    )
+    .await;
 
     let final_path = media_dir.path().join("Movie.mkv");
     std::fs::write(&final_path, b"old content").expect("write old final");
     let old_file = seed_media_file(&ctx, &title.id, &final_path, 11, 300).await;
 
-    let backup_path = media_dir
-        .path()
-        .join(".scryer-upgrade-old-recovery-Movie.mkv");
-    std::fs::rename(&final_path, &backup_path).expect("move old to backup");
-    std::fs::write(&final_path, b"new uncommitted content").expect("write replacement final");
-    let staged_replacement_path = media_dir
-        .path()
-        .join(".scryer-upgrade-replacement-recovery-Movie.mkv");
+    let backup_path = media_dir.path().join(".scry-uo-recovery-Movie.mkv");
+    let staged_replacement_path = media_dir.path().join(".scry-ur-recovery-Movie.mkv");
+    let neighbor = media_dir.path().join("keep.txt");
+    std::fs::write(&neighbor, b"keep this file").expect("write neighbor");
+    let replacement = b"new content";
+    let foreign = b"other bytes";
+    std::fs::write(&staged_replacement_path, replacement).expect("write staging");
+    let disk = scryer_disk::Disk::process();
+    let old_mark = disk.fingerprint(&final_path).await.expect("old mark");
+    let replacement_mark = disk
+        .fingerprint(&staged_replacement_path)
+        .await
+        .expect("staged mark");
+
+    if !matches!(case, SamePathGuardCase::OldStillAtFinal) {
+        std::fs::rename(&final_path, &backup_path).expect("move old to backup");
+    }
+    let warning = match case {
+        SamePathGuardCase::OccupiedWithStaging => {
+            std::fs::write(&final_path, foreign).expect("write foreign occupant");
+            Some("staged replacement still exists")
+        }
+        SamePathGuardCase::OccupiedWithoutStaging => {
+            // Keep its inode allocated so this tests a genuinely different entry.
+            std::fs::rename(
+                &staged_replacement_path,
+                media_dir.path().join("relocated.mkv"),
+            )
+            .expect("relocate staging");
+            std::fs::write(&final_path, foreign).expect("write foreign occupant");
+            Some("cannot prove the final occupant is its replacement")
+        }
+        SamePathGuardCase::LegacyPlacing
+        | SamePathGuardCase::LegacyReplacementMoved
+        | SamePathGuardCase::ReplacementBeforeSwap
+        | SamePathGuardCase::ReplacementAfterSwap => {
+            std::fs::rename(&staged_replacement_path, &final_path).expect("land replacement");
+            matches!(case, SamePathGuardCase::LegacyPlacing)
+                .then_some("cannot prove the final occupant is its replacement")
+        }
+        SamePathGuardCase::OldStillAtFinal
+        | SamePathGuardCase::FinalFree
+        | SamePathGuardCase::FinalFreeWithReusedRow => None,
+    };
+    let committed = matches!(case, SamePathGuardCase::ReplacementAfterSwap);
+    let reused = matches!(case, SamePathGuardCase::FinalFreeWithReusedRow);
+    let replacement_row_path = if committed {
+        ctx.media_files
+            .delete_media_file(&old_file.id)
+            .await
+            .expect("simulate catalog swap");
+        &final_path
+    } else {
+        &staged_replacement_path
+    };
     let replacement_id = ctx
         .media_files
         .insert_media_file(&InsertMediaFileInput {
             title_id: title.id.clone(),
-            file_path: staged_replacement_path.to_string_lossy().to_string(),
-            size_bytes: 23,
+            file_path: replacement_row_path.to_string_lossy().to_string(),
+            size_bytes: replacement.len() as i64,
             quality_label: Some("1080p".to_string()),
             acquisition_score: Some(650),
             ..Default::default()
@@ -1976,55 +2065,126 @@ async fn housekeeping_reconciles_same_path_guard_before_db_swap() {
 
     let guard_dir = media_dir.path().join(".scryer-upgrade-guards");
     std::fs::create_dir_all(&guard_dir).expect("create guard dir");
-    let guard_path = guard_dir.join(".scryer-upgrade-old-recovery-Movie.mkv.guard.json");
-    let now = (chrono::Utc::now() - chrono::Duration::minutes(20)).to_rfc3339();
-    std::fs::write(
-        &guard_path,
-        serde_json::to_vec_pretty(&serde_json::json!({
-            "schema": "scryer.same-path-upgrade-guard.v1",
-            "phase": "replacement_moved",
-            "title_id": title.id.clone(),
-            "old_file_id": old_file.id.clone(),
-            "old_size_bytes": 11,
-            "replacement_file_id": replacement_id.clone(),
-            "final_path": final_path.to_string_lossy(),
-            "backup_path": backup_path.to_string_lossy(),
-            "staged_replacement_path": staged_replacement_path.to_string_lossy(),
-            "replacement_path": final_path.to_string_lossy(),
-            "media_root": media_dir.path().to_string_lossy(),
-            "created_at": now.clone(),
-            "updated_at": now,
-        }))
-        .unwrap(),
-    )
-    .expect("write guard");
+    let guard_path = guard_dir.join(".scry-uo-recovery-Movie.mkv.guard.json");
+    let phase = if matches!(case, SamePathGuardCase::LegacyReplacementMoved) {
+        "replacement_moved"
+    } else {
+        "placing"
+    };
+    let mut manifest = serde_json::json!({
+        "schema": "scryer.same-path-upgrade-guard.v1",
+        "phase": phase,
+        "title_id": title.id.clone(),
+        "old_file_id": old_file.id.clone(),
+        "old_size_bytes": 11,
+        "replacement_file_id": replacement_id.clone(),
+        "final_path": final_path.to_string_lossy(),
+        "backup_path": backup_path.to_string_lossy(),
+        "staged_replacement_path": staged_replacement_path.to_string_lossy(),
+        "replacement_path": final_path.to_string_lossy(),
+        "media_root": media_dir.path().to_string_lossy(),
+        "created_at": "2000-01-01T00:00:00Z",
+        "updated_at": "2000-01-01T00:00:00Z",
+    });
+    if !matches!(
+        case,
+        SamePathGuardCase::LegacyPlacing | SamePathGuardCase::LegacyReplacementMoved
+    ) {
+        manifest["old_mark"] = old_mark.to_stored().into();
+        manifest["replacement_mark"] = replacement_mark.to_stored().into();
+        manifest["replacement_reused"] = reused.into();
+    }
+    std::fs::write(&guard_path, serde_json::to_vec_pretty(&manifest).unwrap())
+        .expect("write guard");
 
-    ctx.app
-        .run_housekeeping(&housekeeping_actor)
-        .await
-        .expect("housekeeping");
+    struct LogWriter(Arc<std::sync::Mutex<Vec<u8>>>);
+    impl std::io::Write for LogWriter {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            std::io::Write::write(&mut *self.0.lock().unwrap(), bytes)
+        }
 
-    assert_eq!(
-        std::fs::read(&final_path).expect("restored final"),
-        b"old content"
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let logs = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let output = Arc::clone(&logs);
+    let _logs = tracing::subscriber::set_default(
+        tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_max_level(tracing::Level::WARN)
+            .with_writer(move || LogWriter(Arc::clone(&output)))
+            .finish(),
     );
-    assert!(!backup_path.exists(), "backup should be restored");
-    assert!(!guard_path.exists(), "guard should be removed");
-    assert!(
+
+    tokio::time::timeout(
+        std::time::Duration::from_secs(120),
+        ctx.app.run_housekeeping(&housekeeping_actor),
+    )
+    .await
+    .expect("housekeeping finishes")
+    .expect("housekeeping");
+
+    let expected_final = match case {
+        SamePathGuardCase::OccupiedWithStaging | SamePathGuardCase::OccupiedWithoutStaging => {
+            foreign
+        }
+        SamePathGuardCase::LegacyPlacing | SamePathGuardCase::ReplacementAfterSwap => replacement,
+        _ => b"old content",
+    };
+    assert_eq!(std::fs::read(&final_path).expect("final"), expected_final);
+    assert_eq!(guard_path.exists(), warning.is_some());
+    if let Some(warning) = warning {
+        assert_eq!(
+            std::fs::read(&backup_path).expect("backup kept"),
+            b"old content"
+        );
+        let logs = logs.lock().unwrap();
+        assert!(String::from_utf8_lossy(&logs).contains(warning));
+    } else {
+        assert!(
+            !backup_path.exists(),
+            "backup should be restored or disposed"
+        );
+    }
+    if matches!(
+        case,
+        SamePathGuardCase::OldStillAtFinal
+            | SamePathGuardCase::FinalFree
+            | SamePathGuardCase::FinalFreeWithReusedRow
+            | SamePathGuardCase::OccupiedWithStaging
+    ) {
+        assert_eq!(
+            std::fs::read(&staged_replacement_path).expect("staging kept"),
+            replacement
+        );
+        if warning.is_none() {
+            let logs = logs.lock().unwrap();
+            assert!(String::from_utf8_lossy(&logs).contains("file at the staged name was kept"));
+        }
+    } else {
+        assert!(!staged_replacement_path.exists());
+    }
+    assert_eq!(
+        std::fs::read(neighbor).expect("neighbor kept"),
+        b"keep this file"
+    );
+    assert_eq!(
         ctx.media_files
             .get_media_file_by_id(&replacement_id)
             .await
             .expect("load replacement")
-            .is_none(),
-        "uncommitted replacement row should be removed"
+            .is_some(),
+        committed || reused || warning.is_some(),
     );
-    let files = ctx
-        .media_files
-        .list_media_files_for_title("title-recovery")
-        .await
-        .expect("list files");
-    assert_eq!(files.len(), 1);
-    assert_eq!(files[0].id, old_file.id);
+    assert_eq!(
+        ctx.media_files
+            .get_media_file_by_id(&old_file.id)
+            .await
+            .expect("load old row")
+            .is_some(),
+        !committed,
+    );
 }
 
 #[tokio::test]
