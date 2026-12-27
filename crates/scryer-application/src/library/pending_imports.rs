@@ -10,7 +10,7 @@ use tracing::warn;
 use super::*;
 use crate::disk::{Disk, EntryKind};
 use crate::library::library::{
-    PlannedTitleScanFile, PlannedTitleScanRecord, ScannedEpisodeCompletions,
+    PlannedTitleScanFile, PlannedTitleScanRecord, ScannedEpisodeCompletions, ScannedEpisodeLinks,
     file_source_snapshot_from_path, finalize_title_scan_file,
 };
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
@@ -1592,7 +1592,7 @@ impl AppUseCase {
             }
         };
 
-        let mut episode_links = HashSet::new();
+        let mut episode_links = ScannedEpisodeLinks::default();
         let mut summary = LibraryScanSummary::default();
         let mut db_elapsed = StdDuration::ZERO;
         let mut external_subtitle_cache =

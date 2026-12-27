@@ -117,7 +117,9 @@ use scan_title_files::{
     merge_title_scan_option_tags, title_media_file_matches_snapshot,
     title_media_file_quick_proof_changed,
 };
-pub(crate) use scan_title_finalize::{ScannedEpisodeCompletions, finalize_title_scan_file};
+pub(crate) use scan_title_finalize::{
+    ScannedEpisodeCompletions, ScannedEpisodeLinks, finalize_title_scan_file,
+};
 #[cfg(test)]
 pub(crate) use scan_title_scan::movie_role_scoring_context;
 pub(crate) use scan_title_scan::{LibraryRootState, library_root_state};

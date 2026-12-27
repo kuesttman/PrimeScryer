@@ -88,6 +88,79 @@ async fn expect_first_episode_first<T: Send + 'static>(
 }
 
 #[tokio::test]
+async fn psc180_postgres_concurrent_first_scan_link_falls_back_to_additional() {
+    tokio::time::timeout(RACE_BOUND, async {
+        let Some(schema) = postgres_schema().await else {
+            return;
+        };
+        let _catalog = catalog_stored_backwards(&schema, 1).await;
+        let store = MediaFileStore::new(schema.datastore());
+        let first = store
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: WAITING.into(),
+                file_path: "/synthetic/first-scan.mkv".into(),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let second = store
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: WAITING.into(),
+                file_path: "/synthetic/second-scan.mkv".into(),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let episode = episode_id(WAITING, 1);
+        let (mut gate, gate_pid) = postgres_gate(&schema.pool).await;
+        sqlx::query("SELECT id FROM titles WHERE id = $1 FOR NO KEY UPDATE")
+            .bind(WAITING)
+            .execute(&mut *gate)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO file_episode_map (file_id, episode_id, role) VALUES ($1, $2, 'primary')",
+        )
+        .bind(&first)
+        .bind(&episode)
+        .execute(&mut *gate)
+        .await
+        .unwrap();
+
+        let pending = tokio::spawn({
+            let episode = episode.clone();
+            let second = second.clone();
+            async move {
+                store
+                    .link_first_scan_file_to_episode(&second, &episode)
+                    .await
+            }
+        });
+        postgres_waiter(&schema.pool, &[gate_pid]).await;
+        gate.commit().await.unwrap();
+        assert!(!settled(pending).await.unwrap());
+
+        let rows = sqlx::query_as::<_, (String, String)>(
+            "SELECT file_id, role FROM file_episode_map WHERE episode_id = $1 ORDER BY role",
+        )
+        .bind(&episode)
+        .fetch_all(&schema.pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            rows,
+            [
+                (second, "additional".to_string()),
+                (first, "primary".to_string()),
+            ]
+        );
+        schema.drop_schema().await;
+    })
+    .await
+    .expect("concurrent scan links should finish");
+}
+
+#[tokio::test]
 async fn postgres_a_layout_of_several_statements_locks_every_episode_in_order() {
     let Some(schema) = postgres_schema().await else {
         return;
