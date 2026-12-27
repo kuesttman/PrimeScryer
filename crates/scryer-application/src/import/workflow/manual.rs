@@ -3665,6 +3665,7 @@ async fn execute_manual_series_movie_import(
     season_folder_template: &str,
     specials_folder_template: &str,
     rename_enabled: bool,
+    colon_replacement: crate::ColonReplacement,
 ) -> AppResult<ManualImportFileResult> {
     let link = match app
         .services
@@ -3779,6 +3780,7 @@ async fn execute_manual_series_movie_import(
             &link.movie.title,
             (!profile_slot.is_main()).then_some(quality_profile.name.as_str()),
             &ext,
+            colon_replacement,
         ))
     } else {
         preserved_import_filename(source)
@@ -3792,6 +3794,7 @@ async fn execute_manual_series_movie_import(
         specials_folder_template,
         0,
         None,
+        colon_replacement,
     )
     .join(rendered_filename);
     if destination_kept_for_other_profile(&all_title_files, &dest_path, &profile_slot).is_some() {
@@ -4554,13 +4557,14 @@ async fn execute_manual_import_with_release_evidence_inner(
     let title = app.title_for_naming(&title).await;
     let ImportPathSettings {
         media_root,
+        colon_replacement,
         rename_enabled,
         rename_template,
         folder_template,
         season_folder_template,
         specials_folder_template,
     } = resolve_import_paths(app, &title).await?;
-    let full_folder_path = effective_title_folder_path(&media_root, &title, &folder_template, None);
+    let full_folder_path = effective_title_folder_path(&media_root, &title, &folder_template, None, colon_replacement);
     ensure_import_title_folder_available(app, &title, &full_folder_path).await?;
     let quality_profile =
         resolve_import_quality_profile(app, &title, &scryer_domain::ProfileSlot::main()).await?;
@@ -4783,6 +4787,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                     &season_folder_template,
                     &specials_folder_template,
                     rename_enabled,
+                    colon_replacement,
                 )
                 .await?;
                 results.push(result);
@@ -4942,6 +4947,7 @@ async fn execute_manual_import_with_release_evidence_inner(
             completed,
             rename_enabled && mapping.disc_selection.is_none(),
             &rename_template,
+            colon_replacement,
             &season_folder_template,
             &specials_folder_template,
             &full_folder_path,

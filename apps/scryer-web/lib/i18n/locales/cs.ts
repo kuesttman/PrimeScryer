@@ -3280,6 +3280,13 @@ const cs: LocaleDictionary = {
   "settings.downloadClientValidation": "Název a hostitel jsou povinné.",
   "settings.downloadClientBaseUrlRequired":
     "Jsou vyžadovány platný hostitel a port.",
+  "settings.keepMovieCategoryLabel": "Zachovat kategorii filmu",
+  "settings.keepMovieCategoryHelp":
+    "Po zapnutí si filmy ve všech stávajících filmových knihovnách ponechají složku kategorie. Příklad: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Toto nastavení kategorie filmů není podporováno a nelze je změnit.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Toto nastavení je dostupné pouze pro filmy.",
   "settings.folderTemplateLabel": "Šablona složky",
   "settings.folderTemplatePlaceholder": "Zástupný symbol",
   "settings.folderTemplateRequired": "Šablona složky je povinná.",
@@ -3302,6 +3309,11 @@ const cs: LocaleDictionary = {
     "Poslední složka v šabloně musí obsahovat token titulu nebo externího ID",
   "settings.folderValidationIllegalCharacter":
     "Šablona složky obsahuje nepovolený znak souborového systému: {{character}}",
+  "settings.colonReplacementLabel": "Nahradit dvojtečky v názvech",
+  "settings.colonReplacementRemove": "Odstranit (výchozí)",
+  "settings.colonReplacementSmartDash":
+    "Pomlčka s mezerami, pokud po dvojtečce následuje mezera ( - )",
+  "settings.colonReplacementDash": "Pomlčka bez mezer (-)",
   "settings.renameTemplateLabel": "Šablona přejmenování",
   "settings.renameTemplateNoExtensionTitle": "Uložit bez {ext}?",
   "settings.renameTemplateNoExtensionDescription":

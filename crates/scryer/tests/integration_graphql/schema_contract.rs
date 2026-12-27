@@ -2260,10 +2260,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
     // Movie duration suspects add their page, row, file and reason types:
-    // 1376 + 4 = 1380.
+    // 1376 + 4 = 1380. ColonReplacementValue adds one more.
     assert_eq!(
         public_types.len(),
-        1380,
+        1381,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2564,7 +2564,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the 11 catalog enums on top of its 312
     // make 323.
     // Movie duration suspects add DurationSuspectReasonValue: 324->325.
-    assert_eq!(kind_count("ENUM"), 325);
+    assert_eq!(kind_count("ENUM"), 326);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     assert_eq!(kind_count("SCALAR"), 11);
@@ -7865,6 +7865,8 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(media_names.contains(&"rootFolders"));
     assert!(media_names.contains(&"requiredAudioLanguages"));
     assert!(media_names.contains(&"renameTemplate"));
+    assert!(media_names.contains(&"keepMovieCategory"));
+    assert!(media_names.contains(&"colonReplacement"));
 
     let library_fields = body["data"]["libraryPaths"]["fields"]
         .as_array()

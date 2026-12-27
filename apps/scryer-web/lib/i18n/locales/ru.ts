@@ -1236,6 +1236,13 @@ const ru: LocaleDictionary = {
     "Необходимо указать название и адрес хоста.",
   "settings.downloadClientBaseUrlRequired":
     "Необходимо указать корректные адрес хоста и порт.",
+  "settings.keepMovieCategoryLabel": "Сохранять категорию фильма",
+  "settings.keepMovieCategoryHelp":
+    "При включении фильмы сохраняют папку категории во всех существующих библиотеках фильмов. Пример: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Эта конфигурация категорий фильмов не поддерживается, поэтому изменить её не удалось.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Этот параметр доступен только для фильмов.",
   "settings.folderTemplateLabel": "Шаблон папки",
   "settings.folderTemplatePlaceholder": "Заполнитель",
   "settings.folderTemplateRequired": "Необходимо указать шаблон папки.",
@@ -1259,6 +1266,11 @@ const ru: LocaleDictionary = {
     "Последняя папка в шаблоне должна содержать токен названия или внешнего идентификатора",
   "settings.folderValidationIllegalCharacter":
     "Шаблон папки содержит недопустимый символ файловой системы: {{character}}",
+  "settings.colonReplacementLabel": "Заменять двоеточия в именах",
+  "settings.colonReplacementRemove": "Удалять (по умолчанию)",
+  "settings.colonReplacementSmartDash":
+    "Дефис с пробелами, если после двоеточия есть пробел ( - )",
+  "settings.colonReplacementDash": "Дефис без пробелов (-)",
   "settings.renameTemplateLabel": "Шаблон переименования",
   "settings.renameTemplateNoExtensionTitle": "Сохранить без {ext}?",
   "settings.renameTemplateNoExtensionDescription":

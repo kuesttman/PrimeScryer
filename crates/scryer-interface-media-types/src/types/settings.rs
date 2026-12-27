@@ -4,8 +4,12 @@ use super::{
     RenameMissingMetadataPolicyValue, RootFolderPayload, ScoringPersonaValue, SortDirectionValue,
     VerificationDepthValue,
 };
-use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
+use async_graphql::{
+    ComplexObject, Context, Enum, ID, InputObject, Json, MaybeUndefined, Result as GqlResult,
+    SimpleObject,
+};
 use chrono::{DateTime, Utc};
+use scryer_interface_core::{app_from_ctx, to_gql_error};
 
 #[derive(SimpleObject, Clone)]
 /// Subtitle language preference with hearing-impaired and forced flags.
@@ -1375,8 +1379,41 @@ pub struct IndexerRoutingEntryPayload {
     pub priority: i32,
 }
 
+/// Replacement for colons in values used to name media files and folders.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum ColonReplacementValue {
+    /// Use the default filesystem sanitization.
+    Remove,
+    /// Use a spaced dash when the colon is followed by whitespace, or a tight dash otherwise.
+    SmartDash,
+    /// Use a tight dash.
+    Dash,
+}
+
+impl From<scryer_application::ColonReplacement> for ColonReplacementValue {
+    fn from(value: scryer_application::ColonReplacement) -> Self {
+        match value {
+            scryer_application::ColonReplacement::Remove => Self::Remove,
+            scryer_application::ColonReplacement::SmartDash => Self::SmartDash,
+            scryer_application::ColonReplacement::Dash => Self::Dash,
+        }
+    }
+}
+
+impl From<ColonReplacementValue> for scryer_application::ColonReplacement {
+    fn from(value: ColonReplacementValue) -> Self {
+        match value {
+            ColonReplacementValue::Remove => Self::Remove,
+            ColonReplacementValue::SmartDash => Self::SmartDash,
+            ColonReplacementValue::Dash => Self::Dash,
+        }
+    }
+}
+
 #[derive(SimpleObject, Clone)]
 /// Effective media path, naming, import, permission, and monitoring settings for one content scope.
+#[graphql(complex)]
 pub struct MediaSettingsPayload {
     /// Content scope to which these settings apply.
     pub scope: ContentScopeValue,
@@ -1443,6 +1480,29 @@ pub struct MediaSettingsPayload {
     /// Signed offset in days from the applicable release date. Null for
     /// facets other than Movie.
     pub movie_availability_delay_days: Option<i32>,
+}
+
+#[ComplexObject]
+impl MediaSettingsPayload {
+    /// Whether category preservation is configured. Null outside Movie or for unsupported settings.
+    async fn keep_movie_category(&self, ctx: &Context<'_>) -> GqlResult<Option<bool>> {
+        if self.scope.into_media_facet() != scryer_domain::MediaFacet::Movie {
+            return Ok(None);
+        }
+        app_from_ctx(ctx)?
+            .movie_category_setting()
+            .await
+            .map_err(to_gql_error)
+    }
+
+    /// How colons in naming values are replaced for this scope.
+    async fn colon_replacement(&self, ctx: &Context<'_>) -> GqlResult<ColonReplacementValue> {
+        app_from_ctx(ctx)?
+            .resolve_colon_replacement(&self.scope.into_media_facet())
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1739,6 +1799,8 @@ pub struct UpdateMediaSettingsInput {
     pub use_season_folders: Option<bool>,
     /// Optional title folder template.
     pub folder_template: Option<String>,
+    /// Keep the category for all existing Movie libraries. Movie scope only.
+    pub keep_movie_category: Option<bool>,
     /// Optional season folder template.
     pub season_folder_template: Option<String>,
     /// Optional specials folder template.
@@ -1747,6 +1809,8 @@ pub struct UpdateMediaSettingsInput {
     pub rename_enabled: Option<bool>,
     /// Optional file and folder rename template.
     pub rename_template: Option<String>,
+    /// How colons in naming values are replaced for this scope.
+    pub colon_replacement: Option<ColonReplacementValue>,
     /// Collision policy for generated paths.
     pub rename_collision_policy: Option<RenameCollisionPolicyValue>,
     /// Behavior when metadata needed for renaming is missing.

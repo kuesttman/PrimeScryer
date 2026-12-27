@@ -840,7 +840,7 @@ fn write_tvshow_uniqueids<W: std::io::Write>(w: &mut Writer<W>, title: &Title) {
 /// only written when a tagged alias is in the title's own original language and
 /// differs from the display name. Guessing one out of the untagged alias bag
 /// would label a random regional title as the original.
-fn title_original_title(title: &Title) -> Option<&str> {
+pub(super) fn title_original_title(title: &Title) -> Option<&str> {
     let language = title.language.as_deref().map(str::trim)?;
     if language.is_empty() {
         return None;

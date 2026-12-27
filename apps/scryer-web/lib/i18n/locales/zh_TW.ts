@@ -2832,6 +2832,11 @@ const zh_TW: LocaleDictionary = {
   "indexerCategory.labelCategory": "分類",
   "settings.downloadClientValidation": "名稱和主機為必填項。",
   "settings.downloadClientBaseUrlRequired": "需要有效的主機和埠。",
+  "settings.keepMovieCategoryLabel": "保留電影分類",
+  "settings.keepMovieCategoryHelp":
+    "啟用後，所有現有電影媒體庫中的電影都會保留分類資料夾。範例：{{example}}。",
+  "settings.keepMovieCategoryUnsupported": "不支援這項電影分類設定，無法變更。",
+  "settings.keepMovieCategoryMovieOnly": "這項設定僅適用於電影。",
   "settings.folderTemplateLabel": "資料夾範本",
   "settings.folderTemplatePlaceholder": "{Series Title} ({Series Year})",
   "settings.folderTemplateRequired": "資料夾範本為必填項。",
@@ -2853,6 +2858,11 @@ const zh_TW: LocaleDictionary = {
     "範本中的最後一個資料夾必須包含標題或外部 ID 標記",
   "settings.folderValidationIllegalCharacter":
     "資料夾範本包含非法的檔案系統字元：{{character}}",
+  "settings.colonReplacementLabel": "取代名稱中的冒號",
+  "settings.colonReplacementRemove": "移除（預設）",
+  "settings.colonReplacementSmartDash":
+    "冒號後有空格時，使用含空格的連字號（ - ）",
+  "settings.colonReplacementDash": "不含空格的連字號（-）",
   "settings.renameTemplateLabel": "重新命名模板",
   "settings.renameTemplateNoExtensionTitle": "不含 {ext} 仍要儲存？",
   "settings.renameTemplateNoExtensionDescription":
