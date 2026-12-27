@@ -781,8 +781,21 @@ fn main() -> std::process::ExitCode {
     std::process::ExitCode::SUCCESS
 }
 
-#[tokio::main]
-async fn run_application() {
+/// Stack of every runtime thread. The scan and GraphQL futures are deep enough
+/// to overflow the 2 MiB default, which aborts the process. Tests run with the
+/// same size, set in `.cargo/config.toml`.
+const RUNTIME_THREAD_STACK_BYTES: usize = 16 * 1024 * 1024;
+
+fn run_application() {
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .thread_stack_size(RUNTIME_THREAD_STACK_BYTES)
+        .build()
+        .expect("failed to start the async runtime")
+        .block_on(serve_application());
+}
+
+async fn serve_application() {
     // Phase 1: Extract startup path flags before subcommand dispatch.
     let mut args: Vec<String> = std::env::args().collect();
     let data_dir_override = match extract_data_dir(&mut args) {
@@ -4680,6 +4693,14 @@ async fn seed_builtin_plugin_installations(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_runtime_and_the_tests_use_the_same_thread_stack() {
+        let config = include_str!("../../../.cargo/config.toml");
+        assert!(config.lines().any(|line| {
+            line.trim() == format!("RUST_MIN_STACK = \"{}\"", super::RUNTIME_THREAD_STACK_BYTES)
+        }));
+    }
+
     #[test]
     fn tray_control_pipe_waits_for_eof_and_propagates_errors() {
         struct InterruptedOnce(bool);

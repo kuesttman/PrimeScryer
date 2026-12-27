@@ -4555,6 +4555,177 @@ const REGULAR_EPISODE_FILES: [&str; 2] = [
     "Lantern Vale - 1x01 - Pilot WEBDL-720p.mkv",
 ];
 
+struct GatedTitleLibraryScanner {
+    inner: Arc<MutableLibraryScanner>,
+    entered: Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+    release: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
+}
+
+#[async_trait]
+impl LibraryScanner for GatedTitleLibraryScanner {
+    async fn scan_library(&self, root: &str) -> AppResult<Vec<LibraryFile>> {
+        let release = self.release.lock().await.take().expect("one title walk");
+        self.entered.lock().await.take().unwrap().send(()).unwrap();
+        release.await.expect("release the title walk");
+        self.inner.scan_library(root).await
+    }
+
+    async fn scan_library_batched(
+        &self,
+        root: &str,
+        batch_size: usize,
+    ) -> AppResult<LibraryFileBatchReceiver> {
+        self.inner.scan_library_batched(root, batch_size).await
+    }
+
+    async fn scan_directory_batched(
+        &self,
+        root: &str,
+        batch_size: usize,
+    ) -> AppResult<LibraryFileBatchReceiver> {
+        self.inner.scan_directory_batched(root, batch_size).await
+    }
+}
+
+async fn gated_title_library_scan() -> (
+    LanternValeSeries,
+    tokio::sync::oneshot::Receiver<()>,
+    tokio::sync::oneshot::Sender<()>,
+) {
+    let mut series = lantern_vale_series(&[
+        (REGULAR_EPISODE_FILES[0], 1024),
+        (SERIES_MOVIE_FILES[0], 768),
+    ])
+    .await;
+    let (entered, started) = tokio::sync::oneshot::channel();
+    let (release, released) = tokio::sync::oneshot::channel();
+    let inner = series.library_scanner.clone();
+    series.app = series.app.with_test_overrides(|builder| {
+        builder.with_library_scanner(Arc::new(GatedTitleLibraryScanner {
+            inner,
+            entered: Mutex::new(Some(entered)),
+            release: Mutex::new(Some(released)),
+        }))
+    });
+    (series, started, release)
+}
+
+#[tokio::test]
+async fn psc184_title_scan_survives_dropped_request() {
+    timeout(TEST_WAIT_DEADLINE, async {
+        let (series, started, release) = gated_title_library_scan().await;
+        let mut events = series.app.runtime.events.domain_event_broadcast.subscribe();
+        let mut request = Box::pin(
+            series
+                .app
+                .scan_title_library(&series.user, &series.title.id),
+        );
+        tokio::select! {
+            entered = started => entered.expect("title walk entered scanner"),
+            result = &mut request => panic!("scan finished before release: {result:?}"),
+        }
+
+        drop(request);
+        release.send(()).expect("scanner still owns its receiver");
+
+        loop {
+            events.recv().await.expect("scan event");
+            let files = series
+                .app
+                .services
+                .library
+                .media_files
+                .list_media_files_for_title(&series.title.id)
+                .await
+                .expect("read scanned files");
+            let paths: HashSet<&str> = files.iter().map(|file| file.file_path.as_str()).collect();
+            if paths.len() == series.paths.len() {
+                for path in &series.paths {
+                    assert!(paths.contains(&*path.to_string_lossy()));
+                }
+                break;
+            }
+        }
+    })
+    .await
+    .expect("record every file after the request is dropped");
+}
+
+#[tokio::test]
+async fn psc184_concurrent_requests_share_one_title_scan() {
+    timeout(TEST_WAIT_DEADLINE, async {
+        let (series, started, release) = gated_title_library_scan().await;
+        let mut first = Box::pin(
+            series
+                .app
+                .scan_title_library(&series.user, &series.title.id),
+        );
+        tokio::select! {
+            entered = started => entered.expect("title walk entered scanner"),
+            result = &mut first => panic!("scan finished before release: {result:?}"),
+        }
+
+        let mut second = Box::pin(
+            series
+                .app
+                .scan_title_library(&series.user, &series.title.id),
+        );
+        let joined = series
+            .app
+            .runtime
+            .library
+            .title_library_scans
+            .joined
+            .clone();
+        tokio::select! {
+            () = joined.notified() => {}
+            result = &mut second => panic!("second request did not join: {result:?}"),
+        }
+        release.send(()).expect("release the title walk");
+
+        let (first, second) = tokio::join!(first, second);
+        let summary = first.expect("first scan request");
+        assert_eq!(summary.scanned, series.paths.len());
+        assert_eq!(second.expect("second scan request"), summary);
+    })
+    .await
+    .expect("both requests receive the same scan result");
+}
+
+#[tokio::test]
+async fn psc184_shutdown_cancels_and_joins_in_progress_title_scan() {
+    timeout(TEST_WAIT_DEADLINE, async {
+        let (series, started, release) = gated_title_library_scan().await;
+        let mut request = Box::pin(
+            series
+                .app
+                .scan_title_library(&series.user, &series.title.id),
+        );
+        tokio::select! {
+            entered = started => entered.expect("title walk entered scanner"),
+            result = &mut request => panic!("scan finished before shutdown: {result:?}"),
+        }
+
+        series.app.restore_coordinator().shutdown_workers.cancel();
+
+        assert_matches!(request.await, Err(AppError::Canceled(_)));
+        assert!(release.is_closed(), "shutdown must join the blocked walk");
+        assert!(
+            series
+                .app
+                .services
+                .library
+                .media_files
+                .list_media_files_for_title(&series.title.id)
+                .await
+                .expect("read scanned files")
+                .is_empty()
+        );
+    })
+    .await
+    .expect("shutdown stops the scan with the scanner still blocked");
+}
+
 #[tokio::test]
 async fn psc180_interrupted_scan_leaves_committed_episode_covered() {
     use crate::library::library::{
@@ -15070,6 +15241,64 @@ async fn background_refresh_imports_a_new_episode() {
 
 #[cfg(unix)]
 #[tokio::test]
+async fn background_refresh_retries_a_failed_title_walk_before_recording_its_probe() {
+    let mut fixture = episode_relink_fixture("Relink Harbor - S01E01.mkv", None).await;
+    let probes = Arc::new(RecordingProbeRepo::default());
+    fixture.app = fixture.app.with_test_overrides(|builder| {
+        builder
+            .with_library_scanner(Arc::new(WalkingLibraryScanner))
+            .with_media_analyzer(Arc::new(CountingValidMediaAnalyzer::default()))
+            .with_library_probe_signatures(probes.clone())
+    });
+    let writes = || probes.writes.load(Ordering::SeqCst);
+    let season = fixture.episode_path.parent().unwrap();
+    let set_season_mtime = |seconds| {
+        std::fs::File::open(season)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH + Duration::from_secs(seconds))
+            .unwrap();
+    };
+    set_season_mtime(3_600);
+    fixture.background_refresh().await;
+    assert_eq!(writes(), 1);
+    let stored_value = async || {
+        probes
+            .get_probe_signature(&fixture.title_id)
+            .await
+            .unwrap()
+            .unwrap()
+            .probe_signature_value
+    };
+    let old_value = stored_value().await;
+
+    let added = season.join("Relink Harbor - S01E02.mkv");
+    std::fs::write(&added, [0_u8; 256]).expect("write the second episode");
+    set_season_mtime(7_200);
+    let fail_walk = &fixture.media_files.fail_next_file_move_claims;
+    fail_walk.store(true, Ordering::SeqCst);
+    fixture.background_refresh().await;
+    assert!(
+        !fail_walk.load(Ordering::SeqCst),
+        "the title walk was attempted"
+    );
+    assert_eq!(fixture.files().await.len(), 1);
+    assert_eq!(writes(), 1, "a failed walk must leave the probe untouched");
+    assert_eq!(stored_value().await, old_value);
+
+    fixture.background_refresh().await;
+    fixture.assert_import_kept_original(&added).await;
+    assert_eq!(writes(), 2);
+    assert_ne!(stored_value().await, old_value);
+
+    let file_reads = &fixture.media_files.title_file_reads;
+    let reads = file_reads.load(Ordering::SeqCst);
+    fixture.background_refresh().await;
+    assert_eq!(writes(), 2, "a settled probe must not be rewritten");
+    assert_eq!(file_reads.load(Ordering::SeqCst), reads);
+}
+
+#[cfg(unix)]
+#[tokio::test]
 async fn background_refresh_does_not_reuse_a_rename_with_an_unavailable_subfolder() {
     let fixture = episode_relink_fixture("Relink Harbor - S01E01 - Tide 1.mkv", None).await;
     let season = fixture.episode_path.parent().unwrap();
@@ -17279,8 +17508,7 @@ async fn a_folder_that_lost_its_signature_gives_a_parked_episode_one_scan() {
     assert_eq!(signature_writes(), 2, "a parked file alone reads no folder");
 }
 
-/// A refresh of a folder whose signature has not changed writes no probe row
-/// and never walks the folder; a changed folder still records its signature.
+/// A new signature with no path delta is recorded without scheduling a walk.
 #[tokio::test]
 async fn an_unchanged_refresh_probe_writes_nothing() {
     use crate::library::discovery::{
@@ -17298,19 +17526,17 @@ async fn an_unchanged_refresh_probe_writes_nothing() {
         Ok((
             (),
             HashSet::from(["a".to_string()]),
-            HashSet::<String>::new(),
+            HashSet::from(["a".to_string()]),
         ))
     })
     .await
     .expect("first probe");
-    assert!(matches!(first, BackgroundRefreshProbeOutcome::Changed(())));
+    assert!(matches!(first, BackgroundRefreshProbeOutcome::Unchanged));
     assert_eq!(probes.writes.load(std::sync::atomic::Ordering::SeqCst), 1);
-    let recorded = probes
-        .rows
-        .lock()
-        .await
-        .get("title-lantern")
-        .map(|probe| (probe.probe_signature_value.clone(), probe.last_probed_at));
+    let recorded = probes.rows.lock().await.get("title-lantern").map(|probe| {
+        assert_eq!(probe.last_changed_at, None);
+        (probe.probe_signature_value.clone(), probe.last_probed_at)
+    });
 
     let walked = std::sync::atomic::AtomicBool::new(false);
     let second =
@@ -17336,6 +17562,44 @@ async fn an_unchanged_refresh_probe_writes_nothing() {
             .map(|probe| (probe.probe_signature_value.clone(), probe.last_probed_at)),
         recorded
     );
+}
+
+#[tokio::test]
+async fn a_changed_refresh_probe_keeps_the_signature_from_before_listing() {
+    use crate::library::discovery::{
+        BackgroundRefreshProbeOutcome, run_background_refresh_probe_with_delta,
+    };
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    std::fs::write(dir.path().join("Lantern Cove (2031).mkv"), b"synthetic").expect("seed file");
+    let probes = Arc::new(RecordingProbeRepo::default());
+    let (app, _) = bootstrap();
+    let app =
+        app.with_test_overrides(|services| services.with_library_probe_signatures(probes.clone()));
+    let delta = || ((), HashSet::from(["a".to_string()]), HashSet::new());
+
+    let before =
+        run_background_refresh_probe_with_delta(&app, "title-lantern", dir.path(), async {
+            Ok(delta())
+        })
+        .await
+        .expect("probe the initial folder");
+    let during =
+        run_background_refresh_probe_with_delta(&app, "title-lantern", dir.path(), async {
+            std::fs::write(dir.path().join("Lantern Cove (2031) - 2160p.mkv"), b"new")
+                .expect("change folder during listing");
+            Ok(delta())
+        })
+        .await
+        .expect("probe the folder that changes during listing");
+    let BackgroundRefreshProbeOutcome::Changed((), before) = before else {
+        panic!("expected an initial signature");
+    };
+    let BackgroundRefreshProbeOutcome::Changed((), during) = during else {
+        panic!("expected the signature from before the folder changed");
+    };
+    assert_eq!(during.probe_signature_value, before.probe_signature_value);
+    assert_eq!(probes.writes.load(Ordering::SeqCst), 0);
 }
 
 /// A background refresh that finds the same refused title boundary as the

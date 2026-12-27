@@ -90,6 +90,8 @@ mod scan_title_finalize;
 #[path = "scan/title_scan.rs"]
 mod scan_title_scan;
 
+pub(crate) use scan_title_scan::TitleLibraryScans;
+
 #[cfg(all(test, unix))]
 pub(crate) use scan_candidates::create_title_without_hydration_for_library_scan;
 use scan_candidates::{
@@ -177,6 +179,7 @@ pub(crate) struct LibraryScanTitleWork {
     /// Linked folders the walk that listed this work's files found in the
     /// title's folder; the title walk converts them.
     linked_folders: Vec<std::path::PathBuf>,
+    pending_probe_signature: Option<crate::LibraryProbeSignature>,
 }
 
 impl LibraryScanTitleWork {
@@ -281,6 +284,7 @@ impl LibraryScanTitleWorkScope {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct LibraryTitleWalkResult {
     summary: LibraryScanSummary,
+    can_record_probe: bool,
 }
 
 fn normalized_movie_work_folder(path: Option<&str>) -> Option<String> {
@@ -353,6 +357,9 @@ fn merge_library_scan_title_work(
             existing.mode = work.mode;
             existing.created_in_scan |= work.created_in_scan;
             existing.judge_library_layout &= work.judge_library_layout;
+            if let Some(probe) = work.pending_probe_signature {
+                existing.pending_probe_signature = Some(probe);
+            }
             true
         }
         None => {

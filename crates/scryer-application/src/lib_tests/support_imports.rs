@@ -324,6 +324,7 @@ pub(crate) struct MockMediaFileRepo {
     /// file was moved out of its place.
     pub(super) before_only_version_swap: CatalogHook,
     pub(super) fail_verified_scan_insert: Arc<AtomicBool>,
+    pub(super) fail_next_file_move_claims: Arc<AtomicBool>,
     /// Stands in for a store failure while replacing a file's episode links.
     pub(super) replace_file_episode_links_error: Arc<Mutex<Option<String>>>,
     /// Stands in for a store failure while listing a title's media files.
@@ -1081,6 +1082,16 @@ impl MediaFileRepository for MockMediaFileRepo {
             .await
             .get(media_file_id)
             .cloned())
+    }
+
+    async fn open_file_move_claims(&self) -> AppResult<crate::file_journal::OpenFileMoveClaims> {
+        if self
+            .fail_next_file_move_claims
+            .swap(false, Ordering::SeqCst)
+        {
+            return Err(AppError::Repository("file move journal unavailable".into()));
+        }
+        Ok(Default::default())
     }
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>> {
