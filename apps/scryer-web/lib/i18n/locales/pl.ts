@@ -6630,6 +6630,33 @@ const pl: LocaleDictionary = {
   "rename.previewing": "Tworzenie podglądu…",
   "rename.applyButton": "Zastosuj zmianę nazw",
   "rename.applying": "Stosowanie…",
+  "rename.tag.collision": "Konflikt",
+  "rename.tag.blocked": "Zablokowane",
+  "rename.tag.rename": "Zmień nazwę",
+  "rename.tag.move": "Zmień folder",
+  "rename.tag.moveRename": "Przenieś i zmień nazwę",
+  "rename.tag.companion": "Plik towarzyszący",
+  "rename.tag.unchanged": "Bez zmian",
+  "rename.tag.dual": "Dwie ścieżki audio",
+  "rename.tag.multi": "Wiele ścieżek audio",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Portugalskie audio",
+  "rename.tag.unproven": "Audio niepotwierdzone",
+  "rename.filterSituation": "Filtruj według sytuacji",
+  "rename.shownFiles": "Wyświetlono {{shown}} z {{total}} plików.",
+  "rename.reason.sameTarget": "Inny plik w planie ma ten sam cel.",
+  "rename.reason.occupied": "W miejscu docelowym jest już plik z katalogu.",
+  "rename.reason.otherEpisode": "W miejscu docelowym jest inny odcinek.",
+  "rename.reason.sourceUnknown": "Ścieżka źródłowa jest nieznana.",
+  "rename.reason.metadata":
+    "Brakuje metadanych potrzebnych do utworzenia nazwy pliku.",
+  "rename.reason.outsideRoots":
+    "Plik znajduje się poza folderami głównymi biblioteki.",
+  "rename.reason.folderTemplate": "Szablon folderu tytułu jest nieprawidłowy.",
+  "rename.reason.outsideFolder":
+    "Plik znajduje się poza zarejestrowanym folderem tytułu.",
+  "rename.reason.mostOutsideFolder":
+    "Większość plików głównych znajduje się poza zarejestrowanym folderem tytułu.",
   "rename.currentPath": "Bieżąca",
   "rename.proposedPath": "Proponowana",
   "rename.planSummary":

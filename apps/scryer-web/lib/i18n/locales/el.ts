@@ -6692,6 +6692,34 @@ const el: LocaleDictionary = {
   "rename.previewing": "Προεπισκόπηση…",
   "rename.applyButton": "Εφαρμογή μετονομασίας",
   "rename.applying": "Εφαρμογή…",
+  "rename.tag.collision": "Σύγκρουση",
+  "rename.tag.blocked": "Μπλοκαρισμένο",
+  "rename.tag.rename": "Μετονομασία",
+  "rename.tag.move": "Αλλαγή φακέλου",
+  "rename.tag.moveRename": "Μετακίνηση + μετονομασία",
+  "rename.tag.companion": "Συνοδευτικό αρχείο",
+  "rename.tag.unchanged": "Χωρίς αλλαγή",
+  "rename.tag.dual": "Διπλός ήχος",
+  "rename.tag.multi": "Πολλαπλά κομμάτια ήχου",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Πορτογαλικός ήχος",
+  "rename.tag.unproven": "Ανεπιβεβαίωτος ήχος",
+  "rename.filterSituation": "Φίλτρο ανά κατάσταση",
+  "rename.shownFiles": "Εμφανίζονται {{shown}} από {{total}} αρχεία.",
+  "rename.reason.sameTarget": "Άλλο αρχείο στο σχέδιο έχει τον ίδιο προορισμό.",
+  "rename.reason.occupied": "Υπάρχει ήδη αρχείο του καταλόγου στον προορισμό.",
+  "rename.reason.otherEpisode": "Στον προορισμό βρίσκεται άλλο επεισόδιο.",
+  "rename.reason.sourceUnknown": "Η διαδρομή προέλευσης είναι άγνωστη.",
+  "rename.reason.metadata":
+    "Λείπουν μεταδεδομένα για τη δημιουργία ονόματος αρχείου.",
+  "rename.reason.outsideRoots":
+    "Το αρχείο είναι εκτός των ριζικών φακέλων της βιβλιοθήκης.",
+  "rename.reason.folderTemplate":
+    "Το πρότυπο φακέλου του τίτλου δεν είναι έγκυρο.",
+  "rename.reason.outsideFolder":
+    "Το αρχείο είναι εκτός του καταχωρισμένου φακέλου του τίτλου.",
+  "rename.reason.mostOutsideFolder":
+    "Τα περισσότερα πρωτεύοντα αρχεία είναι εκτός του καταχωρισμένου φακέλου του τίτλου.",
   "rename.currentPath": "Τρέχουσα",
   "rename.proposedPath": "Προτεινόμενη",
   "rename.planSummary":

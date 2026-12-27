@@ -6277,6 +6277,34 @@ const nl: LocaleDictionary = {
   "rename.previewing": "Voorvertonen…",
   "rename.applyButton": "Hernoemen toepassen",
   "rename.applying": "Toepassen…",
+  "rename.tag.collision": "Conflict",
+  "rename.tag.blocked": "Geblokkeerd",
+  "rename.tag.rename": "Hernoemen",
+  "rename.tag.move": "Map wijzigen",
+  "rename.tag.moveRename": "Verplaatsen en hernoemen",
+  "rename.tag.companion": "Begeleidend bestand",
+  "rename.tag.unchanged": "Ongewijzigd",
+  "rename.tag.dual": "Dubbele audio",
+  "rename.tag.multi": "Meerdere audiosporen",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Portugese audio",
+  "rename.tag.unproven": "Audio niet geverifieerd",
+  "rename.filterSituation": "Filteren op situatie",
+  "rename.shownFiles": "{{shown}} van {{total}} bestanden getoond.",
+  "rename.reason.sameTarget":
+    "Een ander bestand in het plan heeft dezelfde bestemming.",
+  "rename.reason.occupied":
+    "Op de bestemming staat al een bestand uit de catalogus.",
+  "rename.reason.otherEpisode": "Op de bestemming staat een andere aflevering.",
+  "rename.reason.sourceUnknown": "Het bronpad is onbekend.",
+  "rename.reason.metadata": "Er ontbreken metagegevens voor de bestandsnaam.",
+  "rename.reason.outsideRoots":
+    "Het bestand staat buiten de hoofdmappen van de bibliotheek.",
+  "rename.reason.folderTemplate": "Het mapsjabloon van de titel is ongeldig.",
+  "rename.reason.outsideFolder":
+    "Het bestand staat buiten de geregistreerde map van de titel.",
+  "rename.reason.mostOutsideFolder":
+    "De meeste primaire bestanden staan buiten de geregistreerde map van de titel.",
   "rename.currentPath": "Huidig",
   "rename.proposedPath": "Voorgesteld",
   "rename.planSummary":
