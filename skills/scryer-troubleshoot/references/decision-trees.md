@@ -117,6 +117,46 @@ not run them.
    error and both paths; search for it with
    `log-search.sh $B 'hard link is not possible' INFO`. Imports recorded before placements were kept have no `filePlacements`.
 
+## Local rename interrupted
+
+Run `FileOperations.graphql` with `titleId` or `batchId` in `filter`. Use
+`limit` and `offset` to continue while `hasMore` is true. History is newest
+first and follows the same library permissions as title history. The journal
+covers local renames and their companions. Imports, upgrades and the recycle
+bin have their own histories.
+
+Read `reasonCode` for an interrupted move. Case-only renames also expose
+`intermediatePath`. When only that name exists and recovery can verify the
+file, it returns the file to its original spelling without replacing an
+occupant. An unreadable listing or an intermediate that cannot be restored
+keeps the operation `open`. Ambiguous results preserve the files and appear
+in the journal.
+
+A file that is at neither path closes its operation as `failed` with
+`source_missing` or `FILE_JOURNAL_BOTH_PATHS_MISSING`, but only while the
+library root is mounted and not empty. The next scan or housekeeping run then
+removes the catalog entry of the missing file as usual.
+
+While an operation is `open`, renaming the title and removing the title or its
+files are refused with `FILE_JOURNAL_TITLE_HAS_OPEN_MOVES`, and nothing is
+removed. To settle it:
+
+1. For `FILE_JOURNAL_ROOT_UNAVAILABLE`, `FILE_JOURNAL_LISTING_UNAVAILABLE` or
+   `FILE_JOURNAL_PATH_UNREADABLE`, restore the mount or the directory access.
+   Scryer checks again by itself, at most 30 seconds apart.
+2. For any other reason, ask the operator to find the file. It is at
+   `sourcePath`, `destinationPath`, `intermediatePath` or, for
+   `FILE_JOURNAL_STAGED_FILE_FOUND`, under a hidden `.scryer-*.partial` name in
+   the folder of `destinationPath`. Have them move it back to `sourcePath` and
+   leave the other names free, without replacing or deleting a file they have
+   not identified. The operation then closes as `failed` and the catalog entry
+   stays as it was.
+3. For `FILE_JOURNAL_CATALOG_CONFLICT`, Scryer does not check again by itself.
+   After step 2, request the rename of the title again: it reconciles first,
+   and asks for a new preview once the operation is closed. A restart also
+   reconciles it.
+4. Run `FileOperations.graphql` again and confirm that nothing is `open`.
+
 ## Wrong release chosen
 
 1. `FindTitle.graphql`, then `TitleDecisions.graphql`. Compare

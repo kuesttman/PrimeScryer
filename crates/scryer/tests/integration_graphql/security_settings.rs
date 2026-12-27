@@ -1387,6 +1387,9 @@ async fn graphql_delay_profile_library_scope_round_trips_and_follows_library_del
         json!([library_id])
     );
 
+    // Read before the delete: this rewrites the administrator's library
+    // permissions, which would race the job removing the library.
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
     let deleted = gql(
         &ctx,
         r#"mutation($id: ID!) { deleteLibrary(id: $id) { id jobRun { id } } }"#,
@@ -1399,7 +1402,6 @@ async fn graphql_delay_profile_library_scope_round_trips_and_follows_library_del
         .as_str()
         .expect("library deletion job run")
         .to_string();
-    let admin = ctx.app.find_or_create_default_user().await.unwrap();
     crate::common::wait_until("library deletion job completes", || {
         let admin = &admin;
         let run_id = run_id.clone();

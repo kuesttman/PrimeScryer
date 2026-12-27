@@ -2455,6 +2455,10 @@ async fn bootstrap_application(
     app_use_case.install_disk_volumes().await;
     app_use_case.install_disk_hash_store();
 
+    if let Err(error) = app_use_case.recover_interrupted_renames().await {
+        tracing::warn!(%error, "failed to read interrupted file renames at startup");
+    }
+
     if let Err(error) = app_use_case.resume_interrupted_media_issue_recycles().await {
         tracing::warn!(%error, "failed to resume confirmed media issue recycle jobs");
     }
