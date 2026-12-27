@@ -752,6 +752,18 @@ async fn a_job_given_before_the_first_status_is_not_settled_by_it() {
     assert!(fixture.jobs.take_settle(WORKER).is_none());
 }
 
+/// An older opening that saw no run finishes after a newer one that did:
+/// the run the newer one saw can still be restarted.
+#[tokio::test]
+async fn an_opening_that_saw_no_run_keeps_the_run_a_newer_one_saw() {
+    let fixture = Fixture::new("two-openings", 10);
+    let seen = Some((JOB.to_string(), 1));
+    fixture.jobs.settle_later(WORKER, seen.clone());
+    fixture.jobs.settle_later(WORKER, None);
+    assert_eq!(fixture.jobs.take_settle(WORKER), Some(seen));
+    assert_eq!(fixture.jobs.take_settle(WORKER), None);
+}
+
 /// The queue gives a job while a worker's control stream reads what the
 /// worker holds: the job's lease stands and its pushes wait on the new
 /// stream, while a lease from before the read that the worker no longer

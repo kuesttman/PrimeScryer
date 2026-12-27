@@ -660,9 +660,14 @@ impl LinkJobs {
         Ok((held, pending, pushes))
     }
 
-    /// Settle the worker's run at its next status.
+    /// Settle the worker's run at its next status. An opening that saw no
+    /// run never replaces the run a newer opening recorded.
     pub fn settle_later(&self, worker_id: &str, run: Option<(String, u32)>) {
-        self.lock().settle.insert(worker_id.to_string(), run);
+        let mut inner = self.lock();
+        let settling = inner.settle.entry(worker_id.to_string()).or_default();
+        if run.is_some() {
+            *settling = run;
+        }
     }
 
     /// The pending settlement, even if the worker held no run at opening.
