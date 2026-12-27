@@ -6279,6 +6279,23 @@ const nl: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Optionele groepen ondersteunen geen fallback-takken",
   "settings.mediaSettingsSaved": "Media-instellingen opgeslagen.",
+  "title.naming.label": "Naam voor mappen en bestanden",
+  "title.naming.source": "Naam uit de metadatabron",
+  "title.naming.fixed": "Vastgezette naam",
+  "title.naming.follow": "Bron weer volgen",
+  "title.naming.difference":
+    "De naam uit de bron wijkt af van de vastgezette naam.",
+  "title.naming.keep": "Huidige naam behouden",
+  "title.naming.adopt": "Nieuwe naam overnemen",
+  "title.naming.fromFolder": "Huidige mapnaam vastzetten",
+  "title.naming.help":
+    "Gebruik het voorbeeld van de naamswijziging om bestaande mappen en bestanden te hernoemen.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Voer een naam van 1 tot 255 bytes in die geschikt is als bestandsnaam, zonder padscheidingstekens of stuurtekens.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "De titel of de map is gewijzigd voordat de naam kon worden opgeslagen. Probeer het opnieuw.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer kon de titelnaam niet uit de geregistreerde map afleiden.",
   "rename.previewButton": "Hernoemen voorvertonen",
   "rename.previewing": "Voorvertonen…",
   "rename.applyButton": "Hernoemen toepassen",

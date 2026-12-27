@@ -6450,6 +6450,22 @@ const tr: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "İsteğe bağlı gruplar yedek dalları desteklemez",
   "settings.mediaSettingsSaved": "Medya ayarları kaydedildi.",
+  "title.naming.label": "Klasör ve dosyalarda kullanılan ad",
+  "title.naming.source": "Meta veri kaynağındaki ad",
+  "title.naming.fixed": "Sabitlenen ad",
+  "title.naming.follow": "Kaynağı yeniden takip et",
+  "title.naming.difference": "Kaynaktaki ad, sabitlenen addan farklı.",
+  "title.naming.keep": "Geçerli adı koru",
+  "title.naming.adopt": "Yeni adı benimse",
+  "title.naming.fromFolder": "Geçerli klasör adını sabitle",
+  "title.naming.help":
+    "Mevcut klasör ve dosyaları yeniden adlandırmak için yeniden adlandırma önizlemesini kullanın.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Dosya adı olarak kullanılabilecek, yol ayırıcı veya kontrol karakteri içermeyen 1 ila 255 baytlık bir ad girin.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Ad kaydedilemeden önce yapım veya klasörü değişti. Yeniden deneyin.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer, kayıtlı klasörden içeriğin adını belirleyemedi.",
   "rename.previewButton": "Yeniden adlandırmayı önizle",
   "rename.previewing": "Önizleniyor…",
   "rename.applyButton": "Yeniden adlandırmayı uygula",

@@ -2005,6 +2005,17 @@ export const setTitleMonitoredMutation = `mutation SetTitleMonitored($input: Set
   setTitleMonitored(input: $input) { id monitored }
 }`;
 
+export const setTitleNamingNameMutation = `mutation SetTitleNamingName($titleId: ID!, $facet: MediaFacetValue!, $name: String) {
+  setTitleNamingName(titleId: $titleId, facet: $facet, name: $name)
+}`;
+
+export const fixTitleNamingNameFromFolderMutation = `mutation FixTitleNamingNameFromFolder($titleIds: [ID!]!, $facet: MediaFacetValue!) {
+  fixTitleNamingNamesFromFolders(titleIds: $titleIds, facet: $facet) {
+    chosenName
+    reasonCode
+  }
+}`;
+
 export const updateTitleMutation = `mutation UpdateTitle($input: UpdateTitleInput!) {
   updateTitle(input: $input) {
     id

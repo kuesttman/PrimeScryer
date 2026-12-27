@@ -65,6 +65,7 @@ async fn a_claimed_row_is_written_with_its_source() {
             },
             &MediaFileAssociations::default(),
             None,
+            scryer_application::ReleaseContent::Keep,
         )
         .await
         .expect("claimed");
@@ -91,6 +92,7 @@ async fn a_claimed_row_is_written_with_its_source() {
             },
             &MediaFileAssociations::default(),
             None,
+            scryer_application::ReleaseContent::Keep,
         )
         .await
         .expect("reclaimed");
@@ -133,6 +135,7 @@ async fn a_kept_transcode_reads_whether_its_original_was_replaced() {
             },
             &MediaFileAssociations::default(),
             None,
+            scryer_application::ReleaseContent::Keep,
         )
         .await
         .expect("claimed")

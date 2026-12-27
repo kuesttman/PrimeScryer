@@ -3431,6 +3431,23 @@ const cs: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Volitelné skupiny nepodporují náhradní větve",
   "settings.mediaSettingsSaved": "Nastavení médií uloženo.",
+  "title.naming.label": "Název používaný ve složkách a souborech",
+  "title.naming.source": "Název ze zdroje metadat",
+  "title.naming.fixed": "Pevně nastavený název",
+  "title.naming.follow": "Znovu používat název ze zdroje",
+  "title.naming.difference":
+    "Název ze zdroje se liší od pevně nastaveného názvu.",
+  "title.naming.keep": "Ponechat současný název",
+  "title.naming.adopt": "Použít nový název",
+  "title.naming.fromFolder": "Pevně nastavit název aktuální složky",
+  "title.naming.help":
+    "Stávající složky a soubory přejmenujete pomocí náhledu přejmenování.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Zadejte název o délce 1 až 255 bajtů, který lze použít jako název souboru, bez oddělovačů cest a řídicích znaků.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Titul nebo jeho složka se změnily dřív, než bylo možné název uložit. Zkuste to znovu.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Z evidované složky se nepodařilo určit název titulu.",
   "rename.previewButton": "Náhled přejmenování",
   "rename.previewing": "Vytváření náhledu…",
   "rename.applyButton": "Použít přejmenování",

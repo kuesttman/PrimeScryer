@@ -6536,6 +6536,23 @@ const da: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Valgfrie grupper understøtter ikke reservegrene",
   "settings.mediaSettingsSaved": "Medieindstillinger gemt.",
+  "title.naming.label": "Navn brugt i mapper og filer",
+  "title.naming.source": "Navn fra metadatakilden",
+  "title.naming.fixed": "Fastlåst navn",
+  "title.naming.follow": "Følg kilden igen",
+  "title.naming.difference":
+    "Navnet fra kilden afviger fra det fastlåste navn.",
+  "title.naming.keep": "Behold det nuværende navn",
+  "title.naming.adopt": "Brug det nye navn",
+  "title.naming.fromFolder": "Fastlås navnet fra den nuværende mappe",
+  "title.naming.help":
+    "Brug forhåndsvisningen af omdøbning til at omdøbe eksisterende mapper og filer.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Indtast et navn på 1 til 255 byte, der kan bruges som filnavn, uden sti-separatorer eller kontroltegn.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Titlen eller dens mappe blev ændret, før navnet kunne gemmes. Prøv igen.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer kunne ikke udlede titlens navn fra den registrerede mappe.",
   "rename.previewButton": "Forhåndsvis omdøbning",
   "rename.previewing": "Forhåndsviser…",
   "rename.applyButton": "Udfør omdøbning",

@@ -2275,10 +2275,15 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 1376 + 4 = 1380.
     // ColonReplacementValue adds one more: 1381.
     // The local rename journal adds two payloads and one input: 1381->1384.
+    // PrimeScryer: the kept release data of a media file adds one object and
+    // two enums: 1384->1387.
     for name in [
         "FileOperationPayload",
         "FileOperationPagePayload",
         "FileOperationFilterInput",
+        "MediaFileReleasePayload",
+        "MediaFileReleaseNameSourceValue",
+        "MediaFileReleaseOriginValue",
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
@@ -2292,11 +2297,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
     // Drive connections add eleven types and the key file scalar: 1388->1400.
+    // PrimeScryer: MediaFileReleasePayload and its two enums: 1401->1404.
     // Google sign-in for Drive adds its start payload and its sensitive
-    // scalar: 1401->1403.
+    // scalar: 1404->1406.
     assert_eq!(
         public_types.len(),
-        1403,
+        1406,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2468,9 +2474,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Movie duration suspects add their page, row and file objects: 722->725.
     // The local rename journal adds two payloads: 725->727.
     // Drive connections add nine payloads: OBJECT 729->738.
-    // Google sign-in for Drive adds DriveOAuthStartPayload: OBJECT 739->740.
+    // PrimeScryer: MediaFileReleasePayload: 739->740.
+    // Google sign-in for Drive adds DriveOAuthStartPayload: OBJECT 740->741.
     assert!(public_type_names.contains(&"DriveOAuthStartPayload"));
-    assert_eq!(kind_count("OBJECT"), 740);
+    assert_eq!(kind_count("OBJECT"), 741);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2602,8 +2609,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the 11 catalog enums on top of its 312
     // make 323.
     // Movie duration suspects add DurationSuspectReasonValue: 324->325.
+    // Rename preview facts and situations add two enums: 326->328.
     // Drive connections add the account kind and upload status: ENUM 328->330.
-    assert_eq!(kind_count("ENUM"), 330);
+    // PrimeScryer: the two release data enums: 330->332.
+    assert_eq!(kind_count("ENUM"), 332);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:

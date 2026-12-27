@@ -6,10 +6,11 @@ use std::time::Instant;
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use h2::server::SendResponse;
-use scryer_application::AppUseCase;
+use scryer_application::transcoding::jobs::{TranscodeAssignment, TranscodeRunAnswer};
 use scryer_application::transcoding::worker_logs::WorkerLogSource;
 use scryer_application::transcoding::workers::WorkerProtocolRange;
 use scryer_application::transcoding::workers::metrics::set_connected_workers;
+use scryer_application::{AppResult, AppUseCase};
 use scryer_transcode_link::accept::{Authorized, BoxFuture, Closer, Handler, take_worker_report};
 use scryer_transcode_link::api::{
     CRC_HEADER, KEEP_FROM_HEADER, MAX_JSON_BODY, MAX_UPLOAD_BLOCK, REASON_HEADER, RECEIVED_HEADER,
@@ -114,6 +115,21 @@ fn ended() -> LinkError {
 
 fn busy() -> LinkError {
     LinkError::new(ErrorKind::Busy, "the worker store could not take this")
+}
+
+pub(crate) fn finish_settle(
+    jobs: &LinkJobs,
+    worker_id: &str,
+    settling: Option<(String, u32)>,
+    result: AppResult<TranscodeRunAnswer>,
+) {
+    match result {
+        Ok(answer) => jobs.act(worker_id, answer),
+        Err(error) => {
+            warn!(worker_id, error = %error, "could not settle a transcode worker's job");
+            jobs.retry_settle(worker_id, settling);
+        }
+    }
 }
 
 impl Handler for LinkHandler {
@@ -337,17 +353,11 @@ impl LinkHandler {
             return;
         };
         let expected = settling.as_ref().map(|(job, run)| (job.as_str(), *run));
-        match self
+        let result = self
             .app
             .transcode_worker_status(worker_id, running, expected)
-            .await
-        {
-            Ok(answer) => self.jobs.act(worker_id, answer),
-            Err(error) => {
-                warn!(worker_id, error = %error, "could not settle a transcode worker's job");
-                self.jobs.settle_later(worker_id, settling);
-            }
-        }
+            .await;
+        finish_settle(&self.jobs, worker_id, settling, result);
     }
 
     /// A notice from the worker's control stream.
@@ -621,48 +631,8 @@ impl LinkHandler {
         let Ok(mut stream) = respond.send_response(response, false) else {
             return;
         };
-        let retained: Vec<String> = assignment
-            .iter()
-            .map(|assignment| assignment.job_id.clone())
-            .collect();
-        // A job given while the stream opened is already among the pending
-        // pushes, with its pass after it: it is not given twice, and its
-        // run is not settled again from a status sent before the pass.
-        let given = |job_id: &str| {
-            pending
-                .iter()
-                .any(|push| matches!(push, Push::Job { job, .. } if job == job_id))
-        };
-        let passed = pending.iter().any(|push| match push {
-            Push::Pass { job, run, .. } => assignment
-                .as_ref()
-                .is_none_or(|assignment| &assignment.job_id == job && assignment.run == *run),
-            _ => false,
-        });
-        let job = assignment
-            .as_ref()
-            .filter(|assignment| !given(&assignment.job_id))
-            .map(|assignment| {
-                self.jobs
-                    .grant(&worker.worker_id, &assignment.job_id, &assignment.source)
-            });
-        if !passed {
-            // A delayed status can only restart the run seen at opening.
-            let settling = assignment
-                .as_ref()
-                .map(|assignment| (assignment.job_id.clone(), assignment.run));
-            self.jobs.settle_later(&worker.worker_id, settling);
-        }
-        if !send_push(&mut stream, &Push::Retain { jobs: retained }).await {
-            return;
-        }
-        if let Some(job) = job
-            && !send_push(&mut stream, &job).await
-        {
-            return;
-        }
-        for push in &pending {
-            if !send_push(&mut stream, push).await {
+        for push in opening_pushes(&self.jobs, &worker.worker_id, assignment, pending) {
+            if !send_push(&mut stream, &push).await {
                 return;
             }
         }
@@ -714,6 +684,45 @@ impl LinkHandler {
         }
         let _ = send_all(&mut stream, Bytes::new(), true).await;
     }
+}
+
+/// Prepare the opening pushes and arm settlement before the first send.
+pub(crate) fn opening_pushes(
+    jobs: &LinkJobs,
+    worker_id: &str,
+    assignment: Option<TranscodeAssignment>,
+    pending: Vec<Push>,
+) -> impl Iterator<Item = Push> + use<> {
+    let retained = assignment
+        .iter()
+        .map(|assignment| assignment.job_id.clone())
+        .collect();
+    // A job given while the stream opened is already among the pending
+    // pushes, with its pass after it: it is not given twice, and its
+    // run is not settled again from a status sent before the pass.
+    let given = |job_id: &str| {
+        pending
+            .iter()
+            .any(|push| matches!(push, Push::Job { job, .. } if job == job_id))
+    };
+    let passed = pending.iter().any(|push| match push {
+        Push::Pass { job, run, .. } => assignment
+            .as_ref()
+            .is_none_or(|assignment| &assignment.job_id == job && assignment.run == *run),
+        _ => false,
+    });
+    let job = assignment
+        .as_ref()
+        .filter(|assignment| !given(&assignment.job_id))
+        .map(|assignment| jobs.grant(worker_id, &assignment.job_id, &assignment.source));
+    if !passed {
+        // A delayed status can only restart the run seen at opening.
+        let settling = assignment.map(|assignment| (assignment.job_id, assignment.run));
+        jobs.settle_later(worker_id, settling);
+    }
+    std::iter::once(Push::Retain { jobs: retained })
+        .chain(job)
+        .chain(pending)
 }
 
 /// Send one push down a control stream; false when the stream is gone.

@@ -6444,6 +6444,23 @@ const es: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Los grupos opcionales no admiten ramas alternativas",
   "settings.mediaSettingsSaved": "Ajustes de medios guardados.",
+  "title.naming.label": "Nombre usado en carpetas y archivos",
+  "title.naming.source": "Nombre de la fuente de metadatos",
+  "title.naming.fixed": "Nombre fijado",
+  "title.naming.follow": "Volver a seguir la fuente",
+  "title.naming.difference":
+    "El nombre de la fuente difiere del nombre fijado.",
+  "title.naming.keep": "Mantener el nombre actual",
+  "title.naming.adopt": "Adoptar el nombre nuevo",
+  "title.naming.fromFolder": "Fijar el nombre de la carpeta actual",
+  "title.naming.help":
+    "Usa la vista previa del cambio de nombre para renombrar las carpetas y los archivos existentes.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Introduce un nombre de 1 a 255 bytes que pueda usarse como nombre de archivo, sin separadores de ruta ni caracteres de control.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "El título o su carpeta cambió antes de que se pudiera guardar el nombre. Vuelve a intentarlo.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer no pudo determinar el nombre del título a partir de la carpeta registrada.",
   "rename.previewButton": "Vista previa de renombrado",
   "rename.previewing": "Generando vista previa…",
   "rename.applyButton": "Aplicar renombrado",

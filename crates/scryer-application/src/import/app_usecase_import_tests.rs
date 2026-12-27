@@ -1662,11 +1662,25 @@ fn episode_import_replaces_colons_in_the_season_folder_and_filename() {
             "/library", &title, "{title}", None, policy,
         );
         episode_import_dest_path(
-            &title, true, &parsed, None, "mkv",
+            &title,
+            true,
+            &parsed,
+            None,
+            "mkv",
             std::path::Path::new("/downloads/Sample.S01E01.mkv"),
-            &title_folder, true, "{title} - {episode_title}.{ext}", policy,
-            "Season {season:2} {season_name}", "Specials", 1, "1", None,
-            Some("Part: One:"), None, Some("Arc: Return"), "",
+            &title_folder,
+            true,
+            "{title} - {episode_title}.{ext}",
+            policy,
+            "Season {season:2} {season_name}",
+            "Specials",
+            1,
+            "1",
+            None,
+            Some("Part: One:"),
+            None,
+            Some("Arc: Return"),
+            "",
         )
     };
     assert_eq!(
@@ -2240,6 +2254,7 @@ fn scoped_media_file(
 ) -> crate::EpisodeScopedMediaFile {
     crate::EpisodeScopedMediaFile {
         media_file: crate::TitleMediaFile {
+            release: None,
             analysis_details: Default::default(),
             analysis_attempt: None,
             id: id.to_string(),
