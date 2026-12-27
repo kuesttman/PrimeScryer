@@ -17043,6 +17043,7 @@ const nb: LocaleDictionary = {
   "drive.upload.choose": "Velg JSON-filer",
   "drive.upload.sending": "Sender…",
   "drive.upload.drop": "eller slipp dem her (opptil 20 filer på 64 KiB hver)",
+  "drive.upload.unreadable": "Filen kunne ikke leses. Velg den på nytt.",
   "drive.upload.results": "Resultat for hver fil",
   "drive.upload.accepted": "Lagt til",
   "drive.upload.duplicate": "Allerede tilkoblet",

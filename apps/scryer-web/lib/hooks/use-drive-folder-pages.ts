@@ -1,24 +1,12 @@
 import * as React from "react";
 import { useClient } from "urql";
 
-import { useTranslate } from "@/lib/context/translate-context";
 import { driveFoldersQuery, driveSharedDrivesQuery } from "@/lib/graphql/drive";
-import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
-import { appendDrivePage, type DriveEntry } from "@/lib/utils/drive";
-
-type DrivePages = {
-  items: DriveEntry[];
-  nextPageToken: string | null;
-  loading: boolean;
-  error: string | null;
-};
-
-const LOADING: DrivePages = {
-  items: [],
-  nextPageToken: null,
-  loading: true,
-  error: null,
-};
+import {
+  type DriveEntry,
+  driveListingAnswered,
+  driveListingAsked,
+} from "@/lib/utils/drive";
 
 type PageData = {
   driveSharedDrives?: {
@@ -35,17 +23,16 @@ type PageData = {
  */
 export function useDriveFolderPages(parentId: string | null) {
   const client = useClient();
-  const t = useTranslate();
-  const [pages, setPages] = React.useState<DrivePages>(LOADING);
+  const [listing, setListing] = React.useState(() =>
+    driveListingAsked(null, null),
+  );
   // An answer for a place already left changes nothing.
   const ticket = React.useRef(0);
 
   const read = React.useCallback(
     async (pageToken: string | null) => {
       const mine = ++ticket.current;
-      setPages((current) =>
-        pageToken ? { ...current, loading: true, error: null } : { ...LOADING },
-      );
+      setListing((current) => driveListingAsked(current, pageToken));
       const result = await client
         .query<PageData>(
           parentId === null ? driveSharedDrivesQuery : driveFoldersQuery,
@@ -54,34 +41,20 @@ export function useDriveFolderPages(parentId: string | null) {
         )
         .toPromise();
       if (mine !== ticket.current) return;
-      const items =
-        parentId === null
-          ? result.data?.driveSharedDrives?.drives
-          : result.data?.driveFolders?.folders;
-      if (result.error || !items) {
-        setPages((current) => ({
-          ...current,
-          loading: false,
-          error: userFacingGraphQlErrorMessage(
-            result.error,
-            t("drive.picker.loadError"),
-            t,
-          ),
-        }));
-        return;
-      }
-      const next =
-        (parentId === null
-          ? result.data?.driveSharedDrives?.nextPageToken
-          : result.data?.driveFolders?.nextPageToken) ?? null;
-      setPages((current) => ({
-        items: appendDrivePage(pageToken ? current.items : [], items),
-        nextPageToken: next,
-        loading: false,
-        error: null,
-      }));
+      const drives = result.data?.driveSharedDrives;
+      const folders = result.data?.driveFolders;
+      const items = parentId === null ? drives?.drives : folders?.folders;
+      const nextPageToken =
+        (parentId === null ? drives : folders)?.nextPageToken ?? null;
+      setListing((current) =>
+        driveListingAnswered(
+          current,
+          result.error || !items ? null : { items, nextPageToken },
+          result.error,
+        ),
+      );
     },
-    [client, parentId, t],
+    [client, parentId],
   );
 
   React.useEffect(() => {
@@ -91,8 +64,7 @@ export function useDriveFolderPages(parentId: string | null) {
     };
   }, [read]);
 
-  const loadMore = () => void read(pages.nextPageToken);
-  const retry = () =>
-    void read(pages.items.length > 0 ? pages.nextPageToken : null);
-  return { ...pages, loadMore, retry };
+  const loadMore = () => void read(listing.nextPageToken);
+  const retry = () => void read(listing.askedToken);
+  return { ...listing, loadMore, retry };
 }

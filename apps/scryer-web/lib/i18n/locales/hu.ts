@@ -17053,6 +17053,8 @@ const hu: LocaleDictionary = {
   "drive.upload.sending": "Küldés…",
   "drive.upload.drop":
     "vagy húzza ide őket (legfeljebb 20 fájl, egyenként 64 KiB)",
+  "drive.upload.unreadable":
+    "A fájlt nem sikerült beolvasni. Válassza ki újra.",
   "drive.upload.results": "Eredmény fájlonként",
   "drive.upload.accepted": "Hozzáadva",
   "drive.upload.duplicate": "Már csatlakoztatva",

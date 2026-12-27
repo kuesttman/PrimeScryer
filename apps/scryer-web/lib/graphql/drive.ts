@@ -10,7 +10,6 @@ export const driveConnectionsQuery = `query DriveConnections {
   driveRoots {
     driveId
     driveName
-    folderId
     folderName
   }
 }`;
@@ -69,7 +68,6 @@ export const testDriveAccountMutation = `mutation TestDriveAccount($accountId: I
       id
       name
       abilities {
-        read
         deletePermanently
       }
     }

@@ -17191,6 +17191,8 @@ const pt_BR: LocaleDictionary = {
   "drive.upload.choose": "Escolher arquivos JSON",
   "drive.upload.sending": "Enviando…",
   "drive.upload.drop": "ou arraste-os para cá (até 20 arquivos, 64 KiB cada)",
+  "drive.upload.unreadable":
+    "Não foi possível ler o arquivo. Escolha-o de novo.",
   "drive.upload.results": "Resultado de cada arquivo",
   "drive.upload.accepted": "Incluído",
   "drive.upload.duplicate": "Repetido",

@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useTranslate } from "@/lib/context/translate-context";
+import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { useDriveFolderPages } from "@/lib/hooks/use-drive-folder-pages";
 import type { DriveEntry } from "@/lib/utils/drive";
 import { cn } from "@/lib/utils";
@@ -31,25 +32,61 @@ type DriveFolderPickerDialogProps = {
 
 function PlaceEntries({
   parentId,
+  takeFocus,
   onOpen,
 }: {
   parentId: string | null;
+  /** Whether the entry just followed left the page, and the focus with it. */
+  takeFocus: boolean;
   onOpen: (entry: DriveEntry) => void;
 }) {
   const t = useTranslate();
-  const { items, nextPageToken, loading, error, loadMore, retry } =
+  const { items, nextPageToken, loading, failed, error, loadMore, retry } =
     useDriveFolderPages(parentId);
   const Icon = parentId === null ? HardDrive : Folder;
+  const listRef = React.useRef<HTMLDivElement>(null);
+  // Where the focus goes once the page asked for has answered.
+  const focusFrom = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    if (takeFocus) listRef.current?.focus();
+  }, [takeFocus]);
+
+  React.useEffect(() => {
+    const from = focusFrom.current;
+    if (loading || from === null) return;
+    focusFrom.current = null;
+    const entry =
+      listRef.current?.querySelectorAll<HTMLButtonElement>("li button")[from];
+    (entry ?? listRef.current)?.focus();
+  }, [loading]);
+
+  // The button pressed goes away while the page loads.
+  const ask = (next: () => void) => {
+    focusFrom.current = items.length;
+    listRef.current?.focus();
+    next();
+  };
+
   return (
-    <div className="h-[min(20rem,45dvh)] overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)]">
+    <div
+      ref={listRef}
+      id="settings-drive-picker-entries"
+      role="group"
+      aria-label={t("drive.picker.location")}
+      aria-busy={loading}
+      tabIndex={-1}
+      className="h-[min(20rem,45dvh)] overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] focus-visible:outline-2 focus-visible:outline-ring"
+    >
       <ul className="divide-y divide-[var(--scry-border3)]">
         {items.map((entry) => (
           <li key={entry.id}>
+            {/* Kept focusable when it cannot open, so the reason is heard. */}
             <button
               type="button"
-              disabled={!entry.abilities.read}
-              onClick={() => onOpen(entry)}
-              className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-[var(--scry-rowHover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60"
+              aria-disabled={!entry.abilities.read}
+              onClick={() => (entry.abilities.read ? onOpen(entry) : undefined)}
+              className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-[var(--scry-rowHover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
             >
               <Icon
                 aria-hidden="true"
@@ -72,10 +109,21 @@ function PlaceEntries({
         ))}
       </ul>
       <div aria-live="polite">
-        {error ? (
+        {failed ? (
           <div role="alert" className="space-y-2 p-3">
-            <p className="text-[var(--scry-danger-text)]">{error}</p>
-            <Button type="button" variant="outline" size="sm" onClick={retry}>
+            <p className="text-[var(--scry-danger-text)]">
+              {userFacingGraphQlErrorMessage(
+                error,
+                t("drive.picker.loadError"),
+                t,
+              )}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => ask(retry)}
+            >
               {t("label.retry")}
             </Button>
           </div>
@@ -94,7 +142,7 @@ function PlaceEntries({
               type="button"
               variant="secondary"
               size="sm"
-              onClick={loadMore}
+              onClick={() => ask(loadMore)}
             >
               {t("drive.picker.loadMore")}
             </Button>
@@ -115,15 +163,21 @@ export function DriveFolderPickerDialog({
   const t = useTranslate();
   const [path, setPath] = React.useState(initialPath);
   const current = path.at(-1) ?? null;
+  const [navigated, setNavigated] = React.useState(false);
   // What opened the picker, to give the focus back to it on close.
   const [opener] = React.useState(() => document.activeElement);
   const crumbClass =
     "max-w-full truncate rounded-sm underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring aria-[current=location]:font-semibold aria-[current=location]:text-[var(--scry-ink2)]";
 
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+    // While saving it stays open, so the answer is shown where it was asked.
+    <Dialog
+      open
+      onOpenChange={(open) => (open || saving ? undefined : onClose())}
+    >
       <DialogContent
         id="settings-drive-picker"
+        showCloseButton={!saving}
         onCloseAutoFocus={(event) => {
           if (opener instanceof HTMLElement && opener.isConnected) {
             event.preventDefault();
@@ -174,9 +228,11 @@ export function DriveFolderPickerDialog({
         <PlaceEntries
           key={current?.id ?? ""}
           parentId={current?.id ?? null}
-          onOpen={(entry) =>
-            setPath([...path, { id: entry.id, name: entry.name }])
-          }
+          takeFocus={navigated}
+          onOpen={(entry) => {
+            setNavigated(true);
+            setPath([...path, { id: entry.id, name: entry.name }]);
+          }}
         />
         {error ? (
           <p role="alert" className="text-[var(--scry-danger-text)]">
@@ -184,7 +240,13 @@ export function DriveFolderPickerDialog({
           </p>
         ) : null}
         <DialogFooter className="gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button
+            id="settings-drive-picker-cancel"
+            type="button"
+            variant="secondary"
+            disabled={saving}
+            onClick={onClose}
+          >
             {t("label.cancel")}
           </Button>
           <Button

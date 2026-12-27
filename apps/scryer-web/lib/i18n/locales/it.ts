@@ -17250,6 +17250,8 @@ const it: LocaleDictionary = {
   "drive.upload.sending": "Invio…",
   "drive.upload.drop":
     "oppure trascinali qui (fino a 20 file, 64 KiB ciascuno)",
+  "drive.upload.unreadable":
+    "Impossibile leggere il file. Selezionalo di nuovo.",
   "drive.upload.results": "Risultato per ogni file",
   "drive.upload.accepted": "Aggiunto",
   "drive.upload.duplicate": "Già collegato",

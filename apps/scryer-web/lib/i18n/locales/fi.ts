@@ -16976,6 +16976,7 @@ const fi: LocaleDictionary = {
   "drive.upload.sending": "Lähetetään…",
   "drive.upload.drop":
     "tai pudota ne tähän (enintään 20 tiedostoa, kukin 64 KiB)",
+  "drive.upload.unreadable": "Tiedostoa ei voitu lukea. Valitse se uudelleen.",
   "drive.upload.results": "Tulos tiedostoittain",
   "drive.upload.accepted": "Lisätty",
   "drive.upload.duplicate": "Jo yhdistetty",

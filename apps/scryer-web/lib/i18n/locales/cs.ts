@@ -16800,6 +16800,7 @@ const cs: LocaleDictionary = {
   "drive.upload.choose": "Vybrat soubory JSON",
   "drive.upload.sending": "Odesílání…",
   "drive.upload.drop": "nebo je sem přetáhněte (až 20 souborů po 64 KiB)",
+  "drive.upload.unreadable": "Soubor se nepodařilo přečíst. Vyberte ho znovu.",
   "drive.upload.results": "Výsledek pro každý soubor",
   "drive.upload.accepted": "Přidáno",
   "drive.upload.duplicate": "Už připojeno",

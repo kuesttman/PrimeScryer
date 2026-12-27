@@ -34,9 +34,13 @@ import {
   DRIVE_MAX_KEY_FILE_BYTES,
   type DriveAccount,
   type DriveAccountTest,
+  type DriveLoad,
   type DriveRoot,
   type DriveUploadPayload,
   type DriveUploadRow,
+  createCoalescedRun,
+  driveLoadAnswered,
+  settleDriveAction,
   uploadDriveKeys,
 } from "@/lib/utils/drive";
 import {
@@ -45,12 +49,7 @@ import {
 } from "@/lib/utils/drive-error-message";
 import { cn } from "@/lib/utils";
 
-type Load = {
-  loading: boolean;
-  error: string | null;
-  denied: boolean;
-  data: { accounts: DriveAccount[]; roots: DriveRoot[] } | null;
-};
+type Connections = { accounts: DriveAccount[]; roots: DriveRoot[] };
 
 type Removal =
   | { kind: "account"; account: DriveAccount }
@@ -61,11 +60,12 @@ export function SettingsGoogleDriveContainer() {
   const t = useTranslate();
   const showStatus = useGlobalStatus();
 
-  const [load, setLoad] = React.useState<Load>({
+  const [load, setLoad] = React.useState<DriveLoad<Connections>>({
     loading: true,
+    data: null,
+    failed: false,
     error: null,
     denied: false,
-    data: null,
   });
   const [uploading, setUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
@@ -82,7 +82,7 @@ export function SettingsGoogleDriveContainer() {
   const [rootError, setRootError] = React.useState<string | null>(null);
   const replaceInputRef = React.useRef<HTMLInputElement>(null);
   const replaceTargetRef = React.useRef<DriveAccount | null>(null);
-  const readTicket = React.useRef(0);
+  const mounted = React.useRef(true);
 
   const message = React.useCallback(
     (error: unknown) =>
@@ -90,8 +90,7 @@ export function SettingsGoogleDriveContainer() {
     [t],
   );
 
-  const reload = React.useCallback(async () => {
-    const ticket = ++readTicket.current;
+  const read = React.useCallback(async () => {
     setLoad((current) => ({ ...current, loading: true }));
     const result = await client
       .query<{ driveAccounts: DriveAccount[]; driveRoots: DriveRoot[] }>(
@@ -100,35 +99,36 @@ export function SettingsGoogleDriveContainer() {
         { requestPolicy: "network-only" },
       )
       .toPromise();
-    if (ticket !== readTicket.current) return;
-    if (result.error || !result.data) {
-      setLoad((current) => ({
-        loading: false,
-        error: userFacingGraphQlErrorMessage(
-          result.error,
-          t("drive.loadError"),
-          t,
-        ),
-        denied: isDriveAccessDenied(result.error),
-        data: current.data,
-      }));
-      return;
-    }
-    setLoad({
-      loading: false,
-      error: null,
-      denied: false,
-      data: {
-        accounts: result.data.driveAccounts,
-        roots: result.data.driveRoots,
-      },
-    });
-  }, [client, t]);
+    if (!mounted.current) return;
+    setLoad((current) =>
+      driveLoadAnswered(
+        current,
+        {
+          data: result.data && {
+            accounts: result.data.driveAccounts,
+            roots: result.data.driveRoots,
+          },
+          error: result.error,
+        },
+        isDriveAccessDenied(result.error),
+      ),
+    );
+  }, [client]);
+  // Actions that end together read the lists once more, never side by side.
+  const [{ latest, reload }] = React.useState(() => {
+    const latest = { read: () => Promise.resolve() };
+    return { latest, reload: createCoalescedRun(() => latest.read()) };
+  });
+  // Declared before the effect of the first read, so that read goes through.
+  React.useEffect(() => {
+    latest.read = read;
+  }, [latest, read]);
 
   React.useEffect(() => {
+    mounted.current = true;
     void reload();
     return () => {
-      readTicket.current += 1;
+      mounted.current = false;
     };
   }, [reload]);
 
@@ -144,110 +144,122 @@ export function SettingsGoogleDriveContainer() {
     setUploading(true);
     setUploadError(null);
     setResults(null);
-    const outcome = await uploadDriveKeys(files, async (keyFiles) => {
-      const result = await client
-        .mutation<{ addDriveServiceAccounts?: DriveUploadPayload[] }>(
-          addDriveServiceAccountsMutation,
-          { keyFiles },
-        )
-        .toPromise();
-      const rows = result.data?.addDriveServiceAccounts;
-      if (result.error || !rows) throw result.error;
-      return rows;
+    try {
+      const outcome = await uploadDriveKeys(files, async (keyFiles) => {
+        const result = await client
+          .mutation<{ addDriveServiceAccounts?: DriveUploadPayload[] }>(
+            addDriveServiceAccountsMutation,
+            { keyFiles },
+          )
+          .toPromise();
+        const rows = result.data?.addDriveServiceAccounts;
+        if (result.error || !rows) throw result.error;
+        return rows;
+      });
+      if (outcome.kind === "done") {
+        setResults(outcome.rows);
+        if (outcome.rows.some((row) => row.status === "ACCEPTED")) {
+          await reload();
+        }
+      } else if (outcome.kind === "refused") {
+        setUploadError(driveReasonText(outcome.reason, t));
+      } else if (outcome.kind === "unreadable") {
+        setUploadError(t("drive.upload.unreadable"));
+      } else {
+        setUploadError(message(outcome.error));
+      }
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  /** One action on one account, what it has to say shown on that account. */
+  const onAccount = async (account: DriveAccount, act: () => Promise<void>) => {
+    setBusyId(account.id);
+    setNotice(account.id, null);
+    try {
+      await act();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const fail = (account: DriveAccount, text: string) =>
+    setNotice(account.id, { kind: "error", message: text });
+
+  const handleTest = (account: DriveAccount) =>
+    onAccount(account, async () => {
+      const outcome = await settleDriveAction<DriveAccountTest>(
+        () =>
+          client
+            .mutation<{ testDriveAccount?: DriveAccountTest }>(
+              testDriveAccountMutation,
+              { accountId: account.id },
+            )
+            .toPromise(),
+        "testDriveAccount",
+      );
+      if (!outcome.ok) return fail(account, message(outcome.error));
+      setNotice(account.id, { kind: "test", test: outcome.value });
+      await reload();
     });
-    if (outcome.kind === "done") {
-      setResults(outcome.rows);
-      if (outcome.rows.some((row) => row.status === "ACCEPTED")) await reload();
-    } else if (outcome.kind === "refused") {
-      setUploadError(driveReasonText(outcome.reason, t));
-    } else {
-      setUploadError(message(outcome.error));
-    }
-    setUploading(false);
-  };
 
-  /** One action on one account, its refusal shown on that account. */
-  const onAccount = async (
+  /** A change of one account that answers whether it was made. */
+  const change = async (
     account: DriveAccount,
-    act: () => Promise<{ error?: unknown; ok: boolean }>,
-    done?: string,
+    mutation: string,
+    field: string,
+    variables: Record<string, string>,
+    done: string,
   ) => {
-    setBusyId(account.id);
-    setNotice(account.id, null);
-    const { ok, error } = await act();
-    if (!ok) {
-      setNotice(account.id, { kind: "error", message: message(error) });
-    } else {
-      if (done) showStatus(done, { level: "SUCCESS" });
-      await reload();
-    }
-    setBusyId(null);
-  };
-
-  const handleTest = async (account: DriveAccount) => {
-    setBusyId(account.id);
-    setNotice(account.id, null);
-    const result = await client
-      .mutation<{ testDriveAccount?: DriveAccountTest }>(
-        testDriveAccountMutation,
-        { accountId: account.id },
-      )
-      .toPromise();
-    const test = result.data?.testDriveAccount;
-    if (result.error || !test) {
-      setNotice(account.id, { kind: "error", message: message(result.error) });
-    } else {
-      setNotice(account.id, { kind: "test", test });
-      await reload();
-    }
-    setBusyId(null);
+    const outcome = await settleDriveAction<boolean>(
+      () =>
+        client
+          .mutation<Record<string, boolean>>(mutation, {
+            accountId: account.id,
+            ...variables,
+          })
+          .toPromise(),
+      field,
+    );
+    if (!outcome.ok) return fail(account, message(outcome.error));
+    showStatus(done, { level: "SUCCESS" });
+    await reload();
   };
 
   const handleMakePrimary = (account: DriveAccount) =>
-    onAccount(
-      account,
-      async () => {
-        const result = await client
-          .mutation<{ setPrimaryDriveAccount?: boolean }>(
-            setPrimaryDriveAccountMutation,
-            { accountId: account.id },
-          )
-          .toPromise();
-        return {
-          ok: !result.error && !!result.data?.setPrimaryDriveAccount,
-          error: result.error,
-        };
-      },
-      t("drive.accounts.primaryDone", { email: account.email }),
+    onAccount(account, () =>
+      change(
+        account,
+        setPrimaryDriveAccountMutation,
+        "setPrimaryDriveAccount",
+        {},
+        t("drive.accounts.primaryDone", { email: account.email }),
+      ),
     );
 
   const handleReplaceChosen = async (file: File) => {
     const account = replaceTargetRef.current;
     replaceTargetRef.current = null;
     if (!account) return;
-    if (file.size > DRIVE_MAX_KEY_FILE_BYTES) {
-      setNotice(account.id, {
-        kind: "error",
-        message: driveReasonText("DRIVE_KEY_FILE_TOO_LARGE", t),
-      });
-      return;
-    }
-    await onAccount(
-      account,
-      async () => {
-        const result = await client
-          .mutation<{ replaceDriveAccountKey?: boolean }>(
-            replaceDriveAccountKeyMutation,
-            { accountId: account.id, keyFile: await file.text() },
-          )
-          .toPromise();
-        return {
-          ok: !result.error && !!result.data?.replaceDriveAccountKey,
-          error: result.error,
-        };
-      },
-      t("drive.accounts.keyReplaced", { email: account.email }),
-    );
+    await onAccount(account, async () => {
+      if (file.size > DRIVE_MAX_KEY_FILE_BYTES) {
+        return fail(account, driveReasonText("DRIVE_KEY_FILE_TOO_LARGE", t));
+      }
+      let keyFile: string;
+      try {
+        keyFile = await file.text();
+      } catch {
+        return fail(account, t("drive.upload.unreadable"));
+      }
+      await change(
+        account,
+        replaceDriveAccountKeyMutation,
+        "replaceDriveAccountKey",
+        { keyFile },
+        t("drive.accounts.keyReplaced", { email: account.email }),
+      );
+    });
   };
 
   const askRemoval = (next: Removal | null) => {
@@ -259,21 +271,23 @@ export function SettingsGoogleDriveContainer() {
     if (!removal) return;
     setRemoving(true);
     setRemoveError(null);
-    const result =
-      removal.kind === "account"
-        ? await client
-            .mutation<{ removeDriveAccount?: boolean }>(
-              removeDriveAccountMutation,
-              { accountId: removal.account.id },
-            )
-            .toPromise()
-        : await client
-            .mutation<{ removeDriveRoot?: boolean }>(removeDriveRootMutation, {
-              driveId: removal.root.driveId,
-            })
-            .toPromise();
-    if (result.error || !result.data) {
-      setRemoveError(message(result.error));
+    const outcome = await settleDriveAction<boolean>(
+      () =>
+        removal.kind === "account"
+          ? client
+              .mutation<Record<string, boolean>>(removeDriveAccountMutation, {
+                accountId: removal.account.id,
+              })
+              .toPromise()
+          : client
+              .mutation<Record<string, boolean>>(removeDriveRootMutation, {
+                driveId: removal.root.driveId,
+              })
+              .toPromise(),
+      removal.kind === "account" ? "removeDriveAccount" : "removeDriveRoot",
+    );
+    if (!outcome.ok) {
+      setRemoveError(message(outcome.error));
     } else {
       setRemoval(null);
       showStatus(t("drive.removed"), { level: "SUCCESS" });
@@ -290,14 +304,18 @@ export function SettingsGoogleDriveContainer() {
   const handleChooseRoot = async (driveId: string, folderId: string) => {
     setSavingRoot(true);
     setRootError(null);
-    const result = await client
-      .mutation<{ saveDriveRoot?: { driveId: string } }>(
-        saveDriveRootMutation,
-        { driveId, folderId },
-      )
-      .toPromise();
-    if (result.error || !result.data?.saveDriveRoot) {
-      setRootError(message(result.error));
+    const outcome = await settleDriveAction<{ driveId: string }>(
+      () =>
+        client
+          .mutation<{ saveDriveRoot?: { driveId: string } }>(
+            saveDriveRootMutation,
+            { driveId, folderId },
+          )
+          .toPromise(),
+      "saveDriveRoot",
+    );
+    if (!outcome.ok) {
+      setRootError(message(outcome.error));
     } else {
       setPicker(null);
       showStatus(t("drive.roots.saved"), { level: "SUCCESS" });
@@ -307,12 +325,27 @@ export function SettingsGoogleDriveContainer() {
   };
 
   const { data } = load;
+  const loadError = load.failed
+    ? userFacingGraphQlErrorMessage(load.error, t("drive.loadError"), t)
+    : null;
+  const retryButton = (
+    <Button
+      id="settings-drive-retry"
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={load.loading}
+      onClick={() => void reload()}
+    >
+      {t("label.retry")}
+    </Button>
+  );
 
   if (!data) {
     return (
       <div id="settings-drive-section" className="text-sm">
         <section className={cn(PANEL_CLASS, "p-4 sm:p-5")}>
-          {load.error ? (
+          {loadError ? (
             <div
               role="alert"
               className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
@@ -323,19 +356,9 @@ export function SettingsGoogleDriveContainer() {
                 }
                 className="text-[var(--scry-danger-text)]"
               >
-                {load.denied ? t("drive.denied") : load.error}
+                {load.denied ? t("drive.denied") : loadError}
               </span>
-              {load.denied ? null : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={load.loading}
-                  onClick={() => void reload()}
-                >
-                  {t("label.retry")}
-                </Button>
-              )}
+              {load.denied ? null : retryButton}
             </div>
           ) : (
             <p role="status" className={MUTED_TEXT_CLASS}>
@@ -351,10 +374,11 @@ export function SettingsGoogleDriveContainer() {
   return (
     <div id="settings-drive-section" className="space-y-4 text-sm">
       <p className={MUTED_TEXT_CLASS}>{t("drive.intro")}</p>
-      {load.error ? (
-        <p role="alert" className="text-[var(--scry-danger-text)]">
-          {load.error}
-        </p>
+      {loadError ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          <p className="text-[var(--scry-danger-text)]">{loadError}</p>
+          {retryButton}
+        </div>
       ) : null}
       {connected ? (
         <DriveAccountsPanel
@@ -429,7 +453,8 @@ export function SettingsGoogleDriveContainer() {
         confirmButtonId="settings-drive-remove-confirm"
         isBusy={removing}
         onConfirm={confirmRemoval}
-        onCancel={() => askRemoval(null)}
+        // Escape must not drop a refusal still on its way.
+        onCancel={() => (removing ? undefined : askRemoval(null))}
       >
         {removeError ? (
           <p role="alert" className="text-xs text-[var(--scry-danger-text)]">

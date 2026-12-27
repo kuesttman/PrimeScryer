@@ -15317,6 +15317,7 @@ const zh_CN: LocaleDictionary = {
   "drive.upload.choose": "选择 JSON 文件",
   "drive.upload.sending": "正在发送…",
   "drive.upload.drop": "或拖放到此处（最多 20 个文件，每个 64 KiB）",
+  "drive.upload.unreadable": "无法读取该文件。请重新选择。",
   "drive.upload.results": "各文件的结果",
   "drive.upload.accepted": "已添加",
   "drive.upload.duplicate": "已连接过",

@@ -5,7 +5,12 @@ import {
   DRIVE_MAX_KEY_FILE_BYTES,
   DRIVE_MAX_UPLOAD_FILES,
   appendDrivePage,
+  createCoalescedRun,
   driveAccountStatus,
+  driveListingAnswered,
+  driveListingAsked,
+  driveLoadAnswered,
+  settleDriveAction,
   uploadDriveKeys,
 } from "./drive.ts";
 
@@ -129,4 +134,86 @@ test("a further page is added after the items already shown, once each", () => {
     { id: "2" },
     { id: "3" },
   ]);
+});
+
+test("a key file that cannot be read is told apart from a failed request", async () => {
+  const outcome = await uploadDriveKeys(
+    [
+      {
+        name: "gone.json",
+        size: 2,
+        text: () => Promise.reject(new Error("NotFoundError")),
+      },
+    ],
+    async () => {
+      throw new Error("must not send");
+    },
+  );
+  assert.deepEqual(outcome, { kind: "unreadable" });
+});
+
+test("an action settles as failed when it rejects or answers false", async () => {
+  const error = new Error("unreadable");
+  assert.deepEqual(
+    await settleDriveAction(() => Promise.reject(error), "done"),
+    { ok: false, error },
+  );
+  assert.deepEqual(
+    await settleDriveAction(async () => ({ data: { done: false } }), "done"),
+    { ok: false, error: undefined },
+  );
+  assert.deepEqual(
+    await settleDriveAction(async () => ({ data: { done: true } }), "done"),
+    { ok: true, value: true },
+  );
+});
+
+test("a refused permission drops what was shown; another failure keeps it", () => {
+  const shown = driveLoadAnswered<string>(
+    { loading: true, data: null, failed: false, error: null, denied: false },
+    { data: "emails" },
+    false,
+  );
+  const error = new Error("boom");
+  assert.equal(driveLoadAnswered(shown, { error }, false).data, "emails");
+  assert.equal(driveLoadAnswered(shown, { error }, false).failed, true);
+  const denied = driveLoadAnswered(shown, { error }, true);
+  assert.equal(denied.data, null);
+  assert.equal(denied.denied, true);
+});
+
+test("reloads asked while one runs make exactly one more, awaited by all", async () => {
+  const releases: (() => void)[] = [];
+  const run = createCoalescedRun(
+    () => new Promise<void>((resolve) => releases.push(resolve)),
+  );
+  let finished = 0;
+  const first = run().then(() => (finished += 1));
+  const second = run().then(() => (finished += 1));
+  const third = run().then(() => (finished += 1));
+  assert.equal(releases.length, 1);
+  releases[0]();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(releases.length, 2);
+  assert.equal(finished, 0);
+  releases[1]();
+  await Promise.all([first, second, third]);
+  assert.equal(releases.length, 2);
+});
+
+test("an id repeated inside one page is listed once", () => {
+  assert.deepEqual(appendDrivePage([], [{ id: "1" }, { id: "1" }]), [
+    { id: "1" },
+  ]);
+});
+
+test("a retry asks for the page that failed, even after an empty one", () => {
+  const first = driveListingAnswered(driveListingAsked(null, null), {
+    items: [],
+    nextPageToken: "p2",
+  });
+  const failed = driveListingAnswered(driveListingAsked(first, "p2"), null);
+  assert.equal(failed.askedToken, "p2");
+  assert.equal(failed.failed, true);
+  assert.equal(failed.nextPageToken, "p2");
 });

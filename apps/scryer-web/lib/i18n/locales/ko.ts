@@ -16605,6 +16605,7 @@ const ko: LocaleDictionary = {
   "drive.upload.choose": "JSON 파일 선택",
   "drive.upload.sending": "보내는 중…",
   "drive.upload.drop": "또는 여기에 끌어다 놓으세요(최대 20개, 각 64 KiB)",
+  "drive.upload.unreadable": "파일을 읽지 못했습니다. 다시 선택하세요.",
   "drive.upload.results": "파일별 결과",
   "drive.upload.accepted": "추가됨",
   "drive.upload.duplicate": "이미 연결됨",
