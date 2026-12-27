@@ -6,6 +6,9 @@ mod tests;
 
 use super::model::*;
 use crate::disk::{Disk, EntryKind, PathReading, Visited};
+use crate::library_filename_parser::{
+    LibraryFilenameParseInput, LibraryTitlePathKind, parse_library_filename,
+};
 use crate::stored_paths::{folder_paths_match, path_to_stored_string, stored_path_to_path_buf};
 use crate::title_folder_rules::{
     path_is_strictly_within, stored_path_is_inside_folder, title_folder_from_media_paths,
@@ -502,9 +505,11 @@ async fn folder_identity_matches(
     path: &Path,
     require_consistency: bool,
 ) -> AppResult<bool> {
-    let parsed = crate::library_filename_parser::parse_library_filename(
-        &crate::library_filename_parser::LibraryFilenameParseInput::title_only(path, path.parent()),
-    );
+    let parsed = parse_library_filename(&LibraryFilenameParseInput::title_only(
+        path,
+        path.parent(),
+        LibraryTitlePathKind::Directory,
+    ));
     let parsed = parsed.parsed_release;
     let mut ids = vec![
         ("tvdb", parsed.tvdb_id),

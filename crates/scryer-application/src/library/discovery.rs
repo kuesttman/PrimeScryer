@@ -9,7 +9,9 @@ use crate::library::linked_adoption::{self, LinkedFolder};
 #[cfg(test)]
 use crate::library_filename_parser::library_title_walk;
 #[cfg(test)]
-use crate::library_filename_parser::{LibraryQueryEvidence, parse_library_filename};
+use crate::library_filename_parser::{
+    LibraryQueryEvidence, LibraryTitlePathKind, parse_library_filename,
+};
 pub(crate) use crate::library_filename_parser::{
     LibraryTitleWalk, normalize_folder_name, strip_year_suffix,
 };
@@ -1322,7 +1324,8 @@ impl BoundaryFrame {
             if kind.is_dir() {
                 crate::import::archive_extraction::note_pass_workspace_parent(&path, &child);
             }
-            let media_name = is_allowed_video_path(&child)
+            let media_name = (kind.is_file() || kind.is_symlink())
+                && is_allowed_video_path(&child)
                 && !should_skip_library_top_level_entry(&child, false)
                 && !child
                     .file_name()
@@ -1367,7 +1370,7 @@ impl BoundaryFrame {
                 children.push(BoundaryChild::Typed(child.clone(), kind));
                 leaf = false;
             }
-            if (kind.is_file() || kind.is_symlink()) && media_name {
+            if media_name {
                 let stem = child.file_stem().unwrap_or_default().to_string_lossy();
                 let mut file = BoundaryEvidence::ids_from_name(&stem);
                 if titles {
@@ -2472,6 +2475,7 @@ fn extract_library_query_evidence(path: &str, library_root: &str) -> LibraryQuer
         &crate::library_filename_parser::LibraryFilenameParseInput::title_only(
             &stored_path_to_path_buf(path),
             Some(stored_path_to_path_buf(library_root).as_path()),
+            LibraryTitlePathKind::File,
         ),
     )
     .query_evidence

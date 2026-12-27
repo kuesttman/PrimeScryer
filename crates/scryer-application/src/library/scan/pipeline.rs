@@ -60,9 +60,13 @@ impl ScanPipelineCandidate {
                 if !candidate.query.trim().is_empty() {
                     candidate.query.trim().to_string()
                 } else {
-                    Path::new(&candidate.file.path)
-                        .file_stem()
-                        .and_then(|name| name.to_str())
+                    let path = Path::new(&candidate.file.path);
+                    let name = if candidate.representative_is_directory {
+                        path.file_name()
+                    } else {
+                        path.file_stem()
+                    };
+                    name.and_then(|name| name.to_str())
                         .unwrap_or(candidate.file.path.as_str())
                         .to_string()
                 }

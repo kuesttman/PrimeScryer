@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -16,8 +17,23 @@ use crate::helpers::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LibraryFilenameParseMode {
-    TitleOnly,
+    TitleOnly(LibraryTitlePathKind),
     TitleScan,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LibraryTitlePathKind {
+    File,
+    Directory,
+}
+
+impl LibraryTitlePathKind {
+    fn name(self, path: &Path) -> Option<&OsStr> {
+        match self {
+            Self::File => path.file_stem(),
+            Self::Directory => path.file_name(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,7 +112,11 @@ pub(crate) struct LibraryFilenameParseInput<'a> {
 }
 
 impl<'a> LibraryFilenameParseInput<'a> {
-    pub(crate) fn title_only(path: &'a Path, library_root: Option<&'a Path>) -> Self {
+    pub(crate) fn title_only(
+        path: &'a Path,
+        library_root: Option<&'a Path>,
+        path_kind: LibraryTitlePathKind,
+    ) -> Self {
         Self {
             path,
             display_name: None,
@@ -107,7 +127,7 @@ impl<'a> LibraryFilenameParseInput<'a> {
             series_movie_links: &[],
             episodes: &[],
             existing_record: None,
-            mode: LibraryFilenameParseMode::TitleOnly,
+            mode: LibraryFilenameParseMode::TitleOnly(path_kind),
             fallback_policy: LibraryFilenameFallbackPolicy::WhenNeeded,
             anime_numbering_bridge: None,
         }
@@ -279,17 +299,27 @@ pub(crate) fn parse_library_filename_with_index(
     input: &LibraryFilenameParseInput<'_>,
     title_index: Option<&LibraryFilenameTitleIndex>,
 ) -> LibraryFilenameParse {
-    let allow_title_release_fallback = input.mode == LibraryFilenameParseMode::TitleOnly
-        && input.fallback_policy != LibraryFilenameFallbackPolicy::Never;
-    let query_build =
-        build_library_query_evidence(input.path, input.library_root, allow_title_release_fallback);
-    let raw_name = filename_parse_raw_name(input.path, input.display_name);
+    let title_only = matches!(input.mode, LibraryFilenameParseMode::TitleOnly(_));
+    let path_kind = match input.mode {
+        LibraryFilenameParseMode::TitleOnly(path_kind) => path_kind,
+        LibraryFilenameParseMode::TitleScan => LibraryTitlePathKind::File,
+    };
+    let name = path_kind.name(input.path);
+    let allow_title_release_fallback =
+        title_only && input.fallback_policy != LibraryFilenameFallbackPolicy::Never;
+    let query_build = build_library_query_evidence(
+        input.path,
+        name,
+        input.library_root,
+        allow_title_release_fallback,
+    );
+    let raw_name = filename_parse_raw_name(name, input.display_name);
     let mut parsed_release = query_build
         .parsed_release
         .unwrap_or_else(|| synthesize_release_metadata(&raw_name, input, None));
     let mut release_fallback_used = parsed_release.parser_version != "library_filename_parser";
 
-    if input.mode == LibraryFilenameParseMode::TitleOnly {
+    if title_only {
         let strategy = if query_build.evidence.queries.is_empty() {
             LibraryFilenameParseStrategy::Unparseable
         } else if release_fallback_used {
@@ -573,16 +603,15 @@ pub(crate) fn strip_year_suffix(folder: &str) -> (String, Option<u32>) {
 
 fn build_library_query_evidence(
     path: &Path,
+    name: Option<&OsStr>,
     library_root: Option<&Path>,
     allow_release_fallback: bool,
 ) -> QueryEvidenceBuild {
     let root = library_root.map(Path::to_path_buf);
-    let stem = path
-        .file_stem()
-        .map_or_default(|stem| stem.to_string_lossy().into_owned());
-    let file_walk = library_title_walk(stem.as_str());
+    let name = name.map_or_default(|name| name.to_string_lossy());
+    let file_walk = library_title_walk(&name);
     let parsed = allow_release_fallback
-        .then(|| normalize_release_title_signal(crate::parse_release_metadata(stem.as_str())));
+        .then(|| normalize_release_title_signal(crate::parse_release_metadata(&name)));
     let parsed_has_usable_title_signal =
         parsed.as_ref().is_some_and(has_usable_release_title_signal);
     let parsed_queries = parsed
@@ -724,10 +753,9 @@ fn build_library_query_evidence(
     }
 }
 
-fn filename_parse_raw_name(path: &Path, display_name: Option<&str>) -> String {
-    let raw_name = path
-        .file_stem()
-        .and_then(|stem| stem.to_str())
+fn filename_parse_raw_name(name: Option<&OsStr>, display_name: Option<&str>) -> String {
+    let raw_name = name
+        .and_then(OsStr::to_str)
         .or(display_name)
         .unwrap_or_default()
         .trim();
@@ -1913,15 +1941,15 @@ mod tests {
     #[test]
     fn filename_parse_raw_name_strips_generated_restore_suffix() {
         assert_eq!(
-            filename_parse_raw_name(Path::new("/library/Movie.2024-restored.mkv"), None),
+            filename_parse_raw_name(Some(OsStr::new("Movie.2024-restored")), None),
             "Movie.2024"
         );
         assert_eq!(
-            filename_parse_raw_name(Path::new("/library/Movie.2024-restored-2.mkv"), None),
+            filename_parse_raw_name(Some(OsStr::new("Movie.2024-restored-2")), None),
             "Movie.2024"
         );
         assert_eq!(
-            filename_parse_raw_name(Path::new("/library/Movie.2024-restored-cut.mkv"), None),
+            filename_parse_raw_name(Some(OsStr::new("Movie.2024-restored-cut")), None),
             "Movie.2024-restored-cut"
         );
     }
@@ -2099,6 +2127,7 @@ mod tests {
         let parse = parse_library_filename(&LibraryFilenameParseInput::title_only(
             Path::new("/library/Example.Movie.2024.MAX.WEB-DL.2160p-GRP.mkv"),
             Some(Path::new("/library")),
+            LibraryTitlePathKind::File,
         ));
 
         assert_eq!(
@@ -2117,6 +2146,7 @@ mod tests {
         let parse = parse_library_filename(&LibraryFilenameParseInput::title_only(
             Path::new("/library/Example.Show.S01E01.mkv"),
             Some(Path::new("/library")),
+            LibraryTitlePathKind::File,
         ));
 
         assert_eq!(
@@ -2128,6 +2158,28 @@ mod tests {
             parse.query_evidence.queries.first().map(String::as_str),
             Some("EXAMPLE SHOW")
         );
+    }
+
+    #[test]
+    fn psc183_dotted_episode_file_keeps_release_stem() {
+        let parse = parse_library_filename(&LibraryFilenameParseInput::title_only(
+            Path::new("/library/Mr. Corman (2021) S01E01.mkv"),
+            Some(Path::new("/library")),
+            LibraryTitlePathKind::File,
+        ));
+
+        assert_eq!(parse.parsed_release.raw_title, "Mr. Corman (2021) S01E01");
+        assert_eq!(parse.query_evidence.year, Some(2021));
+        assert_eq!(
+            parse.query_evidence.queries.first().map(String::as_str),
+            Some("Mr Corman")
+        );
+        let episode = parse
+            .parsed_release
+            .episode
+            .expect("episode in release parse");
+        assert_eq!(episode.season, Some(1));
+        assert_eq!(episode.episode_numbers, vec![1]);
     }
 
     /// Community (per-cour) anime numbering on disk. TVDB carries one official
