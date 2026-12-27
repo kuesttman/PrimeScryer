@@ -2312,11 +2312,11 @@ impl LibraryScanMediaAnalysisPool {
                 return false;
             }
             if files.len() != original_count {
-                // A different walk may still fail on the omitted paths.
-                work.pending_probe_signature = None;
                 if complete_inventory {
                     work.scope = LibraryScanTitleWorkScope::ScopedFiles(std::mem::take(files));
                 }
+                // A different walk may still fail on the omitted paths.
+                work.pending_probe_signature = None;
             }
         }
 
