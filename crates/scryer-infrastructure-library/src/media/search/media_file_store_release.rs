@@ -164,20 +164,29 @@ fn incoming_row(
 }
 
 /// What is kept for the file `file_id`, or what its catalog row says when
-/// nothing is yet. `None` when the catalog no longer has the file.
+/// nothing is yet. `None` when the catalog no longer has the file. One
+/// statement, so a rename committing meanwhile cannot come between the two.
 pub(super) async fn release_of_source_tx(
     tx: &mut SqlTx<'_>,
     file_id: &str,
 ) -> AppResult<Option<MediaFileRelease>> {
+    // `release_group` and `edition` are columns of both tables.
+    let sql = format!(
+        "SELECT {CATALOG_COLUMNS}, r.media_file_id AS kept_file, r.original_name,
+                r.name_source, r.release_group AS kept_group, r.streaming_service,
+                r.source, r.edition AS kept_edition, r.resolution, r.declared_audio,
+                r.declared_audio_channels, r.is_remux, r.origin
+           FROM media_files m
+           LEFT JOIN ps_media_file_release r ON r.media_file_id = m.id
+          WHERE m.id = {{}}"
+    );
     let args = [SqlArg::Text(file_id.to_string())];
-    let sql = format!("SELECT {COLUMNS} FROM ps_media_file_release WHERE media_file_id = {{}}");
-    if let Some(row) = SqlRuntime::fetch_optional(SqlExec::Tx(tx), &sql, &args).await? {
-        return release_of(&row).map(Some);
-    }
-    let sql = format!("SELECT {CATALOG_COLUMNS} FROM media_files m WHERE m.id = {{}}");
     let Some(row) = SqlRuntime::fetch_optional(SqlExec::Tx(tx), &sql, &args).await? else {
         return Ok(None);
     };
+    if row.opt_text("kept_file")?.is_some() {
+        return release_of_columns(&row, "kept_group", "kept_edition").map(Some);
+    }
     Ok(
         incoming_row(&row, Incoming::Catalog(ReleaseDataOrigin::Import))?
             .map(|(row, _)| row.release),
@@ -281,13 +290,17 @@ fn row_args(file_id: &str, row: &MediaFileReleaseRow) -> [SqlArg; COLUMN_COUNT] 
 }
 
 fn release_of(row: &SqlRow) -> AppResult<MediaFileRelease> {
+    release_of_columns(row, "release_group", "edition")
+}
+
+fn release_of_columns(row: &SqlRow, group: &str, edition: &str) -> AppResult<MediaFileRelease> {
     Ok(MediaFileRelease {
         original_name: row.text("original_name")?,
         name_source: ReleaseNameSource::parse(&row.text("name_source")?),
-        release_group: row.opt_text("release_group")?,
+        release_group: row.opt_text(group)?,
         streaming_service: row.opt_text("streaming_service")?,
         source: row.opt_text("source")?,
-        edition: row.opt_text("edition")?,
+        edition: row.opt_text(edition)?,
         resolution: row.opt_text("resolution")?,
         declared_audio: row.opt_text("declared_audio")?,
         declared_audio_channels: row.opt_text("declared_audio_channels")?,
