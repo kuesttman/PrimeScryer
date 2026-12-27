@@ -1,7 +1,9 @@
 //! GraphQL types of the Google Drive connections. A credential is accepted on
 //! input and never returned.
 
-use async_graphql::{Enum, ID, InputValueResult, Scalar, ScalarType, SimpleObject, Value};
+use async_graphql::{
+    Enum, ID, InputValueError, InputValueResult, Scalar, ScalarType, SimpleObject, Value,
+};
 use chrono::{DateTime, Utc};
 use scryer_application::drive_connections::{
     AccountTest, DriveAbilities, DriveAccount, DriveAccountKind, DriveFolder, DriveFolders,
@@ -318,7 +320,9 @@ pub struct DriveOAuthSecret(DriveKeyFile);
 #[Scalar(name = "DriveOAuthSecret")]
 impl ScalarType for DriveOAuthSecret {
     fn parse(value: Value) -> InputValueResult<Self> {
-        DriveKeyFile::parse(value).map(Self)
+        DriveKeyFile::parse(value)
+            .map(Self)
+            .map_err(InputValueError::propagate)
     }
 
     fn to_value(&self) -> Value {

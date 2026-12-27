@@ -170,6 +170,8 @@ async fn exchange_refuses_missing_or_extra_scopes_and_redacts_provider_errors() 
     assert!(!format!("{error:?} {error}").contains("synthetic"));
 }
 
+// RFC 7636 fixes SHA-256 for the PKCE S256 challenge.
+#[allow(clippy::disallowed_methods)]
 #[tokio::test]
 async fn a_web_client_exchanges_the_pkce_code_and_returns_only_the_sealable_credential() {
     let server = MockServer::start().await;
