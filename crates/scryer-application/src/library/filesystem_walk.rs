@@ -175,7 +175,7 @@ impl FilesystemWalker {
     where
         F: FnMut(PathBuf) -> AppResult<()>,
     {
-        let listing = self.read_directory(root)?;
+        let (listing, _) = self.read_directory(root)?;
         let symlinked_subdirs = listing.symlinked_subdirs.clone();
         let subdirs = listing.subdirs;
         let root_visit_key = canonical(root)?;
@@ -234,7 +234,7 @@ impl FilesystemWalker {
                 continue;
             }
 
-            let mut listing = match self.read_directory(&dir) {
+            let (mut listing, entry_count) = match self.read_directory(&dir) {
                 Ok(listing) => listing,
                 Err(error)
                     if has_visited_root
@@ -252,7 +252,10 @@ impl FilesystemWalker {
             };
 
             has_visited_root = true;
-            complete &= !listing.unresolved_entries;
+            // A subdirectory still empty after retries counts as complete.
+            // Rename reuse checks the old path directly, so a false empty read
+            // cannot move a live file's record.
+            complete &= !listing.unresolved_entries && (depth != 0 || entry_count != 0);
             self.apply_walk_filter(root, &mut listing);
             if self.max_depth.is_none_or(|max_depth| depth < max_depth) {
                 stack.extend(
@@ -275,8 +278,12 @@ impl FilesystemWalker {
                                 complete = false;
                                 path.clone()
                             });
-                            (!self.confine_to_root || child_visit_key.starts_with(&root_visit_key))
-                                .then_some((path, child_visit_key, depth.saturating_add(1)))
+                            if self.confine_to_root && !child_visit_key.starts_with(&root_visit_key)
+                            {
+                                complete = false;
+                                return None;
+                            }
+                            Some((path, child_visit_key, depth.saturating_add(1)))
                         }),
                 );
             } else if !listing.subdirs.is_empty() {
@@ -308,7 +315,7 @@ impl FilesystemWalker {
     /// An empty listing is therefore re-read a bounded number of times before
     /// it is accepted; a genuinely empty directory only costs the extra
     /// readdirs.
-    fn read_directory(&self, dir: &Path) -> AppResult<WalkedDirectory> {
+    fn read_directory(&self, dir: &Path) -> AppResult<(WalkedDirectory, usize)> {
         let mut attempt = 1usize;
         loop {
             let (listing, entry_count) = self.read_directory_once(dir)?;
@@ -321,10 +328,10 @@ impl FilesystemWalker {
                         "directory listing was empty on an earlier read; a re-read returned entries"
                     );
                 }
-                return Ok(listing);
+                return Ok((listing, entry_count));
             }
             if attempt >= EMPTY_DIRECTORY_READ_ATTEMPTS {
-                return Ok(listing);
+                return Ok((listing, entry_count));
             }
             attempt = attempt.saturating_add(1);
         }
@@ -381,8 +388,7 @@ impl FilesystemWalker {
         let mut filenames_lower = HashSet::new();
         let mut symlinked_subdirs = HashSet::new();
         let entry_count = entries.len();
-        // An empty listing can also be a failed read on a shared mount.
-        let mut unresolved_entries = entry_count == 0;
+        let mut unresolved_entries = false;
 
         for (path, kind) in entries {
             let kind = match classify_entry_kind(&disk, &path, kind) {
@@ -603,11 +609,16 @@ mod tests {
         let link = root.path().join("outside-link");
         symlink(outside.path(), &link).expect("symlink");
 
-        let walked = FilesystemWalker::new()
+        let mut walked = Vec::new();
+        let complete = FilesystemWalker::new()
             .confine_to_root()
-            .walk(root.path())
+            .walk_with_completeness(root.path(), |listing| {
+                walked.push(listing);
+                Ok(true)
+            })
             .expect("walk");
 
+        assert!(!complete);
         assert!(walked.iter().any(|entry| entry.path == root.path()));
         assert!(!walked.iter().any(|entry| entry.path == link));
         assert!(walked.iter().all(|entry| entry.files.is_empty()));
@@ -747,6 +758,16 @@ mod tests {
 
         assert_eq!(walked.len(), 1);
         assert!(walked[0].files.is_empty());
+    }
+
+    #[test]
+    fn walker_reports_an_empty_root_as_incomplete() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let complete = FilesystemWalker::new()
+            .walk_with_completeness(dir.path(), |_| Ok(true))
+            .expect("walk");
+
+        assert!(!complete);
     }
 
     #[test]

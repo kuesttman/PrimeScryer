@@ -14784,6 +14784,7 @@ async fn assert_background_refresh_reuses_renamed_episode(catalog: RelinkCatalog
             .with_library_probe_signatures(Arc::new(RecordingProbeRepo::default()))
     });
     let old_folder = fixture.episode_path.parent().unwrap();
+    std::fs::create_dir(old_folder.with_file_name("Season 02")).expect("empty season folder");
     // Advance the probe's timestamp explicitly on filesystems with coarse clocks.
     std::fs::File::open(old_folder)
         .unwrap()
@@ -14844,6 +14845,10 @@ async fn background_refresh_keeps_a_missing_episode_without_a_rename_pair() {
         .episode_path
         .with_file_name("Relink Harbor - S01E02.mkv");
     std::fs::write(&added, b"a different episode").unwrap();
+    std::fs::File::open(added.parent().unwrap())
+        .unwrap()
+        .set_modified(std::time::UNIX_EPOCH + Duration::from_secs(7_200))
+        .unwrap();
     fixture.app = fixture.app.with_test_overrides(|builder| {
         builder
             .with_library_scanner(Arc::new(WalkingLibraryScanner))
@@ -14861,6 +14866,10 @@ async fn background_refresh_keeps_a_missing_episode_without_a_rename_pair() {
 async fn background_refresh_imports_a_new_episode() {
     let mut fixture =
         episode_relink_fixture_with("Relink Harbor - S01E01.mkv", None, RelinkRow::Absent).await;
+    std::fs::File::open(fixture.episode_path.parent().unwrap())
+        .unwrap()
+        .set_modified(std::time::UNIX_EPOCH + Duration::from_secs(7_200))
+        .unwrap();
     let analyzer = Arc::new(CountingValidMediaAnalyzer::default());
     fixture.app = fixture.app.with_test_overrides(|builder| {
         builder
@@ -14904,6 +14913,10 @@ async fn assert_background_refresh_imports_without_reuse(mut fixture: EpisodeRel
         .episode_path
         .with_file_name("Relink Harbor - S01E01.mkv");
     std::fs::rename(&fixture.episode_path, &new_path).unwrap();
+    std::fs::File::open(new_path.parent().unwrap())
+        .unwrap()
+        .set_modified(std::time::UNIX_EPOCH + Duration::from_secs(7_200))
+        .unwrap();
     let analyzer = Arc::new(CountingValidMediaAnalyzer::default());
     fixture.app = fixture.app.with_test_overrides(|builder| {
         builder
