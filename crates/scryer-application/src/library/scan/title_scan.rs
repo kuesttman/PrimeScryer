@@ -31,6 +31,9 @@ type TitleLibraryScanResult = watch::Receiver<Option<AppResult<LibraryScanSummar
 #[derive(Clone, Default)]
 pub(crate) struct TitleLibraryScans {
     running: Arc<std::sync::Mutex<HashMap<String, TitleLibraryScanResult>>>,
+    /// Signals each request that joined a scan already running.
+    #[cfg(test)]
+    pub(crate) joined: Arc<tokio::sync::Notify>,
 }
 
 struct TitleLibraryScanRun {
@@ -3415,7 +3418,11 @@ impl AppUseCase {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             match running.entry(title.id.clone()) {
-                Entry::Occupied(entry) => (entry.get().clone(), None),
+                Entry::Occupied(entry) => {
+                    #[cfg(test)]
+                    scans.joined.notify_one();
+                    (entry.get().clone(), None)
+                }
                 Entry::Vacant(entry) => {
                     let (sender, result) = watch::channel(None);
                     let run = TitleLibraryScanRun {
@@ -3436,6 +3443,8 @@ impl AppUseCase {
                 let result = app
                     .run_title_library_scan(&actor, title, Some(shutdown))
                     .await;
+                // Leave the map first: a request that arrives from here on starts a
+                // new scan instead of receiving one that already ended.
                 drop(run);
                 if let Err(undelivered) = sender.send(Some(result))
                     && let Some(Err(error)) = undelivered.0

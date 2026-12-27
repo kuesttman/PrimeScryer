@@ -4638,7 +4638,7 @@ async fn psc184_title_scan_survives_dropped_request() {
                 .list_media_files_for_title(&series.title.id)
                 .await
                 .expect("read scanned files");
-            let paths: HashSet<_> = files.iter().map(|file| file.file_path.as_str()).collect();
+            let paths: HashSet<&str> = files.iter().map(|file| file.file_path.as_str()).collect();
             if paths.len() == series.paths.len() {
                 for path in &series.paths {
                     assert!(paths.contains(path.to_string_lossy().as_ref()));
@@ -4670,7 +4670,17 @@ async fn psc184_concurrent_requests_share_one_title_scan() {
                 .app
                 .scan_title_library(&series.user, &series.title.id),
         );
-        assert!(futures_util::poll!(second.as_mut()).is_pending());
+        let joined = series
+            .app
+            .runtime
+            .library
+            .title_library_scans
+            .joined
+            .clone();
+        tokio::select! {
+            () = joined.notified() => {}
+            result = &mut second => panic!("second request did not join: {result:?}"),
+        }
         release.send(()).expect("release the title walk");
 
         let (first, second) = tokio::join!(first, second);
