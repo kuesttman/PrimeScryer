@@ -243,3 +243,50 @@ async fn only_system_settings_managers_reach_the_connections() {
         assert!(response["data"].is_null(), "{response}");
     }
 }
+
+#[tokio::test]
+async fn oauth_mutations_require_settings_permission_and_redact_sensitive_input() {
+    let logs = CapturedLogs::default();
+    let _logs = tracing::subscriber::set_default(tracing_subscriber::registry().with(logs.clone()));
+    let harness = Harness::new().await;
+    let mut viewer = User::new_admin("oauth-viewer");
+    viewer.authorization.app = AppPermissionMask::default();
+    viewer.authorization.loaded = true;
+    harness.ctx.users.create(viewer.clone()).await.unwrap();
+
+    let start = "mutation($client: DriveOAuthSecret) {
+        beginDriveOAuth(client: $client) { flowId authorizationUrl }
+    }";
+    let finish = "mutation($flow: ID!, $response: DriveOAuthSecret!) {
+        finishDriveOAuth(flowId: $flow, response: $response)
+    }";
+    let client_secret = "synthetic-oauth-client-secret";
+    let code = "synthetic-sensitive-return-code";
+    let client = json!({
+        "client": json!({ "client_id": "test-client", "client_secret": client_secret }).to_string()
+    });
+    for (query, variables) in [
+        (start, client.clone()),
+        (finish, json!({ "flow": "test-flow", "response": code })),
+    ] {
+        let response = harness.execute_as(viewer.clone(), query, variables).await;
+        assert_eq!(response["errors"][0]["extensions"]["code"], "UNAUTHORIZED");
+        assert!(response["data"].is_null());
+    }
+
+    let started = harness.data(start, client).await;
+    let flow = &started["beginDriveOAuth"]["flowId"];
+    assert!(flow.is_string());
+    let refused = harness.execute(finish, json!({
+        "flow": flow,
+        "response": format!("http://localhost/?code={code}&state=wrong"),
+    })).await;
+    assert_eq!(refused["errors"][0]["extensions"]["reason"], "DRIVE_OAUTH_STATE_INVALID");
+    harness.execute(start, json!({ "client": { "client_secret": client_secret } })).await;
+    harness.execute(finish, json!({ "flow": flow, "response": { "code": code } })).await;
+
+    for secret in [client_secret, code] {
+        assert!(!harness.transcript.lock().unwrap().contains(secret));
+        assert!(!logs.0.lock().unwrap().contains(secret));
+    }
+}

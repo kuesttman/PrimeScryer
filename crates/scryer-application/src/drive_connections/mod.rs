@@ -2,6 +2,7 @@
 //! folders the instance may work in. Read only.
 
 pub mod domain;
+mod oauth;
 pub mod ports;
 pub mod refusal;
 mod service;
@@ -10,7 +11,7 @@ mod tests;
 
 pub use domain::{
     AccountTest, DriveAbilities, DriveAccount, DriveAccountKind, DriveCredential, DriveFolder,
-    DriveFolders, DriveRoot, KeyUploadOutcome, MAX_ACCOUNTS, MAX_ROOTS, SealedSecret, SecretText,
+    DriveFolders, DriveRoot, KeyUploadOutcome, MAX_ACCOUNTS, MAX_ROOTS, OAuthStart, SealedSecret, SecretText,
     SharedDriveSummary, SharedDrives,
 };
 pub use service::DriveConnections;

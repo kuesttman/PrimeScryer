@@ -5,7 +5,7 @@ use async_graphql::{Enum, ID, InputValueResult, Scalar, ScalarType, SimpleObject
 use chrono::{DateTime, Utc};
 use scryer_application::drive_connections::{
     AccountTest, DriveAbilities, DriveAccount, DriveAccountKind, DriveFolder, DriveFolders,
-    DriveRoot, KeyUploadOutcome, SharedDriveSummary, SharedDrives,
+    DriveRoot, KeyUploadOutcome, OAuthStart, SharedDriveSummary, SharedDrives,
 };
 
 /// How much of a key id identifies it on screen.
@@ -51,7 +51,10 @@ impl From<DriveAccount> for DriveAccountPayload {
             },
             email: account.email,
             project_id: account.project_id,
-            short_key_id: account.key_id.chars().take(KEY_ID_SHOWN).collect(),
+            short_key_id: match account.kind {
+                DriveAccountKind::ServiceAccount => account.key_id.chars().take(KEY_ID_SHOWN).collect(),
+                DriveAccountKind::OauthUser => String::new(),
+            },
             is_primary: account.is_primary,
             last_tested_at: account.last_tested_at,
             last_test_reason: account.last_test_reason,
@@ -285,5 +288,41 @@ impl DriveKeyFile {
     /// The text sent; empty, which no operation accepts, for anything else.
     pub fn into_text(self) -> String {
         self.0.unwrap_or_default()
+    }
+}
+
+/// A pending Google authorization.
+#[derive(SimpleObject)]
+pub struct DriveOAuthStartPayload {
+    /// ID of the pending authorization, for the return submission.
+    pub flow_id: ID,
+    /// Google URL to open in the browser.
+    pub authorization_url: String,
+}
+
+impl From<OAuthStart> for DriveOAuthStartPayload {
+    fn from(start: OAuthStart) -> Self {
+        Self { flow_id: ID(start.flow_id), authorization_url: start.authorization_url }
+    }
+}
+
+/// Sensitive OAuth client JSON or returned URL or code. Input only.
+pub struct DriveOAuthSecret(DriveKeyFile);
+
+/// Sensitive OAuth client JSON or returned URL or code. Input only.
+#[Scalar(name = "DriveOAuthSecret")]
+impl ScalarType for DriveOAuthSecret {
+    fn parse(value: Value) -> InputValueResult<Self> {
+        DriveKeyFile::parse(value).map(Self)
+    }
+
+    fn to_value(&self) -> Value {
+        Value::Null
+    }
+}
+
+impl DriveOAuthSecret {
+    pub fn into_text(self) -> String {
+        self.0.into_text()
     }
 }

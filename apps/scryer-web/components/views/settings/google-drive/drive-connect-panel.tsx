@@ -25,6 +25,7 @@ type DriveConnectPanelProps = {
   error: string | null;
   results: DriveUploadRow[] | null;
   onFiles: (files: File[]) => void;
+  onGoogleConnect: () => void;
 };
 
 function UploadResult({ row }: { row: DriveUploadRow }) {
@@ -79,6 +80,7 @@ export function DriveConnectPanel({
   error,
   results,
   onFiles,
+  onGoogleConnect,
 }: DriveConnectPanelProps) {
   const t = useTranslate();
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -99,6 +101,14 @@ export function DriveConnectPanel({
           {firstAccount ? t("drive.guide.title") : t("drive.connect.title")}
         </h2>
         <p className={PANEL_HELP_CLASS}>{t("drive.connect.help")}</p>
+        <Button
+          id="settings-drive-google-connect"
+          className="mt-3"
+          type="button"
+          onClick={onGoogleConnect}
+        >
+          {t("drive.oauth.connect")}
+        </Button>
       </div>
 
       {firstAccount ? (
@@ -138,7 +148,6 @@ export function DriveConnectPanel({
         </ol>
       ) : null}
 
-      {/* One block per way of connecting; a Google sign-in goes beside this. */}
       <div className="p-4">
         <div
           id="settings-drive-dropzone"

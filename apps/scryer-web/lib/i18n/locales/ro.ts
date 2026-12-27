@@ -17343,6 +17343,16 @@ const ro: LocaleDictionary = {
   "drive.connect.title": "Adăugați conturi",
   "drive.connect.help":
     "Trimiteți fișierul cheie JSON al unui cont de serviciu. Cheia este păstrată criptat și nu mai este afișată.",
+  "drive.oauth.connect": "Conectează cu Google",
+  "drive.oauth.replace": "Schimbă contul Google",
+  "drive.oauth.reconnect": "Reconectează",
+  "drive.oauth.kind": "Cont Google",
+  "drive.oauth.revoked": "Acces revocat",
+  "drive.oauth.clientJson": "JSON-ul clientului OAuth",
+  "drive.oauth.useSaved": "Folosește clientul OAuth salvat",
+  "drive.oauth.clientHelp": "Folosește un client OAuth cu redirecționare către localhost. Pentru introducere manuală, folosește http://localhost.",
+  "drive.oauth.returnHelp": "Autorizează în Google, apoi copiază adresa localhost din bara de adrese, chiar dacă pagina nu se încarcă.",
+  "drive.oauth.callback": "Adresa URL de revenire sau codul de autorizare",
   "drive.upload.choose": "Alegeți fișiere JSON",
   "drive.upload.sending": "Se trimite…",
   "drive.upload.drop":
@@ -17399,6 +17409,12 @@ const ro: LocaleDictionary = {
     "Acest fișier cheie nu poate fi folosit. Trimiteți cheia JSON a unui cont de serviciu.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google nu a acceptat acest cont de serviciu. Verificați dacă cheia este încă activă.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Folosește un client OAuth valid cu redirecționare către localhost.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID": "Această autorizare este nevalidă sau a expirat. Reîncepe.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "Google trebuie să acorde exact permisiunea de citire din Drive.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "Google nu a finalizat autorizarea. Reîncepe și acordă permisiunea.",
+  "error.reason.DRIVE_OAUTH_REVOKED": "Google a refuzat autorizarea salvată. Reconectează contul.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Sunt prea multe autorizări în curs. Așteaptă și încearcă din nou.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Contul nu are voie să facă acest lucru în Drive.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

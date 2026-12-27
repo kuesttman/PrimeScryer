@@ -8,7 +8,8 @@ use scryer_domain::AppPermission;
 
 use crate::context::{app_from_ctx, require_config_app_permission, to_gql_error};
 use crate::types::{
-    DriveAccountTestPayload, DriveKeyFile, DriveKeyUploadPayload, DriveRootPayload,
+    DriveAccountTestPayload, DriveKeyFile, DriveKeyUploadPayload, DriveOAuthSecret,
+    DriveOAuthStartPayload, DriveRootPayload,
 };
 
 /// Google Drive connection changes.
@@ -64,6 +65,41 @@ impl DriveConnectionMutations {
             .replace_key(&account_id, SecretText::new(key_file.into_text()))
             .await
             .map_err(to_gql_error)?;
+        Ok(true)
+    }
+
+    /// Starts a read-only Google sign-in. The pending authorization expires
+    /// after ten minutes and can only be completed by the initiating user.
+    #[graphql(name = "beginDriveOAuth")]
+    async fn begin_drive_oauth(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The Google account to reconnect, when replacing credentials.")]
+        account_id: Option<ID>,
+        #[graphql(secret, desc = "OAuth client JSON, or JSON with client_id and client_secret. Omit to reuse the existing client.")]
+        client: Option<DriveOAuthSecret>,
+    ) -> GqlResult<DriveOAuthStartPayload> {
+        let (connections, actor) = connections(ctx).await?;
+        connections.begin_oauth(
+            &actor.id,
+            account_id.as_ref().map(|id| id.as_str()),
+            client.map(|input| SecretText::new(input.into_text())),
+        ).await.map(Into::into).map_err(to_gql_error)
+    }
+
+    /// Exchanges the Google return and seals the credentials.
+    #[graphql(name = "finishDriveOAuth")]
+    async fn finish_drive_oauth(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The pending authorization returned when signing in.")]
+        flow_id: ID,
+        #[graphql(secret, desc = "The returned URL or the authorization code. Never returned.")]
+        response: DriveOAuthSecret,
+    ) -> GqlResult<bool> {
+        let (connections, actor) = connections(ctx).await?;
+        connections.finish_oauth(&actor.id, &flow_id, SecretText::new(response.into_text()))
+            .await.map_err(to_gql_error)?;
         Ok(true)
     }
 

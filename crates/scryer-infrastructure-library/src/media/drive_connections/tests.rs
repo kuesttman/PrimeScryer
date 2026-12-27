@@ -12,7 +12,7 @@ use chrono::{DateTime, TimeZone, Utc};
 use scryer_application::drive_connections::domain::ParsedKey;
 use scryer_application::drive_connections::ports::{
     AccountWrite, DriveGateway, DriveRepository, DriveResult, DriveSecretCipher, KeyReplacement,
-    NewDriveAccount, SystemDriveClock,
+    NewDriveAccount, PendingAuthorization, SystemDriveClock,
 };
 use scryer_application::drive_connections::{
     DriveAbilities, DriveAccount, DriveAccountKind, DriveConnections, DriveCredential, DriveFolder,
@@ -97,6 +97,7 @@ async fn accounts_and_roots(harness: &Harness) {
     let replacement = KeyReplacement {
         account_id: "a".into(),
         expected_revision: 1,
+        email: "b@x".into(),
         key_id: "k3".into(),
         project_id: None,
         secret: SealedSecret::new("sealed-new"),
@@ -192,6 +193,45 @@ async fn postgres_store() {
 }
 
 /// An id no engine would find is refused the same way on both, before a query.
+#[tokio::test]
+async fn oauth_replacement_preserves_roots_and_updates_identity() {
+    let harness = Harness::sqlite_with_catalog().await;
+    let store = DriveConnectionStore::new(harness.datastore.clone());
+    let now = Utc.with_ymd_and_hms(2026, 2, 1, 0, 0, 0).unwrap();
+    let mut connected = new_account("oauth", "before@example.invalid", "before");
+    connected.account.kind = DriveAccountKind::OauthUser;
+    assert_eq!(
+        store.insert_accounts(vec![connected]).await.unwrap(),
+        [AccountWrite::Done]
+    );
+    let root = root(1);
+    assert_eq!(store.save_root(root.clone(), ("oauth", 1), now).await.unwrap(), AccountWrite::Done);
+    store.record_test("oauth", 1, now, Some(refusal::OAUTH_REVOKED)).await.unwrap();
+
+    let mut replacement = KeyReplacement {
+        account_id: "oauth".into(),
+        expected_revision: 1,
+        email: "after@example.invalid".into(),
+        key_id: "after".into(),
+        project_id: None,
+        secret: SealedSecret::new("sealed-replacement"),
+        checked_roots: Vec::new(),
+        at: now,
+    };
+    assert_eq!(
+        store.replace_key(replacement.clone()).await.unwrap(),
+        AccountWrite::Changed
+    );
+    replacement.checked_roots.push(root.clone());
+    assert_eq!(store.replace_key(replacement).await.unwrap(), AccountWrite::Done);
+    let (account, _) = store.primary_secret().await.unwrap().unwrap();
+    assert_eq!(account.id, "oauth");
+    assert_eq!(account.email, "after@example.invalid");
+    assert_eq!(account.credential_revision, 2);
+    assert_eq!(account.last_test_reason, None);
+    assert_eq!(store.list_roots().await.unwrap(), [root]);
+}
+
 async fn invalid_ids_are_refused(harness: &Harness) {
     let service = DriveConnections::new(
         Arc::new(DriveConnectionStore::new(harness.datastore.clone())),
@@ -295,6 +335,7 @@ fn a_replaced_or_forgotten_credential_never_reuses_its_client() {
     let gateway = GoogleDriveGateway::new();
     let credential = |account: &str, revision, key: &str| DriveCredential {
         account_id: account.into(),
+        kind: DriveAccountKind::ServiceAccount,
         revision,
         key: SecretText::new(key),
     };
@@ -344,6 +385,24 @@ struct PausedGateway {
 impl DriveGateway for PausedGateway {
     fn parse_key(&self, key_file: &str) -> DriveResult<ParsedKey> {
         self.inner.parse_key(key_file)
+    }
+
+    fn begin_oauth(
+        &self,
+        _input: Option<&SecretText>,
+        _stored: Option<&SecretText>,
+        _state: &str,
+    ) -> DriveResult<PendingAuthorization> {
+        unreachable!("not part of saving a folder")
+    }
+
+    async fn finish_oauth(
+        &self,
+        _continuation: &SecretText,
+        _state: &str,
+        _response: &SecretText,
+    ) -> DriveResult<ParsedKey> {
+        unreachable!("not part of saving a folder")
     }
 
     async fn folder(
@@ -408,7 +467,7 @@ impl DriveGateway for PausedGateway {
         unreachable!("not part of saving a folder")
     }
 
-    async fn open_folders(&self, _key: &SecretText, _roots: &[DriveRoot]) -> DriveResult<()> {
+    async fn open_folders(&self, _kind: DriveAccountKind, _key: &SecretText, _roots: &[DriveRoot]) -> DriveResult<()> {
         unreachable!("not part of saving a folder")
     }
 
@@ -745,6 +804,7 @@ async fn a_request_dropped_after_the_commit_still_retires_the_key() {
         let old = gateway
             .client(&DriveCredential {
                 account_id: id.clone(),
+                kind: DriveAccountKind::ServiceAccount,
                 revision: 1,
                 key: SecretText::new(key),
             })
@@ -790,7 +850,7 @@ async fn failures_in_different_groups_give_one_code_in_any_order() {
         let mut roots = vec![chosen(first, 1)];
         roots.extend(fine.clone());
         roots.push(chosen(last, 6));
-        let code = within(gateway.open_folders(&key, &roots))
+        let code = within(gateway.open_folders(DriveAccountKind::ServiceAccount, &key, &roots))
             .await
             .unwrap_err();
         assert_eq!(code, refusal::DAILY_LIMIT_EXCEEDED);

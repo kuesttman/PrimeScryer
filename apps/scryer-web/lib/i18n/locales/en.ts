@@ -16699,6 +16699,16 @@ const en: LocaleDictionary = {
   "drive.connect.title": "Add accounts",
   "drive.connect.help":
     "Send the JSON key file of a service account. The key is stored encrypted and never shown again.",
+  "drive.oauth.connect": "Connect with Google",
+  "drive.oauth.replace": "Replace Google account",
+  "drive.oauth.reconnect": "Connect again",
+  "drive.oauth.kind": "Google account",
+  "drive.oauth.revoked": "Access revoked",
+  "drive.oauth.clientJson": "OAuth client JSON",
+  "drive.oauth.useSaved": "Use saved OAuth client",
+  "drive.oauth.clientHelp": "Use an OAuth client with a localhost redirect. For manual entry, use http://localhost.",
+  "drive.oauth.returnHelp": "Authorize on Google, then copy the localhost URL from the address bar, even if the page does not load.",
+  "drive.oauth.callback": "Return URL or authorization code",
   "drive.upload.choose": "Choose JSON files",
   "drive.upload.sending": "Sending…",
   "drive.upload.drop": "or drop them here (up to 20 files, 64 KiB each)",
@@ -16753,6 +16763,12 @@ const en: LocaleDictionary = {
     "This key file cannot be used. Send the JSON key of a service account.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google did not accept this service account. Check that the key is still active.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Use a valid OAuth client with a localhost redirect.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID": "This authorization is invalid or expired. Start again.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "Google must grant exactly the read-only Drive permission.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "Google did not complete authorization. Start again and grant consent.",
+  "error.reason.DRIVE_OAUTH_REVOKED": "Google refused the saved authorization. Connect again.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Too many authorizations are in progress. Wait and try again.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "The account is not allowed to do this in Drive.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

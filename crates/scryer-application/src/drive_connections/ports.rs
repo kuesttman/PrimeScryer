@@ -4,8 +4,8 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
 use super::domain::{
-    DriveAccount, DriveCredential, DriveFolder, DriveFolders, DriveRoot, ParsedKey, SealedSecret,
-    SecretText, SharedDrives,
+    DriveAccount, DriveAccountKind, DriveCredential, DriveFolder, DriveFolders, DriveRoot, ParsedKey,
+    SealedSecret, SecretText, SharedDrives,
 };
 use crate::AppResult;
 
@@ -39,6 +39,7 @@ pub struct KeyReplacement {
     pub account_id: String,
     /// The revision being replaced; the new one is the next.
     pub expected_revision: i64,
+    pub email: String,
     pub key_id: String,
     pub project_id: Option<String>,
     pub secret: SealedSecret,
@@ -113,10 +114,28 @@ pub trait DriveSecretCipher: Send + Sync {
     ) -> DriveResult<SecretText>;
 }
 
+/// A Google authorization URL and the private continuation to seal.
+pub struct PendingAuthorization {
+    pub url: String,
+    pub continuation: SecretText,
+}
+
 /// Google, read only.
 #[async_trait]
 pub trait DriveGateway: Send + Sync {
     fn parse_key(&self, key_file: &str) -> DriveResult<ParsedKey>;
+    fn begin_oauth(
+        &self,
+        input: Option<&SecretText>,
+        stored: Option<&SecretText>,
+        state: &str,
+    ) -> DriveResult<PendingAuthorization>;
+    async fn finish_oauth(
+        &self,
+        continuation: &SecretText,
+        state: &str,
+        response: &SecretText,
+    ) -> DriveResult<ParsedKey>;
     /// The first page of shared drives, with a token asked for now: a held
     /// one would pass a key that was revoked since.
     async fn check_account(&self, credential: &DriveCredential) -> DriveResult<SharedDrives>;
@@ -143,7 +162,12 @@ pub trait DriveGateway: Send + Sync {
     /// `DRIVE_ROOT_NOT_ACCESSIBLE` when it cannot, and the code of the
     /// failure when Google could not be asked. For a key that is not stored
     /// yet: nothing of it is kept.
-    async fn open_folders(&self, key: &SecretText, roots: &[DriveRoot]) -> DriveResult<()>;
+    async fn open_folders(
+        &self,
+        kind: DriveAccountKind,
+        key: &SecretText,
+        roots: &[DriveRoot],
+    ) -> DriveResult<()>;
     /// The same for a stored credential, which `retire` also ends: nothing
     /// more is asked with it and the answer is `DRIVE_CREDENTIAL_CHANGED`.
     async fn open_stored_folders(

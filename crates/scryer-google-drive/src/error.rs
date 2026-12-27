@@ -42,6 +42,17 @@ pub mod codes {
     /// The account sees the folder but may not list what is in it.
     pub const DRIVE_FOLDER_NOT_LISTABLE: &str = "DRIVE_FOLDER_NOT_LISTABLE";
 
+    /// The OAuth client could not be used.
+    pub const DRIVE_OAUTH_CLIENT_INVALID: &str = "DRIVE_OAUTH_CLIENT_INVALID";
+    /// The OAuth return does not match the pending authorization.
+    pub const DRIVE_OAUTH_STATE_INVALID: &str = "DRIVE_OAUTH_STATE_INVALID";
+    /// Google did not grant exactly the Drive read-only scope.
+    pub const DRIVE_OAUTH_SCOPE_MISMATCH: &str = "DRIVE_OAUTH_SCOPE_MISMATCH";
+    /// Google did not accept the authorization or return a refresh token.
+    pub const DRIVE_OAUTH_EXCHANGE_FAILED: &str = "DRIVE_OAUTH_EXCHANGE_FAILED";
+    /// Google refused the refresh token.
+    pub const DRIVE_OAUTH_REVOKED: &str = "DRIVE_OAUTH_REVOKED";
+
     /// Every code, for consumers that map them to translations.
     pub const ALL: &[&str] = &[
         DRIVE_CREDENTIAL_INVALID,
@@ -61,6 +72,11 @@ pub mod codes {
         DRIVE_FOLDER_NOT_LISTABLE,
         DRIVE_ACCOUNT_CAN_DELETE,
         DRIVE_DETAILS_UNAVAILABLE,
+        DRIVE_OAUTH_CLIENT_INVALID,
+        DRIVE_OAUTH_STATE_INVALID,
+        DRIVE_OAUTH_SCOPE_MISMATCH,
+        DRIVE_OAUTH_EXCHANGE_FAILED,
+        DRIVE_OAUTH_REVOKED,
     ];
 }
 
@@ -99,6 +115,16 @@ pub enum DriveError {
     RootNotFolder,
     #[error("the account may not list this Drive folder")]
     FolderNotListable,
+    #[error("The OAuth client could not be used.")]
+    OAuthClientInvalid,
+    #[error("The OAuth return does not match the pending authorization.")]
+    OAuthStateInvalid,
+    #[error("Google did not grant exactly the Drive read-only scope.")]
+    OAuthScopeMismatch,
+    #[error("Google did not accept the authorization or return a refresh token.")]
+    OAuthExchangeFailed,
+    #[error("Google refused the refresh token.")]
+    OAuthRevoked,
 }
 
 impl DriveError {
@@ -119,6 +145,11 @@ impl DriveError {
             Self::ShortcutNotFollowed { .. } => codes::DRIVE_SHORTCUT_NOT_FOLLOWED,
             Self::RootNotFolder => codes::DRIVE_ROOT_NOT_FOLDER,
             Self::FolderNotListable => codes::DRIVE_FOLDER_NOT_LISTABLE,
+            Self::OAuthClientInvalid => codes::DRIVE_OAUTH_CLIENT_INVALID,
+            Self::OAuthStateInvalid => codes::DRIVE_OAUTH_STATE_INVALID,
+            Self::OAuthScopeMismatch => codes::DRIVE_OAUTH_SCOPE_MISMATCH,
+            Self::OAuthExchangeFailed => codes::DRIVE_OAUTH_EXCHANGE_FAILED,
+            Self::OAuthRevoked => codes::DRIVE_OAUTH_REVOKED,
         }
     }
 }
@@ -140,6 +171,7 @@ pub(crate) enum Failure {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Source {
     Token,
+    OAuthToken,
     Api,
 }
 
@@ -150,7 +182,12 @@ pub(crate) fn classify(source: Source, status: u16, reason: Option<&str>) -> Fai
         (_, Some("dailyLimitExceeded")) => Failure::Final(DriveError::DailyLimitExceeded),
         (429, _) | (403, Some("rateLimitExceeded" | "userRateLimitExceeded")) => Failure::Quota,
         (500..=599, _) => Failure::Transient,
-        (400..=499, _) if source == Source::Token => Failure::Final(DriveError::AuthFailed),
+        (400..=499, Some("invalid_grant")) if source == Source::OAuthToken => {
+            Failure::Final(DriveError::OAuthRevoked)
+        }
+        (400..=499, _) if matches!(source, Source::Token | Source::OAuthToken) => {
+            Failure::Final(DriveError::AuthFailed)
+        }
         (401, _) => Failure::TokenRefused,
         (403, _) => Failure::Final(DriveError::PermissionDenied),
         (404, _) => Failure::Final(DriveError::ItemNotFound),

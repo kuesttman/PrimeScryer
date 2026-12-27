@@ -4,6 +4,7 @@ export const DRIVE_MAX_KEY_FILE_BYTES = 64 * 1024;
 
 export type DriveAccount = {
   id: string;
+  kind: "SERVICE_ACCOUNT" | "OAUTH_USER";
   email: string;
   shortKeyId: string;
   isPrimary: boolean;
@@ -35,13 +36,22 @@ export type DriveEntry = {
   abilities: { read: boolean };
 };
 
-export type DriveAccountStatus = "untested" | "ok" | "failed";
+export type DriveAccountStatus = "untested" | "ok" | "failed" | "revoked";
 
 export function driveAccountStatus(
   account: Pick<DriveAccount, "lastTestedAt" | "lastTestReason">,
 ): DriveAccountStatus {
+  if (account.lastTestReason === "DRIVE_OAUTH_REVOKED") return "revoked";
   if (account.lastTestReason) return "failed";
   return account.lastTestedAt ? "ok" : "untested";
+}
+
+/** Google client input stays in one sensitive API field. */
+export function driveOAuthClientInput(json: string, id: string, secret: string): string {
+  if (json.trim()) return json;
+  const client_id = id.trim();
+  const client_secret = secret.trim();
+  return client_id && client_secret ? JSON.stringify({ client_id, client_secret }) : "";
 }
 
 export type DriveUploadStatus = "ACCEPTED" | "DUPLICATE" | "INVALID";

@@ -17181,6 +17181,16 @@ const ru: LocaleDictionary = {
   "drive.connect.title": "Добавить аккаунты",
   "drive.connect.help":
     "Отправьте файл ключа JSON сервисного аккаунта. Ключ хранится в зашифрованном виде и больше не показывается.",
+  "drive.oauth.connect": "Подключить через Google",
+  "drive.oauth.replace": "Сменить аккаунт Google",
+  "drive.oauth.reconnect": "Подключить заново",
+  "drive.oauth.kind": "Аккаунт Google",
+  "drive.oauth.revoked": "Доступ отозван",
+  "drive.oauth.clientJson": "JSON клиента OAuth",
+  "drive.oauth.useSaved": "Использовать сохранённый клиент OAuth",
+  "drive.oauth.clientHelp": "Используйте клиент OAuth с перенаправлением на localhost. При ручном вводе используйте http://localhost.",
+  "drive.oauth.returnHelp": "Разрешите доступ в Google и скопируйте адрес localhost из адресной строки, даже если страница не загрузилась.",
+  "drive.oauth.callback": "Адрес возврата или код авторизации",
   "drive.upload.choose": "Выбрать файлы JSON",
   "drive.upload.sending": "Отправка…",
   "drive.upload.drop": "или перетащите их сюда (до 20 файлов по 64 КиБ)",
@@ -17236,6 +17246,12 @@ const ru: LocaleDictionary = {
     "Этот файл ключа нельзя использовать. Отправьте ключ JSON сервисного аккаунта.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google не принял этот сервисный аккаунт. Убедитесь, что ключ всё ещё активен.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Используйте действительный клиент OAuth с перенаправлением на localhost.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID": "Авторизация недействительна или истекла. Начните заново.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "Google должен предоставить только доступ на чтение Диска.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "Google не завершил авторизацию. Начните заново и подтвердите согласие.",
+  "error.reason.DRIVE_OAUTH_REVOKED": "Google отклонил сохранённую авторизацию. Подключите аккаунт заново.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Слишком много незавершённых авторизаций. Подождите и повторите попытку.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Аккаунту не разрешено делать это на Диске.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

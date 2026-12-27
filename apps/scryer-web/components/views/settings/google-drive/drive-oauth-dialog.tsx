@@ -1,0 +1,277 @@
+import * as React from "react";
+import { useClient } from "urql";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useTranslate } from "@/lib/context/translate-context";
+import {
+  beginDriveOAuthMutation,
+  finishDriveOAuthMutation,
+} from "@/lib/graphql/drive";
+import {
+  isMfaStepUpRequiredError,
+  userFacingGraphQlErrorMessage,
+} from "@/lib/graphql/error-message";
+import {
+  driveAccountStatus,
+  driveOAuthClientInput,
+  settleDriveAction,
+  type DriveAccount,
+} from "@/lib/utils/drive";
+
+type PendingAuthorization = { flowId: string; authorizationUrl: string };
+
+export function DriveOAuthDialog({
+  account,
+  onClose,
+  onConnected,
+}: {
+  account?: DriveAccount;
+  onClose: () => void;
+  onConnected: () => void;
+}) {
+  const t = useTranslate();
+  const client = useClient();
+  const [manual, setManual] = React.useState(false);
+  const [pending, setPending] = React.useState<PendingAuthorization | null>(
+    null,
+  );
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const message = (failure: unknown) =>
+    userFacingGraphQlErrorMessage(failure, t("drive.actionFailed"), t);
+
+  const begin = async (credentials: string | null) => {
+    setBusy(true);
+    setError(null);
+    const result = await settleDriveAction<PendingAuthorization>(
+      () =>
+        client
+          .mutation<{ beginDriveOAuth?: PendingAuthorization }>(
+            beginDriveOAuthMutation,
+            { accountId: account?.id ?? null, client: credentials },
+          )
+          .toPromise(),
+      "beginDriveOAuth",
+    );
+    setBusy(false);
+    if (result.ok) setPending(result.value);
+    else setError(message(result.error));
+  };
+
+  const finish = async (flowId: string, response: string) => {
+    setBusy(true);
+    setError(null);
+    const result = await settleDriveAction<boolean>(
+      () =>
+        client
+          .mutation<{ finishDriveOAuth?: boolean }>(finishDriveOAuthMutation, {
+            flowId,
+            response,
+          })
+          .toPromise(),
+      "finishDriveOAuth",
+    );
+    setBusy(false);
+    if (result.ok) {
+      onConnected();
+      return;
+    }
+    // Step-up refusals occur before the server consumes the authorization.
+    if (!isMfaStepUpRequiredError(result.error)) setPending(null);
+    setError(message(result.error));
+  };
+
+  const revoked = account && driveAccountStatus(account) === "revoked";
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
+      }}
+    >
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>
+            {t(
+              revoked
+                ? "drive.oauth.reconnect"
+                : account
+                  ? "drive.oauth.replace"
+                  : "drive.oauth.connect",
+            )}
+          </DialogTitle>
+          <DialogDescription>
+            {t(pending ? "drive.oauth.returnHelp" : "drive.oauth.clientHelp")}
+          </DialogDescription>
+        </DialogHeader>
+        {error ? (
+          <p role="alert" className="text-sm text-[var(--scry-danger-text)]">
+            {error}
+          </p>
+        ) : null}
+        {pending ? (
+          <form
+            key="return"
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy) return;
+              const form = event.currentTarget;
+              const response = String(
+                new FormData(form).get("response") ?? "",
+              ).trim();
+              if (!response) return;
+              form.reset();
+              void finish(pending.flowId, response);
+            }}
+          >
+            <Button asChild variant="outline" className="justify-self-start">
+              <a
+                href={pending.authorizationUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t("oauth.authorize")}
+              </a>
+            </Button>
+            <label className="grid gap-1 text-sm">
+              {t("drive.oauth.callback")}
+              <Input
+                name="response"
+                type="password"
+                autoComplete="off"
+                required
+                disabled={busy}
+              />
+            </label>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onClose}
+                disabled={busy}
+              >
+                {t("label.cancel")}
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {t(busy ? "label.loading" : "label.save")}
+              </Button>
+            </DialogFooter>
+          </form>
+        ) : (
+          <form
+            key="client"
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy) return;
+              const form = event.currentTarget;
+              const data = new FormData(form);
+              const credentials = driveOAuthClientInput(
+                String(data.get("json") ?? ""),
+                String(data.get("clientId") ?? ""),
+                String(data.get("clientSecret") ?? ""),
+              );
+              if (!credentials) {
+                setError(t("error.reason.DRIVE_OAUTH_CLIENT_INVALID"));
+                return;
+              }
+              form.reset();
+              void begin(credentials);
+            }}
+          >
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                aria-pressed={!manual}
+                onClick={() => setManual(false)}
+              >
+                {t("drive.oauth.clientJson")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                aria-pressed={manual}
+                onClick={() => setManual(true)}
+              >
+                {t("lists.providerApps.clientId")}
+              </Button>
+            </div>
+            {manual ? (
+              <>
+                <label className="grid gap-1 text-sm">
+                  {t("lists.providerApps.clientId")}
+                  <Input
+                    name="clientId"
+                    autoComplete="off"
+                    required
+                    disabled={busy}
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  {t("lists.providerApps.clientSecret")}
+                  <Input
+                    name="clientSecret"
+                    type="password"
+                    autoComplete="off"
+                    required
+                    disabled={busy}
+                  />
+                </label>
+              </>
+            ) : (
+              <label className="grid gap-1 text-sm">
+                {t("drive.oauth.clientJson")}
+                <Textarea
+                  name="json"
+                  autoComplete="off"
+                  spellCheck={false}
+                  required
+                  disabled={busy}
+                />
+              </label>
+            )}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onClose}
+                disabled={busy}
+              >
+                {t("label.cancel")}
+              </Button>
+              {account ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void begin(null)}
+                >
+                  {t("drive.oauth.useSaved")}
+                </Button>
+              ) : null}
+              <Button type="submit" disabled={busy}>
+                {t(busy ? "label.loading" : "auth.continue")}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

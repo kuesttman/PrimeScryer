@@ -17190,6 +17190,16 @@ const pt_BR: LocaleDictionary = {
   "drive.connect.title": "Adicionar contas",
   "drive.connect.help":
     "Envie o arquivo JSON com a chave de uma conta de serviço. A chave é guardada criptografada e nunca é mostrada de novo.",
+  "drive.oauth.connect": "Conectar com o Google",
+  "drive.oauth.replace": "Trocar conta Google",
+  "drive.oauth.reconnect": "Conectar de novo",
+  "drive.oauth.kind": "Conta Google",
+  "drive.oauth.revoked": "Acesso revogado",
+  "drive.oauth.clientJson": "JSON do cliente OAuth",
+  "drive.oauth.useSaved": "Usar cliente OAuth salvo",
+  "drive.oauth.clientHelp": "Use um cliente OAuth com redirecionamento para localhost. Ao preencher manualmente, use http://localhost.",
+  "drive.oauth.returnHelp": "Autorize no Google e copie o endereço localhost da barra de endereços, mesmo se a página não carregar.",
+  "drive.oauth.callback": "Endereço de retorno ou código de autorização",
   "drive.upload.choose": "Escolher arquivos JSON",
   "drive.upload.sending": "Enviando…",
   "drive.upload.drop": "ou arraste-os para cá (até 20 arquivos, 64 KiB cada)",
@@ -17246,6 +17256,12 @@ const pt_BR: LocaleDictionary = {
     "Este arquivo de chave não pode ser usado. Envie a chave JSON de uma conta de serviço.",
   "error.reason.DRIVE_AUTH_FAILED":
     "O Google não aceitou esta conta de serviço. Verifique se a chave continua ativa.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Use um cliente OAuth válido com redirecionamento para localhost.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID": "Esta autorização é inválida ou expirou. Comece de novo.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "O Google deve conceder exatamente a permissão de leitura do Drive.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "O Google não concluiu a autorização. Comece de novo e dê o consentimento.",
+  "error.reason.DRIVE_OAUTH_REVOKED": "O Google recusou a autorização salva. Conecte de novo.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Há muitas autorizações em andamento. Aguarde e tente de novo.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "A conta não tem permissão para fazer isso no Drive.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

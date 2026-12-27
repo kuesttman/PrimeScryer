@@ -17047,6 +17047,16 @@ const uk: LocaleDictionary = {
   "drive.connect.title": "Додати облікові записи",
   "drive.connect.help":
     "Надішліть файл ключа JSON сервісного облікового запису. Ключ зберігається зашифрованим і більше не показується.",
+  "drive.oauth.connect": "Під’єднати через Google",
+  "drive.oauth.replace": "Змінити обліковий запис Google",
+  "drive.oauth.reconnect": "Під’єднати знову",
+  "drive.oauth.kind": "Обліковий запис Google",
+  "drive.oauth.revoked": "Доступ відкликано",
+  "drive.oauth.clientJson": "JSON клієнта OAuth",
+  "drive.oauth.useSaved": "Використати збережений клієнт OAuth",
+  "drive.oauth.clientHelp": "Використовуйте клієнт OAuth із перенаправленням на localhost. Для ручного введення використовуйте http://localhost.",
+  "drive.oauth.returnHelp": "Надайте дозвіл у Google і скопіюйте URL localhost з адресного рядка, навіть якщо сторінка не завантажилась.",
+  "drive.oauth.callback": "URL повернення або код авторизації",
   "drive.upload.choose": "Вибрати файли JSON",
   "drive.upload.sending": "Надсилання…",
   "drive.upload.drop": "або перетягніть їх сюди (до 20 файлів по 64 КіБ)",
@@ -17103,6 +17113,12 @@ const uk: LocaleDictionary = {
     "Цей файл ключа не можна використати. Надішліть ключ JSON сервісного облікового запису.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google не прийняв цей сервісний обліковий запис. Перевірте, чи ключ досі активний.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Використовуйте дійсний клієнт OAuth із перенаправленням на localhost.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID": "Авторизація недійсна або прострочена. Почніть знову.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "Google має надати лише дозвіл на читання Диска.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "Google не завершив авторизацію. Почніть знову й надайте згоду.",
+  "error.reason.DRIVE_OAUTH_REVOKED": "Google відхилив збережену авторизацію. Під’єднайтеся знову.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Забагато авторизацій у процесі. Зачекайте й повторіть спробу.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Обліковому запису не дозволено робити це на Диску.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

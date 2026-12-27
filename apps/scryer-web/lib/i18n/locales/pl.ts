@@ -17151,6 +17151,16 @@ const pl: LocaleDictionary = {
   "drive.connect.title": "Dodaj konta",
   "drive.connect.help":
     "Wyślij plik klucza JSON konta usługi. Klucz jest przechowywany w postaci zaszyfrowanej i nigdy więcej nie jest pokazywany.",
+  "drive.oauth.connect": "Połącz przez Google",
+  "drive.oauth.replace": "Zmień konto Google",
+  "drive.oauth.reconnect": "Połącz ponownie",
+  "drive.oauth.kind": "Konto Google",
+  "drive.oauth.revoked": "Dostęp cofnięty",
+  "drive.oauth.clientJson": "JSON klienta OAuth",
+  "drive.oauth.useSaved": "Użyj zapisanego klienta OAuth",
+  "drive.oauth.clientHelp": "Użyj klienta OAuth z przekierowaniem na localhost. Przy ręcznym wpisywaniu użyj http://localhost.",
+  "drive.oauth.returnHelp": "Udziel zgody w Google, a następnie skopiuj adres localhost z paska adresu, nawet jeśli strona się nie wczyta.",
+  "drive.oauth.callback": "Adres URL powrotu lub kod autoryzacyjny",
   "drive.upload.choose": "Wybierz pliki JSON",
   "drive.upload.sending": "Wysyłanie…",
   "drive.upload.drop": "lub upuść je tutaj (do 20 plików po 64 KiB)",
@@ -17207,6 +17217,12 @@ const pl: LocaleDictionary = {
     "Nie można użyć tego pliku klucza. Wyślij klucz JSON konta usługi.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google nie zaakceptował tego konta usługi. Sprawdź, czy klucz jest nadal aktywny.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Użyj prawidłowego klienta OAuth z przekierowaniem na localhost.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID": "Ta autoryzacja jest nieprawidłowa lub wygasła. Zacznij od nowa.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "Google musi przyznać dokładnie uprawnienie do odczytu Dysku.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "Google nie ukończył autoryzacji. Zacznij od nowa i wyraź zgodę.",
+  "error.reason.DRIVE_OAUTH_REVOKED": "Google odrzucił zapisaną autoryzację. Połącz ponownie.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Trwa zbyt wiele autoryzacji. Poczekaj i spróbuj ponownie.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Konto nie ma uprawnień, by zrobić to na Dysku.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

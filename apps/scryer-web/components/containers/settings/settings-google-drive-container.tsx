@@ -7,6 +7,7 @@ import {
   type DriveAccountNotice,
   DriveAccountsPanel,
 } from "@/components/views/settings/google-drive/drive-accounts-panel";
+import { DriveOAuthDialog } from "@/components/views/settings/google-drive/drive-oauth-dialog";
 import { DriveConnectPanel } from "@/components/views/settings/google-drive/drive-connect-panel";
 import {
   DriveFolderPickerDialog,
@@ -47,6 +48,7 @@ import {
 import {
   driveReasonText,
   isDriveAccessDenied,
+  isDriveOAuthRevoked,
 } from "@/lib/utils/drive-error-message";
 import { cn } from "@/lib/utils";
 
@@ -68,6 +70,7 @@ export function SettingsGoogleDriveContainer() {
     error: null,
     denied: false,
   });
+  const [oauth, setOAuth] = React.useState<{ account?: DriveAccount } | null>(null);
   const [uploading, setUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [results, setResults] = React.useState<DriveUploadRow[] | null>(null);
@@ -232,7 +235,10 @@ export function SettingsGoogleDriveContainer() {
           .toPromise(),
       field,
     );
-    if (!outcome.ok) return fail(account, message(outcome.error));
+    if (!outcome.ok) {
+      fail(account, message(outcome.error));
+      return isDriveOAuthRevoked(outcome.error);
+    }
     showStatus(done, { level: "SUCCESS" });
     return true;
   };
@@ -330,7 +336,7 @@ export function SettingsGoogleDriveContainer() {
         );
         if (!outcome.ok) {
           setRootError(message(outcome.error));
-          return false;
+          return isDriveOAuthRevoked(outcome.error);
         }
         setPicker(null);
         showStatus(t("drive.roots.saved"), { level: "SUCCESS" });
@@ -406,6 +412,7 @@ export function SettingsGoogleDriveContainer() {
             replaceTargetRef.current = account;
             replaceInputRef.current?.click();
           }}
+          onGoogleConnect={(account) => setOAuth({ account })}
           onRemove={(account) => askRemoval({ kind: "account", account })}
         />
       ) : null}
@@ -425,7 +432,19 @@ export function SettingsGoogleDriveContainer() {
         error={uploadError}
         results={results}
         onFiles={(files) => void handleFiles(files)}
+        onGoogleConnect={() => setOAuth({})}
       />
+      {oauth ? (
+        <DriveOAuthDialog
+          account={oauth.account}
+          onClose={() => setOAuth(null)}
+          onConnected={() => {
+            if (oauth.account) setNotice(oauth.account.id, null);
+            setOAuth(null);
+            void reload();
+          }}
+        />
+      ) : null}
       <input
         ref={replaceInputRef}
         id="settings-drive-replace-input"
@@ -446,6 +465,7 @@ export function SettingsGoogleDriveContainer() {
           onChoose={(driveId, folderId) =>
             void handleChooseRoot(driveId, folderId)
           }
+          onRevoked={reload}
           onClose={() => setPicker(null)}
         />
       ) : null}

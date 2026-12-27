@@ -7,14 +7,14 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use scryer_application::drive_connections::domain::{MAX_ACCOUNTS, ParsedKey};
-use scryer_application::drive_connections::ports::{DriveGateway, DriveResult};
+use scryer_application::drive_connections::ports::{DriveGateway, DriveResult, PendingAuthorization};
 use scryer_application::drive_connections::{
-    DriveAbilities, DriveCredential, DriveFolder, DriveFolders, DriveRoot, SecretText,
+    DriveAbilities, DriveAccountKind, DriveCredential, DriveFolder, DriveFolders, DriveRoot, SecretText,
     SharedDriveSummary, SharedDrives, refusal,
 };
 use scryer_google_drive::{
     DriveCapabilities, DriveClient, DriveClientConfig, DriveError, DriveItem, DriveItemKind,
-    DriveScope, ItemCapabilities, ServiceAccountCredential,
+    DriveScope, ItemCapabilities, OAuthAuthorization, OAuthClient, ServiceAccountCredential,
 };
 use tokio::time::Instant;
 
@@ -80,7 +80,7 @@ impl GoogleDriveGateway {
             }
             _ => {}
         }
-        let client = self.new_client(&credential.key)?;
+        let client = self.new_client(credential.kind, &credential.key)?;
         if clients.held.len() >= MAX_ACCOUNTS
             && !clients.held.contains_key(id)
             && let Some(other) = clients.held.keys().next().cloned()
@@ -99,7 +99,17 @@ impl GoogleDriveGateway {
         Ok(client)
     }
 
-    fn new_client(&self, key: &SecretText) -> DriveResult<Arc<DriveClient>> {
+    fn new_client(&self, kind: DriveAccountKind, key: &SecretText) -> DriveResult<Arc<DriveClient>> {
+        if kind == DriveAccountKind::OauthUser {
+            let credential = OAuthClient::from_stored(key.expose()).map_err(code)?;
+            #[cfg(test)]
+            if let Some((token_url, api_base_url)) = self.endpoints.clone() {
+                return Ok(Arc::new(DriveClient::for_oauth_with_endpoints(
+                    credential, token_url, api_base_url,
+                )));
+            }
+            return Ok(Arc::new(DriveClient::for_oauth(credential)));
+        }
         let credential = ServiceAccountCredential::from_json(key.expose()).map_err(code)?;
         // `drives.list` refuses the metadata-only scope. The client has no call
         // that reads content or writes.
@@ -231,6 +241,7 @@ pub(super) fn root_refusal(code: &'static str) -> &'static str {
 /// the folders.
 pub(super) fn gravest(codes: Vec<&'static str>) -> Option<&'static str> {
     let rank = |code: &str| match code {
+        refusal::OAUTH_REVOKED => 0,
         refusal::AUTH_FAILED => 0,
         refusal::DAILY_LIMIT_EXCEEDED => 1,
         refusal::RATE_LIMITED => 2,
@@ -287,6 +298,44 @@ impl DriveGateway for GoogleDriveGateway {
             key_id: credential.private_key_id().to_owned(),
             secret: SecretText::new(stored.expose()),
         })
+    }
+
+    fn begin_oauth(
+        &self,
+        input: Option<&SecretText>,
+        stored: Option<&SecretText>,
+        state: &str,
+    ) -> DriveResult<PendingAuthorization> {
+        let (url, authorization) = if let Some(input) = input {
+            OAuthAuthorization::begin(input.expose(), state)
+        } else if let Some(stored) = stored {
+            OAuthAuthorization::resume(stored.expose(), state)
+        } else {
+            return Err(refusal::OAUTH_CLIENT_INVALID);
+        }.map_err(code)?;
+        let continuation = SecretText::new(authorization.for_sealing().map_err(code)?);
+        Ok(PendingAuthorization { url, continuation })
+    }
+
+    async fn finish_oauth(
+        &self,
+        continuation: &SecretText,
+        state: &str,
+        response: &SecretText,
+    ) -> DriveResult<ParsedKey> {
+        let authorization = OAuthAuthorization::from_sealed_text(continuation.expose())
+            .map_err(code)?;
+        #[cfg(test)]
+        let connected = if let Some((token_url, api_base_url)) = self.endpoints.clone() {
+            authorization.connect_with_endpoints(response.expose(), state, token_url, api_base_url)
+                .await
+        } else {
+            authorization.connect(response.expose(), state).await
+        };
+        #[cfg(not(test))]
+        let connected = authorization.connect(response.expose(), state).await;
+        let (email, key_id, secret) = connected.map_err(code)?.into_parts();
+        Ok(ParsedKey { email, key_id, project_id: None, secret: SecretText::new(secret) })
     }
 
     async fn check_account(&self, credential: &DriveCredential) -> DriveResult<SharedDrives> {
@@ -349,11 +398,13 @@ impl DriveGateway for GoogleDriveGateway {
     }
 
     async fn check_key(&self, key: &SecretText) -> DriveResult<()> {
-        self.new_client(key)?.authenticate().await.map_err(code)
+        self.new_client(DriveAccountKind::ServiceAccount, key)?.authenticate().await.map_err(code)
     }
 
-    async fn open_folders(&self, key: &SecretText, roots: &[DriveRoot]) -> DriveResult<()> {
-        check_roots(self.new_client(key)?, roots).await
+    async fn open_folders(
+        &self, kind: DriveAccountKind, key: &SecretText, roots: &[DriveRoot],
+    ) -> DriveResult<()> {
+        check_roots(self.new_client(kind, key)?, roots).await
     }
 
     async fn open_stored_folders(

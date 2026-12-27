@@ -17051,6 +17051,16 @@ const hu: LocaleDictionary = {
   "drive.connect.title": "Fiókok hozzáadása",
   "drive.connect.help":
     "Küldje el egy szolgáltatásfiók JSON-kulcsfájlját. A kulcs titkosítva tárolódik, és soha többé nem jelenik meg.",
+  "drive.oauth.connect": "Csatlakozás a Google-lel",
+  "drive.oauth.replace": "Google-fiók cseréje",
+  "drive.oauth.reconnect": "Újracsatlakozás",
+  "drive.oauth.kind": "Google-fiók",
+  "drive.oauth.revoked": "Hozzáférés visszavonva",
+  "drive.oauth.clientJson": "OAuth-kliens JSON-fájlja",
+  "drive.oauth.useSaved": "Mentett OAuth-kliens használata",
+  "drive.oauth.clientHelp": "Használj localhost átirányítású OAuth-klienst. Kézi megadásnál használd a http://localhost címet.",
+  "drive.oauth.returnHelp": "Engedélyezd a hozzáférést a Google-nél, majd másold ki a localhost URL-t a címsorból akkor is, ha az oldal nem töltődik be.",
+  "drive.oauth.callback": "Visszatérési URL vagy engedélyezési kód",
   "drive.upload.choose": "JSON-fájlok kiválasztása",
   "drive.upload.sending": "Küldés…",
   "drive.upload.drop":
@@ -17107,6 +17117,12 @@ const hu: LocaleDictionary = {
     "Ez a kulcsfájl nem használható. Egy szolgáltatásfiók JSON-kulcsát küldje el.",
   "error.reason.DRIVE_AUTH_FAILED":
     "A Google nem fogadta el ezt a szolgáltatásfiókot. Ellenőrizze, hogy a kulcs még aktív-e.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Használj érvényes, localhost átirányítású OAuth-klienst.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID": "Az engedélyezés érvénytelen vagy lejárt. Kezdd újra.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "A Google-nak pontosan a Drive csak olvasási jogosultságát kell megadnia.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "A Google nem fejezte be az engedélyezést. Kezdd újra, és adj hozzájárulást.",
+  "error.reason.DRIVE_OAUTH_REVOKED": "A Google elutasította a mentett engedélyt. Csatlakozz újra.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Túl sok engedélyezés van folyamatban. Várj, majd próbáld újra.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "A fiók ezt nem teheti meg a Drive-ban.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

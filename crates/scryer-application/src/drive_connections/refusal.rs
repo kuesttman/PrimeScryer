@@ -69,6 +69,19 @@ pub const ROOT_NOT_ACCESSIBLE: &str = "DRIVE_ROOT_NOT_ACCESSIBLE";
 /// The connections changed while this request was being checked.
 pub const CREDENTIAL_CHANGED: &str = "DRIVE_CREDENTIAL_CHANGED";
 
+/// The OAuth client could not be used.
+pub const OAUTH_CLIENT_INVALID: &str = "DRIVE_OAUTH_CLIENT_INVALID";
+/// The return does not match a live authorization.
+pub const OAUTH_STATE_INVALID: &str = "DRIVE_OAUTH_STATE_INVALID";
+/// Google did not grant exactly the Drive read-only scope.
+pub const OAUTH_SCOPE_MISMATCH: &str = "DRIVE_OAUTH_SCOPE_MISMATCH";
+/// Google did not accept the authorization or return a refresh token.
+pub const OAUTH_EXCHANGE_FAILED: &str = "DRIVE_OAUTH_EXCHANGE_FAILED";
+/// Google refused the refresh token.
+pub const OAUTH_REVOKED: &str = "DRIVE_OAUTH_REVOKED";
+/// There are too many authorizations in progress.
+pub const OAUTH_LIMIT_REACHED: &str = "DRIVE_OAUTH_LIMIT_REACHED";
+
 /// Every code and its English sentence, the fallback for a client that does
 /// not know the code.
 pub const ALL: &[(&str, &str)] = &[
@@ -77,6 +90,12 @@ pub const ALL: &[(&str, &str)] = &[
         "the service account key file cannot be used",
     ),
     (AUTH_FAILED, "Google did not accept the service account"),
+    (OAUTH_CLIENT_INVALID, "The OAuth client could not be used."),
+    (OAUTH_STATE_INVALID, "The return does not match a live authorization."),
+    (OAUTH_SCOPE_MISMATCH, "Google did not grant exactly the Drive read-only scope."),
+    (OAUTH_EXCHANGE_FAILED, "Google did not accept the authorization or return a refresh token."),
+    (OAUTH_REVOKED, "Google refused the refresh token."),
+    (OAUTH_LIMIT_REACHED, "There are too many authorizations in progress."),
     (
         PERMISSION_DENIED,
         "the account is not allowed to do this in Drive",
