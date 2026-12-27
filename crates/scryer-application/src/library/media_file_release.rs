@@ -196,10 +196,12 @@ pub fn decide_media_file_release(
 
 /// `first` with what it lacks taken from `other`. A current name may carry
 /// measured audio and resolution that a rename wrote, so a kept row never
-/// takes those from one.
+/// takes those from one. A remux is a statement about the source, so it comes
+/// from `other` only when `first` does not know its source.
 fn filled(first: MediaFileRelease, other: MediaFileRelease) -> MediaFileRelease {
     let declares = other.name_source != ReleaseNameSource::Current;
     let declared = |value: Option<String>| value.filter(|_| declares);
+    let is_remux = first.is_remux || (first.source.is_none() && other.is_remux);
     MediaFileRelease {
         release_group: first.release_group.or(other.release_group),
         streaming_service: first.streaming_service.or(other.streaming_service),
@@ -210,7 +212,7 @@ fn filled(first: MediaFileRelease, other: MediaFileRelease) -> MediaFileRelease 
         declared_audio_channels: first
             .declared_audio_channels
             .or(declared(other.declared_audio_channels)),
-        is_remux: first.is_remux || other.is_remux,
+        is_remux,
         ..first
     }
 }
@@ -364,7 +366,8 @@ pub fn derive_media_file_release(
     for (name, downloaded) in names.chain(hints.current_name.map(|name| (name, false))) {
         let parsed = parse_release_metadata(name);
         let source = parsed_release_source_type(&parsed);
-        release.is_remux |= parsed.is_remux;
+        // The current name speaks of a remux only for a source not yet known.
+        release.is_remux |= parsed.is_remux && (downloaded || release.source.is_none());
         if downloaded {
             release.resolution = release.resolution.or_else(|| parsed.quality.clone());
             release.declared_audio = release.declared_audio.or_else(|| declared_audio(&parsed));
