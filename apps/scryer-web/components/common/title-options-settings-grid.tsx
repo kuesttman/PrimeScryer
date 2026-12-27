@@ -41,7 +41,7 @@ import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import {
   MediaRenamePlanDetails,
-  type MediaRenamePlan,
+  type MediaRenamePlanView,
 } from "@/components/common/media-rename-plan-panel";
 import { METADATA_LANGUAGES, getLanguageLabel } from "@/lib/i18n";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -211,7 +211,7 @@ export function TitleOptionsSettingsGrid({
   // title's files to it, until it is applied or cancelled.
   const [numberingSwitch, setNumberingSwitch] = React.useState<{
     numbering: string;
-    plan: MediaRenamePlan;
+    plan: MediaRenamePlanView;
   } | null>(null);
   const [numberingBusy, setNumberingBusy] = React.useState(false);
   const requiredAudioLanguages = title.effectiveRequiredAudioLanguages ?? [];
@@ -330,7 +330,7 @@ export function TitleOptionsSettingsGrid({
     setNumberingBusy(true);
     try {
       const { data, error } = await client
-        .query<{ libraryNumberingSwitchPreview: MediaRenamePlan }>(
+        .query<{ libraryNumberingSwitchPreview: MediaRenamePlanView }>(
           libraryNumberingSwitchPreviewQuery,
           {
             input: {

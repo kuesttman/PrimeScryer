@@ -6464,6 +6464,33 @@ const en: LocaleDictionary = {
   "rename.previewing": "Previewing…",
   "rename.applyButton": "Apply Rename",
   "rename.applying": "Applying…",
+  "rename.tag.collision": "Conflict",
+  "rename.tag.blocked": "Blocked",
+  "rename.tag.rename": "Rename",
+  "rename.tag.move": "Change folder",
+  "rename.tag.moveRename": "Move + rename",
+  "rename.tag.companion": "Sidecar",
+  "rename.tag.unchanged": "Unchanged",
+  "rename.tag.dual": "Dual audio",
+  "rename.tag.multi": "Multi-audio",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Portuguese audio",
+  "rename.tag.unproven": "Audio unverified",
+  "rename.filterSituation": "Filter by situation",
+  "rename.shownFiles": "Showing {{shown}} of {{total}} files.",
+  "rename.reason.sameTarget":
+    "Another file in this plan has the same destination.",
+  "rename.reason.occupied":
+    "The catalog already has a file at this destination.",
+  "rename.reason.otherEpisode": "Another episode is at the destination.",
+  "rename.reason.sourceUnknown": "The source path is unknown.",
+  "rename.reason.metadata": "Missing metadata to generate the filename.",
+  "rename.reason.outsideRoots": "The file is outside the library roots.",
+  "rename.reason.folderTemplate": "The title folder template is invalid.",
+  "rename.reason.outsideFolder":
+    "The file is outside the recorded title folder.",
+  "rename.reason.mostOutsideFolder":
+    "Most primary files are outside the recorded title folder.",
   "rename.currentPath": "Current",
   "rename.proposedPath": "Proposed",
   "rename.planSummary":

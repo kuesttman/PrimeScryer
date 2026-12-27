@@ -6441,6 +6441,33 @@ const fr: LocaleDictionary = {
   "rename.previewing": "Aperçu en cours…",
   "rename.applyButton": "Appliquer le renommage",
   "rename.applying": "Application en cours…",
+  "rename.tag.collision": "Conflit",
+  "rename.tag.blocked": "Bloqué",
+  "rename.tag.rename": "Renommer",
+  "rename.tag.move": "Changer de dossier",
+  "rename.tag.moveRename": "Déplacer et renommer",
+  "rename.tag.companion": "Fichier annexe",
+  "rename.tag.unchanged": "Inchangé",
+  "rename.tag.dual": "Audio double",
+  "rename.tag.multi": "Audio multiple",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Audio portugais",
+  "rename.tag.unproven": "Audio non vérifié",
+  "rename.filterSituation": "Filtrer par situation",
+  "rename.shownFiles": "{{shown}} fichiers affichés sur {{total}}.",
+  "rename.reason.sameTarget": "Un autre fichier du plan a la même destination.",
+  "rename.reason.occupied":
+    "Un fichier du catalogue occupe déjà la destination.",
+  "rename.reason.otherEpisode": "Un autre épisode occupe la destination.",
+  "rename.reason.sourceUnknown": "Le chemin source est inconnu.",
+  "rename.reason.metadata": "Il manque des métadonnées pour générer le nom.",
+  "rename.reason.outsideRoots":
+    "Le fichier est hors des dossiers racine de la bibliothèque.",
+  "rename.reason.folderTemplate": "Le modèle de dossier du titre est invalide.",
+  "rename.reason.outsideFolder":
+    "Le fichier est hors du dossier enregistré pour le titre.",
+  "rename.reason.mostOutsideFolder":
+    "La plupart des fichiers principaux sont hors du dossier enregistré pour le titre.",
   "rename.currentPath": "Actuel",
   "rename.proposedPath": "Proposé",
   "rename.planSummary":

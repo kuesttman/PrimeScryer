@@ -1184,6 +1184,7 @@ async fn graphql_introspection_delete_rename_and_cutoff_payloads_use_id_fields()
           deleteTitles: __type(name: "DeleteTitlesPayload") { fields { name type { ...TypeRef } } }
           mediaRenamePlan: __type(name: "MediaRenamePlanPayload") { fields { name type { ...TypeRef } } }
           mediaRenamePlanItem: __type(name: "MediaRenamePlanItemPayload") { fields { name type { ...TypeRef } } }
+          mediaRenameFacts: __type(name: "MediaRenameFileFactsPayload") { fields { name type { ...TypeRef } } }
           mediaRenameApplyItem: __type(name: "MediaRenameApplyItemPayload") { fields { name type { ...TypeRef } } }
           manualImportFile: __type(name: "ManualImportFilePreviewPayload") { fields { name type { ...TypeRef } } }
           cutoffUnmetItem: __type(name: "CutoffUnmetItemPayload") { fields { name type { ...TypeRef } } }
@@ -1249,6 +1250,42 @@ async fn graphql_introspection_delete_rename_and_cutoff_payloads_use_id_fields()
 
     assert_non_null_id("deleteTitlePreviewResult", "titleId");
     assert_non_null_id_list("deleteTitles", "acceptedTitleIds");
+    assert_eq!(
+        body["data"]["mediaRenamePlan"]["fields"]
+            .as_array()
+            .map(Vec::len),
+        Some(16)
+    );
+    assert_eq!(
+        body["data"]["mediaRenamePlanItem"]["fields"]
+            .as_array()
+            .map(Vec::len),
+        Some(14)
+    );
+    let counts = field("mediaRenamePlan", "situationCounts");
+    assert_eq!(counts["type"]["kind"], "NON_NULL");
+    assert_eq!(counts["type"]["ofType"]["kind"], "LIST");
+    assert_eq!(counts["type"]["ofType"]["ofType"]["kind"], "NON_NULL");
+    assert_eq!(
+        counts["type"]["ofType"]["ofType"]["ofType"]["name"],
+        "MediaRenameSituationCountPayload"
+    );
+    let situation = field("mediaRenamePlanItem", "situation");
+    assert_eq!(situation["type"]["kind"], "NON_NULL");
+    assert_eq!(situation["type"]["ofType"]["kind"], "ENUM");
+    assert_eq!(
+        situation["type"]["ofType"]["name"],
+        "MediaRenameSituationValue"
+    );
+    let facts = field("mediaRenamePlanItem", "facts");
+    assert_eq!(facts["type"]["kind"], "OBJECT");
+    assert_eq!(facts["type"]["name"], "MediaRenameFileFactsPayload");
+    let audio = field("mediaRenameFacts", "audio");
+    assert_eq!(audio["type"]["kind"], "NON_NULL");
+    assert_eq!(audio["type"]["ofType"]["name"], "MediaRenameAudioValue");
+    let bitrate = field("mediaRenameFacts", "bitrateBps");
+    assert_eq!(bitrate["type"]["kind"], "SCALAR");
+    assert_eq!(bitrate["type"]["name"], "Long");
     for (type_alias, name) in [
         ("mediaRenamePlan", "titleId"),
         ("mediaRenamePlanItem", "collectionId"),
