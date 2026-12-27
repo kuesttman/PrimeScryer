@@ -2,7 +2,9 @@ use std::sync::Arc;
 use tokio::sync::watch;
 use tracing::Instrument;
 
-use super::scan_title_files::{TitleScanSourceReads, read_title_scan_source};
+use super::scan_title_files::{
+    TitleScanSourceReads, read_title_scan_source, title_media_file_source_matches_snapshot,
+};
 use super::scan_title_finalize::{
     MovieScanReads, ScannedArrAdoptions, finalize_movie_scan_file, prepare_movie_scan_file,
 };
@@ -24,7 +26,10 @@ use crate::library_scan_unmatched::{
     LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED, LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
     build_title_bound_unmatched_scan_item, persist_ignored_library_scan_item,
 };
-use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
+use crate::stored_paths::{
+    folder_paths_match, path_identity_key, path_to_stored_string, stored_path_is_within_folder,
+    stored_path_to_path_buf,
+};
 
 type TitleLibraryScanResult = watch::Receiver<Option<AppResult<LibraryScanSummary>>>;
 
@@ -1535,6 +1540,50 @@ struct TitleScanPathChanges {
     stale: Option<StaleFiles>,
 }
 
+pub(crate) struct ReconciledMediaPath {
+    file_id: String,
+    previous: String,
+    destination: String,
+}
+
+async fn write_reconciled_media_paths(
+    app: &AppUseCase,
+    moves: &[ReconciledMediaPath],
+    cancel_token: Option<&CancellationToken>,
+) -> AppResult<bool> {
+    if moves.is_empty() {
+        return Ok(false);
+    }
+    let repo = &app.services.library.media_files;
+    let ids = moves
+        .iter()
+        .map(|entry| entry.file_id.clone())
+        .collect::<Vec<_>>();
+    let current_paths: HashMap<String, String> = repo
+        .list_media_file_paths(&ids)
+        .await?
+        .into_iter()
+        .collect();
+    if moves
+        .iter()
+        .any(|entry| current_paths.get(&entry.file_id) != Some(&entry.previous))
+    {
+        return Err(AppError::temporary_unavailable(
+            "a tracked path changed during media path reconciliation",
+            None,
+        ));
+    }
+    if library_scan_cancel_requested(cancel_token) {
+        return Ok(false);
+    }
+    let updates = moves
+        .iter()
+        .map(|entry| (entry.file_id.clone(), entry.destination.clone()))
+        .collect::<Vec<_>>();
+    repo.update_media_file_paths(&updates).await?;
+    Ok(true)
+}
+
 /// Match an inventory against the title's stored paths before dispatching
 /// analysis. A repeated signature on either side disqualifies the whole key.
 #[expect(
@@ -1549,9 +1598,13 @@ async fn reconcile_scan_path_changes(
     cancel_token: Option<&CancellationToken>,
     actor: DomainEventActor,
     require_verified_inventory: bool,
+    source_reads: TitleScanSourceReads,
     eligible_pair: impl Fn(&TitleMediaFile, &LibraryFile) -> Option<(PathBuf, Vec<String>)>,
 ) -> AppResult<TitleScanPathChanges> {
-    let mut changes = TitleScanPathChanges::default();
+    let mut changes = TitleScanPathChanges {
+        source_reads,
+        ..Default::default()
+    };
     if files.is_empty() {
         return Ok(changes);
     }
@@ -1604,7 +1657,7 @@ async fn reconcile_scan_path_changes(
             Ok((snapshot, None))
         } else {
             let path = stored_path_to_path_buf(&file.path);
-            file_source_snapshot_and_volume_from_path(&path).await
+            read_title_scan_source(file, &path, &mut changes.source_reads).await
         };
         if let Ok((snapshot, volume)) = &read
             && let Some(signature) = &snapshot.signature
@@ -1735,33 +1788,17 @@ async fn reconcile_scan_path_changes(
         }
     }
     if !confirmed.is_empty() && !library_scan_cancel_requested(cancel_token) {
-        let media_files = &app.services.library.media_files;
-        let ids = confirmed
-            .iter()
-            .map(|(record, ..)| record.id.clone())
-            .collect::<Vec<_>>();
-        let current_paths: HashMap<_, _> = media_files
-            .list_media_file_paths(&ids)
-            .await?
-            .into_iter()
-            .collect();
-        if confirmed
-            .iter()
-            .any(|(record, ..)| current_paths.get(&record.id) != Some(&record.file_path))
-        {
-            return Err(AppError::temporary_unavailable(
-                "a tracked path changed while the title scan was reconciling renamed files",
-                None,
-            ));
-        }
-        if library_scan_cancel_requested(cancel_token) {
-            return Ok(changes);
-        }
         let updates = confirmed
             .iter()
-            .map(|(record, file, ..)| (record.id.clone(), file.path.clone()))
+            .map(|(record, file, ..)| ReconciledMediaPath {
+                file_id: record.id.clone(),
+                previous: record.file_path.clone(),
+                destination: file.path.clone(),
+            })
             .collect::<Vec<_>>();
-        media_files.update_media_file_paths(&updates).await?;
+        if !write_reconciled_media_paths(app, &updates, cancel_token).await? {
+            return Ok(changes);
+        }
         drop(permits);
         drop(hold);
 
@@ -1802,6 +1839,7 @@ async fn cleanup_missing_movie_title_records(
     cleanup: &LibraryScanMovieCleanupContext,
     movie_scope: &MovieScanScope,
     read_volumes: &HashMap<String, VolumeToken>,
+    preserved_paths: &HashSet<String>,
 ) -> bool {
     // What was not read may hold any of the title's files: retire nothing.
     if cleanup.folder_partly_unread || !journal_allows_stale_cleanup(app, &title.id).await {
@@ -1840,6 +1878,9 @@ async fn cleanup_missing_movie_title_records(
     // A movie's remaining Additional file is never promoted automatically;
     // the operator chooses its Primary.
     for media_file in media_files {
+        if preserved_paths.contains(&media_file.file_path) {
+            continue;
+        }
         if movie_scope.file_is_outside_canonical_folder(&media_file.file_path) {
             match app
                 .delete_missing_media_file_if_unreserved(&media_file.id, &media_file.file_path)
@@ -2264,6 +2305,22 @@ struct LibraryScanTitleWalkOptions<'a> {
     /// Linked folders the walk that listed the files found in the title's
     /// folder.
     linked_folders: Vec<PathBuf>,
+    folder_evidence: Option<FolderReconciliationEvidence>,
+}
+
+#[derive(Default)]
+struct FolderReconciliationEvidence {
+    // Leave repaired records and all their links intact during the walk.
+    preserved_paths: HashSet<String>,
+    source_reads: TitleScanSourceReads,
+}
+
+pub(crate) struct FolderReconciliationInventory {
+    title: Title,
+    files: Vec<LibraryFile>,
+    evidence: Option<FolderReconciliationEvidence>,
+    started: Instant,
+    discovery_ms: u64,
 }
 
 impl LibraryScanMediaAnalysisPool {
@@ -3320,6 +3377,18 @@ impl AppUseCase {
         actor: &User,
         title_id: &str,
     ) -> AppResult<LibraryScanSummary> {
+        let inventory = self
+            .list_title_folder_reconciliation(actor, title_id)
+            .await?;
+        self.reconcile_title_folder_inventory(actor, inventory)
+            .await
+    }
+
+    pub(crate) async fn list_title_folder_reconciliation(
+        &self,
+        actor: &User,
+        title_id: &str,
+    ) -> AppResult<FolderReconciliationInventory> {
         let started = Instant::now();
         let title = self
             .services
@@ -3361,7 +3430,254 @@ impl AppUseCase {
             .library_scanner
             .scan_library(folder)
             .await?;
-        let discovery_ms = elapsed_ms_u64(started);
+        Ok(FolderReconciliationInventory {
+            title,
+            files,
+            evidence: None,
+            started,
+            discovery_ms: elapsed_ms_u64(started),
+        })
+    }
+
+    pub(crate) async fn repoint_renamed_title_folder(
+        &self,
+        inventory: &mut FolderReconciliationInventory,
+        previous: &str,
+        selected: &str,
+        cached_media: &[TitleMediaFile],
+    ) -> AppResult<Vec<ReconciledMediaPath>> {
+        if !inventory
+            .title
+            .folder_path
+            .as_deref()
+            .is_some_and(|folder| folder_paths_match(folder, selected))
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::folder_ownership::TITLE_FOLDER_CHANGED,
+                "the assigned folder changed before its media could be reconciled",
+            ));
+        }
+        let evidence = inventory
+            .evidence
+            .insert(FolderReconciliationEvidence::default());
+        let previous_depth = stored_path_to_path_buf(previous).components().count();
+        let selected_dir = stored_path_to_path_buf(selected);
+        let mut candidates: HashMap<PathBuf, Option<&TitleMediaFile>> = HashMap::new();
+        let mut seen_ids: HashSet<&str> = HashSet::new();
+        for record in cached_media {
+            if record.source_signature_scheme.is_none()
+                || record
+                    .source_signature_value
+                    .as_deref()
+                    .is_none_or(str::is_empty)
+                || !stored_path_is_within_folder(previous, &record.file_path)
+                || stored_path_is_within_folder(selected, &record.file_path)
+                || !seen_ids.insert(record.id.as_str())
+            {
+                continue;
+            }
+            let old_path = stored_path_to_path_buf(&record.file_path);
+            let relative: PathBuf = old_path.components().skip(previous_depth).collect();
+            if relative.as_os_str().is_empty()
+                || !relative
+                    .components()
+                    .all(|part| matches!(part, std::path::Component::Normal(_)))
+            {
+                continue;
+            }
+            candidates
+                .entry(selected_dir.join(relative))
+                .and_modify(|record| *record = None)
+                .or_insert(Some(record));
+        }
+        let pairs = inventory
+            .files
+            .iter()
+            .filter_map(|file| {
+                let destination = stored_path_to_path_buf(&file.path);
+                let record = candidates.remove(&destination).flatten()?;
+                if file
+                    .size_bytes
+                    .is_some_and(|size| size != record.size_bytes)
+                {
+                    return None;
+                }
+                Some((record, file, destination))
+            })
+            .collect::<Vec<_>>();
+        if pairs.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let claims = self.scan_file_move_claims().await?;
+        let title_id = &inventory.title.id;
+        if claims.title_ids.contains(title_id) {
+            return Ok(Vec::new());
+        }
+        let (_hold, busy) = self
+            .hold_free_titles_against_renames(vec![title_id.clone()])
+            .await?;
+        if !busy.is_empty() {
+            return Ok(Vec::new());
+        }
+        let pairs = pairs
+            .into_iter()
+            .filter(|(record, file, _)| {
+                !claims.file_ids.contains(&record.id)
+                    && !path_identity_key(&file.path)
+                        .is_some_and(|key| claims.destinations.contains(&key))
+            })
+            .collect::<Vec<_>>();
+        let paths = pairs
+            .iter()
+            .flat_map(|(record, _, destination)| {
+                [
+                    stored_path_to_path_buf(&record.file_path),
+                    destination.clone(),
+                ]
+            })
+            .collect::<Vec<_>>();
+        let permits = self
+            .runtime
+            .imports
+            .execution_coordinator
+            .try_acquire_destinations(&paths)
+            .await;
+
+        let disk = Disk::process();
+        let mut moves = Vec::new();
+        for ((record, file, _), (paths, permits)) in pairs.into_iter().zip(
+            paths
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .zip(permits.as_chunks::<2>().0),
+        ) {
+            let listed = file_source_snapshot_from_library_file(file);
+            if permits.iter().any(Option::is_none)
+                || listed.as_ref().is_some_and(|snapshot| {
+                    !title_media_file_source_matches_snapshot(record, snapshot)
+                })
+                || disk.uncached(paths[0].clone()).await.exists() != Some(false)
+            {
+                continue;
+            }
+
+            let matches = if listed.is_some() {
+                true
+            } else {
+                let read = file_source_snapshot_and_volume_from_path(&paths[1]).await;
+                let matches = read.as_ref().is_ok_and(|(snapshot, _)| {
+                    title_media_file_source_matches_snapshot(record, snapshot)
+                });
+                evidence.source_reads.insert(file.path.clone(), read);
+                matches
+            };
+            if matches {
+                moves.push(ReconciledMediaPath {
+                    file_id: record.id.clone(),
+                    previous: record.file_path.clone(),
+                    destination: file.path.clone(),
+                });
+            }
+        }
+        if moves.is_empty() {
+            return Ok(moves);
+        }
+        let destinations = moves
+            .iter()
+            .map(|entry| entry.destination.clone())
+            .collect::<Vec<_>>();
+        let occupied: HashSet<String> = self
+            .services
+            .library
+            .media_files
+            .list_media_files_by_paths(&destinations)
+            .await?
+            .into_iter()
+            .map(|(path, _)| path)
+            .collect();
+        moves.retain(|entry| !occupied.contains(&entry.destination));
+        write_reconciled_media_paths(self, &moves, None).await?;
+        drop(permits);
+        for entry in &moves {
+            evidence.source_reads.remove(&entry.destination);
+            evidence.preserved_paths.insert(entry.destination.clone());
+        }
+        Ok(moves)
+    }
+
+    pub(crate) async fn restore_reconciled_folder_paths(
+        &self,
+        moves: &[ReconciledMediaPath],
+    ) -> AppResult<()> {
+        let reverse = moves
+            .iter()
+            .map(|entry| ReconciledMediaPath {
+                file_id: entry.file_id.clone(),
+                previous: entry.destination.clone(),
+                destination: entry.previous.clone(),
+            })
+            .collect::<Vec<_>>();
+        let paths = reverse
+            .iter()
+            .flat_map(|entry| {
+                [
+                    stored_path_to_path_buf(&entry.previous),
+                    stored_path_to_path_buf(&entry.destination),
+                ]
+            })
+            .collect::<Vec<_>>();
+        let permits = self
+            .runtime
+            .imports
+            .execution_coordinator
+            .try_acquire_destinations(&paths)
+            .await;
+        if permits.iter().any(Option::is_none) {
+            return Err(AppError::temporary_unavailable(
+                "a media path is busy during folder restoration",
+                None,
+            ));
+        }
+        write_reconciled_media_paths(self, &reverse, None).await?;
+        drop(permits);
+        Ok(())
+    }
+
+    pub(crate) async fn reconcile_restored_title_folder(
+        &self,
+        actor: &User,
+        title_id: &str,
+        restored: &[ReconciledMediaPath],
+    ) -> AppResult<LibraryScanSummary> {
+        let mut inventory = self
+            .list_title_folder_reconciliation(actor, title_id)
+            .await?;
+        inventory.evidence = Some(FolderReconciliationEvidence {
+            preserved_paths: restored
+                .iter()
+                .map(|entry| entry.previous.clone())
+                .collect(),
+            ..Default::default()
+        });
+        self.reconcile_title_folder_inventory(actor, inventory)
+            .await
+    }
+
+    pub(crate) async fn reconcile_title_folder_inventory(
+        &self,
+        actor: &User,
+        inventory: FolderReconciliationInventory,
+    ) -> AppResult<LibraryScanSummary> {
+        let FolderReconciliationInventory {
+            title,
+            files,
+            evidence,
+            started,
+            discovery_ms,
+        } = inventory;
+        let title_id = title.id.clone();
         let file_count = files.len();
         let work = LibraryScanTitleWork {
             facet_plan: title_scan_facet_plan(&title),
@@ -3374,7 +3690,7 @@ impl AppUseCase {
             pending_probe_signature: None,
         };
         let result = self
-            .walk_library_title(
+            .walk_library_title_with_folder_evidence(
                 actor,
                 LibraryScanTitleWalkRequest {
                     work,
@@ -3385,6 +3701,7 @@ impl AppUseCase {
                     file_analysis_concurrency: 1,
                     arr_files: HashMap::new(),
                 },
+                evidence,
             )
             .await;
         tracing::info!(
@@ -3658,11 +3975,21 @@ impl AppUseCase {
         actor: &User,
         request: LibraryScanTitleWalkRequest,
     ) -> AppResult<LibraryTitleWalkResult> {
+        self.walk_library_title_with_folder_evidence(actor, request, None)
+            .await
+    }
+
+    async fn walk_library_title_with_folder_evidence(
+        &self,
+        actor: &User,
+        request: LibraryScanTitleWalkRequest,
+        evidence: Option<FolderReconciliationEvidence>,
+    ) -> AppResult<LibraryTitleWalkResult> {
         let context = crate::folder_ownership::ScanOwnershipContext::current()
             .unwrap_or_else(crate::folder_ownership::ScanOwnershipContext::new);
         crate::folder_ownership::with_scan_ownership(
             Some(context),
-            self.walk_library_title_with_scan_context(actor, request),
+            self.walk_library_title_with_scan_context(actor, request, evidence),
         )
         .await
     }
@@ -3671,6 +3998,7 @@ impl AppUseCase {
         &self,
         actor: &User,
         request: LibraryScanTitleWalkRequest,
+        evidence: Option<FolderReconciliationEvidence>,
     ) -> AppResult<LibraryTitleWalkResult> {
         let LibraryScanTitleWalkRequest {
             work,
@@ -3711,6 +4039,7 @@ impl AppUseCase {
                     judge_library_layout,
                     arr_files,
                     linked_folders,
+                    folder_evidence: evidence,
                 };
                 self.walk_movie_library_title(title, cleanup, options).await
             }
@@ -3726,6 +4055,7 @@ impl AppUseCase {
                     judge_library_layout,
                     arr_files,
                     linked_folders,
+                    folder_evidence: evidence,
                 };
                 // Rows the walk cleared are removed together when it ends, and
                 // its file progress gets a final flush, on every way out of it.
@@ -3769,6 +4099,7 @@ impl AppUseCase {
             judge_library_layout: _,
             mut arr_files,
             mut linked_folders,
+            folder_evidence,
         } = options;
         let started_at = Instant::now();
         let session_coordinator =
@@ -3869,7 +4200,12 @@ impl AppUseCase {
         // The files this walk catalogued, so each quality profile's election
         // can tell whether all of its files are new.
         let mut newly_imported_paths = HashSet::new();
+        let FolderReconciliationEvidence {
+            preserved_paths,
+            source_reads,
+        } = folder_evidence.unwrap_or_default();
         let mut reads = MovieScanReads::default();
+        reads.source_reads = source_reads;
         let mut can_record_probe = true;
         // Keep other movie walks serial. Full scans use the movie-specific
         // profile. Only the probes overlap within each bounded window.
@@ -3883,6 +4219,11 @@ impl AppUseCase {
             for file in window {
                 if library_scan_cancel_requested(cancel_token.as_ref()) {
                     break 'windows;
+                }
+                if preserved_paths.contains(&file.path) {
+                    summary.scanned += 1;
+                    summary.matched += 1;
+                    continue;
                 }
                 let imported_before = summary.imported;
                 let prepared = prepare_movie_scan_file(
@@ -3957,6 +4298,7 @@ impl AppUseCase {
                 &cleanup,
                 &movie_scope,
                 &reads.volumes,
+                &preserved_paths,
             )
             .await;
             let roles_updated = normalize_movie_file_roles_after_scan(
@@ -4010,7 +4352,13 @@ impl AppUseCase {
             judge_library_layout,
             mut arr_files,
             mut linked_folders,
+            folder_evidence,
         } = options;
+        let inventory_already_listed = folder_evidence.is_some();
+        let FolderReconciliationEvidence {
+            preserved_paths,
+            source_reads,
+        } = folder_evidence.unwrap_or_default();
         let started_at = Instant::now();
         let session_coordinator =
             session_id.map(|value| LibraryScanCoordinator::new(self.clone(), value.to_string()));
@@ -4174,7 +4522,11 @@ impl AppUseCase {
         // under concurrent readdir load returns an empty listing with no
         // error, and the inventory that fed `pre_scanned_files` can have been
         // built from exactly such a listing. Re-walk once before accepting it.
-        if !scoped_discovered_files && title_dir_present && discovered_files.is_empty() {
+        if !inventory_already_listed
+            && !scoped_discovered_files
+            && title_dir_present
+            && discovered_files.is_empty()
+        {
             let scan_result = scan_episodic_title_directory_for_progress_metrics(
                 self.services.library.library_scanner.clone(),
                 &title_dir,
@@ -4328,6 +4680,7 @@ impl AppUseCase {
             .collect::<HashSet<_>>();
         let mut remaining_existing_paths = existing_records_by_path
             .keys()
+            .filter(|path| !preserved_paths.contains(*path))
             .cloned()
             .collect::<HashSet<_>>();
 
@@ -4510,10 +4863,12 @@ impl AppUseCase {
                 cancel_token.as_ref(),
                 actor_event.clone(),
                 refresh_rename_anchor.is_some(),
+                source_reads,
                 |record, file| {
                     let source_path = stored_path_to_path_buf(&file.path);
                     let old_path = stored_path_to_path_buf(&record.file_path);
-                    if !old_path.starts_with(anchor)
+                    if preserved_paths.contains(&record.file_path)
+                        || !old_path.starts_with(anchor)
                         || !source_path.starts_with(anchor)
                         || scryer_domain::is_disc_image(&source_path)
                             != scryer_domain::is_disc_image(&old_path)
@@ -4576,7 +4931,10 @@ impl AppUseCase {
             )
             .await?
         } else {
-            TitleScanPathChanges::default()
+            TitleScanPathChanges {
+                source_reads,
+                ..Default::default()
+            }
         };
         if refresh_rename_anchor.is_some()
             && !path_changes.old_path_by_new.is_empty()
@@ -4604,7 +4962,9 @@ impl AppUseCase {
                     !file.path.trim().is_empty() && seen_paths.insert(file.path.clone());
                 let tracked = remaining_existing_paths.remove(&file.path);
                 summary.scanned += 1;
-                if path_changes.old_path_by_new.contains_key(&file.path) {
+                if preserved_paths.contains(&file.path)
+                    || path_changes.old_path_by_new.contains_key(&file.path)
+                {
                     summary.matched += 1;
                     unchanged_file_skips += 1;
                     cleared_unmatched.push(&title.facet, &title.library_id, &file.path);

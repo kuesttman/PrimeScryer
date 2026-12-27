@@ -7,9 +7,10 @@
 
 use super::*;
 use crate::location::folder_match::{
-    FolderMatchOutcome, FolderMatchOwnership, FolderMatchResolution,
+    ChangeTitleFolderResult, FolderMatchOutcome, FolderMatchOwnership, FolderMatchResolution,
 };
 use std::assert_matches;
+use std::path::PathBuf;
 
 #[derive(Default)]
 struct FolderMatchAnalyzer {
@@ -2373,6 +2374,247 @@ async fn folder_reconciliation_defers_analysis_and_metadata_until_refresh() {
             .await
             .unwrap();
         assert_eq!(files[0].video_width, Some(1920));
+    }
+}
+
+struct RenamedTitleFolderFixture {
+    fixture: FolderMatchFixture,
+    title: Title,
+    previous: PathBuf,
+    selected: PathBuf,
+    original: Vec<TitleMediaFile>,
+}
+
+impl RenamedTitleFolderFixture {
+    async fn seed() -> Self {
+        let fixture = FolderMatchFixture::new_series().await;
+        let previous = fixture.folder("Original");
+        let selected = fixture.root.path().join("Renamed");
+        let season = previous.join("Season 01");
+        std::fs::create_dir(&season).expect("create season folder");
+        let first = fixture.write_media(&season, "Example.S01E01.720p.mkv");
+        let second = fixture.write_media(&season, "Example.S01E01.1080p.mkv");
+        fixture.scanner.set_files(&[&first, &second]).await;
+        let title = fixture.create_title_with_folder("Example", &previous).await;
+        fixture.seed_season_with_episodes(&title.id, &[1]).await;
+        within_deadline(
+            "original folder scan",
+            fixture.app.scan_title_library(&fixture.user, &title.id),
+        )
+        .await
+        .expect("scan original files");
+        let repo = &fixture.media_files;
+        let files = repo.list_media_files_for_title(&title.id).await.unwrap();
+        assert_eq!(files.len(), 2);
+        let primary = files
+            .iter()
+            .find(|file| Path::new(&file.file_path) == first)
+            .unwrap();
+        let alternate = files.iter().find(|file| file.id != primary.id).unwrap();
+        repo.set_media_file_roles_for_episode(
+            &title.id,
+            primary.episode_id.as_deref().unwrap(),
+            &primary.id,
+            std::slice::from_ref(&alternate.id),
+        )
+        .await
+        .unwrap();
+        let original = repo.list_media_files_for_title(&title.id).await.unwrap();
+        assert!(original.iter().all(|file| {
+            file.episode_id == primary.episode_id
+                && file.video_width == Some(1920)
+                && file.scan_status == "scanned"
+                && file.source_signature_value.is_some()
+        }));
+        assert_eq!(
+            original
+                .iter()
+                .filter(|file| file.role.is_primary())
+                .count(),
+            1
+        );
+        fixture.scanner.roots.lock().await.clear();
+        Self {
+            fixture,
+            title,
+            previous,
+            selected,
+            original,
+        }
+    }
+
+    fn destination(&self, file: &TitleMediaFile) -> PathBuf {
+        self.selected.join(
+            Path::new(&file.file_path)
+                .strip_prefix(&self.previous)
+                .unwrap(),
+        )
+    }
+
+    async fn apply(&self) -> AppResult<ChangeTitleFolderResult> {
+        let paths: Vec<PathBuf> = self
+            .original
+            .iter()
+            .map(|file| self.destination(file))
+            .collect();
+        let paths: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
+        self.fixture.scanner.set_files(&paths).await;
+        within_deadline(
+            "folder assignment",
+            self.fixture.app.apply_title_folder_change(
+                &self.fixture.user,
+                &self.title.id,
+                self.selected.to_str().unwrap(),
+                FolderMatchResolution::Assign,
+            ),
+        )
+        .await
+    }
+
+    async fn files(&self) -> Vec<TitleMediaFile> {
+        self.fixture
+            .media_files
+            .list_media_files_for_title(&self.title.id)
+            .await
+            .unwrap()
+    }
+}
+
+fn assert_folder_file_preserved(before: &TitleMediaFile, after: &TitleMediaFile) {
+    assert_eq!(after.id, before.id);
+    assert_eq!(after.episode_id, before.episode_id);
+    assert_eq!(after.role, before.role);
+    assert_eq!(after.video_width, before.video_width);
+    assert_eq!(after.duration_seconds, before.duration_seconds);
+    assert_eq!(after.scan_status, before.scan_status);
+    assert_eq!(after.source_signature_value, before.source_signature_value);
+}
+
+#[tokio::test]
+async fn assignment_of_a_renamed_folder_preserves_files_and_episode_roles() {
+    let seeded = RenamedTitleFolderFixture::seed().await;
+    std::fs::rename(&seeded.previous, &seeded.selected).unwrap();
+
+    let result = seeded.apply().await.unwrap();
+    assert_eq!(result.detached_media_file_count, 0);
+    let files = seeded.files().await;
+    assert_eq!(files.len(), seeded.original.len());
+    for before in &seeded.original {
+        let after = files
+            .iter()
+            .find(|file| Path::new(&file.file_path) == seeded.destination(before))
+            .expect("file at the new path");
+        assert_folder_file_preserved(before, after);
+    }
+    assert_eq!(
+        *seeded.fixture.scanner.roots.lock().await,
+        vec![seeded.selected.to_string_lossy().into_owned()]
+    );
+}
+
+#[tokio::test]
+async fn assignment_of_a_renamed_folder_does_not_repoint_a_copy() {
+    let seeded = RenamedTitleFolderFixture::seed().await;
+    for before in &seeded.original {
+        let destination = seeded.destination(before);
+        std::fs::create_dir_all(destination.parent().unwrap()).unwrap();
+        std::fs::copy(&before.file_path, &destination).unwrap();
+        let modified = std::fs::metadata(&before.file_path)
+            .unwrap()
+            .modified()
+            .unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&destination)
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
+    }
+
+    let result = seeded.apply().await.unwrap();
+    assert_eq!(result.detached_media_file_count, 2);
+    let files = seeded.files().await;
+    assert_eq!(files.len(), seeded.original.len());
+    for before in &seeded.original {
+        assert!(Path::new(&before.file_path).is_file());
+        let after = files
+            .iter()
+            .find(|file| Path::new(&file.file_path) == seeded.destination(before))
+            .expect("copy at the new path");
+        assert_ne!(after.id, before.id);
+    }
+}
+
+#[tokio::test]
+async fn assignment_of_a_renamed_folder_recreates_only_the_resized_file() {
+    let seeded = RenamedTitleFolderFixture::seed().await;
+    std::fs::rename(&seeded.previous, &seeded.selected).unwrap();
+    let resized = seeded
+        .original
+        .iter()
+        .find(|file| !file.role.is_primary())
+        .unwrap();
+    std::fs::write(seeded.destination(resized), [8_u8; 1024]).unwrap();
+
+    let result = seeded.apply().await.unwrap();
+    assert_eq!(result.detached_media_file_count, 1);
+    let files = seeded.files().await;
+    assert_eq!(files.len(), seeded.original.len());
+    for before in &seeded.original {
+        let after = files
+            .iter()
+            .find(|file| Path::new(&file.file_path) == seeded.destination(before))
+            .unwrap();
+        if before.id == resized.id {
+            assert_ne!(after.id, before.id);
+            assert_eq!(after.size_bytes, 1024);
+        } else {
+            assert_folder_file_preserved(before, after);
+        }
+    }
+}
+
+#[tokio::test]
+async fn assignment_of_a_renamed_folder_rolls_back_repointed_files_after_failure() {
+    let seeded = RenamedTitleFolderFixture::seed().await;
+    std::fs::rename(&seeded.previous, &seeded.selected).unwrap();
+    seeded
+        .fixture
+        .unmatched_items
+        .fail_delete("injected unmatched-item cleanup failure")
+        .await;
+
+    let error = seeded
+        .apply()
+        .await
+        .expect_err("cleanup fails after the path write");
+    assert_matches!(error, AppError::Repository(_));
+    assert_eq!(
+        seeded
+            .fixture
+            .folder_path_of(&seeded.title.id)
+            .await
+            .as_deref(),
+        seeded.previous.to_str()
+    );
+    assert_eq!(
+        seeded
+            .fixture
+            .media_files
+            .grouped_path_writes
+            .load(Ordering::SeqCst),
+        2
+    );
+    assert!(!seeded.previous.exists());
+    let files = seeded.files().await;
+    assert_eq!(files.len(), seeded.original.len());
+    for before in &seeded.original {
+        let after = files
+            .iter()
+            .find(|file| file.file_path == before.file_path)
+            .unwrap();
+        assert_folder_file_preserved(before, after);
+        assert!(seeded.destination(before).is_file());
     }
 }
 
