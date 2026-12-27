@@ -95,12 +95,16 @@ Folders: `folderTemplate` `{title} ({year})`, `seasonFolderTemplate`
 `Season {season}`, `specialsFolderTemplate` `Specials`.
 
 Tokens: `title`, `title_with_year`, `title_without_year`, `title_with_article`,
-`title_first_character`, `year`, `quality`, `edition`, `source`,
+`title_first_character`, `title_initial`, `year`, `quality`, `edition`, `source`,
 `dynamic_range`, `revision`, `is_3d`, `video_codec`, `audio_codec`,
 `audio_channels`, `audio_languages`, `video_bit_depth`, `group`, `ext`,
 `quality_profile`, `season`, `season_order`, `season_name`, `episode`,
 `episode_title`, `absolute_episode`, and `imdb_id`, `tmdb_id`, `tvdb_id`, `anidb_id`, `mal_id`,
-`anilist_id`. Label tokens are ready to
+`anilist_id`. Use `{title_initial}/{title}` to group folders by the first
+letter as written, including a leading article. The initial uses the same
+letter mapping as `{title_first_character}`. It skips leading symbols, uses
+`0-9` for an initial digit, and uses `_` when there is no letter or digit.
+Label tokens are ready to
 show and empty when unknown: `quality_label` (`4K` for 2160p, else the
 quality), `bitrate` (`8.3 Mbps`), `streaming_service` (`AMZN`, `CR`),
 `source_label` (`WEB-DL`, `BluRay`, `Remux`), `dynamic_range_label`

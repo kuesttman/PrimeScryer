@@ -6462,6 +6462,8 @@ const da: LocaleDictionary = {
     "Titelnavn med et eventuelt år i slutningen fjernet",
   "settings.renameTokenTitleWithArticle":
     "Titel med en indledende artikel flyttet til slutningen ud fra dens metadatasprog",
+  "settings.renameTokenTitleInitial":
+    "Første bogstav i titlen som skrevet, med stort og uden latinske accenter. Indledende symboler springes over. Et indledende ciffer giver 0-9, og uden bogstav eller ciffer bruges _.",
   "settings.renameTokenTitleFirstCharacter":
     "Første bogstav eller ciffer efter sprogbevidst sortering af artikler; bevarer ikke-latinske tegn og falder tilbage til _",
   "rename.namingLanguage": "Navngivningssprog: {{language}}",

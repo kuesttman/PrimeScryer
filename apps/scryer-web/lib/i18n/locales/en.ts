@@ -6394,6 +6394,8 @@ const en: LocaleDictionary = {
     "Title name with any year at the end removed",
   "settings.renameTokenTitleWithArticle":
     "Title with a leading article moved to the end using its metadata language",
+  "settings.renameTokenTitleInitial":
+    "First letter as written, uppercase and without Latin accents. Skips leading symbols and uses 0-9 for an initial digit or _ if there is no letter or digit.",
   "settings.renameTokenTitleFirstCharacter":
     "First letter or digit after language-aware article sorting; preserves non-Latin characters and falls back to _",
   "rename.namingLanguage": "Naming language: {{language}}",

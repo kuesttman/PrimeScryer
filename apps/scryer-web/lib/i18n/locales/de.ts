@@ -6335,6 +6335,8 @@ const de: LocaleDictionary = {
   "settings.renameTokenTitleWithoutYear": "Titelname ohne ein Jahr am Ende",
   "settings.renameTokenTitleWithArticle":
     "Titel, bei dem ein führender Artikel anhand seiner Metadatensprache ans Ende verschoben wird",
+  "settings.renameTokenTitleInitial":
+    "Erster Buchstabe des geschriebenen Titels, groß und ohne lateinische Akzente. Führende Symbole werden übersprungen. Bei einer führenden Ziffer wird 0-9 verwendet, ohne Buchstaben oder Ziffer _.",
   "settings.renameTokenTitleFirstCharacter":
     "Erster Buchstabe oder erste Ziffer nach sprachabhängiger Artikelsortierung; behält nicht-lateinische Zeichen bei und greift ersatzweise auf _ zurück",
   "rename.namingLanguage": "Benennungssprache: {{language}}",
