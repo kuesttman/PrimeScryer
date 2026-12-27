@@ -15,7 +15,6 @@ use scryer_application::{
 };
 
 use super::placeholders;
-use crate::media::id_list_statements::{id_list_statements, max_binds};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
 
 const ROWS_PER_STATEMENT: usize = 500;
@@ -394,33 +393,34 @@ pub(crate) async fn delete_releases_of_removed_files_tx(
     Ok(())
 }
 
-/// The rows `from` selects for `ids`, in as many statements as the binds
-/// need. `from` takes the id list as `{ids}`, and `extra` is the one bind
-/// after it.
+/// The select that lists the values of one JSON array bind.
+fn listed(datastore: &StoreDatastore) -> &'static str {
+    match datastore {
+        StoreDatastore::Postgres { .. } => "SELECT jsonb_array_elements_text({})",
+        StoreDatastore::Sqlite { .. } => "SELECT value FROM json_each({})",
+    }
+}
+
+/// The rows `from` selects for `ids`, in one statement: `from` takes the ids
+/// as `{ids}`, one bind however many there are, and `extra` is the bind after.
 async fn read_releases(
     datastore: &StoreDatastore,
     from: &str,
     ids: &[String],
     extra: Option<SqlArg>,
 ) -> AppResult<HashMap<String, MediaFileRelease>> {
-    let limit = max_binds(&datastore.read_exec());
-    let extras = usize::from(extra.is_some());
-    let chunk_size = ROWS_PER_STATEMENT.min(limit.saturating_sub(extras).max(1));
-    let (ids, per_statement) = id_list_statements(ids, 1, extras, limit, chunk_size);
     let mut releases = HashMap::new();
-    for chunk in ids.chunks(per_statement) {
-        if chunk.is_empty() {
-            continue;
-        }
-        let sql = format!(
-            "SELECT {READ_COLUMNS} FROM {}",
-            from.replace("{ids}", &placeholders(chunk.len()))
-        );
-        let mut args = text_args(chunk);
-        args.extend(extra.clone());
-        for row in SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await? {
-            releases.insert(row.text("media_file_id")?, release_of(&row)?);
-        }
+    if ids.is_empty() {
+        return Ok(releases);
+    }
+    let sql = format!(
+        "SELECT {READ_COLUMNS} FROM {}",
+        from.replace("{ids}", listed(datastore))
+    );
+    let mut args = vec![SqlArg::Json(serde_json::json!(ids))];
+    args.extend(extra);
+    for row in SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await? {
+        releases.insert(row.text("media_file_id")?, release_of(&row)?);
     }
     Ok(releases)
 }
@@ -442,16 +442,12 @@ pub(super) async fn list_releases_in_libraries(
     if library_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    // The libraries are one structured bind, however many the actor has.
-    let libraries = match datastore {
-        StoreDatastore::Postgres { .. } => "SELECT jsonb_array_elements_text({})",
-        StoreDatastore::Sqlite { .. } => "SELECT value FROM json_each({})",
-    };
     let from = format!(
         "ps_media_file_release r
          JOIN media_files m ON m.id = r.media_file_id
          JOIN titles t ON t.id = m.title_id
-        WHERE r.media_file_id IN ({{ids}}) AND t.library_id IN ({libraries})"
+        WHERE r.media_file_id IN ({{ids}}) AND t.library_id IN ({})",
+        listed(datastore)
     );
     let libraries = SqlArg::Json(serde_json::json!(library_ids));
     read_releases(datastore, &from, file_ids, Some(libraries)).await
