@@ -1667,6 +1667,8 @@ const sr: LocaleDictionary = {
     "Небезбедна путања ставке архиве.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Постојећа датотека је задржана јер припрема њене замене није успела.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Друга датотека заузела је одредиште надоградње. Нова датотека је сачувана.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Надоградња је одбијена јер путања корпе за отпатке није безбедна.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2011,6 +2013,8 @@ const sr: LocaleDictionary = {
     "Датотека неће бити замењена јер корпа за отпатке није доступна.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Одредиште враћања се променило након потврде; прегледајте и поново покушајте ову ставку.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Друга датотека заузела је одредиште враћања. Изабрана датотека је и даље у корпи.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Ова заказана скрипта је већ у току.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

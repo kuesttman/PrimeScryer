@@ -590,6 +590,15 @@ impl Mark {
         self.still_marks(now) && self.compare(now) != Drift::Rewritten
     }
 
+    /// Proves the same file or link across a rename by kind, file number,
+    /// volume, size and mtime. A rename can change ctime. No probe.
+    pub fn matches_renamed_entry(&self, now: &Self) -> bool {
+        matches!(self.kind(), Some(EntryKind::File | EntryKind::Symlink))
+            && self.kind() == now.kind()
+            && self.modified().is_some()
+            && self.numbered_unwritten(now)
+    }
+
     /// Whether this read and `other` are one regular file by their numbers,
     /// with one length and time: the first step of
     /// [`super::Disk::tell_pair_blocking`]. `false` says nothing about two
@@ -874,5 +883,28 @@ fn from_epoch((seconds, nanos): (i64, i64)) -> Option<SystemTime> {
         UNIX_EPOCH.checked_sub(span)
     } else {
         UNIX_EPOCH.checked_add(span)
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn renamed_entry_requires_stable_numbers_kind_size_and_mtime() {
+    let before = Mark::from_stored("mark1:f:5:10.0:11.0:-:u7:9:-").unwrap();
+    let renamed = Mark::from_stored("mark1:f:5:10.0:12.0:-:u7:9:-").unwrap();
+    assert!(before.matches_renamed_entry(&renamed));
+    for stored in [
+        "mark1:f:5:10.0:12.0:-:u7:10:-",
+        "mark1:f:5:10.0:12.0:-:u8:9:-",
+        "mark1:f:5:10.0:12.0:-:u7:0:-",
+        "mark1:f:5:10.0:12.0:-:u7:-:-",
+        "mark1:l:5:10.0:12.0:-:u7:9:-",
+        "mark1:f:6:10.0:12.0:-:u7:9:-",
+        "mark1:f:5:13.0:12.0:-:u7:9:-",
+    ] {
+        assert!(!before.matches_renamed_entry(&Mark::from_stored(stored).unwrap()));
+    }
+    for stored in ["mark1:f:5:-:12.0:-:u7:9:-", "mark1:f:5:10.0:12.0:-:u7:0:-"] {
+        let unproven = Mark::from_stored(stored).unwrap();
+        assert!(!unproven.matches_renamed_entry(&unproven));
     }
 }
