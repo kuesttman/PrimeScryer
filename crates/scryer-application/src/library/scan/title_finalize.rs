@@ -215,6 +215,21 @@ struct PersistedScannedMediaFile {
     recorded_meanwhile: Option<Box<TitleMediaFile>>,
 }
 
+#[derive(Default)]
+pub(crate) struct ScannedEpisodeLinks {
+    pub(super) links: HashSet<(String, String)>,
+    pub(super) previously_linked_file_ids: HashSet<String>,
+    initial_primary_candidates: HashMap<String, HashSet<String>>,
+}
+
+impl ScannedEpisodeLinks {
+    pub(super) fn may_be_initial_primary(&self, file_id: &str, episode_id: &str) -> bool {
+        self.initial_primary_candidates
+            .get(episode_id)
+            .is_some_and(|files| files.contains(file_id))
+    }
+}
+
 /// The role a movie or series movie file found on disk is recorded with when
 /// a scan inserts it. A file whose name marks it as an alternate cut is
 /// recorded Additional, so the scan's election never makes it Primary; every
@@ -296,6 +311,7 @@ async fn persist_or_reuse_scanned_media_file(
     original_file_path: Option<String>,
     arr_file: Option<Result<ArrSnapshotFile, ()>>,
     verified_episode_ids: &[String],
+    allow_initial_primary: bool,
     new_file_role: crate::MediaFileRole,
     summary: &mut LibraryScanSummary,
     update_error_message: &'static str,
@@ -398,7 +414,11 @@ async fn persist_or_reuse_scanned_media_file(
     let media_files = &app.services.library.media_files;
     let insert_result = if guarded_insert {
         media_files
-            .insert_scanned_media_file_if_missing(&media_file_input, verified_episode_ids)
+            .insert_scanned_media_file_with_episode_links(
+                &media_file_input,
+                verified_episode_ids,
+                allow_initial_primary,
+            )
             .await
     } else {
         media_files
@@ -716,7 +736,7 @@ pub(crate) async fn finalize_title_scan_file(
     plan: PlannedTitleScanFile,
     analysis_outcome: Option<crate::media::discs::CataloguedMediaAnalysis>,
     _scan_mode: LibraryScanMode,
-    episode_links: &mut HashSet<(String, String)>,
+    episode_links: &mut ScannedEpisodeLinks,
     summary: &mut LibraryScanSummary,
     db_elapsed: &mut Duration,
     external_subtitle_cache: &mut crate::subtitles::ExternalSubtitleDirectoryCache,
@@ -785,6 +805,8 @@ pub(crate) async fn finalize_title_scan_file(
     } else {
         Vec::new()
     };
+    let allow_initial_primary =
+        original_file_path.is_none() && series_movie_link_id.is_none() && !is_disc_image;
     let Some(persisted_file) = persist_or_reuse_scanned_media_file(
         app,
         title,
@@ -795,6 +817,7 @@ pub(crate) async fn finalize_title_scan_file(
         original_file_path,
         arr_file,
         &verified_episode_ids,
+        allow_initial_primary,
         new_file_role,
         summary,
         "failed to refresh media file source signature during title scan",
@@ -827,6 +850,7 @@ pub(crate) async fn finalize_title_scan_file(
     // stored links for this file.
     let series_movie_file_was_unlinked = series_movie_link_id.is_some()
         && !episode_links
+            .links
             .iter()
             .any(|(file_id, _)| file_id == &persisted_file.file_id);
     let replaced_episode_ids = match record {
@@ -867,10 +891,14 @@ pub(crate) async fn finalize_title_scan_file(
                 summary.relinked += 1;
                 title_updated = true;
                 for episode_id in old_episode_ids {
-                    episode_links.remove(&(persisted_file.file_id.clone(), episode_id));
+                    episode_links
+                        .links
+                        .remove(&(persisted_file.file_id.clone(), episode_id));
                 }
                 for episode_id in new_episode_ids {
-                    episode_links.insert((persisted_file.file_id.clone(), episode_id));
+                    episode_links
+                        .links
+                        .insert((persisted_file.file_id.clone(), episode_id));
                 }
             }
             Ok(crate::EpisodeLinkReplacement::Skipped) => {
@@ -910,27 +938,48 @@ pub(crate) async fn finalize_title_scan_file(
             (None, _) => None,
         };
 
+    let first_election = allow_initial_primary
+        && !episode_links
+            .previously_linked_file_ids
+            .contains(&persisted_file.file_id);
     for episode in &target_episodes {
-        if episode_links.insert((persisted_file.file_id.clone(), episode.id.clone()))
-            && verified_episode_ids.is_empty()
-        {
-            title_updated = true;
-            let db_started = Instant::now();
-            let link_result = app
-                .services
-                .library
-                .media_files
-                .link_file_to_episode(&persisted_file.file_id, &episode.id)
-                .await;
-            *db_elapsed = db_elapsed.saturating_add(db_started.elapsed());
-            if let Err(error) = link_result {
-                warn!(
-                    error = %error,
-                    title_id = %title.id,
-                    episode_id = %episode.id,
-                    file_id = %persisted_file.file_id,
-                    "failed to link scanned file to episode"
-                );
+        let link = (persisted_file.file_id.clone(), episode.id.clone());
+        if episode_links.links.insert(link.clone()) {
+            let may_be_initial_primary = if !verified_episode_ids.is_empty() {
+                // Verified links were written atomically with the new file.
+                first_election && persisted_file.inserted_role.is_some()
+            } else {
+                title_updated = true;
+                let db_started = Instant::now();
+                let repo = &app.services.library.media_files;
+                let link_result = if first_election {
+                    repo.link_first_scan_file_to_episode(&link.0, &link.1).await
+                } else {
+                    repo.link_file_to_episode(&link.0, &link.1)
+                        .await
+                        .map(|()| false)
+                };
+                *db_elapsed = db_elapsed.saturating_add(db_started.elapsed());
+                match link_result {
+                    Ok(initial_primary) => initial_primary,
+                    Err(error) => {
+                        warn!(
+                            error = %error,
+                            title_id = %title.id,
+                            episode_id = %episode.id,
+                            file_id = %persisted_file.file_id,
+                            "failed to link scanned file to episode"
+                        );
+                        false
+                    }
+                }
+            };
+            if may_be_initial_primary {
+                episode_links
+                    .initial_primary_candidates
+                    .entry(link.1)
+                    .or_default()
+                    .insert(link.0);
             }
         }
         if series_movie_link_id.is_none()
@@ -1260,6 +1309,7 @@ pub(super) async fn prepare_movie_scan_file(
         None,
         arr_file,
         &[],
+        false,
         new_file_role,
         summary,
         "failed to refresh movie media file source signature during library scan",

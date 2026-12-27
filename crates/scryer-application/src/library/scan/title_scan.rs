@@ -1252,27 +1252,22 @@ async fn normalize_movie_file_roles_in_profile(
 
 /// The file the scan keeps or makes Primary for `episode_id`.
 ///
-/// Several Primaries resolve to the best of them. When the episode has no
-/// Primary, only a first election may fill it: a file with title role Primary
-/// that had no stored episode link before this scan
-/// (`previously_linked_file_ids`). Such a file has never been through an
-/// episode election: either this scan inserted it, or an earlier scan stored
-/// it before it could be linked (a series movie with no linked episode yet,
-/// or a failed link write). A file that already had a link and is Additional
-/// for the episode is never made Primary by a scan; only the operator does
-/// that.
+/// A primary inserted by this scan still takes part in the first election.
+/// Only title-primary files with no episode links before the scan qualify.
 fn select_primary_episodic_media_file(
     files: &[&crate::EpisodeScopedMediaFile],
     episode_id: &str,
-    previously_linked_file_ids: &HashSet<String>,
+    episode_links: &ScannedEpisodeLinks,
 ) -> Option<String> {
     let association_primary_files = files
         .iter()
         .copied()
         .filter(|file| {
-            file.primary_episode_ids
-                .iter()
-                .any(|primary_episode_id| primary_episode_id == episode_id)
+            !episode_links.may_be_initial_primary(&file.media_file.id, episode_id)
+                && file
+                    .primary_episode_ids
+                    .iter()
+                    .any(|primary_episode_id| primary_episode_id == episode_id)
         })
         .collect::<Vec<_>>();
     if let [file] = association_primary_files.as_slice() {
@@ -1288,7 +1283,9 @@ fn select_primary_episodic_media_file(
             .copied()
             .filter(|file| {
                 file.title_role.is_primary()
-                    && !previously_linked_file_ids.contains(&file.media_file.id)
+                    && !episode_links
+                        .previously_linked_file_ids
+                        .contains(&file.media_file.id)
             })
             .collect::<Vec<_>>();
         if first_election_files.is_empty() {
@@ -1315,7 +1312,7 @@ async fn normalize_episodic_file_roles_after_scan(
     app: &AppUseCase,
     title: &Title,
     episode_ids: &HashSet<String>,
-    previously_linked_file_ids: &HashSet<String>,
+    episode_links: &ScannedEpisodeLinks,
 ) -> bool {
     if episode_ids.is_empty() {
         return false;
@@ -1373,7 +1370,7 @@ async fn normalize_episodic_file_roles_after_scan(
                 title,
                 &episode_id,
                 &candidates,
-                previously_linked_file_ids,
+                episode_links,
             )
             .await;
         }
@@ -1387,10 +1384,10 @@ async fn normalize_episode_file_roles_in_profile(
     title: &Title,
     episode_id: &str,
     candidates: &[&crate::EpisodeScopedMediaFile],
-    previously_linked_file_ids: &HashSet<String>,
+    episode_links: &ScannedEpisodeLinks,
 ) -> bool {
     let Some(selected_primary_id) =
-        select_primary_episodic_media_file(candidates, episode_id, previously_linked_file_ids)
+        select_primary_episodic_media_file(candidates, episode_id, episode_links)
     else {
         return false;
     };
@@ -1411,7 +1408,8 @@ async fn normalize_episode_file_roles_in_profile(
         }
     });
     if !needs_update {
-        return false;
+        // Report the first election even when its winner was already written.
+        return episode_links.may_be_initial_primary(&selected_primary_id, episode_id);
     }
 
     match app
@@ -2930,7 +2928,7 @@ struct TitleScanAnalysisFinalizeContext<'a> {
     app: &'a AppUseCase,
     title: &'a Title,
     scan_mode: &'a LibraryScanMode,
-    episode_links: &'a mut HashSet<(String, String)>,
+    episode_links: &'a mut ScannedEpisodeLinks,
     summary: &'a mut LibraryScanSummary,
     db_elapsed: &'a mut Duration,
     external_subtitle_cache: &'a mut crate::subtitles::ExternalSubtitleDirectoryCache,
@@ -4106,7 +4104,7 @@ impl AppUseCase {
         );
 
         let mut existing_records_by_path: HashMap<String, TitleMediaFile> = HashMap::new();
-        let mut episode_links: HashSet<(String, String)> = HashSet::new();
+        let mut episode_links = ScannedEpisodeLinks::default();
         // Every stored episode link per file. The title listing returns one
         // row per link, so this is the complete set without another read.
         let mut stored_episode_ids_by_file: HashMap<String, std::collections::BTreeSet<String>> =
@@ -4118,7 +4116,9 @@ impl AppUseCase {
                 .entry(file.file_path.clone())
                 .or_insert_with(|| file.clone());
             if let Some(episode_id) = file.episode_id.as_ref() {
-                episode_links.insert((file.id.clone(), episode_id.clone()));
+                episode_links
+                    .links
+                    .insert((file.id.clone(), episode_id.clone()));
                 stored_episode_ids_by_file
                     .entry(file.id.clone())
                     .or_default()
@@ -4126,7 +4126,7 @@ impl AppUseCase {
             }
         }
         // The files linked to an episode before this scan.
-        let previously_linked_file_ids = stored_episode_ids_by_file
+        episode_links.previously_linked_file_ids = stored_episode_ids_by_file
             .keys()
             .cloned()
             .collect::<HashSet<_>>();
@@ -5081,7 +5081,7 @@ impl AppUseCase {
                 self,
                 &title,
                 &role_normalization_episode_ids,
-                &previously_linked_file_ids,
+                &episode_links,
             )
             .await
             {
