@@ -52,7 +52,9 @@ impl From<DriveAccount> for DriveAccountPayload {
             email: account.email,
             project_id: account.project_id,
             short_key_id: match account.kind {
-                DriveAccountKind::ServiceAccount => account.key_id.chars().take(KEY_ID_SHOWN).collect(),
+                DriveAccountKind::ServiceAccount => {
+                    account.key_id.chars().take(KEY_ID_SHOWN).collect()
+                }
                 DriveAccountKind::OauthUser => String::new(),
             },
             is_primary: account.is_primary,
@@ -302,7 +304,10 @@ pub struct DriveOAuthStartPayload {
 
 impl From<OAuthStart> for DriveOAuthStartPayload {
     fn from(start: OAuthStart) -> Self {
-        Self { flow_id: ID(start.flow_id), authorization_url: start.authorization_url }
+        Self {
+            flow_id: ID(start.flow_id),
+            authorization_url: start.authorization_url,
+        }
     }
 }
 

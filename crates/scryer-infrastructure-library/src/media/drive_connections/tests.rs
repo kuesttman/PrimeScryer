@@ -205,8 +205,17 @@ async fn oauth_replacement_preserves_roots_and_updates_identity() {
         [AccountWrite::Done]
     );
     let root = root(1);
-    assert_eq!(store.save_root(root.clone(), ("oauth", 1), now).await.unwrap(), AccountWrite::Done);
-    store.record_test("oauth", 1, now, Some(refusal::OAUTH_REVOKED)).await.unwrap();
+    assert_eq!(
+        store
+            .save_root(root.clone(), ("oauth", 1), now)
+            .await
+            .unwrap(),
+        AccountWrite::Done
+    );
+    store
+        .record_test("oauth", 1, now, Some(refusal::OAUTH_REVOKED))
+        .await
+        .unwrap();
 
     let mut replacement = KeyReplacement {
         account_id: "oauth".into(),
@@ -223,7 +232,10 @@ async fn oauth_replacement_preserves_roots_and_updates_identity() {
         AccountWrite::Changed
     );
     replacement.checked_roots.push(root.clone());
-    assert_eq!(store.replace_key(replacement).await.unwrap(), AccountWrite::Done);
+    assert_eq!(
+        store.replace_key(replacement).await.unwrap(),
+        AccountWrite::Done
+    );
     let (account, _) = store.primary_secret().await.unwrap().unwrap();
     assert_eq!(account.id, "oauth");
     assert_eq!(account.email, "after@example.invalid");
@@ -467,7 +479,12 @@ impl DriveGateway for PausedGateway {
         unreachable!("not part of saving a folder")
     }
 
-    async fn open_folders(&self, _kind: DriveAccountKind, _key: &SecretText, _roots: &[DriveRoot]) -> DriveResult<()> {
+    async fn open_folders(
+        &self,
+        _kind: DriveAccountKind,
+        _key: &SecretText,
+        _roots: &[DriveRoot],
+    ) -> DriveResult<()> {
         unreachable!("not part of saving a folder")
     }
 

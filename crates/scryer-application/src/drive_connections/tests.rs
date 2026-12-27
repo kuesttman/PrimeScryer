@@ -228,7 +228,10 @@ impl DriveGateway for Gateway {
     ) -> DriveResult<PendingAuthorization> {
         Ok(PendingAuthorization {
             url: format!("https://example.invalid/?state={state}"),
-            continuation: input.or(stored).ok_or(refusal::OAUTH_CLIENT_INVALID)?.clone(),
+            continuation: input
+                .or(stored)
+                .ok_or(refusal::OAUTH_CLIENT_INVALID)?
+                .clone(),
         })
     }
 
@@ -312,7 +315,12 @@ impl DriveGateway for Gateway {
         Ok(())
     }
 
-    async fn open_folders(&self, _kind: DriveAccountKind, key: &SecretText, _roots: &[DriveRoot]) -> DriveResult<()> {
+    async fn open_folders(
+        &self,
+        _kind: DriveAccountKind,
+        key: &SecretText,
+        _roots: &[DriveRoot],
+    ) -> DriveResult<()> {
         match *self.locked_out.lock().unwrap() {
             Some(marker) if key.expose().contains(marker) => Err(refusal::ROOT_NOT_ACCESSIBLE),
             _ => self.failure.lock().unwrap().map_or(Ok(()), Err),
@@ -324,7 +332,8 @@ impl DriveGateway for Gateway {
         credential: &DriveCredential,
         roots: &[DriveRoot],
     ) -> DriveResult<()> {
-        self.open_folders(credential.kind, &credential.key, roots).await
+        self.open_folders(credential.kind, &credential.key, roots)
+            .await
     }
 
     fn retire(&self, account_id: &str, revisions_up_to: i64) {
@@ -658,7 +667,10 @@ async fn oauth_flow_is_bound_to_its_actor_and_consumed_once() {
         .begin_oauth("admin", None, Some(SecretText::new("client-secret")))
         .await
         .unwrap();
-    for (actor, flow_id) in [("another-admin", start.flow_id.as_str()), ("admin", "wrong")] {
+    for (actor, flow_id) in [
+        ("another-admin", start.flow_id.as_str()),
+        ("admin", "wrong"),
+    ] {
         let error = service
             .finish_oauth(actor, flow_id, SecretText::new("return-code"))
             .await
@@ -694,12 +706,14 @@ async fn oauth_flow_expires_on_the_injected_clock() {
         fixture.gateway.clone(),
         clock.clone(),
     );
-    let start = fixture.service
+    let start = fixture
+        .service
         .begin_oauth("admin", None, Some(SecretText::new("client-secret")))
         .await
         .unwrap();
     *clock.0.lock().unwrap() += chrono::TimeDelta::minutes(10);
-    let error = fixture.service
+    let error = fixture
+        .service
         .finish_oauth("admin", &start.flow_id, SecretText::new("return-code"))
         .await
         .unwrap_err();
@@ -758,17 +772,23 @@ async fn oauth_replacement_checks_and_preserves_primary_folders() {
 #[tokio::test]
 async fn oauth_start_requires_encryption_and_a_revoked_refresh_is_recorded() {
     let unkeyed = fixture_with(false);
-    let result = unkeyed.service
+    let result = unkeyed
+        .service
         .begin_oauth("admin", None, Some(SecretText::new("client-secret")))
         .await;
-    assert_eq!(reason(result.unwrap_err()), refusal::ENCRYPTION_KEY_UNAVAILABLE);
+    assert_eq!(
+        reason(result.unwrap_err()),
+        refusal::ENCRYPTION_KEY_UNAVAILABLE
+    );
 
     let fixture = fixture_with(true);
-    let start = fixture.service
+    let start = fixture
+        .service
         .begin_oauth("admin", None, Some(SecretText::new("client-secret")))
         .await
         .unwrap();
-    fixture.service
+    fixture
+        .service
         .finish_oauth("admin", &start.flow_id, SecretText::new("return-code"))
         .await
         .unwrap();
@@ -776,7 +796,9 @@ async fn oauth_start_requires_encryption_and_a_revoked_refresh_is_recorded() {
     let error = fixture.service.shared_drives(None).await.unwrap_err();
     assert_eq!(reason(error), refusal::OAUTH_REVOKED);
     assert_eq!(
-        fixture.service.accounts().await.unwrap()[0].last_test_reason.as_deref(),
+        fixture.service.accounts().await.unwrap()[0]
+            .last_test_reason
+            .as_deref(),
         Some(refusal::OAUTH_REVOKED)
     );
 }
@@ -791,11 +813,18 @@ async fn pending_oauth_flows_are_bounded_and_expiry_frees_the_slots() {
         fixture.gateway.clone(),
         clock.clone(),
     );
-    let begin = || fixture.service.begin_oauth("admin", None, Some(SecretText::new("client")));
+    let begin = || {
+        fixture
+            .service
+            .begin_oauth("admin", None, Some(SecretText::new("client")))
+    };
     for _ in 0..32 {
         begin().await.unwrap();
     }
-    assert_eq!(reason(begin().await.unwrap_err()), refusal::OAUTH_LIMIT_REACHED);
+    assert_eq!(
+        reason(begin().await.unwrap_err()),
+        refusal::OAUTH_LIMIT_REACHED
+    );
     *clock.0.lock().unwrap() += chrono::TimeDelta::minutes(10);
     begin().await.unwrap();
 }

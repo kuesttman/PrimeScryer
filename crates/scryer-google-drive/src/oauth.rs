@@ -88,7 +88,7 @@ fn loopback(value: &str) -> Option<Url> {
         && url.fragment().is_none()
         && value.len() <= 2048
         && !value.chars().any(char::is_whitespace))
-        .then_some(url)
+    .then_some(url)
 }
 
 /// Pending authorization, kept in the application's encrypted envelope.
@@ -111,7 +111,8 @@ impl Authorization {
         let mut random = [0; 32];
         rand::fill(&mut random).map_err(|_| DriveError::Unavailable { attempts: 0 })?;
         let verifier = URL_SAFE_NO_PAD.encode(random);
-        let challenge = URL_SAFE_NO_PAD.encode(digest::digest(&digest::SHA256, verifier.as_bytes()));
+        let challenge =
+            URL_SAFE_NO_PAD.encode(digest::digest(&digest::SHA256, verifier.as_bytes()));
         let url = Url::parse_with_params(
             AUTHORIZE_URL,
             [
@@ -189,8 +190,13 @@ impl Authorization {
         Ok(code)
     }
 
-    pub async fn connect(self, response: &str, state: &str) -> Result<ConnectedAccount, DriveError> {
-        self.connect_with(response, state, &Environment::official()).await
+    pub async fn connect(
+        self,
+        response: &str,
+        state: &str,
+    ) -> Result<ConnectedAccount, DriveError> {
+        self.connect_with(response, state, &Environment::official())
+            .await
     }
 
     #[cfg(feature = "test-endpoints")]
@@ -270,7 +276,9 @@ impl Authorization {
             .exchange::<OAuthAnswer>(request, REQUEST_TIMEOUT)
             .await
             .map_err(|failed| match oauth_failure(failed, Source::OAuthToken) {
-                DriveError::AuthFailed | DriveError::OAuthRevoked => DriveError::OAuthExchangeFailed,
+                DriveError::AuthFailed | DriveError::OAuthRevoked => {
+                    DriveError::OAuthExchangeFailed
+                }
                 other => other,
             })?;
         answer.validate(true)?;
@@ -373,7 +381,13 @@ impl OAuthAnswer {
 
 fn check_scope(scope: Option<&str>, required: bool) -> Result<(), DriveError> {
     match scope {
-        Some(scope) if scope.split_ascii_whitespace().eq([DriveScope::Readonly.url()]) => Ok(()),
+        Some(scope)
+            if scope
+                .split_ascii_whitespace()
+                .eq([DriveScope::Readonly.url()]) =>
+        {
+            Ok(())
+        }
         None if !required => Ok(()),
         _ => Err(DriveError::OAuthScopeMismatch),
     }

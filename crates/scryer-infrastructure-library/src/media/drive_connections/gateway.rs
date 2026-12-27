@@ -7,10 +7,12 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use scryer_application::drive_connections::domain::{MAX_ACCOUNTS, ParsedKey};
-use scryer_application::drive_connections::ports::{DriveGateway, DriveResult, PendingAuthorization};
+use scryer_application::drive_connections::ports::{
+    DriveGateway, DriveResult, PendingAuthorization,
+};
 use scryer_application::drive_connections::{
-    DriveAbilities, DriveAccountKind, DriveCredential, DriveFolder, DriveFolders, DriveRoot, SecretText,
-    SharedDriveSummary, SharedDrives, refusal,
+    DriveAbilities, DriveAccountKind, DriveCredential, DriveFolder, DriveFolders, DriveRoot,
+    SecretText, SharedDriveSummary, SharedDrives, refusal,
 };
 use scryer_google_drive::{
     DriveCapabilities, DriveClient, DriveClientConfig, DriveError, DriveItem, DriveItemKind,
@@ -99,13 +101,19 @@ impl GoogleDriveGateway {
         Ok(client)
     }
 
-    fn new_client(&self, kind: DriveAccountKind, key: &SecretText) -> DriveResult<Arc<DriveClient>> {
+    fn new_client(
+        &self,
+        kind: DriveAccountKind,
+        key: &SecretText,
+    ) -> DriveResult<Arc<DriveClient>> {
         if kind == DriveAccountKind::OauthUser {
             let credential = OAuthClient::from_stored(key.expose()).map_err(code)?;
             #[cfg(test)]
             if let Some((token_url, api_base_url)) = self.endpoints.clone() {
                 return Ok(Arc::new(DriveClient::for_oauth_with_endpoints(
-                    credential, token_url, api_base_url,
+                    credential,
+                    token_url,
+                    api_base_url,
                 )));
             }
             return Ok(Arc::new(DriveClient::for_oauth(credential)));
@@ -312,7 +320,8 @@ impl DriveGateway for GoogleDriveGateway {
             OAuthAuthorization::resume(stored.expose(), state)
         } else {
             return Err(refusal::OAUTH_CLIENT_INVALID);
-        }.map_err(code)?;
+        }
+        .map_err(code)?;
         let continuation = SecretText::new(authorization.for_sealing().map_err(code)?);
         Ok(PendingAuthorization { url, continuation })
     }
@@ -323,11 +332,12 @@ impl DriveGateway for GoogleDriveGateway {
         state: &str,
         response: &SecretText,
     ) -> DriveResult<ParsedKey> {
-        let authorization = OAuthAuthorization::from_sealed_text(continuation.expose())
-            .map_err(code)?;
+        let authorization =
+            OAuthAuthorization::from_sealed_text(continuation.expose()).map_err(code)?;
         #[cfg(test)]
         let connected = if let Some((token_url, api_base_url)) = self.endpoints.clone() {
-            authorization.connect_with_endpoints(response.expose(), state, token_url, api_base_url)
+            authorization
+                .connect_with_endpoints(response.expose(), state, token_url, api_base_url)
                 .await
         } else {
             authorization.connect(response.expose(), state).await
@@ -335,7 +345,12 @@ impl DriveGateway for GoogleDriveGateway {
         #[cfg(not(test))]
         let connected = authorization.connect(response.expose(), state).await;
         let (email, key_id, secret) = connected.map_err(code)?.into_parts();
-        Ok(ParsedKey { email, key_id, project_id: None, secret: SecretText::new(secret) })
+        Ok(ParsedKey {
+            email,
+            key_id,
+            project_id: None,
+            secret: SecretText::new(secret),
+        })
     }
 
     async fn check_account(&self, credential: &DriveCredential) -> DriveResult<SharedDrives> {
@@ -398,11 +413,17 @@ impl DriveGateway for GoogleDriveGateway {
     }
 
     async fn check_key(&self, key: &SecretText) -> DriveResult<()> {
-        self.new_client(DriveAccountKind::ServiceAccount, key)?.authenticate().await.map_err(code)
+        self.new_client(DriveAccountKind::ServiceAccount, key)?
+            .authenticate()
+            .await
+            .map_err(code)
     }
 
     async fn open_folders(
-        &self, kind: DriveAccountKind, key: &SecretText, roots: &[DriveRoot],
+        &self,
+        kind: DriveAccountKind,
+        key: &SecretText,
+        roots: &[DriveRoot],
     ) -> DriveResult<()> {
         check_roots(self.new_client(kind, key)?, roots).await
     }

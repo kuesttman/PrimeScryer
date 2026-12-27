@@ -91,11 +91,23 @@ pub const ALL: &[(&str, &str)] = &[
     ),
     (AUTH_FAILED, "Google did not accept the service account"),
     (OAUTH_CLIENT_INVALID, "The OAuth client could not be used."),
-    (OAUTH_STATE_INVALID, "The return does not match a live authorization."),
-    (OAUTH_SCOPE_MISMATCH, "Google did not grant exactly the Drive read-only scope."),
-    (OAUTH_EXCHANGE_FAILED, "Google did not accept the authorization or return a refresh token."),
+    (
+        OAUTH_STATE_INVALID,
+        "The return does not match a live authorization.",
+    ),
+    (
+        OAUTH_SCOPE_MISMATCH,
+        "Google did not grant exactly the Drive read-only scope.",
+    ),
+    (
+        OAUTH_EXCHANGE_FAILED,
+        "Google did not accept the authorization or return a refresh token.",
+    ),
     (OAUTH_REVOKED, "Google refused the refresh token."),
-    (OAUTH_LIMIT_REACHED, "There are too many authorizations in progress."),
+    (
+        OAUTH_LIMIT_REACHED,
+        "There are too many authorizations in progress.",
+    ),
     (
         PERMISSION_DENIED,
         "the account is not allowed to do this in Drive",

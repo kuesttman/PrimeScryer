@@ -70,7 +70,10 @@ fn authorization_uses_loopback_pkce_and_the_exact_readonly_scope() {
         authorization.code(STATE, "http://localhost/?code=sample%2Fcode&state=test-state&iss=https://accounts.google.com").unwrap(),
         "sample/code"
     );
-    assert_eq!(authorization.code(STATE, "sample/code").unwrap(), "sample/code");
+    assert_eq!(
+        authorization.code(STATE, "sample/code").unwrap(),
+        "sample/code"
+    );
 }
 
 #[tokio::test]
@@ -102,7 +105,9 @@ async fn exchange_refuses_missing_or_extra_scopes_and_redacts_provider_errors() 
             .expect(1)
             .mount_as_scoped(&server)
             .await;
-        let result = authorization.exchange(&environment, STATE, "synthetic-code").await;
+        let result = authorization
+            .exchange(&environment, STATE, "synthetic-code")
+            .await;
         assert!(matches!(result, Err(DriveError::OAuthScopeMismatch)));
         drop(mock);
     }
@@ -140,14 +145,19 @@ async fn a_web_client_exchanges_the_pkce_code_and_returns_only_the_sealable_cred
                 "client_secret": "synthetic-client-secret",
                 "redirect_uris": ["https://ignored.invalid", callback],
             }
-        }).to_string(),
+        })
+        .to_string(),
         STATE,
-    ).unwrap();
+    )
+    .unwrap();
     let url = Url::parse(&link).unwrap();
-    let params = url.query_pairs().collect::<std::collections::HashMap<_, _>>();
+    let params = url
+        .query_pairs()
+        .collect::<std::collections::HashMap<_, _>>();
     assert_eq!(params["redirect_uri"], callback);
 
-    Mock::given(method("POST")).and(path("/token"))
+    Mock::given(method("POST"))
+        .and(path("/token"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "access_token": "synthetic-access-token",
             "refresh_token": "synthetic-refresh-token",
@@ -155,20 +165,28 @@ async fn a_web_client_exchanges_the_pkce_code_and_returns_only_the_sealable_cred
             "expires_in": 3600,
             "token_type": "Bearer",
         })))
-        .expect(1).mount(&server).await;
-    Mock::given(method("GET")).and(path("/drive/v3/about"))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/drive/v3/about"))
         .and(query_param("fields", "user(emailAddress,permissionId)"))
         .and(header("authorization", "Bearer synthetic-access-token"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "user": { "emailAddress": "user@example.invalid", "permissionId": "identity" }
         })))
-        .expect(1).mount(&server).await;
+        .expect(1)
+        .mount(&server)
+        .await;
 
-    let connected = authorization.connect_with(
-        &format!("{callback}?code=synthetic-code&state={STATE}"),
-        STATE,
-        &environment,
-    ).await.unwrap();
+    let connected = authorization
+        .connect_with(
+            &format!("{callback}?code=synthetic-code&state={STATE}"),
+            STATE,
+            &environment,
+        )
+        .await
+        .unwrap();
     let (email, identity, to_seal) = connected.into_parts();
     assert_eq!(email, "user@example.invalid");
     assert_eq!(identity, "identity");
@@ -178,9 +196,18 @@ async fn a_web_client_exchanges_the_pkce_code_and_returns_only_the_sealable_cred
     assert!(!to_seal.contains("synthetic-code"));
 
     let requests = server.received_requests().await.unwrap();
-    let request = requests.iter().find(|request| request.url.path() == "/token").unwrap();
-    let form = Url::parse(&format!("http://localhost/?{}", String::from_utf8_lossy(&request.body))).unwrap();
-    let sent = form.query_pairs().collect::<std::collections::HashMap<_, _>>();
+    let request = requests
+        .iter()
+        .find(|request| request.url.path() == "/token")
+        .unwrap();
+    let form = Url::parse(&format!(
+        "http://localhost/?{}",
+        String::from_utf8_lossy(&request.body)
+    ))
+    .unwrap();
+    let sent = form
+        .query_pairs()
+        .collect::<std::collections::HashMap<_, _>>();
     assert_eq!(sent["grant_type"], "authorization_code");
     assert_eq!(sent["redirect_uri"], callback);
     assert_eq!(sent["code"], "synthetic-code");

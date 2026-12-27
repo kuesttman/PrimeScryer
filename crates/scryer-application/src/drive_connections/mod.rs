@@ -11,7 +11,7 @@ mod tests;
 
 pub use domain::{
     AccountTest, DriveAbilities, DriveAccount, DriveAccountKind, DriveCredential, DriveFolder,
-    DriveFolders, DriveRoot, KeyUploadOutcome, MAX_ACCOUNTS, MAX_ROOTS, OAuthStart, SealedSecret, SecretText,
-    SharedDriveSummary, SharedDrives,
+    DriveFolders, DriveRoot, KeyUploadOutcome, MAX_ACCOUNTS, MAX_ROOTS, OAuthStart, SealedSecret,
+    SecretText, SharedDriveSummary, SharedDrives,
 };
 pub use service::DriveConnections;

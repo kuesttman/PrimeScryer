@@ -197,7 +197,10 @@ impl DriveConnections {
         }
         if !checked_roots.is_empty() {
             let credential = self.credential(&account, &sealed)?;
-            let result = self.gateway.open_stored_folders(&credential, &checked_roots).await;
+            let result = self
+                .gateway
+                .open_stored_folders(&credential, &checked_roots)
+                .await;
             self.used(&credential, result).await?;
         }
         written(
@@ -273,7 +276,10 @@ impl DriveConnections {
         page_token: Option<&str>,
     ) -> AppResult<DriveFolders> {
         let credential = self.primary_credential().await?;
-        let result = self.gateway.folders(&credential, parent_id, page_token).await;
+        let result = self
+            .gateway
+            .folders(&credential, parent_id, page_token)
+            .await;
         self.used(&credential, result).await
     }
 

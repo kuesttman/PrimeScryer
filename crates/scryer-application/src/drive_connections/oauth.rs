@@ -107,10 +107,13 @@ impl DriveConnections {
                 .unwrap_or_else(PoisonError::into_inner);
             let now = self.clock.now();
             flows.retain(|_, flow| flow.expires_at > now);
-            flows.get(flow_id)
+            flows
+                .get(flow_id)
                 .filter(|flow| flow.actor_id == actor_id)
                 .ok_or_else(|| refused(refusal::OAUTH_STATE_INVALID))?;
-            flows.remove(flow_id).expect("flow checked under the same lock")
+            flows
+                .remove(flow_id)
+                .expect("flow checked under the same lock")
         };
         let replacement = if let Some((id, expected_revision)) = flow.replacement {
             let (account, _) = self.stored(&id).await?;
