@@ -110,7 +110,14 @@ const RELEASED_CHECKSUMS: &[(i64, &str)] = &[
         9,
         "ab6695ebda34fe54c44dbdf6cbfcf104a9065ac8db882e2671ee890295514e3f",
     ),
-    (11, "PSC-172_CHECKSUM_PENDING"),
+    (
+        10,
+        "cbe603532edb2856fa6fc4e97c03754de29931203ba0fc67e07a2e06864097ce",
+    ),
+    (
+        11,
+        "ae2708d060401cf5cea781b75e1b54276edb45e07f52c0ee04bd4e6432adc181",
+    ),
 ];
 
 // ---------------------------------------------------------------------------

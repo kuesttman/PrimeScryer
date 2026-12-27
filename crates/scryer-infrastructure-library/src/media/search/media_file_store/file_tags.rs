@@ -14,7 +14,7 @@ use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, St
 const DEFINITION_COLUMNS: &str = "id, code, name, color, symbol, created_by";
 const LIBRARY_ID: &str = "COALESCE(t.library_id, t.facet || '_default_library')";
 
-fn json_values(postgres: bool) -> &'static str {
+pub(super) fn json_values(postgres: bool) -> &'static str {
     if postgres {
         "SELECT value FROM jsonb_array_elements_text({})"
     } else {
@@ -367,58 +367,4 @@ async fn change_assignments(
             OR ps_file_tag_assignments.measured_value IS DISTINCT FROM excluded.measured_value
             OR ps_file_tag_assignments.threshold IS DISTINCT FROM excluded.threshold",
     ).await
-}
-
-/// Remove assignments only for the rows this existing catalog deletion removed.
-pub(crate) async fn delete_file_rows(
-    tx: &mut SqlTx<'_>,
-    delete_sql: &str,
-    args: &[SqlArg],
-) -> AppResult<u64> {
-    let deleted =
-        SqlRuntime::fetch_all(SqlExec::Tx(tx), &format!("{delete_sql} RETURNING id"), args).await?;
-    delete_for_files(tx, &deleted).await?;
-    Ok(deleted.len() as u64)
-}
-
-/// The upstream title delete cascades to files. Lock them before cleaning the
-/// logical references so a concurrent assignment cannot slip behind the cleanup.
-pub(crate) async fn delete_for_titles(tx: &mut SqlTx<'_>, title_ids: &[String]) -> AppResult<()> {
-    let postgres = matches!(tx, SqlTx::Postgres(_));
-    let ids = json_values(postgres);
-    let args = [SqlArg::Json(serde_json::json!(title_ids))];
-    let files = format!("SELECT id FROM media_files WHERE title_id IN ({ids})");
-    if postgres {
-        SqlRuntime::fetch_optional(
-            SqlExec::Tx(tx),
-            &format!("SELECT COUNT(*) FROM ({files} ORDER BY id FOR UPDATE) AS locked"),
-            &args,
-        )
-        .await?;
-    }
-    SqlRuntime::execute(
-        SqlExec::Tx(tx),
-        &format!("DELETE FROM ps_file_tag_assignments WHERE file_id IN ({files})"),
-        &args,
-    )
-    .await?;
-    Ok(())
-}
-
-async fn delete_for_files(tx: &mut SqlTx<'_>, files: &[SqlRow]) -> AppResult<()> {
-    if files.is_empty() {
-        return Ok(());
-    }
-    let files = files
-        .iter()
-        .map(|row| row.text("id"))
-        .collect::<AppResult<Vec<_>>>()?;
-    let ids = json_values(matches!(tx, SqlTx::Postgres(_)));
-    SqlRuntime::execute(
-        SqlExec::Tx(tx),
-        &format!("DELETE FROM ps_file_tag_assignments WHERE file_id IN ({ids})"),
-        &[SqlArg::Json(serde_json::json!(files))],
-    )
-    .await?;
-    Ok(())
 }

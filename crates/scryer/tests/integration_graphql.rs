@@ -654,9 +654,10 @@ impl MediaFileRepository for FailingMediaFileRepo {
         input: &InsertMediaFileInput,
         associations: &scryer_application::MediaFileAssociations,
         hashes: Option<&scryer_application::location::model::PersistedContentHashes>,
+        content: scryer_application::ReleaseContent,
     ) -> AppResult<scryer_application::ClaimedMediaFile> {
         self.inner
-            .claim_import_destination(input, associations, hashes)
+            .claim_import_destination(input, associations, hashes, content)
             .await
     }
 
@@ -1026,9 +1027,10 @@ impl MediaFileRepository for CountingMediaFileRepo {
         input: &InsertMediaFileInput,
         associations: &scryer_application::MediaFileAssociations,
         hashes: Option<&scryer_application::location::model::PersistedContentHashes>,
+        content: scryer_application::ReleaseContent,
     ) -> AppResult<scryer_application::ClaimedMediaFile> {
         self.inner
-            .claim_import_destination(input, associations, hashes)
+            .claim_import_destination(input, associations, hashes, content)
             .await
     }
 

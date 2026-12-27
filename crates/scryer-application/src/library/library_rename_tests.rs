@@ -1631,6 +1631,7 @@ pub(super) fn test_movie_collection(path: &str) -> Collection {
 
 pub(super) fn test_media_file(path: &str) -> TitleMediaFile {
     TitleMediaFile {
+        release: None,
         analysis_details: Default::default(),
         analysis_attempt: None,
         id: "media-1".to_string(),
@@ -3136,6 +3137,179 @@ fn movie_placement_keep_only_replaces_the_leaf_of_an_owned_movie_folder() {
             None
         );
     }
+}
+
+// PrimeScryer: the kept release data.
+#[test]
+fn a_rename_reads_kept_release_data_instead_of_the_lost_name() {
+    let title = test_movie_title("Movie");
+    let template = "{title} {source_label} {streaming_service} {edition}-{group}.{ext}";
+    let render = |media_file: &TitleMediaFile, name: &str| {
+        let parsed = parse_release_metadata(name);
+        let (mut tokens, edition) = title_rename_tokens(
+            &title,
+            Some(RenameMediaEvidence::from_media_file(media_file, None)),
+            &parsed,
+            "mkv",
+        );
+        tokens.insert("edition".to_string(), edition);
+        render_rename_file_name(template, &tokens)
+    };
+    let mut media_file = test_media_file("/library/Movie (2024).mkv");
+    media_file.source_type = None;
+    media_file.release_group = None;
+    media_file.edition = None;
+    media_file.release = Some(Box::new(crate::derive_media_file_release(
+        "Movie.2024.Extended.1080p.AMZN.WEB-DL.x265-GROUP.mkv",
+        crate::ReleaseNameSource::Download,
+        crate::ReleaseDataOrigin::Import,
+        crate::ReleaseNameHints::default(),
+    )));
+
+    let first = render(&media_file, "Movie (2024)");
+    for part in ["WEB-DL", "AMZN", "Extended", "-GROUP"] {
+        assert!(first.contains(part), "{part} missing from {first}");
+    }
+    let second = render(&media_file, first.trim_end_matches(".mkv"));
+    assert_eq!(second, first);
+
+    // A name that says nothing of them renders the same.
+    assert_eq!(render(&media_file, "Movie (2024)"), first);
+}
+
+// PrimeScryer: a kept disc source does not take away the service that the
+// recorded names already gave.
+#[test]
+fn keeping_the_data_does_not_change_a_name_that_already_had_its_service() {
+    let title = test_movie_title("Movie");
+    let template =
+        FileNameTemplate::new("{title} {source_label} {streaming_service}-{group}.{ext}");
+    let render = |media_file: &TitleMediaFile| {
+        let evidence = RenameMediaEvidence::for_template(media_file, &template, &title);
+        let (tokens, _) = title_rename_tokens(
+            &title,
+            Some(evidence),
+            &parse_release_metadata("Movie (2024)"),
+            "mkv",
+        );
+        template.render(&tokens)
+    };
+    let mut media_file = test_media_file("/library/Movie (2024).mkv");
+    media_file.source_type = None;
+    media_file.release_group = Some("GRP".into());
+    media_file.edition = None;
+    media_file.scene_name = Some("Movie.2024.1080p.NF.WEB-DL-GRP".into());
+    media_file.release = None;
+    let before = render(&media_file);
+    assert!(before.contains("NF"), "{before}");
+    for kept in [
+        "Movie.2024.1080p.BluRay-GRP.mkv",
+        "Movie.2024.1080p.BluRay.REMUX-GRP.mkv",
+    ] {
+        media_file.release = Some(Box::new(crate::derive_media_file_release(
+            kept,
+            crate::ReleaseNameSource::Download,
+            crate::ReleaseDataOrigin::Backfill,
+            crate::ReleaseNameHints::default(),
+        )));
+        assert_eq!(render(&media_file), before);
+    }
+}
+
+// PrimeScryer: a recorded source is not turned into a remux by the kept name.
+#[test]
+fn keeping_the_data_does_not_change_a_recorded_source() {
+    let title = test_movie_title("Movie");
+    let template = "{title} {source_label}-{group}.{ext}";
+    let render = |media_file: &TitleMediaFile| {
+        let (tokens, _) = title_rename_tokens(
+            &title,
+            Some(RenameMediaEvidence::from_media_file(media_file, None)),
+            &parse_release_metadata("Movie (2024)"),
+            "mkv",
+        );
+        render_rename_file_name(template, &tokens)
+    };
+    let mut media_file = test_media_file("/library/Movie (2024).mkv");
+    media_file.source_type = Some("BluRay".into());
+    media_file.release_group = Some("GRP".into());
+    media_file.edition = None;
+    media_file.release = None;
+    let before = render(&media_file);
+    media_file.release = Some(Box::new(crate::derive_media_file_release(
+        "Movie.2024.BluRay.REMUX-GRP.mkv",
+        crate::ReleaseNameSource::Download,
+        crate::ReleaseDataOrigin::Backfill,
+        crate::ReleaseNameHints::default(),
+    )));
+    assert_eq!(render(&media_file), before);
+}
+
+// PrimeScryer: what the current name says comes before an older name.
+#[test]
+fn the_current_name_wins_over_the_kept_data() {
+    let title = test_movie_title("Movie");
+    let current = "Movie.2024.1080p.NF.WEB-DL-NEW.mkv";
+    let render = |media_file: &TitleMediaFile| {
+        let (tokens, _) = title_rename_tokens(
+            &title,
+            Some(RenameMediaEvidence::from_media_file(media_file, None)),
+            &parse_release_metadata(current),
+            "mkv",
+        );
+        render_rename_file_name(
+            "{title} {source_label} {streaming_service}-{group}.{ext}",
+            &tokens,
+        )
+    };
+    let mut media_file = test_media_file(&format!("/library/{current}"));
+    media_file.source_type = None;
+    media_file.release_group = None;
+    media_file.edition = None;
+    media_file.release = None;
+    let before = render(&media_file);
+    media_file.release = Some(Box::new(crate::derive_media_file_release(
+        "Movie.2024.1080p.AMZN.BluRay-OLD.mkv",
+        crate::ReleaseNameSource::Download,
+        crate::ReleaseDataOrigin::Backfill,
+        crate::ReleaseNameHints::default(),
+    )));
+    assert_eq!(render(&media_file), before);
+    assert!(before.contains("NF"), "{before}");
+}
+
+// PrimeScryer: keeping a file's data must not change the name it renders.
+#[test]
+fn a_remux_renders_the_same_before_and_after_its_data_is_kept() {
+    let title = test_movie_title("Movie");
+    let current = "Movie.2024.1080p.BluRay.REMUX-GRP.mkv";
+    let render = |media_file: &TitleMediaFile| {
+        let parsed = parse_release_metadata(current);
+        let (tokens, _) = title_rename_tokens(
+            &title,
+            Some(RenameMediaEvidence::from_media_file(media_file, None)),
+            &parsed,
+            "mkv",
+        );
+        render_rename_file_name("{title} {source_label}-{group}.{ext}", &tokens)
+    };
+    let mut media_file = test_media_file(&format!("/library/{current}"));
+    media_file.source_type = Some("BluRay".into());
+    media_file.release_group = None;
+    media_file.edition = None;
+    media_file.release = None;
+    let before = render(&media_file);
+    media_file.release = Some(Box::new(crate::derive_media_file_release(
+        current,
+        crate::ReleaseNameSource::Current,
+        crate::ReleaseDataOrigin::Backfill,
+        crate::ReleaseNameHints {
+            source: Some("BluRay"),
+            ..Default::default()
+        },
+    )));
+    assert_eq!(render(&media_file), before);
+    assert!(before.contains("Remux"), "{before}");
 }
 
 #[test]

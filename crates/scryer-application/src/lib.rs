@@ -599,6 +599,12 @@ pub use integration::workflow::{
 };
 pub use jobs::jobs::start_background_custom_job_scheduler;
 pub use jobs::jobs::start_background_library_refresh_loop;
+pub use library::media_file_release::{
+    MediaFileRelease, MediaFileReleaseRow, ReleaseBackfill, ReleaseContent, ReleaseDataOrigin,
+    ReleaseFileFacts, ReleaseNameHints, ReleaseNameSource, decide_media_file_release,
+    derive_media_file_release, release_file_name, release_of_file, release_original_name,
+    start_media_file_release_backfill_worker,
+};
 pub use library::rename::{
     ColonReplacement, LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer,
     RENAME_COLLISION_WITH_OTHER_EPISODE, RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,

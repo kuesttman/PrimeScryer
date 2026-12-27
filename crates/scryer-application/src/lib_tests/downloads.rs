@@ -6190,6 +6190,25 @@ async fn build_fail_closed_pack_fixture(
     )
 }
 
+// PrimeScryer: a preview of many titles reads the kept release data once.
+#[tokio::test]
+async fn a_rename_preview_of_several_titles_reads_release_data_once() {
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let reads = media_files.release_reads.clone();
+    let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        media_files,
+        ..Default::default()
+    })
+    .await;
+    let ids = [fixture.title.id.clone(), fixture.title.id.clone()];
+    fixture
+        .app
+        .preview_rename_for_titles(&fixture.user, &ids, MediaFacet::Series)
+        .await
+        .expect("preview two titles");
+    assert_eq!(reads.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
 #[tokio::test]
 async fn episode_rename_preview_includes_additional_files() {
     let FailClosedPackFixture {

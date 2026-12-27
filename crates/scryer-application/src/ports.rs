@@ -11703,6 +11703,7 @@ pub trait MediaFileRepository: Send + Sync {
         input: &InsertMediaFileInput,
         associations: &MediaFileAssociations,
         hashes: Option<&crate::location::model::PersistedContentHashes>,
+        content: crate::ReleaseContent,
     ) -> AppResult<ClaimedMediaFile>;
 
     async fn link_file_to_episode(&self, file_id: &str, episode_id: &str) -> AppResult<()>;
@@ -12503,6 +12504,57 @@ pub trait MediaFileRepository: Send + Sync {
     async fn mark_scan_failed(&self, file_id: &str, error: &str) -> AppResult<()>;
 
     async fn get_media_file_by_id(&self, file_id: &str) -> AppResult<Option<TitleMediaFile>>;
+
+    /// PrimeScryer: the release data kept for each of `file_ids` that has it.
+    async fn list_media_file_releases(
+        &self,
+        _file_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, crate::MediaFileRelease>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    /// PrimeScryer: the release data of those of `file_ids` whose title is in
+    /// one of `library_ids`, judged by the same read.
+    async fn list_media_file_releases_in_libraries(
+        &self,
+        _file_ids: &[String],
+        _library_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, crate::MediaFileRelease>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    /// PrimeScryer: the release data of the files of `title_ids`, by file id.
+    /// `primary_only` leaves out the files no movie rename plans.
+    async fn list_media_file_releases_for_titles(
+        &self,
+        _title_ids: &[String],
+        _primary_only: bool,
+    ) -> AppResult<std::collections::HashMap<String, crate::MediaFileRelease>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    /// PrimeScryer: keep release data for up to `limit` files that have
+    /// none, in id order after `after`, from the catalog alone, skipping any
+    /// that another write holds.
+    async fn backfill_media_file_releases(
+        &self,
+        _after: Option<&str>,
+        _limit: u32,
+    ) -> AppResult<crate::ReleaseBackfill> {
+        Ok(crate::ReleaseBackfill::Done)
+    }
+
+    /// PrimeScryer: redo the release data of each `(file id, original name)`
+    /// from a history of the file's names. Returns how many rows changed.
+    async fn save_media_file_release_history(&self, _names: &[(String, String)]) -> AppResult<u64> {
+        Ok(0)
+    }
+
+    /// PrimeScryer: remove release data of files the catalog no longer has,
+    /// such as those of a deleted title. Writes nothing when there is none.
+    async fn prune_orphan_media_file_releases(&self) -> AppResult<u64> {
+        Ok(0)
+    }
 
     /// `(file id, title id)` for each of `file_ids` that has a row, the
     /// owner `get_media_file_by_id` reports. Order is not guaranteed. SQL
