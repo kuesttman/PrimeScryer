@@ -7391,6 +7391,11 @@ fn dolby_vision_label(
 /// it, including a disambiguating year such as "Name (2018)"; movie templates
 /// render `{year}` themselves, so a movie's `title` drops that year hint.
 /// `year` is populated either way.
+/// Whether a source label allows a streaming service beside it.
+fn from_streaming_service(source_label: &str) -> bool {
+    matches!(source_label, "" | "WEB-DL" | "WEBRip")
+}
+
 pub(crate) fn title_rename_tokens(
     title: &Title,
     evidence: Option<RenameMediaEvidence>,
@@ -7404,7 +7409,7 @@ pub(crate) fn title_rename_tokens(
         title.name.trim()
     };
     let fallback_year = title.year.map(|value| value.to_string());
-    let evidence = evidence.unwrap_or_default();
+    let mut evidence = evidence.unwrap_or_default();
     let bitrate_kbps = evidence.bitrate_kbps;
     let analyzed_quality = evidence.analyzed.quality.is_some() || evidence.quality_label.is_some();
     let origins = evidence
@@ -7412,11 +7417,24 @@ pub(crate) fn title_rename_tokens(
         .iter()
         .map(|name| parse_release_metadata(name))
         .collect::<Vec<_>>();
-    let streaming_service = parsed_current
+    let named_service = parsed_current
         .streaming_service
         .or_else(|| origins.iter().find_map(|origin| origin.streaming_service))
-        .map(|service| rename_labels::streaming_service_label(service).to_string())
-        .or_else(|| evidence.kept.as_ref()?.streaming_service.clone());
+        .map(|service| rename_labels::streaming_service_label(service).to_string());
+    // Keeping a file's data must not take away a service its names already
+    // give: a kept disc or broadcast source would, so it is left out.
+    if named_service.is_some()
+        && let Some(kept) = evidence.kept.as_deref_mut()
+        && !from_streaming_service(&rename_labels::source_label(
+            kept.source.as_deref().unwrap_or_default(),
+            kept.is_remux,
+        ))
+    {
+        kept.source = None;
+        kept.is_remux = false;
+    }
+    let streaming_service =
+        named_service.or_else(|| evidence.kept.as_ref()?.streaming_service.clone());
     // A current name that says its source is not a remux by an older name.
     let is_remux = parsed_current.is_remux
         || (parsed_current.source.is_none()
@@ -7462,7 +7480,7 @@ pub(crate) fn title_rename_tokens(
     let source_label = rename_labels::source_label(value("source"), is_remux);
     let service = streaming_service
         // A disc or broadcast source did not come from a streaming service.
-        .filter(|_| matches!(source_label.as_str(), "" | "WEB-DL" | "WEBRip"))
+        .filter(|_| from_streaming_service(&source_label))
         .unwrap_or_default();
     let labels = [
         (

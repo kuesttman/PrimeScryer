@@ -2944,6 +2944,45 @@ fn a_rename_reads_kept_release_data_instead_of_the_lost_name() {
     assert_eq!(render(&media_file, "Movie (2024)"), first);
 }
 
+// PrimeScryer: a kept disc source does not take away the service that the
+// recorded names already gave.
+#[test]
+fn keeping_the_data_does_not_change_a_name_that_already_had_its_service() {
+    let title = test_movie_title("Movie");
+    let template =
+        FileNameTemplate::new("{title} {source_label} {streaming_service}-{group}.{ext}");
+    let render = |media_file: &TitleMediaFile| {
+        let evidence = RenameMediaEvidence::for_template(media_file, &template, &title);
+        let (tokens, _) = title_rename_tokens(
+            &title,
+            Some(evidence),
+            &parse_release_metadata("Movie (2024)"),
+            "mkv",
+        );
+        template.render(&tokens)
+    };
+    let mut media_file = test_media_file("/library/Movie (2024).mkv");
+    media_file.source_type = None;
+    media_file.release_group = Some("GRP".into());
+    media_file.edition = None;
+    media_file.scene_name = Some("Movie.2024.1080p.NF.WEB-DL-GRP".into());
+    media_file.release = None;
+    let before = render(&media_file);
+    assert!(before.contains("NF"), "{before}");
+    for kept in [
+        "Movie.2024.1080p.BluRay-GRP.mkv",
+        "Movie.2024.1080p.BluRay.REMUX-GRP.mkv",
+    ] {
+        media_file.release = Some(Box::new(crate::derive_media_file_release(
+            kept,
+            crate::ReleaseNameSource::Download,
+            crate::ReleaseDataOrigin::Backfill,
+            crate::ReleaseNameHints::default(),
+        )));
+        assert_eq!(render(&media_file), before);
+    }
+}
+
 // PrimeScryer: what the current name says comes before an older name.
 #[test]
 fn the_current_name_wins_over_the_kept_data() {
