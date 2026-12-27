@@ -1626,6 +1626,150 @@ async fn library_scan_reconcile_preserves_unseen_descendants_of_current_ignored_
 }
 
 #[tokio::test]
+async fn scan_retires_a_recovered_boundary_and_only_its_stale_pending_folders() {
+    use crate::library_scan_unmatched::{
+        IgnoredLibraryScanItemArgs, LIBRARY_SCAN_INVALID_TITLE_BOUNDARY,
+        build_ignored_library_scan_item,
+    };
+
+    for (refresh, metadata_match) in [(false, true), (true, true), (false, false)] {
+        let tempdir = tempfile::tempdir().expect("tempdir");
+        let root = tempdir.path().to_str().expect("fixture path");
+        let title = tempdir.path().join("Emberfall (2020)");
+        let stale = title.join("Season 22");
+        let manually_ignored = title.join("S23");
+        let refused_season = title.join("S24");
+        for (folder, file) in [
+            (&stale, "Emberfall (2020) S22E1089.mkv"),
+            (&manually_ignored, "Emberfall (2020) S23E1123.mkv"),
+            (&refused_season, "Emberfall (2020) S24E1156.mkv"),
+        ] {
+            std::fs::create_dir_all(folder).expect("create season folder");
+            std::fs::write(folder.join(file), b"episode").expect("write episode");
+        }
+
+        let facet = MediaFacet::Series;
+        let library_id = scryer_domain::default_library_id_for_facet(&facet);
+        let settings = Arc::new(StoredSettingsRepo::default());
+        settings
+            .set_value(SETTINGS_SCOPE_MEDIA, "series.path", root)
+            .await;
+        let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
+        let (app, user, _) = bootstrap_with_scan_unmatched_and_metadata_tracking_and_titles(
+            settings,
+            Arc::new(MutableLibraryScanner::default()),
+            unmatched_items.clone(),
+            Arc::new(FixedSeriesSearchMetadataGateway(
+                FixedBatchSearchMetadataGateway {
+                    results: metadata_match
+                        .then(|| MetadataSearchItem {
+                            tvdb_id: "123456".to_owned(),
+                            smg_id: None,
+                            primary_source: None,
+                            external_ids: vec![],
+                            name: "Emberfall".to_owned(),
+                            year: Some(2020),
+                            auto_match_safe: true,
+                            auto_match_signals: vec!["exact_title".into(), "exact_year".into()],
+                        })
+                        .into_iter()
+                        .collect(),
+                },
+            )),
+        );
+        app.reconcile_default_library_roots()
+            .await
+            .expect("reconcile series root");
+        let mut preserved = None;
+        for (path, reason, status) in [
+            (
+                &title,
+                LIBRARY_SCAN_INVALID_TITLE_BOUNDARY,
+                PendingImportStatus::Ignored,
+            ),
+            (
+                &refused_season,
+                LIBRARY_SCAN_INVALID_TITLE_BOUNDARY,
+                PendingImportStatus::Ignored,
+            ),
+            (
+                &stale,
+                "metadata_search_failed",
+                PendingImportStatus::Pending,
+            ),
+            (
+                &manually_ignored,
+                "metadata_search_failed",
+                PendingImportStatus::Ignored,
+            ),
+        ] {
+            let path = path.to_str().expect("fixture path");
+            let mut item = build_ignored_library_scan_item(
+                &facet,
+                &library_id,
+                IgnoredLibraryScanItemArgs {
+                    title_id: None,
+                    session_id: Some("scan-before-recovery"),
+                    library_path: root,
+                    item_path: path,
+                    display_name: path,
+                    query: path,
+                    year_hint: None,
+                    reason_code: reason,
+                    error_message: None,
+                    size_bytes: None,
+                },
+            );
+            item.status = status;
+            unmatched_items
+                .upsert_library_scan_unmatched_item(&item)
+                .await
+                .expect("seed scan row");
+            if path == manually_ignored.to_str().expect("fixture path") {
+                preserved = Some(item);
+            }
+        }
+
+        if refresh {
+            app.background_library_refresh_with_tracking(&user, facet.clone(), "recovery-refresh")
+                .await
+                .expect("refresh recovered folder");
+        } else {
+            app.scan_library(&user, facet.clone())
+                .await
+                .expect("scan recovered folder");
+        }
+        let titles = app
+            .list_titles_unpaged(&user, Some(facet), None, None)
+            .await
+            .expect("list titles");
+        let mut rows = unmatched_items.items().await;
+        if metadata_match {
+            assert_eq!(titles.len(), 1, "refresh={refresh}");
+            assert_eq!(titles[0].name, "Emberfall");
+        } else {
+            assert!(titles.is_empty());
+            let retry = rows
+                .iter()
+                .position(|row| row.item_path == title.to_string_lossy())
+                .expect("the scan recorded the fresh metadata outcome");
+            let retry = rows.remove(retry);
+            assert_eq!(retry.status, PendingImportStatus::Pending);
+            assert_eq!(retry.reason_code, "no_metadata_search_results");
+        }
+        assert_eq!(rows, vec![preserved.unwrap()], "refresh={refresh}");
+        assert_eq!(
+            std::fs::read(stale.join("Emberfall (2020) S22E1089.mkv")).unwrap(),
+            b"episode"
+        );
+        assert_eq!(
+            std::fs::read(manually_ignored.join("Emberfall (2020) S23E1123.mkv")).unwrap(),
+            b"episode"
+        );
+    }
+}
+
+#[tokio::test]
 async fn movie_full_scan_keeps_refused_title_boundary_rows_across_reconcile() {
     let tempdir = tempfile::tempdir().expect("tempdir");
     let mixed_parent = tempdir

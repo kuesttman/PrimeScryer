@@ -9732,6 +9732,21 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
         Ok(())
     }
     async fn delete_for_library(&self, library_id: &str) -> AppResult<u32>;
+
+    /// Clear folder scan rows bound to no title, only while they still have
+    /// the given status and, when supplied, reason. Repositories without a scan catalog have
+    /// nothing to clear.
+    async fn delete_library_scan_folder_rows(
+        &self,
+        _library_id: &str,
+        _facet: MediaFacet,
+        _item_paths: &[String],
+        _status: PendingImportStatus,
+        _reason_code: Option<&str>,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
     /// Remove every row bound to `title_id`; the title they point at is gone.
     async fn delete_for_title(&self, title_id: &str) -> AppResult<u32>;
 
