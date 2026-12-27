@@ -6972,8 +6972,29 @@ fn file_bitrate_kbps(
     details
         .overall_bitrate_bps
         .map(|bps| bps / 1_000)
-        .filter(|kbps| *kbps > 0)
-        .or_else(|| video_bitrate_kbps.and_then(|kbps| u64::try_from(kbps).ok()))
+        .filter(|&kbps| kbps > 0)
+        .or_else(|| {
+            video_bitrate_kbps
+                .filter(|&kbps| kbps > 0)
+                .map(|kbps| kbps as u64)
+        })
+}
+
+fn estimated_video_bitrate_kbps(file: &TitleMediaFile) -> Option<u64> {
+    let size = u128::try_from(file.size_bytes)
+        .ok()
+        .filter(|&size| size > 0)?;
+    let duration = file.duration_seconds.filter(|&duration| duration > 0)? as u128;
+    let audio_kbps = file
+        .audio_streams
+        .iter()
+        .filter_map(|stream| stream.bitrate_kbps.filter(|&kbps| kbps > 0))
+        .map(|kbps| kbps as u128)
+        .reduce(|total, kbps| total + kbps)
+        // The legacy summary may describe a track already counted above.
+        .unwrap_or_else(|| file.audio_bitrate_kbps.unwrap_or_default().max(0) as u128);
+    let video_kbps = (size * 8 / (duration * 1_000)).checked_sub(audio_kbps)?;
+    u64::try_from(video_kbps).ok().filter(|&kbps| kbps > 0)
 }
 
 impl RenameMediaEvidence {
@@ -7016,7 +7037,8 @@ impl RenameMediaEvidence {
             bitrate_kbps: file_bitrate_kbps(
                 &media_file.analysis_details,
                 media_file.video_bitrate_kbps,
-            ),
+            )
+            .or_else(|| estimated_video_bitrate_kbps(media_file)),
             origin_names: Vec::new(),
         }
     }
@@ -7393,6 +7415,7 @@ pub(crate) fn title_rename_tokens(
             "bitrate",
             bitrate_kbps
                 .map(rename_labels::bitrate_label)
+                .or_else(|| scryer_release_parser::named_bitrate_label(&parsed_current.raw_title))
                 .unwrap_or_default(),
         ),
         ("streaming_service", service.to_string()),

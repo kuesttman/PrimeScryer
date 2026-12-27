@@ -4788,26 +4788,54 @@ fn is_audio_channel_layout_digit(tokens: &[Token], index: usize) -> bool {
 /// before the dot is a year or an episode beside a whole bitrate
 /// (`2019.8.Mbps`), never the bitrate's own.
 fn is_bitrate_number(tokens: &[Token], index: usize) -> bool {
+    bitrate_parts(tokens, index).is_some()
+}
+
+fn bitrate_parts(tokens: &[Token], index: usize) -> Option<(&str, Option<&str>, &'static str)> {
     let is_number = |token: &Token| {
         !token.normalized.is_empty() && token.normalized.bytes().all(|b| b.is_ascii_digit())
     };
-    let Some(token) = tokens.get(index).filter(|token| is_number(token)) else {
-        return false;
-    };
+    let token = tokens.get(index).filter(|token| is_number(token))?;
     let mut last = token;
+    let mut fraction = None;
     let mut unit = tokens.get(index + 1);
-    if let Some(fraction) = unit
+    if let Some(decimal) = unit
         && token.normalized.len() <= 3
-        && is_number(fraction)
-        && fraction.separator_before == SeparatorKind::Dot
-        && !fraction.separator_before_has_space
+        && is_number(decimal)
+        && decimal.separator_before == SeparatorKind::Dot
+        && !decimal.separator_before_has_space
     {
-        last = fraction;
+        last = decimal;
+        fraction = Some(decimal.normalized.as_str());
         unit = tokens.get(index + 2);
     }
-    unit.is_some_and(|unit| {
-        matches!(unit.normalized.as_str(), "KBPS" | "MBPS" | "GBPS")
-            && same_technical_scope(last, unit)
+    let unit = unit.filter(|unit| same_technical_scope(last, unit))?;
+    let unit = match unit.normalized.as_str() {
+        "KBPS" => "kbps",
+        "MBPS" => "Mbps",
+        "GBPS" => "Gbps",
+        _ => return None,
+    };
+    Some((token.normalized.as_str(), fraction, unit))
+}
+
+/// The positive bitrate written in a release name, with its original precision.
+pub fn named_bitrate_label(raw: &str) -> Option<String> {
+    let sanitized = crate::sanitize::sanitize_input(raw);
+    let tokens = lex_lossless(&sanitized.value).tokens;
+    (0..tokens.len()).find_map(|index| {
+        let (whole, fraction, unit) = bitrate_parts(&tokens, index)?;
+        if whole
+            .bytes()
+            .chain(fraction.unwrap_or_default().bytes())
+            .all(|digit| digit == b'0')
+        {
+            return None;
+        }
+        Some(match fraction {
+            Some(fraction) => format!("{whole}.{fraction} {unit}"),
+            None => format!("{whole} {unit}"),
+        })
     })
 }
 

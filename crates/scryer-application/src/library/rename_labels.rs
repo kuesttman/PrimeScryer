@@ -296,11 +296,13 @@ pub(crate) fn video_codec_label(video_codec: &str) -> &str {
     }
 }
 
-/// `LEG`: every track has a proven language and none is Portuguese. An
+/// `LEG`: every track has a proven language and none is Portuguese, unless
+/// repeated language tags conflict with a dual or multi marker. An
 /// episode with other audio counts tracks: two are `Dual`, more (or two
 /// Portuguese dubs) `MULTi`, whether or not each states its language. A film
 /// is `Dual` with Portuguese beside any other track. Where the tracks leave
 /// Portuguese open, a film keeps the marker its name carries.
+/// `names` starts with the current filename, followed by recorded release names.
 pub(crate) fn audio_label<'a>(
     audio: &crate::audio_requirements::ResolvedFileAudio,
     stream_count: usize,
@@ -321,6 +323,14 @@ pub(crate) fn audio_label<'a>(
         audio.track_count
     };
     if !audio.languages.is_empty() && !has_portuguese && !audio.has_unproven_tracks {
+        if audio.track_count > 1 && audio.languages.len() == 1 {
+            // Only the current name can override repeated language tags.
+            return names
+                .into_iter()
+                .next()
+                .and_then(|parsed| named_audio_label(&parsed.raw_title, title, &["Dual", "MULTi"]))
+                .unwrap_or("LEG");
+        }
         "LEG"
     } else if episodic && tracks > 1 {
         if tracks > 2 || audio.portuguese_tracks > 1 {
@@ -335,29 +345,51 @@ pub(crate) fn audio_label<'a>(
             ""
         }
     } else {
+        let labels: &[&str] = if main_tracks == 1 {
+            &["LEG"]
+        } else {
+            &["Dual", "LEG"]
+        };
         names
             .into_iter()
-            .find_map(|parsed| named_audio_label(&parsed.raw_title, title, main_tracks == 1))
+            .find_map(|parsed| named_audio_label(&parsed.raw_title, title, labels))
             .unwrap_or_default()
     }
 }
 
-fn named_audio_label(name: &str, title: &str, single_track: bool) -> Option<&'static str> {
+fn named_audio_label(name: &str, title: &str, labels: &[&str]) -> Option<&'static str> {
     let count = |text: &str, marker: &str| {
         text.split(|ch: char| !ch.is_alphanumeric())
             .filter(|word| word.eq_ignore_ascii_case(marker))
             .count()
     };
-    name.split(|ch: char| !ch.is_alphanumeric())
-        .find_map(|word| {
-            let label = match word.to_lowercase().as_str() {
-                "dual" | "dualaudio" | "dualáudio" if !single_track => "Dual",
-                "leg" | "legendado" => "LEG",
-                _ => return None,
-            };
-            // A film may be called "Dual": the title's own words are no marker.
-            (count(name, word) > count(title, word)).then_some(label)
-        })
+    let mut words = name
+        .split(|ch: char| !ch.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .peekable();
+    while let Some(word) = words.next() {
+        let label = match word.to_lowercase().as_str() {
+            "dual" | "dualaudio" | "dualáudio" => "Dual",
+            "multi"
+                if words.peek().is_some_and(|next| {
+                    matches!(
+                        next.to_ascii_lowercase().as_str(),
+                        "sub" | "subs" | "subtitle" | "subtitles" | "subbed"
+                    )
+                }) =>
+            {
+                continue;
+            }
+            "multi" | "multiaudio" => "MULTi",
+            "leg" | "legendado" => "LEG",
+            _ => continue,
+        };
+        // A film may be called "Dual": the title's own words are no marker.
+        if labels.contains(&label) && count(name, word) > count(title, word) {
+            return Some(label);
+        }
+    }
+    None
 }
 
 /// The short name of a service, one the release parser reads back as the same
