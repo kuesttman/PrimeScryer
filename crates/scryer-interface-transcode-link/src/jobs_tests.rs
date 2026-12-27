@@ -781,13 +781,13 @@ fn a_delivered_pass_clears_only_the_settlement_for_that_job_and_run() {
 }
 
 #[test]
-fn a_failed_status_retries_only_if_no_new_settlement_was_armed() {
+fn a_failed_status_retries_unless_a_new_run_was_armed() {
     let fixture = Fixture::new("failed-settle", 10);
     let old = Some((JOB.to_string(), 1));
     let new = Some((JOB.to_string(), 2));
     for (armed, expected) in [
         (Some(new.clone()), Some(new)),
-        (Some(None), Some(None)),
+        (Some(None), Some(old.clone())),
         (None, Some(old.clone())),
     ] {
         fixture.jobs.settle_later(WORKER, old.clone());
@@ -903,6 +903,32 @@ async fn control_opening_retains_then_sends_pending_pushes_and_settles_only_an_u
     })
     .await
     .expect("control openings finished");
+}
+
+/// The usual reconnection: the worker holds a run and nothing waits to be
+/// sent. The job goes out without a pass, and the run is settled by the
+/// worker's next status from the moment the opening is prepared.
+#[tokio::test]
+async fn control_opening_with_nothing_pending_sends_the_job_and_arms_its_run() {
+    let fixture = Fixture::new("opening-idle", 10);
+    let assignment = TranscodeAssignment {
+        job_id: JOB.to_string(),
+        run: 1,
+        source: fixture.file_source(),
+    };
+    let mut opening = opening_pushes(&fixture.jobs, WORKER, Some(assignment), Vec::new());
+    assert_eq!(
+        fixture.jobs.take_settle(WORKER),
+        Some(Some((JOB.to_string(), 1)))
+    );
+    assert_eq!(
+        opening.next(),
+        Some(Push::Retain {
+            jobs: vec![JOB.to_string()]
+        })
+    );
+    assert!(matches!(opening.next(), Some(Push::Job { job, .. }) if job == JOB));
+    assert_eq!(opening.next(), None);
 }
 
 /// The queue gives a job while a worker's control stream reads what the

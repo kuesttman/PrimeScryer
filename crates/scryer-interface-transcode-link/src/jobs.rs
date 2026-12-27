@@ -670,12 +670,14 @@ impl LinkJobs {
         }
     }
 
-    /// Retry a failed settlement if none is currently armed.
+    /// Retry a failed settlement unless an opening armed a run since. An
+    /// opening that saw no run does not replace the run this one names.
     pub fn retry_settle(&self, worker_id: &str, run: Option<(String, u32)>) {
-        self.lock()
-            .settle
-            .entry(worker_id.to_string())
-            .or_insert(run);
+        let mut inner = self.lock();
+        let settling = inner.settle.entry(worker_id.to_string()).or_default();
+        if settling.is_none() {
+            *settling = run;
+        }
     }
 
     /// The pending settlement, even if the worker held no run at opening.
