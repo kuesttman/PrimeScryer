@@ -6410,6 +6410,34 @@ const it: LocaleDictionary = {
   "rename.previewing": "Anteprima…",
   "rename.applyButton": "Applica rinomina",
   "rename.applying": "Applicazione…",
+  "rename.tag.collision": "Conflitto",
+  "rename.tag.blocked": "Bloccato",
+  "rename.tag.rename": "Rinomina",
+  "rename.tag.move": "Cambia cartella",
+  "rename.tag.moveRename": "Sposta e rinomina",
+  "rename.tag.companion": "File accessorio",
+  "rename.tag.unchanged": "Invariato",
+  "rename.tag.dual": "Audio doppio",
+  "rename.tag.multi": "Audio multiplo",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Audio in portoghese",
+  "rename.tag.unproven": "Audio non verificato",
+  "rename.filterSituation": "Filtra per situazione",
+  "rename.shownFiles": "Visualizzati {{shown}} file su {{total}}.",
+  "rename.reason.sameTarget":
+    "Un altro file del piano ha la stessa destinazione.",
+  "rename.reason.occupied": "A destinazione c’è già un file del catalogo.",
+  "rename.reason.otherEpisode": "A destinazione c’è un altro episodio.",
+  "rename.reason.sourceUnknown": "Il percorso di origine è sconosciuto.",
+  "rename.reason.metadata": "Mancano i metadati per generare il nome.",
+  "rename.reason.outsideRoots":
+    "Il file è fuori dalle cartelle radice della libreria.",
+  "rename.reason.folderTemplate":
+    "Il modello della cartella del titolo non è valido.",
+  "rename.reason.outsideFolder":
+    "Il file è fuori dalla cartella registrata per il titolo.",
+  "rename.reason.mostOutsideFolder":
+    "La maggior parte dei file primari è fuori dalla cartella registrata per il titolo.",
   "rename.currentPath": "Attuale",
   "rename.proposedPath": "Proposto",
   "rename.planSummary":

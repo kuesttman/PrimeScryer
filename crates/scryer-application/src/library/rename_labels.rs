@@ -1,6 +1,7 @@
 //! Pure pieces of the file naming templates: block groups, the values of the
 //! media label tokens, and how a media server cuts version labels.
 
+use super::RenameAudio;
 use crate::release_parser::StreamingService;
 
 /// `{[quality_label, bitrate]}`: tokens written inside one pair of brackets,
@@ -307,7 +308,7 @@ pub(crate) fn audio_label<'a>(
     names: impl IntoIterator<Item = &'a crate::ParsedReleaseMetadata>,
     title: &str,
     episodic: bool,
-) -> &'static str {
+) -> RenameAudio {
     let has_portuguese = audio.languages.iter().any(|code| code == "por");
     // A file analyzed before track details were kept only lists languages.
     let tracks = if audio.track_count == 0 && has_portuguese {
@@ -321,28 +322,28 @@ pub(crate) fn audio_label<'a>(
         audio.track_count
     };
     if !audio.languages.is_empty() && !has_portuguese && !audio.has_unproven_tracks {
-        "LEG"
+        RenameAudio::Leg
     } else if episodic && tracks > 1 {
         if tracks > 2 || audio.portuguese_tracks > 1 {
-            "MULTi"
+            RenameAudio::Multi
         } else {
-            "Dual"
+            RenameAudio::Dual
         }
     } else if has_portuguese {
         if tracks > audio.portuguese_tracks.max(1) {
-            "Dual"
+            RenameAudio::Dual
         } else {
-            ""
+            RenameAudio::PortugueseAudio
         }
     } else {
         names
             .into_iter()
             .find_map(|parsed| named_audio_label(&parsed.raw_title, title, main_tracks == 1))
-            .unwrap_or_default()
+            .unwrap_or(RenameAudio::Unproven)
     }
 }
 
-fn named_audio_label(name: &str, title: &str, single_track: bool) -> Option<&'static str> {
+fn named_audio_label(name: &str, title: &str, single_track: bool) -> Option<RenameAudio> {
     let count = |text: &str, marker: &str| {
         text.split(|ch: char| !ch.is_alphanumeric())
             .filter(|word| word.eq_ignore_ascii_case(marker))
@@ -351,8 +352,8 @@ fn named_audio_label(name: &str, title: &str, single_track: bool) -> Option<&'st
     name.split(|ch: char| !ch.is_alphanumeric())
         .find_map(|word| {
             let label = match word.to_lowercase().as_str() {
-                "dual" | "dualaudio" | "dualáudio" if !single_track => "Dual",
-                "leg" | "legendado" => "LEG",
+                "dual" | "dualaudio" | "dualáudio" if !single_track => RenameAudio::Dual,
+                "leg" | "legendado" => RenameAudio::Leg,
                 _ => return None,
             };
             // A film may be called "Dual": the title's own words are no marker.

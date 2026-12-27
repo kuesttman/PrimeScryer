@@ -2514,6 +2514,84 @@ async fn graphql_media_rename_preview_bulk_matches_per_title_previews() {
         assert_eq!(plan["renamable"].as_i64(), Some(1));
         assert_eq!(plan["fingerprint"], per_title[index]["fingerprint"]);
     }
+
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    let rename_reads = Arc::new(AtomicUsize::new(0));
+    let inner = ctx.media_files.clone();
+    let app = ctx.app.with_test_overrides({
+        let rename_reads = rename_reads.clone();
+        move |builder| {
+            builder.with_media_files(Arc::new(CountingMediaFileRepo {
+                inner,
+                size_summary_calls: Default::default(),
+                rename_reads,
+            }))
+        }
+    });
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    let user = app
+        .find_or_create_default_user()
+        .await
+        .expect("default user");
+    let user = app
+        .attach_user_authorization(user)
+        .await
+        .expect("authorize user");
+    let mut read_counts = Vec::new();
+    for labels in [false, true] {
+        let request = async_graphql::Request::new(
+            r#"
+            query($input: MediaRenamePreviewBulkInput!, $labels: Boolean!) {
+              mediaRenamePreviewBulk(input: $input) {
+                fingerprint
+                situationCounts @include(if: $labels) { situation count }
+                items {
+                  currentPath
+                  situation @include(if: $labels)
+                  facts @include(if: $labels) { audio resolution dynamicRange videoCodec bitrateBps }
+                }
+              }
+            }
+            "#,
+        )
+        .data(user.clone())
+        .variables(async_graphql::Variables::from_json(json!({
+            "labels": labels,
+            "input": {"facet": "ANIME", "titleIds": expected, "maxItemsPerSituation": 1}
+        })));
+        let response = schema.execute(request).await;
+        assert!(response.errors.is_empty(), "{:?}", response.errors);
+        let body = serde_json::to_value(response).expect("serialize preview");
+        let plans = body["data"]["mediaRenamePreviewBulk"]
+            .as_array()
+            .expect("plans");
+        assert_eq!(plans.len(), 2);
+        assert_eq!(plans[0]["items"].as_array().map(Vec::len), Some(1));
+        assert_eq!(plans[1]["items"].as_array().map(Vec::len), Some(0));
+        for (index, plan) in plans.iter().enumerate() {
+            assert_eq!(plan["fingerprint"], per_title[index]["fingerprint"]);
+            if labels {
+                assert_eq!(plan["situationCounts"][0]["count"], 1);
+                assert_eq!(
+                    plan["situationCounts"][0]["situation"],
+                    plans[0]["items"][0]["situation"]
+                );
+            }
+        }
+        if labels {
+            assert!(plans[0]["items"][0]["facts"].is_null());
+        }
+        read_counts.push(rename_reads.swap(0, Ordering::SeqCst));
+    }
+    assert!(read_counts[0] > 0);
+    assert_eq!(
+        read_counts[0], read_counts[1],
+        "labels must reuse the planned file reads"
+    );
 }
 
 // ── #224: rename stays inside the root the files are actually under ───────

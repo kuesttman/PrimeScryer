@@ -1033,6 +1033,64 @@ pub struct DeleteTitlesPayload {
     pub accepted_title_ids: Vec<ID>,
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+/// What the rename plan would do with a file.
+pub enum MediaRenameSituationValue {
+    /// The destination is occupied or claimed by another plan item.
+    Collision,
+    /// The file cannot be renamed for the reason given by reasonCode.
+    Blocked,
+    /// Only the filename changes.
+    RenameOnly,
+    /// Only the containing folder changes.
+    MoveFolder,
+    /// Both the containing folder and the filename change.
+    MoveAndRename,
+    /// A sidecar moves with its media file.
+    Companion,
+    /// The file is already where the plan wants it.
+    Unchanged,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+/// Audio classification used by the rename naming rules.
+pub enum MediaRenameAudioValue {
+    /// The naming rules give this file the Dual marker.
+    Dual,
+    /// The naming rules give this file the MULTi marker.
+    Multi,
+    /// The naming rules give this file the LEG marker.
+    Leg,
+    /// The audio includes Portuguese and no audio marker is needed.
+    PortugueseAudio,
+    /// The naming rules establish no audio marker or Portuguese track.
+    Unproven,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Naming facts from already available analysis and its naming fallbacks.
+pub struct MediaRenameFileFactsPayload {
+    /// Audio classification used by the filename template.
+    pub audio: MediaRenameAudioValue,
+    /// Resolution label used by the filename template.
+    pub resolution: Option<String>,
+    /// Dynamic range label used by the filename template.
+    pub dynamic_range: Option<String>,
+    /// Video codec label used by the filename template.
+    pub video_codec: Option<String>,
+    /// Bitrate used to render the filename label, in bits per second.
+    pub bitrate_bps: Option<Long>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Number of files in a rename situation.
+pub struct MediaRenameSituationCountPayload {
+    /// Situation counted by this entry.
+    pub situation: MediaRenameSituationValue,
+    /// Number of plan items in this situation.
+    pub count: i32,
+}
+
 #[derive(SimpleObject, Clone)]
 /// One media rename plan item with current and proposed paths and decision details.
 pub struct MediaRenamePlanItemPayload {
@@ -1062,6 +1120,10 @@ pub struct MediaRenamePlanItemPayload {
     /// Episodes of the file already at the destination, set with
     /// `collisionEpisodeIds`.
     pub collision_occupant_episode_ids: Vec<ID>,
+    /// Display classification derived from this plan item.
+    pub situation: MediaRenameSituationValue,
+    /// Facts used for naming, or null when no analysis was used.
+    pub facts: Option<MediaRenameFileFactsPayload>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1113,6 +1175,8 @@ pub struct MediaRenamePlanPayload {
     pub organizing_folder_changes: i32,
     /// Plan items in deterministic service order.
     pub items: Vec<MediaRenamePlanItemPayload>,
+    /// Counts for the whole plan, including items omitted by sampling.
+    pub situation_counts: Vec<MediaRenameSituationCountPayload>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1317,6 +1381,8 @@ pub struct MediaRenamePreviewInput {
     pub renamable_only: Option<bool>,
     /// Maximum number of `items` returned; counts and fingerprint still describe the whole plan.
     pub max_items: Option<i32>,
+    /// Maximum number of returned items in each situation.
+    pub max_items_per_situation: Option<i32>,
 }
 
 #[derive(InputObject, Clone)]
@@ -1348,6 +1414,8 @@ pub struct MediaRenamePreviewBulkInput {
     pub renamable_only: Option<bool>,
     /// Maximum number of `items` returned across all plans; counts and fingerprints still describe the whole plan.
     pub max_items: Option<i32>,
+    /// Maximum number of returned items in each situation across all plans.
+    pub max_items_per_situation: Option<i32>,
 }
 
 #[derive(InputObject, Clone)]

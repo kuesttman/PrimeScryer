@@ -9,7 +9,9 @@ use crate::library::linked_adoption::{self, LinkedFolder};
 #[cfg(test)]
 use crate::library_filename_parser::library_title_walk;
 #[cfg(test)]
-use crate::library_filename_parser::{LibraryQueryEvidence, parse_library_filename};
+use crate::library_filename_parser::{
+    LibraryQueryEvidence, LibraryTitlePathKind, parse_library_filename,
+};
 pub(crate) use crate::library_filename_parser::{
     LibraryTitleWalk, normalize_folder_name, strip_year_suffix,
 };
@@ -1322,7 +1324,8 @@ impl BoundaryFrame {
             if kind.is_dir() {
                 crate::import::archive_extraction::note_pass_workspace_parent(&path, &child);
             }
-            let media_name = is_allowed_video_path(&child)
+            let media_name = (kind.is_file() || kind.is_symlink())
+                && is_allowed_video_path(&child)
                 && !should_skip_library_top_level_entry(&child, false)
                 && !child
                     .file_name()
@@ -1367,7 +1370,7 @@ impl BoundaryFrame {
                 children.push(BoundaryChild::Typed(child.clone(), kind));
                 leaf = false;
             }
-            if (kind.is_file() || kind.is_symlink()) && media_name {
+            if media_name {
                 let stem = child.file_stem().unwrap_or_default().to_string_lossy();
                 let mut file = BoundaryEvidence::ids_from_name(&stem);
                 if titles {
@@ -2472,6 +2475,7 @@ fn extract_library_query_evidence(path: &str, library_root: &str) -> LibraryQuer
         &crate::library_filename_parser::LibraryFilenameParseInput::title_only(
             &stored_path_to_path_buf(path),
             Some(stored_path_to_path_buf(library_root).as_path()),
+            LibraryTitlePathKind::File,
         ),
     )
     .query_evidence
@@ -2816,25 +2820,16 @@ async fn compute_library_probe_signature(path: &Path) -> AppResult<(String, Stri
         .map_err(|error| AppError::Repository(error.to_string()))?
 }
 
-#[derive(Clone, Debug)]
-struct PendingLibraryProbe {
-    path: String,
-    scheme: String,
-    value: String,
-    now: chrono::DateTime<Utc>,
-    stored_probe: Option<LibraryProbeSignature>,
-}
-
 pub(crate) enum BackgroundRefreshProbeOutcome<T> {
     Unchanged,
-    Changed(T),
+    Changed(T, LibraryProbeSignature),
 }
 
 async fn begin_background_refresh_probe(
     app: &AppUseCase,
     title_id: &str,
     path: &Path,
-) -> AppResult<Option<PendingLibraryProbe>> {
+) -> AppResult<Option<LibraryProbeSignature>> {
     let path_string = path_to_stored_string(path);
     let now = Utc::now();
     let (scheme, value) = compute_library_probe_signature(path).await?;
@@ -2857,35 +2852,14 @@ async fn begin_background_refresh_probe(
         return Ok(None);
     }
 
-    Ok(Some(PendingLibraryProbe {
+    Ok(Some(LibraryProbeSignature {
+        title_id: title_id.to_string(),
         path: path_string,
-        scheme,
-        value,
-        now,
-        stored_probe,
+        probe_signature_scheme: Some(scheme),
+        probe_signature_value: Some(value),
+        last_probed_at: Some(now),
+        last_changed_at: stored_probe.and_then(|probe| probe.last_changed_at),
     }))
-}
-
-async fn persist_background_refresh_probe_result(
-    app: &AppUseCase,
-    title_id: &str,
-    probe: PendingLibraryProbe,
-    has_delta: bool,
-) -> AppResult<()> {
-    app.services
-        .library
-        .library_probe_signatures
-        .upsert_probe_signature(&LibraryProbeSignature {
-            title_id: title_id.to_string(),
-            path: probe.path,
-            probe_signature_scheme: Some(probe.scheme),
-            probe_signature_value: Some(probe.value),
-            last_probed_at: Some(probe.now),
-            last_changed_at: has_delta
-                .then_some(probe.now)
-                .or_else(|| probe.stored_probe.and_then(|stored| stored.last_changed_at)),
-        })
-        .await
 }
 
 pub(crate) async fn run_background_refresh_probe_with_delta<T, Fut>(
@@ -2897,17 +2871,20 @@ pub(crate) async fn run_background_refresh_probe_with_delta<T, Fut>(
 where
     Fut: std::future::Future<Output = AppResult<(T, HashSet<String>, HashSet<String>)>>,
 {
-    let Some(probe) = begin_background_refresh_probe(app, title_id, path).await? else {
+    let Some(mut probe) = begin_background_refresh_probe(app, title_id, path).await? else {
         return Ok(BackgroundRefreshProbeOutcome::Unchanged);
     };
 
     let (payload, discovered_paths, existing_paths) = scan_and_diff.await?;
-    let has_delta = discovered_paths != existing_paths;
-    persist_background_refresh_probe_result(app, title_id, probe, has_delta).await?;
-
-    if has_delta {
-        Ok(BackgroundRefreshProbeOutcome::Changed(payload))
+    if discovered_paths != existing_paths {
+        probe.last_changed_at = probe.last_probed_at;
+        Ok(BackgroundRefreshProbeOutcome::Changed(payload, probe))
     } else {
+        app.services
+            .library
+            .library_probe_signatures
+            .upsert_probe_signature(&probe)
+            .await?;
         Ok(BackgroundRefreshProbeOutcome::Unchanged)
     }
 }

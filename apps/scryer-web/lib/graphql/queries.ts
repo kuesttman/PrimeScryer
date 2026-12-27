@@ -2501,77 +2501,47 @@ export function buildReactiveRefreshQuery(
   };
 }
 
+const renamePreviewRows = `
+    situationCounts { situation count }
+    items {
+      currentPath
+      proposedPath
+      situation
+      reasonCode
+      facts { audio resolution dynamicRange videoCodec bitrateBps }
+    }
+`;
+
 export const mediaRenamePreviewBulkQuery = `query MediaRenamePreviewBulk($input: MediaRenamePreviewBulkInput!) {
   mediaRenamePreviewBulk(input: $input) {
     titleId
-    fingerprint
-    total
     renamable
-    noop
-    conflicts
-    errors
     folderRepairs
     organizingFolderChanges
-    namingContext { titleId language currentRelativePath proposedRelativePath organizingFolderChanged }
-    items {
-      collectionId
-      currentPath
-      proposedPath
-      writeAction
-    }
+    namingContext { titleId language currentRelativePath proposedRelativePath }
+    ${renamePreviewRows}
   }
 }`;
 
 export const mediaRenamePreviewQuery = `query MediaRenamePreview($input: MediaRenamePreviewInput!) {
   mediaRenamePreview(input: $input) {
-    facet
-    titleId
-    template
-    collisionPolicy
-    missingMetadataPolicy
     fingerprint
     total
     renamable
-    noop
-    conflicts
-    errors
     folderRepairs
     organizingFolderChanges
-    namingContext { titleId language currentRelativePath proposedRelativePath organizingFolderChanged }
-    items {
-      collectionId
-      seriesMovieLinkIds
-      currentPath
-      proposedPath
-      normalizedFilename
-      collision
-      reasonCode
-      writeAction
-      sourceSizeBytes
-      sourceMtimeUnixMs
-    }
+    namingContext { titleId language currentRelativePath proposedRelativePath }
+    ${renamePreviewRows}
   }
 }`;
 
-// Only what the rename plan panel shows, for a Library numbering switch.
 export const libraryNumberingSwitchPreviewQuery = `query LibraryNumberingSwitchPreview($input: LibraryNumberingSwitchPreviewInput!) {
   libraryNumberingSwitchPreview(input: $input) {
     fingerprint
     total
-    renamable
-    noop
-    conflicts
-    errors
     organizingFolderChanges
     namingContext { titleId language currentRelativePath proposedRelativePath organizingFolderChanged }
-    items {
-      collectionId
-      currentPath
-      proposedPath
-      collision
-      reasonCode
-      writeAction
-    }
+    ${renamePreviewRows}
   }
 }`;
 
