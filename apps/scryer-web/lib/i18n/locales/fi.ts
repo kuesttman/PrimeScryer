@@ -2287,6 +2287,8 @@ const fi: LocaleDictionary = {
     "Kohde muuttui vertailun aikana. Lähde säilytettiin; yritä uudelleen, kun tiedostot eivät enää muutu.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kohteen kopio ei enää sisällä sisältöä, jonka tämä siirto todensi lähteen kanssa identtiseksi. Lähde säilytettiin; yritä uudelleen verrataksesi tiedostot uudelleen.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Kansiossa oleva mediatiedosto kuuluu toiselle nimikkeelle. Mitään ei muutettu.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Kohteessa ei ole riittävästi vapaata tilaa tälle tiedostolle. Lähde säilytettiin; vapauta sieltä tilaa ja yritä uudelleen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -16951,6 +16953,130 @@ const fi: LocaleDictionary = {
   "catalogComparison.planLoadError": "Suunnitelmaa ei voitu ladata.",
   "catalogComparison.candidatesWithheld":
     "Ehdokkaat, joita ei tarjota tässä (piilotettu mediatyyppi tai nimike ei saatavilla): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Yhdistä Google-tilejä ja valitse kansiot, joissa Scryer saa työskennellä. Scryer vain lukee Drivea.",
+  "drive.loadError": "Google Drive -yhteyksiä ei voitu ladata.",
+  "drive.actionFailed": "Toimintoa ei voitu suorittaa.",
+  "drive.denied": "Sinulla ei ole oikeutta hallita Google Drive -yhteyksiä.",
+  "drive.removed": "Poistettu. Yhtään Driven tiedostoa ei muutettu.",
+  "drive.guide.title": "Yhdistä Google Drive 3 vaiheessa",
+  "drive.guide.step1Title": "Luo palvelutili",
+  "drive.guide.step1Body":
+    "Ota Google Drive API käyttöön Google Cloud -konsolissa, luo palvelutili ja lataa sille uusi JSON-avain.",
+  "drive.guide.step2Title": "Anna sille pääsy jaettuun Driveen",
+  "drive.guide.step2Body":
+    "Lisää palvelutilin sähköpostiosoite jaetun Driven jäseneksi Google Drivessa. Katselijan rooli riittää.",
+  "drive.guide.step3Title": "Lähetä JSON-tiedosto tänne",
+  "drive.guide.step3Body":
+    "Lähetä avain alla, testaa tili ja valitse kansio, jossa Scryer saa työskennellä.",
+  "drive.guide.openConsole": "Avaa Google Cloud -konsoli",
+  "drive.connect.title": "Lisää tilejä",
+  "drive.connect.help":
+    "Lähetä palvelutilin JSON-avaintiedosto. Avain tallennetaan salattuna, eikä sitä näytetä enää.",
+  "drive.upload.choose": "Valitse JSON-tiedostot",
+  "drive.upload.sending": "Lähetetään…",
+  "drive.upload.drop":
+    "tai pudota ne tähän (enintään 20 tiedostoa, kukin 64 KiB)",
+  "drive.upload.unreadable":
+    "Tiedostoa {{file}} ei voitu lukea. Mitään ei lähetetty; valitse uudelleen.",
+  "drive.upload.results": "Tulos tiedostoittain",
+  "drive.upload.accepted": "Lisätty",
+  "drive.upload.duplicate": "Jo yhdistetty",
+  "drive.upload.invalid": "Hylätty",
+  "drive.accounts.title": "Yhdistetyt tilit",
+  "drive.accounts.help": "Scryer selaa ja lukee päätilillä.",
+  "drive.accounts.primary": "Päätili",
+  "drive.accounts.keyId": "Avain {{id}}",
+  "drive.accounts.test": "Testaa",
+  "drive.accounts.makePrimary": "Aseta päätiliksi",
+  "drive.accounts.replaceKey": "Vaihda avain",
+  "drive.accounts.remove": "Poista",
+  "drive.accounts.primaryDone": "{{email}} on nyt päätili.",
+  "drive.accounts.keyReplaced": "Tilin {{email}} avain vaihdettiin.",
+  "drive.accounts.removeTitle": "Poista tili",
+  "drive.accounts.removeConfirm":
+    "Poistetaanko {{email}}? Scryer unohtaa avaimen. Yhtään Driven tiedostoa ei muuteta.",
+  "drive.status.ok": "Toimii",
+  "drive.status.failed": "Viimeisin testi epäonnistui",
+  "drive.status.untested": "Ei testattu",
+  "drive.test.noDrives":
+    "Tili ei vielä näe yhtään jaettua Drivea. Lisää sen osoite jaetun Driven jäseneksi ja testaa uudelleen.",
+  "drive.test.drives": "Tilin näkemät jaetut Drivet:",
+  "drive.test.moreDrives": "Driveja on enemmän kuin luettelossa.",
+  "drive.roots.title": "Juurikansiot",
+  "drive.roots.help":
+    "Yksi kansio jokaisessa jaetussa Drivessa, jossa Scryer saa työskennellä.",
+  "drive.roots.add": "Valitse kansio",
+  "drive.roots.empty": "Kansiota ei ole vielä valittu.",
+  "drive.roots.inDrive": "Drivessa {{drive}}",
+  "drive.roots.change": "Vaihda kansio",
+  "drive.roots.saved": "Juurikansio tallennettu.",
+  "drive.roots.removeTitle": "Poista juurikansio",
+  "drive.roots.removeConfirm":
+    "Poistetaanko Drivessa {{drive}} valittu kansio? Yhtään Driven tiedostoa ei muuteta.",
+  "drive.picker.title": "Valitse juurikansio",
+  "drive.picker.help": "Avaa jaettu Drive ja sitten haluamasi kansio.",
+  "drive.picker.location": "Nykyinen sijainti",
+  "drive.picker.sharedDrives": "Jaetut Drivet",
+  "drive.picker.loadError": "Luetteloa ei voitu ladata.",
+  "drive.picker.noDrives": "Päätili ei näe yhtään jaettua Drivea.",
+  "drive.picker.noFolders": "Täällä ei ole kansioita.",
+  "drive.picker.loadMore": "Lataa lisää",
+  "drive.picker.choose": "Käytä kansiota ”{{folder}}”",
+  "drive.picker.chooseNone": "Avaa ensin Drive",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Avaintiedostoa ei voi käyttää. Lähetä palvelutilin JSON-avain.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google ei hyväksynyt palvelutiliä. Tarkista, että avain on yhä käytössä.",
+  "error.reason.DRIVE_PERMISSION_DENIED": "Tili ei saa tehdä tätä Drivessa.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND": "Kohdetta ei ole tai tili ei näe sitä.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google Drive ei hyväksynyt pyyntöä.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive rajoittaa pyyntöjä. Yritä myöhemmin uudelleen.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Google Driven päiväkiintiö on käytetty. Yritä huomenna uudelleen.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google Driveen ei saatu yhteyttä.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive lähetti odottamattoman vastauksen.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Driven luetteloa ei voitu lukea kokonaan.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND": "Osaa polusta ei löytynyt Drivesta.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "Usealla Driven kohteella on sama nimi.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Polku kulkee Driven pikakuvakkeen kautta, eikä sitä seurata.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Valittu kohde ei ole kansio.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Tili voi poistaa tiedostoja pysyvästi. Scryer ei tarvitse sitä; katselijan rooli on turvallisempi.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Jaetun Driven tietoja ei voitu lukea.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Tili ei saa luetella tätä kansiota.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Tätä Drive-tiliä ei enää ole.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Avain on jo yhdistetty.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Drive-tilejä ei voi lisätä enempää.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Liikaa tiedostoja kerralla. Lähetä enintään 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Avaintiedosto on liian suuri.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Uusi avain kuuluu toiselle tilille.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Palvelimella ei ole salausavainta tunnistetiedon tallentamiseen.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Tallennettua tunnistetietoa ei voi lukea palvelimen nykyisellä avaimella. Vaihda avain.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Yhtään tiliä ei ole asetettu päätiliksi.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Kansio ei ole kyseisessä jaetussa Drivessa.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Jaettuja Driveja ei voi lisätä enempää.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Päätili on käytössä. Valitse toinen päätili tai poista ensin juurikansiot.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Tili ei pysty avaamaan kaikkia valittuja kansioita.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Drive-yhteydet muuttuivat sillä välin. Yritä uudelleen.",
 };
 
 export default fi;

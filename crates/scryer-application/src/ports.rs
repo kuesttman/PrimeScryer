@@ -12332,6 +12332,17 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(())
     }
 
+    /// Repoint verified media, movie collections and subtitle downloads in one transaction.
+    async fn update_folder_media_paths(
+        &self,
+        _title_id: &str,
+        _changes: &crate::FolderMediaPathChanges,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "folder media path reconciliation is unavailable".into(),
+        ))
+    }
+
     async fn set_media_file_roles_for_title(
         &self,
         title_id: &str,

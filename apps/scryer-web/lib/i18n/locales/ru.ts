@@ -9533,6 +9533,8 @@ const ru: LocaleDictionary = {
     "Файл назначения изменился во время сравнения. Источник сохранён; повторите попытку, когда файлы перестанут изменяться.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Копия в месте назначения больше не содержит данные, тождественность которых источнику была подтверждена при этом перемещении. Источник сохранён; повторите попытку, чтобы сравнить файлы заново.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Медиафайл в этой папке принадлежит другому тайтлу. Ничего не изменено.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "В месте назначения недостаточно свободного места для этого файла. Источник сохранён; освободите место и повторите попытку.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -17158,6 +17160,133 @@ const ru: LocaleDictionary = {
   "catalogComparison.planLoadError": "Не удалось загрузить план.",
   "catalogComparison.candidatesWithheld":
     "Кандидаты, не предлагаемые здесь (скрытый тип медиа или недоступный тайтл): {{count}}",
+  "settings.googleDrive": "Google Диск",
+  "drive.intro":
+    "Подключите аккаунты Google и выберите папки, в которых может работать Scryer. Scryer только читает Диск.",
+  "drive.loadError": "Не удалось загрузить подключения Google Диска.",
+  "drive.actionFailed": "Не удалось выполнить действие.",
+  "drive.denied": "У вас нет прав на управление подключениями Google Диска.",
+  "drive.removed": "Удалено. Ни один файл на Диске не изменён.",
+  "drive.guide.title": "Подключите Google Диск за 3 шага",
+  "drive.guide.step1Title": "Создайте сервисный аккаунт",
+  "drive.guide.step1Body":
+    "В консоли Google Cloud включите Google Drive API, создайте сервисный аккаунт и скачайте для него новый ключ JSON.",
+  "drive.guide.step2Title": "Дайте ему доступ к общему диску",
+  "drive.guide.step2Body":
+    "В Google Диске добавьте адрес сервисного аккаунта в участники общего диска. Достаточно роли читателя.",
+  "drive.guide.step3Title": "Загрузите сюда файл JSON",
+  "drive.guide.step3Body":
+    "Отправьте ключ ниже, проверьте аккаунт и выберите папку, в которой может работать Scryer.",
+  "drive.guide.openConsole": "Открыть консоль Google Cloud",
+  "drive.connect.title": "Добавить аккаунты",
+  "drive.connect.help":
+    "Отправьте файл ключа JSON сервисного аккаунта. Ключ хранится в зашифрованном виде и больше не показывается.",
+  "drive.upload.choose": "Выбрать файлы JSON",
+  "drive.upload.sending": "Отправка…",
+  "drive.upload.drop": "или перетащите их сюда (до 20 файлов по 64 КиБ)",
+  "drive.upload.unreadable":
+    "Не удалось прочитать файл {{file}}. Ничего не отправлено; выберите ещё раз.",
+  "drive.upload.results": "Результат по каждому файлу",
+  "drive.upload.accepted": "Добавлен",
+  "drive.upload.duplicate": "Уже подключён",
+  "drive.upload.invalid": "Отклонён",
+  "drive.accounts.title": "Подключённые аккаунты",
+  "drive.accounts.help":
+    "Основной аккаунт Scryer использует для просмотра и чтения.",
+  "drive.accounts.primary": "Основной",
+  "drive.accounts.keyId": "Ключ {{id}}",
+  "drive.accounts.test": "Проверить",
+  "drive.accounts.makePrimary": "Сделать основным",
+  "drive.accounts.replaceKey": "Заменить ключ",
+  "drive.accounts.remove": "Удалить",
+  "drive.accounts.primaryDone": "{{email}} теперь основной аккаунт.",
+  "drive.accounts.keyReplaced": "Ключ аккаунта {{email}} заменён.",
+  "drive.accounts.removeTitle": "Удалить аккаунт",
+  "drive.accounts.removeConfirm":
+    "Удалить {{email}}? Scryer забудет его ключ. Ни один файл на Диске не изменится.",
+  "drive.status.ok": "Работает",
+  "drive.status.failed": "Последняя проверка не пройдена",
+  "drive.status.untested": "Не проверен",
+  "drive.test.noDrives":
+    "Этот аккаунт пока не видит ни одного общего диска. Добавьте его адрес в участники диска и проверьте снова.",
+  "drive.test.drives": "Общие диски, которые видит этот аккаунт:",
+  "drive.test.moreDrives": "Дисков больше, чем показано.",
+  "drive.roots.title": "Корневые папки",
+  "drive.roots.help":
+    "По одной папке на каждом общем диске, где может работать Scryer.",
+  "drive.roots.add": "Выбрать папку",
+  "drive.roots.empty": "Папка ещё не выбрана.",
+  "drive.roots.inDrive": "На диске {{drive}}",
+  "drive.roots.change": "Сменить папку",
+  "drive.roots.saved": "Корневая папка сохранена.",
+  "drive.roots.removeTitle": "Удалить корневую папку",
+  "drive.roots.removeConfirm":
+    "Удалить папку, выбранную на диске {{drive}}? Ни один файл на Диске не изменится.",
+  "drive.picker.title": "Выберите корневую папку",
+  "drive.picker.help": "Откройте общий диск, затем нужную папку.",
+  "drive.picker.location": "Текущее расположение",
+  "drive.picker.sharedDrives": "Общие диски",
+  "drive.picker.loadError": "Не удалось загрузить этот список.",
+  "drive.picker.noDrives": "Основной аккаунт не видит ни одного общего диска.",
+  "drive.picker.noFolders": "Здесь нет папок.",
+  "drive.picker.loadMore": "Загрузить ещё",
+  "drive.picker.choose": "Использовать «{{folder}}»",
+  "drive.picker.chooseNone": "Сначала откройте диск",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Этот файл ключа нельзя использовать. Отправьте ключ JSON сервисного аккаунта.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google не принял этот сервисный аккаунт. Убедитесь, что ключ всё ещё активен.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Аккаунту не разрешено делать это на Диске.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Объект не существует или аккаунт его не видит.",
+  "error.reason.DRIVE_REQUEST_INVALID": "Google Диск не принял запрос.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Диск ограничивает запросы. Повторите позже.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Суточная квота Google Диска исчерпана. Повторите завтра.",
+  "error.reason.DRIVE_UNAVAILABLE": "Не удалось связаться с Google Диском.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Диск прислал неожиданный ответ.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Не удалось полностью прочитать список Диска.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND": "Часть пути не найдена на Диске.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Несколько объектов на Диске носят это имя.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Путь проходит через ярлык Диска, переход по которому не выполняется.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Выбранный объект не является папкой.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Этот аккаунт может окончательно удалять файлы. Scryer это не нужно; роль читателя безопаснее.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Не удалось прочитать сведения об общем диске.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Аккаунту не разрешено просматривать содержимое этой папки.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Этого аккаунта Диска больше нет.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Этот ключ уже подключён.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Больше аккаунтов Диска добавить нельзя.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Слишком много файлов за раз. Отправляйте не более 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Файл ключа слишком большой.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Новый ключ принадлежит другому аккаунту.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "На сервере нет ключа шифрования для хранения учётных данных.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Сохранённые учётные данные не читаются текущим ключом сервера. Замените ключ.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Ни один аккаунт не назначен основным.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Папка не находится на этом общем диске.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Больше общих дисков добавить нельзя.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Основной аккаунт используется. Выберите другой или сначала удалите корневые папки.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Этот аккаунт не может открыть все выбранные папки.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Подключения Диска тем временем изменились. Повторите попытку.",
 };
 
 export default ru;

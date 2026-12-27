@@ -72,6 +72,7 @@ import {
   Recycle,
   User,
   Users,
+  HardDrive,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Link, useLocation } from "react-router";
@@ -460,6 +461,12 @@ const settingsEntries: Array<{
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
   {
+    id: "googleDrive",
+    label: (t) => t("settings.googleDrive"),
+    icon: HardDrive,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageSystemSettings],
+  },
+  {
     id: "downloadClients",
     label: (t) => t("settings.downloadClients"),
     requiredAnyAppPermission: [APP_PERMISSIONS.manageSystemSettings],
@@ -568,6 +575,7 @@ const SETTINGS_NAV_GROUPS: Array<{
       "delayProfiles",
       "titleTags",
       "catalogSources",
+      "googleDrive",
       "plugins",
       "scripts",
       "listProviderApps",

@@ -2467,6 +2467,9 @@ pub mod location {
     /// Selected folder overlaps another title's folder; no ownership was changed.
     pub const SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER: &str =
         "LOCATION_SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER";
+    /// A media file in the destination folder is registered to another title.
+    pub const DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE: &str =
+        "LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE";
     /// The folder is not owned by another title, so this resolution does not apply.
     pub const FOLDER_NOT_OWNED_ANOTHER_TITLE: &str = "LOCATION_FOLDER_NOT_OWNED_ANOTHER_TITLE";
     /// The folder is already owned by another title; choose swap or take over.
@@ -2747,6 +2750,7 @@ pub mod location {
         FOLDER_NOT_TITLE_BOUNDARY,
         PATH_OUTSIDE_LIBRARY_ROOT,
         SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER,
+        DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE,
         FOLDER_NOT_OWNED_ANOTHER_TITLE,
         FOLDER_ALREADY_OWNED_TITLE,
         TITLE_OWNS_NO_FOLDER_SWAP,

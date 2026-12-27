@@ -2267,6 +2267,8 @@ const en: LocaleDictionary = {
     "The destination changed during comparison. The source was preserved; try again when the files are no longer changing.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "The destination copy no longer holds the content this move proved identical to the source. The source was preserved; retry to compare the files again.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "A media file in that folder belongs to another title. Nothing was changed.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "The destination does not have enough free space for this file. The source was preserved; free space there and try again.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -16675,6 +16677,135 @@ const en: LocaleDictionary = {
   "catalogComparison.planLoadError": "Could not load the plan.",
   "catalogComparison.candidatesWithheld":
     "Candidates not offered here (hidden media type or title not available): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Connect Google accounts and choose the folders Scryer may work in. Scryer only reads from Drive.",
+  "drive.loadError": "Could not load the Google Drive connections.",
+  "drive.actionFailed": "The action could not be completed.",
+  "drive.denied":
+    "You do not have permission to manage Google Drive connections.",
+  "drive.removed": "Removed. No file in Drive was changed.",
+  "drive.guide.title": "Connect Google Drive in 3 steps",
+  "drive.guide.step1Title": "Create a service account",
+  "drive.guide.step1Body":
+    "In the Google Cloud console, enable the Google Drive API, create a service account and download a new JSON key for it.",
+  "drive.guide.step2Title": "Share your drive with it",
+  "drive.guide.step2Body":
+    "In Google Drive, add the service account's email address as a member of the shared drive. The Viewer role is enough.",
+  "drive.guide.step3Title": "Upload the JSON file here",
+  "drive.guide.step3Body":
+    "Send the key file below, test the account and choose the folder Scryer may work in.",
+  "drive.guide.openConsole": "Open the Google Cloud console",
+  "drive.connect.title": "Add accounts",
+  "drive.connect.help":
+    "Send the JSON key file of a service account. The key is stored encrypted and never shown again.",
+  "drive.upload.choose": "Choose JSON files",
+  "drive.upload.sending": "Sending…",
+  "drive.upload.drop": "or drop them here (up to 20 files, 64 KiB each)",
+  "drive.upload.unreadable":
+    "Could not read {{file}}. Nothing was sent; choose again.",
+  "drive.upload.results": "Result for each file",
+  "drive.upload.accepted": "Added",
+  "drive.upload.duplicate": "Already connected",
+  "drive.upload.invalid": "Refused",
+  "drive.accounts.title": "Connected accounts",
+  "drive.accounts.help":
+    "The main account is the one Scryer uses to browse and read.",
+  "drive.accounts.primary": "Main account",
+  "drive.accounts.keyId": "Key {{id}}",
+  "drive.accounts.test": "Test",
+  "drive.accounts.makePrimary": "Make main",
+  "drive.accounts.replaceKey": "Replace key",
+  "drive.accounts.remove": "Remove",
+  "drive.accounts.primaryDone": "{{email}} is now the main account.",
+  "drive.accounts.keyReplaced": "The key of {{email}} was replaced.",
+  "drive.accounts.removeTitle": "Remove account",
+  "drive.accounts.removeConfirm":
+    "Remove {{email}}? Scryer forgets its key. No file in Drive is changed.",
+  "drive.status.ok": "Working",
+  "drive.status.failed": "Last test failed",
+  "drive.status.untested": "Not tested",
+  "drive.test.noDrives":
+    "This account sees no shared drive yet. Add its email address as a member of a shared drive and test again.",
+  "drive.test.drives": "Shared drives this account sees:",
+  "drive.test.moreDrives": "There are more drives than the ones listed.",
+  "drive.roots.title": "Root folders",
+  "drive.roots.help": "One folder for each shared drive Scryer may work in.",
+  "drive.roots.add": "Choose a folder",
+  "drive.roots.empty": "No folder chosen yet.",
+  "drive.roots.inDrive": "In the drive {{drive}}",
+  "drive.roots.change": "Change folder",
+  "drive.roots.saved": "Root folder saved.",
+  "drive.roots.removeTitle": "Remove root folder",
+  "drive.roots.removeConfirm":
+    "Remove the folder chosen in {{drive}}? No file in Drive is changed.",
+  "drive.picker.title": "Choose a root folder",
+  "drive.picker.help": "Open a shared drive, then the folder you want.",
+  "drive.picker.location": "Current location",
+  "drive.picker.sharedDrives": "Shared drives",
+  "drive.picker.loadError": "Could not load this list.",
+  "drive.picker.noDrives": "The main account sees no shared drive.",
+  "drive.picker.noFolders": "There are no folders here.",
+  "drive.picker.loadMore": "Load more",
+  "drive.picker.choose": "Use “{{folder}}”",
+  "drive.picker.chooseNone": "Open a drive first",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "This key file cannot be used. Send the JSON key of a service account.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google did not accept this service account. Check that the key is still active.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "The account is not allowed to do this in Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "The item does not exist or the account cannot see it.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google Drive did not accept the request.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive is limiting requests. Try again later.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "The daily Google Drive quota is used up. Try again tomorrow.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google Drive could not be reached.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive sent an unexpected answer.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "The Drive listing could not be read completely.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Part of the path was not found in Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "More than one Drive item has that name.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "The path goes through a Drive shortcut, which is not followed.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "The chosen item is not a folder.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "This account can delete files permanently. Scryer does not need that; a Viewer role is safer.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "The shared drive details could not be read.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "The account may not list this folder.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "This Drive account no longer exists.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "This key is already connected.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "No more Drive accounts can be added.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Too many files at once. Send up to 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "The key file is too large.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "The new key belongs to another account.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "The server has no encryption key to store the credential.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "The stored credential cannot be read with the server's current key. Replace the key.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT": "No account is set as the main one.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "The folder is not in that shared drive.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "No more shared drives can be added.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "The main account is in use. Choose another main account or remove the root folders first.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "This account cannot open every chosen folder.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "The Drive connections changed in the meantime. Try again.",
 };
 
 export default en;

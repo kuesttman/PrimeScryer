@@ -79,6 +79,7 @@ export function canAccessSettingsSection(
     case "proxies":
     case "acquisition":
     case "plugins":
+    case "googleDrive":
     case "scripts":
     case "notifications":
     case "lifecycleRules":

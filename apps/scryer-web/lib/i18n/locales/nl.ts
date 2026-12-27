@@ -1768,6 +1768,8 @@ const nl: LocaleDictionary = {
     "De bestemming is tijdens het vergelijken gewijzigd. De bron is bewaard; probeer het opnieuw zodra de bestanden niet meer veranderen.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "De kopie op de bestemming bevat niet meer de inhoud die volgens deze verplaatsing identiek was aan de bron. De bron is bewaard; probeer opnieuw om de bestanden nogmaals te vergelijken.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Een mediabestand in die map hoort bij een andere titel. Er is niets gewijzigd.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "De bestemming heeft niet genoeg vrije ruimte voor dit bestand. De bron is bewaard; maak daar ruimte vrij en probeer het opnieuw.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -17072,6 +17074,136 @@ const nl: LocaleDictionary = {
   "catalogComparison.planLoadError": "Kan het plan niet laden.",
   "catalogComparison.candidatesWithheld":
     "Kandidaten die hier niet worden aangeboden (verborgen mediatype of titel niet beschikbaar): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Koppel Google-accounts en kies de mappen waarin Scryer mag werken. Scryer leest alleen uit Drive.",
+  "drive.loadError": "De Google Drive-koppelingen konden niet worden geladen.",
+  "drive.actionFailed": "De actie kon niet worden voltooid.",
+  "drive.denied":
+    "Je hebt geen toestemming om Google Drive-koppelingen te beheren.",
+  "drive.removed": "Verwijderd. Er is geen bestand in Drive gewijzigd.",
+  "drive.guide.title": "Koppel Google Drive in 3 stappen",
+  "drive.guide.step1Title": "Maak een serviceaccount",
+  "drive.guide.step1Body":
+    "Schakel in de Google Cloud-console de Google Drive API in, maak een serviceaccount en download er een nieuwe JSON-sleutel voor.",
+  "drive.guide.step2Title": "Deel je gedeelde drive ermee",
+  "drive.guide.step2Body":
+    "Voeg in Google Drive het e-mailadres van het serviceaccount toe als lid van de gedeelde drive. De rol Kijker is genoeg.",
+  "drive.guide.step3Title": "Upload hier het JSON-bestand",
+  "drive.guide.step3Body":
+    "Verstuur de sleutel hieronder, test het account en kies de map waarin Scryer mag werken.",
+  "drive.guide.openConsole": "Google Cloud-console openen",
+  "drive.connect.title": "Accounts toevoegen",
+  "drive.connect.help":
+    "Verstuur het JSON-sleutelbestand van een serviceaccount. De sleutel wordt versleuteld bewaard en nooit meer getoond.",
+  "drive.upload.choose": "JSON-bestanden kiezen",
+  "drive.upload.sending": "Verzenden…",
+  "drive.upload.drop":
+    "of sleep ze hierheen (maximaal 20 bestanden van 64 KiB)",
+  "drive.upload.unreadable":
+    "{{file}} kon niet worden gelezen. Er is niets verzonden; kies opnieuw.",
+  "drive.upload.results": "Resultaat per bestand",
+  "drive.upload.accepted": "Toegevoegd",
+  "drive.upload.duplicate": "Al gekoppeld",
+  "drive.upload.invalid": "Geweigerd",
+  "drive.accounts.title": "Gekoppelde accounts",
+  "drive.accounts.help": "Met het hoofdaccount bladert en leest Scryer.",
+  "drive.accounts.primary": "Hoofdaccount",
+  "drive.accounts.keyId": "Sleutel {{id}}",
+  "drive.accounts.test": "Testen",
+  "drive.accounts.makePrimary": "Als hoofdaccount instellen",
+  "drive.accounts.replaceKey": "Sleutel vervangen",
+  "drive.accounts.remove": "Verwijderen",
+  "drive.accounts.primaryDone": "{{email}} is nu het hoofdaccount.",
+  "drive.accounts.keyReplaced": "De sleutel van {{email}} is vervangen.",
+  "drive.accounts.removeTitle": "Account verwijderen",
+  "drive.accounts.removeConfirm":
+    "{{email}} verwijderen? Scryer vergeet de sleutel. Er wordt geen bestand in Drive gewijzigd.",
+  "drive.status.ok": "Werkt",
+  "drive.status.failed": "Laatste test mislukt",
+  "drive.status.untested": "Niet getest",
+  "drive.test.noDrives":
+    "Dit account ziet nog geen gedeelde drive. Voeg het adres toe als lid van een gedeelde drive en test opnieuw.",
+  "drive.test.drives": "Gedeelde drives die dit account ziet:",
+  "drive.test.moreDrives": "Er zijn meer drives dan hier staan.",
+  "drive.roots.title": "Hoofdmappen",
+  "drive.roots.help":
+    "Eén map in elke gedeelde drive waarin Scryer mag werken.",
+  "drive.roots.add": "Map kiezen",
+  "drive.roots.empty": "Nog geen map gekozen.",
+  "drive.roots.inDrive": "In de drive {{drive}}",
+  "drive.roots.change": "Map wijzigen",
+  "drive.roots.saved": "Hoofdmap opgeslagen.",
+  "drive.roots.removeTitle": "Hoofdmap verwijderen",
+  "drive.roots.removeConfirm":
+    "De gekozen map in {{drive}} verwijderen? Er wordt geen bestand in Drive gewijzigd.",
+  "drive.picker.title": "Hoofdmap kiezen",
+  "drive.picker.help": "Open een gedeelde drive en daarna de gewenste map.",
+  "drive.picker.location": "Huidige locatie",
+  "drive.picker.sharedDrives": "Gedeelde drives",
+  "drive.picker.loadError": "Deze lijst kon niet worden geladen.",
+  "drive.picker.noDrives": "Het hoofdaccount ziet geen gedeelde drive.",
+  "drive.picker.noFolders": "Hier zijn geen mappen.",
+  "drive.picker.loadMore": "Meer laden",
+  "drive.picker.choose": "“{{folder}}” gebruiken",
+  "drive.picker.chooseNone": "Open eerst een drive",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Dit sleutelbestand is niet bruikbaar. Verstuur de JSON-sleutel van een serviceaccount.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google heeft dit serviceaccount niet geaccepteerd. Controleer of de sleutel nog actief is.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Het account mag dit niet in Drive doen.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Het item bestaat niet of het account kan het niet zien.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google Drive heeft het verzoek niet geaccepteerd.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive beperkt de verzoeken. Probeer het later opnieuw.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Het dagelijkse Google Drive-quotum is op. Probeer het morgen opnieuw.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google Drive is niet bereikbaar.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive stuurde een onverwacht antwoord.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "De Drive-lijst kon niet volledig worden gelezen.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Een deel van het pad is niet gevonden in Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "Meerdere Drive-items hebben die naam.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Het pad loopt via een Drive-snelkoppeling, die niet wordt gevolgd.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Het gekozen item is geen map.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Dit account kan bestanden definitief verwijderen. Scryer heeft dat niet nodig; de rol Kijker is veiliger.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "De gegevens van de gedeelde drive konden niet worden gelezen.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Het account mag deze map niet weergeven.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "Dit Drive-account bestaat niet meer.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Deze sleutel is al gekoppeld.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Er kunnen geen Drive-accounts meer worden toegevoegd.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Te veel bestanden tegelijk. Verstuur er maximaal 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Het sleutelbestand is te groot.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "De nieuwe sleutel hoort bij een ander account.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "De server heeft geen versleutelingssleutel om de inloggegevens te bewaren.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "De bewaarde inloggegevens zijn niet leesbaar met de huidige serversleutel. Vervang de sleutel.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Geen account is als hoofdaccount ingesteld.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "De map staat niet in die gedeelde drive.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Er kunnen geen gedeelde drives meer worden toegevoegd.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Het hoofdaccount is in gebruik. Kies een ander of verwijder eerst de hoofdmappen.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Dit account kan niet alle gekozen mappen openen.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "De Drive-koppelingen zijn intussen gewijzigd. Probeer het opnieuw.",
 };
 
 export default nl;

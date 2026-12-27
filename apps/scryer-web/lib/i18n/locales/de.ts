@@ -1783,6 +1783,8 @@ const de: LocaleDictionary = {
     "Das Ziel hat sich während des Vergleichs geändert. Die Quelle wurde behalten; versuche es erneut, wenn sich die Dateien nicht mehr ändern.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Die Kopie am Ziel enthält nicht mehr den Inhalt, den diese Verschiebung als identisch mit der Quelle nachgewiesen hat. Die Quelle wurde behalten; versuche es erneut, um die Dateien neu zu vergleichen.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "Eine Mediendatei in diesem Ordner gehört zu einem anderen Titel. Es wurde nichts geändert.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Am Ziel ist nicht genug freier Speicher für diese Datei. Die Quelle wurde behalten; schaffe dort Platz und versuche es erneut.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -17230,6 +17232,139 @@ const de: LocaleDictionary = {
   "catalogComparison.planLoadError": "Der Plan konnte nicht geladen werden.",
   "catalogComparison.candidatesWithheld":
     "Hier nicht angebotene Kandidaten (Medientyp ausgeblendet oder Titel nicht verfügbar): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Verbinden Sie Google-Konten und wählen Sie die Ordner, in denen Scryer arbeiten darf. Scryer liest Drive nur.",
+  "drive.loadError":
+    "Die Google-Drive-Verbindungen konnten nicht geladen werden.",
+  "drive.actionFailed": "Die Aktion konnte nicht ausgeführt werden.",
+  "drive.denied":
+    "Sie haben keine Berechtigung, Google-Drive-Verbindungen zu verwalten.",
+  "drive.removed": "Entfernt. In Drive wurde keine Datei geändert.",
+  "drive.guide.title": "Google Drive in 3 Schritten verbinden",
+  "drive.guide.step1Title": "Dienstkonto erstellen",
+  "drive.guide.step1Body":
+    "Aktivieren Sie in der Google Cloud Console die Google Drive API, erstellen Sie ein Dienstkonto und laden Sie einen neuen JSON-Schlüssel herunter.",
+  "drive.guide.step2Title": "Geteilte Ablage freigeben",
+  "drive.guide.step2Body":
+    "Fügen Sie in Google Drive die E-Mail-Adresse des Dienstkontos als Mitglied der geteilten Ablage hinzu. Die Rolle „Betrachter“ genügt.",
+  "drive.guide.step3Title": "JSON-Datei hier hochladen",
+  "drive.guide.step3Body":
+    "Laden Sie den Schlüssel unten hoch, testen Sie das Konto und wählen Sie den Ordner, in dem Scryer arbeiten darf.",
+  "drive.guide.openConsole": "Google Cloud Console öffnen",
+  "drive.connect.title": "Konten hinzufügen",
+  "drive.connect.help":
+    "Laden Sie die JSON-Schlüsseldatei eines Dienstkontos hoch. Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt.",
+  "drive.upload.choose": "JSON-Dateien auswählen",
+  "drive.upload.sending": "Wird gesendet…",
+  "drive.upload.drop": "oder hier ablegen (bis zu 20 Dateien, je 64 KiB)",
+  "drive.upload.unreadable":
+    "{{file}} konnte nicht gelesen werden. Es wurde nichts gesendet; wählen Sie erneut aus.",
+  "drive.upload.results": "Ergebnis je Datei",
+  "drive.upload.accepted": "Hinzugefügt",
+  "drive.upload.duplicate": "Bereits verbunden",
+  "drive.upload.invalid": "Abgelehnt",
+  "drive.accounts.title": "Verbundene Konten",
+  "drive.accounts.help": "Mit dem Hauptkonto durchsucht und liest Scryer.",
+  "drive.accounts.primary": "Hauptkonto",
+  "drive.accounts.keyId": "Schlüssel {{id}}",
+  "drive.accounts.test": "Testen",
+  "drive.accounts.makePrimary": "Als Hauptkonto festlegen",
+  "drive.accounts.replaceKey": "Schlüssel ersetzen",
+  "drive.accounts.remove": "Entfernen",
+  "drive.accounts.primaryDone": "{{email}} ist jetzt das Hauptkonto.",
+  "drive.accounts.keyReplaced": "Der Schlüssel von {{email}} wurde ersetzt.",
+  "drive.accounts.removeTitle": "Konto entfernen",
+  "drive.accounts.removeConfirm":
+    "{{email}} entfernen? Scryer vergisst den Schlüssel. In Drive wird keine Datei geändert.",
+  "drive.status.ok": "Funktioniert",
+  "drive.status.failed": "Letzter Test fehlgeschlagen",
+  "drive.status.untested": "Nicht getestet",
+  "drive.test.noDrives":
+    "Dieses Konto sieht noch keine geteilte Ablage. Fügen Sie seine Adresse als Mitglied hinzu und testen Sie erneut.",
+  "drive.test.drives": "Geteilte Ablagen, die dieses Konto sieht:",
+  "drive.test.moreDrives": "Es gibt weitere Ablagen als die aufgeführten.",
+  "drive.roots.title": "Stammordner",
+  "drive.roots.help":
+    "Ein Ordner je geteilter Ablage, in der Scryer arbeiten darf.",
+  "drive.roots.add": "Ordner wählen",
+  "drive.roots.empty": "Noch kein Ordner gewählt.",
+  "drive.roots.inDrive": "In der Ablage {{drive}}",
+  "drive.roots.change": "Ordner ändern",
+  "drive.roots.saved": "Stammordner gespeichert.",
+  "drive.roots.removeTitle": "Stammordner entfernen",
+  "drive.roots.removeConfirm":
+    "Den in {{drive}} gewählten Ordner entfernen? In Drive wird keine Datei geändert.",
+  "drive.picker.title": "Stammordner wählen",
+  "drive.picker.help":
+    "Öffnen Sie eine geteilte Ablage und dann den gewünschten Ordner.",
+  "drive.picker.location": "Aktueller Ort",
+  "drive.picker.sharedDrives": "Geteilte Ablagen",
+  "drive.picker.loadError": "Diese Liste konnte nicht geladen werden.",
+  "drive.picker.noDrives": "Das Hauptkonto sieht keine geteilte Ablage.",
+  "drive.picker.noFolders": "Hier gibt es keine Ordner.",
+  "drive.picker.loadMore": "Mehr laden",
+  "drive.picker.choose": "„{{folder}}“ verwenden",
+  "drive.picker.chooseNone": "Zuerst eine Ablage öffnen",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Diese Schlüsseldatei ist nicht verwendbar. Laden Sie den JSON-Schlüssel eines Dienstkontos hoch.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google hat dieses Dienstkonto nicht akzeptiert. Prüfen Sie, ob der Schlüssel noch aktiv ist.",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "Das Konto darf das in Drive nicht tun.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Das Element existiert nicht oder das Konto kann es nicht sehen.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google Drive hat die Anfrage nicht akzeptiert.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive begrenzt die Anfragen. Versuchen Sie es später erneut.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Das tägliche Google-Drive-Kontingent ist aufgebraucht. Versuchen Sie es morgen erneut.",
+  "error.reason.DRIVE_UNAVAILABLE": "Google Drive ist nicht erreichbar.",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google Drive hat eine unerwartete Antwort gesendet.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Die Drive-Liste konnte nicht vollständig gelesen werden.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "Ein Teil des Pfads wurde in Drive nicht gefunden.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "Mehrere Drive-Elemente haben diesen Namen.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Der Pfad führt über eine Drive-Verknüpfung, der nicht gefolgt wird.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Das gewählte Element ist kein Ordner.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Dieses Konto kann Dateien endgültig löschen. Scryer braucht das nicht; die Rolle „Betrachter“ ist sicherer.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Die Daten der geteilten Ablage konnten nicht gelesen werden.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Das Konto darf diesen Ordner nicht auflisten.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "Dieses Drive-Konto gibt es nicht mehr.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE":
+    "Dieser Schlüssel ist bereits verbunden.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Es können keine weiteren Drive-Konten hinzugefügt werden.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "Zu viele Dateien auf einmal. Senden Sie höchstens 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Die Schlüsseldatei ist zu groß.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Der neue Schlüssel gehört zu einem anderen Konto.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Der Server hat keinen Verschlüsselungsschlüssel zum Speichern der Zugangsdaten.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Die gespeicherten Zugangsdaten sind mit dem aktuellen Serverschlüssel nicht lesbar. Ersetzen Sie den Schlüssel.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Kein Konto ist als Hauptkonto festgelegt.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Der Ordner liegt nicht in dieser geteilten Ablage.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Es können keine weiteren geteilten Ablagen hinzugefügt werden.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Das Hauptkonto wird verwendet. Wählen Sie ein anderes oder entfernen Sie zuerst die Stammordner.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Dieses Konto kann nicht alle gewählten Ordner öffnen.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Die Drive-Verbindungen haben sich inzwischen geändert. Versuchen Sie es erneut.",
 };
 
 export default de;

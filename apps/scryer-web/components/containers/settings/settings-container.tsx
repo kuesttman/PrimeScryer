@@ -40,6 +40,7 @@ import {
   Timer,
   User,
   Users,
+  HardDrive,
 } from "lucide-react";
 import { INDEXER_SETTINGS_TAB_ITEMS } from "@/components/views/settings/indexer-settings-tabs";
 import {
@@ -152,6 +153,11 @@ const SettingsCatalogSourcesContainer = lazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-catalog-sources-container")
   ).SettingsCatalogSourcesContainer,
+}));
+const SettingsGoogleDriveContainer = lazy(async () => ({
+  default: (
+    await import("@/components/containers/settings/settings-google-drive-container")
+  ).SettingsGoogleDriveContainer,
 }));
 const SettingsSeedingProfilesContainer = lazy(async () => ({
   default: (
@@ -493,11 +499,14 @@ export const SettingsContainer = memo(function SettingsContainer({
                                                   "catalogSources"
                                                 ? t("settings.catalogSources")
                                                 : settingsSection ===
-                                                    "acquisition"
-                                                  ? t("settings.acquisition")
-                                                  : t(
-                                                      "settings.qualityProfiles",
-                                                    );
+                                                    "googleDrive"
+                                                  ? t("settings.googleDrive")
+                                                  : settingsSection ===
+                                                      "acquisition"
+                                                    ? t("settings.acquisition")
+                                                    : t(
+                                                        "settings.qualityProfiles",
+                                                      );
   const primarySettingsNav = [
     {
       section: "profile" as const,
@@ -540,6 +549,12 @@ export const SettingsContainer = memo(function SettingsContainer({
       label: t("settings.catalogSources"),
       icon: Link2,
       visible: canManageCatalogSettings,
+    },
+    {
+      section: "googleDrive" as const,
+      label: t("settings.googleDrive"),
+      icon: HardDrive,
+      visible: canManageSystemSettings,
     },
     {
       section: "plugins" as const,
@@ -726,6 +741,7 @@ export const SettingsContainer = memo(function SettingsContainer({
                   settingsSection !== "delayProfiles" &&
                   settingsSection !== "titleTags" &&
                   settingsSection !== "catalogSources" &&
+                  settingsSection !== "googleDrive" &&
                   settingsSection !== "plugins" &&
                   settingsSection !== "scripts"
                     ? t("settings.sectionTitle", {
@@ -898,6 +914,8 @@ export const SettingsContainer = memo(function SettingsContainer({
                     />
                   ) : settingsSection === "catalogSources" ? (
                     <SettingsCatalogSourcesContainer />
+                  ) : settingsSection === "googleDrive" ? (
+                    <SettingsGoogleDriveContainer />
                   ) : settingsSection === "acquisition" ? (
                     <SettingsAcquisitionContainer />
                   ) : (

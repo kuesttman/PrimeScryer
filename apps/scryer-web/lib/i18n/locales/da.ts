@@ -2291,6 +2291,8 @@ const da: LocaleDictionary = {
     "Destinationen blev ændret under sammenligningen. Kilden blev bevaret; prøv igen, når filerne ikke længere ændres.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopien på destinationen har ikke længere det indhold, som denne flytning beviste var identisk med kilden. Kilden blev bevaret; prøv igen for at sammenligne filerne på ny.",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "En mediefil i den mappe tilhører en anden titel. Intet blev ændret.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Destinationen har ikke nok ledig plads til denne fil. Kilden blev bevaret; frigør plads der, og prøv igen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -16982,6 +16984,133 @@ const da: LocaleDictionary = {
   "catalogComparison.planLoadError": "Kunne ikke indlæse planen.",
   "catalogComparison.candidatesWithheld":
     "Kandidater, der ikke tilbydes her (skjult medietype eller titel ikke tilgængelig): {{count}}",
+  "settings.googleDrive": "Google Drive",
+  "drive.intro":
+    "Forbind Google-konti, og vælg de mapper, Scryer må arbejde i. Scryer læser kun fra Drive.",
+  "drive.loadError": "Google Drive-forbindelserne kunne ikke indlæses.",
+  "drive.actionFailed": "Handlingen kunne ikke gennemføres.",
+  "drive.denied":
+    "Du har ikke tilladelse til at administrere Google Drive-forbindelser.",
+  "drive.removed": "Fjernet. Ingen filer i Drive blev ændret.",
+  "drive.guide.title": "Forbind Google Drive i 3 trin",
+  "drive.guide.step1Title": "Opret en tjenestekonto",
+  "drive.guide.step1Body":
+    "Aktivér Google Drive API i Google Cloud-konsollen, opret en tjenestekonto, og download en ny JSON-nøgle til den.",
+  "drive.guide.step2Title": "Giv den adgang til dit delte drev",
+  "drive.guide.step2Body":
+    "Tilføj tjenestekontoens e-mailadresse som medlem af det delte drev i Google Drive. Rollen Læser er nok.",
+  "drive.guide.step3Title": "Upload JSON-filen her",
+  "drive.guide.step3Body":
+    "Send nøglen nedenfor, test kontoen, og vælg den mappe, Scryer må arbejde i.",
+  "drive.guide.openConsole": "Åbn Google Cloud-konsollen",
+  "drive.connect.title": "Tilføj konti",
+  "drive.connect.help":
+    "Send en tjenestekontos JSON-nøglefil. Nøglen gemmes krypteret og vises aldrig igen.",
+  "drive.upload.choose": "Vælg JSON-filer",
+  "drive.upload.sending": "Sender…",
+  "drive.upload.drop": "eller slip dem her (op til 20 filer på hver 64 KiB)",
+  "drive.upload.unreadable":
+    "{{file}} kunne ikke læses. Intet blev sendt; vælg igen.",
+  "drive.upload.results": "Resultat for hver fil",
+  "drive.upload.accepted": "Tilføjet",
+  "drive.upload.duplicate": "Allerede forbundet",
+  "drive.upload.invalid": "Afvist",
+  "drive.accounts.title": "Forbundne konti",
+  "drive.accounts.help":
+    "Hovedkontoen er den, Scryer bruger til at gennemse og læse.",
+  "drive.accounts.primary": "Hovedkonto",
+  "drive.accounts.keyId": "Nøgle {{id}}",
+  "drive.accounts.test": "Test",
+  "drive.accounts.makePrimary": "Gør til hovedkonto",
+  "drive.accounts.replaceKey": "Udskift nøgle",
+  "drive.accounts.remove": "Fjern",
+  "drive.accounts.primaryDone": "{{email}} er nu hovedkontoen.",
+  "drive.accounts.keyReplaced": "Nøglen til {{email}} blev udskiftet.",
+  "drive.accounts.removeTitle": "Fjern konto",
+  "drive.accounts.removeConfirm":
+    "Fjern {{email}}? Scryer glemmer nøglen. Ingen filer i Drive ændres.",
+  "drive.status.ok": "Virker",
+  "drive.status.failed": "Seneste test mislykkedes",
+  "drive.status.untested": "Ikke testet",
+  "drive.test.noDrives":
+    "Kontoen kan endnu ikke se et delt drev. Tilføj dens adresse som medlem af et delt drev, og test igen.",
+  "drive.test.drives": "Delte drev, som kontoen kan se:",
+  "drive.test.moreDrives": "Der er flere drev end de viste.",
+  "drive.roots.title": "Rodmapper",
+  "drive.roots.help": "Én mappe i hvert delt drev, som Scryer må arbejde i.",
+  "drive.roots.add": "Vælg mappe",
+  "drive.roots.empty": "Ingen mappe valgt endnu.",
+  "drive.roots.inDrive": "I drevet {{drive}}",
+  "drive.roots.change": "Skift mappe",
+  "drive.roots.saved": "Rodmappen er gemt.",
+  "drive.roots.removeTitle": "Fjern rodmappe",
+  "drive.roots.removeConfirm":
+    "Fjern den valgte mappe i {{drive}}? Ingen filer i Drive ændres.",
+  "drive.picker.title": "Vælg rodmappe",
+  "drive.picker.help": "Åbn et delt drev og derefter den ønskede mappe.",
+  "drive.picker.location": "Nuværende placering",
+  "drive.picker.sharedDrives": "Delte drev",
+  "drive.picker.loadError": "Listen kunne ikke indlæses.",
+  "drive.picker.noDrives": "Hovedkontoen kan ikke se noget delt drev.",
+  "drive.picker.noFolders": "Der er ingen mapper her.",
+  "drive.picker.loadMore": "Indlæs flere",
+  "drive.picker.choose": "Brug “{{folder}}”",
+  "drive.picker.chooseNone": "Åbn først et drev",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "Nøglefilen kan ikke bruges. Send JSON-nøglen til en tjenestekonto.",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google accepterede ikke tjenestekontoen. Kontrollér, at nøglen stadig er aktiv.",
+  "error.reason.DRIVE_PERMISSION_DENIED": "Kontoen må ikke gøre dette i Drive.",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "Elementet findes ikke, eller kontoen kan ikke se det.",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google Drive accepterede ikke forespørgslen.",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google Drive begrænser forespørgslerne. Prøv igen senere.",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Den daglige Google Drive-kvote er brugt op. Prøv igen i morgen.",
+  "error.reason.DRIVE_UNAVAILABLE":
+    "Der kunne ikke oprettes forbindelse til Google Drive.",
+  "error.reason.DRIVE_RESPONSE_INVALID": "Google Drive sendte et uventet svar.",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "Drive-listen kunne ikke læses helt.",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "En del af stien blev ikke fundet i Drive.",
+  "error.reason.DRIVE_NAME_AMBIGUOUS": "Flere elementer i Drive har det navn.",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "Stien går gennem en Drive-genvej, som ikke følges.",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER": "Det valgte element er ikke en mappe.",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "Kontoen kan slette filer permanent. Det behøver Scryer ikke; rollen Læser er sikrere.",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "Oplysningerne om det delte drev kunne ikke læses.",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "Kontoen må ikke vise indholdet af mappen.",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND": "Drive-kontoen findes ikke længere.",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "Nøglen er allerede forbundet.",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "Der kan ikke tilføjes flere Drive-konti.",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "For mange filer på én gang. Send højst 20.",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Nøglefilen er for stor.",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "Den nye nøgle tilhører en anden konto.",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "Serveren har ingen krypteringsnøgle til at gemme legitimationsoplysningen.",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "Den gemte legitimationsoplysning kan ikke læses med serverens nuværende nøgle. Udskift nøglen.",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "Ingen konto er angivet som hovedkonto.",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "Mappen ligger ikke i det delte drev.",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "Der kan ikke tilføjes flere delte drev.",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "Hovedkontoen er i brug. Vælg en anden, eller fjern rodmapperne først.",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "Kontoen kan ikke åbne alle de valgte mapper.",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "Drive-forbindelserne blev ændret imens. Prøv igen.",
 };
 
 export default da;

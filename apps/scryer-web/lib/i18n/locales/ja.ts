@@ -1785,6 +1785,8 @@ const ja: LocaleDictionary = {
     "比較中に移動先が変更されました。ソースは保持されています。ファイルが変更されなくなってから再試行してください。",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "移動先のコピーに、この移動でソースと同一であると確認した内容がなくなりました。ソースは保持されています。再試行してファイルを再度比較してください。",
+  "error.reason.LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE":
+    "そのフォルダー内のメディアファイルは別のタイトルのものです。何も変更されていません。",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "移動先にこのファイルを保存する空き容量が不足しています。ソースは保持されています。移動先の空き容量を確保して再試行してください。",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -16989,6 +16991,139 @@ const ja: LocaleDictionary = {
   "catalogComparison.planLoadError": "計画を読み込めませんでした。",
   "catalogComparison.candidatesWithheld":
     "ここでは選択できない候補（非表示のメディアタイプ、または利用できないタイトル）: {{count}}",
+  "settings.googleDrive": "Google ドライブ",
+  "drive.intro":
+    "Google アカウントを接続し、Scryer が作業できるフォルダを選びます。Scryer はドライブを読み取るだけです。",
+  "drive.loadError": "Google ドライブの接続を読み込めませんでした。",
+  "drive.actionFailed": "操作を完了できませんでした。",
+  "drive.denied": "Google ドライブの接続を管理する権限がありません。",
+  "drive.removed": "削除しました。ドライブ上のファイルは変更されていません。",
+  "drive.guide.title": "3 ステップで Google ドライブを接続",
+  "drive.guide.step1Title": "サービスアカウントを作成",
+  "drive.guide.step1Body":
+    "Google Cloud コンソールで Google Drive API を有効にし、サービスアカウントを作成して新しい JSON キーをダウンロードします。",
+  "drive.guide.step2Title": "共有ドライブへのアクセスを付与",
+  "drive.guide.step2Body":
+    "Google ドライブで、サービスアカウントのメールアドレスを共有ドライブのメンバーに追加します。閲覧者の権限で十分です。",
+  "drive.guide.step3Title": "JSON ファイルをここにアップロード",
+  "drive.guide.step3Body":
+    "下からキーを送信し、アカウントをテストして、Scryer が作業できるフォルダを選びます。",
+  "drive.guide.openConsole": "Google Cloud コンソールを開く",
+  "drive.connect.title": "アカウントを追加",
+  "drive.connect.help":
+    "サービスアカウントの JSON キーファイルを送信してください。キーは暗号化して保存され、再表示されることはありません。",
+  "drive.upload.choose": "JSON ファイルを選択",
+  "drive.upload.sending": "送信中…",
+  "drive.upload.drop": "またはここにドロップ（最大 20 ファイル、各 64 KiB）",
+  "drive.upload.unreadable":
+    "{{file}} を読み取れませんでした。何も送信していません。もう一度選択してください。",
+  "drive.upload.results": "ファイルごとの結果",
+  "drive.upload.accepted": "追加しました",
+  "drive.upload.duplicate": "接続済み",
+  "drive.upload.invalid": "拒否されました",
+  "drive.accounts.title": "接続済みアカウント",
+  "drive.accounts.help":
+    "Scryer は参照と読み取りにメインアカウントを使います。",
+  "drive.accounts.primary": "メイン",
+  "drive.accounts.keyId": "キー {{id}}",
+  "drive.accounts.test": "テスト",
+  "drive.accounts.makePrimary": "メインにする",
+  "drive.accounts.replaceKey": "キーを差し替え",
+  "drive.accounts.remove": "削除",
+  "drive.accounts.primaryDone": "{{email}} がメインアカウントになりました。",
+  "drive.accounts.keyReplaced": "{{email}} のキーを差し替えました。",
+  "drive.accounts.removeTitle": "アカウントを削除",
+  "drive.accounts.removeConfirm":
+    "{{email}} を削除しますか？Scryer はキーを破棄します。ドライブ上のファイルは変更されません。",
+  "drive.status.ok": "正常",
+  "drive.status.failed": "前回のテストは失敗",
+  "drive.status.untested": "未テスト",
+  "drive.test.noDrives":
+    "このアカウントから見える共有ドライブはまだありません。メールアドレスを共有ドライブのメンバーに追加して、もう一度テストしてください。",
+  "drive.test.drives": "このアカウントから見える共有ドライブ：",
+  "drive.test.moreDrives": "一覧のほかにもドライブがあります。",
+  "drive.roots.title": "ルートフォルダ",
+  "drive.roots.help":
+    "Scryer が作業できる共有ドライブごとに 1 つのフォルダです。",
+  "drive.roots.add": "フォルダを選択",
+  "drive.roots.empty": "フォルダはまだ選ばれていません。",
+  "drive.roots.inDrive": "ドライブ {{drive}} 内",
+  "drive.roots.change": "フォルダを変更",
+  "drive.roots.saved": "ルートフォルダを保存しました。",
+  "drive.roots.removeTitle": "ルートフォルダを削除",
+  "drive.roots.removeConfirm":
+    "{{drive}} で選んだフォルダを削除しますか？ドライブ上のファイルは変更されません。",
+  "drive.picker.title": "ルートフォルダを選択",
+  "drive.picker.help":
+    "共有ドライブを開いてから、目的のフォルダを開いてください。",
+  "drive.picker.location": "現在の場所",
+  "drive.picker.sharedDrives": "共有ドライブ",
+  "drive.picker.loadError": "この一覧を読み込めませんでした。",
+  "drive.picker.noDrives":
+    "メインアカウントから見える共有ドライブはありません。",
+  "drive.picker.noFolders": "ここにフォルダはありません。",
+  "drive.picker.loadMore": "さらに読み込む",
+  "drive.picker.choose": "「{{folder}}」を使う",
+  "drive.picker.chooseNone": "先にドライブを開いてください",
+  "error.reason.DRIVE_CREDENTIAL_INVALID":
+    "このキーファイルは使えません。サービスアカウントの JSON キーを送信してください。",
+  "error.reason.DRIVE_AUTH_FAILED":
+    "Google がこのサービスアカウントを受け付けませんでした。キーが有効か確認してください。",
+  "error.reason.DRIVE_PERMISSION_DENIED":
+    "このアカウントはドライブでこの操作を行えません。",
+  "error.reason.DRIVE_ITEM_NOT_FOUND":
+    "項目が存在しないか、このアカウントからは見えません。",
+  "error.reason.DRIVE_REQUEST_INVALID":
+    "Google ドライブがリクエストを受け付けませんでした。",
+  "error.reason.DRIVE_RATE_LIMITED":
+    "Google ドライブがリクエストを制限しています。しばらくしてから再試行してください。",
+  "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED":
+    "Google ドライブの 1 日の割り当てを使い切りました。明日もう一度お試しください。",
+  "error.reason.DRIVE_UNAVAILABLE": "Google ドライブに接続できませんでした。",
+  "error.reason.DRIVE_RESPONSE_INVALID":
+    "Google ドライブから予期しない応答がありました。",
+  "error.reason.DRIVE_LISTING_INCOMPLETE":
+    "ドライブの一覧をすべて読み取れませんでした。",
+  "error.reason.DRIVE_SOURCE_NOT_FOUND":
+    "パスの一部がドライブに見つかりません。",
+  "error.reason.DRIVE_NAME_AMBIGUOUS":
+    "ドライブに同じ名前の項目が複数あります。",
+  "error.reason.DRIVE_SHORTCUT_NOT_FOLLOWED":
+    "パスがドライブのショートカットを経由しています。ショートカットはたどりません。",
+  "error.reason.DRIVE_ROOT_NOT_FOLDER":
+    "選択した項目はフォルダではありません。",
+  "error.reason.DRIVE_ACCOUNT_CAN_DELETE":
+    "このアカウントはファイルを完全に削除できます。Scryer には不要なため、閲覧者の権限のほうが安全です。",
+  "error.reason.DRIVE_DETAILS_UNAVAILABLE":
+    "共有ドライブの詳細を読み取れませんでした。",
+  "error.reason.DRIVE_FOLDER_NOT_LISTABLE":
+    "このアカウントはこのフォルダの中身を一覧表示できません。",
+  "error.reason.DRIVE_ACCOUNT_NOT_FOUND":
+    "このドライブアカウントは存在しません。",
+  "error.reason.DRIVE_ACCOUNT_DUPLICATE": "このキーはすでに接続されています。",
+  "error.reason.DRIVE_ACCOUNT_LIMIT_REACHED":
+    "これ以上ドライブアカウントを追加できません。",
+  "error.reason.DRIVE_UPLOAD_TOO_MANY_FILES":
+    "一度に送るファイルが多すぎます。20 個までにしてください。",
+  "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "キーファイルが大きすぎます。",
+  "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
+    "新しいキーは別のアカウントのものです。",
+  "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
+    "サーバーに認証情報を保存するための暗号鍵がありません。",
+  "error.reason.DRIVE_SECRET_UNREADABLE":
+    "保存された認証情報をサーバーの現在の鍵で読み取れません。キーを差し替えてください。",
+  "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
+    "メインに設定されたアカウントがありません。",
+  "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
+    "フォルダはその共有ドライブ内にありません。",
+  "error.reason.DRIVE_ROOT_LIMIT_REACHED":
+    "これ以上共有ドライブを追加できません。",
+  "error.reason.DRIVE_ACCOUNT_IN_USE":
+    "メインアカウントは使用中です。別のアカウントをメインにするか、先にルートフォルダを削除してください。",
+  "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE":
+    "このアカウントは選択済みのすべてのフォルダを開けません。",
+  "error.reason.DRIVE_CREDENTIAL_CHANGED":
+    "その間にドライブの接続が変更されました。もう一度お試しください。",
 };
 
 export default ja;
