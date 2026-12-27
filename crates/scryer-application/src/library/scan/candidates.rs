@@ -802,6 +802,7 @@ pub(super) fn movie_title_work(
         created_in_scan,
         judge_library_layout: true,
         linked_folders: Vec::new(),
+        pending_probe_signature: None,
     }
 }
 
@@ -849,6 +850,7 @@ fn merge_movie_refresh_title_work(
         created_in_scan,
         judge_library_layout: true,
         linked_folders: Vec::new(),
+        pending_probe_signature: None,
     })
 }
 
@@ -877,6 +879,7 @@ pub(super) fn episodic_title_work(
         created_in_scan,
         judge_library_layout: true,
         linked_folders: Vec::new(),
+        pending_probe_signature: None,
     }
 }
 
@@ -893,6 +896,7 @@ fn deferred_episodic_title_work(
         created_in_scan,
         judge_library_layout: true,
         linked_folders: Vec::new(),
+        pending_probe_signature: None,
     }
 }
 

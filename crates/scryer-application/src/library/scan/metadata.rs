@@ -10,7 +10,9 @@ use crate::library_discovery::{
     LibraryTitleWalk, MovieTopLevelEntry, is_sample_video_candidate, matching_movie_nfo_path_async,
     normalize_folder_name, strip_year_suffix,
 };
-use crate::library_filename_parser::{LibraryFilenameParseInput, parse_library_filename};
+use crate::library_filename_parser::{
+    LibraryFilenameParseInput, LibraryTitlePathKind, parse_library_filename,
+};
 use crate::library_scan_coordinator::LibraryScanCoordinator;
 use crate::nfo::{NfoMetadata, NfoRootKind, detect_nfo_root_kind, parse_nfo, parse_plexmatch};
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
@@ -1496,9 +1498,15 @@ async fn build_prepared_movie_library_scan_candidate(
         .then(|| file_path.parent().map(Path::to_path_buf))
         .flatten()
         .unwrap_or_else(|| stored_path_to_path_buf(&library_path));
+    let path_kind = if representative_is_directory {
+        LibraryTitlePathKind::Directory
+    } else {
+        LibraryTitlePathKind::File
+    };
     let filename_parse = parse_library_filename(&LibraryFilenameParseInput::title_only(
         file_path.as_path(),
         Some(evidence_root.as_path()),
+        path_kind,
     ));
     let parsed_release = filename_parse.parsed_release.clone();
     let query_evidence = filename_parse.query_evidence;
@@ -1661,6 +1669,7 @@ pub(crate) async fn prepare_series_library_scan_candidate(
     let filename_parse = parse_library_filename(&LibraryFilenameParseInput::title_only(
         folder.as_path(),
         folder.parent(),
+        LibraryTitlePathKind::Directory,
     ));
     let folder_walk = filename_parse.query_evidence.file_walk.clone();
     let fallback_query = folder_walk
@@ -2686,6 +2695,67 @@ mod tests {
             candidate.search_candidates.first().map(String::as_str),
             Some("Fathomline")
         );
+    }
+
+    #[tokio::test]
+    async fn psc183_series_folder_reads_full_title_year_and_tmdb_id() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        for (name, title, year, tmdb_id) in [
+            (
+                "Mr. Corman (2021) [tmdbid-124897]",
+                "Mr Corman",
+                2021,
+                "124897",
+            ),
+            ("B.O. (2023) [tmdbid-232644]", "B O", 2023, "232644"),
+            (
+                "O.C. - Um Estranho no Paraíso (2003) [tmdbid-2673]",
+                "O C - Um Estranho no Paraíso",
+                2003,
+                "2673",
+            ),
+            (
+                "Famoso... na França (2019) [tmdbid-87799]",
+                "Famoso na França",
+                2019,
+                "87799",
+            ),
+            (
+                "D.P Dog Day (2021) [tmdbid-110534]",
+                "D P Dog Day",
+                2021,
+                "110534",
+            ),
+            (
+                "Harbor Lantern (2018) [tmdbid-900011]",
+                "Harbor Lantern",
+                2018,
+                "900011",
+            ),
+        ] {
+            let folder = dir.path().join(name);
+            std::fs::create_dir(&folder).expect("create series folder");
+
+            let candidate = tokio::time::timeout(
+                Duration::from_secs(30),
+                prepare_series_library_scan_candidate(folder, None),
+            )
+            .await
+            .expect("series candidate preparation timed out")
+            .expect("prepare series candidate");
+
+            assert_eq!(
+                candidate
+                    .identity_hint
+                    .as_ref()
+                    .and_then(|hint| hint.tmdb_id.as_deref()),
+                Some(tmdb_id),
+                "{name}"
+            );
+            assert_eq!(candidate.query, title, "{name}");
+            assert_eq!(candidate.year_hint, Some(year), "{name}");
+            assert_eq!(candidate.search_candidates, vec![String::new()], "{name}");
+        }
     }
 
     #[tokio::test]
@@ -3942,26 +4012,39 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn prepare_movie_directory_entry_keeps_empty_folder_candidate() {
+    async fn psc183_movie_directory_entry_keeps_empty_dotted_folder_candidate() {
         let scanner = DelayedLibraryScanner::default();
-        scanner.set_response("/library/Empty Movie (2024)", 0, Vec::new());
+        let dir = tempfile::tempdir().expect("tempdir");
+        let folder_name = "Dr. Empty Movie (2024) [tmdbid-900001]";
+        let folder = dir.path().join(folder_name);
+        std::fs::create_dir(&folder).expect("create movie folder");
+        let folder_path = path_to_stored_string(&folder);
+        scanner.set_response(&folder_path, 0, Vec::new());
 
         let entry = MovieTopLevelEntry {
-            path: PathBuf::from("/library/Empty Movie (2024)"),
+            path: folder,
             is_dir: true,
         };
 
-        let prepared = prepare_movie_library_scan_entry(
-            Arc::new(scanner.clone()),
-            entry,
-            "/library".to_string(),
-            None,
+        let prepared = tokio::time::timeout(
+            Duration::from_secs(30),
+            prepare_movie_library_scan_entry(
+                Arc::new(scanner.clone()),
+                entry,
+                path_to_stored_string(dir.path()),
+                None,
+            ),
         )
         .await
+        .expect("movie candidate preparation timed out")
         .expect("prepare empty movie directory entry");
 
-        assert_eq!(prepared.file.path, "/library/Empty Movie (2024)");
-        assert_eq!(prepared.file.display_name, "Empty Movie (2024)");
+        let identity = prepared.identity_hint.as_ref().expect("identity hint");
+        assert_eq!(identity.tmdb_id.as_deref(), Some("900001"));
+        assert_eq!(prepared.query, "Dr Empty Movie");
+        assert_eq!(prepared.year_hint, Some(2024));
+        assert_eq!(prepared.file.path, folder_path);
+        assert_eq!(prepared.file.display_name, folder_name);
         assert!(prepared.representative_is_directory);
         assert!(prepared.discovered_files.is_empty());
         assert_eq!(scanner.scan_directory_call_count(), 1);

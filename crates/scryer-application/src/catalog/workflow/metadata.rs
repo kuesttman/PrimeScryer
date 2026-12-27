@@ -1380,7 +1380,10 @@ impl AppUseCase {
 
         let mut library_scan = None;
         if has_episodes {
-            match self.scan_title_library(actor, &existing_title.id).await {
+            match self
+                .scan_title_library_for_rematch(actor, &existing_title.id)
+                .await
+            {
                 Ok(summary) => library_scan = Some(summary),
                 Err(err) => warnings.push(format!("Library relink failed: {err}")),
             }

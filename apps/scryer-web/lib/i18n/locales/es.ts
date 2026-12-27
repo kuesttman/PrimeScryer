@@ -6442,6 +6442,33 @@ const es: LocaleDictionary = {
   "rename.previewing": "Generando vista previa…",
   "rename.applyButton": "Aplicar renombrado",
   "rename.applying": "Aplicando…",
+  "rename.tag.collision": "Conflicto",
+  "rename.tag.blocked": "Bloqueado",
+  "rename.tag.rename": "Renombrar",
+  "rename.tag.move": "Cambiar de carpeta",
+  "rename.tag.moveRename": "Mover y renombrar",
+  "rename.tag.companion": "Archivo adjunto",
+  "rename.tag.unchanged": "Sin cambios",
+  "rename.tag.dual": "Audio dual",
+  "rename.tag.multi": "Audio múltiple",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Audio en portugués",
+  "rename.tag.unproven": "Audio sin verificar",
+  "rename.filterSituation": "Filtrar por situación",
+  "rename.shownFiles": "Se muestran {{shown}} de {{total}} archivos.",
+  "rename.reason.sameTarget": "Otro archivo del plan tiene el mismo destino.",
+  "rename.reason.occupied": "Ya hay un archivo del catálogo en el destino.",
+  "rename.reason.otherEpisode": "Hay otro episodio en el destino.",
+  "rename.reason.sourceUnknown": "Se desconoce la ruta de origen.",
+  "rename.reason.metadata": "Faltan metadatos para generar el nombre.",
+  "rename.reason.outsideRoots":
+    "El archivo está fuera de las carpetas raíz de la biblioteca.",
+  "rename.reason.folderTemplate":
+    "La plantilla de carpeta del título no es válida.",
+  "rename.reason.outsideFolder":
+    "El archivo está fuera de la carpeta registrada del título.",
+  "rename.reason.mostOutsideFolder":
+    "La mayoría de los archivos primarios están fuera de la carpeta registrada del título.",
   "rename.currentPath": "Actual",
   "rename.proposedPath": "Propuesto",
   "rename.planSummary":

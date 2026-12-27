@@ -133,7 +133,7 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
         BackgroundRefreshProbeOutcome::Unchanged => {
             summary.skipped += 1;
         }
-        BackgroundRefreshProbeOutcome::Changed(file_scan) => {
+        BackgroundRefreshProbeOutcome::Changed(file_scan, probe) => {
             let scope = if file_scan.inventory_complete {
                 LibraryScanTitleWorkScope::CompleteEpisodicInventory {
                     folder: folder_path.to_path_buf(),
@@ -142,12 +142,14 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
             } else {
                 LibraryScanTitleWorkScope::ScopedFiles(file_scan.files)
             };
-            executor.enqueue(super::scan_candidates::episodic_title_work(
+            let mut work = super::scan_candidates::episodic_title_work(
                 title.clone(),
                 scope,
                 LibraryScanTitleWalkMode::Additive,
                 false,
-            ));
+            );
+            work.pending_probe_signature = Some(probe);
+            executor.enqueue(work);
             summary.matched += 1;
         }
     }
@@ -218,7 +220,7 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
         BackgroundRefreshProbeOutcome::Unchanged => {
             summary.skipped += 1;
         }
-        BackgroundRefreshProbeOutcome::Changed(discovered_files) => {
+        BackgroundRefreshProbeOutcome::Changed(discovered_files, probe) => {
             let discovered_paths = discovered_files
                 .iter()
                 .map(|file| file.path.clone())
@@ -248,13 +250,15 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
                 }
             }
 
-            executor.enqueue(super::scan_candidates::movie_title_work(
+            let mut work = super::scan_candidates::movie_title_work(
                 title.clone(),
                 discovered_files,
                 LibraryScanTitleWalkMode::Additive,
                 cleanup,
                 false,
-            ));
+            );
+            work.pending_probe_signature = Some(probe);
+            executor.enqueue(work);
             summary.matched += 1;
         }
     }
@@ -677,8 +681,15 @@ pub(super) async fn background_refresh_series(
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
     let root = require_directory_library_path(library_path)?;
 
-    let (folders, linked_folders, boundary_rejections, refused_before) =
-        refresh_title_boundaries(app, facet, library_id, root, session_id, cancel_token).await?;
+    let (folders, linked_folders, boundary_rejections, refused_before) = refresh_title_boundaries(
+        app,
+        facet,
+        library_id,
+        root,
+        session_id,
+        cancel_token.clone(),
+    )
+    .await?;
     let refusals = RefreshRefusals {
         facet,
         library_id,
@@ -698,7 +709,7 @@ pub(super) async fn background_refresh_series(
     };
     let mut metadata_lookup_stats = MetadataLookupBatchStats::default();
     let pool_policy =
-        LibraryScanMediaAnalysisPolicy::background_refresh(app, session_id, None).await;
+        LibraryScanMediaAnalysisPolicy::background_refresh(app, session_id, cancel_token).await;
     let mut executor = LibraryScanMediaAnalysisPool::for_policy(app, actor, pool_policy).await?;
     let metadata_language = app.metadata_language().await;
 
@@ -916,7 +927,7 @@ pub(super) async fn background_refresh_movies(
         library_id,
         root,
         session_id,
-        cancel_token,
+        cancel_token.clone(),
     )
     .await?;
     let refusals = RefreshRefusals {
@@ -942,7 +953,7 @@ pub(super) async fn background_refresh_movies(
     };
     let mut metadata_lookup_stats = MetadataLookupBatchStats::default();
     let pool_policy =
-        LibraryScanMediaAnalysisPolicy::background_refresh(app, session_id, None).await;
+        LibraryScanMediaAnalysisPolicy::background_refresh(app, session_id, cancel_token).await;
     let mut executor = LibraryScanMediaAnalysisPool::for_policy(app, actor, pool_policy).await?;
     // Loaded once per refresh run so the per-title root heal (#224) costs no
     // query when a title's root id is already correct.

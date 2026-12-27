@@ -543,6 +543,7 @@ mod tests {
                 companion_of: None,
                 episode_collision: None,
                 moves_after: None,
+                facts: None,
             }
         };
         let plan = RenamePlan {
@@ -606,6 +607,7 @@ mod tests {
                     companion_of: None,
                     episode_collision: None,
                     moves_after: moves_after.map(|path| path.to_string_lossy().into_owned()),
+                    facts: None,
                 },
             )
             .collect::<Vec<_>>();

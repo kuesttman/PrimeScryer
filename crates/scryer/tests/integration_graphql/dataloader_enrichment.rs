@@ -303,6 +303,7 @@ async fn enrichment_size_summary_is_batched_across_titles_with_loaders() {
         builder.with_media_files(Arc::new(CountingMediaFileRepo {
             inner: inner_media,
             size_summary_calls: calls,
+            rename_reads: Default::default(),
         }))
     });
     let schema = scryer_interface::build_schema(counting_app.clone(), ctx.auth_runtime.clone());

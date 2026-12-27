@@ -1,6 +1,8 @@
 use super::acquisition::{extract_tag_bool, extract_tag_string};
 use super::runtime::monitor_type_value_from_normalized;
 use super::*;
+use scryer_application::{RenameAudio, RenameSituation, RenameWriteAction};
+use std::collections::BTreeMap;
 
 fn import_facet_from_payload(payload: &Value) -> Option<MediaFacetValue> {
     let parameters = payload.get("parameters")?.as_array()?;
@@ -772,7 +774,73 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
     }
 }
 
-pub fn from_media_rename_plan(plan: RenamePlan) -> MediaRenamePlanPayload {
+pub struct RenamePreviewSelection {
+    items: bool,
+    counts: bool,
+    renamable_only: bool,
+    remaining: Option<i32>,
+    max_per_situation: Option<i32>,
+    sampled: BTreeMap<RenameSituation, i32>,
+}
+
+impl RenamePreviewSelection {
+    pub fn new(
+        selection: &async_graphql::Lookahead<'_>,
+        renamable_only: Option<bool>,
+        max_items: Option<i32>,
+        max_items_per_situation: Option<i32>,
+    ) -> Self {
+        Self {
+            items: selection.field("items").exists(),
+            counts: selection.field("situationCounts").exists(),
+            renamable_only: renamable_only.unwrap_or(false),
+            remaining: max_items,
+            max_per_situation: max_items_per_situation,
+            sampled: BTreeMap::new(),
+        }
+    }
+
+    fn take(&mut self, item: &RenamePlanItem, situation: RenameSituation) -> bool {
+        if !self.items
+            || self.remaining.is_some_and(|remaining| remaining <= 0)
+            || (self.renamable_only && item.write_action != RenameWriteAction::Move)
+        {
+            return false;
+        }
+        if let Some(max) = self.max_per_situation {
+            let sampled = self.sampled.entry(situation).or_default();
+            if *sampled >= max {
+                return false;
+            }
+            *sampled += 1;
+        }
+        if let Some(remaining) = &mut self.remaining {
+            *remaining -= 1;
+        }
+        true
+    }
+}
+
+pub fn from_media_rename_plan(
+    plan: RenamePlan,
+    selection: &mut RenamePreviewSelection,
+) -> MediaRenamePlanPayload {
+    let mut items = Vec::new();
+    let mut counts: BTreeMap<RenameSituation, i32> = BTreeMap::new();
+    if selection.items || selection.counts {
+        for item in plan.items {
+            if !selection.counts && selection.remaining.is_some_and(|remaining| remaining <= 0) {
+                break;
+            }
+            let situation = item.situation();
+            if selection.counts {
+                *counts.entry(situation).or_default() += 1;
+            }
+            if selection.take(&item, situation) {
+                items.push(from_media_rename_plan_item(item, situation));
+            }
+        }
+    }
     MediaRenamePlanPayload {
         facet: MediaFacetValue::from_domain(plan.facet),
         title_id: plan.title_id.map(Into::into),
@@ -806,15 +874,33 @@ pub fn from_media_rename_plan(plan: RenamePlan) -> MediaRenamePlanPayload {
                 organizing_folder_changed: context.organizing_folder_changed,
             })
             .collect(),
-        items: plan
-            .items
+        items,
+        situation_counts: counts
             .into_iter()
-            .map(from_media_rename_plan_item)
+            .map(|(situation, count)| MediaRenameSituationCountPayload {
+                situation: rename_situation_value(situation),
+                count,
+            })
             .collect(),
     }
 }
 
-fn from_media_rename_plan_item(item: RenamePlanItem) -> MediaRenamePlanItemPayload {
+fn rename_situation_value(situation: RenameSituation) -> MediaRenameSituationValue {
+    match situation {
+        RenameSituation::Collision => MediaRenameSituationValue::Collision,
+        RenameSituation::Blocked => MediaRenameSituationValue::Blocked,
+        RenameSituation::RenameOnly => MediaRenameSituationValue::RenameOnly,
+        RenameSituation::MoveFolder => MediaRenameSituationValue::MoveFolder,
+        RenameSituation::MoveAndRename => MediaRenameSituationValue::MoveAndRename,
+        RenameSituation::Companion => MediaRenameSituationValue::Companion,
+        RenameSituation::Unchanged => MediaRenameSituationValue::Unchanged,
+    }
+}
+
+fn from_media_rename_plan_item(
+    item: RenamePlanItem,
+    situation: RenameSituation,
+) -> MediaRenamePlanItemPayload {
     let (collision_episode_ids, collision_occupant_episode_ids) = item
         .episode_collision
         .map(|collision| {
@@ -845,6 +931,20 @@ fn from_media_rename_plan_item(item: RenamePlanItem) -> MediaRenamePlanItemPaylo
         source_mtime_unix_ms: item.source_mtime_unix_ms.map(Long::from),
         collision_episode_ids,
         collision_occupant_episode_ids,
+        situation: rename_situation_value(situation),
+        facts: item.facts.map(|facts| MediaRenameFileFactsPayload {
+            audio: match facts.audio {
+                RenameAudio::Dual => MediaRenameAudioValue::Dual,
+                RenameAudio::Multi => MediaRenameAudioValue::Multi,
+                RenameAudio::Leg => MediaRenameAudioValue::Leg,
+                RenameAudio::PortugueseAudio => MediaRenameAudioValue::PortugueseAudio,
+                RenameAudio::Unproven => MediaRenameAudioValue::Unproven,
+            },
+            resolution: facts.resolution,
+            dynamic_range: facts.dynamic_range,
+            video_codec: facts.video_codec,
+            bitrate_bps: facts.bitrate_bps.map(Long::from_u64_saturating),
+        }),
     }
 }
 
