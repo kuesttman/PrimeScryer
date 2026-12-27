@@ -926,9 +926,12 @@ async fn assignment_detach_failure_restores_the_previous_folder() {
     let fixture = FolderMatchFixture::new().await;
     let previous_folder = fixture.folder("Previous Match (2019)");
     let selected_folder = fixture.folder("Selected Match (2024)");
-    fixture.write_media(&selected_folder, "Selected.Match.2024.mkv");
+    let selected_file = fixture.write_media(&selected_folder, "Selected.Match.2024.mkv");
     let previous_file = fixture.write_media(&previous_folder, "Previous.Match.2019.1080p.mkv");
-    fixture.scanner.set_files(&[previous_file.as_path()]).await;
+    fixture
+        .scanner
+        .set_files(&[previous_file.as_path(), selected_file.as_path()])
+        .await;
 
     let title = fixture
         .create_title_with_folder("Selected Match", previous_folder.as_path())
