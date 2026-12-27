@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::json;
-use tokio::sync::Barrier;
+use tokio::sync::{Barrier, oneshot};
 use wiremock::matchers::{header, method, path, query_param, query_param_is_missing};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -610,4 +610,95 @@ async fn authenticating_reports_a_key_google_no_longer_accepts() {
     // The token still held would pass; a new assertion does not.
     let refused = client.authenticate().await.unwrap_err();
     assert_eq!(refused, DriveError::AuthFailed);
+}
+
+/// An answer that is sent only when the test says so.
+struct Held {
+    url: String,
+    reached: oneshot::Receiver<()>,
+    release: oneshot::Sender<()>,
+    calls: Arc<AtomicUsize>,
+}
+
+async fn held(body: &'static str) -> Held {
+    let (reached_tx, reached) = oneshot::channel();
+    let (release, released) = oneshot::channel();
+    let reached_tx = Arc::new(Mutex::new(Some(reached_tx)));
+    let released = Arc::new(Mutex::new(Some(released)));
+    let calls = Arc::new(AtomicUsize::new(0));
+    let seen = calls.clone();
+    let url = raw_api(move |_| {
+        seen.fetch_add(1, Ordering::SeqCst);
+        let reached = reached_tx.lock().unwrap().take();
+        let released = released.lock().unwrap().take();
+        async move {
+            if let Some(reached) = reached {
+                let _ = reached.send(());
+            }
+            if let Some(released) = released {
+                let _ = released.await;
+            }
+            raw_reply("200 OK", body)
+        }
+    })
+    .await;
+    Held {
+        url,
+        reached,
+        release,
+        calls,
+    }
+}
+
+/// Only turns a step that never happens into a failure.
+async fn within<T>(step: impl std::future::Future<Output = T>) -> T {
+    tokio::time::timeout(Duration::from_secs(60), step)
+        .await
+        .expect("the step happens")
+}
+
+#[tokio::test]
+async fn a_client_retired_while_drive_answers_sends_nothing_more() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    let api = held(r#"{"id":"f1","name":"a","mimeType":"video/x-matroska"}"#).await;
+    let client = Arc::new(fake.client_for_api(api.url));
+    let running = client.clone();
+    let first = tokio::spawn(async move { running.get_item("f1").await });
+
+    within(api.reached).await.unwrap();
+    client.retire();
+    api.release.send(()).unwrap();
+    // The request already sent may finish; the next one never leaves.
+    within(first).await.unwrap().unwrap();
+    let refused = within(client.get_item("f1")).await.unwrap_err();
+
+    assert_eq!(refused, DriveError::CredentialInvalid);
+    assert_eq!(api.calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_token_that_arrives_after_retirement_is_discarded() {
+    let fake = Fake::start().await;
+    let token = held(r#"{"access_token":"late","expires_in":3600}"#).await;
+    let mut environment = fake.environment();
+    environment.token_url = token.url.replace("/drive/v3", "/token");
+    let client = Arc::new(
+        DriveClient::with_environment(
+            ServiceAccountCredential::from_json(&key_file("x")).unwrap(),
+            DriveClientConfig::default(),
+            environment,
+        )
+        .unwrap(),
+    );
+    let running = client.clone();
+    let first = tokio::spawn(async move { running.get_item("f1").await });
+
+    within(token.reached).await.unwrap();
+    client.retire();
+    token.release.send(()).unwrap();
+    let refused = within(first).await.unwrap().unwrap_err();
+
+    assert_eq!(refused, DriveError::CredentialInvalid);
+    assert!(fake.requests_to("/drive/v3/files/f1").await.is_empty());
 }

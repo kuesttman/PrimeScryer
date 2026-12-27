@@ -362,8 +362,12 @@ impl DriveClient {
         self.retired.store(true, Ordering::Release);
     }
 
+    pub fn is_retired(&self) -> bool {
+        self.retired.load(Ordering::Acquire)
+    }
+
     fn refuse_if_retired(&self) -> Result<(), DriveError> {
-        if self.retired.load(Ordering::Acquire) {
+        if self.is_retired() {
             return Err(DriveError::CredentialInvalid);
         }
         Ok(())
@@ -407,6 +411,8 @@ impl DriveClient {
                 return Err(error);
             }
         };
+        // Retired while Google was answering: the token is not kept or used.
+        self.refuse_if_retired()?;
         let renew_at = renew_at(requested_at, answer.expires_in);
         let Some(renew_at) = renew_at else {
             slot.last_failure = Some(DriveError::ResponseInvalid);

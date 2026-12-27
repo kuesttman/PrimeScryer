@@ -255,6 +255,9 @@ fn a_replaced_or_forgotten_credential_never_reuses_its_client() {
     let next = key_file();
     let replaced = gateway.client(&credential("a", 2, &next)).unwrap();
     assert!(!Arc::ptr_eq(&first, &replaced));
+    // Whoever still holds the earlier one can do nothing more with it, even
+    // before `retire` is called.
+    assert!(first.is_retired() && !replaced.is_retired());
     gateway.retire("a", 1);
     let kept = gateway.client(&credential("a", 2, &next)).unwrap();
     assert!(Arc::ptr_eq(&replaced, &kept));

@@ -72,12 +72,18 @@ impl GoogleDriveGateway {
         if clients.held.len() >= MAX_ACCOUNTS
             && !clients.held.contains_key(id)
             && let Some(other) = clients.held.keys().next().cloned()
+            && let Some((_, evicted)) = clients.held.remove(&other)
         {
-            clients.held.remove(&other);
+            evicted.retire();
         }
-        clients
+        // An operation may still hold the client of an earlier revision, and
+        // `retire` would not find it here any more.
+        if let Some((_, earlier)) = clients
             .held
-            .insert(id.clone(), (credential.revision, client.clone()));
+            .insert(id.clone(), (credential.revision, client.clone()))
+        {
+            earlier.retire();
+        }
         Ok(client)
     }
 
