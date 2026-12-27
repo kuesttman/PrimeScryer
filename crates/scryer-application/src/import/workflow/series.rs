@@ -90,13 +90,7 @@ async fn import_series_download(
         season_folder_template,
         specials_folder_template,
     } = resolve_import_paths(app, title).await?;
-    let full_folder_path = effective_title_folder_path(
-        &media_root,
-        title,
-        &folder_template,
-        None,
-        colon_replacement,
-    );
+    let full_folder_path = effective_title_folder_path(&media_root, title, &folder_template, None, colon_replacement);
     ensure_import_title_folder_available(app, title, &full_folder_path).await?;
 
     let quality_profile =
@@ -156,13 +150,7 @@ async fn import_series_download(
         ImportNumberingCatalog::default()
     };
     let expected_episode_ids = if offer_episodes.is_none() {
-        expected_episode_ids_for_completed_download(
-            app,
-            title,
-            release_evidence,
-            &numbering_catalog,
-        )
-        .await
+        expected_episode_ids_for_completed_download(app, title, release_evidence, &numbering_catalog).await
     } else {
         None
     };
@@ -178,18 +166,18 @@ async fn import_series_download(
         })
     } else {
         build_episode_pack_import_plan(
-            &numbering_catalog,
-            title,
-            release_evidence,
-            source_root,
-            video_files,
-            expected_episode_ids.as_ref(),
-            // A pack member's numbering is corroborated by when the download
-            // finished, the pack-wide stand-in for a single file's mtime.
-            completed
-                .completed_at
-                .map(|completed_at| completed_at.date_naive()),
-        )
+        &numbering_catalog,
+        title,
+        release_evidence,
+        source_root,
+        video_files,
+        expected_episode_ids.as_ref(),
+        // A pack member's numbering is corroborated by when the download
+        // finished, the pack-wide stand-in for a single file's mtime.
+        completed
+            .completed_at
+            .map(|completed_at| completed_at.date_naive()),
+    )
     };
     // `video_files` came from `discover_video_files(dir, true)`: samples are already
     // excluded, so this is the count Sonarr's `OtherVideoFiles` rule wants.
@@ -249,9 +237,7 @@ async fn import_series_download(
                 placement,
                 ..
             }) => {
-                if retain {
-                    offer_destination = Some(dest_path.clone());
-                }
+                if retain { offer_destination = Some(dest_path.clone()); }
                 imported_placements.push(placement);
                 subtitle_deliveries.push((
                     source_video.path().to_path_buf(),
@@ -295,9 +281,7 @@ async fn import_series_download(
                 }
                 refused_count += usize::from(refused);
                 if let Some((dest_path, _)) = already_present_destination {
-                    if retain {
-                        offer_destination = Some(dest_path.clone());
-                    }
+                    if retain { offer_destination = Some(dest_path.clone()); }
                     subtitle_deliveries.push((
                         source_video.path().to_path_buf(),
                         stored_path_to_path_buf(&dest_path),
@@ -359,17 +343,12 @@ async fn import_series_download(
                     break;
                 }
                 let code = match err.reason() {
-                    Some(
-                        reasons::PERMISSION_DENIED | crate::disk::reason::DISK_PERMISSION_DENIED,
-                    ) if retain => Some(reasons::OFFER_DESTINATION_UNWRITABLE),
+                    Some(reasons::PERMISSION_DENIED | crate::disk::reason::DISK_PERMISSION_DENIED)
+                        if retain => Some(reasons::OFFER_DESTINATION_UNWRITABLE),
                     Some(reasons::DESTINATION_CONTENT_DIFFERS | reasons::DESTINATION_OCCUPIED)
-                        if retain =>
-                    {
-                        Some(reasons::OFFER_DESTINATION_OCCUPIED)
-                    }
+                        if retain => Some(reasons::OFFER_DESTINATION_OCCUPIED),
                     code => code,
-                }
-                .map(str::to_string);
+                }.map(str::to_string);
                 if err.requires_manual_reconciliation() {
                     needs_reconciliation = true;
                     reconciliation_code = code.or(reconciliation_code);
@@ -1100,10 +1079,9 @@ async fn expected_episode_ids_from_release_title(
     release_title: &str,
     numbering_catalog: &ImportNumberingCatalog,
 ) -> Option<HashSet<String>> {
-    let tmdb_release_order = numbering_catalog
-        .bridge
-        .as_ref()
-        .is_some_and(|bridge| bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease);
+    let tmdb_release_order = numbering_catalog.bridge.as_ref().is_some_and(|bridge| {
+        bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
+    });
     let parsed = normalize_release_title_signal(if tmdb_release_order {
         parse_import_release_for_title(release_title, title)
     } else {
@@ -1111,16 +1089,9 @@ async fn expected_episode_ids_from_release_title(
     });
     let ep_meta = parsed.episode.as_ref()?;
     let mut episodes = if tmdb_release_order || numbering_catalog.bridge.is_none() {
-        resolve_target_episodes_with_numbering(
-            app,
-            title,
-            &parsed,
-            ep_meta,
-            numbering_catalog,
-            None,
-        )
-        .await
-        .0
+        resolve_target_episodes_with_numbering(app, title, &parsed, ep_meta, numbering_catalog, None)
+            .await
+            .0
     } else {
         match crate::anime_numbering::translate_release_order_numbering(
             numbering_catalog.bridge.as_ref(),
@@ -1621,14 +1592,14 @@ fn parsed_title_matches_catalog_title(
     (matches_catalog_name && names_catalog_title)
         || exact_catalog_title_name_matches(&candidate.projected.normalized_title, title)
             && candidate.zones.title_zones.iter().all(|zone| {
-                (zone.start_token..zone.end_token).all(|index| {
-                    (index < first_match_start
-                        && !analysis.tokens[index].raw.chars().any(char::is_alphabetic))
-                        || matched_spans
-                            .iter()
-                            .any(|span| (span.start_token..span.end_token).contains(&index))
-                })
+            (zone.start_token..zone.end_token).all(|index| {
+                (index < first_match_start
+                    && !analysis.tokens[index].raw.chars().any(char::is_alphabetic))
+                    || matched_spans
+                        .iter()
+                        .any(|span| (span.start_token..span.end_token).contains(&index))
             })
+        })
 }
 
 fn exact_catalog_title_name_matches(candidate: &str, title: &scryer_domain::Title) -> bool {
@@ -1898,14 +1869,13 @@ async fn import_single_episode_file(
             || episode.air_date.is_some()
             || episode.release_type == crate::ParsedEpisodeReleaseType::SeasonPack
     };
-    let identity_path =
-        if numbering_catalog.bridge.as_ref().is_some_and(|bridge| {
-            bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
-        }) {
-            parse_video
-        } else {
-            source_video
-        };
+    let identity_path = if numbering_catalog.bridge.as_ref().is_some_and(|bridge| {
+        bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
+    }) {
+        parse_video
+    } else {
+        source_video
+    };
     let file_evidence = file_episode_evidence_for_title(identity_path, title);
     let identity_episode = file_evidence
         .as_ref()
@@ -2586,11 +2556,7 @@ pub(crate) async fn resolve_import_paths(
         .is_none_or(|path| path.trim().is_empty())
     {
         let naming_title = app.title_for_naming(title).await;
-        crate::library::rename::validate_title_folder_rendering(
-            &naming_title,
-            &folder_template,
-            colon_replacement,
-        )?;
+        crate::library::rename::validate_title_folder_rendering(&naming_title, &folder_template, colon_replacement)?;
     }
     let season_folder_template = crate::normalize_season_folder_template_or_default(
         app.read_setting_string_value_for_scope(
@@ -2741,9 +2707,7 @@ pub(crate) fn episode_import_dest_path(
             crate::library::rename::QUALITY_PROFILE_RENAME_TOKEN.to_string(),
             quality_profile_token.to_string(),
         );
-        crate::library::rename::FileNameTemplate::new(rename_template)
-            .with_colon_replacement(colon_replacement)
-            .render_filename(&tokens)
+        crate::library::rename::FileNameTemplate::new(rename_template).with_colon_replacement(colon_replacement).render_filename(&tokens)
     } else {
         preserved_import_filename(source_path)
     };

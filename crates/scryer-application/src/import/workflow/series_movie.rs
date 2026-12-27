@@ -289,8 +289,8 @@ async fn run_import(
     // It goes when the download settles.
     if !upgrade_collision
         && result
-            .as_ref()
-            .is_ok_and(|result| result.decision == ImportDecision::Imported)
+        .as_ref()
+        .is_ok_and(|result| result.decision == ImportDecision::Imported)
         && !subtitles_pending
         && let Some(ref dir) = target.extracted_dir
     {
@@ -526,14 +526,10 @@ async fn saved_offer_import_target(
 ) -> AppResult<crate::catalog_sources::offer_downloads::OfferDownloadTarget> {
     use crate::error_reasons::import::OFFER_LINK_MISSING;
     let missing_link = || {
-        AppError::validation_refused(
-            OFFER_LINK_MISSING,
-            "The offer's saved import target is missing.",
-        )
+        AppError::validation_refused(OFFER_LINK_MISSING, "The offer's saved import target is missing.")
     };
-    let download_id =
-        crate::catalog_sources::offer_downloads::offer_completion_download_id(completed)
-            .ok_or_else(missing_link)?;
+    let download_id = crate::catalog_sources::offer_downloads::offer_completion_download_id(completed)
+        .ok_or_else(missing_link)?;
     let repository = app
         .catalog_sources()
         .and_then(|catalog| catalog.offer_downloads.as_ref())
@@ -553,68 +549,49 @@ async fn resolve_catalog_offer_import_target(
         OFFER_EPISODE_MISSING, OFFER_FACET_DISABLED, OFFER_MEDIA_REQUIRED, OFFER_TITLE_MISSING,
     };
     let target = saved_offer_import_target(app, completed).await?;
-    let title = app
-        .services
-        .catalog
-        .titles
-        .get_by_id(target.title_id())
-        .await?
-        .ok_or_else(|| {
-            AppError::validation_refused(
-                OFFER_TITLE_MISSING,
-                "The title saved for this offer no longer exists.",
-            )
-        })?;
+    let title = app.services.catalog.titles.get_by_id(target.title_id()).await?
+        .ok_or_else(|| AppError::validation_refused(
+            OFFER_TITLE_MISSING, "The title saved for this offer no longer exists."
+        ))?;
     authorize_resolved_import_title(app, authorization, &title).await?;
     if app.facet_disabled(&title.facet).await? {
         return Err(AppError::validation_refused(
-            OFFER_FACET_DISABLED,
-            "The title saved for this offer belongs to a disabled facet.",
+            OFFER_FACET_DISABLED, "The title saved for this offer belongs to a disabled facet."
         ));
     }
     let is_series = title.facet != MediaFacet::Movie;
     let episodes = if target.episode_ids().is_empty() {
         Vec::new()
     } else {
-        app.services
-            .catalog
-            .shows
-            .get_episodes_by_ids(target.episode_ids())
-            .await?
+        app.services.catalog.shows.get_episodes_by_ids(target.episode_ids()).await?
     };
     if is_series == episodes.is_empty()
         || episodes.len() != target.episode_ids().len()
         || episodes.iter().any(|episode| episode.title_id != title.id)
     {
         return Err(AppError::validation_refused(
-            OFFER_EPISODE_MISSING,
-            "An episode saved for this offer is missing from its title.",
+            OFFER_EPISODE_MISSING, "An episode saved for this offer is missing from its title."
         ));
     }
     let source = PathBuf::from(&completed.dest_dir);
     let video_files = tokio::task::spawn_blocking(move || discover_video_files(&source, false))
         .await
-        .map_err(|error| {
-            AppError::Repository(format!("offer media discovery failed: {error}"))
-        })??;
+        .map_err(|error| AppError::Repository(format!("offer media discovery failed: {error}")))??;
     if video_files.len() != 1 || video_files[0].path() != Path::new(&completed.dest_dir) {
         return Err(AppError::validation_refused(
-            OFFER_MEDIA_REQUIRED,
-            "The completed offer must contain one media file.",
+            OFFER_MEDIA_REQUIRED, "The completed offer must contain one media file."
         ));
     }
-    Ok(CompletedImportTargetResolution::Ready(Box::new(
-        CompletedImportTarget {
-            title,
-            is_series,
-            video_files,
-            extracted_dir: None,
-            archive_processing_pending: false,
-            archive_preservation_acquired: false,
-            series_movie_link_id: None,
-            offer_episodes: Some(episodes),
-        },
-    )))
+    Ok(CompletedImportTargetResolution::Ready(Box::new(CompletedImportTarget {
+        title,
+        is_series,
+        video_files,
+        extracted_dir: None,
+        archive_processing_pending: false,
+        archive_preservation_acquired: false,
+        series_movie_link_id: None,
+        offer_episodes: Some(episodes),
+    })))
 }
 
 /// Where the archives of an import for `title` are extracted: a tracked
@@ -634,13 +611,7 @@ pub(super) async fn archive_extraction_destination_for_title(
         folder_template,
         ..
     } = resolve_import_paths(app, title).await?;
-    let title_folder = effective_title_folder_path(
-        &media_root,
-        title,
-        &folder_template,
-        None,
-        colon_replacement,
-    );
+    let title_folder = effective_title_folder_path(&media_root, title, &folder_template, None, colon_replacement);
     ensure_import_title_folder_available(app, title, &title_folder).await?;
     Ok(match download {
         Some(download) => download
@@ -1083,7 +1054,9 @@ async fn try_match_titleless_archive_from_inner_video(
                     // Without an extraction key every pass extracts again; the
                     // re-extraction under the matched title is what repeats,
                     // so it gets the same attempts a keyed extraction gets.
-                    crate::import::archive_extraction::begin_keyless_reextraction(app, completed)?;
+                    crate::import::archive_extraction::begin_keyless_reextraction(
+                        app, completed,
+                    )?;
                     let reextracted = async {
                         mark_import_extracting(app, import_id).await?;
                         let destination =
@@ -1167,9 +1140,8 @@ async fn resolve_completed_import_target(
     workspace_reader: Option<&crate::import::archive_extraction::WorkspaceReader>,
 ) -> AppResult<CompletedImportTargetResolution> {
     if crate::catalog_sources::offer_downloads::is_offer_completion(completed) {
-        let target =
-            resolve_catalog_offer_import_target(app, completed, resolved_title_authorization)
-                .await?;
+        let target = resolve_catalog_offer_import_target(app, completed, resolved_title_authorization)
+            .await?;
         if let CompletedImportTargetResolution::Ready(target) = &target
             && manual_title_id.is_some_and(|id| id != target.title.id)
         {
@@ -1195,12 +1167,9 @@ async fn resolve_completed_import_target(
         if let Some(submission_title_id) = release_evidence.title_id()
             && submission_title_id != manual_title_id
         {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::import::MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE,
-                format!(
-                    "manual title {manual_title_id:?} is outside the durable Scryer submission title {submission_title_id:?}"
-                ),
-            ));
+            return Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE, format!(
+                "manual title {manual_title_id:?} is outside the durable Scryer submission title {submission_title_id:?}"
+            )));
         }
         title = app
             .services
@@ -2152,31 +2121,20 @@ async fn import_additional_movie_download(
     };
     let parsed = &prepared.parsed;
     let title = &app.title_for_naming(title).await;
-    let full_folder_path = effective_title_folder_path(
-        media_root,
-        title,
-        folder_template,
-        parsed.year,
-        colon_replacement,
-    );
+    let full_folder_path =
+        effective_title_folder_path(media_root, title, folder_template, parsed.year, colon_replacement);
     ensure_import_title_folder_available(app, title, &full_folder_path).await?;
     let canonical_dest_path = if let Some(canonical_dest_path) = canonical_dest_path {
         canonical_dest_path.to_path_buf()
     } else {
         let ext = import_video_destination_extension(source_video, content_qualified).to_string();
-        let mut tokens =
-            build_rename_tokens(title, parsed, prepared.accepted.analysis.as_ref(), &ext);
+        let mut tokens = build_rename_tokens(title, parsed, prepared.accepted.analysis.as_ref(), &ext);
         tokens.insert(
             crate::library::rename::QUALITY_PROFILE_RENAME_TOKEN.to_string(),
-            crate::library::rename::quality_profile_rename_token(
-                &profile_slot,
-                &quality_profile.name,
-            ),
+            crate::library::rename::quality_profile_rename_token(&profile_slot, &quality_profile.name),
         );
         let rendered_filename = if rename_enabled {
-            crate::library::rename::FileNameTemplate::new(rename_template)
-                .with_colon_replacement(colon_replacement)
-                .render_filename(&tokens)
+            crate::library::rename::FileNameTemplate::new(rename_template).with_colon_replacement(colon_replacement).render_filename(&tokens)
         } else {
             preserved_import_filename(source_video)
         };
@@ -2254,18 +2212,20 @@ async fn import_additional_movie_download(
     // The duplicate check consults `existing_files` for move-mode ownership, and
     // the caller only passes primary rows; include the prior additional row so
     // a retry is refused as a duplicate under every import mode.
-    let check_existing_files = prior_additional_file.as_ref().map_or_default(|prior| {
-        let mut files = existing_files.to_vec();
-        files.push(prior.clone());
-        files
-    });
+    let check_existing_files = prior_additional_file
+        .as_ref()
+        .map_or_default(|prior| {
+            let mut files = existing_files.to_vec();
+            files.push(prior.clone());
+            files
+        });
     let existing_files = if prior_additional_file.is_some() {
         check_existing_files.as_slice()
     } else {
         existing_files
     };
-    let linked_episode_artifacts =
-        series_movie_context.map_or_default(|context| context.linked_episode_artifacts);
+    let linked_episode_artifacts = series_movie_context
+        .map_or_default(|context| context.linked_episode_artifacts);
     let linked_episode_ids = series_movie_context
         .and_then(|context| context.linked_episode_id)
         .map_or_default(|episode_id| vec![episode_id.to_string()]);
@@ -2349,15 +2309,16 @@ async fn import_additional_movie_download(
     }
 
     persist_title_folder_path_if_missing(app, title, &full_folder_path).await?;
-    let destination_ownership = series_movie_context
-        .as_ref()
-        .map_or_else(ImportDestinationOwnership::title, |context| {
-            ImportDestinationOwnership::series_movie(
-                context.series_movie_link_id,
-                context.linked_episode_id,
-            )
-        })
-        .in_profile_slot(&profile_slot);
+    let destination_ownership =
+        series_movie_context
+            .as_ref()
+            .map_or_else(ImportDestinationOwnership::title, |context| {
+                ImportDestinationOwnership::series_movie(
+                    context.series_movie_link_id,
+                    context.linked_episode_id,
+                )
+            })
+            .in_profile_slot(&profile_slot);
     let file_result = import_file_with_record_progress(
         app,
         import_id,
@@ -2540,11 +2501,7 @@ fn distinct_episode_numbered_video_files(video_files: &[ImportVideoFile]) -> usi
             } else {
                 episode.episode_numbers.clone()
             };
-            Some(
-                numbers
-                    .into_iter()
-                    .map(move |number| (episode.season, number)),
-            )
+            Some(numbers.into_iter().map(move |number| (episode.season, number)))
         })
         .flatten()
         .collect::<std::collections::HashSet<_>>()
@@ -2616,8 +2573,7 @@ async fn import_movie_download(
         .await?;
     let retain = crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed));
     crate::catalog_sources::offer_downloads::require_empty_offer_target(
-        Some(completed),
-        all_title_files.len() > 1,
+        Some(completed), all_title_files.len() > 1,
     )?;
     // Only files kept for this import's quality profile are its incumbents;
     // another profile's files are never scored against, replaced or
@@ -2886,20 +2842,13 @@ async fn import_movie_download(
         crate::library::rename::quality_profile_rename_token(&profile_slot, &quality_profile.name),
     );
     let rendered_filename = if rename_enabled {
-        crate::library::rename::FileNameTemplate::new(&rename_template)
-            .with_colon_replacement(colon_replacement)
-            .render_filename(&tokens)
+        crate::library::rename::FileNameTemplate::new(&rename_template).with_colon_replacement(colon_replacement).render_filename(&tokens)
     } else {
         preserved_import_filename(&source_video)
     };
 
-    let full_folder_path = effective_title_folder_path(
-        &media_root,
-        title,
-        &folder_template,
-        prepared.parsed.year,
-        colon_replacement,
-    );
+    let full_folder_path =
+        effective_title_folder_path(&media_root, title, &folder_template, prepared.parsed.year, colon_replacement);
     ensure_import_title_folder_available(app, title, &full_folder_path).await?;
 
     let dest_path = full_folder_path.join(&rendered_filename);
@@ -2907,8 +2856,7 @@ async fn import_movie_download(
         Some(completed),
         all_title_files.first().is_some_and(|file| {
             stored_path_to_path_buf(&file.file_path) != dest_path
-                || file.profile_slot != profile_slot
-                || !file.role.is_primary()
+                || file.profile_slot != profile_slot || !file.role.is_primary()
         }),
     )?;
     if destination_kept_for_other_profile(&all_title_files, &dest_path, &profile_slot).is_some() {
@@ -2932,11 +2880,7 @@ async fn import_movie_download(
     let import_mode = movie_import_mode(app, title, completed, largest.working_file).await?;
     // Trust the already validated catalog row for the preflight only. The
     // offer must still go through retained placement, never replacement.
-    let check_files = if retain {
-        &all_title_files
-    } else {
-        &existing_files
-    };
+    let check_files = if retain { &all_title_files } else { &existing_files };
     let check_ctx = crate::import_checks::ImportCheckContext {
         import_mode,
         source_path: &source_video,
@@ -3126,10 +3070,9 @@ async fn import_movie_download(
         && !superseded.is_empty()
     {
         let placed_files = DownloadPlacedFiles::load(app, import_id, Some(completed)).await?;
-        if let Some(own) = superseded
-            .iter()
-            .find(|file| placed_files.placed_incumbent(Some(completed), &source_video, &file.id))
-        {
+        if let Some(own) = superseded.iter().find(|file| {
+            placed_files.placed_incumbent(Some(completed), &source_video, &file.id)
+        }) {
             return carry_out_import_rejection(
                 app,
                 actor,
@@ -3564,7 +3507,8 @@ async fn import_movie_download(
     if let Some(file_id) = imported_media_file_id.as_deref()
         && !crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed))
     {
-        film_link::follow_film_file_into_paired_title(app, actor, import_id, title, file_id).await;
+        film_link::follow_film_file_into_paired_title(app, actor, import_id, title, file_id)
+            .await;
     }
 
     let result = ImportResult {
@@ -3727,8 +3671,7 @@ async fn import_series_movie_download(
         &search_title,
     );
 
-    let ext =
-        import_video_destination_extension(&source_video, largest.content_qualified).to_string();
+    let ext = import_video_destination_extension(&source_video, largest.content_qualified).to_string();
     let profile_slot = release_evidence.profile_slot().clone();
     // An added profile's copy carries the profile's name in its fixed file
     // name; its profile is resolved once here and reused for scoring below.
@@ -3755,9 +3698,7 @@ async fn import_series_movie_download(
             &title.name,
             season_episode.as_deref(),
             &movie.title,
-            added_quality_profile
-                .as_ref()
-                .map(|profile| profile.name.as_str()),
+            added_quality_profile.as_ref().map(|profile| profile.name.as_str()),
             &ext,
             colon_replacement,
         ))
@@ -3765,13 +3706,7 @@ async fn import_series_movie_download(
         preserved_import_filename(&source_video)
     };
 
-    let full_folder_path = effective_title_folder_path(
-        &media_root,
-        title,
-        &folder_template,
-        None,
-        colon_replacement,
-    );
+    let full_folder_path = effective_title_folder_path(&media_root, title, &folder_template, None, colon_replacement);
     ensure_import_title_folder_available(app, title, &full_folder_path).await?;
     let use_season_folders = app.resolve_use_season_folders(title).await?;
     let dest_path = episodic_import_parent_path(
@@ -4125,9 +4060,7 @@ async fn import_series_movie_download(
         // to this series-movie link, wherever it lives, so a path filter here
         // used to leave the lookup empty and panic.
         incumbent_rows: crate::import_decide::IncumbentRows::Title(&existing_files),
-        retain_offer_files: crate::catalog_sources::offer_downloads::retain_offer_files(Some(
-            completed,
-        )),
+        retain_offer_files: crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed)),
         retained_offer_file_id: None,
         scope_label: "this series-movie link",
     };
@@ -4180,10 +4113,9 @@ async fn import_series_movie_download(
         && !superseded.is_empty()
     {
         let placed_files = DownloadPlacedFiles::load(app, import_id, Some(completed)).await?;
-        if let Some(own) = superseded
-            .iter()
-            .find(|file| placed_files.placed_incumbent(Some(completed), &source_video, &file.id))
-        {
+        if let Some(own) = superseded.iter().find(|file| {
+            placed_files.placed_incumbent(Some(completed), &source_video, &file.id)
+        }) {
             return carry_out_import_rejection(
                 app,
                 actor,
@@ -4656,7 +4588,8 @@ async fn import_series_movie_download(
     .await;
 
     if let Some(file_id) = imported_media_file_id.as_deref() {
-        film_link::follow_film_file_into_paired_title(app, actor, import_id, title, file_id).await;
+        film_link::follow_film_file_into_paired_title(app, actor, import_id, title, file_id)
+            .await;
     }
 
     // Spawn post-processing
@@ -4867,14 +4800,7 @@ pub(crate) fn series_movie_import_filename(
     movie_title: &str,
     extension: &str,
 ) -> String {
-    series_movie_import_filename_for_profile(
-        series_name,
-        season_episode,
-        movie_title,
-        None,
-        extension,
-        crate::ColonReplacement::Remove,
-    )
+    series_movie_import_filename_for_profile(series_name, season_episode, movie_title, None, extension, crate::ColonReplacement::Remove)
 }
 
 /// The fixed series-movie file name, with ` - <profile name>` before the
@@ -5078,7 +5004,8 @@ mod series_movie_link_completion_tests {
     async fn a_link_without_a_scope_row_gets_none() {
         let app = app_with_grabbed_link_scope().await;
 
-        mark_wanted_completed_for_series_movie_link(&app, TITLE_ID, "link-without-row", true).await;
+        mark_wanted_completed_for_series_movie_link(&app, TITLE_ID, "link-without-row", true)
+            .await;
 
         assert_eq!(
             scope_for_link(&app, LINK_ID).await.status,
@@ -5197,14 +5124,8 @@ mod movie_episode_file_tests {
     #[test]
     fn a_feature_split_across_discs_is_not_a_season() {
         for split in [
-            [
-                "Quillon.2028.CD1.DVDRip-SYNTH.avi",
-                "Quillon.2028.CD2.DVDRip-SYNTH.avi",
-            ],
-            [
-                "Quillon.2028.Part.1.1080p-SYNTH.mkv",
-                "Quillon.2028.Part.2.1080p-SYNTH.mkv",
-            ],
+            ["Quillon.2028.CD1.DVDRip-SYNTH.avi", "Quillon.2028.CD2.DVDRip-SYNTH.avi"],
+            ["Quillon.2028.Part.1.1080p-SYNTH.mkv", "Quillon.2028.Part.2.1080p-SYNTH.mkv"],
         ] {
             assert!(
                 distinct_episode_numbered_video_files(&files(&split))
