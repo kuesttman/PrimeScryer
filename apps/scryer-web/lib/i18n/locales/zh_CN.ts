@@ -15323,8 +15323,10 @@ const zh_CN: LocaleDictionary = {
   "drive.oauth.revoked": "访问权限已撤销",
   "drive.oauth.clientJson": "OAuth 客户端 JSON",
   "drive.oauth.useSaved": "使用已保存的 OAuth 客户端",
-  "drive.oauth.clientHelp": "使用重定向到 localhost 的 OAuth 客户端。手动输入时请使用 http://localhost。",
-  "drive.oauth.returnHelp": "在 Google 上授权，然后复制地址栏中的 localhost 网址，即使页面未能加载也可以复制。",
+  "drive.oauth.clientHelp":
+    "使用重定向到 localhost 的 OAuth 客户端。手动输入时请使用 http://localhost。",
+  "drive.oauth.returnHelp":
+    "在 Google 上授权，然后复制地址栏中的 localhost 网址，即使页面未能加载也可以复制。",
   "drive.oauth.callback": "返回网址或授权码",
   "drive.upload.choose": "选择 JSON 文件",
   "drive.upload.sending": "正在发送…",
@@ -15345,6 +15347,8 @@ const zh_CN: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} 现在是主账号。",
   "drive.accounts.keyReplaced": "已更换 {{email}} 的密钥。",
   "drive.accounts.removeTitle": "移除账号",
+  "drive.oauth.removeConfirm":
+    "要移除 {{email}} 吗？Scryer 将清除保存的授权。你也可以在自己的 Google 账号中撤销访问权限。",
   "drive.accounts.removeConfirm":
     "要移除 {{email}} 吗？Scryer 将丢弃其密钥。云端硬盘中的文件不会改动。",
   "drive.status.ok": "正常",
@@ -15378,10 +15382,17 @@ const zh_CN: LocaleDictionary = {
     "无法使用此密钥文件。请发送服务账号的 JSON 密钥。",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google 未接受此服务账号。请检查密钥是否仍然有效。",
-  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "请使用重定向到 localhost 的有效 OAuth 客户端。",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "请使用重定向到 localhost 的有效 OAuth 客户端。",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "只有 Google 用户账号才能通过 OAuth 重新连接。",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "请登录之前关联的 Google 账号以重新连接。",
   "error.reason.DRIVE_OAUTH_STATE_INVALID": "此授权无效或已过期，请重新开始。",
-  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "Google 必须仅授予云端硬盘的只读权限。",
-  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "Google 未完成授权，请重新开始并同意授权。",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google 必须仅授予云端硬盘的只读权限。",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google 未完成授权，请重新开始并同意授权。",
   "error.reason.DRIVE_OAUTH_REVOKED": "Google 拒绝了已保存的授权，请重新连接。",
   "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "正在进行的授权太多，请稍后重试。",
   "error.reason.DRIVE_PERMISSION_DENIED": "该账号无权在云端硬盘中执行此操作。",

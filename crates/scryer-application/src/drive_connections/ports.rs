@@ -129,6 +129,7 @@ pub trait DriveGateway: Send + Sync {
         input: Option<&SecretText>,
         stored: Option<&SecretText>,
         state: &str,
+        login_hint: Option<&str>,
     ) -> DriveResult<PendingAuthorization>;
     async fn finish_oauth(
         &self,

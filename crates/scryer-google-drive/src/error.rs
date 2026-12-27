@@ -185,6 +185,9 @@ pub(crate) fn classify(source: Source, status: u16, reason: Option<&str>) -> Fai
         (400..=499, Some("invalid_grant")) if source == Source::OAuthToken => {
             Failure::Final(DriveError::OAuthRevoked)
         }
+        (400..=499, Some("invalid_client")) if source == Source::OAuthToken => {
+            Failure::Final(DriveError::OAuthClientInvalid)
+        }
         (400..=499, _) if matches!(source, Source::Token | Source::OAuthToken) => {
             Failure::Final(DriveError::AuthFailed)
         }

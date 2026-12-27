@@ -70,7 +70,9 @@ export function SettingsGoogleDriveContainer() {
     error: null,
     denied: false,
   });
-  const [oauth, setOAuth] = React.useState<{ account?: DriveAccount } | null>(null);
+  const [oauth, setOAuth] = React.useState<{ account?: DriveAccount } | null>(
+    null,
+  );
   const [uploading, setUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [results, setResults] = React.useState<DriveUploadRow[] | null>(null);
@@ -479,9 +481,12 @@ export function SettingsGoogleDriveContainer() {
         description={
           removal?.kind === "root"
             ? t("drive.roots.removeConfirm", { drive: removal.root.driveName })
-            : t("drive.accounts.removeConfirm", {
-                email: removal?.account.email ?? "",
-              })
+            : t(
+                removal?.account.kind === "OAUTH_USER"
+                  ? "drive.oauth.removeConfirm"
+                  : "drive.accounts.removeConfirm",
+                { email: removal?.account.email ?? "" },
+              )
         }
         confirmLabel={t("drive.accounts.remove")}
         cancelLabel={t("label.cancel")}

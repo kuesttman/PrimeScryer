@@ -16806,8 +16806,10 @@ const cs: LocaleDictionary = {
   "drive.oauth.revoked": "Přístup odvolán",
   "drive.oauth.clientJson": "JSON klienta OAuth",
   "drive.oauth.useSaved": "Použít uloženého klienta OAuth",
-  "drive.oauth.clientHelp": "Použijte klienta OAuth s přesměrováním na localhost. Při ručním zadání použijte http://localhost.",
-  "drive.oauth.returnHelp": "Udělte souhlas v Googlu a zkopírujte adresu localhost z adresního řádku, i když se stránka nenačte.",
+  "drive.oauth.clientHelp":
+    "Použijte klienta OAuth s přesměrováním na localhost. Při ručním zadání použijte http://localhost.",
+  "drive.oauth.returnHelp":
+    "Udělte souhlas v Googlu a zkopírujte adresu localhost z adresního řádku, i když se stránka nenačte.",
   "drive.oauth.callback": "Návratová adresa URL nebo autorizační kód",
   "drive.upload.choose": "Vybrat soubory JSON",
   "drive.upload.sending": "Odesílání…",
@@ -16829,6 +16831,8 @@ const cs: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} je nyní hlavní účet.",
   "drive.accounts.keyReplaced": "Klíč účtu {{email}} byl vyměněn.",
   "drive.accounts.removeTitle": "Odebrat účet",
+  "drive.oauth.removeConfirm":
+    "Odebrat {{email}}? Scryer zapomene autorizaci. Přístup můžete také odvolat ve svém účtu Google.",
   "drive.accounts.removeConfirm":
     "Odebrat {{email}}? Scryer jeho klíč zapomene. Žádný soubor na Disku se nezmění.",
   "drive.status.ok": "Funguje",
@@ -16863,12 +16867,22 @@ const cs: LocaleDictionary = {
     "Tento soubor s klíčem nelze použít. Odešlete klíč JSON servisního účtu.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google tento servisní účet nepřijal. Zkontrolujte, zda je klíč stále aktivní.",
-  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Použijte platného klienta OAuth s přesměrováním na localhost.",
-  "error.reason.DRIVE_OAUTH_STATE_INVALID": "Tato autorizace je neplatná nebo vypršela. Začněte znovu.",
-  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "Google musí udělit přesně oprávnění k Disku pouze pro čtení.",
-  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "Google autorizaci nedokončil. Začněte znovu a udělte souhlas.",
-  "error.reason.DRIVE_OAUTH_REVOKED": "Google odmítl uloženou autorizaci. Připojte se znovu.",
-  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Probíhá příliš mnoho autorizací. Počkejte a zkuste to znovu.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Použijte platného klienta OAuth s přesměrováním na localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Přes OAuth lze znovu připojit pouze uživatelské účty Google.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Pro opětovné připojení se přihlaste k dříve připojenému účtu Google.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Tato autorizace je neplatná nebo vypršela. Začněte znovu.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google musí udělit přesně oprávnění k Disku pouze pro čtení.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google autorizaci nedokončil. Začněte znovu a udělte souhlas.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google odmítl uloženou autorizaci. Připojte se znovu.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Probíhá příliš mnoho autorizací. Počkejte a zkuste to znovu.",
   "error.reason.DRIVE_PERMISSION_DENIED": "Účet to na Disku nesmí udělat.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":
     "Položka neexistuje nebo ji účet nevidí.",

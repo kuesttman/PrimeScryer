@@ -110,7 +110,11 @@ export function DriveAccountsPanel({
           const google = account.kind === "OAUTH_USER";
           const revoked = status === "revoked";
           const replaceLabel = t(
-            revoked ? "drive.oauth.reconnect" : google ? "drive.oauth.replace" : "drive.accounts.replaceKey",
+            revoked
+              ? "drive.oauth.reconnect"
+              : google
+                ? "drive.oauth.replace"
+                : "drive.accounts.replaceKey",
           );
           const busy = busyId !== null;
           const id = (action: string) =>
@@ -142,7 +146,9 @@ export function DriveAccountsPanel({
                     ) : status === "failed" || revoked ? (
                       <Badge tone="negative">
                         <XCircle aria-hidden="true" />
-                        {revoked ? t("drive.oauth.revoked") : t("drive.status.failed")}
+                        {revoked
+                          ? t("drive.oauth.revoked")
+                          : t("drive.status.failed")}
                       </Badge>
                     ) : (
                       <Badge tone="neutral">
@@ -160,7 +166,9 @@ export function DriveAccountsPanel({
                       </span>
                     ) : null}
                     <span>
-                      {google ? t("drive.oauth.kind") : t("drive.accounts.keyId", { id: account.shortKeyId })}
+                      {google
+                        ? t("drive.oauth.kind")
+                        : t("drive.accounts.keyId", { id: account.shortKeyId })}
                     </span>
                   </div>
                   {(status === "failed" || revoked) &&
@@ -205,7 +213,9 @@ export function DriveAccountsPanel({
                     size="sm"
                     disabled={busy}
                     aria-label={actionLabel(replaceLabel)}
-                    onClick={() => google ? onGoogleConnect(account) : onReplaceKey(account)}
+                    onClick={() =>
+                      google ? onGoogleConnect(account) : onReplaceKey(account)
+                    }
                   >
                     {replaceLabel}
                   </Button>

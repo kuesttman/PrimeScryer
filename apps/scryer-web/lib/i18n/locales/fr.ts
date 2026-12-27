@@ -17379,8 +17379,10 @@ const fr: LocaleDictionary = {
   "drive.oauth.revoked": "Accès révoqué",
   "drive.oauth.clientJson": "JSON du client OAuth",
   "drive.oauth.useSaved": "Utiliser le client OAuth enregistré",
-  "drive.oauth.clientHelp": "Utilisez un client OAuth avec une redirection vers localhost. Pour la saisie manuelle, utilisez http://localhost.",
-  "drive.oauth.returnHelp": "Autorisez l’accès dans Google, puis copiez l’URL localhost depuis la barre d’adresse, même si la page ne se charge pas.",
+  "drive.oauth.clientHelp":
+    "Utilisez un client OAuth avec une redirection vers localhost. Pour la saisie manuelle, utilisez http://localhost.",
+  "drive.oauth.returnHelp":
+    "Autorisez l’accès dans Google, puis copiez l’URL localhost depuis la barre d’adresse, même si la page ne se charge pas.",
   "drive.oauth.callback": "URL de retour ou code d’autorisation",
   "drive.upload.choose": "Choisir des fichiers JSON",
   "drive.upload.sending": "Envoi…",
@@ -17404,6 +17406,8 @@ const fr: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} est désormais le compte principal.",
   "drive.accounts.keyReplaced": "La clé de {{email}} a été remplacée.",
   "drive.accounts.removeTitle": "Supprimer le compte",
+  "drive.oauth.removeConfirm":
+    "Supprimer {{email}} ? Scryer oubliera l’autorisation. Vous pouvez également révoquer l’accès depuis votre compte Google.",
   "drive.accounts.removeConfirm":
     "Supprimer {{email}} ? Scryer oublie sa clé. Aucun fichier de Drive n'est modifié.",
   "drive.status.ok": "Fonctionne",
@@ -17438,12 +17442,22 @@ const fr: LocaleDictionary = {
     "Ce fichier de clé est inutilisable. Envoyez la clé JSON d'un compte de service.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google a refusé ce compte de service. Vérifiez que la clé est toujours active.",
-  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Utilisez un client OAuth valide avec une redirection vers localhost.",
-  "error.reason.DRIVE_OAUTH_STATE_INVALID": "Cette autorisation est invalide ou a expiré. Recommencez.",
-  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "Google doit accorder exactement l’autorisation de lecture seule de Drive.",
-  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "Google n’a pas terminé l’autorisation. Recommencez et donnez votre consentement.",
-  "error.reason.DRIVE_OAUTH_REVOKED": "Google a refusé l’autorisation enregistrée. Reconnectez le compte.",
-  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Trop d’autorisations sont en cours. Patientez et réessayez.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Utilisez un client OAuth valide avec une redirection vers localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Seuls les comptes utilisateurs Google peuvent être reconnectés via OAuth.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Pour rétablir la connexion, identifiez-vous avec le compte Google précédemment connecté.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Cette autorisation est invalide ou a expiré. Recommencez.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google doit accorder exactement l’autorisation de lecture seule de Drive.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google n’a pas terminé l’autorisation. Recommencez et donnez votre consentement.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google a refusé l’autorisation enregistrée. Reconnectez le compte.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Trop d’autorisations sont en cours. Patientez et réessayez.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Le compte n'est pas autorisé à faire cela dans Drive.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

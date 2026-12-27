@@ -17262,8 +17262,10 @@ const de: LocaleDictionary = {
   "drive.oauth.revoked": "Zugriff widerrufen",
   "drive.oauth.clientJson": "JSON des OAuth-Clients",
   "drive.oauth.useSaved": "Gespeicherten OAuth-Client verwenden",
-  "drive.oauth.clientHelp": "Verwende einen OAuth-Client mit Weiterleitung zu localhost. Verwende bei manueller Eingabe http://localhost.",
-  "drive.oauth.returnHelp": "Erteile Google die Freigabe und kopiere dann die localhost-URL aus der Adressleiste, auch wenn die Seite nicht lädt.",
+  "drive.oauth.clientHelp":
+    "Verwende einen OAuth-Client mit Weiterleitung zu localhost. Verwende bei manueller Eingabe http://localhost.",
+  "drive.oauth.returnHelp":
+    "Erteile Google die Freigabe und kopiere dann die localhost-URL aus der Adressleiste, auch wenn die Seite nicht lädt.",
   "drive.oauth.callback": "Rückgabe-URL oder Autorisierungscode",
   "drive.upload.choose": "JSON-Dateien auswählen",
   "drive.upload.sending": "Wird gesendet…",
@@ -17285,6 +17287,8 @@ const de: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} ist jetzt das Hauptkonto.",
   "drive.accounts.keyReplaced": "Der Schlüssel von {{email}} wurde ersetzt.",
   "drive.accounts.removeTitle": "Konto entfernen",
+  "drive.oauth.removeConfirm":
+    "{{email}} entfernen? Scryer vergisst die Autorisierung. Du kannst den Zugriff auch in deinem Google-Konto widerrufen.",
   "drive.accounts.removeConfirm":
     "{{email}} entfernen? Scryer vergisst den Schlüssel. In Drive wird keine Datei geändert.",
   "drive.status.ok": "Funktioniert",
@@ -17320,12 +17324,22 @@ const de: LocaleDictionary = {
     "Diese Schlüsseldatei ist nicht verwendbar. Laden Sie den JSON-Schlüssel eines Dienstkontos hoch.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google hat dieses Dienstkonto nicht akzeptiert. Prüfen Sie, ob der Schlüssel noch aktiv ist.",
-  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Verwende einen gültigen OAuth-Client mit Weiterleitung zu localhost.",
-  "error.reason.DRIVE_OAUTH_STATE_INVALID": "Diese Autorisierung ist ungültig oder abgelaufen. Starte erneut.",
-  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "Google muss genau den Lesezugriff auf Drive gewähren.",
-  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "Google hat die Autorisierung nicht abgeschlossen. Starte erneut und erteile die Freigabe.",
-  "error.reason.DRIVE_OAUTH_REVOKED": "Google hat die gespeicherte Autorisierung abgelehnt. Verbinde das Konto erneut.",
-  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Es laufen zu viele Autorisierungen. Warte und versuche es erneut.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Verwende einen gültigen OAuth-Client mit Weiterleitung zu localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Nur Google-Nutzerkonten können über OAuth erneut verbunden werden.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Melde dich mit dem zuvor verbundenen Google-Konto an, um die Verbindung wiederherzustellen.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Diese Autorisierung ist ungültig oder abgelaufen. Starte erneut.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google muss genau den Lesezugriff auf Drive gewähren.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google hat die Autorisierung nicht abgeschlossen. Starte erneut und erteile die Freigabe.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google hat die gespeicherte Autorisierung abgelehnt. Verbinde das Konto erneut.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Es laufen zu viele Autorisierungen. Warte und versuche es erneut.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Das Konto darf das in Drive nicht tun.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

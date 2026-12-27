@@ -12,6 +12,46 @@ use crate::{DriveClient, DriveError, DriveScope};
 
 const STATE: &str = "test-state";
 
+#[tokio::test]
+async fn renewal_distinguishes_an_invalid_client_from_an_unexpected_scope() {
+    let server = MockServer::start().await;
+    for (reply, expected) in [
+        (
+            ResponseTemplate::new(401).set_body_json(json!({"error": "invalid_client"})),
+            DriveError::OAuthClientInvalid,
+        ),
+        (
+            ResponseTemplate::new(200).set_body_json(json!({
+                "access_token": "synthetic-access-token",
+                "expires_in": 3600,
+                "scope": "https://www.googleapis.com/auth/drive",
+                "token_type": "Bearer",
+            })),
+            DriveError::OAuthScopeMismatch,
+        ),
+    ] {
+        let mock = Mock::given(method("POST"))
+            .and(path("/token"))
+            .respond_with(reply)
+            .expect(1)
+            .mount_as_scoped(&server)
+            .await;
+        let credential = OAuthClient::from_stored(
+            r#"{"client":{"client_id":"test-app","client_secret":"synthetic-client-secret","redirect_uri":"http://localhost"},"refresh_token":"synthetic-refresh-token"}"#,
+        )
+        .unwrap();
+        let client = DriveClient::for_oauth_in(
+            credential,
+            Environment {
+                token_url: format!("{}/token", server.uri()),
+                ..Environment::official()
+            },
+        );
+        assert_eq!(client.authenticate().await.unwrap_err(), expected);
+        drop(mock);
+    }
+}
+
 fn authorization() -> (String, Authorization) {
     Authorization::begin(
         &json!({
@@ -23,6 +63,7 @@ fn authorization() -> (String, Authorization) {
         })
         .to_string(),
         STATE,
+        None,
     )
     .unwrap()
 }
@@ -148,6 +189,7 @@ async fn a_web_client_exchanges_the_pkce_code_and_returns_only_the_sealable_cred
         })
         .to_string(),
         STATE,
+        None,
     )
     .unwrap();
     let url = Url::parse(&link).unwrap();

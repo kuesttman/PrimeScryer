@@ -16706,8 +16706,10 @@ const en: LocaleDictionary = {
   "drive.oauth.revoked": "Access revoked",
   "drive.oauth.clientJson": "OAuth client JSON",
   "drive.oauth.useSaved": "Use saved OAuth client",
-  "drive.oauth.clientHelp": "Use an OAuth client with a localhost redirect. For manual entry, use http://localhost.",
-  "drive.oauth.returnHelp": "Authorize on Google, then copy the localhost URL from the address bar, even if the page does not load.",
+  "drive.oauth.clientHelp":
+    "Use an OAuth client with a localhost redirect. For manual entry, use http://localhost.",
+  "drive.oauth.returnHelp":
+    "Authorize on Google, then copy the localhost URL from the address bar, even if the page does not load.",
   "drive.oauth.callback": "Return URL or authorization code",
   "drive.upload.choose": "Choose JSON files",
   "drive.upload.sending": "Sending…",
@@ -16730,6 +16732,8 @@ const en: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} is now the main account.",
   "drive.accounts.keyReplaced": "The key of {{email}} was replaced.",
   "drive.accounts.removeTitle": "Remove account",
+  "drive.oauth.removeConfirm":
+    "Remove {{email}}? Scryer forgets the authorization. You can also revoke access in your Google Account.",
   "drive.accounts.removeConfirm":
     "Remove {{email}}? Scryer forgets its key. No file in Drive is changed.",
   "drive.status.ok": "Working",
@@ -16763,12 +16767,22 @@ const en: LocaleDictionary = {
     "This key file cannot be used. Send the JSON key of a service account.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google did not accept this service account. Check that the key is still active.",
-  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Use a valid OAuth client with a localhost redirect.",
-  "error.reason.DRIVE_OAUTH_STATE_INVALID": "This authorization is invalid or expired. Start again.",
-  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "Google must grant exactly the read-only Drive permission.",
-  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "Google did not complete authorization. Start again and grant consent.",
-  "error.reason.DRIVE_OAUTH_REVOKED": "Google refused the saved authorization. Connect again.",
-  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Too many authorizations are in progress. Wait and try again.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Use a valid OAuth client with a localhost redirect.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Only Google user accounts can reconnect using OAuth.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Sign in with the previously connected Google account to reconnect.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "This authorization is invalid or expired. Start again.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google must grant exactly the read-only Drive permission.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google did not complete authorization. Start again and grant consent.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google refused the saved authorization. Connect again.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Too many authorizations are in progress. Wait and try again.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "The account is not allowed to do this in Drive.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

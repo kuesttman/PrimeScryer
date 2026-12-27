@@ -17411,8 +17411,10 @@ const el: LocaleDictionary = {
   "drive.oauth.revoked": "Η πρόσβαση ανακλήθηκε",
   "drive.oauth.clientJson": "JSON προγράμματος-πελάτη OAuth",
   "drive.oauth.useSaved": "Χρήση αποθηκευμένου προγράμματος-πελάτη OAuth",
-  "drive.oauth.clientHelp": "Χρησιμοποιήστε πρόγραμμα-πελάτη OAuth με ανακατεύθυνση στο localhost. Για χειροκίνητη εισαγωγή, χρησιμοποιήστε http://localhost.",
-  "drive.oauth.returnHelp": "Δώστε έγκριση στην Google και αντιγράψτε τη διεύθυνση localhost από τη γραμμή διευθύνσεων, ακόμη κι αν η σελίδα δεν φορτωθεί.",
+  "drive.oauth.clientHelp":
+    "Χρησιμοποιήστε πρόγραμμα-πελάτη OAuth με ανακατεύθυνση στο localhost. Για χειροκίνητη εισαγωγή, χρησιμοποιήστε http://localhost.",
+  "drive.oauth.returnHelp":
+    "Δώστε έγκριση στην Google και αντιγράψτε τη διεύθυνση localhost από τη γραμμή διευθύνσεων, ακόμη κι αν η σελίδα δεν φορτωθεί.",
   "drive.oauth.callback": "Διεύθυνση επιστροφής ή κωδικός εξουσιοδότησης",
   "drive.upload.choose": "Επιλογή αρχείων JSON",
   "drive.upload.sending": "Αποστολή…",
@@ -17435,6 +17437,8 @@ const el: LocaleDictionary = {
   "drive.accounts.primaryDone": "Ο {{email}} είναι τώρα ο κύριος λογαριασμός.",
   "drive.accounts.keyReplaced": "Το κλειδί του {{email}} αντικαταστάθηκε.",
   "drive.accounts.removeTitle": "Αφαίρεση λογαριασμού",
+  "drive.oauth.removeConfirm":
+    "Να αφαιρεθεί ο λογαριασμός {{email}}; Το Scryer θα ξεχάσει την εξουσιοδότηση. Μπορείτε επίσης να ανακαλέσετε την πρόσβαση από τον λογαριασμό σας Google.",
   "drive.accounts.removeConfirm":
     "Αφαίρεση του {{email}}; Το Scryer ξεχνά το κλειδί του. Κανένα αρχείο στο Drive δεν αλλάζει.",
   "drive.status.ok": "Λειτουργεί",
@@ -17472,12 +17476,22 @@ const el: LocaleDictionary = {
     "Αυτό το αρχείο κλειδιού δεν μπορεί να χρησιμοποιηθεί. Στείλτε το κλειδί JSON ενός λογαριασμού υπηρεσίας.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Η Google δεν δέχτηκε τον λογαριασμό υπηρεσίας. Ελέγξτε ότι το κλειδί είναι ακόμη ενεργό.",
-  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Χρησιμοποιήστε έγκυρο πρόγραμμα-πελάτη OAuth με ανακατεύθυνση στο localhost.",
-  "error.reason.DRIVE_OAUTH_STATE_INVALID": "Η εξουσιοδότηση δεν είναι έγκυρη ή έχει λήξει. Ξεκινήστε ξανά.",
-  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "Η Google πρέπει να εκχωρήσει ακριβώς το δικαίωμα μόνο ανάγνωσης στο Drive.",
-  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "Η Google δεν ολοκλήρωσε την εξουσιοδότηση. Ξεκινήστε ξανά και δώστε τη συγκατάθεσή σας.",
-  "error.reason.DRIVE_OAUTH_REVOKED": "Η Google απέρριψε την αποθηκευμένη εξουσιοδότηση. Συνδεθείτε ξανά.",
-  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Εκκρεμούν πάρα πολλές εξουσιοδοτήσεις. Περιμένετε και δοκιμάστε ξανά.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Χρησιμοποιήστε έγκυρο πρόγραμμα-πελάτη OAuth με ανακατεύθυνση στο localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Μόνο οι λογαριασμοί χρηστών Google μπορούν να επανασυνδεθούν μέσω OAuth.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Για επανασύνδεση, συνδεθείτε με τον λογαριασμό Google που είχατε συνδέσει προηγουμένως.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Η εξουσιοδότηση δεν είναι έγκυρη ή έχει λήξει. Ξεκινήστε ξανά.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Η Google πρέπει να εκχωρήσει ακριβώς το δικαίωμα μόνο ανάγνωσης στο Drive.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Η Google δεν ολοκλήρωσε την εξουσιοδότηση. Ξεκινήστε ξανά και δώστε τη συγκατάθεσή σας.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Η Google απέρριψε την αποθηκευμένη εξουσιοδότηση. Συνδεθείτε ξανά.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Εκκρεμούν πάρα πολλές εξουσιοδοτήσεις. Περιμένετε και δοκιμάστε ξανά.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Ο λογαριασμός δεν επιτρέπεται να το κάνει αυτό στο Drive.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

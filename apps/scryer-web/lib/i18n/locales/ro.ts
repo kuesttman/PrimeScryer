@@ -17350,8 +17350,10 @@ const ro: LocaleDictionary = {
   "drive.oauth.revoked": "Acces revocat",
   "drive.oauth.clientJson": "JSON-ul clientului OAuth",
   "drive.oauth.useSaved": "Folosește clientul OAuth salvat",
-  "drive.oauth.clientHelp": "Folosește un client OAuth cu redirecționare către localhost. Pentru introducere manuală, folosește http://localhost.",
-  "drive.oauth.returnHelp": "Autorizează în Google, apoi copiază adresa localhost din bara de adrese, chiar dacă pagina nu se încarcă.",
+  "drive.oauth.clientHelp":
+    "Folosește un client OAuth cu redirecționare către localhost. Pentru introducere manuală, folosește http://localhost.",
+  "drive.oauth.returnHelp":
+    "Autorizează în Google, apoi copiază adresa localhost din bara de adrese, chiar dacă pagina nu se încarcă.",
   "drive.oauth.callback": "Adresa URL de revenire sau codul de autorizare",
   "drive.upload.choose": "Alegeți fișiere JSON",
   "drive.upload.sending": "Se trimite…",
@@ -17375,6 +17377,8 @@ const ro: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} este acum contul principal.",
   "drive.accounts.keyReplaced": "Cheia pentru {{email}} a fost înlocuită.",
   "drive.accounts.removeTitle": "Eliminați contul",
+  "drive.oauth.removeConfirm":
+    "Elimini {{email}}? Scryer va uita autorizarea. Poți revoca accesul și din contul tău Google.",
   "drive.accounts.removeConfirm":
     "Eliminați {{email}}? Scryer îi uită cheia. Niciun fișier din Drive nu este modificat.",
   "drive.status.ok": "Funcționează",
@@ -17409,12 +17413,22 @@ const ro: LocaleDictionary = {
     "Acest fișier cheie nu poate fi folosit. Trimiteți cheia JSON a unui cont de serviciu.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google nu a acceptat acest cont de serviciu. Verificați dacă cheia este încă activă.",
-  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Folosește un client OAuth valid cu redirecționare către localhost.",
-  "error.reason.DRIVE_OAUTH_STATE_INVALID": "Această autorizare este nevalidă sau a expirat. Reîncepe.",
-  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "Google trebuie să acorde exact permisiunea de citire din Drive.",
-  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "Google nu a finalizat autorizarea. Reîncepe și acordă permisiunea.",
-  "error.reason.DRIVE_OAUTH_REVOKED": "Google a refuzat autorizarea salvată. Reconectează contul.",
-  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Sunt prea multe autorizări în curs. Așteaptă și încearcă din nou.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Folosește un client OAuth valid cu redirecționare către localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Doar conturile de utilizator Google se pot reconecta prin OAuth.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Pentru a restabili conexiunea, autentifică-te cu contul Google conectat anterior.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Această autorizare este nevalidă sau a expirat. Reîncepe.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google trebuie să acorde exact permisiunea de citire din Drive.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google nu a finalizat autorizarea. Reîncepe și acordă permisiunea.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google a refuzat autorizarea salvată. Reconectează contul.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Sunt prea multe autorizări în curs. Așteaptă și încearcă din nou.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Contul nu are voie să facă acest lucru în Drive.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

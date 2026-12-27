@@ -17197,8 +17197,10 @@ const pt_BR: LocaleDictionary = {
   "drive.oauth.revoked": "Acesso revogado",
   "drive.oauth.clientJson": "JSON do cliente OAuth",
   "drive.oauth.useSaved": "Usar cliente OAuth salvo",
-  "drive.oauth.clientHelp": "Use um cliente OAuth com redirecionamento para localhost. Ao preencher manualmente, use http://localhost.",
-  "drive.oauth.returnHelp": "Autorize no Google e copie o endereço localhost da barra de endereços, mesmo se a página não carregar.",
+  "drive.oauth.clientHelp":
+    "Use um cliente OAuth com redirecionamento para localhost. Ao preencher manualmente, use http://localhost.",
+  "drive.oauth.returnHelp":
+    "Autorize no Google e copie o endereço localhost da barra de endereços, mesmo se a página não carregar.",
   "drive.oauth.callback": "Endereço de retorno ou código de autorização",
   "drive.upload.choose": "Escolher arquivos JSON",
   "drive.upload.sending": "Enviando…",
@@ -17221,6 +17223,8 @@ const pt_BR: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} agora é a conta principal.",
   "drive.accounts.keyReplaced": "A chave de {{email}} foi trocada.",
   "drive.accounts.removeTitle": "Remover conta",
+  "drive.oauth.removeConfirm":
+    "Remover {{email}}? O Scryer esquece a autorização. Você também pode revogar o acesso na sua Conta do Google.",
   "drive.accounts.removeConfirm":
     "Remover {{email}}? O Scryer esquece a chave. Nenhum arquivo do Drive é alterado.",
   "drive.status.ok": "Funcionando",
@@ -17256,12 +17260,22 @@ const pt_BR: LocaleDictionary = {
     "Este arquivo de chave não pode ser usado. Envie a chave JSON de uma conta de serviço.",
   "error.reason.DRIVE_AUTH_FAILED":
     "O Google não aceitou esta conta de serviço. Verifique se a chave continua ativa.",
-  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Use um cliente OAuth válido com redirecionamento para localhost.",
-  "error.reason.DRIVE_OAUTH_STATE_INVALID": "Esta autorização é inválida ou expirou. Comece de novo.",
-  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "O Google deve conceder exatamente a permissão de leitura do Drive.",
-  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "O Google não concluiu a autorização. Comece de novo e dê o consentimento.",
-  "error.reason.DRIVE_OAUTH_REVOKED": "O Google recusou a autorização salva. Conecte de novo.",
-  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Há muitas autorizações em andamento. Aguarde e tente de novo.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Use um cliente OAuth válido com redirecionamento para localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Só contas de usuário do Google podem ser reconectadas via OAuth.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Para reconectar, entre com a conta Google conectada anteriormente.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Esta autorização é inválida ou expirou. Comece de novo.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "O Google deve conceder exatamente a permissão de leitura do Drive.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "O Google não concluiu a autorização. Comece de novo e dê o consentimento.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "O Google recusou a autorização salva. Conecte de novo.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Há muitas autorizações em andamento. Aguarde e tente de novo.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "A conta não tem permissão para fazer isso no Drive.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

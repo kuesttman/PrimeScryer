@@ -27811,7 +27811,11 @@ type MutationRoot {
 		"""
 		OAuth client JSON, or JSON with client_id and client_secret. Omit to reuse the existing client.
 		"""
-		client: DriveOAuthSecret
+		client: DriveOAuthSecret,
+		"""
+		Allow replacing the connected Google account with a different account.
+		"""
+		allowAccountChange: Boolean
 	): DriveOAuthStartPayload!
 	"""
 	Exchanges the Google return and seals the credentials.

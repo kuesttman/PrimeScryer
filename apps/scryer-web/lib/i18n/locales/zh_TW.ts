@@ -15363,8 +15363,10 @@ const zh_TW: LocaleDictionary = {
   "drive.oauth.revoked": "存取權已撤銷",
   "drive.oauth.clientJson": "OAuth 用戶端 JSON",
   "drive.oauth.useSaved": "使用已儲存的 OAuth 用戶端",
-  "drive.oauth.clientHelp": "請使用重新導向至 localhost 的 OAuth 用戶端。手動輸入時請使用 http://localhost。",
-  "drive.oauth.returnHelp": "在 Google 授權後，請從網址列複製 localhost 網址，即使網頁無法載入。",
+  "drive.oauth.clientHelp":
+    "請使用重新導向至 localhost 的 OAuth 用戶端。手動輸入時請使用 http://localhost。",
+  "drive.oauth.returnHelp":
+    "在 Google 授權後，請從網址列複製 localhost 網址，即使網頁無法載入。",
   "drive.oauth.callback": "返回網址或授權碼",
   "drive.upload.choose": "選擇 JSON 檔案",
   "drive.upload.sending": "傳送中…",
@@ -15385,6 +15387,8 @@ const zh_TW: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} 現在是主要帳戶。",
   "drive.accounts.keyReplaced": "已更換 {{email}} 的金鑰。",
   "drive.accounts.removeTitle": "移除帳戶",
+  "drive.oauth.removeConfirm":
+    "要移除 {{email}} 嗎？Scryer 將清除已儲存的授權。你也可以在自己的 Google 帳戶中撤銷存取權限。",
   "drive.accounts.removeConfirm":
     "要移除 {{email}} 嗎？Scryer 會捨棄其金鑰。雲端硬碟中的檔案不會變更。",
   "drive.status.ok": "正常",
@@ -15418,10 +15422,18 @@ const zh_TW: LocaleDictionary = {
     "無法使用此金鑰檔案。請傳送服務帳戶的 JSON 金鑰。",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google 未接受此服務帳戶。請確認金鑰仍然有效。",
-  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "請使用重新導向至 localhost 的有效 OAuth 用戶端。",
-  "error.reason.DRIVE_OAUTH_STATE_INVALID": "這項授權無效或已過期，請重新開始。",
-  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "Google 必須只授予雲端硬碟的唯讀權限。",
-  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "Google 未完成授權，請重新開始並同意授權。",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "請使用重新導向至 localhost 的有效 OAuth 用戶端。",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "只有 Google 使用者帳戶可以透過 OAuth 重新連線。",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "請登入先前連結的 Google 帳戶以重新連線。",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "這項授權無效或已過期，請重新開始。",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google 必須只授予雲端硬碟的唯讀權限。",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google 未完成授權，請重新開始並同意授權。",
   "error.reason.DRIVE_OAUTH_REVOKED": "Google 拒絕了已儲存的授權，請重新連線。",
   "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "進行中的授權太多，請稍後再試。",
   "error.reason.DRIVE_PERMISSION_DENIED": "此帳戶無權在雲端硬碟中執行此操作。",

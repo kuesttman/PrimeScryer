@@ -17158,8 +17158,10 @@ const pl: LocaleDictionary = {
   "drive.oauth.revoked": "Dostęp cofnięty",
   "drive.oauth.clientJson": "JSON klienta OAuth",
   "drive.oauth.useSaved": "Użyj zapisanego klienta OAuth",
-  "drive.oauth.clientHelp": "Użyj klienta OAuth z przekierowaniem na localhost. Przy ręcznym wpisywaniu użyj http://localhost.",
-  "drive.oauth.returnHelp": "Udziel zgody w Google, a następnie skopiuj adres localhost z paska adresu, nawet jeśli strona się nie wczyta.",
+  "drive.oauth.clientHelp":
+    "Użyj klienta OAuth z przekierowaniem na localhost. Przy ręcznym wpisywaniu użyj http://localhost.",
+  "drive.oauth.returnHelp":
+    "Udziel zgody w Google, a następnie skopiuj adres localhost z paska adresu, nawet jeśli strona się nie wczyta.",
   "drive.oauth.callback": "Adres URL powrotu lub kod autoryzacyjny",
   "drive.upload.choose": "Wybierz pliki JSON",
   "drive.upload.sending": "Wysyłanie…",
@@ -17182,6 +17184,8 @@ const pl: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} jest teraz kontem głównym.",
   "drive.accounts.keyReplaced": "Zmieniono klucz konta {{email}}.",
   "drive.accounts.removeTitle": "Usuń konto",
+  "drive.oauth.removeConfirm":
+    "Usunąć {{email}}? Scryer zapomni autoryzację. Możesz też wycofać dostęp na swoim koncie Google.",
   "drive.accounts.removeConfirm":
     "Usunąć {{email}}? Scryer zapomni jego klucz. Żaden plik na Dysku nie zostanie zmieniony.",
   "drive.status.ok": "Działa",
@@ -17217,12 +17221,22 @@ const pl: LocaleDictionary = {
     "Nie można użyć tego pliku klucza. Wyślij klucz JSON konta usługi.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google nie zaakceptował tego konta usługi. Sprawdź, czy klucz jest nadal aktywny.",
-  "error.reason.DRIVE_OAUTH_CLIENT_INVALID": "Użyj prawidłowego klienta OAuth z przekierowaniem na localhost.",
-  "error.reason.DRIVE_OAUTH_STATE_INVALID": "Ta autoryzacja jest nieprawidłowa lub wygasła. Zacznij od nowa.",
-  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH": "Google musi przyznać dokładnie uprawnienie do odczytu Dysku.",
-  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED": "Google nie ukończył autoryzacji. Zacznij od nowa i wyraź zgodę.",
-  "error.reason.DRIVE_OAUTH_REVOKED": "Google odrzucił zapisaną autoryzację. Połącz ponownie.",
-  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "Trwa zbyt wiele autoryzacji. Poczekaj i spróbuj ponownie.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Użyj prawidłowego klienta OAuth z przekierowaniem na localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Przez OAuth można ponownie połączyć tylko konta użytkowników Google.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Aby ponownie nawiązać połączenie, zaloguj się na wcześniej połączone konto Google.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Ta autoryzacja jest nieprawidłowa lub wygasła. Zacznij od nowa.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google musi przyznać dokładnie uprawnienie do odczytu Dysku.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google nie ukończył autoryzacji. Zacznij od nowa i wyraź zgodę.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google odrzucił zapisaną autoryzację. Połącz ponownie.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Trwa zbyt wiele autoryzacji. Poczekaj i spróbuj ponownie.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Konto nie ma uprawnień, by zrobić to na Dysku.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

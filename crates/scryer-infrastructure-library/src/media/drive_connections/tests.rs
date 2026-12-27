@@ -19,7 +19,7 @@ use scryer_application::drive_connections::{
     DriveFolders, DriveRoot, SealedSecret, SecretText, SharedDrives, refusal,
 };
 use scryer_application::{AppError, AppResult};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot, watch};
 
 use super::gateway::{ROOT_CHECKS_TIME, check_all, gravest, root_refusal};
@@ -192,10 +192,7 @@ async fn postgres_store() {
     harness.finish().await;
 }
 
-/// An id no engine would find is refused the same way on both, before a query.
-#[tokio::test]
-async fn oauth_replacement_preserves_roots_and_updates_identity() {
-    let harness = Harness::sqlite_with_catalog().await;
+async fn oauth_replacement_preserves_roots_and_updates_identity(harness: &Harness) {
     let store = DriveConnectionStore::new(harness.datastore.clone());
     let now = Utc.with_ymd_and_hms(2026, 2, 1, 0, 0, 0).unwrap();
     let mut connected = new_account("oauth", "before@example.invalid", "before");
@@ -233,17 +230,39 @@ async fn oauth_replacement_preserves_roots_and_updates_identity() {
     );
     replacement.checked_roots.push(root.clone());
     assert_eq!(
-        store.replace_key(replacement).await.unwrap(),
+        store.replace_key(replacement.clone()).await.unwrap(),
         AccountWrite::Done
     );
-    let (account, _) = store.primary_secret().await.unwrap().unwrap();
+    assert_eq!(
+        store.replace_key(replacement).await.unwrap(),
+        AccountWrite::Changed
+    );
+    let (account, secret) = store.primary_secret().await.unwrap().unwrap();
     assert_eq!(account.id, "oauth");
     assert_eq!(account.email, "after@example.invalid");
+    assert_eq!(account.key_id, "after");
+    assert_eq!(secret.stored(), "sealed-replacement");
     assert_eq!(account.credential_revision, 2);
     assert_eq!(account.last_test_reason, None);
     assert_eq!(store.list_roots().await.unwrap(), [root]);
 }
 
+#[tokio::test]
+async fn sqlite_oauth_replacement() {
+    oauth_replacement_preserves_roots_and_updates_identity(&Harness::sqlite_with_catalog().await)
+        .await;
+}
+
+#[tokio::test]
+async fn postgres_oauth_replacement() {
+    let Some(harness) = Harness::postgres_with_catalog("drive_oauth_replacement").await else {
+        return;
+    };
+    oauth_replacement_preserves_roots_and_updates_identity(&harness).await;
+    harness.finish().await;
+}
+
+/// An id no engine would find is refused the same way on both, before a query.
 async fn invalid_ids_are_refused(harness: &Harness) {
     let service = DriveConnections::new(
         Arc::new(DriveConnectionStore::new(harness.datastore.clone())),
@@ -404,6 +423,7 @@ impl DriveGateway for PausedGateway {
         _input: Option<&SecretText>,
         _stored: Option<&SecretText>,
         _state: &str,
+        _login_hint: Option<&str>,
     ) -> DriveResult<PendingAuthorization> {
         unreachable!("not part of saving a folder")
     }
@@ -502,6 +522,175 @@ async fn within<T>(step: impl std::future::Future<Output = T>) -> T {
     tokio::time::timeout(std::time::Duration::from_secs(60), step)
         .await
         .expect("the step happens")
+}
+
+#[tokio::test]
+async fn oauth_gateway_connects_renews_and_reconnects_with_the_saved_client() {
+    use serde_json::json;
+
+    const READONLY_SCOPE: &str = "https://www.googleapis.com/auth/drive.readonly";
+    const EMAIL: &str = "user+drive@example.invalid";
+    let listener = within(tokio::net::TcpListener::bind("127.0.0.1:0"))
+        .await
+        .unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let mut gateway = GoogleDriveGateway::new();
+    gateway.endpoints = Some((format!("{base}/token"), format!("{base}/drive/v3")));
+    let provider = tokio::spawn(async move {
+        for (target, grant, bearer, answer) in [
+            (
+                "/token",
+                Some(("authorization_code", "code", "first-code")),
+                None,
+                json!({
+                    "access_token": "first-access",
+                    "refresh_token": "first-refresh",
+                    "expires_in": 3600,
+                    "scope": READONLY_SCOPE,
+                    "token_type": "Bearer"
+                }),
+            ),
+            (
+                "/drive/v3/about",
+                None,
+                Some("first-access"),
+                json!({"user": {"emailAddress": EMAIL, "permissionId": "drive-user"}}),
+            ),
+            (
+                "/token",
+                Some(("refresh_token", "refresh_token", "first-refresh")),
+                None,
+                json!({"access_token": "renewed-access", "expires_in": 3600, "token_type": "Bearer"}),
+            ),
+            (
+                "/drive/v3/drives",
+                None,
+                Some("renewed-access"),
+                json!({"drives": []}),
+            ),
+            (
+                "/token",
+                Some(("authorization_code", "code", "second-code")),
+                None,
+                json!({
+                    "access_token": "second-access",
+                    "refresh_token": "second-refresh",
+                    "expires_in": 3600,
+                    "scope": READONLY_SCOPE,
+                    "token_type": "Bearer"
+                }),
+            ),
+            (
+                "/drive/v3/about",
+                None,
+                Some("second-access"),
+                json!({"user": {"emailAddress": EMAIL, "permissionId": "drive-user"}}),
+            ),
+        ] {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut stream = BufReader::new(stream);
+            let mut line = String::new();
+            stream.read_line(&mut line).await.unwrap();
+            let method = if grant.is_some() { "POST" } else { "GET" };
+            let mut request = line.split_ascii_whitespace();
+            assert_eq!(request.next(), Some(method));
+            assert_eq!(request.next().unwrap().split('?').next(), Some(target));
+            let mut length = 0;
+            let mut authorization = None;
+            loop {
+                line.clear();
+                assert_ne!(stream.read_line(&mut line).await.unwrap(), 0);
+                if line == "\r\n" {
+                    break;
+                }
+                let (name, value) = line.split_once(':').unwrap();
+                if name.eq_ignore_ascii_case("content-length") {
+                    length = value.trim().parse().unwrap();
+                }
+                if name.eq_ignore_ascii_case("authorization") {
+                    authorization = Some(value.trim().to_owned());
+                }
+            }
+            if let Some(bearer) = bearer {
+                assert_eq!(authorization, Some(format!("Bearer {bearer}")));
+            }
+            if let Some((grant_type, key, value)) = grant {
+                let mut body = vec![0; length];
+                stream.read_exact(&mut body).await.unwrap();
+                let form: std::collections::HashMap<_, _> =
+                    url::form_urlencoded::parse(&body).collect();
+                assert_eq!(form["grant_type"], grant_type);
+                assert_eq!(form["client_id"], "test-client");
+                assert_eq!(form["client_secret"], "synthetic-secret");
+                assert_eq!(form[key], value);
+            }
+            let answer = answer.to_string();
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}",
+                answer.len()
+            );
+            stream.write_all(response.as_bytes()).await.unwrap();
+            stream.shutdown().await.unwrap();
+        }
+    });
+
+    within(async {
+        let input =
+            SecretText::new(r#"{"client_id":"test-client","client_secret":"synthetic-secret"}"#);
+        let first = gateway
+            .begin_oauth(Some(&input), None, "first-state", None)
+            .unwrap();
+        let connected = gateway
+            .finish_oauth(
+                &first.continuation,
+                "first-state",
+                &SecretText::new("first-code"),
+            )
+            .await
+            .unwrap();
+        assert_eq!(connected.email, EMAIL);
+        assert_eq!(connected.key_id, "drive-user");
+        let credential = DriveCredential {
+            account_id: "connected".into(),
+            revision: 1,
+            kind: DriveAccountKind::OauthUser,
+            key: connected.secret,
+        };
+        assert!(
+            gateway
+                .check_account(&credential)
+                .await
+                .unwrap()
+                .drives
+                .is_empty()
+        );
+
+        let next = gateway
+            .begin_oauth(
+                None,
+                Some(&credential.key),
+                "second-state",
+                Some(&connected.email),
+            )
+            .unwrap();
+        let url = url::Url::parse(&next.url).unwrap();
+        let params: std::collections::HashMap<_, _> = url.query_pairs().collect();
+        assert_eq!(params["client_id"], "test-client");
+        assert_eq!(params["login_hint"], EMAIL);
+        let reconnected = gateway
+            .finish_oauth(
+                &next.continuation,
+                "second-state",
+                &SecretText::new("second-code"),
+            )
+            .await
+            .unwrap();
+        assert_eq!(reconnected.key_id, connected.key_id);
+        let stored: serde_json::Value = serde_json::from_str(reconnected.secret.expose()).unwrap();
+        assert_eq!(stored["refresh_token"], "second-refresh");
+        provider.await.unwrap();
+    })
+    .await;
 }
 
 #[tokio::test]

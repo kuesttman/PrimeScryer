@@ -274,7 +274,7 @@ async fn oauth_mutations_require_settings_permission_and_redact_sensitive_input(
         assert!(response["data"].is_null());
     }
 
-    let started = harness.data(start, client).await;
+    let started = harness.data(start, client.clone()).await;
     let flow = &started["beginDriveOAuth"]["flowId"];
     assert!(flow.is_string());
     let refused = harness
@@ -290,18 +290,28 @@ async fn oauth_mutations_require_settings_permission_and_redact_sensitive_input(
         refused["errors"][0]["extensions"]["reason"],
         "DRIVE_OAUTH_STATE_INVALID"
     );
-    harness
+    let refused = harness
         .execute(
             start,
             json!({ "client": { "client_secret": client_secret } }),
         )
         .await;
-    harness
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"],
+        "DRIVE_OAUTH_CLIENT_INVALID"
+    );
+    let started = harness.data(start, client).await;
+    let flow = &started["beginDriveOAuth"]["flowId"];
+    let refused = harness
         .execute(
             finish,
             json!({ "flow": flow, "response": { "code": code } }),
         )
         .await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"],
+        "DRIVE_OAUTH_STATE_INVALID"
+    );
 
     for secret in [client_secret, code] {
         assert!(!harness.transcript.lock().unwrap().contains(secret));

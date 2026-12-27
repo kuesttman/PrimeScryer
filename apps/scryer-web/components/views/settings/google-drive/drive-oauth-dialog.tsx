@@ -11,7 +11,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   beginDriveOAuthMutation,
@@ -22,6 +21,7 @@ import {
   userFacingGraphQlErrorMessage,
 } from "@/lib/graphql/error-message";
 import {
+  DRIVE_MAX_KEY_FILE_BYTES,
   driveAccountStatus,
   driveOAuthClientInput,
   settleDriveAction,
@@ -47,18 +47,52 @@ export function DriveOAuthDialog({
   );
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const revoked = account && driveAccountStatus(account) === "revoked";
   const message = (failure: unknown) =>
     userFacingGraphQlErrorMessage(failure, t("drive.actionFailed"), t);
 
-  const begin = async (credentials: string | null) => {
+  const begin = async (data: FormData | null) => {
     setBusy(true);
     setError(null);
+    let credentials: string | null = null;
+    if (data) {
+      const file = data.get("json");
+      let json = "";
+      if (file instanceof File) {
+        if (file.size > DRIVE_MAX_KEY_FILE_BYTES) {
+          setError(t("error.reason.DRIVE_KEY_FILE_TOO_LARGE"));
+          setBusy(false);
+          return;
+        }
+        try {
+          json = await file.text();
+        } catch {
+          setError(t("drive.upload.unreadable", { file: file.name }));
+          setBusy(false);
+          return;
+        }
+      }
+      credentials = driveOAuthClientInput(
+        json,
+        String(data.get("clientId") ?? ""),
+        String(data.get("clientSecret") ?? ""),
+      );
+      if (!credentials) {
+        setError(t("error.reason.DRIVE_OAUTH_CLIENT_INVALID"));
+        setBusy(false);
+        return;
+      }
+    }
     const result = await settleDriveAction<PendingAuthorization>(
       () =>
         client
           .mutation<{ beginDriveOAuth?: PendingAuthorization }>(
             beginDriveOAuthMutation,
-            { accountId: account?.id ?? null, client: credentials },
+            {
+              accountId: account?.id ?? null,
+              client: credentials,
+              allowAccountChange: Boolean(account && !revoked),
+            },
           )
           .toPromise(),
       "beginDriveOAuth",
@@ -91,7 +125,6 @@ export function DriveOAuthDialog({
     setError(message(result.error));
   };
 
-  const revoked = account && driveAccountStatus(account) === "revoked";
   return (
     <Dialog
       open
@@ -177,17 +210,8 @@ export function DriveOAuthDialog({
               if (busy) return;
               const form = event.currentTarget;
               const data = new FormData(form);
-              const credentials = driveOAuthClientInput(
-                String(data.get("json") ?? ""),
-                String(data.get("clientId") ?? ""),
-                String(data.get("clientSecret") ?? ""),
-              );
-              if (!credentials) {
-                setError(t("error.reason.DRIVE_OAUTH_CLIENT_INVALID"));
-                return;
-              }
               form.reset();
-              void begin(credentials);
+              void begin(data);
             }}
           >
             <div className="flex flex-wrap gap-2">
@@ -237,10 +261,10 @@ export function DriveOAuthDialog({
             ) : (
               <label className="grid gap-1 text-sm">
                 {t("drive.oauth.clientJson")}
-                <Textarea
+                <Input
                   name="json"
-                  autoComplete="off"
-                  spellCheck={false}
+                  type="file"
+                  accept=".json,application/json"
                   required
                   disabled={busy}
                 />

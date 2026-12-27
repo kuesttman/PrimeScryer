@@ -99,21 +99,35 @@ pub struct Authorization {
 }
 
 impl Authorization {
-    pub fn begin(input: &str, state: &str) -> Result<(String, Self), DriveError> {
-        Self::for_client(Client::from_input(input)?, state)
+    pub fn begin(
+        input: &str,
+        state: &str,
+        login_hint: Option<&str>,
+    ) -> Result<(String, Self), DriveError> {
+        Self::for_client(Client::from_input(input)?, state, login_hint)
     }
 
-    pub fn resume(stored: &str, state: &str) -> Result<(String, Self), DriveError> {
-        Self::for_client(OAuthClient::from_stored(stored)?.client, state)
+    pub fn resume(
+        stored: &str,
+        state: &str,
+        login_hint: Option<&str>,
+    ) -> Result<(String, Self), DriveError> {
+        Self::for_client(OAuthClient::from_stored(stored)?.client, state, login_hint)
     }
 
-    fn for_client(client: Client, state: &str) -> Result<(String, Self), DriveError> {
+    // RFC 7636 fixes SHA-256 for the PKCE S256 challenge.
+    #[allow(clippy::disallowed_methods)]
+    fn for_client(
+        client: Client,
+        state: &str,
+        login_hint: Option<&str>,
+    ) -> Result<(String, Self), DriveError> {
         let mut random = [0; 32];
         rand::fill(&mut random).map_err(|_| DriveError::Unavailable { attempts: 0 })?;
         let verifier = URL_SAFE_NO_PAD.encode(random);
         let challenge =
             URL_SAFE_NO_PAD.encode(digest::digest(&digest::SHA256, verifier.as_bytes()));
-        let url = Url::parse_with_params(
+        let mut url = Url::parse_with_params(
             AUTHORIZE_URL,
             [
                 ("client_id", client.client_id.as_str()),
@@ -128,6 +142,9 @@ impl Authorization {
             ],
         )
         .map_err(|_| DriveError::OAuthClientInvalid)?;
+        if let Some(email) = login_hint {
+            url.query_pairs_mut().append_pair("login_hint", email);
+        }
         Ok((url.to_string(), Self { client, verifier }))
     }
 

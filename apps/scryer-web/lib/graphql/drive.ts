@@ -86,9 +86,8 @@ export const removeDriveRootMutation = `mutation RemoveDriveRoot($driveId: ID!) 
   removeDriveRoot(driveId: $driveId)
 }`;
 
-
-export const beginDriveOAuthMutation = `mutation BeginDriveOAuth($accountId: ID, $client: DriveOAuthSecret) {
-  beginDriveOAuth(accountId: $accountId, client: $client) {
+export const beginDriveOAuthMutation = `mutation BeginDriveOAuth($accountId: ID, $client: DriveOAuthSecret, $allowAccountChange: Boolean) {
+  beginDriveOAuth(accountId: $accountId, client: $client, allowAccountChange: $allowAccountChange) {
     flowId
     authorizationUrl
   }

@@ -313,11 +313,12 @@ impl DriveGateway for GoogleDriveGateway {
         input: Option<&SecretText>,
         stored: Option<&SecretText>,
         state: &str,
+        login_hint: Option<&str>,
     ) -> DriveResult<PendingAuthorization> {
         let (url, authorization) = if let Some(input) = input {
-            OAuthAuthorization::begin(input.expose(), state)
+            OAuthAuthorization::begin(input.expose(), state, login_hint)
         } else if let Some(stored) = stored {
-            OAuthAuthorization::resume(stored.expose(), state)
+            OAuthAuthorization::resume(stored.expose(), state, login_hint)
         } else {
             return Err(refusal::OAUTH_CLIENT_INVALID);
         }

@@ -71,6 +71,10 @@ pub const CREDENTIAL_CHANGED: &str = "DRIVE_CREDENTIAL_CHANGED";
 
 /// The OAuth client could not be used.
 pub const OAUTH_CLIENT_INVALID: &str = "DRIVE_OAUTH_CLIENT_INVALID";
+/// The selected connection is a service account.
+pub const OAUTH_ACCOUNT_KIND: &str = "DRIVE_OAUTH_ACCOUNT_KIND";
+/// A reconnection was authorized by a different Google account.
+pub const OAUTH_ACCOUNT_CHANGED: &str = "DRIVE_OAUTH_ACCOUNT_CHANGED";
 /// The return does not match a live authorization.
 pub const OAUTH_STATE_INVALID: &str = "DRIVE_OAUTH_STATE_INVALID";
 /// Google did not grant exactly the Drive read-only scope.
@@ -91,6 +95,14 @@ pub const ALL: &[(&str, &str)] = &[
     ),
     (AUTH_FAILED, "Google did not accept the service account"),
     (OAUTH_CLIENT_INVALID, "The OAuth client could not be used."),
+    (
+        OAUTH_ACCOUNT_KIND,
+        "Only Google user accounts can reconnect using OAuth.",
+    ),
+    (
+        OAUTH_ACCOUNT_CHANGED,
+        "Sign in with the previously connected Google account to reconnect.",
+    ),
     (
         OAUTH_STATE_INVALID,
         "The return does not match a live authorization.",

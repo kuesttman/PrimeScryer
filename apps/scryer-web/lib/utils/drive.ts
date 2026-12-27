@@ -47,11 +47,17 @@ export function driveAccountStatus(
 }
 
 /** Google client input stays in one sensitive API field. */
-export function driveOAuthClientInput(json: string, id: string, secret: string): string {
+export function driveOAuthClientInput(
+  json: string,
+  id: string,
+  secret: string,
+): string {
   if (json.trim()) return json;
   const client_id = id.trim();
   const client_secret = secret.trim();
-  return client_id && client_secret ? JSON.stringify({ client_id, client_secret }) : "";
+  return client_id && client_secret
+    ? JSON.stringify({ client_id, client_secret })
+    : "";
 }
 
 export type DriveUploadStatus = "ACCEPTED" | "DUPLICATE" | "INVALID";

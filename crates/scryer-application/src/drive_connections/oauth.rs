@@ -21,6 +21,7 @@ struct Pending {
     expires_at: DateTime<Utc>,
     continuation: SealedSecret,
     replacement: Option<(String, i64)>,
+    allow_account_change: bool,
 }
 
 #[derive(Default)]
@@ -29,17 +30,20 @@ pub(super) struct PendingOAuthFlows(Mutex<HashMap<String, Pending>>);
 impl DriveConnections {
     /// Starts a new login, or replaces the credentials of a connected Google
     /// account. A replacement can reuse the previously sealed OAuth client.
+    /// By default, an existing connection can only reconnect the same account.
     pub async fn begin_oauth(
         &self,
         actor_id: &str,
         account_id: Option<&str>,
         client: Option<SecretText>,
+        allow_account_change: bool,
     ) -> AppResult<OAuthStart> {
         let mut stored_client = None;
+        let mut login_hint = None;
         let replacement = if let Some(account_id) = account_id {
             let (account, stored) = self.stored(account_id).await?;
             if account.kind != DriveAccountKind::OauthUser {
-                return Err(refused(refusal::OAUTH_CLIENT_INVALID));
+                return Err(refused(refusal::OAUTH_ACCOUNT_KIND));
             }
             if client.is_none() {
                 stored_client = Some(
@@ -47,6 +51,9 @@ impl DriveConnections {
                         .open(account_id, account.credential_revision, &stored)
                         .map_err(refused)?,
                 );
+            }
+            if !allow_account_change {
+                login_hint = Some(account.email);
             }
             Some((account.id, account.credential_revision))
         } else {
@@ -58,7 +65,12 @@ impl DriveConnections {
         let state = uuid::Uuid::new_v4().simple().to_string();
         let prepared = self
             .gateway
-            .begin_oauth(client.as_ref(), stored_client.as_ref(), &state)
+            .begin_oauth(
+                client.as_ref(),
+                stored_client.as_ref(),
+                &state,
+                login_hint.as_deref(),
+            )
             .map_err(refused)?;
         let continuation = self
             .cipher
@@ -83,6 +95,7 @@ impl DriveConnections {
                 expires_at: now + FLOW_TTL,
                 continuation,
                 replacement,
+                allow_account_change,
             },
         );
         Ok(OAuthStart {
@@ -134,6 +147,10 @@ impl DriveConnections {
             .await
             .map_err(refused)?;
         if let Some(account) = replacement {
+            // OAuth stores Google's stable Drive permission id in key_id.
+            if !flow.allow_account_change && key.key_id != account.key_id {
+                return Err(refused(refusal::OAUTH_ACCOUNT_CHANGED));
+            }
             return self.replace_credential(account, key).await;
         }
 

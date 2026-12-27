@@ -606,6 +606,7 @@ impl DriveClient {
                     let answer = match self.send::<OAuthAnswer>(request, timeout).await {
                         Ok(answer) => {
                             answer.validate(false)?;
+                            // Google's refresh flow reuses the stored refresh token.
                             Ok(answer.token)
                         }
                         Err(failed) => Err(failed),

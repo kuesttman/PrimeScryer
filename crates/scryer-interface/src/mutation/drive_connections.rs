@@ -81,6 +81,8 @@ impl DriveConnectionMutations {
             desc = "OAuth client JSON, or JSON with client_id and client_secret. Omit to reuse the existing client."
         )]
         client: Option<DriveOAuthSecret>,
+        #[graphql(desc = "Allow replacing the connected Google account with a different account.")]
+        allow_account_change: Option<bool>,
     ) -> GqlResult<DriveOAuthStartPayload> {
         let (connections, actor) = connections(ctx).await?;
         connections
@@ -88,6 +90,7 @@ impl DriveConnectionMutations {
                 &actor.id,
                 account_id.as_ref().map(|id| id.as_str()),
                 client.map(|input| SecretText::new(input.into_text())),
+                allow_account_change.unwrap_or(false),
             )
             .await
             .map(Into::into)

@@ -46,10 +46,13 @@ test("an account is untested, working or failing by its last test", () => {
 });
 
 test("a revoked Google account calls for reconnection", () => {
-  assert.equal(driveAccountStatus({
-    lastTestedAt: "2026-01-02T03:04:05Z",
-    lastTestReason: "DRIVE_OAUTH_REVOKED",
-  }), "revoked");
+  assert.equal(
+    driveAccountStatus({
+      lastTestedAt: "2026-01-02T03:04:05Z",
+      lastTestReason: "DRIVE_OAUTH_REVOKED",
+    }),
+    "revoked",
+  );
 });
 
 test("the OAuth form passes client JSON through and packs manual credentials", () => {
