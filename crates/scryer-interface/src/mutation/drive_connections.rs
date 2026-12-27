@@ -25,7 +25,8 @@ async fn connections(
 #[Object]
 impl DriveConnectionMutations {
     /// Connects service accounts from their JSON key files. One result per
-    /// file, in order; a refused file does not stop the others.
+    /// file, in order. The upload is not all or nothing: the usable files are
+    /// stored even when others are refused.
     async fn add_drive_service_accounts(
         &self,
         ctx: &Context<'_>,
