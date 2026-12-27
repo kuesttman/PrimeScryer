@@ -14425,14 +14425,27 @@ impl EpisodeRelinkFixture {
         self.media_files.linked_episode_ids(self.file_id()).await
     }
 
-    async fn tracked_row(&self) -> TitleMediaFile {
-        self.app
-            .services
-            .library
-            .media_files
+    async fn assert_import_kept_original(&self, path: &Path) {
+        assert_eq!(self.tracked_row().await.id, self.file_id());
+        let files = self.files().await;
+        assert_eq!(files.len(), 2);
+        assert!(
+            files.iter().any(|file| {
+                file.file_path == path.to_string_lossy() && file.id != self.file_id()
+            })
+        );
+    }
+
+    async fn files(&self) -> Vec<TitleMediaFile> {
+        self.media_files
             .list_media_files_for_title(&self.title_id)
             .await
             .expect("list media files")
+    }
+
+    async fn tracked_row(&self) -> TitleMediaFile {
+        self.files()
+            .await
             .into_iter()
             .find(|file| file.file_path == self.episode_path.to_string_lossy())
             .expect("tracked file")
@@ -14459,6 +14472,33 @@ impl EpisodeRelinkFixture {
             .scan_title_library(&self.user, &self.title_id)
             .await
             .expect("scan title")
+    }
+
+    async fn background_refresh(&self) {
+        let titles = &self.app.services.catalog.titles;
+        let title = titles.get_by_id(&self.title_id).await.unwrap().unwrap();
+        let language = self.app.resolve_metadata_language_for_title(&title).await;
+        titles
+            .update_title_hydrated_metadata(
+                &title.id,
+                crate::TitleMetadataUpdate {
+                    metadata_language: Some(language),
+                    year: title.year,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("seed fresh metadata");
+
+        let session_id = Id::new().0;
+        tokio::time::timeout(
+            Duration::from_secs(30),
+            self.app
+                .background_library_refresh_with_tracking(&self.user, title.facet, &session_id),
+        )
+        .await
+        .expect("background refresh finishes")
+        .expect("background refresh succeeds");
     }
 
     async fn analyzed_event_episode_ids(&self) -> Vec<Vec<String>> {
@@ -14722,6 +14762,201 @@ async fn title_scan_reuses_all_files_in_a_renamed_season_folder() {
         assert_eq!(file.video_width, Some(1920));
     }
     assert!(fixture.analyzed_event_episode_ids().await.is_empty());
+}
+
+#[cfg(unix)]
+async fn assert_background_refresh_reuses_renamed_episode(catalog: RelinkCatalog, season: bool) {
+    let mut fixture = episode_relink_fixture_in(
+        catalog,
+        "Season 01",
+        "Relink Harbor - S01E01 - Tide 1.mkv",
+        None,
+        RelinkRow::Current,
+    )
+    .await;
+    let before = fixture.tracked_row().await;
+    let links_before = fixture.linked_episode_ids().await;
+    let analyzer = Arc::new(CountingValidMediaAnalyzer::default());
+    fixture.app = fixture.app.with_test_overrides(|builder| {
+        builder
+            .with_library_scanner(Arc::new(WalkingLibraryScanner))
+            .with_media_analyzer(analyzer.clone())
+            .with_library_probe_signatures(Arc::new(RecordingProbeRepo::default()))
+    });
+    let old_folder = fixture.episode_path.parent().unwrap();
+    // Advance the probe's timestamp explicitly on filesystems with coarse clocks.
+    std::fs::File::open(old_folder)
+        .unwrap()
+        .set_modified(std::time::UNIX_EPOCH + Duration::from_secs(3_600))
+        .unwrap();
+    fixture.background_refresh().await;
+
+    let new_path = if season {
+        let new_folder = old_folder.with_file_name("Season 1");
+        std::fs::rename(old_folder, &new_folder).expect("rename season folder");
+        new_folder.join(fixture.episode_path.file_name().unwrap())
+    } else {
+        let new_path = fixture
+            .episode_path
+            .with_file_name("Relink Harbor - S01E01.mkv");
+        std::fs::rename(&fixture.episode_path, &new_path).expect("rename episode");
+        std::fs::File::open(old_folder)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH + Duration::from_secs(7_200))
+            .unwrap();
+        new_path
+    };
+
+    fixture.background_refresh().await;
+
+    let files = fixture.files().await;
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].id, before.id);
+    assert_eq!(files[0].file_path, new_path.to_string_lossy());
+    assert_eq!(files[0].video_width, before.video_width);
+    assert_eq!(fixture.linked_episode_ids().await, links_before);
+    assert_eq!(analyzer.analyze_calls(), 0);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn background_refresh_reuses_a_renamed_episode_file() {
+    assert_background_refresh_reuses_renamed_episode(RelinkCatalog::SeriesOneSeason, false).await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn background_refresh_reuses_an_anime_episode_in_a_renamed_season_folder() {
+    assert_background_refresh_reuses_renamed_episode(
+        RelinkCatalog::AnimeTwoSeasonsWithoutBridge,
+        true,
+    )
+    .await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn background_refresh_keeps_a_missing_episode_without_a_rename_pair() {
+    let mut fixture = episode_relink_fixture("Relink Harbor - S01E01.mkv", None).await;
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::rename(&fixture.episode_path, outside.path().join("removed.mkv")).unwrap();
+    let added = fixture
+        .episode_path
+        .with_file_name("Relink Harbor - S01E02.mkv");
+    std::fs::write(&added, b"a different episode").unwrap();
+    fixture.app = fixture.app.with_test_overrides(|builder| {
+        builder
+            .with_library_scanner(Arc::new(WalkingLibraryScanner))
+            .with_media_analyzer(Arc::new(CountingValidMediaAnalyzer::default()))
+    });
+
+    fixture.background_refresh().await;
+
+    fixture.assert_import_kept_original(&added).await;
+    assert_eq!(fixture.linked_episode_ids().await, fixture.episodes(&[1]));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn background_refresh_imports_a_new_episode() {
+    let mut fixture =
+        episode_relink_fixture_with("Relink Harbor - S01E01.mkv", None, RelinkRow::Absent).await;
+    let analyzer = Arc::new(CountingValidMediaAnalyzer::default());
+    fixture.app = fixture.app.with_test_overrides(|builder| {
+        builder
+            .with_library_scanner(Arc::new(WalkingLibraryScanner))
+            .with_media_analyzer(analyzer.clone())
+    });
+
+    fixture.background_refresh().await;
+
+    let file = fixture.tracked_row().await;
+    assert_eq!(file.episode_id.as_ref(), Some(&fixture.episode_ids[0]));
+    assert_eq!(fixture.files().await.len(), 1);
+    assert_eq!(analyzer.analyze_calls(), 1);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn background_refresh_does_not_reuse_a_rename_with_an_unavailable_subfolder() {
+    let fixture = episode_relink_fixture("Relink Harbor - S01E01 - Tide 1.mkv", None).await;
+    let season = fixture.episode_path.parent().unwrap();
+    std::os::unix::fs::symlink(season.join("missing-target"), season.join("linked-folder"))
+        .unwrap();
+    assert_background_refresh_imports_without_reuse(fixture).await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn background_refresh_does_not_reuse_a_rename_from_another_volume() {
+    let fixture = episode_relink_fixture("Relink Harbor - S01E01 - Tide 1.mkv", None).await;
+    fixture
+        .media_files
+        .record_media_file_link_volumes(&[(fixture.file_id().to_owned(), "offline-volume".into())])
+        .await
+        .expect("record the previous volume");
+    assert_background_refresh_imports_without_reuse(fixture).await;
+}
+
+#[cfg(unix)]
+async fn assert_background_refresh_imports_without_reuse(mut fixture: EpisodeRelinkFixture) {
+    let new_path = fixture
+        .episode_path
+        .with_file_name("Relink Harbor - S01E01.mkv");
+    std::fs::rename(&fixture.episode_path, &new_path).unwrap();
+    let analyzer = Arc::new(CountingValidMediaAnalyzer::default());
+    fixture.app = fixture.app.with_test_overrides(|builder| {
+        builder
+            .with_library_scanner(Arc::new(WalkingLibraryScanner))
+            .with_media_analyzer(analyzer.clone())
+    });
+
+    fixture.background_refresh().await;
+
+    assert_eq!(analyzer.analyze_calls(), 1);
+    fixture.assert_import_kept_original(&new_path).await;
+}
+
+#[tokio::test]
+async fn scoped_title_scan_does_not_reuse_a_renamed_episode() {
+    let mut fixture = episode_relink_fixture("Relink Harbor - S01E01 - Tide 1.mkv", None).await;
+    let other = fixture
+        .episode_path
+        .with_file_name("Relink Harbor - S01E02.mkv");
+    std::fs::write(other, b"an unlisted episode").unwrap();
+    let new_path = fixture
+        .episode_path
+        .with_file_name("Relink Harbor - S01E01.mkv");
+    std::fs::rename(&fixture.episode_path, &new_path).unwrap();
+    let title = fixture
+        .app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&fixture.title_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let analyzer = Arc::new(CountingValidMediaAnalyzer::default());
+    fixture.app = fixture
+        .app
+        .with_test_overrides(|builder| builder.with_media_analyzer(analyzer.clone()));
+
+    let summary = tokio::time::timeout(
+        Duration::from_secs(30),
+        fixture.app.scan_title_library_with_discovered_files(
+            &fixture.user,
+            title,
+            build_test_library_files(&[new_path.as_path()]),
+        ),
+    )
+    .await
+    .expect("scoped scan finishes")
+    .expect("scoped scan succeeds");
+
+    assert_eq!(summary.imported, 1);
+    assert_eq!(analyzer.analyze_calls(), 1);
+    fixture.assert_import_kept_original(&new_path).await;
 }
 
 #[derive(Clone, Copy)]
@@ -18184,7 +18419,7 @@ impl WalkingLibraryScanner {
         } else {
             walker
         };
-        walker.walk_with(Path::new(root), |walked| {
+        let inventory_complete = walker.walk_with_completeness(Path::new(root), |walked| {
             linked.note(&walked);
             paths.extend(walked.files.iter().cloned());
             Ok(true)
@@ -18193,6 +18428,7 @@ impl WalkingLibraryScanner {
         let paths = paths.iter().map(PathBuf::as_path).collect::<Vec<_>>();
         Ok(LibraryDirectoryScanResult {
             files: build_test_library_files(&paths),
+            inventory_complete,
             linked_folders: linked.into_outermost(),
             ..Default::default()
         })

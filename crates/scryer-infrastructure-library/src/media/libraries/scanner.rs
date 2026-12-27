@@ -322,12 +322,12 @@ fn scan_directory_with_metrics_blocking(
     let mut files = Vec::new();
     let mut linked = LinkedSubdirs::default();
 
-    FilesystemWalker::new()
+    let inventory_complete = FilesystemWalker::new()
         .skip_episodic_scan_junk_and_trailers()
         .supported_video_files_only()
         .max_depth(scryer_application::LIBRARY_SCAN_MAX_RECURSIVE_DEPTH)
         .decide_files_by_name()
-        .walk_with(&root_path, |walked_dir| {
+        .walk_with_completeness(&root_path, |walked_dir| {
             linked.note(&walked_dir);
             collect_directory_files_with_source_snapshot(
                 &allowed_extensions,
@@ -344,6 +344,7 @@ fn scan_directory_with_metrics_blocking(
 
     Ok(LibraryDirectoryScanResult {
         files,
+        inventory_complete,
         walk_ms: u64::try_from(walk_elapsed.as_millis()).unwrap_or(u64::MAX),
         stat_ms: u64::try_from(stat_elapsed.as_millis()).unwrap_or(u64::MAX),
         elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
@@ -381,6 +382,7 @@ fn scan_library_with_metrics_blocking(
     let elapsed = started_at.elapsed();
     let scan = LibraryDirectoryScanResult {
         files,
+        inventory_complete: false,
         walk_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
         stat_ms: 0,
         elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
@@ -829,6 +831,7 @@ mod tests {
         assert!(result.files[0].source_signature_scheme.is_none());
         assert!(result.files[0].source_signature_value.is_none());
         assert_eq!(result.stat_ms, 0);
+        assert!(result.inventory_complete);
     }
 
     #[tokio::test]
