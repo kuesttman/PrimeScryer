@@ -997,6 +997,7 @@ fn merges_release_numbers_reach(
     // One season's old numbers all resolve the same way, so its first proven
     // number answers for the season.
     let mut season_resolves: HashMap<i32, bool> = HashMap::new();
+    let catalog_map = crate::anime_numbering::CatalogMap::new(catalog);
     let mut settled = merges.to_vec();
     settled.retain(|merge| {
         let Some(row) = doubled.get(&merge.from) else {
@@ -1014,7 +1015,14 @@ fn merges_release_numbers_reach(
         }
         numbering.pairs.get(&old) == Some(kept)
             && *season_resolves.entry(old.0).or_insert_with(|| {
-                old_number_reaches_row(title, numbering.bridge.as_ref(), catalog, old, &merge.into)
+                old_number_reaches_row(
+                    title,
+                    numbering.bridge.as_ref(),
+                    catalog,
+                    &catalog_map,
+                    old,
+                    &merge.into,
+                )
             })
     });
     settled
@@ -1043,6 +1051,7 @@ fn old_number_reaches_row(
     title: &Title,
     bridge: Option<&scryer_domain::NumberingBridge>,
     catalog: &[Episode],
+    catalog_map: &crate::anime_numbering::CatalogMap<'_>,
     old: (i32, i32),
     episode_id: &str,
 ) -> bool {
@@ -1062,6 +1071,7 @@ fn old_number_reaches_row(
             title,
             episodes: catalog,
             folder_index: None,
+            catalog_map: Some(catalog_map),
             parsed: &parsed,
             release_text: None,
             parsed_title_variants: &[],

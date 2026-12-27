@@ -176,6 +176,7 @@ fn resolve(
 ) -> NumberingResolution {
     resolve_numbering(&NumberingInput {
         folder_index: None,
+        catalog_map: None,
         bridge,
         title,
         episodes,
@@ -185,6 +186,41 @@ fn resolve(
         reference_date,
         forced_alternate_numbering: false,
     })
+}
+
+/// The lookups built once answer as the scans they replace.
+#[test]
+fn a_catalog_map_reads_every_number_as_the_scans_do() {
+    let bridge = bridge();
+    let title = title(SERIES_NAME);
+    let mut episodes = official_episodes(true);
+    // A position held twice: the first row answers, both ways.
+    let mut twin = episodes[0].clone();
+    twin.id = "twin".to_string();
+    episodes.push(twin);
+    let map = CatalogMap::new(&episodes);
+    for season in 0..8 {
+        for number in 0..80 {
+            let parsed = parsed(Some(season), &[number]);
+            let mapped = resolve_numbering(&NumberingInput {
+                folder_index: None,
+                catalog_map: Some(&map),
+                bridge: &bridge,
+                title: &title,
+                episodes: &episodes,
+                parsed: &parsed,
+                release_text: None,
+                parsed_title_variants: &[],
+                reference_date: None,
+                forced_alternate_numbering: false,
+            });
+            assert_eq!(
+                mapped,
+                resolve(&bridge, &title, &episodes, &parsed, &[], None),
+                "S{season:02}E{number:02}"
+            );
+        }
+    }
 }
 
 // ── community numbering ───────────────────────────────────────────────────
@@ -1789,6 +1825,7 @@ mod alternate_order {
         let episodes = alternate_episodes();
         resolve_numbering(&NumberingInput {
             folder_index: None,
+            catalog_map: None,
             bridge: &bridge,
             title,
             episodes: &episodes,
@@ -1919,6 +1956,7 @@ mod alternate_order {
         let parsed = parsed(Some(2), &[3]);
         let resolution = resolve_numbering(&NumberingInput {
             folder_index: None,
+            catalog_map: None,
             bridge: &bridge,
             title: &anime,
             episodes: &episodes,
@@ -2042,6 +2080,7 @@ fn anchored_index(
     let episodes = three_season_catalog();
     anchored_community_season(&NumberingInput {
         folder_index: None,
+        catalog_map: None,
         bridge,
         title: series,
         episodes: &episodes,
@@ -2322,6 +2361,7 @@ fn a_season_token_matching_the_named_cours_tvdb_season_keeps_the_anchor() {
     ];
     let input = NumberingInput {
         folder_index: None,
+        catalog_map: None,
         bridge: &bridge,
         title: &series,
         episodes: &episodes,
@@ -2348,6 +2388,7 @@ fn a_season_token_matching_the_named_cours_tvdb_season_keeps_the_anchor() {
     let series = title("Фонарь на грани");
     let input = NumberingInput {
         folder_index: None,
+        catalog_map: None,
         bridge: &named_first,
         title: &series,
         episodes: &catalog,
@@ -2875,6 +2916,7 @@ mod contested_community_index {
         let episodes = contested_catalog();
         let resolution = resolve_numbering(&NumberingInput {
             folder_index: None,
+            catalog_map: None,
             bridge: &alternate,
             title: &series,
             episodes: &episodes,
