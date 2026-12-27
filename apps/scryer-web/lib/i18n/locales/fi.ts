@@ -6551,6 +6551,34 @@ const fi: LocaleDictionary = {
   "rename.previewing": "Esikatsellaan…",
   "rename.applyButton": "Nimeä uudelleen",
   "rename.applying": "Nimetään uudelleen…",
+  "rename.tag.collision": "Ristiriita",
+  "rename.tag.blocked": "Estetty",
+  "rename.tag.rename": "Nimeä uudelleen",
+  "rename.tag.move": "Vaihda kansiota",
+  "rename.tag.moveRename": "Siirrä ja nimeä",
+  "rename.tag.companion": "Oheistiedosto",
+  "rename.tag.unchanged": "Ennallaan",
+  "rename.tag.dual": "Kaksi ääniraitaa",
+  "rename.tag.multi": "Useita ääniraitoja",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Portugalinkielinen ääni",
+  "rename.tag.unproven": "Ääntä ei vahvistettu",
+  "rename.filterSituation": "Suodata tilanteen mukaan",
+  "rename.shownFiles": "Näytetään {{shown}} / {{total}} tiedostoa.",
+  "rename.reason.sameTarget":
+    "Suunnitelman toisella tiedostolla on sama kohde.",
+  "rename.reason.occupied": "Kohteessa on jo luettelon tiedosto.",
+  "rename.reason.otherEpisode": "Kohteessa on toinen jakso.",
+  "rename.reason.sourceUnknown": "Lähdepolkua ei tunneta.",
+  "rename.reason.metadata":
+    "Tiedostonimen luomiseen tarvittavat metatiedot puuttuvat.",
+  "rename.reason.outsideRoots":
+    "Tiedosto on kirjaston juurikansioiden ulkopuolella.",
+  "rename.reason.folderTemplate": "Nimikkeen kansiomalli on virheellinen.",
+  "rename.reason.outsideFolder":
+    "Tiedosto on nimikkeen tallennetun kansion ulkopuolella.",
+  "rename.reason.mostOutsideFolder":
+    "Useimmat ensisijaiset tiedostot ovat nimikkeen tallennetun kansion ulkopuolella.",
   "rename.currentPath": "Nykyinen",
   "rename.proposedPath": "Ehdotettu",
   "rename.planSummary":

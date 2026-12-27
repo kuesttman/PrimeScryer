@@ -16,7 +16,7 @@ import type { Translate } from "@/components/root/types";
 import type { SetGlobalStatus } from "@/lib/context/global-status-context";
 
 const BULK_RENAME_PREVIEW_CONCURRENCY = 4;
-export const BULK_RENAME_ITEM_SAMPLE_LIMIT = 50;
+const BULK_RENAME_SAMPLE_PER_SITUATION = 7;
 
 type UseBulkRenameArgs = {
   selectedTitles: TitleRecord[];
@@ -35,13 +35,11 @@ type UseBulkRenameArgs = {
 };
 
 export type BulkRenameSummary = {
-  total: number;
   renamable: number;
-  noop: number;
-  conflicts: number;
-  errors: number;
   folderRepairs: number;
 };
+
+export type BulkRenamePlan = Omit<MediaRenamePlan, "fingerprint" | "total">;
 
 export function useBulkRename({
   selectedTitles,
@@ -64,7 +62,7 @@ export function useBulkRename({
     string | null
   >(null);
   const [bulkRenamePlansByTitleId, setBulkRenamePlansByTitleId] =
-    React.useState<Record<string, MediaRenamePlan>>({});
+    React.useState<Record<string, BulkRenamePlan>>({});
 
   const closeBulkRenameDialog = React.useCallback(() => {
     setBulkRenameDialogOpen(false);
@@ -107,19 +105,19 @@ export function useBulkRename({
     setBulkRenamePlansByTitleId({});
 
     const loadPreviews = async () => {
-      const nextPlansByTitleId: Record<string, MediaRenamePlan> = {};
+      const nextPlansByTitleId: Record<string, BulkRenamePlan> = {};
       const failedTitles: string[] = [];
       let firstFailureDetail: string | null = null;
-      // The dialog only ever shows a sample, so each request asks for what is
-      // still missing from it. Plan counts and the fingerprint describe every
-      // file regardless of how few items come back.
-      let sampledItems = 0;
-      const remainingSample = () =>
-        Math.max(0, BULK_RENAME_ITEM_SAMPLE_LIMIT - sampledItems);
-
-      const recordPlan = (titleId: string, plan: MediaRenamePlan) => {
-        sampledItems += plan.items.length;
-        nextPlansByTitleId[titleId] = plan;
+      // Keep one bounded sample per situation across facets and fallback queries.
+      const sampled = new Map<string, number>();
+      const recordPlan = (titleId: string, plan: BulkRenamePlan) => {
+        const items = plan.items.filter(({ situation }) => {
+          const count = sampled.get(situation) ?? 0;
+          if (count >= BULK_RENAME_SAMPLE_PER_SITUATION) return false;
+          sampled.set(situation, count + 1);
+          return true;
+        });
+        nextPlansByTitleId[titleId] = { ...plan, items };
       };
 
       // One request per facet instead of one per title: the batch resolves the
@@ -129,14 +127,13 @@ export function useBulkRename({
         facetTitles: TitleRecord[],
       ) => {
         const result = await client
-          .query<{ mediaRenamePreviewBulk: MediaRenamePlan[] }>(
+          .query<{ mediaRenamePreviewBulk: BulkRenamePlan[] }>(
             mediaRenamePreviewBulkQuery,
             {
               input: {
                 facet,
                 titleIds: facetTitles.map((title) => title.id),
-                renamableOnly: true,
-                maxItems: remainingSample(),
+                maxItemsPerSituation: BULK_RENAME_SAMPLE_PER_SITUATION,
               },
             },
             { requestPolicy: "network-only" },
@@ -173,8 +170,7 @@ export function useBulkRename({
                       facet: title.facet,
                       titleId: title.id,
                       dryRun: true,
-                      renamableOnly: true,
-                      maxItems: remainingSample(),
+                      maxItemsPerSituation: BULK_RENAME_SAMPLE_PER_SITUATION,
                     },
                   },
                   { requestPolicy: "network-only" },
@@ -271,19 +267,11 @@ export function useBulkRename({
     }
     return plans.reduce<BulkRenameSummary>(
       (summary, plan) => ({
-        total: summary.total + plan.total,
         renamable: summary.renamable + plan.renamable,
-        noop: summary.noop + plan.noop,
-        conflicts: summary.conflicts + plan.conflicts,
-        errors: summary.errors + plan.errors,
         folderRepairs: summary.folderRepairs + (plan.folderRepairs ?? 0),
       }),
       {
-        total: 0,
         renamable: 0,
-        noop: 0,
-        conflicts: 0,
-        errors: 0,
         folderRepairs: 0,
       },
     );

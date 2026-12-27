@@ -140,6 +140,7 @@ async fn rename_fixture() -> RenameFixture {
             companion_of: None,
             episode_collision: None,
             moves_after: None,
+            facts: None,
         }],
     );
     plan.title_folders = vec![RenamePlanTitleFolder {
@@ -327,6 +328,7 @@ async fn apply_three_file_rename(
             companion_of: None,
             episode_collision: None,
             moves_after: None,
+            facts: None,
         });
     }
     let mut plan = crate::library::rename::build_rename_plan_from_items(

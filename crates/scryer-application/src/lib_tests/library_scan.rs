@@ -4555,6 +4555,177 @@ const REGULAR_EPISODE_FILES: [&str; 2] = [
     "Lantern Vale - 1x01 - Pilot WEBDL-720p.mkv",
 ];
 
+struct GatedTitleLibraryScanner {
+    inner: Arc<MutableLibraryScanner>,
+    entered: Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+    release: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
+}
+
+#[async_trait]
+impl LibraryScanner for GatedTitleLibraryScanner {
+    async fn scan_library(&self, root: &str) -> AppResult<Vec<LibraryFile>> {
+        let release = self.release.lock().await.take().expect("one title walk");
+        self.entered.lock().await.take().unwrap().send(()).unwrap();
+        release.await.expect("release the title walk");
+        self.inner.scan_library(root).await
+    }
+
+    async fn scan_library_batched(
+        &self,
+        root: &str,
+        batch_size: usize,
+    ) -> AppResult<LibraryFileBatchReceiver> {
+        self.inner.scan_library_batched(root, batch_size).await
+    }
+
+    async fn scan_directory_batched(
+        &self,
+        root: &str,
+        batch_size: usize,
+    ) -> AppResult<LibraryFileBatchReceiver> {
+        self.inner.scan_directory_batched(root, batch_size).await
+    }
+}
+
+async fn gated_title_library_scan() -> (
+    LanternValeSeries,
+    tokio::sync::oneshot::Receiver<()>,
+    tokio::sync::oneshot::Sender<()>,
+) {
+    let mut series = lantern_vale_series(&[
+        (REGULAR_EPISODE_FILES[0], 1024),
+        (SERIES_MOVIE_FILES[0], 768),
+    ])
+    .await;
+    let (entered, started) = tokio::sync::oneshot::channel();
+    let (release, released) = tokio::sync::oneshot::channel();
+    let inner = series.library_scanner.clone();
+    series.app = series.app.with_test_overrides(|builder| {
+        builder.with_library_scanner(Arc::new(GatedTitleLibraryScanner {
+            inner,
+            entered: Mutex::new(Some(entered)),
+            release: Mutex::new(Some(released)),
+        }))
+    });
+    (series, started, release)
+}
+
+#[tokio::test]
+async fn psc184_title_scan_survives_dropped_request() {
+    timeout(TEST_WAIT_DEADLINE, async {
+        let (series, started, release) = gated_title_library_scan().await;
+        let mut events = series.app.runtime.events.domain_event_broadcast.subscribe();
+        let mut request = Box::pin(
+            series
+                .app
+                .scan_title_library(&series.user, &series.title.id),
+        );
+        tokio::select! {
+            entered = started => entered.expect("title walk entered scanner"),
+            result = &mut request => panic!("scan finished before release: {result:?}"),
+        }
+
+        drop(request);
+        release.send(()).expect("scanner still owns its receiver");
+
+        loop {
+            events.recv().await.expect("scan event");
+            let files = series
+                .app
+                .services
+                .library
+                .media_files
+                .list_media_files_for_title(&series.title.id)
+                .await
+                .expect("read scanned files");
+            let paths: HashSet<&str> = files.iter().map(|file| file.file_path.as_str()).collect();
+            if paths.len() == series.paths.len() {
+                for path in &series.paths {
+                    assert!(paths.contains(&*path.to_string_lossy()));
+                }
+                break;
+            }
+        }
+    })
+    .await
+    .expect("record every file after the request is dropped");
+}
+
+#[tokio::test]
+async fn psc184_concurrent_requests_share_one_title_scan() {
+    timeout(TEST_WAIT_DEADLINE, async {
+        let (series, started, release) = gated_title_library_scan().await;
+        let mut first = Box::pin(
+            series
+                .app
+                .scan_title_library(&series.user, &series.title.id),
+        );
+        tokio::select! {
+            entered = started => entered.expect("title walk entered scanner"),
+            result = &mut first => panic!("scan finished before release: {result:?}"),
+        }
+
+        let mut second = Box::pin(
+            series
+                .app
+                .scan_title_library(&series.user, &series.title.id),
+        );
+        let joined = series
+            .app
+            .runtime
+            .library
+            .title_library_scans
+            .joined
+            .clone();
+        tokio::select! {
+            () = joined.notified() => {}
+            result = &mut second => panic!("second request did not join: {result:?}"),
+        }
+        release.send(()).expect("release the title walk");
+
+        let (first, second) = tokio::join!(first, second);
+        let summary = first.expect("first scan request");
+        assert_eq!(summary.scanned, series.paths.len());
+        assert_eq!(second.expect("second scan request"), summary);
+    })
+    .await
+    .expect("both requests receive the same scan result");
+}
+
+#[tokio::test]
+async fn psc184_shutdown_cancels_and_joins_in_progress_title_scan() {
+    timeout(TEST_WAIT_DEADLINE, async {
+        let (series, started, release) = gated_title_library_scan().await;
+        let mut request = Box::pin(
+            series
+                .app
+                .scan_title_library(&series.user, &series.title.id),
+        );
+        tokio::select! {
+            entered = started => entered.expect("title walk entered scanner"),
+            result = &mut request => panic!("scan finished before shutdown: {result:?}"),
+        }
+
+        series.app.restore_coordinator().shutdown_workers.cancel();
+
+        assert_matches!(request.await, Err(AppError::Canceled(_)));
+        assert!(release.is_closed(), "shutdown must join the blocked walk");
+        assert!(
+            series
+                .app
+                .services
+                .library
+                .media_files
+                .list_media_files_for_title(&series.title.id)
+                .await
+                .expect("read scanned files")
+                .is_empty()
+        );
+    })
+    .await
+    .expect("shutdown stops the scan with the scanner still blocked");
+}
+
 #[tokio::test]
 async fn psc180_interrupted_scan_leaves_committed_episode_covered() {
     use crate::library::library::{
