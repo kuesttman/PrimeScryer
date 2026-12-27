@@ -1164,6 +1164,7 @@ pub fn from_episode_merge_preview(
                 to_episode: row.to_episode,
             })
             .collect(),
+        total_emptied_seasons: preview.total_emptied_seasons as i32,
         emptied_seasons: preview
             .emptied_seasons
             .into_iter()

@@ -5328,6 +5328,30 @@ pub trait ShowRepository: Send + Sync {
     ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
     }
+    /// The `from` rows [`Self::merge_episodes`] would leave out because of a
+    /// source download. Stores without those records hold none.
+    async fn list_episode_merges_held_by_downloads(
+        &self,
+        _title_id: &str,
+        _merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+    /// One union on demand, all in one transaction or nothing: the release
+    /// numbering `bridge` when it changes (`Some(None)` clears it), the
+    /// numbers the kept rows take, and [`Self::merge_episodes`]. When the
+    /// store would leave one of `merges` out, nothing is written and the
+    /// request is refused with `EPISODE_MERGE_PREVIEW_STALE`. Returns the rows
+    /// that went.
+    async fn apply_episode_union(
+        &self,
+        _title_id: &str,
+        _bridge: Option<Option<&scryer_domain::AnimeNumberingBridge>>,
+        _renumber: Vec<(String, EpisodeUpdate)>,
+        _merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
     async fn set_episodes_monitored(
         &self,
         episode_ids: &[String],

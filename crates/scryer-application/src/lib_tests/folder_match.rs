@@ -1401,6 +1401,41 @@ async fn a_library_scan_walks_nothing_for_a_movie_recorded_above_the_library_roo
     assert_eq!(snapshot_tree(fixture.root.path()), before);
 }
 
+/// A union of doubled episode rows holds its title: the walk that resolves and
+/// links that title's files is refused meanwhile.
+#[tokio::test]
+async fn a_walk_of_an_episodic_title_held_by_an_episode_union_is_refused() {
+    let fixture = FolderMatchFixture::new().await;
+    let folder = fixture.folder("Held Title (2023)");
+    let file = fixture.write_media(&folder, "Held.Title.S01E01.mkv");
+    let mut title = fixture
+        .create_title_with_folder("Held Title", folder.as_path())
+        .await;
+    // The walk takes its path from the facet of the title it is given.
+    title.facet = MediaFacet::Series;
+    let _hold = fixture
+        .app
+        .acquire_location_title_exclusive(
+            &crate::location::ownership_guard::EPISODE_MERGE_ENTRY,
+            &title.id,
+            || AppError::LocationOperationBusy("the title is busy".to_string()),
+        )
+        .await
+        .expect("the title is free");
+
+    let error = fixture
+        .app
+        .walk_movie_title_as_full_library_scan(
+            &fixture.user,
+            title,
+            build_test_library_files(&[file.as_path()]),
+        )
+        .await
+        .expect_err("a held title is not walked");
+
+    assert_matches!(error, AppError::LocationOperationBusy(_), "{error}");
+}
+
 #[tokio::test]
 async fn a_library_scan_of_a_movie_in_its_own_folder_still_attaches_and_retires() {
     let fixture = FolderMatchFixture::new().await;

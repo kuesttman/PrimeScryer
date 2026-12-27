@@ -1525,6 +1525,13 @@ impl AppUseCase {
             })?;
         self.ensure_facet_enabled(&title.facet, "Binding a pending import")
             .await?;
+        // Held until the links are stored: the chosen rows must not be folded
+        // into others meanwhile.
+        let _title_lease = self
+            .runtime
+            .library
+            .location_ownership
+            .admit_title_mutation(&title.id)?;
         let available_episodes = list_pending_import_title_episodes(self, &title.id).await?;
 
         let target_episodes = if let Some(collection_id) = collection_id

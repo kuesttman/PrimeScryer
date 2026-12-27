@@ -25,7 +25,7 @@ const PREVIEW: &str = r#"
     query Preview($input: EpisodeMergePreviewInput!) {
       episodeMergePreview(input: $input) {
         fingerprint totalPairs pairsToMerge pairsRefused refusals { reason pairs }
-        totalFileChanges totalRenumbered
+        totalFileChanges totalRenumbered totalEmptiedSeasons
         pairs { fromEpisodeId intoEpisodeId fromSeason fromEpisode intoSeason intoEpisode refusal }
         fileChanges { fileId fromEpisodeId intoEpisodeId roleBefore roleAfter }
         renumbered { episodeId fromSeason fromEpisode toSeason toEpisode }
@@ -63,6 +63,7 @@ enum Database {
 /// The app over one engine's catalog stores.
 struct World {
     ctx: TestContext,
+    ctx_app: scryer_application::AppUseCase,
     schema: scryer_interface::context::ApiSchema,
     actor: User,
     database: Database,
@@ -146,6 +147,7 @@ impl World {
         media_files: MediaFileStore,
         title: Title,
     ) -> Self {
+        let ctx_app = app.clone();
         let schema = scryer_interface::build_schema(app, ctx.auth_runtime.clone());
         let mut actor = User::new_admin("merge-operator");
         actor.authorization.app = AppPermissionMask::ALL;
@@ -153,6 +155,7 @@ impl World {
         ctx.users.create(actor.clone()).await.unwrap();
         Self {
             ctx,
+            ctx_app,
             schema,
             actor,
             database,
@@ -210,6 +213,47 @@ impl World {
                 sqlx::raw_sql(sql).execute(pool).await.unwrap();
             }
         }
+    }
+
+    /// Make the last step of a union, the removal of a folded row, fail.
+    async fn fail_episode_removal(&self, fail: bool) {
+        let sql = match (&self.database, fail) {
+            (Database::Sqlite(_), true) => {
+                "CREATE TRIGGER injected_union_failure BEFORE DELETE ON episodes
+                 BEGIN SELECT RAISE(ABORT, 'injected failure'); END"
+            }
+            (Database::Sqlite(_), false) => "DROP TRIGGER injected_union_failure",
+            (Database::Postgres { .. }, true) => {
+                "CREATE FUNCTION injected_union_failure() RETURNS trigger LANGUAGE plpgsql
+                     AS $$ BEGIN RAISE EXCEPTION 'injected failure'; END $$;
+                 CREATE TRIGGER injected_union_failure BEFORE DELETE ON episodes
+                     FOR EACH ROW EXECUTE FUNCTION injected_union_failure()"
+            }
+            (Database::Postgres { .. }, false) => "DROP TRIGGER injected_union_failure ON episodes",
+        };
+        self.exec(sql.to_string()).await;
+    }
+
+    async fn rename(&self, file: &str, path: &str) {
+        self.exec(format!(
+            "UPDATE media_files SET file_path = '{path}' WHERE id = '{file}'"
+        ))
+        .await;
+    }
+
+    /// An open source download of one offer for `episodes`.
+    async fn offer_download(&self, id: &str, episodes: &[&str]) {
+        let ids = json!(episodes).to_string();
+        self.exec(format!(
+            "INSERT INTO ps_catalog_offer_downloads (download_id, source_id, snapshot_id,
+                 offer_id, offer_key, offer_key_version, target_title_id, target_episode_ids,
+                 target_scope_key, output_stem, requested_at)
+             VALUES ('{id}', 'src', 'snap', 'offer-{id}', '{}', 1, '{}', '{ids}', '{id:0<64}', 'stem',
+                     '2026-01-01T00:00:00Z')",
+            "a".repeat(64),
+            self.title.id,
+        ))
+        .await;
     }
 
     /// Every row of every table of the catalog database, as text.
@@ -499,6 +543,14 @@ async fn exercise_long_anime(world: World) {
         .collect::<Vec<_>>();
     assert_eq!(emptied, (3..=17).map(|n| n.to_string()).collect::<Vec<_>>());
 
+    assert_eq!(preview["totalEmptiedSeasons"], 15);
+    let page = world
+        .run(PREVIEW, json!({ "titleId": world.title.id, "limit": 1 }))
+        .await;
+    let page = &page["data"]["episodeMergePreview"];
+    assert_eq!(page["totalEmptiedSeasons"], 15);
+    assert_eq!(page["emptiedSeasons"].as_array().unwrap().len(), 1);
+
     // A fingerprint the title no longer matches writes nothing: one that was
     // never previewed, and the real one after a file lands on an old row.
     let unchanged = world.dump().await;
@@ -594,6 +646,27 @@ async fn exercise_renumbering_and_roles(world: World) {
         preview["refusals"],
         json!([{ "reason": "EPISODE_MERGE_SPECIAL", "pairs": 1 }])
     );
+    // The path the preview showed is part of what was approved.
+    world.rename(&leaving, "/synthetic/renamed.mkv").await;
+    let stale = world.apply(&preview["fingerprint"]).await;
+    assert_eq!(reason(&stale), "EPISODE_MERGE_PREVIEW_STALE");
+    let preview = world.preview().await;
+
+    // A failure after the renumbering leaves nothing of it behind.
+    world.fail_episode_removal(true).await;
+    let before = world.dump().await;
+    let failed = world.apply(&preview["fingerprint"]).await;
+    assert!(!failed["errors"].is_null(), "{failed}");
+    assert_eq!(world.dump().await, before, "all of the union or none of it");
+    world.fail_episode_removal(false).await;
+
+    // A scan walking the title refuses the union.
+    let scan = world.ctx_app.title_scan_lease(&world.title.id);
+    let busy = world.apply(&preview["fingerprint"]).await;
+    assert_eq!(reason(&busy), "EPISODE_MERGE_TITLE_BUSY");
+    assert_eq!(world.dump().await, before);
+    drop(scan);
+
     let body = world.apply(&preview["fingerprint"]).await;
     assert!(body["errors"].is_null(), "{body}");
     assert_eq!(
@@ -633,6 +706,144 @@ async fn exercise_renumbering_and_roles(world: World) {
         ])
     );
     world.close().await;
+}
+
+/// Two old rows go into one kept row: the first brings a primary whose file is
+/// not live, which takes the place before the second arrives.
+async fn exercise_inactive_primary(world: World) {
+    let s1 = world.season(1).await;
+    let s2 = world.season(2).await;
+    let s3 = world.season(3).await;
+    let kept = world.episode(&s1, 1, 1, 11, None, 1).await;
+    let one = world.episode(&s2, 2, 1, 11, None, 1).await;
+    let other = world.episode(&s3, 3, 1, 11, None, 1).await;
+    // Merges go in the order of the old rows' ids.
+    let (first, second) = if one < other {
+        (one, other)
+    } else {
+        (other, one)
+    };
+    let gone = world.file("gone.mkv", &first).await;
+    world.primary(&gone, &first).await;
+    world
+        .rename(&gone, "/synthetic/.scryer-recycle/gone.mkv")
+        .await;
+    let live = world.file("live.mkv", &second).await;
+    world.primary(&live, &second).await;
+    world.serve(&[(1, 1, 11)]).await;
+
+    let preview = world.preview().await;
+    assert_eq!(preview["pairsToMerge"], 2, "{preview}");
+    assert_eq!(preview["totalFileChanges"], 1, "{preview}");
+    assert_eq!(preview["fileChanges"][0]["fileId"], json!(live));
+    assert_eq!(preview["fileChanges"][0]["roleAfter"], "additional");
+    let body = world.apply(&preview["fingerprint"]).await;
+    assert!(body["errors"].is_null(), "{body}");
+    assert_eq!(
+        world.links().await,
+        BTreeMap::from([((live, kept), "additional".to_string())])
+    );
+    world.close().await;
+}
+
+/// One offer is being downloaded for both rows of a pair: the preview already
+/// refuses it, and moves nothing of it.
+async fn exercise_offer_conflict(world: World) {
+    let s1 = world.season(1).await;
+    let s2 = world.season(2).await;
+    let kept = world.episode(&s1, 1, 1, 11, None, 1).await;
+    let old = world.episode(&s2, 2, 1, 11, None, 1).await;
+    let other = world.episode(&s1, 1, 2, 12, None, 2).await;
+    let other_old = world.episode(&s2, 2, 2, 12, None, 2).await;
+    world.file("held.mkv", &old).await;
+    let moving = world.file("moving.mkv", &other_old).await;
+    world.serve(&[(1, 1, 11), (1, 2, 12)]).await;
+    world
+        .exec(
+            "INSERT INTO ps_catalog_sources (id, name, adapter, origin, created_at, updated_at)
+             VALUES ('src', 'Synthetic', 'm3u', 'url', '2026-01-01T00:00:00Z',
+                     '2026-01-01T00:00:00Z')"
+                .to_string(),
+        )
+        .await;
+    // Once the old row is folded, both name the kept row alone.
+    world.offer_download("d-old", &[&old]).await;
+    world.offer_download("d-both", &[&kept, &old]).await;
+
+    let preview = world.preview().await;
+    assert_eq!(preview["pairsToMerge"], 1, "{preview}");
+    assert_eq!(
+        preview["refusals"],
+        json!([{ "reason": "EPISODE_MERGE_OFFER_CONFLICT", "pairs": 1 }])
+    );
+    assert_eq!(preview["totalFileChanges"], 1, "{preview}");
+    assert_eq!(preview["fileChanges"][0]["fileId"], json!(moving));
+    assert_eq!(preview["fileChanges"][0]["intoEpisodeId"], json!(other));
+    let body = world.apply(&preview["fingerprint"]).await;
+    assert!(body["errors"].is_null(), "{body}");
+    assert_eq!(
+        body["data"]["applyEpisodeMerge"]["pairsMerged"], 1,
+        "{body}"
+    );
+
+    // A conflict that appears after the approval, seen only inside the write
+    // transaction, writes nothing.
+    let merge = scryer_application::EpisodeMerge {
+        from: old.clone(),
+        into: kept.clone(),
+    };
+    let before = world.dump().await;
+    let refused = world
+        .shows
+        .apply_episode_union(
+            &world.title.id,
+            Some(None),
+            vec![(
+                kept.clone(),
+                scryer_application::EpisodeUpdate {
+                    episode_number: Some("9".to_string()),
+                    ..Default::default()
+                },
+            )],
+            &[merge],
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.validation_reason(),
+        Some("EPISODE_MERGE_PREVIEW_STALE"),
+        "{refused}"
+    );
+    assert_eq!(world.dump().await, before);
+    world.close().await;
+}
+
+#[tokio::test]
+async fn graphql_episode_merge_counts_a_primary_that_is_not_live() {
+    exercise_inactive_primary(World::sqlite(MediaFacet::Series).await).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_graphql_episode_merge_counts_a_primary_that_is_not_live() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    exercise_inactive_primary(world).await;
+}
+
+#[tokio::test]
+async fn graphql_episode_merge_refuses_a_pair_a_download_holds() {
+    exercise_offer_conflict(World::sqlite(MediaFacet::Series).await).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_graphql_episode_merge_refuses_a_pair_a_download_holds() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    exercise_offer_conflict(world).await;
 }
 
 #[tokio::test]

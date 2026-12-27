@@ -180,7 +180,7 @@ impl LocationOwnershipRegistry {
         guards
     }
 
-    fn admit_title_mutation(
+    pub(crate) fn admit_title_mutation(
         &self,
         title_id: &str,
     ) -> AppResult<tokio::sync::OwnedRwLockReadGuard<()>> {
@@ -1099,6 +1099,31 @@ impl crate::AppUseCase {
             .library
             .location_ownership
             .admit_title_mutation(title_id)?;
+        if let Some(denied) = self
+            .location_ownership_denial_for_title(entry, title_id)
+            .await?
+        {
+            return Err(AppError::LocationOperationBusy(denied.message()));
+        }
+        Ok(guard)
+    }
+
+    /// The title to one caller: refused while anything admitted to it still
+    /// runs, a library scan walking it included, and refusing new work until
+    /// the guard drops. Never waits.
+    pub(crate) async fn acquire_location_title_exclusive(
+        &self,
+        entry: &'static GuardedEntry,
+        title_id: &str,
+        busy: impl FnOnce() -> AppError,
+    ) -> AppResult<tokio::sync::OwnedRwLockWriteGuard<()>> {
+        let guard = self
+            .runtime
+            .library
+            .location_ownership
+            .admission_lock(title_id)
+            .try_write_owned()
+            .map_err(|_| busy())?;
         if let Some(denied) = self
             .location_ownership_denial_for_title(entry, title_id)
             .await?

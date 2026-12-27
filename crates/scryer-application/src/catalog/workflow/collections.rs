@@ -1348,20 +1348,25 @@ impl AppUseCase {
             .shows
             .merge_episodes(title_id, settled)
             .await?;
-        if !retired.is_empty() {
-            self.runtime
-                .acquisition
-                .download_submission_guards
-                .clear_title_state(title_id);
-            info!(
-                title_id = %title_id,
-                merged = retired.len(),
-                "merged episode rows the provider renumbered"
-            );
-            self.runtime.acquisition.target_cache.mark_title(title_id);
-            self.request_episode_masters_for_titles(&[title_id.to_string()]);
-        }
+        self.after_episode_rows_merged(title_id, retired.len());
         Ok(retired)
+    }
+
+    fn after_episode_rows_merged(&self, title_id: &str, merged: usize) {
+        if merged == 0 {
+            return;
+        }
+        self.runtime
+            .acquisition
+            .download_submission_guards
+            .clear_title_state(title_id);
+        info!(
+            title_id = %title_id,
+            merged,
+            "merged episode rows the provider renumbered"
+        );
+        self.runtime.acquisition.target_cache.mark_title(title_id);
+        self.request_episode_masters_for_titles(&[title_id.to_string()]);
     }
 
     /// Applies the queued episode writes of a metadata refresh and gives each

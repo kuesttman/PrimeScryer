@@ -274,18 +274,13 @@ pub(super) async fn merge_episodes_tx(
     merges: &[EpisodeMerge],
 ) -> AppResult<Vec<String>> {
     crate::media::episode_lookup_retry::lock_title_numbering_tx(tx, title_id).await?;
-    let mut merges = lock_present_rows(tx, title_id, merges).await?;
+    let merges = lock_present_rows(tx, title_id, merges).await?;
     if merges.is_empty() {
         return Ok(Vec::new());
     }
     let offers = read_offer_downloads(tx, title_id).await?;
-    let submitting = offers
-        .iter()
-        .filter(|offer| offer.blocks_merge)
-        .flat_map(|offer| offer.episode_ids.iter().map(String::as_str))
-        .collect::<HashSet<_>>();
     let before = merges.len();
-    merges.retain(|merge| !submitting.contains(merge.from.as_str()));
+    let merges = without_held_by_submission(merges, &offers);
     if before != merges.len() {
         tracing::debug!(
             title_id,
@@ -739,28 +734,75 @@ async fn read_offer_downloads(tx: &mut SqlTx<'_>, title_id: &str) -> AppResult<V
     let open_offers = open_offers_sql(matches!(tx, SqlTx::Postgres(_)));
     for (sql, open) in [(open_offers.as_str(), true), (CLOSED_OFFERS, false)] {
         for row in fetch(tx, sql, &[SqlArg::Text(title_id.to_string())]).await? {
-            let blocks_merge = row.bool("blocks_merge")?;
-            let episode_ids = match episode_id_list(&row.text("target_episode_ids")?) {
-                Ok(ids) => ids,
-                Err(error) if open || blocks_merge => return Err(error),
-                // History nobody can read names no episode to follow.
-                Err(_) => continue,
-            };
-            offers.push(OfferDownload {
-                download_id: row.text("download_id")?,
-                offer: (
-                    row.text("source_id")?,
-                    row.i64("offer_key_version")?,
-                    row.text("offer_key")?,
-                ),
-                open,
-                blocks_merge,
-                episode_ids,
-                scope_key: row.text("target_scope_key")?,
-            });
+            offers.extend(offer_download(&row, open)?);
         }
     }
     Ok(offers)
+}
+
+fn offer_download(row: &SqlRow, open: bool) -> AppResult<Option<OfferDownload>> {
+    let blocks_merge = row.bool("blocks_merge")?;
+    let episode_ids = match episode_id_list(&row.text("target_episode_ids")?) {
+        Ok(ids) => ids,
+        Err(error) if open || blocks_merge => return Err(error),
+        // History nobody can read names no episode to follow.
+        Err(_) => return Ok(None),
+    };
+    Ok(Some(OfferDownload {
+        download_id: row.text("download_id")?,
+        offer: (
+            row.text("source_id")?,
+            row.i64("offer_key_version")?,
+            row.text("offer_key")?,
+        ),
+        open,
+        blocks_merge,
+        episode_ids,
+        scope_key: row.text("target_scope_key")?,
+    }))
+}
+
+/// The merges whose old row no reserved download may still submit for.
+fn without_held_by_submission(
+    mut merges: Vec<EpisodeMerge>,
+    offers: &[OfferDownload],
+) -> Vec<EpisodeMerge> {
+    let submitting = offers
+        .iter()
+        .filter(|offer| offer.blocks_merge)
+        .flat_map(|offer| offer.episode_ids.iter().map(String::as_str))
+        .collect::<HashSet<_>>();
+    merges.retain(|merge| !submitting.contains(merge.from.as_str()));
+    merges
+}
+
+/// See [`scryer_application::ShowRepository::list_episode_merges_held_by_downloads`].
+pub(super) async fn list_merges_held_by_downloads(
+    target: SqlTarget<'_>,
+    title_id: &str,
+    merges: &[EpisodeMerge],
+) -> AppResult<Vec<String>> {
+    if merges.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut offers = Vec::new();
+    let open_offers = open_offers_sql(matches!(target, SqlTarget::Postgres(_)));
+    for (sql, open) in [(open_offers.as_str(), true), (CLOSED_OFFERS, false)] {
+        let args = [SqlArg::Text(title_id.to_string())];
+        for row in SqlRuntime::fetch_all(SqlExec::Target(target), sql, &args).await? {
+            offers.extend(offer_download(&row, open)?);
+        }
+    }
+    let kept = without_offer_conflicts(
+        without_held_by_submission(merges.to_vec(), &offers),
+        &offers,
+    );
+    let kept = kept_by_old(&kept);
+    Ok(merges
+        .iter()
+        .filter(|merge| !kept.contains_key(&merge.from))
+        .map(|merge| merge.from.clone())
+        .collect())
 }
 
 /// The merges that leave every open source download a target of its own. When

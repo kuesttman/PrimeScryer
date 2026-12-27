@@ -1773,7 +1773,9 @@ pub struct EpisodeMergePreviewPayload {
     pub file_changes: Vec<EpisodeMergeFileChangePayload>,
     /// The requested page of renumbered rows.
     pub renumbered: Vec<EpisodeMergeRenumberingPayload>,
-    /// Seasons left without episodes.
+    /// Seasons left without episodes, before paging.
+    pub total_emptied_seasons: i32,
+    /// The requested page of the seasons left without episodes.
     pub emptied_seasons: Vec<EpisodeMergeSeasonPayload>,
 }
 

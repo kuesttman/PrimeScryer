@@ -574,30 +574,7 @@ impl ShowRepository for ShowStore {
                 let bridge = bridge.clone();
                 let preserve = preserve.clone();
                 Box::pin(async move {
-                    // Before the bridge is read: one that is not stored has no
-                    // row to lock, and another write could store it meanwhile.
-                    lock_title_numbering_tx(tx, &title_id).await?;
-                    let renumbers =
-                        bridge_changes_translation_tx(tx, &title_id, bridge.as_ref()).await?;
-                    if !replace_anime_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &preserve)
-                        .await?
-                    {
-                        return Ok(false);
-                    }
-                    // The catalog comparison reads the bridge; see
-                    // `numbering_changes`.
-                    record_bridge_change_tx(tx, &title_id).await?;
-                    // The search projection carries the bridge's cour names, so
-                    // it is restated in the same transaction: a release named
-                    // after a cour has to find the title through the
-                    // projection, which is the only index the resolver reads.
-                    crate::media::titles::store::refresh_title_search_projection_tx(tx, &title_id)
-                        .await?;
-                    // A rewritten row may read every release as before.
-                    if renumbers {
-                        retry_parked_episodes_of_title_tx(tx, &title_id).await?;
-                    }
-                    Ok(true)
+                    store_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &preserve).await
                 })
             },
         )
@@ -768,6 +745,72 @@ impl ShowRepository for ShowStore {
             Box::pin(async move { episode_merge::merge_episodes_tx(tx, &title_id, &merges).await })
         })
         .await
+    }
+
+    async fn list_episode_merges_held_by_downloads(
+        &self,
+        title_id: &str,
+        merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        episode_merge::list_merges_held_by_downloads(self.read_target(), title_id, merges).await
+    }
+
+    async fn apply_episode_union(
+        &self,
+        title_id: &str,
+        bridge: Option<Option<&AnimeNumberingBridge>>,
+        renumber: Vec<(String, EpisodeUpdate)>,
+        merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        let cache_key = title_id.to_string();
+        let title_id = title_id.to_string();
+        let writes_bridge = bridge.is_some();
+        let bridge = bridge.map(|bridge| bridge.cloned());
+        let merges = merges.to_vec();
+        let result =
+            SqlRuntime::run_in_transaction(&self.datastore, "apply_episode_union", move |tx| {
+                let title_id = title_id.clone();
+                let bridge = bridge.clone();
+                let renumber = renumber.clone();
+                let merges = merges.clone();
+                Box::pin(async move {
+                    lock_title_numbering_tx(tx, &title_id).await?;
+                    if let Some(bridge) = bridge {
+                        store_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &[]).await?;
+                    }
+                    let locked = renumber
+                        .iter()
+                        .map(|(id, _)| id.clone())
+                        .chain(
+                            merges
+                                .iter()
+                                .flat_map(|merge| [merge.from.clone(), merge.into.clone()]),
+                        )
+                        .collect();
+                    lock_episodes_tx(tx, locked, EpisodeLock::Write).await?;
+                    let mut numbers = EpisodeNumberChanges::default();
+                    let mut renumbered = BTreeSet::new();
+                    for (episode_id, update) in renumber {
+                        update_episode_tx(tx, &episode_id, update, &mut numbers, &mut renumbered)
+                            .await?;
+                    }
+                    numbers.record_tx(tx).await?;
+                    retry_parked_episodes_tx(tx, renumbered).await?;
+                    let retired = episode_merge::merge_episodes_tx(tx, &title_id, &merges).await?;
+                    if retired.len() != merges.len() {
+                        return Err(AppError::validation_refused(
+                            scryer_application::episode_merge_refusal::PREVIEW_STALE,
+                            "the title changed since this merge was previewed; preview it again",
+                        ));
+                    }
+                    Ok(retired)
+                })
+            })
+            .await;
+        if writes_bridge {
+            self.bridge_cache.invalidate(&cache_key);
+        }
+        result
     }
 
     async fn delete_episode(&self, episode_id: &str) -> AppResult<()> {
@@ -2488,6 +2531,34 @@ async fn bridge_changes_translation_tx(
         Some(next) => source != next.source || bridge_translation_changed(&seasons, &next.seasons),
         None => !seasons.is_empty(),
     })
+}
+
+/// Stores the bridge and restates what reads it. `false` when nothing
+/// changed.
+async fn store_numbering_bridge_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    bridge: Option<&AnimeNumberingBridge>,
+    preserve: &[scryer_domain::NumberingBridgeSource],
+) -> AppResult<bool> {
+    // Before the bridge is read: one that is not stored has no row to lock,
+    // and another write could store it meanwhile.
+    lock_title_numbering_tx(tx, title_id).await?;
+    let renumbers = bridge_changes_translation_tx(tx, title_id, bridge).await?;
+    if !replace_anime_numbering_bridge_tx(tx, title_id, bridge, preserve).await? {
+        return Ok(false);
+    }
+    // The catalog comparison reads the bridge; see `numbering_changes`.
+    record_bridge_change_tx(tx, title_id).await?;
+    // The search projection carries the bridge's cour names, so it is restated
+    // in the same transaction: a release named after a cour has to find the
+    // title through the projection, which is the only index the resolver reads.
+    crate::media::titles::store::refresh_title_search_projection_tx(tx, title_id).await?;
+    // A rewritten row may read every release as before.
+    if renumbers {
+        retry_parked_episodes_of_title_tx(tx, title_id).await?;
+    }
+    Ok(true)
 }
 
 async fn replace_anime_numbering_bridge_tx(

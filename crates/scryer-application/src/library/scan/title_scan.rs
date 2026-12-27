@@ -3208,6 +3208,13 @@ impl AppUseCase {
                 self.walk_movie_library_title(title, cleanup, options).await
             }
             LibraryScanTitleFacetPlan::Episodic => {
+                // The walk resolves files to episode rows and links them
+                // later; a union of doubled rows must not run in between.
+                let _title_lease = self
+                    .runtime
+                    .library
+                    .location_ownership
+                    .admit_title_mutation(&title.id)?;
                 let options = LibraryScanTitleWalkOptions {
                     session_id,
                     pre_scanned_files,

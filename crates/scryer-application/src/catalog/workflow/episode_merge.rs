@@ -16,7 +16,7 @@ use crate::catalog::workflow::episode_identity::{self, EpisodeRowMatcher, Episod
 use crate::episode_merge_refusal as refusal;
 use crate::{
     EpisodeMergeFileChange, EpisodeMergePair, EpisodeMergePreview, EpisodeMergeRefusalCount,
-    EpisodeMergeRenumbering, EpisodeMergeRun, EpisodeMergeSeason, EpisodeWrite, MediaFileRole,
+    EpisodeMergeRenumbering, EpisodeMergeRun, EpisodeMergeSeason, MediaFileRole,
 };
 use scryer_domain::{Episode, LibraryNumbering, ReleaseNumbering};
 
@@ -75,6 +75,12 @@ impl MergePlan {
                 &row.shown.from_episode,
                 &row.shown.to_season,
                 &row.shown.to_episode,
+                row.update.collection_id.as_deref().unwrap_or_default(),
+                row.update
+                    .episode_type
+                    .as_ref()
+                    .map(|kind| kind.as_str())
+                    .unwrap_or_default(),
             ] {
                 field(text);
             }
@@ -83,6 +89,7 @@ impl MergePlan {
         for change in &self.file_changes {
             for text in [
                 change.file_id.as_str(),
+                &change.file_path,
                 &change.from_episode_id,
                 &change.into_episode_id,
                 change.role_before.as_str(),
@@ -94,8 +101,24 @@ impl MergePlan {
         for season in &self.emptied_seasons {
             field(&season.collection_id);
         }
+        // What the stored release order becomes, when this writes it.
+        if self.numbering_changed {
+            field(&bridge_text(self.numbering.bridge.as_ref()));
+        }
         hasher.finalize().to_hex().to_string()
     }
+}
+
+/// The stored fields of a bridge, in one fixed order.
+fn bridge_text(bridge: Option<&scryer_domain::AnimeNumberingBridge>) -> String {
+    bridge.map_or_else(String::new, |bridge| {
+        serde_json::json!([
+            bridge.source.as_str(),
+            bridge.corroborating_order,
+            bridge.seasons,
+        ])
+        .to_string()
+    })
 }
 
 fn refused(reason: &'static str, sentence: &str) -> AppError {
@@ -352,7 +375,8 @@ impl AppUseCase {
                 .iter()
                 .map(|row| row.shown.clone())
                 .collect(),
-            emptied_seasons: plan.emptied_seasons,
+            total_emptied_seasons: plan.emptied_seasons.len(),
+            emptied_seasons: plan.emptied_seasons[page(plan.emptied_seasons.len())].to_vec(),
         })
     }
 
@@ -373,10 +397,19 @@ impl AppUseCase {
             .title_hydration_locks
             .acquire(&title.id)
             .await;
+        // Exclusive: a scan holds its title while it resolves and links files.
+        // Nothing below waits, so no holder can be waiting on this caller.
         let _location_guard = self
-            .acquire_location_title_mutation(
+            .acquire_location_title_exclusive(
                 &crate::location::ownership_guard::EPISODE_MERGE_ENTRY,
                 &title.id,
+                || {
+                    refused(
+                        refusal::TITLE_BUSY,
+                        "a scan or another change of this title's files is running; try again \
+                         when it ends",
+                    )
+                },
             )
             .await?;
         let _title_guard = self.episode_link_repair_guard(&title.id).await?;
@@ -425,36 +458,31 @@ impl AppUseCase {
             *refusals.entry(reason).or_default() += 1;
         }
         if !plan.merges.is_empty() {
-            let shows = &self.services.catalog.shows;
-            // The rows are the only proof of the old numbers, so what they
-            // mean is stored before any row changes.
-            if plan.numbering_changed {
-                shows
-                    .replace_anime_numbering_bridge(&title.id, plan.numbering.bridge.as_ref())
-                    .await?;
-                self.invalidate_monitored_title_matcher().await;
-            }
-            let writes = plan
+            let renumber = plan
                 .renumber
                 .into_iter()
-                .map(|row| EpisodeWrite::Update {
-                    episode_id: row.shown.episode_id,
-                    update: row.update,
-                })
+                .map(|row| (row.shown.episode_id, row.update))
                 .collect::<Vec<_>>();
-            if !writes.is_empty() {
-                for written in shows.apply_episode_writes(writes).await {
-                    written?;
-                    run.rows_renumbered += 1;
-                }
-            }
+            run.rows_renumbered = renumber.len();
+            // One transaction: the rows are the only proof of the old numbers,
+            // so what they mean never changes without them.
             let retired = self
-                .merge_doubled_episode_rows(&title.id, &plan.merges)
+                .services
+                .catalog
+                .shows
+                .apply_episode_union(
+                    &title.id,
+                    plan.numbering_changed
+                        .then_some(plan.numbering.bridge.as_ref()),
+                    renumber,
+                    &plan.merges,
+                )
                 .await?;
             run.pairs_merged = retired.len();
-            if retired.len() < plan.merges.len() {
-                refusals.insert(refusal::OFFER_CONFLICT, plan.merges.len() - retired.len());
+            if plan.numbering_changed {
+                self.invalidate_monitored_title_matcher().await;
             }
+            self.after_episode_rows_merged(&title.id, retired.len());
         }
         run.refusals = refusals
             .into_iter()
@@ -602,9 +630,21 @@ impl AppUseCase {
                 row
             })
             .collect::<Vec<_>>();
-        let merges =
+        let mut merges =
             merges_release_numbers_reach(title, &row_plan.merges, &doubled, &catalog, &numbering);
-        let pairs = doubled_pairs(&row_plan, &merges, &numbering, named, &stored);
+        let mut pairs = doubled_pairs(&row_plan, &merges, &numbering, named, &stored);
+        // The same filter the store applies inside its transaction.
+        let held = shows
+            .list_episode_merges_held_by_downloads(&title.id, &merges)
+            .await?
+            .into_iter()
+            .collect::<HashSet<_>>();
+        merges.retain(|merge| !held.contains(&merge.from));
+        for pair in &mut pairs {
+            if held.contains(&pair.from_episode_id) {
+                pair.refusal = Some(refusal::OFFER_CONFLICT);
+            }
+        }
 
         // With nothing to fold, nothing is renumbered either.
         let mut renumber = Vec::new();
@@ -685,15 +725,7 @@ impl AppUseCase {
         }
 
         let mut links = EpisodeFiles::new();
-        let mut primaries = inactive
-            .iter()
-            .map(|link| {
-                (
-                    link.episode_id.clone(),
-                    link.profile_slot.as_str().to_string(),
-                )
-            })
-            .collect::<HashSet<_>>();
+        let mut primaries = HashSet::new();
         let mut paths = HashMap::new();
         for row in &rows {
             let Some(episode_id) = &row.episode_id else {
@@ -709,7 +741,18 @@ impl AppUseCase {
                 .or_default()
                 .insert(row.id.clone(), (slot, row.role));
         }
-        let file_changes = link_changes(&merges, &mut links, primaries, &paths);
+        // A primary whose file is not live moves like any other and takes the
+        // place; only its change is left out of the answer.
+        for link in &inactive {
+            let slot = link.profile_slot.as_str().to_string();
+            primaries.insert((link.episode_id.clone(), slot.clone()));
+            links
+                .entry(link.episode_id.clone())
+                .or_default()
+                .insert(link.file_id.clone(), (slot, link.role));
+        }
+        let mut file_changes = link_changes(&merges, &mut links, primaries, &paths);
+        file_changes.retain(|change| paths.contains_key(change.file_id.as_str()));
 
         let retired = merges
             .iter()

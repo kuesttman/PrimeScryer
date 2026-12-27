@@ -8461,7 +8461,11 @@ type EpisodeMergePreviewPayload {
 	"""
 	renumbered: [EpisodeMergeRenumberingPayload!]!
 	"""
-	Seasons left without episodes.
+	Seasons left without episodes, before paging.
+	"""
+	totalEmptiedSeasons: Int!
+	"""
+	The requested page of the seasons left without episodes.
 	"""
 	emptiedSeasons: [EpisodeMergeSeasonPayload!]!
 }

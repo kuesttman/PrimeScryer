@@ -20,6 +20,8 @@ pub const ANSWER_INCOMPLETE: &str = "EPISODE_MERGE_ANSWER_INCOMPLETE";
 pub const NUMBERING_PINNED: &str = "EPISODE_MERGE_NUMBERING_PINNED";
 /// The stored release order reads the old numbers otherwise.
 pub const RELEASE_ORDER_CONFLICT: &str = "EPISODE_MERGE_RELEASE_ORDER_CONFLICT";
+/// A scan, import or other change of the title's files is running.
+pub const TITLE_BUSY: &str = "EPISODE_MERGE_TITLE_BUSY";
 /// A download of the title is still being submitted.
 pub const DOWNLOAD_BUSY: &str = "EPISODE_MERGE_DOWNLOAD_BUSY";
 /// A row has to move to a season the title does not have yet; a metadata
@@ -37,8 +39,8 @@ pub const SEASON_STILL_NAMED: &str = "EPISODE_MERGE_SEASON_STILL_NAMED";
 pub const SPECIAL: &str = "EPISODE_MERGE_SPECIAL";
 /// A release using the old number would not reach the kept row.
 pub const NUMBER_UNRESOLVED: &str = "EPISODE_MERGE_NUMBER_UNRESOLVED";
-/// Apply only: an open source download holds both rows, or a reserved one is
-/// still being submitted.
+/// An open source download holds both rows, or a reserved one is still being
+/// submitted.
 pub const OFFER_CONFLICT: &str = "EPISODE_MERGE_OFFER_CONFLICT";
 
 /// Reasons a whole request is refused with.
@@ -49,6 +51,7 @@ pub const ALL_REQUEST: &[&str] = &[
     ANSWER_INCOMPLETE,
     NUMBERING_PINNED,
     RELEASE_ORDER_CONFLICT,
+    TITLE_BUSY,
     DOWNLOAD_BUSY,
     SEASON_MISSING,
 ];

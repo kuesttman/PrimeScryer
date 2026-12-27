@@ -2485,6 +2485,7 @@ pub struct EpisodeMergePreview {
     pub pairs: Vec<EpisodeMergePair>,
     pub file_changes: Vec<EpisodeMergeFileChange>,
     pub renumbered: Vec<EpisodeMergeRenumbering>,
+    pub total_emptied_seasons: usize,
     pub emptied_seasons: Vec<EpisodeMergeSeason>,
 }
 
