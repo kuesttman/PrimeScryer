@@ -187,14 +187,12 @@ where
     // came first nor on the order of the folders.
     let deadline = Instant::now() + ROOT_CHECKS_TIME;
     let mut refused = Vec::new();
-    for chunk in roots.chunks(ROOT_CHECKS) {
-        // What was not asked in time counts as Drive not answering.
-        if Instant::now() >= deadline {
-            refused.push(refusal::UNAVAILABLE);
-            break;
-        }
-        let mut checks = tokio::task::JoinSet::new();
-        for root in chunk {
+    let mut waiting = roots.iter();
+    let mut checks = tokio::task::JoinSet::new();
+    loop {
+        // A place is filled as soon as it is free: a slow folder holds only its own.
+        while checks.len() < ROOT_CHECKS && Instant::now() < deadline {
+            let Some(root) = waiting.next() else { break };
             let budget = deadline.saturating_duration_since(Instant::now());
             let check = check(root.clone(), budget);
             checks.spawn(async move {
@@ -203,11 +201,16 @@ where
                     .unwrap_or(Err(refusal::UNAVAILABLE))
             });
         }
-        while let Some(check) = checks.join_next().await {
-            if let Err(code) = check.unwrap_or(Err(refusal::UNAVAILABLE)) {
-                refused.push(code);
-            }
+        let Some(done) = checks.join_next().await else {
+            break;
+        };
+        if let Err(code) = done.unwrap_or(Err(refusal::UNAVAILABLE)) {
+            refused.push(code);
         }
+    }
+    // What was not asked in time counts as Drive not answering.
+    if waiting.next().is_some() {
+        refused.push(refusal::UNAVAILABLE);
     }
     gravest(refused).map_or(Ok(()), Err)
 }

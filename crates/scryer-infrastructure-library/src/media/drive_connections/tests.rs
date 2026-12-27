@@ -831,8 +831,35 @@ async fn checking_all_the_folders_has_one_deadline() {
             took >= ROOT_CHECKS_TIME && took < ROOT_CHECKS_TIME * 2,
             "{took:?}"
         );
-        assert_eq!(asked.load(Ordering::SeqCst), 4);
+        assert_eq!(asked.load(Ordering::SeqCst), 5);
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_slow_folder_does_not_keep_the_others_from_being_asked() {
+    let roots = (1..=MAX_ROOTS)
+        .map(|n| DriveRoot {
+            folder_id: format!("f{n}"),
+            ..root(n)
+        })
+        .collect::<Vec<_>>();
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = asked.clone();
+    let code = check_all(&roots, move |root, _| {
+        counted.fetch_add(1, Ordering::SeqCst);
+        async move {
+            match root.folder_id.as_str() {
+                "f1" => std::future::pending().await,
+                "f5" => Err(refusal::DAILY_LIMIT_EXCEEDED),
+                _ => Ok(()),
+            }
+        }
+    })
+    .await
+    .unwrap_err();
+
+    assert_eq!(code, refusal::DAILY_LIMIT_EXCEEDED);
+    assert_eq!(asked.load(Ordering::SeqCst), MAX_ROOTS);
 }
 
 #[test]
