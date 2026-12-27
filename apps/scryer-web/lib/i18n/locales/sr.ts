@@ -17043,6 +17043,18 @@ const sr: LocaleDictionary = {
   "drive.connect.title": "Додајте налоге",
   "drive.connect.help":
     "Пошаљите JSON датотеку кључа сервисног налога. Кључ се чува шифрован и више се не приказује.",
+  "drive.oauth.connect": "Повежи преко Google-а",
+  "drive.oauth.replace": "Промени Google налог",
+  "drive.oauth.reconnect": "Повежи поново",
+  "drive.oauth.kind": "Google налог",
+  "drive.oauth.revoked": "Приступ је опозван",
+  "drive.oauth.clientJson": "JSON OAuth клијента",
+  "drive.oauth.useSaved": "Користи сачувани OAuth клијент",
+  "drive.oauth.clientHelp":
+    "Користите OAuth клијент са преусмеравањем на localhost. За ручни унос користите http://localhost.",
+  "drive.oauth.returnHelp":
+    "Одобрите приступ код Google-а, па копирајте localhost адресу из траке за адресу, чак и ако се страница не учита.",
+  "drive.oauth.callback": "Повратна адреса или ауторизациони кôд",
   "drive.upload.choose": "Изабери JSON датотеке",
   "drive.upload.sending": "Слање…",
   "drive.upload.drop": "или их превуците овде (до 20 датотека по 64 KiB)",
@@ -17063,6 +17075,8 @@ const sr: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} је сада главни налог.",
   "drive.accounts.keyReplaced": "Кључ налога {{email}} је замењен.",
   "drive.accounts.removeTitle": "Уклони налог",
+  "drive.oauth.removeConfirm":
+    "Ukloniti {{email}}? Scryer će zaboraviti ovlašćenje. Pristup možete opozvati i na svom Google nalogu.",
   "drive.accounts.removeConfirm":
     "Уклонити {{email}}? Scryer заборавља његов кључ. Ниједна датотека на диску се не мења.",
   "drive.status.ok": "Ради",
@@ -17097,6 +17111,22 @@ const sr: LocaleDictionary = {
     "Ова датотека кључа не може да се користи. Пошаљите JSON кључ сервисног налога.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google није прихватио овај сервисни налог. Проверите да ли је кључ још активан.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Користите исправан OAuth клијент са преусмеравањем на localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Preko OAuth-a mogu se ponovo povezati samo Google korisnički nalozi.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Za ponovno povezivanje prijavite se na prethodno povezani Google nalog.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Ово овлашћење је неважеће или је истекло. Почните поново.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google мора да одобри само читање Диска.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google није завршио ауторизацију. Почните поново и дајте сагласност.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google је одбио сачувано овлашћење. Повежите се поново.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Превише ауторизација је у току. Сачекајте и покушајте поново.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Налог нема дозволу да ово уради на диску.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

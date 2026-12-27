@@ -17059,6 +17059,18 @@ const nb: LocaleDictionary = {
   "drive.connect.title": "Legg til kontoer",
   "drive.connect.help":
     "Send JSON-nøkkelfilen til en tjenestekonto. Nøkkelen lagres kryptert og vises aldri igjen.",
+  "drive.oauth.connect": "Koble til med Google",
+  "drive.oauth.replace": "Bytt Google-konto",
+  "drive.oauth.reconnect": "Koble til på nytt",
+  "drive.oauth.kind": "Google-konto",
+  "drive.oauth.revoked": "Tilgang tilbakekalt",
+  "drive.oauth.clientJson": "JSON for OAuth-klienten",
+  "drive.oauth.useSaved": "Bruk lagret OAuth-klient",
+  "drive.oauth.clientHelp":
+    "Bruk en OAuth-klient med viderekobling til localhost. Bruk http://localhost ved manuell inntasting.",
+  "drive.oauth.returnHelp":
+    "Godkjenn hos Google, og kopier deretter localhost-adressen fra adressefeltet, selv om siden ikke lastes inn.",
+  "drive.oauth.callback": "Returadresse eller autorisasjonskode",
   "drive.upload.choose": "Velg JSON-filer",
   "drive.upload.sending": "Sender…",
   "drive.upload.drop": "eller slipp dem her (opptil 20 filer på 64 KiB hver)",
@@ -17079,6 +17091,8 @@ const nb: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} er nå hovedkontoen.",
   "drive.accounts.keyReplaced": "Nøkkelen til {{email}} ble byttet.",
   "drive.accounts.removeTitle": "Fjern konto",
+  "drive.oauth.removeConfirm":
+    "Vil du fjerne {{email}}? Scryer glemmer autorisasjonen. Du kan også tilbakekalle tilgangen i Google-kontoen din.",
   "drive.accounts.removeConfirm":
     "Fjerne {{email}}? Scryer glemmer nøkkelen. Ingen filer i Drive endres.",
   "drive.status.ok": "Virker",
@@ -17112,6 +17126,22 @@ const nb: LocaleDictionary = {
     "Nøkkelfilen kan ikke brukes. Send JSON-nøkkelen til en tjenestekonto.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google godtok ikke tjenestekontoen. Kontroller at nøkkelen fortsatt er aktiv.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Bruk en gyldig OAuth-klient med viderekobling til localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Bare Google-brukerkontoer kan kobles til på nytt via OAuth.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Logg inn med Google-kontoen du koblet til tidligere for å gjenopprette tilkoblingen.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Denne autorisasjonen er ugyldig eller utløpt. Start på nytt.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google må gi nøyaktig lesetilgang til Disk.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google fullførte ikke autorisasjonen. Start på nytt og gi samtykke.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google avviste den lagrede autorisasjonen. Koble til på nytt.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "For mange autorisasjoner pågår. Vent og prøv igjen.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Kontoen har ikke lov til å gjøre dette i Drive.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

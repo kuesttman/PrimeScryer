@@ -43,6 +43,8 @@ test("a refusal is said by its code, whatever the server sentence", () => {
   for (const [reason, code] of [
     ["DRIVE_ACCOUNT_IN_USE", "VALIDATION_ERROR"],
     ["DRIVE_ACCOUNT_NOT_FOUND", "NOT_FOUND"],
+    ["DRIVE_OAUTH_ACCOUNT_CHANGED", "VALIDATION_ERROR"],
+    ["DRIVE_OAUTH_ACCOUNT_KIND", "VALIDATION_ERROR"],
   ]) {
     assert.equal(
       userFacingGraphQlErrorMessage(refusal(reason, code), "fallback"),

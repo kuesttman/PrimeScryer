@@ -33,6 +33,7 @@ type DriveAccountsPanelProps = {
   onTest: (account: DriveAccount) => void;
   onMakePrimary: (account: DriveAccount) => void;
   onReplaceKey: (account: DriveAccount) => void;
+  onGoogleConnect: (account: DriveAccount) => void;
   onRemove: (account: DriveAccount) => void;
 };
 
@@ -85,6 +86,7 @@ export function DriveAccountsPanel({
   onTest,
   onMakePrimary,
   onReplaceKey,
+  onGoogleConnect,
   onRemove,
 }: DriveAccountsPanelProps) {
   const t = useTranslate();
@@ -105,6 +107,15 @@ export function DriveAccountsPanel({
         {accounts.map((account) => {
           const status = driveAccountStatus(account);
           const notice = notices[account.id];
+          const google = account.kind === "OAUTH_USER";
+          const revoked = status === "revoked";
+          const replaceLabel = t(
+            revoked
+              ? "drive.oauth.reconnect"
+              : google
+                ? "drive.oauth.replace"
+                : "drive.accounts.replaceKey",
+          );
           const busy = busyId !== null;
           const id = (action: string) =>
             selectorId(`settings-drive-account-${action}`, account.id);
@@ -132,10 +143,12 @@ export function DriveAccountsPanel({
                         <CheckCircle2 aria-hidden="true" />
                         {t("drive.status.ok")}
                       </Badge>
-                    ) : status === "failed" ? (
+                    ) : status === "failed" || revoked ? (
                       <Badge tone="negative">
                         <XCircle aria-hidden="true" />
-                        {t("drive.status.failed")}
+                        {revoked
+                          ? t("drive.oauth.revoked")
+                          : t("drive.status.failed")}
                       </Badge>
                     ) : (
                       <Badge tone="neutral">
@@ -153,12 +166,14 @@ export function DriveAccountsPanel({
                       </span>
                     ) : null}
                     <span>
-                      {t("drive.accounts.keyId", { id: account.shortKeyId })}
+                      {google
+                        ? t("drive.oauth.kind")
+                        : t("drive.accounts.keyId", { id: account.shortKeyId })}
                     </span>
                   </div>
-                  {status === "failed" &&
+                  {(status === "failed" || revoked) &&
                   account.lastTestReason &&
-                  notice?.kind !== "test" ? (
+                  (revoked || notice?.kind !== "test") ? (
                     <p className="text-[12.5px] text-[var(--scry-danger-text)]">
                       {driveReasonText(account.lastTestReason, t)}
                     </p>
@@ -197,10 +212,12 @@ export function DriveAccountsPanel({
                     variant="outline"
                     size="sm"
                     disabled={busy}
-                    aria-label={actionLabel(t("drive.accounts.replaceKey"))}
-                    onClick={() => onReplaceKey(account)}
+                    aria-label={actionLabel(replaceLabel)}
+                    onClick={() =>
+                      google ? onGoogleConnect(account) : onReplaceKey(account)
+                    }
                   >
-                    {t("drive.accounts.replaceKey")}
+                    {replaceLabel}
                   </Button>
                   <Button
                     id={id("remove")}
@@ -221,7 +238,7 @@ export function DriveAccountsPanel({
                   <p className="text-[var(--scry-danger-text)]">
                     {notice.message}
                   </p>
-                ) : notice?.kind === "test" ? (
+                ) : notice?.kind === "test" && !revoked ? (
                   <TestNotice test={notice.test} />
                 ) : null}
               </div>

@@ -1328,9 +1328,17 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     // Drive connections add seven mutations: 388->395.
-    // File tags add four mutations: 397->401.
+    // Google sign-in for Drive adds beginDriveOAuth and finishDriveOAuth:
+    // 397->399.
+    for name in ["beginDriveOAuth", "finishDriveOAuth"] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
+    // File tags add four mutations: 399->403.
     assert_eq!(
-        mutation_field_count, 401,
+        mutation_field_count, 403,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2292,10 +2300,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // Drive connections add eleven types and the key file scalar: 1388->1400.
     // PrimeScryer: MediaFileReleasePayload and its two enums: 1401->1404.
-    // File tags add three payloads and FileTagOrigin: 1404->1408.
+    // Google sign-in for Drive adds its start payload and its sensitive
+    // scalar: 1404->1406.
+    // File tags add three payloads and FileTagOrigin: 1406->1410.
     assert_eq!(
         public_types.len(),
-        1408,
+        1410,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2468,8 +2478,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The local rename journal adds two payloads: 725->727.
     // Drive connections add nine payloads: OBJECT 729->738.
     // PrimeScryer: MediaFileReleasePayload: 739->740.
-    // File tags add three payloads: 740->743.
-    assert_eq!(kind_count("OBJECT"), 743);
+    // Google sign-in for Drive adds DriveOAuthStartPayload: OBJECT 740->741.
+    assert!(public_type_names.contains(&"DriveOAuthStartPayload"));
+    // File tags add three payloads: 741->744.
+    assert_eq!(kind_count("OBJECT"), 744);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2610,7 +2622,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:
     // SCALAR 11->12.
-    assert_eq!(kind_count("SCALAR"), 12);
+    // The Google client and return carry their own sensitive scalar:
+    // SCALAR 12->13.
+    assert_eq!(kind_count("SCALAR"), 13);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
     assert!(mutation_field_names.contains(&"diagnoseMediaFile"));
