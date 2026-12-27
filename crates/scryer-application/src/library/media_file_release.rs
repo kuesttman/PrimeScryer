@@ -92,13 +92,16 @@ impl ReleaseNameSource {
 }
 
 /// What an import says about the file it leaves at a path.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReleaseContent {
     /// The file the catalog already describes, or one that adds to what is
     /// known of it.
     Keep,
     /// Other content took its place: the kept data is read anew.
     Replace,
+    /// The path is a link to the file of `source_file_id`: it takes that
+    /// file's kept data, whatever its own name says.
+    Linked { source_file_id: String },
 }
 
 /// A kept row, with the size and signature of the file it was read for.

@@ -587,6 +587,52 @@ async fn settled<T>(write: tokio::task::JoinHandle<T>) -> T {
         .expect("the write does not panic")
 }
 
+/// A link to a renamed file, under a staging name, keeps what the source
+/// file's row says and as strongly as it says it.
+#[tokio::test]
+async fn a_linked_name_keeps_the_data_of_its_source() {
+    let services = SqliteServices::new(":memory:").await.unwrap();
+    let datastore = services.datastore();
+    let titles = TitleStore::new(datastore.clone());
+    let store = MediaFileStore::new(datastore.clone());
+    let source = make_test_series_title("title-link-source");
+    let target = make_test_series_title("title-link-target");
+    titles.create(source.clone()).await.unwrap();
+    titles.create(target.clone()).await.unwrap();
+    let source_id = store
+        .insert_media_file(&input(&source.id, &format!("/library/{DOWNLOAD}")))
+        .await
+        .unwrap();
+    store
+        .update_media_file_path(&source_id, RENAMED)
+        .await
+        .unwrap();
+    let kept = release(&store, &source_id).await.unwrap();
+    for (path, drop_row) in [("/other/.upgrade-1.mkv", false), ("/other/Two.mkv", true)] {
+        if drop_row {
+            run(&datastore, DROP_ROW, &source_id).await;
+        }
+        let claimed = store
+            .claim_import_destination(
+                &input(&target.id, path),
+                &MediaFileAssociations::default(),
+                None,
+                ReleaseContent::Linked {
+                    source_file_id: source_id.clone(),
+                },
+            )
+            .await
+            .unwrap();
+        let linked = release(&store, &claimed.media_file_id).await.unwrap();
+        if drop_row {
+            // With no row, the source's catalog row is what is read.
+            assert_eq!(linked.original_name, "Some Show (2024) S01E04.mkv");
+        } else {
+            assert_eq!(linked, kept);
+        }
+    }
+}
+
 #[tokio::test]
 async fn replaced_content_keeps_no_old_provenance() {
     let services = SqliteServices::new(":memory:").await.unwrap();

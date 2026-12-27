@@ -53,7 +53,9 @@ pub(crate) enum Incoming<'a> {
     /// A kept row is left as it is.
     Capture,
     /// The catalog row, and what the import that just wrote it says.
-    Import(&'a InsertMediaFileInput, ReleaseContent),
+    Import(&'a InsertMediaFileInput, &'a ReleaseContent),
+    /// The kept data of the file a new name is a link to.
+    Linked(&'a MediaFileRelease),
     /// A name per file id, from a history of the files' names.
     History(&'a HashMap<String, String>),
 }
@@ -99,10 +101,12 @@ fn incoming_row(
             release_of_file(catalog, ReleaseDataOrigin::Backfill),
             ReleaseContent::Keep,
         ),
+        Incoming::Linked(release) => (release.clone(), ReleaseContent::Replace),
         Incoming::Import(input, content) => {
             // Where other content took the file's place, what the catalog
             // recorded of the old one does not describe it.
-            let old = if content == ReleaseContent::Replace {
+            let replaced = *content != ReleaseContent::Keep;
+            let old = if replaced {
                 ReleaseFileFacts::default()
             } else {
                 catalog
@@ -121,6 +125,11 @@ fn incoming_row(
                     .as_deref()
                     .or(old.grabbed_release_title),
                 scene_name: input.scene_name.as_deref().or(old.scene_name),
+            };
+            let content = if replaced {
+                ReleaseContent::Replace
+            } else {
+                ReleaseContent::Keep
             };
             (release_of_file(facts, ReleaseDataOrigin::Import), content)
         }
@@ -146,6 +155,27 @@ fn incoming_row(
         },
         content,
     )))
+}
+
+/// What is kept for the file `file_id`, or what its catalog row says when
+/// nothing is yet. `None` when the catalog no longer has the file.
+pub(super) async fn release_of_source_tx(
+    tx: &mut SqlTx<'_>,
+    file_id: &str,
+) -> AppResult<Option<MediaFileRelease>> {
+    let args = [SqlArg::Text(file_id.to_string())];
+    let sql = format!("SELECT {COLUMNS} FROM ps_media_file_release WHERE media_file_id = {{}}");
+    if let Some(row) = SqlRuntime::fetch_optional(SqlExec::Tx(tx), &sql, &args).await? {
+        return release_of(&row).map(Some);
+    }
+    let sql = format!("SELECT {CATALOG_COLUMNS} FROM media_files m WHERE m.id = {{}}");
+    let Some(row) = SqlRuntime::fetch_optional(SqlExec::Tx(tx), &sql, &args).await? else {
+        return Ok(None);
+    };
+    Ok(
+        incoming_row(&row, Incoming::Catalog(ReleaseDataOrigin::Import))?
+            .map(|(row, _)| row.release),
+    )
 }
 
 /// Records the release data of those of `file_ids` the catalog has, each row

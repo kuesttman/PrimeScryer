@@ -2896,7 +2896,7 @@ impl MediaFileRepository for MediaFileStore {
             .as_ref()
             .map(|source| media_file_source_insert_args(&self.datastore, source))
             .transpose()?;
-        let replaced = (content == ReleaseContent::Replace)
+        let replaced = (content != ReleaseContent::Keep)
             .then(|| replaced_content_args(&self.datastore, input))
             .transpose()?;
         let file_path = input.file_path.clone();
@@ -2914,8 +2914,19 @@ impl MediaFileRepository for MediaFileStore {
                 let input = input.clone();
                 let associations = associations.clone();
                 let hashes = hashes.clone();
+                let content = content.clone();
                 Box::pin(async move {
                     lock_title_numbering_tx(tx, &input.title_id).await?;
+                    let linked = match &content {
+                        ReleaseContent::Linked { source_file_id } => {
+                            release::release_of_source_tx(tx, source_file_id).await?
+                        }
+                        ReleaseContent::Keep | ReleaseContent::Replace => None,
+                    };
+                    let incoming = match &linked {
+                        Some(linked) => release::Incoming::Linked(linked),
+                        None => release::Incoming::Import(&input, &content),
+                    };
                     if let Some(existing) = load_media_file_ownership_tx(tx, &file_path).await? {
                         if !import_destination_ownership_matches(
                             &input,
@@ -2984,7 +2995,7 @@ impl MediaFileRepository for MediaFileStore {
                         release::record_releases_tx(
                             tx,
                             std::slice::from_ref(&existing.media_file_id),
-                            release::Incoming::Import(&input, content),
+                            incoming,
                         )
                         .await?;
                         return Ok(ClaimedMediaFile {
@@ -3013,7 +3024,7 @@ impl MediaFileRepository for MediaFileStore {
                     release::record_releases_tx(
                         tx,
                         std::slice::from_ref(&file_id),
-                        release::Incoming::Import(&input, content),
+                        incoming,
                     )
                     .await?;
                     Ok(ClaimedMediaFile {
