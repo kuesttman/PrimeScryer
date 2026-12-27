@@ -12057,6 +12057,10 @@ mod tests {
             })
             .await
             .unwrap();
+        media
+            .record_media_file_link_volumes(&[(file_id.clone(), "fixture-old-volume".into())])
+            .await
+            .unwrap();
         let collection = shows
             .create_collection(Collection {
                 id: Id::new().0,
@@ -12099,6 +12103,8 @@ mod tests {
             id: id.into(),
             previous: previous.into(),
             destination: destination.into(),
+            previous_volume: None,
+            destination_volume: None,
         };
         let mut changes = FolderMediaPathChanges {
             media: vec![moved(&file_id, old, new)],
@@ -12109,10 +12115,21 @@ mod tests {
                 "/synthetic/new/movie.eng.srt",
             )],
         };
+        changes.media[0].destination_volume = Some("fixture-new-volume".into());
         assert!(matches!(
             media.update_folder_media_paths(title_id, &changes).await,
             Err(AppError::TemporaryUnavailable { .. })
         ));
+        let ids = std::slice::from_ref(&file_id);
+        assert_eq!(
+            media
+                .media_file_link_volumes(ids)
+                .await
+                .unwrap()
+                .get(&file_id)
+                .map(String::as_str),
+            Some("fixture-old-volume")
+        );
         assert_eq!(
             media
                 .get_media_file_by_id(&file_id)
@@ -12145,6 +12162,15 @@ mod tests {
             .update_folder_media_paths(title_id, &changes)
             .await
             .unwrap();
+        assert_eq!(
+            media
+                .media_file_link_volumes(ids)
+                .await
+                .unwrap()
+                .get(&file_id)
+                .map(String::as_str),
+            Some("fixture-new-volume")
+        );
         assert_eq!(
             media
                 .get_media_file_by_id(&file_id)

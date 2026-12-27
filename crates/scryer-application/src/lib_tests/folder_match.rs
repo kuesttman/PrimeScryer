@@ -2497,6 +2497,28 @@ impl RenamedTitleFolderFixture {
         .await
     }
 
+    async fn use_second_root(&mut self, root: &Path) {
+        update_default_library_roots(
+            &self.fixture.app,
+            &self.fixture.user,
+            MediaFacet::Series,
+            vec![
+                build_root_folder_entry(self.fixture.root.path(), true),
+                build_root_folder_entry(root, false),
+            ],
+        )
+        .await
+        .unwrap();
+        self.selected = root.join("Renamed");
+    }
+
+    async fn set_stale_volumes(&self) {
+        let mut volumes = self.fixture.media_files.link_volumes.lock().await;
+        for file in &self.original {
+            volumes.insert(file.id.clone(), "fixture-stale-volume".into());
+        }
+    }
+
     async fn assert_retry_preserves_catalog(&self, error: AppError) {
         assert_matches!(
             error,
@@ -2569,6 +2591,86 @@ async fn assignment_of_a_renamed_folder_preserves_files_and_episode_roles() {
 }
 
 #[tokio::test]
+async fn assignment_of_a_renamed_folder_accepts_a_stale_volume_in_the_same_root() {
+    for keep_old_folder in [false, true] {
+        let seeded = RenamedTitleFolderFixture::seed().await;
+        seeded.set_stale_volumes().await;
+        std::fs::rename(&seeded.previous, &seeded.selected).unwrap();
+        if keep_old_folder {
+            std::fs::create_dir(&seeded.previous).unwrap();
+        }
+
+        let result = seeded.apply().await.unwrap();
+        assert_eq!(result.detached_media_file_count, 0);
+        let files = seeded.files().await;
+        let volumes = seeded.fixture.media_files.link_volumes.lock().await;
+        assert_eq!(files.len(), seeded.original.len());
+        for before in &seeded.original {
+            let destination = seeded.destination(before);
+            let after = files
+                .iter()
+                .find(|file| Path::new(&file.file_path) == destination)
+                .unwrap();
+            assert_folder_file_preserved(before, after);
+            let metadata = std::fs::metadata(destination).unwrap();
+            let expected = scryer_disk::VolumeToken::of_metadata(&metadata);
+            assert_eq!(
+                volumes.get(&before.id).map(String::as_str),
+                expected.as_ref().map(scryer_disk::VolumeToken::as_str)
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn assignment_of_a_renamed_folder_accepts_a_populated_source_root_after_a_volume_change() {
+    let mut seeded = RenamedTitleFolderFixture::seed().await;
+    let other_root = tempfile::tempdir().unwrap();
+    seeded.use_second_root(other_root.path()).await;
+    seeded.set_stale_volumes().await;
+    seeded.fixture.folder("Other");
+    std::fs::rename(&seeded.previous, &seeded.selected).unwrap();
+
+    let result = seeded.apply().await.unwrap();
+    assert_eq!(result.detached_media_file_count, 0);
+    let files = seeded.files().await;
+    assert_eq!(files.len(), seeded.original.len());
+    for before in &seeded.original {
+        let after = files
+            .iter()
+            .find(|file| Path::new(&file.file_path) == seeded.destination(before))
+            .unwrap();
+        assert_folder_file_preserved(before, after);
+    }
+}
+
+#[tokio::test]
+async fn assignment_of_a_renamed_folder_refuses_an_empty_or_missing_source_root() {
+    for missing in [false, true] {
+        let mut seeded = RenamedTitleFolderFixture::seed().await;
+        let other_root = tempfile::tempdir().unwrap();
+        seeded.use_second_root(other_root.path()).await;
+        std::fs::rename(&seeded.previous, &seeded.selected).unwrap();
+        if missing {
+            std::fs::remove_dir(seeded.fixture.root.path()).unwrap();
+        }
+
+        let error = seeded
+            .apply()
+            .await
+            .expect_err("the source root must be populated");
+        assert_matches!(
+            &error,
+            AppError::TemporaryUnavailable {
+                reason: Some(crate::error_reasons::library::OWNED_FOLDER_UNAVAILABLE),
+                ..
+            }
+        );
+        seeded.assert_retry_preserves_catalog(error).await;
+    }
+}
+
+#[tokio::test]
 async fn assignment_of_a_renamed_folder_does_not_repoint_a_copy() {
     let seeded = RenamedTitleFolderFixture::seed().await;
     for before in &seeded.original {
@@ -2633,6 +2735,7 @@ async fn assignment_of_a_renamed_folder_recreates_only_the_resized_file() {
 #[tokio::test]
 async fn assignment_of_a_renamed_folder_rolls_back_repointed_files_after_failure() {
     let seeded = RenamedTitleFolderFixture::seed().await;
+    seeded.set_stale_volumes().await;
     std::fs::rename(&seeded.previous, &seeded.selected).unwrap();
     seeded
         .fixture
@@ -2663,6 +2766,7 @@ async fn assignment_of_a_renamed_folder_rolls_back_repointed_files_after_failure
     );
     assert!(!seeded.previous.exists());
     let files = seeded.files().await;
+    let volumes = seeded.fixture.media_files.link_volumes.lock().await;
     assert_eq!(files.len(), seeded.original.len());
     for before in &seeded.original {
         let after = files
@@ -2670,6 +2774,10 @@ async fn assignment_of_a_renamed_folder_rolls_back_repointed_files_after_failure
             .find(|file| file.file_path == before.file_path)
             .unwrap();
         assert_folder_file_preserved(before, after);
+        assert_eq!(
+            volumes.get(&before.id).map(String::as_str),
+            Some("fixture-stale-volume")
+        );
         assert!(seeded.destination(before).is_file());
     }
 }
@@ -2741,7 +2849,7 @@ async fn assignment_of_a_renamed_folder_rechecks_an_empty_inventory() {
 }
 
 #[tokio::test]
-async fn assignment_of_a_renamed_folder_leaves_an_occupied_catalog_path_alone() {
+async fn assignment_of_a_renamed_folder_refuses_a_path_catalogued_for_another_title() {
     let seeded = RenamedTitleFolderFixture::seed().await;
     std::fs::rename(&seeded.previous, &seeded.selected).unwrap();
     let before = &seeded.original[0];
@@ -2763,8 +2871,30 @@ async fn assignment_of_a_renamed_folder_leaves_an_occupied_catalog_path_alone() 
         .await
         .push(occupied.clone());
 
-    let result = seeded.apply().await.unwrap();
-    assert_eq!(result.detached_media_file_count, 1);
+    let error = seeded
+        .apply()
+        .await
+        .expect_err("the destination belongs to another title");
+    assert_eq!(
+        error.validation_reason(),
+        Some("LOCATION_DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE")
+    );
+    assert_eq!(
+        seeded
+            .fixture
+            .folder_path_of(&seeded.title.id)
+            .await
+            .as_deref(),
+        seeded.previous.to_str()
+    );
+    assert_eq!(
+        seeded
+            .fixture
+            .media_files
+            .grouped_path_writes
+            .load(Ordering::SeqCst),
+        0
+    );
     let after = seeded
         .fixture
         .media_files
@@ -2775,8 +2905,14 @@ async fn assignment_of_a_renamed_folder_leaves_an_occupied_catalog_path_alone() 
     assert_eq!(after.id, occupied.id);
     assert_eq!(after.title_id, occupied.title_id);
     let files = seeded.files().await;
-    assert_eq!(files.len(), 1);
-    assert_eq!(files[0].id, seeded.original[1].id);
+    assert_eq!(files.len(), seeded.original.len());
+    for before in &seeded.original {
+        let after = files
+            .iter()
+            .find(|file| file.file_path == before.file_path)
+            .unwrap();
+        assert_folder_file_preserved(before, after);
+    }
 }
 
 #[tokio::test]
@@ -2854,6 +2990,87 @@ async fn assignment_of_a_renamed_movie_folder_keeps_its_collection() {
         .unwrap()
         .unwrap();
     assert_folder_file_preserved(&old_file, &current);
+}
+
+#[tokio::test]
+async fn assignment_of_a_renamed_movie_folder_preserves_catalog_when_reversal_fails() {
+    let fixture = FolderMatchFixture::new().await;
+    let previous = fixture.folder("Original");
+    let selected = fixture.root.path().join("Renamed");
+    let file = fixture.write_media(&previous, "Example.2024.1080p.mkv");
+    fixture.scanner.set_files(&[&file]).await;
+    let title = fixture.create_title_with_folder("Example", &previous).await;
+    within_deadline(
+        "original movie scan",
+        fixture.app.scan_title_library(&fixture.user, &title.id),
+    )
+    .await
+    .unwrap();
+    let shows = &fixture.app.services.catalog.shows;
+    let before = shows.list_collections_for_title(&title.id).await.unwrap();
+    assert_eq!(before.len(), 1);
+    let old_file = fixture
+        .media_files
+        .get_media_file_by_path(file.to_str().unwrap())
+        .await
+        .unwrap()
+        .unwrap();
+    std::fs::rename(&previous, &selected).unwrap();
+    std::fs::create_dir(&previous).unwrap();
+    let destination = selected.join(file.file_name().unwrap());
+    fixture.scanner.set_files(&[&destination]).await;
+    fixture.scanner.roots.lock().await.clear();
+    fixture
+        .media_files
+        .fail_folder_path_write_at
+        .store(2, Ordering::SeqCst);
+    fixture
+        .unmatched_items
+        .fail_delete("injected unmatched-item cleanup failure")
+        .await;
+
+    let error = within_deadline(
+        "movie folder assignment with failed reversal",
+        fixture.app.apply_title_folder_change(
+            &fixture.user,
+            &title.id,
+            selected.to_str().unwrap(),
+            FolderMatchResolution::Assign,
+        ),
+    )
+    .await
+    .expect_err("cleanup fails after the path write");
+    assert_matches!(error, AppError::Repository(_));
+    assert_eq!(
+        fixture.folder_path_of(&title.id).await.as_deref(),
+        previous.to_str()
+    );
+    assert_eq!(
+        fixture
+            .media_files
+            .grouped_path_writes
+            .load(Ordering::SeqCst),
+        2
+    );
+    assert_eq!(
+        *fixture.scanner.roots.lock().await,
+        vec![
+            selected.to_string_lossy().into_owned(),
+            previous.to_string_lossy().into_owned()
+        ]
+    );
+    let current = fixture
+        .media_files
+        .get_media_file_by_path(destination.to_str().unwrap())
+        .await
+        .unwrap()
+        .expect("repointed row survives the recovery scan");
+    assert_folder_file_preserved(&old_file, &current);
+    let after = shows.list_collections_for_title(&title.id).await.unwrap();
+    assert_eq!(after.len(), 1);
+    assert_eq!(after[0].id, before[0].id);
+    assert_eq!(after[0].ordered_path.as_deref(), destination.to_str());
+    assert!(destination.is_file());
 }
 
 #[tokio::test]

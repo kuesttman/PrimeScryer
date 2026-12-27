@@ -426,6 +426,8 @@ async fn repoint_subtitles(tx: &mut SqlTx<'_>, companions: &[&FileMoveOutcome]) 
                     id: subtitle.text("id")?,
                     previous: current,
                     destination: (*new_path).to_string(),
+                    previous_volume: None,
+                    destination_volume: None,
                 });
             }
         }
@@ -455,9 +457,14 @@ pub(super) async fn write_reconciled_paths(
     } else {
         ""
     };
+    let volume = if table == "media_files" {
+        ", link_volume = v.value ->> 'destination_volume'"
+    } else {
+        ""
+    };
     tx.execute(
         &format!(
-            "UPDATE {table} AS target SET {column} = v.value ->> 'destination'
+            "UPDATE {table} AS target SET {column} = v.value ->> 'destination'{volume}
                    FROM {rows} AS v
                    WHERE target.id = v.value ->> 'id' AND target.{column} = v.value ->> 'previous' {scope}"
         ),

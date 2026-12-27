@@ -731,7 +731,7 @@ impl AppUseCase {
             return;
         }
         // Undo catalog moves even when the former folder is absent on disk.
-        let mut restored_paths = None;
+        let mut paths_restored = false;
         if let Some((title_id, changes)) = repointed
             && !changes.media.is_empty()
         {
@@ -739,7 +739,7 @@ impl AppUseCase {
                 .restore_reconciled_folder_paths(title_id, changes)
                 .await
             {
-                Ok(()) => restored_paths = Some(changes.media.as_slice()),
+                Ok(()) => paths_restored = true,
                 Err(error) => {
                     tracing::error!(title_id, %error, "failed to restore reconciled media paths")
                 }
@@ -749,12 +749,19 @@ impl AppUseCase {
             if folder.is_none() {
                 continue;
             }
-            let rebuilt = match restored_paths {
-                Some(paths) => {
-                    self.reconcile_restored_title_folder(actor, title_id, paths)
-                        .await
+            let rebuilt = match repointed {
+                Some((repointed_title, changes))
+                    if *title_id == repointed_title && !changes.media.is_empty() =>
+                {
+                    self.reconcile_restored_title_folder(
+                        actor,
+                        title_id,
+                        &changes.media,
+                        paths_restored,
+                    )
+                    .await
                 }
-                None => self.reconcile_title_folder(actor, title_id).await,
+                _ => self.reconcile_title_folder(actor, title_id).await,
             };
             if let Err(error) = rebuilt {
                 tracing::error!(
@@ -801,6 +808,7 @@ impl AppUseCase {
                         previous,
                         &context.selected_folder,
                         context.current_root.as_ref().map(|root| root.path.as_str()),
+                        &context.selected_root.path,
                         cached_media,
                     )
                     .await?;

@@ -373,6 +373,7 @@ pub(crate) struct MockMediaFileRepo {
     pub(super) grouped_path_write_error: Arc<Mutex<Option<String>>>,
     /// How many grouped path writes were attempted.
     pub(super) grouped_path_writes: Arc<std::sync::atomic::AtomicUsize>,
+    pub(super) fail_folder_path_write_at: Arc<std::sync::atomic::AtomicUsize>,
     /// Each placed transcode's record, by file id, as its source row keeps it.
     pub(super) transcode_records:
         Arc<Mutex<HashMap<String, crate::transcoding::record::TranscodeRecord>>>,
@@ -1552,7 +1553,12 @@ impl MediaFileRepository for MockMediaFileRepo {
         title_id: &str,
         changes: &crate::FolderMediaPathChanges,
     ) -> AppResult<()> {
-        self.grouped_path_writes.fetch_add(1, Ordering::SeqCst);
+        let attempt = self.grouped_path_writes.fetch_add(1, Ordering::SeqCst) + 1;
+        if attempt == self.fail_folder_path_write_at.load(Ordering::SeqCst) {
+            return Err(AppError::Repository(
+                "injected folder path write failure".into(),
+            ));
+        }
         if let Some(message) = self.grouped_path_write_error.lock().await.clone() {
             return Err(AppError::Repository(message));
         }
@@ -1586,10 +1592,16 @@ impl MediaFileRepository for MockMediaFileRepo {
             .iter()
             .map(|entry| (entry.id.as_str(), entry))
             .collect();
+        let mut volumes = self.link_volumes.lock().await;
         for file in files.iter_mut().filter(|file| file.title_id == title_id) {
             if let Some(path) = media_paths.get(file.id.as_str()) {
                 assert_eq!(file.file_path, path.previous);
                 file.file_path.clone_from(&path.destination);
+                if let Some(volume) = &path.destination_volume {
+                    volumes.insert(file.id.clone(), volume.clone());
+                } else {
+                    volumes.remove(&file.id);
+                }
             }
         }
         for collection in collections

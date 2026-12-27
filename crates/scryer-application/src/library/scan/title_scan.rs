@@ -1546,6 +1546,11 @@ pub struct ReconciledMediaPath {
     pub id: String,
     pub previous: String,
     pub destination: String,
+    /// Used only if the path write has to be reversed.
+    #[serde(skip)]
+    pub previous_volume: Option<String>,
+    /// Volume observed at the destination, if it was read.
+    pub destination_volume: Option<String>,
 }
 
 impl ReconciledMediaPath {
@@ -1554,6 +1559,8 @@ impl ReconciledMediaPath {
             id: self.id.clone(),
             previous: self.destination.clone(),
             destination: self.previous.clone(),
+            previous_volume: self.destination_volume.clone(),
+            destination_volume: self.previous_volume.clone(),
         }
     }
 }
@@ -1848,6 +1855,8 @@ async fn reconcile_scan_path_changes(
                 id: record.id.clone(),
                 previous: record.file_path.clone(),
                 destination: file.path.clone(),
+                previous_volume: None,
+                destination_volume: None,
             })
             .collect::<Vec<_>>();
         if !write_reconciled_media_paths(app, &updates, cancel_token).await? {
@@ -3508,6 +3517,7 @@ impl AppUseCase {
         previous: &str,
         selected: &str,
         current_root: Option<&str>,
+        selected_root: &str,
         cached_media: &[TitleMediaFile],
     ) -> AppResult<FolderMediaPathChanges> {
         use futures_util::StreamExt;
@@ -3576,6 +3586,38 @@ impl AppUseCase {
             }
             inventory.discovery_ms = elapsed_ms_u64(inventory.started);
         }
+        // The destination inventory already proves a shared root is mounted.
+        if let Some(root) = current_root
+            && candidate_count != 0
+            && !folder_paths_match(root, selected_root)
+            && !matches!(
+                library_root_state(&stored_path_to_path_buf(root)).await,
+                Ok(LibraryRootState::Populated)
+            )
+        {
+            return Err(unavailable("source_root_unavailable"));
+        }
+        let destinations: Vec<String> = inventory
+            .files
+            .iter()
+            .map(|file| file.path.clone())
+            .collect();
+        let mut occupied: HashSet<String> = HashSet::new();
+        for (path, record) in self
+            .services
+            .library
+            .media_files
+            .list_media_files_by_paths(&destinations)
+            .await?
+        {
+            if record.title_id != title.id {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::location::DESTINATION_MEDIA_OWNED_BY_ANOTHER_TITLE,
+                    "a media file in the destination folder is registered to another title",
+                ));
+            }
+            occupied.insert(path);
+        }
         let evidence = inventory
             .evidence
             .insert(FolderReconciliationEvidence::default());
@@ -3609,7 +3651,7 @@ impl AppUseCase {
             if !pairs.is_empty() {
                 rejected.insert("source_outside_library_root", pairs.len());
             }
-            info!(title_id = %title.id, candidates = candidate_count, repointed = 0, ?rejected, "folder media reconciliation");
+            tracing::info!(title_id = %title.id, candidates = candidate_count, repointed = 0, ?rejected, "folder media reconciliation");
             return Ok(changes);
         };
 
@@ -3647,33 +3689,13 @@ impl AppUseCase {
         }
 
         let root = stored_path_to_path_buf(root);
-        let (root_reading, root_volume) = disk.follow_with_volume(&root).await;
-        if !root_reading.is(EntryKind::Directory) {
-            return Err(unavailable("source_root_unavailable"));
-        }
-        let recorded_volumes = self
-            .services
-            .library
-            .media_files
-            .media_file_link_volumes(
-                &pairs
-                    .iter()
-                    .map(|(record, ..)| record.id.clone())
-                    .collect::<Vec<_>>(),
-            )
-            .await?;
         let mut missing = MissingPathPass::default();
         let old_folder = disk.uncached(&previous_dir).await;
         let folder_missing = match old_folder.exists() {
             Some(false) => {
                 if !matches!(
-                    disk.judge_absent_path(
-                        &previous_dir,
-                        &root,
-                        root_volume.as_ref(),
-                        &mut missing
-                    )
-                    .await,
+                    disk.judge_absent_path(&previous_dir, &root, None, &mut missing)
+                        .await,
                     MissingPath::Gone | MissingPath::TargetGone
                 ) {
                     return Err(unavailable("source_folder_absence_unverified"));
@@ -3699,25 +3721,15 @@ impl AppUseCase {
         for ((record, file, destination, listed), source) in
             pairs.into_iter().zip(paths.iter().step_by(2))
         {
-            let seen_on = recorded_volumes
-                .get(&record.id)
-                .map(|volume| VolumeToken::from_stored(volume.clone()));
             match sources.next().await.expect("one reading per candidate") {
                 Some(true) => {
                     *rejected.entry("source_present").or_default() += 1;
                     continue;
                 }
-                Some(false) if folder_missing => {
-                    if seen_on
-                        .as_ref()
-                        .is_some_and(|volume| Some(volume) != root_volume.as_ref())
-                    {
-                        return Err(unavailable("source_volume_changed"));
-                    }
-                }
+                Some(false) if folder_missing => {}
                 Some(false) => {
                     if !matches!(
-                        disk.judge_absent_path(source, &root, seen_on.as_ref(), &mut missing)
+                        disk.judge_absent_path(source, &root, None, &mut missing)
                             .await,
                         MissingPath::Gone | MissingPath::TargetGone
                     ) {
@@ -3727,53 +3739,46 @@ impl AppUseCase {
                 None => return Err(unavailable("source_unreachable")),
             }
 
-            if !listed {
+            let destination_volume = if listed {
+                None
+            } else {
                 let read = file_source_snapshot_and_volume_from_path(&destination).await;
                 let (snapshot, volume) = read
                     .as_ref()
                     .map_err(|_| unavailable("destination_stat_failed"))?;
-                if seen_on
-                    .as_ref()
-                    .zip(volume.as_ref())
-                    .is_some_and(|(old, new)| old != new)
-                {
-                    return Err(unavailable("destination_volume_changed"));
-                }
                 let matches = title_media_file_source_matches_snapshot(record, snapshot);
+                let volume = volume.as_ref().map(|volume| volume.as_str().to_owned());
                 evidence.source_reads.insert(file.path.clone(), read);
                 if !matches {
                     *rejected.entry("different_signature").or_default() += 1;
                     continue;
                 }
+                volume
+            };
+            if occupied.contains(&file.path) {
+                evidence.occupied_paths.insert(file.path.clone());
+                continue;
             }
             changes.media.push(ReconciledMediaPath {
                 id: record.id.clone(),
                 previous: record.file_path.clone(),
                 destination: file.path.clone(),
+                previous_volume: None,
+                destination_volume,
             });
         }
-        let destinations: Vec<String> = changes
-            .media
-            .iter()
-            .map(|entry| entry.destination.clone())
-            .collect();
-        if !destinations.is_empty() {
-            let occupied: HashSet<String> = self
+        rejected.insert("destination_in_catalog", evidence.occupied_paths.len());
+        if !changes.media.is_empty() {
+            let ids: Vec<String> = changes.media.iter().map(|entry| entry.id.clone()).collect();
+            let mut previous_volumes = self
                 .services
                 .library
                 .media_files
-                .list_media_files_by_paths(&destinations)
-                .await?
-                .into_iter()
-                .map(|(path, _)| path)
-                .collect();
-            changes
-                .media
-                .retain(|entry| !occupied.contains(&entry.destination));
-            rejected.insert("destination_in_catalog", occupied.len());
-            evidence.occupied_paths = occupied;
-        }
-        if !changes.media.is_empty() {
+                .media_file_link_volumes(&ids)
+                .await?;
+            for entry in &mut changes.media {
+                entry.previous_volume = previous_volumes.remove(&entry.id);
+            }
             self.collect_folder_companion_paths(
                 title,
                 previous,
@@ -3804,7 +3809,7 @@ impl AppUseCase {
                 }
             }
         }
-        info!(title_id = %title.id, candidates = candidate_count, repointed = changes.media.len(), ?rejected, "folder media reconciliation");
+        tracing::info!(title_id = %title.id, candidates = candidate_count, repointed = changes.media.len(), ?rejected, "folder media reconciliation");
         Ok(changes)
     }
 
@@ -3874,6 +3879,8 @@ impl AppUseCase {
                         id: subtitle.id,
                         previous: subtitle.file_path,
                         destination: destination.clone(),
+                        previous_volume: None,
+                        destination_volume: None,
                     }));
             }
         }
@@ -3906,6 +3913,8 @@ impl AppUseCase {
                     id: collection.id,
                     previous,
                     destination: (*destination).to_string(),
+                    previous_volume: None,
+                    destination_volume: None,
                 });
             }
         }
@@ -4015,16 +4024,19 @@ impl AppUseCase {
         &self,
         actor: &User,
         title_id: &str,
-        restored: &[ReconciledMediaPath],
+        paths: &[ReconciledMediaPath],
+        paths_restored: bool,
     ) -> AppResult<LibraryScanSummary> {
         let mut inventory = self
             .list_title_folder_reconciliation(actor, title_id)
             .await?;
+        let mut preserved_paths: HashSet<String> =
+            paths.iter().map(|entry| entry.previous.clone()).collect();
+        if !paths_restored {
+            preserved_paths.extend(paths.iter().map(|entry| entry.destination.clone()));
+        }
         inventory.evidence = Some(FolderReconciliationEvidence {
-            preserved_paths: restored
-                .iter()
-                .map(|entry| entry.previous.clone())
-                .collect(),
+            preserved_paths,
             ..Default::default()
         });
         self.reconcile_title_folder_inventory(actor, inventory)
