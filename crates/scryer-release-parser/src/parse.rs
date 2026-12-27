@@ -3186,6 +3186,15 @@ fn infer_release_group_for_candidate(
     facet_hint: ContextFacetHint,
 ) -> Option<String> {
     use crate::convention::groups;
+    let stem = groups::strip_subtitle_suffix(raw_input);
+    let tokens = if stem.len() < raw_input.len() {
+        // Token spans refer to the preprocessed name.
+        let end = crate::convention::with_input(|input| groups::strip_subtitle_suffix(input).len());
+        &tokens[..tokens.partition_point(|token| token.span.end <= end)]
+    } else {
+        tokens
+    };
+    let raw_input = stem;
     let group = infer_release_group_from_sources(state, tokens, raw_input, facet_hint);
     // Convention path: `NoTag` / `NoGroup` / `NOGRP` say there is no group.
     if group.as_deref().is_some_and(groups::is_no_group) {
