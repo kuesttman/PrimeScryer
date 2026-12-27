@@ -138,8 +138,10 @@ pub trait DriveGateway: Send + Sync {
     /// failure when Google could not be asked. The key may not be
     /// stored yet, so nothing of it is kept.
     async fn open_folders(&self, key: &SecretText, roots: &[DriveRoot]) -> DriveResult<()>;
-    /// Drops whatever is held for an account.
-    fn forget(&self, account_id: &str);
+    /// Ends every use of an account's credential up to this revision: what is
+    /// held is dropped, and a late caller gets `DRIVE_CREDENTIAL_CHANGED`
+    /// without anything being asked of Google.
+    fn retire(&self, account_id: &str, revisions_up_to: i64);
     /// One page of the folders directly inside `parent_id`.
     async fn folders(
         &self,

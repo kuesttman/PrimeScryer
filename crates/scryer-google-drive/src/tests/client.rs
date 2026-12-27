@@ -570,3 +570,15 @@ async fn only_folders_are_listed_for_browsing() {
         .await
         .unwrap();
 }
+
+#[tokio::test]
+async fn a_retired_client_asks_for_no_token() {
+    let fake = Fake::start().await;
+    let client = fake.client();
+
+    client.retire();
+
+    let refused = client.get_item("item1").await.unwrap_err();
+    assert_eq!(refused, DriveError::CredentialInvalid);
+    assert!(fake.requests_to("/token").await.is_empty());
+}

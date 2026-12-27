@@ -190,7 +190,7 @@ struct Gateway {
     failure: Mutex<Option<&'static str>>,
     /// Folder checks refuse keys holding this text.
     locked_out: Mutex<Option<&'static str>>,
-    forgotten: Mutex<Vec<String>>,
+    retired: Mutex<Vec<(String, i64)>>,
     /// Run while a test listing is in flight.
     meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
@@ -271,8 +271,11 @@ impl DriveGateway for Gateway {
         }
     }
 
-    fn forget(&self, account_id: &str) {
-        self.forgotten.lock().unwrap().push(account_id.to_owned());
+    fn retire(&self, account_id: &str, revisions_up_to: i64) {
+        self.retired
+            .lock()
+            .unwrap()
+            .push((account_id.to_owned(), revisions_up_to));
     }
 
     async fn folders(
@@ -494,7 +497,7 @@ async fn a_new_credential_must_open_every_chosen_folder() {
     assert_eq!(reason(refused), refusal::ROOT_NOT_ACCESSIBLE);
     let accounts = fixture.service.accounts().await.unwrap();
     assert!(accounts[0].is_primary && accounts[0].key_id == "k1");
-    assert!(fixture.gateway.forgotten.lock().unwrap().is_empty());
+    assert!(fixture.gateway.retired.lock().unwrap().is_empty());
 
     // An account that is not the main one needs no access to replace its key.
     fixture
@@ -502,7 +505,7 @@ async fn a_new_credential_must_open_every_chosen_folder() {
         .replace_key(&other, SecretText::new("b@x k9"))
         .await
         .unwrap();
-    assert_eq!(*fixture.gateway.forgotten.lock().unwrap(), [other]);
+    assert_eq!(*fixture.gateway.retired.lock().unwrap(), [(other, 1)]);
 }
 
 #[tokio::test]

@@ -1,18 +1,24 @@
 //! The store on both engines, and the mapping of the gateway. No network.
 
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
+use async_trait::async_trait;
 use aws_lc_rs::encoding::AsDer;
 use aws_lc_rs::rsa::{KeyPair, KeySize};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use chrono::{TimeZone, Utc};
+use scryer_application::AppError;
+use scryer_application::drive_connections::domain::ParsedKey;
 use scryer_application::drive_connections::ports::{
-    AccountWrite, DriveGateway, DriveRepository, DriveSecretCipher, KeyReplacement, NewDriveAccount,
+    AccountWrite, DriveGateway, DriveRepository, DriveResult, DriveSecretCipher, KeyReplacement,
+    NewDriveAccount, SystemDriveClock,
 };
 use scryer_application::drive_connections::{
-    DriveAccount, DriveAccountKind, DriveCredential, DriveRoot, SealedSecret, SecretText, refusal,
+    DriveAbilities, DriveAccount, DriveAccountKind, DriveConnections, DriveCredential, DriveFolder,
+    DriveFolders, DriveRoot, SealedSecret, SecretText, SharedDrives, refusal,
 };
+use tokio::sync::oneshot;
 
 use super::gateway::root_refusal;
 use super::{DriveConnectionStore, GoogleDriveGateway, KeyedDriveSecretCipher};
@@ -249,16 +255,143 @@ fn a_replaced_or_forgotten_credential_never_reuses_its_client() {
     let next = key_file();
     let replaced = gateway.client(&credential("a", 2, &next)).unwrap();
     assert!(!Arc::ptr_eq(&first, &replaced));
-    gateway.forget("a");
-    let rebuilt = gateway.client(&credential("a", 2, &next)).unwrap();
-    assert!(!Arc::ptr_eq(&replaced, &rebuilt));
+    gateway.retire("a", 1);
+    let kept = gateway.client(&credential("a", 2, &next)).unwrap();
+    assert!(Arc::ptr_eq(&replaced, &kept));
+    // A late caller with the old revision builds nothing.
+    assert_eq!(
+        gateway.client(&credential("a", 1, &key)).err(),
+        Some(refusal::CREDENTIAL_CHANGED)
+    );
+    gateway.retire("a", i64::MAX);
+    assert_eq!(
+        gateway.client(&credential("a", 2, &next)).err(),
+        Some(refusal::CREDENTIAL_CHANGED)
+    );
+    assert!(gateway.clients().held.is_empty());
 
     for account in 0..=MAX_ACCOUNTS {
         gateway
             .client(&credential(&format!("n{account}"), 1, &key))
             .unwrap();
     }
-    assert_eq!(gateway.clients().len(), MAX_ACCOUNTS);
+    assert_eq!(gateway.clients().held.len(), MAX_ACCOUNTS);
+}
+
+/// The real client cache behind a first Drive call that waits to be released.
+struct PausedGateway {
+    inner: GoogleDriveGateway,
+    reached: Mutex<Option<oneshot::Sender<()>>>,
+    release: Mutex<Option<oneshot::Receiver<()>>>,
+}
+
+#[async_trait]
+impl DriveGateway for PausedGateway {
+    fn parse_key(&self, key_file: &str) -> DriveResult<ParsedKey> {
+        self.inner.parse_key(key_file)
+    }
+
+    async fn folder(
+        &self,
+        credential: &DriveCredential,
+        folder_id: &str,
+    ) -> DriveResult<DriveFolder> {
+        self.inner.client(credential)?;
+        let (reached, release) = (
+            self.reached.lock().unwrap().take().unwrap(),
+            self.release.lock().unwrap().take().unwrap(),
+        );
+        reached.send(()).unwrap();
+        release.await.unwrap();
+        Ok(DriveFolder {
+            id: folder_id.into(),
+            name: "Movies".into(),
+            drive_id: Some("d1".into()),
+            abilities: DriveAbilities {
+                read: true,
+                ..DriveAbilities::default()
+            },
+        })
+    }
+
+    async fn shared_drive_name(
+        &self,
+        credential: &DriveCredential,
+        _drive_id: &str,
+    ) -> DriveResult<String> {
+        // What the real call does before anything reaches Google.
+        self.inner.client(credential)?;
+        Ok("Films".into())
+    }
+
+    fn retire(&self, account_id: &str, revisions_up_to: i64) {
+        self.inner.retire(account_id, revisions_up_to);
+    }
+
+    async fn shared_drives(
+        &self,
+        _credential: &DriveCredential,
+        _page_token: Option<&str>,
+    ) -> DriveResult<SharedDrives> {
+        unreachable!("not part of saving a folder")
+    }
+
+    async fn folders(
+        &self,
+        _credential: &DriveCredential,
+        _parent_id: &str,
+        _page_token: Option<&str>,
+    ) -> DriveResult<DriveFolders> {
+        unreachable!("not part of saving a folder")
+    }
+
+    async fn open_folders(&self, _key: &SecretText, _roots: &[DriveRoot]) -> DriveResult<()> {
+        unreachable!("not part of saving a folder")
+    }
+}
+
+#[tokio::test]
+async fn a_request_in_flight_cannot_bring_a_removed_key_back() {
+    let harness = Harness::sqlite_with_catalog().await;
+    let (reached, was_reached) = oneshot::channel();
+    let (release, released) = oneshot::channel();
+    let gateway = Arc::new(PausedGateway {
+        inner: GoogleDriveGateway::new(),
+        reached: Mutex::new(Some(reached)),
+        release: Mutex::new(Some(released)),
+    });
+    let service = Arc::new(DriveConnections::new(
+        Arc::new(DriveConnectionStore::new(harness.datastore.clone())),
+        Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+            EncryptionKey::generate(),
+        ))))),
+        gateway.clone(),
+        Arc::new(SystemDriveClock),
+    ));
+    service
+        .add_service_accounts(vec![SecretText::new(key_file())], None)
+        .await
+        .unwrap();
+    let id = service.accounts().await.unwrap()[0].id.clone();
+
+    let saving = service.clone();
+    let save = tokio::spawn(async move { saving.save_root("d1", "f1").await });
+    was_reached.await.unwrap();
+    service.remove_account(&id).await.unwrap();
+    release.send(()).unwrap();
+
+    let error = save.await.unwrap().unwrap_err();
+    assert!(
+        matches!(
+            error,
+            AppError::ValidationRefused {
+                reason: refusal::CREDENTIAL_CHANGED,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+    assert!(gateway.inner.clients().held.is_empty());
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! The HTTP side: access token, retries and the read calls.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use reqwest::{Client, StatusCode, Url};
@@ -148,6 +148,7 @@ pub struct DriveClient {
     token: Mutex<TokenSlot>,
     /// Read before queueing: a change means the renewal waited on failed.
     failed_renewals: AtomicU64,
+    retired: AtomicBool,
 }
 
 impl DriveClient {
@@ -178,6 +179,7 @@ impl DriveClient {
             environment,
             token: Mutex::default(),
             failed_renewals: AtomicU64::new(0),
+            retired: AtomicBool::new(false),
         })
     }
 
@@ -354,6 +356,19 @@ impl DriveClient {
         }
     }
 
+    /// Ends this client: no request of it asks for or uses a token again.
+    /// For a credential that was replaced or removed.
+    pub fn retire(&self) {
+        self.retired.store(true, Ordering::Release);
+    }
+
+    fn refuse_if_retired(&self) -> Result<(), DriveError> {
+        if self.retired.load(Ordering::Acquire) {
+            return Err(DriveError::CredentialInvalid);
+        }
+        Ok(())
+    }
+
     /// The cached token, renewed before it expires or when the caller says the
     /// generation it used was refused. The lock is held while renewing, so
     /// simultaneous callers share one renewal and its outcome, good or bad.
@@ -361,6 +376,7 @@ impl DriveClient {
         let deadline = self.environment.clock.now() + TOKEN_DEADLINE;
         let failed_before = self.failed_renewals.load(Ordering::Acquire);
         let mut slot = self.token.lock().await;
+        self.refuse_if_retired()?;
         if let Some(token) = &slot.current
             && refused != Some(token.generation)
             && self.environment.clock.now() < token.renew_at
@@ -405,6 +421,7 @@ impl DriveClient {
         let token_url = &self.environment.token_url;
         let mut attempts = 0;
         loop {
+            self.refuse_if_retired()?;
             attempts += 1;
             let requested_at = self.environment.clock.now();
             let assertion = self.credential.signed_assertion(

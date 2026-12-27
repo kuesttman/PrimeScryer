@@ -154,7 +154,7 @@ impl DriveConnections {
             })
             .await?;
         written(write)?;
-        self.gateway.forget(account_id);
+        self.gateway.retire(account_id, account.credential_revision);
         Ok(())
     }
 
@@ -182,7 +182,7 @@ impl DriveConnections {
     /// Removes the stored credential. Nothing in Drive changes.
     pub async fn remove_account(&self, account_id: &str) -> AppResult<()> {
         written(self.store.remove_account(account_id).await?)?;
-        self.gateway.forget(account_id);
+        self.gateway.retire(account_id, i64::MAX);
         Ok(())
     }
 

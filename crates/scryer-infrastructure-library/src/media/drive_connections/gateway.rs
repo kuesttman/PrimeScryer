@@ -1,6 +1,6 @@
 //! The read-only Drive client behind the application's port.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use async_trait::async_trait;
@@ -21,11 +21,23 @@ const FOLDER_PAGE_SIZE: u32 = 100;
 /// Chosen folders checked at once.
 const ROOT_CHECKS: usize = 4;
 
+/// Retirements remembered. An operation still in flight after this many
+/// later ones is not a case.
+const MAX_RETIRED: usize = 10 * MAX_ACCOUNTS;
+
+#[derive(Default)]
+pub(super) struct Clients {
+    pub(super) held: HashMap<String, (i64, Arc<DriveClient>)>,
+    /// The first revision of an account still in use, for retired ones.
+    first_live: HashMap<String, i64>,
+    retired_order: VecDeque<String>,
+}
+
 /// One client per account, at the revision it was built for, so its access
 /// token is reused while browsing. Never more than the accounts there can be.
 #[derive(Default)]
 pub struct GoogleDriveGateway {
-    clients: Mutex<HashMap<String, (i64, Arc<DriveClient>)>>,
+    clients: Mutex<Clients>,
 }
 
 impl GoogleDriveGateway {
@@ -33,29 +45,65 @@ impl GoogleDriveGateway {
         Self::default()
     }
 
-    pub(super) fn clients(&self) -> MutexGuard<'_, HashMap<String, (i64, Arc<DriveClient>)>> {
+    pub(super) fn clients(&self) -> MutexGuard<'_, Clients> {
         self.clients.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(super) fn client(&self, credential: &DriveCredential) -> DriveResult<Arc<DriveClient>> {
+        let id = &credential.account_id;
         let mut clients = self.clients();
-        if let Some((revision, client)) = clients.get(&credential.account_id)
-            && *revision == credential.revision
+        if clients
+            .first_live
+            .get(id)
+            .is_some_and(|first| credential.revision < *first)
         {
-            return Ok(client.clone());
+            return Err(refusal::CREDENTIAL_CHANGED);
+        }
+        match clients.held.get(id) {
+            Some((revision, client)) if *revision == credential.revision => {
+                return Ok(client.clone());
+            }
+            Some((revision, _)) if *revision > credential.revision => {
+                return Err(refusal::CREDENTIAL_CHANGED);
+            }
+            _ => {}
         }
         let client = new_client(&credential.key)?;
-        if clients.len() >= MAX_ACCOUNTS
-            && !clients.contains_key(&credential.account_id)
-            && let Some(other) = clients.keys().next().cloned()
+        if clients.held.len() >= MAX_ACCOUNTS
+            && !clients.held.contains_key(id)
+            && let Some(other) = clients.held.keys().next().cloned()
         {
-            clients.remove(&other);
+            clients.held.remove(&other);
         }
-        clients.insert(
-            credential.account_id.clone(),
-            (credential.revision, client.clone()),
-        );
+        clients
+            .held
+            .insert(id.clone(), (credential.revision, client.clone()));
         Ok(client)
+    }
+
+    fn end(&self, account_id: &str, revisions_up_to: i64) {
+        let mut clients = self.clients();
+        if clients
+            .held
+            .get(account_id)
+            .is_some_and(|(revision, _)| *revision <= revisions_up_to)
+            && let Some((_, client)) = clients.held.remove(account_id)
+        {
+            client.retire();
+        }
+        let first = revisions_up_to.saturating_add(1);
+        match clients.first_live.get_mut(account_id) {
+            Some(held) => *held = first.max(*held),
+            None => {
+                clients.first_live.insert(account_id.to_owned(), first);
+                clients.retired_order.push_back(account_id.to_owned());
+            }
+        }
+        if clients.retired_order.len() > MAX_RETIRED
+            && let Some(oldest) = clients.retired_order.pop_front()
+        {
+            clients.first_live.remove(&oldest);
+        }
     }
 }
 
@@ -211,8 +259,8 @@ impl DriveGateway for GoogleDriveGateway {
         Ok(())
     }
 
-    fn forget(&self, account_id: &str) {
-        self.clients().remove(account_id);
+    fn retire(&self, account_id: &str, revisions_up_to: i64) {
+        self.end(account_id, revisions_up_to);
     }
 
     async fn folders(
