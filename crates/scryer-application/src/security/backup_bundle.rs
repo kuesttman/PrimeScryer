@@ -1960,6 +1960,12 @@ fn preserved_primescryer_tables(
     if manifest_tables.contains("ps_catalog_sources") {
         preserved.remove("ps_catalog_offer_downloads");
     }
+    // Release data describes the files of the catalog it was read from. A
+    // bundle that restores the catalog without it clears it, and the backfill
+    // reads the restored files.
+    if manifest_tables.contains("media_files") {
+        preserved.remove("ps_media_file_release");
+    }
     // A pre-identification bundle keeps the local dossier headers and their
     // expirables. A bundle carrying the headers resets the expirables before
     // the headers are removed, without touching the local blob manifest.
@@ -3358,6 +3364,25 @@ mod tests {
             row_counts,
             part_checksums,
         }
+    }
+
+    // PrimeScryer: an older bundle leaves no release data behind.
+    #[test]
+    fn a_bundle_restoring_files_without_their_release_data_clears_it() {
+        let catalog = BackupCatalog {
+            tables: BACKUP_TABLE_CATALOG,
+            primescryer_tables: PRIMESCRYER_BACKUP_TABLES,
+        };
+        let expected = BTreeSet::from([
+            "media_files".to_string(),
+            "ps_media_file_release".to_string(),
+        ]);
+        let older = BTreeSet::from(["media_files".to_string()]);
+        assert!(preserved_primescryer_tables(&older, &expected, catalog).is_empty());
+        assert_eq!(
+            preserved_primescryer_tables(&BTreeSet::new(), &expected, catalog),
+            BTreeSet::from(["ps_media_file_release".to_string()])
+        );
     }
 
     #[test]
