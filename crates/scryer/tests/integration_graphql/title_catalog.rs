@@ -6597,3 +6597,106 @@ async fn graphql_library_numbering_is_set_cleared_and_refused_for_movies() {
         "a movie must refuse library numbering: {movie}"
     );
 }
+
+#[tokio::test]
+async fn file_tags_match_title_tag_permissions_and_batch_atomically() {
+    let ctx = TestContext::new().await;
+    let mut fixtures = Vec::new();
+    for (name, tmdb_id) in [("allowed", "992211"), ("denied", "992212")] {
+        let path = format!("/file-tags/{name}");
+        let library = create_title_catalog_library(&ctx, "MOVIE", name, &[(&path, true)]).await;
+        let library_id = library_id(&library);
+        let title = add_catalog_filter_title(
+            &ctx,
+            name,
+            tmdb_id,
+            &library_id,
+            &library_root_id(&library, &path),
+            2005,
+        )
+        .await;
+        let file = ctx
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.clone(),
+                file_path: format!("{path}/file.mkv"),
+                size_bytes: 1024,
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        fixtures.push((library_id, title, file));
+    }
+    let (library, title, allowed) = &fixtures[0];
+    let denied = &fixtures[1].2;
+    let manager = title_tag_manager_actor(library);
+    let viewer = User {
+        authorization: UserAuthorization {
+            libraries: HashMap::from([(
+                library.clone(),
+                LibraryPermissionMask::from_permission(LibraryPermission::View),
+            )]),
+            ..manager.authorization.clone()
+        },
+        ..manager.clone()
+    };
+    let vocabulary = schema_exec(
+        &ctx,
+        "{ fileTagDefinitions { code name system } }",
+        Some(viewer.clone()),
+    )
+    .await;
+    assert_no_errors(&vocabulary);
+    assert_eq!(
+        vocabulary["data"]["fileTagDefinitions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        5
+    );
+
+    let create = r#"mutation {
+        createFileTagDefinition(code: "CHECK_ME", name: "Check me", color: "blue", symbol: "tag") { id }
+    }"#;
+    let refused = schema_exec(&ctx, create, Some(manager.clone())).await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"],
+        "AUTHORIZATION_ACTION_PERMISSION_DENIED"
+    );
+    let created = gql(&ctx, create, json!({})).await;
+    assert_no_errors(&created);
+    let tag = created["data"]["createFileTagDefinition"]["id"]
+        .as_str()
+        .unwrap();
+    let apply = |ids: &str| {
+        format!(r#"mutation {{ setManualFileTag(tagId: "{tag}", fileIds: [{ids}], apply: true) }}"#)
+    };
+    for (actor, files) in [
+        (manager.clone(), format!(r#""{allowed}", "{denied}""#)),
+        (viewer.clone(), format!(r#""{allowed}""#)),
+    ] {
+        let refused = schema_exec(&ctx, &apply(&files), Some(actor)).await;
+        assert_eq!(
+            refused["errors"][0]["extensions"]["reason"],
+            "AUTHORIZATION_LIBRARY_ACCESS_DENIED"
+        );
+    }
+    let read = format!(
+        r#"{{ title(id: "{title}") {{ mediaFiles {{ id tags {{ origin definition {{ code }} }} }} }} }}"#
+    );
+    let unchanged = schema_exec(&ctx, &read, Some(viewer.clone())).await;
+    assert_no_errors(&unchanged);
+    assert_eq!(
+        unchanged["data"]["title"]["mediaFiles"][0]["tags"],
+        json!([])
+    );
+
+    let applied = schema_exec(&ctx, &apply(&format!(r#""{allowed}""#)), Some(manager)).await;
+    assert_no_errors(&applied);
+    let tagged = schema_exec(&ctx, &read, Some(viewer)).await;
+    assert_no_errors(&tagged);
+    assert_eq!(
+        tagged["data"]["title"]["mediaFiles"][0]["tags"],
+        json!([{ "origin": "MANUAL", "definition": { "code": "CHECK_ME" } }])
+    );
+}

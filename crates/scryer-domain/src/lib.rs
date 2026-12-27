@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 pub mod catalog_source_events;
 pub mod download_identity;
+pub mod file_tags;
 pub mod import_space;
 pub mod lists;
 pub mod publish_time;

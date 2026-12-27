@@ -2527,6 +2527,7 @@ async fn graphql_media_rename_preview_bulk_matches_per_title_previews() {
         move |builder| {
             builder.with_media_files(Arc::new(CountingMediaFileRepo {
                 inner,
+                file_tag_reads: Default::default(),
                 size_summary_calls: Default::default(),
                 rename_reads,
             }))

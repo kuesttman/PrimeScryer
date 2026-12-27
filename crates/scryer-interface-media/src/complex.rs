@@ -1869,6 +1869,29 @@ impl TitleMediaFilePayload {
             .map(Into::into))
     }
 
+    /// Tag assignments, including independent manual and rule sources.
+    async fn tags(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<crate::file_tags::FileTagAssignmentPayload>> {
+        let id = self.id.to_string();
+        let assignments = if let Some(loaders) = loaders_from_ctx(ctx) {
+            loaders.media_file_tags.load_one(id).await?
+        } else {
+            let app = app_from_ctx(ctx)?;
+            let actor = actor_from_ctx(ctx)?;
+            app.media_file_tags(&actor, std::slice::from_ref(&id))
+                .await
+                .map_err(to_gql_error)?
+                .remove(&id)
+        };
+        Ok(assignments
+            .unwrap_or_default()
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
     /// Parent title for this media file, or null if it is no longer available to the caller.
     async fn title(&self, ctx: &Context<'_>) -> GqlResult<Option<TitlePayload>> {
         let image_app = app_from_ctx(ctx)?;

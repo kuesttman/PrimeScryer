@@ -302,6 +302,7 @@ async fn enrichment_size_summary_is_batched_across_titles_with_loaders() {
     let counting_app = ctx.app.with_test_overrides(move |builder| {
         builder.with_media_files(Arc::new(CountingMediaFileRepo {
             inner: inner_media,
+            file_tag_reads: Default::default(),
             size_summary_calls: calls,
             rename_reads: Default::default(),
         }))
@@ -1105,5 +1106,76 @@ async fn library_request_default_fields_are_batched_with_loaders() {
             after <= *before,
             "loader reads must not grow with the library count: counter {counter} went from {before} to {after}"
         );
+    }
+}
+
+#[tokio::test]
+async fn file_tags_are_loaded_only_when_selected_in_one_batch() {
+    let ctx = TestContext::new().await;
+    let title = create_catalog_title(
+        &ctx,
+        "File tag batching",
+        MediaFacet::Movie,
+        vec![],
+        vec![],
+        true,
+    )
+    .await;
+    let mut ids = Vec::new();
+    for index in 0..3 {
+        ids.push(
+            ctx.media_files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: format!("/file-tags/batch/{index}.mkv"),
+                    size_bytes: 4096,
+                    ..Default::default()
+                })
+                .await
+                .unwrap(),
+        );
+    }
+    let user = authorized_default_user(&ctx).await;
+    ctx.app
+        .set_manual_file_tag(&user, "system:low_quality", &ids, true)
+        .await
+        .unwrap();
+
+    let tag_reads = Arc::new(AtomicUsize::new(0));
+    let calls = tag_reads.clone();
+    let inner = ctx.media_files.clone();
+    let app = ctx.app.with_test_overrides(move |builder| {
+        builder.with_media_files(Arc::new(CountingMediaFileRepo {
+            inner,
+            size_summary_calls: Default::default(),
+            rename_reads: Default::default(),
+            file_tag_reads: calls,
+        }))
+    });
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    for (fields, expected_calls) in [("id", 0), ("id tags { definition { code } }", 1)] {
+        let query = format!(
+            r#"{{ title(id: "{}") {{ mediaFiles {{ {fields} }} }} }}"#,
+            title.id
+        );
+        let loaders = scryer_interface::RequestLoaders::new(app.clone(), user.clone());
+        let response = schema
+            .execute(
+                async_graphql::Request::new(query)
+                    .data(user.clone())
+                    .data(loaders),
+            )
+            .await;
+        let body = serde_json::to_value(response).unwrap();
+        assert_ok(&body);
+        let files = body["data"]["title"]["mediaFiles"].as_array().unwrap();
+        assert_eq!(files.len(), ids.len());
+        if expected_calls == 1 {
+            assert!(files.iter().all(|file| file["tags"]
+                == json!([{
+                    "definition": { "code": "LOW_QUALITY" }
+                }])));
+        }
+        assert_eq!(tag_reads.load(Ordering::SeqCst), expected_calls);
     }
 }

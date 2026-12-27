@@ -1012,7 +1012,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"fileOperations"));
     // Drive connections add four queries: 269.
     assert_eq!(
-        query_field_count, 269,
+        query_field_count, 272,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1328,7 +1328,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // Drive connections add seven mutations: 388->395.
     assert_eq!(
-        mutation_field_count, 397,
+        mutation_field_count, 401,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2286,7 +2286,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Drive connections add eleven types and the key file scalar: 1388->1400.
     assert_eq!(
         public_types.len(),
-        1401,
+        1405,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2458,7 +2458,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Movie duration suspects add their page, row and file objects: 722->725.
     // The local rename journal adds two payloads: 725->727.
     // Drive connections add nine payloads: OBJECT 729->738.
-    assert_eq!(kind_count("OBJECT"), 739);
+    assert_eq!(kind_count("OBJECT"), 742);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2591,7 +2591,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // make 323.
     // Movie duration suspects add DurationSuspectReasonValue: 324->325.
     // Drive connections add the account kind and upload status: ENUM 328->330.
-    assert_eq!(kind_count("ENUM"), 330);
+    assert_eq!(kind_count("ENUM"), 331);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:

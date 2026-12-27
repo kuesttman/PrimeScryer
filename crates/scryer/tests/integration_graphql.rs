@@ -1002,11 +1002,21 @@ impl SettingsRepository for CountingSettingsRepo {
 struct CountingMediaFileRepo {
     inner: MediaFileStore,
     size_summary_calls: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    file_tag_reads: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     rename_reads: std::sync::Arc<std::sync::atomic::AtomicUsize>,
 }
 
 #[async_trait]
 impl MediaFileRepository for CountingMediaFileRepo {
+    async fn list_file_tag_assignments(
+        &self,
+        ids: &[String],
+    ) -> AppResult<Vec<scryer_application::file_tags::FileTagRow>> {
+        self.file_tag_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.inner.list_file_tag_assignments(ids).await
+    }
+
     async fn insert_media_file(&self, input: &InsertMediaFileInput) -> AppResult<String> {
         self.inner.insert_media_file(input).await
     }

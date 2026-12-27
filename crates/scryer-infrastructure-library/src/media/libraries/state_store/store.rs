@@ -2211,7 +2211,16 @@ async fn delete_media_files_by_ids_shared(
         placeholders(ids.len())
     );
     let args = ids.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
-    execute_housekeeping_delete(datastore, "delete_media_files_by_ids", sql, args).await
+    SqlRuntime::run_in_transaction(datastore, "delete_media_files_by_ids", move |tx| {
+        let sql = sql.clone();
+        let args = args.clone();
+        Box::pin(async move {
+            crate::media::search::media_file_store::file_tags::delete_file_rows(tx, &sql, &args)
+                .await
+                .map(|count| count as u32)
+        })
+    })
+    .await
 }
 
 #[async_trait]

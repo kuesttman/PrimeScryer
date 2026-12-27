@@ -1,4 +1,5 @@
 mod file_journal;
+pub(crate) mod file_tags;
 
 use async_trait::async_trait;
 use chrono::Utc;
@@ -1392,8 +1393,8 @@ async fn replace_media_file_for_upgrade_tx(
         .await?;
     }
 
-    let deleted = SqlRuntime::execute(
-        SqlExec::Tx(tx),
+    let deleted = file_tags::delete_file_rows(
+        tx,
         &format!(
             "DELETE FROM media_files
               WHERE id = {{}}
@@ -2312,6 +2313,10 @@ fn episode_progress_rows_sql(
 
 #[async_trait]
 impl MediaFileRepository for MediaFileStore {
+    fn file_tags(&self) -> AppResult<&dyn scryer_application::file_tags::FileTagRepository> {
+        Ok(self)
+    }
+
     fn supports_file_journal(&self) -> bool {
         true
     }
@@ -5422,19 +5427,25 @@ impl MediaFileRepository for MediaFileStore {
         file_id: &str,
         expected_path: Option<&str>,
     ) -> AppResult<bool> {
-        execute_write(
-            &self.datastore,
-            "delete_media_file",
-            "DELETE FROM media_files WHERE id = {} AND file_path = COALESCE({}, file_path)
-             AND NOT EXISTS (SELECT 1 FROM ps_file_operations
-                 WHERE file_id = media_files.id AND closed_at IS NULL)",
-            vec![
-                SqlArg::Text(file_id.to_string()),
-                SqlArg::OptText(expected_path.map(str::to_owned)),
-            ],
-        )
+        let args = [
+            SqlArg::Text(file_id.to_string()),
+            SqlArg::OptText(expected_path.map(str::to_owned)),
+        ];
+        SqlRuntime::run_in_transaction(&self.datastore, "delete_media_file", move |tx| {
+            let args = args.clone();
+            Box::pin(async move {
+                file_tags::delete_file_rows(
+                    tx,
+                    "DELETE FROM media_files WHERE id = {} AND file_path = COALESCE({}, file_path)
+                     AND NOT EXISTS (SELECT 1 FROM ps_file_operations
+                         WHERE file_id = media_files.id AND closed_at IS NULL)",
+                    &args,
+                )
+                .await
+                .map(|count| count != 0)
+            })
+        })
         .await
-        .map(|count| count != 0)
     }
 
     async fn list_media_files_missing_full_hash(

@@ -450,6 +450,14 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "ps_file_tag_definitions",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_file_tag_assignments",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "ps_catalog_numbering_changes",
         classification: BackupTableClassification::Export,
     },
@@ -2171,6 +2179,16 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_title_naming_names",
         references: &[],
         instants: &["chosen_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_file_tag_definitions",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_file_tag_assignments",
+        references: &["ps_file_tag_definitions"],
+        instants: &["assigned_at"],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_numbering_changes",
