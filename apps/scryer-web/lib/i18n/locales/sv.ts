@@ -1675,6 +1675,8 @@ const sv: LocaleDictionary = {
     "Osäker sökväg för arkivpost.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Den befintliga filen behölls eftersom förberedelsen av ersättningen misslyckades.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "En annan fil tog platsen för uppgraderingen. Den nya filen behölls.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Vägrar att uppgradera eftersom sökvägen till papperskorgen är osäker.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2022,6 +2024,8 @@ const sv: LocaleDictionary = {
     "Vägrar att ersätta filen eftersom papperskorgen inte är tillgänglig.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Återställningsmålet ändrades efter bekräftelsen; förhandsgranska och försök igen med det här objektet.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "En annan fil tog platsen för återställningen. Den valda filen ligger kvar i papperskorgen.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Det här schemalagda skriptet körs redan.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6553,6 +6557,31 @@ const sv: LocaleDictionary = {
   "rename.previewing": "Förhandsgranskar…",
   "rename.applyButton": "Verkställ namnbyte",
   "rename.applying": "Verkställer…",
+  "rename.tag.collision": "Konflikt",
+  "rename.tag.blocked": "Blockerad",
+  "rename.tag.rename": "Byt namn",
+  "rename.tag.move": "Byt mapp",
+  "rename.tag.moveRename": "Flytta och byt namn",
+  "rename.tag.companion": "Sidofil",
+  "rename.tag.unchanged": "Oförändrad",
+  "rename.tag.dual": "Dubbla ljudspår",
+  "rename.tag.multi": "Flera ljudspår",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Portugisiskt ljud",
+  "rename.tag.unproven": "Ljud ej verifierat",
+  "rename.filterSituation": "Filtrera efter situation",
+  "rename.shownFiles": "Visar {{shown}} av {{total}} filer.",
+  "rename.reason.sameTarget": "En annan fil i planen har samma mål.",
+  "rename.reason.occupied": "En fil från katalogen finns redan på målet.",
+  "rename.reason.otherEpisode": "Ett annat avsnitt finns på målet.",
+  "rename.reason.sourceUnknown": "Källsökvägen är okänd.",
+  "rename.reason.metadata": "Metadata för att skapa filnamnet saknas.",
+  "rename.reason.outsideRoots": "Filen ligger utanför bibliotekets rotmappar.",
+  "rename.reason.folderTemplate": "Titelns mappmall är ogiltig.",
+  "rename.reason.outsideFolder":
+    "Filen ligger utanför titelns registrerade mapp.",
+  "rename.reason.mostOutsideFolder":
+    "De flesta primära filer ligger utanför titelns registrerade mapp.",
   "rename.currentPath": "Nuvarande",
   "rename.proposedPath": "Föreslagen",
   "rename.planSummary":

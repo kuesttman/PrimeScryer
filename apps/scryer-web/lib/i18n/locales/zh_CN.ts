@@ -1036,6 +1036,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_UNSAFE_ARCHIVE_ENTRY_PATH": "压缩包项目路径不安全。",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "由于准备替换文件失败，已保留现有文件。",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "另一个文件占用了升级目标位置。新文件已保留。",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "拒绝升级，因为回收站路径不安全。",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1357,6 +1359,8 @@ const zh_CN: LocaleDictionary = {
     "拒绝取代文件，因为回收站无法使用。",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "确认后还原目的地已变更；请预览后重试此项目。",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "另一个文件占用了还原目标位置。所选文件仍在回收站中。",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING": "此计划脚本已在执行中。",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED": "此计划脚本已禁用。",
   "error.reason.JOB_SCHEDULED_SCRIPT_NO_LONGER_EXISTS": "此计划脚本已不存在。",
@@ -6012,6 +6016,29 @@ const zh_CN: LocaleDictionary = {
   "rename.previewing": "预览中…",
   "rename.applyButton": "应用重命名",
   "rename.applying": "应用中…",
+  "rename.tag.collision": "冲突",
+  "rename.tag.blocked": "已阻止",
+  "rename.tag.rename": "重命名",
+  "rename.tag.move": "更换文件夹",
+  "rename.tag.moveRename": "移动并重命名",
+  "rename.tag.companion": "附属文件",
+  "rename.tag.unchanged": "无变更",
+  "rename.tag.dual": "双音轨",
+  "rename.tag.multi": "多音轨",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "葡萄牙语音轨",
+  "rename.tag.unproven": "音轨未确认",
+  "rename.filterSituation": "按情况筛选",
+  "rename.shownFiles": "显示 {{shown}} 个文件，共 {{total}} 个。",
+  "rename.reason.sameTarget": "计划中的另一个文件有相同的目标路径。",
+  "rename.reason.occupied": "目标路径已有目录中登记的文件。",
+  "rename.reason.otherEpisode": "目标路径已有另一集的文件。",
+  "rename.reason.sourceUnknown": "源路径未知。",
+  "rename.reason.metadata": "缺少生成文件名所需的元数据。",
+  "rename.reason.outsideRoots": "文件位于媒体库根目录之外。",
+  "rename.reason.folderTemplate": "作品的文件夹模板无效。",
+  "rename.reason.outsideFolder": "文件位于作品登记的文件夹之外。",
+  "rename.reason.mostOutsideFolder": "大多数主文件都位于作品登记的文件夹之外。",
   "rename.currentPath": "当前的",
   "rename.proposedPath": "建议的",
   "rename.planSummary":

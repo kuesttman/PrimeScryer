@@ -1695,6 +1695,8 @@ const ro: LocaleDictionary = {
     "Cale nesigură pentru o intrare din arhivă.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Fișierul existent a fost păstrat, deoarece pregătirea înlocuitorului său a eșuat.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Un alt fișier a ocupat destinația actualizării. Fișierul nou a fost păstrat.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Îmbunătățirea este refuzată, deoarece calea coșului de reciclare nu este sigură.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2046,6 +2048,8 @@ const ro: LocaleDictionary = {
     "Se refuză înlocuirea fișierului, deoarece coșul de reciclare nu este disponibil.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Destinația restaurării s-a schimbat după confirmare; previzualizați și reîncercați acest element.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Un alt fișier a ocupat destinația restaurării. Fișierul selectat se află încă în coșul de reciclare.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Acest script programat rulează deja.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6683,6 +6687,32 @@ const ro: LocaleDictionary = {
   "rename.previewing": "Se previzualizează…",
   "rename.applyButton": "Aplică redenumirea",
   "rename.applying": "Se aplică…",
+  "rename.tag.collision": "Conflict",
+  "rename.tag.blocked": "Blocat",
+  "rename.tag.rename": "Redenumește",
+  "rename.tag.move": "Schimbă dosarul",
+  "rename.tag.moveRename": "Mută și redenumește",
+  "rename.tag.companion": "Fișier însoțitor",
+  "rename.tag.unchanged": "Neschimbat",
+  "rename.tag.dual": "Audio dual",
+  "rename.tag.multi": "Piste audio multiple",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Audio în portugheză",
+  "rename.tag.unproven": "Audio neverificat",
+  "rename.filterSituation": "Filtrează după situație",
+  "rename.shownFiles": "Se afișează {{shown}} din {{total}} fișiere.",
+  "rename.reason.sameTarget": "Alt fișier din plan are aceeași destinație.",
+  "rename.reason.occupied": "La destinație există deja un fișier din catalog.",
+  "rename.reason.otherEpisode": "La destinație se află alt episod.",
+  "rename.reason.sourceUnknown": "Calea sursă este necunoscută.",
+  "rename.reason.metadata": "Lipsesc metadatele pentru generarea numelui.",
+  "rename.reason.outsideRoots":
+    "Fișierul este în afara dosarelor rădăcină ale bibliotecii.",
+  "rename.reason.folderTemplate": "Șablonul dosarului titlului este nevalid.",
+  "rename.reason.outsideFolder":
+    "Fișierul este în afara dosarului înregistrat al titlului.",
+  "rename.reason.mostOutsideFolder":
+    "Majoritatea fișierelor principale sunt în afara dosarului înregistrat al titlului.",
   "rename.currentPath": "Curent",
   "rename.proposedPath": "Propus",
   "rename.planSummary":

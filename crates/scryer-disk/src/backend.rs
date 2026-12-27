@@ -675,6 +675,10 @@ impl DiskBackend for SystemBackend {
 
     #[cfg(target_os = "linux")]
     fn fuse_device(&self, dir: &Path) -> io::Result<Option<u64>> {
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(device) = crate::test_support::simulated_fuse_device(dir) {
+            return Ok(Some(device));
+        }
         use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
         /// `FUSE_SUPER_MAGIC` of `linux/magic.h`, shared by every FUSE mount.
         const FUSE: u32 = 0x6573_5546;
@@ -695,6 +699,11 @@ impl DiskBackend for SystemBackend {
             return Ok(None);
         }
         std::fs::metadata(dir).map(|metadata| Some(metadata.dev()))
+    }
+
+    #[cfg(all(not(target_os = "linux"), any(test, feature = "test-support")))]
+    fn fuse_device(&self, dir: &Path) -> io::Result<Option<u64>> {
+        Ok(crate::test_support::simulated_fuse_device(dir))
     }
 
     fn list(&self, path: &Path) -> io::Result<Listing> {
@@ -784,6 +793,10 @@ impl DiskBackend for SystemBackend {
     }
 
     fn rename_no_replace(&self, source: &Path, dest: &Path) -> io::Result<()> {
+        #[cfg(any(test, feature = "test-support"))]
+        if crate::test_support::simulated_fuse_device(dest).is_some() {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
         exclusive_rename(source, dest)
     }
 
@@ -811,6 +824,10 @@ impl DiskBackend for SystemBackend {
     }
 
     fn hard_link(&self, source: &Path, dest: &Path) -> io::Result<()> {
+        #[cfg(any(test, feature = "test-support"))]
+        if crate::test_support::simulated_fuse_device(dest).is_some() {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
         std::fs::hard_link(source, dest)
     }
 

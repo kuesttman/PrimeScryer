@@ -1144,6 +1144,8 @@ const nl: LocaleDictionary = {
     "Onveilig pad van een archiefitem.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Het bestaande bestand is behouden, omdat het voorbereiden van de vervanging is mislukt.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Een ander bestand heeft de locatie voor de upgrade ingenomen. Het nieuwe bestand is bewaard.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Upgraden wordt geweigerd, omdat het pad van de prullenbak onveilig is.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1491,6 +1493,8 @@ const nl: LocaleDictionary = {
     "Het bestand wordt niet vervangen, omdat de prullenbak niet beschikbaar is.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "De herstelbestemming is na de bevestiging gewijzigd; bekijk het voorbeeld en probeer dit item opnieuw.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Een ander bestand heeft de locatie voor het herstel ingenomen. Het geselecteerde bestand staat nog in de prullenbak.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Dit geplande script draait al.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6277,6 +6281,34 @@ const nl: LocaleDictionary = {
   "rename.previewing": "Voorvertonen…",
   "rename.applyButton": "Hernoemen toepassen",
   "rename.applying": "Toepassen…",
+  "rename.tag.collision": "Conflict",
+  "rename.tag.blocked": "Geblokkeerd",
+  "rename.tag.rename": "Hernoemen",
+  "rename.tag.move": "Map wijzigen",
+  "rename.tag.moveRename": "Verplaatsen en hernoemen",
+  "rename.tag.companion": "Begeleidend bestand",
+  "rename.tag.unchanged": "Ongewijzigd",
+  "rename.tag.dual": "Dubbele audio",
+  "rename.tag.multi": "Meerdere audiosporen",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Portugese audio",
+  "rename.tag.unproven": "Audio niet geverifieerd",
+  "rename.filterSituation": "Filteren op situatie",
+  "rename.shownFiles": "{{shown}} van {{total}} bestanden getoond.",
+  "rename.reason.sameTarget":
+    "Een ander bestand in het plan heeft dezelfde bestemming.",
+  "rename.reason.occupied":
+    "Op de bestemming staat al een bestand uit de catalogus.",
+  "rename.reason.otherEpisode": "Op de bestemming staat een andere aflevering.",
+  "rename.reason.sourceUnknown": "Het bronpad is onbekend.",
+  "rename.reason.metadata": "Er ontbreken metagegevens voor de bestandsnaam.",
+  "rename.reason.outsideRoots":
+    "Het bestand staat buiten de hoofdmappen van de bibliotheek.",
+  "rename.reason.folderTemplate": "Het mapsjabloon van de titel is ongeldig.",
+  "rename.reason.outsideFolder":
+    "Het bestand staat buiten de geregistreerde map van de titel.",
+  "rename.reason.mostOutsideFolder":
+    "De meeste primaire bestanden staan buiten de geregistreerde map van de titel.",
   "rename.currentPath": "Huidig",
   "rename.proposedPath": "Voorgesteld",
   "rename.planSummary":

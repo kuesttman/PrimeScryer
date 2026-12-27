@@ -3300,6 +3300,29 @@ fn short_service_alias_can_remain_a_title_word() {
 }
 
 #[test]
+fn release_group_ignores_external_subtitle_suffixes() {
+    let target = context(ContextFacetHint::Series, "Show");
+    let attached_group = "Show.S01E01.1080p.WEB-DL.x264-GroupTag";
+    let video = crate::best_parse_for_target(&format!("{attached_group}.mkv"), &target);
+    assert_eq!(video.release_group.as_deref(), Some("GroupTag"));
+
+    for stem in [
+        "Show.S01E01.1080p.WEB-DL",
+        "Show.S01E01.1080p.WEB-DL - [GRUPO]",
+        attached_group,
+    ] {
+        let expected = crate::best_parse_for_target(stem, &target).release_group;
+        for tag in ["", ".por", ".pt-BR", ".en.forced"] {
+            for extension in ["srt", "ass", "sub", "vtt", "SRT"] {
+                let name = format!("{stem}{tag}.{extension}");
+                let parsed = crate::best_parse_for_target(&name, &target);
+                assert_eq!(parsed.release_group, expected, "{name}");
+            }
+        }
+    }
+}
+
+#[test]
 fn release_group_preserves_dotted_and_hyphenated_suffixes() {
     let mut target = context(ContextFacetHint::Movie, "The Moment");
     target.known_years.push(2026);

@@ -997,14 +997,11 @@ impl SettingsRepository for CountingSettingsRepo {
     }
 }
 
-/// Delegating [`MediaFileRepository`] double that counts how many times the
-/// title media-size summary port is invoked. Used to prove that resolving the
-/// `sizeBytes` enrichment across N titles in one GraphQL query issues exactly
-/// one batched repository call when request-scoped loaders are present, versus
-/// one call per title on the loader-absent fallback path.
+/// Delegating media-file repository with counters for enrichment and rename reads.
 struct CountingMediaFileRepo {
     inner: MediaFileStore,
     size_summary_calls: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    rename_reads: std::sync::Arc<std::sync::atomic::AtomicUsize>,
 }
 
 #[async_trait]
@@ -1086,6 +1083,8 @@ impl MediaFileRepository for CountingMediaFileRepo {
     }
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>> {
+        self.rename_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.inner.list_media_files_for_title(title_id).await
     }
 
@@ -1262,11 +1261,24 @@ impl MediaFileRepository for CountingMediaFileRepo {
     }
 
     async fn get_media_file_by_id(&self, file_id: &str) -> AppResult<Option<TitleMediaFile>> {
+        self.rename_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.inner.get_media_file_by_id(file_id).await
     }
 
     async fn get_media_file_by_path(&self, file_path: &str) -> AppResult<Option<TitleMediaFile>> {
+        self.rename_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.inner.get_media_file_by_path(file_path).await
+    }
+
+    async fn list_media_files_by_paths(
+        &self,
+        file_paths: &[String],
+    ) -> AppResult<Vec<(String, TitleMediaFile)>> {
+        self.rename_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.inner.list_media_files_by_paths(file_paths).await
     }
 
     async fn delete_media_file(&self, file_id: &str) -> AppResult<()> {

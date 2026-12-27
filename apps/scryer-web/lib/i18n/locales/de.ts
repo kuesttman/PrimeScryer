@@ -1151,6 +1151,8 @@ const de: LocaleDictionary = {
     "Unsicherer Pfad eines Archiveintrags.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Die vorhandene Datei wurde behalten, weil die Vorbereitung ihres Ersatzes fehlgeschlagen ist.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Eine andere Datei belegt das Ziel der Aktualisierung. Die neue Datei wurde beibehalten.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Das Upgrade wird verweigert, weil der Papierkorbpfad unsicher ist.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1502,6 +1504,8 @@ const de: LocaleDictionary = {
     "Die Datei wird nicht ersetzt, weil der Papierkorb nicht verfügbar ist.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Das Wiederherstellungsziel hat sich nach der Bestätigung geändert; erstelle eine neue Vorschau und versuche dieses Element erneut.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Eine andere Datei belegt das Wiederherstellungsziel. Die ausgewählte Datei liegt weiterhin im Papierkorb.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Dieses geplante Skript läuft bereits.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6417,6 +6421,32 @@ const de: LocaleDictionary = {
   "rename.previewing": "Vorschau…",
   "rename.applyButton": "Umbenennung anwenden",
   "rename.applying": "Wird angewendet…",
+  "rename.tag.collision": "Konflikt",
+  "rename.tag.blocked": "Blockiert",
+  "rename.tag.rename": "Umbenennen",
+  "rename.tag.move": "Ordner wechseln",
+  "rename.tag.moveRename": "Verschieben + umbenennen",
+  "rename.tag.companion": "Begleitdatei",
+  "rename.tag.unchanged": "Unverändert",
+  "rename.tag.dual": "Zwei Tonspuren",
+  "rename.tag.multi": "Mehrere Tonspuren",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Portugiesischer Ton",
+  "rename.tag.unproven": "Ton ungeprüft",
+  "rename.filterSituation": "Nach Situation filtern",
+  "rename.shownFiles": "{{shown}} von {{total}} Dateien angezeigt.",
+  "rename.reason.sameTarget": "Eine andere Datei im Plan hat dasselbe Ziel.",
+  "rename.reason.occupied": "Am Ziel liegt bereits eine Datei aus dem Katalog.",
+  "rename.reason.otherEpisode": "Am Ziel liegt eine andere Episode.",
+  "rename.reason.sourceUnknown": "Der Quellpfad ist unbekannt.",
+  "rename.reason.metadata": "Metadaten für den Dateinamen fehlen.",
+  "rename.reason.outsideRoots":
+    "Die Datei liegt außerhalb der Stammordner der Bibliothek.",
+  "rename.reason.folderTemplate": "Die Ordnervorlage des Titels ist ungültig.",
+  "rename.reason.outsideFolder":
+    "Die Datei liegt außerhalb des erfassten Titelordners.",
+  "rename.reason.mostOutsideFolder":
+    "Die meisten Primärdateien liegen außerhalb des erfassten Titelordners.",
   "rename.currentPath": "Aktuell",
   "rename.proposedPath": "Vorgeschlagen",
   "rename.planSummary":

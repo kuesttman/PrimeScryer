@@ -1667,6 +1667,8 @@ const sr: LocaleDictionary = {
     "Небезбедна путања ставке архиве.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Постојећа датотека је задржана јер припрема њене замене није успела.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Друга датотека заузела је одредиште надоградње. Нова датотека је сачувана.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Надоградња је одбијена јер путања корпе за отпатке није безбедна.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2011,6 +2013,8 @@ const sr: LocaleDictionary = {
     "Датотека неће бити замењена јер корпа за отпатке није доступна.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Одредиште враћања се променило након потврде; прегледајте и поново покушајте ову ставку.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Друга датотека заузела је одредиште враћања. Изабрана датотека је и даље у корпи.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Ова заказана скрипта је већ у току.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6561,6 +6565,32 @@ const sr: LocaleDictionary = {
   "rename.previewing": "Преглед…",
   "rename.applyButton": "Примени преименовање",
   "rename.applying": "Примена…",
+  "rename.tag.collision": "Сукоб",
+  "rename.tag.blocked": "Блокирано",
+  "rename.tag.rename": "Преименуј",
+  "rename.tag.move": "Промени фасциклу",
+  "rename.tag.moveRename": "Премести и преименуј",
+  "rename.tag.companion": "Пратећа датотека",
+  "rename.tag.unchanged": "Без промена",
+  "rename.tag.dual": "Двоструки звук",
+  "rename.tag.multi": "Више звучних записа",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Португалски звук",
+  "rename.tag.unproven": "Звук није потврђен",
+  "rename.filterSituation": "Филтрирај по ситуацији",
+  "rename.shownFiles": "Приказано {{shown}} од {{total}} датотека.",
+  "rename.reason.sameTarget": "Друга датотека у плану има исто одредиште.",
+  "rename.reason.occupied": "На одредишту већ постоји датотека из каталога.",
+  "rename.reason.otherEpisode": "На одредишту је друга епизода.",
+  "rename.reason.sourceUnknown": "Изворна путања није позната.",
+  "rename.reason.metadata": "Недостају метаподаци за назив датотеке.",
+  "rename.reason.outsideRoots":
+    "Датотека је изван коренских фасцикли библиотеке.",
+  "rename.reason.folderTemplate": "Шаблон фасцикле наслова није важећи.",
+  "rename.reason.outsideFolder":
+    "Датотека је изван евидентиране фасцикле наслова.",
+  "rename.reason.mostOutsideFolder":
+    "Већина примарних датотека је изван евидентиране фасцикле наслова.",
   "rename.currentPath": "Тренутно",
   "rename.proposedPath": "Предложено",
   "rename.planSummary":

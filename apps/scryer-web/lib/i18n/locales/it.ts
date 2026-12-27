@@ -1151,6 +1151,8 @@ const it: LocaleDictionary = {
     "Percorso di una voce dell'archivio non sicuro.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Il file esistente è stato mantenuto perché la preparazione della sua sostituzione non è riuscita.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Un altro file ha occupato la destinazione dell’aggiornamento. Il nuovo file è stato conservato.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Aggiornamento rifiutato perché il percorso del cestino non è sicuro.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1502,6 +1504,8 @@ const it: LocaleDictionary = {
     "Sostituzione del file rifiutata perché il cestino non è disponibile.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "La destinazione del ripristino è cambiata dopo la conferma; visualizza l'anteprima e riprova questo elemento.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Un altro file ha occupato la destinazione del ripristino. Il file selezionato è ancora nel cestino.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Questo script pianificato è già in esecuzione.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6410,6 +6414,34 @@ const it: LocaleDictionary = {
   "rename.previewing": "Anteprima…",
   "rename.applyButton": "Applica rinomina",
   "rename.applying": "Applicazione…",
+  "rename.tag.collision": "Conflitto",
+  "rename.tag.blocked": "Bloccato",
+  "rename.tag.rename": "Rinomina",
+  "rename.tag.move": "Cambia cartella",
+  "rename.tag.moveRename": "Sposta e rinomina",
+  "rename.tag.companion": "File accessorio",
+  "rename.tag.unchanged": "Invariato",
+  "rename.tag.dual": "Audio doppio",
+  "rename.tag.multi": "Audio multiplo",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Audio in portoghese",
+  "rename.tag.unproven": "Audio non verificato",
+  "rename.filterSituation": "Filtra per situazione",
+  "rename.shownFiles": "Visualizzati {{shown}} file su {{total}}.",
+  "rename.reason.sameTarget":
+    "Un altro file del piano ha la stessa destinazione.",
+  "rename.reason.occupied": "A destinazione c’è già un file del catalogo.",
+  "rename.reason.otherEpisode": "A destinazione c’è un altro episodio.",
+  "rename.reason.sourceUnknown": "Il percorso di origine è sconosciuto.",
+  "rename.reason.metadata": "Mancano i metadati per generare il nome.",
+  "rename.reason.outsideRoots":
+    "Il file è fuori dalle cartelle radice della libreria.",
+  "rename.reason.folderTemplate":
+    "Il modello della cartella del titolo non è valido.",
+  "rename.reason.outsideFolder":
+    "Il file è fuori dalla cartella registrata per il titolo.",
+  "rename.reason.mostOutsideFolder":
+    "La maggior parte dei file primari è fuori dalla cartella registrata per il titolo.",
   "rename.currentPath": "Attuale",
   "rename.proposedPath": "Proposto",
   "rename.planSummary":

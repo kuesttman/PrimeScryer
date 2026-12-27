@@ -513,6 +513,8 @@ const cs: LocaleDictionary = {
     "Soubor nebyl nahrazen, protože koš není dostupný.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Cíl obnovení se po potvrzení změnil; zobrazte náhled a zkuste tuto položku znovu.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Cílové místo pro obnovení obsadil jiný soubor. Vybraný soubor zůstal v koši.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Tento plánovaný skript už běží.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -3433,6 +3435,30 @@ const cs: LocaleDictionary = {
   "rename.previewing": "Vytváření náhledu…",
   "rename.applyButton": "Použít přejmenování",
   "rename.applying": "Používání…",
+  "rename.tag.collision": "Konflikt",
+  "rename.tag.blocked": "Blokováno",
+  "rename.tag.rename": "Přejmenovat",
+  "rename.tag.move": "Přesunout do složky",
+  "rename.tag.moveRename": "Přesunout a přejmenovat",
+  "rename.tag.companion": "Doprovodný soubor",
+  "rename.tag.unchanged": "Beze změny",
+  "rename.tag.dual": "Duální zvuk",
+  "rename.tag.multi": "Více zvukových stop",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Portugalský zvuk",
+  "rename.tag.unproven": "Neověřený zvuk",
+  "rename.filterSituation": "Filtrovat podle situace",
+  "rename.shownFiles": "Zobrazeno {{shown}} z {{total}} souborů.",
+  "rename.reason.sameTarget": "Jiný soubor v plánu má stejný cíl.",
+  "rename.reason.occupied": "V cíli už je soubor z katalogu.",
+  "rename.reason.otherEpisode": "V cíli je jiná epizoda.",
+  "rename.reason.sourceUnknown": "Cesta ke zdroji není známá.",
+  "rename.reason.metadata": "Chybí metadata pro vytvoření názvu souboru.",
+  "rename.reason.outsideRoots": "Soubor je mimo kořenové složky knihovny.",
+  "rename.reason.folderTemplate": "Šablona složky titulu je neplatná.",
+  "rename.reason.outsideFolder": "Soubor je mimo evidovanou složku titulu.",
+  "rename.reason.mostOutsideFolder":
+    "Většina primárních souborů je mimo evidovanou složku titulu.",
   "rename.currentPath": "Aktuální",
   "rename.proposedPath": "Navrhované",
   "rename.planSummary":
@@ -12347,6 +12373,8 @@ const cs: LocaleDictionary = {
     "Nebezpečná cesta položky archivu.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Existující soubor byl ponechán, protože příprava jeho náhrady selhala.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Cílové místo pro novou verzi obsadil jiný soubor. Nový soubor zůstal zachován.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Upgrade byl odmítnut, protože cesta ke koši není bezpečná.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":

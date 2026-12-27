@@ -1666,6 +1666,8 @@ const fi: LocaleDictionary = {
     "Arkiston kohteen polku ei ole turvallinen.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Olemassa oleva tiedosto säilytettiin, koska sen korvaajan valmistelu epäonnistui.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Toinen tiedosto varasi päivityksen kohdepolun. Uusi tiedosto säilytettiin.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Päivitystä ei tehdä, koska roskakorin polku ei ole turvallinen.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2015,6 +2017,8 @@ const fi: LocaleDictionary = {
     "Tiedostoa ei korvata, koska roskakori ei ole käytettävissä.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Palautuskohde muuttui vahvistuksen jälkeen; esikatsele ja yritä tätä kohdetta uudelleen.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Toinen tiedosto varasi palautuksen kohdepolun. Valittu tiedosto on yhä roskakorissa.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Tämä ajastettu skripti on jo käynnissä.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6551,6 +6555,34 @@ const fi: LocaleDictionary = {
   "rename.previewing": "Esikatsellaan…",
   "rename.applyButton": "Nimeä uudelleen",
   "rename.applying": "Nimetään uudelleen…",
+  "rename.tag.collision": "Ristiriita",
+  "rename.tag.blocked": "Estetty",
+  "rename.tag.rename": "Nimeä uudelleen",
+  "rename.tag.move": "Vaihda kansiota",
+  "rename.tag.moveRename": "Siirrä ja nimeä",
+  "rename.tag.companion": "Oheistiedosto",
+  "rename.tag.unchanged": "Ennallaan",
+  "rename.tag.dual": "Kaksi ääniraitaa",
+  "rename.tag.multi": "Useita ääniraitoja",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Portugalinkielinen ääni",
+  "rename.tag.unproven": "Ääntä ei vahvistettu",
+  "rename.filterSituation": "Suodata tilanteen mukaan",
+  "rename.shownFiles": "Näytetään {{shown}} / {{total}} tiedostoa.",
+  "rename.reason.sameTarget":
+    "Suunnitelman toisella tiedostolla on sama kohde.",
+  "rename.reason.occupied": "Kohteessa on jo luettelon tiedosto.",
+  "rename.reason.otherEpisode": "Kohteessa on toinen jakso.",
+  "rename.reason.sourceUnknown": "Lähdepolkua ei tunneta.",
+  "rename.reason.metadata":
+    "Tiedostonimen luomiseen tarvittavat metatiedot puuttuvat.",
+  "rename.reason.outsideRoots":
+    "Tiedosto on kirjaston juurikansioiden ulkopuolella.",
+  "rename.reason.folderTemplate": "Nimikkeen kansiomalli on virheellinen.",
+  "rename.reason.outsideFolder":
+    "Tiedosto on nimikkeen tallennetun kansion ulkopuolella.",
+  "rename.reason.mostOutsideFolder":
+    "Useimmat ensisijaiset tiedostot ovat nimikkeen tallennetun kansion ulkopuolella.",
   "rename.currentPath": "Nykyinen",
   "rename.proposedPath": "Ehdotettu",
   "rename.planSummary":

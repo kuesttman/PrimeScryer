@@ -1671,6 +1671,8 @@ const da: LocaleDictionary = {
     "Usikker sti til element i arkiv.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Den eksisterende fil blev beholdt, fordi forberedelsen af erstatningen mislykkedes.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "En anden fil optog placeringen til opgraderingen. Den nye fil blev bevaret.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Nægter at opgradere, fordi stien til papirkurven er usikker.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2018,6 +2020,8 @@ const da: LocaleDictionary = {
     "Nægter at erstatte filen, fordi papirkurven ikke er tilgængelig.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Gendannelsesdestinationen blev ændret efter bekræftelsen; forhåndsvis, og prøv dette element igen.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "En anden fil optog placeringen til gendannelsen. Den valgte fil ligger stadig i papirkurven.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Dette planlagte script kører allerede.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6534,6 +6538,32 @@ const da: LocaleDictionary = {
   "rename.previewing": "Forhåndsviser…",
   "rename.applyButton": "Udfør omdøbning",
   "rename.applying": "Udfører…",
+  "rename.tag.collision": "Konflikt",
+  "rename.tag.blocked": "Blokeret",
+  "rename.tag.rename": "Omdøb",
+  "rename.tag.move": "Skift mappe",
+  "rename.tag.moveRename": "Flyt og omdøb",
+  "rename.tag.companion": "Ledsagefil",
+  "rename.tag.unchanged": "Uændret",
+  "rename.tag.dual": "Dobbelt lydspor",
+  "rename.tag.multi": "Flere lydspor",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Portugisisk lyd",
+  "rename.tag.unproven": "Ubekræftet lyd",
+  "rename.filterSituation": "Filtrer efter situation",
+  "rename.shownFiles": "Viser {{shown}} af {{total}} filer.",
+  "rename.reason.sameTarget": "En anden fil i planen har samme destination.",
+  "rename.reason.occupied":
+    "Der ligger allerede en fil fra kataloget på destinationen.",
+  "rename.reason.otherEpisode": "En anden episode ligger på destinationen.",
+  "rename.reason.sourceUnknown": "Kildestien er ukendt.",
+  "rename.reason.metadata": "Der mangler metadata til filnavnet.",
+  "rename.reason.outsideRoots": "Filen ligger uden for bibliotekets rodmapper.",
+  "rename.reason.folderTemplate": "Titlens mappeskabelon er ugyldig.",
+  "rename.reason.outsideFolder":
+    "Filen ligger uden for titlens registrerede mappe.",
+  "rename.reason.mostOutsideFolder":
+    "De fleste primære filer ligger uden for titlens registrerede mappe.",
   "rename.currentPath": "Nuværende",
   "rename.proposedPath": "Foreslået",
   "rename.planSummary":

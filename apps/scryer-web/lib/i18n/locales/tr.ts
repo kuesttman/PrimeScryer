@@ -1644,6 +1644,8 @@ const tr: LocaleDictionary = {
     "Güvenli olmayan arşiv girdisi yolu.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Yerine geçecek dosya hazırlanamadığı için mevcut dosya tutuldu.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Yükseltme hedefini başka bir dosya aldı. Yeni dosya korundu.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Geri dönüşüm kutusu yolu güvenli olmadığı için yükseltme reddediliyor.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1988,6 +1990,8 @@ const tr: LocaleDictionary = {
     "Geri dönüşüm kutusu kullanılamadığı için dosyanın yerine yenisini koyma reddediliyor.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Geri yükleme hedefi onaydan sonra değişti; bu öğeyi önizleyip yeniden deneyin.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Geri yükleme hedefini başka bir dosya aldı. Seçilen dosya hâlâ geri dönüşüm kutusunda.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Bu zamanlanmış betik zaten çalışıyor.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6448,6 +6452,30 @@ const tr: LocaleDictionary = {
   "rename.previewing": "Önizleniyor…",
   "rename.applyButton": "Yeniden adlandırmayı uygula",
   "rename.applying": "Uygulanıyor…",
+  "rename.tag.collision": "Çakışma",
+  "rename.tag.blocked": "Engellendi",
+  "rename.tag.rename": "Yeniden adlandır",
+  "rename.tag.move": "Klasörü değiştir",
+  "rename.tag.moveRename": "Taşı ve yeniden adlandır",
+  "rename.tag.companion": "Eşlik eden dosya",
+  "rename.tag.unchanged": "Değişiklik yok",
+  "rename.tag.dual": "Çift ses",
+  "rename.tag.multi": "Çoklu ses",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Portekizce ses",
+  "rename.tag.unproven": "Ses doğrulanmadı",
+  "rename.filterSituation": "Duruma göre filtrele",
+  "rename.shownFiles": "{{total}} dosyanın {{shown}} tanesi gösteriliyor.",
+  "rename.reason.sameTarget": "Plandaki başka bir dosyanın hedefi aynı.",
+  "rename.reason.occupied": "Hedefte zaten katalogdan bir dosya var.",
+  "rename.reason.otherEpisode": "Hedefte başka bir bölüm var.",
+  "rename.reason.sourceUnknown": "Kaynak yol bilinmiyor.",
+  "rename.reason.metadata": "Dosya adını oluşturmak için üst veriler eksik.",
+  "rename.reason.outsideRoots": "Dosya kitaplığın kök klasörlerinin dışında.",
+  "rename.reason.folderTemplate": "Başlığın klasör şablonu geçersiz.",
+  "rename.reason.outsideFolder": "Dosya başlığın kayıtlı klasörünün dışında.",
+  "rename.reason.mostOutsideFolder":
+    "Birincil dosyaların çoğu başlığın kayıtlı klasörünün dışında.",
   "rename.currentPath": "Geçerli",
   "rename.proposedPath": "Önerilen",
   "rename.planSummary":

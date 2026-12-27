@@ -11,9 +11,9 @@ use scryer_application::{
     ExternalImportSetupSecretDraft as AppExternalImportSetupSecretDraft,
     ExternalImportSetupSecretDraftStatus, ExternalImportSetupSecretInstanceKind,
     ExternalImportSetupSecretOverrideDraft, ImageProxyKind, JwtSessionScope,
-    OAuthAuthorizationSource, RenamePlan, RenameWriteAction, RulePackRegistryEntry,
-    RuntimePathStyle, SCRYER_VERSION, SortDirection, TitleCatalogSort, TitleCatalogSortKey,
-    TitleHistoryFilter, is_supported_title_history_event_type, supported_title_history_event_types,
+    OAuthAuthorizationSource, RulePackRegistryEntry, RuntimePathStyle, SCRYER_VERSION,
+    SortDirection, TitleCatalogSort, TitleCatalogSortKey, TitleHistoryFilter,
+    is_supported_title_history_event_type, supported_title_history_event_types,
 };
 use scryer_domain::{AppPermission, RulePackInstallation, RuleSet, TitleHistoryEventType};
 use scryer_interface_metadata::MetadataQueries;
@@ -36,7 +36,7 @@ use scryer_interface_media::mappers::title_catalog_filter::{
     self, normalize_catalog_filter_values, title_catalog_filter_from_input,
 };
 use scryer_interface_media::mappers::{
-    ExplanationSelection, catalog_discovery_query_from_input,
+    ExplanationSelection, RenamePreviewSelection, catalog_discovery_query_from_input,
     discovery_home_filter_options_query_from_input, discovery_home_query_from_input,
     discovery_item_detail_query_from_input, discovery_items_query_from_input,
     discovery_neighbors_query_from_input, from_active_import_stream, from_activity_event,
@@ -2164,7 +2164,7 @@ impl CatalogQueries {
         let actor = actor_from_ctx(ctx)?;
         let _ = input.dry_run;
         let facet = input.facet.into_domain();
-        let mut plan = if let Some(title_id) = input.title_id {
+        let plan = if let Some(title_id) = input.title_id {
             let title_id = title_id.to_string();
             app.preview_rename_for_title(&actor, &title_id, facet)
                 .await
@@ -2175,14 +2175,13 @@ impl CatalogQueries {
                 .map_err(to_gql_error)?
         };
 
-        let mut budget = input.max_items;
-        scope_rename_plan_items(
-            &mut plan,
-            input.renamable_only.unwrap_or(false),
-            &mut budget,
+        let mut selection = RenamePreviewSelection::new(
+            &ctx.look_ahead(),
+            input.renamable_only,
+            input.max_items,
+            input.max_items_per_situation,
         );
-
-        Ok(from_media_rename_plan(plan))
+        Ok(from_media_rename_plan(plan, &mut selection))
     }
 
     /// Preview the rename a Library numbering switch would apply, planned
@@ -2207,17 +2206,17 @@ impl CatalogQueries {
         let numbering = scryer_domain::LibraryNumbering::from_str_or_default(
             input.library_numbering.as_app_str(),
         );
-        let mut plan = app
+        let plan = app
             .preview_library_numbering_switch(&actor, input.title_id.as_str(), facet, numbering)
             .await
             .map_err(to_gql_error)?;
-        let mut budget = input.max_items;
-        scope_rename_plan_items(
-            &mut plan,
-            input.renamable_only.unwrap_or(false),
-            &mut budget,
+        let mut selection = RenamePreviewSelection::new(
+            &ctx.look_ahead(),
+            input.renamable_only,
+            input.max_items,
+            None,
         );
-        Ok(from_media_rename_plan(plan))
+        Ok(from_media_rename_plan(plan, &mut selection))
     }
 
     /// Preview rename plans for several titles of one facet without changing files.
@@ -2246,16 +2245,16 @@ impl CatalogQueries {
             .await
             .map_err(to_gql_error)?;
 
-        // One sampling budget spans the whole batch, so a caller asking for 50
-        // items gets 50 across every plan rather than 50 per title.
-        let renamable_only = input.renamable_only.unwrap_or(false);
-        let mut budget = input.max_items;
+        // Sampling budgets span all the plans in the batch.
+        let mut selection = RenamePreviewSelection::new(
+            &ctx.look_ahead(),
+            input.renamable_only,
+            input.max_items,
+            input.max_items_per_situation,
+        );
         Ok(plans
             .into_iter()
-            .map(|mut plan| {
-                scope_rename_plan_items(&mut plan, renamable_only, &mut budget);
-                from_media_rename_plan(plan)
-            })
+            .map(|plan| from_media_rename_plan(plan, &mut selection))
             .collect())
     }
 
@@ -6112,23 +6111,6 @@ impl UtilityQueries {
             })
             .collect::<Result<Vec<_>, AppError>>()
             .map_err(to_gql_error)
-    }
-}
-
-/// Narrows the items a rename plan returns without touching what it reports.
-///
-/// `total`, `renamable`, `noop`, `conflicts`, `errors`, and the fingerprint
-/// keep describing every file in the plan, so apply still validates the whole
-/// plan against the fingerprint the caller previewed. `budget`, when set, is
-/// consumed across successive calls so one sample can span several plans.
-fn scope_rename_plan_items(plan: &mut RenamePlan, renamable_only: bool, budget: &mut Option<i32>) {
-    if renamable_only {
-        plan.items
-            .retain(|item| matches!(item.write_action, RenameWriteAction::Move));
-    }
-    if let Some(remaining) = budget.as_mut() {
-        plan.items.truncate((*remaining).max(0) as usize);
-        *remaining = remaining.saturating_sub(i32::try_from(plan.items.len()).unwrap_or(i32::MAX));
     }
 }
 

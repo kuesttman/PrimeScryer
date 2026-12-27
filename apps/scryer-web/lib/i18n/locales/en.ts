@@ -1651,6 +1651,8 @@ const en: LocaleDictionary = {
   "error.reason.IMPORT_UNSAFE_ARCHIVE_ENTRY_PATH": "Unsafe archive entry path.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "The existing file was kept because preparing its replacement failed.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Another file took the upgrade destination. The incoming file was kept.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Refusing to upgrade because the recycle bin path is unsafe.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1996,6 +1998,8 @@ const en: LocaleDictionary = {
     "Refusing to replace the file because the recycle bin is unavailable.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Restore destination changed after confirmation; preview and retry this item.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Another file took the restore destination. The selected file is still in the recycle bin.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "This scheduled script is already running.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6464,6 +6468,33 @@ const en: LocaleDictionary = {
   "rename.previewing": "Previewing…",
   "rename.applyButton": "Apply Rename",
   "rename.applying": "Applying…",
+  "rename.tag.collision": "Conflict",
+  "rename.tag.blocked": "Blocked",
+  "rename.tag.rename": "Rename",
+  "rename.tag.move": "Change folder",
+  "rename.tag.moveRename": "Move + rename",
+  "rename.tag.companion": "Sidecar",
+  "rename.tag.unchanged": "Unchanged",
+  "rename.tag.dual": "Dual audio",
+  "rename.tag.multi": "Multi-audio",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Portuguese audio",
+  "rename.tag.unproven": "Audio unverified",
+  "rename.filterSituation": "Filter by situation",
+  "rename.shownFiles": "Showing {{shown}} of {{total}} files.",
+  "rename.reason.sameTarget":
+    "Another file in this plan has the same destination.",
+  "rename.reason.occupied":
+    "The catalog already has a file at this destination.",
+  "rename.reason.otherEpisode": "Another episode is at the destination.",
+  "rename.reason.sourceUnknown": "The source path is unknown.",
+  "rename.reason.metadata": "Missing metadata to generate the filename.",
+  "rename.reason.outsideRoots": "The file is outside the library roots.",
+  "rename.reason.folderTemplate": "The title folder template is invalid.",
+  "rename.reason.outsideFolder":
+    "The file is outside the recorded title folder.",
+  "rename.reason.mostOutsideFolder":
+    "Most primary files are outside the recorded title folder.",
   "rename.currentPath": "Current",
   "rename.proposedPath": "Proposed",
   "rename.planSummary":

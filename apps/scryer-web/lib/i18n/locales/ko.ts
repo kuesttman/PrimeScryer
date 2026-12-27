@@ -1137,6 +1137,8 @@ const ko: LocaleDictionary = {
     "압축 파일 항목 경로가 안전하지 않습니다.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "대체 파일 준비에 실패해 기존 파일을 유지했습니다.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "다른 파일이 업그레이드 대상 경로를 차지했습니다. 새 파일은 보존되었습니다.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "휴지통 경로가 안전하지 않아 업그레이드를 거부합니다.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1483,6 +1485,8 @@ const ko: LocaleDictionary = {
     "휴지통을 사용할 수 없어 파일을 교체하지 않습니다.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "확인 후 복원 대상이 변경되었습니다. 이 항목을 미리 보고 다시 시도하세요.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "다른 파일이 복원 대상 경로를 차지했습니다. 선택한 파일은 휴지통에 남아 있습니다.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "이 예약 스크립트는 이미 실행 중입니다.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6255,6 +6259,30 @@ const ko: LocaleDictionary = {
   "rename.previewing": "미리보기 중…",
   "rename.applyButton": "이름 변경 적용",
   "rename.applying": "적용 중…",
+  "rename.tag.collision": "충돌",
+  "rename.tag.blocked": "차단됨",
+  "rename.tag.rename": "이름 변경",
+  "rename.tag.move": "폴더 이동",
+  "rename.tag.moveRename": "이동 및 이름 변경",
+  "rename.tag.companion": "동반 파일",
+  "rename.tag.unchanged": "변경 없음",
+  "rename.tag.dual": "이중 오디오",
+  "rename.tag.multi": "다중 오디오",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "포르투갈어 오디오",
+  "rename.tag.unproven": "오디오 미확인",
+  "rename.filterSituation": "상황별 필터",
+  "rename.shownFiles": "파일 {{total}}개 중 {{shown}}개 표시.",
+  "rename.reason.sameTarget": "계획의 다른 파일이 같은 대상 경로를 사용합니다.",
+  "rename.reason.occupied": "대상 경로에 카탈로그 파일이 이미 있습니다.",
+  "rename.reason.otherEpisode": "대상 경로에 다른 에피소드가 있습니다.",
+  "rename.reason.sourceUnknown": "원본 경로를 알 수 없습니다.",
+  "rename.reason.metadata": "파일 이름을 만들 메타데이터가 부족합니다.",
+  "rename.reason.outsideRoots": "파일이 라이브러리 루트 폴더 밖에 있습니다.",
+  "rename.reason.folderTemplate": "작품의 폴더 템플릿이 잘못되었습니다.",
+  "rename.reason.outsideFolder": "파일이 작품에 등록된 폴더 밖에 있습니다.",
+  "rename.reason.mostOutsideFolder":
+    "기본 파일 대부분이 작품에 등록된 폴더 밖에 있습니다.",
   "rename.currentPath": "현재의",
   "rename.proposedPath": "제안됨",
   "rename.planSummary":

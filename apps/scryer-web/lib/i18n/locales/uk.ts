@@ -1675,6 +1675,8 @@ const uk: LocaleDictionary = {
     "Небезпечний шлях елемента архіву.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Наявний файл збережено, бо підготовка його заміни не вдалася.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Інший файл зайняв місце, призначене для оновлення. Новий файл збережено.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Оновлення відхилено, бо шлях до кошика небезпечний.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2019,6 +2021,8 @@ const uk: LocaleDictionary = {
     "Заміну файлу відхилено, бо кошик недоступний.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Місце відновлення змінилося після підтвердження; перегляньте й повторіть для цього елемента.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Інший файл зайняв місце, призначене для відновлення. Вибраний файл залишився в кошику.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Цей скрипт за розкладом уже виконується.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6565,6 +6569,30 @@ const uk: LocaleDictionary = {
   "rename.previewing": "Попередній перегляд…",
   "rename.applyButton": "Застосувати перейменування",
   "rename.applying": "Застосування…",
+  "rename.tag.collision": "Конфлікт",
+  "rename.tag.blocked": "Заблоковано",
+  "rename.tag.rename": "Перейменувати",
+  "rename.tag.move": "Змінити теку",
+  "rename.tag.moveRename": "Перемістити й перейменувати",
+  "rename.tag.companion": "Супровідний файл",
+  "rename.tag.unchanged": "Без змін",
+  "rename.tag.dual": "Дві звукові доріжки",
+  "rename.tag.multi": "Кілька звукових доріжок",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Португальське аудіо",
+  "rename.tag.unproven": "Аудіо не підтверджено",
+  "rename.filterSituation": "Фільтрувати за ситуацією",
+  "rename.shownFiles": "Показано {{shown}} із {{total}} файлів.",
+  "rename.reason.sameTarget": "Інший файл у плані має те саме призначення.",
+  "rename.reason.occupied": "За цільовим шляхом уже є файл із каталогу.",
+  "rename.reason.otherEpisode": "За цільовим шляхом є інший епізод.",
+  "rename.reason.sourceUnknown": "Початковий шлях невідомий.",
+  "rename.reason.metadata": "Бракує метаданих для назви файлу.",
+  "rename.reason.outsideRoots": "Файл за межами кореневих тек бібліотеки.",
+  "rename.reason.folderTemplate": "Шаблон теки твору недійсний.",
+  "rename.reason.outsideFolder": "Файл за межами зареєстрованої теки твору.",
+  "rename.reason.mostOutsideFolder":
+    "Більшість основних файлів за межами зареєстрованої теки твору.",
   "rename.currentPath": "Поточний",
   "rename.proposedPath": "Запропонований",
   "rename.planSummary":

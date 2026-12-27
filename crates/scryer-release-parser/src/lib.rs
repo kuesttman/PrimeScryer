@@ -30,7 +30,7 @@ pub use model::{
     StreamingService, TargetScoredAnalysis, TargetedReleaseParseAnalysis, TitleSegment,
     TitleSegmentKind, TokenAnnotations, TokenRange, TokenRole, VideoCodec,
 };
-pub use parse::{SCORING_MODEL_VERSION, explicit_episode_title_text};
+pub use parse::{SCORING_MODEL_VERSION, explicit_episode_title_text, named_bitrate_label};
 pub use sanitize::html_named_entity;
 pub use stereoscopy::{
     ParsedStereoscopy, StereoEncoding, StereoEvidence, StereoLayout, StereoPresentation,

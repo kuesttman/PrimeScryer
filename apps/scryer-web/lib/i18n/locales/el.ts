@@ -1702,6 +1702,8 @@ const el: LocaleDictionary = {
     "Μη ασφαλής διαδρομή εγγραφής αρχειοθήκης.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Το υπάρχον αρχείο διατηρήθηκε, επειδή η προετοιμασία της αντικατάστασής του απέτυχε.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Ένα άλλο αρχείο κατέλαβε τη θέση της αναβάθμισης. Το νέο αρχείο διατηρήθηκε.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Η αναβάθμιση δεν θα γίνει, επειδή η διαδρομή του κάδου ανακύκλωσης δεν είναι ασφαλής.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2053,6 +2055,8 @@ const el: LocaleDictionary = {
     "Το αρχείο δεν θα αντικατασταθεί, επειδή ο κάδος ανακύκλωσης δεν είναι διαθέσιμος.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Ο προορισμός επαναφοράς άλλαξε μετά την επιβεβαίωση· κάντε προεπισκόπηση και δοκιμάστε ξανά για αυτό το στοιχείο.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Ένα άλλο αρχείο κατέλαβε τη θέση επαναφοράς. Το επιλεγμένο αρχείο παραμένει στον κάδο ανακύκλωσης.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Αυτό το προγραμματισμένο σενάριο εκτελείται ήδη.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6692,6 +6696,34 @@ const el: LocaleDictionary = {
   "rename.previewing": "Προεπισκόπηση…",
   "rename.applyButton": "Εφαρμογή μετονομασίας",
   "rename.applying": "Εφαρμογή…",
+  "rename.tag.collision": "Σύγκρουση",
+  "rename.tag.blocked": "Μπλοκαρισμένο",
+  "rename.tag.rename": "Μετονομασία",
+  "rename.tag.move": "Αλλαγή φακέλου",
+  "rename.tag.moveRename": "Μετακίνηση + μετονομασία",
+  "rename.tag.companion": "Συνοδευτικό αρχείο",
+  "rename.tag.unchanged": "Χωρίς αλλαγή",
+  "rename.tag.dual": "Διπλός ήχος",
+  "rename.tag.multi": "Πολλαπλά κομμάτια ήχου",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Πορτογαλικός ήχος",
+  "rename.tag.unproven": "Ανεπιβεβαίωτος ήχος",
+  "rename.filterSituation": "Φίλτρο ανά κατάσταση",
+  "rename.shownFiles": "Εμφανίζονται {{shown}} από {{total}} αρχεία.",
+  "rename.reason.sameTarget": "Άλλο αρχείο στο σχέδιο έχει τον ίδιο προορισμό.",
+  "rename.reason.occupied": "Υπάρχει ήδη αρχείο του καταλόγου στον προορισμό.",
+  "rename.reason.otherEpisode": "Στον προορισμό βρίσκεται άλλο επεισόδιο.",
+  "rename.reason.sourceUnknown": "Η διαδρομή προέλευσης είναι άγνωστη.",
+  "rename.reason.metadata":
+    "Λείπουν μεταδεδομένα για τη δημιουργία ονόματος αρχείου.",
+  "rename.reason.outsideRoots":
+    "Το αρχείο είναι εκτός των ριζικών φακέλων της βιβλιοθήκης.",
+  "rename.reason.folderTemplate":
+    "Το πρότυπο φακέλου του τίτλου δεν είναι έγκυρο.",
+  "rename.reason.outsideFolder":
+    "Το αρχείο είναι εκτός του καταχωρισμένου φακέλου του τίτλου.",
+  "rename.reason.mostOutsideFolder":
+    "Τα περισσότερα πρωτεύοντα αρχεία είναι εκτός του καταχωρισμένου φακέλου του τίτλου.",
   "rename.currentPath": "Τρέχουσα",
   "rename.proposedPath": "Προτεινόμενη",
   "rename.planSummary":

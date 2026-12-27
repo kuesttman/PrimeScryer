@@ -1154,6 +1154,8 @@ const pt_BR: LocaleDictionary = {
     "Caminho de entrada do arquivo compactado inseguro.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "O arquivo existente foi mantido porque a preparação do substituto falhou.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Outro arquivo ocupou o destino da atualização. O arquivo novo foi preservado.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "A atualização foi recusada porque o caminho da lixeira é inseguro.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -1506,6 +1508,8 @@ const pt_BR: LocaleDictionary = {
     "A substituição do arquivo foi recusada porque a lixeira não está disponível.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "O destino da restauração mudou após a confirmação; gere a prévia e tente este item novamente.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Outro arquivo ocupou o destino da restauração. O arquivo selecionado continua na lixeira.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Este script agendado já está em execução.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6418,6 +6422,31 @@ const pt_BR: LocaleDictionary = {
   "rename.previewing": "Visualizando…",
   "rename.applyButton": "Aplicar renomeação",
   "rename.applying": "Aplicando…",
+  "rename.tag.collision": "Conflito",
+  "rename.tag.blocked": "Bloqueado",
+  "rename.tag.rename": "Renomear",
+  "rename.tag.move": "Mudar de pasta",
+  "rename.tag.moveRename": "Mover + renomear",
+  "rename.tag.companion": "Acompanhante",
+  "rename.tag.unchanged": "Sem mudança",
+  "rename.tag.dual": "DUAL",
+  "rename.tag.multi": "MULTI",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Áudio PT",
+  "rename.tag.unproven": "Áudio incerto",
+  "rename.filterSituation": "Filtrar por situação",
+  "rename.shownFiles": "Exibindo {{shown}} de {{total}} arquivos.",
+  "rename.reason.sameTarget": "Outro arquivo do plano tem o mesmo destino.",
+  "rename.reason.occupied": "Já há um arquivo do catálogo no destino.",
+  "rename.reason.otherEpisode": "Outro episódio está no destino.",
+  "rename.reason.sourceUnknown": "O caminho de origem é desconhecido.",
+  "rename.reason.metadata": "Faltam metadados para gerar o nome.",
+  "rename.reason.outsideRoots": "O arquivo está fora das raízes da biblioteca.",
+  "rename.reason.folderTemplate": "O modelo da pasta do título é inválido.",
+  "rename.reason.outsideFolder":
+    "O arquivo está fora da pasta registrada do título.",
+  "rename.reason.mostOutsideFolder":
+    "A maioria dos arquivos primários está fora da pasta registrada do título.",
   "rename.currentPath": "Atual",
   "rename.proposedPath": "Proposto",
   "rename.planSummary":

@@ -1381,6 +1381,32 @@ const ru: LocaleDictionary = {
   "rename.previewing": "Подготовка предпросмотра…",
   "rename.applyButton": "Применить переименование",
   "rename.applying": "Применение…",
+  "rename.tag.collision": "Конфликт",
+  "rename.tag.blocked": "Заблокировано",
+  "rename.tag.rename": "Переименовать",
+  "rename.tag.move": "Сменить папку",
+  "rename.tag.moveRename": "Переместить и переименовать",
+  "rename.tag.companion": "Сопутствующий файл",
+  "rename.tag.unchanged": "Без изменений",
+  "rename.tag.dual": "Две аудиодорожки",
+  "rename.tag.multi": "Несколько аудиодорожек",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Португальская озвучка",
+  "rename.tag.unproven": "Язык аудио не подтверждён",
+  "rename.filterSituation": "Фильтр по ситуации",
+  "rename.shownFiles": "Показано {{shown}} из {{total}} файлов.",
+  "rename.reason.sameTarget": "В плане есть другой файл с тем же назначением.",
+  "rename.reason.occupied": "По этому пути уже находится файл из каталога.",
+  "rename.reason.otherEpisode": "По этому пути находится другой эпизод.",
+  "rename.reason.sourceUnknown": "Исходный путь неизвестен.",
+  "rename.reason.metadata": "Недостаточно метаданных для создания имени файла.",
+  "rename.reason.outsideRoots":
+    "Файл находится за пределами корневых папок библиотеки.",
+  "rename.reason.folderTemplate": "Шаблон папки тайтла недействителен.",
+  "rename.reason.outsideFolder":
+    "Файл находится вне зарегистрированной папки тайтла.",
+  "rename.reason.mostOutsideFolder":
+    "Большинство основных файлов находятся вне зарегистрированной папки тайтла.",
   "rename.currentPath": "Текущий",
   "rename.proposedPath": "Предлагаемый",
   "rename.planSummary":
@@ -8888,6 +8914,8 @@ const ru: LocaleDictionary = {
     "Небезопасный путь элемента архива.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Существующий файл сохранён: подготовка его замены не удалась.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Другой файл занял место, предназначенное для обновления. Новый файл сохранён.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Замена улучшенной версией запрещена: путь к корзине небезопасен.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -9234,6 +9262,8 @@ const ru: LocaleDictionary = {
     "Замена файла запрещена: корзина недоступна.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Путь назначения восстановления изменился после подтверждения; просмотрите этот элемент и повторите попытку.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Другой файл занял место, предназначенное для восстановления. Выбранный файл остался в корзине.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Этот скрипт по расписанию уже выполняется.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":

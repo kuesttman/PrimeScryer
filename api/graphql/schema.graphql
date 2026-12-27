@@ -21492,6 +21492,32 @@ type MediaRenameApplyPayload {
 }
 
 """
+Audio classification used by the rename naming rules.
+"""
+enum MediaRenameAudioValue {
+	"""
+	The naming rules give this file the Dual marker.
+	"""
+	DUAL
+	"""
+	The naming rules give this file the MULTi marker.
+	"""
+	MULTI
+	"""
+	The naming rules give this file the LEG marker.
+	"""
+	LEG
+	"""
+	The audio includes Portuguese and no audio marker is needed.
+	"""
+	PORTUGUESE_AUDIO
+	"""
+	The naming rules establish no audio marker or Portuguese track.
+	"""
+	UNPROVEN
+}
+
+"""
 Idempotent request to apply a bulk rename plan.
 """
 input MediaRenameBulkApplyInput {
@@ -21507,6 +21533,32 @@ input MediaRenameBulkApplyInput {
 	Optional caller key preventing duplicate application of the same request.
 	"""
 	idempotencyKey: String
+}
+
+"""
+Naming facts from already available analysis and its naming fallbacks.
+"""
+type MediaRenameFileFactsPayload {
+	"""
+	Audio classification used by the filename template.
+	"""
+	audio: MediaRenameAudioValue!
+	"""
+	Resolution label used by the filename template.
+	"""
+	resolution: String
+	"""
+	Dynamic range label used by the filename template.
+	"""
+	dynamicRange: String
+	"""
+	Video codec label used by the filename template.
+	"""
+	videoCodec: String
+	"""
+	Bitrate used to render the filename label, in bits per second.
+	"""
+	bitrateBps: Long
 }
 
 """
@@ -21589,6 +21641,14 @@ type MediaRenamePlanItemPayload {
 	`collisionEpisodeIds`.
 	"""
 	collisionOccupantEpisodeIds: [ID!]!
+	"""
+	Display classification derived from this plan item.
+	"""
+	situation: MediaRenameSituationValue!
+	"""
+	Facts used for naming, or null when no analysis was used.
+	"""
+	facts: MediaRenameFileFactsPayload
 }
 
 """
@@ -21656,6 +21716,10 @@ type MediaRenamePlanPayload {
 	Plan items in deterministic service order.
 	"""
 	items: [MediaRenamePlanItemPayload!]!
+	"""
+	Counts for the whole plan, including items omitted by sampling.
+	"""
+	situationCounts: [MediaRenameSituationCountPayload!]!
 }
 
 """
@@ -21678,6 +21742,10 @@ input MediaRenamePreviewBulkInput {
 	Maximum number of `items` returned across all plans; counts and fingerprints still describe the whole plan.
 	"""
 	maxItems: Int
+	"""
+	Maximum number of returned items in each situation across all plans.
+	"""
+	maxItemsPerSituation: Int
 }
 
 """
@@ -21704,6 +21772,58 @@ input MediaRenamePreviewInput {
 	Maximum number of `items` returned; counts and fingerprint still describe the whole plan.
 	"""
 	maxItems: Int
+	"""
+	Maximum number of returned items in each situation.
+	"""
+	maxItemsPerSituation: Int
+}
+
+"""
+Number of files in a rename situation.
+"""
+type MediaRenameSituationCountPayload {
+	"""
+	Situation counted by this entry.
+	"""
+	situation: MediaRenameSituationValue!
+	"""
+	Number of plan items in this situation.
+	"""
+	count: Int!
+}
+
+"""
+What the rename plan would do with a file.
+"""
+enum MediaRenameSituationValue {
+	"""
+	The destination is occupied or claimed by another plan item.
+	"""
+	COLLISION
+	"""
+	The file cannot be renamed for the reason given by reasonCode.
+	"""
+	BLOCKED
+	"""
+	Only the filename changes.
+	"""
+	RENAME_ONLY
+	"""
+	Only the containing folder changes.
+	"""
+	MOVE_FOLDER
+	"""
+	Both the containing folder and the filename change.
+	"""
+	MOVE_AND_RENAME
+	"""
+	A sidecar moves with its media file.
+	"""
+	COMPANION
+	"""
+	The file is already where the plan wants it.
+	"""
+	UNCHANGED
 }
 
 """

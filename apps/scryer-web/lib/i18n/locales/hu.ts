@@ -1684,6 +1684,8 @@ const hu: LocaleDictionary = {
     "Nem biztonságos archívumbejegyzés-útvonal.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "A meglévő fájl megmaradt, mert a helyettesítőjének előkészítése sikertelen volt.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Egy másik fájl elfoglalta a frissítés célhelyét. Az új fájl megmaradt.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "A frissítés megtagadva, mert a lomtár útvonala nem biztonságos.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2032,6 +2034,8 @@ const hu: LocaleDictionary = {
     "A fájl cseréje megtagadva, mert a lomtár nem érhető el.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "A visszaállítási cél megváltozott a megerősítés után; tekintse meg az előnézetet, és próbálja újra ezt az elemet.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Egy másik fájl elfoglalta a visszaállítás célhelyét. A kiválasztott fájl továbbra is a lomtárban van.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Ez az ütemezett szkript már fut.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6586,6 +6590,31 @@ const hu: LocaleDictionary = {
   "rename.previewing": "Előnézet…",
   "rename.applyButton": "Átnevezés alkalmazása",
   "rename.applying": "Alkalmazás…",
+  "rename.tag.collision": "Ütközés",
+  "rename.tag.blocked": "Blokkolva",
+  "rename.tag.rename": "Átnevezés",
+  "rename.tag.move": "Mappaváltás",
+  "rename.tag.moveRename": "Áthelyezés és átnevezés",
+  "rename.tag.companion": "Kísérőfájl",
+  "rename.tag.unchanged": "Változatlan",
+  "rename.tag.dual": "Két hangsáv",
+  "rename.tag.multi": "Több hangsáv",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Portugál hang",
+  "rename.tag.unproven": "Nem igazolt hang",
+  "rename.filterSituation": "Szűrés helyzet szerint",
+  "rename.shownFiles": "{{shown}} / {{total}} fájl látható.",
+  "rename.reason.sameTarget": "A tervben egy másik fájl célhelye is ez.",
+  "rename.reason.occupied": "A célhelyen már van egy fájl a katalógusból.",
+  "rename.reason.otherEpisode": "A célhelyen egy másik epizód van.",
+  "rename.reason.sourceUnknown": "A forrás elérési útja ismeretlen.",
+  "rename.reason.metadata": "Hiányoznak a fájlnévhez szükséges metaadatok.",
+  "rename.reason.outsideRoots": "A fájl a könyvtár gyökérmappáin kívül van.",
+  "rename.reason.folderTemplate": "A cím mappasablonja érvénytelen.",
+  "rename.reason.outsideFolder":
+    "A fájl a cím nyilvántartott mappáján kívül van.",
+  "rename.reason.mostOutsideFolder":
+    "Az elsődleges fájlok többsége a cím nyilvántartott mappáján kívül van.",
   "rename.currentPath": "Jelenlegi",
   "rename.proposedPath": "Javasolt",
   "rename.planSummary":

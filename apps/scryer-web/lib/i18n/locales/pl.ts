@@ -1693,6 +1693,8 @@ const pl: LocaleDictionary = {
     "Niebezpieczna ścieżka wpisu archiwum.",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "Istniejący plik zachowano, ponieważ przygotowanie jego zamiennika nie powiodło się.",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "Inny plik zajął ścieżkę docelową aktualizacji. Nowy plik został zachowany.",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "Odmowa aktualizacji, ponieważ ścieżka kosza jest niebezpieczna.",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -2041,6 +2043,8 @@ const pl: LocaleDictionary = {
     "Odmowa zastąpienia pliku, ponieważ kosz jest niedostępny.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Miejsce docelowe przywracania zmieniło się po potwierdzeniu; wyświetl podgląd i ponów ten element.",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "Inny plik zajął ścieżkę docelową przywracania. Wybrany plik nadal znajduje się w koszu.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "Ten zaplanowany skrypt już działa.",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
@@ -6630,6 +6634,33 @@ const pl: LocaleDictionary = {
   "rename.previewing": "Tworzenie podglądu…",
   "rename.applyButton": "Zastosuj zmianę nazw",
   "rename.applying": "Stosowanie…",
+  "rename.tag.collision": "Konflikt",
+  "rename.tag.blocked": "Zablokowane",
+  "rename.tag.rename": "Zmień nazwę",
+  "rename.tag.move": "Zmień folder",
+  "rename.tag.moveRename": "Przenieś i zmień nazwę",
+  "rename.tag.companion": "Plik towarzyszący",
+  "rename.tag.unchanged": "Bez zmian",
+  "rename.tag.dual": "Dwie ścieżki audio",
+  "rename.tag.multi": "Wiele ścieżek audio",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "Portugalskie audio",
+  "rename.tag.unproven": "Audio niepotwierdzone",
+  "rename.filterSituation": "Filtruj według sytuacji",
+  "rename.shownFiles": "Wyświetlono {{shown}} z {{total}} plików.",
+  "rename.reason.sameTarget": "Inny plik w planie ma ten sam cel.",
+  "rename.reason.occupied": "W miejscu docelowym jest już plik z katalogu.",
+  "rename.reason.otherEpisode": "W miejscu docelowym jest inny odcinek.",
+  "rename.reason.sourceUnknown": "Ścieżka źródłowa jest nieznana.",
+  "rename.reason.metadata":
+    "Brakuje metadanych potrzebnych do utworzenia nazwy pliku.",
+  "rename.reason.outsideRoots":
+    "Plik znajduje się poza folderami głównymi biblioteki.",
+  "rename.reason.folderTemplate": "Szablon folderu tytułu jest nieprawidłowy.",
+  "rename.reason.outsideFolder":
+    "Plik znajduje się poza zarejestrowanym folderem tytułu.",
+  "rename.reason.mostOutsideFolder":
+    "Większość plików głównych znajduje się poza zarejestrowanym folderem tytułu.",
   "rename.currentPath": "Bieżąca",
   "rename.proposedPath": "Proponowana",
   "rename.planSummary":

@@ -2974,6 +2974,30 @@ const zh_HK: LocaleDictionary = {
   "rename.previewing": "預覽中…",
   "rename.applyButton": "應用重命名",
   "rename.applying": "應用中…",
+  "rename.tag.collision": "衝突",
+  "rename.tag.blocked": "已阻止",
+  "rename.tag.rename": "重新命名",
+  "rename.tag.move": "更換資料夾",
+  "rename.tag.moveRename": "移動並重新命名",
+  "rename.tag.companion": "附屬檔案",
+  "rename.tag.unchanged": "不變",
+  "rename.tag.dual": "雙音軌",
+  "rename.tag.multi": "多音軌",
+  "rename.tag.leg": "LEG",
+  "rename.tag.portuguese": "葡萄牙語音軌",
+  "rename.tag.unproven": "音軌未確認",
+  "rename.filterSituation": "按情況篩選",
+  "rename.shownFiles": "顯示 {{shown}} 個檔案，共 {{total}} 個。",
+  "rename.reason.sameTarget": "計劃中的另一個檔案使用相同的目標路徑。",
+  "rename.reason.occupied": "目標路徑已有目錄中登記的檔案。",
+  "rename.reason.otherEpisode": "目標路徑已有另一集的檔案。",
+  "rename.reason.sourceUnknown": "來源路徑不明。",
+  "rename.reason.metadata": "缺少產生檔案名稱所需的中繼資料。",
+  "rename.reason.outsideRoots": "檔案位於媒體庫根目錄之外。",
+  "rename.reason.folderTemplate": "作品的資料夾範本無效。",
+  "rename.reason.outsideFolder": "檔案位於作品已登記的資料夾之外。",
+  "rename.reason.mostOutsideFolder":
+    "大部分主要檔案都在作品已登記的資料夾之外。",
   "rename.currentPath": "當前的",
   "rename.proposedPath": "建議的",
   "rename.planSummary":
@@ -10987,6 +11011,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.IMPORT_UNSAFE_ARCHIVE_ENTRY_PATH": "壓縮檔項目路徑不安全。",
   "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
     "由於準備替換檔案失敗，已保留現有檔案。",
+  "error.reason.IMPORT_UPGRADE_DESTINATION_OCCUPIED":
+    "另一個檔案佔用了升級的目標位置。新檔案已保留。",
   "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
     "拒絕升級，因為垃圾桶路徑不安全。",
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
@@ -11308,6 +11334,8 @@ const zh_HK: LocaleDictionary = {
     "拒絕取代檔案，因為垃圾桶無法使用。",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "確認後還原目的地已變更；請預覽後重試此項目。",
+  "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
+    "另一個檔案佔用了還原的目標位置。所選檔案仍在資源回收筒內。",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
     "此排程指令碼已在執行中。",
   "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED": "此排程指令碼已停用。",

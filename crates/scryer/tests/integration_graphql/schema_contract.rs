@@ -2277,9 +2277,18 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Rename preview facts and situation counts add two objects and two enums.
+    for name in [
+        "MediaRenameAudioValue",
+        "MediaRenameFileFactsPayload",
+        "MediaRenameSituationCountPayload",
+        "MediaRenameSituationValue",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1387,
+        1391,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2450,8 +2459,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Episode link repair adds four payloads: 718->722.
     // Movie duration suspects add their page, row and file objects: 722->725.
     // The local rename journal adds two payloads: 725->727.
-    // PrimeScryer: MediaFileReleasePayload: 727->728.
-    assert_eq!(kind_count("OBJECT"), 728);
+    // PrimeScryer: MediaFileReleasePayload: 729->730.
+    assert_eq!(kind_count("OBJECT"), 730);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2583,8 +2592,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the 11 catalog enums on top of its 312
     // make 323.
     // Movie duration suspects add DurationSuspectReasonValue: 324->325.
-    // PrimeScryer: the two release data enums: 326->328.
-    assert_eq!(kind_count("ENUM"), 328);
+    // Rename preview facts and situations add two enums: 326->328.
+    // PrimeScryer: the two release data enums: 328->330.
+    assert_eq!(kind_count("ENUM"), 330);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     assert_eq!(kind_count("SCALAR"), 11);
