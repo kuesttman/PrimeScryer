@@ -853,6 +853,12 @@ impl TitleStore {
                 }
                 delete_title_search_projection_sql_tx(tx, &id).await?;
                 delete_indexer_search_learning_for_title_tx(tx, &id).await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM ps_title_naming_names WHERE title_id = {}",
+                    &[SqlArg::Text(id.clone())],
+                )
+                .await?;
                 // `monitor_selections` is keyed by (owner_kind, owner_id) with
                 // no foreign key, so the cascade has to be explicit.
                 replace_monitor_selection_tx(tx, OWNER_KIND_TITLE, &id, None).await?;
@@ -954,6 +960,30 @@ impl TitleStore {
 
 #[async_trait]
 impl TitleRepository for TitleStore {
+    async fn title_naming_names(
+        &self,
+        ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, String>> {
+        naming_names::read(&self.datastore, ids).await
+    }
+
+    async fn title_naming_targets(
+        &self,
+        ids: &[String],
+    ) -> AppResult<Vec<scryer_application::TitleNamingTarget>> {
+        naming_names::targets(&self.datastore, ids).await
+    }
+
+    async fn write_title_naming_names(
+        &self,
+        choices: &[(scryer_application::TitleNamingTarget, Option<String>)],
+        actor_id: &str,
+        chosen_at: DateTime<Utc>,
+        check_folder: bool,
+    ) -> AppResult<std::collections::HashSet<String>> {
+        naming_names::write(&self.datastore, choices, actor_id, chosen_at, check_folder).await
+    }
+
     async fn list_duration_candidates(
         &self,
         library_id: &str,
@@ -4328,6 +4358,7 @@ impl TitleRepository for TitleStore {
                         "DELETE FROM library_probe_signatures WHERE title_id IN ({ids})",
                         "DELETE FROM library_scan_unmatched_items WHERE title_id IN ({ids})",
                         "DELETE FROM indexer_search_learning WHERE title_id IN ({ids})",
+                        "DELETE FROM ps_title_naming_names WHERE title_id IN ({ids})",
                     ];
                     for chunk in ids.chunks(per_statement) {
                         lock_deleted_titles_tx(tx, chunk).await?;
@@ -8977,6 +9008,7 @@ mod duration_reads;
 mod duration_reads_tests;
 #[cfg(test)]
 mod external_id_presence_tests;
+mod naming_names;
 
 #[cfg(test)]
 mod catalog_order_tests;
@@ -10661,6 +10693,10 @@ mod tests {
                 .await
                 .expect("file tables should be created");
         }
+        sqlx::query("CREATE TABLE ps_title_naming_names (title_id TEXT PRIMARY KEY NOT NULL)")
+            .execute(&pool)
+            .await
+            .expect("ps_title_naming_names table should be created");
 
         let store = TitleStore::new(StoreDatastore::Sqlite {
             pool: pool.clone(),

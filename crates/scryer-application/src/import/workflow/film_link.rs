@@ -398,7 +398,7 @@ pub(crate) async fn place_film_link(
 /// import places it. Returns the title folder and the file's path.
 async fn film_destination(
     app: &AppUseCase,
-    target: &Title,
+    target: &crate::library::naming_names::TitleForNaming,
     side: FilmSide,
     file_name: &str,
 ) -> AppResult<(PathBuf, PathBuf)> {
@@ -524,7 +524,7 @@ pub(crate) async fn link_into_other_side(
 ) -> AppResult<String> {
     let target_side = source_side.other();
     let _title_guard = admit_follow_into(app, pair.title(target_side)).await?;
-    let target = app.title_for_naming(pair.title(target_side)).await;
+    let target = app.title_for_naming(pair.title(target_side)).await?;
     let source_path = stored_path_to_path_buf(&source.file_path);
     let file_name = source_path
         .file_name()
@@ -1119,9 +1119,9 @@ async fn follow_inner(
         SideFile::One(current) if current.id == file.id => Ok(None),
         SideFile::One(current) => {
             if side_takes_file(app, &pair, other_side, &current, file).await? {
-                let other = app.title_for_naming(pair.title(other_side)).await;
+                let other = pair.title(other_side);
                 crate::upgrade::replace_paired_film_file(
-                    app, actor, import_id, &other, &current, file,
+                    app, actor, import_id, other, &current, file,
                 )
                 .await
                 .map(Some)

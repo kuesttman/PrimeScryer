@@ -214,8 +214,8 @@ struct Inner {
     jobs: HashMap<String, Served>,
     /// How many grants have been made.
     grants: u64,
-    /// Workers whose run is settled at their next status.
-    settle: HashSet<String>,
+    /// Workers waiting for a status, with the only run it can restart.
+    settle: HashMap<String, Option<(String, u32)>>,
 }
 
 /// An upload block refused, with the bytes the target holds in order when
@@ -660,19 +660,24 @@ impl LinkJobs {
         Ok((held, pending, pushes))
     }
 
-    /// Settle the worker's run at its next status.
-    pub fn settle_later(&self, worker_id: &str) {
-        self.lock().settle.insert(worker_id.to_string());
+    /// Settle the worker's run at its next status. An opening that saw no
+    /// run never replaces the run a newer opening recorded.
+    pub fn settle_later(&self, worker_id: &str, run: Option<(String, u32)>) {
+        let mut inner = self.lock();
+        let settling = inner.settle.entry(worker_id.to_string()).or_default();
+        if run.is_some() {
+            *settling = run;
+        }
     }
 
-    /// Whether the worker's run is to be settled now.
-    pub fn take_settle(&self, worker_id: &str) -> bool {
+    /// The pending settlement, even if the worker held no run at opening.
+    pub fn take_settle(&self, worker_id: &str) -> Option<Option<(String, u32)>> {
         self.lock().settle.remove(worker_id)
     }
 
     /// Give a worker the job the queue chose for it: the job and its pass.
     /// Returns whether its control stream took them; the lease stands either
-    /// way, and the job is given again when the worker next connects.
+    /// way, and a run not taken is given again at the worker's next status.
     pub fn start(&self, worker_id: &str, start: &TranscodeStart) -> bool {
         if self.scratch.is_none() {
             return false;
@@ -694,6 +699,10 @@ impl LinkJobs {
             // A status the worker sent before this pass cannot say it runs
             // it, so it no longer settles the worker's run.
             self.lock().settle.remove(worker_id);
+        } else {
+            // The worker's next status restarts the run nothing delivered,
+            // also after an opening that saw no run.
+            self.settle_later(worker_id, Some((start.job_id.clone(), start.run)));
         }
         given
     }
@@ -757,7 +766,7 @@ impl LinkJobs {
                     let job = self.grant(worker_id, &job_id, &source);
                     if !self.registry.push(worker_id, &job) {
                         debug!(job_id = %job_id, worker_id, "no control stream took a transcode job's new source");
-                        self.settle_later(worker_id);
+                        self.settle_later(worker_id, Some((job_id, run)));
                         return;
                     }
                 }
@@ -774,7 +783,7 @@ impl LinkJobs {
                 };
                 if !self.registry.push(worker_id, &pass) {
                     debug!(job_id = %job_id, worker_id, "no control stream took a transcode pass");
-                    self.settle_later(worker_id);
+                    self.settle_later(worker_id, Some((job_id, run)));
                 }
             }
             TranscodeRunAnswer::Drop { job_id } => self.stop(worker_id, &job_id),

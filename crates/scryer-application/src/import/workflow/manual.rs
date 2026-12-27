@@ -3654,7 +3654,7 @@ async fn execute_manual_series_movie_import(
     app: &AppUseCase,
     actor: &User,
     import_id: &str,
-    title: &scryer_domain::Title,
+    title: &impl NamingTitle,
     completed: Option<&CompletedDownload>,
     release_evidence: &ReleaseEvidence,
     source: &Path,
@@ -3667,6 +3667,8 @@ async fn execute_manual_series_movie_import(
     rename_enabled: bool,
     colon_replacement: crate::ColonReplacement,
 ) -> AppResult<ManualImportFileResult> {
+    let naming_title = title;
+    let title = naming_title.metadata();
     let link = match app
         .services
         .catalog
@@ -3775,7 +3777,7 @@ async fn execute_manual_series_movie_import(
         .and_then(series_movie_season_episode_token);
     let rendered_filename = if rename_enabled {
         sanitize_filesystem_component(&series_movie_import_filename_for_profile(
-            &title.name,
+            naming_title.naming_name(),
             season_episode.as_deref(),
             &link.movie.title,
             (!profile_slot.is_main()).then_some(quality_profile.name.as_str()),
@@ -3787,7 +3789,7 @@ async fn execute_manual_series_movie_import(
     };
     let use_season_folders = app.resolve_use_season_folders(title).await?;
     let dest_path = episodic_import_parent_path(
-        title,
+        naming_title,
         use_season_folders,
         full_folder_path,
         season_folder_template,
@@ -4554,7 +4556,7 @@ async fn execute_manual_import_with_release_evidence_inner(
             .collect::<Vec<_>>(),
     );
 
-    let title = app.title_for_naming(&title).await;
+    let title = app.title_for_naming(&title).await?;
     let ImportPathSettings {
         media_root,
         colon_replacement,

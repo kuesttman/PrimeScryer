@@ -1652,6 +1652,48 @@ fn extract_library_title_ids(raw: &str) -> (String, LibraryTitleWalk, bool) {
     (without_ids, walk, conflicting_ids)
 }
 
+/// Read the spelling of a recorded title folder without its catalog markers.
+pub(crate) fn recorded_folder_title_name(raw: &str) -> Option<String> {
+    let (without_ids, _, conflicting_ids) = extract_library_title_ids(raw);
+    if conflicting_ids {
+        return None;
+    }
+    static ANIME_IDS: OnceLock<Regex> = OnceLock::new();
+    let anime_ids = ANIME_IDS.get_or_init(|| {
+        Regex::new(
+            r"(?ix) [\[\{\(] \s* (?:anidb|anilist|mal)(?:id)? \s* [:=\-] \s* [0-9]+ \s* [\]\}\)]",
+        )
+        .expect("valid anime folder id marker regex")
+    });
+    let without_ids = anime_ids.replace_all(&without_ids, " ");
+    let mut name = trim_unpaired_brackets(&without_ids);
+    if let Some((base, bracket)) = name
+        .strip_suffix(']')
+        .and_then(|value| value.rsplit_once('['))
+    {
+        let mut ids = bracket.split_whitespace().peekable();
+        let has_imdb = ids.clone().any(|id| id.starts_with("tt"));
+        if ids.peek().is_some()
+            && ids.all(|id| {
+                let digits = id.strip_prefix("tt").unwrap_or(id);
+                !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+            })
+            && (has_imdb || super::rename::trailing_title_year_hint(base.trim_end()).is_some())
+        {
+            name = base.trim_end();
+        }
+    }
+    let name = super::rename::trailing_title_year_hint(name).unwrap_or(name);
+    let name = name.trim();
+    static YEAR_MARKER: OnceLock<Regex> = OnceLock::new();
+    let year_marker = YEAR_MARKER.get_or_init(|| {
+        Regex::new(r"\(\s*[0-9]{4}\s*\)|\[\s*[0-9]{4}\s*\]")
+            .expect("valid folder year marker regex")
+    });
+    (!year_marker.is_match(name) && name.chars().any(char::is_alphanumeric))
+        .then(|| name.to_owned())
+}
+
 fn library_id_token_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {

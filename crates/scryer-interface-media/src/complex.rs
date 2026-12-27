@@ -508,6 +508,22 @@ impl UserPayload {
 
 #[ComplexObject]
 impl TitlePayload {
+    /// Name chosen for file and folder templates, or null to use the catalog name.
+    async fn naming_name(&self, ctx: &Context<'_>) -> GqlResult<Option<String>> {
+        if let Some(loaders) = loaders_from_ctx(ctx) {
+            return loaders
+                .title_naming_name
+                .load_one(self.id.to_string())
+                .await;
+        }
+        let id = self.id.to_string();
+        app_from_ctx(ctx)?
+            .load_title_naming_names(std::slice::from_ref(&id))
+            .await
+            .map(|mut names| names.remove(&id))
+            .map_err(to_gql_error)
+    }
+
     /// The title's quality profiles: the main one first, then each quality
     /// profile its library adds, including those the title switched off.
     async fn quality_profiles(

@@ -1459,6 +1459,11 @@ async fn retire_source_title(
             std::slice::from_ref(&map.source_title_id),
         )
         .await?;
+    tx.execute(
+        "DELETE FROM ps_title_naming_names WHERE title_id = {}",
+        &[SqlArg::Text(map.source_title_id.clone())],
+    )
+    .await?;
     let removed = tx
         .execute(
             "DELETE FROM titles WHERE id = {}",

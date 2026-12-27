@@ -867,6 +867,50 @@ impl LibraryMutations {
         Ok(from_delete_episode_files_job_accepted(accepted))
     }
 
+    /// Save or clear the title's chosen name for file and folder templates.
+    async fn set_title_naming_name(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title to update.")] title_id: ID,
+        #[graphql(desc = "Facet containing the title.")] facet: MediaFacetValue,
+        #[graphql(desc = "Name to save. Null or omission clears the choice.")] name: Option<String>,
+    ) -> GqlResult<Option<String>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.set_title_naming_name(
+            &actor,
+            title_id.as_ref(),
+            facet.into_domain(),
+            name.as_deref(),
+        )
+        .await
+        .map_err(to_gql_error)
+    }
+
+    /// Choose each title's naming value from its recorded folder.
+    async fn fix_title_naming_names_from_folders(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Up to 100 distinct titles, in result order.")] title_ids: Vec<ID>,
+        #[graphql(desc = "Facet shared by the titles.")] facet: MediaFacetValue,
+    ) -> GqlResult<Vec<TitleNamingChoicePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let ids = title_ids.into_iter().map(String::from).collect::<Vec<_>>();
+        let results = app
+            .fix_title_naming_names_from_folders(&actor, &ids, facet.into_domain())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(results
+            .into_iter()
+            .map(|result| TitleNamingChoicePayload {
+                title_id: result.title_id.into(),
+                chosen_name: result.chosen_name,
+                reason_code: result.reason_code.map(str::to_owned),
+            })
+            .collect())
+    }
+
     /// Start a background job renaming the files of the given titles.
     async fn rename_titles(
         &self,

@@ -288,6 +288,13 @@ loader!(
     }
 );
 
+loader!(TitleNamingNameLoader, String, String, |ctx, keys| {
+    ctx.app
+        .load_title_naming_names(keys)
+        .await
+        .map_err(to_gql_error)
+});
+
 loader!(
     TitleMetadataLanguageOverrideLoader,
     String,
@@ -728,6 +735,7 @@ pub struct RequestLoaders {
     pub episodes_for_collection: DataLoader<EpisodesForCollectionLoader>,
     pub required_audio_override: DataLoader<RequiredAudioOverrideLoader>,
     pub preferred_audio_override: DataLoader<PreferredAudioOverrideLoader>,
+    pub title_naming_name: DataLoader<TitleNamingNameLoader>,
     pub title_metadata_language_override: DataLoader<TitleMetadataLanguageOverrideLoader>,
     pub library_metadata_language_override: DataLoader<LibraryMetadataLanguageOverrideLoader>,
     pub library_use_season_folders_override: DataLoader<LibraryUseSeasonFoldersOverrideLoader>,
@@ -790,6 +798,7 @@ impl RequestLoaders {
             episodes_for_collection: dl!(EpisodesForCollectionLoader),
             required_audio_override: dl!(RequiredAudioOverrideLoader),
             preferred_audio_override: dl!(PreferredAudioOverrideLoader),
+            title_naming_name: dl!(TitleNamingNameLoader),
             title_metadata_language_override: dl!(TitleMetadataLanguageOverrideLoader),
             library_metadata_language_override: dl!(LibraryMetadataLanguageOverrideLoader),
             library_use_season_folders_override: dl!(LibraryUseSeasonFoldersOverrideLoader),

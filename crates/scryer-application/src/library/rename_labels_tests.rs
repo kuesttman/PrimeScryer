@@ -145,9 +145,9 @@ fn label_values() {
         "Film - [WEB-DL, 4K, Dual]",
         "Film [WEB-DL (AMZN), 4K, IMAX]",
     ] {
-        assert!(names_4k(name, "Film"), "{name}");
+        assert!(names_4k(name, "Film", None), "{name}");
     }
-    assert!(!names_4k("Film [4KIDS Mbps]", "Film"));
+    assert!(!names_4k("Film [4KIDS Mbps]", "Film", None));
     for name in [
         "Film 4K Remaster",
         "Film.2021.WEB-DL.from.4K.master",
@@ -156,10 +156,10 @@ fn label_values() {
         "Film - 4K Kids",
         "Film.WEB-DL.4K,Remaster",
     ] {
-        assert!(!names_4k(name, "Film"), "{name}");
+        assert!(!names_4k(name, "Film", None), "{name}");
     }
-    assert!(!names_4k("The 4K Story (2021)", "The 4K Story"));
-    assert!(names_4k("The 4K Story - 4K", "The 4K Story"));
+    assert!(!names_4k("The 4K Story (2021)", "The 4K Story", None));
+    assert!(names_4k("The 4K Story - 4K", "The 4K Story", None));
 }
 
 #[test]

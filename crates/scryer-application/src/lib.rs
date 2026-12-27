@@ -124,6 +124,7 @@ mod integration;
 mod interactive_indexer_search_config;
 mod jobs;
 mod library;
+pub use library::naming_names::TitleNamingChoiceResult;
 #[path = "library/scan/scanner.rs"]
 mod library_scan;
 mod library_scan_analysis_config;
@@ -901,10 +902,10 @@ pub use ports::{
     StagedMediaRequestMetadata, StagedNzbStore, SubtitleDownloadRepository, SubtitlePluginProvider,
     SubtitleProviderClient, SubtitleProviderConfigRepository, SystemInfoProvider,
     TitleCatalogMatch, TitleHistoryTitleScope, TitleImageProcessor, TitleImageRepository,
-    TitleListProjection, TitleNameBucketQuery, TitleNameCandidate, TitleRepository,
-    TitleRowProjection, TitleSqlPredicate, TotpRepository, UserExternalAccountRepository,
-    UserRepository, VerifiedExternalIdentity, WebauthnRepository, WorkflowOperationInfo,
-    WorkflowOperationRepository, disc_download_held,
+    TitleListProjection, TitleNameBucketQuery, TitleNameCandidate, TitleNamingTarget,
+    TitleRepository, TitleRowProjection, TitleSqlPredicate, TotpRepository,
+    UserExternalAccountRepository, UserRepository, VerifiedExternalIdentity, WebauthnRepository,
+    WorkflowOperationInfo, WorkflowOperationRepository, disc_download_held,
 };
 pub use ports::{
     AudienceFavorite, AudienceFavoriteAccount, AudienceFavoriteAccountRead, AudienceFavoriteRead,
