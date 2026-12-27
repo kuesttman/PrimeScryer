@@ -285,6 +285,14 @@ impl DriveGateway for Gateway {
         }
     }
 
+    async fn open_stored_folders(
+        &self,
+        credential: &DriveCredential,
+        roots: &[DriveRoot],
+    ) -> DriveResult<()> {
+        self.open_folders(&credential.key, roots).await
+    }
+
     fn retire(&self, account_id: &str, revisions_up_to: i64) {
         self.retired
             .lock()

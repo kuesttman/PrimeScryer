@@ -166,12 +166,17 @@ impl DriveConnections {
     /// Makes an account the main one. It must open every chosen folder.
     pub async fn set_primary(&self, account_id: &str) -> AppResult<()> {
         let (account, sealed) = self.stored(account_id).await?;
-        let checked_roots = if account.is_primary || self.store.list_roots().await?.is_empty() {
-            Vec::new()
-        } else {
+        let mut checked_roots = Vec::new();
+        if !account.is_primary {
+            checked_roots = self.store.list_roots().await?;
+        }
+        if !checked_roots.is_empty() {
             let credential = self.credential(&account, &sealed)?;
-            self.roots_opened_by(&credential.key).await?
-        };
+            self.gateway
+                .open_stored_folders(&credential, &checked_roots)
+                .await
+                .map_err(refused)?;
+        }
         written(
             self.store
                 .set_primary(

@@ -159,6 +159,23 @@ impl DriveClient {
         Self::with_environment(credential, config, Environment::official())
     }
 
+    /// A client that asks these addresses instead of Google's, for the tests of
+    /// the crates that use this one. Not built into the product.
+    #[cfg(feature = "test-endpoints")]
+    pub fn with_endpoints(
+        credential: ServiceAccountCredential,
+        config: DriveClientConfig,
+        token_url: String,
+        api_base_url: String,
+    ) -> Result<Self, DriveError> {
+        let environment = Environment {
+            token_url,
+            api_base_url,
+            ..Environment::official()
+        };
+        Self::with_environment(credential, config, environment)
+    }
+
     pub(crate) fn with_environment(
         credential: ServiceAccountCredential,
         config: DriveClientConfig,

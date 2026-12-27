@@ -141,9 +141,16 @@ pub trait DriveGateway: Send + Sync {
     async fn check_key(&self, key: &SecretText) -> DriveResult<()>;
     /// Fails unless the key can list every chosen folder:
     /// `DRIVE_ROOT_NOT_ACCESSIBLE` when it cannot, and the code of the
-    /// failure when Google could not be asked. The key may not be
-    /// stored yet, so nothing of it is kept.
+    /// failure when Google could not be asked. For a key that is not stored
+    /// yet: nothing of it is kept.
     async fn open_folders(&self, key: &SecretText, roots: &[DriveRoot]) -> DriveResult<()>;
+    /// The same for a stored credential, which `retire` also ends: nothing
+    /// more is asked with it and the answer is `DRIVE_CREDENTIAL_CHANGED`.
+    async fn open_stored_folders(
+        &self,
+        credential: &DriveCredential,
+        roots: &[DriveRoot],
+    ) -> DriveResult<()>;
     /// Ends every use of an account's credential up to this revision: what is
     /// held is dropped, and a late caller gets `DRIVE_CREDENTIAL_CHANGED`
     /// without anything being asked of Google.

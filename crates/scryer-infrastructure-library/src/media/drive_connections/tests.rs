@@ -18,7 +18,8 @@ use scryer_application::drive_connections::{
     DriveAbilities, DriveAccount, DriveAccountKind, DriveConnections, DriveCredential, DriveFolder,
     DriveFolders, DriveRoot, SealedSecret, SecretText, SharedDrives, refusal,
 };
-use tokio::sync::oneshot;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::sync::{mpsc, oneshot, watch};
 
 use super::gateway::{gravest, root_refusal};
 use super::{DriveConnectionStore, GoogleDriveGateway, KeyedDriveSecretCipher};
@@ -269,12 +270,16 @@ fn the_cipher_refuses_without_a_key_and_round_trips_with_one() {
 
 /// A key file with a key generated here.
 fn key_file() -> String {
+    key_file_for("robot@example.invalid")
+}
+
+fn key_file_for(email: &str) -> String {
     let pair = KeyPair::generate(KeySize::Rsa2048).expect("test key");
     let der = AsDer::as_der(&pair).expect("pkcs8");
     let dashes = "-".repeat(5);
     let body = STANDARD.encode(der.as_ref());
     serde_json::json!({
-        "client_email": "robot@example.invalid",
+        "client_email": email,
         "private_key_id": "k1",
         "private_key": format!(
             "{dashes}BEGIN {label}{dashes}\n{body}\n{dashes}END {label}{dashes}\n",
@@ -405,6 +410,14 @@ impl DriveGateway for PausedGateway {
     async fn open_folders(&self, _key: &SecretText, _roots: &[DriveRoot]) -> DriveResult<()> {
         unreachable!("not part of saving a folder")
     }
+
+    async fn open_stored_folders(
+        &self,
+        _credential: &DriveCredential,
+        _roots: &[DriveRoot],
+    ) -> DriveResult<()> {
+        unreachable!("not part of saving a folder")
+    }
 }
 
 /// Only turns a step that never happens into a failure.
@@ -456,6 +469,152 @@ async fn a_request_in_flight_cannot_bring_a_removed_key_back() {
         "{error:?}"
     );
     assert!(gateway.inner.clients().held.is_empty());
+}
+
+/// A Drive that answers from this machine. Folder `fN` is the top of the
+/// shared drive `dN`, except as its name says.
+struct FakeDrive {
+    token_url: String,
+    api_base_url: String,
+    /// The folders asked about, in the order the requests arrived.
+    asked: Arc<Mutex<Vec<String>>>,
+    arrived: mpsc::UnboundedReceiver<()>,
+    /// Folder answers wait until this is true.
+    release: watch::Sender<bool>,
+}
+
+async fn fake_drive(held: bool) -> FakeDrive {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let (arrival, arrived) = mpsc::unbounded_channel();
+    let (release, released) = watch::channel(!held);
+    let seen = asked.clone();
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let (seen, arrival, mut released) = (seen.clone(), arrival.clone(), released.clone());
+            tokio::spawn(async move {
+                let mut head = Vec::new();
+                let mut chunk = [0_u8; 1024];
+                while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match stream.read(&mut chunk).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(read) => head.extend_from_slice(&chunk[..read]),
+                    }
+                }
+                let head = String::from_utf8_lossy(&head);
+                let folder = head
+                    .split_once("/drive/v3/files/")
+                    .and_then(|(_, rest)| rest.split_once('?'))
+                    .map(|(id, _)| id.to_owned());
+                let (status, body) = match folder {
+                    None => (
+                        "200 OK",
+                        serde_json::json!({"access_token": "t", "expires_in": 3600}),
+                    ),
+                    Some(id) => {
+                        seen.lock().unwrap().push(id.clone());
+                        let _ = arrival.send(());
+                        if released.wait_for(|open| *open).await.is_err() {
+                            return;
+                        }
+                        fake_folder(&id)
+                    }
+                };
+                let body = body.to_string();
+                let reply = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(reply.as_bytes()).await;
+                let _ = stream.shutdown().await;
+            });
+        }
+    });
+    FakeDrive {
+        token_url: format!("{base}/token"),
+        api_base_url: format!("{base}/drive/v3"),
+        asked,
+        arrived,
+        release,
+    }
+}
+
+fn fake_folder(id: &str) -> (&'static str, serde_json::Value) {
+    (
+        "200 OK",
+        serde_json::json!({
+            "id": id,
+            "name": id,
+            "mimeType": "application/vnd.google-apps.folder",
+            "driveId": id.replace('f', "d"),
+            "capabilities": {"canListChildren": true},
+        }),
+    )
+}
+
+impl FakeDrive {
+    fn gateway(&self) -> GoogleDriveGateway {
+        let mut gateway = GoogleDriveGateway::new();
+        gateway.endpoints = Some((self.token_url.clone(), self.api_base_url.clone()));
+        gateway
+    }
+}
+
+#[tokio::test]
+async fn removing_an_account_being_promoted_stops_its_folder_checks() {
+    let harness = Harness::sqlite_with_catalog().await;
+    let mut drive = fake_drive(true).await;
+    let store = Arc::new(DriveConnectionStore::new(harness.datastore.clone()));
+    let service = Arc::new(DriveConnections::new(
+        store.clone(),
+        Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+            EncryptionKey::generate(),
+        ))))),
+        Arc::new(drive.gateway()),
+        Arc::new(SystemDriveClock),
+    ));
+    for email in ["a@example.invalid", "b@example.invalid"] {
+        service
+            .add_service_accounts(vec![SecretText::new(key_file_for(email))], None)
+            .await
+            .unwrap();
+    }
+    let accounts = service.accounts().await.unwrap();
+    let (main, other) = (accounts[0].id.clone(), accounts[1].id.clone());
+    for n in 1..=5 {
+        let chosen = DriveRoot {
+            folder_id: format!("f{n}"),
+            ..root(n)
+        };
+        let written = store
+            .save_root(chosen, (&main, 1), Utc::now())
+            .await
+            .unwrap();
+        assert_eq!(written, AccountWrite::Done);
+    }
+
+    let promoting = (service.clone(), other.clone());
+    let promotion = tokio::spawn(async move { promoting.0.set_primary(&promoting.1).await });
+    // The first group is waiting for Google.
+    for _ in 0..4 {
+        within(drive.arrived.recv()).await.unwrap();
+    }
+    within(service.remove_account(&other)).await.unwrap();
+    drive.release.send(true).unwrap();
+
+    let error = within(promotion).await.unwrap().unwrap_err();
+    assert!(
+        matches!(
+            error,
+            AppError::ValidationRefused {
+                reason: refusal::CREDENTIAL_CHANGED,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+    assert_eq!(drive.asked.lock().unwrap().len(), 4);
 }
 
 #[test]

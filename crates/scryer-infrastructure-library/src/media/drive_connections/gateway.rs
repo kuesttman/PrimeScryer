@@ -38,6 +38,9 @@ pub(super) struct Clients {
 #[derive(Default)]
 pub struct GoogleDriveGateway {
     clients: Mutex<Clients>,
+    /// The token and API addresses of a local fake.
+    #[cfg(test)]
+    pub(super) endpoints: Option<(String, String)>,
 }
 
 impl GoogleDriveGateway {
@@ -68,7 +71,7 @@ impl GoogleDriveGateway {
             }
             _ => {}
         }
-        let client = new_client(&credential.key)?;
+        let client = self.new_client(&credential.key)?;
         if clients.held.len() >= MAX_ACCOUNTS
             && !clients.held.contains_key(id)
             && let Some(other) = clients.held.keys().next().cloned()
@@ -85,6 +88,24 @@ impl GoogleDriveGateway {
             earlier.retire();
         }
         Ok(client)
+    }
+
+    fn new_client(&self, key: &SecretText) -> DriveResult<Arc<DriveClient>> {
+        let credential = ServiceAccountCredential::from_json(key.expose()).map_err(code)?;
+        // `drives.list` refuses the metadata-only scope. The client has no call
+        // that reads content or writes.
+        let config = DriveClientConfig {
+            scopes: vec![DriveScope::Readonly],
+        };
+        #[cfg(test)]
+        if let Some((token_url, api_base_url)) = self.endpoints.clone() {
+            return DriveClient::with_endpoints(credential, config, token_url, api_base_url)
+                .map(Arc::new)
+                .map_err(code);
+        }
+        DriveClient::new(credential, config)
+            .map(Arc::new)
+            .map_err(code)
     }
 
     fn end(&self, account_id: &str, revisions_up_to: i64) {
@@ -113,20 +134,53 @@ impl GoogleDriveGateway {
     }
 }
 
-fn new_client(key: &SecretText) -> DriveResult<Arc<DriveClient>> {
-    let credential = ServiceAccountCredential::from_json(key.expose()).map_err(code)?;
-    // `drives.list` refuses the metadata-only scope. The client has no call
-    // that reads content or writes.
-    let config = DriveClientConfig {
-        scopes: vec![DriveScope::Readonly],
-    };
-    Ok(Arc::new(
-        DriveClient::new(credential, config).map_err(code)?,
-    ))
-}
-
 fn code(error: DriveError) -> &'static str {
     error.code()
+}
+
+/// The failure of a call made with a stored credential. Once the client is
+/// retired, that is why it failed.
+fn failed(client: &DriveClient, code: &'static str) -> &'static str {
+    if client.is_retired() {
+        refusal::CREDENTIAL_CHANGED
+    } else {
+        code
+    }
+}
+
+/// Asks whether every chosen folder can be listed, a few at a time.
+async fn check_roots(client: Arc<DriveClient>, roots: &[DriveRoot]) -> DriveResult<()> {
+    for chunk in roots.chunks(ROOT_CHECKS) {
+        let mut checks = tokio::task::JoinSet::new();
+        for root in chunk {
+            let (client, root) = (client.clone(), root.clone());
+            checks.spawn(async move {
+                let item = client
+                    .get_item(&root.folder_id)
+                    .await
+                    .map_err(|error| root_refusal(code(error)))?;
+                let folder = folder_of(item).map_err(root_refusal)?;
+                if folder.drive_id.as_deref() != Some(root.drive_id.as_str())
+                    || !folder.abilities.read
+                {
+                    return Err(refusal::ROOT_NOT_ACCESSIBLE);
+                }
+                Ok(())
+            });
+        }
+        // The whole batch is read, so the code does not depend on which
+        // answer came first.
+        let mut refused = Vec::new();
+        while let Some(check) = checks.join_next().await {
+            if let Err(code) = check.unwrap_or(Err(refusal::UNAVAILABLE)) {
+                refused.push(code);
+            }
+        }
+        if let Some(code) = gravest(refused) {
+            return Err(code);
+        }
+    }
+    Ok(())
 }
 
 /// What the key cannot open is said as such; a failure to ask keeps its code.
@@ -204,10 +258,11 @@ impl DriveGateway for GoogleDriveGateway {
     }
 
     async fn check_account(&self, credential: &DriveCredential) -> DriveResult<SharedDrives> {
-        self.client(credential)?
+        let client = self.client(credential)?;
+        client
             .authenticate()
             .await
-            .map_err(code)?;
+            .map_err(|error| failed(&client, code(error)))?;
         self.shared_drives(credential, None).await
     }
 
@@ -216,11 +271,11 @@ impl DriveGateway for GoogleDriveGateway {
         credential: &DriveCredential,
         page_token: Option<&str>,
     ) -> DriveResult<SharedDrives> {
-        let page = self
-            .client(credential)?
+        let client = self.client(credential)?;
+        let page = client
             .list_shared_drives_page(page_token, DRIVE_PAGE_SIZE)
             .await
-            .map_err(code)?;
+            .map_err(|error| failed(&client, code(error)))?;
         Ok(SharedDrives {
             drives: page
                 .drives
@@ -240,11 +295,11 @@ impl DriveGateway for GoogleDriveGateway {
         credential: &DriveCredential,
         drive_id: &str,
     ) -> DriveResult<String> {
-        let drive = self
-            .client(credential)?
+        let client = self.client(credential)?;
+        let drive = client
             .get_shared_drive(drive_id)
             .await
-            .map_err(code)?;
+            .map_err(|error| failed(&client, code(error)))?;
         Ok(drive.name)
     }
 
@@ -253,51 +308,31 @@ impl DriveGateway for GoogleDriveGateway {
         credential: &DriveCredential,
         folder_id: &str,
     ) -> DriveResult<DriveFolder> {
-        let item = self
-            .client(credential)?
+        let client = self.client(credential)?;
+        let item = client
             .get_item(folder_id)
             .await
-            .map_err(code)?;
+            .map_err(|error| failed(&client, code(error)))?;
         folder_of(item)
     }
 
     async fn check_key(&self, key: &SecretText) -> DriveResult<()> {
-        new_client(key)?.authenticate().await.map_err(code)
+        self.new_client(key)?.authenticate().await.map_err(code)
     }
 
     async fn open_folders(&self, key: &SecretText, roots: &[DriveRoot]) -> DriveResult<()> {
-        let client = new_client(key)?;
-        for chunk in roots.chunks(ROOT_CHECKS) {
-            let mut checks = tokio::task::JoinSet::new();
-            for root in chunk {
-                let (client, root) = (client.clone(), root.clone());
-                checks.spawn(async move {
-                    let item = client
-                        .get_item(&root.folder_id)
-                        .await
-                        .map_err(|error| root_refusal(code(error)))?;
-                    let folder = folder_of(item).map_err(root_refusal)?;
-                    if folder.drive_id.as_deref() != Some(root.drive_id.as_str())
-                        || !folder.abilities.read
-                    {
-                        return Err(refusal::ROOT_NOT_ACCESSIBLE);
-                    }
-                    Ok(())
-                });
-            }
-            // The whole batch is read, so the code does not depend on which
-            // answer came first.
-            let mut refused = Vec::new();
-            while let Some(check) = checks.join_next().await {
-                if let Err(code) = check.unwrap_or(Err(refusal::UNAVAILABLE)) {
-                    refused.push(code);
-                }
-            }
-            if let Some(code) = gravest(refused) {
-                return Err(code);
-            }
-        }
-        Ok(())
+        check_roots(self.new_client(key)?, roots).await
+    }
+
+    async fn open_stored_folders(
+        &self,
+        credential: &DriveCredential,
+        roots: &[DriveRoot],
+    ) -> DriveResult<()> {
+        let client = self.client(credential)?;
+        check_roots(client.clone(), roots)
+            .await
+            .map_err(|code| failed(&client, code))
     }
 
     fn retire(&self, account_id: &str, revisions_up_to: i64) {
@@ -311,11 +346,14 @@ impl DriveGateway for GoogleDriveGateway {
         page_token: Option<&str>,
     ) -> DriveResult<DriveFolders> {
         let client = self.client(credential)?;
-        let parent = client.get_item(parent_id).await.map_err(code)?;
+        let parent = client
+            .get_item(parent_id)
+            .await
+            .map_err(|error| failed(&client, code(error)))?;
         let page = client
             .list_child_folders_page(&parent, page_token, FOLDER_PAGE_SIZE)
             .await
-            .map_err(code)?;
+            .map_err(|error| failed(&client, code(error)))?;
         Ok(DriveFolders {
             folders: page
                 .items
