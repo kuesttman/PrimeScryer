@@ -6,6 +6,7 @@ import type {
   MediaStreamDetail,
 } from "@/lib/types/media-analysis";
 import { MediaStructuralDiagnostics } from "./media-structural-diagnostics";
+import { resolveAudioLanguage } from "@/lib/utils/media-info-format";
 import { useTranslate } from "@/lib/context/translate-context";
 
 type Translate = (
@@ -44,6 +45,10 @@ function Stream({ stream }: { stream: MediaStreamDetail }) {
     .filter(([, value]) => value === true)
     .map(([label]) => label);
   const unknown = t("label.unknown");
+  const audioLanguage =
+    stream.kind === "AUDIO"
+      ? resolveAudioLanguage(stream, t("mediaInfo.audioLanguageUnreported"))
+      : null;
   return (
     <div className="space-y-1 border-t py-2">
       <p className="font-medium">
@@ -55,8 +60,15 @@ function Stream({ stream }: { stream: MediaStreamDetail }) {
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-muted-foreground">
         <dt>{t("mediaFile.streamLanguage")}</dt>
         <dd>
-          {stream.language ?? unknown}
-          {metadata.originalLanguage &&
+          {audioLanguage?.inferred ? (
+            <span title={t("mediaInfo.inferredLanguageFootnote")}>
+              {audioLanguage.label}*
+            </span>
+          ) : (
+            (audioLanguage?.label ?? stream.language ?? unknown)
+          )}
+          {!audioLanguage &&
+          metadata.originalLanguage &&
           metadata.originalLanguage !== stream.language
             ? ` (${metadata.originalLanguage})`
             : ""}

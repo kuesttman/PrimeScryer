@@ -19,6 +19,11 @@ const INTERNAL_ERROR_CODE = "INTERNAL_ERROR";
 /** Public reasons name conditions; their sentences never determine behavior. */
 export const ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
   ...PUBLIC_ERROR_REASON_KEYS,
+  MOVIE_PLACEMENT_INVALID_CONFIG: "settings.keepMovieCategoryUnsupported",
+  MOVIE_PLACEMENT_INVALID_LIBRARY_IDS: "settings.keepMovieCategoryUnsupported",
+  MOVIE_PLACEMENT_UNSUPPORTED_MODE: "settings.keepMovieCategoryUnsupported",
+  MOVIE_PLACEMENT_UNSUPPORTED_VERSION: "settings.keepMovieCategoryUnsupported",
+  MOVIE_PLACEMENT_MOVIE_SCOPE_REQUIRED: "settings.keepMovieCategoryMovieOnly",
   SOURCE_IMPORT_INVALID_REQUEST: "setup.sourceImportInvalidRequest",
   SOURCE_IMPORT_SELECTION_CHANGED: "setup.sourceImportSelectionChanged",
   SOURCE_IMPORT_NOT_OWNED: "setup.sourceImportNotOwned",

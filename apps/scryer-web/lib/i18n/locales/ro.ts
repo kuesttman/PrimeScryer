@@ -6521,6 +6521,13 @@ const ro: LocaleDictionary = {
   "settings.downloadClientValidation": "Numele și gazda sunt obligatorii.",
   "settings.downloadClientBaseUrlRequired":
     "Sunt necesare o gazdă și un port valide.",
+  "settings.keepMovieCategoryLabel": "Păstrează categoria filmului",
+  "settings.keepMovieCategoryHelp":
+    "Când opțiunea este activată, filmele își păstrează dosarul de categorie în toate bibliotecile de filme existente. Exemplu: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Această configurare a categoriilor de filme nu este acceptată și nu a putut fi modificată.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Această setare este disponibilă numai pentru filme.",
   "settings.folderTemplateLabel": "Șablon de folder",
   "settings.folderTemplatePlaceholder": "Substituent",
   "settings.folderTemplateRequired": "Șablonul de folder este obligatoriu.",
@@ -6545,6 +6552,11 @@ const ro: LocaleDictionary = {
     "Ultimul folder din șablon trebuie să includă un token de titlu sau de ID extern",
   "settings.folderValidationIllegalCharacter":
     "Șablonul de folder conține un caracter nepermis în sistemul de fișiere: {{character}}",
+  "settings.colonReplacementLabel": "Înlocuiește două puncte în nume",
+  "settings.colonReplacementRemove": "Elimină (implicit)",
+  "settings.colonReplacementSmartDash":
+    "Cratimă cu spații dacă după două puncte urmează un spațiu ( - )",
+  "settings.colonReplacementDash": "Cratimă fără spații (-)",
   "settings.renameTemplateLabel": "Șablon de redenumire",
   "settings.renameTemplateNoExtensionTitle": "Salvați fără {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -13768,8 +13780,8 @@ const ro: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Adâncime de eșantionare",
   "mediaInfo.colRoles": "Roluri",
   "mediaInfo.colName": "Nume",
-  "mediaInfo.inferredLanguageFootnote":
-    "Dedusă din numele pistei, deoarece pista nu are câmp de limbă.",
+  "mediaInfo.audioLanguageUnreported": "Limbă nespecificată",
+  "mediaInfo.inferredLanguageFootnote": "Deducere din numele pistei.",
   "mediaInfo.colForced": "Forțată",
   "mediaInfo.colDefault": "Implicită",
   "mediaInfo.colStart": "Început",

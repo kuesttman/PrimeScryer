@@ -1634,6 +1634,7 @@ fn episode_import_dest_path_uses_rescored_parsed_quality_without_override() {
         std::path::Path::new("/library/Test Show"),
         true,
         "{title} - S{season:2}E{episode:2} - {quality}.{ext}",
+        crate::ColonReplacement::Remove,
         "Season {season:2}",
         "Specials",
         8,
@@ -1648,6 +1649,47 @@ fn episode_import_dest_path_uses_rescored_parsed_quality_without_override() {
     assert_eq!(
         dest_path,
         std::path::PathBuf::from("/library/Test Show/Season 08/Test Show - S08E07 - 1080p.mkv")
+    );
+}
+
+#[test]
+fn episode_import_replaces_colons_in_the_season_folder_and_filename() {
+    let mut title = test_title(MediaFacet::Anime);
+    title.name = "Re:Zero".into();
+    let parsed = crate::parse_release_metadata("Sample.S01E01.1080p");
+    let dest_path = |policy| {
+        let title_folder = crate::library::rename::configured_title_folder_path(
+            "/library", &title, "{title}", None, policy,
+        );
+        episode_import_dest_path(
+            &title,
+            true,
+            &parsed,
+            None,
+            "mkv",
+            std::path::Path::new("/downloads/Sample.S01E01.mkv"),
+            &title_folder,
+            true,
+            "{title} - {episode_title}.{ext}",
+            policy,
+            "Season {season:2} {season_name}",
+            "Specials",
+            1,
+            "1",
+            None,
+            Some("Part: One:"),
+            None,
+            Some("Arc: Return"),
+            "",
+        )
+    };
+    assert_eq!(
+        dest_path(crate::ColonReplacement::SmartDash),
+        std::path::Path::new("/library/Re-Zero/Season 01 Arc - Return/Re-Zero - Part - One.mkv"),
+    );
+    assert_eq!(
+        dest_path(crate::ColonReplacement::Remove),
+        std::path::Path::new("/library/Re Zero/Season 01 Arc Return/Re Zero - Part One .mkv"),
     );
 }
 
@@ -1667,6 +1709,7 @@ fn episode_import_dest_path_preserves_source_filename_when_renamer_disabled() {
         std::path::Path::new("/library/Test Show"),
         false,
         "{title} - S{season:2}E{episode:2} - {quality}.{ext}",
+        crate::ColonReplacement::Remove,
         "Season {season:2}",
         "Specials",
         8,
@@ -1702,6 +1745,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         title_folder,
         false,
         "unused",
+        crate::ColonReplacement::Remove,
         "{title|space:.}.S{season:2}",
         "Extras",
         3,
@@ -1727,6 +1771,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         title_folder,
         false,
         "unused",
+        crate::ColonReplacement::Remove,
         "Season {season}",
         "Extras",
         0,
@@ -1753,6 +1798,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         title_folder,
         false,
         "unused",
+        crate::ColonReplacement::Remove,
         "Season {season}",
         "Extras",
         3,
@@ -1835,6 +1881,7 @@ fn episode_import_renders_probed_audio_tokens_and_padded_absolute_episode() {
             std::path::Path::new("/library/Lantern Harbor"),
             true,
             template,
+            crate::ColonReplacement::Remove,
             "Season {season:2}",
             "Specials",
             1,
@@ -3919,6 +3966,7 @@ fn episode_import_adds_the_extension_a_template_leaves_out() {
         std::path::Path::new("/library/Test Show"),
         true,
         "{title} - S{season:2}E{episode:2}",
+        crate::ColonReplacement::Remove,
         "Season {season}",
         "Specials",
         3,

@@ -6257,6 +6257,13 @@ const de: LocaleDictionary = {
   "settings.downloadClientValidation": "Name und Host sind erforderlich.",
   "settings.downloadClientBaseUrlRequired":
     "Ein gültiger Host und Port sind erforderlich.",
+  "settings.keepMovieCategoryLabel": "Filmkategorie beibehalten",
+  "settings.keepMovieCategoryHelp":
+    "Ist dies aktiviert, behalten Filme in allen bestehenden Filmbibliotheken ihren Kategorieordner. Beispiel: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Diese Einstellung für Filmkategorien wird nicht unterstützt und konnte nicht geändert werden.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Diese Einstellung ist nur für Filme verfügbar.",
   "settings.folderTemplateLabel": "Ordnervorlage",
   "settings.folderTemplatePlaceholder": "Platzhalter",
   "settings.folderTemplateRequired": "Eine Ordnervorlage ist erforderlich.",
@@ -6273,6 +6280,11 @@ const de: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "Vorlagen für Staffelordner unterstützen {season}, Titel, Jahr und Tokens für externe IDs. Ungültiges Token: {{token}}",
   "settings.folderRenameSectionTitle": "Ordner umbenennen",
+  "settings.colonReplacementLabel": "Doppelpunkte in Namen ersetzen",
+  "settings.colonReplacementRemove": "Entfernen (Standard)",
+  "settings.colonReplacementSmartDash":
+    "Bindestrich mit Leerzeichen, wenn nach dem Doppelpunkt ein Leerzeichen steht ( - )",
+  "settings.colonReplacementDash": "Bindestrich ohne Leerzeichen (-)",
   "settings.renameTemplateLabel": "Umbenennungsvorlage",
   "settings.renameTemplateNoExtensionTitle": "Ohne {ext} speichern?",
   "settings.renameTemplateNoExtensionDescription":
@@ -12747,8 +12759,8 @@ const de: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Abtasttiefe",
   "mediaInfo.colRoles": "Rollen",
   "mediaInfo.colName": "Name",
-  "mediaInfo.inferredLanguageFootnote":
-    "Aus dem Spurnamen abgeleitet, da die Spur kein Sprachfeld hat.",
+  "mediaInfo.audioLanguageUnreported": "Sprache nicht angegeben",
+  "mediaInfo.inferredLanguageFootnote": "Aus dem Spurnamen abgeleitet.",
   "mediaInfo.colForced": "Erzwungen",
   "mediaInfo.colDefault": "Standard",
   "mediaInfo.colStart": "Beginn",

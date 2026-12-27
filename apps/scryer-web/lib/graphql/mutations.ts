@@ -1649,6 +1649,8 @@ const indexerRoutingFieldSelection = `
     priority`;
 
 const mediaSettingsFieldSelection = `
+  keepMovieCategory
+  colonReplacement
     scope
     libraryPath
     rootFolders {

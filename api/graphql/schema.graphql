@@ -1347,8 +1347,7 @@ type AudioStreamDetailPayload {
 	"""
 	language: String
 	"""
-	Language inferred from the track name when the container has no language
-	field for this track, or null when the track is tagged or nothing can be inferred.
+	Language inferred from the track name when it has no usable language tag.
 	"""
 	inferredLanguage: String
 	"""
@@ -3189,6 +3188,24 @@ enum CollectionTypeValue {
 	A specials grouping.
 	"""
 	SPECIALS
+}
+
+"""
+Replacement for colons in values used to name media files and folders.
+"""
+enum ColonReplacementValue {
+	"""
+	Use the default filesystem sanitization.
+	"""
+	REMOVE
+	"""
+	Use a spaced dash when the colon is followed by whitespace, or a tight dash otherwise.
+	"""
+	SMART_DASH
+	"""
+	Use a tight dash.
+	"""
+	DASH
 }
 
 """
@@ -7887,6 +7904,106 @@ type DownloadSubtitlePayload {
 	Whether the subtitle download and import completed.
 	"""
 	downloaded: Boolean!
+}
+
+"""
+One live file of a suspect movie.
+"""
+type DurationSuspectFilePayload {
+	"""
+	Media file identity.
+	"""
+	fileId: ID!
+	"""
+	File name, without its folders.
+	"""
+	name: String!
+	"""
+	Measured duration rounded to minutes, or null when not measured.
+	"""
+	minutes: Int
+	"""
+	Edition recorded for the file.
+	"""
+	edition: String
+	"""
+	Why this file is suspect, or null when it is accepted or cannot be
+	compared.
+	"""
+	reason: DurationSuspectReasonValue
+	"""
+	The file is longer than the official runtime by no more than an
+	extended cut would be, and names no edition.
+	"""
+	longerCutPossible: Boolean!
+}
+
+"""
+A page of suspect movies in catalog title order.
+"""
+type DurationSuspectPagePayload {
+	"""
+	The suspects of this page. There can be fewer than asked for, even
+	none, while another page follows.
+	"""
+	items: [DurationSuspectPayload!]!
+	"""
+	Cursor for the following page, or null on the last page.
+	"""
+	nextCursor: String
+}
+
+"""
+A movie whose files do not fit its official runtime.
+"""
+type DurationSuspectPayload {
+	"""
+	Title identity.
+	"""
+	titleId: ID!
+	"""
+	Title name.
+	"""
+	title: String!
+	"""
+	Release year.
+	"""
+	year: Int
+	"""
+	The most serious reason among the files.
+	"""
+	reason: DurationSuspectReasonValue!
+	"""
+	Official runtime in minutes.
+	"""
+	officialMinutes: Int!
+	"""
+	Every live file of the title.
+	"""
+	files: [DurationSuspectFilePayload!]!
+	"""
+	Identifies what was reviewed; it changes when the title, its runtime or
+	a suspect file changes.
+	"""
+	fingerprint: String!
+}
+
+"""
+Why a movie is suspect.
+"""
+enum DurationSuspectReasonValue {
+	"""
+	No file matches the official runtime: the identification looks wrong.
+	"""
+	TITLE_MISMATCH
+	"""
+	The file differs while another version of the movie matches.
+	"""
+	VERSION_MISMATCH
+	"""
+	The file holds only a piece of the movie.
+	"""
+	FILE_INCOMPLETE
 }
 
 """
@@ -22404,6 +22521,14 @@ type MediaSettingsPayload {
 	facets other than Movie.
 	"""
 	movieAvailabilityDelayDays: Int
+	"""
+	Whether category preservation is configured. Null outside Movie or for unsupported settings.
+	"""
+	keepMovieCategory: Boolean
+	"""
+	How colons in naming values are replaced for this scope.
+	"""
+	colonReplacement: ColonReplacementValue!
 }
 
 """
@@ -22435,8 +22560,7 @@ type MediaStreamDetailPayload {
 	"""
 	language: String
 	"""
-	Language inferred from the track name when an audio stream has no language
-	field in the container; null when the stream is tagged or nothing can be inferred.
+	Language inferred from the track name of an audio stream without a usable language tag.
 	"""
 	inferredLanguage: String
 	"""
@@ -33743,6 +33867,29 @@ type QueryRoot {
 		"""
 		input: PreviewOverlayTemplateInput!
 	): OverlayTemplatePreview!
+	"""
+	Movies of a library whose measured duration does not fit the official
+	runtime. Movies without a runtime or a measured file are never listed.
+	Requires access to the library.
+	"""
+	durationSuspects(
+		"""
+		Library to check.
+		"""
+		libraryId: ID!,
+		"""
+		Only suspects with this reason.
+		"""
+		reason: DurationSuspectReasonValue,
+		"""
+		Page size; defaults to 50 and is clamped to 1 through 100.
+		"""
+		first: Int = 50,
+		"""
+		Cursor returned by the previous page.
+		"""
+		after: String
+	): DurationSuspectPagePayload!
 }
 
 """
@@ -47355,6 +47502,10 @@ input UpdateMediaSettingsInput {
 	"""
 	folderTemplate: String
 	"""
+	Keep the category for all existing Movie libraries. Movie scope only.
+	"""
+	keepMovieCategory: Boolean
+	"""
 	Optional season folder template.
 	"""
 	seasonFolderTemplate: String
@@ -47370,6 +47521,10 @@ input UpdateMediaSettingsInput {
 	Optional file and folder rename template.
 	"""
 	renameTemplate: String
+	"""
+	How colons in naming values are replaced for this scope.
+	"""
+	colonReplacement: ColonReplacementValue
 	"""
 	Collision policy for generated paths.
 	"""

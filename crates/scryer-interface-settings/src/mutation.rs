@@ -2022,10 +2022,12 @@ impl SettingsMutations {
                     .optional_audio_languages_keep_searching,
                 use_season_folders: input.use_season_folders,
                 folder_template: input.folder_template,
+                keep_movie_category: input.keep_movie_category,
                 season_folder_template: input.season_folder_template,
                 specials_folder_template: input.specials_folder_template,
                 rename_enabled: input.rename_enabled,
                 rename_template: input.rename_template,
+                colon_replacement: input.colon_replacement.map(Into::into),
                 rename_collision_policy: input
                     .rename_collision_policy
                     .map(|policy| policy.as_app_str().to_string()),

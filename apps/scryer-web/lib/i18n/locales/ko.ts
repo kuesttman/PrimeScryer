@@ -6108,6 +6108,12 @@ const ko: LocaleDictionary = {
   "settings.downloadClientValidation": "이름과 호스트는 필수입니다.",
   "settings.downloadClientBaseUrlRequired":
     "유효한 호스트와 포트가 필요합니다.",
+  "settings.keepMovieCategoryLabel": "영화 카테고리 유지",
+  "settings.keepMovieCategoryHelp":
+    "켜면 기존의 모든 영화 라이브러리에서 영화의 카테고리 폴더가 유지됩니다. 예: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "지원하지 않는 영화 카테고리 설정이라 변경할 수 없습니다.",
+  "settings.keepMovieCategoryMovieOnly": "이 설정은 영화에만 적용됩니다.",
   "settings.folderTemplateLabel": "폴더 템플릿",
   "settings.folderTemplatePlaceholder": "자리 표시자",
   "settings.folderTemplateRequired": "폴더 템플릿이 필요합니다.",
@@ -6122,6 +6128,11 @@ const ko: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "시즌 폴더 템플릿은 {season}, 제목, 연도, 외부 ID 토큰을 지원합니다. 잘못된 토큰: {{token}}",
   "settings.folderRenameSectionTitle": "폴더 이름 변경",
+  "settings.colonReplacementLabel": "이름의 콜론 바꾸기",
+  "settings.colonReplacementRemove": "제거 (기본값)",
+  "settings.colonReplacementSmartDash":
+    "콜론 뒤에 공백이 있으면 공백을 넣은 하이픈 ( - )",
+  "settings.colonReplacementDash": "공백 없는 하이픈 (-)",
   "settings.renameTemplateLabel": "이름 변경 템플릿",
   "settings.renameTemplateNoExtensionTitle": "{ext} 없이 저장할까요?",
   "settings.renameTemplateNoExtensionDescription":
@@ -12272,8 +12283,8 @@ const ko: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "샘플 비트 심도",
   "mediaInfo.colRoles": "역할",
   "mediaInfo.colName": "이름",
-  "mediaInfo.inferredLanguageFootnote":
-    "트랙에 언어 필드가 없어 트랙 이름에서 추정했습니다.",
+  "mediaInfo.audioLanguageUnreported": "언어가 지정되지 않음",
+  "mediaInfo.inferredLanguageFootnote": "트랙 이름에서 추정했습니다.",
   "mediaInfo.colForced": "강제",
   "mediaInfo.colDefault": "기본",
   "mediaInfo.colStart": "시작",

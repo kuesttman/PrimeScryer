@@ -1846,7 +1846,11 @@ fn media_file_to_subtitle_sync_metadata(
         audio_profile: media_file.audio_profile.clone(),
         audio_channels: media_file.audio_channels,
         audio_bitrate_kbps: media_file.audio_bitrate_kbps,
-        audio_languages: media_file.audio_languages.clone(),
+        audio_languages: crate::observed_file_audio_languages(
+            &media_file.audio_streams,
+            &media_file.analysis_details,
+            &media_file.audio_languages,
+        ),
         audio_streams: media_file
             .audio_streams
             .iter()
@@ -1856,7 +1860,10 @@ fn media_file_to_subtitle_sync_metadata(
                 codec: stream.codec.clone(),
                 profile: stream.profile.clone(),
                 channels: stream.channels,
-                language: stream.language.clone(),
+                language: crate::audio_requirements::resolved_track_language(stream, None)
+                    .proven_languages()
+                    .first()
+                    .cloned(),
                 name: stream.name.clone(),
                 bitrate_kbps: stream.bitrate_kbps,
             })

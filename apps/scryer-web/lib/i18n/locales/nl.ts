@@ -6117,6 +6117,13 @@ const nl: LocaleDictionary = {
   "settings.downloadClientValidation": "Naam en host zijn verplicht.",
   "settings.downloadClientBaseUrlRequired":
     "Een geldige host en poort zijn verplicht.",
+  "settings.keepMovieCategoryLabel": "Filmcategorie behouden",
+  "settings.keepMovieCategoryHelp":
+    "Als dit is ingeschakeld, behouden films in alle bestaande filmbibliotheken hun categoriemap. Voorbeeld: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Deze instelling voor filmcategorieën wordt niet ondersteund en kon niet worden gewijzigd.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Deze instelling is alleen beschikbaar voor films.",
   "settings.folderTemplateLabel": "Maptemplate",
   "settings.folderTemplatePlaceholder": "Voorbeeld",
   "settings.folderTemplateRequired": "Maptemplate is verplicht.",
@@ -6140,6 +6147,11 @@ const nl: LocaleDictionary = {
     "De laatste map in de template moet een titel- of extern ID-token bevatten",
   "settings.folderValidationIllegalCharacter":
     "Maptemplate bevat een ongeldig teken: {{character}}",
+  "settings.colonReplacementLabel": "Dubbele punten in namen vervangen",
+  "settings.colonReplacementRemove": "Verwijderen (standaard)",
+  "settings.colonReplacementSmartDash":
+    "Koppelteken met spaties als na de dubbele punt een spatie staat ( - )",
+  "settings.colonReplacementDash": "Koppelteken zonder spaties (-)",
   "settings.renameTemplateLabel": "Template voor hernoemen",
   "settings.renameTemplateNoExtensionTitle": "Opslaan zonder {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -11462,8 +11474,8 @@ const nl: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Bitdiepte van samples",
   "mediaInfo.colRoles": "Rollen",
   "mediaInfo.colName": "Naam",
-  "mediaInfo.inferredLanguageFootnote":
-    "Afgeleid van de tracknaam omdat de track geen taalveld heeft.",
+  "mediaInfo.audioLanguageUnreported": "Taal niet opgegeven",
+  "mediaInfo.inferredLanguageFootnote": "Afgeleid van de naam van het spoor.",
   "mediaInfo.colForced": "Geforceerd",
   "mediaInfo.colDefault": "Standaard",
   "mediaInfo.colStart": "Begin",

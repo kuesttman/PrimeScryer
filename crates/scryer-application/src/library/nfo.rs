@@ -393,7 +393,11 @@ pub(crate) fn render_movie_nfo(title: &Title, context: &NfoContext<'_>) -> Strin
 
     write_artwork(&mut w, title);
     write_credits(&mut w, context.credits);
-    write_stream_details(&mut w, context.media_file);
+    let original_language = crate::audio_requirements::known_original_language(
+        title.language.as_deref(),
+        title.country.as_deref(),
+    );
+    write_stream_details(&mut w, context.media_file, original_language.as_deref());
     write_date_added(&mut w, context.date_added);
 
     w.write_event(Event::End(BytesEnd::new("movie"))).ok();
@@ -546,7 +550,11 @@ pub(crate) fn render_episodes_nfo(
             write_element(&mut w, "thumb", image_url);
         }
         write_credits(&mut w, context.credits);
-        write_stream_details(&mut w, context.media_file);
+        let original_language = crate::audio_requirements::known_original_language(
+            title.language.as_deref(),
+            title.country.as_deref(),
+        );
+        write_stream_details(&mut w, context.media_file, original_language.as_deref());
         write_date_added(&mut w, context.date_added);
 
         w.write_event(Event::End(BytesEnd::new("episodedetails")))
@@ -629,7 +637,9 @@ pub(crate) fn render_series_movie_episode_nfo(
     }
 
     write_credits(&mut w, movie.credits.as_deref().unwrap_or(context.credits));
-    write_stream_details(&mut w, context.media_file);
+    let original_language =
+        crate::audio_requirements::known_original_language(movie.language.as_deref(), None);
+    write_stream_details(&mut w, context.media_file, original_language.as_deref());
     write_date_added(&mut w, context.date_added);
 
     w.write_event(Event::End(BytesEnd::new("episodedetails")))
@@ -840,7 +850,7 @@ fn write_tvshow_uniqueids<W: std::io::Write>(w: &mut Writer<W>, title: &Title) {
 /// only written when a tagged alias is in the title's own original language and
 /// differs from the display name. Guessing one out of the untagged alias bag
 /// would label a random regional title as the original.
-fn title_original_title(title: &Title) -> Option<&str> {
+pub(super) fn title_original_title(title: &Title) -> Option<&str> {
     let language = title.language.as_deref().map(str::trim)?;
     if language.is_empty() {
         return None;
@@ -1074,6 +1084,7 @@ fn write_date_added<W: std::io::Write>(
 fn write_stream_details<W: std::io::Write>(
     w: &mut Writer<W>,
     media_file: Option<&crate::TitleMediaFile>,
+    original_language: Option<&str>,
 ) {
     let Some(media_file) = media_file.filter(|file| media_file_has_analysis(file)) else {
         return;
@@ -1127,8 +1138,10 @@ fn write_stream_details<W: std::io::Write>(
         if let Some(codec) = kodi_audio_codec(stream.codec.as_deref(), stream.profile.as_deref()) {
             write_element(w, "codec", &codec);
         }
-        if let Some(language) = stream_language(stream.language.as_deref()) {
-            write_element(w, "language", language);
+        let language =
+            crate::audio_requirements::resolved_track_language(stream, original_language);
+        if let Some(code) = language.proven_languages().first() {
+            write_element(w, "language", code);
         }
         if let Some(channels) = stream.channels.filter(|channels| *channels > 0) {
             write_element(w, "channels", &channels.to_string());
@@ -2740,6 +2753,23 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
 "#
         );
         assert_no_empty_elements(&xml);
+    }
+
+    #[test]
+    fn nfo_audio_uses_track_names_and_omits_unproven_languages() {
+        let mut file = sample_media_file();
+        file.audio_streams[0].language = Some("new".into());
+        file.audio_streams[1].language = Some("mul".into());
+        file.audio_streams[1].name = Some("Áudio Inglês".into());
+        let mut writer = Writer::new(Vec::new());
+        write_stream_details(&mut writer, Some(&file), Some("jpn"));
+        let xml = String::from_utf8(writer.into_inner()).unwrap();
+        assert!(
+            xml.contains("<audio><codec>aac_lc</codec><language>eng</language>"),
+            "{xml}"
+        );
+        assert!(!xml.contains("<language>new</language>"), "{xml}");
+        assert!(!xml.contains("<language>mul</language>"), "{xml}");
     }
 
     #[test]

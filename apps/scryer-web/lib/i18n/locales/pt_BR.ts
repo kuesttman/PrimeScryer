@@ -6253,6 +6253,13 @@ const pt_BR: LocaleDictionary = {
   "settings.downloadClientValidation": "Nome e host são obrigatórios.",
   "settings.downloadClientBaseUrlRequired":
     "Um host e porta válidos são obrigatórios.",
+  "settings.keepMovieCategoryLabel": "Manter a categoria do filme",
+  "settings.keepMovieCategoryHelp":
+    "Ao ativar, os filmes mantêm a pasta de categoria em todas as bibliotecas de filmes existentes. Exemplo: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Esta configuração de categorias de filmes não é compatível e não pôde ser alterada.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Esta configuração está disponível apenas para filmes.",
   "settings.folderTemplateLabel": "Modelo de pasta",
   "settings.folderTemplatePlaceholder": "Exemplo",
   "settings.folderTemplateRequired": "O modelo de pasta é obrigatório.",
@@ -6269,6 +6276,11 @@ const pt_BR: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "Modelos de pasta de temporada aceitam {season}, título, ano e tokens de ID externo. Token inválido: {{token}}",
   "settings.folderRenameSectionTitle": "Renomeação de pastas",
+  "settings.colonReplacementLabel": "Trocar os dois-pontos nos nomes",
+  "settings.colonReplacementRemove": "Remover (padrão)",
+  "settings.colonReplacementSmartDash":
+    "Hífen com espaços quando houver espaço após os dois-pontos ( - )",
+  "settings.colonReplacementDash": "Hífen sem espaços (-)",
   "settings.renameTemplateLabel": "Template de renomeação",
   "settings.renameTemplateNoExtensionTitle": "Salvar sem {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -12717,8 +12729,8 @@ const pt_BR: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Profundidade de amostragem",
   "mediaInfo.colRoles": "Funções",
   "mediaInfo.colName": "Nome",
-  "mediaInfo.inferredLanguageFootnote":
-    "Inferido a partir do nome da faixa porque a faixa não tem campo de idioma.",
+  "mediaInfo.audioLanguageUnreported": "Idioma não informado",
+  "mediaInfo.inferredLanguageFootnote": "Idioma inferido pelo nome da faixa.",
   "mediaInfo.colForced": "Forçada",
   "mediaInfo.colDefault": "Padrão",
   "mediaInfo.colStart": "Início",

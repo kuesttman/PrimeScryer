@@ -2092,6 +2092,31 @@ pub struct TitleRecyclePurge {
 
 #[async_trait]
 pub trait TitleRepository: Send + Sync {
+    /// Movies of one library, in catalog title order after `after`, that have
+    /// a live file outside the duration tolerance of their runtime.
+    async fn list_duration_candidates(
+        &self,
+        _library_id: &str,
+        _after: Option<&crate::identify::duration_page::DurationCursor>,
+        _limit: usize,
+    ) -> AppResult<Vec<crate::identify::duration_page::DurationCandidate>> {
+        Err(AppError::Repository(
+            "duration candidate reads are unavailable".into(),
+        ))
+    }
+
+    /// The live files of those given titles that are still in the library,
+    /// with the facts the duration rule reads.
+    async fn list_duration_files(
+        &self,
+        _library_id: &str,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<crate::identify::duration_page::DurationTitleFile>> {
+        Err(AppError::Repository(
+            "duration file reads are unavailable".into(),
+        ))
+    }
+
     /// SQL implementations join the submitted generation without hydrating titles.
     /// A token the datastore replaces in the same transaction as any write
     /// the affinity read depends on: a title added, removed, moved to another

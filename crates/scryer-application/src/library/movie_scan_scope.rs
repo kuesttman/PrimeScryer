@@ -23,7 +23,14 @@ impl MovieScanScope {
                 discovered_files
                     .iter()
                     .map(|file| file.path.as_str())
-                    .min()
+                    // A record's spelling, such as a `./`, does not reorder them.
+                    .min_by_key(|path| {
+                        path_to_stored_string(
+                            stored_path_to_path_buf(path)
+                                .components()
+                                .collect::<std::path::PathBuf>(),
+                        )
+                    })
                     .and_then(Self::file_parent_folder_path)
             });
         let discovered_paths = discovered_files

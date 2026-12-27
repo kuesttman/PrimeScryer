@@ -6410,6 +6410,13 @@ const uk: LocaleDictionary = {
   "indexerCategory.labelCategory": "Категорія",
   "settings.downloadClientValidation": "Потрібні назва й хост.",
   "settings.downloadClientBaseUrlRequired": "Потрібні дійсні хост і порт.",
+  "settings.keepMovieCategoryLabel": "Зберігати категорію фільму",
+  "settings.keepMovieCategoryHelp":
+    "Коли увімкнено, фільми зберігають теку категорії в усіх наявних бібліотеках фільмів. Приклад: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Ця конфігурація категорій фільмів не підтримується, тому її не вдалося змінити.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Цей параметр доступний лише для фільмів.",
   "settings.folderTemplateLabel": "Шаблон папки",
   "settings.folderTemplatePlaceholder": "Заповнювач",
   "settings.folderTemplateRequired": "Потрібен шаблон папки.",
@@ -6432,6 +6439,11 @@ const uk: LocaleDictionary = {
     "Остання папка в шаблоні має містити токен назви або зовнішнього ідентифікатора",
   "settings.folderValidationIllegalCharacter":
     "Шаблон папки містить недопустимий для файлової системи символ: {{character}}",
+  "settings.colonReplacementLabel": "Замінювати двокрапки в назвах",
+  "settings.colonReplacementRemove": "Вилучати (типово)",
+  "settings.colonReplacementSmartDash":
+    "Дефіс із пробілами, якщо після двокрапки є пробіл ( - )",
+  "settings.colonReplacementDash": "Дефіс без пробілів (-)",
   "settings.renameTemplateLabel": "Шаблон перейменування",
   "settings.renameTemplateNoExtensionTitle": "Зберегти без {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -13514,8 +13526,8 @@ const uk: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Розрядність",
   "mediaInfo.colRoles": "Ролі",
   "mediaInfo.colName": "Назва",
-  "mediaInfo.inferredLanguageFootnote":
-    "Визначено з назви доріжки, бо доріжка не має поля мови.",
+  "mediaInfo.audioLanguageUnreported": "Мову не вказано",
+  "mediaInfo.inferredLanguageFootnote": "Визначено за назвою доріжки.",
   "mediaInfo.colForced": "Примусові",
   "mediaInfo.colDefault": "Типова",
   "mediaInfo.colStart": "Початок",

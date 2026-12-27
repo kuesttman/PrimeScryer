@@ -5869,6 +5869,11 @@ const zh_CN: LocaleDictionary = {
   "indexerCategory.labelCategory": "分类",
   "settings.downloadClientValidation": "名称和主机为必填项。",
   "settings.downloadClientBaseUrlRequired": "需要有效的主机和端口。",
+  "settings.keepMovieCategoryLabel": "保留电影分类",
+  "settings.keepMovieCategoryHelp":
+    "启用后，所有现有电影库中的电影都会保留分类文件夹。示例：{{example}}。",
+  "settings.keepMovieCategoryUnsupported": "此电影分类配置不受支持，无法更改。",
+  "settings.keepMovieCategoryMovieOnly": "此设置仅适用于电影。",
   "settings.folderTemplateLabel": "文件夹模板",
   "settings.folderTemplatePlaceholder": "{Series Title} ({Series Year})",
   "settings.folderTemplateRequired": "文件夹模板为必填项。",
@@ -5883,6 +5888,11 @@ const zh_CN: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "季度文件夹模板支持 {season}、作品标题、年份以及外部 ID 标记。无效的标记：{{token}}",
   "settings.folderRenameSectionTitle": "文件夹重新命名",
+  "settings.colonReplacementLabel": "替换名称中的冒号",
+  "settings.colonReplacementRemove": "移除（默认）",
+  "settings.colonReplacementSmartDash":
+    "冒号后有空格时使用带空格的连字符（ - ）",
+  "settings.colonReplacementDash": "不带空格的连字符（-）",
   "settings.renameTemplateLabel": "重命名模板",
   "settings.renameTemplateNoExtensionTitle": "不含 {ext} 仍要保存？",
   "settings.renameTemplateNoExtensionDescription":
@@ -11269,8 +11279,8 @@ const zh_CN: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "取样深度",
   "mediaInfo.colRoles": "角色",
   "mediaInfo.colName": "名称",
-  "mediaInfo.inferredLanguageFootnote":
-    "该音轨没有语言字段，因此根据音轨名称推断。",
+  "mediaInfo.audioLanguageUnreported": "未指定语言",
+  "mediaInfo.inferredLanguageFootnote": "根据音轨名称推断。",
   "mediaInfo.colForced": "强制",
   "mediaInfo.colDefault": "默认",
   "mediaInfo.colStart": "开始",

@@ -22,6 +22,8 @@ mod dataloader_enrichment;
 mod discovery_browse;
 #[path = "integration_graphql/downloads_housekeeping_system.rs"]
 mod downloads_housekeeping_system;
+#[path = "integration_graphql/duration_suspects.rs"]
+mod duration_suspects;
 #[path = "integration_graphql/emby_contract.rs"]
 mod emby_contract;
 #[path = "integration_graphql/episode_file_reassign.rs"]
@@ -1496,6 +1498,15 @@ async fn seed_library_settings_definitions(ctx: &TestContext) {
 async fn seed_typed_settings_definitions(ctx: &TestContext) {
     ctx.settings_store
         .batch_ensure_setting_definitions(vec![
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "system".into(),
+                key_name: scryer_application::RENAME_COLON_REPLACEMENT_KEY.into(),
+                data_type: "string".into(),
+                default_value_json: "\"remove\"".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
             SettingDefinitionSeed {
                 category: "general".into(),
                 scope: "system".into(),

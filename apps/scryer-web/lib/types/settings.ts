@@ -587,6 +587,8 @@ export type AudioLanguagePreferences = {
   optionalAudioLanguagesKeepSearching: boolean;
 };
 
+export type ColonReplacement = "REMOVE" | "SMART_DASH" | "DASH";
+
 export type MediaSettings = {
   scope: "MOVIE" | "SERIES" | "ANIME";
   libraryPath: string;
@@ -597,10 +599,12 @@ export type MediaSettings = {
   optionalAudioLanguagesKeepSearching: boolean;
   useSeasonFolders: boolean;
   folderTemplate: string;
+  keepMovieCategory: boolean | null;
   seasonFolderTemplate: string | null;
   specialsFolderTemplate: string | null;
   renameEnabled: boolean;
   renameTemplate: string;
+  colonReplacement: ColonReplacement;
   renameCollisionPolicy: string;
   renameMissingMetadataPolicy: string;
   fillerPolicy: string | null;

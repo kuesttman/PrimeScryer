@@ -595,10 +595,11 @@ pub(super) async fn archive_extraction_destination_for_title(
     let title = &app.title_for_naming(title).await;
     let ImportPathSettings {
         media_root,
+        colon_replacement,
         folder_template,
         ..
     } = resolve_import_paths(app, title).await?;
-    let title_folder = effective_title_folder_path(&media_root, title, &folder_template, None);
+    let title_folder = effective_title_folder_path(&media_root, title, &folder_template, None, colon_replacement);
     ensure_import_title_folder_available(app, title, &title_folder).await?;
     Ok(match download {
         Some(download) => download
@@ -2057,6 +2058,7 @@ async fn import_additional_movie_download(
     media_root: &str,
     rename_enabled: bool,
     rename_template: &str,
+    colon_replacement: crate::ColonReplacement,
     folder_template: &str,
     canonical_dest_path: Option<&Path>,
     series_movie_context: Option<SeriesMovieAdditionalImportContext<'_>>,
@@ -2108,7 +2110,7 @@ async fn import_additional_movie_download(
     let parsed = &prepared.parsed;
     let title = &app.title_for_naming(title).await;
     let full_folder_path =
-        effective_title_folder_path(media_root, title, folder_template, parsed.year);
+        effective_title_folder_path(media_root, title, folder_template, parsed.year, colon_replacement);
     ensure_import_title_folder_available(app, title, &full_folder_path).await?;
     let canonical_dest_path = if let Some(canonical_dest_path) = canonical_dest_path {
         canonical_dest_path.to_path_buf()
@@ -2120,7 +2122,7 @@ async fn import_additional_movie_download(
             crate::library::rename::quality_profile_rename_token(&profile_slot, &quality_profile.name),
         );
         let rendered_filename = if rename_enabled {
-            render_rename_file_name(rename_template, &tokens)
+            crate::library::rename::FileNameTemplate::new(rename_template).with_colon_replacement(colon_replacement).render_filename(&tokens)
         } else {
             preserved_import_filename(source_video)
         };
@@ -2541,6 +2543,7 @@ async fn import_movie_download(
 
     let ImportPathSettings {
         media_root,
+        colon_replacement,
         rename_enabled,
         rename_template,
         folder_template,
@@ -2623,6 +2626,7 @@ async fn import_movie_download(
             &media_root,
             rename_enabled,
             &rename_template,
+            colon_replacement,
             &folder_template,
             None,
             None,
@@ -2826,13 +2830,13 @@ async fn import_movie_download(
         crate::library::rename::quality_profile_rename_token(&profile_slot, &quality_profile.name),
     );
     let rendered_filename = if rename_enabled {
-        render_rename_file_name(&rename_template, &tokens)
+        crate::library::rename::FileNameTemplate::new(&rename_template).with_colon_replacement(colon_replacement).render_filename(&tokens)
     } else {
         preserved_import_filename(&source_video)
     };
 
     let full_folder_path =
-        effective_title_folder_path(&media_root, title, &folder_template, prepared.parsed.year);
+        effective_title_folder_path(&media_root, title, &folder_template, prepared.parsed.year, colon_replacement);
     ensure_import_title_folder_available(app, title, &full_folder_path).await?;
 
     let dest_path = full_folder_path.join(&rendered_filename);
@@ -3637,6 +3641,7 @@ async fn import_series_movie_download(
 
     let ImportPathSettings {
         media_root,
+        colon_replacement,
         rename_enabled,
         rename_template,
         folder_template,
@@ -3683,12 +3688,13 @@ async fn import_series_movie_download(
             &movie.title,
             added_quality_profile.as_ref().map(|profile| profile.name.as_str()),
             &ext,
+            colon_replacement,
         ))
     } else {
         preserved_import_filename(&source_video)
     };
 
-    let full_folder_path = effective_title_folder_path(&media_root, title, &folder_template, None);
+    let full_folder_path = effective_title_folder_path(&media_root, title, &folder_template, None, colon_replacement);
     ensure_import_title_folder_available(app, title, &full_folder_path).await?;
     let use_season_folders = app.resolve_use_season_folders(title).await?;
     let dest_path = episodic_import_parent_path(
@@ -3699,6 +3705,7 @@ async fn import_series_movie_download(
         &specials_folder_template,
         0,
         None,
+        colon_replacement,
     )
     .join(&rendered_filename);
 
@@ -3790,6 +3797,7 @@ async fn import_series_movie_download(
             &media_root,
             rename_enabled,
             &rename_template,
+            colon_replacement,
             &folder_template,
             Some(&dest_path),
             Some(SeriesMovieAdditionalImportContext {
@@ -4780,7 +4788,7 @@ pub(crate) fn series_movie_import_filename(
     movie_title: &str,
     extension: &str,
 ) -> String {
-    series_movie_import_filename_for_profile(series_name, season_episode, movie_title, None, extension)
+    series_movie_import_filename_for_profile(series_name, season_episode, movie_title, None, extension, crate::ColonReplacement::Remove)
 }
 
 /// The fixed series-movie file name, with ` - <profile name>` before the
@@ -4793,11 +4801,14 @@ pub(crate) fn series_movie_import_filename_for_profile(
     movie_title: &str,
     added_profile_name: Option<&str>,
     extension: &str,
+    colon_replacement: crate::ColonReplacement,
 ) -> String {
+    let series_name = colon_replacement.apply(series_name);
+    let movie_title = colon_replacement.apply(movie_title);
     let profile_suffix = added_profile_name
         .map(str::trim)
         .filter(|name| !name.is_empty())
-        .map(|name| format!(" - {name}"))
+        .map(|name| format!(" - {}", colon_replacement.apply(name)))
         .unwrap_or_default();
     match season_episode.filter(|token| !token.is_empty()) {
         Some(token) => {

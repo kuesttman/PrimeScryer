@@ -1,6 +1,6 @@
 use super::library_rename_tests::{test_media_file, test_movie_collection, test_movie_title};
 use super::rename_labels::{
-    audio_label, bitrate_label, episode_code, names_4k, parse_block_group, streaming_service_label,
+    bitrate_label, episode_code, names_4k, parse_block_group, streaming_service_label,
     version_label_cut_inside_block,
 };
 use super::*;
@@ -160,25 +160,6 @@ fn label_values() {
     }
     assert!(!names_4k("The 4K Story (2021)", "The 4K Story"));
     assert!(names_4k("The 4K Story - 4K", "The 4K Story"));
-
-    let codes = |codes: &[&str]| codes.iter().map(|c| c.to_string()).collect::<Vec<_>>();
-    let none = Vec::new();
-    assert_eq!(
-        audio_label(&codes(&["por", "eng"]), 1, &none, false),
-        "Dual"
-    );
-    assert_eq!(audio_label(&codes(&["por"]), 1, &none, false), "");
-    assert_eq!(audio_label(&codes(&["jpn"]), 0, &none, true), "LEG");
-    assert_eq!(
-        audio_label(&codes(&["por", "jpn"]), 2, &none, true),
-        "MULTi"
-    );
-    assert_eq!(
-        audio_label(&none, 0, &codes(&["por", "eng"]), false),
-        "Dual"
-    );
-    assert_eq!(audio_label(&none, 0, &codes(&["eng", "jpn"]), false), "");
-    assert_eq!(audio_label(&none, 0, &codes(&["por"]), false), "");
 }
 
 #[test]
@@ -379,6 +360,7 @@ fn plan(files: Vec<TitleMediaFile>, template: &str) -> Vec<RenamePlanItem> {
         collections,
         files,
         &mut MovieRenamePlanOptions {
+            colon_replacement: ColonReplacement::Remove,
             recorded_folder: None,
             destination_folder: Path::new("/media/Movies/Film"),
             media_root: "/media/Movies",
@@ -475,12 +457,187 @@ fn remux_reads_the_same_before_and_after_it_is_recorded() {
 }
 
 #[test]
-fn dual_needs_portuguese_and_another_language() {
-    let path = "/media/Movies/Film/Dune.2021.1080p.DUAL.x264.mkv";
-    assert!(!settled(bare_file("a", path)).contains("Dual"));
-    let mut file = bare_file("a", path);
-    file.scene_name = Some("Dune.2021.1080p.POR.ENG.x264-GRP".to_string());
-    assert!(settled(file).contains("[Dual, x264]"));
+fn rename_audio_labels_use_track_evidence_before_name_markers() {
+    for (facet, tracks, name, label, languages) in [
+        (
+            MediaFacet::Movie,
+            &[("por", ""), ("und", "")][..],
+            "Dune.2021",
+            "Dual",
+            "POR",
+        ),
+        (
+            MediaFacet::Series,
+            &[("por", ""), ("und", "")][..],
+            "Dune.S01E01",
+            "Dual",
+            "POR",
+        ),
+        (
+            MediaFacet::Series,
+            &[("por", ""), ("und", "Português 2.0")][..],
+            "Dune.S01E01",
+            "MULTi",
+            "POR",
+        ),
+        (
+            MediaFacet::Movie,
+            &[("por", ""), ("por", "")][..],
+            "Dune.2021.Dual",
+            "",
+            "POR",
+        ),
+        (
+            MediaFacet::Movie,
+            &[("por", ""), ("new", "")][..],
+            "Dune.2021",
+            "Dual",
+            "POR",
+        ),
+        (MediaFacet::Anime, &[("new", "")][..], "Dune.S01E01", "", ""),
+        (
+            MediaFacet::Anime,
+            &[("jpn", ""), ("new", "")][..],
+            "Dune.S01E01.LEG",
+            "Dual",
+            "JPN",
+        ),
+        (
+            MediaFacet::Anime,
+            &[("und", "Japanese")][..],
+            "Dune.S01E01.Dual",
+            "LEG",
+            "JPN",
+        ),
+        (
+            MediaFacet::Movie,
+            &[("eng", ""), ("und", "")][..],
+            "Dune.2021.Legendado",
+            "LEG",
+            "ENG",
+        ),
+        (
+            MediaFacet::Movie,
+            &[("und", "")][..],
+            "Dune.2021.Dual",
+            "",
+            "",
+        ),
+        (MediaFacet::Movie, &[("und", "")][..], "Dune.2021", "", ""),
+        (
+            MediaFacet::Movie,
+            &[("und", ""), ("zxx", "")][..],
+            "Dune.2021.Dual",
+            "Dual",
+            "",
+        ),
+        (
+            MediaFacet::Movie,
+            &[("unk", "")][..],
+            "Dune.2021.Dublado",
+            "",
+            "",
+        ),
+        (
+            MediaFacet::Movie,
+            &[("eng", ""), ("mis", "")][..],
+            "Dune.2021",
+            "",
+            "ENG",
+        ),
+        (
+            MediaFacet::Movie,
+            &[("por", ""), ("por", ""), ("kor", "")][..],
+            "Dune.2021",
+            "Dual",
+            "POR+KOR",
+        ),
+        (
+            MediaFacet::Anime,
+            &[("por", ""), ("jpn", ""), ("und", "")][..],
+            "Dune.S01E01",
+            "MULTi",
+            "POR+JPN",
+        ),
+        (
+            MediaFacet::Series,
+            &[("und", ""), ("und", "")][..],
+            "Dune.S01E01",
+            "Dual",
+            "",
+        ),
+        (
+            MediaFacet::Series,
+            &[("jpn", ""), ("eng", "")][..],
+            "Dune.S01E01",
+            "LEG",
+            "JPN+ENG",
+        ),
+        (
+            MediaFacet::Movie,
+            &[("mul", "")][..],
+            "Dune.2021.Legendado",
+            "LEG",
+            "",
+        ),
+        (
+            MediaFacet::Movie,
+            &[("zxx", "")][..],
+            "Dune.2021.LEG",
+            "LEG",
+            "",
+        ),
+    ] {
+        let mut title = film();
+        title.facet = facet;
+        title.language = Some("ja".into());
+        let analysis = crate::MediaFileAnalysis {
+            audio_streams: tracks
+                .iter()
+                .map(|(tag, name)| crate::AudioStreamDetail {
+                    codec: None,
+                    profile: None,
+                    channels: None,
+                    language: Some((*tag).into()),
+                    name: Some((*name).into()),
+                    bitrate_kbps: None,
+                })
+                .collect(),
+            audio_languages: vec!["fra".into()],
+            ..Default::default()
+        };
+        let parsed = parse_release_metadata(name);
+        let (tokens, _) = title_rename_tokens(
+            &title,
+            Some(RenameMediaEvidence::from_analysis(&analysis, &title)),
+            &parsed,
+            "mkv",
+        );
+        assert_eq!(tokens["audio_label"], label, "{name} {tracks:?}");
+        assert_eq!(tokens["audio_languages"], languages, "{name} {tracks:?}");
+    }
+}
+
+#[test]
+fn rename_audio_falls_back_to_recorded_release_markers() {
+    let mut file = bare_file("a", "/media/Movies/Dune.2021.1080p.mkv");
+    file.scene_name = Some("Dune.2021.1080p.Dual.x264-GRP".into());
+    assert!(settled(file).contains("Dual"));
+    let file = bare_file("a", "/media/Movies/Dune.2021.1080p.Dual.x264.mkv");
+    assert!(settled(file).contains("Dual"));
+
+    let title = |name: &str| {
+        let mut title = film();
+        title.name = name.into();
+        title
+    };
+    let label = |title: &Title, name: &str| {
+        let parsed = parse_release_metadata(name);
+        title_rename_tokens(title, None, &parsed, "mkv").0["audio_label"].clone()
+    };
+    let dual = title("Dual");
+    assert_eq!(label(&dual, "[GRP] Dual.2021.1080p.x264"), "");
+    assert_eq!(label(&dual, "[GRP] Dual.2021.1080p.DUAL.x264"), "Dual");
 }
 
 #[test]
@@ -506,7 +663,9 @@ fn commentary_tracks_do_not_make_multi() {
         ..Default::default()
     };
     let streams = [stream("por"), stream("por")];
-    assert_eq!(portuguese_track_count(&streams, &details), 1);
+    let audio = crate::audio_requirements::resolve_file_audio(&streams, &details, &[], None);
+    assert_eq!(audio.portuguese_tracks, 1);
+    assert_eq!(audio.track_count, 1);
 }
 
 #[test]

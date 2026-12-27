@@ -112,8 +112,15 @@ separator only between present parts; an empty block disappears. Blocks are
 for file templates only. Where versions of a movie or episode would get labels
 Jellyfin cuts inside a block, a rename plan writes `WEBDL` and spaces for the
 block separators. The settings screen offers ready-made models.
-`audio_languages` is the audio track languages as upper-case
-codes joined by `+` (`JPN+ENG`; arr `{MediaInfo AudioLanguages}`), and
+`audio_label` never names a language. `LEG` means every track has a verified
+language and none is Portuguese. Other episodes count tracks: two give
+`Dual`, three or more, or two Portuguese ones, give `MULTi`, even where a
+track's language is unreported. A movie with Portuguese beside any other
+track is `Dual`. When a movie's tracks leave Portuguese unverified, a `Dual`
+or `LEG` marker in the file or release name is kept, with `Dual` requiring
+more than one track. Commentary tracks do not count.
+`audio_languages` joins verified language tags or track-name inferences as
+upper-case codes (`JPN+ENG`; arr `{MediaInfo AudioLanguages}`), and
 `video_bit_depth` is the bit depth as a number (`10`; arr
 `{MediaInfo VideoBitDepth}`); both are empty when unknown. `season_name` (series and
 anime, file and season folder templates) is the community season's title for
@@ -129,6 +136,18 @@ shortens, `{{` and `}}` are literal braces.
 Rewrite the arr format with these, show old and new side by side, save with
 `UpdateMediaSettings.graphql` (`scope` plus only changed fields). Arr tokens
 with no Scryer equivalent are dropped; name them to the operator.
+
+Set `colonReplacement` on the target scope when carrying over punctuation by
+hand. Use `REMOVE` for the default, `SMART_DASH` for a dash spaced when the
+colon is followed by whitespace, and `DASH` for a dash without spaces.
+The setting applies to token values in file and folder names. The
+`{original_title}` token uses the catalog’s original-language alias when
+available.
+
+For Movie scope, set `keepMovieCategory` to keep existing movie category
+folders after renaming. This applies to all movie libraries that exist when
+the setting is saved. Only send this field when the operator wants to change
+category preservation.
 
 ## Remote path mappings
 

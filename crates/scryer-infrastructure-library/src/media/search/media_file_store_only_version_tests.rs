@@ -827,3 +827,54 @@ async fn link_repair_and_swap_take_the_title_first_in_both_orders_on_postgres() 
     drop(datastore);
     database.finish().await;
 }
+
+/// A scan's insert of a path another title catalogs changes nothing.
+async fn a_scanned_file_of_another_title_stays_its(datastore: StoreDatastore) {
+    define_the_setting(&datastore).await;
+    let owner = Case::new(&datastore, "owns-the-file", Serves::Film).await;
+    let scanner = Case::new(&datastore, "scans-the-folder", Serves::Film).await;
+    let path = owner.path("old");
+
+    let inserted = scanner
+        .store
+        .insert_scanned_media_file_if_missing(
+            &InsertMediaFileInput {
+                title_id: scanner.name.clone(),
+                file_path: path.clone(),
+                size_bytes: 2_000,
+                ..Default::default()
+            },
+            &[],
+        )
+        .await
+        .expect("a catalogued path is not an error");
+
+    assert_eq!(inserted, None);
+    let kept = scanner
+        .store
+        .get_media_file_by_path(&path)
+        .await
+        .expect("read the file")
+        .expect("the file stays catalogued");
+    assert_eq!(
+        (kept.id, kept.title_id, kept.size_bytes),
+        (owner.old.clone(), owner.name.clone(), 1_000)
+    );
+}
+
+#[tokio::test]
+async fn a_scan_insert_leaves_another_titles_file_on_sqlite() {
+    let services = SqliteServices::new(":memory:")
+        .await
+        .expect("db should initialize");
+    a_scanned_file_of_another_title_stays_its(services.datastore()).await;
+}
+
+#[tokio::test]
+async fn a_scan_insert_leaves_another_titles_file_on_postgres() {
+    let Some(database) = PostgresDatabase::create().await else {
+        return;
+    };
+    a_scanned_file_of_another_title_stays_its(database.services.datastore()).await;
+    database.finish().await;
+}

@@ -6396,6 +6396,13 @@ const sv: LocaleDictionary = {
   "indexerCategory.labelCategory": "Kategori",
   "settings.downloadClientValidation": "Namn och värd krävs.",
   "settings.downloadClientBaseUrlRequired": "En giltig värd och port krävs.",
+  "settings.keepMovieCategoryLabel": "Behåll filmens kategori",
+  "settings.keepMovieCategoryHelp":
+    "När detta är aktiverat behåller filmer sin kategorimapp i alla befintliga filmbibliotek. Exempel: {{example}}.",
+  "settings.keepMovieCategoryUnsupported":
+    "Den här inställningen för filmkategorier stöds inte och kunde inte ändras.",
+  "settings.keepMovieCategoryMovieOnly":
+    "Inställningen är endast tillgänglig för filmer.",
   "settings.folderTemplateLabel": "Mappmall",
   "settings.folderTemplatePlaceholder": "Platshållare",
   "settings.folderTemplateRequired": "Mappmall krävs.",
@@ -6418,6 +6425,11 @@ const sv: LocaleDictionary = {
     "Den sista mappen i mallen måste innehålla en titeltoken eller en token för externt ID",
   "settings.folderValidationIllegalCharacter":
     "Mappmallen innehåller ett otillåtet tecken för filsystemet: {{character}}",
+  "settings.colonReplacementLabel": "Ersätt kolon i namn",
+  "settings.colonReplacementRemove": "Ta bort (standard)",
+  "settings.colonReplacementSmartDash":
+    "Bindestreck med mellanrum om kolon följs av ett mellanslag ( - )",
+  "settings.colonReplacementDash": "Bindestreck utan mellanrum (-)",
   "settings.renameTemplateLabel": "Mall för namnbyte",
   "settings.renameTemplateNoExtensionTitle": "Spara utan {ext}?",
   "settings.renameTemplateNoExtensionDescription":
@@ -13548,8 +13560,8 @@ const sv: LocaleDictionary = {
   "mediaInfo.colSampleDepth": "Samplingsdjup",
   "mediaInfo.colRoles": "Roller",
   "mediaInfo.colName": "Namn",
-  "mediaInfo.inferredLanguageFootnote":
-    "Härlett från spårets namn eftersom spåret saknar språkfält.",
+  "mediaInfo.audioLanguageUnreported": "Språk ej angivet",
+  "mediaInfo.inferredLanguageFootnote": "Härlett från spårnamnet.",
   "mediaInfo.colForced": "Tvingad",
   "mediaInfo.colDefault": "Standard",
   "mediaInfo.colStart": "Start",

@@ -1773,6 +1773,7 @@ impl AppUseCase {
             &title,
             &import_paths.folder_template,
             None,
+            import_paths.colon_replacement,
         );
         let discovered_files = self
             .services

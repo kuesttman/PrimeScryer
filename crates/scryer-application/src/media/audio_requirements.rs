@@ -1,3 +1,5 @@
+use unicode_normalization::char::is_combining_mark;
+
 use crate::{ParsedReleaseMetadata, normalize_detected_audio_language_code};
 
 const DEFAULT_NON_ANIME_AUDIO_LANGUAGE: &str = "eng";
@@ -200,7 +202,7 @@ pub(crate) fn known_original_language(
     title_country: Option<&str>,
 ) -> Option<String> {
     title_language
-        .and_then(normalize_detected_audio_language_code)
+        .and_then(crate::normalize_known_audio_language_code)
         .or_else(|| {
             title_country
                 .and_then(normalize_title_country_code)
@@ -307,71 +309,191 @@ pub(crate) fn required_audio_languages_match(required: &[String], actual: &[Stri
     missing_required_audio_languages(required, actual).is_empty()
 }
 
-/// Resolve all canonical audio language codes named in a free-text audio track
-/// title such as "English 5.1", "Japanese + English", or "Eng+Jpn".
-///
-/// Only UNAMBIGUOUS signals are accepted: tokens of 3+ characters (full language
-/// names or ISO 639 codes), resolved with the strict (passthrough-free) resolver
-/// so codec/technical tokens (DTS, AAC, AC3) are not mistaken for languages.
-/// Short 2-letter tokens are deliberately ignored: they collide with obscure ISO
-/// two-letter codes and common English words (e.g. "VO", "is", "it", "no"), and
-/// would otherwise mis-resolve a descriptive title to the wrong language. The
-/// title is tokenized on non-alphanumeric boundaries (no whole-string subtag
-/// splitting, which would turn "no-audio" into Norwegian). Returns distinct
-/// languages in order; empty when nothing maps.
+/// Track names can use common ISO codes, full language names, or scene aliases.
+/// Bare two-letter words are ambiguous. Only accept the Brazilian release
+/// marker BR when bracketed, since it otherwise names a country.
 pub(crate) fn resolve_audio_languages_from_track_title(title: &str) -> Vec<String> {
     let mut found = Vec::new();
-    for token in title.split(|ch: char| !ch.is_ascii_alphanumeric()) {
-        if token.len() < 3 {
-            continue;
-        }
-        if let Some(code) = crate::normalize_known_audio_language_code(token)
-            && !found.contains(&code)
+    let mut remaining = title;
+    let mut previous_delimiter = None;
+    while !remaining.is_empty() {
+        let end = remaining
+            .find(|ch: char| !ch.is_alphanumeric() && !is_combining_mark(ch))
+            .unwrap_or(remaining.len());
+        let (token, suffix) = remaining.split_at(end);
+        let delimiter = suffix.chars().next();
+        let length = token.chars().count();
+        if token.eq_ignore_ascii_case("br")
+            && previous_delimiter == Some('[')
+            && delimiter == Some(']')
         {
-            found.push(code);
+            push_language(&mut found, "por");
+        } else if length >= 3
+            && let Some(code) = crate::normalize_known_audio_language_code(token)
+            && (length > 3 || common_audio_language(&code))
+        {
+            push_language(&mut found, &code);
         }
+        previous_delimiter = delimiter;
+        remaining = &suffix[delimiter.map_or(0, char::len_utf8)..];
     }
     found
 }
 
-/// The resolved language(s) of a single probed audio track: its ISO tag wins;
-/// otherwise its title is parsed; otherwise the track is unresolved (empty).
-///
-/// The tag is resolved with the STRICT resolver too, so a junk/non-ISO language
-/// tag (e.g. a codec string mis-stored in the language field) is treated as
-/// unresolved rather than a bogus "known" language that could flip an
-/// indeterminate result into a false rejection.
-pub(crate) fn resolved_track_languages(stream: &crate::AudioStreamDetail) -> Vec<String> {
-    if let Some(code) = stream
-        .language
-        .as_deref()
-        .and_then(crate::normalize_known_audio_language_code)
-    {
-        return vec![code];
-    }
-    stream
-        .name
-        .as_deref()
-        .map_or_default(resolve_audio_languages_from_track_title)
+/// Use the metadata picker plus languages frequently distributed as
+/// original or dubbed cinema/TV audio. Other ISO tags need corroboration
+/// from the title's original language to be conclusive.
+fn common_audio_language(code: &str) -> bool {
+    crate::media::language::METADATA_LANGUAGE_CODES.contains(&code)
+        || matches!(
+            code,
+            "ara"
+                | "ben"
+                | "bul"
+                | "cat"
+                | "cmn"
+                | "fas"
+                | "fil"
+                | "heb"
+                | "hin"
+                | "hrv"
+                | "ind"
+                | "mal"
+                | "msa"
+                | "slk"
+                | "tam"
+                | "tel"
+                | "tgl"
+                | "tha"
+                | "urd"
+                | "vie"
+                | "yue"
+        )
 }
 
-/// The language inferred for an audio track whose container carries no language
-/// field, or `None` when the track is tagged or nothing can be inferred.
-///
-/// Uses the same track-title resolution as the required-audio gate, so display
-/// surfaces show the language the gate acts on rather than a bare unknown.
-pub fn inferred_audio_track_language(language: Option<&str>, name: Option<&str>) -> Option<String> {
-    let tagged = language
-        .map(str::trim)
-        .is_some_and(|language| !language.is_empty() && !language.eq_ignore_ascii_case("und"));
-    if tagged {
-        return None;
+#[derive(Debug, PartialEq, Eq)]
+pub enum ResolvedAudioTrack {
+    Tagged(String),
+    Named(Vec<String>),
+    /// A valid but uncommon tag that the title's original language does not corroborate.
+    DoubtfulTag(String),
+    Unspecified,
+}
+
+impl ResolvedAudioTrack {
+    pub(crate) fn proven_languages(&self) -> &[String] {
+        match self {
+            Self::Tagged(code) => std::slice::from_ref(code),
+            Self::Named(codes) => codes,
+            Self::DoubtfulTag(_) | Self::Unspecified => &[],
+        }
     }
-    name.and_then(|name| {
-        resolve_audio_languages_from_track_title(name)
-            .into_iter()
-            .next()
-    })
+
+    /// The pair exposed by the audio stream API: tag and name inference.
+    pub fn into_language_fields(self) -> (Option<String>, Option<String>) {
+        match self {
+            Self::Tagged(code) | Self::DoubtfulTag(code) => (Some(code), None),
+            Self::Named(codes) => (None, codes.into_iter().next()),
+            Self::Unspecified => (None, None),
+        }
+    }
+}
+
+pub fn resolve_audio_track(
+    language: Option<&str>,
+    name: Option<&str>,
+    original_language: Option<&str>,
+) -> ResolvedAudioTrack {
+    let tag = language.and_then(crate::normalize_known_audio_language_code);
+    if let Some(code) = tag.as_deref()
+        && (common_audio_language(code) || Some(code) == original_language)
+    {
+        return ResolvedAudioTrack::Tagged(code.to_string());
+    }
+    let languages = name.map_or_default(resolve_audio_languages_from_track_title);
+    if !languages.is_empty() {
+        ResolvedAudioTrack::Named(languages)
+    } else if let Some(code) = tag {
+        ResolvedAudioTrack::DoubtfulTag(code)
+    } else {
+        ResolvedAudioTrack::Unspecified
+    }
+}
+
+pub fn inferred_audio_track_language(language: Option<&str>, name: Option<&str>) -> Option<String> {
+    resolve_audio_track(language, name, None)
+        .into_language_fields()
+        .1
+}
+
+pub(crate) fn resolved_track_language(
+    stream: &crate::AudioStreamDetail,
+    original_language: Option<&str>,
+) -> ResolvedAudioTrack {
+    resolve_audio_track(
+        stream.language.as_deref(),
+        stream.name.as_deref(),
+        original_language,
+    )
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ResolvedFileAudio {
+    pub languages: Vec<String>,
+    pub track_count: usize,
+    pub portuguese_tracks: usize,
+    pub has_unproven_tracks: bool,
+    /// The stored summary is nonempty and every listed code is known.
+    pub has_valid_legacy_language_list: bool,
+}
+
+/// Read existing analysis. Stream detail preserves both track order and
+/// uncertainty. The old distinct-language summary can rank preferences,
+/// but lacks the track coverage needed to prove absence.
+pub(crate) fn resolve_file_audio(
+    streams: &[crate::AudioStreamDetail],
+    details: &scryer_media_types::AnalysisDetails,
+    legacy_languages: &[String],
+    original_language: Option<&str>,
+) -> ResolvedFileAudio {
+    let mut audio = ResolvedFileAudio::default();
+    for stream in crate::media::release_labels::main_audio_streams(streams, details) {
+        audio.track_count += 1;
+        let track = resolved_track_language(stream, original_language);
+        let languages = track.proven_languages();
+        if languages.is_empty() {
+            audio.has_unproven_tracks = true;
+        }
+        if languages.iter().any(|code| code == "por") {
+            audio.portuguese_tracks += 1;
+        }
+        for code in languages {
+            push_language(&mut audio.languages, code);
+        }
+    }
+    if audio.track_count == 0 {
+        audio.has_unproven_tracks = true;
+        if streams.is_empty() {
+            audio.has_valid_legacy_language_list = !legacy_languages.is_empty();
+            for tag in legacy_languages {
+                if let Some(code) = crate::normalize_known_audio_language_code(tag) {
+                    push_language(&mut audio.languages, &code);
+                } else {
+                    audio.has_valid_legacy_language_list = false;
+                }
+            }
+        }
+    }
+    audio
+}
+
+/// Language list for file projections that lack title context.
+pub fn observed_file_audio_languages(
+    streams: &[crate::AudioStreamDetail],
+    details: &scryer_media_types::AnalysisDetails,
+    legacy_languages: &[String],
+) -> Vec<String> {
+    resolve_file_audio(streams, details, legacy_languages, None).languages
 }
 
 /// Verdict for the post-download required-audio-language gate.
@@ -380,7 +502,7 @@ pub(crate) enum RequiredAudioVerdict {
     /// Every required language is present.
     Satisfied,
     /// Required language(s) are provably absent: every audio track's language is
-    /// known (via tag or title) and none — nor the release hints — supply them.
+    /// known (via tag or track name) and none supply them.
     Missing(Vec<String>),
     /// Required language(s) can be neither confirmed present nor proven absent,
     /// because one or more audio tracks carry no usable language signal.
@@ -389,49 +511,21 @@ pub(crate) enum RequiredAudioVerdict {
 
 /// Classify whether a probed file satisfies the required audio languages.
 ///
-/// Uses only strong signals — per-track ISO tags, per-track titles, and the
-/// release-name/indexer hints already computed for the title. Distinguishes a
-/// provable absence (`Missing` → reject) from an indeterminate result
-/// (`Indeterminate` → accept + flag) so a correctly-dubbed file whose tracks are
-/// untagged ("und") is not falsely rejected.
+/// An unverified track leaves any unmatched requirement indeterminate.
 pub(crate) fn classify_required_audio(
     required: &[String],
     audio_streams: &[crate::AudioStreamDetail],
-    release_hints: &[String],
+    original_language: Option<&str>,
 ) -> RequiredAudioVerdict {
     let required: Vec<String> = normalize_required_audio_languages(required.iter().cloned());
-    if required.is_empty() {
-        return RequiredAudioVerdict::Satisfied;
-    }
-
-    // A file with no audio tracks carries no usable per-track signal: never
-    // reject on it (avoid burying a release on a probe oddity); flag for review.
-    if audio_streams.is_empty() {
-        return RequiredAudioVerdict::Indeterminate(required);
-    }
-
-    let mut resolved: Vec<String> = Vec::new();
-    let mut has_unresolved_track = false;
+    let mut resolved = Vec::new();
+    let mut has_unresolved_track = audio_streams.is_empty();
     for stream in audio_streams {
-        let langs = resolved_track_languages(stream);
-        if langs.is_empty() {
-            has_unresolved_track = true;
-        }
-        for code in langs {
-            if !resolved.contains(&code) {
-                resolved.push(code);
-            }
-        }
-    }
-
-    // A release-name or indexer label can resolve an otherwise untagged stream,
-    // but it cannot override a probe that has already proved every track is a
-    // different language.
-    if has_unresolved_track {
-        for hint in normalize_required_audio_languages(release_hints.iter().cloned()) {
-            if !resolved.contains(&hint) {
-                resolved.push(hint);
-            }
+        let track = resolved_track_language(stream, original_language);
+        let languages = track.proven_languages();
+        has_unresolved_track |= languages.is_empty();
+        for code in languages {
+            push_language(&mut resolved, code);
         }
     }
 
@@ -913,6 +1007,126 @@ mod tests {
     }
 
     #[test]
+    fn real_track_titles_resolve_only_language_evidence() {
+        for (code, names) in [
+            (
+                "eng",
+                &[
+                    "English",
+                    "Inglês",
+                    "Inglês 5.1",
+                    "Ingle\u{302}s 5.1",
+                    "INGLÊS 5.1",
+                    "Áudio Inglês",
+                    "English [Original]",
+                    "@RK [ENG] Dolby Digital 5.1",
+                ][..],
+            ),
+            (
+                "por",
+                &[
+                    "Português",
+                    "Portugue\u{302}s 2.0",
+                    "Português 2.0 - by Interligado",
+                    "PTBR aplicado delay -19723",
+                    "WWW.BLUDV.COM 5.1 [br]",
+                    "por Yatogam1",
+                ][..],
+            ),
+            ("jpn", &["Japanese"][..]),
+            ("spa", &["Espanhol 2.0"][..]),
+        ] {
+            for name in names {
+                assert_eq!(
+                    resolve_audio_languages_from_track_title(name),
+                    [code],
+                    "{name}"
+                );
+            }
+        }
+        for name in [
+            "Stereo",
+            "Surround",
+            "COMANDOTORRENTS.COM",
+            "LAPUMiA",
+            "AC3 5.1 384Kbps",
+            "TDF",
+            "eo",
+            "Original",
+            "@FG4LL4RD0",
+            "BR group",
+            "AAC new mix",
+        ] {
+            assert!(
+                resolve_audio_languages_from_track_title(name).is_empty(),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn classify_invalid_and_doubtful_tags_without_proving_absence() {
+        for tag in [
+            None,
+            Some(""),
+            Some("und"),
+            Some("unk"),
+            Some("mis"),
+            Some("mul"),
+            Some("zxx"),
+            Some("bog"),
+            Some("not a language"),
+            Some("new"),
+            Some("yao"),
+            Some("zul"),
+        ] {
+            assert_eq!(
+                classify_required_audio(&["jpn".into()], &[audio_stream(tag, None)], Some("jpn")),
+                RequiredAudioVerdict::Indeterminate(vec!["jpn".into()]),
+                "{tag:?}",
+            );
+        }
+        assert_eq!(
+            classify_required_audio(
+                &["new".into()],
+                &[audio_stream(Some("new"), None)],
+                Some("new")
+            ),
+            RequiredAudioVerdict::Satisfied,
+        );
+        assert_eq!(
+            classify_required_audio(
+                &["eng".into()],
+                &[audio_stream(Some("mul"), Some("Áudio Inglês"))],
+                None
+            ),
+            RequiredAudioVerdict::Satisfied,
+        );
+    }
+
+    #[test]
+    fn contextual_tag_precedes_the_name_and_doubtful_tag_follows_it() {
+        use super::{ResolvedAudioTrack, resolve_audio_track};
+
+        assert_eq!(
+            resolve_audio_track(Some("new"), Some("Japanese"), Some("jpn")),
+            ResolvedAudioTrack::Named(vec!["jpn".into()]),
+        );
+        assert_eq!(
+            resolve_audio_track(Some("new"), Some("Japanese"), Some("new")),
+            ResolvedAudioTrack::Tagged("new".into()),
+        );
+        assert_eq!(
+            resolve_audio_track(Some("new"), None, Some("jpn")),
+            ResolvedAudioTrack::DoubtfulTag("new".into()),
+        );
+        assert_eq!(
+            resolve_audio_track(Some("zxx"), None, Some("jpn")),
+            ResolvedAudioTrack::Unspecified,
+        );
+    }
+
+    #[test]
     fn track_title_resolves_language_tokens_and_ignores_codecs() {
         assert_eq!(
             resolve_audio_languages_from_track_title("English 5.1"),
@@ -937,7 +1151,7 @@ mod tests {
         let verdict = classify_required_audio(
             &["eng".to_string()],
             &[audio_stream(Some("eng"), None)],
-            &[],
+            None,
         );
         assert_eq!(verdict, RequiredAudioVerdict::Satisfied);
     }
@@ -949,7 +1163,7 @@ mod tests {
         let verdict = classify_required_audio(
             &["eng".to_string()],
             &[audio_stream(None, Some("English"))],
-            &[],
+            None,
         );
         assert_eq!(verdict, RequiredAudioVerdict::Satisfied);
     }
@@ -960,7 +1174,7 @@ mod tests {
         let verdict = classify_required_audio(
             &["eng".to_string()],
             &[audio_stream(Some("jpn"), None)],
-            &[],
+            None,
         );
         assert_eq!(
             verdict,
@@ -978,7 +1192,7 @@ mod tests {
         let verdict = classify_required_audio(
             &["jpn".to_string()],
             &[audio_stream(Some("eng"), None)],
-            &inferred,
+            Some("jpn"),
         );
         assert_eq!(
             verdict,
@@ -993,7 +1207,7 @@ mod tests {
         let verdict = classify_required_audio(
             &["eng".to_string()],
             &[audio_stream(Some("jpn"), None), audio_stream(None, None)],
-            &[],
+            None,
         );
         assert_eq!(
             verdict,
@@ -1002,20 +1216,27 @@ mod tests {
     }
 
     #[test]
-    fn classify_release_hints_resolve_untagged_tracks() {
-        // A DUAL release whose file is {jpn-tagged, untagged} satisfies required
-        // English via the release hint (the release claims eng).
+    fn release_name_cannot_prove_an_untagged_track() {
+        let parsed =
+            parse_release_metadata("Synthetic.Show.S01E03.1080p.WEB-DL.DUAL.AAC2.0.H.264-GRP");
+        assert!(
+            release_audio_language_hints_for_title(&parsed, None, None, false)
+                .contains(&"eng".to_string())
+        );
         let verdict = classify_required_audio(
             &["eng".to_string()],
             &[audio_stream(Some("jpn"), None), audio_stream(None, None)],
-            &["eng".to_string()],
+            None,
         );
-        assert_eq!(verdict, RequiredAudioVerdict::Satisfied);
+        assert_eq!(
+            verdict,
+            RequiredAudioVerdict::Indeterminate(vec!["eng".into()])
+        );
     }
 
     #[test]
     fn classify_zero_audio_streams_is_indeterminate() {
-        let verdict = classify_required_audio(&["eng".to_string()], &[], &[]);
+        let verdict = classify_required_audio(&["eng".to_string()], &[], None);
         assert_eq!(
             verdict,
             RequiredAudioVerdict::Indeterminate(vec!["eng".to_string()])
@@ -1024,7 +1245,7 @@ mod tests {
 
     #[test]
     fn classify_empty_required_is_satisfied() {
-        let verdict = classify_required_audio(&[], &[audio_stream(Some("jpn"), None)], &[]);
+        let verdict = classify_required_audio(&[], &[audio_stream(Some("jpn"), None)], None);
         assert_eq!(verdict, RequiredAudioVerdict::Satisfied);
     }
 
@@ -1060,7 +1281,7 @@ mod tests {
             classify_required_audio(
                 &["eng".to_string()],
                 &[audio_stream(Some("dts"), None)],
-                &[],
+                None,
             ),
             RequiredAudioVerdict::Indeterminate(vec!["eng".to_string()])
         );
@@ -1070,7 +1291,11 @@ mod tests {
     fn classify_two_letter_iso_tag_still_resolves() {
         // A legitimate 2-letter ISO tag resolves via the strict resolver.
         assert_eq!(
-            classify_required_audio(&["eng".to_string()], &[audio_stream(Some("en"), None)], &[],),
+            classify_required_audio(
+                &["eng".to_string()],
+                &[audio_stream(Some("en"), None)],
+                None,
+            ),
             RequiredAudioVerdict::Satisfied
         );
     }
@@ -1082,7 +1307,7 @@ mod tests {
             classify_required_audio(
                 &["jpn".to_string()],
                 &[audio_stream(Some("jpn"), Some("English"))],
-                &[],
+                None,
             ),
             RequiredAudioVerdict::Satisfied
         );
@@ -1090,7 +1315,7 @@ mod tests {
             classify_required_audio(
                 &["eng".to_string()],
                 &[audio_stream(Some("jpn"), Some("English"))],
-                &[],
+                None,
             ),
             RequiredAudioVerdict::Missing(vec!["eng".to_string()])
         );
@@ -1105,7 +1330,7 @@ mod tests {
                     audio_stream(Some("eng"), None),
                     audio_stream(Some("jpn"), None)
                 ],
-                &[],
+                None,
             ),
             RequiredAudioVerdict::Satisfied
         );
@@ -1113,23 +1338,9 @@ mod tests {
             classify_required_audio(
                 &["eng".to_string(), "jpn".to_string()],
                 &[audio_stream(Some("eng"), None)],
-                &[],
+                None,
             ),
             RequiredAudioVerdict::Missing(vec!["jpn".to_string()])
-        );
-    }
-
-    #[test]
-    fn classify_untagged_with_unhelpful_hint_is_indeterminate() {
-        // An unresolved track plus a hint that does NOT cover the requirement
-        // stays Indeterminate (never Missing), because the track is unprovable.
-        assert_eq!(
-            classify_required_audio(
-                &["eng".to_string()],
-                &[audio_stream(None, None)],
-                &["jpn".to_string()],
-            ),
-            RequiredAudioVerdict::Indeterminate(vec!["eng".to_string()])
         );
     }
 
@@ -1141,7 +1352,7 @@ mod tests {
             classify_required_audio(
                 &["und".to_string()],
                 &[audio_stream(Some("jpn"), None)],
-                &[],
+                None,
             ),
             RequiredAudioVerdict::Satisfied
         );
