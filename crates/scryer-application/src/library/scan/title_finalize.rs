@@ -29,6 +29,13 @@ pub(super) struct MovieScanReads {
 }
 
 impl MovieScanReads {
+    pub(super) fn with_source_reads(source_reads: TitleScanSourceReads) -> Self {
+        Self {
+            source_reads,
+            ..Default::default()
+        }
+    }
+
     async fn records(&mut self, app: &AppUseCase, title_id: &str) -> AppResult<&[TitleMediaFile]> {
         let records = match self.records.take() {
             Some(records) => records,

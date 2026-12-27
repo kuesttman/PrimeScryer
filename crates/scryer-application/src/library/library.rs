@@ -122,9 +122,9 @@ use scan_title_files::{
 pub(crate) use scan_title_finalize::{
     ScannedEpisodeCompletions, ScannedEpisodeLinks, finalize_title_scan_file,
 };
-pub(crate) use scan_title_scan::ReconciledMediaPath;
 #[cfg(test)]
 pub(crate) use scan_title_scan::movie_role_scoring_context;
+pub use scan_title_scan::{FolderMediaPathChanges, ReconciledMediaPath};
 pub(crate) use scan_title_scan::{LibraryRootState, library_root_state};
 use scan_title_scan::{LibraryScanMediaAnalysisPolicy, LibraryScanMediaAnalysisPool};
 

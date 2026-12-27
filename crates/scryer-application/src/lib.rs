@@ -20,6 +20,7 @@ pub mod identify;
 pub use mediaprobe::probe as probe_media_file;
 mod discovery;
 pub mod disk;
+pub use library::{FolderMediaPathChanges, ReconciledMediaPath};
 pub mod distribution;
 pub use discovery::{
     CatalogOwnershipDecisions, DISCOVERY_CREDIBLE_RATING_MIN_VOTES,
