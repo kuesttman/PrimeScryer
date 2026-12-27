@@ -429,10 +429,15 @@ fn overlaps(a: &str, b: &str) -> bool {
 /// this title. A year one off still matches, since release and catalog years
 /// routinely disagree by one around a festival or regional premiere.
 fn folder_name_rank(title: &Title, folder: &str) -> i8 {
+    folder_name_rank_with_choice(title, folder, None)
+}
+
+fn folder_name_rank_with_choice(title: &Title, folder: &str, chosen_name: Option<&str>) -> i8 {
     let path = stored_path_to_path_buf(folder);
     name_rank(
         title,
         &path.file_name().unwrap_or_default().to_string_lossy(),
+        chosen_name,
     )
 }
 
@@ -442,6 +447,7 @@ fn file_name_rank(title: &Title, file: &str) -> i8 {
     name_rank(
         title,
         &path.file_stem().unwrap_or_default().to_string_lossy(),
+        None,
     )
 }
 
@@ -536,7 +542,7 @@ fn holds_multi_part_media(files: &[ConflictFile], folders: &[String]) -> bool {
     in_part_folder || parts.len() > 1
 }
 
-fn name_rank(title: &Title, raw: &str) -> i8 {
+fn name_rank(title: &Title, raw: &str, chosen_name: Option<&str>) -> i8 {
     let parsed = crate::release_parser::parse_release_metadata(raw);
     let mut identity_match = false;
     let mut carries_id = false;
@@ -576,6 +582,10 @@ fn name_rank(title: &Title, raw: &str) -> i8 {
         .collect::<Vec<_>>();
     let name_matches = std::iter::once(title.name.as_str())
         .chain(title.aliases.iter().map(String::as_str))
+        .chain(
+            chosen_name
+                .map(|name| crate::library::rename::trailing_title_year_hint(name).unwrap_or(name)),
+        )
         .map(key)
         .filter(|expected| !expected.is_empty())
         .any(|expected| candidates.contains(&expected));
@@ -668,7 +678,7 @@ impl AppUseCase {
         request: &ConflictRequest,
         catalog: &super::title_folder_recovery::RecoveryCatalog,
         authorized_title: &mut Option<(String, String)>,
-    ) -> AppResult<PlannedConflict> {
+    ) -> AppResult<(PlannedConflict, Title)> {
         let repo = &self.services.library.library_scan_unmatched_items;
         let item = repo
             .get_library_scan_unmatched_item(id)
@@ -1256,7 +1266,7 @@ impl AppUseCase {
                 source_library_id: title.library_id.clone(),
                 source_root_id: source_root.id.clone(),
                 source_folder_path: title.folder_path.clone(),
-                destination_library_id: title.library_id,
+                destination_library_id: title.library_id.clone(),
                 destination_root_id: destination_root.id.clone(),
                 destination_folder_path: Some(survivor),
                 destination_root_path: Some(destination_root.path.clone()),
@@ -1273,12 +1283,15 @@ impl AppUseCase {
             }],
             ..Default::default()
         };
-        Ok(PlannedConflict {
-            selected_count: 1,
-            row,
-            plan,
-            execution,
-        })
+        Ok((
+            PlannedConflict {
+                selected_count: 1,
+                row,
+                plan,
+                execution,
+            },
+            title,
+        ))
     }
 }
 
@@ -1415,6 +1428,27 @@ mod folder_name_rank_tests {
 
     fn rank(title: &Title, name: &str) -> i8 {
         folder_name_rank(title, &path_to_stored_string(format!("/library/{name}")))
+    }
+
+    #[test]
+    fn chosen_folder_spelling_is_recognized_without_changing_the_safety_rank() {
+        let title = movie("Catalog Name", 2024, &[("tmdb", "9001")]);
+        let chosen = Some("Pinned Name (2024)");
+        let folder = "/library/Pinned Name (2024)";
+        assert_eq!(folder_name_rank_with_choice(&title, folder, chosen), 1);
+        assert_eq!(folder_name_rank(&title, folder), -1);
+        assert_eq!(
+            file_name_rank(&title, "/library/Pinned Name (2024).mkv"),
+            -1
+        );
+        assert_eq!(
+            folder_name_rank_with_choice(&title, "/library/Pinned Name (2014)", chosen),
+            -1
+        );
+        assert_eq!(
+            folder_name_rank_with_choice(&title, "/library/Pinned Name (2024) [tmdb-9002]", chosen),
+            -1
+        );
     }
 
     fn media(path: &str) -> ConflictFile {
@@ -2096,6 +2130,7 @@ impl AppUseCase {
             .recovery_catalog()
             .await?;
         let mut plans: Vec<PlannedConflict> = Vec::new();
+        let mut planned_titles = Vec::<Title>::new();
         let mut rows = Vec::new();
         let mut permanent = BTreeMap::new();
         let mut fingerprints = Vec::new();
@@ -2119,7 +2154,7 @@ impl AppUseCase {
                 .plan_pending_import_conflict(actor, id, request, &catalog, &mut authorized_title)
                 .await
             {
-                Ok(plan) => {
+                Ok((plan, title)) => {
                     fingerprints.push((id.clone(), plan.plan.fingerprint.0.clone()));
                     rows.push(plan.row.clone());
                     if title_ids.insert(plan.row.title_id.clone()) {
@@ -2136,6 +2171,7 @@ impl AppUseCase {
                             );
                         }
                         plans.push(plan);
+                        planned_titles.push(title);
                         if plans
                             .iter()
                             .map(|plan| {
@@ -2195,6 +2231,30 @@ impl AppUseCase {
                         error_message: Some(error.to_string()),
                     });
                 }
+            }
+        }
+        // Chosen names are diagnostic evidence only. Keep the planned targets intact.
+        let ids = planned_titles
+            .iter()
+            .map(|title| title.id.clone())
+            .collect::<Vec<String>>();
+        match self.load_title_naming_names(&ids).await {
+            Ok(names) => {
+                for (plan, title) in plans.iter().zip(&planned_titles) {
+                    let Some(chosen_name) = names.get(&title.id) else {
+                        continue;
+                    };
+                    let conflict = plan.execution.conflict.as_ref().expect("conflict plan");
+                    for folder in &conflict.folders {
+                        let rank = folder_name_rank_with_choice(title, folder, Some(chosen_name));
+                        if rank > folder_name_rank(title, folder) {
+                            tracing::debug!(title_id = %title.id, %folder, rank, "conflict folder matches the chosen title name");
+                        }
+                    }
+                }
+            }
+            Err(error) => {
+                tracing::warn!(%error, "could not read chosen names for conflict folder diagnostics")
             }
         }
         let fingerprint = blake3::hash(

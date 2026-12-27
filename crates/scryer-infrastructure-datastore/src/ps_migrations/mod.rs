@@ -161,6 +161,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0008_drive_connections.sql"
         ),
     },
+    PsMigration {
+        version: 9,
+        description: "title_naming_names",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0009_title_naming_names.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0009_title_naming_names.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

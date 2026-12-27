@@ -1328,7 +1328,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // Drive connections add seven mutations: 388->395.
     assert_eq!(
-        mutation_field_count, 395,
+        mutation_field_count, 397,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2286,7 +2286,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Drive connections add eleven types and the key file scalar: 1388->1400.
     assert_eq!(
         public_types.len(),
-        1400,
+        1401,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2458,7 +2458,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Movie duration suspects add their page, row and file objects: 722->725.
     // The local rename journal adds two payloads: 725->727.
     // Drive connections add nine payloads: OBJECT 729->738.
-    assert_eq!(kind_count("OBJECT"), 738);
+    assert_eq!(kind_count("OBJECT"), 739);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

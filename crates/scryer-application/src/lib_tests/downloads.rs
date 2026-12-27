@@ -19689,6 +19689,116 @@ async fn first_episode_import_claims_missing_or_empty_nested_destination() {
     }
 }
 
+async fn prepare_chosen_name_import(
+    app: &AppUseCase,
+    user: &User,
+    title: &Title,
+    library: &Path,
+    template: &str,
+) -> PathBuf {
+    prepare_first_nested_import(app, user, title, library, false).await;
+    app.update_media_settings(
+        user,
+        title.facet.clone(),
+        UpdateMediaSettings {
+            rename_enabled: Some(true),
+            rename_template: Some(template.into()),
+            ..empty_update_media_settings()
+        },
+    )
+    .await
+    .unwrap();
+    app.set_title_naming_name(
+        user,
+        &title.id,
+        title.facet.clone(),
+        Some("The Chosen Name"),
+    )
+    .await
+    .unwrap();
+    library.join("F").join("The Chosen Name")
+}
+
+#[tokio::test]
+async fn chosen_name_import_places_first_movie_in_named_folder() {
+    let fixture = disposition_fixture("Catalog Movie", "Catalog.Movie.2026.1080p.WEB-DL-GRP").await;
+    let destination = prepare_chosen_name_import(
+        &fixture.app,
+        &fixture.user,
+        &fixture.title,
+        fixture._library_dir.path(),
+        "{title}",
+    )
+    .await;
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let result = crate::import_workflow::import_completed_download(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+    assert_first_nested_import(&fixture.app, &fixture.title, &destination).await;
+    let files = primary_movie_files(&fixture).await;
+    assert_eq!(
+        files[0].file_path,
+        crate::stored_paths::path_to_stored_string(destination.join("The Chosen Name.mkv"))
+    );
+}
+
+#[tokio::test]
+async fn chosen_name_import_places_first_episode_in_named_folder() {
+    let fixture = fail_closed_pack_fixture().await;
+    let destination = prepare_chosen_name_import(
+        &fixture.app,
+        &fixture.user,
+        &fixture.title,
+        fixture.library_dir.path(),
+        "{title} - S{season:2}E{episode:2}",
+    )
+    .await;
+    let source = tempfile::tempdir().unwrap();
+    write_pack_video(source.path(), "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv");
+    let completed = series_pack_completed_download(
+        "chosen-name-episode",
+        &fixture.title.id,
+        "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
+        source.path(),
+    );
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let result =
+        crate::import_workflow::import_completed_download(&fixture.app, &fixture.user, &completed)
+            .await
+            .unwrap();
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+    assert_first_nested_import(&fixture.app, &fixture.title, &destination).await;
+    let files = fixture
+        .app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&fixture.title.id)
+        .await
+        .unwrap();
+    assert_eq!(
+        files[0].episode_id.as_deref(),
+        Some(fixture.episode.id.as_str())
+    );
+    assert_eq!(
+        Path::new(&files[0].file_path).file_name().unwrap(),
+        "The Chosen Name - S01E01.mkv"
+    );
+}
+
 /// A manual movie import that fills an empty slot sends exactly one
 /// `import_completed`, the canonical movie import's own, not marked as an
 /// upgrade.

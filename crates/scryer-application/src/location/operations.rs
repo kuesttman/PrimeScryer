@@ -125,6 +125,7 @@ struct RootMoveDraftContext<'a> {
     destination_library: &'a scryer_domain::Library,
     merge_plans: &'a BTreeMap<String, MergePlan>,
     merge_destination_titles: &'a BTreeMap<String, Title>,
+    chosen_names: &'a std::collections::HashMap<String, String>,
     folder_template: &'a str,
     colon_replacement: crate::ColonReplacement,
     movie_placement: &'a crate::library::movie_placement::MoviePlacement,
@@ -2536,12 +2537,19 @@ impl AppUseCase {
         let mut a_destination_path: Option<PathBuf> = None;
         let mut source_root_for_recycle: Option<String> = None;
 
+        let naming_ids = titles
+            .iter()
+            .map(|title| title.id.clone())
+            .chain(merge_destination_titles.keys().cloned())
+            .collect::<Vec<_>>();
+        let chosen_names = self.load_title_naming_names(&naming_ids).await?;
         let context = RootMoveDraftContext {
             classification: &classification,
             libraries: &libraries,
             destination_library: &destination_library,
             merge_plans: &merge_plans,
             merge_destination_titles: &merge_destination_titles,
+            chosen_names: &chosen_names,
             folder_template: &folder_template,
             colon_replacement,
             movie_placement: &movie_placement,
@@ -2762,6 +2770,7 @@ impl AppUseCase {
             destination_library,
             merge_plans,
             merge_destination_titles,
+            chosen_names,
             folder_template,
             colon_replacement,
             movie_placement,
@@ -2910,8 +2919,12 @@ impl AppUseCase {
         draft.destination_root_id = destination_root_id;
         draft.destination_root_path = Some(destination_root_path.clone());
 
+        let naming_source = merge_destination.unwrap_or(title);
         let naming_title = self
-            .title_for_naming(merge_destination.unwrap_or(title))
+            .title_for_naming_with_choice(
+                naming_source,
+                chosen_names.get(&naming_source.id).cloned(),
+            )
             .await;
         if (merge_destination.is_none()
             || naming_title
@@ -3843,12 +3856,13 @@ pub(crate) async fn quick_check_name_collisions(
 /// from the *destination* title, so the surviving title's folder is named after
 /// the surviving title.
 fn merge_destination_folder(
-    destination_title: &Title,
+    destination_title: &impl crate::library::naming_names::NamingTitle,
     destination_root_path: &Path,
     folder_template: &str,
     colon_replacement: crate::ColonReplacement,
 ) -> PathBuf {
     destination_title
+        .metadata()
         .folder_path
         .as_deref()
         .map(str::trim)
@@ -3859,7 +3873,7 @@ fn merge_destination_folder(
                 &destination_root_path.to_string_lossy(),
                 destination_title,
                 folder_template,
-                destination_title.year,
+                destination_title.metadata().year,
                 colon_replacement,
             )
         })

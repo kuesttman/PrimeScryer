@@ -30,6 +30,8 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::disk::{Disk, EntryKind};
 use crate::library::rename::{build_title_folder_tokens, sanitize_filesystem_component};
+
+use super::naming_names::{NamingTitle, TitleForNaming};
 use crate::stored_paths::{
     folder_paths_match, is_escaped_stored_path, path_identity_key, path_to_stored_string,
     stored_path_to_path_buf,
@@ -91,6 +93,22 @@ impl AppUseCase {
                 crate::TitleListProjection::without_canonical_tags(),
             )
             .await?;
+        let ids = titles
+            .iter()
+            .map(|title| title.id.clone())
+            .collect::<Vec<_>>();
+        let chosen_names = self.load_title_naming_names(&ids).await?;
+        let chosen_rules = titles
+            .iter()
+            .filter_map(|title| {
+                let chosen_name = chosen_names.get(&title.id)?.clone();
+                let naming_title = TitleForNaming {
+                    title: title.clone(),
+                    chosen_name: Some(chosen_name),
+                };
+                Some((title.id.as_str(), NameRule::for_title(&naming_title)?))
+            })
+            .collect::<std::collections::HashMap<&str, NameRule>>();
         let recorded = titles
             .iter()
             .filter_map(|title| {
@@ -140,11 +158,14 @@ impl AppUseCase {
                         })
                 })
                 .filter_map(|(title, folder)| {
-                    let rule = NameRule::for_title(title)?;
+                    let rule = NameRule::for_title(*title)?;
                     let recorded_path = stored_path_to_path_buf(folder);
                     let recorded_name = recorded_path.file_name()?.to_str()?;
-                    rule.matches(recorded_name)
-                        .then_some((*title, recorded_path.clone(), rule))
+                    let chosen_rule = chosen_rules.get(title.id.as_str());
+                    // A chosen name may narrow the legacy cleanup's candidates.
+                    (rule.matches(recorded_name)
+                        && chosen_rule.is_none_or(|rule| rule.matches(recorded_name)))
+                    .then_some((*title, recorded_path, rule, chosen_rule))
                 })
                 .collect::<Vec<_>>();
             if siblings.is_empty() {
@@ -171,7 +192,9 @@ impl AppUseCase {
                 }
                 let owners = siblings
                     .iter()
-                    .filter(|(_, _, rule)| rule.matches(name))
+                    .filter(|(_, _, rule, chosen)| {
+                        rule.matches(name) && chosen.is_none_or(|rule| rule.matches(name))
+                    })
                     .collect::<Vec<_>>();
                 if owners.is_empty() {
                     continue;
@@ -180,9 +203,14 @@ impl AppUseCase {
                 // The name could as well be the folder of a title that is not
                 // one of the owners: one with no folder record, or recorded
                 // somewhere else.
-                if name_rules.iter().any(|(id, rule)| {
-                    rule.matches(name) && !owners.iter().any(|(title, _, _)| title.id == *id)
-                }) {
+                if name_rules
+                    .iter()
+                    .map(|(id, rule)| (*id, rule))
+                    .chain(chosen_rules.iter().map(|(id, rule)| (*id, rule)))
+                    .any(|(id, rule)| {
+                        rule.matches(name) && !owners.iter().any(|(title, _, _, _)| title.id == id)
+                    })
+                {
                     info!(folder = %stored, reason = "another title has the same name", "not removed by the one-time title folder cleanup");
                     report.kept.push(stored);
                     continue;
@@ -198,7 +226,7 @@ impl AppUseCase {
 
                 let owner_titles = owners
                     .iter()
-                    .map(|(title, _, _)| *title)
+                    .map(|(title, _, _, _)| *title)
                     .collect::<Vec<_>>();
                 if let Some(reason) = self
                     .reason_to_keep_folder(&owner_titles, &stored, &mut tracked_files)
@@ -213,7 +241,7 @@ impl AppUseCase {
                 let root_path = stored_path_to_path_buf(root);
                 let recorded_folders = owners
                     .iter()
-                    .map(|(_, folder, _)| folder.clone())
+                    .map(|(_, folder, _, _)| folder.clone())
                     .collect::<Vec<_>>();
                 let outcome = run_blocking(move || {
                     Ok(remove_leftover_folder(
@@ -559,8 +587,9 @@ struct NameRule {
 
 impl NameRule {
     /// `None` for a title with no name or no year, which matches nothing.
-    fn for_title(title: &Title) -> Option<Self> {
-        let tokens = build_title_folder_tokens(title, title.year);
+    fn for_title(naming_title: &impl NamingTitle) -> Option<Self> {
+        let title = naming_title.metadata();
+        let tokens = build_title_folder_tokens(naming_title, title.year);
         let token = |name: &str| tokens.get(name).map_or_default(|value| value.trim());
         let ids = title
             .external_ids

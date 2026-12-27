@@ -112,7 +112,7 @@ pub(crate) fn expected_runtime_seconds_for_episode_import(
 async fn execute_resolved_episode_import(
     app: &AppUseCase,
     actor: &User,
-    title: &scryer_domain::Title,
+    title: &impl NamingTitle,
     import_id: &str,
     // The client-side download this file came from, when there is one. Only
     // used to decide whether a configured `Move` is safe: a still-seeding
@@ -152,6 +152,8 @@ async fn execute_resolved_episode_import(
     // kept for it are incumbents, replaced or completed.
     profile_slot: &scryer_domain::ProfileSlot,
 ) -> AppResult<EpisodeImportOutcome> {
+    let naming_title = title;
+    let title = naming_title.metadata();
     // One file for several episodes is named the way rename names a file
     // linked to all of them, so a rename right after the import changes
     // nothing. A single-episode file keeps the caller's tokens.
@@ -311,7 +313,7 @@ async fn execute_resolved_episode_import(
         let effective_parsed =
             parsed_with_quality_override(&prepared.parsed, effective_quality_label.as_deref());
         let canonical_dest_path = episode_import_dest_path(
-            title,
+            naming_title,
             use_season_folders,
             &effective_parsed,
             prepared.accepted.analysis.as_ref(),
@@ -561,7 +563,7 @@ async fn execute_resolved_episode_import(
         .or_else(|| parsed.quality.clone());
     let precheck_parsed = parsed_with_quality_override(parsed, precheck_quality_label.as_deref());
     let precheck_dest_path = episode_import_dest_path(
-        title,
+        naming_title,
         use_season_folders,
         &precheck_parsed,
         None,
@@ -832,7 +834,7 @@ async fn execute_resolved_episode_import(
     let effective_parsed =
         parsed_with_quality_override(&prepared.parsed, effective_quality_label.as_deref());
     let dest_path = episode_import_dest_path(
-        title,
+        naming_title,
         use_season_folders,
         &effective_parsed,
         prepared.accepted.analysis.as_ref(),

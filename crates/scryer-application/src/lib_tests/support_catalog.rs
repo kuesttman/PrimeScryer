@@ -21,6 +21,7 @@ pub(super) type PausedDownloadRequests = Arc<Mutex<Vec<PausedDownloadRequest>>>;
 #[derive(Default)]
 pub(crate) struct MockTitleRepo {
     pub(crate) store: Arc<Mutex<Vec<Title>>>,
+    pub(super) naming_names: Mutex<HashMap<String, String>>,
     pub(super) fail_monitoring_for: Mutex<HashSet<String>>,
     /// The title tag registry, in definition order. Mirrors the store's
     /// behaviour rather than its SQL: unique labels, a rename that rewrites
@@ -597,6 +598,35 @@ impl TitleImageRepository for BlockingTitleImageRepo {
 
 #[async_trait]
 impl TitleRepository for MockTitleRepo {
+    async fn title_naming_names(&self, ids: &[String]) -> AppResult<HashMap<String, String>> {
+        let names = self.naming_names.lock().await;
+        Ok(ids
+            .iter()
+            .filter_map(|id| Some((id.clone(), names.get(id)?.clone())))
+            .collect())
+    }
+
+    async fn write_title_naming_names(
+        &self,
+        choices: &[(crate::TitleNamingTarget, Option<String>)],
+        _actor_id: &str,
+        _chosen_at: chrono::DateTime<Utc>,
+        _check_folder: bool,
+    ) -> AppResult<HashSet<String>> {
+        let mut names = self.naming_names.lock().await;
+        for (target, name) in choices {
+            if let Some(name) = name {
+                names.insert(target.id.clone(), name.clone());
+            } else {
+                names.remove(&target.id);
+            }
+        }
+        Ok(choices
+            .iter()
+            .map(|(target, _)| target.id.clone())
+            .collect())
+    }
+
     async fn list_discovery_context_titles(&self) -> AppResult<Vec<crate::DiscoveryContextTitle>> {
         self.discovery_context_reads.fetch_add(1, Ordering::SeqCst);
         let gate = self.discovery_read_gate.lock().await.clone();
