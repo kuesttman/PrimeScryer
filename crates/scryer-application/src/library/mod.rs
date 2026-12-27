@@ -1,6 +1,7 @@
 pub(crate) use crate::*;
 
 pub(crate) mod discovery;
+pub mod file_journal;
 pub(crate) mod filename_parser;
 pub mod filesystem_walk;
 pub mod leftover_title_folders;

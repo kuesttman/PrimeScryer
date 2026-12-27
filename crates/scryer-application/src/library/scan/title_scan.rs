@@ -1444,6 +1444,18 @@ fn lost_episode_file_scope_keys(
         .collect()
 }
 
+/// During an interrupted rename the original name can be absent even
+/// though the media and its companions are still on disk.
+async fn journal_allows_stale_cleanup(app: &AppUseCase, title_id: &str) -> bool {
+    match app.scan_file_move_claims().await {
+        Ok(claims) => !claims.title_ids.contains(title_id),
+        Err(error) => {
+            warn!(%error, %title_id, "file journal could not confirm stale scan cleanup is safe");
+            false
+        }
+    }
+}
+
 async fn cleanup_missing_movie_title_records(
     app: &AppUseCase,
     title: &Title,
@@ -1452,7 +1464,7 @@ async fn cleanup_missing_movie_title_records(
     read_volumes: &HashMap<String, VolumeToken>,
 ) -> bool {
     // What was not read may hold any of the title's files: retire nothing.
-    if cleanup.folder_partly_unread {
+    if cleanup.folder_partly_unread || !journal_allows_stale_cleanup(app, &title.id).await {
         return false;
     }
     let mut title_updated = false;
@@ -1489,19 +1501,19 @@ async fn cleanup_missing_movie_title_records(
     // the operator chooses its Primary.
     for media_file in media_files {
         if movie_scope.file_is_outside_canonical_folder(&media_file.file_path) {
-            if let Err(error) = app
-                .delete_media_file_record_with_dependents(&media_file.id)
+            match app
+                .delete_missing_media_file_if_unreserved(&media_file.id, &media_file.file_path)
                 .await
             {
-                warn!(
+                Err(error) => warn!(
                     error = %error,
                     title_id = %title.id,
                     media_file_id = %media_file.id,
                     file_path = %media_file.file_path,
                     "failed to detach out-of-folder movie media file after title scan"
-                );
-            } else {
-                title_updated = true;
+                ),
+                Ok(true) => title_updated = true,
+                Ok(false) => {}
             }
             continue;
         }
@@ -1519,20 +1531,22 @@ async fn cleanup_missing_movie_title_records(
         {
             continue;
         }
-        if let Err(error) = app
-            .delete_media_file_record_with_dependents(&media_file.id)
+        match app
+            .delete_missing_media_file_if_unreserved(&media_file.id, &media_file.file_path)
             .await
         {
-            warn!(
+            Err(error) => warn!(
                 error = %error,
                 title_id = %title.id,
                 media_file_id = %media_file.id,
                 file_path = %media_file.file_path,
                 "failed to delete stale movie media file after title scan"
-            );
-        } else {
-            title_updated = true;
-            lost_profile_slots.insert(media_file.profile_slot);
+            ),
+            Ok(true) => {
+                title_updated = true;
+                lost_profile_slots.insert(media_file.profile_slot);
+            }
+            Ok(false) => {}
         }
     }
     let mut stale = stale.record_and_keep_judging(app).await;
@@ -1568,12 +1582,7 @@ async fn cleanup_missing_movie_title_records(
             Vec::new()
         }
     };
-    let cleanup_ids = cleanup
-        .stale_collection_ids
-        .iter()
-        .cloned()
-        .collect::<HashSet<_>>();
-
+    let mut stale_collections = Vec::new();
     for collection in collections {
         let outside_canonical_folder = collection
             .ordered_path
@@ -1588,25 +1597,28 @@ async fn cleanup_missing_movie_title_records(
         } else {
             false
         };
-        if !outside_canonical_folder && !missing_by_path && !cleanup_ids.contains(&collection.id) {
-            continue;
+        let stale_at_refresh = cleanup.stale_collection_paths.get(&collection.id)
+            == collection.ordered_path.as_ref()
+            && collection.ordered_path.is_some();
+        if outside_canonical_folder || missing_by_path || stale_at_refresh {
+            stale_collections.push((collection.id, collection.ordered_path));
         }
+    }
 
-        if let Err(error) = app
+    if !stale_collections.is_empty() {
+        match app
             .services
             .catalog
             .shows
-            .delete_collection(&collection.id)
+            .delete_stale_collections(&title.id, &stale_collections)
             .await
         {
-            warn!(
-                error = %error,
-                collection_id = %collection.id,
+            Ok(deleted) => title_updated |= deleted,
+            Err(error) => warn!(
+                %error,
                 title_id = %title.id,
-                "failed to delete stale movie collection after title scan"
-            );
-        } else {
-            title_updated = true;
+                "failed to delete stale movie collections after title scan"
+            ),
         }
     }
 
@@ -3173,6 +3185,20 @@ impl AppUseCase {
         actor: &User,
         request: LibraryScanTitleWalkRequest,
     ) -> AppResult<LibraryTitleWalkResult> {
+        let context = crate::folder_ownership::ScanOwnershipContext::current()
+            .unwrap_or_else(crate::folder_ownership::ScanOwnershipContext::new);
+        crate::folder_ownership::with_scan_ownership(
+            Some(context),
+            self.walk_library_title_with_scan_context(actor, request),
+        )
+        .await
+    }
+
+    async fn walk_library_title_with_scan_context(
+        &self,
+        actor: &User,
+        request: LibraryScanTitleWalkRequest,
+    ) -> AppResult<LibraryTitleWalkResult> {
         let LibraryScanTitleWalkRequest {
             work,
             session_id,
@@ -4515,7 +4541,9 @@ impl AppUseCase {
                 arr_adoptions.apply(self, &title, &mut summary).await;
             db_elapsed = db_elapsed.saturating_add(elapsed);
 
-            if let Some(anchor_dir) = stale_cleanup_anchor.as_deref() {
+            if let Some(anchor_dir) = stale_cleanup_anchor.as_deref()
+                && journal_allows_stale_cleanup(self, &title.id).await
+            {
                 reconcile_library_scan_unmatched_items(
                     self,
                     &title.facet,
@@ -4568,24 +4596,26 @@ impl AppUseCase {
                     }
                     let db_started = Instant::now();
                     let delete_result = self
-                        .delete_media_file_record_with_dependents(&record.id)
+                        .delete_missing_media_file_if_unreserved(&record.id, &record.file_path)
                         .await;
                     db_elapsed = db_elapsed.saturating_add(db_started.elapsed());
-                    if let Err(error) = delete_result {
-                        warn!(
+                    match delete_result {
+                        Err(error) => warn!(
                             error = %error,
                             title_id = %title.id,
                             file_path = %record.file_path,
                             "failed to delete stale media file during title scan"
-                        );
-                    } else {
-                        title_updated_after_scan = true;
-                        lost_scope_keys.extend(lost_episode_file_scope_keys(
-                            &title,
-                            &title_episodes,
-                            stored_episode_ids_by_file.get(&record.id),
-                            &record.profile_slot,
-                        ));
+                        ),
+                        Ok(false) => {}
+                        Ok(true) => {
+                            title_updated_after_scan = true;
+                            lost_scope_keys.extend(lost_episode_file_scope_keys(
+                                &title,
+                                &title_episodes,
+                                stored_episode_ids_by_file.get(&record.id),
+                                &record.profile_slot,
+                            ));
+                        }
                     }
                 }
                 lost_scope_keys.sort_unstable();

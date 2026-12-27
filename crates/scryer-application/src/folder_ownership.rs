@@ -1766,6 +1766,14 @@ pub(crate) async fn detach_title_media_in_folder_except(
     folder_path: &Path,
     kept_folder: Option<&str>,
 ) -> AppResult<u32> {
+    if app
+        .scan_file_move_claims()
+        .await?
+        .title_ids
+        .contains(title_id)
+    {
+        return Ok(0);
+    }
     let folder_path = path_to_stored_string(folder_path);
     let media_file_ids = app
         .services

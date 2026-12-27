@@ -32,6 +32,7 @@ pub mod reason {
     /// The destination already holds something, and the operation never
     /// replaces it.
     pub const DISK_DESTINATION_EXISTS: &str = "DISK_DESTINATION_EXISTS";
+    pub const DISK_RENAME_INTERMEDIATE_OCCUPIED: &str = "DISK_RENAME_INTERMEDIATE_OCCUPIED";
     /// A directory still has entries, so it was not removed.
     pub const DISK_DIRECTORY_NOT_EMPTY: &str = "DISK_DIRECTORY_NOT_EMPTY";
     /// The path is a directory where a file was expected, or the reverse.

@@ -802,6 +802,41 @@ impl ShowRepository for MockShowRepo {
         Ok(())
     }
 
+    async fn delete_stale_collections(
+        &self,
+        title_id: &str,
+        candidates: &[(String, Option<String>)],
+    ) -> AppResult<bool> {
+        let paths = candidates
+            .iter()
+            .map(|(id, path)| (id.as_str(), path.as_deref()))
+            .collect::<HashMap<_, _>>();
+        let mut deleted = HashSet::new();
+        let mut collections = self.collections.lock().await;
+        collections.retain(|collection| {
+            let remove = collection.title_id == title_id
+                && paths.get(collection.id.as_str()) == Some(&collection.ordered_path.as_deref());
+            if remove {
+                deleted.insert(collection.id.clone());
+            }
+            !remove
+        });
+        if deleted.is_empty() {
+            return Ok(false);
+        }
+        let mut episodes = self.episodes.lock().await;
+        for episode in episodes.iter_mut() {
+            if episode
+                .collection_id
+                .as_ref()
+                .is_some_and(|id| deleted.contains(id))
+            {
+                episode.collection_id = None;
+            }
+        }
+        Ok(true)
+    }
+
     async fn delete_collections_for_title(&self, title_id: &str) -> AppResult<()> {
         let mut collections = self.collections.lock().await;
         collections.retain(|item| item.title_id != title_id);

@@ -1233,6 +1233,7 @@ async fn a_chain_whose_occupant_path_cannot_be_recorded_keeps_every_file_tracked
             .with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
             .with_media_files(std::sync::Arc::new(FailingMediaFileRepo {
                 inner: ctx.media_files.clone(),
+                commit_fault: None,
                 fail_file_id: occupant_id.clone(),
             }))
     });

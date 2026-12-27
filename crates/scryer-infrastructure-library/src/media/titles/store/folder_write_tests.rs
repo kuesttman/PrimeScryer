@@ -21,6 +21,13 @@ async fn store_with_titles(ids: &[&str]) -> (TitleStore, sqlx::SqlitePool) {
     )
     .await
     .expect("fresh migrations should apply");
+    // Deleting a title reads the fork's rename journal.
+    scryer_infrastructure_datastore::ps_migrations::sqlite::run_ps_migrations(
+        &pool,
+        scryer_infrastructure_datastore::MigrationMode::Apply,
+    )
+    .await
+    .expect("the fork's migration track applies");
     let datastore = StoreDatastore::Sqlite {
         pool: pool.clone(),
         writer_gate: std::sync::Arc::new(tokio::sync::Mutex::new(())),

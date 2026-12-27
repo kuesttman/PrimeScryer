@@ -1974,6 +1974,7 @@ async fn apply_media_rename_for_anime_rolls_back_when_media_file_update_fails() 
     ctx.app = ctx.app.with_test_overrides(|builder| {
         builder.with_media_files(std::sync::Arc::new(FailingMediaFileRepo {
             inner: ctx.media_files.clone(),
+            commit_fault: None,
             fail_file_id: file_id.clone(),
         }))
     });
@@ -3150,6 +3151,57 @@ async fn apply_media_rename_moves_companions_and_removes_the_emptied_folder() {
     assert_eq!(result.applied, 4);
     assert_eq!(result.failed, 0);
 
+    let (mut journal, has_more) = ctx
+        .app
+        .list_file_operations(
+            &actor,
+            scryer_application::file_journal::FileOperationFilter {
+                title_id: Some(title.id.clone()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert!(!has_more);
+    journal.sort_unstable_by_key(|item| item.sequence);
+    assert_eq!(journal.len(), 4);
+    assert!(journal[0].file_id.is_some());
+    for (expected, recorded) in result.items.iter().zip(&journal) {
+        assert_eq!(recorded.state, "done");
+        assert_eq!(recorded.batch_id, journal[0].batch_id);
+        assert_eq!(recorded.source_path, expected.current_path);
+        assert_eq!(
+            Some(&recorded.destination_path),
+            expected.final_path.as_ref()
+        );
+    }
+    assert!(
+        journal[1..]
+            .iter()
+            .all(|item| { item.primary_operation_id.as_deref() == Some(journal[0].id.as_str()) })
+    );
+
+    use scryer_application::DomainEventRepository;
+    let events =
+        scryer_infrastructure_workflow::workflow::stores::DomainEventStore::new(ctx.db.datastore());
+    let renames = events
+        .list(&scryer_domain::DomainEventFilter {
+            event_types: Some(vec![scryer_domain::DomainEventType::MediaFileRenamed]),
+            title_id: Some(title.id.clone()),
+            limit: 10,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(renames.len(), 1);
+    let scryer_domain::DomainEventPayload::MediaFileRenamed(event) = &renames[0].payload else {
+        panic!("expected the established media-file rename event");
+    };
+    assert_eq!(event.renamed_count, 1);
+    assert_eq!(event.media_updates.len(), 2);
+    assert_eq!(event.media_updates[0].path, journal[0].source_path);
+    assert_eq!(event.media_updates[1].path, journal[0].destination_path);
+
     let new_dir = media_root.path().join("Tidewater Signals (2024)");
     let new_stem = "Tidewater Signals (2024) - 1080p";
     assert!(new_dir.join(format!("{new_stem}.mkv")).is_file());
@@ -3290,7 +3342,7 @@ async fn a_rename_whose_folder_cannot_be_recorded_fails_and_keeps_both_folders()
         result
             .items
             .iter()
-            .all(|item| item.reason_code == "folder_record_failed"),
+            .all(|item| item.reason_code == scryer_application::file_journal::refusal::FOLDER_RETRY),
         "every item of the title is reported failed: {:?}",
         result.items
     );
@@ -4033,6 +4085,7 @@ async fn apply_media_rename_rolls_companions_back_with_their_primary_on_a_db_fai
             .with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
             .with_media_files(std::sync::Arc::new(FailingMediaFileRepo {
                 inner: ctx.media_files.clone(),
+                commit_fault: None,
                 fail_file_id: file_id.clone(),
             }))
     });
@@ -4169,6 +4222,7 @@ async fn apply_media_rename_reports_a_companion_that_could_not_be_rolled_back_at
             }))
             .with_media_files(std::sync::Arc::new(FailingMediaFileRepo {
                 inner: ctx.media_files.clone(),
+                commit_fault: None,
                 fail_file_id: file_id.clone(),
             }))
     });
@@ -5698,6 +5752,11 @@ async fn movie_placement_keep_skips_file_outside_recorded_folder() {
         .unwrap();
     assert_eq!((result.applied, result.failed), (1, 0));
     assert_eq!(std::fs::read(&outside).unwrap(), b"fictional video");
+    // The skipped file is not a move, so the journal records only the other.
+    let records = journal_records(&ctx, &actor, &title.id).await;
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].source_path, inside.to_string_lossy());
+    assert_eq!(records[0].state, "done");
     assert_eq!(
         std::fs::read_dir(inside.parent().unwrap()).unwrap().count(),
         0
@@ -5757,6 +5816,10 @@ async fn movie_placement_keep_skips_the_title_when_most_primary_files_are_outsid
         .await
         .unwrap();
     assert_eq!((result.applied, result.skipped, result.failed), (0, 3, 0));
+    assert!(
+        journal_records(&ctx, &actor, &title.id).await.is_empty(),
+        "a title that is skipped opens no move"
+    );
     let stored = ctx.titles.get_by_id(&title.id).await.unwrap().unwrap();
     assert_eq!(
         stored.folder_path.as_deref(),
@@ -5999,4 +6062,1291 @@ async fn movie_placement_keep_rename_in_place_when_folder_already_matches() {
         b"fictional video"
     );
     assert!(!file.exists());
+}
+
+#[tokio::test]
+async fn file_journal_recovers_only_proven_local_moves_and_pages_results() {
+    use scryer_application::file_journal::{FileMoveBatch, FileMoveIntent, refusal};
+
+    let ctx = TestContext::new().await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    std::fs::write(root.path().join("mount-sentinel"), b"mounted").unwrap();
+    let created_at = chrono::Utc::now() - chrono::Duration::days(365);
+    let cutoff = chrono::Utc::now() - chrono::Duration::days(180);
+    for (index, (source_exists, destination_exists, size, expected_state, reason)) in [
+        (true, false, 3, "failed", Some(refusal::NOT_MOVED)),
+        (false, true, 3, "done", None),
+        (true, true, 3, "open", Some(refusal::BOTH_PATHS_PRESENT)),
+        (false, false, 3, "failed", Some(refusal::BOTH_PATHS_MISSING)),
+        (false, true, 4, "open", Some(refusal::SIZE_CHANGED)),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let title = create_catalog_title(
+            &ctx,
+            &format!("Journal Fixture {index}"),
+            MediaFacet::Movie,
+            Vec::new(),
+            Vec::new(),
+            true,
+        )
+        .await;
+        let old = root.path().join(format!("old-{index}.mkv"));
+        let new = root.path().join(format!("new-{index}.mkv"));
+        let file_id = seed_movie_file(&ctx, &title, &old).await;
+        let batch = FileMoveBatch {
+            id: Id::new().0,
+            title_id: title.id.clone(),
+            actor_user_id: Some(actor.id.clone()),
+            created_at,
+            destination_folder: None,
+            had_moves: false,
+            operations: vec![FileMoveIntent {
+                id: Id::new().0,
+                sequence: 0,
+                stage: 0,
+                file_id: Some(file_id.clone()),
+                collection_id: None,
+                primary_operation_id: None,
+                size_bytes: Some(size),
+                source_path: old.to_string_lossy().into_owned(),
+                destination_path: new.to_string_lossy().into_owned(),
+                intermediate_path: None,
+                previous_reason: None,
+            }],
+        };
+        // An earlier case keeps the reconciler running, so the files are in
+        // place before the operation opens.
+        if source_exists {
+            std::fs::write(&old, b"abc").unwrap();
+        }
+        if destination_exists {
+            std::fs::write(&new, b"xyz").unwrap();
+        }
+        ctx.media_files.open_file_move_batch(&batch).await.unwrap();
+        ctx.media_files
+            .prune_closed_file_move_batches(cutoff)
+            .await
+            .unwrap();
+        assert!(
+            ctx.media_files
+                .next_open_file_move_batch(&batch.id, true)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        ctx.app.recover_interrupted_renames().await.unwrap();
+
+        let persisted = ctx
+            .media_files
+            .get_media_file_by_id(&file_id)
+            .await
+            .unwrap()
+            .unwrap();
+        let expected_path = if expected_state == "done" { &new } else { &old };
+        assert_eq!(persisted.file_path, expected_path.to_string_lossy());
+        assert_eq!(old.exists(), source_exists);
+        assert_eq!(new.exists(), destination_exists);
+        if source_exists {
+            assert_eq!(std::fs::read(&old).unwrap(), b"abc");
+        }
+        if destination_exists {
+            assert_eq!(std::fs::read(&new).unwrap(), b"xyz");
+        }
+
+        let (rows, more) = ctx
+            .app
+            .list_file_operations(
+                &actor,
+                scryer_application::file_journal::FileOperationFilter {
+                    title_id: Some(title.id),
+                    batch_id: Some(batch.id),
+                    kind: Some("move".into()),
+                    state: Some(expected_state.into()),
+                    limit: Some(1),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert!(!more);
+        assert_eq!(rows[0].reason_code.as_deref(), reason);
+    }
+
+    let filter = scryer_application::file_journal::FileOperationFilter {
+        limit: Some(1),
+        ..Default::default()
+    };
+    let (first, more) = ctx
+        .app
+        .list_file_operations(&actor, filter.clone())
+        .await
+        .unwrap();
+    assert!(more);
+    let (second, more) = ctx
+        .app
+        .list_file_operations(
+            &actor,
+            scryer_application::file_journal::FileOperationFilter {
+                offset: 1,
+                ..filter
+            },
+        )
+        .await
+        .unwrap();
+    assert!(more);
+    assert_ne!(first[0].id, second[0].id);
+}
+
+#[tokio::test]
+async fn file_journal_recovers_chain_before_first_move_between_levels_and_after_last_move() {
+    use scryer_application::file_journal::{
+        FileMoveBatch, FileMoveIntent, FileMoveOutcome, FileMoveState, FileOperationFilter, refusal,
+    };
+
+    let ctx = TestContext::new().await;
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    for (name, first_moved, first_closed, last_moved) in [
+        ("Before First Move", false, false, false),
+        ("After Not Moved Was Recorded", false, true, false),
+        ("Between Levels", true, true, false),
+        ("After Final Move", true, true, true),
+    ] {
+        let dir = tempfile::tempdir_in(root.path()).unwrap();
+        let a = dir.path().join("a.mkv");
+        let b = dir.path().join("b.mkv");
+        let c = dir.path().join("c.mkv");
+        std::fs::write(&a, b"aaa").unwrap();
+        std::fs::write(&b, b"bbbb").unwrap();
+        let title = create_catalog_title(&ctx, name, MediaFacet::Movie, vec![], vec![], true).await;
+        let mut moves = Vec::new();
+        for (sequence, (from, to, size)) in [(&b, &c, 4), (&a, &b, 3)].into_iter().enumerate() {
+            let file = ctx
+                .media_files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: from.to_string_lossy().into_owned(),
+                    size_bytes: size,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            moves.push(FileMoveIntent {
+                id: Id::new().0,
+                sequence: sequence as i64,
+                stage: sequence as i64,
+                file_id: Some(file),
+                collection_id: None,
+                primary_operation_id: None,
+                size_bytes: Some(size),
+                source_path: from.to_string_lossy().into_owned(),
+                destination_path: to.to_string_lossy().into_owned(),
+                intermediate_path: None,
+                previous_reason: None,
+            });
+        }
+        let now = chrono::Utc::now();
+        let batch = FileMoveBatch {
+            id: Id::new().0,
+            title_id: title.id,
+            actor_user_id: None,
+            created_at: now,
+            destination_folder: None,
+            had_moves: false,
+            operations: moves.clone(),
+        };
+        ctx.media_files.open_file_move_batch(&batch).await.unwrap();
+        if first_moved {
+            std::fs::rename(&b, &c).unwrap();
+        }
+        if first_closed {
+            let (state, reason_code) = if first_moved {
+                (FileMoveState::Done, None)
+            } else {
+                (FileMoveState::Failed, Some(refusal::NOT_MOVED.into()))
+            };
+            ctx.media_files
+                .close_file_move_level(
+                    &batch,
+                    &[FileMoveOutcome {
+                        intent: moves[0].clone(),
+                        state,
+                        reason_code,
+                    }],
+                    None,
+                    now,
+                )
+                .await
+                .unwrap();
+        }
+        if last_moved {
+            std::fs::rename(&a, &b).unwrap();
+        }
+
+        ctx.app.recover_interrupted_renames().await.unwrap();
+        assert!(
+            ctx.media_files
+                .next_open_file_move_batch(&batch.id, true)
+                .await
+                .unwrap()
+                .is_none(),
+            "{name}"
+        );
+        if !first_moved {
+            let records = ctx
+                .media_files
+                .list_file_operations(
+                    &[title.library_id],
+                    &FileOperationFilter {
+                        batch_id: Some(batch.id.clone()),
+                        ..Default::default()
+                    },
+                )
+                .await
+                .unwrap();
+            assert_eq!(records.len(), 2);
+            assert!(records.iter().all(|record| {
+                record.state == "failed"
+                    && record.reason_code.as_deref() == Some(refusal::NOT_MOVED)
+            }));
+            assert!(!c.exists());
+        }
+        let saved_first = ctx
+            .media_files
+            .get_media_file_by_id(moves[0].file_id.as_deref().unwrap())
+            .await
+            .unwrap()
+            .unwrap();
+        let saved_second = ctx
+            .media_files
+            .get_media_file_by_id(moves[1].file_id.as_deref().unwrap())
+            .await
+            .unwrap()
+            .unwrap();
+        let first_path = if first_moved { &c } else { &b };
+        let last_path = if last_moved { &b } else { &a };
+        assert_eq!(saved_first.file_path, first_path.to_string_lossy());
+        assert_eq!(saved_second.file_path, last_path.to_string_lossy());
+        assert_eq!(std::fs::read(first_path).unwrap(), b"bbbb");
+        assert_eq!(std::fs::read(last_path).unwrap(), b"aaa");
+    }
+}
+
+#[tokio::test]
+async fn file_journal_catalog_failure_rolls_back_the_close_and_recovers_title_folder() {
+    use scryer_application::file_journal::{
+        FileJournalCloseError, FileMoveBatch, FileMoveIntent, FileMoveOutcome, FileMoveState,
+    };
+
+    let ctx = TestContext::new().await;
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let title = create_catalog_title(
+        &ctx,
+        "Catalog Failure Fixture",
+        MediaFacet::Movie,
+        vec![],
+        vec![],
+        true,
+    )
+    .await;
+    let previous_folder = root.path().join("previous");
+    let next_folder = root.path().join("next");
+    std::fs::create_dir_all(&previous_folder).unwrap();
+    std::fs::create_dir_all(&next_folder).unwrap();
+    set_title_folder_path(&ctx, &title.id, &previous_folder).await;
+    let old = previous_folder.join("old.mkv");
+    let new = next_folder.join("new.mkv");
+    std::fs::write(&old, b"movie").unwrap();
+    let file_id = seed_movie_file(&ctx, &title, &old).await;
+    let intent = FileMoveIntent {
+        id: Id::new().0,
+        sequence: 0,
+        stage: 0,
+        file_id: Some(file_id.clone()),
+        collection_id: None,
+        primary_operation_id: None,
+        source_path: old.to_string_lossy().into_owned(),
+        destination_path: new.to_string_lossy().into_owned(),
+        intermediate_path: None,
+        previous_reason: None,
+        size_bytes: Some(5),
+    };
+    let now = chrono::Utc::now();
+    let batch = FileMoveBatch {
+        id: Id::new().0,
+        title_id: title.id.clone(),
+        actor_user_id: None,
+        created_at: now,
+        destination_folder: Some(next_folder.to_string_lossy().into_owned()),
+        had_moves: false,
+        operations: vec![intent.clone()],
+    };
+    ctx.media_files.open_file_move_batch(&batch).await.unwrap();
+    std::fs::rename(&old, &new).unwrap();
+    sqlx::query(
+        "CREATE TRIGGER refuse_file_move BEFORE UPDATE OF file_path ON media_files
+                 BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END",
+    )
+    .execute(ctx.db.pool())
+    .await
+    .unwrap();
+
+    let failure = ctx
+        .media_files
+        .close_file_move_level(
+            &batch,
+            &[FileMoveOutcome {
+                intent,
+                state: FileMoveState::Done,
+                reason_code: None,
+            }],
+            None,
+            now,
+        )
+        .await
+        .unwrap_err();
+    assert_matches!(failure, FileJournalCloseError::BeforeCommit(_));
+    assert!(
+        ctx.media_files
+            .next_open_file_move_batch(&batch.id, true)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    let before = ctx
+        .media_files
+        .get_media_file_by_id(&file_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(before.file_path, old.to_string_lossy());
+    assert_eq!(std::fs::read(&new).unwrap(), b"movie");
+
+    sqlx::query("DROP TRIGGER refuse_file_move")
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+    ctx.app.recover_interrupted_renames().await.unwrap();
+    let after = ctx
+        .media_files
+        .get_media_file_by_id(&file_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let recovered_title = ctx.titles.get_by_id(&title.id).await.unwrap().unwrap();
+    assert_eq!(after.file_path, new.to_string_lossy());
+    assert_eq!(recovered_title.folder_path.as_deref(), next_folder.to_str());
+    assert!(
+        ctx.media_files
+            .next_open_file_move_batch(&batch.id, true)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn file_journal_recovers_both_hops_of_a_case_only_move() {
+    use scryer_application::file_journal::{
+        FileMoveBatch, FileMoveIntent, FileOperationFilter, refusal,
+    };
+
+    let ctx = TestContext::new().await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    for (index, (last_hop, size, state, reason)) in [
+        (false, 5, "failed", Some(refusal::INTERMEDIATE_RESTORED)),
+        (true, 5, "done", None),
+        (false, 8, "open", Some(refusal::SIZE_CHANGED)),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let folder = tempfile::tempdir_in(root.path()).unwrap();
+        let original = folder.path().join("sample.mkv");
+        let destination = folder.path().join("SAMPLE.mkv");
+        let intermediate = folder.path().join(".scryer-move-0123abcd");
+        let title = create_catalog_title(
+            &ctx,
+            &format!("Case Journal Fixture {index}"),
+            MediaFacet::Movie,
+            vec![],
+            vec![],
+            true,
+        )
+        .await;
+        std::fs::write(&original, b"media").unwrap();
+        let file_id = seed_movie_file(&ctx, &title, &original).await;
+        let batch = FileMoveBatch {
+            id: Id::new().0,
+            title_id: title.id,
+            actor_user_id: Some(actor.id.clone()),
+            created_at: chrono::Utc::now(),
+            destination_folder: None,
+            had_moves: false,
+            operations: vec![FileMoveIntent {
+                id: Id::new().0,
+                sequence: 0,
+                stage: 0,
+                file_id: Some(file_id.clone()),
+                collection_id: None,
+                primary_operation_id: None,
+                source_path: original.to_string_lossy().into_owned(),
+                destination_path: destination.to_string_lossy().into_owned(),
+                intermediate_path: Some(intermediate.to_string_lossy().into_owned()),
+                size_bytes: Some(size),
+                previous_reason: None,
+            }],
+        };
+        ctx.media_files.open_file_move_batch(&batch).await.unwrap();
+        std::fs::rename(&original, &intermediate).unwrap();
+        if last_hop {
+            std::fs::rename(&intermediate, &destination).unwrap();
+        }
+
+        ctx.app.recover_interrupted_renames().await.unwrap();
+        let saved = ctx
+            .media_files
+            .get_media_file_by_id(&file_id)
+            .await
+            .unwrap()
+            .unwrap();
+        let saved_path = if last_hop { &destination } else { &original };
+        assert_eq!(saved.file_path, saved_path.to_string_lossy());
+        let expected_disk_path = if state == "open" {
+            &intermediate
+        } else {
+            saved_path
+        };
+        let entries = std::fs::read_dir(folder.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            entries,
+            vec![expected_disk_path.file_name().unwrap().to_owned()]
+        );
+        assert_eq!(std::fs::read(expected_disk_path).unwrap(), b"media");
+
+        let (records, _) = ctx
+            .app
+            .list_file_operations(
+                &actor,
+                FileOperationFilter {
+                    batch_id: Some(batch.id.clone()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].state, state);
+        assert_eq!(records[0].reason_code.as_deref(), reason);
+        assert_eq!(
+            records[0].intermediate_path.as_deref(),
+            intermediate.to_str()
+        );
+        assert_eq!(
+            ctx.media_files
+                .next_open_file_move_batch(&batch.id, true)
+                .await
+                .unwrap()
+                .is_some(),
+            state == "open",
+        );
+    }
+}
+
+#[tokio::test]
+async fn file_journal_refuses_only_the_title_with_an_open_batch() {
+    use scryer_application::file_journal::{FileMoveBatch, FileMoveIntent, refusal};
+
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let (held, held_folder, held_files) =
+        seed_movie_with_companions(&ctx, root.path(), "Reserved Finch", "94124").await;
+    let (_, other_folder, _) =
+        seed_movie_with_companions(&ctx, root.path(), "Free Wren", "94125").await;
+    let held_file = ctx
+        .media_files
+        .list_media_files_for_title(&held.id)
+        .await
+        .unwrap()
+        .remove(0);
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    // With a file at both paths no reconciliation can settle the operation.
+    let pending = held_folder.join("pending.mkv");
+    std::fs::write(&pending, b"unidentified").unwrap();
+    ctx.media_files
+        .open_file_move_batch(&FileMoveBatch {
+            id: Id::new().0,
+            title_id: held.id,
+            actor_user_id: Some(actor.id.clone()),
+            created_at: chrono::Utc::now(),
+            destination_folder: None,
+            had_moves: false,
+            operations: vec![FileMoveIntent {
+                id: Id::new().0,
+                sequence: 0,
+                stage: 0,
+                file_id: Some(held_file.id),
+                collection_id: None,
+                primary_operation_id: None,
+                source_path: held_file.file_path,
+                destination_path: pending.to_string_lossy().into_owned(),
+                intermediate_path: None,
+                size_bytes: None,
+                previous_reason: None,
+            }],
+        })
+        .await
+        .unwrap();
+
+    let plan = ctx
+        .app
+        .preview_rename_for_facet(&actor, MediaFacet::Movie)
+        .await
+        .unwrap();
+    let moved = ctx
+        .app
+        .apply_rename_for_facet(&actor, MediaFacet::Movie, &plan.fingerprint)
+        .await
+        .unwrap();
+    assert_eq!((moved.applied, moved.failed, moved.skipped), (3, 3, 0));
+    assert_eq!(
+        moved
+            .items
+            .iter()
+            .filter(|item| item.reason_code == refusal::TITLE_HAS_OPEN_MOVES)
+            .count(),
+        3,
+    );
+    for (name, bytes) in held_files {
+        assert_eq!(std::fs::read(held_folder.join(name)).unwrap(), bytes);
+    }
+    assert!(!other_folder.exists());
+    assert!(root.path().join("Free Wren (2024)").is_dir());
+}
+
+#[tokio::test]
+async fn file_journal_reconciles_a_lost_commit_response_in_the_same_process() {
+    use scryer_application::file_journal::{FileOperationFilter, refusal};
+    use std::sync::{Arc, atomic::AtomicBool};
+
+    for committed in [true, false] {
+        let mut ctx = TestContext::new().await;
+        seed_typed_settings_definitions(&ctx).await;
+        set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+        let root = tempfile::tempdir().unwrap();
+        configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+        let (title, old, files) =
+            seed_movie_with_companions(&ctx, root.path(), "Commit Response Fixture", "94126").await;
+        let media_bytes = vec![0x56; 8192];
+        std::fs::write(old.join(&files[0].0), &media_bytes).unwrap();
+
+        let fault = Arc::new(FileJournalCommitFault {
+            committed,
+            first_close: AtomicBool::new(true),
+            reconciled: tokio::sync::Notify::new(),
+        });
+        ctx.app = ctx.app.with_test_overrides(|builder| {
+            builder
+                .with_library_renamer(Arc::new(FileSystemLibraryRenamer::new()))
+                .with_media_files(Arc::new(FailingMediaFileRepo {
+                    inner: ctx.media_files.clone(),
+                    fail_file_id: String::new(),
+                    commit_fault: Some(Arc::clone(&fault)),
+                }))
+        });
+        let actor = ctx.app.find_or_create_default_user().await.unwrap();
+        let plan = ctx
+            .app
+            .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+            .await
+            .unwrap();
+        let result = ctx
+            .app
+            .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &plan.fingerprint)
+            .await
+            .unwrap();
+        assert_eq!(result.failed, result.total);
+        assert!(
+            result
+                .items
+                .iter()
+                .all(|item| item.reason_code == refusal::COMMIT_UNKNOWN)
+        );
+
+        tokio::time::timeout(
+            std::time::Duration::from_secs(120),
+            fault.reconciled.notified(),
+        )
+        .await
+        .expect("the live app reconciled the uncertain commit");
+        let records = ctx
+            .media_files
+            .list_file_operations(
+                std::slice::from_ref(&title.library_id),
+                &FileOperationFilter {
+                    title_id: Some(title.id.clone()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(records.len(), 3);
+        assert!(records.iter().all(|record| record.state == "done"));
+        let primary = records
+            .iter()
+            .find(|record| record.file_id.is_some())
+            .unwrap();
+        let stored = ctx
+            .media_files
+            .get_media_file_by_id(primary.file_id.as_deref().unwrap())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored.file_path, primary.destination_path);
+        assert_eq!(std::fs::read(&stored.file_path).unwrap(), media_bytes);
+        assert!(!old.join(&files[0].0).exists());
+    }
+}
+
+#[tokio::test]
+async fn file_journal_guards_mount_recovery_orphans_scan_and_query() {
+    use scryer_application::file_journal::{
+        FileMoveBatch, FileMoveIntent, FileOperationFilter, refusal,
+    };
+
+    let ctx = TestContext::new().await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let title = create_catalog_title(
+        &ctx,
+        "Journal Mount Fixture",
+        MediaFacet::Movie,
+        vec![],
+        vec![],
+        true,
+    )
+    .await;
+    let folder = root.path().join("Journal Mount Fixture");
+    let old = folder.join("Journal.Mount.Fixture.2024.mkv");
+    let new = folder.join("Journal Mount Fixture (2024).mkv");
+    let file_id = seed_movie_file(&ctx, &title, &old).await;
+    let batch = FileMoveBatch {
+        id: Id::new().0,
+        title_id: title.id.clone(),
+        actor_user_id: Some(actor.id.clone()),
+        created_at: Utc::now(),
+        had_moves: false,
+        destination_folder: None,
+        operations: vec![FileMoveIntent {
+            id: Id::new().0,
+            sequence: 0,
+            stage: 0,
+            file_id: Some(file_id.clone()),
+            collection_id: None,
+            primary_operation_id: None,
+            source_path: old.to_string_lossy().into_owned(),
+            destination_path: new.to_string_lossy().into_owned(),
+            intermediate_path: None,
+            previous_reason: None,
+            size_bytes: Some(5),
+        }],
+    };
+    ctx.media_files.open_file_move_batch(&batch).await.unwrap();
+    ctx.app.recover_interrupted_renames().await.unwrap();
+    let filter = FileOperationFilter {
+        batch_id: Some(batch.id.clone()),
+        ..Default::default()
+    };
+    let (rows, _) = ctx
+        .app
+        .list_file_operations(&actor, filter.clone())
+        .await
+        .unwrap();
+    assert_eq!(rows[0].state, "open");
+    assert_eq!(
+        rows[0].reason_code.as_deref(),
+        Some(refusal::ROOT_UNAVAILABLE)
+    );
+
+    let viewer = ctx
+        .app
+        .create_user(
+            &actor,
+            "journal_viewer".into(),
+            "fixture-pass123".into(),
+            AppPermissionMask::NONE,
+            vec![],
+        )
+        .await
+        .unwrap();
+    let token = ctx.app.issue_access_token(&viewer).await.unwrap();
+    let denied = gql_with_token(
+        &ctx,
+        "{ fileOperations(filter: {}) { items { sourcePath } } }",
+        json!({}),
+        &token,
+    )
+    .await;
+    assert_graphql_field_denied(&denied, "fileOperations");
+
+    // The mount comes back in one step: the reconciler is running, and an
+    // empty folder on a populated root would prove the file absent.
+    let away = tempfile::tempdir().unwrap();
+    let returning = away.path().join("returning");
+    std::fs::create_dir(&returning).unwrap();
+    std::fs::write(returning.join(new.file_name().unwrap()), b"other content").unwrap();
+    std::fs::rename(&returning, &folder).unwrap();
+    set_title_folder_path(&ctx, &title.id, &folder).await;
+    ctx.app.run_housekeeping(&actor).await.unwrap();
+    ctx.app.scan_title_library(&actor, &title.id).await.unwrap();
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].id, file_id);
+    assert_eq!(files[0].file_path, old.to_string_lossy());
+
+    std::fs::write(&new, b"movie").unwrap();
+    ctx.app.recover_interrupted_renames().await.unwrap();
+    let (rows, _) = ctx.app.list_file_operations(&actor, filter).await.unwrap();
+    assert_eq!(rows[0].state, "done");
+    assert_eq!(
+        ctx.media_files
+            .get_media_file_by_id(&file_id)
+            .await
+            .unwrap()
+            .unwrap()
+            .file_path,
+        new.to_string_lossy()
+    );
+}
+
+/// Two episodes with a sidecar each, in a series whose rename moves both.
+async fn seed_two_episode_rename(
+    root: &std::path::Path,
+) -> (TestContext, User, String, std::path::PathBuf) {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    configure_default_library_root(&ctx, MediaFacet::Anime, root).await;
+    let title_id = seed_laid_out_cour(&ctx, root).await;
+    let season = root.join("Lantern Harbor").join("Season 01");
+    for number in [13, 14] {
+        std::fs::write(
+            season.join(format!("Lantern.Harbor.S01E{number}.1080p.en.srt")),
+            format!("subs {number}"),
+        )
+        .unwrap();
+    }
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    (ctx, actor, title_id, season)
+}
+
+async fn apply_series_rename(
+    app: &scryer_application::AppUseCase,
+    actor: &User,
+    title_id: &str,
+) -> scryer_application::RenameApplyResult {
+    let plan = app
+        .preview_rename_for_title(actor, title_id, MediaFacet::Anime)
+        .await
+        .unwrap();
+    app.apply_rename_for_title(actor, title_id, MediaFacet::Anime, &plan.fingerprint)
+        .await
+        .unwrap()
+}
+
+async fn journal_records(
+    ctx: &TestContext,
+    actor: &User,
+    title_id: &str,
+) -> Vec<scryer_application::file_journal::FileOperationRecord> {
+    ctx.app
+        .list_file_operations(
+            actor,
+            scryer_application::file_journal::FileOperationFilter {
+                title_id: Some(title_id.to_owned()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .0
+}
+
+/// One refused episode goes back to its old name with its sidecar while the
+/// other episode of the same level is recorded at its new one. A probe that
+/// answered with an error, or named no group, would put both back.
+#[tokio::test]
+async fn file_journal_live_refusal_isolates_the_refused_principal_and_its_companion() {
+    use scryer_application::file_journal::refusal;
+
+    for fault in [
+        "CREATE TRIGGER refuse_one_move BEFORE UPDATE OF file_path ON media_files
+         WHEN OLD.file_path LIKE '%S01E13%'
+         BEGIN SELECT RAISE(ABORT, 'synthetic move refusal'); END",
+        // The catalog row moves on between the preview and the close.
+        "CREATE TRIGGER conflict_one_move AFTER INSERT ON ps_file_operations
+         WHEN NEW.source_path LIKE '%S01E13%' AND NEW.file_id IS NOT NULL
+         BEGIN UPDATE media_files SET file_path = file_path || '.elsewhere'
+               WHERE id = NEW.file_id; END",
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let (ctx, actor, title_id, season) = seed_two_episode_rename(root.path()).await;
+        sqlx::query(fault).execute(ctx.db.pool()).await.unwrap();
+
+        let result = apply_series_rename(&ctx.app, &actor, &title_id).await;
+
+        assert_eq!((result.applied, result.failed), (2, 2), "{fault}");
+        for (name, bytes) in [
+            ("Lantern.Harbor.S01E13.1080p.mkv", "tide 13"),
+            ("Lantern.Harbor.S01E13.1080p.en.srt", "subs 13"),
+        ] {
+            assert_eq!(std::fs::read(season.join(name)).unwrap(), bytes.as_bytes());
+        }
+        assert!(!season.join("Lantern.Harbor.S01E14.1080p.mkv").exists());
+        assert!(!season.join("Lantern.Harbor.S01E14.1080p.en.srt").exists());
+
+        let records = journal_records(&ctx, &actor, &title_id).await;
+        assert_eq!(records.len(), 4);
+        for record in &records {
+            if record.source_path.contains("S01E13") {
+                assert_eq!(record.state, "failed", "{fault}");
+                assert_eq!(record.reason_code.as_deref(), Some(refusal::REVERTED));
+            } else {
+                assert_eq!(record.state, "done", "{fault}");
+                assert!(std::path::Path::new(&record.destination_path).exists());
+            }
+        }
+        let moved = records
+            .iter()
+            .find(|record| record.file_id.is_some() && record.state == "done")
+            .unwrap();
+        let stored = ctx
+            .media_files
+            .get_media_file_by_id(moved.file_id.as_deref().unwrap())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored.file_path, moved.destination_path);
+    }
+}
+
+/// A file someone deleted closes its operation once its absence is proven,
+/// so the series is not held. Under a lost mount nothing is proven.
+#[tokio::test]
+async fn file_journal_closes_a_proven_missing_source_and_frees_the_series() {
+    use scryer_application::file_journal::refusal;
+
+    let root = tempfile::tempdir().unwrap();
+    let (ctx, actor, title_id, season) = seed_two_episode_rename(root.path()).await;
+    let missing = season.join("Lantern.Harbor.S01E13.1080p.mkv");
+    std::fs::remove_file(&missing).unwrap();
+
+    let result = apply_series_rename(&ctx.app, &actor, &title_id).await;
+    assert_eq!(result.applied, 2, "the other episode and its sidecar move");
+    let records = journal_records(&ctx, &actor, &title_id).await;
+    assert!(records.iter().all(|record| record.state != "open"));
+    let lost = records
+        .iter()
+        .find(|record| record.source_path == missing.to_string_lossy())
+        .unwrap();
+    assert_eq!(lost.state, "failed");
+    assert_eq!(lost.reason_code.as_deref(), Some("source_missing"));
+
+    // The series is not refused, and housekeeping drops the lost file's
+    // record: the title folder moved on, so a scan no longer looks there.
+    let again = apply_series_rename(&ctx.app, &actor, &title_id).await;
+    assert!(
+        again
+            .items
+            .iter()
+            .all(|item| item.reason_code != refusal::TITLE_HAS_OPEN_MOVES)
+    );
+    let report = ctx.app.run_housekeeping(&actor).await.unwrap();
+    assert_eq!(report.orphaned_media_files, 1);
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&title_id)
+        .await
+        .unwrap();
+    let moved = records
+        .iter()
+        .find(|record| record.file_id.is_some() && record.state == "done")
+        .unwrap();
+    assert_eq!(
+        files
+            .iter()
+            .map(|file| file.file_path.as_str())
+            .collect::<std::collections::HashSet<_>>(),
+        std::collections::HashSet::from([moved.destination_path.as_str()])
+    );
+
+    let root = tempfile::tempdir().unwrap();
+    let (ctx, actor, title_id, season) = seed_two_episode_rename(root.path()).await;
+    let away = tempfile::tempdir().unwrap();
+    let series = season.parent().unwrap();
+    std::fs::rename(series, away.path().join("series")).unwrap();
+    let result = apply_series_rename(&ctx.app, &actor, &title_id).await;
+    assert_eq!(result.applied, 0);
+    let records = journal_records(&ctx, &actor, &title_id).await;
+    let principals = || records.iter().filter(|record| record.file_id.is_some());
+    assert_eq!(principals().count(), 2);
+    assert!(principals().all(|record| {
+        record.state == "open" && record.reason_code.as_deref() == Some(refusal::ROOT_UNAVAILABLE)
+    }));
+    std::fs::rename(away.path().join("series"), series).unwrap();
+    ctx.app.recover_interrupted_renames().await.unwrap();
+    let records = journal_records(&ctx, &actor, &title_id).await;
+    assert!(records.iter().all(|record| record.state == "failed"));
+}
+
+/// A renamer whose move waits for the test and, like the disk's own, goes on
+/// after its caller stopped waiting.
+struct StalledRenamer {
+    inner: std::sync::Arc<FileSystemLibraryRenamer>,
+    started: tokio::sync::Notify,
+    release: std::sync::Arc<tokio::sync::Notify>,
+}
+
+#[async_trait]
+impl scryer_application::LibraryRenamer for StalledRenamer {
+    async fn validate_targets(&self, plan: &scryer_application::RenamePlan) -> AppResult<()> {
+        self.inner.validate_targets(plan).await
+    }
+
+    async fn apply_plan(
+        &self,
+        plan: &scryer_application::RenamePlan,
+        permissions: &scryer_application::ImportFilePermissions,
+    ) -> AppResult<Vec<scryer_application::RenameApplyItemResult>> {
+        let (inner, release) = (self.inner.clone(), self.release.clone());
+        let (plan, permissions) = (plan.clone(), permissions.clone());
+        let moving = tokio::spawn(async move {
+            release.notified().await;
+            inner.apply_plan(&plan, &permissions).await
+        });
+        self.started.notify_one();
+        moving.await.unwrap()
+    }
+
+    async fn rollback(
+        &self,
+        applied_items: &[scryer_application::RenameApplyItemResult],
+    ) -> AppResult<Vec<scryer_application::RenameApplyItemResult>> {
+        self.inner.rollback(applied_items).await
+    }
+}
+
+#[tokio::test]
+async fn file_journal_survives_a_cancelled_request_with_the_move_in_progress() {
+    let limit = std::time::Duration::from_secs(120);
+    let root = tempfile::tempdir().unwrap();
+    let (mut ctx, actor, title_id, _) = seed_two_episode_rename(root.path()).await;
+    let renamer = std::sync::Arc::new(StalledRenamer {
+        inner: std::sync::Arc::new(FileSystemLibraryRenamer::new()),
+        started: tokio::sync::Notify::new(),
+        release: Default::default(),
+    });
+    ctx.app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_library_renamer(renamer.clone()));
+
+    let request = tokio::spawn({
+        let (app, actor, title_id) = (ctx.app.clone(), actor.clone(), title_id.clone());
+        async move { apply_series_rename(&app, &actor, &title_id).await }
+    });
+    tokio::time::timeout(limit, renamer.started.notified())
+        .await
+        .expect("the move started");
+    request.abort();
+    assert!(request.await.unwrap_err().is_cancelled());
+
+    // Recovery starts while the move is in progress and must wait for it.
+    let mut recovery = Box::pin(ctx.app.recover_interrupted_renames());
+    assert!(futures_util::poll!(&mut recovery).is_pending());
+    let records = journal_records(&ctx, &actor, &title_id).await;
+    assert_eq!(records.len(), 4);
+    assert!(records.iter().all(|record| record.state == "open"));
+    renamer.release.notify_one();
+    tokio::time::timeout(limit, recovery)
+        .await
+        .expect("the move ended")
+        .unwrap();
+
+    let records = journal_records(&ctx, &actor, &title_id).await;
+    assert_eq!(records.len(), 4);
+    for record in &records {
+        assert_eq!(record.state, "done");
+        assert!(std::path::Path::new(&record.destination_path).exists());
+        if let Some(file_id) = &record.file_id {
+            let stored = ctx
+                .media_files
+                .get_media_file_by_id(file_id)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(stored.file_path, record.destination_path);
+        }
+    }
+}
+
+/// Removing a file or its title is refused, with everything still in place,
+/// until the open rename of the title is settled.
+#[tokio::test]
+async fn file_journal_refuses_removals_while_a_move_is_open() {
+    use scryer_application::DeleteExecutionConfirmation;
+    use scryer_application::file_journal::{FileMoveBatch, FileMoveIntent, refusal};
+
+    let ctx = TestContext::new().await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    let (title, folder, files) =
+        seed_movie_with_companions(&ctx, root.path(), "Held Plover", "94131").await;
+    let file = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap()
+        .remove(0);
+    let destination = folder.join("Held Plover (2024).mkv");
+    let batch = FileMoveBatch {
+        id: Id::new().0,
+        title_id: title.id.clone(),
+        actor_user_id: None,
+        created_at: Utc::now(),
+        destination_folder: None,
+        had_moves: false,
+        operations: vec![FileMoveIntent {
+            id: Id::new().0,
+            sequence: 0,
+            stage: 0,
+            file_id: Some(file.id.clone()),
+            collection_id: None,
+            primary_operation_id: None,
+            source_path: file.file_path.clone(),
+            destination_path: destination.to_string_lossy().into_owned(),
+            intermediate_path: None,
+            size_bytes: Some(file.size_bytes),
+            previous_reason: None,
+        }],
+    };
+    ctx.media_files.open_file_move_batch(&batch).await.unwrap();
+
+    let file_confirmation = || async {
+        let preview = ctx
+            .app
+            .preview_delete_media_file(&actor, &file.id)
+            .await
+            .unwrap();
+        Some(DeleteExecutionConfirmation {
+            preview_fingerprint: preview.fingerprint,
+            typed_confirmation: preview.typed_confirmation_prompt,
+        })
+    };
+    let title_preview = ctx
+        .app
+        .preview_delete_title_files(&actor, &title.id)
+        .await
+        .unwrap();
+    let title_confirmation = DeleteExecutionConfirmation {
+        preview_fingerprint: title_preview.fingerprint,
+        typed_confirmation: title_preview.typed_confirmation_prompt,
+    };
+    let refusals = [
+        ctx.app
+            .delete_media_file(&actor, &file.id, true, file_confirmation().await)
+            .await,
+        ctx.app
+            .delete_media_file(&actor, &file.id, false, None)
+            .await,
+        ctx.app
+            .delete_title(&actor, &title.id, true, Some(title_confirmation))
+            .await,
+        ctx.app.delete_title(&actor, &title.id, false, None).await,
+        // The stores refuse on their own, for a caller that did not ask.
+        ctx.media_files.delete_media_file(&file.id).await,
+        ctx.media_files
+            .replace_media_file_for_upgrade(&file.id, "replacement", &file.file_path, &[])
+            .await,
+        ctx.titles.delete(&title.id).await,
+        ctx.titles
+            .delete_titles_with_records(std::slice::from_ref(&title.id), None)
+            .await
+            .map(|_| ()),
+    ];
+    for (index, refused) in refusals.into_iter().enumerate() {
+        assert_eq!(
+            refused.unwrap_err().reason(),
+            Some(refusal::TITLE_HAS_OPEN_MOVES),
+            "removal {index}"
+        );
+    }
+    for (name, bytes) in &files {
+        assert_eq!(&std::fs::read(folder.join(name)).unwrap(), bytes);
+    }
+    let kept = ctx
+        .media_files
+        .get_media_file_by_id(&file.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(kept.file_path, file.file_path);
+
+    // The file never moved, so reconciling settles it and the removal runs.
+    ctx.app.recover_interrupted_renames().await.unwrap();
+    ctx.app
+        .delete_media_file(&actor, &file.id, true, file_confirmation().await)
+        .await
+        .unwrap();
+    assert!(!std::path::Path::new(&file.file_path).exists());
+    ctx.app
+        .delete_title(&actor, &title.id, false, None)
+        .await
+        .unwrap();
+    let late = FileMoveBatch {
+        id: Id::new().0,
+        operations: Vec::new(),
+        ..batch
+    };
+    assert_eq!(
+        ctx.media_files
+            .open_file_move_batch(&late)
+            .await
+            .unwrap_err()
+            .reason(),
+        Some(refusal::INTENT_REFUSED),
+        "a rename of a removed title is not admitted"
+    );
+}
+
+#[tokio::test]
+async fn file_journal_keeps_incomplete_listings_and_refused_restores_open() {
+    use scryer_application::file_journal::{
+        FileMoveBatch, FileMoveIntent, FileOperationFilter, refusal,
+    };
+
+    let ctx = TestContext::new().await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let root = tempfile::tempdir().unwrap();
+    configure_default_library_root(&ctx, MediaFacet::Movie, root.path()).await;
+    std::fs::write(root.path().join("mounted"), b"fixture").unwrap();
+    #[derive(PartialEq)]
+    enum Folder {
+        Unlistable,
+        Staged,
+        StagedByDisk,
+        Gone,
+    }
+    for (index, (kind, state, expected)) in [
+        (Folder::Unlistable, "open", refusal::LISTING_UNAVAILABLE),
+        (Folder::Staged, "open", refusal::INTERMEDIATE_RESTORE_FAILED),
+        (Folder::StagedByDisk, "open", refusal::STAGED_FILE_FOUND),
+        (Folder::Gone, "failed", refusal::BOTH_PATHS_MISSING),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let title = create_catalog_title(
+            &ctx,
+            &format!("Case Recovery Failure {index}"),
+            MediaFacet::Movie,
+            vec![],
+            vec![],
+            true,
+        )
+        .await;
+        let folder = root.path().join(format!("fixture-{index}"));
+        let old = folder.join("file.mkv");
+        let by_disk = kind == Folder::StagedByDisk;
+        let new = folder.join(if by_disk { "other.mkv" } else { "FILE.mkv" });
+        // A malformed restored reservation cannot be passed to the disk
+        // promotion primitive, even when this is the only populated name. The
+        // name the disk itself stages a move under is not in the journal.
+        let staged = folder.join(if by_disk {
+            ".scryer-0123abcde.partial"
+        } else {
+            ".invalid-reservation"
+        });
+        let staged_present = by_disk || kind == Folder::Staged;
+        if staged_present {
+            std::fs::create_dir(&folder).unwrap();
+            std::fs::write(&staged, b"fixture").unwrap();
+        } else if kind == Folder::Unlistable {
+            std::fs::write(&folder, b"not a folder").unwrap();
+        }
+        let file_id = seed_movie_file(&ctx, &title, &old).await;
+        let batch = FileMoveBatch {
+            id: Id::new().0,
+            title_id: title.id,
+            actor_user_id: None,
+            created_at: Utc::now(),
+            destination_folder: None,
+            had_moves: false,
+            operations: vec![FileMoveIntent {
+                id: Id::new().0,
+                sequence: 0,
+                stage: 0,
+                file_id: Some(file_id.clone()),
+                collection_id: None,
+                primary_operation_id: None,
+                source_path: old.to_string_lossy().into_owned(),
+                destination_path: new.to_string_lossy().into_owned(),
+                intermediate_path: (!by_disk).then(|| staged.to_string_lossy().into_owned()),
+                size_bytes: Some(7),
+                previous_reason: None,
+            }],
+        };
+        ctx.media_files.open_file_move_batch(&batch).await.unwrap();
+        ctx.app.recover_interrupted_renames().await.unwrap();
+        let (records, _) = ctx
+            .app
+            .list_file_operations(
+                &actor,
+                FileOperationFilter {
+                    batch_id: Some(batch.id),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(records[0].state, state);
+        assert_eq!(records[0].reason_code.as_deref(), Some(expected));
+        assert!(!old.exists());
+        assert_eq!(
+            ctx.media_files
+                .get_media_file_by_id(&file_id)
+                .await
+                .unwrap()
+                .unwrap()
+                .file_path,
+            old.to_string_lossy()
+        );
+        if staged_present {
+            assert_eq!(std::fs::read(&staged).unwrap(), b"fixture");
+        }
+    }
 }
