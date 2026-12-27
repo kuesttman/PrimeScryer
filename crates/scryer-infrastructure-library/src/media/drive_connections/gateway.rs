@@ -232,6 +232,10 @@ impl DriveGateway for GoogleDriveGateway {
         folder_of(item)
     }
 
+    async fn check_key(&self, key: &SecretText) -> DriveResult<()> {
+        new_client(key)?.authenticate().await.map_err(code)
+    }
+
     async fn open_folders(&self, key: &SecretText, roots: &[DriveRoot]) -> DriveResult<()> {
         let client = new_client(key)?;
         for chunk in roots.chunks(ROOT_CHECKS) {

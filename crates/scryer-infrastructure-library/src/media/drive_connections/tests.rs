@@ -345,6 +345,10 @@ impl DriveGateway for PausedGateway {
         unreachable!("not part of saving a folder")
     }
 
+    async fn check_key(&self, _key: &SecretText) -> DriveResult<()> {
+        unreachable!("not part of saving a folder")
+    }
+
     async fn open_folders(&self, _key: &SecretText, _roots: &[DriveRoot]) -> DriveResult<()> {
         unreachable!("not part of saving a folder")
     }

@@ -124,14 +124,17 @@ impl DriveConnections {
         Ok(outcomes)
     }
 
-    /// Puts another key of the same account in place of the stored one. For
-    /// the primary account the new key must open every chosen folder.
+    /// Puts another key of the same account in place of the stored one, once
+    /// Google has issued a token to it: the email in a file proves nothing
+    /// about its key. For the primary account the new key must also open
+    /// every chosen folder.
     pub async fn replace_key(&self, account_id: &str, key_file: SecretText) -> AppResult<()> {
         let (account, _) = self.stored(account_id).await?;
         let key = self.parse(&key_file).map_err(refused)?;
         if key.email != account.email {
             return Err(refused(refusal::KEY_ACCOUNT_MISMATCH));
         }
+        self.gateway.check_key(&key.secret).await.map_err(refused)?;
         let checked_roots = if account.is_primary {
             self.roots_opened_by(&key.secret).await?
         } else {

@@ -582,3 +582,32 @@ async fn a_retired_client_asks_for_no_token() {
     assert_eq!(refused, DriveError::CredentialInvalid);
     assert!(fake.requests_to("/token").await.is_empty());
 }
+
+#[tokio::test]
+async fn authenticating_asks_for_a_new_token_every_time() {
+    let fake = Fake::start().await;
+    fake.tokens(2).await;
+    let client = fake.client();
+
+    client.authenticate().await.unwrap();
+    client.authenticate().await.unwrap();
+
+    assert_eq!(fake.requests_to("/token").await.len(), 2);
+}
+
+#[tokio::test]
+async fn authenticating_reports_a_key_google_no_longer_accepts() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    let client = fake.client();
+    client.authenticate().await.unwrap();
+    token_endpoint_answers(
+        &fake,
+        ResponseTemplate::new(400).set_body_json(json!({"error": "invalid_grant"})),
+    )
+    .await;
+
+    // The token still held would pass; a new assertion does not.
+    let refused = client.authenticate().await.unwrap_err();
+    assert_eq!(refused, DriveError::AuthFailed);
+}

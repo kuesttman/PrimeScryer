@@ -369,6 +369,13 @@ impl DriveClient {
         Ok(())
     }
 
+    /// Signs a new assertion and exchanges it, whatever token is held: proof
+    /// that Google accepts this key for this account now.
+    pub async fn authenticate(&self) -> Result<(), DriveError> {
+        self.token.lock().await.current = None;
+        self.access_token(None).await.map(drop)
+    }
+
     /// The cached token, renewed before it expires or when the caller says the
     /// generation it used was refused. The lock is held while renewing, so
     /// simultaneous callers share one renewal and its outcome, good or bad.

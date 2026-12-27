@@ -133,6 +133,9 @@ pub trait DriveGateway: Send + Sync {
         credential: &DriveCredential,
         folder_id: &str,
     ) -> DriveResult<DriveFolder>;
+    /// Fails unless Google issues a token to this key, which may not be
+    /// stored yet: nothing of it is kept.
+    async fn check_key(&self, key: &SecretText) -> DriveResult<()>;
     /// Fails unless the key can list every chosen folder:
     /// `DRIVE_ROOT_NOT_ACCESSIBLE` when it cannot, and the code of the
     /// failure when Google could not be asked. The key may not be

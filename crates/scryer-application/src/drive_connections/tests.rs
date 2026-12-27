@@ -264,6 +264,14 @@ impl DriveGateway for Gateway {
         })
     }
 
+    async fn check_key(&self, key: &SecretText) -> DriveResult<()> {
+        // A file claiming this account with a key that is another's.
+        if key.expose().contains("foreign") {
+            return Err(refusal::AUTH_FAILED);
+        }
+        Ok(())
+    }
+
     async fn open_folders(&self, key: &SecretText, _roots: &[DriveRoot]) -> DriveResult<()> {
         match *self.locked_out.lock().unwrap() {
             Some(marker) if key.expose().contains(marker) => Err(refusal::ROOT_NOT_ACCESSIBLE),
@@ -532,6 +540,30 @@ async fn an_outage_or_a_missing_instance_key_keeps_its_own_code() {
     );
     let test = keyless.test_account(&main).await.unwrap();
     assert_eq!(test.reason, Some(refusal::ENCRYPTION_KEY_UNAVAILABLE));
+}
+
+#[tokio::test]
+async fn a_key_google_does_not_accept_for_the_account_replaces_nothing() {
+    let fixture = fixture_with(true);
+    fixture
+        .service
+        .add_service_accounts(files(&["a@x k1", "b@x k2"]), None)
+        .await
+        .unwrap();
+    // The main account without folders, and a secondary one.
+    for account in fixture.service.accounts().await.unwrap() {
+        let file = SecretText::new(format!("{} foreign", account.email));
+        let refused = fixture
+            .service
+            .replace_key(&account.id, file)
+            .await
+            .unwrap_err();
+        assert_eq!(reason(refused), refusal::AUTH_FAILED);
+    }
+    let accounts = fixture.service.accounts().await.unwrap();
+    assert_eq!(accounts[0].key_id, "k1");
+    assert_eq!(accounts[1].key_id, "k2");
+    assert!(fixture.gateway.retired.lock().unwrap().is_empty());
 }
 
 #[tokio::test]
