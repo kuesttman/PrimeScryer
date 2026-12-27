@@ -424,11 +424,11 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
                 std::fs::write(&arrival, bytes)
                     .and_then(|()| std::fs::rename(&arrival, path))
                     .map_err(|error| {
-                    AppError::Repository(format!(
-                        "failed to write injected rollback occupant {}: {}",
-                        path.display(),
-                        error
-                    ))
+                        AppError::Repository(format!(
+                            "failed to write injected rollback occupant {}: {}",
+                            path.display(),
+                            error
+                        ))
                     })?;
             }
             return Err(AppError::Repository(format!(
