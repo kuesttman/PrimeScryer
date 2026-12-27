@@ -2,9 +2,10 @@
 //! Writes join the transaction of the catalog write that causes them, and all
 //! go through [`record_releases_tx`].
 //!
-//! Lock order, on every path: titles, then `media_files`, then
-//! `ps_media_file_release`, each in id order. A catalog write that changes or
-//! removes a file therefore runs before its release row is touched.
+//! A file's release row is written or removed only by a transaction that
+//! holds the file's `media_files` row, so a catalog write runs before its
+//! release row is touched. The backfill takes no file another one holds, so
+//! no other write needs a lock of its own for it.
 
 use std::collections::{BTreeSet, HashMap};
 
