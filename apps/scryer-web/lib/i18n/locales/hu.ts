@@ -6514,6 +6514,8 @@ const hu: LocaleDictionary = {
     "A cím neve a végén lévő évszám nélkül",
   "settings.renameTokenTitleWithArticle":
     "A cím, a kezdő névelő a metaadatok nyelve szerint a végére helyezve",
+  "settings.renameTokenTitleInitial":
+    "A cím eredeti sorrend szerinti első betűje, nagybetűvel és latin ékezetek nélkül. A kezdő szimbólumokat kihagyja. Kezdő számjegynél 0-9, betű és számjegy hiányában _ az eredmény.",
   "settings.renameTokenTitleFirstCharacter":
     "Az első betű vagy számjegy a nyelvfüggő névelős rendezés után; a nem latin karaktereket megőrzi, egyébként _",
   "rename.namingLanguage": "Elnevezés nyelve: {{language}}",
@@ -6541,6 +6543,7 @@ const hu: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Dinamikatartomány címkéje: Dolby Vision, HDR10; SDR esetén üres",
   "settings.renameTokenAudioLabel": "Hang címkéje: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Hang címkéje: Dual vagy MULTi",
   "settings.renameTokenVideoCodecLabel": "Videokodek címkéje: x264, x265",
   "settings.renameModelLabel": "Kész minta használata",
   "settings.renameModelPlaceholder": "Válasszon mintát",

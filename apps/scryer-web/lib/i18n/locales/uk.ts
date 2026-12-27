@@ -6491,6 +6491,8 @@ const uk: LocaleDictionary = {
   "settings.renameTokenTitleWithoutYear": "Назва тайтлу без року в кінці",
   "settings.renameTokenTitleWithArticle":
     "Назва з початковим артиклем, перенесеним у кінець відповідно до мови метаданих",
+  "settings.renameTokenTitleInitial":
+    "Перша літера назви в початковому порядку, велика й без діакритики в латинських літерах. Початкові символи пропускаються. Для початкової цифри використовується 0-9, а за відсутності літер і цифр — _.",
   "settings.renameTokenTitleFirstCharacter":
     "Перша літера чи цифра після сортування з урахуванням артиклів мови; нелатинські символи зберігаються, інакше використовується _",
   "rename.namingLanguage": "Мова назв: {{language}}",
@@ -6519,6 +6521,7 @@ const uk: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Позначка динамічного діапазону: Dolby Vision, HDR10; для SDR порожньо",
   "settings.renameTokenAudioLabel": "Позначка аудіо: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Позначка аудіо: Dual або MULTi",
   "settings.renameTokenVideoCodecLabel": "Позначка відеокодека: x264, x265",
   "settings.renameModelLabel": "Використати готовий зразок",
   "settings.renameModelPlaceholder": "Виберіть зразок",

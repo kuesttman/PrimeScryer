@@ -6377,6 +6377,8 @@ const tr: LocaleDictionary = {
   "settings.renameTokenTitleWithoutYear": "Sonundaki yıl kaldırılmış yapım adı",
   "settings.renameTokenTitleWithArticle":
     "Baştaki tanımlık, üst veri dili kullanılarak sona taşınmış başlık",
+  "settings.renameTokenTitleInitial":
+    "Başlığın yazıldığı biçimdeki ilk harfi, büyük ve Latin harflerindeki aksanlar kaldırılmış olarak alınır. Baştaki simgeler atlanır. İlk karakter rakamsa 0-9, harf veya rakam yoksa _ kullanılır.",
   "settings.renameTokenTitleFirstCharacter":
     "Dile duyarlı tanımlık sıralamasından sonraki ilk harf veya rakam; Latin olmayan karakterleri korur ve _ karakterine geri döner",
   "rename.namingLanguage": "Adlandırma dili: {{language}}",
@@ -6404,6 +6406,7 @@ const tr: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Dinamik aralık etiketi: Dolby Vision, HDR10; SDR için boş",
   "settings.renameTokenAudioLabel": "Ses etiketi: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Ses etiketi: Dual veya MULTi",
   "settings.renameTokenVideoCodecLabel": "Video kodeği etiketi: x264, x265",
   "settings.renameModelLabel": "Hazır bir model kullan",
   "settings.renameModelPlaceholder": "Bir model seçin",

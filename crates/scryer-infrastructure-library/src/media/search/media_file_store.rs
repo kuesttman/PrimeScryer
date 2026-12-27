@@ -4411,6 +4411,18 @@ impl MediaFileRepository for MediaFileStore {
         if paths.is_empty() {
             return Ok(());
         }
+        let independent = paths.len() > 1
+            && paths.iter().map(|(id, _)| id).collect::<HashSet<_>>().len() == paths.len()
+            && paths
+                .iter()
+                .map(|(_, path)| path)
+                .collect::<HashSet<_>>()
+                .len()
+                == paths.len();
+        let incoming = match dialect_for_datastore(&self.datastore) {
+            SqlDialect::Sqlite => "json_each({})",
+            SqlDialect::Postgres => "jsonb_array_elements({})",
+        };
         let paths = paths.to_vec();
         SqlRuntime::run_in_transaction(&self.datastore, "update_media_file_paths", move |tx| {
             let paths = paths.clone();
@@ -4456,6 +4468,34 @@ impl MediaFileRepository for MediaFileStore {
                     release::Incoming::Catalog(ReleaseDataOrigin::Backfill),
                 )
                 .await?;
+                if independent {
+                    let args = [SqlArg::Json(serde_json::json!(paths))];
+                    let occupied = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        &format!(
+                            "SELECT 1 FROM {incoming} AS entry
+                             JOIN media_files AS f ON f.file_path = entry.value ->> 1
+                                                 AND f.id <> entry.value ->> 0
+                             LIMIT 1"
+                        ),
+                        &args,
+                    )
+                    .await?
+                    .is_some();
+                    if !occupied {
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            &format!(
+                                "UPDATE media_files AS f SET file_path = entry.value ->> 1
+                                 FROM {incoming} AS entry WHERE f.id = entry.value ->> 0"
+                            ),
+                            &args,
+                        )
+                        .await?;
+                        return Ok(());
+                    }
+                }
+                // Ordered moves may free a destination used by a later pair.
                 for (file_id, file_path) in paths {
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
@@ -15052,6 +15092,16 @@ mod tests {
                 expected
             );
         }
+        files
+            .update_media_file_paths(&[
+                (ids[0].clone(), "/synthetic/final/one.mkv".to_string()),
+                (ids[1].clone(), "/synthetic/moved/one.mkv".to_string()),
+            ])
+            .await
+            .expect("a later move can use a path the first move freed");
+        let reordered = files.list_media_file_paths(&ids[..2]).await.unwrap();
+        assert!(reordered.contains(&(ids[0].clone(), "/synthetic/final/one.mkv".to_string())));
+        assert!(reordered.contains(&(ids[1].clone(), "/synthetic/moved/one.mkv".to_string())));
 
         let mut asked = ids.clone();
         asked.push(ids[0].clone());

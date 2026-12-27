@@ -6480,6 +6480,8 @@ const sv: LocaleDictionary = {
     "Titelns namn utan eventuellt år i slutet",
   "settings.renameTokenTitleWithArticle":
     "Titel där en inledande artikel flyttas till slutet enligt dess metadataspråk",
+  "settings.renameTokenTitleInitial":
+    "Första bokstaven i titeln som den skrivs, med stor bokstav och utan latinska accenter. Inledande symboler hoppas över. En inledande siffra ger 0-9, och om bokstav och siffra saknas används _.",
   "settings.renameTokenTitleFirstCharacter":
     "Första bokstaven eller siffran efter språkmedveten sortering av artiklar; behåller icke-latinska tecken och faller tillbaka på _",
   "rename.namingLanguage": "Namngivningsspråk: {{language}}",
@@ -6507,6 +6509,7 @@ const sv: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Etikett för dynamiskt omfång: Dolby Vision, HDR10; tom vid SDR",
   "settings.renameTokenAudioLabel": "Ljudetikett: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Ljudetikett: Dual eller MULTi",
   "settings.renameTokenVideoCodecLabel": "Etikett för videokodek: x264, x265",
   "settings.renameModelLabel": "Använd en färdig modell",
   "settings.renameModelPlaceholder": "Välj en modell",

@@ -6614,6 +6614,8 @@ const el: LocaleDictionary = {
     "Όνομα τίτλου χωρίς τυχόν έτος στο τέλος",
   "settings.renameTokenTitleWithArticle":
     "Τίτλος με το αρχικό άρθρο μετακινημένο στο τέλος σύμφωνα με τη γλώσσα μεταδεδομένων του",
+  "settings.renameTokenTitleInitial":
+    "Το πρώτο γράμμα του τίτλου όπως γράφεται, κεφαλαίο και χωρίς τόνους στα λατινικά γράμματα. Τα αρχικά σύμβολα παραλείπονται. Το αρχικό ψηφίο δίνει 0-9, ενώ χωρίς γράμμα ή ψηφίο χρησιμοποιείται _.",
   "settings.renameTokenTitleFirstCharacter":
     "Πρώτο γράμμα ή ψηφίο μετά την ταξινόμηση άρθρων ανάλογα με τη γλώσσα· διατηρεί τους μη λατινικούς χαρακτήρες και καταφεύγει στο _",
   "rename.namingLanguage": "Γλώσσα ονομασίας: {{language}}",
@@ -6641,6 +6643,7 @@ const el: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Ετικέτα δυναμικού εύρους: Dolby Vision, HDR10· κενή σε SDR",
   "settings.renameTokenAudioLabel": "Ετικέτα ήχου: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Ετικέτα ήχου: Dual ή MULTi",
   "settings.renameTokenVideoCodecLabel":
     "Ετικέτα κωδικοποιητή βίντεο: x264, x265",
   "settings.renameModelLabel": "Χρήση έτοιμου προτύπου",

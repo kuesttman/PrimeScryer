@@ -6302,6 +6302,8 @@ const ja: LocaleDictionary = {
   "settings.renameTokenTitleWithoutYear": "末尾の年を除いたタイトル名",
   "settings.renameTokenTitleWithArticle":
     "メタデータの言語に基づき、先頭の冠詞を末尾に移したタイトル",
+  "settings.renameTokenTitleInitial":
+    "表記どおりのタイトルの最初の文字を大文字で使い、ラテン文字のアクセントは除きます。先頭の記号は無視し、先頭が数字なら 0-9、文字も数字もなければ _ を使います。",
   "settings.renameTokenTitleFirstCharacter":
     "言語に応じて冠詞を除いた後の最初の英字または数字です。ラテン文字以外はそのまま残し、該当しない場合は _ になります",
   "rename.namingLanguage": "命名の言語: {{language}}",
@@ -6330,6 +6332,7 @@ const ja: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "ダイナミックレンジラベル: Dolby Vision、HDR10（SDR は空）",
   "settings.renameTokenAudioLabel": "音声ラベル: Dual、LEG、MULTi",
+  "settings.renameTokenDualAudioLabel": "音声ラベル: Dual または MULTi",
   "settings.renameTokenVideoCodecLabel": "映像コーデックラベル: x264、x265",
   "settings.renameModelLabel": "用意されたモデルを使う",
   "settings.renameModelPlaceholder": "モデルを選択",

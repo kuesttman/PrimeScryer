@@ -6555,6 +6555,8 @@ const pl: LocaleDictionary = {
   "settings.renameTokenTitleWithoutYear": "Nazwa tytułu bez roku na końcu",
   "settings.renameTokenTitleWithArticle":
     "Tytuł z początkowym rodzajnikiem przeniesionym na koniec według języka metadanych",
+  "settings.renameTokenTitleInitial":
+    "Pierwsza litera tytułu w zapisanej kolejności, wielka i bez łacińskich znaków diakrytycznych. Początkowe symbole są pomijane. Początkowa cyfra daje 0-9, a brak litery i cyfry daje _.",
   "settings.renameTokenTitleFirstCharacter":
     "Pierwsza litera lub cyfra po sortowaniu rodzajników zależnym od języka; zachowuje znaki niełacińskie, a w razie braku używa _",
   "rename.namingLanguage": "Język nazewnictwa: {{language}}",
@@ -6582,6 +6584,7 @@ const pl: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Etykieta zakresu dynamiki: Dolby Vision, HDR10; pusta dla SDR",
   "settings.renameTokenAudioLabel": "Etykieta dźwięku: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Etykieta dźwięku: Dual lub MULTi",
   "settings.renameTokenVideoCodecLabel": "Etykieta kodeka wideo: x264, x265",
   "settings.renameModelLabel": "Użyj gotowego wzoru",
   "settings.renameModelPlaceholder": "Wybierz wzór",

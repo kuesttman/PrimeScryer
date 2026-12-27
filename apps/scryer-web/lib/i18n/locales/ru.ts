@@ -1339,6 +1339,7 @@ const ru: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Метка динамического диапазона: Dolby Vision, HDR10; для SDR пусто",
   "settings.renameTokenAudioLabel": "Метка аудио: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Метка аудио: Dual или MULTi",
   "settings.renameTokenVideoCodecLabel": "Метка видеокодека: x264, x265",
   "settings.renameModelLabel": "Использовать готовый образец",
   "settings.renameModelPlaceholder": "Выберите образец",
@@ -12389,6 +12390,8 @@ const ru: LocaleDictionary = {
     "Выводить группу, только если её условный токен имеет значение. Необязательные группы нельзя вкладывать друг в друга.",
   "settings.renameTokenTitleWithArticle":
     "Название с переносом начального артикля в конец с учётом языка метаданных",
+  "settings.renameTokenTitleInitial":
+    "Первая буква названия в исходном порядке, в верхнем регистре и без диакритики у латинских букв. Начальные символы пропускаются. Для начальной цифры используется 0-9, при отсутствии букв и цифр — _.",
   "settings.renameTokenTitleFirstCharacter":
     "Первая буква или цифра после сортировки артиклей с учётом языка; сохраняет нелатинские символы, при отсутствии подходящего символа используется _",
   "rename.namingLanguage": "Язык именования: {{language}}",

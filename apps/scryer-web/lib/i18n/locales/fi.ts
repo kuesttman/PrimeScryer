@@ -6477,6 +6477,8 @@ const fi: LocaleDictionary = {
     "Nimikkeen nimi ilman lopussa olevaa vuotta",
   "settings.renameTokenTitleWithArticle":
     "Nimike, jonka alussa oleva artikkeli on siirretty loppuun sen metatietojen kielen mukaan",
+  "settings.renameTokenTitleInitial":
+    "Nimikkeen ensimmäinen kirjain kirjoitusasussa, isona ja ilman latinalaisten kirjainten tarkkeita. Alun symbolit ohitetaan. Alkunumero antaa arvon 0-9, ja ilman kirjainta tai numeroa käytetään merkkiä _.",
   "settings.renameTokenTitleFirstCharacter":
     "Ensimmäinen kirjain tai numero kielen mukaisen artikkelilajittelun jälkeen; säilyttää ei-latinalaiset merkit ja käyttää varalla merkkiä _",
   "rename.namingLanguage": "Nimeämisen kieli: {{language}}",
@@ -6505,6 +6507,7 @@ const fi: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Dynamiikka-alueen merkintä: Dolby Vision, HDR10; SDR:ssä tyhjä",
   "settings.renameTokenAudioLabel": "Äänimerkintä: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Äänimerkintä: Dual tai MULTi",
   "settings.renameTokenVideoCodecLabel": "Videokoodekin merkintä: x264, x265",
   "settings.renameModelLabel": "Käytä valmista mallia",
   "settings.renameModelPlaceholder": "Valitse malli",

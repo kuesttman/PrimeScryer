@@ -6335,6 +6335,8 @@ const pt_BR: LocaleDictionary = {
     "Nome do título sem o ano que houver no final",
   "settings.renameTokenTitleWithArticle":
     "Título com o artigo inicial movido para o final, conforme o idioma dos metadados",
+  "settings.renameTokenTitleInitial":
+    "Primeira letra do título como escrito, em maiúscula e sem acentos latinos. Ignora símbolos iniciais e usa 0-9 para um dígito inicial ou _ se não houver letra nem dígito.",
   "settings.renameTokenTitleFirstCharacter":
     "Primeira letra ou dígito após a ordenação de artigos conforme o idioma; preserva caracteres não latinos e recorre a _",
   "rename.namingLanguage": "Idioma de nomenclatura: {{language}}",
@@ -6362,6 +6364,7 @@ const pt_BR: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "Rótulo de faixa dinâmica: Dolby Vision, HDR10; vazio em SDR",
   "settings.renameTokenAudioLabel": "Rótulo de áudio: Dual, LEG, MULTi",
+  "settings.renameTokenDualAudioLabel": "Rótulo de áudio: Dual ou MULTi",
   "settings.renameTokenVideoCodecLabel": "Rótulo do codec de vídeo: x264, x265",
   "settings.renameModelLabel": "Usar um modelo pronto",
   "settings.renameModelPlaceholder": "Escolha um modelo",

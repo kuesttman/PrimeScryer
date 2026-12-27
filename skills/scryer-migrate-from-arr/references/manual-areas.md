@@ -95,17 +95,22 @@ Folders: `folderTemplate` `{title} ({year})`, `seasonFolderTemplate`
 `Season {season}`, `specialsFolderTemplate` `Specials`.
 
 Tokens: `title`, `title_with_year`, `title_without_year`, `title_with_article`,
-`title_first_character`, `year`, `quality`, `edition`, `source`,
+`title_first_character`, `title_initial`, `year`, `quality`, `edition`, `source`,
 `dynamic_range`, `revision`, `is_3d`, `video_codec`, `audio_codec`,
 `audio_channels`, `audio_languages`, `video_bit_depth`, `group`, `ext`,
 `quality_profile`, `season`, `season_order`, `season_name`, `episode`,
 `episode_title`, `absolute_episode`, and `imdb_id`, `tmdb_id`, `tvdb_id`, `anidb_id`, `mal_id`,
-`anilist_id`. Label tokens are ready to
+`anilist_id`. Use `{title_initial}/{title}` to group folders by the first
+letter as written, including a leading article. The initial uses the same
+letter mapping as `{title_first_character}`. It skips leading symbols, uses
+`0-9` for an initial digit, and uses `_` when there is no letter or digit.
+Label tokens are ready to
 show and empty when unknown: `quality_label` (`4K` for 2160p, else the
 quality), `bitrate` (`8.3 Mbps`), `streaming_service` (`AMZN`, `CR`),
 `source_label` (`WEB-DL`, `BluRay`, `Remux`), `dynamic_range_label`
 (`Dolby Vision`, `HDR10`; empty for SDR), `audio_label` (`Dual`, `LEG`,
-`MULTi`), `video_codec_label` (`x264`, `x265`) and, for series and anime,
+`MULTi`), `dual_audio_label` (`Dual`, `MULTi`), `video_codec_label` (`x264`,
+`x265`) and, for series and anime,
 `episode_code` (`S01E05`, or `S01E02-E03`). A block, `{[quality_label,
 bitrate]}` or `{(...)}`, writes its tokens inside one pair of brackets, each
 separator only between present parts; an empty block disappears. Blocks are
@@ -119,6 +124,10 @@ track's language is unreported. A movie with Portuguese beside any other
 track is `Dual`. When a movie's tracks leave Portuguese unverified, a `Dual`
 or `LEG` marker in the file or release name is kept, with `Dual` requiring
 more than one track. Commentary tracks do not count.
+`dual_audio_label` uses the same evidence as `audio_label` and is empty
+whenever `audio_label` is empty or `LEG`. The detailed anime model uses
+`dual_audio_label` so a block such as `{[dual_audio_label, video_codec_label]}`
+can render `[x264]` or `[Dual, x264]`.
 `audio_languages` joins verified language tags or track-name inferences as
 upper-case codes (`JPN+ENG`; arr `{MediaInfo AudioLanguages}`), and
 `video_bit_depth` is the bit depth as a number (`10`; arr

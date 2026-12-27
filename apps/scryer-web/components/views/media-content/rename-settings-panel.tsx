@@ -76,6 +76,7 @@ const COMMON_RENAME_TOKENS = [
   "ext",
   "title_with_article",
   "title_first_character",
+  "title_initial",
   "quality_profile",
   "quality_label",
   "bitrate",
@@ -83,6 +84,7 @@ const COMMON_RENAME_TOKENS = [
   "source_label",
   "dynamic_range_label",
   "audio_label",
+  "dual_audio_label",
   "video_codec_label",
 ];
 const EXTERNAL_ID_RENAME_TOKENS = [
@@ -120,6 +122,7 @@ const VALID_FOLDER_TOKENS = new Set([
   "year",
   "title_with_article",
   "title_first_character",
+  "title_initial",
   "imdb_id",
   "tmdb_id",
   "tvdb_id",
@@ -135,6 +138,10 @@ const TITLE_ORDER_TOKENS = [
   {
     token: "title_first_character",
     labelKey: "settings.renameTokenTitleFirstCharacter",
+  },
+  {
+    token: "title_initial",
+    labelKey: "settings.renameTokenTitleInitial",
   },
 ];
 const VALID_SEASON_FOLDER_TOKENS = new Set([
@@ -211,6 +218,10 @@ const SHARED_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
       labelKey: "settings.renameTokenDynamicRangeLabel",
     },
     { token: "audio_label", labelKey: "settings.renameTokenAudioLabel" },
+    {
+      token: "dual_audio_label",
+      labelKey: "settings.renameTokenDualAudioLabel",
+    },
     {
       token: "video_codec_label",
       labelKey: "settings.renameTokenVideoCodecLabel",
@@ -476,6 +487,7 @@ const RENAME_PREVIEW_MOVIE_SAMPLE: Record<string, string> = {
   edition: "IMAX",
   title_with_article: "Grey Harbor, The",
   title_first_character: "G",
+  title_initial: "T",
   source: "BluRay",
   dynamic_range: "HDR10",
   revision: "Proper",
@@ -502,11 +514,13 @@ const RENAME_PREVIEW_MOVIE_SAMPLE: Record<string, string> = {
   source_label: "WEB-DL",
   dynamic_range_label: "Dolby Vision",
   audio_label: "Dual",
+  dual_audio_label: "Dual",
   video_codec_label: "x265",
 };
 
 const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   title: "Harbor Lights",
+  title_initial: "H",
   title_with_year: "Harbor Lights (1994)",
   title_without_year: "Harbor Lights",
   original_title: "Les feux du port",
@@ -542,11 +556,13 @@ const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   source_label: "WEB-DL",
   dynamic_range_label: "",
   audio_label: "Dual",
+  dual_audio_label: "Dual",
   video_codec_label: "x264",
 };
 
 const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   title: "Tidebreaker",
+  title_initial: "T",
   title_with_year: "Tidebreaker (1999)",
   title_without_year: "Tidebreaker",
   original_title: "Shio no Kiseki",
@@ -582,6 +598,7 @@ const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   source_label: "WEB-DL",
   dynamic_range_label: "",
   audio_label: "LEG",
+  dual_audio_label: "",
   video_codec_label: "x264",
 };
 

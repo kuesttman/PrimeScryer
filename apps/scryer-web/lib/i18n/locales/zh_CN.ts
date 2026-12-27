@@ -5938,6 +5938,8 @@ const zh_CN: LocaleDictionary = {
   "settings.renameTokenTitleWithoutYear": "去掉末尾年份的标题名称",
   "settings.renameTokenTitleWithArticle":
     "依中继数据语言将开头冠词移到结尾的作品名称",
+  "settings.renameTokenTitleInitial":
+    "按标题的原始写法取首字母并转为大写，去除拉丁字母的变音符号。跳过开头的符号，首个有效字符是数字时用 0-9，没有字母或数字时用 _。",
   "settings.renameTokenTitleFirstCharacter":
     "依语言感知的冠词排序后的第一个字母或数字；保留非拉丁字符，否则使用 _",
   "rename.namingLanguage": "命名语言：{{language}}",
@@ -5964,6 +5966,7 @@ const zh_CN: LocaleDictionary = {
   "settings.renameTokenDynamicRangeLabel":
     "动态范围标签：Dolby Vision、HDR10；SDR 为空",
   "settings.renameTokenAudioLabel": "音频标签：Dual、LEG、MULTi",
+  "settings.renameTokenDualAudioLabel": "音频标签：Dual 或 MULTi",
   "settings.renameTokenVideoCodecLabel": "视频编码标签：x264、x265",
   "settings.renameModelLabel": "使用现成模板",
   "settings.renameModelPlaceholder": "选择模板",

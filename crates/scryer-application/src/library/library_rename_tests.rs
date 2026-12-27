@@ -374,6 +374,26 @@ fn movie_title_order_tokens_move_leading_articles_and_bucket_by_sorted_title() {
 }
 
 #[test]
+fn title_initial_renders_the_configured_title_folder_path() {
+    let template = "{title_initial}/{title}";
+    for (name, expected) in [
+        ("The Boys", "/library/T/The Boys"),
+        ("86 EIGHTY-SIX", "/library/0-9/86 EIGHTY-SIX"),
+    ] {
+        let title = test_movie_title(name);
+        validate_title_folder_rendering(&title, template, ColonReplacement::Remove).unwrap();
+        let path = configured_title_folder_path(
+            "/library",
+            &title,
+            template,
+            None,
+            ColonReplacement::Remove,
+        );
+        assert_eq!(path, std::path::Path::new(expected));
+    }
+}
+
+#[test]
 fn movie_title_folder_templates_allow_safe_nested_paths_only() {
     validate_title_folder_template("{title_first_character}/{title_with_article} ({year})")
         .expect("relative nested title folders should be valid");
@@ -419,6 +439,7 @@ fn title_folder_template_leaf_must_name_the_title() {
     }
     for template in [
         "{title_first_character}",
+        "{title_initial}",
         "{year}",
         "{title}/Movie",
         "{imdb_id}/x",
@@ -459,6 +480,7 @@ fn title_order_tokens_are_valid_for_every_facet() {
     for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
         validate_rename_template_for_facet("{title_with_article}.{ext}", &facet).unwrap();
         validate_rename_template_for_facet("{title_first_character}.{ext}", &facet).unwrap();
+        validate_rename_template_for_facet("{title_initial}.{ext}", &facet).unwrap();
     }
 }
 
