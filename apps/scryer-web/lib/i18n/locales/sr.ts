@@ -17112,9 +17112,9 @@ const sr: LocaleDictionary = {
   "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Датотека кључа је превелика.",
   "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "Нови кључ припада другом налогу.",
   "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
-    "Сервер нема кључ за шифровање за чување акредитива.",
+    "Сервер нема кључ за шифровање за чување приступних података.",
   "error.reason.DRIVE_SECRET_UNREADABLE":
-    "Сачувани акредитив не може да се прочита тренутним кључем сервера. Замените кључ.",
+    "Сачувани приступни подаци не могу да се прочитају тренутним кључем сервера. Замените кључ.",
   "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
     "Ниједан налог није постављен као главни.",
   "error.reason.DRIVE_ROOT_NOT_IN_DRIVE": "Фасцикла није на том дељеном диску.",

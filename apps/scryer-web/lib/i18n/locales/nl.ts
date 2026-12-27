@@ -17187,9 +17187,9 @@ const nl: LocaleDictionary = {
   "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
     "De nieuwe sleutel hoort bij een ander account.",
   "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
-    "De server heeft geen versleutelingssleutel om de referentie te bewaren.",
+    "De server heeft geen versleutelingssleutel om de inloggegevens te bewaren.",
   "error.reason.DRIVE_SECRET_UNREADABLE":
-    "De bewaarde referentie is niet leesbaar met de huidige serversleutel. Vervang de sleutel.",
+    "De bewaarde inloggegevens zijn niet leesbaar met de huidige serversleutel. Vervang de sleutel.",
   "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
     "Geen account is als hoofdaccount ingesteld.",
   "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":

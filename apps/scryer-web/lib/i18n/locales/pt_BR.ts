@@ -17195,7 +17195,7 @@ const pt_BR: LocaleDictionary = {
     "Não foi possível ler o arquivo. Escolha-o de novo.",
   "drive.upload.results": "Resultado de cada arquivo",
   "drive.upload.accepted": "Incluído",
-  "drive.upload.duplicate": "Repetido",
+  "drive.upload.duplicate": "Já conectada",
   "drive.upload.invalid": "Recusado",
   "drive.accounts.title": "Contas conectadas",
   "drive.accounts.help":

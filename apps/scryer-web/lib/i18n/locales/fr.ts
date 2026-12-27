@@ -17465,9 +17465,9 @@ const fr: LocaleDictionary = {
   "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH":
     "La nouvelle clé appartient à un autre compte.",
   "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
-    "Le serveur n'a pas de clé de chiffrement pour stocker l'identifiant.",
+    "Le serveur n'a pas de clé de chiffrement pour protéger la clé du compte.",
   "error.reason.DRIVE_SECRET_UNREADABLE":
-    "L'identifiant stocké est illisible avec la clé actuelle du serveur. Remplacez la clé.",
+    "La clé de compte enregistrée est illisible avec la clé de chiffrement actuelle du serveur. Remplacez-la.",
   "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
     "Aucun compte n'est défini comme principal.",
   "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":

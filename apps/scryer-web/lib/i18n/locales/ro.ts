@@ -17432,9 +17432,9 @@ const ro: LocaleDictionary = {
   "error.reason.DRIVE_KEY_FILE_TOO_LARGE": "Fișierul cheie este prea mare.",
   "error.reason.DRIVE_KEY_ACCOUNT_MISMATCH": "Cheia nouă aparține altui cont.",
   "error.reason.DRIVE_ENCRYPTION_KEY_UNAVAILABLE":
-    "Serverul nu are o cheie de criptare pentru a păstra acreditarea.",
+    "Serverul nu are o cheie de criptare pentru a păstra datele de autentificare.",
   "error.reason.DRIVE_SECRET_UNREADABLE":
-    "Acreditarea păstrată nu poate fi citită cu cheia actuală a serverului. Înlocuiți cheia.",
+    "Datele de autentificare păstrate nu pot fi citite cu cheia actuală a serverului. Înlocuiți cheia.",
   "error.reason.DRIVE_NO_PRIMARY_ACCOUNT":
     "Niciun cont nu este setat ca principal.",
   "error.reason.DRIVE_ROOT_NOT_IN_DRIVE":
