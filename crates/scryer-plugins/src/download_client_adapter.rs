@@ -21,7 +21,7 @@ use scryer_domain::{
 use scryer_plugin_sdk::command::{
     PluginCommand, PluginCommandRequest, PluginCommandResult, PluginDownloadClientCommand,
     PluginDownloadClientCommandResult, PluginDownloadGetCompletedRequest,
-    PluginDownloadListFilesRequest, PluginDownloadSetFileSelectionRequest,
+    PluginPrimeDownloadListFilesRequest, PluginPrimeDownloadSetFileSelectionRequest,
 };
 use scryer_plugin_sdk::torrent::normalize_info_hash_pair;
 use scryer_plugin_sdk::{
@@ -39,7 +39,8 @@ use crate::types::{
     PluginDownloadClientAddResponse, PluginDownloadClientControlRequest,
     PluginDownloadClientMarkImportedRequest, PluginDownloadIsolation, PluginDownloadItem,
     PluginDownloadListRecentCompletedRequest, PluginDownloadRelease, PluginDownloadRouting,
-    PluginDownloadSource, PluginDownloadTitle, PluginTorrentOptions, PluginTorrentQueuePlacement,
+    PluginDownloadSource, PluginDownloadTitle, PluginTorrentInitialState, PluginTorrentOptions,
+    PluginTorrentQueuePlacement,
 };
 use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::{DownloadClientComponentInvocation, process_download_client_component};
@@ -258,9 +259,18 @@ impl WasmDownloadClient {
         operation: &'static str,
     ) -> AppResult<PluginDownloadClientCommandResult> {
         let suppress_guest_details = match &command {
-            PluginDownloadClientCommand::Add(request) => request.start_paused == Some(true),
-            PluginDownloadClientCommand::ListFiles(_)
-            | PluginDownloadClientCommand::SetFileSelection(_) => true,
+            PluginDownloadClientCommand::Add(request) => {
+                request.torrent.as_ref().is_some_and(|torrent| {
+                    matches!(
+                        torrent.initial_state,
+                        Some(
+                            PluginTorrentInitialState::Paused | PluginTorrentInitialState::Stopped
+                        )
+                    )
+                })
+            }
+            PluginDownloadClientCommand::PrimeListFiles(_)
+            | PluginDownloadClientCommand::PrimeSetFileSelection(_) => true,
             _ => false,
         };
         let client = &self.runtime;
@@ -290,14 +300,12 @@ impl WasmDownloadClient {
         }
     }
 
-    fn require_file_selection(&self, require_paused_add: bool) -> AppResult<()> {
-        if self.descriptor.download_client().is_some_and(|provider| {
-            provider.capabilities.file_selection
-                && (!require_paused_add || provider.capabilities.start_paused)
-        }) {
-            return Ok(());
-        }
-        Err(unsupported_download_file_selection())
+    fn require_prime_file_selection(&self) -> AppResult<&crate::types::DownloadClientCapabilities> {
+        self.descriptor
+            .download_client()
+            .map(|provider| &provider.capabilities)
+            .filter(|capabilities| capabilities.prime_file_selection)
+            .ok_or_else(unsupported_download_file_selection)
     }
 }
 
@@ -318,11 +326,7 @@ fn without_guest_details<T>(result: PluginResult<T>) -> PluginResult<T> {
     match result {
         PluginResult::Ok(value) => PluginResult::Ok(value),
         PluginResult::Err(mut error) => {
-            let code = error.code.as_str();
-            if !code
-                .bytes()
-                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
-            {
+            if !error.code.is_known() && !plugin_codes::ALL.contains(&error.code.as_str()) {
                 error.code = PluginErrorCode::Permanent;
             }
             error.public_message = "the download client refused the operation".into();
@@ -1037,7 +1041,6 @@ fn build_plugin_add_request(
     let isolation = build_isolation_entries(request.category.as_deref());
 
     PluginDownloadClientAddRequest {
-        start_paused: None,
         source: PluginDownloadSource {
             kind: select_plugin_input_kind(source_kind, &resolved),
             download_url: resolved.download_url,
@@ -1124,7 +1127,7 @@ impl WasmDownloadClient {
     async fn submit_with_initial_state(
         &self,
         request: &DownloadClientAddRequest,
-        start_paused: bool,
+        paused_selection: Option<&[u32]>,
     ) -> AppResult<DownloadGrabResult> {
         let source_hint = request.source_hint.clone();
         let source_kind = request
@@ -1210,7 +1213,29 @@ impl WasmDownloadClient {
             },
         );
 
-        plugin_request.start_paused = start_paused.then_some(true);
+        if let Some(indices) = paused_selection {
+            let capabilities = self.require_prime_file_selection()?;
+            let torrent = plugin_request
+                .torrent
+                .as_mut()
+                .ok_or_else(unsupported_download_file_selection)?;
+            let torrent_capabilities = capabilities.torrent.as_ref();
+            if !indices.is_empty()
+                && !torrent_capabilities.is_some_and(|torrent| torrent.supports_selected_files)
+            {
+                return Err(unsupported_download_file_selection());
+            }
+            torrent.initial_state = if capabilities.start_paused
+                || torrent_capabilities.is_some_and(|torrent| torrent.supports_start_paused)
+            {
+                Some(PluginTorrentInitialState::Paused)
+            } else if torrent_capabilities.is_some_and(|torrent| torrent.supports_stopped) {
+                Some(PluginTorrentInitialState::Stopped)
+            } else {
+                return Err(unsupported_download_file_selection());
+            };
+            torrent.selected_file_indices = indices.to_vec();
+        }
         let result = self
             .invoke_command(PluginDownloadClientCommand::Add(plugin_request), "add")
             .await?;
@@ -1219,13 +1244,13 @@ impl WasmDownloadClient {
                 "download-client command returned the wrong result for add".to_string(),
             ));
         };
-        let result = if start_paused {
+        let result = if paused_selection.is_some() {
             without_guest_details(result)
         } else {
             result
         };
         let response = decode_download_add_result(result, "download add")?;
-        if start_paused
+        if paused_selection.is_some()
             && (response.client_item_id.trim().is_empty()
                 || response.client_item_id.contains("://")
                 || response.client_item_id.starts_with("magnet:"))
@@ -1288,56 +1313,63 @@ impl DownloadClient for WasmDownloadClient {
         &self,
         request: &DownloadClientAddRequest,
     ) -> AppResult<DownloadGrabResult> {
-        self.submit_with_initial_state(request, false).await
+        self.submit_with_initial_state(request, None).await
     }
 
     async fn submit_download_paused(
         &self,
         request: &DownloadClientAddRequest,
+        selected_indices: &[u32],
     ) -> AppResult<DownloadGrabResult> {
-        self.require_file_selection(true)?;
-        self.submit_with_initial_state(request, true).await
+        self.require_prime_file_selection()?;
+        self.submit_with_initial_state(request, Some(selected_indices))
+            .await
     }
 
     async fn list_files(&self, item_id: &str) -> AppResult<Vec<DownloadClientFile>> {
-        self.require_file_selection(false)?;
+        self.require_prime_file_selection()?;
         let result = self
             .invoke_command(
-                PluginDownloadClientCommand::ListFiles(PluginDownloadListFilesRequest {
+                PluginDownloadClientCommand::PrimeListFiles(PluginPrimeDownloadListFilesRequest {
                     client_item_id: item_id.to_owned(),
                 }),
-                "list_files",
+                "prime_list_files",
             )
             .await?;
-        let PluginDownloadClientCommandResult::ListFiles(result) = result else {
+        let PluginDownloadClientCommandResult::PrimeListFiles(result) = result else {
             return Err(AppError::Repository(
-                "download-client command returned the wrong result for list_files".into(),
+                "download-client command returned the wrong result for prime_list_files".into(),
             ));
         };
-        let files = decode_command_result(without_guest_details(result), "download list_files")?;
+        let files =
+            decode_command_result(without_guest_details(result), "download prime_list_files")?;
         validate_file_manifest(&files)?;
         Ok(files)
     }
 
     async fn set_file_selection(&self, item_id: &str, selected_indices: &[u32]) -> AppResult<()> {
-        self.require_file_selection(false)?;
+        self.require_prime_file_selection()?;
         let result = self
             .invoke_command(
-                PluginDownloadClientCommand::SetFileSelection(
-                    PluginDownloadSetFileSelectionRequest {
+                PluginDownloadClientCommand::PrimeSetFileSelection(
+                    PluginPrimeDownloadSetFileSelectionRequest {
                         client_item_id: item_id.to_owned(),
                         selected_indices: selected_indices.to_vec(),
                     },
                 ),
-                "set_file_selection",
+                "prime_set_file_selection",
             )
             .await?;
-        let PluginDownloadClientCommandResult::SetFileSelection(result) = result else {
+        let PluginDownloadClientCommandResult::PrimeSetFileSelection(result) = result else {
             return Err(AppError::Repository(
-                "download-client command returned the wrong result for set_file_selection".into(),
+                "download-client command returned the wrong result for prime_set_file_selection"
+                    .into(),
             ));
         };
-        decode_command_result(without_guest_details(result), "download set_file_selection")
+        decode_command_result(
+            without_guest_details(result),
+            "download prime_set_file_selection",
+        )
     }
 
     async fn list_queue(&self) -> AppResult<Vec<DownloadQueueItem>> {
@@ -3343,7 +3375,7 @@ mod component_routing_tests {
                         .await
                         .unwrap_err(),
                     client
-                        .submit_download_paused(&super::tests::sample_request())
+                        .submit_download_paused(&super::tests::sample_request(), &[])
                         .await
                         .unwrap_err(),
                 )
@@ -3355,6 +3387,206 @@ mod component_routing_tests {
                 error.validation_reason(),
                 Some(scryer_application::error_reasons::package_selection::UNSUPPORTED),
             );
+        }
+    }
+
+    fn selection_client(wasm: Vec<u8>) -> WasmDownloadClient {
+        let mut descriptor = descriptor();
+        let crate::types::ProviderDescriptor::DownloadClient(provider) = &mut descriptor.provider
+        else {
+            unreachable!("download client fixture");
+        };
+        provider.capabilities.prime_file_selection = true;
+        provider.capabilities.torrent = Some(crate::types::DownloadTorrentCapabilities {
+            supports_start_paused: true,
+            supports_selected_files: true,
+            ..Default::default()
+        });
+        WasmDownloadClient::new_component(
+            wasm,
+            descriptor,
+            "config-1".into(),
+            "Fixture".into(),
+            command_host(),
+        )
+    }
+
+    fn wire_request(operation: &str, request: serde_json::Value) -> serde_json::Value {
+        serde_json::json!({
+            "abi_version": 1,
+            "command": { "family": "download_client", "command": {
+                "operation": operation, "request": request
+            } }
+        })
+    }
+
+    fn wire_response(operation: &str, result: serde_json::Value) -> serde_json::Value {
+        serde_json::json!({
+            "abi_version": 1,
+            "response": { "family": "download_client", "result": {
+                "operation": operation, "result": result
+            } }
+        })
+    }
+
+    #[tokio::test]
+    async fn prime_selection_lists_replaces_and_checks_the_clients_actual_selection() {
+        use crate::wasmtime_host::download_client_component_host::tests::selection_fixture;
+        use serde_json::json;
+
+        let list = wire_request("prime_list_files", json!({ "client_item_id": "item" }));
+        let set = wire_request(
+            "prime_set_file_selection",
+            json!({
+                "client_item_id": "item", "selected_indices": [7]
+            }),
+        );
+        for applied in [true, false] {
+            let manifest = |applied| {
+                json!([
+                    { "index": 1, "relative_path": "E01.mkv", "size_bytes": 100, "progress": 0.0, "selected": !applied },
+                    { "index": 7, "relative_path": "E02.mkv", "size_bytes": 100, "progress": 0.0, "selected": applied }
+                ])
+            };
+            let client = selection_client(selection_fixture(
+                &list,
+                &wire_response("prime_list_files", json!({ "ok": manifest(false) })),
+                &set,
+                &wire_response("prime_set_file_selection", json!({ "ok": null })),
+                &wire_response("prime_list_files", json!({ "ok": manifest(applied) })),
+            ));
+            tokio::time::timeout(std::time::Duration::from_secs(30), async {
+                let before = client.list_files("item").await.unwrap();
+                assert_eq!(before.len(), 2);
+                assert!(before[0].selected);
+                assert!(!before[1].selected);
+
+                client.set_file_selection("item", &[7]).await.unwrap();
+                let verified = client.verify_file_selection("item", &[7]).await;
+                if applied {
+                    verified.unwrap();
+                } else {
+                    assert_eq!(
+                        verified.unwrap_err().validation_reason(),
+                        Some(scryer_application::error_reasons::package_selection::SELECTION_MISMATCH),
+                    );
+                }
+            }).await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn normal_add_matches_the_old_wire_request_and_paused_add_uses_torrent_state() {
+        use crate::wasmtime_host::download_client_component_host::tests::exchange_fixture;
+        use serde_json::json;
+
+        let mut request = super::tests::sample_request();
+        request.source_title = None;
+        request.release_title = None;
+        request.info_hash_hint = None;
+        request.seed_goal_ratio = None;
+        request.seed_goal_seconds = None;
+        request.category = None;
+        request.queue_priority = None;
+        request.download_directory = None;
+        request.indexer_name = None;
+        request.is_recent = None;
+        request.season_pack = None;
+        let mut before = json!({
+            "source": {
+                "kind": "torrent_url",
+                "download_url": "https://tracker.example/release.torrent",
+                "torrent_url": "https://tracker.example/release.torrent"
+            },
+            "release": { "import_purpose": "standard" },
+            "title": { "title_id": "title-1", "title_name": "Example", "media_facet": "series" },
+            "routing": {},
+            "torrent": { "source_preference": ["torrent_url", "torrent_file"] }
+        });
+        let response = wire_response("add", json!({ "ok": { "client_item_id": "fixture-item" } }));
+        for selected in [None, Some(&[][..]), Some(&[7][..])] {
+            if selected.is_some() {
+                before["torrent"]["initial_state"] = json!("paused");
+            }
+            if let Some(indices) = selected.filter(|indices| !indices.is_empty()) {
+                before["torrent"]["selected_file_indices"] = json!(indices);
+            }
+            let client = selection_client(exchange_fixture(
+                &wire_request("add", before.clone()),
+                &response,
+            ));
+            tokio::time::timeout(std::time::Duration::from_secs(30), async {
+                if let Some(indices) = selected {
+                    client
+                        .submit_download_paused(&request, indices)
+                        .await
+                        .unwrap();
+                } else {
+                    client.submit_download(&request).await.unwrap();
+                }
+            })
+            .await
+            .unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn a_guests_announce_is_absent_from_the_returned_error_and_trace() {
+        use crate::wasmtime_host::download_client_component_host::tests::exchange_fixture;
+        use serde_json::json;
+        use tracing::instrument::WithSubscriber;
+
+        const ANNOUNCE: &str = "https://tracker.example/0123abcdef/announce";
+        const OPEN_CODE: &str = "0123456789abcdef0123456789abcdef";
+        let buffer = Arc::new(Mutex::new(Vec::new()));
+        let writer_buffer = Arc::clone(&buffer);
+        let subscriber = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_max_level(tracing::Level::DEBUG)
+            .with_writer(move || TraceWriter(Arc::clone(&writer_buffer)))
+            .finish();
+        let request = wire_request("prime_list_files", json!({ "client_item_id": "item" }));
+        let response = wire_response(
+            "prime_list_files",
+            json!({
+                "err": {
+                    "code": OPEN_CODE,
+                    "public_message": ANNOUNCE,
+                    "debug_message": ANNOUNCE
+                }
+            }),
+        );
+        let client = selection_client(exchange_fixture(&request, &response));
+        let error = tokio::time::timeout(
+            std::time::Duration::from_secs(30),
+            async { client.list_files("item").await }.with_subscriber(subscriber),
+        )
+        .await
+        .unwrap()
+        .unwrap_err();
+        assert!(matches!(&error, AppError::PluginFailed { .. }));
+        assert_eq!(
+            error.plugin_failure().unwrap().reason,
+            scryer_application::PluginFailureReason::Permanent,
+        );
+        let logs = String::from_utf8(buffer.lock().unwrap().clone()).unwrap();
+        assert!(logs.contains("download client plugin invocation complete"));
+        for output in [format!("{error:?} {error}"), logs] {
+            assert!(!output.contains(ANNOUNCE));
+            assert!(!output.contains(OPEN_CODE));
+        }
+    }
+
+    struct TraceWriter(Arc<Mutex<Vec<u8>>>);
+
+    impl std::io::Write for TraceWriter {
+        fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(data);
+            Ok(data.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
         }
     }
 

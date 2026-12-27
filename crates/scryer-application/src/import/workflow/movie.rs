@@ -6,7 +6,7 @@
 /// import must start from the same facts so the post-download score is the
 /// grab score plus mediainfo deltas, not a context-free re-parse that can
 /// disagree on quality, source, group, edition, or languages.
-fn parse_import_release_for_title(
+pub(crate) fn parse_import_release_for_title(
     release_title: &str,
     title: &scryer_domain::Title,
 ) -> ParsedReleaseMetadata {

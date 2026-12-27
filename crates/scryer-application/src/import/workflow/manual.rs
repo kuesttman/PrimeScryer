@@ -1525,7 +1525,13 @@ async fn preview_manual_import(
                     *leading_counts.entry(episode.id.clone()).or_default() += 1;
                 }
                 let parsed = parsed_pack_member_for_catalog(title, path, available_episodes);
-                if pack_member_episode_identity(title, path, &parsed, Some(pack)).is_none()
+                if pack_member_episode_identity(
+                    title,
+                    path,
+                    &parsed,
+                    pack.allows_leading_numbers,
+                )
+                .is_none()
                     && let [episode] = episodes.as_slice()
                 {
                     leading_suggestions.insert(path.clone(), episode.clone());
@@ -1612,7 +1618,14 @@ async fn preview_manual_import(
             })
             .filter(|parsed| parsed.episode.is_some())
             .unwrap_or_else(|| parsed_release_from_file_stem(path));
-        parsed.episode = pack_member_episode_identity(title, path, &parsed, verified_pack.as_ref());
+        parsed.episode = pack_member_episode_identity(
+            title,
+            path,
+            &parsed,
+            verified_pack
+                .as_ref()
+                .is_some_and(|pack| pack.allows_leading_numbers),
+        );
         // Translate community anime numbering into the catalog's own before the
         // suggestion lookups, so a file named in per-cour numbering points at
         // the episode the user actually has.

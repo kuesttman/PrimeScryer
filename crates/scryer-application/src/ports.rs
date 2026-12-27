@@ -16871,11 +16871,13 @@ pub trait DownloadClient: Send + Sync {
         request: &DownloadClientAddRequest,
     ) -> AppResult<DownloadGrabResult>;
 
-    /// Add without transferring payload. Callers must explicitly start the
-    /// item after configuring and verifying the selection.
+    /// Add a torrent without transferring payload. An empty selection leaves
+    /// the client's default until callers replace it. Callers must explicitly
+    /// start the item after configuring and verifying the selection.
     async fn submit_download_paused(
         &self,
         _request: &DownloadClientAddRequest,
+        _selected_indices: &[u32],
     ) -> AppResult<DownloadGrabResult> {
         Err(crate::package_selection::unsupported_download_file_selection())
     }

@@ -676,6 +676,67 @@ pub(crate) mod tests {
             "      ;; read-only guest: no state is written before the read-back".to_string()
         };
 
+        let body = format!(
+            r#"    (data (i32.const {ok_ptr}) "{ok}")
+    (data (i32.const {fail_ptr}) "{fail}")
+    (data (i32.const {set_ptr}) "{set_req}")
+    (data (i32.const {get_ptr}) "{get_req}")
+    (data (i32.const {expected_ptr}) "{expected}")
+
+    (func $fail (result i32)
+      (call $respond (i32.const {fail_ptr}) (i32.const {fail_len})))
+
+    (func (export "process") (param $ptr i32) (param $len i32) (result i32)
+      (local $index i32)
+      (local $response i32)
+      ;; The request must have crossed the boundary as JSON.
+      (if (i32.eqz (local.get $len)) (then (return (call $fail))))
+      (if (i32.ne (i32.load8_u (local.get $ptr)) (i32.const 123))
+        (then (return (call $fail))))
+      ;; Persist the client's session value, when this fixture writes at all.
+{set_call}
+      ;; Read it back through the same shared host-call.
+      (call $host_call
+        (i32.const {get_ptr}) (i32.const {get_len}) (i32.const {host_ret}))
+      (if (i32.ne (i32.load8_u (i32.const {host_ret})) (i32.const 0))
+        (then (return (call $fail))))
+      (if (i32.ne (i32.load (i32.const {host_ret_len})) (i32.const {expected_len}))
+        (then (return (call $fail))))
+      (local.set $response (i32.load (i32.const {host_ret_ptr})))
+      (local.set $index (i32.const 0))
+      (block $compared
+        (loop $compare
+          (br_if $compared (i32.ge_u (local.get $index) (i32.const {expected_len})))
+          (if (i32.ne
+                (i32.load8_u (i32.add (local.get $response) (local.get $index)))
+                (i32.load8_u (i32.add (i32.const {expected_ptr}) (local.get $index))))
+            (then (return (call $fail))))
+          (local.set $index (i32.add (local.get $index) (i32.const 1)))
+          (br $compare)))
+      (call $respond (i32.const {ok_ptr}) (i32.const {ok_len})))"#,
+            ok_ptr = OK_RESPONSE_PTR,
+            ok = wat_bytes(ok_json.as_bytes()),
+            ok_len = ok_json.len(),
+            fail_ptr = FAIL_RESPONSE_PTR,
+            fail = wat_bytes(fail_json.as_bytes()),
+            fail_len = fail_json.len(),
+            set_ptr = STATE_SET_REQUEST_PTR,
+            set_req = wat_bytes(state_set_request),
+            get_ptr = STATE_GET_REQUEST_PTR,
+            get_req = wat_bytes(state_get_request),
+            get_len = state_get_request.len(),
+            expected_ptr = EXPECTED_RESPONSE_PTR,
+            expected = wat_bytes(expected_response),
+            expected_len = expected_response.len(),
+            set_call = set_call,
+            host_ret = HOST_RETURN_PTR,
+            host_ret_ptr = HOST_RETURN_PTR + 4,
+            host_ret_len = HOST_RETURN_PTR + 8,
+        );
+        component_fixture_wat(descriptor_json, &body)
+    }
+
+    fn component_fixture_wat(descriptor_json: &str, body: &str) -> String {
         format!(
             r#"(component
   (import "scryer:host/services@1.0.0" (instance $host
@@ -714,54 +775,18 @@ pub(crate) mod tests {
     (import "libc" "memory" (memory 2))
     (import "host" "call" (func $host_call (param i32 i32 i32)))
     (data (i32.const {descriptor_ptr}) "{descriptor}")
-    (data (i32.const {ok_ptr}) "{ok}")
-    (data (i32.const {fail_ptr}) "{fail}")
-    (data (i32.const {set_ptr}) "{set_req}")
-    (data (i32.const {get_ptr}) "{get_req}")
-    (data (i32.const {expected_ptr}) "{expected}")
-
     (func $respond (param $ptr i32) (param $len i32) (result i32)
       (i32.store8 (i32.const {process_ret}) (i32.const 0))
       (i32.store (i32.const {process_ret_ptr}) (local.get $ptr))
       (i32.store (i32.const {process_ret_len}) (local.get $len))
       (i32.const {process_ret}))
 
-    (func $fail (result i32)
-      (call $respond (i32.const {fail_ptr}) (i32.const {fail_len})))
-
     (func (export "describe") (result i32)
       (i32.store (i32.const {describe_ret}) (i32.const {descriptor_ptr}))
       (i32.store (i32.const {describe_ret_len}) (i32.const {descriptor_len}))
       (i32.const {describe_ret}))
 
-    (func (export "process") (param $ptr i32) (param $len i32) (result i32)
-      (local $index i32)
-      (local $response i32)
-      ;; The request must have crossed the boundary as JSON.
-      (if (i32.eqz (local.get $len)) (then (return (call $fail))))
-      (if (i32.ne (i32.load8_u (local.get $ptr)) (i32.const 123))
-        (then (return (call $fail))))
-      ;; Persist the client's session value, when this fixture writes at all.
-{set_call}
-      ;; Read it back through the same shared host-call.
-      (call $host_call
-        (i32.const {get_ptr}) (i32.const {get_len}) (i32.const {host_ret}))
-      (if (i32.ne (i32.load8_u (i32.const {host_ret})) (i32.const 0))
-        (then (return (call $fail))))
-      (if (i32.ne (i32.load (i32.const {host_ret_len})) (i32.const {expected_len}))
-        (then (return (call $fail))))
-      (local.set $response (i32.load (i32.const {host_ret_ptr})))
-      (local.set $index (i32.const 0))
-      (block $compared
-        (loop $compare
-          (br_if $compared (i32.ge_u (local.get $index) (i32.const {expected_len})))
-          (if (i32.ne
-                (i32.load8_u (i32.add (local.get $response) (local.get $index)))
-                (i32.load8_u (i32.add (i32.const {expected_ptr}) (local.get $index))))
-            (then (return (call $fail))))
-          (local.set $index (i32.add (local.get $index) (i32.const 1)))
-          (br $compare)))
-      (call $respond (i32.const {ok_ptr}) (i32.const {ok_len})))
+{body}
   )
   (core instance $maini (instantiate $main
     (with "libc" (instance $libci))
@@ -773,32 +798,135 @@ pub(crate) mod tests {
     (canon lift (core func $maini "process") (memory $mem) (realloc $realloc)))
 )"#,
             descriptor_ptr = DESCRIPTOR_PTR,
-            descriptor = descriptor_json.replace('"', "\\\""),
+            descriptor = wat_bytes(descriptor_json.as_bytes()),
             descriptor_len = descriptor_json.len(),
-            ok_ptr = OK_RESPONSE_PTR,
-            ok = ok_json.replace('"', "\\\""),
-            ok_len = ok_json.len(),
-            fail_ptr = FAIL_RESPONSE_PTR,
-            fail = fail_json.replace('"', "\\\""),
-            fail_len = fail_json.len(),
-            set_ptr = STATE_SET_REQUEST_PTR,
-            set_req = wat_bytes(state_set_request),
-            get_ptr = STATE_GET_REQUEST_PTR,
-            get_req = wat_bytes(state_get_request),
-            get_len = state_get_request.len(),
-            expected_ptr = EXPECTED_RESPONSE_PTR,
-            expected = wat_bytes(expected_response),
-            expected_len = expected_response.len(),
-            set_call = set_call,
             describe_ret = DESCRIBE_RETURN_PTR,
             describe_ret_len = DESCRIBE_RETURN_PTR + 4,
             process_ret = PROCESS_RETURN_PTR,
             process_ret_ptr = PROCESS_RETURN_PTR + 4,
             process_ret_len = PROCESS_RETURN_PTR + 8,
-            host_ret = HOST_RETURN_PTR,
-            host_ret_ptr = HOST_RETURN_PTR + 4,
-            host_ret_len = HOST_RETURN_PTR + 8,
         )
+    }
+
+    fn request_bytes(expected: &serde_json::Value) -> Vec<u8> {
+        let request: PluginCommandRequest = serde_json::from_value(expected.clone()).unwrap();
+        // Preserve expected fields while recovering the SDK's serialization order.
+        assert_eq!(serde_json::to_value(&request).unwrap(), *expected);
+        serde_json::to_vec(&request).unwrap()
+    }
+
+    const MATCH_REQUEST_WAT: &str = r#"
+    (func $matches (param $ptr i32) (param $len i32) (param $expected i32)
+                   (param $expected_len i32) (result i32)
+      (local $index i32)
+      (if (i32.ne (local.get $len) (local.get $expected_len))
+        (then (return (i32.const 0))))
+      (loop $compare
+        (if (i32.ge_u (local.get $index) (local.get $len))
+          (then (return (i32.const 1))))
+        (if (i32.ne
+              (i32.load8_u (i32.add (local.get $ptr) (local.get $index)))
+              (i32.load8_u (i32.add (local.get $expected) (local.get $index))))
+          (then (return (i32.const 0))))
+        (local.set $index (i32.add (local.get $index) (i32.const 1)))
+        (br $compare))
+      (unreachable))
+"#;
+
+    pub(crate) fn exchange_fixture(
+        expected_request: &serde_json::Value,
+        response: &serde_json::Value,
+    ) -> Vec<u8> {
+        let request = request_bytes(expected_request);
+        let response = serde_json::to_vec(response).unwrap();
+        let body = format!(
+            r#"
+    (data (i32.const {request_ptr}) "{request}")
+    (data (i32.const {response_ptr}) "{response}")
+    {MATCH_REQUEST_WAT}
+    (func (export "process") (param $ptr i32) (param $len i32) (result i32)
+      (if (i32.eqz (call $matches (local.get $ptr) (local.get $len)
+                    (i32.const {request_ptr}) (i32.const {request_len})))
+        (then (unreachable)))
+      (call $respond (i32.const {response_ptr}) (i32.const {response_len})))
+"#,
+            request_ptr = FAIL_RESPONSE_PTR,
+            request = wat_bytes(&request),
+            request_len = request.len(),
+            response_ptr = OK_RESPONSE_PTR,
+            response = wat_bytes(&response),
+            response_len = response.len(),
+        );
+        wat::parse_str(component_fixture_wat(
+            &download_client_descriptor_json(),
+            &body,
+        ))
+        .unwrap()
+    }
+
+    /// The list changes only after the guest has seen the expected set request.
+    /// The host state service carries that fact across component invocations.
+    pub(crate) fn selection_fixture(
+        list: &serde_json::Value,
+        before: &serde_json::Value,
+        set: &serde_json::Value,
+        applied: &serde_json::Value,
+        after: &serde_json::Value,
+    ) -> Vec<u8> {
+        let list = request_bytes(list);
+        let set = request_bytes(set);
+        let before = serde_json::to_vec(before).unwrap();
+        let applied = serde_json::to_vec(applied).unwrap();
+        let after = serde_json::to_vec(after).unwrap();
+        let state_set = state_set_request_bytes();
+        let state_get = state_get_request_bytes();
+        let body = format!(
+            r#"
+    (data (i32.const 4096) "{list}")
+    (data (i32.const 8192) "{set}")
+    (data (i32.const 12288) "{before}")
+    (data (i32.const 16384) "{applied}")
+    (data (i32.const 20480) "{after}")
+    (data (i32.const 24576) "{state_set}")
+    (data (i32.const 25088) "{state_get}")
+    {MATCH_REQUEST_WAT}
+    (func (export "process") (param $ptr i32) (param $len i32) (result i32)
+      (if (call $matches (local.get $ptr) (local.get $len) (i32.const 8192) (i32.const {set_len}))
+        (then
+          (call $host_call (i32.const 24576) (i32.const {state_set_len}) (i32.const {host_ret}))
+          (if (i32.ne (i32.load8_u (i32.const {host_ret})) (i32.const 0)) (then (unreachable)))
+          (return (call $respond (i32.const 16384) (i32.const {applied_len})))))
+      (if (i32.eqz (call $matches (local.get $ptr) (local.get $len) (i32.const 4096) (i32.const {list_len})))
+        (then (unreachable)))
+      (call $host_call (i32.const 25088) (i32.const {state_get_len}) (i32.const {host_ret}))
+      (if (i32.ne (i32.load8_u (i32.const {host_ret})) (i32.const 0)) (then (unreachable)))
+      (if (i32.eq (i32.load (i32.const {host_ret_len})) (i32.const {state_get_found_len}))
+        (then (return (call $respond (i32.const 20480) (i32.const {after_len})))))
+      (call $respond (i32.const 12288) (i32.const {before_len})))
+"#,
+            list = wat_bytes(&list),
+            list_len = list.len(),
+            set = wat_bytes(&set),
+            set_len = set.len(),
+            before = wat_bytes(&before),
+            before_len = before.len(),
+            applied = wat_bytes(&applied),
+            applied_len = applied.len(),
+            after = wat_bytes(&after),
+            after_len = after.len(),
+            state_set = wat_bytes(&state_set),
+            state_set_len = state_set.len(),
+            state_get = wat_bytes(&state_get),
+            state_get_len = state_get.len(),
+            state_get_found_len = expected_state_get_response_bytes().len(),
+            host_ret = HOST_RETURN_PTR,
+            host_ret_len = HOST_RETURN_PTR + 8,
+        );
+        wat::parse_str(component_fixture_wat(
+            &download_client_descriptor_json(),
+            &body,
+        ))
+        .unwrap()
     }
 
     /// The fixture that writes its session value and reads it straight back.

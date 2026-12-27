@@ -1535,10 +1535,6 @@
           "type": "boolean",
           "default": false
         },
-        "file_selection": {
-          "description": "Supports a complete file listing and replacing the selected file set.",
-          "type": "boolean"
-        },
         "pause": {
           "type": "boolean",
           "default": false
@@ -1619,6 +1615,10 @@
               "type": "null"
             }
           ]
+        },
+        "prime_file_selection": {
+          "description": "Prime extension for listing all torrent files and replacing the selection after add.",
+          "type": "boolean"
         }
       }
     },
@@ -3602,10 +3602,10 @@
           "properties": {
             "operation": {
               "type": "string",
-              "const": "list_files"
+              "const": "prime_list_files"
             },
             "request": {
-              "$ref": "#/$defs/PluginDownloadListFilesRequest"
+              "$ref": "#/$defs/PluginPrimeDownloadListFilesRequest"
             }
           },
           "required": [
@@ -3619,10 +3619,10 @@
           "properties": {
             "operation": {
               "type": "string",
-              "const": "set_file_selection"
+              "const": "prime_set_file_selection"
             },
             "request": {
-              "$ref": "#/$defs/PluginDownloadSetFileSelectionRequest"
+              "$ref": "#/$defs/PluginPrimeDownloadSetFileSelectionRequest"
             }
           },
           "required": [
@@ -3655,13 +3655,6 @@
             {
               "type": "null"
             }
-          ]
-        },
-        "start_paused": {
-          "description": "When true, add the item stopped before transferring any payload. Missing\nor false keeps normal client behavior. Requires `file_selection` and\n`start_paused` capabilities. An explicit torrent state must agree.",
-          "type": [
-            "boolean",
-            "null"
           ]
         }
       },
@@ -4888,7 +4881,7 @@
         "client_item_id"
       ]
     },
-    "PluginDownloadListFilesRequest": {
+    "PluginPrimeDownloadListFilesRequest": {
       "type": "object",
       "properties": {
         "client_item_id": {
@@ -4899,7 +4892,7 @@
         "client_item_id"
       ]
     },
-    "PluginDownloadSetFileSelectionRequest": {
+    "PluginPrimeDownloadSetFileSelectionRequest": {
       "type": "object",
       "properties": {
         "client_item_id": {
@@ -8182,7 +8175,7 @@
           "properties": {
             "operation": {
               "type": "string",
-              "const": "list_files"
+              "const": "prime_list_files"
             },
             "result": {
               "$ref": "#/$defs/PluginResult12"
@@ -8198,7 +8191,7 @@
           "properties": {
             "operation": {
               "type": "string",
-              "const": "set_file_selection"
+              "const": "prime_set_file_selection"
             },
             "result": {
               "$ref": "#/$defs/PluginResult9"
@@ -9022,7 +9015,7 @@
             "ok": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/PluginDownloadFile"
+                "$ref": "#/$defs/PluginPrimeDownloadFile"
               }
             }
           },
@@ -9045,7 +9038,7 @@
         }
       ]
     },
-    "PluginDownloadFile": {
+    "PluginPrimeDownloadFile": {
       "description": "A file in an existing download's complete file listing.",
       "type": "object",
       "properties": {

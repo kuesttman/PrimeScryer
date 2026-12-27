@@ -47,7 +47,7 @@ pub use notification::{
     PluginNotificationTargetResult, coalesce_media_updates, rich_embed_from_request,
     to_script_environment, to_webhook_json,
 };
-pub const SDK_VERSION: &str = "3.23.0";
+pub const SDK_VERSION: &str = "3.22.0";
 
 pub fn current_sdk_constraint() -> String {
     legacy_sdk_constraint(SDK_VERSION)
@@ -150,20 +150,6 @@ pub fn validate_plugin_descriptor_sdk_contract(
         {
             return Err(format!(
                 "{}: resolve_network_endpoints requires plugin and host SDK >=3.16.0",
-                descriptor.id
-            ));
-        }
-    }
-    if descriptor
-        .download_client()
-        .is_some_and(|client| client.capabilities.file_selection)
-    {
-        let minimum = Version::new(3, 23, 0);
-        if Version::parse(descriptor.sdk_version.trim()).unwrap() < minimum
-            || Version::parse(host_sdk_version).unwrap() < minimum
-        {
-            return Err(format!(
-                "{}: file_selection requires plugin and host SDK >=3.23.0",
                 descriptor.id
             ));
         }
@@ -906,9 +892,6 @@ pub struct NotificationCapabilities {
 pub struct DownloadClientCapabilities {
     #[serde(default)]
     pub category_scoped_feedback: bool,
-    /// Supports a complete file listing and replacing the selected file set.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub file_selection: bool,
     #[serde(default)]
     pub pause: bool,
     #[serde(default)]
@@ -944,6 +927,9 @@ pub struct DownloadClientCapabilities {
     /// Present only for clients that accept `DownloadInputKind::HttpResource`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub http: Option<DownloadHttpCapabilities>,
+    /// Prime extension for listing all torrent files and replacing the selection after add.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub prime_file_selection: bool,
 }
 
 /// What an HTTP-family download client can take from a `PluginHttpRelease`.
@@ -2370,16 +2356,11 @@ pub struct PluginDownloadClientAddRequest {
     pub routing: PluginDownloadRouting,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub torrent: Option<PluginTorrentOptions>,
-    /// When true, add the item stopped before transferring any payload. Missing
-    /// or false keeps normal client behavior. Requires `file_selection` and
-    /// `start_paused` capabilities. An explicit torrent state must agree.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub start_paused: Option<bool>,
 }
 
 /// A file in an existing download's complete file listing.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-pub struct PluginDownloadFile {
+pub struct PluginPrimeDownloadFile {
     /// Stable client index for this item, used when replacing the selection.
     pub index: u32,
     /// Slash-separated path relative to the item's save directory.
@@ -4070,54 +4051,46 @@ mod tests {
     };
 
     #[test]
-    fn file_selection_is_opt_in_and_requires_the_current_minor() {
+    fn prime_file_selection_is_an_opt_in_at_sdk_3_22() {
         let mut descriptor = download_fixture("fixture", DownloadTorrentCapabilities::default());
-        descriptor.sdk_version = "3.22.0".into();
-        descriptor.sdk_constraint = ">=3.0.0, <4.0.0".into();
-        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, SDK_VERSION).is_ok());
+        assert_eq!(SDK_VERSION, "3.22.0");
+        descriptor.sdk_constraint = ">=3.22.0, <3.23.0".into();
         let ProviderDescriptor::DownloadClient(ref mut provider) = descriptor.provider else {
             panic!("download client fixture");
         };
         let old: DownloadClientCapabilities = serde_json::from_str("{}").unwrap();
-        assert!(!old.file_selection);
+        assert!(!old.prime_file_selection);
         assert!(
             serde_json::to_value(old)
                 .unwrap()
-                .get("file_selection")
+                .get("prime_file_selection")
                 .is_none()
         );
-        provider.capabilities.file_selection = true;
-        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, SDK_VERSION).is_err());
-        descriptor.sdk_version = SDK_VERSION.into();
-        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, "3.22.0").is_err());
+        provider.capabilities.prime_file_selection = true;
         assert!(validate_plugin_descriptor_sdk_contract(&descriptor, SDK_VERSION).is_ok());
+
+        descriptor.sdk_version = "3.23.0".into();
+        descriptor.sdk_constraint = ">=3.23.0, <4.0.0".into();
+        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, SDK_VERSION).is_err());
     }
 
     #[test]
-    fn download_add_omits_paused_by_default_and_round_trips_an_explicit_request() {
-        let old = serde_json::json!({
+    fn torrent_add_round_trips_existing_initial_state_and_selected_files() {
+        let wire = serde_json::json!({
             "source": { "kind": "torrent_url" },
             "release": {},
             "title": { "title_name": "Fixture", "media_facet": "series" },
             "routing": {},
+            "torrent": { "initial_state": "paused", "selected_file_indices": [2, 7] }
         });
-        let mut request: PluginDownloadClientAddRequest = serde_json::from_value(old).unwrap();
-        assert_eq!(request.start_paused, None);
-        assert!(
-            serde_json::to_value(&request)
-                .unwrap()
-                .get("start_paused")
-                .is_none()
-        );
-        request.start_paused = Some(true);
-        let encoded = serde_json::to_value(&request).unwrap();
-        assert_eq!(encoded["start_paused"], true);
+        let request: PluginDownloadClientAddRequest = serde_json::from_value(wire.clone()).unwrap();
+        let torrent = request.torrent.as_ref().unwrap();
         assert_eq!(
-            serde_json::from_value::<PluginDownloadClientAddRequest>(encoded)
-                .unwrap()
-                .start_paused,
-            Some(true)
+            torrent.initial_state,
+            Some(PluginTorrentInitialState::Paused)
         );
+        assert_eq!(torrent.selected_file_indices, [2, 7]);
+        assert_eq!(serde_json::to_value(request).unwrap(), wire);
     }
 
     #[test]
@@ -4125,37 +4098,39 @@ mod tests {
         use command::{
             PluginCommand, PluginCommandRequest, PluginCommandResponse, PluginCommandResult,
             PluginDownloadClientCommand, PluginDownloadClientCommandResult,
-            PluginDownloadListFilesRequest, PluginDownloadSetFileSelectionRequest,
+            PluginPrimeDownloadListFilesRequest, PluginPrimeDownloadSetFileSelectionRequest,
         };
         let list = PluginCommandRequest::new(PluginCommand::DownloadClient(
-            PluginDownloadClientCommand::ListFiles(PluginDownloadListFilesRequest {
+            PluginDownloadClientCommand::PrimeListFiles(PluginPrimeDownloadListFilesRequest {
                 client_item_id: "item".into(),
             }),
         ));
         let wire = serde_json::to_value(list).unwrap();
-        assert_eq!(wire["command"]["command"]["operation"], "list_files");
+        assert_eq!(wire["command"]["command"]["operation"], "prime_list_files");
         assert!(matches!(
             serde_json::from_value::<PluginCommandRequest>(wire).unwrap().command,
-            PluginCommand::DownloadClient(PluginDownloadClientCommand::ListFiles(request))
+            PluginCommand::DownloadClient(PluginDownloadClientCommand::PrimeListFiles(request))
                 if request.client_item_id == "item"
         ));
         let set = PluginCommandRequest::new(PluginCommand::DownloadClient(
-            PluginDownloadClientCommand::SetFileSelection(PluginDownloadSetFileSelectionRequest {
-                client_item_id: "item".into(),
-                selected_indices: vec![2, 7],
-            }),
+            PluginDownloadClientCommand::PrimeSetFileSelection(
+                PluginPrimeDownloadSetFileSelectionRequest {
+                    client_item_id: "item".into(),
+                    selected_indices: vec![2, 7],
+                },
+            ),
         ));
         let wire = serde_json::to_value(set).unwrap();
         assert_eq!(
             wire["command"]["command"]["operation"],
-            "set_file_selection"
+            "prime_set_file_selection"
         );
         assert_eq!(
             wire["command"]["command"]["request"]["selected_indices"],
             serde_json::json!([2, 7])
         );
 
-        let files = vec![PluginDownloadFile {
+        let files = vec![PluginPrimeDownloadFile {
             index: 7,
             relative_path: "Season 1/E07.mkv".into(),
             size_bytes: 1_000,
@@ -4163,12 +4138,12 @@ mod tests {
             selected: true,
         }];
         let response = PluginCommandResponse::new(PluginCommandResult::DownloadClient(
-            PluginDownloadClientCommandResult::ListFiles(PluginResult::Ok(files.clone())),
+            PluginDownloadClientCommandResult::PrimeListFiles(PluginResult::Ok(files.clone())),
         ));
         let wire = serde_json::to_value(response).unwrap();
         assert!(matches!(
             serde_json::from_value::<PluginCommandResponse>(wire).unwrap().response,
-            PluginCommandResult::DownloadClient(PluginDownloadClientCommandResult::ListFiles(PluginResult::Ok(result)))
+            PluginCommandResult::DownloadClient(PluginDownloadClientCommandResult::PrimeListFiles(PluginResult::Ok(result)))
                 if result == files
         ));
     }
@@ -4877,7 +4852,6 @@ mod tests {
     #[test]
     fn torrent_helpers_choose_best_source_and_normalize_hashes() {
         let request = PluginDownloadClientAddRequest {
-            start_paused: None,
             source: PluginDownloadSource {
                 kind: DownloadInputKind::TorrentUrl,
                 download_url: Some("https://tracker.example/release.torrent".to_string()),
@@ -4950,7 +4924,6 @@ mod tests {
     #[test]
     fn torrent_helpers_choose_nzb_url_source() {
         let request = PluginDownloadClientAddRequest {
-            start_paused: None,
             source: PluginDownloadSource {
                 kind: DownloadInputKind::NzbUrl,
                 download_url: Some("https://indexer.example/release.nzb".to_string()),
@@ -4999,7 +4972,6 @@ mod tests {
     #[test]
     fn torrent_helpers_choose_nzb_bytes_source() {
         let request = PluginDownloadClientAddRequest {
-            start_paused: None,
             source: PluginDownloadSource {
                 kind: DownloadInputKind::Nzb,
                 download_url: Some("https://indexer.example/release.nzb".to_string()),
@@ -5043,7 +5015,6 @@ mod tests {
     #[test]
     fn torrent_helpers_do_not_treat_torrent_download_url_as_nzb_url() {
         let request = PluginDownloadClientAddRequest {
-            start_paused: None,
             source: PluginDownloadSource {
                 kind: DownloadInputKind::TorrentUrl,
                 download_url: Some("https://tracker.example/release.torrent".to_string()),

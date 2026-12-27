@@ -9,8 +9,6 @@
 use std::collections::BTreeMap;
 
 use schemars::JsonSchema;
-
-use crate::PluginDownloadFile;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -216,12 +214,12 @@ pub struct PluginDownloadGetCompletedRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-pub struct PluginDownloadListFilesRequest {
+pub struct PluginPrimeDownloadListFilesRequest {
     pub client_item_id: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-pub struct PluginDownloadSetFileSelectionRequest {
+pub struct PluginPrimeDownloadSetFileSelectionRequest {
     pub client_item_id: String,
     /// Complete desired set. All omitted indices must be deselected.
     /// Unknown indices must be refused before changing any selection.
@@ -249,9 +247,9 @@ pub enum PluginDownloadClientCommand {
     TestConnection,
     /// Return every file, including deselected files. Refuse if metadata is
     /// not ready. Never return a partial listing or tracker information.
-    ListFiles(PluginDownloadListFilesRequest),
+    PrimeListFiles(PluginPrimeDownloadListFilesRequest),
     /// Replace the selection on a stopped item without starting it.
-    SetFileSelection(PluginDownloadSetFileSelectionRequest),
+    PrimeSetFileSelection(PluginPrimeDownloadSetFileSelectionRequest),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -274,8 +272,8 @@ pub enum PluginDownloadClientCommandResult {
     MarkImportedNonDestructive(PluginResult<()>),
     Status(PluginResult<PluginDownloadClientStatus>),
     TestConnection(PluginResult<String>),
-    ListFiles(PluginResult<Vec<crate::PluginDownloadFile>>),
-    SetFileSelection(PluginResult<()>),
+    PrimeListFiles(PluginResult<Vec<crate::PluginPrimeDownloadFile>>),
+    PrimeSetFileSelection(PluginResult<()>),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

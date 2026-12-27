@@ -77,19 +77,19 @@ impl VerifiedEpisodePack {
 }
 
 #[cfg_attr(test, derive(Debug))]
-enum PlannedMemberDraft {
-    Resolved(Vec<scryer_domain::Episode>),
+pub(crate) enum PlannedMemberDraft<E = scryer_domain::Episode> {
+    Resolved(Vec<E>),
     AmbiguousNumbering {
         season: u32,
-        season_local: Option<Vec<scryer_domain::Episode>>,
-        absolute: Option<Vec<scryer_domain::Episode>>,
+        season_local: Option<Vec<E>>,
+        absolute: Option<Vec<E>>,
     },
     Ignore {
         reason_code: &'static str,
         message: String,
     },
     Hold {
-        episodes: Vec<scryer_domain::Episode>,
+        episodes: Vec<E>,
         reason_code: &'static str,
         message: String,
     },
@@ -741,8 +741,12 @@ fn plan_episode_pack_member(
         }
     };
 
-    let Some(identity) = pack_member_episode_identity(title, source_path, &parsed_stem, pack)
-    else {
+    let Some(identity) = pack_member_episode_identity(
+        title,
+        source_path,
+        &parsed_stem,
+        pack.is_some_and(|pack| pack.allows_leading_numbers),
+    ) else {
         if let Some(episode) = pack
             .and_then(|pack| {
                 leading_numbered_pack_episode(title, pack, source_root, source_path, catalog)
@@ -820,11 +824,11 @@ fn plan_episode_pack_member(
     )
 }
 
-fn pack_member_episode_identity(
+pub(crate) fn pack_member_episode_identity(
     title: &scryer_domain::Title,
     source_path: &Path,
     parsed: &crate::ParsedReleaseMetadata,
-    pack: Option<&VerifiedEpisodePack>,
+    allows_leading_numbers: bool,
 ) -> Option<crate::ParsedEpisodeMetadata> {
     let identity = parsed
         .episode
@@ -852,7 +856,7 @@ fn pack_member_episode_identity(
         // absolute identities and ranges before trying the ordinal lane.
         let normal_identity = source_video_stem(Some(source_path))
             .and_then(|stem| parse_import_release_for_title(&stem, title).episode);
-        if normal_identity.is_some() || pack.is_some_and(|pack| pack.allows_leading_numbers) {
+        if normal_identity.is_some() || allows_leading_numbers {
             return normal_identity;
         }
     }
@@ -912,6 +916,34 @@ fn leading_numbered_pack_body(source_path: &Path) -> Option<(u32, &str)> {
     ))
 }
 
+/// The package's own directory is outside the auxiliary-name check.
+pub(crate) fn has_auxiliary_pack_directory(relative_path: &Path) -> bool {
+    relative_path.parent().is_some_and(|parent| {
+        parent.components().any(|component| {
+            component.as_os_str().to_str().is_some_and(|name| {
+                matches!(
+                    name.trim().to_ascii_uppercase().as_str(),
+                    "NCED"
+                        | "NCOP"
+                        | "OP"
+                        | "ED"
+                        | "EXTRA"
+                        | "EXTRAS"
+                        | "SPECIALS"
+                        | "BONUS"
+                        | "MENU"
+                        | "PV"
+                        | "CM"
+                        | "SAMPLE"
+                        | "SAMPLES"
+                        | "FEATURETTE"
+                        | "FEATURETTES"
+                )
+            })
+        })
+    })
+}
+
 fn leading_numbered_pack_episode(
     title: &scryer_domain::Title,
     pack: &VerifiedEpisodePack,
@@ -927,23 +959,7 @@ fn leading_numbered_pack_episode(
         return None;
     }
     let relative_path = source_path.strip_prefix(source_root).ok()?;
-    if relative_path.parent()?.components().any(|component| {
-        component.as_os_str().to_str().is_some_and(|name| {
-            matches!(
-                name.trim().to_ascii_uppercase().as_str(),
-                "NCED"
-                    | "NCOP"
-                    | "OP"
-                    | "ED"
-                    | "EXTRAS"
-                    | "SPECIALS"
-                    | "BONUS"
-                    | "MENU"
-                    | "PV"
-                    | "CM"
-            )
-        })
-    }) {
+    if has_auxiliary_pack_directory(relative_path) {
         return None;
     }
     let season = *seasons.iter().next()?;
@@ -1342,165 +1358,151 @@ fn resolve_ambiguous_pack_numbering(
     catalog: &[scryer_domain::Episode],
     expected_episode_ids: Option<&HashSet<String>>,
 ) {
-    let mut seasons = HashSet::new();
-    for draft in drafts.iter() {
-        if let PlannedMemberDraft::AmbiguousNumbering { season, .. } = draft {
-            seasons.insert(*season);
-        }
-    }
-
-    for season in seasons {
-        let indexes: Vec<_> = drafts
-            .iter()
-            .enumerate()
-            .filter_map(|(index, draft)| match draft {
-                PlannedMemberDraft::AmbiguousNumbering {
-                    season: member_season,
-                    ..
-                } if *member_season == season => Some(index),
-                _ => None,
-            })
-            .collect();
-        let fixed_ids = resolved_episode_ids_for_season(drafts, season);
-        let local = numbering_candidate(drafts, &indexes, true, &fixed_ids);
-        let absolute = numbering_candidate(drafts, &indexes, false, &fixed_ids);
-
-        let selected_local = match (&local, &absolute) {
-            (Some(_), None) => Some(true),
-            (None, Some(_)) => Some(false),
-            (Some(local), Some(absolute)) if local == absolute => Some(true),
-            (Some(local), Some(absolute)) => {
-                let local_proven = numbering_candidate_is_proven(
-                    local,
-                    &fixed_ids,
-                    season,
-                    catalog,
-                    expected_episode_ids,
-                );
-                let absolute_proven = numbering_candidate_is_proven(
-                    absolute,
-                    &fixed_ids,
-                    season,
-                    catalog,
-                    expected_episode_ids,
-                );
-                match (local_proven, absolute_proven) {
-                    (true, false) => Some(true),
-                    (false, true) => Some(false),
-                    _ => None,
-                }
-            }
-            (None, None) => None,
+    let lanes = proven_pack_numbering(drafts.iter(), catalog, expected_episode_ids, true);
+    for draft in drafts {
+        let PlannedMemberDraft::AmbiguousNumbering {
+            season,
+            season_local,
+            absolute,
+        } = draft
+        else {
+            continue;
         };
-
-        for index in indexes {
-            let replacement = match (&drafts[index], selected_local) {
-                (
-                    PlannedMemberDraft::AmbiguousNumbering {
-                        season_local,
-                        ..
-                    },
-                    Some(true),
-                ) => season_local.clone().map(PlannedMemberDraft::Resolved),
-                (
-                    PlannedMemberDraft::AmbiguousNumbering {
-                        season_local: _,
-                        absolute,
-                        ..
-                    },
-                    Some(false),
-                ) => absolute.clone().map(PlannedMemberDraft::Resolved),
-                _ => None,
+        let chosen = lanes.get(season).and_then(|local| {
+            if *local {
+                season_local.take()
+            } else {
+                absolute.take()
             }
-            .unwrap_or_else(|| PlannedMemberDraft::Hold {
-                episodes: Vec::new(),
-                reason_code: "ambiguous_pack_numbering",
-                message: "Automatic import could not prove whether this season folder uses absolute or season-local numbering. Open Manual Import and assign the correct episode."
-                    .to_string(),
-            });
-            drafts[index] = replacement;
+        });
+        *draft = chosen.map(PlannedMemberDraft::Resolved).unwrap_or_else(|| PlannedMemberDraft::Hold {
+            episodes: Vec::new(),
+            reason_code: "ambiguous_pack_numbering",
+            message: "Automatic import could not prove whether this season folder uses absolute or season-local numbering. Open Manual Import and assign the correct episode."
+                .to_string(),
+        });
+    }
+}
+
+struct SeasonNumberingEvidence<'a, E> {
+    fixed: HashSet<&'a str>,
+    unresolved: Vec<&'a PlannedMemberDraft<E>>,
+}
+
+impl<E> Default for SeasonNumberingEvidence<'_, E> {
+    fn default() -> Self {
+        Self {
+            fixed: HashSet::new(),
+            unresolved: Vec::new(),
         }
     }
 }
 
-fn resolved_episode_ids_for_season(drafts: &[PlannedMemberDraft], season: u32) -> HashSet<String> {
-    drafts
-        .iter()
-        .filter_map(|draft| match draft {
-            PlannedMemberDraft::Resolved(episodes) => Some(episodes),
-            _ => None,
+/// Prove one numbering lane for each season from the distinct video coverage.
+/// The expected set is evidence about the release, independent of what is wanted.
+/// Import requires unique coverage. Selection checks overlapping videos after
+/// proving numbering, when it knows whether the overlap includes a missing episode.
+pub(crate) fn proven_pack_numbering<'a, E: std::borrow::Borrow<scryer_domain::Episode> + 'a>(
+    drafts: impl Iterator<Item = &'a PlannedMemberDraft<E>>,
+    catalog: &'a [scryer_domain::Episode],
+    expected_episode_ids: Option<&HashSet<String>>,
+    require_distinct_coverage: bool,
+) -> HashMap<u32, bool> {
+    let mut evidence = HashMap::<u32, SeasonNumberingEvidence<'_, E>>::new();
+    for draft in drafts {
+        match draft {
+            PlannedMemberDraft::AmbiguousNumbering { season, .. } => {
+                evidence.entry(*season).or_default().unresolved.push(draft);
+            }
+            PlannedMemberDraft::Resolved(episodes) => {
+                for episode in episodes {
+                    let episode = episode.borrow();
+                    if let Some(season) = catalog_episode_season(episode) {
+                        evidence
+                            .entry(season)
+                            .or_default()
+                            .fixed
+                            .insert(&episode.id);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    evidence.retain(|_, season| !season.unresolved.is_empty());
+    if evidence.is_empty() {
+        return HashMap::new();
+    }
+
+    let mut standard = HashMap::<u32, HashSet<&str>>::new();
+    let mut expected = HashMap::<u32, HashSet<&str>>::new();
+    for episode in catalog {
+        if let Some(season) = catalog_episode_season(episode)
+            && evidence.contains_key(&season)
+        {
+            if episode.episode_type == scryer_domain::EpisodeType::Standard {
+                standard.entry(season).or_default().insert(&episode.id);
+            }
+            if expected_episode_ids.is_some_and(|ids| ids.contains(&episode.id)) {
+                expected.entry(season).or_default().insert(&episode.id);
+            }
+        }
+    }
+
+    evidence
+        .into_iter()
+        .filter_map(|(season, evidence)| {
+            let local = numbering_candidate(&evidence, true, require_distinct_coverage);
+            let absolute = numbering_candidate(&evidence, false, require_distinct_coverage);
+            let is_proven = |candidate: &HashSet<&str>| {
+                standard
+                    .get(&season)
+                    .is_some_and(|standard| candidate == standard)
+                    || expected
+                        .get(&season)
+                        .is_some_and(|expected| expected.is_subset(candidate))
+            };
+            let lane = match (&local, &absolute) {
+                (Some(_), None) => true,
+                (None, Some(_)) => false,
+                (Some(local), Some(absolute)) if require_distinct_coverage && local == absolute => {
+                    true
+                }
+                (Some(local), Some(absolute)) => match (is_proven(local), is_proven(absolute)) {
+                    (true, false) => true,
+                    (false, true) => false,
+                    _ => return None,
+                },
+                (None, None) => return None,
+            };
+            Some((season, lane))
         })
-        .flat_map(|episodes| episodes.iter())
-        .filter(|episode| catalog_episode_season(episode) == Some(season))
-        .map(|episode| episode.id.clone())
         .collect()
 }
 
-fn numbering_candidate(
-    drafts: &[PlannedMemberDraft],
-    indexes: &[usize],
+fn numbering_candidate<'a, E: std::borrow::Borrow<scryer_domain::Episode>>(
+    evidence: &SeasonNumberingEvidence<'a, E>,
     season_local: bool,
-    fixed_ids: &HashSet<String>,
-) -> Option<HashSet<String>> {
-    let mut ids = HashSet::new();
-    for index in indexes {
+    require_distinct_coverage: bool,
+) -> Option<HashSet<&'a str>> {
+    let mut ids = evidence.fixed.clone();
+    for draft in &evidence.unresolved {
         let PlannedMemberDraft::AmbiguousNumbering {
             season_local: local,
             absolute,
             ..
-        } = &drafts[*index]
+        } = *draft
         else {
             return None;
         };
         let episodes = if season_local { local } else { absolute };
-        let episodes = episodes.as_ref()?;
-        for episode in episodes {
-            if fixed_ids.contains(&episode.id) || !ids.insert(episode.id.clone()) {
+        for episode in episodes.as_ref()? {
+            if !ids.insert(episode.borrow().id.as_str()) && require_distinct_coverage {
                 return None;
             }
         }
     }
     Some(ids)
-}
-
-fn numbering_candidate_is_proven(
-    candidate_ids: &HashSet<String>,
-    fixed_ids: &HashSet<String>,
-    season: u32,
-    catalog: &[scryer_domain::Episode],
-    expected_episode_ids: Option<&HashSet<String>>,
-) -> bool {
-    let mut resolved = fixed_ids.clone();
-    resolved.extend(candidate_ids.iter().cloned());
-
-    let catalog_standard: HashSet<_> = catalog
-        .iter()
-        .filter(|episode| episode.episode_type == scryer_domain::EpisodeType::Standard)
-        .filter(|episode| catalog_episode_season(episode) == Some(season))
-        .map(|episode| episode.id.clone())
-        .collect();
-    if !catalog_standard.is_empty() && resolved == catalog_standard {
-        return true;
-    }
-
-    let Some(expected) = expected_episode_ids else {
-        return false;
-    };
-    let catalog_ids_for_season: HashSet<_> = catalog
-        .iter()
-        .filter(|episode| catalog_episode_season(episode) == Some(season))
-        .map(|episode| episode.id.clone())
-        .collect();
-    let expected_for_season: HashSet<_> = expected
-        .intersection(&catalog_ids_for_season)
-        .cloned()
-        .collect();
-    !expected_for_season.is_empty()
-        && resolved
-            .intersection(expected)
-            .cloned()
-            .collect::<HashSet<_>>()
-            == expected_for_season
 }
 
 fn hold_duplicate_pack_episode_mappings(drafts: &mut [PlannedMemberDraft]) {

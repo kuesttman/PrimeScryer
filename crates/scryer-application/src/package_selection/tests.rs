@@ -71,6 +71,15 @@ fn catalog_episode(id: &str, episode: u32, absolute: u32) -> scryer_domain::Epis
     }
 }
 
+fn match_package_files(
+    files: &[DownloadClientFile],
+    title: &Title,
+    episodes: &[Episode],
+    missing: &HashSet<String>,
+) -> PackageSelection {
+    super::match_package_files(files, title, episodes, missing, PackageRelease::default())
+}
+
 fn files(entries: &[(&str, u64)]) -> Vec<DownloadClientFile> {
     entries
         .iter()
@@ -258,4 +267,209 @@ fn a_manifest_rejects_path_escape_and_duplicate_client_indices() {
     assert!(validate_file_manifest(&manifest).is_ok());
     manifest[1].index = manifest[0].index;
     assert!(validate_file_manifest(&manifest).is_err());
+}
+
+fn two_season_catalog() -> Vec<Episode> {
+    (1..=12)
+        .map(|number| catalog_episode(&format!("s1e{number}"), number, number))
+        .chain((1..=13).map(|number| Episode {
+            season_number: Some("2".into()),
+            collection_id: Some("season-2".into()),
+            episode_label: Some(format!("S02E{number:02}")),
+            ..catalog_episode(&format!("s2e{number}"), number, 12 + number)
+        }))
+        .collect()
+}
+
+#[test]
+fn season_two_pack_proves_local_numbering_before_choosing_missing_episodes() {
+    let title = anime_pack_title();
+    let episodes = two_season_catalog();
+    let release = "[GroupTag] Lantern Verge S2 [01-13]";
+    for (root, release_scope) in [
+        (
+            release,
+            PackageRelease {
+                name: release,
+                declared_season: Some(2),
+                ..Default::default()
+            },
+        ),
+        ("Season 2", PackageRelease::default()),
+    ] {
+        let names: Vec<_> = (1..=13)
+            .map(|number| format!("{root}/{} - {number:02}.mkv", title.name))
+            .collect();
+        let manifest = files(
+            &names
+                .iter()
+                .map(|name| (name.as_str(), 100))
+                .collect::<Vec<_>>(),
+        );
+        for (id, index) in [("s2e13", 12), ("s2e1", 0)] {
+            let plan = super::match_package_files(
+                &manifest,
+                &title,
+                &episodes,
+                &missing(&[id]),
+                release_scope,
+            );
+            assert_eq!(picked(&plan), [index], "{root}: {id}");
+            assert!(plan.uncovered_missing_episode_ids.is_empty());
+        }
+    }
+}
+
+#[test]
+fn a_number_with_two_valid_readings_is_ambiguous_without_pack_evidence() {
+    let title = anime_pack_title();
+    let episodes = two_season_catalog();
+    let manifest = files(&[("Season 2/Lantern Verge - 13.mkv", 100)]);
+    let plan = match_package_files(&manifest, &title, &episodes, &missing(&["s2e1", "s2e13"]));
+    assert_eq!(plan.files[0].action, ambiguous(reasons::UNRESOLVED_EPISODE));
+    assert_eq!(plan.uncovered_missing_episode_ids, ["s2e1", "s2e13"]);
+}
+
+#[test]
+fn exposes_missing_episodes_without_video_even_if_a_subtitle_exists() {
+    let title = anime_pack_title();
+    let episodes = two_season_catalog();
+    let manifest = files(&[
+        ("Lantern Verge.S02E12.en.srt", 5),
+        ("Lantern Verge.S02E13.mkv", 100),
+    ]);
+    let plan = match_package_files(&manifest, &title, &episodes, &missing(&["s2e12", "s2e13"]));
+    assert_eq!(picked(&plan), [1]);
+    assert_eq!(plan.uncovered_missing_episode_ids, ["s2e12"]);
+}
+
+#[test]
+fn ambiguous_ordinals_do_not_select_episodes() {
+    let title = anime_pack_title();
+    let episodes = [
+        catalog_episode("first", 1, 1),
+        catalog_episode("fourth", 4, 4),
+    ];
+    let manifest = files(&[("Season 1/01_04. Lantern Verge.mkv", 100)]);
+    let plan = match_package_files(&manifest, &title, &episodes, &missing(&["first", "fourth"]));
+    assert_eq!(plan.files[0].action, ambiguous(reasons::UNRESOLVED_EPISODE));
+}
+
+#[test]
+fn duplicate_coverage_matters_only_for_missing_episodes() {
+    let title = anime_pack_title();
+    let episodes = [
+        catalog_episode("present", 1, 1),
+        catalog_episode("missing", 2, 2),
+    ];
+    let manifest = files(&[
+        ("Lantern Verge.S01E01.1080p.mkv", 100),
+        ("Lantern Verge.S01E01.720p.mkv", 100),
+        ("Lantern Verge.S01E01-E02.mkv", 200),
+    ]);
+    let plan = match_package_files(&manifest, &title, &episodes, &missing(&["missing"]));
+    assert_eq!(picked(&plan), [2]);
+    for file in &plan.files[..2] {
+        assert_eq!(file.action, ignore(reasons::EPISODES_ALREADY_PRESENT));
+    }
+    assert_eq!(
+        plan.files[2].action,
+        PackageFileAction::Select {
+            missing_episode_ids: vec!["missing".into()],
+            existing_episode_ids: vec!["present".into()],
+        }
+    );
+}
+
+#[test]
+fn ignores_auxiliaries_inside_a_pack_whose_root_is_named_extras() {
+    let mut title = anime_pack_title();
+    title.name = "Extras".into();
+    let episodes = [catalog_episode("ep", 13, 13)];
+    let manifest = files(&[
+        ("Extras/Extras.S01E13.mkv", 100),
+        ("Extras/sample-Extras.S01E13.mkv", 10),
+        ("Extras/NCOP/Extras.S01E13.mkv", 10),
+        ("Extras/Bonus/Extras.S01E13.mkv", 10),
+        ("Extras/Specials/Extras.S01E13.mkv", 10),
+        ("Extras/Featurettes/Extras.S01E13.mkv", 10),
+    ]);
+    let plan = match_package_files(&manifest, &title, &episodes, &missing(&["ep"]));
+    assert_eq!(picked(&plan), [0]);
+    for file in &plan.files[1..] {
+        assert_eq!(file.action, ignore(reasons::AUXILIARY_FILE));
+    }
+}
+
+#[test]
+fn manifests_accept_colons_and_repeated_padding_but_not_drive_paths_or_media_duplicates() {
+    let mut manifest = files(&[
+        ("Re:Zero/Season 2/E01.mkv", 100),
+        ("Re:Zero/.pad/12", 12),
+        ("Re:Zero/.pad/12", 12),
+    ]);
+    assert!(validate_file_manifest(&manifest).is_ok());
+    manifest[0].relative_path = "C:relative.mkv".into();
+    assert!(validate_file_manifest(&manifest).is_err());
+    manifest[0].relative_path = "C:/absolute.mkv".into();
+    assert!(validate_file_manifest(&manifest).is_err());
+    manifest[0].relative_path = "Re:Zero/Season 2/E01.mkv".into();
+    manifest[2].relative_path = manifest[0].relative_path.clone();
+    assert!(validate_file_manifest(&manifest).is_err());
+}
+
+#[test]
+fn proves_community_cour_members_via_the_import_numbering_bridge() {
+    let title = anime_pack_title();
+    let episodes: Vec<_> = (1..=4)
+        .map(|number| catalog_episode(&format!("ep-{number}"), number, number))
+        .collect();
+    let bridge = scryer_domain::AnimeNumberingBridge {
+        source: Default::default(),
+        generated_on: "2026-08-30".into(),
+        corroborating_order: None,
+        seasons: vec![scryer_domain::AnimeCommunitySeason {
+            season_number: None,
+            display_title: None,
+            index: 2,
+            anidb_id: None,
+            anilist_id: None,
+            mal_id: None,
+            titles: vec!["Lantern Verge Cour 2".into()],
+            ranges: vec![scryer_domain::AnimeCommunitySeasonRange {
+                community_episode_start: 1,
+                community_episode_end: Some(2),
+                tvdb_season: 1,
+                tvdb_episode_start: 3,
+                tvdb_episode_end: Some(4),
+            }],
+            absolute_start: Some(3),
+            contiguous_absolute_start: None,
+            episode_count: Some(2),
+        }],
+    };
+    let manifest = files(&[
+        ("Season 2/Lantern Verge S02E01.mkv", 100),
+        ("Season 2/Lantern Verge S02E02.mkv", 100),
+    ]);
+    let release = PackageRelease {
+        name: "Lantern Verge S02 Complete 1080p WEB-DL-FIXTUREGRP",
+        declared_season: Some(2),
+        ..Default::default()
+    };
+    let wanted = missing(&["ep-4"]);
+    let plan = super::match_package_files(&manifest, &title, &episodes, &wanted, release);
+    assert!(picked(&plan).is_empty());
+    let plan = super::match_package_files(
+        &manifest,
+        &title,
+        &episodes,
+        &wanted,
+        PackageRelease {
+            anime_numbering_bridge: Some(&bridge),
+            ..release
+        },
+    );
+    assert_eq!(picked(&plan), [1]);
+    assert!(plan.uncovered_missing_episode_ids.is_empty());
 }
