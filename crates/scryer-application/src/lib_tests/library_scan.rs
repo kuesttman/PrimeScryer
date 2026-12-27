@@ -4641,7 +4641,7 @@ async fn psc184_title_scan_survives_dropped_request() {
             let paths: HashSet<&str> = files.iter().map(|file| file.file_path.as_str()).collect();
             if paths.len() == series.paths.len() {
                 for path in &series.paths {
-                    assert!(paths.contains(path.to_string_lossy().as_ref()));
+                    assert!(paths.contains(&*path.to_string_lossy()));
                 }
                 break;
             }
