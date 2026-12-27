@@ -408,6 +408,28 @@ fn chosen_name_controls_folder_and_file_title_tokens() {
     );
 }
 
+/// An episode file keeps the year the chosen name carries, as it keeps the
+/// one the catalog name carries; the folder template renders its own.
+#[test]
+fn a_series_file_keeps_the_year_of_its_chosen_name() {
+    let mut metadata = test_movie_title("Synthetic Show (2005)");
+    metadata.facet = MediaFacet::Series;
+    metadata.year = Some(2005);
+    let parsed = parse_release_metadata("Synthetic Show (2005) - S01E01.mkv");
+    let (catalog, _) = title_rename_tokens(&metadata, None, &parsed, "mkv");
+    let title = TitleForNaming {
+        title: metadata,
+        chosen_name: Some("Synthetic Show (2005)".into()),
+    };
+    let (chosen, _) = title_rename_tokens(&title, None, &parsed, "mkv");
+    assert_eq!(chosen["title"], "Synthetic Show (2005)");
+    assert_eq!(chosen, catalog);
+    assert_eq!(
+        build_title_folder_tokens(&title, None)["title"],
+        "Synthetic Show"
+    );
+}
+
 #[test]
 fn chosen_name_words_do_not_supply_media_labels() {
     let title = TitleForNaming {

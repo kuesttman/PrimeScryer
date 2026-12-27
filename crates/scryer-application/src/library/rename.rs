@@ -7591,9 +7591,13 @@ fn title_rename_tokens_with_facts(
 ) -> (BTreeMap<String, String>, String, Option<RenameFileFacts>) {
     let metadata = title.metadata();
     let (split_title, year_token) = split_title_and_year_hint(&metadata.name);
-    let chosen_name = title
-        .chosen_name()
-        .map(|name| trailing_title_year_hint(name).unwrap_or(name));
+    let chosen_name = title.chosen_name().map(|name| {
+        if metadata.facet == MediaFacet::Movie {
+            trailing_title_year_hint(name).unwrap_or(name)
+        } else {
+            name.trim()
+        }
+    });
     let title_token = chosen_name.unwrap_or_else(|| {
         if metadata.facet == MediaFacet::Movie {
             split_title.as_str()
