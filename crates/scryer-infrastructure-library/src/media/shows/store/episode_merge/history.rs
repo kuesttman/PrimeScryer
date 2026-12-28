@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use super::*;
 use crate::media::catalog_sources::time_arg;
+use crate::media::episode_lookup_retry::lock_title_numbering_tx;
 use crate::queries::sql_runtime::StoreDatastore;
 
 // Include updated_at, which the ordinary episode read does not expose. Use the
@@ -342,7 +343,6 @@ fn position_taken() -> AppError {
 
 struct LoggedPair {
     id: String,
-    run_id: String,
     from: String,
     into: String,
     removed: String,
@@ -357,25 +357,42 @@ async fn read_undo_pairs(
     tx: &mut SqlTx<'_>,
     title_id: &str,
     target: &EpisodeMergeUndoTarget,
-) -> AppResult<Vec<LoggedPair>> {
-    let mut args = vec![SqlArg::Text(title_id.to_string())];
-    let group = match target {
-        EpisodeMergeUndoTarget::Pair(id) => {
-            let row = SqlRuntime::fetch_optional(
-                SqlExec::Tx(tx),
-                "SELECT run_id, into_episode_id FROM ps_episode_merges WHERE title_id = {} AND id = {}",
-                &[args[0].clone(), SqlArg::Text(id.clone())],
-            ).await?.ok_or_else(run_missing)?;
-            args.extend([
-                SqlArg::Text(row.text("run_id")?),
-                SqlArg::Text(row.text("into_episode_id")?),
-            ]);
-            "AND into_episode_id = {}"
-        }
-        EpisodeMergeUndoTarget::Run(id) => {
-            args.push(SqlArg::Text(id.clone()));
-            ""
-        }
+) -> AppResult<(SqlRow, Vec<LoggedPair>)> {
+    let (anchor_sql, id) = match target {
+        EpisodeMergeUndoTarget::Pair(id) => (
+            "SELECT a.id, a.run_id, a.file_links_after, p.into_episode_id
+               FROM ps_episode_merges p
+               JOIN ps_episode_merges a ON a.title_id = p.title_id AND a.run_id = p.run_id
+              WHERE p.title_id = {} AND p.id = {} AND a.pair_order = 0",
+            id,
+        ),
+        EpisodeMergeUndoTarget::Run(id) => (
+            "SELECT a.id, a.run_id, a.file_links_after FROM ps_episode_merges a
+              WHERE a.title_id = {} AND a.run_id = {} AND a.pair_order = 0",
+            id,
+        ),
+    };
+    // A pair can be in a different group from the anchor holding the run's
+    // file coverage. Lock the anchor on the first read so pruning skips it.
+    let anchor_lock = if matches!(tx, SqlTx::Postgres(_)) {
+        " FOR UPDATE OF a"
+    } else {
+        ""
+    };
+    let title = SqlArg::Text(title_id.to_string());
+    let anchor = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &format!("{anchor_sql}{anchor_lock}"),
+        &[title.clone(), SqlArg::Text(id.clone())],
+    )
+    .await?
+    .ok_or_else(run_missing)?;
+    let mut args = vec![title, SqlArg::Text(anchor.text("run_id")?)];
+    let group = if matches!(target, EpisodeMergeUndoTarget::Pair(_)) {
+        args.push(SqlArg::Text(anchor.text("into_episode_id")?));
+        "AND into_episode_id = {}"
+    } else {
+        ""
     };
     // Lock the run in the order of its writes. Pruning skips these rows.
     let lock = if matches!(tx, SqlTx::Postgres(_)) {
@@ -384,7 +401,7 @@ async fn read_undo_pairs(
         ""
     };
     let sql = format!(
-        "SELECT id, run_id, from_episode_id, into_episode_id, removed_row, removed_links,
+        "SELECT id, from_episode_id, into_episode_id, removed_row, removed_links,
                 kept_links_before, kept_links_after, disc_links, undone_at, run_size, group_size,
                 pair_order
            FROM ps_episode_merges WHERE title_id = {{}} AND run_id = {{}} {group}
@@ -418,7 +435,6 @@ async fn read_undo_pairs(
     for row in rows {
         pairs.push(LoggedPair {
             id: row.text("id")?,
-            run_id: row.text("run_id")?,
             from: row.text("from_episode_id")?,
             into: row.text("into_episode_id")?,
             removed: row.text("removed_row")?,
@@ -437,7 +453,7 @@ async fn read_undo_pairs(
             undone: row.opt_timestamp("undone_at")?.is_some(),
         });
     }
-    Ok(pairs)
+    Ok((anchor, pairs))
 }
 
 async fn insert_rows(
@@ -478,28 +494,9 @@ struct UndoLinks {
 /// later partial undo of the same run.
 async fn plan_file_coverage(
     tx: &mut SqlTx<'_>,
-    title_id: &str,
-    run_id: &str,
+    anchor: &SqlRow,
     links: &UndoLinks,
-) -> AppResult<(String, String)> {
-    let lock = if matches!(tx, SqlTx::Postgres(_)) {
-        " FOR UPDATE"
-    } else {
-        ""
-    };
-    let anchor = SqlRuntime::fetch_optional(
-        SqlExec::Tx(tx),
-        &format!(
-            "SELECT id, file_links_after FROM ps_episode_merges
-            WHERE title_id = {{}} AND run_id = {{}} AND pair_order = 0{lock}"
-        ),
-        &[
-            SqlArg::Text(title_id.to_string()),
-            SqlArg::Text(run_id.to_string()),
-        ],
-    )
-    .await?
-    .ok_or_else(run_missing)?;
+) -> AppResult<String> {
     let stored = anchor
         .opt_text("file_links_after")?
         .ok_or_else(run_missing)?;
@@ -531,7 +528,7 @@ async fn plan_file_coverage(
                 .insert(episode.clone(), link.clone());
         }
     }
-    Ok((anchor.text("id")?, encode(&expected)?))
+    encode(&expected)
 }
 
 /// Reapply the link rules of `move_file_links` to the pairs that remain
@@ -557,10 +554,11 @@ fn fold_links(kept: &mut Links, primary_slots: &mut HashSet<String>, old: &Links
 }
 
 fn select_pair(target: &EpisodeMergeUndoTarget, pair: &LoggedPair) -> bool {
-    match target {
-        EpisodeMergeUndoTarget::Pair(id) => &pair.id == id,
-        EpisodeMergeUndoTarget::Run(_) => true,
-    }
+    !pair.undone
+        && match target {
+            EpisodeMergeUndoTarget::Pair(id) => &pair.id == id,
+            EpisodeMergeUndoTarget::Run(_) => true,
+        }
 }
 
 async fn plan_links(
@@ -637,9 +635,10 @@ async fn validate_positions(
 
     // A restore inserts a row at an old position. Hold the title's existing
     // episodes while checking their positions, including rows outside the run
-    // that could be renumbered to one of the positions we restore.
+    // that could be renumbered to one of the positions we restore. Foreign key
+    // checks on existing episodes can continue while their numbering is held.
     let lock = if matches!(tx, SqlTx::Postgres(_)) {
-        r#" ORDER BY id COLLATE "C" FOR UPDATE"#
+        r#" ORDER BY id COLLATE "C" FOR NO KEY UPDATE"#
     } else {
         ""
     };
@@ -857,6 +856,87 @@ async fn restore_episodes(
     numbers.record_tx(tx).await
 }
 
+async fn copy_lifecycle_exclusions(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    pairs: &[&LoggedPair],
+) -> AppResult<()> {
+    let new_id = if matches!(tx, SqlTx::Postgres(_)) {
+        "gen_random_uuid()::text"
+    } else {
+        "lower(hex(randomblob(16)))"
+    };
+    // The kept row may have gained or lost protections since the merge.
+    for chunk in pairs.chunks(MERGE_CHUNK) {
+        let mut args = chunk
+            .iter()
+            .flat_map(|pair| {
+                [
+                    SqlArg::Text(pair.from.clone()),
+                    SqlArg::Text(pair.into.clone()),
+                ]
+            })
+            .collect::<Vec<_>>();
+        args.push(SqlArg::Text(title_id.to_string()));
+        let sql = format!(
+            "{} INSERT INTO lifecycle_rule_exclusions
+                (id, rule_set_id, title_id, subject_kind, subject_id, reason, created_by, created_at)
+             SELECT {new_id}, x.rule_set_id, x.title_id, x.subject_kind, p.from_id,
+                    x.reason, x.created_by, x.created_at
+               FROM restored p JOIN lifecycle_rule_exclusions x ON x.subject_id = p.into_id
+              WHERE x.title_id = {{}} AND x.subject_kind = 'episode'",
+            values_cte("restored", &["from_id", "into_id"], chunk.len())
+        );
+        tx.execute(&sql, &args).await?;
+    }
+    Ok(())
+}
+
+async fn mark_kept_apart(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    pairs: &[LoggedPair],
+    target: &EpisodeMergeUndoTarget,
+) -> AppResult<()> {
+    const MAX_PAIRWISE_GROUP: usize = 16;
+    let mut groups: BTreeMap<&str, Vec<&LoggedPair>> = BTreeMap::new();
+    for pair in pairs {
+        groups.entry(&pair.into).or_default().push(pair);
+    }
+    let mut rows = Vec::new();
+    let mut mark = |a: &str, b: &str| {
+        let (first, second) = pair_ids(a, b);
+        rows.push(Vec::from(
+            [title_id, first, second].map(|id| SqlArg::Text(id.to_owned())),
+        ));
+    };
+    for (into, group) in groups {
+        for (index, pair) in group.iter().enumerate() {
+            if !select_pair(target, pair) {
+                continue;
+            }
+            mark(&pair.from, into);
+            // With a large group, keep only the marks against the kept row
+            // so pairwise marks cannot cause quadratic growth.
+            if group.len() > MAX_PAIRWISE_GROUP {
+                continue;
+            }
+            for (other_index, other) in group.iter().enumerate() {
+                if other.undone || (other_index > index && select_pair(target, other)) {
+                    mark(&pair.from, &other.from);
+                }
+            }
+        }
+    }
+    insert_rows(
+        tx,
+        "INSERT INTO ps_episode_merge_kept_apart (title_id, first_episode_id, second_episode_id)",
+        &rows,
+        "ON CONFLICT DO NOTHING",
+    )
+    .await
+}
+
 async fn write_restored_links(tx: &mut SqlTx<'_>, links: UndoLinks) -> AppResult<()> {
     let ids = links.current.keys().cloned().collect::<Vec<_>>();
     for chunk in ids.chunks(SQL_BIND_CHUNK) {
@@ -949,16 +1029,10 @@ pub(in crate::media::shows::store) async fn undo(
     target: &EpisodeMergeUndoTarget,
 ) -> AppResult<usize> {
     lock_lifecycle_candidates_tx(tx).await?;
-    // Use the title's numbering lock order, with the stronger row lock on
-    // Postgres because inserting an episode takes a foreign-key lock here.
-    let title_lock = if matches!(tx, SqlTx::Postgres(_)) {
-        " FOR UPDATE"
-    } else {
-        ""
-    };
+    lock_title_numbering_tx(tx, title_id).await?;
     if SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        &format!("SELECT id FROM titles WHERE id = {{}}{title_lock}"),
+        "SELECT id FROM titles WHERE id = {}",
         &[SqlArg::Text(title_id.to_string())],
     )
     .await?
@@ -966,20 +1040,23 @@ pub(in crate::media::shows::store) async fn undo(
     {
         return Err(run_missing());
     }
-    let pairs = read_undo_pairs(tx, title_id, target).await?;
+    let (anchor, mut pairs) = read_undo_pairs(tx, title_id, target).await?;
+    let affected_groups = pairs
+        .iter()
+        .filter(|pair| select_pair(target, pair))
+        .map(|pair| pair.into.clone())
+        .collect::<HashSet<_>>();
+    if affected_groups.is_empty() {
+        return Err(AppError::validation_refused(
+            refusal::ALREADY_UNDONE,
+            "all episode merges in this request were already undone",
+        ));
+    }
+    pairs.retain(|pair| affected_groups.contains(&pair.into));
     let selected = pairs
         .iter()
         .filter(|pair| select_pair(target, pair))
         .collect::<Vec<_>>();
-    if selected.is_empty() {
-        return Err(run_missing());
-    }
-    if selected.iter().any(|pair| pair.undone) {
-        return Err(AppError::validation_refused(
-            refusal::ALREADY_UNDONE,
-            "an episode merge in this request was already undone",
-        ));
-    }
     let file_ids = pairs
         .iter()
         .flat_map(|pair| {
@@ -994,15 +1071,16 @@ pub(in crate::media::shows::store) async fn undo(
     lock_files_tx(tx, file_ids).await?;
     let episodes = validate_positions(tx, title_id, &selected).await?;
     let links = plan_links(tx, &pairs, target).await?;
-    let (anchor, coverage) = plan_file_coverage(tx, title_id, &selected[0].run_id, &links).await?;
+    let coverage = plan_file_coverage(tx, &anchor, &links).await?;
     let disc_rewrites = plan_disc_restore(tx, &selected).await?;
     require_deletion_scope_unchanged(tx, title_id, &links, &episodes).await?;
 
     restore_episodes(tx, &selected, &episodes).await?;
+    copy_lifecycle_exclusions(tx, title_id, &selected).await?;
     write_restored_links(tx, links).await?;
     tx.execute(
         "UPDATE ps_episode_merges SET file_links_after = {} WHERE id = {}",
-        &[SqlArg::Text(coverage), SqlArg::Text(anchor)],
+        &[SqlArg::Text(coverage), SqlArg::Text(anchor.text("id")?)],
     )
     .await?;
     rewrite(
@@ -1014,32 +1092,17 @@ pub(in crate::media::shows::store) async fn undo(
     )
     .await?;
 
-    let mut kept_apart = Vec::with_capacity(selected.len());
     let now = time_arg(matches!(tx, SqlTx::Postgres(_)), Utc::now());
     for chunk in selected.chunks(MERGE_CHUNK) {
         let mut args = vec![now.clone()];
-        for pair in chunk {
-            args.push(SqlArg::Text(pair.id.clone()));
-            let (first, second) = pair_ids(&pair.from, &pair.into);
-            kept_apart.push(vec![
-                SqlArg::Text(title_id.to_string()),
-                SqlArg::Text(first.to_string()),
-                SqlArg::Text(second.to_string()),
-            ]);
-        }
+        args.extend(chunk.iter().map(|pair| SqlArg::Text(pair.id.clone())));
         let sql = format!(
             "UPDATE ps_episode_merges SET undone_at = {{}} WHERE id IN ({})",
             bind_placeholders(chunk.len())
         );
         tx.execute(&sql, &args).await?;
     }
-    insert_rows(
-        tx,
-        "INSERT INTO ps_episode_merge_kept_apart (title_id, first_episode_id, second_episode_id)",
-        &kept_apart,
-        "ON CONFLICT DO NOTHING",
-    )
-    .await?;
+    mark_kept_apart(tx, title_id, &pairs, target).await?;
     retry_parked_episodes_of_title_tx(tx, title_id).await?;
     Ok(selected.len())
 }
@@ -1080,5 +1143,62 @@ pub(in crate::media::shows::store) async fn prune(
             break;
         }
     }
+    prune_orphaned_kept_apart(datastore).await
+}
+
+async fn prune_orphaned_kept_apart(datastore: &StoreDatastore) -> AppResult<()> {
+    // Live titles retain the operator's choice regardless of history retention.
+    let orphaned = "FROM ps_episode_merge_kept_apart k
+                    WHERE NOT EXISTS (SELECT 1 FROM titles t WHERE t.id = k.title_id)";
+    let exists = format!("SELECT 1 AS present {orphaned} LIMIT 1");
+    let sql = format!(
+        "DELETE FROM ps_episode_merge_kept_apart
+          WHERE (title_id, first_episode_id, second_episode_id) IN (
+              SELECT k.title_id, k.first_episode_id, k.second_episode_id {orphaned}
+               LIMIT {{}}
+          )"
+    );
+    while SqlRuntime::fetch_optional(datastore.read_exec(), &exists, &[])
+        .await?
+        .is_some()
+    {
+        let deleted = SqlRuntime::execute_write(
+            datastore,
+            "prune_orphaned_episode_merge_marks",
+            &sql,
+            vec![SqlArg::I64(MERGE_CHUNK as i64)],
+        )
+        .await?;
+        if deleted < MERGE_CHUNK as u64 {
+            break;
+        }
+    }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SNAPSHOT_COLUMNS;
+    use crate::media::catalog_sources::tests::{Harness, on_both_engines_with_catalog};
+
+    on_both_engines_with_catalog!(snapshot_covers_every_episode_column);
+
+    async fn snapshot_covers_every_episode_column(harness: &Harness) {
+        let sql = if harness.postgres_engine() {
+            "SELECT attname::text AS name FROM pg_catalog.pg_attribute
+             WHERE attrelid = 'episodes'::regclass AND attnum > 0 AND NOT attisdropped"
+        } else {
+            "SELECT name FROM pragma_table_xinfo('episodes')"
+        };
+        let mut actual = harness
+            .rows(sql, &[])
+            .await
+            .iter()
+            .map(|row| row.text("name").unwrap())
+            .collect::<Vec<_>>();
+        actual.sort_unstable();
+        let mut snapshot = SNAPSHOT_COLUMNS.split(", ").collect::<Vec<_>>();
+        snapshot.sort_unstable();
+        assert_eq!(actual, snapshot);
+    }
 }

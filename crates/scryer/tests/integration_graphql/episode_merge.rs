@@ -14,6 +14,7 @@ use scryer_application::{
 use scryer_domain::{
     AppPermissionMask, Collection, CollectionType, Episode, ExternalId, Id, MediaFacet, Title, User,
 };
+use scryer_infrastructure_configuration::customization::lifecycle_evaluation_store::LifecycleEvaluationStore;
 use scryer_infrastructure_library::media::libraries::scan_unmatched_store::LibraryScanUnmatchedStore;
 use scryer_infrastructure_library::media::libraries::state_store::LibraryProbeStore;
 use scryer_infrastructure_library::media::libraries::store::LibraryStore;
@@ -150,6 +151,7 @@ impl World {
                 .with_library_probe_signatures(Arc::new(probes))
                 .with_library_scan_unmatched_items(Arc::new(unmatched))
                 .with_test_titles(Arc::new(titles))
+                .with_lifecycle_evaluation_store(Arc::new(LifecycleEvaluationStore::new(datastore)))
                 .with_shows(Arc::new(shows.clone()))
                 .with_libraries(Arc::new(libraries))
                 .with_media_files(Arc::new(media_files.clone()))
@@ -1416,9 +1418,11 @@ async fn exercise_partial_merge_undo(world: World) {
     let s1 = world.season(1).await;
     let s3 = world.season(3).await;
     let s4 = world.season(4).await;
+    let s5 = world.season(5).await;
     let kept = world.episode(&s1, 1, 1, 11, None, 1).await;
     let first = world.episode(&s3, 3, 1, 11, None, 1).await;
     let second = world.episode(&s4, 4, 1, 11, None, 1).await;
+    let third = world.episode(&s5, 5, 1, 11, None, 1).await;
     let unrelated = world.episode(&s1, 1, 2, 12, None, 2).await;
     let a = world.file("a.mkv", &first).await;
     let b = world.file("b.mkv", &second).await;
@@ -1439,19 +1443,19 @@ async fn exercise_partial_merge_undo(world: World) {
                     from: second.clone(),
                     into: kept.clone(),
                 },
+                EpisodeMerge {
+                    from: third.clone(),
+                    into: kept.clone(),
+                },
             ],
         )
         .await
         .unwrap();
     let rows = world.merges(10, 0).await;
-    assert_eq!(rows.len(), 2);
+    assert_eq!(rows.len(), 3);
     let first_row = rows
         .iter()
         .find(|row| row["fromEpisodeId"].as_str() == Some(first.as_str()))
-        .unwrap();
-    let second_row = rows
-        .iter()
-        .find(|row| row["fromEpisodeId"].as_str() == Some(second.as_str()))
         .unwrap();
 
     world
@@ -1477,20 +1481,16 @@ async fn exercise_partial_merge_undo(world: World) {
     assert_eq!(
         world.links().await,
         BTreeMap::from([
-            ((a, first), "primary".to_string()),
+            ((a, first.clone()), "primary".to_string()),
             ((b, kept), "primary".to_string()),
         ])
     );
-    assert_eq!(
-        reason(&world.undo_run(&first_row["runId"]).await),
-        "EPISODE_MERGE_ALREADY_UNDONE"
-    );
-
+    let run_id = &first_row["runId"];
     let missing_season = world.dump().await["collections"].clone();
     world
         .exec(format!("DELETE FROM collections WHERE id = '{s4}'"))
         .await;
-    let refused = world.undo_pair(&second_row["id"]).await;
+    let refused = world.undo_run(run_id).await;
     assert_eq!(reason(&refused), "EPISODE_MERGE_SEASON_MISSING");
     assert_eq!(
         world.dump().await["collections"].len() + 1,
@@ -1503,12 +1503,39 @@ async fn exercise_partial_merge_undo(world: World) {
             world.title.id
         ))
         .await;
-    let second_undo = world.undo_pair(&second_row["id"]).await;
+    let second_undo = world.undo_run(run_id).await;
     assert_eq!(
-        second_undo["data"]["undoEpisodeMerge"]["pairsUndone"], 1,
+        second_undo["data"]["undoEpisodeMerge"]["pairsUndone"], 2,
         "{second_undo}"
     );
     assert_eq!(world.links().await, original_links);
+    assert_eq!(
+        reason(&world.undo_run(run_id).await),
+        "EPISODE_MERGE_ALREADY_UNDONE"
+    );
+    let restored_pairs = [
+        EpisodeMerge {
+            from: first.clone(),
+            into: third.clone(),
+        },
+        EpisodeMerge {
+            from: second.clone(),
+            into: first,
+        },
+        EpisodeMerge {
+            from: third,
+            into: second,
+        },
+    ];
+    let blocked = world
+        .shows
+        .list_episode_merges_kept_apart(&world.title.id, &restored_pairs)
+        .await
+        .unwrap();
+    assert_eq!(
+        blocked.into_iter().collect::<BTreeSet<_>>(),
+        restored_pairs.into_iter().map(|pair| pair.from).collect()
+    );
     world.close().await;
 }
 
@@ -1524,6 +1551,191 @@ async fn postgres_graphql_episode_merge_undo_restores_one_pair_of_a_shared_kept_
         return;
     };
     exercise_partial_merge_undo(world).await;
+}
+
+async fn exercise_undo_lifecycle_exclusions(world: World) {
+    let s1 = world.season(1).await;
+    let s3 = world.season(3).await;
+    let kept = world.episode(&s1, 1, 1, 11, None, 1).await;
+    let old = world.episode(&s3, 3, 1, 11, None, 1).await;
+    let file = world.file("protected.mkv", &old).await;
+    world.primary(&file, &old).await;
+    world
+        .exec(format!(
+            "INSERT INTO lifecycle_rule_sets (id, name) VALUES ('synthetic-rule', 'synthetic');
+             INSERT INTO lifecycle_rule_exclusions
+                 (id, title_id, subject_kind, subject_id, rule_set_id, reason, created_by)
+             VALUES ('moved', '{title}', 'episode', '{old}', NULL, 'global protection', 'alice'),
+                    ('duplicate', '{title}', 'episode', '{old}', 'synthetic-rule', 'old reason', 'bob'),
+                    ('kept', '{title}', 'episode', '{kept}', 'synthetic-rule', 'kept reason', 'carol')",
+            title = world.title.id,
+        ))
+        .await;
+    assert_eq!(
+        world
+            .shows
+            .merge_episodes(
+                &world.title.id,
+                &[EpisodeMerge {
+                    from: old.clone(),
+                    into: kept.clone()
+                }],
+            )
+            .await
+            .unwrap(),
+        [old.clone()],
+    );
+    let history = world.merges(10, 0).await;
+    assert_eq!(history.len(), 1);
+    world
+        .exec(
+            "UPDATE lifecycle_rule_exclusions SET reason = 'updated reason' WHERE id = 'kept'"
+                .to_string(),
+        )
+        .await;
+    let body = world.undo_pair(&history[0]["id"]).await;
+    assert_eq!(body["data"]["undoEpisodeMerge"]["pairsUndone"], 1, "{body}");
+
+    let body = world
+        .run(
+            "query { lifecycleExclusions { id ruleSetId subjectId reason createdBy } }",
+            Value::Null,
+        )
+        .await;
+    assert!(body["errors"].is_null(), "{body}");
+    let rows = body["data"]["lifecycleExclusions"].as_array().unwrap();
+    assert_eq!(rows.len(), 4, "{body}");
+    for (rule, original, reason, author) in [
+        (Value::Null, "moved", "global protection", "alice"),
+        (json!("synthetic-rule"), "kept", "updated reason", "carol"),
+    ] {
+        for subject in [&old, &kept] {
+            let row = rows
+                .iter()
+                .find(|row| {
+                    row["ruleSetId"] == rule && row["subjectId"].as_str() == Some(subject.as_str())
+                })
+                .expect("each episode is protected by both exclusions");
+            assert_eq!(row["reason"], reason);
+            assert_eq!(row["createdBy"], author);
+            if subject == &kept {
+                assert_eq!(row["id"], original);
+            } else {
+                assert_ne!(row["id"], original);
+                assert_ne!(row["id"], "duplicate");
+            }
+        }
+    }
+
+    let preview = world.run(
+        "mutation Preview($input: PreviewLifecycleRuleInput!) {
+             previewLifecycleRule(input: $input) { titles { subjectId outcome excluded dueAt } }
+         }",
+        json!({
+            "titleIds": [world.title.id],
+            "subjectIds": [old],
+            "regoSource": "package rules\nimport rego.v1\n\ndelete_episode_files if input.subject.kind == \"episode\"\n"
+        }),
+    ).await;
+    assert!(preview["errors"].is_null(), "{preview}");
+    let subjects = preview["data"]["previewLifecycleRule"]["titles"]
+        .as_array()
+        .unwrap();
+    assert!(!subjects.is_empty(), "{preview}");
+    for subject in subjects {
+        assert_eq!(subject["subjectId"], old);
+        assert_eq!(subject["outcome"], "MATCH");
+        assert_eq!(subject["excluded"], true);
+        assert!(subject["dueAt"].is_null(), "{subject}");
+    }
+    world.close().await;
+}
+
+#[tokio::test]
+async fn graphql_episode_merge_undo_copies_current_lifecycle_exclusions() {
+    exercise_undo_lifecycle_exclusions(World::sqlite(MediaFacet::Series).await).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_graphql_episode_merge_undo_copies_current_lifecycle_exclusions() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    exercise_undo_lifecycle_exclusions(world).await;
+}
+
+async fn exercise_undo_keeps_a_blocked_deletion_ambiguous(world: World) {
+    let s1 = world.season(1).await;
+    let s3 = world.season(3).await;
+    let kept = world.episode(&s1, 1, 1, 11, None, 1).await;
+    let old = world.episode(&s3, 3, 1, 11, None, 1).await;
+    let neighbour = world.episode(&s3, 3, 2, 12, None, 2).await;
+    let file = world.file("double.mkv", &old).await;
+    world
+        .media_files
+        .link_file_to_episode(&file, &neighbour)
+        .await
+        .unwrap();
+    let before_merge = world.links().await;
+    world
+        .shows
+        .merge_episodes(
+            &world.title.id,
+            &[EpisodeMerge {
+                from: old.clone(),
+                into: kept.clone(),
+            }],
+        )
+        .await
+        .unwrap();
+    let merged = world.links().await;
+    assert!(!merged.contains_key(&(file.clone(), old.clone())));
+    assert!(merged.contains_key(&(file.clone(), kept)));
+    assert!(merged.contains_key(&(file, neighbour)));
+    let history = world.merges(10, 0).await;
+    assert_eq!(history.len(), 1);
+    let merge_id = &history[0]["id"];
+    world
+        .exec(
+            "INSERT INTO lifecycle_rule_sets (id, name) VALUES ('synthetic-rule', 'synthetic')"
+                .to_string(),
+        )
+        .await;
+    // The shared file crosses two seasons. Undo would leave both links in
+    // season 3 and make the blocked deletion eligible to remove the file.
+    lifecycle_candidate(&world, "blocked-by-sharing", "season", &s3, "blocked").await;
+    assert_eq!(
+        reason(&world.undo_pair(merge_id).await),
+        "EPISODE_MERGE_PENDING_DELETION"
+    );
+    assert_eq!(world.links().await, merged);
+    assert!(world.shows.get_episode_by_id(&old).await.unwrap().is_none());
+    assert!(world.merges(10, 0).await[0]["undoneAt"].is_null());
+    world
+        .exec(
+            "UPDATE lifecycle_candidates SET state = 'canceled' WHERE id = 'blocked-by-sharing'"
+                .to_string(),
+        )
+        .await;
+    let body = world.undo_pair(merge_id).await;
+    assert_eq!(body["data"]["undoEpisodeMerge"]["pairsUndone"], 1, "{body}");
+    assert_eq!(world.links().await, before_merge);
+    world.close().await;
+}
+
+#[tokio::test]
+async fn graphql_episode_merge_undo_keeps_a_blocked_deletion_ambiguous() {
+    exercise_undo_keeps_a_blocked_deletion_ambiguous(World::sqlite(MediaFacet::Series).await).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_graphql_episode_merge_undo_keeps_a_blocked_deletion_ambiguous() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    exercise_undo_keeps_a_blocked_deletion_ambiguous(world).await;
 }
 
 #[tokio::test]

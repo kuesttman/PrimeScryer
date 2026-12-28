@@ -26120,8 +26120,11 @@ type MutationRoot {
 	): EpisodeMergeRunPayload!
 	"""
 	Restore the removed episode rows and their file links, and keep the
-	restored pairs apart. A run is restored in one transaction. Downloads,
-	wanted items and history stay on the kept rows. No files are touched.
+	restored pairs apart. Undoing a run restores its remaining pairs in one
+	transaction. Each restored episode receives a copy of all current
+	episode-level lifecycle exclusions on the kept episode, with new IDs
+	and the same rules, reasons and authors. The kept episode retains its
+	exclusions, downloads, wanted items and history. No files are touched.
 	"""
 	undoEpisodeMerge(
 		"""
