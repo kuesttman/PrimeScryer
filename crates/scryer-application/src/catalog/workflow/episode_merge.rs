@@ -362,7 +362,7 @@ impl AppUseCase {
             fingerprint,
             total_pairs: plan.pairs.len(),
             pairs_to_merge: plan.merges.len(),
-            pairs_refused: plan.pairs.len() - plan.merges.len(),
+            pairs_refused: plan.pairs.len().saturating_sub(plan.merges.len()),
             refusals: refusals
                 .into_iter()
                 .map(|(reason, pairs)| EpisodeMergeRefusalCount { reason, pairs })
