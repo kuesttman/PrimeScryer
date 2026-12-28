@@ -529,6 +529,56 @@ async fn a_follow_links_the_film_into_the_paired_title_that_has_none() {
 }
 
 #[tokio::test]
+async fn linking_a_kanji_filename_places_it_before_the_movie_rename() {
+    for (template, expected_name) in [("{title}", "Lantern Journey.mkv"), ("旅", "灯の旅 ED.mkv")]
+    {
+        let mut fixture = PairFixture::new().await;
+        assert!(fixture.movie.automatic_naming().is_some());
+        fixture.app.services.library.library_renamer =
+            Arc::new(super::rename_folder_record::MovingRenamer);
+        fixture
+            .app
+            .set_title_naming_name(
+                &fixture.user,
+                &fixture.movie.id,
+                MediaFacet::Movie,
+                Some("Lantern Journey"),
+            )
+            .await
+            .expect("choose the movie's naming title");
+        fixture
+            .app
+            .update_media_settings(
+                &fixture.user,
+                MediaFacet::Movie,
+                UpdateMediaSettings {
+                    rename_enabled: Some(true),
+                    rename_template: Some(template.into()),
+                    ..empty_update_media_settings()
+                },
+            )
+            .await
+            .expect("enable movie renaming");
+        let (_, source) = fixture
+            .seed_film(true, "Specials/灯の旅 ED.mkv", b"one film", "1080p")
+            .await;
+
+        let link = fixture.link().await.expect("link the film before renaming");
+        assert_eq!(link.state, FilmFileLinkState::Linked);
+        let files = fixture.files(&fixture.movie).await;
+        let [file] = files.as_slice() else {
+            panic!("expected one linked film, got {files:?}");
+        };
+        assert_eq!(
+            Path::new(&file.file_path),
+            fixture.movie_folder.join(expected_name)
+        );
+        assert_eq!(inode(&file.file_path), inode(&source.to_string_lossy()));
+        assert_eq!(std::fs::read(&source).unwrap().as_slice(), b"one film");
+    }
+}
+
+#[tokio::test]
 async fn a_follow_of_a_held_row_links_the_film_as_a_follow_by_id_does() {
     let fixture = PairFixture::new().await;
     fixture.record_linked().await;

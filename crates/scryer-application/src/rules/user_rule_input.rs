@@ -1082,6 +1082,7 @@ mod tests {
             "scryer:quality-profile:profile-one".to_string(),
             "keep".to_string(),
             "scryer:anime-media-type:tv".to_string(),
+            "scryer:automatic-naming:eng:Synthetic Title".to_string(),
             "anime-hd".to_string(),
             "needs review".to_string(),
         ];

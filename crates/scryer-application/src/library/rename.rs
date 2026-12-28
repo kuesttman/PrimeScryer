@@ -27,6 +27,7 @@ use crate::catalog_workflow::{
 use crate::domain_events::{
     created_media_update, deleted_media_update, new_title_domain_event, title_context_snapshot,
 };
+use crate::error_reasons::library::{RENAME_LATIN_NAME_REQUIRED, RENAME_NON_LATIN_PATH};
 use crate::facet_handler::{RenameFacetSettings, rename_facet_settings};
 use crate::media::release_labels::resolve_release_labels_from_analysis;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
@@ -4164,6 +4165,30 @@ impl AppUseCase {
             title: title.clone(),
             chosen_name,
         };
+        let lacks_latin_name = title.require_latin_naming_name().is_err();
+        let collections = self
+            .services
+            .catalog
+            .shows
+            .list_collections_for_title(&title.id)
+            .await?;
+        let all_media_files = self
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await?;
+        if lacks_latin_name {
+            return Ok((
+                skipped_latin_rename_items(
+                    &title,
+                    &collections,
+                    &all_media_files,
+                    RENAME_LATIN_NAME_REQUIRED,
+                ),
+                None,
+            ));
+        }
         if title
             .metadata_language
             .as_deref()
@@ -4178,18 +4203,6 @@ impl AppUseCase {
         )
         .err();
         let use_season_folders = self.resolve_use_season_folders(&title).await?;
-        let collections = self
-            .services
-            .catalog
-            .shows
-            .list_collections_for_title(&title.id)
-            .await?;
-        let all_media_files = self
-            .services
-            .library
-            .media_files
-            .list_media_files_for_title(&title.id)
-            .await?;
         // `None` when the names could not be read: a title holding an added
         // quality profile's file keeps every name rather than renaming that
         // file to the main profile's name.
@@ -4266,6 +4279,21 @@ impl AppUseCase {
             settings
                 .movie_placement
                 .kept_destination(&title, root, root, &configured_folder);
+        if kept_folder.is_none()
+            && title
+                .require_latin_destination(root, &configured_folder, true)
+                .is_err()
+        {
+            return Ok((
+                skipped_latin_rename_items(
+                    &title,
+                    &collections,
+                    &all_media_files,
+                    RENAME_NON_LATIN_PATH,
+                ),
+                None,
+            ));
+        }
         let recorded_folder = kept_folder.as_ref().and_then(|_| {
             title
                 .folder_path
@@ -4396,7 +4424,7 @@ impl AppUseCase {
         let items = self.normalize_existing_rename_collisions(items).await?;
         let mut items = self.refuse_cross_root_rename_items(&title, items).await?;
         settle_chained_moves(&mut items, &chain_episode_ids);
-        let items = self.plan_rename_companions(items, planning).await?;
+        let items = self.plan_rename_companions(&title, items, planning).await?;
         Ok((items, Some(title_folder)))
     }
 
@@ -4513,6 +4541,7 @@ impl AppUseCase {
     /// folder move rather than a rename.
     async fn plan_rename_companions(
         &self,
+        title: &impl NamingTitle,
         mut items: Vec<RenamePlanItem>,
         planning: &mut RenamePlanningState,
     ) -> AppResult<Vec<RenamePlanItem>> {
@@ -4575,17 +4604,15 @@ impl AppUseCase {
                 if !planned_sources.insert(companion_current.clone()) {
                     continue;
                 }
-                let write_action =
-                    if planning.claim_target(rename_planning_path_key(&companion_proposed)) {
-                        RenameWriteAction::Move
-                    } else {
-                        RenameWriteAction::Skip
-                    };
-                let collision = matches!(write_action, RenameWriteAction::Skip);
-                let reason_code = if collision {
-                    "collision_within_plan"
+                let path_allowed = title
+                    .require_latin_naming_path(Path::new(&new_name))
+                    .is_ok();
+                let (collision, reason_code, write_action) = if !path_allowed {
+                    (false, RENAME_NON_LATIN_PATH, RenameWriteAction::Skip)
+                } else if planning.claim_target(rename_planning_path_key(&companion_proposed)) {
+                    (false, RENAME_COMPANION_MOVE, RenameWriteAction::Move)
                 } else {
-                    RENAME_COMPANION_MOVE
+                    (true, "collision_within_plan", RenameWriteAction::Skip)
                 };
                 let mut companion = rename_plan_item(
                     RenamePlanItemIds {
@@ -4594,8 +4621,8 @@ impl AppUseCase {
                         series_movie_link_ids: Vec::new(),
                     },
                     companion_current,
-                    Some(companion_proposed),
-                    Some(new_name),
+                    path_allowed.then_some(companion_proposed),
+                    path_allowed.then_some(new_name),
                     collision,
                     reason_code,
                     write_action,
@@ -5009,7 +5036,7 @@ fn build_movie_rename_plan_items(
         .into_iter()
         .map(|(media_file_id, rename)| {
             let mut item = match rename {
-                Ok(rename) => rename.finalize(options.planning),
+                Ok(rename) => rename.finalize(title, options.destination_folder, options.planning),
                 Err(item) => *item,
             };
             if item.media_file_id.is_none() {
@@ -5032,11 +5059,30 @@ struct PendingRename {
 }
 
 impl PendingRename {
-    fn finalize(self, planning: &mut RenamePlanningState) -> RenamePlanItem {
+    fn finalize(
+        self,
+        title: &impl NamingTitle,
+        base: &Path,
+        planning: &mut RenamePlanningState,
+    ) -> RenamePlanItem {
+        let proposed_path = self.target_parent.join(&self.rendered);
+        if title
+            .require_latin_destination(base, &proposed_path, true)
+            .is_err()
+        {
+            return self.source.build_item(
+                self.item_ids,
+                None,
+                None,
+                false,
+                RENAME_NON_LATIN_PATH,
+                RenameWriteAction::Skip,
+            );
+        }
         finalize_rename_plan_item(
             &self.source,
             self.item_ids,
-            self.target_parent,
+            &proposed_path,
             self.rendered,
             planning,
         )
@@ -6167,11 +6213,7 @@ pub(crate) fn build_title_folder_tokens(
         ("year".to_string(), resolved_year.clone()),
     ]);
     insert_title_name_variant_tokens(&mut tokens, title, &resolved_year);
-    insert_title_order_tokens(
-        &mut tokens,
-        &title_order_source,
-        metadata.metadata_language.as_deref(),
-    );
+    insert_title_order_tokens(&mut tokens, &title_order_source, title.naming_language());
     insert_title_external_id_tokens(&mut tokens, metadata);
     tokens
 }
@@ -6212,7 +6254,9 @@ pub(crate) fn render_episode_folder_name(
     tokens.insert("season".to_string(), season.to_string());
     tokens.insert(
         "season_name".to_string(),
-        season_name.unwrap_or_default().to_string(),
+        title
+            .optional_naming_text(season_name.unwrap_or_default())
+            .to_string(),
     );
     let rendered = render_title_folder_template_components(template, &tokens, colon_replacement);
     if rendered.is_empty() {
@@ -6927,6 +6971,66 @@ fn rename_items_outside_library_roots(media_files: &[TitleMediaFile]) -> Vec<Ren
         .collect()
 }
 
+fn skipped_latin_rename_items(
+    title: &Title,
+    collections: &[Collection],
+    media_files: &[TitleMediaFile],
+    reason: &'static str,
+) -> Vec<RenamePlanItem> {
+    let mut seen = HashSet::new();
+    let mut items = media_files
+        .iter()
+        .filter(|file| {
+            (title.facet != MediaFacet::Movie || file.role.is_primary())
+                && seen.insert(file.id.as_str())
+        })
+        .map(|file| {
+            rename_plan_item(
+                RenamePlanItemIds {
+                    collection_id: None,
+                    media_file_id: Some(file.id.clone()),
+                    series_movie_link_ids: file.series_movie_link_ids.clone(),
+                },
+                file.file_path.clone(),
+                None,
+                None,
+                false,
+                reason,
+                RenameWriteAction::Skip,
+                u64::try_from(file.size_bytes).ok(),
+                None,
+            )
+        })
+        .collect::<Vec<_>>();
+    if title.facet == MediaFacet::Movie {
+        let tracked_paths = media_files
+            .iter()
+            .map(|file| file.file_path.as_str())
+            .collect::<HashSet<_>>();
+        items.extend(collections.iter().filter_map(|collection| {
+            let path = collection.ordered_path.as_deref()?;
+            (!tracked_paths.contains(path)).then(|| {
+                rename_plan_item(
+                    RenamePlanItemIds {
+                        collection_id: Some(collection.id.clone()),
+                        media_file_id: None,
+                        series_movie_link_ids: Vec::new(),
+                    },
+                    path.to_owned(),
+                    None,
+                    None,
+                    false,
+                    reason,
+                    RenameWriteAction::Skip,
+                    None,
+                    None,
+                )
+            })
+        }));
+    }
+    items
+}
+
 fn prepare_rename_plan_source(
     item_ids: RenamePlanItemIds,
     current_path: Option<String>,
@@ -7017,7 +7121,11 @@ fn rename_quality_profile_token(
     names.get(profile_slot).cloned().unwrap_or_default()
 }
 
-fn insert_common_rename_tokens(tokens: &mut BTreeMap<String, String>, common: RenameCommonTokens) {
+fn insert_common_rename_tokens(
+    tokens: &mut BTreeMap<String, String>,
+    title: &impl NamingTitle,
+    common: RenameCommonTokens,
+) {
     tokens.insert("title".to_string(), common.title);
     tokens.insert("year".to_string(), common.year);
     tokens.insert("quality".to_string(), common.quality);
@@ -7030,7 +7138,10 @@ fn insert_common_rename_tokens(tokens: &mut BTreeMap<String, String>, common: Re
     tokens.insert("audio_channels".to_string(), common.audio_channels);
     tokens.insert("audio_languages".to_string(), common.audio_languages);
     tokens.insert("video_bit_depth".to_string(), common.video_bit_depth);
-    tokens.insert("group".to_string(), common.group);
+    tokens.insert(
+        "group".to_string(),
+        title.optional_naming_text(&common.group).to_string(),
+    );
     tokens.insert("ext".to_string(), common.extension);
 }
 
@@ -7717,14 +7828,10 @@ fn title_rename_tokens_with_facts(
         extension,
     );
     let mut tokens = BTreeMap::new();
-    insert_common_rename_tokens(&mut tokens, common.common);
+    insert_common_rename_tokens(&mut tokens, title, common.common);
     insert_title_name_variant_tokens(&mut tokens, title, year.unwrap_or_default());
     let title_token = tokens.get("title").cloned().unwrap_or_default();
-    insert_title_order_tokens(
-        &mut tokens,
-        &title_token,
-        metadata.metadata_language.as_deref(),
-    );
+    insert_title_order_tokens(&mut tokens, &title_token, title.naming_language());
     insert_title_external_id_tokens(&mut tokens, metadata);
     let value = |name: &str| tokens.get(name).map(String::as_str).unwrap_or_default();
     let quality = if !analyzed_quality
@@ -7806,7 +7913,10 @@ fn insert_title_name_variant_tokens(
     tokens.insert("title_with_year".to_string(), with_year);
     tokens.insert("title_without_year".to_string(), without_year);
     if let Some(original) = super::nfo::title_original_title(metadata) {
-        tokens.insert("original_title".to_string(), original.to_string());
+        tokens.insert(
+            "original_title".to_string(),
+            title.optional_naming_text(original).to_string(),
+        );
     }
 }
 
@@ -7940,11 +8050,11 @@ fn rename_planning_path_key(stored_path: &str) -> String {
 fn finalize_rename_plan_item(
     source: &RenamePlanSource,
     item_ids: RenamePlanItemIds,
-    target_parent: PathBuf,
+    proposed_path: &Path,
     rendered: String,
     planning: &mut RenamePlanningState,
 ) -> RenamePlanItem {
-    let proposed_path_str = path_to_stored_string(target_parent.join(&rendered));
+    let proposed_path_str = path_to_stored_string(proposed_path);
     let proposed_path_key = rename_planning_path_key(&proposed_path_str);
 
     if crate::stored_paths::paths_match(&proposed_path_str, &source.current_path) {
@@ -8069,7 +8179,7 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
     let mut items = pending
         .into_iter()
         .map(|(_, rename)| match rename {
-            Ok(rename) => rename.finalize(planning),
+            Ok(rename) => rename.finalize(title, Path::new(media_root), planning),
             Err(item) => *item,
         })
         .collect::<Vec<_>>();
@@ -8525,8 +8635,8 @@ fn series_media_file_rename_tokens(
             season_order: &rename_metadata.season_order,
             episode: &rename_metadata.episode,
             absolute_episode: &rename_metadata.absolute_episode,
-            episode_title: &rename_metadata.episode_title,
-            season_name: &rename_metadata.season_name,
+            episode_title: title.optional_naming_text(&rename_metadata.episode_title),
+            season_name: title.optional_naming_text(&rename_metadata.season_name),
         },
     );
     (tokens, facts)

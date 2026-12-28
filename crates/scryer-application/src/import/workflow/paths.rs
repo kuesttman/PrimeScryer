@@ -589,11 +589,21 @@ pub(crate) struct ImportPathSettings {
     pub(crate) season_folder_template: String,
     pub(crate) specials_folder_template: String,
 }
-async fn ensure_import_title_folder_available(
+pub(crate) async fn ensure_import_title_folder_available(
     app: &AppUseCase,
-    title: &Title,
+    naming_title: &impl NamingTitle,
+    media_root: &str,
     folder_path: &Path,
 ) -> AppResult<()> {
+    naming_title.require_latin_naming_name()?;
+    let title = naming_title.metadata();
+    if title
+        .folder_path
+        .as_deref()
+        .is_none_or(|path| path.trim().is_empty())
+    {
+        naming_title.require_latin_destination(Path::new(media_root), folder_path, true)?;
+    }
     crate::folder_ownership::ensure_title_folder_is_not_a_library_root(app, title).await?;
     crate::folder_ownership::ensure_folder_move_available_to_title(app, title, folder_path).await?;
     crate::folder_ownership::ensure_folder_available_to_title(app, title, folder_path).await

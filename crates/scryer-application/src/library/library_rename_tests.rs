@@ -3245,6 +3245,46 @@ fn keeping_the_data_does_not_change_a_recorded_source() {
     assert_eq!(render(&media_file), before);
 }
 
+#[test]
+fn import_accepts_preserved_filename_but_validates_generated_path_components() {
+    let mut title = test_movie_title("Lantern Trip");
+    title
+        .tags
+        .push("scryer:automatic-naming:eng:Lantern Trip".into());
+    let base = Path::new("/library/既存");
+    let destination = base.join("Season 1/灯の旅.mkv");
+    assert!(
+        title
+            .require_latin_destination(base, &destination, false)
+            .is_ok()
+    );
+    let error = title
+        .require_latin_destination(base, &destination, true)
+        .unwrap_err();
+    assert_eq!(error.reason(), Some("LIBRARY_RENAME_NON_LATIN_PATH"));
+    let destination = base.join("特別編/Original.mkv");
+    let error = title
+        .require_latin_destination(base, &destination, false)
+        .unwrap_err();
+    assert_eq!(error.reason(), Some("LIBRARY_RENAME_NON_LATIN_PATH"));
+}
+
+#[test]
+fn release_group_is_omitted_from_new_names_when_it_contains_non_latin_letters() {
+    let mut title = test_movie_title("Lantern Trip");
+    let mut parsed = parse_release_metadata("Lantern.Trip.1080p.WEB-DL");
+    parsed.release_group = Some("星組".into());
+    let group = |title: &Title| {
+        let (mut tokens, _) = title_rename_tokens(title, None, &parsed, "mkv");
+        tokens.remove("group")
+    };
+    assert_eq!(group(&title).as_deref(), Some("星組"));
+    title
+        .tags
+        .push("scryer:automatic-naming:eng:Lantern Trip".into());
+    assert_eq!(group(&title).as_deref(), Some(""));
+}
+
 // PrimeScryer: what the current name says comes before an older name.
 #[test]
 fn the_current_name_wins_over_the_kept_data() {

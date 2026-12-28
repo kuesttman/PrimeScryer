@@ -416,7 +416,7 @@ async fn update_title_metadata_changes_name_and_tags() {
     assert_eq!(updated.name, "Updated Name");
     assert_eq!(
         updated.tags,
-        vec!["action".to_string(), "drama".to_string()]
+        tags_with_disk_name(["action", "drama"], "Original")
     );
     let events = title_updated_events(&app, &created.id).await;
     assert_eq!(events.len(), 1);
@@ -2424,6 +2424,13 @@ async fn stored_title_tags(app: &AppUseCase, title_id: &str) -> Vec<String> {
         .tags
 }
 
+fn tags_with_disk_name<const N: usize>(tags: [&str; N], disk_name: &str) -> Vec<String> {
+    let mut tags = tags.map(str::to_owned).to_vec();
+    let prefix = scryer_domain::title_naming::AUTOMATIC_NAMING_TAG_PREFIX;
+    tags.push(format!("{prefix}:{disk_name}"));
+    tags
+}
+
 /// Creation is the third door into the bag. A title that could be *born*
 /// carrying an undefined label would leave membership the registry never
 /// authorized, exactly what the update gate exists to prevent.
@@ -2466,7 +2473,7 @@ async fn creating_a_title_refuses_a_label_the_registry_does_not_define() {
         .expect("a reserved entry is not a user tag and is not gated");
     assert_eq!(
         with_options.tags,
-        vec!["scryer:monitor-type:all".to_string()]
+        tags_with_disk_name(["scryer:monitor-type:all"], "Born With Options")
     );
 
     // The same creation succeeds once an administrator defines the tag.
@@ -2486,7 +2493,10 @@ async fn creating_a_title_refuses_a_label_the_registry_does_not_define() {
         )
         .await
         .expect("a defined label is accepted at creation");
-    assert_eq!(created.tags, vec!["not defined".to_string()]);
+    assert_eq!(
+        created.tags,
+        tags_with_disk_name(["not defined"], "Born Tagged")
+    );
 }
 
 #[tokio::test]
@@ -2508,7 +2518,7 @@ async fn the_raw_tag_write_refuses_a_label_the_registry_does_not_define() {
         error.to_string().contains("not defined"),
         "the refusal must name the label: {error}"
     );
-    assert!(stored_title_tags(&app, &title.id).await.is_empty());
+    assert_eq!(stored_title_tags(&app, &title.id).await, title.tags);
 
     // The same write succeeds once an administrator defines the tag.
     app.create_title_tag_definition(&user, "not defined", None)
@@ -2524,7 +2534,10 @@ async fn the_raw_tag_write_refuses_a_label_the_registry_does_not_define() {
         )
         .await
         .expect("a defined label is accepted");
-    assert_eq!(updated.tags, vec!["not defined".to_string()]);
+    assert_eq!(
+        updated.tags,
+        tags_with_disk_name(["not defined"], "Registry Gate")
+    );
 }
 
 #[tokio::test]
@@ -2567,7 +2580,7 @@ async fn the_tag_patch_refuses_the_reserved_namespace_and_undefined_labels() {
 
     assert_eq!(
         stored_title_tags(&app, &title.id).await,
-        vec!["scryer:monitor-type:all".to_string()]
+        tags_with_disk_name(["scryer:monitor-type:all"], &title.name)
     );
 }
 
@@ -2604,6 +2617,7 @@ async fn the_tag_patch_preserves_structured_entries_and_emits_one_event_per_titl
         updated[0].tags,
         vec![
             "scryer:monitor-type:all".to_string(),
+            title.tags[0].clone(),
             "keep".to_string(),
             "needs review".to_string(),
         ],
@@ -2621,7 +2635,11 @@ async fn the_tag_patch_preserves_structured_entries_and_emits_one_event_per_titl
     .expect("tags should be removed");
     assert_eq!(
         stored_title_tags(&app, &title.id).await,
-        vec!["scryer:monitor-type:all".to_string(), "keep".to_string()]
+        vec![
+            "scryer:monitor-type:all".to_string(),
+            title.tags[0].clone(),
+            "keep".to_string()
+        ]
     );
 
     // One title-updated event per patch call, so the catalog refreshes once.
@@ -2708,14 +2726,14 @@ async fn a_bulk_tag_patch_writes_nothing_when_one_library_is_denied() {
     );
 
     // All-or-nothing: the title the editor *could* manage is untouched too.
-    assert!(
-        stored_title_tags(&app, &allowed_title.id).await.is_empty(),
+    assert_eq!(
+        stored_title_tags(&app, &allowed_title.id).await,
+        allowed_title.tags,
         "a partially authorized batch must write nothing"
     );
-    assert!(
-        stored_title_tags(&app, &restricted_title.id)
-            .await
-            .is_empty()
+    assert_eq!(
+        stored_title_tags(&app, &restricted_title.id).await,
+        restricted_title.tags,
     );
 }
 
@@ -2815,7 +2833,7 @@ async fn the_series_movie_tag_patch_gates_on_the_registry_and_patches_the_link()
     // The series keeps only the monitoring default it was added with.
     assert_eq!(
         series.tags,
-        vec!["scryer:monitor-type:futureepisodes".to_string()]
+        tags_with_disk_name(["scryer:monitor-type:futureepisodes"], &series.name)
     );
     assert_eq!(stored_title_tags(&app, &series.id).await, series.tags);
 
@@ -2906,11 +2924,11 @@ async fn renaming_a_tag_rewrites_titles_and_delay_profiles() {
 
     assert_eq!(
         stored_title_tags(&app, &first.id).await,
-        vec!["archive".to_string()]
+        vec![first.tags[0].clone(), "archive".to_string()]
     );
     assert_eq!(
         stored_title_tags(&app, &second.id).await,
-        vec!["archive".to_string()]
+        vec![second.tags[0].clone(), "archive".to_string()]
     );
     let profiles = app
         .get_delay_profiles(&user)
@@ -3143,7 +3161,7 @@ async fn deleting_a_tag_strips_it_from_titles_and_delay_profiles() {
 
     assert_eq!(
         stored_title_tags(&app, &title.id).await,
-        vec!["scryer:monitor-type:all".to_string()],
+        tags_with_disk_name(["scryer:monitor-type:all"], &title.name),
         "deleting a tag must not disturb structured settings entries"
     );
     let profiles = app
@@ -3183,7 +3201,7 @@ async fn the_tag_patch_enforces_the_per_title_ceiling() {
     .expect("the ceiling itself is allowed");
     assert_eq!(
         stored_title_tags(&app, &title.id).await.len(),
-        crate::MAX_USER_TAGS_PER_TITLE
+        crate::MAX_USER_TAGS_PER_TITLE + title.tags.len()
     );
 
     let error = app
@@ -3203,7 +3221,7 @@ async fn the_tag_patch_enforces_the_per_title_ceiling() {
     );
     assert_eq!(
         stored_title_tags(&app, &title.id).await.len(),
-        crate::MAX_USER_TAGS_PER_TITLE,
+        crate::MAX_USER_TAGS_PER_TITLE + title.tags.len(),
         "a refused patch leaves the bag as it was"
     );
 }

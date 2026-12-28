@@ -1,3 +1,9 @@
+use crate::library::naming_names::{
+    DEFAULT_NAMING_LANGUAGE_ORDER, automatic_name_from_metadata, naming_language_order,
+    validate_automatic_name,
+};
+use scryer_domain::title_naming::AUTOMATIC_NAMING_TAG_PREFIX;
+
 pub(crate) const HYDRATION_BULK_BATCH_SIZE: usize = 20;
 pub(crate) const TITLE_MORE_LIKE_THIS_HYDRATION_LIMIT: usize = 24;
 pub(crate) const TITLE_MORE_LIKE_THIS_BACKGROUND_REFRESH_HOURS: i64 = 24;
@@ -294,6 +300,165 @@ mod location_lock_tests {
     use super::*;
 
     #[tokio::test]
+    async fn new_title_disk_name_survives_rehydration_and_uses_the_recorded_folder() {
+        crate::test_wait::within_deadline("new title disk naming", async {
+            use crate::library::naming_names::NamingTitle;
+
+            let (app, user) = crate::lib_tests::bootstrap();
+            let title = app
+                .add_title(
+                    &user,
+                    NewTitle {
+                        name: "灯の旅".into(),
+                        facet: MediaFacet::Anime,
+                        ..Default::default()
+                    },
+                )
+                .await
+                .unwrap();
+            let hydrate = |name: &str, aliases| {
+                crate::series_to_hydration_result(
+                    crate::SeriesMetadata {
+                        name: name.into(),
+                        original_language: Some("ja".into()),
+                        tagged_aliases: aliases,
+                        ..Default::default()
+                    },
+                    "jpn",
+                )
+            };
+            let alias = |name: &str, language: &str| scryer_domain::TaggedAlias {
+                name: name.into(),
+                language: language.into(),
+                country: None,
+            };
+            let missing = app
+                .apply_hydration_result(
+                    title,
+                    hydrate("灯の旅", vec![]),
+                    HydrationSource::Interactive,
+                    DEFAULT_NAMING_LANGUAGE_ORDER,
+                )
+                .await
+                .unwrap();
+            let naming = app.title_for_naming(&missing).await.unwrap();
+            let error = crate::import_workflow::ensure_import_title_folder_available(
+                &app,
+                &naming,
+                "/library",
+                std::path::Path::new("/library/灯の旅"),
+            )
+            .await
+            .err()
+            .expect("an import without a Latin spelling needs operator review");
+            assert!(error.requires_manual_reconciliation());
+            assert_eq!(
+                error.reason(),
+                Some(crate::error_reasons::library::RENAME_CHOSEN_NAME_INVALID),
+            );
+
+            let existing = std::path::Path::new("/library/既存のフォルダ");
+            app.services
+                .catalog
+                .titles
+                .set_folder_path(&missing.id, existing.to_str().unwrap())
+                .await
+                .unwrap();
+            let missing = app.get_title(&user, &missing.id).await.unwrap().unwrap();
+            let english_first = vec!["english".into(), "portuguese".into(), "original".into()];
+            app.update_media_settings(
+                &user,
+                MediaFacet::Anime,
+                crate::UpdateMediaSettings {
+                    title_naming_language_order: Some(english_first.clone()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+            let saved_order = app
+                .resolve_title_naming_language_order(&MediaFacet::Anime)
+                .await
+                .unwrap();
+            assert_eq!(saved_order, english_first);
+            let title = app
+                .apply_hydration_result(
+                    missing,
+                    hydrate(
+                        "灯の旅",
+                        vec![
+                            alias("Viagem da Luz", "pt-BR"),
+                            alias("The Lantern Trip", "en"),
+                        ],
+                    ),
+                    HydrationSource::Interactive,
+                    naming_language_order(&saved_order).unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(title.name, "灯の旅");
+            let naming = app.title_for_naming(&title).await.unwrap();
+            let folder_tokens = crate::library::rename::build_title_folder_tokens(&naming, None);
+            assert_eq!(folder_tokens["title"], "The Lantern Trip");
+            assert_eq!(folder_tokens["title_with_article"], "Lantern Trip, The");
+
+            let title = app
+                .apply_hydration_result(
+                    title,
+                    hydrate("灯の別の旅", vec![alias("New Translation", "en")]),
+                    HydrationSource::Interactive,
+                    DEFAULT_NAMING_LANGUAGE_ORDER,
+                )
+                .await
+                .unwrap();
+            assert_eq!(title.name, "灯の別の旅");
+            let naming = app.title_for_naming(&title).await.unwrap();
+            assert_eq!(naming.naming_name(), "The Lantern Trip");
+            let file_tokens = crate::import_workflow::episode_import_rename_tokens(
+                &naming,
+                &crate::parse_release_metadata("The Lantern Trip S01E01"),
+                None,
+                "mkv",
+                1,
+                "1",
+                None,
+                Some("最初の回"),
+                None,
+                None,
+            );
+            assert_eq!(file_tokens["title"], "The Lantern Trip");
+            assert!(file_tokens["episode_title"].is_empty());
+
+            let naming = app.title_for_naming(&title).await.unwrap();
+            assert_eq!(
+                crate::effective_title_folder_path(
+                    "/library",
+                    &naming,
+                    "{title}",
+                    None,
+                    crate::ColonReplacement::default(),
+                ),
+                existing.to_path_buf(),
+            );
+            assert!(
+                naming
+                    .require_latin_destination(
+                        existing,
+                        &existing.join("The Lantern Trip.mkv"),
+                        true,
+                    )
+                    .is_ok()
+            );
+            assert!(
+                naming
+                    .require_latin_destination(existing, &existing.join("灯の旅.mkv"), true)
+                    .is_err()
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test]
     async fn location_locked_hydration_propagates_deferral_without_marking_metadata_complete() {
         let (app, user) = crate::lib_tests::bootstrap();
         let title = app
@@ -319,6 +484,7 @@ mod location_lock_tests {
                 title.clone(),
                 super::super::HydrationResult::default(),
                 HydrationSource::BackgroundDue,
+                DEFAULT_NAMING_LANGUAGE_ORDER,
             )
             .await;
         assert!(matches!(result, Err(AppError::LocationOperationBusy(_))));
@@ -583,7 +749,9 @@ impl AppUseCase {
         let mut tags = normalize_tags(&request.tags);
         self.canonicalize_title_quality_profile_tags(&mut tags)
             .await?;
-        Ok(Title {
+        tags.retain(|tag| !tag.starts_with(AUTOMATIC_NAMING_TAG_PREFIX));
+        tags.push(AUTOMATIC_NAMING_TAG_PREFIX.to_owned());
+        let mut title = Title {
             id: Id::new().0,
             library_id: library_id.clone(),
             name,
@@ -624,7 +792,16 @@ impl AppUseCase {
             digital_release_date: None,
             movie_release_dates: None,
             folder_path: None,
-        })
+        };
+        let can_hydrate = match title.facet {
+            MediaFacet::Movie => movie_title_ref(&title).is_some(),
+            MediaFacet::Series | MediaFacet::Anime => series_title_ref(&title).is_some(),
+        };
+        if !can_hydrate && let Some(name) = validate_automatic_name(&title.name).map(str::to_owned)
+        {
+            title.pin_automatic_naming("", &name);
+        }
+        Ok(title)
     }
 
     pub(crate) async fn create_title_without_hydration_after_library_authorization(
@@ -879,6 +1056,7 @@ impl AppUseCase {
         target: HydrationTarget,
         result: super::HydrationResult,
         redirects: &[(i64, i64)],
+        naming_order: [&str; 3],
     ) -> AppResult<Title> {
         let (_guard, title) = match self.claim_title_hydration(&target.title).await {
             TitleHydrationClaim::Claimed { _guard, title } => (_guard, title),
@@ -887,7 +1065,7 @@ impl AppUseCase {
         let series_smg_id = result.raw_series.as_ref().and_then(|series| series.smg_id);
         let redirected_from = redirected_smg_id(&title, series_smg_id, redirects);
         let hydrated = self
-            .apply_hydration_result(title, result, target.source)
+            .apply_hydration_result(title, result, target.source, naming_order)
             .await?;
         if let (Some(series_smg_id), Some(redirected_from)) = (series_smg_id, redirected_from) {
             match self
@@ -932,6 +1110,7 @@ impl AppUseCase {
         movie: MovieMetadata,
         language: &str,
         redirects: &[(i64, i64)],
+        naming_order: [&str; 3],
     ) -> AppResult<Title> {
         let (_guard, current_title) = match self.claim_title_hydration(&target.title).await {
             TitleHydrationClaim::Claimed { _guard, title } => (_guard, title),
@@ -951,7 +1130,7 @@ impl AppUseCase {
         let redirected_from = redirected_smg_id(&target.title, movie_smg_id, redirects);
         let result = super::movie_to_hydration_result(movie, language);
         let hydrated = self
-            .apply_hydration_result(target.title.clone(), result, target.source)
+            .apply_hydration_result(target.title.clone(), result, target.source, naming_order)
             .await?;
 
         if let (Some(movie_smg_id), Some(redirected_from)) = (movie_smg_id, redirected_from) {
@@ -1087,6 +1266,22 @@ impl AppUseCase {
         targets: Vec<HydrationTarget>,
         cancel_token: Option<&tokio_util::sync::CancellationToken>,
     ) -> AppResult<HydrationBatchOutcome> {
+        let naming_facets = targets
+            .iter()
+            .filter(|target| target.title.awaits_automatic_naming())
+            .map(|target| target.title.facet.clone())
+            .collect::<HashSet<_>>();
+        let mut naming_orders = HashMap::new();
+        for facet in naming_facets {
+            let order = self.resolve_title_naming_language_order(&facet).await?;
+            naming_orders.insert(facet, order);
+        }
+        let order_for = |facet: &MediaFacet| {
+            naming_orders
+                .get(facet)
+                .and_then(|order| naming_language_order(order))
+                .unwrap_or(DEFAULT_NAMING_LANGUAGE_ORDER)
+        };
         let mut targets_by_language = HashMap::<String, Vec<HydrationTarget>>::new();
         let titles = targets
             .iter()
@@ -1225,6 +1420,7 @@ impl AppUseCase {
                                         movie.clone(),
                                         &language,
                                         &movie_result.redirects,
+                                        order_for(&target.title.facet),
                                     )
                                     .await?;
                                 if refreshed.metadata_fetched_at.is_some() {
@@ -1308,7 +1504,12 @@ impl AppUseCase {
                         let mut result = super::series_to_hydration_result(series, &language);
                         result.movie_metadata = movie_metadata.clone();
                         let refreshed = match self
-                            .persist_series_hydration(target, result, &redirects)
+                            .persist_series_hydration(
+                                target,
+                                result,
+                                &redirects,
+                                order_for(&title_facet),
+                            )
                             .await
                         {
                             Ok(refreshed) => refreshed,
@@ -1371,6 +1572,14 @@ impl AppUseCase {
         target: HydrationTarget,
         language: &str,
     ) -> AppResult<Title> {
+        let stored_order = if target.title.awaits_automatic_naming() {
+            self.resolve_title_naming_language_order(&target.title.facet)
+                .await?
+        } else {
+            Vec::new()
+        };
+        let naming_order =
+            naming_language_order(&stored_order).unwrap_or(DEFAULT_NAMING_LANGUAGE_ORDER);
         self.emit_hydration_started(&target.title).await;
         match target.title.facet {
             MediaFacet::Movie => {
@@ -1393,7 +1602,7 @@ impl AppUseCase {
                 })?;
                 let redirects = result.redirects;
                 let refreshed = self
-                    .complete_movie_hydration(&target, movie, language, &redirects)
+                    .complete_movie_hydration(&target, movie, language, &redirects, naming_order)
                     .await?;
                 if refreshed.metadata_fetched_at.is_some() {
                     Ok(refreshed)
@@ -1411,7 +1620,7 @@ impl AppUseCase {
                     .await?;
                 let result = super::series_to_hydration_result(series, language);
                 let refreshed = self
-                    .persist_series_hydration(target, result, &redirects)
+                    .persist_series_hydration(target, result, &redirects, naming_order)
                     .await?;
                 if refreshed.metadata_fetched_at.is_some() {
                     Ok(refreshed)
@@ -2023,6 +2232,7 @@ impl AppUseCase {
         title: Title,
         result: super::HydrationResult,
         source: HydrationSource,
+        naming_order: [&str; 3],
     ) -> AppResult<Title> {
         let _location_guard = self
             .acquire_location_title_mutation(
@@ -2047,6 +2257,14 @@ impl AppUseCase {
         }
 
         let mut metadata_update = result.metadata_update;
+        if title.awaits_automatic_naming() {
+            metadata_update.automatic_naming_candidate = automatic_name_from_metadata(
+                &metadata_update,
+                Some(&result.primary_name_language),
+                &result.primary_source,
+                naming_order,
+            );
+        }
 
         // Store anime-specific metadata as tags on the title
         if let Some(primary) =
@@ -2896,6 +3114,7 @@ mod numbering_bridge_replacement_tests {
                     ..Default::default()
                 },
                 super::HydrationSource::Interactive,
+                DEFAULT_NAMING_LANGUAGE_ORDER,
             )
             .await
             .expect("persist revised movie dates");

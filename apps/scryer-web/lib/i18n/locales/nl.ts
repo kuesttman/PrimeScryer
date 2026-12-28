@@ -6153,6 +6153,19 @@ const nl: LocaleDictionary = {
     "De laatste map in de template moet een titel- of extern ID-token bevatten",
   "settings.folderValidationIllegalCharacter":
     "Maptemplate bevat een ongeldig teken: {{character}}",
+  "settings.titleNamingLanguageOrder":
+    "Taalvolgorde voor nieuwe map- en bestandsnamen",
+  "settings.titleNamingPortuguese": "Portugees",
+  "settings.titleNamingEnglish": "Engels",
+  "settings.titleNamingOriginalLatin": "Origineel in Latijns schrift",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Neem Portugees, Engels en origineel elk precies één keer op.",
+  "queue.attention.titleNamingLatinRequired":
+    "Gebruik voor het importeren Latijns schrift in map- en bestandsnamen.",
+  "rename.reason.latinTitleRequired":
+    "Stel vóór het hernoemen een titelnaam in Latijns schrift in.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "De gegenereerde map- of bestandsnaam bevat niet-Latijnse letters. Controleer het naamsjabloon en de bijbehorende waarden.",
   "settings.colonReplacementLabel": "Dubbele punten in namen vervangen",
   "settings.colonReplacementRemove": "Verwijderen (standaard)",
   "settings.colonReplacementSmartDash":
@@ -6282,7 +6295,7 @@ const nl: LocaleDictionary = {
   "title.naming.label": "Naam voor mappen en bestanden",
   "title.naming.source": "Naam uit de metadatabron",
   "title.naming.fixed": "Vastgezette naam",
-  "title.naming.follow": "Bron weer volgen",
+  "title.naming.follow": "Automatische naam gebruiken",
   "title.naming.difference":
     "De naam uit de bron wijkt af van de vastgezette naam.",
   "title.naming.keep": "Huidige naam behouden",

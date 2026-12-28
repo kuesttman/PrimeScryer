@@ -3311,6 +3311,19 @@ const cs: LocaleDictionary = {
     "Poslední složka v šabloně musí obsahovat token titulu nebo externího ID",
   "settings.folderValidationIllegalCharacter":
     "Šablona složky obsahuje nepovolený znak souborového systému: {{character}}",
+  "settings.titleNamingLanguageOrder":
+    "Pořadí jazyků pro názvy nových složek a souborů",
+  "settings.titleNamingPortuguese": "Portugalština",
+  "settings.titleNamingEnglish": "Angličtina",
+  "settings.titleNamingOriginalLatin": "Originál v latince",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Uveďte portugalštinu, angličtinu a originál právě jednou.",
+  "queue.attention.titleNamingLatinRequired":
+    "Pro import použijte v názvech složek a souborů latinku.",
+  "rename.reason.latinTitleRequired":
+    "Před přejmenováním nastavte název titulu v latince.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "Vygenerovaný název složky nebo souboru obsahuje písmena mimo latinku. Zkontrolujte šablonu názvu a její hodnoty.",
   "settings.colonReplacementLabel": "Nahradit dvojtečky v názvech",
   "settings.colonReplacementRemove": "Odstranit (výchozí)",
   "settings.colonReplacementSmartDash":
@@ -3434,7 +3447,7 @@ const cs: LocaleDictionary = {
   "title.naming.label": "Název používaný ve složkách a souborech",
   "title.naming.source": "Název ze zdroje metadat",
   "title.naming.fixed": "Pevně nastavený název",
-  "title.naming.follow": "Znovu používat název ze zdroje",
+  "title.naming.follow": "Použít automatický název",
   "title.naming.difference":
     "Název ze zdroje se liší od pevně nastaveného názvu.",
   "title.naming.keep": "Ponechat současný název",

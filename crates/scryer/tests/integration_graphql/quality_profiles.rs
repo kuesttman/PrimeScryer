@@ -205,6 +205,7 @@ impl ProfilesFixture {
                     use_season_folders: None,
                     rename_enabled: None,
                     rename_template: Some(template.to_string()),
+                    title_naming_language_order: None,
                     rename_collision_policy: None,
                     rename_missing_metadata_policy: None,
                     filler_policy: None,

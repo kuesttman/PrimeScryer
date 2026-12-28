@@ -6286,6 +6286,19 @@ const de: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "Vorlagen für Staffelordner unterstützen {season}, Titel, Jahr und Tokens für externe IDs. Ungültiges Token: {{token}}",
   "settings.folderRenameSectionTitle": "Ordner umbenennen",
+  "settings.titleNamingLanguageOrder":
+    "Sprachreihenfolge für neue Ordner- und Dateinamen",
+  "settings.titleNamingPortuguese": "Portugiesisch",
+  "settings.titleNamingEnglish": "Englisch",
+  "settings.titleNamingOriginalLatin": "Original in lateinischer Schrift",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Gib Portugiesisch, Englisch und Original jeweils genau einmal an.",
+  "queue.attention.titleNamingLatinRequired":
+    "Verwende für den Import lateinische Schrift in Ordner- und Dateinamen.",
+  "rename.reason.latinTitleRequired":
+    "Legen Sie vor dem Umbenennen einen Titelnamen in lateinischer Schrift fest.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "Der erzeugte Ordner- oder Dateiname enthält Buchstaben außerhalb der lateinischen Schrift. Prüfen Sie die Namensvorlage und ihre Werte.",
   "settings.colonReplacementLabel": "Doppelpunkte in Namen ersetzen",
   "settings.colonReplacementRemove": "Entfernen (Standard)",
   "settings.colonReplacementSmartDash":
@@ -6422,7 +6435,7 @@ const de: LocaleDictionary = {
   "title.naming.label": "Name für Ordner und Dateien",
   "title.naming.source": "Name aus der Metadatenquelle",
   "title.naming.fixed": "Festgelegter Name",
-  "title.naming.follow": "Wieder der Quelle folgen",
+  "title.naming.follow": "Automatischen Namen verwenden",
   "title.naming.difference":
     "Der Name aus der Quelle weicht vom festgelegten Namen ab.",
   "title.naming.keep": "Aktuellen Namen behalten",

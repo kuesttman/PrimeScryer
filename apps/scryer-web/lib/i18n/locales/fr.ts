@@ -6303,6 +6303,19 @@ const fr: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "Les modèles de dossier de saison prennent en charge {season} ainsi que les jetons de titre, d'année et d'identifiant externe. Jeton non valide : {{token}}",
   "settings.folderRenameSectionTitle": "Renommage des dossiers",
+  "settings.titleNamingLanguageOrder":
+    "Ordre des langues pour les nouveaux noms de dossiers et de fichiers",
+  "settings.titleNamingPortuguese": "Portugais",
+  "settings.titleNamingEnglish": "Anglais",
+  "settings.titleNamingOriginalLatin": "Original en écriture latine",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Indiquez le portugais, l’anglais et l’original une seule fois chacun.",
+  "queue.attention.titleNamingLatinRequired":
+    "Pour importer, utilisez l’écriture latine dans les noms de dossiers et de fichiers.",
+  "rename.reason.latinTitleRequired":
+    "Définissez un nom de titre en caractères latins avant de renommer.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "Le nom de dossier ou de fichier généré contient des lettres non latines. Vérifiez le modèle de nommage et ses valeurs.",
   "settings.colonReplacementLabel": "Remplacer les deux-points dans les noms",
   "settings.colonReplacementRemove": "Supprimer (par défaut)",
   "settings.colonReplacementSmartDash":
@@ -6446,7 +6459,7 @@ const fr: LocaleDictionary = {
   "title.naming.label": "Nom utilisé dans les dossiers et les fichiers",
   "title.naming.source": "Nom de la source de métadonnées",
   "title.naming.fixed": "Nom fixé",
-  "title.naming.follow": "Suivre à nouveau la source",
+  "title.naming.follow": "Utiliser le nom automatique",
   "title.naming.difference": "Le nom de la source diffère du nom fixé.",
   "title.naming.keep": "Conserver le nom actuel",
   "title.naming.adopt": "Adopter le nouveau nom",

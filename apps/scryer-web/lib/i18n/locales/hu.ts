@@ -6465,6 +6465,19 @@ const hu: LocaleDictionary = {
     "A sablon utolsó mappájának tartalmaznia kell egy cím- vagy külsőazonosító-tokent",
   "settings.folderValidationIllegalCharacter":
     "A mappasablon a fájlrendszerben nem megengedett karaktert tartalmaz: {{character}}",
+  "settings.titleNamingLanguageOrder":
+    "Az új mappa- és fájlnevek nyelvi sorrendje",
+  "settings.titleNamingPortuguese": "Portugál",
+  "settings.titleNamingEnglish": "Angol",
+  "settings.titleNamingOriginalLatin": "Eredeti latin írással",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "A portugál, az angol és az eredeti pontosan egyszer szerepeljen.",
+  "queue.attention.titleNamingLatinRequired":
+    "Az importáláshoz használjon latin írást a mappa- és fájlnevekben.",
+  "rename.reason.latinTitleRequired":
+    "Átnevezés előtt adjon meg latin betűs nevet a címhez.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "A létrehozott mappa- vagy fájlnév nem latin betűket tartalmaz. Ellenőrizze az elnevezési sablont és az értékeit.",
   "settings.colonReplacementLabel": "Kettőspontok cseréje a nevekben",
   "settings.colonReplacementRemove": "Eltávolítás (alapértelmezett)",
   "settings.colonReplacementSmartDash":
@@ -6591,7 +6604,7 @@ const hu: LocaleDictionary = {
   "title.naming.label": "A mappákban és fájlokban használt név",
   "title.naming.source": "A metaadatforrás neve",
   "title.naming.fixed": "Rögzített név",
-  "title.naming.follow": "A forrás követése újra",
+  "title.naming.follow": "Automatikus név használata",
   "title.naming.difference": "A forrás neve eltér a rögzített névtől.",
   "title.naming.keep": "A jelenlegi név megtartása",
   "title.naming.adopt": "Az új név átvétele",

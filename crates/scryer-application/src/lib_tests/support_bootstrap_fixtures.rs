@@ -1960,6 +1960,7 @@ pub(super) fn empty_update_media_settings() -> UpdateMediaSettings {
         specials_folder_template: None,
         rename_enabled: None,
         rename_template: None,
+        title_naming_language_order: None,
         rename_collision_policy: None,
         rename_missing_metadata_policy: None,
         filler_policy: None,

@@ -6051,6 +6051,7 @@ struct FailClosedPackFixtureOptions {
     anime_root_at_library_dir: bool,
     facet: MediaFacet,
     title_name: String,
+    legacy_title: bool,
     media_files: Arc<MockMediaFileRepo>,
 }
 
@@ -6062,6 +6063,7 @@ impl Default for FailClosedPackFixtureOptions {
             anime_root_at_library_dir: false,
             facet: MediaFacet::Series,
             title_name: "Fail Closed Pack".to_string(),
+            legacy_title: false,
             media_files: Arc::new(MockMediaFileRepo::default()),
         }
     }
@@ -6139,6 +6141,14 @@ async fn build_fail_closed_pack_fixture(
         )
         .await
         .expect("create series title");
+    let title = if options.legacy_title {
+        let mut legacy = title;
+        legacy.id = "legacy-series-title".into();
+        legacy.tags.clear();
+        app.services.catalog.titles.create(legacy).await.unwrap()
+    } else {
+        title
+    };
     app.services
         .catalog
         .titles
@@ -6275,6 +6285,100 @@ async fn episode_rename_preview_includes_additional_files() {
         .filter_map(|item| item.proposed_path.as_ref())
         .collect::<HashSet<_>>();
     assert_eq!(targets.len(), 2, "{preview:?}");
+}
+
+#[tokio::test]
+async fn rename_preview_checks_latin_names_and_paths_only_for_tagged_titles() {
+    for (title_name, legacy_title, file_template, folder_template, expected_reason) in [
+        (
+            "灯の旅",
+            false,
+            None,
+            None,
+            Some("LIBRARY_RENAME_LATIN_NAME_REQUIRED"),
+        ),
+        ("灯の旅", true, None, None, None),
+        (
+            "Lantern Trip",
+            false,
+            Some("{title} - S{season:2}E{episode:2} 旅.{ext}"),
+            None,
+            Some("LIBRARY_RENAME_NON_LATIN_PATH"),
+        ),
+        (
+            "Lantern Trip",
+            false,
+            None,
+            Some("旅/{title}"),
+            Some("LIBRARY_RENAME_NON_LATIN_PATH"),
+        ),
+    ] {
+        let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            title_name: title_name.into(),
+            legacy_title,
+            ..Default::default()
+        })
+        .await;
+        let FailClosedPackFixture {
+            app,
+            user,
+            title,
+            episode,
+            library_dir,
+            ..
+        } = fixture;
+        assert_eq!(title.automatic_naming().is_some(), !legacy_title);
+        if file_template.is_some() || folder_template.is_some() {
+            app.update_media_settings(
+                &user,
+                MediaFacet::Series,
+                UpdateMediaSettings {
+                    rename_template: file_template.map(str::to_owned),
+                    folder_template: folder_template.map(str::to_owned),
+                    ..empty_update_media_settings()
+                },
+            )
+            .await
+            .unwrap();
+        }
+        let folder = library_dir.path().join("Fail Closed Pack");
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("Original.S01E01.1080p.mkv");
+        std::fs::write(&path, b"synthetic episode").unwrap();
+        let files = &app.services.library.media_files;
+        let id = files
+            .insert_media_file(&crate::InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: crate::stored_paths::path_to_stored_string(&path),
+                size_bytes: 17,
+                role: crate::MediaFileRole::Primary,
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        files.link_file_to_episode(&id, &episode.id).await.unwrap();
+        files
+            .set_media_file_roles_for_episode(&title.id, &episode.id, &id, &[])
+            .await
+            .unwrap();
+        let preview = app
+            .preview_rename_for_title(&user, &title.id, MediaFacet::Series)
+            .await
+            .unwrap();
+        let [item] = preview.items.as_slice() else {
+            panic!("expected one plan item: {preview:?}");
+        };
+        if let Some(reason) = expected_reason {
+            assert_eq!(item.reason_code, reason);
+            assert_eq!(item.write_action, crate::RenameWriteAction::Skip);
+            assert!(item.proposed_path.is_none());
+            assert_eq!(preview.renamable, 0);
+        } else {
+            assert_eq!(item.write_action, crate::RenameWriteAction::Move);
+            assert!(item.proposed_path.as_deref().unwrap().contains("灯の旅"));
+        }
+        assert!(path.is_file());
+    }
 }
 
 /// Sparse stand-in episode file, sized like a real episode.
@@ -15020,6 +15124,113 @@ async fn completed_import_retry_reuses_existing_additional_episode_file() {
         .filter(|entry| entry.file_name().to_string_lossy().ends_with(" (2).mkv"))
         .count();
     assert_eq!(suffixed, 0, "no \" (2)\" copy may be minted on retry");
+}
+
+#[tokio::test]
+#[cfg(feature = "runtime-media-analysis")]
+async fn additional_episode_import_reuses_a_cataloged_kanji_path_with_renaming_on() {
+    let (fixture, submissions) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        file_importer: Arc::new(PreparedSourceImporter {
+            change_before_transfer: false,
+        }),
+        ..Default::default()
+    })
+    .await;
+    let FailClosedPackFixture {
+        app,
+        user,
+        title,
+        episode,
+        library_dir,
+        ..
+    } = fixture;
+    assert!(title.automatic_naming().is_some());
+    app.update_media_settings(
+        &user,
+        MediaFacet::Series,
+        UpdateMediaSettings {
+            rename_enabled: Some(true),
+            ..empty_update_media_settings()
+        },
+    )
+    .await
+    .expect("enable episode renaming");
+
+    let release = "Fail.Closed.Pack.S01E01.PROPER.720p.WEB-DL.AV1.AAC2.0-GRP";
+    let filename = "Fail.Closed.Pack.S01E01.灯の旅.PROPER.720p.WEB-DL.AV1.AAC2.0-GRP.mkv";
+    let source_dir = tempfile::tempdir().expect("source tempdir");
+    let source = write_pack_video(source_dir.path(), filename);
+    let existing_dir = library_dir
+        .path()
+        .join("Fail Closed Pack")
+        .join("旧シーズン");
+    std::fs::create_dir_all(&existing_dir).expect("create the existing season folder");
+    let existing_path = write_pack_video(&existing_dir, filename);
+    let files = &app.services.library.media_files;
+    let existing_id = files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: existing_path.to_string_lossy().into_owned(),
+            size_bytes: PACK_VIDEO_SIZE_BYTES as i64,
+            role: MediaFileRole::Additional,
+            ..Default::default()
+        })
+        .await
+        .expect("catalog the preexisting additional copy");
+    files
+        .link_file_to_episode(&existing_id, &episode.id)
+        .await
+        .unwrap();
+
+    let item_id = "additional-episode-existing-kanji";
+    submissions
+        .record_submission(DownloadSubmission {
+            download_id: scryer_domain::download_identity::DownloadId::new(),
+            title_id: title.id.clone(),
+            purpose: crate::DownloadSubmissionPurpose::AdditionalFile,
+            facet: "series".into(),
+            download_client_id: Some("primary".into()),
+            download_client_type: "nzbget".into(),
+            download_client_item_id: item_id.into(),
+            source_hint: None,
+            source_provider_id: None,
+            source_provider_name: None,
+            source_kind: Some(DownloadSourceKind::NzbUrl),
+            source_title: Some(release.into()),
+            info_hash: None,
+            release_size_bytes: None,
+            request_signature: None,
+            scope: SubmissionScope::Episode {
+                episode_id: episode.id.clone(),
+            },
+            release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
+        })
+        .await
+        .expect("record the additional episode submission");
+    let completed = series_pack_completed_download(item_id, &title.id, release, source_dir.path());
+    let _probe = probe_agrees_with_the_name(1280, 720);
+    let outcome = crate::import_workflow::import_completed_download(&app, &user, &completed)
+        .await
+        .expect("reuse the cataloged additional file");
+
+    assert_eq!(
+        outcome.decision,
+        scryer_domain::ImportDecision::Skipped,
+        "{outcome:?}"
+    );
+    assert_eq!(
+        outcome.skip_reason,
+        Some(scryer_domain::ImportSkipReason::AlreadyImported)
+    );
+    let rows = files.list_media_files_for_title(&title.id).await.unwrap();
+    let [row] = rows.as_slice() else {
+        panic!("expected only the preexisting additional copy, got {rows:?}");
+    };
+    assert_eq!(row.id, existing_id);
+    assert_eq!(Path::new(&row.file_path), existing_path);
+    assert!(existing_path.is_file());
+    assert!(source.is_file());
 }
 
 #[tokio::test]

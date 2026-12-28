@@ -1909,7 +1909,12 @@ fn title_payload_from_title(title: &Title) -> NotificationTitlePayload {
             title.background_source_url.as_deref(),
             title.background_url.as_deref(),
         ),
-        tags: title.tags.clone(),
+        tags: title
+            .tags
+            .iter()
+            .filter(|tag| !scryer_domain::title_naming::is_automatic_naming_tag(tag))
+            .cloned()
+            .collect(),
         aliases: title_aliases(title),
         original_language: title.language.clone(),
         original_country: title.country.clone(),

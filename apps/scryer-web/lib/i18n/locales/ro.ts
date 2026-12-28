@@ -6558,6 +6558,19 @@ const ro: LocaleDictionary = {
     "Ultimul folder din șablon trebuie să includă un token de titlu sau de ID extern",
   "settings.folderValidationIllegalCharacter":
     "Șablonul de folder conține un caracter nepermis în sistemul de fișiere: {{character}}",
+  "settings.titleNamingLanguageOrder":
+    "Ordinea limbilor pentru numele noi de dosare și fișiere",
+  "settings.titleNamingPortuguese": "Portugheză",
+  "settings.titleNamingEnglish": "Engleză",
+  "settings.titleNamingOriginalLatin": "Original în alfabet latin",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Include portugheza, engleza și originalul exact o dată fiecare.",
+  "queue.attention.titleNamingLatinRequired":
+    "Pentru import, folosește alfabetul latin în numele dosarelor și fișierelor.",
+  "rename.reason.latinTitleRequired":
+    "Înainte de redenumire, setează un nume pentru titlu cu litere latine.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "Numele generat pentru dosar sau fișier conține litere din afara alfabetului latin. Verifică șablonul de denumire și valorile acestuia.",
   "settings.colonReplacementLabel": "Înlocuiește două puncte în nume",
   "settings.colonReplacementRemove": "Elimină (implicit)",
   "settings.colonReplacementSmartDash":
@@ -6688,7 +6701,7 @@ const ro: LocaleDictionary = {
   "title.naming.label": "Numele folosit pentru dosare și fișiere",
   "title.naming.source": "Numele din sursa de metadate",
   "title.naming.fixed": "Nume fixat",
-  "title.naming.follow": "Urmează din nou sursa",
+  "title.naming.follow": "Folosește numele automat",
   "title.naming.difference": "Numele din sursă diferă de numele fixat.",
   "title.naming.keep": "Păstrează numele actual",
   "title.naming.adopt": "Adoptă numele nou",

@@ -371,7 +371,16 @@ async fn execute_resolved_episode_import(
         let prior_additional_file = prior_additional_file.map(|prior| prior.file);
         let dest_path = match prior_additional_file.as_ref() {
             Some(prior) => PathBuf::from(&prior.file_path),
-            None => additional_import_dest_path(&canonical_dest_path, &effective_parsed),
+            None => {
+                let destination =
+                    additional_import_dest_path(&canonical_dest_path, &effective_parsed);
+                naming_title.require_latin_destination(
+                    title_folder_path,
+                    &destination,
+                    rename_enabled,
+                )?;
+                destination
+            }
         };
         let existing_files = match prior_additional_file.as_ref() {
             Some(prior) if !existing_files.iter().any(|file| file.id == prior.id) => {
@@ -854,6 +863,7 @@ async fn execute_resolved_episode_import(
         rename_season_name,
         &quality_profile_token,
     );
+    naming_title.require_latin_destination(title_folder_path, &dest_path, rename_enabled)?;
     let manual_replacement = matches!(
         runtime_sample_mode,
         crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck

@@ -1114,6 +1114,21 @@ function TemplateExample({
   );
 }
 
+const TITLE_NAMING_LANGUAGE_ORDERS = [
+  ["portuguese", "english", "original"],
+  ["portuguese", "original", "english"],
+  ["english", "portuguese", "original"],
+  ["english", "original", "portuguese"],
+  ["original", "portuguese", "english"],
+  ["original", "english", "portuguese"],
+] as const;
+
+const TITLE_NAMING_LANGUAGE_LABELS = {
+  portuguese: "settings.titleNamingPortuguese",
+  english: "settings.titleNamingEnglish",
+  original: "settings.titleNamingOriginalLatin",
+} as const;
+
 export function RenameSettingsPanel({
   activeQualityScopeId,
   mediaSettingsLoading,
@@ -1132,6 +1147,8 @@ export function RenameSettingsPanel({
   handleSpecialsFolderTemplateChange,
   categoryRenameTemplates,
   handleRenameTemplateChange,
+  titleNamingLanguageOrder,
+  onTitleNamingLanguageOrderChange,
   categoryRenameEnabled,
   handleRenameEnabledChange,
   categoryRenameCollisionPolicies,
@@ -1165,6 +1182,8 @@ export function RenameSettingsPanel({
   handleRenameTemplateChange: (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => void;
+  titleNamingLanguageOrder: string[] | undefined;
+  onTitleNamingLanguageOrderChange: (order: string[]) => void;
   categoryRenameEnabled: Record<ViewCategoryId, string>;
   handleRenameEnabledChange: (checked: boolean) => void;
   categoryRenameCollisionPolicies: Record<ViewCategoryId, string>;
@@ -1613,6 +1632,41 @@ export function RenameSettingsPanel({
             />
           }
         >
+          <div className="space-y-2">
+            <Label htmlFor="rename-settings-title-language-order">
+              {t("settings.titleNamingLanguageOrder")}
+            </Label>
+            <Select
+              value={(
+                titleNamingLanguageOrder ?? TITLE_NAMING_LANGUAGE_ORDERS[0]
+              ).join(",")}
+              onValueChange={(value) => {
+                const order = TITLE_NAMING_LANGUAGE_ORDERS.find(
+                  (option) => option.join(",") === value,
+                );
+                if (order) onTitleNamingLanguageOrderChange([...order]);
+              }}
+              disabled={mediaSettingsLoading || mediaSettingsSaving}
+            >
+              <SelectTrigger
+                id="rename-settings-title-language-order"
+                className="w-full"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TITLE_NAMING_LANGUAGE_ORDERS.map((order) => (
+                  <SelectItem key={order.join(",")} value={order.join(",")}>
+                    {order
+                      .map((language) =>
+                        t(TITLE_NAMING_LANGUAGE_LABELS[language]),
+                      )
+                      .join(" → ")}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="space-y-2">
             <Label htmlFor="rename-settings-colon-replacement">
               {t("settings.colonReplacementLabel")}

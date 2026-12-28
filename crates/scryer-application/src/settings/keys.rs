@@ -187,6 +187,7 @@ pub const TLS_KEY_PATH_KEY: &str = "tls.key_path";
 
 pub const RENAME_ENABLED_KEY: &str = "rename.enabled";
 pub const RENAME_COLON_REPLACEMENT_KEY: &str = "rename.colon_replacement";
+pub const RENAME_TITLE_LANGUAGE_ORDER_KEY: &str = "rename.title_language_order";
 pub const RENAME_TEMPLATE_KEY: &str = "rename.template";
 pub const RENAME_TEMPLATE_MOVIE_GLOBAL_KEY: &str = "rename.template.movie.global";
 pub const RENAME_TEMPLATE_SERIES_GLOBAL_KEY: &str = "rename.template.series.global";

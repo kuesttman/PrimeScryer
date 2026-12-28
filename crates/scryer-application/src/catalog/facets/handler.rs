@@ -12,6 +12,8 @@ use crate::{
 #[derive(Default)]
 pub struct HydrationResult {
     pub metadata_update: TitleMetadataUpdate,
+    pub(crate) primary_name_language: String,
+    pub(crate) primary_source: String,
     pub seasons: Vec<SeasonMetadata>,
     pub episodes: Vec<EpisodeMetadata>,
     pub anime_mappings: Vec<AnimeMapping>,
@@ -255,6 +257,8 @@ pub fn movie_to_hydration_result(movie: MovieMetadata, language: &str) -> Hydrat
     };
     HydrationResult {
         metadata_update: update,
+        primary_name_language: non_empty(movie.language).unwrap_or_else(|| language.to_owned()),
+        primary_source: movie.primary_source,
         seasons: vec![],
         episodes: vec![],
         anime_mappings: vec![],
@@ -394,6 +398,8 @@ pub fn series_to_hydration_result(series: SeriesMetadata, language: &str) -> Hyd
     };
     HydrationResult {
         metadata_update: update,
+        primary_name_language: language.to_owned(),
+        primary_source: series.primary_source,
         seasons: series.seasons,
         episodes: series.episodes,
         anime_mappings: series.anime_mappings,

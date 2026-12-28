@@ -6346,6 +6346,19 @@ const en: LocaleDictionary = {
     "The last folder in the template must include a title or external ID token",
   "settings.folderValidationIllegalCharacter":
     "Folder template contains an illegal filesystem character: {{character}}",
+  "settings.titleNamingLanguageOrder":
+    "Language order for new folder and file names",
+  "settings.titleNamingPortuguese": "Portuguese",
+  "settings.titleNamingEnglish": "English",
+  "settings.titleNamingOriginalLatin": "Original in Latin script",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Include Portuguese, English and Original exactly once.",
+  "queue.attention.titleNamingLatinRequired":
+    "To import, use Latin script in folder and file names.",
+  "rename.reason.latinTitleRequired":
+    "Set a title name in Latin script before renaming.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "The generated folder or file name contains non-Latin letters. Check the naming template and its values.",
   "settings.colonReplacementLabel": "Replace colons in names",
   "settings.colonReplacementRemove": "Remove (default)",
   "settings.colonReplacementSmartDash":
@@ -6469,7 +6482,7 @@ const en: LocaleDictionary = {
   "title.naming.label": "Name used in folders and files",
   "title.naming.source": "Name from the metadata source",
   "title.naming.fixed": "Pinned name",
-  "title.naming.follow": "Follow the source again",
+  "title.naming.follow": "Use the automatic name",
   "title.naming.difference": "The source name differs from the pinned name.",
   "title.naming.keep": "Keep the current name",
   "title.naming.adopt": "Adopt the new name",

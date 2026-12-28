@@ -1843,7 +1843,10 @@ async fn title_add_and_update_canonicalize_legacy_case_quality_profile_tags() {
         .expect("metadata update should canonicalize profile case");
     assert_eq!(
         updated.tags,
-        vec!["scryer:quality-profile:wizard-SERIES".to_string()]
+        vec![
+            "scryer:quality-profile:wizard-SERIES".to_string(),
+            title.tags[1].clone(),
+        ]
     );
 }
 

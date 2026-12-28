@@ -6282,6 +6282,19 @@ const pt_BR: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "Modelos de pasta de temporada aceitam {season}, título, ano e tokens de ID externo. Token inválido: {{token}}",
   "settings.folderRenameSectionTitle": "Renomeação de pastas",
+  "settings.titleNamingLanguageOrder":
+    "Ordem de idiomas para novos nomes de pastas e arquivos",
+  "settings.titleNamingPortuguese": "Português",
+  "settings.titleNamingEnglish": "Inglês",
+  "settings.titleNamingOriginalLatin": "Original em letras latinas",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Inclua português, inglês e original exatamente uma vez cada.",
+  "queue.attention.titleNamingLatinRequired":
+    "Para importar, use letras latinas nos nomes de pastas e arquivos.",
+  "rename.reason.latinTitleRequired":
+    "Defina um nome para o título em letras latinas antes de renomear.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "O nome de pasta ou arquivo gerado contém letras fora do alfabeto latino. Confira o modelo de nomes e os valores usados nele.",
   "settings.colonReplacementLabel": "Trocar os dois-pontos nos nomes",
   "settings.colonReplacementRemove": "Remover (padrão)",
   "settings.colonReplacementSmartDash":
@@ -6423,7 +6436,7 @@ const pt_BR: LocaleDictionary = {
   "title.naming.label": "Nome usado nas pastas e nos arquivos",
   "title.naming.source": "Nome da fonte de metadados",
   "title.naming.fixed": "Nome fixado",
-  "title.naming.follow": "Voltar a seguir a fonte",
+  "title.naming.follow": "Usar o nome automático",
   "title.naming.difference": "O nome da fonte é diferente do nome fixado.",
   "title.naming.keep": "Manter o nome atual",
   "title.naming.adopt": "Adotar o nome novo",

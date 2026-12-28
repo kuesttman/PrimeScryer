@@ -943,7 +943,8 @@ impl TitleStore {
                     title.facet = facet;
                 }
                 let previous_tags = title.tags.clone();
-                if let Some(tags) = tags {
+                if let Some(mut tags) = tags {
+                    title.preserve_automatic_naming_in(&mut tags);
                     title.tags = tags;
                 }
                 if let Some(root_folder_id) = root_folder_id {
@@ -4115,6 +4116,8 @@ impl TitleRepository for TitleStore {
             Box::pin(async move {
                 let mut title = load_title_canonical_tx_or_not_found(tx, &id, true).await?;
                 title.external_ids = external_ids;
+                let mut tags = tags;
+                title.preserve_automatic_naming_in(&mut tags);
                 title.tags = tags;
                 title.year = None;
                 title.overview = None;
@@ -5210,6 +5213,9 @@ fn parse_facet(raw: &str) -> MediaFacet {
 }
 
 fn apply_title_metadata_update(title: &mut Title, metadata: TitleMetadataUpdate) -> AppResult<()> {
+    if let Some((language, name)) = metadata.automatic_naming_candidate {
+        title.pin_automatic_naming(&language, &name);
+    }
     if let Some(name) = metadata.name.filter(|value| !value.is_empty()) {
         title.name = name;
     }

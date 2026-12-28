@@ -167,6 +167,7 @@ async fn mark_manual_import_reconciliation(app: &AppUseCase, import_id: &str, me
         import_id,
         &payload,
         format!("Manual reconciliation required: {message}"),
+        None,
         true,
         ManualImportRetrySchedule::default(),
         file_results,
@@ -268,10 +269,6 @@ async fn process_pending_manual_import(
         .result_json
         .as_deref()
         .and_then(|json| serde_json::from_str::<ManualImportExecutionResult>(json).ok());
-    let previous_file_results = previous_result
-        .as_ref()
-        .map(|result| result.file_results.clone())
-        .unwrap_or_default();
 
     let mut evidence_retry_attempts = previous_result
         .as_ref()
@@ -290,74 +287,14 @@ async fn process_pending_manual_import(
             }
             result
         }
-        Err(
-            AppError::ManualReconciliationRequired(message)
-            | AppError::ManualReconciliationRefused { message, .. },
-        ) => QueuedManualImportOutcome {
-            status: ImportStatus::Pending,
-            result_json: manual_import_pending_result_json(
-                &record.id,
-                &payload,
-                format!("Manual reconciliation required: {message}"),
-                true,
-                ManualImportRetrySchedule {
-                    evidence_attempts: evidence_retry_attempts,
-                    ..Default::default()
-                },
-                previous_file_results.clone(),
-            ),
-            files_imported_this_pass: 0,
-            completed: None,
-            title_id: payload.title_id.clone(),
-            expected_mapping_count: Some(payload.files.len()),
-            prior_import_proven: false,
-            cleanup_retry: None,
-        },
-        Err(AppError::ImportEvidenceUnavailable(message)) => {
-            let retry_attempts = previous_result
-                .as_ref()
-                .map_or(1, |result| result.retry_attempts.saturating_add(1));
-            let next_retry_at = now() + manual_import_recovery_retry_delay(retry_attempts);
-            QueuedManualImportOutcome {
-                status: ImportStatus::Pending,
-                result_json: manual_import_pending_result_json(
-                    &record.id,
-                    &payload,
-                    format!("Import evidence is temporarily unavailable: {message}"),
-                    false,
-                    ManualImportRetrySchedule {
-                        attempts: retry_attempts,
-                        evidence_attempts: evidence_retry_attempts,
-                        next_at: Some(next_retry_at),
-                    },
-                    previous_file_results,
-                ),
-                files_imported_this_pass: 0,
-                completed: None,
-                title_id: payload.title_id.clone(),
-                expected_mapping_count: Some(payload.files.len()),
-                prior_import_proven: false,
-                cleanup_retry: None,
-            }
-        }
-        Err(error) => QueuedManualImportOutcome {
-            status: ImportStatus::Failed,
-            result_json: manual_import_result_with_reason(
-                &record.id,
-                &payload,
-                ImportStatus::Failed,
-                Some(classify_manual_import_error(&error)),
-                Some(error.to_string()),
-                Vec::new(),
-                manual_offer_request_error_reason(&payload, &error),
-            ),
-            files_imported_this_pass: 0,
-            completed: None,
-            title_id: payload.title_id.clone(),
-            expected_mapping_count: None,
-            prior_import_proven: false,
-            cleanup_retry: None,
-        },
+        Err(error) => queued_manual_import_failure(
+            &error,
+            &record.id,
+            &payload,
+            previous_result.as_ref(),
+            evidence_retry_attempts,
+            now,
+        ),
     };
 
     if let Err(error) = app
@@ -3317,10 +3254,86 @@ struct ManualImportRetrySchedule {
     next_at: Option<DateTime<Utc>>,
 }
 
+fn queued_manual_import_failure(
+    error: &AppError,
+    import_id: &str,
+    payload: &ManualImportRequestPayload,
+    previous_result: Option<&ManualImportExecutionResult>,
+    evidence_retry_attempts: u32,
+    now: fn() -> DateTime<Utc>,
+) -> QueuedManualImportOutcome {
+    let previous_file_results = || {
+        previous_result
+            .map(|result| result.file_results.clone())
+            .unwrap_or_default()
+    };
+    let (status, result_json) = if let Some(message) = error.manual_reconciliation_message() {
+        (
+            ImportStatus::Pending,
+            manual_import_pending_result_json(
+                import_id,
+                payload,
+                format!("Manual reconciliation required: {message}"),
+                error.reason(),
+                true,
+                ManualImportRetrySchedule {
+                    evidence_attempts: evidence_retry_attempts,
+                    ..Default::default()
+                },
+                previous_file_results(),
+            ),
+        )
+    } else if let AppError::ImportEvidenceUnavailable(message) = error {
+        let retry_attempts =
+            previous_result.map_or(1, |result| result.retry_attempts.saturating_add(1));
+        let next_retry_at = now() + manual_import_recovery_retry_delay(retry_attempts);
+        (
+            ImportStatus::Pending,
+            manual_import_pending_result_json(
+                import_id,
+                payload,
+                format!("Import evidence is temporarily unavailable: {message}"),
+                None,
+                false,
+                ManualImportRetrySchedule {
+                    attempts: retry_attempts,
+                    evidence_attempts: evidence_retry_attempts,
+                    next_at: Some(next_retry_at),
+                },
+                previous_file_results(),
+            ),
+        )
+    } else {
+        (
+            ImportStatus::Failed,
+            manual_import_result_with_reason(
+                import_id,
+                payload,
+                ImportStatus::Failed,
+                Some(classify_manual_import_error(error)),
+                Some(error.to_string()),
+                Vec::new(),
+                manual_offer_request_error_reason(payload, error),
+            ),
+        )
+    };
+    QueuedManualImportOutcome {
+        status,
+        result_json,
+        files_imported_this_pass: 0,
+        completed: None,
+        title_id: payload.title_id.clone(),
+        expected_mapping_count: (status == ImportStatus::Pending).then_some(payload.files.len()),
+        prior_import_proven: false,
+        cleanup_retry: None,
+    }
+}
+
 fn manual_import_pending_result_json(
     import_id: &str,
     payload: &ManualImportRequestPayload,
     message: String,
+    reason: Option<&str>,
     requires_reconciliation: bool,
     retry: ManualImportRetrySchedule,
     file_results: Vec<ManualImportFileResult>,
@@ -3333,7 +3346,7 @@ fn manual_import_pending_result_json(
         status: ImportStatus::Pending,
         error_code: Some(ImportErrorCode::Unknown),
         error_message: Some(message),
-        reason_code: None,
+        reason_code: reason.map(str::to_owned),
         requires_reconciliation,
         retry_attempts: retry.attempts,
         evidence_retry_attempts: retry.evidence_attempts,
@@ -3799,6 +3812,7 @@ async fn execute_manual_series_movie_import(
         colon_replacement,
     )
     .join(rendered_filename);
+    naming_title.require_latin_destination(full_folder_path, &dest_path, rename_enabled)?;
     if destination_kept_for_other_profile(&all_title_files, &dest_path, &profile_slot).is_some() {
         return Ok(manual_import_file_result(
             mapping,
@@ -4567,7 +4581,7 @@ async fn execute_manual_import_with_release_evidence_inner(
         specials_folder_template,
     } = resolve_import_paths(app, &title).await?;
     let full_folder_path = effective_title_folder_path(&media_root, &title, &folder_template, None, colon_replacement);
-    ensure_import_title_folder_available(app, &title, &full_folder_path).await?;
+    ensure_import_title_folder_available(app, &title, &media_root, &full_folder_path).await?;
     let quality_profile =
         resolve_import_quality_profile(app, &title, &scryer_domain::ProfileSlot::main()).await?;
     // Added quality profiles a mapping names, resolved once each.
@@ -5655,6 +5669,7 @@ impl ManualCleanupRetry {
             import_id,
             payload,
             self.message.clone(),
+            None,
             false,
             ManualImportRetrySchedule {
                 attempts: retry_attempts,
@@ -6528,10 +6543,10 @@ mod manual_import_recovery_tests {
         assert_eq!(attempts, 0);
     }
 
-    /// Every result the poller writes for a reconciliation sets the flag, so
-    /// reading the flag alone keeps every current row's outcome.
     #[test]
-    fn every_reconciliation_result_written_sets_the_flag() {
+    fn queued_manual_import_preserves_reconciliation_and_retry_classification() {
+        use crate::error_reasons::library::{RENAME_CHOSEN_NAME_INVALID, RENAME_NON_LATIN_PATH};
+
         let payload = ManualImportRequestPayload {
             requested_by_user_id: None,
             title_id: Some("title-1".to_string()),
@@ -6545,17 +6560,58 @@ mod manual_import_recovery_tests {
             archive_workspace_root: None,
             requested_at: "2026-08-17T00:00:00Z".to_string(),
         };
-        let json = manual_import_pending_result_json(
-            "manual-import-1",
-            &payload,
-            "Manual reconciliation required: worker ended".to_string(),
-            true,
-            ManualImportRetrySchedule::default(),
-            Vec::new(),
-        )
-        .expect("result JSON");
-        let value = serde_json::from_str::<serde_json::Value>(&json).expect("JSON");
-        assert_eq!(value["requires_reconciliation"], serde_json::json!(true));
+        let classify = |error| {
+            let outcome = queued_manual_import_failure(
+                &error,
+                "manual-import-1",
+                &payload,
+                None,
+                2,
+                Utc::now,
+            );
+            let result = serde_json::from_str::<ManualImportExecutionResult>(
+                outcome.result_json.as_deref().expect("result JSON"),
+            )
+            .expect("parse result JSON");
+            assert_eq!(outcome.status, result.status);
+            result
+        };
+        for reason in [
+            None,
+            Some(crate::error_reasons::import::IO_FAILED),
+            Some(RENAME_CHOSEN_NAME_INVALID),
+            Some(RENAME_NON_LATIN_PATH),
+        ] {
+            let error = match reason {
+                Some(reason) => AppError::ManualReconciliationRefused {
+                    message: "synthetic".into(),
+                    reason,
+                    facts: Vec::new(),
+                },
+                None => AppError::ManualReconciliationRequired("synthetic".into()),
+            };
+            let result = classify(error);
+            assert_eq!(result.status, ImportStatus::Pending);
+            assert!(result.requires_reconciliation);
+            assert_eq!(result.reason_code.as_deref(), reason);
+            assert_eq!(
+                result.error_message.as_deref(),
+                Some("Manual reconciliation required: synthetic")
+            );
+            assert_eq!(result.evidence_retry_attempts, 2);
+            assert!(result.next_retry_at.is_none());
+        }
+        let retry = classify(AppError::ImportEvidenceUnavailable("synthetic".into()));
+        assert_eq!(retry.status, ImportStatus::Pending);
+        assert!(!retry.requires_reconciliation);
+        assert!(retry.next_retry_at.is_some());
+        let failure = classify(AppError::validation_refused(
+            RENAME_NON_LATIN_PATH,
+            "synthetic",
+        ));
+        assert_eq!(failure.status, ImportStatus::Failed);
+        assert!(!failure.requires_reconciliation);
+        assert!(failure.next_retry_at.is_none());
     }
 
     /// A manual import whose source cleanup keeps failing is retried until the

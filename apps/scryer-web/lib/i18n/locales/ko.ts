@@ -6134,6 +6134,18 @@ const ko: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "시즌 폴더 템플릿은 {season}, 제목, 연도, 외부 ID 토큰을 지원합니다. 잘못된 토큰: {{token}}",
   "settings.folderRenameSectionTitle": "폴더 이름 변경",
+  "settings.titleNamingLanguageOrder": "새 폴더 및 파일 이름의 언어 우선순위",
+  "settings.titleNamingPortuguese": "포르투갈어",
+  "settings.titleNamingEnglish": "영어",
+  "settings.titleNamingOriginalLatin": "원제(라틴 문자 표기)",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "포르투갈어, 영어, 원제를 각각 한 번씩 지정하세요.",
+  "queue.attention.titleNamingLatinRequired":
+    "가져오려면 폴더 및 파일 이름에 라틴 문자 표기를 사용하세요.",
+  "rename.reason.latinTitleRequired":
+    "이름을 변경하기 전에 제목 이름을 라틴 문자로 설정하세요.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "생성된 폴더 또는 파일 이름에 라틴 문자가 아닌 글자가 포함되어 있습니다. 이름 지정 템플릿과 그 값을 확인하세요.",
   "settings.colonReplacementLabel": "이름의 콜론 바꾸기",
   "settings.colonReplacementRemove": "제거 (기본값)",
   "settings.colonReplacementSmartDash":
@@ -6260,7 +6272,7 @@ const ko: LocaleDictionary = {
   "title.naming.label": "폴더와 파일에 사용할 이름",
   "title.naming.source": "메타데이터 소스의 이름",
   "title.naming.fixed": "고정된 이름",
-  "title.naming.follow": "소스 이름 다시 따르기",
+  "title.naming.follow": "자동으로 선택한 이름 사용",
   "title.naming.difference": "소스 이름이 고정된 이름과 다릅니다.",
   "title.naming.keep": "현재 이름 유지",
   "title.naming.adopt": "새 이름 적용",

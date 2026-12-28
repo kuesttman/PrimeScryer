@@ -430,6 +430,7 @@ async fn set_folder_template(ctx: &TestContext, facet: MediaFacet, template: &st
                 use_season_folders: None,
                 rename_enabled: None,
                 rename_template: None,
+                title_naming_language_order: None,
                 rename_collision_policy: None,
                 rename_missing_metadata_policy: None,
                 filler_policy: None,

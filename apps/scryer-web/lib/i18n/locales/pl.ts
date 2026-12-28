@@ -6507,6 +6507,19 @@ const pl: LocaleDictionary = {
     "Ostatni folder w szablonie musi zawierać token tytułu lub zewnętrznego ID",
   "settings.folderValidationIllegalCharacter":
     "Szablon folderu zawiera znak niedozwolony w systemie plików: {{character}}",
+  "settings.titleNamingLanguageOrder":
+    "Kolejność języków w nazwach nowych folderów i plików",
+  "settings.titleNamingPortuguese": "Portugalski",
+  "settings.titleNamingEnglish": "Angielski",
+  "settings.titleNamingOriginalLatin": "Oryginał zapisany alfabetem łacińskim",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Uwzględnij portugalski, angielski i oryginał dokładnie po jednym razie.",
+  "queue.attention.titleNamingLatinRequired":
+    "Aby zaimportować, użyj pisma łacińskiego w nazwach folderów i plików.",
+  "rename.reason.latinTitleRequired":
+    "Przed zmianą nazwy ustaw nazwę tytułu zapisaną alfabetem łacińskim.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "Wygenerowana nazwa folderu lub pliku zawiera litery spoza alfabetu łacińskiego. Sprawdź szablon nazewnictwa i jego wartości.",
   "settings.colonReplacementLabel": "Zastępuj dwukropki w nazwach",
   "settings.colonReplacementRemove": "Usuń (domyślnie)",
   "settings.colonReplacementSmartDash":
@@ -6635,7 +6648,7 @@ const pl: LocaleDictionary = {
   "title.naming.label": "Nazwa używana w folderach i plikach",
   "title.naming.source": "Nazwa ze źródła metadanych",
   "title.naming.fixed": "Przypięta nazwa",
-  "title.naming.follow": "Znów używaj nazwy ze źródła",
+  "title.naming.follow": "Użyj automatycznej nazwy",
   "title.naming.difference": "Nazwa ze źródła różni się od przypiętej nazwy.",
   "title.naming.keep": "Zachowaj bieżącą nazwę",
   "title.naming.adopt": "Przyjmij nową nazwę",

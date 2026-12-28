@@ -91,7 +91,7 @@ async fn import_series_download(
         specials_folder_template,
     } = resolve_import_paths(app, title).await?;
     let full_folder_path = effective_title_folder_path(&media_root, title, &folder_template, None, colon_replacement);
-    ensure_import_title_folder_available(app, title, &full_folder_path).await?;
+    ensure_import_title_folder_available(app, title, &media_root, &full_folder_path).await?;
 
     let quality_profile =
         resolve_import_quality_profile(app, title, release_evidence.profile_slot()).await?;
@@ -2761,8 +2761,8 @@ pub(crate) fn episode_import_rename_tokens(
             season_order: &season,
             episode: ep_num_str,
             absolute_episode: &absolute_episode,
-            episode_title: episode_title.unwrap_or(""),
-            season_name: season_name.unwrap_or(""),
+            episode_title: title.optional_naming_text(episode_title.unwrap_or("")),
+            season_name: title.optional_naming_text(season_name.unwrap_or("")),
         },
     );
     if let Some(q) = quality_override {

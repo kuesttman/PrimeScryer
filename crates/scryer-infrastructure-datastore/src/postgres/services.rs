@@ -286,6 +286,7 @@ mod tests {
                     &title.id,
                     TitleMetadataUpdate {
                         name: None,
+                        automatic_naming_candidate: None,
                         year: Some(2024),
                         overview: Some("postgres blank install smoke".to_string()),
                         poster_url: Some("https://image.tmdb.org/t/p/original/scryer-pg-blank-install-poster.jpg".to_string()),

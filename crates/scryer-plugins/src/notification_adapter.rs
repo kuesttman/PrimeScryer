@@ -253,7 +253,12 @@ fn plugin_notification_request(payload: &NotificationPayload) -> PluginNotificat
             sort_title: title.sort_title.clone(),
             background_url: title.background_url.clone(),
             poster_url: title.poster_url.clone(),
-            tags: title.tags.clone(),
+            tags: title
+                .tags
+                .iter()
+                .filter(|tag| !scryer_domain::title_naming::is_automatic_naming_tag(tag))
+                .cloned()
+                .collect(),
             aliases: title.aliases.clone(),
             original_language: title.original_language.clone(),
             original_country: title.original_country.clone(),
@@ -761,7 +766,10 @@ mod request_mapping_tests {
             sort_title: None,
             poster_url: None,
             background_url: None,
-            tags: Vec::new(),
+            tags: vec![
+                "weeknight".into(),
+                "scryer:automatic-naming:eng:Example".into(),
+            ],
             aliases: Vec::new(),
             original_language: None,
             original_country: None,
@@ -779,6 +787,7 @@ mod request_mapping_tests {
         assert_eq!(json["title"]["runtime_minutes"], 95);
         assert_eq!(json["title"]["studio"], "Studio");
         assert_eq!(json["title"]["content_status"], "Ended");
+        assert_eq!(json["title"]["tags"], serde_json::json!(["weeknight"]));
         assert!(json["title"].get("network").is_none());
     }
 }
