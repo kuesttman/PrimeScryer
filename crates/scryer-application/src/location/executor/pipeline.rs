@@ -302,6 +302,31 @@ impl LocationOperationRunner<'_> {
                                     .contains(&file.stored_destination())
                             })
                             .count();
+                        // Files transfer ahead of `run_title`, so the check it
+                        // makes before writing has to happen here as well.
+                        if missing > 0
+                            && let Err(error) = self
+                                .reconciler
+                                .check_before_transfer(operation, title)
+                                .await
+                        {
+                            failed.insert(
+                                title.title_id.clone(),
+                                PipelineFailure::new(
+                                    classify_title_failure(TitleRunPhase::Moving, &error),
+                                    &error,
+                                ),
+                            );
+                            hub.file_failed(
+                                &operation.id,
+                                &title.title_id,
+                                "",
+                                title.files.iter().map(|file| file.size_bytes).sum(),
+                            );
+                            title_index += 1;
+                            file_index = 0;
+                            continue;
+                        }
                         remaining.insert(title.title_id.clone(), missing);
                         match self
                             .store

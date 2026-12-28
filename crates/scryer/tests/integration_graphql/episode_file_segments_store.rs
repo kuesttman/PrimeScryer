@@ -1475,7 +1475,7 @@ async fn exercise_segment_merge_undo(world: World) {
             )
             .await
             .unwrap(),
-        [last.clone()]
+        std::slice::from_ref(&last)
     );
     let merges = world.merges(10, 0).await;
     assert_eq!(
@@ -1490,7 +1490,7 @@ async fn exercise_segment_merge_undo(world: World) {
             )
             .await
             .unwrap(),
-        [first.clone()]
+        std::slice::from_ref(&first)
     );
     let newer = world
         .merges(10, 0)
@@ -1739,7 +1739,9 @@ async fn exercise_manual_segment_upgrade(world: World, policy: ManualReplacement
         );
         let links = world.links().await;
         assert_eq!(links[&(file.clone(), first.clone())], "additional");
-        assert_eq!(links[&(file.clone(), last.clone())], "additional");
+        // The replacement holds only the first episode, so the kept file
+        // stays the primary one for the other.
+        assert_eq!(links[&(file.clone(), last.clone())], "primary");
     } else {
         let error = result.err().expect("different coverage must be refused");
         assert_eq!(
@@ -1924,6 +1926,12 @@ async fn exercise_segment_location_dedup(mut world: World, case: SegmentLocation
         .update_media_file_path(&source_file, source_path.to_str().unwrap())
         .await
         .unwrap();
+    // The preview compares the recorded size with the one on disk.
+    world
+        .media_files
+        .update_media_file_source_signature(&source_file, bytes.len() as i64, None, None)
+        .await
+        .unwrap();
     let (batch, _) = confirm(
         &world,
         input(&world, source_path.to_string_lossy().into_owned()),
@@ -1946,6 +1954,12 @@ async fn exercise_segment_location_dedup(mut world: World, case: SegmentLocation
     world
         .media_files
         .update_media_file_path(&survivor, destination_path.to_str().unwrap())
+        .await
+        .unwrap();
+    // The preview compares the recorded size with the one on disk.
+    world
+        .media_files
+        .update_media_file_source_signature(&survivor, bytes.len() as i64, None, None)
         .await
         .unwrap();
     if case == SegmentLocationCase::Matching {
@@ -2000,7 +2014,10 @@ async fn exercise_segment_location_dedup(mut world: World, case: SegmentLocation
 
     let request = RootMovePreviewRequest {
         title_ids: vec![source.id.clone(), unrelated.id.clone()],
-        destination: DestinationRequest::to_root(world.title.root_folder_id.clone()),
+        destination: DestinationRequest::to_library_root(
+            world.title.library_id.clone(),
+            world.title.root_folder_id.clone(),
+        ),
     };
     let preview = world
         .ctx_app
@@ -2009,7 +2026,12 @@ async fn exercise_segment_location_dedup(mut world: World, case: SegmentLocation
         .unwrap();
     if case == SegmentLocationCase::KnownConflict {
         let section = preview.plan.section(PlanItemKind::Blocked).unwrap();
-        assert_eq!(preview.plan.counts.for_kind(PlanItemKind::Blocked), 1);
+        assert_eq!(
+            preview.plan.counts.for_kind(PlanItemKind::Blocked),
+            1,
+            "{:#?}",
+            preview.plan
+        );
         let item = &section.items.items[0];
         assert_eq!(item.title_id.as_deref(), Some(source.id.as_str()));
         assert_eq!(
@@ -2019,7 +2041,12 @@ async fn exercise_segment_location_dedup(mut world: World, case: SegmentLocation
         assert_eq!(item.source_path.as_deref(), source_path.to_str());
         assert!(preview.execution.title(&unrelated.id).is_some());
     } else {
-        assert_eq!(preview.plan.counts.for_kind(PlanItemKind::Dedup), 1);
+        assert_eq!(
+            preview.plan.counts.for_kind(PlanItemKind::Dedup),
+            1,
+            "{:#?}",
+            preview.plan
+        );
         let accepted = world
             .ctx_app
             .start_root_move(
@@ -2057,7 +2084,7 @@ async fn exercise_segment_location_dedup(mut world: World, case: SegmentLocation
                 .iter()
                 .find(|row| row.title_id == source.id)
                 .unwrap();
-            assert_eq!(failed.state, TitleCheckpointState::Failed);
+            assert_eq!(failed.state, TitleCheckpointState::Failed, "{failed:?}");
             let outcome = world
                 .ctx_app
                 .location_transfer_title_outcome(&world.actor, &operation.id, &source.id)

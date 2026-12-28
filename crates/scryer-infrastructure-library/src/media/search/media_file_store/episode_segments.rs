@@ -17,7 +17,7 @@ const CHUNK: usize = 500;
 fn again<'tx, 'db>(exec: &'tx mut SqlExec<'_, 'db>) -> SqlExec<'tx, 'db> {
     match exec {
         SqlExec::Target(target) => SqlExec::Target(*target),
-        SqlExec::Tx(tx) => SqlExec::Tx(&mut **tx),
+        SqlExec::Tx(tx) => SqlExec::Tx(tx),
     }
 }
 

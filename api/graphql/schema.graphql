@@ -26359,11 +26359,11 @@ type MutationRoot {
 		"""
 		The same catalog files and positions used for the preview.
 		"""
-		rows: [EpisodeFileSegmentsRowInput!]!
+		rows: [EpisodeFileSegmentsRowInput!]!,
 		"""
 		Fingerprint returned by the preview.
 		"""
-		fingerprint: String!
+		fingerprint: String!,
 		"""
 		Caller-chosen identifier for retrying this exact confirmation.
 		"""
