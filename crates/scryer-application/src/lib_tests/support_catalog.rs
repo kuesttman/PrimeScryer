@@ -1584,7 +1584,8 @@ impl TitleRepository for MockTitleRepo {
             title.facet = facet;
         }
 
-        if let Some(tags) = tags {
+        if let Some(mut tags) = tags {
+            tags.retain(|tag| !scryer_domain::title_naming::is_automatic_naming_tag(tag));
             title.tags = tags;
         }
 
@@ -1652,6 +1653,9 @@ impl TitleRepository for MockTitleRepo {
             .iter_mut()
             .find(|entry| entry.id == id)
             .ok_or_else(|| AppError::NotFound(format!("title {}", id)))?;
+        if let Some((language, name)) = metadata.automatic_naming_candidate {
+            title.pin_automatic_naming(&language, &name);
+        }
         title.name = metadata.name.unwrap_or(title.name.clone());
         title.year = metadata.year;
         title.overview = metadata.overview;
@@ -1726,6 +1730,8 @@ impl TitleRepository for MockTitleRepo {
             .find(|entry| entry.id == id)
             .ok_or_else(|| AppError::NotFound(format!("title {}", id)))?;
         title.external_ids = external_ids;
+        let mut tags = tags;
+        tags.retain(|tag| !scryer_domain::title_naming::is_automatic_naming_tag(tag));
         title.tags = tags;
         Ok(title.clone())
     }

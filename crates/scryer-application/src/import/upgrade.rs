@@ -9,6 +9,7 @@ use crate::domain_events::{
     DomainEventActor, created_media_update, deleted_media_update, modified_media_update,
     new_title_domain_event, title_context_snapshot,
 };
+use crate::library::naming_names::NamingTitle;
 use crate::location::model::VerificationDepth;
 use crate::recycle_bin::{self, RecycleBinConfig};
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
@@ -441,6 +442,7 @@ pub(crate) async fn execute_upgrade(
     let dest_path = if replaced_file.is_kept() {
         kept_dest_path = kept_upgrade_destination(
             app,
+            title,
             existing_file,
             source_path,
             dest_path,
@@ -609,7 +611,8 @@ pub(crate) async fn replace_paired_film_file(
             .file_stem()
             .map(|stem| stem.to_string_lossy().into_owned())
             .unwrap_or_default();
-        kept_upgrade_destination(app, paired_old, &new_source, &dest_path, &link_name).await?
+        kept_upgrade_destination(app, other, paired_old, &new_source, &dest_path, &link_name)
+            .await?
     } else {
         dest_path
     };
@@ -2173,16 +2176,17 @@ async fn finalize_kept_upgrade(
 /// The replaced file stays where it is, so the replacement never takes a
 /// name the catalog gives to a file: the replaced file's own, or another
 /// file's. It then goes beside `dest_path` under the release's name (see
-/// [`kept_upgrade_sibling_path`]). That name comes from the release alone, so
-/// a retry computes the same one and the importer adopts the file already
-/// there. A catalog row at `dest_path` that an earlier attempt of this same
-/// source left is this import's own file and keeps its name.
+/// [`kept_upgrade_sibling_path`]). The release and the title's naming policy
+/// determine the suffix, so a retry with the same inputs adopts the file
+/// already there. A catalog row at `dest_path` left by an earlier attempt of
+/// this source is this import's own file and keeps its name.
 ///
 /// One catalog read and no disk probe: the importer still refuses any
 /// occupied destination it cannot prove is this source, so nothing here can
 /// make it write over a file.
 async fn kept_upgrade_destination(
     app: &AppUseCase,
+    title: &Title,
     existing_file: &TitleMediaFile,
     source_path: &Path,
     dest_path: &Path,
@@ -2206,7 +2210,7 @@ async fn kept_upgrade_destination(
     if !held_by_catalog_file {
         return Ok(dest_path.to_path_buf());
     }
-    let own_path = kept_upgrade_sibling_path(dest_path, release_name);
+    let own_path = kept_upgrade_sibling_path(title, dest_path, release_name);
     if own_path == old_path {
         return Err(AppError::Repository(format!(
             "refusing to place a kept upgrade over the file it replaces: {}",
@@ -2221,7 +2225,7 @@ async fn kept_upgrade_destination(
 /// name is cut to 48 characters and the first eight hex digits of its
 /// BLAKE3 hash keep two releases apart; the stem is shortened so the whole
 /// name fits the filesystem's limit.
-fn kept_upgrade_sibling_path(dest_path: &Path, release_name: &str) -> PathBuf {
+fn kept_upgrade_sibling_path(title: &Title, dest_path: &Path, release_name: &str) -> PathBuf {
     let parent = dest_path.parent().unwrap_or_else(|| Path::new("."));
     let stem = dest_path
         .file_stem()
@@ -2231,7 +2235,8 @@ fn kept_upgrade_sibling_path(dest_path: &Path, release_name: &str) -> PathBuf {
         .extension()
         .map(|extension| format!(".{}", extension.to_string_lossy()))
         .unwrap_or_default();
-    let label = crate::library::rename::sanitize_filesystem_component(release_name)
+    let label = title.optional_naming_text(release_name);
+    let label = crate::library::rename::sanitize_filesystem_component(label)
         .trim()
         .chars()
         .take(48)
@@ -3396,14 +3401,19 @@ async fn remove_imported_replacement(dest_path: &std::path::Path) {
 mod kept_upgrade_name_tests {
     use super::*;
 
+    fn naming_title() -> Title {
+        crate::lib_tests::make_due_hydration_title("film", scryer_domain::MediaFacet::Movie, 1)
+    }
+
     fn name_of(path: &Path) -> String {
         path.file_name().unwrap().to_string_lossy().into_owned()
     }
 
     #[test]
     fn the_replacement_is_named_after_its_release_beside_the_destination() {
+        let title = naming_title();
         let dest = Path::new("/library/Film (2020)/Film (2020).mkv");
-        let own = kept_upgrade_sibling_path(dest, "Film.2020.2160p.WEB-DL.x265-GRP");
+        let own = kept_upgrade_sibling_path(&title, dest, "Film.2020.2160p.WEB-DL.x265-GRP");
         assert_eq!(own.parent(), dest.parent());
         let name = name_of(&own);
         assert!(
@@ -3412,22 +3422,21 @@ mod kept_upgrade_name_tests {
         );
         assert!(name.ends_with(".mkv"), "{name}");
         assert_ne!(own, dest);
-        // The name comes from the release alone: a retry lands on the same
-        // file, and another release on another.
+        // A retry lands on the same file, and another release on another.
         assert_eq!(
             own,
-            kept_upgrade_sibling_path(dest, "Film.2020.2160p.WEB-DL.x265-GRP")
+            kept_upgrade_sibling_path(&title, dest, "Film.2020.2160p.WEB-DL.x265-GRP")
         );
         assert_ne!(
             own,
-            kept_upgrade_sibling_path(dest, "Film.2020.2160p.BluRay.x265-GRP")
+            kept_upgrade_sibling_path(&title, dest, "Film.2020.2160p.BluRay.x265-GRP")
         );
     }
 
     #[test]
     fn a_release_name_cannot_leave_the_destination_folder() {
         let dest = Path::new("/library/Film (2020)/Film (2020).mkv");
-        let own = kept_upgrade_sibling_path(dest, "../../outside/..\\evil:name");
+        let own = kept_upgrade_sibling_path(&naming_title(), dest, "../../outside/..\\evil:name");
         assert_eq!(own.parent(), dest.parent());
         let name = name_of(&own);
         assert!(!name.contains('/') && !name.contains('\\'), "{name}");
@@ -3437,7 +3446,7 @@ mod kept_upgrade_name_tests {
     fn a_long_name_is_shortened_to_the_filesystem_limit_and_keeps_its_extension() {
         let dest = Path::new("/library/Show").join(format!("{}.mkv", "é".repeat(120)));
         assert_eq!(name_of(&dest).len(), 244);
-        let own = kept_upgrade_sibling_path(&dest, &"Release.Name.".repeat(20));
+        let own = kept_upgrade_sibling_path(&naming_title(), &dest, &"Release.Name.".repeat(20));
         let name = name_of(&own);
         assert!(
             name.len() <= crate::location::verify::FILE_NAME_MAX_BYTES,
@@ -3451,11 +3460,31 @@ mod kept_upgrade_name_tests {
     #[test]
     fn an_empty_release_name_still_gives_a_name_of_its_own() {
         let dest = Path::new("/library/Film (2020)/Film (2020).mkv");
-        let own = kept_upgrade_sibling_path(dest, "");
+        let own = kept_upgrade_sibling_path(&naming_title(), dest, "");
         let name = name_of(&own);
         assert!(name.starts_with("Film (2020) - "), "{name}");
         assert!(name.ends_with(".mkv"), "{name}");
         assert_ne!(own, dest);
+    }
+
+    #[test]
+    fn automatic_naming_keeps_the_release_hash_when_omitting_its_non_latin_label() {
+        let mut title = naming_title();
+        let dest = Path::new("/library/Lantern Harbor/Lantern Harbor.mkv");
+        let release = "灯の旅.2160p";
+        let legacy = kept_upgrade_sibling_path(&title, dest, release);
+        assert!(name_of(&legacy).contains(release));
+
+        title.automatic_naming = Some(scryer_domain::title_naming::AutomaticNaming::Pinned {
+            language: "en".into(),
+            name: "Lantern Harbor".into(),
+        });
+        let own = kept_upgrade_sibling_path(&title, dest, release);
+        let hash = blake3::hash(release.as_bytes()).to_hex();
+        assert_eq!(
+            name_of(&own),
+            format!("Lantern Harbor - {}.mkv", &hash.as_str()[..8])
+        );
     }
 
     #[test]

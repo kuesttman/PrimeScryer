@@ -1,9 +1,60 @@
 //! Language-specific naming tokens. Catalog collation is deliberately separate.
 
 use regex::Regex;
+use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use unicode_segmentation::UnicodeSegmentation;
+
+/// On-disk marker used by the title store for automatic naming state.
+pub const AUTOMATIC_NAMING_TAG_PREFIX: &str = "scryer:automatic-naming:";
+
+/// Whether a stored tag holds automatic naming state.
+pub fn is_automatic_naming_tag(tag: &str) -> bool {
+    tag.starts_with(AUTOMATIC_NAMING_TAG_PREFIX)
+}
+
+static NON_LATIN_LETTER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"[[\p{L}&&\P{Latin}]--[\x{02BB}\x{02BC}]]").expect("non-Latin letter pattern")
+});
+
+/// Only letters are restricted by script. Numbers, marks and symbols may
+/// appear alongside Latin letters or on their own. The modifier letters
+/// turned comma (ʻokina) and apostrophe also occur in Latin spelling.
+pub fn has_only_latin_letters(name: &str) -> bool {
+    !NON_LATIN_LETTER.is_match(name)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AutomaticNaming {
+    Pending,
+    Pinned { language: String, name: String },
+}
+
+impl crate::Title {
+    /// `None` is a title from before automatic naming. An empty spelling
+    /// marks a new title for which no name has been pinned yet.
+    pub fn automatic_naming(&self) -> Option<(&str, &str)> {
+        match self.automatic_naming.as_ref()? {
+            AutomaticNaming::Pending => Some(("", "")),
+            AutomaticNaming::Pinned { language, name } => Some((language, name)),
+        }
+    }
+
+    pub fn awaits_automatic_naming(&self) -> bool {
+        self.automatic_naming == Some(AutomaticNaming::Pending)
+    }
+
+    /// When updating, call on the current persisted row under its write lock.
+    pub fn pin_automatic_naming(&mut self, language: &str, name: &str) {
+        if !name.is_empty() && self.awaits_automatic_naming() {
+            self.automatic_naming = Some(AutomaticNaming::Pinned {
+                language: language.to_owned(),
+                name: name.to_owned(),
+            });
+        }
+    }
+}
 
 struct Articles {
     aliases: &'static [&'static str],
@@ -190,6 +241,36 @@ fn title_initial_character(title: &str, group_digits: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn latin_title_names_accept_modifier_apostrophes() {
+        assert!(has_only_latin_letters("Hawai\u{02BB}i"));
+        assert!(has_only_latin_letters("Hawai\u{02BC}i"));
+    }
+
+    #[test]
+    fn latin_title_names_accept_non_letters_and_reject_other_scripts() {
+        for valid in [
+            "Re:Zero",
+            "86",
+            "Pokémon",
+            "WALL·E",
+            "★",
+            "Poke\u{301}mon",
+            "Łódź",
+        ] {
+            assert!(has_only_latin_letters(valid), "{valid}");
+        }
+        for invalid in [
+            "灯の旅",
+            "Light 여행",
+            "Light мир",
+            "Light ω",
+            "Light \u{3005}",
+        ] {
+            assert!(!has_only_latin_letters(invalid), "{invalid}");
+        }
+    }
 
     #[test]
     fn naming_articles_do_not_consume_contractions_or_language_collisions() {

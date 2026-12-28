@@ -1442,7 +1442,7 @@ impl AppUseCase {
                 run.before_state_json = serde_json::json!({
                     "schema_version": 1,
                     "quality_profile_id": current,
-                    "title_tags": title.tags,
+                    "title_tags": title_tags_for_snapshot(title),
                 })
                 .to_string();
                 if current.is_some_and(|current| {
@@ -2013,7 +2013,7 @@ impl AppUseCase {
                 "enabled": choice.enabled,
                 "quality_profile_id": choice.quality_profile_id,
             })),
-            "title_tags": title.tags,
+            "title_tags": title_tags_for_snapshot(title),
         })
         .to_string();
         if crate::settings::runtime::quality_profile_ids_equal(&current, target) {
@@ -2978,12 +2978,9 @@ fn sequence_step_before_state_holds(
                     .collect::<Option<Vec<_>>>()
             })
             .is_some_and(|tags| {
-                title.tags.len() == tags.len()
-                    && title
-                        .tags
-                        .iter()
-                        .zip(tags)
-                        .all(|(current, saved)| current == saved)
+                title_tags_for_snapshot(title).into_iter().eq(tags
+                    .into_iter()
+                    .filter(|tag| !scryer_domain::title_naming::is_automatic_naming_tag(tag)))
             }),
         (LifecycleActionStepKind::Monitor, LifecycleActionStepParameters::None)
             if candidate.subject_kind == "title"
@@ -3009,6 +3006,15 @@ fn sequence_step_before_state_holds(
         }
         _ => false,
     }
+}
+
+fn title_tags_for_snapshot(title: &Title) -> Vec<&str> {
+    title
+        .tags
+        .iter()
+        .map(String::as_str)
+        .filter(|tag| !scryer_domain::title_naming::is_automatic_naming_tag(tag))
+        .collect()
 }
 
 /// Whether the title now sits where a recorded move sent it: in the target
@@ -3128,7 +3134,7 @@ fn sequence_step_run(
             "schema_version": 1,
             "facts_monitored": title.monitored,
             "monitoring_changed": false,
-            "title_tags": title.tags,
+            "title_tags": title_tags_for_snapshot(title),
         })
         .to_string(),
         target_identity_json: serde_json::json!({

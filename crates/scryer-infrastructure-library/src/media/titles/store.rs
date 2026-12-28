@@ -24,6 +24,7 @@ use scryer_application::{
 use scryer_domain::{
     ExternalId, MediaFacet, MonitorSelection, Title, TitleTagDefinition,
     title_catalog_name_tie_key, title_catalog_sort_key,
+    title_naming::{AUTOMATIC_NAMING_TAG_PREFIX, AutomaticNaming, is_automatic_naming_tag},
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value as JsonValue;
@@ -943,7 +944,8 @@ impl TitleStore {
                     title.facet = facet;
                 }
                 let previous_tags = title.tags.clone();
-                if let Some(tags) = tags {
+                if let Some(mut tags) = tags {
+                    tags.retain(|tag| !is_automatic_naming_tag(tag));
                     title.tags = tags;
                 }
                 if let Some(root_folder_id) = root_folder_id {
@@ -3027,11 +3029,13 @@ impl TitleRepository for TitleStore {
             );
             let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
             for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                let mut tags: Vec<String> = decode_title_json_or_default(&row, "tags")?;
+                tags.retain(|tag| !is_automatic_naming_tag(tag));
                 signals.push(
                     scryer_application::transcoding::content::TitleContentSignals {
                         title_id: row.text("id")?,
                         facet: parse_facet(&row.text("facet")?),
-                        tags: decode_title_json_or_default(&row, "tags")?,
+                        tags,
                         external_ids: decode_title_json_or_default(&row, "external_ids")?,
                         genre_tags: Vec::new(),
                     },
@@ -4115,6 +4119,8 @@ impl TitleRepository for TitleStore {
             Box::pin(async move {
                 let mut title = load_title_canonical_tx_or_not_found(tx, &id, true).await?;
                 title.external_ids = external_ids;
+                let mut tags = tags;
+                tags.retain(|tag| !is_automatic_naming_tag(tag));
                 title.tags = tags;
                 title.year = None;
                 title.overview = None;
@@ -5141,6 +5147,21 @@ where
     R: TitleProjectionRow,
 {
     let facet = parse_facet(&row.text("facet")?);
+    let mut tags: Vec<String> = decode_title_json_or_default(row, "tags")?;
+    let mut automatic_naming = None;
+    tags.retain(|tag| {
+        let Some(value) = tag.strip_prefix(AUTOMATIC_NAMING_TAG_PREFIX) else {
+            return true;
+        };
+        automatic_naming.get_or_insert_with(|| match value.split_once(':') {
+            Some((language, name)) if !name.is_empty() => AutomaticNaming::Pinned {
+                language: language.to_owned(),
+                name: name.to_owned(),
+            },
+            _ => AutomaticNaming::Pending,
+        });
+        false
+    });
     let title = Title {
         id: row.text("id")?,
         library_id: row
@@ -5149,7 +5170,8 @@ where
         name: row.text("name")?,
         facet,
         monitored: row.bool("monitored")?,
-        tags: decode_title_json_or_default(row, "tags")?,
+        tags,
+        automatic_naming,
         external_ids: if include_external_ids {
             decode_title_json_or_default(row, "external_ids")?
         } else {
@@ -5210,6 +5232,9 @@ fn parse_facet(raw: &str) -> MediaFacet {
 }
 
 fn apply_title_metadata_update(title: &mut Title, metadata: TitleMetadataUpdate) -> AppResult<()> {
+    if let Some((language, name)) = metadata.automatic_naming_candidate {
+        title.pin_automatic_naming(&language, &name);
+    }
     if let Some(name) = metadata.name.filter(|value| !value.is_empty()) {
         title.name = name;
     }
@@ -8536,13 +8561,29 @@ fn title_write_args(
     metadata_hydration_next_attempt_at: Option<chrono::DateTime<Utc>>,
     metadata_hydration_attempt_count: i64,
 ) -> Vec<SqlArg> {
+    // Keep the existing storage encoding for both datastores and backups.
+    let naming_tag = match &title.automatic_naming {
+        Some(AutomaticNaming::Pending) => Some(AUTOMATIC_NAMING_TAG_PREFIX.to_owned()),
+        Some(AutomaticNaming::Pinned { language, name }) => {
+            Some(format!("{AUTOMATIC_NAMING_TAG_PREFIX}{language}:{name}"))
+        }
+        None => None,
+    };
+    let stored_tags = title
+        .tags
+        .iter()
+        .filter(|tag| !is_automatic_naming_tag(tag))
+        .cloned()
+        .chain(naming_tag)
+        .map(JsonValue::String)
+        .collect();
     vec![
         SqlArg::Text(title.id.clone()),
         SqlArg::Text(title.library_id.clone()),
         SqlArg::Text(title.name.clone()),
         SqlArg::Text(title.facet.as_str().to_string()),
         SqlArg::Bool(title.monitored),
-        SqlArg::Json(serde_json::to_value(&title.tags).unwrap_or(JsonValue::Array(Vec::new()))),
+        SqlArg::Json(JsonValue::Array(stored_tags)),
         SqlArg::Json(
             serde_json::to_value(&title.external_ids).unwrap_or(JsonValue::Array(Vec::new())),
         ),
@@ -10827,6 +10868,7 @@ mod tests {
             metadata_fetched_at: None,
             min_availability: None,
             digital_release_date: None,
+            automatic_naming: None,
             movie_release_dates: None,
             folder_path: None,
         };
@@ -11073,6 +11115,7 @@ mod tests {
             metadata_fetched_at: None,
             min_availability: None,
             digital_release_date: None,
+            automatic_naming: None,
             movie_release_dates: None,
             folder_path: None,
         }
@@ -12086,6 +12129,56 @@ mod tests {
         );
         clear_title_search_queue(pool).await;
         "synthetic-projection-title".to_string()
+    }
+
+    #[tokio::test]
+    async fn rewriting_title_tags_keeps_the_persisted_automatic_naming_state() {
+        let (store, pool) = migrated_test_store().await;
+        let title_id = create_projection_test_title(&store, &pool).await;
+        sqlx::query("UPDATE titles SET tags = ? WHERE id = ?")
+            .bind(r#"["old label","scryer:automatic-naming:eng:Synthetic: Spelling"]"#)
+            .bind(&title_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let title = TitleRepository::get_by_id(&store, &title_id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(title.tags, ["old label"]);
+        assert_eq!(
+            title.automatic_naming(),
+            Some(("eng", "Synthetic: Spelling"))
+        );
+
+        let updated = TitleRepository::update_metadata(
+            &store,
+            &title_id,
+            None,
+            None,
+            Some(vec![
+                "new label".into(),
+                "scryer:automatic-naming::Tampered".into(),
+            ]),
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(updated.tags, ["new label"]);
+        assert_eq!(updated.automatic_naming(), title.automatic_naming());
+        let stored: String = sqlx::query_scalar("SELECT tags FROM titles WHERE id = ?")
+            .bind(&title_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            serde_json::from_str::<Vec<String>>(&stored).unwrap(),
+            [
+                "new label",
+                "scryer:automatic-naming:eng:Synthetic: Spelling"
+            ]
+        );
     }
 
     #[tokio::test]

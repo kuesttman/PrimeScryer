@@ -4,6 +4,7 @@ query MediaSettings($scope: ContentScopeValue!) {
     scope
     renameEnabled
     renameTemplate
+    titleNamingLanguageOrder
     colonReplacement
     keepMovieCategory
     folderTemplate

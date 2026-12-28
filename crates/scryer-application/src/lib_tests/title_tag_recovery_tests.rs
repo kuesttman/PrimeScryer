@@ -1,6 +1,30 @@
 use super::*;
 
 #[tokio::test]
+async fn replacing_title_tags_keeps_the_automatic_name_out_of_the_tag_bag() {
+    let (app, user) = bootstrap();
+    let title = create_tagged_movie(&app, &user, "Pinned Film").await;
+    app.create_title_tag_definition(&user, "favourites", None)
+        .await
+        .unwrap();
+
+    assert!(title.tags.is_empty());
+    assert_eq!(title.automatic_naming(), Some(("", "Pinned Film")));
+    app.update_title_metadata(
+        &user,
+        &title.id,
+        Some("New catalog spelling".into()),
+        None,
+        Some(vec!["favourites".into()]),
+    )
+    .await
+    .unwrap();
+    let stored = stored_title(&app, &title.id).await;
+    assert_eq!(stored.tags, ["favourites"]);
+    assert_eq!(stored.automatic_naming(), Some(("", "Pinned Film")));
+}
+
+#[tokio::test]
 async fn whole_bag_and_creation_tags_serialize_with_registry_rename() {
     for creating in [false, true] {
         let harness = bootstrap_media_request_app();

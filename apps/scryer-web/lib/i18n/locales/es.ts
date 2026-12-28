@@ -6303,6 +6303,19 @@ const es: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "Las plantillas de carpeta de temporada admiten {season}, título, año y tokens de ID externo. Token no válido: {{token}}",
   "settings.folderRenameSectionTitle": "Renombrado de carpetas",
+  "settings.titleNamingLanguageOrder":
+    "Orden de idiomas para los nombres nuevos de carpetas y archivos",
+  "settings.titleNamingPortuguese": "Portugués",
+  "settings.titleNamingEnglish": "Inglés",
+  "settings.titleNamingOriginalLatin": "Original en escritura latina",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Incluye el portugués, el inglés y el original una vez cada uno.",
+  "queue.attention.titleNamingLatinRequired":
+    "Para importar, usa escritura latina en los nombres de carpetas y archivos.",
+  "rename.reason.latinTitleRequired":
+    "Define un nombre para el título en alfabeto latino antes de renombrar.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "El nombre de carpeta o archivo generado contiene letras ajenas al alfabeto latino. Revisa la plantilla de nombres y sus valores.",
   "settings.colonReplacementLabel": "Reemplazar los dos puntos en los nombres",
   "settings.colonReplacementRemove": "Eliminar (predeterminado)",
   "settings.colonReplacementSmartDash":
@@ -6471,7 +6484,7 @@ const es: LocaleDictionary = {
   "title.naming.label": "Nombre usado en carpetas y archivos",
   "title.naming.source": "Nombre de la fuente de metadatos",
   "title.naming.fixed": "Nombre fijado",
-  "title.naming.follow": "Volver a seguir la fuente",
+  "title.naming.follow": "Usar el nombre automático",
   "title.naming.difference":
     "El nombre de la fuente difiere del nombre fijado.",
   "title.naming.keep": "Mantener el nombre actual",

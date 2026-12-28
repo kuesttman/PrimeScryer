@@ -96,7 +96,7 @@ pub fn from_title(app: &AppUseCase, title: Title) -> TitlePayload {
 
 pub fn from_title_projected(
     app: &AppUseCase,
-    title: Title,
+    mut title: Title,
     projection: scryer_application::TitleRowProjection,
 ) -> TitlePayload {
     let quality_profile_id = extract_tag_string(&title.tags, "scryer:quality-profile:");
@@ -168,6 +168,9 @@ pub fn from_title_projected(
         })
         .flatten();
 
+    title
+        .tags
+        .retain(|tag| !scryer_domain::title_naming::is_automatic_naming_tag(tag));
     TitlePayload {
         id: title.id.into(),
         library_id: title.library_id.into(),

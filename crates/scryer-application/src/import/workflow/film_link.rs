@@ -410,28 +410,33 @@ async fn film_destination(
         specials_folder_template,
         ..
     } = resolve_import_paths(app, target).await?;
+    let year = match side {
+        FilmSide::Movie => target.year,
+        FilmSide::Series => None,
+    };
+    let folder = effective_title_folder_path(
+        &media_root,
+        target,
+        &folder_template,
+        year,
+        colon_replacement,
+    );
+    if target
+        .folder_path
+        .as_deref()
+        .is_some_and(|path| !path.trim().is_empty())
+    {
+        // A link into a recorded title folder preserves the filename.
+        ensure_import_folder_ownership(app, target, &folder).await?;
+    } else {
+        ensure_import_title_folder_available(app, target, &media_root, &folder).await?;
+    }
     match side {
         FilmSide::Movie => {
-            let folder = effective_title_folder_path(
-                &media_root,
-                target,
-                &folder_template,
-                target.year,
-                colon_replacement,
-            );
-            ensure_import_title_folder_available(app, target, &folder).await?;
             let destination = folder.join(file_name);
             Ok((folder, destination))
         }
         FilmSide::Series => {
-            let folder = effective_title_folder_path(
-                &media_root,
-                target,
-                &folder_template,
-                None,
-                colon_replacement,
-            );
-            ensure_import_title_folder_available(app, target, &folder).await?;
             let use_season_folders = app.resolve_use_season_folders(target).await?;
             let destination = episodic_import_parent_path(
                 target,
@@ -537,6 +542,9 @@ pub(crate) async fn link_into_other_side(
             )
         })?;
     let (folder, destination) = film_destination(app, &target, target_side, &file_name).await?;
+    let rename_enabled = app.resolve_rename_enabled(&target.facet).await?;
+    // Placement preserves the filename. The later rename validates its own plan.
+    target.require_latin_destination(&folder, &destination, false)?;
     // Resolved before anything is placed, so a failure here leaves no link.
     let (associations, linked_episode_id) = match target_side {
         FilmSide::Series => series_side_associations(app, pair).await?,
@@ -612,7 +620,7 @@ pub(crate) async fn link_into_other_side(
         FilmSide::Movie => mark_wanted_completed(app, &target.id, None, true).await,
     }
 
-    if app.resolve_rename_enabled(&target.facet).await? {
+    if rename_enabled {
         match app
             .rename_reassigned_episode_file_without_follow(actor, &target, &file_id)
             .await

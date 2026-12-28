@@ -1038,6 +1038,7 @@ async fn seed_source_with(
             metadata_fetched_at: None,
             min_availability: None,
             digital_release_date: None,
+            automatic_naming: None,
             movie_release_dates: None,
             root_folder_id: scryer_domain::root_folder_id_for_path("/synthetic-library"),
             folder_path: None,

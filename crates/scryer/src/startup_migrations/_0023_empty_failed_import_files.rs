@@ -492,6 +492,7 @@ mod store_tests {
                 metadata_fetched_at: None,
                 min_availability: None,
                 digital_release_date: None,
+                automatic_naming: None,
                 movie_release_dates: None,
                 folder_path: None,
             };

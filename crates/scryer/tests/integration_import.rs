@@ -326,6 +326,7 @@ async fn add_movie_title(ctx: &TestContext, id: &str, name: &str, media_root: &s
         metadata_fetched_at: None,
         min_availability: None,
         digital_release_date: None,
+        automatic_naming: None,
         movie_release_dates: None,
         folder_path: None,
     };
@@ -389,6 +390,7 @@ async fn add_series_title_with_runtime(
         metadata_fetched_at: None,
         min_availability: None,
         digital_release_date: None,
+        automatic_naming: None,
         movie_release_dates: None,
         folder_path: None,
     };
@@ -430,6 +432,7 @@ async fn set_folder_template(ctx: &TestContext, facet: MediaFacet, template: &st
                 use_season_folders: None,
                 rename_enabled: None,
                 rename_template: None,
+                title_naming_language_order: None,
                 rename_collision_policy: None,
                 rename_missing_metadata_policy: None,
                 filler_policy: None,

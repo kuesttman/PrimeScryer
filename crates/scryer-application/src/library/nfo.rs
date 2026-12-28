@@ -1509,6 +1509,7 @@ mod tests {
             metadata_fetched_at: None,
             min_availability: None,
             digital_release_date: None,
+            automatic_naming: None,
             movie_release_dates: None,
             folder_path: None,
         }
@@ -3014,6 +3015,7 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
         let mut title = populated_movie_title();
         title.tags = vec![
             "scryer:filler-policy:skip".into(),
+            "scryer:automatic-naming:eng:Paper Lantern".into(),
             "weeknight".into(),
             "  ".into(),
         ];

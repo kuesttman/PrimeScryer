@@ -2020,18 +2020,18 @@ impl AppUseCase {
                 .get_or_insert_with(LibraryScanHintSet::new)
                 .arr_files = Some(arr_files);
         }
-        let summary = self
-            .in_catalog_numbering_pass(self.execute_started_library_scan_session(
-                &request.actor,
-                &request.facet,
-                &request.library_id,
-                &request.library_paths,
-                &request.session_id,
-                request.mode.clone(),
-                cancel_token.clone(),
-                scan_hints,
-            ))
-            .await?;
+        // Keep the scan pipeline's future out of the numbering pass and its callers.
+        let scan = Box::pin(self.execute_started_library_scan_session(
+            &request.actor,
+            &request.facet,
+            &request.library_id,
+            &request.library_paths,
+            &request.session_id,
+            request.mode.clone(),
+            cancel_token.clone(),
+            scan_hints,
+        ));
+        let summary = self.in_catalog_numbering_pass(scan).await?;
         if library_scan_cancel_requested(cancel_token.as_ref()) {
             self.cancel_started_library_scan_session(&request.session_id, &summary)
                 .await;

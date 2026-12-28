@@ -6445,6 +6445,19 @@ const uk: LocaleDictionary = {
     "Остання папка в шаблоні має містити токен назви або зовнішнього ідентифікатора",
   "settings.folderValidationIllegalCharacter":
     "Шаблон папки містить недопустимий для файлової системи символ: {{character}}",
+  "settings.titleNamingLanguageOrder":
+    "Порядок мов для нових назв папок і файлів",
+  "settings.titleNamingPortuguese": "Португальська",
+  "settings.titleNamingEnglish": "Англійська",
+  "settings.titleNamingOriginalLatin": "Оригінал латинкою",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Укажіть португальську, англійську й оригінал рівно по одному разу.",
+  "queue.attention.titleNamingLatinRequired":
+    "Для імпорту використовуйте латинку в назвах папок і файлів.",
+  "rename.reason.latinTitleRequired":
+    "Перед перейменуванням задайте назву латиницею.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "Згенерована назва папки або файлу містить нелатинські літери. Перевірте шаблон і підставлені в нього значення.",
   "settings.colonReplacementLabel": "Замінювати двокрапки в назвах",
   "settings.colonReplacementRemove": "Вилучати (типово)",
   "settings.colonReplacementSmartDash":
@@ -6593,7 +6606,7 @@ const uk: LocaleDictionary = {
   "title.naming.label": "Назва для папок і файлів",
   "title.naming.source": "Назва з джерела метаданих",
   "title.naming.fixed": "Закріплена назва",
-  "title.naming.follow": "Знову використовувати назву з джерела",
+  "title.naming.follow": "Використати автоматичну назву",
   "title.naming.difference": "Назва з джерела відрізняється від закріпленої.",
   "title.naming.keep": "Зберегти поточну назву",
   "title.naming.adopt": "Прийняти нову назву",

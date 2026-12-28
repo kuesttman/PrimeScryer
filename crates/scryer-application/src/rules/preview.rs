@@ -815,7 +815,11 @@ impl AppUseCase {
                 library_name,
                 facet: title.facet.as_str().to_string(),
                 language: title.language,
-                tags: title.tags,
+                tags: title
+                    .tags
+                    .into_iter()
+                    .filter(|tag| !scryer_domain::title_naming::is_automatic_naming_tag(tag))
+                    .collect(),
                 episode_label: episode.and_then(|item| item.episode_label.or(item.title)),
             },
             parsed: RuleSetTestParsed {

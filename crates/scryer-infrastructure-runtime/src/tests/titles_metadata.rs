@@ -578,6 +578,7 @@ async fn title_writes_generate_and_refresh_catalog_sort_key_sqlite() {
         &title.id,
         TitleMetadataUpdate {
             name: Some("鋼の錬金術師".to_string()),
+            automatic_naming_candidate: None,
             year: None,
             overview: None,
             poster_url: None,

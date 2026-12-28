@@ -6427,6 +6427,19 @@ const fi: LocaleDictionary = {
     "Mallin viimeisessä kansiossa on oltava nimikkeen tai ulkoisen tunnisteen tunnus",
   "settings.folderValidationIllegalCharacter":
     "Kansiomallissa on tiedostojärjestelmässä kielletty merkki: {{character}}",
+  "settings.titleNamingLanguageOrder":
+    "Uusien kansioiden ja tiedostojen nimien kielijärjestys",
+  "settings.titleNamingPortuguese": "Portugali",
+  "settings.titleNamingEnglish": "Englanti",
+  "settings.titleNamingOriginalLatin": "Alkuperäinen latinalaisin kirjaimin",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Valitse portugali, englanti ja alkuperäinen kukin tasan kerran.",
+  "queue.attention.titleNamingLatinRequired":
+    "Käytä tuonnissa latinalaista kirjaimistoa kansioiden ja tiedostojen nimissä.",
+  "rename.reason.latinTitleRequired":
+    "Aseta nimikkeelle latinalaisin kirjaimin kirjoitettu nimi ennen uudelleennimeämistä.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "Luotu kansion tai tiedoston nimi sisältää muita kuin latinalaisia kirjaimia. Tarkista nimeämismalli ja sen arvot.",
   "settings.colonReplacementLabel": "Korvaa kaksoispisteet nimissä",
   "settings.colonReplacementRemove": "Poista (oletus)",
   "settings.colonReplacementSmartDash":
@@ -6579,7 +6592,7 @@ const fi: LocaleDictionary = {
   "title.naming.label": "Kansioissa ja tiedostoissa käytettävä nimi",
   "title.naming.source": "Nimi metatietolähteestä",
   "title.naming.fixed": "Lukittu nimi",
-  "title.naming.follow": "Seuraa taas lähdettä",
+  "title.naming.follow": "Käytä automaattista nimeä",
   "title.naming.difference": "Lähteen nimi poikkeaa lukitusta nimestä.",
   "title.naming.keep": "Säilytä nykyinen nimi",
   "title.naming.adopt": "Ota uusi nimi käyttöön",

@@ -1266,6 +1266,19 @@ const ru: LocaleDictionary = {
     "Последняя папка в шаблоне должна содержать токен названия или внешнего идентификатора",
   "settings.folderValidationIllegalCharacter":
     "Шаблон папки содержит недопустимый символ файловой системы: {{character}}",
+  "settings.titleNamingLanguageOrder":
+    "Порядок языков для имён новых папок и файлов",
+  "settings.titleNamingPortuguese": "Португальский",
+  "settings.titleNamingEnglish": "Английский",
+  "settings.titleNamingOriginalLatin": "Оригинал латиницей",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Укажите португальский, английский и оригинал ровно по одному разу.",
+  "queue.attention.titleNamingLatinRequired":
+    "Для импорта используйте латиницу в именах папок и файлов.",
+  "rename.reason.latinTitleRequired":
+    "Перед переименованием задайте название латиницей.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "Сформированное имя папки или файла содержит нелатинские буквы. Проверьте шаблон имени и подставленные значения.",
   "settings.colonReplacementLabel": "Заменять двоеточия в именах",
   "settings.colonReplacementRemove": "Удалять (по умолчанию)",
   "settings.colonReplacementSmartDash":
@@ -1403,7 +1416,7 @@ const ru: LocaleDictionary = {
   "title.naming.label": "Имя для папок и файлов",
   "title.naming.source": "Имя из источника метаданных",
   "title.naming.fixed": "Закреплённое имя",
-  "title.naming.follow": "Снова использовать имя из источника",
+  "title.naming.follow": "Использовать автоматическое имя",
   "title.naming.difference": "Имя из источника отличается от закреплённого.",
   "title.naming.keep": "Оставить текущее имя",
   "title.naming.adopt": "Принять новое имя",

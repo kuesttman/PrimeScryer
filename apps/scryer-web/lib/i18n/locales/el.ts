@@ -6561,6 +6561,19 @@ const el: LocaleDictionary = {
     "Ο τελευταίος φάκελος του προτύπου πρέπει να περιέχει διακριτικό τίτλου ή εξωτερικού αναγνωριστικού",
   "settings.folderValidationIllegalCharacter":
     "Το πρότυπο φακέλου περιέχει μη επιτρεπτό χαρακτήρα συστήματος αρχείων: {{character}}",
+  "settings.titleNamingLanguageOrder":
+    "Σειρά γλωσσών για νέα ονόματα φακέλων και αρχείων",
+  "settings.titleNamingPortuguese": "Πορτογαλικά",
+  "settings.titleNamingEnglish": "Αγγλικά",
+  "settings.titleNamingOriginalLatin": "Πρωτότυπο με λατινική γραφή",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Συμπεριλάβετε τα πορτογαλικά, τα αγγλικά και το πρωτότυπο ακριβώς μία φορά το καθένα.",
+  "queue.attention.titleNamingLatinRequired":
+    "Για την εισαγωγή, χρησιμοποιήστε λατινική γραφή στα ονόματα φακέλων και αρχείων.",
+  "rename.reason.latinTitleRequired":
+    "Ορίστε όνομα τίτλου με λατινικούς χαρακτήρες πριν από τη μετονομασία.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "Το όνομα φακέλου ή αρχείου που δημιουργήθηκε περιέχει γράμματα εκτός του λατινικού αλφαβήτου. Ελέγξτε το πρότυπο ονομασίας και τις τιμές του.",
   "settings.colonReplacementLabel":
     "Αντικατάσταση άνω και κάτω τελείας στα ονόματα",
   "settings.colonReplacementRemove": "Αφαίρεση (προεπιλογή)",
@@ -6720,7 +6733,7 @@ const el: LocaleDictionary = {
   "title.naming.label": "Όνομα για φακέλους και αρχεία",
   "title.naming.source": "Όνομα από την πηγή μεταδεδομένων",
   "title.naming.fixed": "Σταθερό όνομα",
-  "title.naming.follow": "Χρήση της πηγής ξανά",
+  "title.naming.follow": "Χρήση του αυτόματου ονόματος",
   "title.naming.difference":
     "Το όνομα της πηγής διαφέρει από το σταθερό όνομα.",
   "title.naming.keep": "Διατήρηση του τρέχοντος ονόματος",

@@ -494,6 +494,9 @@ export function mergeAuthoritativeQueueItems(
 
 /** Import refusals that block a download for reconciliation. */
 const IMPORT_ATTENTION_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  LIBRARY_RENAME_CHOSEN_NAME_INVALID:
+    "queue.attention.titleNamingLatinRequired",
+  LIBRARY_RENAME_NON_LATIN_PATH: "error.reason.LIBRARY_RENAME_NON_LATIN_PATH",
   IMPORT_OFFER_LINK_MISSING: "queue.offer.linkMissing",
   IMPORT_OFFER_TITLE_MISSING: "queue.offer.titleMissing",
   IMPORT_OFFER_EPISODE_MISSING: "queue.offer.episodeMissing",

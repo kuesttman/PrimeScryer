@@ -55,6 +55,10 @@ impl PairFixture {
     }
 
     async fn with_movie_tmdb_id(movie_tmdb_id: &str) -> Self {
+        Self::with_movie_naming(movie_tmdb_id, false).await
+    }
+
+    async fn with_movie_naming(movie_tmdb_id: &str, legacy_movie: bool) -> Self {
         let (base, user) = bootstrap_with_cleanup_tracking(
             Arc::new(StubDownloadClient::default()),
             Arc::new(TrackingDownloadSubmissionRepo::default()),
@@ -79,20 +83,39 @@ impl PairFixture {
         register_root(&app, MediaFacet::Movie, &movie_root).await;
         register_root(&app, MediaFacet::Series, &series_root).await;
 
-        let movie = app
-            .add_title(
-                &user,
-                NewTitle {
-                    name: "Quillwater Crossing".to_string(),
-                    facet: MediaFacet::Movie,
-                    monitored: true,
-                    year: Some(2021),
-                    external_ids: vec![ExternalId::new("tmdb", movie_tmdb_id)],
-                    ..Default::default()
-                },
-            )
-            .await
-            .expect("create the movie title");
+        let new_movie = NewTitle {
+            name: "Quillwater Crossing".to_string(),
+            facet: MediaFacet::Movie,
+            monitored: true,
+            year: Some(2021),
+            external_ids: vec![ExternalId::new("tmdb", movie_tmdb_id)],
+            ..Default::default()
+        };
+        let movie = if legacy_movie {
+            let library = app
+                .services
+                .catalog
+                .libraries
+                .default_for_facet(MediaFacet::Movie)
+                .await
+                .unwrap()
+                .unwrap();
+            let mut title = app
+                .new_title_for_library(&user, new_movie, library.id)
+                .await
+                .unwrap();
+            title.automatic_naming = None;
+            app.services
+                .catalog
+                .titles
+                .create(title)
+                .await
+                .expect("seed the legacy movie row")
+        } else {
+            app.add_title(&user, new_movie)
+                .await
+                .expect("create the movie title")
+        };
         let series = app
             .add_title(
                 &user,
@@ -110,6 +133,9 @@ impl PairFixture {
         let series_folder = series_root.join("Quillwater Harbour");
         for (title, folder) in [(&movie, &movie_folder), (&series, &series_folder)] {
             std::fs::create_dir_all(folder).expect("create the title folder");
+            if legacy_movie && title.id == movie.id {
+                continue;
+            }
             app.services
                 .catalog
                 .titles
@@ -283,6 +309,23 @@ fn refusal_code(error: &AppError) -> Option<&str> {
 #[tokio::test]
 async fn linking_hard_links_the_film_into_the_title_without_it() {
     let fixture = PairFixture::new().await;
+    assert!(fixture.movie.awaits_automatic_naming());
+    assert_linking_hard_links_the_film(&fixture).await;
+}
+
+#[tokio::test]
+async fn linking_uses_a_legacy_latin_catalog_title_without_hydrating_it() {
+    let fixture = PairFixture::with_movie_naming(FILM_TMDB_ID, true).await;
+    assert_eq!(fixture.movie.automatic_naming(), None);
+    assert!(fixture.movie.metadata_fetched_at.is_none());
+    assert!(fixture.movie.folder_path.is_none());
+    assert_linking_hard_links_the_film(&fixture).await;
+    let stored = title_by_id(&fixture.app, &fixture.movie.id).await;
+    assert_eq!(stored.automatic_naming(), None);
+    assert!(stored.metadata_fetched_at.is_none());
+}
+
+async fn assert_linking_hard_links_the_film(fixture: &PairFixture) {
     let (series_file_id, series_path) = fixture
         .seed_film(
             true,
@@ -526,6 +569,67 @@ async fn a_follow_links_the_film_into_the_paired_title_that_has_none() {
         fixture.record().await.map(|record| record.state),
         Some(FilmFileLinkState::Linked)
     );
+}
+
+#[tokio::test]
+async fn linking_a_kanji_filename_places_it_before_the_movie_rename() {
+    for (template, expected_name) in [("{title}", "Lantern Journey.mkv"), ("旅", "灯の旅 ED.mkv")]
+    {
+        let mut fixture = PairFixture::new().await;
+        assert!(fixture.movie.automatic_naming().is_some());
+        fixture.app.services.library.library_renamer =
+            Arc::new(super::rename_folder_record::MovingRenamer);
+        fixture
+            .app
+            .set_title_naming_name(
+                &fixture.user,
+                &fixture.movie.id,
+                MediaFacet::Movie,
+                Some("Lantern Journey"),
+            )
+            .await
+            .expect("choose the movie's naming title");
+        fixture
+            .app
+            .update_media_settings(
+                &fixture.user,
+                MediaFacet::Movie,
+                UpdateMediaSettings {
+                    rename_enabled: Some(true),
+                    rename_template: Some(template.into()),
+                    ..empty_update_media_settings()
+                },
+            )
+            .await
+            .expect("enable movie renaming");
+        assert!(
+            fixture
+                .app
+                .services
+                .catalog
+                .shows
+                .list_collections_for_title(&fixture.movie.id)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        let (_, source) = fixture
+            .seed_film(true, "Specials/灯の旅 ED.mkv", b"one film", "1080p")
+            .await;
+
+        let link = fixture.link().await.expect("link the film before renaming");
+        assert_eq!(link.state, FilmFileLinkState::Linked);
+        let files = fixture.files(&fixture.movie).await;
+        let [file] = files.as_slice() else {
+            panic!("expected one linked film, got {files:?}");
+        };
+        assert_eq!(
+            Path::new(&file.file_path),
+            fixture.movie_folder.join(expected_name)
+        );
+        assert_eq!(inode(&file.file_path), inode(&source.to_string_lossy()));
+        assert_eq!(std::fs::read(&source).unwrap().as_slice(), b"one film");
+    }
 }
 
 #[tokio::test]
@@ -2535,6 +2639,16 @@ async fn a_series_movie_pairs_with_a_movie_in_a_second_movie_library() {
             "1080p",
         )
         .await;
+    fixture
+        .app
+        .set_title_naming_name(
+            &fixture.user,
+            &movie.id,
+            MediaFacet::Movie,
+            Some("Quillwater Crossing"),
+        )
+        .await
+        .expect("choose the name for the movie without a recorded folder");
     let record = fixture
         .app
         .link_same_film_files(&fixture.user, &fixture.link.id, &movie.id)

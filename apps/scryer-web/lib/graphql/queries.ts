@@ -3280,6 +3280,7 @@ const mediaSettingsFieldSelection = `
     specialsFolderTemplate
     renameEnabled
     renameTemplate
+    titleNamingLanguageOrder
     renameCollisionPolicy
     renameMissingMetadataPolicy
     fillerPolicy

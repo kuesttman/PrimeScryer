@@ -2069,6 +2069,10 @@ export function MediaContentView({
     setCategoryRenameTemplates: React.Dispatch<
       React.SetStateAction<Record<ViewCategoryId, string>>
     >;
+    titleNamingLanguageOrders: Partial<Record<ViewCategoryId, string[]>>;
+    setTitleNamingLanguageOrders: React.Dispatch<
+      React.SetStateAction<Partial<Record<ViewCategoryId, string[]>>>
+    >;
     categoryRenameEnabled: Record<ViewCategoryId, string>;
     setCategoryRenameEnabled: React.Dispatch<
       React.SetStateAction<Record<ViewCategoryId, string>>
@@ -2418,6 +2422,8 @@ export function MediaContentView({
     setCategorySpecialsFolderTemplates,
     categoryRenameTemplates,
     setCategoryRenameTemplates,
+    titleNamingLanguageOrders,
+    setTitleNamingLanguageOrders,
     categoryRenameEnabled,
     setCategoryRenameEnabled,
     categoryRenameCollisionPolicies,
@@ -3992,6 +3998,15 @@ export function MediaContentView({
               }
               categoryRenameTemplates={categoryRenameTemplates}
               handleRenameTemplateChange={handleRenameTemplateChange}
+              titleNamingLanguageOrder={
+                titleNamingLanguageOrders[activeQualityScopeId]
+              }
+              onTitleNamingLanguageOrderChange={(order) =>
+                setTitleNamingLanguageOrders((previous) => ({
+                  ...previous,
+                  [activeQualityScopeId]: order,
+                }))
+              }
               categoryRenameEnabled={categoryRenameEnabled}
               handleRenameEnabledChange={(checked) =>
                 setCategoryRenameEnabled((previous) => ({

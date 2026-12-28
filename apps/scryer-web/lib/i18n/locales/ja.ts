@@ -6254,6 +6254,19 @@ const ja: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "シーズンフォルダーのテンプレートで使えるのは、{season}、タイトル、年、外部 ID のトークンです。無効なトークン: {{token}}",
   "settings.folderRenameSectionTitle": "フォルダーの名前変更",
+  "settings.titleNamingLanguageOrder":
+    "新しいフォルダー名とファイル名の言語優先順",
+  "settings.titleNamingPortuguese": "ポルトガル語",
+  "settings.titleNamingEnglish": "英語",
+  "settings.titleNamingOriginalLatin": "原題（ラテン文字表記）",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "ポルトガル語、英語、原題をそれぞれ1回ずつ指定してください。",
+  "queue.attention.titleNamingLatinRequired":
+    "インポートするには、フォルダー名とファイル名にラテン文字表記を使用してください。",
+  "rename.reason.latinTitleRequired":
+    "名前を変更する前に、タイトル名をラテン文字で設定してください。",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "生成されたフォルダー名またはファイル名にラテン文字以外の文字が含まれています。命名テンプレートと、そこに使われる値を確認してください。",
   "settings.colonReplacementLabel": "名前に含まれるコロンを置換",
   "settings.colonReplacementRemove": "削除（既定）",
   "settings.colonReplacementSmartDash":
@@ -6411,7 +6424,7 @@ const ja: LocaleDictionary = {
   "title.naming.label": "フォルダーとファイルに使う名前",
   "title.naming.source": "メタデータソースの名前",
   "title.naming.fixed": "固定した名前",
-  "title.naming.follow": "ソースに再び追従",
+  "title.naming.follow": "自動で選ばれた名前を使う",
   "title.naming.difference": "ソースの名前が固定した名前と異なります。",
   "title.naming.keep": "現在の名前を維持",
   "title.naming.adopt": "新しい名前を採用",

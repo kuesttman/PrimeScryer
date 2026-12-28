@@ -6429,6 +6429,19 @@ const nb: LocaleDictionary = {
     "Den siste mappen i malen må inneholde et tittel- eller eksternt ID-token",
   "settings.folderValidationIllegalCharacter":
     "Mappemalen inneholder et ulovlig tegn for filsystemet: {{character}}",
+  "settings.titleNamingLanguageOrder":
+    "Språkrekkefølge for nye mappe- og filnavn",
+  "settings.titleNamingPortuguese": "Portugisisk",
+  "settings.titleNamingEnglish": "Engelsk",
+  "settings.titleNamingOriginalLatin": "Original med latinsk skrift",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Ta med portugisisk, engelsk og original nøyaktig én gang hver.",
+  "queue.attention.titleNamingLatinRequired":
+    "Bruk latinsk skrift i mappe- og filnavn for å importere.",
+  "rename.reason.latinTitleRequired":
+    "Angi et tittelnavn med latinske bokstaver før du endrer navn.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "Det genererte mappe- eller filnavnet inneholder bokstaver utenfor det latinske alfabetet. Kontroller navnemalen og verdiene i den.",
   "settings.colonReplacementLabel": "Erstatt kolon i navn",
   "settings.colonReplacementRemove": "Fjern (standard)",
   "settings.colonReplacementSmartDash":
@@ -6576,7 +6589,7 @@ const nb: LocaleDictionary = {
   "title.naming.label": "Navn brukt i mapper og filer",
   "title.naming.source": "Navn fra metadatakilden",
   "title.naming.fixed": "Fast navn",
-  "title.naming.follow": "Følg kilden igjen",
+  "title.naming.follow": "Bruk det automatiske navnet",
   "title.naming.difference":
     "Navnet fra kilden er forskjellig fra det faste navnet.",
   "title.naming.keep": "Behold gjeldende navn",

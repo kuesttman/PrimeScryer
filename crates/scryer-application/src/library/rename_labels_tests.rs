@@ -213,6 +213,28 @@ fn file_size_labels_promote_units_when_rounding_reaches_1024() {
 }
 
 #[test]
+fn automatic_naming_omits_non_latin_catalog_labels() {
+    let mut title = test_movie_title("Lantern Harbor");
+    title.network = Some("東京テレビ".into());
+    title.studio = Some("  Étoile Studio  ".into());
+    let parsed = parse_release_metadata("Lantern.Harbor");
+    let tokens = title_rename_tokens(&title, None, &parsed, "mkv").0;
+    assert_eq!(tokens["network"], "東京テレビ");
+
+    title.automatic_naming = Some(scryer_domain::title_naming::AutomaticNaming::Pinned {
+        language: "en".into(),
+        name: "Lantern Harbor".into(),
+    });
+    for tokens in [
+        build_title_folder_tokens(&title, None),
+        title_rename_tokens(&title, None, &parsed, "mkv").0,
+    ] {
+        assert_eq!(tokens["network"], "");
+        assert_eq!(tokens["studio"], "Étoile Studio");
+    }
+}
+
+#[test]
 fn analyzed_file_and_catalog_tokens_render_recorded_values() {
     let mut title = test_movie_title("Fixture");
     title.year = Some(1999);
@@ -628,6 +650,7 @@ fn plan(files: Vec<TitleMediaFile>, template: &str) -> Vec<RenamePlanItem> {
         collections,
         files,
         &mut MovieRenamePlanOptions {
+            uncollected_file_ids: &HashSet::new(),
             colon_replacement: ColonReplacement::Remove,
             recorded_folder: None,
             destination_folder: Path::new("/media/Movies/Film"),
