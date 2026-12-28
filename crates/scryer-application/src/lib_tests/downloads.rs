@@ -15942,6 +15942,7 @@ async fn additional_episode_import_reuses_a_cataloged_kanji_path_with_renaming_o
         series_pack_completed_download(item_id, &title.id, release, source_dir.path());
     completed.client_job_protocol = Some(scryer_domain::ClientJobProtocol::Usenet);
     completed.download_id = Some(download_token);
+    assert_eq!(observe_client_job(&app, &completed).await, download_id);
     let _probe = probe_agrees_with_the_name(1280, 720);
     let outcome = crate::import_workflow::import_completed_download(&app, &user, &completed)
         .await
@@ -15956,6 +15957,17 @@ async fn additional_episode_import_reuses_a_cataloged_kanji_path_with_renaming_o
         outcome.skip_reason,
         Some(scryer_domain::ImportSkipReason::AlreadyImported)
     );
+    let import_sources = app
+        .services
+        .workflow
+        .imports
+        .download_import_sources(&download_id)
+        .await
+        .expect("read the download's cleanup evidence");
+    assert_eq!(
+        import_sources.library_file_unsettled,
+        vec![crate::UnsettledLibraryFile::new(&source, &existing_path)]
+    );
     let rows = files.list_media_files_for_title(&title.id).await.unwrap();
     let [row] = rows.as_slice() else {
         panic!("expected only the preexisting additional copy, got {rows:?}");
@@ -15964,6 +15976,12 @@ async fn additional_episode_import_reuses_a_cataloged_kanji_path_with_renaming_o
     assert_eq!(Path::new(&row.file_path), existing_path);
     assert!(existing_path.is_file());
     assert!(source.is_file());
+    let library_videos = std::fs::read_dir(&existing_dir)
+        .expect("read the existing season folder")
+        .map(|entry| entry.expect("read season folder entry"))
+        .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "mkv"))
+        .count();
+    assert_eq!(library_videos, 1, "no additional copy may be minted");
 }
 
 #[tokio::test]
