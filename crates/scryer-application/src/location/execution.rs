@@ -1335,7 +1335,9 @@ impl TitleReconciler for RootMoveReconciler<'_> {
         // kind flushes the other first, so the catalog sees them in the order
         // the loop decided them: a later path may be one a removal frees, and
         // a removal's survivor may be a row a path write put there. At most
-        // one of the two holds anything at a time.
+        // one of the two holds anything at a time. Each batch commits
+        // atomically, with ordered per-row replay for failed path batches.
+        // A later conflict leaves earlier commits intact for resume.
         let mut pending_paths: Vec<(String, String)> = Vec::new();
         let mut pending_copies: Vec<IdenticalMediaCopy> = Vec::new();
         for file in planned.files.iter().chain(
