@@ -3190,29 +3190,42 @@ impl MediaFileRepository for MediaFileStore {
     async fn list_title_episode_file_links(
         &self,
         title_id: &str,
+        episode_ids: &[String],
     ) -> AppResult<Vec<TitleEpisodeFileLink>> {
+        if episode_ids.is_empty() {
+            return Ok(Vec::new());
+        }
         let dialect = dialect_for_datastore(&self.datastore);
         let live = live_media_file_predicate(dialect, "mf");
-        let rows = SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            &format!(
-                "SELECT fem.file_id, fem.episode_id, fem.role, fem.profile_slot, fem.is_filler,
-                        mf.file_path, CASE WHEN {live} THEN 1 ELSE 0 END AS live
-                   FROM media_files mf JOIN file_episode_map fem ON fem.file_id = mf.id
-                  WHERE mf.title_id = {{}}"
-            ),
-            &[SqlArg::Text(title_id.to_string())],
-        )
-        .await?;
-        rows.iter()
-            .map(|row| {
-                Ok(TitleEpisodeFileLink {
+        let exec = self.datastore.read_exec();
+        let limit = max_binds(&exec);
+        let (episode_ids, per_statement) =
+            id_list_statements(episode_ids, 1, 1, limit, EPISODE_LINK_MOVE_ID_CHUNK);
+        let mut links = Vec::new();
+        for chunk in episode_ids.chunks(per_statement) {
+            let mut args = vec![SqlArg::Text(title_id.to_string())];
+            args.extend(chunk.iter().cloned().map(SqlArg::Text));
+            let rows = SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT fem.file_id, fem.episode_id, fem.role, fem.profile_slot, fem.is_filler,
+                            mf.file_path, CASE WHEN {live} THEN 1 ELSE 0 END AS live
+                       FROM media_files mf JOIN file_episode_map fem ON fem.file_id = mf.id
+                      WHERE mf.title_id = {{}} AND fem.episode_id IN ({})",
+                    placeholders(chunk.len())
+                ),
+                &args,
+            )
+            .await?;
+            for row in &rows {
+                links.push(TitleEpisodeFileLink {
                     link: row_to_file_episode_link(row)?,
                     file_path: row.text("file_path")?,
                     live: row.i64("live")? != 0,
-                })
-            })
-            .collect()
+                });
+            }
+        }
+        Ok(links)
     }
 
     async fn list_inactive_episode_primaries(

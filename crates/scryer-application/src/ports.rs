@@ -11849,11 +11849,12 @@ pub trait MediaFileRepository: Send + Sync {
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>>;
 
-    /// Every episode link of a title's files, live or not, and nothing else
-    /// about the files: no analysis is read.
+    /// The links of a title's files to `episode_ids`, live or not, and nothing
+    /// else about the files: no analysis is read.
     async fn list_title_episode_file_links(
         &self,
         _title_id: &str,
+        _episode_ids: &[String],
     ) -> AppResult<Vec<TitleEpisodeFileLink>> {
         Ok(Vec::new())
     }

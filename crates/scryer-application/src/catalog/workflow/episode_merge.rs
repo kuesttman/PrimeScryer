@@ -620,13 +620,20 @@ impl AppUseCase {
             })?;
 
         // The plan is per title, so it reads the title's episodes and seasons
-        // whole; of its files only the links and paths.
+        // whole; of its files only the links of the rows to merge, and paths.
         let collections = shows.list_collections_for_title(&title.id).await?;
+        let merge_rows = row_plan
+            .merges
+            .iter()
+            .flat_map(|merge| [merge.from.clone(), merge.into.clone()])
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
         let file_links = self
             .services
             .library
             .media_files
-            .list_title_episode_file_links(&title.id)
+            .list_title_episode_file_links(&title.id, &merge_rows)
             .await?;
 
         // The catalog as it stands once the kept rows took their numbers.
@@ -769,6 +776,9 @@ impl AppUseCase {
         }
         let mut file_changes = link_changes(&merges, &mut links, primaries, &paths);
         file_changes.retain(|change| paths.contains_key(change.file_id.as_str()));
+        // By file, keeping the order of one file's own changes, so the answer
+        // and its fingerprint do not follow the order the pairs were read in.
+        file_changes.sort_by(|a, b| a.file_id.cmp(&b.file_id));
 
         let retired = merges
             .iter()

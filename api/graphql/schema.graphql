@@ -8701,7 +8701,8 @@ type EpisodeMergePreviewPayload {
 	"""
 	pairs: [EpisodeMergePairPayload!]!
 	"""
-	The requested page of file link changes.
+	The requested page of file link changes. Links of files that are not
+	live, such as recycled ones, follow their episode without being listed.
 	"""
 	fileChanges: [EpisodeMergeFileChangePayload!]!
 	"""

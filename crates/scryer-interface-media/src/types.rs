@@ -1769,7 +1769,8 @@ pub struct EpisodeMergePreviewPayload {
     pub total_renumbered: i32,
     /// The requested page of pairs, by the old season and number.
     pub pairs: Vec<EpisodeMergePairPayload>,
-    /// The requested page of file link changes.
+    /// The requested page of file link changes. Links of files that are not
+    /// live, such as recycled ones, follow their episode without being listed.
     pub file_changes: Vec<EpisodeMergeFileChangePayload>,
     /// The requested page of renumbered rows.
     pub renumbered: Vec<EpisodeMergeRenumberingPayload>,
