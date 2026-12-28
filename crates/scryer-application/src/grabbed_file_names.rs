@@ -140,6 +140,113 @@ pub fn long_file_names_from_torrent(bytes: &[u8]) -> Vec<GrabbedFileName> {
     }
 }
 
+/// Read a complete v1 file manifest, including the v1 layout of a hybrid
+/// torrent. Indices are metainfo ordinals; re-list on the client before
+/// applying a selection. Announce fields are skipped without retaining them.
+pub fn download_files_from_torrent(
+    bytes: &[u8],
+) -> crate::AppResult<Vec<crate::package_selection::DownloadClientFile>> {
+    let mut info = None;
+    let mut budget = BencodeBudget::default();
+    let parsed = budget.manifest_dict(bytes, 0, |budget, key, value| {
+        if key == b"info" {
+            if info.is_some() {
+                return Err(BencodeError::Malformed);
+            }
+            let (files, rest) = torrent_manifest_info(value, budget)?;
+            info = Some(files);
+            Ok(rest)
+        } else {
+            budget.skip(value, 1)
+        }
+    });
+    let files = match (parsed, info) {
+        (Ok([]), Some(files)) => files,
+        _ => {
+            return Err(crate::AppError::validation_refused(
+                crate::error_reasons::package_selection::INVALID_TORRENT,
+                "the torrent has no supported, complete file manifest",
+            ));
+        }
+    };
+    crate::package_selection::validate_file_manifest(&files)?;
+    Ok(files)
+}
+
+fn torrent_manifest_info<'a>(
+    bytes: &'a [u8],
+    budget: &mut BencodeBudget,
+) -> Result<(Vec<crate::package_selection::DownloadClientFile>, &'a [u8]), BencodeError> {
+    use crate::package_selection::{DownloadClientFile, safe_relative_path};
+    let mut name = None;
+    let mut name_utf8 = None;
+    let mut length = None;
+    let mut files = None;
+    let rest = budget.manifest_dict(bytes, 1, |budget, key, value| match key {
+        b"name" => budget.scalar_into(value, 2, &mut name),
+        b"name.utf-8" => budget.scalar_into(value, 2, &mut name_utf8),
+        b"length" => budget.scalar_into(value, 2, &mut length),
+        b"files" if files.is_none() => {
+            let mut list = budget.open(value, b'l', 2)?;
+            let mut width = 0;
+            let mut entries = Vec::new();
+            while BencodeBudget::next_item(&mut list)? {
+                budget.widen(&mut width)?;
+                let (path, size, next) =
+                    torrent_file_entry(list, budget, BencodeBudget::manifest_path)?;
+                let (Some(path), Some(BencodeScalar::Int(size))) = (path, size) else {
+                    return Err(BencodeError::Malformed);
+                };
+                entries.push((path, size));
+                list = next;
+            }
+            files = Some(entries);
+            Ok(list)
+        }
+        b"files" => Err(BencodeError::Malformed),
+        _ => budget.skip(value, 2),
+    })?;
+    let Some(BencodeScalar::Bytes(root)) = name_utf8.or(name) else {
+        return Err(BencodeError::Malformed);
+    };
+    let root = std::str::from_utf8(root).map_err(|_| BencodeError::Malformed)?;
+    if !safe_relative_path(root) || root.contains('/') {
+        return Err(BencodeError::Malformed);
+    }
+    let entries = match (files, length) {
+        (Some(entries), None) if !entries.is_empty() => entries,
+        (None, Some(BencodeScalar::Int(size))) => vec![(String::new(), size)],
+        _ => return Err(BencodeError::Malformed),
+    };
+    let mut path_budget = 16 * 1024 * 1024usize;
+    let files = entries
+        .into_iter()
+        .enumerate()
+        .map(|(index, (path, size))| {
+            let len = root.len() + usize::from(!path.is_empty()) + path.len();
+            path_budget = path_budget
+                .checked_sub(len)
+                .ok_or(BencodeError::Malformed)?;
+            if len > 4096 {
+                return Err(BencodeError::Malformed);
+            }
+            let relative_path = if path.is_empty() {
+                root.to_owned()
+            } else {
+                format!("{root}/{path}")
+            };
+            Ok(DownloadClientFile {
+                index: u32::try_from(index).map_err(|_| BencodeError::Malformed)?,
+                relative_path,
+                size_bytes: u64::try_from(size).map_err(|_| BencodeError::Malformed)?,
+                progress: 0.0,
+                selected: false,
+            })
+        })
+        .collect::<Result<_, _>>()?;
+    Ok((files, rest))
+}
+
 fn torrent_long_file_names(
     bytes: &[u8],
     budget: &mut BencodeBudget,
@@ -227,7 +334,8 @@ fn torrent_files_long_names<'a>(
             rest = budget.skip(input, 3)?;
             continue;
         }
-        let (name, length, next) = torrent_file_entry(input, budget)?;
+        let (name, length, next) =
+            torrent_file_entry(input, budget, BencodeBudget::last_list_string)?;
         rest = next;
         if let Some(found) = name.and_then(|name| long_grabbed_file_name(name, length)) {
             names.push(found);
@@ -239,19 +347,23 @@ fn torrent_files_long_names<'a>(
     Ok((names, rest))
 }
 
-/// One `files` entry: the last element of its path (`path.utf-8` before
-/// `path`) and its length.
+/// One `files` entry. The caller chooses how much of the path to retain.
 #[allow(clippy::type_complexity)]
-fn torrent_file_entry<'a>(
+fn torrent_file_entry<'a, T>(
     bytes: &'a [u8],
     budget: &mut BencodeBudget,
-) -> Result<(Option<&'a [u8]>, Option<BencodeScalar<'a>>, &'a [u8]), BencodeError> {
+    read_path: impl Fn(
+        &mut BencodeBudget,
+        &'a [u8],
+        usize,
+    ) -> Result<(Option<T>, &'a [u8]), BencodeError>,
+) -> Result<(Option<T>, Option<BencodeScalar<'a>>, &'a [u8]), BencodeError> {
     let mut rest = budget.open(bytes, b'd', 3)?;
     let mut width = 0;
     // Outer `Some`: the key is present. A present path that is not a list,
     // or whose last element is not a string, names no file.
-    let mut path: Option<Option<&[u8]>> = None;
-    let mut path_utf8: Option<Option<&[u8]>> = None;
+    let mut path = None;
+    let mut path_utf8 = None;
     let mut length = None;
     while BencodeBudget::next_item(&mut rest)? {
         let input = rest;
@@ -259,13 +371,13 @@ fn torrent_file_entry<'a>(
         let (key, value) = budget.bytes(input)?;
         rest = match key {
             b"path" if path.is_none() => {
-                let (last, next) = budget.last_list_string(value, 4)?;
-                path = Some(last);
+                let (found, next) = read_path(budget, value, 4)?;
+                path = Some(found);
                 next
             }
             b"path.utf-8" if path_utf8.is_none() => {
-                let (last, next) = budget.last_list_string(value, 4)?;
-                path_utf8 = Some(last);
+                let (found, next) = read_path(budget, value, 4)?;
+                path_utf8 = Some(found);
                 next
             }
             b"length" => budget.scalar_into(value, 4, &mut length)?,
@@ -651,6 +763,56 @@ impl BencodeBudget {
         Ok((last, rest))
     }
 
+    fn manifest_path<'a>(
+        &mut self,
+        bytes: &'a [u8],
+        depth: usize,
+    ) -> Result<(Option<String>, &'a [u8]), BencodeError> {
+        use crate::package_selection::safe_relative_path;
+        if bytes.first() != Some(&b'l') {
+            return self.skip(bytes, depth).map(|rest| (None, rest));
+        }
+        let mut rest = self.open(bytes, b'l', depth)?;
+        let mut path = String::new();
+        let mut valid = true;
+        let mut width = 0;
+        while Self::next_item(&mut rest)? {
+            self.widen(&mut width)?;
+            let (value, next) = self.scalar(rest, depth + 1)?;
+            rest = next;
+            if let BencodeScalar::Bytes(part) = value
+                && let Ok(part) = std::str::from_utf8(part)
+                && !part.contains('/')
+                && safe_relative_path(part)
+                && path.len() + 1 + part.len() <= 4096
+            {
+                if !path.is_empty() {
+                    path.push('/');
+                }
+                path.push_str(part);
+            } else {
+                valid = false;
+            }
+        }
+        Ok(((valid && !path.is_empty()).then_some(path), rest))
+    }
+
+    fn manifest_dict<'a>(
+        &mut self,
+        bytes: &'a [u8],
+        depth: usize,
+        mut read: impl FnMut(&mut Self, &'a [u8], &'a [u8]) -> Result<&'a [u8], BencodeError>,
+    ) -> Result<&'a [u8], BencodeError> {
+        let mut rest = self.open(bytes, b'd', depth)?;
+        let mut width = 0;
+        while Self::next_item(&mut rest)? {
+            self.widen(&mut width)?;
+            let (key, value) = self.bytes(rest)?;
+            rest = read(self, key, value)?;
+        }
+        Ok(rest)
+    }
+
     /// Step over one value of any kind without keeping it.
     fn skip<'a>(&mut self, bytes: &'a [u8], depth: usize) -> Result<&'a [u8], BencodeError> {
         match bytes.first() {
@@ -925,6 +1087,45 @@ mod tests {
                 "{subject}"
             );
         }
+    }
+
+    #[test]
+    fn torrent_manifest_keeps_short_nested_paths_sizes_and_wire_order() {
+        let torrent = format!(
+            "d8:announce{}4:infod5:filesld6:lengthi42e4:pathl8:Season 16:01.mkveed6:lengthi7e4:pathl6:01.srteee4:name4:Showee",
+            bencode_bytes("https://tracker.example/secret/announce"),
+        );
+        let files = download_files_from_torrent(torrent.as_bytes()).unwrap();
+        assert_eq!(files.len(), 2);
+        assert_eq!(
+            (
+                files[0].index,
+                files[0].relative_path.as_str(),
+                files[0].size_bytes
+            ),
+            (0, "Show/Season 1/01.mkv", 42)
+        );
+        assert_eq!(
+            (
+                files[1].index,
+                files[1].relative_path.as_str(),
+                files[1].size_bytes
+            ),
+            (1, "Show/01.srt", 7)
+        );
+        assert!(
+            files
+                .iter()
+                .all(|file| !file.selected && file.progress == 0.0)
+        );
+        assert!(!format!("{files:?}").contains("tracker.example"));
+        assert!(download_files_from_torrent(&torrent.as_bytes()[..torrent.len() - 1]).is_err());
+    }
+
+    #[test]
+    fn torrent_manifest_rejects_a_traversal_component_without_renumbering() {
+        let torrent = b"d4:infod5:filesld6:lengthi9e4:pathl2:..6:01.mkveee4:name4:Showee";
+        assert!(download_files_from_torrent(torrent).is_err());
     }
 
     #[test]

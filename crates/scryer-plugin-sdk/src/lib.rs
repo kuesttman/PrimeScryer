@@ -927,6 +927,9 @@ pub struct DownloadClientCapabilities {
     /// Present only for clients that accept `DownloadInputKind::HttpResource`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub http: Option<DownloadHttpCapabilities>,
+    /// Prime extension for listing all torrent files and replacing the selection after add.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub prime_file_selection: bool,
 }
 
 /// What an HTTP-family download client can take from a `PluginHttpRelease`.
@@ -2353,6 +2356,19 @@ pub struct PluginDownloadClientAddRequest {
     pub routing: PluginDownloadRouting,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub torrent: Option<PluginTorrentOptions>,
+}
+
+/// A file in an existing download's complete file listing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PluginPrimeDownloadFile {
+    /// Stable client index for this item, used when replacing the selection.
+    pub index: u32,
+    /// Slash-separated path relative to the item's save directory.
+    pub relative_path: String,
+    pub size_bytes: u64,
+    /// Fraction of this file available, from zero to one inclusive.
+    pub progress: f64,
+    pub selected: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -4033,6 +4049,104 @@ mod tests {
     use crate::torrent::{
         choose_source_kind, decode_torrent_bytes, normalize_info_hash_pair, seed_seconds_to_minutes,
     };
+
+    #[test]
+    fn prime_file_selection_is_an_opt_in_at_sdk_3_22() {
+        let mut descriptor = download_fixture("fixture", DownloadTorrentCapabilities::default());
+        assert_eq!(SDK_VERSION, "3.22.0");
+        descriptor.sdk_constraint = ">=3.22.0, <3.23.0".into();
+        let ProviderDescriptor::DownloadClient(ref mut provider) = descriptor.provider else {
+            panic!("download client fixture");
+        };
+        let old: DownloadClientCapabilities = serde_json::from_str("{}").unwrap();
+        assert!(!old.prime_file_selection);
+        assert!(
+            serde_json::to_value(old)
+                .unwrap()
+                .get("prime_file_selection")
+                .is_none()
+        );
+        provider.capabilities.prime_file_selection = true;
+        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, SDK_VERSION).is_ok());
+
+        descriptor.sdk_version = "3.23.0".into();
+        descriptor.sdk_constraint = ">=3.23.0, <4.0.0".into();
+        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, SDK_VERSION).is_err());
+    }
+
+    #[test]
+    fn torrent_add_round_trips_existing_initial_state_and_selected_files() {
+        let wire = serde_json::json!({
+            "source": { "kind": "torrent_url" },
+            "release": {},
+            "title": { "title_name": "Fixture", "media_facet": "series" },
+            "routing": {},
+            "torrent": { "initial_state": "paused", "selected_file_indices": [2, 7] }
+        });
+        let request: PluginDownloadClientAddRequest = serde_json::from_value(wire.clone()).unwrap();
+        let torrent = request.torrent.as_ref().unwrap();
+        assert_eq!(
+            torrent.initial_state,
+            Some(PluginTorrentInitialState::Paused)
+        );
+        assert_eq!(torrent.selected_file_indices, [2, 7]);
+        assert_eq!(serde_json::to_value(request).unwrap(), wire);
+    }
+
+    #[test]
+    fn file_selection_commands_round_trip_through_the_existing_envelope() {
+        use command::{
+            PluginCommand, PluginCommandRequest, PluginCommandResponse, PluginCommandResult,
+            PluginDownloadClientCommand, PluginDownloadClientCommandResult,
+            PluginPrimeDownloadListFilesRequest, PluginPrimeDownloadSetFileSelectionRequest,
+        };
+        let list = PluginCommandRequest::new(PluginCommand::DownloadClient(
+            PluginDownloadClientCommand::PrimeListFiles(PluginPrimeDownloadListFilesRequest {
+                client_item_id: "item".into(),
+            }),
+        ));
+        let wire = serde_json::to_value(list).unwrap();
+        assert_eq!(wire["command"]["command"]["operation"], "prime_list_files");
+        assert!(matches!(
+            serde_json::from_value::<PluginCommandRequest>(wire).unwrap().command,
+            PluginCommand::DownloadClient(PluginDownloadClientCommand::PrimeListFiles(request))
+                if request.client_item_id == "item"
+        ));
+        let set = PluginCommandRequest::new(PluginCommand::DownloadClient(
+            PluginDownloadClientCommand::PrimeSetFileSelection(
+                PluginPrimeDownloadSetFileSelectionRequest {
+                    client_item_id: "item".into(),
+                    selected_indices: vec![2, 7],
+                },
+            ),
+        ));
+        let wire = serde_json::to_value(set).unwrap();
+        assert_eq!(
+            wire["command"]["command"]["operation"],
+            "prime_set_file_selection"
+        );
+        assert_eq!(
+            wire["command"]["command"]["request"]["selected_indices"],
+            serde_json::json!([2, 7])
+        );
+
+        let files = vec![PluginPrimeDownloadFile {
+            index: 7,
+            relative_path: "Season 1/E07.mkv".into(),
+            size_bytes: 1_000,
+            progress: 0.25,
+            selected: true,
+        }];
+        let response = PluginCommandResponse::new(PluginCommandResult::DownloadClient(
+            PluginDownloadClientCommandResult::PrimeListFiles(PluginResult::Ok(files.clone())),
+        ));
+        let wire = serde_json::to_value(response).unwrap();
+        assert!(matches!(
+            serde_json::from_value::<PluginCommandResponse>(wire).unwrap().response,
+            PluginCommandResult::DownloadClient(PluginDownloadClientCommandResult::PrimeListFiles(PluginResult::Ok(result)))
+                if result == files
+        ));
+    }
 
     #[test]
     fn current_sdk_constraint_uses_current_v3_minor_floor() {
