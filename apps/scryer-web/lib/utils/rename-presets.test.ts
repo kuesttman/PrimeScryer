@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { renameModels } from "./rename-presets.ts";
 import {
   applyRenameTemplatePreview,
+  validateFolderTemplateSyntax,
   validateRenameTemplateSyntax,
 } from "./rename-template.ts";
 
@@ -35,6 +36,43 @@ const SAMPLE: Record<string, string> = {
   ext: "mkv",
 };
 const TOKENS = new Set(Object.keys(SAMPLE));
+
+test("Plex, Kodi and Emby fill valid file and folder templates", () => {
+  for (const scope of ["MOVIE", "SERIES", "ANIME"] as const) {
+    const models = renameModels(scope);
+    for (const server of ["plex", "kodi", "emby"]) {
+      const model = models.find(({ id }) => id === server);
+      assert.ok(model, server);
+      assert.equal(validateRenameTemplateSyntax(model.file, TOKENS), null);
+      assert.equal(validateFolderTemplateSyntax(model.folder, TOKENS), null);
+      assert.match(
+        applyRenameTemplatePreview(model.file, TOKENS, SAMPLE) ?? "",
+        scope === "MOVIE" ? /^Dune \(2021\)\.mkv$/ : /^Dune.*S01E05\.mkv$/,
+      );
+      const extra = { ...SAMPLE, quality_profile: "4K" };
+      assert.match(
+        applyRenameTemplatePreview(model.file, TOKENS, extra) ?? "",
+        / - 4K\.mkv$/,
+      );
+    }
+  }
+});
+
+test("the installation defaults render the same names", () => {
+  const expected = {
+    MOVIE: "Dune (2021) - 1080p.mkv",
+    SERIES: "Dune - S01E05 - 1080p.mkv",
+    ANIME: "Dune - S01E05 - 1080p.mkv",
+  };
+  for (const scope of ["MOVIE", "SERIES", "ANIME"] as const) {
+    const model = renameModels(scope).find(({ id }) => id === "default");
+    assert.ok(model);
+    assert.equal(
+      applyRenameTemplatePreview(model.file, TOKENS, SAMPLE),
+      expected[scope],
+    );
+  }
+});
 
 test("every ready-made model is valid and renders", () => {
   for (const scope of ["MOVIE", "SERIES", "ANIME"] as const) {

@@ -3,7 +3,8 @@ import type { ViewCategoryId } from "@/components/views/media-content/indexer-ca
 /** A ready-made set of naming templates. Choosing one only fills the form. */
 export type RenameModel = {
   id: string;
-  labelKey: string;
+  labelKey?: string;
+  server?: "Jellyfin" | "Plex" | "Kodi" | "Emby";
   folder: string;
   file: string;
   season?: string;
@@ -32,10 +33,25 @@ const DEFAULT_FILE: Record<ViewCategoryId, string> = {
 
 export function renameModels(scopeId: ViewCategoryId): RenameModel[] {
   const episodic = scopeId !== "MOVIE";
+  const movie = "{title_with_year}";
+  const episodeTitle = "{?episode_title: - {episode_title}}";
+  const profileAndExtension = "{?quality_profile: - {quality_profile}}.{ext}";
+  const serverModel = (
+    id: string,
+    server: NonNullable<RenameModel["server"]>,
+    episode: string,
+  ): RenameModel => ({
+    id,
+    server,
+    folder: movie,
+    file: (episodic ? episode + episodeTitle : movie) + profileAndExtension,
+    ...(episodic && { season: "Season {season}", specials: "Specials" }),
+  });
   return [
     {
       id: "detailed",
       labelKey: "settings.renameModelDetailed",
+      server: "Jellyfin",
       folder: DETAILED_FOLDER,
       file: episodic
         ? detailedEpisodeFile(
@@ -54,5 +70,8 @@ export function renameModels(scopeId: ViewCategoryId): RenameModel[] {
       file: DEFAULT_FILE[scopeId],
       ...(episodic && { season: "Season {season}", specials: "Specials" }),
     },
+    serverModel("plex", "Plex", "{title_with_year} - {episode_code}"),
+    serverModel("kodi", "Kodi", "{title_without_year} {episode_code}"),
+    serverModel("emby", "Emby", "{title_without_year} - {episode_code}"),
   ];
 }
