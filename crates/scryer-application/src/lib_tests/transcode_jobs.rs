@@ -2590,6 +2590,7 @@ async fn parked_jobs_are_named_by_their_title() {
             metadata_fetched_at: None,
             min_availability: None,
             digital_release_date: None,
+            automatic_naming: None,
             movie_release_dates: None,
             folder_path: None,
         })
@@ -4427,6 +4428,7 @@ fn catalog_title(
         metadata_fetched_at: None,
         min_availability: None,
         digital_release_date: None,
+        automatic_naming: None,
         movie_release_dates: None,
         folder_path: None,
     }

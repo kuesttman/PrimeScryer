@@ -20,6 +20,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   title_outside_library_roots: "rename.reason.outsideRoots",
   cross_root_rename_refused: "error.reason.LIBRARY_RENAME_PATH_OUTSIDE_ROOT",
   invalid_title_folder_template: "rename.reason.folderTemplate",
+  LIBRARY_RENAME_LATIN_NAME_REQUIRED: "rename.reason.latinTitleRequired",
   MOVIE_PLACEMENT_SOURCE_OUTSIDE_RECORDED_FOLDER: "rename.reason.outsideFolder",
   MOVIE_PLACEMENT_MAJORITY_OUTSIDE_RECORDED_FOLDER:
     "rename.reason.mostOutsideFolder",

@@ -227,7 +227,7 @@ fn audio_language_preferences_of(
     )
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpdateMediaSettings {
     pub required_audio_languages: Option<Vec<String>>,
     pub preferred_audio_languages: Option<Vec<String>>,
@@ -240,6 +240,7 @@ pub struct UpdateMediaSettings {
     pub specials_folder_template: Option<String>,
     pub rename_enabled: Option<bool>,
     pub rename_template: Option<String>,
+    pub title_naming_language_order: Option<Vec<String>>,
     pub colon_replacement: Option<crate::ColonReplacement>,
     pub rename_collision_policy: Option<String>,
     pub rename_missing_metadata_policy: Option<String>,
@@ -1344,6 +1345,22 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
+    pub async fn resolve_title_naming_language_order(
+        &self,
+        facet: &MediaFacet,
+    ) -> AppResult<Vec<String>> {
+        use crate::library::naming_names::{DEFAULT_NAMING_LANGUAGE_ORDER, naming_language_order};
+
+        Ok(self
+            .read_setting_json_value::<Vec<String>>(
+                RENAME_TITLE_LANGUAGE_ORDER_KEY,
+                Some(facet.as_str()),
+            )
+            .await?
+            .filter(|values| naming_language_order(values).is_some())
+            .unwrap_or_else(|| DEFAULT_NAMING_LANGUAGE_ORDER.map(str::to_owned).to_vec()))
+    }
+
     pub async fn get_media_settings(
         &self,
         actor: &User,
@@ -1602,6 +1619,18 @@ impl AppUseCase {
         let specials_folder_template =
             normalize_optional_string(input.specials_folder_template.clone());
         let rename_template = normalize_optional_string(input.rename_template);
+        if input
+            .title_naming_language_order
+            .as_deref()
+            .is_some_and(|order| {
+                crate::library::naming_names::naming_language_order(order).is_none()
+            })
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::TITLE_LANGUAGE_ORDER_INVALID,
+                "Title naming order must list portuguese, english and original exactly once",
+            ));
+        }
         // Checked before anything is written, so a refused template leaves
         // every setting as it was. Saving the stored template again is
         // always allowed, so the facet's other settings stay savable.
@@ -1709,6 +1738,22 @@ impl AppUseCase {
                 )
                 .await?;
             changed_keys.push(RENAME_TEMPLATE_KEY.to_string());
+        }
+
+        if let Some(order) = input.title_naming_language_order {
+            self.services
+                .config
+                .settings
+                .upsert_setting_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    RENAME_TITLE_LANGUAGE_ORDER_KEY,
+                    Some(facet.as_str().to_string()),
+                    encode_setting_json(&order)?,
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            changed_keys.push(RENAME_TITLE_LANGUAGE_ORDER_KEY.to_string());
         }
 
         if let Some(required_audio_languages) = input.required_audio_languages {

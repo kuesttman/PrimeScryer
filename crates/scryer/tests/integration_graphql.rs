@@ -2929,6 +2929,7 @@ async fn create_series_scan_title(
         metadata_fetched_at: None,
         min_availability: None,
         digital_release_date: None,
+        automatic_naming: None,
         movie_release_dates: None,
         folder_path: Some(title_dir.to_string_lossy().to_string()),
     };
@@ -3001,6 +3002,7 @@ async fn create_catalog_title(
         metadata_fetched_at: Some(Utc::now()),
         min_availability: None,
         digital_release_date: Some("2020-01-01".to_string()),
+        automatic_naming: None,
         movie_release_dates: None,
         folder_path: None,
     };

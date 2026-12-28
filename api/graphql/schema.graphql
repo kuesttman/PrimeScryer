@@ -23349,6 +23349,10 @@ type MediaSettingsPayload {
 	How colons in naming values are replaced for this scope.
 	"""
 	colonReplacement: ColonReplacementValue!
+	"""
+	Preference order for new disk names: portuguese, english and original.
+	"""
+	titleNamingLanguageOrder: [String!]!
 }
 
 """
@@ -43125,7 +43129,7 @@ type TitlePayload {
 	"""
 	libraryLayoutApplied: Boolean!
 	"""
-	Name chosen for file and folder templates, or null to use the catalog name.
+	Manual name chosen for file and folder templates, or null to use automatic naming.
 	"""
 	namingName: String
 	"""
@@ -48679,6 +48683,10 @@ input UpdateMediaSettingsInput {
 	Optional file and folder rename template.
 	"""
 	renameTemplate: String
+	"""
+	New disk name preference order. Include portuguese, english and original once each.
+	"""
+	titleNamingLanguageOrder: [String!]
 	"""
 	How colons in naming values are replaced for this scope.
 	"""

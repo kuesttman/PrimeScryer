@@ -10,6 +10,7 @@ use crate::discovery::{
 use crate::domain_events::{DomainEventActor, new_job_run_domain_event};
 use crate::scheduler;
 use chrono::{DateTime, Utc};
+use futures_util::future::BoxFuture;
 use scryer_domain::{
     DomainEvent, DomainEventFilter, DomainEventPayload, DomainEventType,
     JobNextRunUpdatedEventData, JobRunCompletedEventData, JobRunFailedEventData,
@@ -2136,7 +2137,7 @@ impl AppUseCase {
                 .insert(run.id.clone(), token.clone());
         }
         let result = self
-            .execute_job_body(
+            .boxed_job_body(
                 &run,
                 actor,
                 &token,
@@ -2247,6 +2248,97 @@ impl AppUseCase {
         Ok(Some(outcome))
     }
 
+    /// Picks the body for one run and boxes it here, in a frame that is gone
+    /// before the body is polled. The library jobs do not go through
+    /// [`Self::execute_job_body`]: its poll frame reserves room for every job
+    /// kind, and under the scan pipeline that overflows a debug stack.
+    fn boxed_job_body<'a>(
+        &'a self,
+        run: &'a JobRunRecord,
+        actor: Option<User>,
+        cancellation: &'a tokio_util::sync::CancellationToken,
+        housekeeping_pass: super::housekeeping::HousekeepingPass,
+        catalog_source_follow_up: bool,
+    ) -> BoxFuture<'a, AppResult<JobExecutionOutcome>> {
+        match run.job_key {
+            JobKey::LibraryScanMovies | JobKey::LibraryScanSeries | JobKey::LibraryScanAnime => {
+                let actor = actor.unwrap_or_else(User::system_execution_actor);
+                Box::pin(async move { self.library_scan_job_body(run, &actor).await })
+            }
+            JobKey::BackgroundLibraryRefreshMovies
+            | JobKey::BackgroundLibraryRefreshSeries
+            | JobKey::BackgroundLibraryRefreshAnime => {
+                let actor = actor.unwrap_or_else(User::system_execution_actor);
+                Box::pin(async move { self.library_refresh_job_body(run, &actor).await })
+            }
+            _ => Box::pin(self.execute_job_body(
+                run,
+                actor,
+                cancellation,
+                housekeeping_pass,
+                catalog_source_follow_up,
+            )),
+        }
+    }
+
+    async fn library_scan_job_body(
+        &self,
+        run: &JobRunRecord,
+        actor: &User,
+    ) -> AppResult<JobExecutionOutcome> {
+        let job_key = run.job_key;
+        let run_id = run.id.as_str();
+        if let Some(outcome) = self.scheduled_library_job_skip(run).await? {
+            return Ok(outcome);
+        }
+        let summary = if let Some(library_id) = job_run_library_id(run) {
+            self.scan_library_by_id_with_tracking(
+                actor,
+                library_id,
+                Some(run_id.to_string()),
+                LibraryScanMode::Full,
+            )
+            .await?
+        } else {
+            let facet = job_key_library_facet(job_key).expect("library scan facet");
+            self.scan_library_with_tracking(
+                actor,
+                facet,
+                Some(run_id.to_string()),
+                LibraryScanMode::Full,
+            )
+            .await?
+        };
+        Ok(JobExecutionOutcome::from_library_scan(&summary))
+    }
+
+    async fn library_refresh_job_body(
+        &self,
+        run: &JobRunRecord,
+        actor: &User,
+    ) -> AppResult<JobExecutionOutcome> {
+        let job_key = run.job_key;
+        let run_id = run.id.as_str();
+        if !background_library_refresh_enabled() {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::jobs::BACKGROUND_LIBRARY_REFRESH_TEMPORARILY_DISABLED,
+                "background library refresh is temporarily disabled",
+            ));
+        }
+        if let Some(outcome) = self.scheduled_library_job_skip(run).await? {
+            return Ok(outcome);
+        }
+        let summary = if let Some(library_id) = job_run_library_id(run) {
+            self.background_library_refresh_by_id_with_tracking(actor, library_id, run_id)
+                .await?
+        } else {
+            let facet = job_key_library_facet(job_key).expect("background refresh facet");
+            self.background_library_refresh_with_tracking(actor, facet, run_id)
+                .await?
+        };
+        Ok(JobExecutionOutcome::from_library_scan(&summary))
+    }
+
     async fn execute_job_body(
         &self,
         run: &JobRunRecord,
@@ -2261,50 +2353,12 @@ impl AppUseCase {
         match job_key {
             JobKey::CustomJob => self.execute_custom_job(run, cancellation).await,
             JobKey::LibraryScanMovies | JobKey::LibraryScanSeries | JobKey::LibraryScanAnime => {
-                if let Some(outcome) = self.scheduled_library_job_skip(run).await? {
-                    return Ok(outcome);
-                }
-                let summary = if let Some(library_id) = job_run_library_id(run) {
-                    self.scan_library_by_id_with_tracking(
-                        &actor,
-                        library_id,
-                        Some(run_id.to_string()),
-                        LibraryScanMode::Full,
-                    )
-                    .await?
-                } else {
-                    let facet = job_key_library_facet(job_key).expect("library scan facet");
-                    self.scan_library_with_tracking(
-                        &actor,
-                        facet,
-                        Some(run_id.to_string()),
-                        LibraryScanMode::Full,
-                    )
-                    .await?
-                };
-                Ok(JobExecutionOutcome::from_library_scan(&summary))
+                self.library_scan_job_body(run, &actor).await
             }
             JobKey::BackgroundLibraryRefreshMovies
             | JobKey::BackgroundLibraryRefreshSeries
             | JobKey::BackgroundLibraryRefreshAnime => {
-                if !background_library_refresh_enabled() {
-                    return Err(AppError::validation_refused(
-                        crate::error_reasons::jobs::BACKGROUND_LIBRARY_REFRESH_TEMPORARILY_DISABLED,
-                        "background library refresh is temporarily disabled",
-                    ));
-                }
-                if let Some(outcome) = self.scheduled_library_job_skip(run).await? {
-                    return Ok(outcome);
-                }
-                let summary = if let Some(library_id) = job_run_library_id(run) {
-                    self.background_library_refresh_by_id_with_tracking(&actor, library_id, run_id)
-                        .await?
-                } else {
-                    let facet = job_key_library_facet(job_key).expect("background refresh facet");
-                    self.background_library_refresh_with_tracking(&actor, facet, run_id)
-                        .await?
-                };
-                Ok(JobExecutionOutcome::from_library_scan(&summary))
+                self.library_refresh_job_body(run, &actor).await
             }
             JobKey::ProwlarrSync => {
                 let (synced_count, failures) = self.sync_enabled_prowlarr_indexers(&actor).await?;

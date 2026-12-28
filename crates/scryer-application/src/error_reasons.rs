@@ -182,6 +182,10 @@ pub mod library {
     pub const RENAMER_DISABLED: &str = "LIBRARY_RENAMER_DISABLED";
     /// The chosen name is not a valid naming token.
     pub const RENAME_CHOSEN_NAME_INVALID: &str = "LIBRARY_RENAME_CHOSEN_NAME_INVALID";
+    /// A title in a rename plan has no usable Latin-script name.
+    pub const RENAME_LATIN_NAME_REQUIRED: &str = "LIBRARY_RENAME_LATIN_NAME_REQUIRED";
+    /// A generated folder or file name contains a non-Latin letter.
+    pub const RENAME_NON_LATIN_PATH: &str = "LIBRARY_RENAME_NON_LATIN_PATH";
     /// The title's recorded folder does not yield a clear name.
     pub const RENAME_FOLDER_NAME_UNCLEAR: &str = "LIBRARY_RENAME_FOLDER_NAME_UNCLEAR";
     /// The title or its recorded folder changed before the naming choice was saved.
@@ -441,6 +445,8 @@ pub mod library {
         REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
         RENAMER_DISABLED,
         RENAME_CHOSEN_NAME_INVALID,
+        RENAME_LATIN_NAME_REQUIRED,
+        RENAME_NON_LATIN_PATH,
         RENAME_FOLDER_NAME_UNCLEAR,
         RENAME_NAMING_TARGET_CHANGED,
         RENAME_NAMING_BATCH_TOO_LARGE,
@@ -4115,6 +4121,8 @@ pub mod settings {
         "SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES";
     /// The metadata language is not one Scryer offers.
     pub const METADATA_LANGUAGE_INVALID: &str = "SETTINGS_METADATA_LANGUAGE_INVALID";
+    /// The order must list Portuguese, English and Original exactly once.
+    pub const TITLE_LANGUAGE_ORDER_INVALID: &str = "SETTINGS_TITLE_LANGUAGE_ORDER_INVALID";
     /// Anime-specific settings require an anime library.
     pub const ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY: &str =
         "SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY";
@@ -4281,6 +4289,7 @@ pub mod settings {
         MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES,
         PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES,
         METADATA_LANGUAGE_INVALID,
+        TITLE_LANGUAGE_ORDER_INVALID,
         ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY,
         SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES,
         MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY,

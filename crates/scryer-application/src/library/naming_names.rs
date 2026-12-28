@@ -1,10 +1,13 @@
 use std::{
     collections::{HashMap, HashSet},
     ops::{Deref, DerefMut},
+    path::Path,
 };
 
 use chrono::Utc;
-use scryer_domain::{LibraryPermission, MediaFacet, Title, User};
+use scryer_domain::{
+    LibraryPermission, MediaFacet, Title, User, title_naming::has_only_latin_letters,
+};
 
 use crate::{
     AppError, AppResult, AppUseCase, TitleNamingTarget,
@@ -20,16 +23,206 @@ use super::{
 const MAX_NAMING_NAME_BYTES: usize = 255;
 const MAX_NAMING_BATCH: usize = 100;
 
+pub(crate) const DEFAULT_NAMING_LANGUAGE_ORDER: [&str; 3] = ["portuguese", "english", "original"];
+
+pub(crate) fn naming_language_order(values: &[String]) -> Option<[&str; 3]> {
+    let [first, second, third] = values else {
+        return None;
+    };
+    let order = [first.as_str(), second.as_str(), third.as_str()];
+    DEFAULT_NAMING_LANGUAGE_ORDER
+        .iter()
+        .all(|language| order.contains(language))
+        .then_some(order)
+}
+
+#[derive(Clone, Copy)]
+struct NamingCandidate<'a> {
+    name: &'a str,
+    language: Option<&'a str>,
+    source: &'a str,
+}
+
+fn naming_language(language: &str) -> Option<String> {
+    if language.eq_ignore_ascii_case("x-jat") {
+        return Some("jpn".into());
+    }
+    crate::normalize_detected_subtitle_language_code(language)
+}
+
+fn select_naming_name<'a>(
+    order: [&str; 3],
+    candidates: &[NamingCandidate<'a>],
+    original_language: Option<&str>,
+) -> Option<NamingCandidate<'a>> {
+    let original_language = original_language.and_then(naming_language);
+    candidates
+        .iter()
+        .filter_map(|candidate| {
+            let name = validate_automatic_name(candidate.name)?;
+            let priority = candidate
+                .language
+                .and_then(naming_language)
+                .and_then(|language| {
+                    order.iter().position(|choice| match *choice {
+                        "portuguese" => language == "por",
+                        "english" => language == "eng",
+                        "original" => original_language.as_ref() == Some(&language),
+                        _ => false,
+                    })
+                });
+            // Candidates outside the configured order tie, so the first one
+            // wins: the primary name, then aliases in metadata order.
+            let key = priority.map_or((order.len(), 0), |priority| {
+                let source_priority = match candidate.source {
+                    "tmdb" => 0,
+                    "imdb" => 1,
+                    _ => 2,
+                };
+                (priority, source_priority)
+            });
+            Some((key, NamingCandidate { name, ..*candidate }))
+        })
+        .min_by_key(|(priority, _)| *priority)
+        .map(|(_, candidate)| candidate)
+}
+
+pub(crate) fn automatic_name_from_metadata(
+    update: &crate::TitleMetadataUpdate,
+    primary_language: Option<&str>,
+    primary_source: &str,
+    order: [&str; 3],
+) -> Option<(String, String)> {
+    let mut candidates = Vec::with_capacity(update.tagged_aliases.len() + update.aliases.len() + 1);
+    if let Some(name) = update.name.as_deref() {
+        candidates.push(NamingCandidate {
+            name,
+            language: primary_language,
+            source: primary_source,
+        });
+    }
+    // SMG identifies the primary source, but its tagged aliases carry only
+    // language. Keep their order without assigning them to either provider.
+    candidates.extend(update.tagged_aliases.iter().map(|alias| NamingCandidate {
+        name: &alias.name,
+        language: Some(&alias.language),
+        source: "",
+    }));
+    candidates.extend(update.aliases.iter().map(|name| NamingCandidate {
+        name,
+        language: None,
+        source: "",
+    }));
+    let original = match &update.language {
+        crate::MetadataFieldUpdate::Set(language) => Some(language.as_str()),
+        _ => None,
+    };
+    let chosen = select_naming_name(order, &candidates, original)?;
+    Some((
+        chosen
+            .language
+            .and_then(naming_language)
+            .unwrap_or_default(),
+        chosen.name.to_owned(),
+    ))
+}
+
+pub(crate) fn validate_automatic_name(value: &str) -> Option<&str> {
+    let name = value.trim();
+    (name.len() <= MAX_NAMING_NAME_BYTES
+        && has_only_latin_letters(name)
+        && !name.chars().any(char::is_control)
+        && !sanitize_filesystem_component(trailing_title_year_hint(name).unwrap_or(name))
+            .is_empty())
+    .then_some(name)
+}
+
+fn latin_naming_refusal(reason: &'static str, message: &str) -> AppError {
+    AppError::ManualReconciliationRefused {
+        message: message.to_owned(),
+        reason,
+        facts: Vec::new(),
+    }
+}
+
 /// Naming helpers can render catalog titles and titles with an operator choice.
 pub(crate) trait NamingTitle: Sync {
     fn metadata(&self) -> &Title;
 
     fn chosen_name(&self) -> Option<&str> {
-        None
+        self.metadata()
+            .automatic_naming()
+            .and_then(|(_, name)| (!name.is_empty()).then_some(name))
     }
 
     fn naming_name(&self) -> &str {
         self.chosen_name().unwrap_or(&self.metadata().name)
+    }
+
+    fn naming_language(&self) -> Option<&str> {
+        self.metadata()
+            .automatic_naming()
+            .and_then(|(language, name)| {
+                (!language.is_empty() && Some(name) == self.chosen_name()).then_some(language)
+            })
+            .or(self.metadata().metadata_language.as_deref())
+    }
+
+    fn optional_naming_text<'a>(&self, text: &'a str) -> &'a str {
+        if self.metadata().automatic_naming().is_some() && !has_only_latin_letters(text) {
+            ""
+        } else {
+            text
+        }
+    }
+
+    fn require_latin_naming_name(&self) -> AppResult<()> {
+        let title = self.metadata();
+        if (title.awaits_automatic_naming() && self.chosen_name().is_none())
+            || (title.automatic_naming().is_some() && !has_only_latin_letters(self.naming_name()))
+        {
+            return Err(latin_naming_refusal(
+                RENAME_CHOSEN_NAME_INVALID,
+                "No usable Latin-script title name. Set a name for folders and files to continue.",
+            ));
+        }
+        Ok(())
+    }
+
+    fn require_latin_naming_path(&self, path: &Path) -> AppResult<()> {
+        if self.metadata().automatic_naming().is_some()
+            && !has_only_latin_letters(&path.to_string_lossy())
+        {
+            return Err(latin_naming_refusal(
+                RENAME_NON_LATIN_PATH,
+                "The generated folder or file name contains non-Latin letters. Check the naming template and its values.",
+            ));
+        }
+        Ok(())
+    }
+
+    fn require_latin_destination(
+        &self,
+        base: &Path,
+        destination: &Path,
+        rename_file: bool,
+    ) -> AppResult<()> {
+        // The base folder and an explicitly preserved source filename are
+        // outside the name being generated.
+        if rename_file {
+            if let Ok(relative) = destination.strip_prefix(base) {
+                return self.require_latin_naming_path(relative);
+            }
+            if let Some(filename) = destination.file_name() {
+                return self.require_latin_naming_path(Path::new(filename));
+            }
+        } else if let Some(relative_parent) = destination
+            .parent()
+            .and_then(|parent| parent.strip_prefix(base).ok())
+        {
+            return self.require_latin_naming_path(relative_parent);
+        }
+        Ok(())
     }
 }
 
@@ -51,7 +244,9 @@ impl NamingTitle for TitleForNaming {
     }
 
     fn chosen_name(&self) -> Option<&str> {
-        self.chosen_name.as_deref()
+        self.chosen_name
+            .as_deref()
+            .or_else(|| self.title.chosen_name())
     }
 }
 
@@ -273,6 +468,95 @@ impl AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn automatic_naming_falls_back_to_latin_primary_in_any_language() {
+        let update = crate::TitleMetadataUpdate {
+            name: Some("Die Reise".into()),
+            language: crate::MetadataFieldUpdate::Set("eng".into()),
+            ..Default::default()
+        };
+        for (language, expected_language) in [(Some("deu"), "deu"), (None, "")] {
+            assert_eq!(
+                automatic_name_from_metadata(
+                    &update,
+                    language,
+                    "tmdb",
+                    DEFAULT_NAMING_LANGUAGE_ORDER,
+                ),
+                Some((expected_language.into(), "Die Reise".into())),
+            );
+        }
+    }
+
+    #[test]
+    fn automatic_naming_uses_first_latin_alias_when_primary_is_unusable() {
+        let mut update = crate::TitleMetadataUpdate {
+            name: Some("灯の旅".into()),
+            language: crate::MetadataFieldUpdate::Set("jpn".into()),
+            tagged_aliases: [
+                ("灯の旅", "jpn"),
+                ("Die Reise", "deu"),
+                ("Le voyage", "fra"),
+            ]
+            .map(|(name, language)| scryer_domain::TaggedAlias {
+                name: name.into(),
+                language: language.into(),
+                country: None,
+            })
+            .into(),
+            aliases: vec!["Lichtreise".into()],
+            ..Default::default()
+        };
+        let select = |update: &crate::TitleMetadataUpdate| {
+            automatic_name_from_metadata(update, Some("jpn"), "tmdb", DEFAULT_NAMING_LANGUAGE_ORDER)
+        };
+        assert_eq!(select(&update), Some(("deu".into(), "Die Reise".into())));
+        update.tagged_aliases.truncate(1);
+        assert_eq!(select(&update), Some(("".into(), "Lichtreise".into())));
+        update.aliases.clear();
+        assert_eq!(select(&update), None);
+    }
+
+    #[test]
+    fn selects_latin_names_in_language_and_provider_order() {
+        let candidates = [
+            ("Luz IMDb", "pt-BR", "imdb"),
+            ("Luz TMDB", "por", "tmdb"),
+            ("Light IMDb", "en-US", "imdb"),
+            ("Light TMDB", "eng", "tmdb"),
+            ("灯の旅", "ja", ""),
+            ("Akari no Tabi", "ja-Latn", ""),
+        ]
+        .map(|(name, language, source)| NamingCandidate {
+            name,
+            language: Some(language),
+            source,
+        });
+        for (available, expected) in [
+            (&candidates[..], Some("Luz TMDB")),
+            (&candidates[2..], Some("Light TMDB")),
+            (&candidates[4..], Some("Akari no Tabi")),
+            (&candidates[..1], Some("Luz IMDb")),
+            (&candidates[2..3], Some("Light IMDb")),
+            (&candidates[4..5], None),
+        ] {
+            assert_eq!(
+                select_naming_name(DEFAULT_NAMING_LANGUAGE_ORDER, available, Some("jpn"))
+                    .map(|candidate| candidate.name),
+                expected,
+            );
+        }
+        assert_eq!(
+            select_naming_name(
+                ["original", "english", "portuguese"],
+                &candidates,
+                Some("ja"),
+            )
+            .map(|candidate| candidate.name),
+            Some("Akari no Tabi"),
+        );
+    }
 
     #[test]
     fn validates_title_naming_names() {

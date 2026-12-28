@@ -335,6 +335,7 @@ async fn update_rename_settings(
             use_season_folders: None,
             rename_enabled,
             rename_template: rename_template.map(str::to_string),
+            title_naming_language_order: None,
             rename_collision_policy: None,
             rename_missing_metadata_policy: None,
             filler_policy: None,

@@ -372,7 +372,9 @@ async fn execute_resolved_episode_import(
         let prior_additional_file = prior_additional_file.map(|prior| prior.file);
         let dest_path = match prior_additional_file.as_ref() {
             Some(prior) => PathBuf::from(&prior.file_path),
-            None => additional_import_dest_path(&canonical_dest_path, &effective_parsed),
+            None => {
+                additional_import_dest_path(naming_title, &canonical_dest_path, &effective_parsed)
+            }
         };
         let existing_files = match prior_additional_file.as_ref() {
             Some(prior) if !existing_files.iter().any(|file| file.id == prior.id) => {
@@ -445,6 +447,7 @@ async fn execute_resolved_episode_import(
             });
         }
 
+        naming_title.require_latin_destination(title_folder_path, &dest_path, rename_enabled)?;
         persist_title_folder_path_if_missing(app, title, title_folder_path).await?;
         let destination_ownership = ImportDestinationOwnership::episodes(&target_episode_ids)
             .in_profile_slot(profile_slot);
@@ -540,7 +543,7 @@ async fn execute_resolved_episode_import(
         .into_iter()
         .filter(|incumbent| incumbent.media_file.role.is_primary())
         .collect::<Vec<_>>();
-    let existing_files = existing_incumbents
+    let primary_files = existing_incumbents
         .iter()
         .map(|incumbent| incumbent.media_file.clone())
         .collect::<Vec<_>>();
@@ -581,7 +584,7 @@ async fn execute_resolved_episode_import(
         .map(|incumbent| incumbent.media_file.clone());
     let check_files = retained_check_file
         .as_ref()
-        .map_or(existing_files.as_slice(), std::slice::from_ref);
+        .map_or(primary_files.as_slice(), std::slice::from_ref);
     let held_for_other_profile = |destination: &Path| {
         destination_kept_for_other_profile(
             other_profile_incumbents
@@ -729,7 +732,7 @@ async fn execute_resolved_episode_import(
         quality_profile,
         source_video,
         source_size,
-        !existing_files.is_empty(),
+        !primary_files.is_empty(),
         existing_score,
         is_filler,
         runtime_sample_validation,
@@ -1174,6 +1177,7 @@ async fn execute_resolved_episode_import(
                 episode_ids: target_episode_ids.clone(),
             });
         }
+        naming_title.require_latin_destination(title_folder_path, &dest_path, rename_enabled)?;
         let replacement_media_root = title_folder_path
             .parent()
             .and_then(|path| path.to_str())
@@ -1304,6 +1308,7 @@ async fn execute_resolved_episode_import(
         }
     }
 
+    naming_title.require_latin_destination(title_folder_path, &dest_path, rename_enabled)?;
     persist_title_folder_path_if_missing(app, title, title_folder_path).await?;
     let destination_ownership = ImportDestinationOwnership::episodes(&target_episode_ids)
         .in_profile_slot(profile_slot)

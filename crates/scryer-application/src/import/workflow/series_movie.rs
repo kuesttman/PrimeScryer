@@ -612,7 +612,7 @@ pub(super) async fn archive_extraction_destination_for_title(
         ..
     } = resolve_import_paths(app, title).await?;
     let title_folder = effective_title_folder_path(&media_root, title, &folder_template, None, colon_replacement);
-    ensure_import_title_folder_available(app, title, &title_folder).await?;
+    ensure_import_title_folder_available(app, title, &media_root, &title_folder).await?;
     Ok(match download {
         Some(download) => download
             .destination(Path::new(&media_root))
@@ -2122,7 +2122,7 @@ async fn import_additional_movie_download(
     let parsed = &prepared.parsed;
     let full_folder_path =
         effective_title_folder_path(media_root, title, folder_template, parsed.year, colon_replacement);
-    ensure_import_title_folder_available(app, title, &full_folder_path).await?;
+    ensure_import_title_folder_available(app, title, media_root, &full_folder_path).await?;
     let canonical_dest_path = if let Some(canonical_dest_path) = canonical_dest_path {
         canonical_dest_path.to_path_buf()
     } else {
@@ -2194,7 +2194,11 @@ async fn import_additional_movie_download(
     let prior_additional_file = prior_additional_file.map(|prior| prior.file);
     let dest_path = match prior_additional_file.as_ref() {
         Some(prior) => PathBuf::from(&prior.file_path),
-        None => additional_import_dest_path(&canonical_dest_path, parsed),
+        None => {
+            let destination = additional_import_dest_path(title, &canonical_dest_path, parsed);
+            title.require_latin_destination(&full_folder_path, &destination, rename_enabled)?;
+            destination
+        }
     };
     if destination_kept_for_other_profile(all_title_files, &dest_path, &profile_slot).is_some() {
         return hold_replacement_for_manual_resolution(
@@ -2855,9 +2859,10 @@ async fn import_movie_download(
 
     let full_folder_path =
         effective_title_folder_path(&media_root, title, &folder_template, prepared.parsed.year, colon_replacement);
-    ensure_import_title_folder_available(app, title, &full_folder_path).await?;
+    ensure_import_title_folder_available(app, title, &media_root, &full_folder_path).await?;
 
     let dest_path = full_folder_path.join(&rendered_filename);
+    title.require_latin_destination(&full_folder_path, &dest_path, rename_enabled)?;
     crate::catalog_sources::offer_downloads::require_empty_offer_target(
         Some(completed),
         all_title_files.first().is_some_and(|file| {
@@ -3713,7 +3718,7 @@ async fn import_series_movie_download(
     };
 
     let full_folder_path = effective_title_folder_path(&media_root, title, &folder_template, None, colon_replacement);
-    ensure_import_title_folder_available(app, title, &full_folder_path).await?;
+    ensure_import_title_folder_available(app, title, &media_root, &full_folder_path).await?;
     let use_season_folders = app.resolve_use_season_folders(title).await?;
     let dest_path = episodic_import_parent_path(
         title,
@@ -3726,6 +3731,7 @@ async fn import_series_movie_download(
         colon_replacement,
     )
     .join(&rendered_filename);
+    title.require_latin_destination(&full_folder_path, &dest_path, rename_enabled)?;
 
     // Pre-import checks (same as movie import)
     let all_title_files = app

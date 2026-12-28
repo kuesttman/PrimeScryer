@@ -148,6 +148,7 @@ fn completed_download_identity(completed: &CompletedDownload) -> ClientJobLocato
     )
 }
 fn additional_import_dest_path(
+    title: &impl NamingTitle,
     canonical_dest_path: &Path,
     parsed: &ParsedReleaseMetadata,
 ) -> PathBuf {
@@ -167,7 +168,7 @@ fn additional_import_dest_path(
         .as_deref()
         .filter(|value| !value.trim().is_empty())
         .unwrap_or(parsed.raw_title.as_str());
-    let sanitized_label = sanitize_filesystem_component(raw_label)
+    let sanitized_label = sanitize_filesystem_component(title.optional_naming_text(raw_label))
         .trim()
         .chars()
         .take(48)

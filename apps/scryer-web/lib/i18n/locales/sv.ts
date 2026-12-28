@@ -6431,6 +6431,18 @@ const sv: LocaleDictionary = {
     "Den sista mappen i mallen måste innehålla en titeltoken eller en token för externt ID",
   "settings.folderValidationIllegalCharacter":
     "Mappmallen innehåller ett otillåtet tecken för filsystemet: {{character}}",
+  "settings.titleNamingLanguageOrder": "Språkordning för nya mapp- och filnamn",
+  "settings.titleNamingPortuguese": "Portugisiska",
+  "settings.titleNamingEnglish": "Engelska",
+  "settings.titleNamingOriginalLatin": "Original med latinsk skrift",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Ange portugisiska, engelska och original exakt en gång vardera.",
+  "queue.attention.titleNamingLatinRequired":
+    "Använd latinsk skrift i mapp- och filnamn för att importera.",
+  "rename.reason.latinTitleRequired":
+    "Ange ett titelnamn med latinska bokstäver innan du byter namn.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "Det genererade mapp- eller filnamnet innehåller bokstäver utanför det latinska alfabetet. Kontrollera namnmallen och dess värden.",
   "settings.colonReplacementLabel": "Ersätt kolon i namn",
   "settings.colonReplacementRemove": "Ta bort (standard)",
   "settings.colonReplacementSmartDash":
@@ -6581,7 +6593,7 @@ const sv: LocaleDictionary = {
   "title.naming.label": "Namn som används i mappar och filer",
   "title.naming.source": "Namn från metadatakällan",
   "title.naming.fixed": "Låst namn",
-  "title.naming.follow": "Följ källan igen",
+  "title.naming.follow": "Använd det automatiska namnet",
   "title.naming.difference":
     "Namnet från källan skiljer sig från det låsta namnet.",
   "title.naming.keep": "Behåll det nuvarande namnet",

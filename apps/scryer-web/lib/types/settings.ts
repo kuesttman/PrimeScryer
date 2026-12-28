@@ -604,6 +604,7 @@ export type MediaSettings = {
   specialsFolderTemplate: string | null;
   renameEnabled: boolean;
   renameTemplate: string;
+  titleNamingLanguageOrder: string[];
   colonReplacement: ColonReplacement;
   renameCollisionPolicy: string;
   renameMissingMetadataPolicy: string;

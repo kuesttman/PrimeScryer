@@ -2858,6 +2858,18 @@ const zh_TW: LocaleDictionary = {
     "範本中的最後一個資料夾必須包含標題或外部 ID 標記",
   "settings.folderValidationIllegalCharacter":
     "資料夾範本包含非法的檔案系統字元：{{character}}",
+  "settings.titleNamingLanguageOrder": "新資料夾和檔案命名的語言順序",
+  "settings.titleNamingPortuguese": "葡萄牙文",
+  "settings.titleNamingEnglish": "英文",
+  "settings.titleNamingOriginalLatin": "拉丁字母原名",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "葡萄牙文、英文及原名都必須各出現一次。",
+  "queue.attention.titleNamingLatinRequired":
+    "若要匯入，請在資料夾和檔案名稱中使用拉丁字母。",
+  "rename.reason.latinTitleRequired":
+    "重新命名前，請先設定以拉丁字母書寫的標題名稱。",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "產生的資料夾或檔案名稱含有非拉丁字母。請檢查命名範本及套用的值。",
   "settings.colonReplacementLabel": "取代名稱中的冒號",
   "settings.colonReplacementRemove": "移除（預設）",
   "settings.colonReplacementSmartDash":
@@ -2997,7 +3009,7 @@ const zh_TW: LocaleDictionary = {
   "title.naming.label": "資料夾與檔案使用的名稱",
   "title.naming.source": "中繼資料來源的名稱",
   "title.naming.fixed": "已固定的名稱",
-  "title.naming.follow": "重新依照來源",
+  "title.naming.follow": "使用自動命名",
   "title.naming.difference": "來源名稱與固定的名稱不同。",
   "title.naming.keep": "保留目前名稱",
   "title.naming.adopt": "採用新名稱",

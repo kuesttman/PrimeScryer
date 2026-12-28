@@ -5894,6 +5894,18 @@ const zh_CN: LocaleDictionary = {
   "settings.seasonFolderValidationUnknownToken":
     "季度文件夹模板支持 {season}、作品标题、年份以及外部 ID 标记。无效的标记：{{token}}",
   "settings.folderRenameSectionTitle": "文件夹重新命名",
+  "settings.titleNamingLanguageOrder": "新文件夹及文件命名的语言顺序",
+  "settings.titleNamingPortuguese": "葡萄牙语",
+  "settings.titleNamingEnglish": "英语",
+  "settings.titleNamingOriginalLatin": "拉丁字母原名",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "葡萄牙语、英语和原名必须各出现一次。",
+  "queue.attention.titleNamingLatinRequired":
+    "要导入，请在文件夹及文件名称中使用拉丁字母。",
+  "rename.reason.latinTitleRequired":
+    "重命名前，请先设置使用拉丁字母的标题名称。",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "生成的文件夹或文件名称包含非拉丁字母。请检查命名模板及其引用的值。",
   "settings.colonReplacementLabel": "替换名称中的冒号",
   "settings.colonReplacementRemove": "移除（默认）",
   "settings.colonReplacementSmartDash":
@@ -6040,7 +6052,7 @@ const zh_CN: LocaleDictionary = {
   "title.naming.label": "文件夹和文件使用的名称",
   "title.naming.source": "元数据来源中的名称",
   "title.naming.fixed": "已固定的名称",
-  "title.naming.follow": "重新跟随来源",
+  "title.naming.follow": "使用自动命名",
   "title.naming.difference": "来源中的名称与已固定的名称不同。",
   "title.naming.keep": "保留当前名称",
   "title.naming.adopt": "采用新名称",

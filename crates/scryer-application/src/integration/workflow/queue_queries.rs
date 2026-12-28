@@ -365,6 +365,8 @@ pub(crate) fn known_import_reason_code(code: Option<&str>) -> Option<String> {
         .iter()
         .chain(crate::error_reasons::archive_extraction::ALL)
         .chain(&[
+            crate::error_reasons::library::RENAME_CHOSEN_NAME_INVALID,
+            crate::error_reasons::library::RENAME_NON_LATIN_PATH,
             crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED,
             // A disc pick that names a title the disc does not have.
             crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,

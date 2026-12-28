@@ -133,6 +133,10 @@ export type UseMediaSettingsResult = {
   setCategoryRenameTemplates: React.Dispatch<
     React.SetStateAction<Record<ViewCategoryId, string>>
   >;
+  titleNamingLanguageOrders: Partial<Record<ViewCategoryId, string[]>>;
+  setTitleNamingLanguageOrders: React.Dispatch<
+    React.SetStateAction<Partial<Record<ViewCategoryId, string[]>>>
+  >;
   categoryRenameEnabled: Record<ViewCategoryId, string>;
   setCategoryRenameEnabled: React.Dispatch<
     React.SetStateAction<Record<ViewCategoryId, string>>
@@ -373,6 +377,8 @@ export function useMediaSettings({
     SERIES: DEFAULT_RENAME_TEMPLATE,
     ANIME: DEFAULT_RENAME_TEMPLATE,
   });
+  const [titleNamingLanguageOrders, setTitleNamingLanguageOrders] =
+    React.useState<Partial<Record<ViewCategoryId, string[]>>>({});
   const [categoryRenameEnabled, setCategoryRenameEnabled] = React.useState<
     Record<ViewCategoryId, string>
   >({
@@ -914,6 +920,10 @@ export function useMediaSettings({
             nextTemplate,
           );
         });
+        setTitleNamingLanguageOrders((previous) => ({
+          ...previous,
+          [mediaSettingsScopeId]: mediaSettings.titleNamingLanguageOrder,
+        }));
         setCategoryRenameEnabled((previous) => {
           const nextValue =
             mediaSettings.renameEnabled === false ? "false" : "true";
@@ -1443,6 +1453,8 @@ export function useMediaSettings({
                   }
                 : {}),
               renameEnabled,
+              titleNamingLanguageOrder:
+                titleNamingLanguageOrders[activeQualityScopeId],
               ...renameConfigInput,
               nfoWriteOnImport:
                 nfoWriteOnImport[activeQualityScopeId] === "true",
@@ -1519,6 +1531,7 @@ export function useMediaSettings({
       categoryRenameEnabled,
       categoryRenameMissingMetadataPolicies,
       categoryRenameTemplates,
+      titleNamingLanguageOrders,
       nfoWriteOnImport,
       plexmatchWriteOnImport,
       applyMediaSettingsFromPayload,
@@ -1664,6 +1677,8 @@ export function useMediaSettings({
     setCategorySpecialsFolderTemplates,
     categoryRenameTemplates,
     setCategoryRenameTemplates,
+    titleNamingLanguageOrders,
+    setTitleNamingLanguageOrders,
     categoryRenameEnabled,
     setCategoryRenameEnabled,
     categoryRenameCollisionPolicies,

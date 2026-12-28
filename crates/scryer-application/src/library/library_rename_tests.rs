@@ -1608,6 +1608,7 @@ pub(super) fn test_movie_title(name: &str) -> Title {
         metadata_fetched_at: None,
         min_availability: None,
         digital_release_date: None,
+        automatic_naming: None,
         movie_release_dates: None,
         folder_path: None,
     }
@@ -2498,6 +2499,7 @@ fn movie_rename_items_render_title_year_tokens() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        uncollected_file_ids: &HashSet::new(),
         colon_replacement: ColonReplacement::Remove,
         recorded_folder: None,
         destination_folder: &configured_title_folder_path(
@@ -2563,6 +2565,7 @@ fn movie_rename_items_use_matched_media_file_analysis_instead_of_path_parse() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        uncollected_file_ids: &HashSet::new(),
         colon_replacement: ColonReplacement::Remove,
         recorded_folder: None,
         destination_folder: &configured_title_folder_path(
@@ -2606,6 +2609,7 @@ fn rename_preview_facts_share_the_filename_evidence() {
     media_file.analysis_details.overall_bitrate_bps = Some(8_300_123);
     let mut planning = RenamePlanningState::default();
     let options = MovieRenamePlanOptions {
+        uncollected_file_ids: &HashSet::new(),
         colon_replacement: ColonReplacement::Remove,
         recorded_folder: None,
         destination_folder: Path::new("/library/Film"),
@@ -2618,13 +2622,13 @@ fn rename_preview_facts_share_the_filename_evidence() {
 
     let analyzed = prepare_movie_rename(
         &title,
-        &collection,
+        Some(&collection),
         Some(&media_file),
         &FileNameTemplate::new(options.template),
         &options,
     )
     .expect("plan a catalog file without reading its path")
-    .finalize(&mut *options.planning);
+    .finalize(&title, options.destination_folder, &mut *options.planning);
     let facts = analyzed.facts.expect("existing analysis");
     assert_eq!(facts.audio, RenameAudio::Leg);
     assert_eq!(facts.resolution.as_deref(), Some("4K"));
@@ -2638,13 +2642,13 @@ fn rename_preview_facts_share_the_filename_evidence() {
 
     let only_name = prepare_movie_rename(
         &title,
-        &collection,
+        Some(&collection),
         None,
         &FileNameTemplate::new(options.template),
         &options,
     )
     .expect("plan an older collection using its filename")
-    .finalize(&mut *options.planning);
+    .finalize(&title, options.destination_folder, &mut *options.planning);
     assert!(only_name.facts.is_none());
     assert!(only_name.normalized_filename.is_some());
 }
@@ -2669,6 +2673,7 @@ fn movie_rename_items_render_external_id_tokens() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        uncollected_file_ids: &HashSet::new(),
         colon_replacement: ColonReplacement::Remove,
         recorded_folder: None,
         destination_folder: &configured_title_folder_path(
@@ -2710,6 +2715,7 @@ fn movie_rename_items_use_saved_hydrated_localized_title_name() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        uncollected_file_ids: &HashSet::new(),
         colon_replacement: ColonReplacement::Remove,
         recorded_folder: None,
         destination_folder: &configured_title_folder_path(
@@ -3256,6 +3262,48 @@ fn keeping_the_data_does_not_change_a_recorded_source() {
         crate::ReleaseNameHints::default(),
     )));
     assert_eq!(render(&media_file), before);
+}
+
+#[test]
+fn import_accepts_preserved_filename_but_validates_generated_path_components() {
+    let mut title = test_movie_title("Lantern Trip");
+    title.automatic_naming = Some(scryer_domain::title_naming::AutomaticNaming::Pinned {
+        language: "eng".into(),
+        name: "Lantern Trip".into(),
+    });
+    let base = Path::new("/library/既存");
+    let destination = base.join("Season 1/灯の旅.mkv");
+    assert!(
+        title
+            .require_latin_destination(base, &destination, false)
+            .is_ok()
+    );
+    let error = title
+        .require_latin_destination(base, &destination, true)
+        .unwrap_err();
+    assert_eq!(error.reason(), Some("LIBRARY_RENAME_NON_LATIN_PATH"));
+    let destination = base.join("特別編/Original.mkv");
+    let error = title
+        .require_latin_destination(base, &destination, false)
+        .unwrap_err();
+    assert_eq!(error.reason(), Some("LIBRARY_RENAME_NON_LATIN_PATH"));
+}
+
+#[test]
+fn release_group_is_omitted_from_new_names_when_it_contains_non_latin_letters() {
+    let mut title = test_movie_title("Lantern Trip");
+    let mut parsed = parse_release_metadata("Lantern.Trip.1080p.WEB-DL");
+    parsed.release_group = Some("星組".into());
+    let group = |title: &Title| {
+        let (mut tokens, _) = title_rename_tokens(title, None, &parsed, "mkv");
+        tokens.remove("group")
+    };
+    assert_eq!(group(&title).as_deref(), Some("星組"));
+    title.automatic_naming = Some(scryer_domain::title_naming::AutomaticNaming::Pinned {
+        language: "eng".into(),
+        name: "Lantern Trip".into(),
+    });
+    assert_eq!(group(&title).as_deref(), Some(""));
 }
 
 // PrimeScryer: what the current name says comes before an older name.

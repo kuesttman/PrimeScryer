@@ -94,6 +94,11 @@ Scryer default `renameTemplate` per scope (often close enough to keep):
 Folders: `folderTemplate` `{title} ({year})`, `seasonFolderTemplate`
 `Season {season}`, `specialsFolderTemplate` `Specials`.
 
+New titles use `titleNamingLanguageOrder` for disk names. The default order
+is `["portuguese", "english", "original"]`. To change it for a scope, pass a
+list containing each value once to `updateMediaSettings`. Names must use
+Latin script, and the setting keeps existing folders in place.
+
 Tokens: `title`, `title_with_year`, `title_without_year`, `title_with_article`,
 `title_first_character`, `title_initial`, `year`, `quality`, `edition`, `source`,
 `dynamic_range`, `revision`, `is_3d`, `video_codec`, `audio_codec`,

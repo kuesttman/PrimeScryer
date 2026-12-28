@@ -1503,6 +1503,14 @@ impl MediaSettingsPayload {
             .map(Into::into)
             .map_err(to_gql_error)
     }
+
+    /// Preference order for new disk names: portuguese, english and original.
+    async fn title_naming_language_order(&self, ctx: &Context<'_>) -> GqlResult<Vec<String>> {
+        app_from_ctx(ctx)?
+            .resolve_title_naming_language_order(&self.scope.into_media_facet())
+            .await
+            .map_err(to_gql_error)
+    }
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1809,6 +1817,8 @@ pub struct UpdateMediaSettingsInput {
     pub rename_enabled: Option<bool>,
     /// Optional file and folder rename template.
     pub rename_template: Option<String>,
+    /// New disk name preference order. Include portuguese, english and original once each.
+    pub title_naming_language_order: Option<Vec<String>>,
     /// How colons in naming values are replaced for this scope.
     pub colon_replacement: Option<ColonReplacementValue>,
     /// Collision policy for generated paths.

@@ -6441,6 +6441,19 @@ const sr: LocaleDictionary = {
     "Последња фасцикла у шаблону мора да садржи токен наслова или спољног ID-ја",
   "settings.folderValidationIllegalCharacter":
     "Шаблон фасцикле садржи знак недозвољен у систему датотека: {{character}}",
+  "settings.titleNamingLanguageOrder":
+    "Редослед језика за нове називе фасцикли и датотека",
+  "settings.titleNamingPortuguese": "Португалски",
+  "settings.titleNamingEnglish": "Енглески",
+  "settings.titleNamingOriginalLatin": "Оригинал на латиници",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Наведите португалски, енглески и оригинал тачно по једном.",
+  "queue.attention.titleNamingLatinRequired":
+    "За увоз користите латиницу у називима фасцикли и датотека.",
+  "rename.reason.latinTitleRequired":
+    "Пре преименовања задајте назив наслова латиницом.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "Генерисани назив фасцикле или датотеке садржи слова која нису латинична. Проверите шаблон за именовање и вредности у њему.",
   "settings.colonReplacementLabel": "Zameni dvotačke u nazivima",
   "settings.colonReplacementRemove": "Ukloni (podrazumevano)",
   "settings.colonReplacementSmartDash":
@@ -6589,7 +6602,7 @@ const sr: LocaleDictionary = {
   "title.naming.label": "Назив за фасцикле и датотеке",
   "title.naming.source": "Назив из извора метаподатака",
   "title.naming.fixed": "Фиксирани назив",
-  "title.naming.follow": "Поново прати извор",
+  "title.naming.follow": "Користи аутоматски назив",
   "title.naming.difference":
     "Назив из извора се разликује од фиксираног назива.",
   "title.naming.keep": "Задржи тренутни назив",

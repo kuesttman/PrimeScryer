@@ -694,6 +694,7 @@ pub(crate) fn make_due_hydration_title(id: &str, facet: MediaFacet, tvdb_id: i64
         metadata_fetched_at: None,
         min_availability: None,
         digital_release_date: None,
+        automatic_naming: None,
         movie_release_dates: None,
         folder_path: None,
     }
@@ -1960,6 +1961,7 @@ pub(super) fn empty_update_media_settings() -> UpdateMediaSettings {
         specials_folder_template: None,
         rename_enabled: None,
         rename_template: None,
+        title_naming_language_order: None,
         rename_collision_policy: None,
         rename_missing_metadata_policy: None,
         filler_policy: None,

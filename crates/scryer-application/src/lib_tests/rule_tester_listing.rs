@@ -207,6 +207,18 @@ async fn absent_listing_inputs_reach_rules_as_null() {
 }
 
 #[tokio::test]
+async fn preview_context_omits_the_automatic_naming_tag() {
+    let (app, user, _) = tester_app(at(2026, 3, 1));
+    let title = synthetic_movie(&app, &user).await;
+    assert!(title.automatic_naming().is_some());
+    let result = app
+        .test_rule_set(&user, release_request(&title.id))
+        .await
+        .unwrap();
+    assert_eq!(result.context.tags, ["scryer:quality-profile:1080p"]);
+}
+
+#[tokio::test]
 async fn an_unparseable_publish_time_is_rejected() {
     let (app, user, _) = tester_app(at(2026, 3, 1));
     let title = synthetic_movie(&app, &user).await;

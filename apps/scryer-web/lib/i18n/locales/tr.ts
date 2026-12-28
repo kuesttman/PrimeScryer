@@ -6329,6 +6329,19 @@ const tr: LocaleDictionary = {
     "Şablondaki son klasör bir başlık veya dış kimlik belirteci içermelidir",
   "settings.folderValidationIllegalCharacter":
     "Klasör şablonu dosya sisteminde geçersiz bir karakter içeriyor: {{character}}",
+  "settings.titleNamingLanguageOrder":
+    "Yeni klasör ve dosya adlarının dil sırası",
+  "settings.titleNamingPortuguese": "Portekizce",
+  "settings.titleNamingEnglish": "İngilizce",
+  "settings.titleNamingOriginalLatin": "Latin harfleriyle özgün ad",
+  "error.reason.SETTINGS_TITLE_LANGUAGE_ORDER_INVALID":
+    "Portekizce, İngilizce ve özgün adı birer kez ekleyin.",
+  "queue.attention.titleNamingLatinRequired":
+    "İçe aktarmak için klasör ve dosya adlarında Latin harfleri kullanın.",
+  "rename.reason.latinTitleRequired":
+    "Yeniden adlandırmadan önce başlık için Latin harfleriyle yazılmış bir ad belirleyin.",
+  "error.reason.LIBRARY_RENAME_NON_LATIN_PATH":
+    "Oluşturulan klasör veya dosya adı Latin alfabesi dışından harfler içeriyor. Adlandırma şablonunu ve şablonda kullanılan değerleri kontrol edin.",
   "settings.colonReplacementLabel": "Adlardaki iki noktayı değiştir",
   "settings.colonReplacementRemove": "Kaldır (varsayılan)",
   "settings.colonReplacementSmartDash":
@@ -6476,7 +6489,7 @@ const tr: LocaleDictionary = {
   "title.naming.label": "Klasör ve dosyalarda kullanılan ad",
   "title.naming.source": "Meta veri kaynağındaki ad",
   "title.naming.fixed": "Sabitlenen ad",
-  "title.naming.follow": "Kaynağı yeniden takip et",
+  "title.naming.follow": "Otomatik adı kullan",
   "title.naming.difference": "Kaynaktaki ad, sabitlenen addan farklı.",
   "title.naming.keep": "Geçerli adı koru",
   "title.naming.adopt": "Yeni adı benimse",

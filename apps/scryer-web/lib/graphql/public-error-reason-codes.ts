@@ -35,6 +35,17 @@ const GROUPS: readonly {
   },
   {
     codes: ["VALIDATION_ERROR"],
+    reasons: ["SETTINGS_TITLE_LANGUAGE_ORDER_INVALID"],
+  },
+  {
+    codes: ["MANUAL_RECONCILIATION_REQUIRED"],
+    reasons: [
+      "LIBRARY_RENAME_CHOSEN_NAME_INVALID",
+      "LIBRARY_RENAME_NON_LATIN_PATH",
+    ],
+  },
+  {
+    codes: ["VALIDATION_ERROR"],
     reasons: [
       "DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED",
       "DISTRIBUTION_UPSTREAM_UPDATES_DISABLED",

@@ -508,7 +508,7 @@ impl UserPayload {
 
 #[ComplexObject]
 impl TitlePayload {
-    /// Name chosen for file and folder templates, or null to use the catalog name.
+    /// Manual name chosen for file and folder templates, or null to use automatic naming.
     async fn naming_name(&self, ctx: &Context<'_>) -> GqlResult<Option<String>> {
         if let Some(loaders) = loaders_from_ctx(ctx) {
             return loaders
