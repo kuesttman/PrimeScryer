@@ -3,9 +3,10 @@ use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, CalendarEntryKind, CalendarFilter, CatalogOwnedProbe,
     CatalogOwnedSeriesMovieRecord, CollectionUpdate, EpisodeImageUrlUpdate, EpisodeMerge,
-    EpisodeRowNumber, EpisodeUpdate, EpisodeWrite, FilmFileLink, FilmFileLinkState,
-    PrimaryCollectionSummary, ScopedExternalId, SeriesMovieExternalIdLookupMatch,
-    SeriesMovieTmdbMatch, ShowRepository, TitleCatalogFilter, TitleExternalIdLookup,
+    EpisodeRowNumber, EpisodeUnionApproval, EpisodeUpdate, EpisodeWrite, FilmFileLink,
+    FilmFileLinkState, PrimaryCollectionSummary, ScopedExternalId,
+    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, ShowRepository, TitleCatalogFilter,
+    TitleExternalIdLookup,
 };
 use scryer_domain::{
     AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, CalendarEpisode, Collection,
@@ -831,32 +832,33 @@ impl ShowRepository for ShowStore {
         bridge: Option<Option<&AnimeNumberingBridge>>,
         renumber: Vec<EpisodeRowNumber>,
         merges: &[EpisodeMerge],
-        approved_paths: &[(String, String)],
+        approval: &EpisodeUnionApproval,
     ) -> AppResult<Vec<String>> {
         let cache_key = title_id.to_string();
         let title_id = title_id.to_string();
         let writes_bridge = bridge.is_some();
         let bridge = bridge.map(|bridge| bridge.cloned());
         let merges = merges.to_vec();
-        let approved_paths = approved_paths.to_vec();
+        let approval = approval.clone();
         let result =
             SqlRuntime::run_in_transaction(&self.datastore, "apply_episode_union", move |tx| {
                 let title_id = title_id.clone();
                 let bridge = bridge.clone();
                 let renumber = renumber.clone();
                 let merges = merges.clone();
-                let approved_paths = approved_paths.clone();
+                let approval = approval.clone();
                 Box::pin(async move {
                     // First, while nothing is held: no deletion is recorded
                     // between the look for one and the commit.
                     episode_merge::lock_lifecycle_candidates_tx(tx).await?;
                     lock_title_numbering_tx(tx, &title_id).await?;
+                    episode_merge::require_automatic_numbering_tx(tx, &title_id).await?;
                     // File rows before episode rows, the order a disc analysis
                     // is saved in.
-                    episode_merge::lock_disc_files_tx(tx, &title_id, &approved_paths).await?;
+                    episode_merge::lock_disc_files_tx(tx, &title_id, &approval.paths).await?;
                     // The preview showed these paths. Checked here, where a
                     // rename cannot land in between.
-                    episode_merge::require_approved_paths_tx(tx, &approved_paths).await?;
+                    episode_merge::require_approved_paths_tx(tx, &approval.paths).await?;
                     let locked = renumber
                         .iter()
                         .map(|row| row.episode_id.clone())
@@ -866,19 +868,26 @@ impl ShowRepository for ShowStore {
                                 .flat_map(|merge| [merge.from.clone(), merge.into.clone()]),
                         )
                         .collect();
-                    lock_episodes_tx(tx, locked, EpisodeLock::Write).await?;
+                    // As strong as the removal: no new link lands on these rows
+                    // from here on.
+                    lock_episodes_tx(tx, locked, EpisodeLock::Remove).await?;
                     // Refused by name before anything is written.
                     episode_merge::require_unheld_tx(tx, &title_id, &renumber, &merges).await?;
+                    episode_merge::require_planned_rows_tx(tx, &title_id, &merges, &approval)
+                        .await?;
+                    if bridge.is_some()
+                        && get_anime_numbering_bridge_in(SqlExec::Tx(tx), &title_id).await?
+                            != approval.bridge
+                    {
+                        return Err(episode_merge::changed_since_preview());
+                    }
                     if let Some(bridge) = bridge {
                         store_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &[]).await?;
                     }
                     episode_merge::renumber_rows_tx(tx, &renumber).await?;
                     let retired = episode_merge::merge_episodes_tx(tx, &title_id, &merges).await?;
                     if retired.len() != merges.len() {
-                        return Err(AppError::validation_refused(
-                            scryer_application::episode_merge_refusal::PREVIEW_STALE,
-                            "the title changed since this merge was previewed; preview it again",
-                        ));
+                        return Err(episode_merge::changed_since_preview());
                     }
                     Ok(retired)
                 })
@@ -2532,8 +2541,15 @@ async fn get_anime_numbering_bridge_query(
     target: SqlTarget<'_>,
     title_id: &str,
 ) -> AppResult<Option<AnimeNumberingBridge>> {
+    get_anime_numbering_bridge_in(SqlExec::Target(target), title_id).await
+}
+
+async fn get_anime_numbering_bridge_in(
+    exec: SqlExec<'_, '_>,
+    title_id: &str,
+) -> AppResult<Option<AnimeNumberingBridge>> {
     let row = SqlRuntime::fetch_optional(
-        SqlExec::Target(target),
+        exec,
         "SELECT generated_on, corroborating_order, source, seasons_json \
          FROM title_anime_numbering_bridges WHERE title_id = {}",
         &[SqlArg::Text(title_id.to_string())],
@@ -2713,6 +2729,8 @@ pub(crate) enum EpisodeLock {
     Write,
     /// To keep them while links to them change: the lock the foreign key takes.
     Reference,
+    /// To remove some of them: nothing new may refer to them meanwhile.
+    Remove,
 }
 
 /// Locks `ids` one after the other in the order of the
@@ -2730,6 +2748,7 @@ pub(crate) async fn lock_episodes_tx(
     let clause = match lock {
         EpisodeLock::Write => episode_write_lock(tx),
         EpisodeLock::Reference => " FOR KEY SHARE",
+        EpisodeLock::Remove => " FOR UPDATE",
     };
     let ids: Vec<SqlArg> = ids.into_iter().map(SqlArg::Text).collect();
     for chunk in ids.chunks(SQL_BIND_CHUNK) {

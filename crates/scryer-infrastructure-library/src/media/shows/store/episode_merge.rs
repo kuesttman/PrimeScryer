@@ -24,8 +24,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use scryer_application::catalog_sources::refusal::ACQUISITION_TARGET_BUSY;
 use scryer_application::location::merge::engine::EPISODE_BEARING_EVENT_TYPES;
-use scryer_application::{AppError, AppResult, EpisodeMerge, EpisodeRowNumber};
-use scryer_domain::LifecycleCandidateState;
+use scryer_application::{
+    AppError, AppResult, EpisodeMerge, EpisodeRowNumber, EpisodeUnionApproval,
+};
+use scryer_domain::{LibraryNumbering, LifecycleCandidateState, ReleaseNumbering};
 use scryer_infrastructure_sql::domain_event_payload::{
     DomainEventPayloadEncoder, decode_domain_event_payload,
 };
@@ -994,6 +996,13 @@ fn without_disc_conflicts(
     }
 }
 
+pub(super) fn changed_since_preview() -> AppError {
+    AppError::validation_refused(
+        scryer_application::episode_merge_refusal::PREVIEW_STALE,
+        "the title changed since this merge was previewed; preview it again",
+    )
+}
+
 /// Keeps lifecycle candidates from being written until the transaction ends.
 /// The first statement of a union, so that it waits while holding nothing; on
 /// SQLite it also makes the transaction a writer from its start.
@@ -1003,6 +1012,104 @@ pub(super) async fn lock_lifecycle_candidates_tx(tx: &mut SqlTx<'_>) -> AppResul
         SqlTx::Sqlite(_) => "UPDATE lifecycle_candidates SET state = state WHERE 0",
     };
     tx.execute(sql, &[]).await?;
+    Ok(())
+}
+
+/// Refuses a title whose numbering the operator has chosen since the plan.
+pub(super) async fn require_automatic_numbering_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+) -> AppResult<()> {
+    let tags = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT tags FROM titles WHERE id = {}",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?
+    .ok_or_else(changed_since_preview)?
+    .opt_json("tags")?
+    .and_then(|tags| serde_json::from_value::<Vec<String>>(tags).ok())
+    .unwrap_or_default();
+    if ReleaseNumbering::from_title_tags(&tags) != ReleaseNumbering::Auto
+        || LibraryNumbering::from_title_tags(&tags) != LibraryNumbering::Official
+    {
+        return Err(changed_since_preview());
+    }
+    Ok(())
+}
+
+/// Refuses when a row the union writes changed its number, or the files linked
+/// to the rows it merges are not the ones the plan read.
+pub(super) async fn require_planned_rows_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    merges: &[EpisodeMerge],
+    approval: &EpisodeUnionApproval,
+) -> AppResult<()> {
+    let planned = approval
+        .positions
+        .iter()
+        .map(|(id, season, number)| (id.as_str(), (season.as_str(), number.as_str())))
+        .collect::<HashMap<_, _>>();
+    let ids = planned.keys().map(|id| id.to_string()).collect::<Vec<_>>();
+    let mut unchanged = 0;
+    for chunk in ids.chunks(SQL_BIND_CHUNK) {
+        let sql = format!(
+            "SELECT id, season_number, episode_number FROM episodes WHERE id IN ({})",
+            bind_placeholders(chunk.len())
+        );
+        for row in fetch(tx, &sql, &text_args(chunk)).await? {
+            let season = row.opt_text("season_number")?.unwrap_or_default();
+            let number = row.opt_text("episode_number")?.unwrap_or_default();
+            if planned.get(row.text("id")?.as_str()) == Some(&(season.as_str(), number.as_str())) {
+                unchanged += 1;
+            }
+        }
+    }
+    if unchanged != planned.len() {
+        return Err(changed_since_preview());
+    }
+
+    let merged = merges
+        .iter()
+        .flat_map(|merge| [merge.from.clone(), merge.into.clone()])
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let mut linked = BTreeSet::new();
+    for chunk in merged.chunks(SQL_BIND_CHUNK) {
+        let sql = format!(
+            "SELECT fem.file_id, fem.episode_id, fem.role, fem.profile_slot
+               FROM media_files mf JOIN file_episode_map fem ON fem.file_id = mf.id
+              WHERE mf.title_id = {{}} AND fem.episode_id IN ({})",
+            bind_placeholders(chunk.len())
+        );
+        let mut args = vec![SqlArg::Text(title_id.to_string())];
+        args.extend(text_args(chunk));
+        for row in fetch(tx, &sql, &args).await? {
+            linked.insert((
+                row.text("file_id")?,
+                row.text("episode_id")?,
+                row.text("role")?,
+                row.text("profile_slot")?,
+            ));
+        }
+    }
+    let read = approval
+        .links
+        .iter()
+        .map(|link| {
+            (
+                link.file_id.clone(),
+                link.episode_id.clone(),
+                link.role.as_str().to_string(),
+                link.profile_slot.as_str().to_string(),
+            )
+        })
+        .collect::<BTreeSet<_>>();
+    if linked != read {
+        return Err(changed_since_preview());
+    }
     Ok(())
 }
 

@@ -41,6 +41,8 @@ struct MergePlan {
     pairs: Vec<EpisodeMergePair>,
     file_changes: Vec<EpisodeMergeFileChange>,
     emptied_seasons: Vec<EpisodeMergeSeason>,
+    /// What this plan read; its paths are those of `file_changes`.
+    approval: crate::EpisodeUnionApproval,
 }
 
 impl MergePlan {
@@ -471,11 +473,12 @@ impl AppUseCase {
                     })
                 })
                 .collect::<Vec<_>>();
-            let approved_paths = plan
+            let mut approval = plan.approval;
+            approval.paths = plan
                 .file_changes
                 .iter()
                 .map(|change| (change.file_id.clone(), change.file_path.clone()))
-                .collect::<Vec<_>>();
+                .collect();
             run.rows_renumbered = renumber.len();
             // One transaction: the rows are the only proof of the old numbers,
             // so what they mean never changes without them.
@@ -489,7 +492,7 @@ impl AppUseCase {
                         .then_some(plan.numbering.bridge.as_ref()),
                     renumber,
                     &plan.merges,
-                    &approved_paths,
+                    &approval,
                 )
                 .await?;
             run.pairs_merged = retired.len();
@@ -609,6 +612,9 @@ impl AppUseCase {
                 .collect()
         };
         let row_plan = matcher.plan(&in_use, true);
+        // Read before the numbering is proven from it, so that a change in
+        // between reads as a change.
+        let bridge_before = shows.get_anime_numbering_bridge(&title.id).await?;
         let (numbering, numbering_changed) = self
             .proven_release_numbering(title, &row_plan, &stored, named)
             .await?
@@ -856,7 +862,34 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         emptied_seasons
             .sort_by_cached_key(|season| season.season_number.parse::<i64>().unwrap_or(i64::MAX));
+        let merged_rows = merges
+            .iter()
+            .flat_map(|merge| [merge.from.as_str(), merge.into.as_str()])
+            .collect::<HashSet<_>>();
+        let written_rows = renumber
+            .iter()
+            .map(|row| row.shown.episode_id.as_str())
+            .chain(merged_rows.iter().copied())
+            .collect::<HashSet<_>>();
+        let approval = crate::EpisodeUnionApproval {
+            paths: Vec::new(),
+            links: file_links
+                .iter()
+                .filter(|file| merged_rows.contains(file.link.episode_id.as_str()))
+                .map(|file| file.link.clone())
+                .collect(),
+            positions: stored
+                .iter()
+                .filter(|row| written_rows.contains(row.id.as_str()))
+                .map(|row| {
+                    let (season, number) = position_text(row);
+                    (row.id.clone(), season, number)
+                })
+                .collect(),
+            bridge: bridge_before,
+        };
         Ok(MergePlan {
+            approval,
             numbering,
             numbering_changed,
             merges,

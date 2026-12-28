@@ -5416,9 +5416,9 @@ pub trait ShowRepository: Send + Sync {
     /// One union on demand, all in one transaction or nothing: the release
     /// numbering `bridge` when it changes (`Some(None)` clears it), the
     /// numbers the kept rows take, and [`Self::merge_episodes`]. When the
-    /// store would leave one of `merges` out, or a file of `approved_paths`
-    /// (id, path) is no longer at that path, nothing is written and the request
-    /// is refused with `EPISODE_MERGE_PREVIEW_STALE`. Returns the rows that
+    /// store would leave one of `merges` out, or the catalog no longer reads as
+    /// `approval` says, nothing is written and the request is refused with
+    /// `EPISODE_MERGE_PREVIEW_STALE`, or with the reason that holds a pair. Returns the rows that
     /// went.
     async fn apply_episode_union(
         &self,
@@ -5426,7 +5426,7 @@ pub trait ShowRepository: Send + Sync {
         _bridge: Option<Option<&scryer_domain::AnimeNumberingBridge>>,
         _renumber: Vec<EpisodeRowNumber>,
         _merges: &[EpisodeMerge],
-        _approved_paths: &[(String, String)],
+        _approval: &crate::EpisodeUnionApproval,
     ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
     }

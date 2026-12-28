@@ -1675,6 +1675,20 @@ pub struct EpisodeRowNumber {
     pub episode_type: scryer_domain::EpisodeType,
 }
 
+/// What a union of doubled rows was planned from. The store compares it under
+/// its own locks and writes nothing when the catalog says otherwise.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EpisodeUnionApproval {
+    /// (id, path) of each file the preview showed.
+    pub paths: Vec<(String, String)>,
+    /// Every link of the rows the union merges.
+    pub links: Vec<FileEpisodeLinkRecord>,
+    /// (episode id, season, number) of the rows the union merges or renumbers.
+    pub positions: Vec<(String, String, String)>,
+    /// The stored release numbering bridge; compared when the union writes one.
+    pub bridge: Option<scryer_domain::AnimeNumberingBridge>,
+}
+
 /// An operator's request to make `episode_ids` the episodes one file serves.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EpisodeFileReassignRequest {

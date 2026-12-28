@@ -7,9 +7,9 @@ use std::sync::Arc;
 use async_graphql::{Request, Variables};
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{
-    AppResult, EpisodeMerge, EpisodeRowNumber, InsertMediaFileInput, JobKey, JobTriggerSource,
-    LibraryProbeRepository, LibraryProbeSignature, LibraryRepository, MediaFileRepository,
-    ShowRepository, TitleRepository,
+    AppResult, EpisodeMerge, EpisodeRowNumber, EpisodeUnionApproval, InsertMediaFileInput, JobKey,
+    JobTriggerSource, LibraryProbeRepository, LibraryProbeSignature, LibraryRepository,
+    MediaFileRepository, ShowRepository, TitleRepository,
 };
 use scryer_domain::{
     AppPermissionMask, Collection, CollectionType, Episode, ExternalId, Id, MediaFacet, Title, User,
@@ -733,10 +733,13 @@ async fn exercise_renumbering_and_roles(world: World) {
                 from: folded.clone(),
                 into: moved.clone(),
             }],
-            &[(
-                leaving.clone(),
-                "/synthetic/approved-before.mkv".to_string(),
-            )],
+            &EpisodeUnionApproval {
+                paths: vec![(
+                    leaving.clone(),
+                    "/synthetic/approved-before.mkv".to_string(),
+                )],
+                ..Default::default()
+            },
         )
         .await
         .unwrap_err();
@@ -900,7 +903,7 @@ async fn exercise_held_by_submission(world: World) {
             Some(None),
             vec![row_number(&world, &kept, 1, 9).await],
             &[merge],
-            &[],
+            &EpisodeUnionApproval::default(),
         )
         .await
         .unwrap_err();
@@ -1015,7 +1018,7 @@ async fn exercise_offer_collision(world: World) {
             None,
             vec![row_number(&world, &kept, 1, 9).await],
             &[merge],
-            &[],
+            &EpisodeUnionApproval::default(),
         )
         .await
         .unwrap_err();
@@ -1060,7 +1063,13 @@ async fn exercise_batched_renumbering(world: World) {
     }
     world
         .shows
-        .apply_episode_union(&world.title.id, None, rows.clone(), &[], &[])
+        .apply_episode_union(
+            &world.title.id,
+            None,
+            rows.clone(),
+            &[],
+            &EpisodeUnionApproval::default(),
+        )
         .await
         .unwrap();
     let batched = world.dump().await["episodes"].clone();
@@ -1423,7 +1432,7 @@ async fn exercise_disc_selection(world: World) {
                 from: old_two.clone(),
                 into: kept_two.clone(),
             }],
-            &[],
+            &EpisodeUnionApproval::default(),
         )
         .await
         .unwrap_err();
@@ -1502,7 +1511,13 @@ impl LibraryProbeRepository for UnionAfterRead {
         if let Some(union) = union {
             union
                 .shows
-                .apply_episode_union(&union.title_id, None, union.renumber, &union.merges, &[])
+                .apply_episode_union(
+                    &union.title_id,
+                    None,
+                    union.renumber,
+                    &union.merges,
+                    &EpisodeUnionApproval::default(),
+                )
                 .await?;
         }
         Ok(read)
@@ -1651,7 +1666,13 @@ async fn exercise_pending_deletion(world: World) {
     ];
     let refused = world
         .shows
-        .apply_episode_union(&world.title.id, None, Vec::new(), &merges, &[])
+        .apply_episode_union(
+            &world.title.id,
+            None,
+            Vec::new(),
+            &merges,
+            &EpisodeUnionApproval::default(),
+        )
         .await
         .unwrap_err();
     assert_eq!(
@@ -1692,6 +1713,59 @@ async fn postgres_graphql_episode_merge_leaves_a_pair_a_pending_deletion_would_r
         return;
     };
     exercise_pending_deletion(world).await;
+}
+
+/// A file linked to a doubled row after the plan read the title, or a row
+/// renumbered since, is not carried along unseen.
+async fn exercise_stale_plan(world: World) {
+    let s1 = world.season(1).await;
+    let s3 = world.season(3).await;
+    let kept = world.episode(&s1, 1, 1, 11, None, 1).await;
+    let old = world.episode(&s3, 3, 1, 11, None, 1).await;
+    let merges = [EpisodeMerge {
+        from: old.clone(),
+        into: kept.clone(),
+    }];
+    let apply = |approval: EpisodeUnionApproval| {
+        let (world, merges) = (&world, &merges);
+        async move {
+            world
+                .shows
+                .apply_episode_union(&world.title.id, None, Vec::new(), merges, &approval)
+                .await
+        }
+    };
+    let renumbered = EpisodeUnionApproval {
+        positions: vec![(old.clone(), "3".to_string(), "9".to_string())],
+        ..Default::default()
+    };
+    // The plan saw no link; a disc image was linked to the old row since.
+    world.file("late.iso", &old).await;
+    for approval in [EpisodeUnionApproval::default(), renumbered] {
+        let unchanged = world.dump().await;
+        let refused = apply(approval).await.unwrap_err();
+        assert_eq!(
+            refused.validation_reason(),
+            Some("EPISODE_MERGE_PREVIEW_STALE"),
+            "{refused}"
+        );
+        assert_eq!(world.dump().await, unchanged);
+    }
+    world.close().await;
+}
+
+#[tokio::test]
+async fn graphql_episode_merge_refuses_a_link_the_plan_did_not_read() {
+    exercise_stale_plan(World::sqlite(MediaFacet::Series).await).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_graphql_episode_merge_refuses_a_link_the_plan_did_not_read() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    exercise_stale_plan(world).await;
 }
 
 /// Returns once some backend waits on a lock `holder` has. The bound only
