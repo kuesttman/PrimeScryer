@@ -5960,45 +5960,53 @@ async fn measured_episode_gate_rejection(
         }
     };
     let download_id = scryer_domain::download_identity::DownloadId::new();
+    let download_token = download_id.to_wire();
     submissions
-        .record_submission(DownloadSubmission {
-            download_id,
-            title_id: title.id.clone(),
-            purpose: crate::DownloadSubmissionPurpose::Standard,
-            facet: "series".into(),
-            download_client_id: Some(client.id.clone()),
-            download_client_type: "nzbget".into(),
-            download_client_item_id: item.into(),
-            source_hint: None,
-            source_provider_id: None,
-            source_provider_name: None,
-            source_kind: Some(DownloadSourceKind::NzbUrl),
-            source_title: Some(release.into()),
-            info_hash: None,
-            release_size_bytes: None,
-            request_signature: None,
-            scope: SubmissionScope::Episode {
-                episode_id: episode.id.clone(),
+        .record_submission_with_identity(
+            DownloadSubmission {
+                download_id,
+                title_id: title.id.clone(),
+                purpose: crate::DownloadSubmissionPurpose::Standard,
+                facet: "series".into(),
+                download_client_id: Some(client.id.clone()),
+                download_client_type: "nzbget".into(),
+                download_client_item_id: item.into(),
+                source_hint: None,
+                source_provider_id: None,
+                source_provider_name: None,
+                source_kind: Some(DownloadSourceKind::NzbUrl),
+                source_title: Some(release.into()),
+                info_hash: None,
+                release_size_bytes: None,
+                request_signature: None,
+                scope: SubmissionScope::Episode {
+                    episode_id: episode.id.clone(),
+                },
+                release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
-            release_listing_json: None,
-            profile_slot: scryer_domain::ProfileSlot::main(),
-        })
+            DownloadSubmissionIdentity {
+                download_id: Some(download_token.clone()),
+            },
+            None,
+        )
         .await
         .expect("record the automatic grab");
     let mut completed = series_pack_completed_download(item, &title.id, release, &job_dir);
     completed.client_id = client.id.clone();
     completed.client_job_protocol = Some(scryer_domain::ClientJobProtocol::Usenet);
-    completed.download_id = Some(download_id.to_string());
+    completed.download_id = Some(download_token.clone());
     let mut queue_item = queue_history_fixture_item(item, DownloadQueueState::Completed, 40);
     queue_item.client_id = client.id.clone();
     queue_item.client_job_protocol = completed.client_job_protocol;
+    queue_item.download_id = Some(download_token);
     queue_item.title_id = Some(title.id.clone());
     queue_item.facet = Some("series".into());
     let tracked_id = crate::tracked_downloads::tracked_download_id_for_item(&queue_item);
     let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
     tracker.track(&app, queue_item).await;
     let tracked = tracker.find_mut(&tracked_id).expect("find tracked job");
-    tracked.download_id = download_id;
+    assert_eq!(tracked.download_id, download_id);
     tracked.source_title = Some(release.into());
     tracked.state = TrackedDownloadState::ImportPending;
     let lookup =
@@ -6041,6 +6049,7 @@ async fn measured_episode_gate_rejection(
             );
         } else {
             assert_eq!(result.skip_reason, Some(ImportSkipReason::AlreadyImported));
+            assert_eq!(tracked.state, TrackedDownloadState::Imported);
         }
         assert!(!result.release_burned);
         assert_eq!(blocklist.entries.lock().await.len(), seeded_blocks);
@@ -6054,6 +6063,7 @@ async fn measured_episode_gate_rejection(
         assert_eq!(result.decision, scryer_domain::ImportDecision::Rejected);
         assert_eq!(result.skip_reason, expected_skip);
         assert!(result.release_burned);
+        assert_eq!(tracked.state, TrackedDownloadState::Failed);
         assert_eq!(blocklist.entries.lock().await.len(), seeded_blocks + 1);
         assert!(
             std::fs::metadata(&source).is_err_and(|err| err.kind() == std::io::ErrorKind::NotFound)
