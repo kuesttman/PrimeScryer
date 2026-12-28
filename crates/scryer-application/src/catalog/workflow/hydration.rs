@@ -418,6 +418,7 @@ mod location_lock_tests {
                 &naming,
                 &crate::parse_release_metadata("The Lantern Trip S01E01"),
                 None,
+                0,
                 "mkv",
                 1,
                 "1",

@@ -52,31 +52,31 @@
       "$ref": "#/$defs/SubtitlePluginSearchRequest"
     },
     "subtitle_search_result": {
-      "$ref": "#/$defs/PluginResult14"
+      "$ref": "#/$defs/PluginResult15"
     },
     "subtitle_download_request": {
       "$ref": "#/$defs/SubtitlePluginDownloadRequest"
     },
     "subtitle_download_result": {
-      "$ref": "#/$defs/PluginResult15"
+      "$ref": "#/$defs/PluginResult16"
     },
     "subtitle_validate_config_request": {
       "$ref": "#/$defs/SubtitlePluginValidateConfigRequest"
     },
     "subtitle_validate_config_result": {
-      "$ref": "#/$defs/PluginResult13"
+      "$ref": "#/$defs/PluginResult14"
     },
     "subtitle_generate_request": {
       "$ref": "#/$defs/SubtitlePluginGenerateRequest"
     },
     "subtitle_generate_result": {
-      "$ref": "#/$defs/PluginResult16"
+      "$ref": "#/$defs/PluginResult17"
     },
     "subtitle_sync_align_request": {
       "$ref": "#/$defs/SubtitleSyncAlignRequest"
     },
     "subtitle_sync_align_result": {
-      "$ref": "#/$defs/PluginResult32"
+      "$ref": "#/$defs/PluginResult33"
     },
     "subtitle_sync_process_request": {
       "$ref": "#/$defs/SubtitleSyncPluginProcessRequest"
@@ -124,31 +124,31 @@
       "$ref": "#/$defs/ArchivePluginProcessRequest"
     },
     "archive_process_result": {
-      "$ref": "#/$defs/PluginResult33"
+      "$ref": "#/$defs/PluginResult34"
     },
     "notification_request": {
       "$ref": "#/$defs/PluginNotificationRequest"
     },
     "notification_result": {
-      "$ref": "#/$defs/PluginResult12"
+      "$ref": "#/$defs/PluginResult13"
     },
     "list_fetch_request": {
       "$ref": "#/$defs/ListPluginFetchRequest"
     },
     "list_fetch_result": {
-      "$ref": "#/$defs/PluginResult18"
+      "$ref": "#/$defs/PluginResult19"
     },
     "list_account_request": {
       "$ref": "#/$defs/ListPluginAccountRequest"
     },
     "list_account_result": {
-      "$ref": "#/$defs/PluginResult19"
+      "$ref": "#/$defs/PluginResult20"
     },
     "list_health_request": {
       "$ref": "#/$defs/ListPluginHealthRequest"
     },
     "list_health_result": {
-      "$ref": "#/$defs/PluginResult20"
+      "$ref": "#/$defs/PluginResult21"
     }
   },
   "required": [
@@ -1615,6 +1615,10 @@
               "type": "null"
             }
           ]
+        },
+        "prime_file_selection": {
+          "description": "Prime extension for listing all torrent files and replacing the selection after add.",
+          "type": "boolean"
         }
       }
     },
@@ -3591,6 +3595,40 @@
           "required": [
             "operation"
           ]
+        },
+        {
+          "description": "Return every file, including deselected files. Refuse if metadata is\nnot ready. Never return a partial listing or tracker information.",
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "const": "prime_list_files"
+            },
+            "request": {
+              "$ref": "#/$defs/PluginPrimeDownloadListFilesRequest"
+            }
+          },
+          "required": [
+            "operation",
+            "request"
+          ]
+        },
+        {
+          "description": "Replace the selection on a stopped item without starting it.",
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "const": "prime_set_file_selection"
+            },
+            "request": {
+              "$ref": "#/$defs/PluginPrimeDownloadSetFileSelectionRequest"
+            }
+          },
+          "required": [
+            "operation",
+            "request"
+          ]
         }
       ]
     },
@@ -4841,6 +4879,38 @@
       },
       "required": [
         "client_item_id"
+      ]
+    },
+    "PluginPrimeDownloadListFilesRequest": {
+      "type": "object",
+      "properties": {
+        "client_item_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "client_item_id"
+      ]
+    },
+    "PluginPrimeDownloadSetFileSelectionRequest": {
+      "type": "object",
+      "properties": {
+        "client_item_id": {
+          "type": "string"
+        },
+        "selected_indices": {
+          "description": "Complete desired set. All omitted indices must be deselected.\nUnknown indices must be refused before changing any selection.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "client_item_id",
+        "selected_indices"
       ]
     },
     "PluginNotificationCommand": {
@@ -8099,6 +8169,38 @@
             "operation",
             "result"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "const": "prime_list_files"
+            },
+            "result": {
+              "$ref": "#/$defs/PluginResult12"
+            }
+          },
+          "required": [
+            "operation",
+            "result"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "const": "prime_set_file_selection"
+            },
+            "result": {
+              "$ref": "#/$defs/PluginResult9"
+            }
+          },
+          "required": [
+            "operation",
+            "result"
+          ]
         }
       ]
     },
@@ -8905,6 +9007,73 @@
         }
       ]
     },
+    "PluginResult12": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/PluginPrimeDownloadFile"
+              }
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "err": {
+              "$ref": "#/$defs/PluginError"
+            }
+          },
+          "required": [
+            "err"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PluginPrimeDownloadFile": {
+      "description": "A file in an existing download's complete file listing.",
+      "type": "object",
+      "properties": {
+        "index": {
+          "description": "Stable client index for this item, used when replacing the selection.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "relative_path": {
+          "description": "Slash-separated path relative to the item's save directory.",
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "progress": {
+          "description": "Fraction of this file available, from zero to one inclusive.",
+          "type": "number",
+          "format": "double"
+        },
+        "selected": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "index",
+        "relative_path",
+        "size_bytes",
+        "progress",
+        "selected"
+      ]
+    },
     "PluginNotificationCommandResult": {
       "oneOf": [
         {
@@ -8915,7 +9084,7 @@
               "const": "send"
             },
             "result": {
-              "$ref": "#/$defs/PluginResult12"
+              "$ref": "#/$defs/PluginResult13"
             }
           },
           "required": [
@@ -8941,7 +9110,7 @@
         }
       ]
     },
-    "PluginResult12": {
+    "PluginResult13": {
       "oneOf": [
         {
           "type": "object",
@@ -9054,7 +9223,7 @@
               "const": "validate_config"
             },
             "result": {
-              "$ref": "#/$defs/PluginResult13"
+              "$ref": "#/$defs/PluginResult14"
             }
           },
           "required": [
@@ -9070,7 +9239,7 @@
               "const": "search"
             },
             "result": {
-              "$ref": "#/$defs/PluginResult14"
+              "$ref": "#/$defs/PluginResult15"
             }
           },
           "required": [
@@ -9086,7 +9255,7 @@
               "const": "download"
             },
             "result": {
-              "$ref": "#/$defs/PluginResult15"
+              "$ref": "#/$defs/PluginResult16"
             }
           },
           "required": [
@@ -9102,7 +9271,7 @@
               "const": "generate"
             },
             "result": {
-              "$ref": "#/$defs/PluginResult16"
+              "$ref": "#/$defs/PluginResult17"
             }
           },
           "required": [
@@ -9119,7 +9288,7 @@
               "const": "sync"
             },
             "result": {
-              "$ref": "#/$defs/PluginResult17"
+              "$ref": "#/$defs/PluginResult18"
             }
           },
           "required": [
@@ -9129,7 +9298,7 @@
         }
       ]
     },
-    "PluginResult13": {
+    "PluginResult14": {
       "oneOf": [
         {
           "type": "object",
@@ -9193,7 +9362,7 @@
         "missing_host_binding"
       ]
     },
-    "PluginResult14": {
+    "PluginResult15": {
       "oneOf": [
         {
           "type": "object",
@@ -9319,7 +9488,7 @@
         "language"
       ]
     },
-    "PluginResult15": {
+    "PluginResult16": {
       "oneOf": [
         {
           "type": "object",
@@ -9374,7 +9543,7 @@
         "format"
       ]
     },
-    "PluginResult16": {
+    "PluginResult17": {
       "oneOf": [
         {
           "type": "object",
@@ -9417,7 +9586,7 @@
         "format"
       ]
     },
-    "PluginResult17": {
+    "PluginResult18": {
       "oneOf": [
         {
           "type": "object",
@@ -9738,7 +9907,7 @@
               "const": "fetch"
             },
             "result": {
-              "$ref": "#/$defs/PluginResult18"
+              "$ref": "#/$defs/PluginResult19"
             }
           },
           "required": [
@@ -9754,7 +9923,7 @@
               "const": "account"
             },
             "result": {
-              "$ref": "#/$defs/PluginResult19"
+              "$ref": "#/$defs/PluginResult20"
             }
           },
           "required": [
@@ -9770,7 +9939,7 @@
               "const": "health"
             },
             "result": {
-              "$ref": "#/$defs/PluginResult20"
+              "$ref": "#/$defs/PluginResult21"
             }
           },
           "required": [
@@ -9780,7 +9949,7 @@
         }
       ]
     },
-    "PluginResult18": {
+    "PluginResult19": {
       "oneOf": [
         {
           "type": "object",
@@ -9991,7 +10160,7 @@
         "value"
       ]
     },
-    "PluginResult19": {
+    "PluginResult20": {
       "oneOf": [
         {
           "type": "object",
@@ -10100,7 +10269,7 @@
         "label"
       ]
     },
-    "PluginResult20": {
+    "PluginResult21": {
       "oneOf": [
         {
           "type": "object",
@@ -10592,7 +10761,7 @@
           "type": "object",
           "properties": {
             "ConfigGet": {
-              "$ref": "#/$defs/PluginResult21"
+              "$ref": "#/$defs/PluginResult22"
             }
           },
           "required": [
@@ -10604,7 +10773,7 @@
           "type": "object",
           "properties": {
             "StateGet": {
-              "$ref": "#/$defs/PluginResult22"
+              "$ref": "#/$defs/PluginResult23"
             }
           },
           "required": [
@@ -10616,7 +10785,7 @@
           "type": "object",
           "properties": {
             "StateSet": {
-              "$ref": "#/$defs/PluginResult23"
+              "$ref": "#/$defs/PluginResult24"
             }
           },
           "required": [
@@ -10628,7 +10797,7 @@
           "type": "object",
           "properties": {
             "StateDelete": {
-              "$ref": "#/$defs/PluginResult23"
+              "$ref": "#/$defs/PluginResult24"
             }
           },
           "required": [
@@ -10640,7 +10809,7 @@
           "type": "object",
           "properties": {
             "Http": {
-              "$ref": "#/$defs/PluginResult24"
+              "$ref": "#/$defs/PluginResult25"
             }
           },
           "required": [
@@ -10652,7 +10821,7 @@
           "type": "object",
           "properties": {
             "SocketOpen": {
-              "$ref": "#/$defs/PluginResult25"
+              "$ref": "#/$defs/PluginResult26"
             }
           },
           "required": [
@@ -10664,7 +10833,7 @@
           "type": "object",
           "properties": {
             "SocketRead": {
-              "$ref": "#/$defs/PluginResult26"
+              "$ref": "#/$defs/PluginResult27"
             }
           },
           "required": [
@@ -10676,7 +10845,7 @@
           "type": "object",
           "properties": {
             "SocketWrite": {
-              "$ref": "#/$defs/PluginResult27"
+              "$ref": "#/$defs/PluginResult28"
             }
           },
           "required": [
@@ -10688,7 +10857,7 @@
           "type": "object",
           "properties": {
             "SocketStartTls": {
-              "$ref": "#/$defs/PluginResult28"
+              "$ref": "#/$defs/PluginResult29"
             }
           },
           "required": [
@@ -10700,7 +10869,7 @@
           "type": "object",
           "properties": {
             "SocketClose": {
-              "$ref": "#/$defs/PluginResult29"
+              "$ref": "#/$defs/PluginResult30"
             }
           },
           "required": [
@@ -10712,7 +10881,7 @@
           "type": "object",
           "properties": {
             "ProcessExec": {
-              "$ref": "#/$defs/PluginResult30"
+              "$ref": "#/$defs/PluginResult31"
             }
           },
           "required": [
@@ -10724,7 +10893,7 @@
           "type": "object",
           "properties": {
             "ArchiveExtract": {
-              "$ref": "#/$defs/PluginResult31"
+              "$ref": "#/$defs/PluginResult32"
             }
           },
           "required": [
@@ -10734,7 +10903,7 @@
         }
       ]
     },
-    "PluginResult21": {
+    "PluginResult22": {
       "oneOf": [
         {
           "type": "object",
@@ -10774,7 +10943,7 @@
         }
       }
     },
-    "PluginResult22": {
+    "PluginResult23": {
       "oneOf": [
         {
           "type": "object",
@@ -10820,7 +10989,7 @@
         }
       }
     },
-    "PluginResult23": {
+    "PluginResult24": {
       "oneOf": [
         {
           "type": "object",
@@ -10859,7 +11028,7 @@
         "changed"
       ]
     },
-    "PluginResult24": {
+    "PluginResult25": {
       "oneOf": [
         {
           "type": "object",
@@ -10918,7 +11087,7 @@
         "status"
       ]
     },
-    "PluginResult25": {
+    "PluginResult26": {
       "oneOf": [
         {
           "type": "object",
@@ -10959,7 +11128,7 @@
         "handle"
       ]
     },
-    "PluginResult26": {
+    "PluginResult27": {
       "oneOf": [
         {
           "type": "object",
@@ -11002,7 +11171,7 @@
         "eof"
       ]
     },
-    "PluginResult27": {
+    "PluginResult28": {
       "oneOf": [
         {
           "type": "object",
@@ -11043,7 +11212,7 @@
         "bytes_written"
       ]
     },
-    "PluginResult28": {
+    "PluginResult29": {
       "oneOf": [
         {
           "type": "object",
@@ -11084,7 +11253,7 @@
         "handle"
       ]
     },
-    "PluginResult29": {
+    "PluginResult30": {
       "oneOf": [
         {
           "type": "object",
@@ -11123,7 +11292,7 @@
         "closed"
       ]
     },
-    "PluginResult30": {
+    "PluginResult31": {
       "oneOf": [
         {
           "type": "object",
@@ -11183,7 +11352,7 @@
         "exit_code"
       ]
     },
-    "PluginResult31": {
+    "PluginResult32": {
       "oneOf": [
         {
           "type": "object",
@@ -11541,7 +11710,7 @@
         "format"
       ]
     },
-    "PluginResult32": {
+    "PluginResult33": {
       "oneOf": [
         {
           "type": "object",
@@ -11738,7 +11907,7 @@
         }
       ]
     },
-    "PluginResult33": {
+    "PluginResult34": {
       "oneOf": [
         {
           "type": "object",

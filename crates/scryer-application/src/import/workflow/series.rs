@@ -2679,6 +2679,7 @@ pub(crate) fn episode_import_dest_path(
     use_season_folders: bool,
     parsed: &crate::ParsedReleaseMetadata,
     analysis: Option<&crate::MediaFileAnalysis>,
+    size_bytes: i64,
     ext: &str,
     source_path: &Path,
     title_folder_path: &Path,
@@ -2702,6 +2703,7 @@ pub(crate) fn episode_import_dest_path(
             title,
             parsed,
             analysis,
+            size_bytes,
             ext,
             season_num,
             ep_num_str,
@@ -2740,6 +2742,7 @@ pub(crate) fn episode_import_rename_tokens(
     title: &impl NamingTitle,
     parsed: &crate::ParsedReleaseMetadata,
     analysis: Option<&crate::MediaFileAnalysis>,
+    size_bytes: i64,
     ext: &str,
     season_num: u32,
     ep_num_str: &str,
@@ -2748,7 +2751,7 @@ pub(crate) fn episode_import_rename_tokens(
     quality_override: Option<&str>,
     season_name: Option<&str>,
 ) -> BTreeMap<String, String> {
-    let mut tokens = build_rename_tokens(title, parsed, analysis, ext);
+    let mut tokens = build_rename_tokens(title, parsed, analysis, size_bytes, ext);
     let season = season_num.to_string();
     let absolute_episode = crate::library::rename::normalize_absolute_episode_token(
         absolute_number.map(str::to_string),
@@ -2777,19 +2780,18 @@ pub(crate) fn build_rename_tokens(
     title: &impl NamingTitle,
     parsed: &crate::ParsedReleaseMetadata,
     analysis: Option<&crate::MediaFileAnalysis>,
+    size_bytes: i64,
     ext: &str,
 ) -> BTreeMap<String, String> {
-    let (mut tokens, edition) = crate::library::rename::title_rename_tokens(
-        title,
-        analysis.map(|analysis| {
+    let evidence = analysis
+        .map(|analysis| {
             crate::library::rename::RenameMediaEvidence::from_analysis(analysis, title.metadata())
-        }),
-        parsed,
-        ext,
-    );
-    if title.metadata().facet == MediaFacet::Movie {
-        tokens.insert("edition".to_string(), edition);
-    }
+        })
+        .unwrap_or_default()
+        .with_file_size(size_bytes);
+    let (mut tokens, edition) =
+        crate::library::rename::title_rename_tokens(title, Some(evidence), parsed, ext);
+    tokens.insert("edition".to_string(), edition);
     tokens
 }
 /// Resolve a parsed episode block against the catalog, translating community

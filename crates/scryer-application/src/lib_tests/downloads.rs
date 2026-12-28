@@ -5713,19 +5713,363 @@ async fn import_completed_download_ignores_stale_item_id_import_when_request_ide
 
 #[tokio::test]
 async fn an_uncataloged_identical_destination_is_adopted_then_already_imported() {
-    duplicate_destination_case(true).await;
+    duplicate_destination_case(EpisodeDestination::Identical, None).await;
 }
 
 #[tokio::test]
 async fn an_uncataloged_different_destination_is_refused_and_both_files_kept() {
-    duplicate_destination_case(false).await;
+    duplicate_destination_case(EpisodeDestination::Different, None).await;
+}
+
+#[tokio::test]
+async fn default_episode_destination_refuses_different_bytes_after_quality_is_detected() {
+    duplicate_destination_case(
+        EpisodeDestination::Different,
+        Some(crate::DEFAULT_RENAME_TEMPLATE_SERIES),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn hd_episode_destination_adopts_identical_bytes_then_reports_already_imported() {
+    duplicate_destination_case(
+        EpisodeDestination::Identical,
+        Some(HD_EPISODE_RENAME_TEMPLATE),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn hd_episode_destination_refuses_different_bytes_and_keeps_both_files() {
+    duplicate_destination_case(
+        EpisodeDestination::Different,
+        Some(HD_EPISODE_RENAME_TEMPLATE),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn hd_episode_destination_kept_by_another_profile_is_held() {
+    duplicate_destination_case(
+        EpisodeDestination::OtherProfile,
+        Some(HD_EPISODE_RENAME_TEMPLATE),
+    )
+    .await;
+}
+
+#[derive(Clone, Copy)]
+enum EpisodeDestination {
+    Identical,
+    Different,
+    OtherProfile,
+}
+
+const HD_EPISODE_RENAME_TEMPLATE: &str = "{title} - S{season:2}E{episode:2}{?hd: - {hd}}.{ext}";
+
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn hd_episode_duplicate_wins_over_a_post_download_rule_veto() {
+    measured_episode_gate_rejection(GateRejection::Rule, Some(EpisodeDestination::Identical)).await;
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn hd_episode_rule_veto_without_a_duplicate_still_burns_the_release() {
+    measured_episode_gate_rejection(GateRejection::Rule, None).await;
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn hd_episode_destination_kept_by_another_profile_wins_over_a_rule_veto() {
+    measured_episode_gate_rejection(GateRejection::Rule, Some(EpisodeDestination::OtherProfile))
+        .await;
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn measured_episode_required_audio_rejection_preserves_a_duplicate() {
+    measured_episode_gate_rejection(
+        GateRejection::RequiredAudio,
+        Some(EpisodeDestination::Identical),
+    )
+    .await;
+    measured_episode_gate_rejection(GateRejection::RequiredAudio, None).await;
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn measured_episode_bad_content_rejection_preserves_a_duplicate() {
+    measured_episode_gate_rejection(
+        GateRejection::BadContent,
+        Some(EpisodeDestination::Identical),
+    )
+    .await;
+    measured_episode_gate_rejection(GateRejection::BadContent, None).await;
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+enum GateRejection {
+    Rule,
+    RequiredAudio,
+    BadContent,
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+async fn measured_episode_gate_rejection(
+    rejection: GateRejection,
+    destination: Option<EpisodeDestination>,
+) {
+    let (fixture, submissions) = fail_closed_pack_fixture_with_submissions().await;
+    let blocklist = Arc::new(MockBlocklistRepo::default());
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_blocklist_repo(blocklist.clone()));
+    let user = &fixture.user;
+    let title = &fixture.title;
+    let client = create_enabled_download_client_config(&app, user, "Import veto", "nzbget").await;
+    set_download_client_cleanup_routing(&app, user, "series", &client.id, false, true).await;
+    let (video, rename_template, label): (&[u8], &str, &str) = match rejection {
+        GateRejection::RequiredAudio => (
+            include_bytes!("../../../../tests/fixtures/import/h264_aac_eng.mkv"),
+            "{title} - S{season:2}E{episode:2}{?dimensions: - {dimensions}}.{ext}",
+            "128x72",
+        ),
+        GateRejection::Rule | GateRejection::BadContent => (
+            include_bytes!("../../../../tests/fixtures/import/h264_1080p_aac.mkv"),
+            HD_EPISODE_RENAME_TEMPLATE,
+            "FHD",
+        ),
+    };
+    app.update_media_settings(
+        user,
+        MediaFacet::Series,
+        UpdateMediaSettings {
+            use_season_folders: Some(false),
+            rename_enabled: Some(true),
+            rename_template: Some(rename_template.to_string()),
+            ..empty_update_media_settings()
+        },
+    )
+    .await
+    .expect("set measured rename template");
+    let episode = app
+        .create_episode(
+            user,
+            title.id.clone(),
+            fixture.episode.collection_id.clone(),
+            "standard".into(),
+            Some("2".into()),
+            Some("1".into()),
+            Some("S01E02".into()),
+            None,
+            None,
+            Some(1),
+            false,
+            false,
+        )
+        .await
+        .expect("create an episode with the native probe fixture's runtime");
+
+    let download_root = tempfile::tempdir().expect("download root");
+    let job_dir = download_root.path().join("vetoed-release");
+    std::fs::create_dir(&job_dir).expect("create download directory");
+    let item = "hd-rule-veto";
+    let release = "Fail.Closed.Pack.S01E02.1080p.WEB-DL.H264-GRP";
+    let source = job_dir.join(format!("{release}.mkv"));
+    let write_video = |path: &Path| {
+        std::fs::write(path, video).expect("write synthetic video");
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(path)
+            .expect("open synthetic video")
+            .set_len(PACK_VIDEO_SIZE_BYTES)
+            .expect("size synthetic video above the sample threshold");
+    };
+    write_video(&source);
+    let dest = fixture
+        .library_dir
+        .path()
+        .join("Fail Closed Pack")
+        .join(format!("Fail Closed Pack - S01E02 - {label}.mkv"));
+    let other_profile = matches!(destination, Some(EpisodeDestination::OtherProfile));
+    if destination.is_some() {
+        std::fs::create_dir_all(dest.parent().unwrap()).expect("create library directory");
+        write_video(&dest);
+        app.services
+            .library
+            .media_files
+            .insert_scanned_media_file_with_episode_links(
+                &InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: crate::stored_paths::path_to_stored_string(&dest),
+                    size_bytes: PACK_VIDEO_SIZE_BYTES as i64,
+                    role: MediaFileRole::Primary,
+                    profile_slot: if other_profile {
+                        scryer_domain::ProfileSlot::new_added()
+                    } else {
+                        scryer_domain::ProfileSlot::main()
+                    },
+                    ..Default::default()
+                },
+                std::slice::from_ref(&episode.id),
+                true,
+            )
+            .await
+            .expect("catalog the previously imported file")
+            .expect("insert file and episode link");
+    }
+
+    let (expected_skip, seeded_blocks) = match rejection {
+        GateRejection::Rule => {
+            let policy = scryer_rules::UserPolicy {
+                id: "reject_hd_episode".into(),
+                name: "Reject HD episode".into(),
+                rego_source: scryer_rules::rewrite_package_declaration(
+                    r#"score_entry["reject_hd_episode"] := -10000 if { input.file != null }"#,
+                    "reject_hd_episode",
+                ),
+                origin: scryer_rules::PolicyOrigin::User,
+                applied_facets: vec!["series".into()],
+            };
+            *app.services.customization.user_rules.write().unwrap() =
+                scryer_rules::UserRulesEngine::build(&[policy]).expect("build post-download rule");
+            (Some(ImportSkipReason::PostDownloadRuleBlocked), 0)
+        }
+        GateRejection::RequiredAudio => {
+            app.set_title_required_audio_override(user, &title.id, Some(vec!["jpn".into()]))
+                .await
+                .expect("require Japanese audio");
+            (None, 0)
+        }
+        GateRejection::BadContent => {
+            let proof = test_import_source_snapshot(&source)
+                .expect("read the bad file's content proof")
+                .proof;
+            blocklist.entries.lock().await.push(BlocklistEntry {
+                id: "bad-file-entry".into(),
+                title_id: title.id.clone(),
+                release_name: String::new(),
+                normalized_release_name: String::new(),
+                indexer_id: String::new(),
+                info_hash: None,
+                reason: None,
+                created_at: "2026-01-01T00:00:00Z".into(),
+                content: Some(crate::media_issues::content_identity(&proof)),
+            });
+            (Some(ImportSkipReason::PolicyMismatch), 1)
+        }
+    };
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+    submissions
+        .record_submission(DownloadSubmission {
+            download_id,
+            title_id: title.id.clone(),
+            purpose: crate::DownloadSubmissionPurpose::Standard,
+            facet: "series".into(),
+            download_client_id: Some(client.id.clone()),
+            download_client_type: "nzbget".into(),
+            download_client_item_id: item.into(),
+            source_hint: None,
+            source_provider_id: None,
+            source_provider_name: None,
+            source_kind: Some(DownloadSourceKind::NzbUrl),
+            source_title: Some(release.into()),
+            info_hash: None,
+            release_size_bytes: None,
+            request_signature: None,
+            scope: SubmissionScope::Episode {
+                episode_id: episode.id.clone(),
+            },
+            release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
+        })
+        .await
+        .expect("record the automatic grab");
+    let mut completed = series_pack_completed_download(item, &title.id, release, &job_dir);
+    completed.client_id = client.id.clone();
+    completed.client_job_protocol = Some(scryer_domain::ClientJobProtocol::Usenet);
+    completed.download_id = Some(download_id.to_string());
+    let mut queue_item = queue_history_fixture_item(item, DownloadQueueState::Completed, 40);
+    queue_item.client_id = client.id.clone();
+    queue_item.client_job_protocol = completed.client_job_protocol;
+    queue_item.title_id = Some(title.id.clone());
+    queue_item.facet = Some("series".into());
+    let tracked_id = crate::tracked_downloads::tracked_download_id_for_item(&queue_item);
+    let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+    tracker.track(&app, queue_item).await;
+    let tracked = tracker.find_mut(&tracked_id).expect("find tracked job");
+    tracked.download_id = download_id;
+    tracked.source_title = Some(release.into());
+    tracked.state = TrackedDownloadState::ImportPending;
+    let lookup =
+        crate::import::completed_download::CompletedDownloadLookup::from_recent_downloads(vec![
+            completed,
+        ]);
+    timeout(
+        TEST_WAIT_DEADLINE,
+        crate::import::completed_download::import_with_lookup(&app, user, tracked, &lookup),
+    )
+    .await
+    .expect("tracked import finishes");
+
+    let record = fixture
+        .import_repo
+        .records
+        .lock()
+        .await
+        .iter()
+        .find(|record| record.source_ref == item)
+        .cloned()
+        .expect("import attempt");
+    let result: scryer_domain::ImportResult =
+        serde_json::from_str(record.result_json.as_deref().expect("recorded result"))
+            .expect("deserialize import result");
+    if destination.is_some() {
+        assert_eq!(result.decision, scryer_domain::ImportDecision::Skipped);
+        if other_profile {
+            assert_eq!(result.skip_reason, Some(ImportSkipReason::PolicyMismatch));
+            assert_eq!(tracked.state, TrackedDownloadState::ImportBlocked);
+            let artifacts = fixture
+                .import_artifacts
+                .artifacts_for_file(&format!("{release}.mkv"))
+                .await;
+            assert!(
+                artifacts
+                    .iter()
+                    .any(|artifact| artifact.reason_code.as_deref()
+                        == Some(crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE))
+            );
+        } else {
+            assert_eq!(result.skip_reason, Some(ImportSkipReason::AlreadyImported));
+        }
+        assert!(!result.release_burned);
+        assert_eq!(blocklist.entries.lock().await.len(), seeded_blocks);
+        let mut prefix = vec![0; video.len()];
+        let mut file = std::fs::File::open(&source).expect("download source remains");
+        std::io::Read::read_exact(&mut file, &mut prefix).expect("read original download");
+        assert_eq!(prefix.as_slice(), video);
+        assert_eq!(file.metadata().unwrap().len(), PACK_VIDEO_SIZE_BYTES);
+        assert!(dest.is_file());
+    } else {
+        assert_eq!(result.decision, scryer_domain::ImportDecision::Rejected);
+        assert_eq!(result.skip_reason, expected_skip);
+        assert!(result.release_burned);
+        assert_eq!(blocklist.entries.lock().await.len(), seeded_blocks + 1);
+        assert!(
+            std::fs::metadata(&source).is_err_and(|err| err.kind() == std::io::ErrorKind::NotFound)
+        );
+        assert!(!dest.exists());
+    }
 }
 
 /// An uncataloged file already at a series import's destination: adopted by
 /// the import when it holds the source's content, refused with both files
 /// kept when it does not. Once a catalog row holds the destination, another
 /// download of the same content is already imported.
-async fn duplicate_destination_case(identical: bool) {
+async fn duplicate_destination_case(
+    destination: EpisodeDestination,
+    rename_template: Option<&str>,
+) {
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
@@ -5733,13 +6077,28 @@ async fn duplicate_destination_case(identical: bool) {
         bootstrap_with_cleanup_tracking(download_client, download_submissions, pending_releases);
     let media_files = Arc::new(MockMediaFileRepo::default());
     let import_repo = Arc::new(TrackingImportRepo::default());
+    let import_artifacts = Arc::new(RecordingImportArtifactRepo::default());
     let app = base_app.with_test_overrides(|services| {
         services
             .with_imports(import_repo.clone())
+            .with_import_artifacts(import_artifacts.clone())
             .with_file_importer(Arc::new(CopyingFileImporter))
             .with_media_files(media_files)
     });
     let app = with_client_job_registry(&app);
+    if let Some(rename_template) = rename_template {
+        app.update_media_settings(
+            &user,
+            MediaFacet::Series,
+            UpdateMediaSettings {
+                rename_enabled: Some(true),
+                rename_template: Some(rename_template.to_string()),
+                ..empty_update_media_settings()
+            },
+        )
+        .await
+        .expect("set series rename template");
+    }
 
     let library_dir = tempfile::tempdir().expect("library tempdir");
     register_import_fixture_root(&app, MediaFacet::Series, library_dir.path()).await;
@@ -5801,7 +6160,12 @@ async fn duplicate_destination_case(identical: bool) {
     tokio::fs::create_dir_all(&source_dir)
         .await
         .expect("create source directory");
-    let release_name = "Import.Series.Skip.S01E01.1080p.WEB-DL";
+    let quality_from_probe = rename_template == Some(crate::DEFAULT_RENAME_TEMPLATE_SERIES);
+    let release_name = if quality_from_probe {
+        "Import.Series.Skip.S01E01.WEB-DL"
+    } else {
+        "Import.Series.Skip.S01E01.1080p.WEB-DL"
+    };
     let source_path = source_dir.join(format!("{release_name}.mkv"));
     let duplicate_size = 128 * 1024 * 1024;
     std::fs::File::create(&source_path)
@@ -5820,11 +6184,14 @@ async fn duplicate_destination_case(identical: bool) {
         .await
         .expect("resolve import paths");
     let parsed = crate::parse_release_metadata(release_name);
+    let probe = probe_agreement(1920, 1080);
+    let use_hd_template = rename_template == Some(HD_EPISODE_RENAME_TEMPLATE);
     let dest_path = crate::import_workflow::episode_import_dest_path(
         &stored_title,
         true,
         &parsed,
-        None,
+        probe.analysis.as_ref().filter(|_| use_hd_template),
+        0,
         "mkv",
         &source_path,
         &title_folder,
@@ -5841,13 +6208,31 @@ async fn duplicate_destination_case(identical: bool) {
         None,
         "",
     );
+    if use_hd_template {
+        assert_eq!(
+            dest_path.file_name().and_then(|name| name.to_str()),
+            Some("Import Series Skip - S01E01 - FHD.mkv")
+        );
+    }
+    let dest_path = if quality_from_probe {
+        assert_eq!(parsed.quality, None);
+        let analyzed_path = dest_path.with_file_name("Import Series Skip - S01E01 - 1080p.mkv");
+        assert_ne!(dest_path, analyzed_path);
+        analyzed_path
+    } else {
+        dest_path
+    };
     tokio::fs::create_dir_all(dest_path.parent().expect("destination parent"))
         .await
         .expect("create destination parent");
-    std::fs::File::create(&dest_path)
-        .and_then(|file| file.set_len(duplicate_size))
-        .expect("write duplicate destination");
-    if !identical {
+    if quality_from_probe {
+        std::fs::write(&dest_path, b"existing episode").expect("write different destination");
+    } else {
+        std::fs::File::create(&dest_path)
+            .and_then(|file| file.set_len(duplicate_size))
+            .expect("write duplicate destination");
+    }
+    if !quality_from_probe && matches!(destination, EpisodeDestination::Different) {
         use std::io::{Seek, Write};
         let mut file = std::fs::OpenOptions::new()
             .write(true)
@@ -5860,6 +6245,29 @@ async fn duplicate_destination_case(identical: bool) {
     let destination_bytes = std::fs::read(&dest_path).expect("read destination");
     let neighbour = dest_path.with_file_name("keep-me.txt");
     std::fs::write(&neighbour, b"unrelated").expect("write neighbour");
+    let other_profile_file = if matches!(destination, EpisodeDestination::OtherProfile) {
+        let profile_slot = scryer_domain::ProfileSlot::new_added();
+        let files = &app.services.library.media_files;
+        let id = files
+            .insert_scanned_media_file_with_episode_links(
+                &InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: crate::stored_paths::path_to_stored_string(&dest_path),
+                    size_bytes: duplicate_size as i64,
+                    role: MediaFileRole::Primary,
+                    profile_slot: profile_slot.clone(),
+                    ..Default::default()
+                },
+                std::slice::from_ref(&episode.id),
+                true,
+            )
+            .await
+            .expect("catalog other profile's file")
+            .expect("insert file and episode link");
+        Some((id, profile_slot))
+    } else {
+        None
+    };
 
     let mut completed = completed_download_fixture_item(
         "series-skip-1",
@@ -5876,11 +6284,15 @@ async fn duplicate_destination_case(identical: bool) {
     ];
     observe_client_job(&app, &completed).await;
 
-    // The source is sized, not real video: its probe agrees with its name.
-    let _probe = probe_agrees_with_the_name(1920, 1080);
-    let result = crate::import::import::import_completed_download(&app, &user, &completed)
-        .await
-        .expect("completed series import should run");
+    // The source is sized, not real video. Supply its analysis explicitly.
+    let _probe = crate::post_download_gate::probe_override::install(probe);
+    let result = timeout(
+        TEST_WAIT_DEADLINE,
+        crate::import::import::import_completed_download(&app, &user, &completed),
+    )
+    .await
+    .expect("completed series import finishes")
+    .expect("completed series import should run");
     let rows_at_destination = || async {
         app.services
             .library
@@ -5900,7 +6312,33 @@ async fn duplicate_destination_case(identical: bool) {
         destination_bytes
     );
     assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
-    if !identical {
+    if let Some((id, profile_slot)) = other_profile_file {
+        assert_eq!(result.decision, scryer_domain::ImportDecision::Skipped);
+        assert_eq!(result.skip_reason, Some(ImportSkipReason::PolicyMismatch));
+        let artifacts = import_artifacts
+            .artifacts_for_file(&format!("{release_name}.mkv"))
+            .await;
+        assert!(
+            artifacts
+                .iter()
+                .any(|artifact| artifact.reason_code.as_deref()
+                    == Some(crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE)),
+            "{result:?} {artifacts:?}"
+        );
+        assert!(!result.release_burned);
+        assert_eq!(rows_at_destination().await, 1);
+        let file = app
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(&id)
+            .await
+            .expect("read other profile's row")
+            .expect("row preserved");
+        assert_eq!(file.profile_slot, profile_slot);
+        return;
+    }
+    if matches!(destination, EpisodeDestination::Different) {
         // The episode's refusal names the series result, and as one only the
         // operator can settle it is recorded failed, not queued again.
         assert_eq!(
@@ -5943,10 +6381,13 @@ async fn duplicate_destination_case(identical: bool) {
     cataloged_completed.download_client_item_id = "series-skip-2".to_string();
     observe_client_job(&app, &cataloged_completed).await;
     let _probe = probe_agrees_with_the_name(1920, 1080);
-    let cataloged_result =
-        crate::import::import::import_completed_download(&app, &user, &cataloged_completed)
-            .await
-            .expect("cataloged completed series import should run");
+    let cataloged_result = timeout(
+        TEST_WAIT_DEADLINE,
+        crate::import::import::import_completed_download(&app, &user, &cataloged_completed),
+    )
+    .await
+    .expect("cataloged completed series import finishes")
+    .expect("cataloged completed series import should run");
 
     assert_eq!(
         cataloged_result.decision,
@@ -5968,6 +6409,140 @@ async fn duplicate_destination_case(identical: bool) {
         destination_bytes
     );
     assert!(source_path.exists());
+}
+
+#[tokio::test]
+async fn hd_episode_still_unpacking_retries_without_burning_or_deleting() {
+    let (fixture, submissions) = fail_closed_pack_fixture_with_submissions().await;
+    let blocklist = Arc::new(MockBlocklistRepo::default());
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_blocklist_repo(blocklist.clone()));
+    app.update_media_settings(
+        &fixture.user,
+        MediaFacet::Series,
+        UpdateMediaSettings {
+            rename_enabled: Some(true),
+            rename_template: Some(HD_EPISODE_RENAME_TEMPLATE.to_string()),
+            ..empty_update_media_settings()
+        },
+    )
+    .await
+    .expect("set series rename template");
+
+    let download_root = tempfile::tempdir().expect("download root");
+    let job_dir = download_root.path().join("download");
+    std::fs::create_dir(&job_dir).expect("create job directory");
+    let item = "hd-episode-unpacking";
+    let release = "Fail.Closed.Pack.S01E01.1080p.WEB-DL.H264-GRP";
+    let source = job_dir.join(format!("{release}.mkv"));
+    let marker = job_dir.join(format!("{release}.mkv.part"));
+    std::fs::File::create(&source)
+        .and_then(|file| file.set_len(PACK_VIDEO_SIZE_BYTES))
+        .expect("write incomplete video");
+    std::fs::write(&marker, b"unpacking").expect("write marker");
+
+    // Both probe builds would hold this unverified replacement if the source check ran late.
+    let incumbent = fixture
+        .library_dir
+        .path()
+        .join("Fail Closed Pack")
+        .join("incumbent.mkv");
+    std::fs::create_dir_all(incumbent.parent().unwrap()).expect("create title folder");
+    std::fs::write(&incumbent, b"incumbent").expect("write incumbent");
+    let files = &app.services.library.media_files;
+    files
+        .insert_scanned_media_file_with_episode_links(
+            &InsertMediaFileInput {
+                title_id: fixture.title.id.clone(),
+                file_path: crate::stored_paths::path_to_stored_string(&incumbent),
+                size_bytes: 9,
+                role: MediaFileRole::Primary,
+                ..Default::default()
+            },
+            std::slice::from_ref(&fixture.episode.id),
+            true,
+        )
+        .await
+        .expect("catalog incumbent")
+        .expect("insert incumbent and episode link");
+    record_pack_identity_submission(
+        &submissions,
+        &fixture.title.id,
+        item,
+        release,
+        SubmissionScope::Episode {
+            episode_id: fixture.episode.id.clone(),
+        },
+    )
+    .await;
+    let completed = series_pack_completed_download(item, &fixture.title.id, release, &job_dir);
+    let mut client_item = queue_history_fixture_item(item, DownloadQueueState::Completed, 40);
+    client_item.title_id = Some(fixture.title.id.clone());
+    client_item.title_name = fixture.title.name.clone();
+    client_item.facet = Some("series".into());
+    let tracked_id = crate::tracked_downloads::tracked_download_id_for_item(&client_item);
+    let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+    tracker.track(&app, client_item).await;
+    let tracked = tracker.find_mut(&tracked_id).expect("find tracked job");
+    tracked.source_title = Some(release.into());
+    tracked.state = TrackedDownloadState::ImportPending;
+    let lookup =
+        crate::import::completed_download::CompletedDownloadLookup::from_recent_downloads(vec![
+            completed,
+        ]);
+    assert!(
+        !timeout(
+            TEST_WAIT_DEADLINE,
+            crate::import::completed_download::import_with_lookup(
+                &app,
+                &fixture.user,
+                tracked,
+                &lookup
+            ),
+        )
+        .await
+        .expect("tracked import finishes")
+    );
+
+    let record = fixture
+        .import_repo
+        .records
+        .lock()
+        .await
+        .iter()
+        .find(|record| record.source_ref == item)
+        .cloned()
+        .expect("import attempt");
+    let result: scryer_domain::ImportResult =
+        serde_json::from_str(record.result_json.as_deref().expect("recorded result"))
+            .expect("deserialize import result");
+    assert_eq!(record.status, ImportStatus::Pending);
+    assert_eq!(result.decision, scryer_domain::ImportDecision::Skipped);
+    assert_eq!(
+        result.skip_reason,
+        Some(ImportSkipReason::DownloadInProgress)
+    );
+    let artifacts = fixture
+        .import_artifacts
+        .artifacts_for_file(&format!("{release}.mkv"))
+        .await;
+    assert!(
+        artifacts
+            .iter()
+            .any(|artifact| artifact.reason_code.as_deref() == Some("still_unpacking"))
+    );
+    assert_eq!(tracked.state, TrackedDownloadState::ImportPending);
+    assert!(tracked.import_execution_retry.is_some());
+    assert_eq!(tracked.stalled_import_passes, 0);
+    assert!(!result.release_burned);
+    assert!(blocklist.entries.lock().await.is_empty());
+    assert_eq!(
+        std::fs::metadata(&source).unwrap().len(),
+        PACK_VIDEO_SIZE_BYTES
+    );
+    assert_eq!(std::fs::read(&marker).unwrap(), b"unpacking");
+    assert_eq!(std::fs::read(&incumbent).unwrap(), b"incumbent");
 }
 
 /// Every video file that landed under `root`, so a test can prove that a
@@ -8579,6 +9154,7 @@ async fn unknown_program_video_codec_is_held_for_review_across_production_paths(
         None,
         None,
         &scryer_domain::ProfileSlot::main(),
+        None,
     )
     .await;
     let crate::post_download_gate::ImportedFileGateDecision::Rejected(rejection) = decision else {
@@ -8633,6 +9209,7 @@ async fn catalog_scan_and_final_import_join_the_same_native_probe() {
             None,
             None,
             &main_profile,
+            None,
         ),
         async {
             // One held handle, one worker, and both production waiters.
@@ -8697,6 +9274,7 @@ async fn shared_native_probe_rejects_source_changes_in_both_production_paths() {
             None,
             None,
             &main_profile,
+            None,
         ),
         async {
             wait_until(
@@ -8830,6 +9408,7 @@ async fn canonical_catalog_and_import_paths_preserve_the_same_analysis_contract(
             None,
             None,
             &scryer_domain::ProfileSlot::main(),
+            None,
         )
         .await;
         let crate::post_download_gate::ImportedFileGateDecision::Accepted(imported) = decision

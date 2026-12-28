@@ -2127,7 +2127,13 @@ async fn import_additional_movie_download(
         canonical_dest_path.to_path_buf()
     } else {
         let ext = import_video_destination_extension(source_video, content_qualified).to_string();
-        let mut tokens = build_rename_tokens(title, parsed, prepared.accepted.analysis.as_ref(), &ext);
+        let mut tokens = build_rename_tokens(
+            title,
+            parsed,
+            prepared.accepted.analysis.as_ref(),
+            source_size,
+            &ext,
+        );
         tokens.insert(
             crate::library::rename::QUALITY_PROFILE_RENAME_TOKEN.to_string(),
             crate::library::rename::quality_profile_rename_token(&profile_slot, &quality_profile.name),
@@ -2189,7 +2195,7 @@ async fn import_additional_movie_download(
     let dest_path = match prior_additional_file.as_ref() {
         Some(prior) => PathBuf::from(&prior.file_path),
         None => {
-            let destination = additional_import_dest_path(&canonical_dest_path, parsed);
+            let destination = additional_import_dest_path(title, &canonical_dest_path, parsed);
             title.require_latin_destination(&full_folder_path, &destination, rename_enabled)?;
             destination
         }
@@ -2838,6 +2844,7 @@ async fn import_movie_download(
         title,
         &prepared.parsed,
         prepared.accepted.analysis.as_ref(),
+        source_size,
         &ext,
     );
     tokens.insert(

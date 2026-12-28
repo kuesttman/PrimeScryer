@@ -1245,7 +1245,7 @@ fn use_season_folders_false_case_insensitive() {
 fn build_rename_tokens_includes_title_and_year() {
     let title = test_title(MediaFacet::Movie);
     let parsed = test_parsed();
-    let tokens = build_rename_tokens(&title, &parsed, None, "mkv");
+    let tokens = build_rename_tokens(&title, &parsed, None, 0, "mkv");
     assert_eq!(tokens.get("title").map(String::as_str), Some("Test Movie"));
     assert_eq!(tokens.get("ext").map(String::as_str), Some("mkv"));
     assert_eq!(tokens.get("year").map(String::as_str), Some("2024"));
@@ -1255,7 +1255,7 @@ fn build_rename_tokens_includes_title_and_year() {
 fn build_rename_tokens_falls_back_to_title_year_when_release_year_is_missing() {
     let title = test_title(MediaFacet::Movie);
     let parsed = crate::parse_release_metadata("obfuscated.release.name");
-    let tokens = build_rename_tokens(&title, &parsed, None, "mkv");
+    let tokens = build_rename_tokens(&title, &parsed, None, 0, "mkv");
     assert_eq!(tokens.get("year").map(String::as_str), Some("2024"));
 }
 
@@ -1263,7 +1263,7 @@ fn build_rename_tokens_falls_back_to_title_year_when_release_year_is_missing() {
 fn build_rename_tokens_includes_quality() {
     let title = test_title(MediaFacet::Movie);
     let parsed = test_parsed();
-    let tokens = build_rename_tokens(&title, &parsed, None, "mkv");
+    let tokens = build_rename_tokens(&title, &parsed, None, 0, "mkv");
     assert_eq!(tokens.get("quality").map(String::as_str), Some("1080p"));
 }
 
@@ -1629,6 +1629,7 @@ fn episode_import_dest_path_uses_rescored_parsed_quality_without_override() {
         true,
         &rescored,
         None,
+        0,
         "mkv",
         std::path::Path::new("/downloads/obfuscated.release.name.mkv"),
         std::path::Path::new("/library/Test Show"),
@@ -1666,6 +1667,7 @@ fn episode_import_replaces_colons_in_the_season_folder_and_filename() {
             true,
             &parsed,
             None,
+            0,
             "mkv",
             std::path::Path::new("/downloads/Sample.S01E01.mkv"),
             &title_folder,
@@ -1704,6 +1706,7 @@ fn episode_import_dest_path_preserves_source_filename_when_renamer_disabled() {
         true,
         &parsed,
         None,
+        0,
         "mkv",
         std::path::Path::new("/downloads/Obfuscated.Source.Name.mkv"),
         std::path::Path::new("/library/Test Show"),
@@ -1740,6 +1743,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         true,
         &parsed,
         None,
+        0,
         "mkv",
         source,
         title_folder,
@@ -1766,6 +1770,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         true,
         &parsed,
         None,
+        0,
         "mkv",
         source,
         title_folder,
@@ -1793,6 +1798,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         false,
         &parsed,
         None,
+        0,
         "mkv",
         source,
         title_folder,
@@ -1819,7 +1825,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
 fn build_rename_tokens_leave_episode_numbering_to_the_series_path() {
     let title = test_title(MediaFacet::Movie);
     let parsed = test_parsed();
-    let tokens = build_rename_tokens(&title, &parsed, None, "mkv");
+    let tokens = build_rename_tokens(&title, &parsed, None, 0, "mkv");
     assert_eq!(tokens.get("season"), None);
     assert_eq!(tokens.get("episode"), None);
 }
@@ -1828,8 +1834,9 @@ fn build_rename_tokens_leave_episode_numbering_to_the_series_path() {
 fn episode_import_rename_tokens_use_the_resolved_episode_numbering() {
     let title = test_title(MediaFacet::Series);
     let parsed = crate::parse_release_metadata("Show.S02E05.720p.HDTV.mkv");
-    let tokens =
-        episode_import_rename_tokens(&title, &parsed, None, "mkv", 2, "5", None, None, None, None);
+    let tokens = episode_import_rename_tokens(
+        &title, &parsed, None, 0, "mkv", 2, "5", None, None, None, None,
+    );
     assert_eq!(tokens.get("season").map(String::as_str), Some("2"));
     assert_eq!(tokens.get("episode").map(String::as_str), Some("5"));
 }
@@ -1876,6 +1883,7 @@ fn episode_import_renders_probed_audio_tokens_and_padded_absolute_episode() {
             true,
             &parsed,
             Some(&analysis),
+            0,
             "mkv",
             std::path::Path::new("/downloads/obfuscated.release.name.mkv"),
             std::path::Path::new("/library/Lantern Harbor"),
@@ -3961,6 +3969,7 @@ fn episode_import_adds_the_extension_a_template_leaves_out() {
         false,
         &parsed,
         None,
+        0,
         "mkv",
         std::path::Path::new("/downloads/Test.Show.S03E07.mkv"),
         std::path::Path::new("/library/Test Show"),
