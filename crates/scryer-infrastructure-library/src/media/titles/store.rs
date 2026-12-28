@@ -12172,7 +12172,10 @@ mod tests {
             .unwrap();
         assert_eq!(
             serde_json::from_str::<Vec<String>>(&stored).unwrap(),
-            ["new label", "scryer:automatic-naming:eng:Synthetic: Spelling"]
+            [
+                "new label",
+                "scryer:automatic-naming:eng:Synthetic: Spelling"
+            ]
         );
     }
 

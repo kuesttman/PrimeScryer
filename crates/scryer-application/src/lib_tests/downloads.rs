@@ -5915,7 +5915,9 @@ async fn measured_episode_gate_rejection(
         .library_dir
         .path()
         .join("Fail Closed Pack")
-        .join(format!("Fail Closed Pack - S01E02 - {label}{path_suffix}.mkv"));
+        .join(format!(
+            "Fail Closed Pack - S01E02 - {label}{path_suffix}.mkv"
+        ));
     let other_profile = matches!(destination, Some(EpisodeDestination::OtherProfile));
     if destination.is_some() {
         std::fs::create_dir_all(dest.parent().unwrap()).expect("create library directory");
@@ -7828,8 +7830,12 @@ async fn measured_episode_upgrade_cannot_replace_different_bytes_at_a_non_latin_
     let release = "Fail.Closed.Pack.S01E01.1080p.WEB-DL";
     let filename = format!("{release}.mkv");
     let source = write_pack_video(source_dir.path(), &filename);
-    let completed =
-        series_pack_completed_download("kanji-upgrade-better", &title.id, release, source_dir.path());
+    let completed = series_pack_completed_download(
+        "kanji-upgrade-better",
+        &title.id,
+        release,
+        source_dir.path(),
+    );
     let _probe = probe_agrees_with_the_name(1920, 1080);
     let result = timeout(
         TEST_WAIT_DEADLINE,

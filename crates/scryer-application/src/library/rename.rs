@@ -5032,7 +5032,8 @@ fn build_movie_rename_plan_items(
     // the two apart.
     sources.sort_by_cached_key(|(collection, file)| {
         (
-            file.map(|file| file.profile_slot.clone()).unwrap_or_default(),
+            file.map(|file| file.profile_slot.clone())
+                .unwrap_or_default(),
             collection.is_none(),
             collection.map_or_else(
                 || file.map(|file| file.id.clone()).unwrap_or_default(),
