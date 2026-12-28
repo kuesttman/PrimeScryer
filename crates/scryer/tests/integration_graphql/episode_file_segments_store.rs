@@ -995,10 +995,10 @@ async fn exercise_segment_location_batch_resume(mut world: World) {
     use scryer_application::LocationOperationRepository;
     use scryer_application::disk::{Disk, HashAsk};
     use scryer_application::location::classify::TitleLocationClass;
-    use scryer_application::location::live::TitleRefusalFact;
+    use scryer_application::location::live::{TitleRefusalFact, TransferTitle};
     use scryer_application::location::model::{
         LocationExecutionMode, LocationOperation, LocationOperationCounters,
-        LocationOperationState, LocationOperationType, VerificationDepth,
+        LocationOperationState, LocationOperationType, TitleCheckpointState, VerificationDepth,
     };
     use scryer_application::location::operations::LocationResumeDecision;
     use scryer_application::location::resolution::{
@@ -1166,6 +1166,30 @@ async fn exercise_segment_location_batch_resume(mut world: World) {
         .create_location_operation(&operation, Some(&plan_json))
         .await
         .unwrap();
+    // The row a started operation seeds for each title: failures are kept there.
+    store
+        .upsert_transfer_title(
+            &operation.id,
+            &TransferTitle {
+                title_id: title.id.clone(),
+                name: title.name.clone(),
+                sequence: 0,
+                state: TitleCheckpointState::Pending,
+                files_total: 0,
+                files_done: 0,
+                bytes_total: 0,
+                copy_bytes: 0,
+                verification_bytes: 0,
+                current_file: None,
+                copying: 0,
+                verifying: 0,
+                recording: 0,
+                detail: None,
+                refusal: None,
+            },
+        )
+        .await
+        .unwrap();
     for (source, destination) in [
         (&reused_path, &first_survivor_path),
         (&late_source_path, &late_survivor_path),
@@ -1247,14 +1271,15 @@ async fn exercise_segment_location_batch_resume(mut world: World) {
         .await
         .unwrap();
     assert_eq!(outcome.state, LocationOperationState::Failed, "{outcome:?}");
-    let refusal = world
+    let failed = world
         .ctx_app
         .location_transfer_title_outcome(&world.actor, &operation.id, &title.id)
         .await
         .unwrap()
-        .unwrap()
+        .expect("the title's transfer row");
+    let refusal = failed
         .refusal
-        .unwrap();
+        .unwrap_or_else(|| panic!("a coded failure: {:?}", failed.detail));
     assert_eq!(refusal.reason, refusal::IDENTICAL_COPY_CONFLICT);
     assert_eq!(
         refusal.facts.get("filePath"),
