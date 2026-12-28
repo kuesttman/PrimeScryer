@@ -2829,7 +2829,7 @@ pub(crate) enum BackgroundRefreshProbeOutcome<T> {
 /// against.
 #[derive(Clone, Debug)]
 pub(crate) struct PendingProbeSignature {
-    observed: LibraryProbeSignature,
+    observed: Box<LibraryProbeSignature>,
     pub(crate) next: LibraryProbeSignature,
 }
 
@@ -2904,6 +2904,7 @@ async fn begin_background_refresh_probe(
             claim
         }
     };
+    let observed = Box::new(observed);
     Ok(Some((PendingProbeSignature { observed, next }, unsigned)))
 }
 
