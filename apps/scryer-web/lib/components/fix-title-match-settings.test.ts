@@ -9,7 +9,7 @@ import {
 } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { Provider, type Client } from "urql";
+import { Client, Provider } from "urql";
 import { createServer } from "vite";
 
 import type { Translate } from "@/components/root/types";
@@ -68,7 +68,10 @@ async function renderWithTranslation(
       createElement(Component, props),
     );
     if (withGraphql) {
-      rendered = createElement(Provider, { value: {} as Client }, rendered);
+      // A real client with no exchanges: views that query while rendering get
+      // one that answers nothing and never reaches the network.
+      const client = new Client({ url: "/graphql", exchanges: [] });
+      rendered = createElement(Provider, { value: client }, rendered);
     }
     // Views render inside the app router; the tag picker links to settings.
     return renderToStaticMarkup(

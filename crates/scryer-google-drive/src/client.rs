@@ -19,12 +19,13 @@ use crate::model::{
     DRIVE_FIELDS, DriveItem, DriveItemKind, FolderPage, ITEM_FIELDS, SharedDrive, SharedDrivePage,
     StartPageToken,
 };
+use crate::oauth::{OAuthAnswer, OAuthClient};
 use crate::runtime::{Clock, Jitter, RandomJitter, SystemClock};
 
 pub(crate) const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 pub(crate) const API_BASE_URL: &str = "https://www.googleapis.com/drive/v3";
 
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// A page of 1000 items with the fields above stays well below this.
 const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 const TOKEN_RENEW_MARGIN: Duration = Duration::from_secs(300);
@@ -54,7 +55,7 @@ pub enum DriveScope {
 }
 
 impl DriveScope {
-    fn url(self) -> &'static str {
+    pub(crate) fn url(self) -> &'static str {
         match self {
             Self::MetadataReadonly => "https://www.googleapis.com/auth/drive.metadata.readonly",
             Self::Readonly => "https://www.googleapis.com/auth/drive.readonly",
@@ -128,14 +129,21 @@ struct TokenSlot {
 }
 
 #[derive(Deserialize)]
-struct TokenAnswer {
-    access_token: String,
-    expires_in: u64,
+pub(crate) struct TokenAnswer {
+    pub(crate) access_token: String,
+    pub(crate) expires_in: u64,
 }
 
 #[derive(Deserialize)]
 struct ErrorAnswer {
-    error: ErrorDetail,
+    error: GoogleError,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum GoogleError {
+    Api(ErrorDetail),
+    OAuth(String),
 }
 
 #[derive(Deserialize)]
@@ -150,7 +158,7 @@ struct ErrorReason {
 }
 
 /// One failed attempt.
-enum Attempt {
+pub(crate) enum Attempt {
     Network,
     Answered {
         status: u16,
@@ -161,9 +169,14 @@ enum Attempt {
     Retired,
 }
 
-/// A read-only Drive client for one service account.
+enum Credential {
+    ServiceAccount(ServiceAccountCredential),
+    OAuth(OAuthClient),
+}
+
+/// A read-only Drive client for one account.
 pub struct DriveClient {
-    credential: ServiceAccountCredential,
+    credential: Credential,
     scope: String,
     environment: Environment,
     token: Mutex<TokenSlot>,
@@ -211,14 +224,50 @@ impl DriveClient {
             .map(|scope| scope.url())
             .collect::<Vec<_>>()
             .join(" ");
-        Ok(Self {
+        Ok(Self::for_credential(
+            Credential::ServiceAccount(credential),
+            scope,
+            environment,
+        ))
+    }
+
+    pub fn for_oauth(credential: OAuthClient) -> Self {
+        Self::for_oauth_in(credential, Environment::official())
+    }
+
+    #[cfg(feature = "test-endpoints")]
+    pub fn for_oauth_with_endpoints(
+        credential: OAuthClient,
+        token_url: String,
+        api_base_url: String,
+    ) -> Self {
+        Self::for_oauth_in(
+            credential,
+            Environment {
+                token_url,
+                api_base_url,
+                ..Environment::official()
+            },
+        )
+    }
+
+    pub(crate) fn for_oauth_in(credential: OAuthClient, environment: Environment) -> Self {
+        Self::for_credential(
+            Credential::OAuth(credential),
+            DriveScope::Readonly.url().to_owned(),
+            environment,
+        )
+    }
+
+    fn for_credential(credential: Credential, scope: String, environment: Environment) -> Self {
+        Self {
             credential,
             scope,
             environment,
             token: Mutex::default(),
             failed_renewals: AtomicU64::new(0),
             retired: watch::Sender::new(false),
-        })
+        }
     }
 
     /// `files.get`.
@@ -465,8 +514,7 @@ impl DriveClient {
         Ok(())
     }
 
-    /// Signs a new assertion and exchanges it, whatever token is held: proof
-    /// that Google accepts this key for this account now.
+    /// Requests a fresh token, proving Google still accepts the credential.
     pub async fn authenticate(&self) -> Result<(), DriveError> {
         self.token.lock().await.current = None;
         self.access_token(None).await.map(drop)
@@ -529,31 +577,47 @@ impl DriveClient {
             self.refuse_if_retired()?;
             attempts += 1;
             let requested_at = self.environment.clock.now();
-            let assertion = self.credential.signed_assertion(
-                token_url,
-                &self.scope,
-                self.environment.clock.unix_seconds(),
-            )?;
-            // The assertion is base64url and dots: nothing needs escaping.
-            let request = self
-                .environment
-                .http
-                .post(token_url)
-                .header(
-                    reqwest::header::CONTENT_TYPE,
-                    "application/x-www-form-urlencoded",
-                )
-                .body(format!(
-                    "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion={assertion}"
-                ));
-            let remaining = deadline.saturating_duration_since(requested_at);
-            match self
-                .send::<TokenAnswer>(request, remaining.min(REQUEST_TIMEOUT))
-                .await
-            {
+            let timeout = deadline
+                .saturating_duration_since(requested_at)
+                .min(REQUEST_TIMEOUT);
+            let (answer, source) = match &self.credential {
+                Credential::ServiceAccount(credential) => {
+                    let assertion = credential.signed_assertion(
+                        token_url,
+                        &self.scope,
+                        self.environment.clock.unix_seconds(),
+                    )?;
+                    // The assertion is base64url and dots: nothing needs escaping.
+                    let request = self
+                        .environment
+                        .http
+                        .post(token_url)
+                        .header(reqwest::header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                        .body(format!(
+                            "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion={assertion}"
+                        ));
+                    (
+                        self.send::<TokenAnswer>(request, timeout).await,
+                        Source::Token,
+                    )
+                }
+                Credential::OAuth(credential) => {
+                    let request = credential.refresh_request(&self.environment);
+                    let answer = match self.send::<OAuthAnswer>(request, timeout).await {
+                        Ok(answer) => {
+                            answer.validate(false)?;
+                            // Google's refresh flow reuses the stored refresh token.
+                            Ok(answer.token)
+                        }
+                        Err(failed) => Err(failed),
+                    };
+                    (answer, Source::OAuthToken)
+                }
+            };
+            match answer {
                 Ok(answer) => return Ok((answer, requested_at)),
                 Err(failed) => {
-                    let failure = self.judge(Source::Token, failed);
+                    let failure = self.judge(source, failed);
                     self.wait_or_give_up(failure, attempts, Some(deadline))
                         .await?;
                 }
@@ -573,7 +637,7 @@ impl DriveClient {
             pause.reached.notify_one();
             pause.release.notified().await;
         }
-        self.while_in_use(self.exchange(request, timeout))
+        self.while_in_use(self.environment.exchange(request, timeout))
             .await
             .unwrap_or(Err(Attempt::Retired))
     }
@@ -600,38 +664,6 @@ impl DriveClient {
             () = retirement => None,
             answer = guarded => answer,
         }
-    }
-
-    async fn exchange<T: DeserializeOwned>(
-        &self,
-        request: reqwest::RequestBuilder,
-        timeout: Duration,
-    ) -> Result<T, Attempt> {
-        // Transport errors carry the URL, and with it file names: drop them.
-        let response = request
-            .timeout(timeout)
-            .send()
-            .await
-            .map_err(|_| Attempt::Network)?;
-        let status = response.status();
-        let body = match read_body_bounded(response, MAX_BODY_BYTES).await {
-            Ok(body) => body,
-            // Asking again would get the same oversized answer.
-            Err(BoundedBodyError::TooLarge { .. }) => return Err(Attempt::BadBody),
-            // Without the body the answer cannot be classified, so it is
-            // treated like a connection that failed.
-            Err(BoundedBodyError::Read(_)) => return Err(Attempt::Network),
-        };
-        if status == StatusCode::OK {
-            return serde_json::from_slice(&body).map_err(|_| Attempt::BadBody);
-        }
-        let reason = serde_json::from_slice::<ErrorAnswer>(&body)
-            .ok()
-            .and_then(|answer| answer.error.errors.into_iter().find_map(|e| e.reason));
-        Err(Attempt::Answered {
-            status: status.as_u16(),
-            reason,
-        })
     }
 
     fn judge(&self, source: Source, failed: Attempt) -> Failure {
@@ -677,9 +709,46 @@ impl DriveClient {
     }
 }
 
+impl Environment {
+    pub(crate) async fn exchange<T: DeserializeOwned>(
+        &self,
+        request: reqwest::RequestBuilder,
+        timeout: Duration,
+    ) -> Result<T, Attempt> {
+        // Transport errors carry the URL, and with it file names: drop them.
+        let response = request
+            .timeout(timeout)
+            .send()
+            .await
+            .map_err(|_| Attempt::Network)?;
+        let status = response.status();
+        let body = match read_body_bounded(response, MAX_BODY_BYTES).await {
+            Ok(body) => body,
+            // Asking again would get the same oversized answer.
+            Err(BoundedBodyError::TooLarge { .. }) => return Err(Attempt::BadBody),
+            // Without the body the answer cannot be classified, so it is
+            // treated like a connection that failed.
+            Err(BoundedBodyError::Read(_)) => return Err(Attempt::Network),
+        };
+        if status == StatusCode::OK {
+            return serde_json::from_slice(&body).map_err(|_| Attempt::BadBody);
+        }
+        let reason = serde_json::from_slice::<ErrorAnswer>(&body)
+            .ok()
+            .and_then(|answer| match answer.error {
+                GoogleError::Api(error) => error.errors.into_iter().find_map(|entry| entry.reason),
+                GoogleError::OAuth(code) => Some(code),
+            });
+        Err(Attempt::Answered {
+            status: status.as_u16(),
+            reason,
+        })
+    }
+}
+
 /// When to replace a token issued at `requested_at`, or `None` when the
 /// lifetime Google sent is not usable.
-fn renew_at(requested_at: Instant, expires_in: u64) -> Option<Instant> {
+pub(crate) fn renew_at(requested_at: Instant, expires_in: u64) -> Option<Instant> {
     if expires_in == 0 || expires_in > MAX_TOKEN_LIFETIME_SECONDS {
         return None;
     }

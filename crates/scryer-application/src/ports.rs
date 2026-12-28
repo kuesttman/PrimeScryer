@@ -11534,6 +11534,19 @@ pub struct MediaFileHashCandidate {
 
 #[async_trait]
 pub trait MediaFileRepository: Send + Sync {
+    fn file_tags(&self) -> AppResult<&dyn crate::file_tags::FileTagRepository> {
+        Err(AppError::Repository(
+            "file tag storage is unavailable".into(),
+        ))
+    }
+
+    async fn list_file_tag_assignments(
+        &self,
+        ids: &[String],
+    ) -> AppResult<Vec<crate::file_tags::FileTagRow>> {
+        self.file_tags()?.list_assignments(ids).await
+    }
+
     /// Test and in-memory media stores can use the pre-journal rename path.
     fn supports_file_journal(&self) -> bool {
         false
@@ -11732,6 +11745,7 @@ pub trait MediaFileRepository: Send + Sync {
         input: &InsertMediaFileInput,
         associations: &MediaFileAssociations,
         hashes: Option<&crate::location::model::PersistedContentHashes>,
+        content: crate::ReleaseContent,
     ) -> AppResult<ClaimedMediaFile>;
 
     async fn link_file_to_episode(&self, file_id: &str, episode_id: &str) -> AppResult<()>;
@@ -12542,6 +12556,57 @@ pub trait MediaFileRepository: Send + Sync {
     async fn mark_scan_failed(&self, file_id: &str, error: &str) -> AppResult<()>;
 
     async fn get_media_file_by_id(&self, file_id: &str) -> AppResult<Option<TitleMediaFile>>;
+
+    /// PrimeScryer: the release data kept for each of `file_ids` that has it.
+    async fn list_media_file_releases(
+        &self,
+        _file_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, crate::MediaFileRelease>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    /// PrimeScryer: the release data of those of `file_ids` whose title is in
+    /// one of `library_ids`, judged by the same read.
+    async fn list_media_file_releases_in_libraries(
+        &self,
+        _file_ids: &[String],
+        _library_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, crate::MediaFileRelease>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    /// PrimeScryer: the release data of the files of `title_ids`, by file id.
+    /// `primary_only` leaves out the files no movie rename plans.
+    async fn list_media_file_releases_for_titles(
+        &self,
+        _title_ids: &[String],
+        _primary_only: bool,
+    ) -> AppResult<std::collections::HashMap<String, crate::MediaFileRelease>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    /// PrimeScryer: keep release data for up to `limit` files that have
+    /// none, in id order after `after`, from the catalog alone, skipping any
+    /// that another write holds.
+    async fn backfill_media_file_releases(
+        &self,
+        _after: Option<&str>,
+        _limit: u32,
+    ) -> AppResult<crate::ReleaseBackfill> {
+        Ok(crate::ReleaseBackfill::Done)
+    }
+
+    /// PrimeScryer: redo the release data of each `(file id, original name)`
+    /// from a history of the file's names. Returns how many rows changed.
+    async fn save_media_file_release_history(&self, _names: &[(String, String)]) -> AppResult<u64> {
+        Ok(0)
+    }
+
+    /// PrimeScryer: remove release data and tags of files the catalog no longer has,
+    /// such as those of a deleted title. Writes nothing when there is none.
+    async fn prune_orphan_media_file_releases(&self) -> AppResult<u64> {
+        Ok(0)
+    }
 
     /// `(file id, title id)` for each of `file_ids` that has a row, the
     /// owner `get_media_file_by_id` reports. Order is not guaranteed. SQL
@@ -16922,6 +16987,40 @@ pub trait DownloadClient: Send + Sync {
         &self,
         request: &DownloadClientAddRequest,
     ) -> AppResult<DownloadGrabResult>;
+
+    /// Add a torrent without transferring payload. An empty selection leaves
+    /// the client's default until callers replace it. Callers must explicitly
+    /// start the item after configuring and verifying the selection.
+    async fn submit_download_paused(
+        &self,
+        _request: &DownloadClientAddRequest,
+        _selected_indices: &[u32],
+    ) -> AppResult<DownloadGrabResult> {
+        Err(crate::package_selection::unsupported_download_file_selection())
+    }
+
+    /// List all files for an item on this client, including deselected files.
+    async fn list_files(
+        &self,
+        _item_id: &str,
+    ) -> AppResult<Vec<crate::package_selection::DownloadClientFile>> {
+        Err(crate::package_selection::unsupported_download_file_selection())
+    }
+
+    /// Replace the selection on a stopped item. Leaves the item stopped.
+    async fn set_file_selection(&self, _item_id: &str, _selected_indices: &[u32]) -> AppResult<()> {
+        Err(crate::package_selection::unsupported_download_file_selection())
+    }
+
+    /// Re-read the file list and verify the exact set of selected indices.
+    async fn verify_file_selection(
+        &self,
+        item_id: &str,
+        selected_indices: &[u32],
+    ) -> AppResult<()> {
+        let files = self.list_files(item_id).await?;
+        crate::package_selection::verify_selection(&files, selected_indices)
+    }
 
     /// Resolve the release's own file without submitting it anywhere (D17).
     ///

@@ -1341,6 +1341,33 @@ pub fn from_episode_link_repair_run(
     }
 }
 
+pub fn from_media_file_release(
+    release: scryer_application::MediaFileRelease,
+) -> MediaFileReleasePayload {
+    use scryer_application::{ReleaseDataOrigin, ReleaseNameSource};
+    MediaFileReleasePayload {
+        original_name: release.original_name,
+        name_source: match release.name_source {
+            ReleaseNameSource::Download => MediaFileReleaseNameSourceValue::Download,
+            ReleaseNameSource::History => MediaFileReleaseNameSourceValue::History,
+            ReleaseNameSource::Current => MediaFileReleaseNameSourceValue::Current,
+        },
+        release_group: release.release_group,
+        streaming_service: release.streaming_service,
+        source: release.source,
+        edition: release.edition,
+        resolution: release.resolution,
+        declared_audio: release.declared_audio,
+        declared_audio_channels: release.declared_audio_channels,
+        origin: match release.origin {
+            ReleaseDataOrigin::Scan => MediaFileReleaseOriginValue::Scan,
+            ReleaseDataOrigin::Import => MediaFileReleaseOriginValue::Import,
+            ReleaseDataOrigin::History => MediaFileReleaseOriginValue::History,
+            ReleaseDataOrigin::Backfill => MediaFileReleaseOriginValue::Backfill,
+        },
+    }
+}
+
 pub fn from_title_media_file(file: scryer_application::TitleMediaFile) -> TitleMediaFilePayload {
     let audio_languages = scryer_application::observed_file_audio_languages(
         &file.audio_streams,

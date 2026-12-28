@@ -80,6 +80,7 @@ pub mod escalation_backoff;
 mod events;
 pub mod external_import;
 pub mod file_source_signature;
+pub mod file_tags;
 mod folder_create;
 pub mod folder_episode_map;
 mod folder_ownership;
@@ -87,6 +88,7 @@ pub mod fs_integrity;
 pub mod fs_safety;
 pub mod grabbed_file_names;
 pub mod nzb_text;
+pub mod package_selection;
 pub mod rule_import;
 pub mod rule_import_arr;
 pub mod rule_import_maintainerr;
@@ -599,6 +601,12 @@ pub use integration::workflow::{
 };
 pub use jobs::jobs::start_background_custom_job_scheduler;
 pub use jobs::jobs::start_background_library_refresh_loop;
+pub use library::media_file_release::{
+    MediaFileRelease, MediaFileReleaseRow, ReleaseBackfill, ReleaseContent, ReleaseDataOrigin,
+    ReleaseFileFacts, ReleaseNameHints, ReleaseNameSource, decide_media_file_release,
+    derive_media_file_release, release_file_name, release_of_file, release_original_name,
+    start_media_file_release_backfill_worker,
+};
 pub use library::rename::{
     ColonReplacement, LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer,
     RENAME_COLLISION_WITH_OTHER_EPISODE, RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,

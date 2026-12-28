@@ -301,6 +301,8 @@ pub(crate) type CatalogHook =
 
 #[derive(Default, Clone)]
 pub(crate) struct MockMediaFileRepo {
+    /// PrimeScryer: reads of kept release data for titles.
+    pub(super) release_reads: Arc<std::sync::atomic::AtomicUsize>,
     pub(super) folder_path_shows: Option<Arc<MockShowRepo>>,
     pub(super) folder_path_subtitles:
         Option<Arc<super::subtitle_permissions::StubSubtitleDownloadRepo>>,
@@ -504,6 +506,7 @@ impl MockMediaFileRepo {
 
 fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
     TitleMediaFile {
+        release: None,
         analysis_details: Default::default(),
         analysis_attempt: None,
         id,
@@ -629,6 +632,16 @@ fn mock_first_scan_episode_role(
 
 #[async_trait]
 impl MediaFileRepository for MockMediaFileRepo {
+    async fn list_media_file_releases_for_titles(
+        &self,
+        _title_ids: &[String],
+        _primary_only: bool,
+    ) -> AppResult<HashMap<String, crate::MediaFileRelease>> {
+        self.release_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(HashMap::new())
+    }
+
     async fn media_file_link_volumes(
         &self,
         file_ids: &[String],
@@ -733,6 +746,7 @@ impl MediaFileRepository for MockMediaFileRepo {
         input: &InsertMediaFileInput,
         associations: &MediaFileAssociations,
         hashes: Option<&crate::location::model::PersistedContentHashes>,
+        _content: crate::ReleaseContent,
     ) -> AppResult<crate::ClaimedMediaFile> {
         // Like the store, what the file was made from is written with the
         // row, and a failure writes neither.

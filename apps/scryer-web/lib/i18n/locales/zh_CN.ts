@@ -6014,6 +6014,21 @@ const zh_CN: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "选用后备回退语法不受支持。",
   "settings.mediaSettingsSaved": "媒体设置已保存。",
+  "title.naming.label": "文件夹和文件使用的名称",
+  "title.naming.source": "元数据来源中的名称",
+  "title.naming.fixed": "已固定的名称",
+  "title.naming.follow": "重新跟随来源",
+  "title.naming.difference": "来源中的名称与已固定的名称不同。",
+  "title.naming.keep": "保留当前名称",
+  "title.naming.adopt": "采用新名称",
+  "title.naming.fromFolder": "固定当前文件夹的名称",
+  "title.naming.help": "请通过重命名预览来重命名现有文件夹和文件。",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "请输入可用作文件名的名称，长度为 1 至 255 字节，不得包含路径分隔符或控制字符。",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "在保存名称之前，作品或其文件夹已发生变化。请重试。",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer 无法从记录的文件夹中确定条目名称。",
   "rename.previewButton": "预览重命名",
   "rename.previewing": "预览中…",
   "rename.applyButton": "应用重命名",
@@ -15316,6 +15331,18 @@ const zh_CN: LocaleDictionary = {
   "drive.connect.title": "添加账号",
   "drive.connect.help":
     "发送服务账号的 JSON 密钥文件。密钥会加密保存，且不会再次显示。",
+  "drive.oauth.connect": "使用 Google 连接",
+  "drive.oauth.replace": "更换 Google 账号",
+  "drive.oauth.reconnect": "重新连接",
+  "drive.oauth.kind": "Google 账号",
+  "drive.oauth.revoked": "访问权限已撤销",
+  "drive.oauth.clientJson": "OAuth 客户端 JSON",
+  "drive.oauth.useSaved": "使用已保存的 OAuth 客户端",
+  "drive.oauth.clientHelp":
+    "使用重定向到 localhost 的 OAuth 客户端。手动输入时请使用 http://localhost。",
+  "drive.oauth.returnHelp":
+    "在 Google 上授权，然后复制地址栏中的 localhost 网址，即使页面未能加载也可以复制。",
+  "drive.oauth.callback": "返回网址或授权码",
   "drive.upload.choose": "选择 JSON 文件",
   "drive.upload.sending": "正在发送…",
   "drive.upload.drop": "或拖放到此处（最多 20 个文件，每个 64 KiB）",
@@ -15335,6 +15362,8 @@ const zh_CN: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} 现在是主账号。",
   "drive.accounts.keyReplaced": "已更换 {{email}} 的密钥。",
   "drive.accounts.removeTitle": "移除账号",
+  "drive.oauth.removeConfirm":
+    "要移除 {{email}} 吗？Scryer 将清除保存的授权。你也可以在自己的 Google 账号中撤销访问权限。",
   "drive.accounts.removeConfirm":
     "要移除 {{email}} 吗？Scryer 将丢弃其密钥。云端硬盘中的文件不会改动。",
   "drive.status.ok": "正常",
@@ -15368,6 +15397,19 @@ const zh_CN: LocaleDictionary = {
     "无法使用此密钥文件。请发送服务账号的 JSON 密钥。",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google 未接受此服务账号。请检查密钥是否仍然有效。",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "请使用重定向到 localhost 的有效 OAuth 客户端。",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "只有 Google 用户账号才能通过 OAuth 重新连接。",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "请登录之前关联的 Google 账号以重新连接。",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID": "此授权无效或已过期，请重新开始。",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google 必须仅授予云端硬盘的只读权限。",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google 未完成授权，请重新开始并同意授权。",
+  "error.reason.DRIVE_OAUTH_REVOKED": "Google 拒绝了已保存的授权，请重新连接。",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "正在进行的授权太多，请稍后重试。",
   "error.reason.DRIVE_PERMISSION_DENIED": "该账号无权在云端硬盘中执行此操作。",
   "error.reason.DRIVE_ITEM_NOT_FOUND": "该项目不存在，或账号无法看到它。",
   "error.reason.DRIVE_REQUEST_INVALID": "Google 云端硬盘未接受该请求。",

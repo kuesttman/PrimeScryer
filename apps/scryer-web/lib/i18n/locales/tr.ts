@@ -6450,6 +6450,22 @@ const tr: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "İsteğe bağlı gruplar yedek dalları desteklemez",
   "settings.mediaSettingsSaved": "Medya ayarları kaydedildi.",
+  "title.naming.label": "Klasör ve dosyalarda kullanılan ad",
+  "title.naming.source": "Meta veri kaynağındaki ad",
+  "title.naming.fixed": "Sabitlenen ad",
+  "title.naming.follow": "Kaynağı yeniden takip et",
+  "title.naming.difference": "Kaynaktaki ad, sabitlenen addan farklı.",
+  "title.naming.keep": "Geçerli adı koru",
+  "title.naming.adopt": "Yeni adı benimse",
+  "title.naming.fromFolder": "Geçerli klasör adını sabitle",
+  "title.naming.help":
+    "Mevcut klasör ve dosyaları yeniden adlandırmak için yeniden adlandırma önizlemesini kullanın.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Dosya adı olarak kullanılabilecek, yol ayırıcı veya kontrol karakteri içermeyen 1 ila 255 baytlık bir ad girin.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Ad kaydedilemeden önce yapım veya klasörü değişti. Yeniden deneyin.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer, kayıtlı klasörden içeriğin adını belirleyemedi.",
   "rename.previewButton": "Yeniden adlandırmayı önizle",
   "rename.previewing": "Önizleniyor…",
   "rename.applyButton": "Yeniden adlandırmayı uygula",
@@ -16745,6 +16761,18 @@ const tr: LocaleDictionary = {
   "drive.connect.title": "Hesap ekle",
   "drive.connect.help":
     "Bir hizmet hesabının JSON anahtar dosyasını gönderin. Anahtar şifreli saklanır ve bir daha gösterilmez.",
+  "drive.oauth.connect": "Google ile bağlan",
+  "drive.oauth.replace": "Google hesabını değiştir",
+  "drive.oauth.reconnect": "Yeniden bağlan",
+  "drive.oauth.kind": "Google hesabı",
+  "drive.oauth.revoked": "Erişim iptal edildi",
+  "drive.oauth.clientJson": "OAuth istemcisi JSON’u",
+  "drive.oauth.useSaved": "Kayıtlı OAuth istemcisini kullan",
+  "drive.oauth.clientHelp":
+    "localhost’a yönlendiren bir OAuth istemcisi kullanın. Elle girişte http://localhost kullanın.",
+  "drive.oauth.returnHelp":
+    "Google’da izin verin, ardından sayfa yüklenmese bile adres çubuğundaki localhost URL’sini kopyalayın.",
+  "drive.oauth.callback": "Dönüş URL’si veya yetkilendirme kodu",
   "drive.upload.choose": "JSON dosyaları seç",
   "drive.upload.sending": "Gönderiliyor…",
   "drive.upload.drop":
@@ -16766,6 +16794,8 @@ const tr: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} artık ana hesap.",
   "drive.accounts.keyReplaced": "{{email}} hesabının anahtarı değiştirildi.",
   "drive.accounts.removeTitle": "Hesabı kaldır",
+  "drive.oauth.removeConfirm":
+    "{{email}} kaldırılsın mı? Scryer yetkilendirmeyi unutacak. Erişimi Google Hesabınızdan da iptal edebilirsiniz.",
   "drive.accounts.removeConfirm":
     "{{email}} kaldırılsın mı? Scryer anahtarını unutur. Drive'daki hiçbir dosya değişmez.",
   "drive.status.ok": "Çalışıyor",
@@ -16799,6 +16829,22 @@ const tr: LocaleDictionary = {
     "Bu anahtar dosyası kullanılamaz. Bir hizmet hesabının JSON anahtarını gönderin.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google bu hizmet hesabını kabul etmedi. Anahtarın hâlâ etkin olduğunu kontrol edin.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "localhost’a yönlendiren geçerli bir OAuth istemcisi kullanın.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "OAuth ile yalnızca Google kullanıcı hesapları yeniden bağlanabilir.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Yeniden bağlanmak için daha önce bağlanan Google hesabıyla oturum açın.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Bu yetkilendirme geçersiz veya süresi dolmuş. Baştan başlayın.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google yalnızca Drive okuma iznini vermelidir.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google yetkilendirmeyi tamamlamadı. Baştan başlayıp onay verin.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google kayıtlı yetkilendirmeyi reddetti. Yeniden bağlanın.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Çok fazla yetkilendirme devam ediyor. Bekleyip yeniden deneyin.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Hesabın Drive'da bunu yapmasına izin verilmiyor.",
   "error.reason.DRIVE_ITEM_NOT_FOUND": "Öğe yok veya hesap onu göremiyor.",

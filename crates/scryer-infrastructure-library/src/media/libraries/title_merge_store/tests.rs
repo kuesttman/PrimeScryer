@@ -692,6 +692,13 @@ async fn a_movie_file_stays_primary_when_the_destination_has_no_file() {
     insert_title_with_facet(&datastore, SOURCE, "library-a", &[], "movie").await;
     insert_title_with_facet(&datastore, DESTINATION, "library-b", &[], "movie").await;
     insert_media_file(&datastore, "s-movie", SOURCE, "/s/Film.mkv").await;
+    run(
+        &datastore,
+        "INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
+         VALUES ('s-movie', 'system:low_quality', '', '2026-01-01T00:00:00.000Z')",
+        vec![],
+    )
+    .await;
 
     let plan = plan_for(&store).await;
     assert!(plan.summary.role_changes.is_empty());
@@ -719,6 +726,16 @@ async fn a_movie_file_stays_primary_when_the_destination_has_no_file() {
         .await
         .as_deref(),
         Some(DESTINATION)
+    );
+    assert_eq!(
+        scalar(
+            &datastore,
+            "SELECT COUNT(*) AS row_count FROM ps_file_tag_assignments
+             WHERE file_id = 's-movie' AND tag_id = 'system:low_quality' AND rule_id = ''",
+            vec![],
+        )
+        .await,
+        1
     );
 }
 

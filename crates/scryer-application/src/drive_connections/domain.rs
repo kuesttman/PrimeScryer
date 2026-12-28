@@ -16,7 +16,7 @@ pub const MAX_ROOTS: usize = 50;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DriveAccountKind {
     ServiceAccount,
-    /// Reserved for the Google sign-in connection.
+    /// A Google sign-in with read-only access.
     OauthUser,
 }
 
@@ -99,6 +99,7 @@ impl fmt::Debug for SealedSecret {
 #[derive(Clone, Debug)]
 pub struct DriveCredential {
     pub account_id: String,
+    pub kind: DriveAccountKind,
     pub revision: i64,
     pub key: SecretText,
 }
@@ -174,4 +175,16 @@ pub struct AccountTest {
     pub drives: Vec<SharedDriveSummary>,
     /// The account is a member of more drives than these.
     pub more_drives: bool,
+}
+
+/// The two public values needed to continue authorization.
+pub struct OAuthStart {
+    pub flow_id: String,
+    pub authorization_url: String,
+}
+
+impl fmt::Debug for OAuthStart {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("OAuthStart").finish_non_exhaustive()
+    }
 }

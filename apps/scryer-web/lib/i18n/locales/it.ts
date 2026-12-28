@@ -6412,6 +6412,22 @@ const it: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "I gruppi facoltativi non supportano rami alternativi",
   "settings.mediaSettingsSaved": "Impostazioni media salvate.",
+  "title.naming.label": "Nome usato nelle cartelle e nei file",
+  "title.naming.source": "Nome dalla fonte dei metadati",
+  "title.naming.fixed": "Nome fissato",
+  "title.naming.follow": "Segui di nuovo la fonte",
+  "title.naming.difference": "Il nome della fonte è diverso dal nome fissato.",
+  "title.naming.keep": "Mantieni il nome attuale",
+  "title.naming.adopt": "Adotta il nuovo nome",
+  "title.naming.fromFolder": "Fissa il nome della cartella attuale",
+  "title.naming.help":
+    "Usa l’anteprima di rinomina per rinominare le cartelle e i file esistenti.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Inserisci un nome valido per i file, da 1 a 255 byte, senza separatori di percorso o caratteri di controllo.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Il titolo o la sua cartella è cambiato prima che il nome potesse essere salvato. Riprova.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer non è riuscito a ricavare il nome del titolo dalla cartella registrata.",
   "rename.previewButton": "Anteprima rinomina",
   "rename.previewing": "Anteprima…",
   "rename.applyButton": "Applica rinomina",
@@ -17248,6 +17264,18 @@ const it: LocaleDictionary = {
   "drive.connect.title": "Aggiungi account",
   "drive.connect.help":
     "Invia il file della chiave JSON di un account di servizio. La chiave è conservata cifrata e non viene più mostrata.",
+  "drive.oauth.connect": "Connetti con Google",
+  "drive.oauth.replace": "Cambia account Google",
+  "drive.oauth.reconnect": "Riconnetti",
+  "drive.oauth.kind": "Account Google",
+  "drive.oauth.revoked": "Accesso revocato",
+  "drive.oauth.clientJson": "JSON del client OAuth",
+  "drive.oauth.useSaved": "Usa il client OAuth salvato",
+  "drive.oauth.clientHelp":
+    "Usa un client OAuth con reindirizzamento a localhost. Per l’inserimento manuale, usa http://localhost.",
+  "drive.oauth.returnHelp":
+    "Autorizza su Google, poi copia l’URL localhost dalla barra degli indirizzi, anche se la pagina non si carica.",
+  "drive.oauth.callback": "URL di ritorno o codice di autorizzazione",
   "drive.upload.choose": "Scegli file JSON",
   "drive.upload.sending": "Invio…",
   "drive.upload.drop":
@@ -17270,6 +17298,8 @@ const it: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} è ora l'account principale.",
   "drive.accounts.keyReplaced": "La chiave di {{email}} è stata sostituita.",
   "drive.accounts.removeTitle": "Rimuovi account",
+  "drive.oauth.removeConfirm":
+    "Rimuovere {{email}}? Scryer dimenticherà l’autorizzazione. Puoi revocare l’accesso anche dal tuo account Google.",
   "drive.accounts.removeConfirm":
     "Rimuovere {{email}}? Scryer ne dimentica la chiave. Nessun file di Drive viene modificato.",
   "drive.status.ok": "Funziona",
@@ -17305,6 +17335,22 @@ const it: LocaleDictionary = {
     "Questo file di chiave non è utilizzabile. Invia la chiave JSON di un account di servizio.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google non ha accettato questo account di servizio. Controlla che la chiave sia ancora attiva.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Usa un client OAuth valido con reindirizzamento a localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Solo gli account utente Google possono essere riconnessi tramite OAuth.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Per riconnetterti, accedi con l’account Google collegato in precedenza.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Questa autorizzazione non è valida o è scaduta. Ricomincia.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google deve concedere esattamente l’autorizzazione di sola lettura di Drive.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google non ha completato l’autorizzazione. Ricomincia e concedi il consenso.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google ha rifiutato l’autorizzazione salvata. Riconnetti l’account.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Sono in corso troppe autorizzazioni. Attendi e riprova.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "L'account non è autorizzato a farlo in Drive.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

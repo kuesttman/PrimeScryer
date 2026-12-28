@@ -959,6 +959,57 @@ pub struct EpisodePayload {
     pub created_at: DateTime<Utc>,
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where a media file's kept name came from.
+pub enum MediaFileReleaseNameSourceValue {
+    /// The name the file was downloaded under.
+    Download,
+    /// A name taken from a history of the file's names.
+    History,
+    /// The name the file had when its data was first read.
+    Current,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// What wrote a media file's kept release data.
+pub enum MediaFileReleaseOriginValue {
+    /// A library scan.
+    Scan,
+    /// An import.
+    Import,
+    /// A history of the file's names.
+    History,
+    /// The one-time fill of files cataloged before the data was kept.
+    Backfill,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What a media file's release name said, kept when the file is renamed.
+pub struct MediaFileReleasePayload {
+    /// The kept file name, without its directory.
+    pub original_name: String,
+    /// Whether the kept name is the downloaded one or only the one first seen.
+    pub name_source: MediaFileReleaseNameSourceValue,
+    /// Release group, or null when no name says one.
+    pub release_group: Option<String>,
+    /// Short name of the streaming service, or null when no name says one.
+    pub streaming_service: Option<String>,
+    /// Source such as WEB-DL, BluRay or Remux, or null when unknown.
+    pub source: Option<String>,
+    /// Edition, or null when no name says one.
+    pub edition: Option<String>,
+    /// Resolution written in the name, not the measured one.
+    pub resolution: Option<String>,
+    /// Audio format written in the downloaded name, not the measured one.
+    pub declared_audio: Option<String>,
+    /// Audio channels written in the downloaded name, not the measured ones.
+    pub declared_audio_channels: Option<String>,
+    /// What wrote the data.
+    pub origin: MediaFileReleaseOriginValue,
+}
+
 #[derive(SimpleObject, Clone)]
 #[graphql(complex)]
 /// A title media file with raw scan data and parsed acquisition metadata.

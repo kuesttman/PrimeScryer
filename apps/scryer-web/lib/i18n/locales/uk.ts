@@ -6567,6 +6567,22 @@ const uk: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Необов'язкові групи не підтримують резервних гілок",
   "settings.mediaSettingsSaved": "Параметри медіа збережено.",
+  "title.naming.label": "Назва для папок і файлів",
+  "title.naming.source": "Назва з джерела метаданих",
+  "title.naming.fixed": "Закріплена назва",
+  "title.naming.follow": "Знову використовувати назву з джерела",
+  "title.naming.difference": "Назва з джерела відрізняється від закріпленої.",
+  "title.naming.keep": "Зберегти поточну назву",
+  "title.naming.adopt": "Прийняти нову назву",
+  "title.naming.fromFolder": "Закріпити назву поточної папки",
+  "title.naming.help":
+    "Скористайтеся попереднім переглядом перейменування, щоб перейменувати наявні папки й файли.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Введіть придатну назву файлу завдовжки від 1 до 255 байтів, без роздільників шляху й керівних символів.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Тайтл або його папка змінилися до того, як вдалося зберегти назву. Спробуйте ще раз.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer не вдалося визначити назву твору за зареєстрованою папкою.",
   "rename.previewButton": "Попередній перегляд перейменування",
   "rename.previewing": "Попередній перегляд…",
   "rename.applyButton": "Застосувати перейменування",
@@ -17047,6 +17063,18 @@ const uk: LocaleDictionary = {
   "drive.connect.title": "Додати облікові записи",
   "drive.connect.help":
     "Надішліть файл ключа JSON сервісного облікового запису. Ключ зберігається зашифрованим і більше не показується.",
+  "drive.oauth.connect": "Під’єднати через Google",
+  "drive.oauth.replace": "Змінити обліковий запис Google",
+  "drive.oauth.reconnect": "Під’єднати знову",
+  "drive.oauth.kind": "Обліковий запис Google",
+  "drive.oauth.revoked": "Доступ відкликано",
+  "drive.oauth.clientJson": "JSON клієнта OAuth",
+  "drive.oauth.useSaved": "Використати збережений клієнт OAuth",
+  "drive.oauth.clientHelp":
+    "Використовуйте клієнт OAuth із перенаправленням на localhost. Для ручного введення використовуйте http://localhost.",
+  "drive.oauth.returnHelp":
+    "Надайте дозвіл у Google і скопіюйте URL localhost з адресного рядка, навіть якщо сторінка не завантажилась.",
+  "drive.oauth.callback": "URL повернення або код авторизації",
   "drive.upload.choose": "Вибрати файли JSON",
   "drive.upload.sending": "Надсилання…",
   "drive.upload.drop": "або перетягніть їх сюди (до 20 файлів по 64 КіБ)",
@@ -17068,6 +17096,8 @@ const uk: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} тепер основний обліковий запис.",
   "drive.accounts.keyReplaced": "Ключ {{email}} замінено.",
   "drive.accounts.removeTitle": "Вилучити обліковий запис",
+  "drive.oauth.removeConfirm":
+    "Вилучити {{email}}? Scryer забуде дозвіл. Ви також можете відкликати доступ у своєму обліковому записі Google.",
   "drive.accounts.removeConfirm":
     "Вилучити {{email}}? Scryer забуде його ключ. Жоден файл на Диску не зміниться.",
   "drive.status.ok": "Працює",
@@ -17103,6 +17133,22 @@ const uk: LocaleDictionary = {
     "Цей файл ключа не можна використати. Надішліть ключ JSON сервісного облікового запису.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google не прийняв цей сервісний обліковий запис. Перевірте, чи ключ досі активний.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Використовуйте дійсний клієнт OAuth із перенаправленням на localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Через OAuth можна повторно під’єднати лише облікові записи користувачів Google.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Щоб під’єднатися знову, увійдіть в обліковий запис Google, який було під’єднано раніше.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Авторизація недійсна або прострочена. Почніть знову.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google має надати лише дозвіл на читання Диска.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google не завершив авторизацію. Почніть знову й надайте згоду.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google відхилив збережену авторизацію. Під’єднайтеся знову.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Забагато авторизацій у процесі. Зачекайте й повторіть спробу.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Обліковому запису не дозволено робити це на Диску.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

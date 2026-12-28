@@ -1,4 +1,5 @@
 mod conversions;
+pub mod file_tags;
 pub mod grab_results;
 pub mod mappers;
 pub mod types;

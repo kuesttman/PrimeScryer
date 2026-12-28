@@ -2971,6 +2971,21 @@ const zh_TW: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "選用後備回退語法不受支援。",
   "settings.mediaSettingsSaved": "媒體設定已儲存。",
+  "title.naming.label": "資料夾與檔案使用的名稱",
+  "title.naming.source": "中繼資料來源的名稱",
+  "title.naming.fixed": "已固定的名稱",
+  "title.naming.follow": "重新依照來源",
+  "title.naming.difference": "來源名稱與固定的名稱不同。",
+  "title.naming.keep": "保留目前名稱",
+  "title.naming.adopt": "採用新名稱",
+  "title.naming.fromFolder": "固定目前資料夾的名稱",
+  "title.naming.help": "若要重新命名現有資料夾與檔案，請使用重新命名預覽。",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "請輸入可做為檔案名稱的名稱，長度須為 1 至 255 位元組，且不得包含路徑分隔符號或控制字元。",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "名稱儲存前，作品或其資料夾已有變更。請再試一次。",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer 無法從已記錄的資料夾判定作品名稱。",
   "rename.previewButton": "預覽重新命名",
   "rename.previewing": "預覽中…",
   "rename.applyButton": "應用重新命名",
@@ -15356,6 +15371,18 @@ const zh_TW: LocaleDictionary = {
   "drive.connect.title": "新增帳戶",
   "drive.connect.help":
     "傳送服務帳戶的 JSON 金鑰檔案。金鑰會加密儲存，且不會再次顯示。",
+  "drive.oauth.connect": "使用 Google 連線",
+  "drive.oauth.replace": "更換 Google 帳戶",
+  "drive.oauth.reconnect": "重新連線",
+  "drive.oauth.kind": "Google 帳戶",
+  "drive.oauth.revoked": "存取權已撤銷",
+  "drive.oauth.clientJson": "OAuth 用戶端 JSON",
+  "drive.oauth.useSaved": "使用已儲存的 OAuth 用戶端",
+  "drive.oauth.clientHelp":
+    "請使用重新導向至 localhost 的 OAuth 用戶端。手動輸入時請使用 http://localhost。",
+  "drive.oauth.returnHelp":
+    "在 Google 授權後，請從網址列複製 localhost 網址，即使網頁無法載入。",
+  "drive.oauth.callback": "返回網址或授權碼",
   "drive.upload.choose": "選擇 JSON 檔案",
   "drive.upload.sending": "傳送中…",
   "drive.upload.drop": "或拖放到此處（最多 20 個檔案，每個 64 KiB）",
@@ -15375,6 +15402,8 @@ const zh_TW: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} 現在是主要帳戶。",
   "drive.accounts.keyReplaced": "已更換 {{email}} 的金鑰。",
   "drive.accounts.removeTitle": "移除帳戶",
+  "drive.oauth.removeConfirm":
+    "要移除 {{email}} 嗎？Scryer 將清除已儲存的授權。你也可以在自己的 Google 帳戶中撤銷存取權限。",
   "drive.accounts.removeConfirm":
     "要移除 {{email}} 嗎？Scryer 會捨棄其金鑰。雲端硬碟中的檔案不會變更。",
   "drive.status.ok": "正常",
@@ -15408,6 +15437,20 @@ const zh_TW: LocaleDictionary = {
     "無法使用此金鑰檔案。請傳送服務帳戶的 JSON 金鑰。",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google 未接受此服務帳戶。請確認金鑰仍然有效。",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "請使用重新導向至 localhost 的有效 OAuth 用戶端。",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "只有 Google 使用者帳戶可以透過 OAuth 重新連線。",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "請登入先前連結的 Google 帳戶以重新連線。",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "這項授權無效或已過期，請重新開始。",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google 必須只授予雲端硬碟的唯讀權限。",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google 未完成授權，請重新開始並同意授權。",
+  "error.reason.DRIVE_OAUTH_REVOKED": "Google 拒絕了已儲存的授權，請重新連線。",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED": "進行中的授權太多，請稍後再試。",
   "error.reason.DRIVE_PERMISSION_DENIED": "此帳戶無權在雲端硬碟中執行此操作。",
   "error.reason.DRIVE_ITEM_NOT_FOUND": "項目不存在，或帳戶看不到它。",
   "error.reason.DRIVE_REQUEST_INVALID": "Google 雲端硬碟未接受此要求。",

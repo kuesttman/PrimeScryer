@@ -16,7 +16,7 @@ use super::super::resume::{
 };
 use super::super::{
     AssemblySide, AssemblySideEnd, AssemblySideTrack, TranscodeAssembler, TranscodeJob,
-    TranscodePiece, refusal,
+    TranscodeJobState, TranscodePiece, refusal,
 };
 use super::{TranscodeQueue, TranscodeRunAnswer, remove_scratch_file};
 use crate::disk::{Disk, Open};
@@ -288,42 +288,35 @@ impl AppUseCase {
         job_id: &str,
         run: u32,
     ) -> AppResult<TranscodeRunAnswer> {
+        const MAX_READS: usize = 3;
+
         let queue = self.transcode_queue();
-        for _ in 0..3 {
-            let wanted = {
-                let mut state = queue.state.lock().await;
-                self.load_transcode_queue(&mut state).await?;
-                let Some(job) = state
-                    .job_of_worker(worker_id)
-                    .filter(|job| job.id == job_id && job.run == run)
-                    .cloned()
-                else {
-                    return Ok(TranscodeRunAnswer::Drop {
-                        job_id: job_id.to_string(),
-                    });
-                };
-                self.next_run_wanted(worker_id, job).await?
-            };
-            if let Some(wanted) = wanted {
-                self.prepare_transcode_resume(wanted).await;
-            }
-            let mut state = queue.state.lock().await;
-            self.load_transcode_queue(&mut state).await?;
-            let Some(job) = state
-                .job_of_worker(worker_id)
-                .filter(|job| job.id == job_id && job.run == run)
-                .cloned()
-            else {
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        for reads in 0..=MAX_READS {
+            let Some(job) = state.jobs.get(job_id).filter(|job| {
+                job.state == TranscodeJobState::Running
+                    && job.worker_id.as_deref() == Some(worker_id)
+            }) else {
                 return Ok(TranscodeRunAnswer::Drop {
                     job_id: job_id.to_string(),
                 });
             };
-            if self.next_run_wanted(worker_id, job).await?.is_none() {
-                return self.next_transcode_run(&mut state, worker_id, job_id).await;
+            if job.run != run {
+                // Cancel names only the job and would stop its replacement run.
+                return Ok(TranscodeRunAnswer::Nothing);
             }
+            if reads == MAX_READS {
+                break;
+            }
+            let Some(wanted) = self.next_run_wanted(worker_id, job.clone()).await? else {
+                break;
+            };
+            drop(state);
+            self.prepare_transcode_resume(wanted).await;
+            state = queue.state.lock().await;
+            self.load_transcode_queue(&mut state).await?;
         }
-        let mut state = queue.state.lock().await;
-        self.load_transcode_queue(&mut state).await?;
         self.next_transcode_run(&mut state, worker_id, job_id).await
     }
 

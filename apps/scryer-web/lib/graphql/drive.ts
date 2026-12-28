@@ -1,6 +1,7 @@
 export const driveConnectionsQuery = `query DriveConnections {
   driveAccounts {
     id
+    kind
     email
     shortKeyId
     isPrimary
@@ -83,4 +84,15 @@ export const saveDriveRootMutation = `mutation SaveDriveRoot($driveId: ID!, $fol
 
 export const removeDriveRootMutation = `mutation RemoveDriveRoot($driveId: ID!) {
   removeDriveRoot(driveId: $driveId)
+}`;
+
+export const beginDriveOAuthMutation = `mutation BeginDriveOAuth($accountId: ID, $client: DriveOAuthSecret, $allowAccountChange: Boolean) {
+  beginDriveOAuth(accountId: $accountId, client: $client, allowAccountChange: $allowAccountChange) {
+    flowId
+    authorizationUrl
+  }
+}`;
+
+export const finishDriveOAuthMutation = `mutation FinishDriveOAuth($flowId: ID!, $response: DriveOAuthSecret!) {
+  finishDriveOAuth(flowId: $flowId, response: $response)
 }`;

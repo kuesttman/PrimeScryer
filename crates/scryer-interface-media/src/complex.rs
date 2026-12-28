@@ -7,10 +7,10 @@ use scryer_interface_core::{
 use crate::mappers::{
     ExplanationSelection, fallback_episode_media_availability, from_collection,
     from_discovery_item, from_download_queue_item, from_episode, from_episode_media_availability,
-    from_library_settings, from_pending_release, from_release_decision_selecting,
-    from_series_movie_link, from_submission_scope, from_title, from_title_credit,
-    from_title_list_membership, from_title_media_file, from_title_rating_summary,
-    from_wanted_item_selecting,
+    from_library_settings, from_media_file_release, from_pending_release,
+    from_release_decision_selecting, from_series_movie_link, from_submission_scope, from_title,
+    from_title_credit, from_title_list_membership, from_title_media_file,
+    from_title_rating_summary, from_wanted_item_selecting,
 };
 use crate::types::*;
 
@@ -1847,6 +1847,23 @@ impl TitleMediaFilePayload {
             .map(crate::mappers::from_media_file_source)
     }
 
+    /// The release data kept for the file, or null when none is kept yet or
+    /// the caller may not see the file's release names.
+    async fn release_data(&self, ctx: &Context<'_>) -> GqlResult<Option<MediaFileReleasePayload>> {
+        let id = self.id.to_string();
+        let release = if let Some(loaders) = loaders_from_ctx(ctx) {
+            loaders.media_file_release.load_one(id).await?
+        } else {
+            let app = app_from_ctx(ctx)?;
+            let actor = actor_from_ctx(ctx)?;
+            app.list_media_file_releases_for_actor(&actor, std::slice::from_ref(&id))
+                .await
+                .map_err(to_gql_error)?
+                .remove(&id)
+        };
+        Ok(release.map(from_media_file_release))
+    }
+
     /// The title's quality profile this file is kept under.
     async fn quality_profile(
         &self,
@@ -1867,6 +1884,29 @@ impl TitleMediaFilePayload {
             .await
             .map_err(to_gql_error)?
             .map(Into::into))
+    }
+
+    /// Tag assignments, including independent manual and rule sources.
+    async fn tags(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<crate::file_tags::FileTagAssignmentPayload>> {
+        let id = self.id.to_string();
+        let assignments = if let Some(loaders) = loaders_from_ctx(ctx) {
+            loaders.media_file_tags.load_one(id).await?
+        } else {
+            let app = app_from_ctx(ctx)?;
+            let actor = actor_from_ctx(ctx)?;
+            app.media_file_tags(&actor, std::slice::from_ref(&id))
+                .await
+                .map_err(to_gql_error)?
+                .remove(&id)
+        };
+        Ok(assignments
+            .unwrap_or_default()
+            .into_iter()
+            .map(Into::into)
+            .collect())
     }
 
     /// Parent title for this media file, or null if it is no longer available to the caller.

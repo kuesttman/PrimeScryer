@@ -25,9 +25,9 @@ use async_graphql::runtime::{TokioSpawner, TokioTimer};
 use scryer_application::{
     AcquisitionScopeState, AppUseCase, CollectionEpisodeProgressSummary,
     CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
-    LibraryAudioLanguageDefaults, PrimaryCollectionSummary, RequestQualityProfileSettings,
-    TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary,
-    TitleQualitySummary, TitleRatingSummary,
+    LibraryAudioLanguageDefaults, MediaFileRelease, PrimaryCollectionSummary,
+    RequestQualityProfileSettings, TitleEpisodeProgressSummary, TitleMediaFile,
+    TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary, TitleRatingSummary,
 };
 use scryer_domain::{Collection, Episode, Library, SeriesMovieLink, Title, User};
 
@@ -634,6 +634,19 @@ loader!(
     }
 );
 
+// PrimeScryer
+loader!(
+    MediaFileReleaseLoader,
+    String,
+    MediaFileRelease,
+    |ctx, keys| {
+        ctx.app
+            .list_media_file_releases_for_actor(&ctx.actor, keys)
+            .await
+            .map_err(to_gql_error)
+    }
+);
+
 loader!(
     MovieMediaSummaryLoader,
     String,
@@ -703,6 +716,18 @@ loader!(
     }
 );
 
+loader!(
+    MediaFileTagsLoader,
+    String,
+    Vec<scryer_application::file_tags::FileTagAssignment>,
+    |ctx, keys| {
+        ctx.app
+            .media_file_tags(&ctx.actor, keys)
+            .await
+            .map_err(to_gql_error)
+    }
+);
+
 /// Everything a request needs to resolve relationships with batched reads.
 ///
 /// Build once per HTTP request; never store beyond it.
@@ -717,6 +742,7 @@ pub struct RequestLoaders {
     pub library_full_hash_backfill: DataLoader<LibraryFullHashBackfillLoader>,
     pub collection: DataLoader<CollectionLoader>,
     pub episode: DataLoader<EpisodeLoader>,
+    pub media_file_tags: DataLoader<MediaFileTagsLoader>,
     pub media_files_for_title: DataLoader<MediaFilesForTitleLoader>,
     pub collections_for_title: DataLoader<CollectionsForTitleLoader>,
     pub episodes_for_collection: DataLoader<EpisodesForCollectionLoader>,
@@ -738,6 +764,7 @@ pub struct RequestLoaders {
     pub collection_episode_progress: DataLoader<CollectionEpisodeProgressLoader>,
     pub ratings: DataLoader<RatingsLoader>,
     pub content_ratings: DataLoader<ContentRatingsLoader>,
+    pub media_file_release: DataLoader<MediaFileReleaseLoader>,
     pub movie_media_summary: DataLoader<MovieMediaSummaryLoader>,
     pub list_memberships_for_title: DataLoader<ListMembershipsForTitleLoader>,
     pub series_movie_links_for_title: DataLoader<SeriesMovieLinksForTitleLoader>,
@@ -779,6 +806,7 @@ impl RequestLoaders {
             library_full_hash_backfill: dl!(LibraryFullHashBackfillLoader),
             collection: dl!(CollectionLoader),
             episode: dl!(EpisodeLoader),
+            media_file_tags: dl!(MediaFileTagsLoader).max_batch_size(usize::MAX),
             media_files_for_title: dl!(MediaFilesForTitleLoader),
             collections_for_title: dl!(CollectionsForTitleLoader),
             episodes_for_collection: dl!(EpisodesForCollectionLoader),
@@ -800,6 +828,7 @@ impl RequestLoaders {
             collection_episode_progress: dl!(CollectionEpisodeProgressLoader),
             ratings: dl!(RatingsLoader),
             content_ratings: dl!(ContentRatingsLoader),
+            media_file_release: dl!(MediaFileReleaseLoader),
             movie_media_summary: dl!(MovieMediaSummaryLoader),
             list_memberships_for_title: dl!(ListMembershipsForTitleLoader),
             series_movie_links_for_title: dl!(SeriesMovieLinksForTitleLoader),

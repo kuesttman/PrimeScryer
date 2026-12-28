@@ -6553,6 +6553,22 @@ const fi: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Valinnaiset ryhmät eivät tue varahaaroja",
   "settings.mediaSettingsSaved": "Media-asetukset tallennettu.",
+  "title.naming.label": "Kansioissa ja tiedostoissa käytettävä nimi",
+  "title.naming.source": "Nimi metatietolähteestä",
+  "title.naming.fixed": "Lukittu nimi",
+  "title.naming.follow": "Seuraa taas lähdettä",
+  "title.naming.difference": "Lähteen nimi poikkeaa lukitusta nimestä.",
+  "title.naming.keep": "Säilytä nykyinen nimi",
+  "title.naming.adopt": "Ota uusi nimi käyttöön",
+  "title.naming.fromFolder": "Lukitse nykyisen kansion nimi",
+  "title.naming.help":
+    "Nimeä olemassa olevat kansiot ja tiedostot uudelleen esikatselun kautta.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Anna tiedostonimeksi kelpaava 1–255 tavun nimi ilman polkuerottimia tai ohjausmerkkejä.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Nimike tai sen kansio muuttui ennen kuin nimi ehdittiin tallentaa. Yritä uudelleen.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer ei pystynyt päättelemään nimikkeen nimeä tallennetusta kansiosta.",
   "rename.previewButton": "Esikatsele uudelleennimeäminen",
   "rename.previewing": "Esikatsellaan…",
   "rename.applyButton": "Nimeä uudelleen",
@@ -16974,6 +16990,18 @@ const fi: LocaleDictionary = {
   "drive.connect.title": "Lisää tilejä",
   "drive.connect.help":
     "Lähetä palvelutilin JSON-avaintiedosto. Avain tallennetaan salattuna, eikä sitä näytetä enää.",
+  "drive.oauth.connect": "Yhdistä Googleen",
+  "drive.oauth.replace": "Vaihda Google-tiliä",
+  "drive.oauth.reconnect": "Yhdistä uudelleen",
+  "drive.oauth.kind": "Google-tili",
+  "drive.oauth.revoked": "Käyttöoikeus peruttu",
+  "drive.oauth.clientJson": "OAuth-sovelluksen JSON",
+  "drive.oauth.useSaved": "Käytä tallennettua OAuth-sovellusta",
+  "drive.oauth.clientHelp":
+    "Käytä OAuth-sovellusta, joka ohjaa osoitteeseen localhost. Käytä käsin syötettäessä osoitetta http://localhost.",
+  "drive.oauth.returnHelp":
+    "Anna lupa Googlessa ja kopioi sitten localhost-osoite osoiteriviltä, vaikka sivu ei latautuisi.",
+  "drive.oauth.callback": "Paluuosoite tai valtuutuskoodi",
   "drive.upload.choose": "Valitse JSON-tiedostot",
   "drive.upload.sending": "Lähetetään…",
   "drive.upload.drop":
@@ -16995,6 +17023,8 @@ const fi: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} on nyt päätili.",
   "drive.accounts.keyReplaced": "Tilin {{email}} avain vaihdettiin.",
   "drive.accounts.removeTitle": "Poista tili",
+  "drive.oauth.removeConfirm":
+    "Poistetaanko {{email}}? Scryer unohtaa valtuutuksen. Voit myös peruuttaa käyttöoikeuden Google-tilisi asetuksissa.",
   "drive.accounts.removeConfirm":
     "Poistetaanko {{email}}? Scryer unohtaa avaimen. Yhtään Driven tiedostoa ei muuteta.",
   "drive.status.ok": "Toimii",
@@ -17029,6 +17059,22 @@ const fi: LocaleDictionary = {
     "Avaintiedostoa ei voi käyttää. Lähetä palvelutilin JSON-avain.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google ei hyväksynyt palvelutiliä. Tarkista, että avain on yhä käytössä.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Käytä kelvollista OAuth-sovellusta, joka ohjaa osoitteeseen localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Vain Googlen käyttäjätilit voi yhdistää uudelleen OAuthin kautta.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Muodosta yhteys uudelleen kirjautumalla aiemmin yhdistetyllä Google-tilillä.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Valtuutus on virheellinen tai vanhentunut. Aloita uudelleen.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Googlen on myönnettävä täsmälleen Driven lukuoikeus.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google ei viimeistellyt valtuutusta. Aloita uudelleen ja anna lupa.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google hylkäsi tallennetun valtuutuksen. Yhdistä uudelleen.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Valtuutuksia on käynnissä liikaa. Odota ja yritä uudelleen.",
   "error.reason.DRIVE_PERMISSION_DENIED": "Tili ei saa tehdä tätä Drivessa.",
   "error.reason.DRIVE_ITEM_NOT_FOUND": "Kohdetta ei ole tai tili ei näe sitä.",
   "error.reason.DRIVE_REQUEST_INVALID": "Google Drive ei hyväksynyt pyyntöä.",

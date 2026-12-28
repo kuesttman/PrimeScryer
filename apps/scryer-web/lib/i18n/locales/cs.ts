@@ -3431,6 +3431,23 @@ const cs: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Volitelné skupiny nepodporují náhradní větve",
   "settings.mediaSettingsSaved": "Nastavení médií uloženo.",
+  "title.naming.label": "Název používaný ve složkách a souborech",
+  "title.naming.source": "Název ze zdroje metadat",
+  "title.naming.fixed": "Pevně nastavený název",
+  "title.naming.follow": "Znovu používat název ze zdroje",
+  "title.naming.difference":
+    "Název ze zdroje se liší od pevně nastaveného názvu.",
+  "title.naming.keep": "Ponechat současný název",
+  "title.naming.adopt": "Použít nový název",
+  "title.naming.fromFolder": "Pevně nastavit název aktuální složky",
+  "title.naming.help":
+    "Stávající složky a soubory přejmenujete pomocí náhledu přejmenování.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Zadejte název o délce 1 až 255 bajtů, který lze použít jako název souboru, bez oddělovačů cest a řídicích znaků.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Titul nebo jeho složka se změnily dřív, než bylo možné název uložit. Zkuste to znovu.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Z evidované složky se nepodařilo určit název titulu.",
   "rename.previewButton": "Náhled přejmenování",
   "rename.previewing": "Vytváření náhledu…",
   "rename.applyButton": "Použít přejmenování",
@@ -16799,6 +16816,18 @@ const cs: LocaleDictionary = {
   "drive.connect.title": "Přidat účty",
   "drive.connect.help":
     "Odešlete soubor s klíčem JSON servisního účtu. Klíč se ukládá šifrovaně a už se nikdy nezobrazí.",
+  "drive.oauth.connect": "Připojit přes Google",
+  "drive.oauth.replace": "Vyměnit účet Google",
+  "drive.oauth.reconnect": "Připojit znovu",
+  "drive.oauth.kind": "Účet Google",
+  "drive.oauth.revoked": "Přístup odvolán",
+  "drive.oauth.clientJson": "JSON klienta OAuth",
+  "drive.oauth.useSaved": "Použít uloženého klienta OAuth",
+  "drive.oauth.clientHelp":
+    "Použijte klienta OAuth s přesměrováním na localhost. Při ručním zadání použijte http://localhost.",
+  "drive.oauth.returnHelp":
+    "Udělte souhlas v Googlu a zkopírujte adresu localhost z adresního řádku, i když se stránka nenačte.",
+  "drive.oauth.callback": "Návratová adresa URL nebo autorizační kód",
   "drive.upload.choose": "Vybrat soubory JSON",
   "drive.upload.sending": "Odesílání…",
   "drive.upload.drop": "nebo je sem přetáhněte (až 20 souborů po 64 KiB)",
@@ -16819,6 +16848,8 @@ const cs: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} je nyní hlavní účet.",
   "drive.accounts.keyReplaced": "Klíč účtu {{email}} byl vyměněn.",
   "drive.accounts.removeTitle": "Odebrat účet",
+  "drive.oauth.removeConfirm":
+    "Odebrat {{email}}? Scryer zapomene autorizaci. Přístup můžete také odvolat ve svém účtu Google.",
   "drive.accounts.removeConfirm":
     "Odebrat {{email}}? Scryer jeho klíč zapomene. Žádný soubor na Disku se nezmění.",
   "drive.status.ok": "Funguje",
@@ -16853,6 +16884,22 @@ const cs: LocaleDictionary = {
     "Tento soubor s klíčem nelze použít. Odešlete klíč JSON servisního účtu.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google tento servisní účet nepřijal. Zkontrolujte, zda je klíč stále aktivní.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Použijte platného klienta OAuth s přesměrováním na localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Přes OAuth lze znovu připojit pouze uživatelské účty Google.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Pro opětovné připojení se přihlaste k dříve připojenému účtu Google.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Tato autorizace je neplatná nebo vypršela. Začněte znovu.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google musí udělit přesně oprávnění k Disku pouze pro čtení.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google autorizaci nedokončil. Začněte znovu a udělte souhlas.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google odmítl uloženou autorizaci. Připojte se znovu.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Probíhá příliš mnoho autorizací. Počkejte a zkuste to znovu.",
   "error.reason.DRIVE_PERMISSION_DENIED": "Účet to na Disku nesmí udělat.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":
     "Položka neexistuje nebo ji účet nevidí.",

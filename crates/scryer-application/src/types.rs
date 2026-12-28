@@ -1233,6 +1233,9 @@ impl From<&TitleMediaFile> for MediaFileCutoffSummary {
 
 #[derive(Clone, Debug, Default)]
 pub struct TitleMediaFile {
+    /// PrimeScryer: the kept release data. File reads leave it empty; a
+    /// pass that renames fills it for its files in one read.
+    pub release: Option<Box<crate::MediaFileRelease>>,
     pub analysis_details: scryer_media_types::AnalysisDetails,
     pub analysis_attempt: Option<scryer_media_types::AnalysisAttempt>,
     pub id: String,
@@ -1367,6 +1370,7 @@ impl TitleMediaFile {
     pub fn redacted_for_viewer(mut self) -> Self {
         self.file_path = file_name_only(&self.file_path).to_string();
         self.original_file_path = None;
+        self.release = None;
         self.release_group = None;
         self.scene_name = None;
         self.grabbed_release_title = None;

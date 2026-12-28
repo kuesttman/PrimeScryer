@@ -1377,6 +1377,22 @@ const ru: LocaleDictionary = {
   "settings.renameValidationEmpty":
     "Шаблон переименования не может быть пустым.",
   "settings.mediaSettingsSaved": "Настройки медиаконтента сохранены.",
+  "title.naming.label": "Имя для папок и файлов",
+  "title.naming.source": "Имя из источника метаданных",
+  "title.naming.fixed": "Закреплённое имя",
+  "title.naming.follow": "Снова использовать имя из источника",
+  "title.naming.difference": "Имя из источника отличается от закреплённого.",
+  "title.naming.keep": "Оставить текущее имя",
+  "title.naming.adopt": "Принять новое имя",
+  "title.naming.fromFolder": "Закрепить имя текущей папки",
+  "title.naming.help":
+    "Чтобы переименовать существующие папки и файлы, воспользуйтесь предпросмотром переименования.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Введите допустимое имя файла длиной от 1 до 255 байт без разделителей пути и управляющих символов.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Тайтл или его папка изменились до того, как имя удалось сохранить. Повторите попытку.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer не удалось определить имя произведения по зарегистрированной папке.",
   "rename.previewButton": "Предварительный просмотр",
   "rename.previewing": "Подготовка предпросмотра…",
   "rename.applyButton": "Применить переименование",
@@ -17181,6 +17197,18 @@ const ru: LocaleDictionary = {
   "drive.connect.title": "Добавить аккаунты",
   "drive.connect.help":
     "Отправьте файл ключа JSON сервисного аккаунта. Ключ хранится в зашифрованном виде и больше не показывается.",
+  "drive.oauth.connect": "Подключить через Google",
+  "drive.oauth.replace": "Сменить аккаунт Google",
+  "drive.oauth.reconnect": "Подключить заново",
+  "drive.oauth.kind": "Аккаунт Google",
+  "drive.oauth.revoked": "Доступ отозван",
+  "drive.oauth.clientJson": "JSON клиента OAuth",
+  "drive.oauth.useSaved": "Использовать сохранённый клиент OAuth",
+  "drive.oauth.clientHelp":
+    "Используйте клиент OAuth с перенаправлением на localhost. При ручном вводе используйте http://localhost.",
+  "drive.oauth.returnHelp":
+    "Разрешите доступ в Google и скопируйте адрес localhost из адресной строки, даже если страница не загрузилась.",
+  "drive.oauth.callback": "Адрес возврата или код авторизации",
   "drive.upload.choose": "Выбрать файлы JSON",
   "drive.upload.sending": "Отправка…",
   "drive.upload.drop": "или перетащите их сюда (до 20 файлов по 64 КиБ)",
@@ -17202,6 +17230,8 @@ const ru: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} теперь основной аккаунт.",
   "drive.accounts.keyReplaced": "Ключ аккаунта {{email}} заменён.",
   "drive.accounts.removeTitle": "Удалить аккаунт",
+  "drive.oauth.removeConfirm":
+    "Удалить {{email}}? Scryer забудет разрешение. Вы также можете отозвать доступ в своём аккаунте Google.",
   "drive.accounts.removeConfirm":
     "Удалить {{email}}? Scryer забудет его ключ. Ни один файл на Диске не изменится.",
   "drive.status.ok": "Работает",
@@ -17236,6 +17266,22 @@ const ru: LocaleDictionary = {
     "Этот файл ключа нельзя использовать. Отправьте ключ JSON сервисного аккаунта.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google не принял этот сервисный аккаунт. Убедитесь, что ключ всё ещё активен.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Используйте действительный клиент OAuth с перенаправлением на localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Через OAuth можно повторно подключить только аккаунт пользователя Google.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Для повторного подключения войдите в аккаунт Google, подключённый ранее.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Авторизация недействительна или истекла. Начните заново.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google должен предоставить только доступ на чтение Диска.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google не завершил авторизацию. Начните заново и подтвердите согласие.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google отклонил сохранённую авторизацию. Подключите аккаунт заново.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Слишком много незавершённых авторизаций. Подождите и повторите попытку.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Аккаунту не разрешено делать это на Диске.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

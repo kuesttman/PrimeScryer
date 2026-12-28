@@ -6555,6 +6555,23 @@ const sv: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Valfria grupper stöder inte reservgrenar",
   "settings.mediaSettingsSaved": "Medieinställningarna har sparats.",
+  "title.naming.label": "Namn som används i mappar och filer",
+  "title.naming.source": "Namn från metadatakällan",
+  "title.naming.fixed": "Låst namn",
+  "title.naming.follow": "Följ källan igen",
+  "title.naming.difference":
+    "Namnet från källan skiljer sig från det låsta namnet.",
+  "title.naming.keep": "Behåll det nuvarande namnet",
+  "title.naming.adopt": "Använd det nya namnet",
+  "title.naming.fromFolder": "Lås namnet från den nuvarande mappen",
+  "title.naming.help":
+    "Använd förhandsgranskningen av namnbytet för att byta namn på befintliga mappar och filer.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Ange ett giltigt filnamn på 1 till 255 byte, utan sökvägsavgränsare eller styrtecken.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Titeln eller dess mapp ändrades innan namnet kunde sparas. Försök igen.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer kunde inte härleda titelns namn från den registrerade mappen.",
   "rename.previewButton": "Förhandsgranska namnbyte",
   "rename.previewing": "Förhandsgranskar…",
   "rename.applyButton": "Verkställ namnbyte",
@@ -17062,6 +17079,18 @@ const sv: LocaleDictionary = {
   "drive.connect.title": "Lägg till konton",
   "drive.connect.help":
     "Skicka JSON-nyckelfilen för ett tjänstkonto. Nyckeln lagras krypterad och visas aldrig igen.",
+  "drive.oauth.connect": "Anslut med Google",
+  "drive.oauth.replace": "Byt Google-konto",
+  "drive.oauth.reconnect": "Anslut igen",
+  "drive.oauth.kind": "Google-konto",
+  "drive.oauth.revoked": "Åtkomst återkallad",
+  "drive.oauth.clientJson": "OAuth-klientens JSON",
+  "drive.oauth.useSaved": "Använd sparad OAuth-klient",
+  "drive.oauth.clientHelp":
+    "Använd en OAuth-klient som omdirigerar till localhost. Använd http://localhost vid manuell inmatning.",
+  "drive.oauth.returnHelp":
+    "Godkänn hos Google och kopiera sedan localhost-adressen från adressfältet, även om sidan inte laddas.",
+  "drive.oauth.callback": "Returadress eller auktoriseringskod",
   "drive.upload.choose": "Välj JSON-filer",
   "drive.upload.sending": "Skickar…",
   "drive.upload.drop": "eller släpp dem här (upp till 20 filer på 64 KiB var)",
@@ -17083,6 +17112,8 @@ const sv: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} är nu huvudkontot.",
   "drive.accounts.keyReplaced": "Nyckeln för {{email}} har bytts.",
   "drive.accounts.removeTitle": "Ta bort konto",
+  "drive.oauth.removeConfirm":
+    "Vill du ta bort {{email}}? Scryer glömmer auktoriseringen. Du kan också återkalla åtkomsten i ditt Google-konto.",
   "drive.accounts.removeConfirm":
     "Ta bort {{email}}? Scryer glömmer nyckeln. Ingen fil i Drive ändras.",
   "drive.status.ok": "Fungerar",
@@ -17116,6 +17147,22 @@ const sv: LocaleDictionary = {
     "Nyckelfilen kan inte användas. Skicka JSON-nyckeln för ett tjänstkonto.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google godtog inte tjänstkontot. Kontrollera att nyckeln fortfarande är aktiv.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Använd en giltig OAuth-klient som omdirigerar till localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Endast Google-användarkonton kan återanslutas via OAuth.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Logga in med det tidigare anslutna Google-kontot för att återansluta.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Auktoriseringen är ogiltig eller har gått ut. Börja om.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google måste ge exakt läsbehörighet till Drive.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google slutförde inte auktoriseringen. Börja om och ge ditt samtycke.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google nekade den sparade auktoriseringen. Anslut igen.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "För många auktoriseringar pågår. Vänta och försök igen.",
   "error.reason.DRIVE_PERMISSION_DENIED": "Kontot får inte göra detta i Drive.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":
     "Objektet finns inte eller så kan kontot inte se det.",

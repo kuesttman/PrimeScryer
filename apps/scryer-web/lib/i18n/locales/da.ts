@@ -6536,6 +6536,23 @@ const da: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Valgfrie grupper understøtter ikke reservegrene",
   "settings.mediaSettingsSaved": "Medieindstillinger gemt.",
+  "title.naming.label": "Navn brugt i mapper og filer",
+  "title.naming.source": "Navn fra metadatakilden",
+  "title.naming.fixed": "Fastlåst navn",
+  "title.naming.follow": "Følg kilden igen",
+  "title.naming.difference":
+    "Navnet fra kilden afviger fra det fastlåste navn.",
+  "title.naming.keep": "Behold det nuværende navn",
+  "title.naming.adopt": "Brug det nye navn",
+  "title.naming.fromFolder": "Fastlås navnet fra den nuværende mappe",
+  "title.naming.help":
+    "Brug forhåndsvisningen af omdøbning til at omdøbe eksisterende mapper og filer.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Indtast et navn på 1 til 255 byte, der kan bruges som filnavn, uden sti-separatorer eller kontroltegn.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Titlen eller dens mappe blev ændret, før navnet kunne gemmes. Prøv igen.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Scryer kunne ikke udlede titlens navn fra den registrerede mappe.",
   "rename.previewButton": "Forhåndsvis omdøbning",
   "rename.previewing": "Forhåndsviser…",
   "rename.applyButton": "Udfør omdøbning",
@@ -17006,6 +17023,18 @@ const da: LocaleDictionary = {
   "drive.connect.title": "Tilføj konti",
   "drive.connect.help":
     "Send en tjenestekontos JSON-nøglefil. Nøglen gemmes krypteret og vises aldrig igen.",
+  "drive.oauth.connect": "Forbind med Google",
+  "drive.oauth.replace": "Udskift Google-konto",
+  "drive.oauth.reconnect": "Forbind igen",
+  "drive.oauth.kind": "Google-konto",
+  "drive.oauth.revoked": "Adgang tilbagekaldt",
+  "drive.oauth.clientJson": "OAuth-klientens JSON",
+  "drive.oauth.useSaved": "Brug gemt OAuth-klient",
+  "drive.oauth.clientHelp":
+    "Brug en OAuth-klient med omdirigering til localhost. Brug http://localhost ved manuel indtastning.",
+  "drive.oauth.returnHelp":
+    "Godkend hos Google, og kopiér derefter localhost-adressen fra adresselinjen, selv hvis siden ikke indlæses.",
+  "drive.oauth.callback": "Returadresse eller autorisationskode",
   "drive.upload.choose": "Vælg JSON-filer",
   "drive.upload.sending": "Sender…",
   "drive.upload.drop": "eller slip dem her (op til 20 filer på hver 64 KiB)",
@@ -17027,6 +17056,8 @@ const da: LocaleDictionary = {
   "drive.accounts.primaryDone": "{{email}} er nu hovedkontoen.",
   "drive.accounts.keyReplaced": "Nøglen til {{email}} blev udskiftet.",
   "drive.accounts.removeTitle": "Fjern konto",
+  "drive.oauth.removeConfirm":
+    "Vil du fjerne {{email}}? Scryer glemmer godkendelsen. Du kan også tilbagekalde adgangen på din Google-konto.",
   "drive.accounts.removeConfirm":
     "Fjern {{email}}? Scryer glemmer nøglen. Ingen filer i Drive ændres.",
   "drive.status.ok": "Virker",
@@ -17060,6 +17091,22 @@ const da: LocaleDictionary = {
     "Nøglefilen kan ikke bruges. Send JSON-nøglen til en tjenestekonto.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Google accepterede ikke tjenestekontoen. Kontrollér, at nøglen stadig er aktiv.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Brug en gyldig OAuth-klient med omdirigering til localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Kun Google-brugerkonti kan tilknyttes igen via OAuth.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Log ind med den tidligere tilknyttede Google-konto for at oprette forbindelsen igen.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Denne autorisation er ugyldig eller udløbet. Start forfra.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Google skal give præcis læseadgang til Drev.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Google fuldførte ikke autorisationen. Start forfra, og giv samtykke.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Google afviste den gemte autorisation. Forbind igen.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Der er for mange igangværende autorisationer. Vent, og prøv igen.",
   "error.reason.DRIVE_PERMISSION_DENIED": "Kontoen må ikke gøre dette i Drive.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":
     "Elementet findes ikke, eller kontoen kan ikke se det.",

@@ -6694,6 +6694,23 @@ const el: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Οι προαιρετικές ομάδες δεν υποστηρίζουν εναλλακτικούς κλάδους",
   "settings.mediaSettingsSaved": "Οι ρυθμίσεις πολυμέσων αποθηκεύτηκαν.",
+  "title.naming.label": "Όνομα για φακέλους και αρχεία",
+  "title.naming.source": "Όνομα από την πηγή μεταδεδομένων",
+  "title.naming.fixed": "Σταθερό όνομα",
+  "title.naming.follow": "Χρήση της πηγής ξανά",
+  "title.naming.difference":
+    "Το όνομα της πηγής διαφέρει από το σταθερό όνομα.",
+  "title.naming.keep": "Διατήρηση του τρέχοντος ονόματος",
+  "title.naming.adopt": "Χρήση του νέου ονόματος",
+  "title.naming.fromFolder": "Ορισμός του τρέχοντος ονόματος φακέλου",
+  "title.naming.help":
+    "Χρησιμοποιήστε την προεπισκόπηση μετονομασίας για τους υπάρχοντες φακέλους και αρχεία.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Εισαγάγετε ένα έγκυρο όνομα αρχείου από 1 έως 255 byte, χωρίς διαχωριστικά διαδρομής ή χαρακτήρες ελέγχου.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "Ο τίτλος ή ο φάκελός του άλλαξε πριν αποθηκευτεί το όνομα. Δοκιμάστε ξανά.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "Το Scryer δεν μπόρεσε να προσδιορίσει το όνομα του τίτλου από τον καταγεγραμμένο φάκελο.",
   "rename.previewButton": "Προεπισκόπηση μετονομασίας",
   "rename.previewing": "Προεπισκόπηση…",
   "rename.applyButton": "Εφαρμογή μετονομασίας",
@@ -17404,6 +17421,18 @@ const el: LocaleDictionary = {
   "drive.connect.title": "Προσθήκη λογαριασμών",
   "drive.connect.help":
     "Στείλτε το αρχείο κλειδιού JSON ενός λογαριασμού υπηρεσίας. Το κλειδί αποθηκεύεται κρυπτογραφημένο και δεν εμφανίζεται ξανά.",
+  "drive.oauth.connect": "Σύνδεση με Google",
+  "drive.oauth.replace": "Αλλαγή λογαριασμού Google",
+  "drive.oauth.reconnect": "Επανασύνδεση",
+  "drive.oauth.kind": "Λογαριασμός Google",
+  "drive.oauth.revoked": "Η πρόσβαση ανακλήθηκε",
+  "drive.oauth.clientJson": "JSON προγράμματος-πελάτη OAuth",
+  "drive.oauth.useSaved": "Χρήση αποθηκευμένου προγράμματος-πελάτη OAuth",
+  "drive.oauth.clientHelp":
+    "Χρησιμοποιήστε πρόγραμμα-πελάτη OAuth με ανακατεύθυνση στο localhost. Για χειροκίνητη εισαγωγή, χρησιμοποιήστε http://localhost.",
+  "drive.oauth.returnHelp":
+    "Δώστε έγκριση στην Google και αντιγράψτε τη διεύθυνση localhost από τη γραμμή διευθύνσεων, ακόμη κι αν η σελίδα δεν φορτωθεί.",
+  "drive.oauth.callback": "Διεύθυνση επιστροφής ή κωδικός εξουσιοδότησης",
   "drive.upload.choose": "Επιλογή αρχείων JSON",
   "drive.upload.sending": "Αποστολή…",
   "drive.upload.drop": "ή σύρετέ τα εδώ (έως 20 αρχεία, 64 KiB το καθένα)",
@@ -17425,6 +17454,8 @@ const el: LocaleDictionary = {
   "drive.accounts.primaryDone": "Ο {{email}} είναι τώρα ο κύριος λογαριασμός.",
   "drive.accounts.keyReplaced": "Το κλειδί του {{email}} αντικαταστάθηκε.",
   "drive.accounts.removeTitle": "Αφαίρεση λογαριασμού",
+  "drive.oauth.removeConfirm":
+    "Να αφαιρεθεί ο λογαριασμός {{email}}; Το Scryer θα ξεχάσει την εξουσιοδότηση. Μπορείτε επίσης να ανακαλέσετε την πρόσβαση από τον λογαριασμό σας Google.",
   "drive.accounts.removeConfirm":
     "Αφαίρεση του {{email}}; Το Scryer ξεχνά το κλειδί του. Κανένα αρχείο στο Drive δεν αλλάζει.",
   "drive.status.ok": "Λειτουργεί",
@@ -17462,6 +17493,22 @@ const el: LocaleDictionary = {
     "Αυτό το αρχείο κλειδιού δεν μπορεί να χρησιμοποιηθεί. Στείλτε το κλειδί JSON ενός λογαριασμού υπηρεσίας.",
   "error.reason.DRIVE_AUTH_FAILED":
     "Η Google δεν δέχτηκε τον λογαριασμό υπηρεσίας. Ελέγξτε ότι το κλειδί είναι ακόμη ενεργό.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Χρησιμοποιήστε έγκυρο πρόγραμμα-πελάτη OAuth με ανακατεύθυνση στο localhost.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "Μόνο οι λογαριασμοί χρηστών Google μπορούν να επανασυνδεθούν μέσω OAuth.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Για επανασύνδεση, συνδεθείτε με τον λογαριασμό Google που είχατε συνδέσει προηγουμένως.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Η εξουσιοδότηση δεν είναι έγκυρη ή έχει λήξει. Ξεκινήστε ξανά.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "Η Google πρέπει να εκχωρήσει ακριβώς το δικαίωμα μόνο ανάγνωσης στο Drive.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "Η Google δεν ολοκλήρωσε την εξουσιοδότηση. Ξεκινήστε ξανά και δώστε τη συγκατάθεσή σας.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "Η Google απέρριψε την αποθηκευμένη εξουσιοδότηση. Συνδεθείτε ξανά.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Εκκρεμούν πάρα πολλές εξουσιοδοτήσεις. Περιμένετε και δοκιμάστε ξανά.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "Ο λογαριασμός δεν επιτρέπεται να το κάνει αυτό στο Drive.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":

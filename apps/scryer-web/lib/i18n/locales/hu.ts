@@ -6588,6 +6588,22 @@ const hu: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "A nem kötelező csoportok nem támogatják a tartalékágakat",
   "settings.mediaSettingsSaved": "Médiabeállítások mentve.",
+  "title.naming.label": "A mappákban és fájlokban használt név",
+  "title.naming.source": "A metaadatforrás neve",
+  "title.naming.fixed": "Rögzített név",
+  "title.naming.follow": "A forrás követése újra",
+  "title.naming.difference": "A forrás neve eltér a rögzített névtől.",
+  "title.naming.keep": "A jelenlegi név megtartása",
+  "title.naming.adopt": "Az új név átvétele",
+  "title.naming.fromFolder": "A jelenlegi mappanév rögzítése",
+  "title.naming.help":
+    "A meglévő mappák és fájlok átnevezéséhez használd az átnevezés előnézetét.",
+  "error.reason.LIBRARY_RENAME_CHOSEN_NAME_INVALID":
+    "Adj meg fájlnévként használható, 1–255 bájtos nevet elérésiút-elválasztók és vezérlőkarakterek nélkül.",
+  "error.reason.LIBRARY_RENAME_NAMING_TARGET_CHANGED":
+    "A cím vagy a mappája megváltozott, mielőtt a nevet menteni lehetett volna. Próbáld újra.",
+  "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
+    "A Scryer nem tudta megállapítani a cím nevét a nyilvántartott mappából.",
   "rename.previewButton": "Átnevezés előnézete",
   "rename.previewing": "Előnézet…",
   "rename.applyButton": "Átnevezés alkalmazása",
@@ -17051,6 +17067,18 @@ const hu: LocaleDictionary = {
   "drive.connect.title": "Fiókok hozzáadása",
   "drive.connect.help":
     "Küldje el egy szolgáltatásfiók JSON-kulcsfájlját. A kulcs titkosítva tárolódik, és soha többé nem jelenik meg.",
+  "drive.oauth.connect": "Csatlakozás a Google-lel",
+  "drive.oauth.replace": "Google-fiók cseréje",
+  "drive.oauth.reconnect": "Újracsatlakozás",
+  "drive.oauth.kind": "Google-fiók",
+  "drive.oauth.revoked": "Hozzáférés visszavonva",
+  "drive.oauth.clientJson": "OAuth-kliens JSON-fájlja",
+  "drive.oauth.useSaved": "Mentett OAuth-kliens használata",
+  "drive.oauth.clientHelp":
+    "Használj localhost átirányítású OAuth-klienst. Kézi megadásnál használd a http://localhost címet.",
+  "drive.oauth.returnHelp":
+    "Engedélyezd a hozzáférést a Google-nél, majd másold ki a localhost URL-t a címsorból akkor is, ha az oldal nem töltődik be.",
+  "drive.oauth.callback": "Visszatérési URL vagy engedélyezési kód",
   "drive.upload.choose": "JSON-fájlok kiválasztása",
   "drive.upload.sending": "Küldés…",
   "drive.upload.drop":
@@ -17072,6 +17100,8 @@ const hu: LocaleDictionary = {
   "drive.accounts.primaryDone": "Mostantól {{email}} a fő fiók.",
   "drive.accounts.keyReplaced": "A(z) {{email}} fiók kulcsa lecserélve.",
   "drive.accounts.removeTitle": "Fiók eltávolítása",
+  "drive.oauth.removeConfirm":
+    "Eltávolítja ezt a fiókot: {{email}}? A Scryer elfelejti az engedélyt. A hozzáférést a Google-fiókjában is visszavonhatja.",
   "drive.accounts.removeConfirm":
     "Eltávolítja ezt: {{email}}? A Scryer elfelejti a kulcsát. A Drive-ban egy fájl sem változik.",
   "drive.status.ok": "Működik",
@@ -17107,6 +17137,22 @@ const hu: LocaleDictionary = {
     "Ez a kulcsfájl nem használható. Egy szolgáltatásfiók JSON-kulcsát küldje el.",
   "error.reason.DRIVE_AUTH_FAILED":
     "A Google nem fogadta el ezt a szolgáltatásfiókot. Ellenőrizze, hogy a kulcs még aktív-e.",
+  "error.reason.DRIVE_OAUTH_CLIENT_INVALID":
+    "Használj érvényes, localhost átirányítású OAuth-klienst.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_KIND":
+    "OAuth használatával csak Google-felhasználói fiókok csatlakoztathatók újra.",
+  "error.reason.DRIVE_OAUTH_ACCOUNT_CHANGED":
+    "Az újracsatlakozáshoz jelentkezzen be a korábban csatlakoztatott Google-fiókkal.",
+  "error.reason.DRIVE_OAUTH_STATE_INVALID":
+    "Az engedélyezés érvénytelen vagy lejárt. Kezdd újra.",
+  "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
+    "A Google-nak pontosan a Drive csak olvasási jogosultságát kell megadnia.",
+  "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
+    "A Google nem fejezte be az engedélyezést. Kezdd újra, és adj hozzájárulást.",
+  "error.reason.DRIVE_OAUTH_REVOKED":
+    "A Google elutasította a mentett engedélyt. Csatlakozz újra.",
+  "error.reason.DRIVE_OAUTH_LIMIT_REACHED":
+    "Túl sok engedélyezés van folyamatban. Várj, majd próbáld újra.",
   "error.reason.DRIVE_PERMISSION_DENIED":
     "A fiók ezt nem teheti meg a Drive-ban.",
   "error.reason.DRIVE_ITEM_NOT_FOUND":
