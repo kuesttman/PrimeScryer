@@ -547,6 +547,7 @@ impl<'a> PackageMatcher<'a, '_> {
             forced_alternate_numbering: ReleaseNumbering::from_title_tags(&self.title.tags)
                 .forced_season_type()
                 .is_some(),
+            catalog_map: None,
         });
         if index.take_invalid_target() {
             return Err(());

@@ -15240,6 +15240,33 @@ async fn background_refresh_imports_a_new_episode() {
     assert_eq!(analyzer.analyze_calls(), 1);
 }
 
+/// The union renumbers a title and drops its folder signature only while it
+/// holds the title alone. A walk that recorded its signature after letting go
+/// could write it back over that.
+#[cfg(unix)]
+#[tokio::test]
+async fn background_refresh_records_its_probe_before_the_union_can_start() {
+    let mut fixture =
+        episode_relink_fixture_with("Relink Harbor - S01E01.mkv", None, RelinkRow::Absent).await;
+    std::fs::File::open(fixture.episode_path.parent().unwrap())
+        .unwrap()
+        .set_modified(std::time::UNIX_EPOCH + Duration::from_secs(7_200))
+        .unwrap();
+    let probes = Arc::new(RecordingProbeRepo::default());
+    fixture.app = fixture.app.with_test_overrides(|builder| {
+        builder
+            .with_library_scanner(Arc::new(WalkingLibraryScanner))
+            .with_media_analyzer(Arc::new(CountingValidMediaAnalyzer::default()))
+            .with_library_probe_signatures(probes.clone())
+    });
+    assert!(probes.union_probe.set(fixture.app.clone()).is_ok());
+
+    fixture.background_refresh().await;
+
+    assert_eq!(probes.writes.load(Ordering::SeqCst), 1);
+    assert_eq!(probes.writes_open_to_union.load(Ordering::SeqCst), 0);
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn background_refresh_retries_a_failed_title_walk_before_recording_its_probe() {
@@ -17303,6 +17330,9 @@ async fn cleared_unmatched_rows_of_a_dropped_walk_are_still_removed() {
 struct RecordingProbeRepo {
     rows: Mutex<HashMap<String, LibraryProbeSignature>>,
     writes: std::sync::atomic::AtomicUsize,
+    /// Set to have each write ask whether the episode union could start.
+    union_probe: std::sync::OnceLock<AppUseCase>,
+    writes_open_to_union: std::sync::atomic::AtomicUsize,
 }
 
 #[async_trait]
@@ -17314,14 +17344,40 @@ impl LibraryProbeRepository for RecordingProbeRepo {
         Ok(self.rows.lock().await.get(title_id).cloned())
     }
 
-    async fn upsert_probe_signature(&self, probe: &LibraryProbeSignature) -> AppResult<()> {
+    async fn replace_probe_signature(
+        &self,
+        observed: Option<&LibraryProbeSignature>,
+        probe: &LibraryProbeSignature,
+    ) -> AppResult<bool> {
+        let mut rows = self.rows.lock().await;
+        let stored = rows.get(&probe.title_id);
+        if stored.map(|row| (&row.probe_signature_value, row.last_probed_at))
+            != observed.map(|row| (&row.probe_signature_value, row.last_probed_at))
+        {
+            return Ok(false);
+        }
+        // The unsigned row a first probe takes records no signature.
+        if probe.probe_signature_value.is_none() {
+            rows.insert(probe.title_id.clone(), probe.clone());
+            return Ok(true);
+        }
+        if let Some(app) = self.union_probe.get()
+            && app
+                .acquire_location_title_exclusive(
+                    &crate::location::ownership_guard::EPISODE_MERGE_ENTRY,
+                    &probe.title_id,
+                    || AppError::LocationOperationBusy("held".to_string()),
+                )
+                .await
+                .is_ok()
+        {
+            self.writes_open_to_union
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
         self.writes
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        self.rows
-            .lock()
-            .await
-            .insert(probe.title_id.clone(), probe.clone());
-        Ok(())
+        rows.insert(probe.title_id.clone(), probe.clone());
+        Ok(true)
     }
 
     async fn delete_probe_signatures_for_title_ids(&self, _: &[String]) -> AppResult<u32> {
@@ -17599,7 +17655,10 @@ async fn a_changed_refresh_probe_keeps_the_signature_from_before_listing() {
     let BackgroundRefreshProbeOutcome::Changed((), during) = during else {
         panic!("expected the signature from before the folder changed");
     };
-    assert_eq!(during.probe_signature_value, before.probe_signature_value);
+    assert_eq!(
+        during.next.probe_signature_value,
+        before.next.probe_signature_value
+    );
     assert_eq!(probes.writes.load(Ordering::SeqCst), 0);
 }
 

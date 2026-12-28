@@ -2427,6 +2427,83 @@ pub struct EpisodeLinkRepairPreview {
     pub items: Vec<EpisodeLinkRepairItem>,
 }
 
+/// One doubled episode: the row that goes into another one, or stays with a
+/// reason.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeMergePair {
+    pub from_episode_id: String,
+    pub into_episode_id: String,
+    pub from_season: String,
+    pub from_episode: String,
+    /// The number the kept row has once the merge is done.
+    pub into_season: String,
+    pub into_episode: String,
+    /// Why the pair stays, as an `EPISODE_MERGE_*` reason.
+    pub refusal: Option<&'static str>,
+}
+
+/// A file link that changes row or role.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeMergeFileChange {
+    pub file_id: String,
+    pub file_path: String,
+    /// Equals `into_episode_id` when only the kept row's role changes.
+    pub from_episode_id: String,
+    pub into_episode_id: String,
+    pub role_before: crate::MediaFileRole,
+    pub role_after: crate::MediaFileRole,
+}
+
+/// A kept row that takes the number the provider names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeMergeRenumbering {
+    pub episode_id: String,
+    pub from_season: String,
+    pub from_episode: String,
+    pub to_season: String,
+    pub to_episode: String,
+}
+
+/// A season that has episodes now and none after the merge.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeMergeSeason {
+    pub collection_id: String,
+    pub season_number: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeMergeRefusalCount {
+    pub reason: &'static str,
+    pub pairs: usize,
+}
+
+/// What a merge of one title's doubled episodes would do. Nothing is written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeMergePreview {
+    pub title_id: String,
+    pub fingerprint: String,
+    pub total_pairs: usize,
+    pub pairs_to_merge: usize,
+    pub pairs_refused: usize,
+    pub refusals: Vec<EpisodeMergeRefusalCount>,
+    pub total_file_changes: usize,
+    pub total_renumbered: usize,
+    pub pairs: Vec<EpisodeMergePair>,
+    pub file_changes: Vec<EpisodeMergeFileChange>,
+    pub renumbered: Vec<EpisodeMergeRenumbering>,
+    pub total_emptied_seasons: usize,
+    pub emptied_seasons: Vec<EpisodeMergeSeason>,
+}
+
+/// What applying a merge did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeMergeRun {
+    pub title_id: String,
+    pub pairs_merged: usize,
+    pub rows_renumbered: usize,
+    pub refusals: Vec<EpisodeMergeRefusalCount>,
+}
+
 /// What applying or reverting an episode link repair did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EpisodeLinkRepairRun {

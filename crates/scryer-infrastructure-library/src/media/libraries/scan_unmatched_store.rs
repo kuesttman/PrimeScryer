@@ -262,6 +262,28 @@ impl LibraryScanUnmatchedItemRepository for LibraryScanUnmatchedStore {
         .map(|rows| rows as u32)
     }
 
+    async fn title_has_pending_episode_lookup(&self, title_id: &str) -> AppResult<bool> {
+        // The facets lead the index.
+        Ok(SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT id FROM library_scan_unmatched_items
+              WHERE facet IN ('series', 'anime') AND title_id = {}
+                AND status = {} AND reason_code = {}
+              LIMIT 1",
+            &[
+                SqlArg::Text(title_id.to_string()),
+                SqlArg::Text(PendingImportStatus::Pending.as_str().to_string()),
+                SqlArg::Text(
+                    scryer_domain::ImportErrorCode::EpisodeLookupFailed
+                        .as_str()
+                        .to_string(),
+                ),
+            ],
+        )
+        .await?
+        .is_some())
+    }
+
     async fn delete_pending_for_title_with_reason(
         &self,
         title_id: &str,

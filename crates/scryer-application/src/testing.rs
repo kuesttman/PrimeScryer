@@ -232,6 +232,9 @@ pub trait AppUseCaseTestExt {
 
     fn notification_wake_receiver(&self) -> tokio::sync::broadcast::Receiver<i64>;
 
+    /// The lease a library scan holds while it walks an episodic title.
+    fn title_scan_lease(&self, title_id: &str) -> tokio::sync::OwnedRwLockReadGuard<()>;
+
     fn with_indexer_client_for_test(
         &self,
         client: std::sync::Arc<dyn crate::IndexerClient>,
@@ -248,6 +251,14 @@ impl AppUseCaseTestExt for AppUseCase {
 
     async fn wait_for_acquisition_search_admission(&self) {
         let _guard = self.runtime.jobs.acquisition_search_lock.lock().await;
+    }
+
+    fn title_scan_lease(&self, title_id: &str) -> tokio::sync::OwnedRwLockReadGuard<()> {
+        self.runtime
+            .library
+            .location_ownership
+            .admit_title_mutation(title_id)
+            .expect("the title is free")
     }
 
     fn notification_wake_receiver(&self) -> tokio::sync::broadcast::Receiver<i64> {

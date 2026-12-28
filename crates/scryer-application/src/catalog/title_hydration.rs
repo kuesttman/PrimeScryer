@@ -677,6 +677,7 @@ async fn title_hydration_loop(
                             &title_id,
                             &facet,
                             previous_attempt_count,
+                            reason.contended,
                         )
                         .await
                         {
@@ -712,6 +713,7 @@ async fn title_hydration_loop(
                 let reason = error.to_string();
                 let non_retryable = error.repository_kind()
                     == Some(crate::RepositoryErrorKind::TitleExternalIdConflict);
+                let contended = matches!(error, crate::AppError::LocationOperationBusy(_));
                 for title_id in title_ids {
                     metrics::counter!("scryer_title_metadata_hydration_failure_total").increment(1);
                     if let Some((previous_attempt_count, facet)) =
@@ -726,6 +728,7 @@ async fn title_hydration_loop(
                             &title_id,
                             &facet,
                             previous_attempt_count,
+                            contended,
                         )
                         .await
                         {
@@ -781,10 +784,15 @@ async fn schedule_title_hydration_retry(
     title_id: &str,
     facet: &MediaFacet,
     previous_attempt_count: i64,
+    contended: bool,
 ) -> Option<chrono::DateTime<chrono::Utc>> {
-    let Some((next_attempt_at, next_attempt_count)) =
-        next_title_hydration_retry(app.runtime.environment.now(), previous_attempt_count)
-    else {
+    let now = app.runtime.environment.now();
+    let next = if contended {
+        Some(contended_title_hydration_retry(now, previous_attempt_count))
+    } else {
+        next_title_hydration_retry(now, previous_attempt_count)
+    };
+    let Some((next_attempt_at, next_attempt_count)) = next else {
         metrics::counter!("scryer_title_metadata_hydration_terminal_failures_total").increment(1);
         warn!(
             hydration_source = HydrationSource::BackgroundDue.as_str(),
@@ -852,6 +860,18 @@ fn next_title_hydration_retry(
     Some((next_attempt_at, next_attempt_count))
 }
 
+/// A title something else held waits the delay of its current attempt and
+/// keeps its count, so contention alone never exhausts the attempts.
+fn contended_title_hydration_retry(
+    now: chrono::DateTime<chrono::Utc>,
+    attempt_count: i64,
+) -> (chrono::DateTime<chrono::Utc>, i64) {
+    let delay = title_hydration_retry_delay(attempt_count);
+    let next_attempt_at =
+        now + chrono::Duration::from_std(delay).unwrap_or_else(|_| chrono::Duration::seconds(300));
+    (next_attempt_at, attempt_count)
+}
+
 fn title_hydration_retry_delay(attempt_count: i64) -> Duration {
     let exponent = attempt_count.saturating_sub(1).clamp(0, 30) as u32;
     let multiplier = 1u32.checked_shl(exponent).unwrap_or(u32::MAX);
@@ -902,6 +922,21 @@ mod tests {
             chrono::Duration::from_std(TITLE_HYDRATION_RETRY_MAX)
                 .expect("chrono duration should convert")
         );
+    }
+
+    #[test]
+    fn a_contended_hydration_keeps_its_attempt_count_and_still_waits() {
+        let now = chrono::Utc::now();
+        for attempts in [0, 3, TITLE_HYDRATION_MAX_ATTEMPTS - 1] {
+            let (next_attempt_at, count) = contended_title_hydration_retry(now, attempts);
+            assert_eq!(count, attempts);
+            assert!(next_attempt_at >= now + chrono::Duration::seconds(10));
+        }
+        let busy = crate::catalog_workflow::HydrationFailure::from(
+            crate::AppError::LocationOperationBusy("held".into()),
+        );
+        assert!(busy.contended);
+        assert!(!crate::catalog_workflow::HydrationFailure::from("held".to_string()).contended);
     }
 
     #[test]

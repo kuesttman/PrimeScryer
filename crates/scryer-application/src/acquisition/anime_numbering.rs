@@ -307,6 +307,38 @@ impl<'a> FolderNumberingIndex<'a> {
     }
 }
 
+/// Catalog lookups built once for many resolutions of one catalog. They answer
+/// as the scans they stand for, the first row winning, and change no reading,
+/// unlike [`FolderNumberingIndex`].
+pub(crate) struct CatalogMap<'a> {
+    positions: std::collections::HashMap<(u32, u32), &'a Episode>,
+    ids: std::collections::HashMap<&'a str, &'a Episode>,
+    standard_seasons: std::collections::HashSet<u32>,
+}
+
+impl<'a> CatalogMap<'a> {
+    pub(crate) fn new(episodes: &'a [Episode]) -> Self {
+        let mut map = Self {
+            positions: Default::default(),
+            ids: Default::default(),
+            standard_seasons: Default::default(),
+        };
+        for episode in episodes {
+            map.ids.entry(&episode.id).or_insert(episode);
+            let Some(season) = parse_u32(episode.season_number.as_deref()) else {
+                continue;
+            };
+            if episode.episode_type == scryer_domain::EpisodeType::Standard {
+                map.standard_seasons.insert(season);
+            }
+            if let Some(number) = parse_u32(episode.episode_number.as_deref()) {
+                map.positions.entry((season, number)).or_insert(episode);
+            }
+        }
+        map
+    }
+}
+
 /// Everything the translator reads. Borrowed rather than owned so a lane can
 /// build one per release without cloning the catalog.
 pub(crate) struct NumberingInput<'a, 'catalog> {
@@ -314,6 +346,7 @@ pub(crate) struct NumberingInput<'a, 'catalog> {
     pub(crate) title: &'a Title,
     pub(crate) episodes: &'a [Episode],
     pub(crate) folder_index: Option<&'a FolderNumberingIndex<'catalog>>,
+    pub(crate) catalog_map: Option<&'a CatalogMap<'a>>,
     pub(crate) parsed: &'a ParsedEpisodeMetadata,
     /// Full release text when the caller has it. The episode parse's raw field
     /// can contain only the rendered coordinates.
@@ -334,7 +367,10 @@ impl<'a> NumberingInput<'a, '_> {
     fn episode_by_id(&self, id: &str) -> Option<&'a Episode> {
         match self.folder_index {
             Some(index) => index.ids.get(id).copied().flatten(),
-            None => self.episodes.iter().find(|episode| episode.id == id),
+            None => match self.catalog_map {
+                Some(map) => map.ids.get(id).copied(),
+                None => self.episodes.iter().find(|episode| episode.id == id),
+            },
         }
     }
 
@@ -353,7 +389,17 @@ impl<'a> NumberingInput<'a, '_> {
                         .map(|episode| episode.id.clone())
                 })
                 .collect(),
-            None => catalog_episode_ids(self.episodes, season, numbers),
+            None => match self.catalog_map {
+                Some(map) if !numbers.is_empty() => sorted(numbers)
+                    .into_iter()
+                    .map(|number| {
+                        map.positions
+                            .get(&(season, number))
+                            .map(|episode| episode.id.clone())
+                    })
+                    .collect(),
+                _ => catalog_episode_ids(self.episodes, season, numbers),
+            },
         }
     }
 
@@ -1996,6 +2042,9 @@ fn bridge_reading_is_corroborated(
                 if let Some(index) = input.folder_index {
                     return index.standard_seasons.contains(&season);
                 }
+                if let Some(map) = input.catalog_map {
+                    return map.standard_seasons.contains(&season);
+                }
                 input.episodes.iter().any(|episode| {
                     episode.episode_type == scryer_domain::EpisodeType::Standard
                         && parse_u32(episode.season_number.as_deref()) == Some(season)
@@ -2381,6 +2430,7 @@ pub(crate) fn translate_parsed_episode_numbering(
             title,
             episodes,
             folder_index: None,
+            catalog_map: None,
             parsed: source,
             release_text: Some(release_text),
             parsed_title_variants,

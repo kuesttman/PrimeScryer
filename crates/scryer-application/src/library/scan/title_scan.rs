@@ -2179,7 +2179,6 @@ struct LibraryScanTitleWalkTaskOutput {
     absorb_walk_summary: bool,
     created_in_scan: bool,
     arr_files_conflicted: usize,
-    pending_probe_signature: Option<crate::LibraryProbeSignature>,
     result: AppResult<LibraryTitleWalkResult>,
 }
 
@@ -2763,11 +2762,10 @@ impl LibraryScanMediaAnalysisPool {
 
     fn spawn_walk(&mut self, queued: QueuedLibraryScanTitleAnalysisWork) {
         let QueuedLibraryScanTitleAnalysisWork {
-            mut work,
+            work,
             coverage,
             chosen_name,
         } = queued;
-        let pending_probe_signature = work.pending_probe_signature.take();
         let title_id = work.title.id.clone();
         self.in_flight.insert(title_id.clone(), coverage.clone());
         let absorb_walk_summary = self.summary_mode == LibraryScanTitleWorkSummaryMode::OneOff
@@ -2826,7 +2824,6 @@ impl LibraryScanMediaAnalysisPool {
                 absorb_walk_summary,
                 created_in_scan,
                 arr_files_conflicted,
-                pending_probe_signature,
                 result,
             }
         });
@@ -2897,23 +2894,6 @@ impl LibraryScanMediaAnalysisPool {
         self.in_flight.remove(&output.title_id);
         match output.result {
             Ok(walk_result) => {
-                if walk_result.can_record_probe
-                    && !library_scan_cancel_requested(self.cancel_token.as_ref())
-                    && let Some(probe) = output.pending_probe_signature
-                    && let Err(error) = self
-                        .app
-                        .services
-                        .library
-                        .library_probe_signatures
-                        .upsert_probe_signature(&probe)
-                        .await
-                {
-                    warn!(
-                        %error,
-                        title_id = %output.title_id,
-                        "failed to record background refresh probe after title scan"
-                    );
-                }
                 self.completed
                     .entry(output.title_id)
                     .or_default()
@@ -4453,7 +4433,7 @@ impl AppUseCase {
             created_in_scan: _,
             judge_library_layout,
             linked_folders,
-            pending_probe_signature: _,
+            pending_probe_signature,
         } = work;
         let (pre_scanned_files, refresh_inventory_folder) = match scope {
             LibraryScanTitleWorkScope::CompleteEpisodicInventory { folder, files } => {
@@ -4477,9 +4457,26 @@ impl AppUseCase {
                     linked_folders,
                     folder_evidence: evidence,
                 };
-                self.walk_movie_library_title(title, cleanup, options).await
+                let cancel_token = options.cancel_token.clone();
+                let title_id = title.id.clone();
+                let result = self.walk_movie_library_title(title, cleanup, options).await;
+                self.record_walked_probe(
+                    &title_id,
+                    pending_probe_signature,
+                    &result,
+                    cancel_token.as_ref(),
+                )
+                .await;
+                result
             }
             LibraryScanTitleFacetPlan::Episodic => {
+                // The walk resolves files to episode rows and links them
+                // later; a union of doubled rows must not run in between.
+                let _title_lease = self
+                    .runtime
+                    .library
+                    .location_ownership
+                    .admit_title_mutation(&title.id)?;
                 let options = LibraryScanTitleWalkOptions {
                     chosen_name,
                     session_id,
@@ -4498,6 +4495,8 @@ impl AppUseCase {
                 // its file progress gets a final flush, on every way out of it.
                 let mut cleared_unmatched = ClearedLibraryScanUnmatchedItems::new(self, &title.id);
                 let mut pending_progress = TitleScanProgressDelta::default();
+                let probe_cancel_token = options.cancel_token.clone();
+                let title_id = title.id.clone();
                 let result = self
                     .walk_episodic_library_title(
                         actor,
@@ -4512,8 +4511,38 @@ impl AppUseCase {
                     flush_title_scan_progress_final(self, session_id, &mut pending_progress).await;
                 }
                 cleared_unmatched.clear().await;
+                // Still under the lease: a union that renumbers the title
+                // drops its signature, and must not have it written back.
+                self.record_walked_probe(
+                    &title_id,
+                    pending_probe_signature,
+                    &result,
+                    probe_cancel_token.as_ref(),
+                )
+                .await;
                 result
             }
+        }
+    }
+
+    /// Record the folder signature a background refresh took for this walk.
+    async fn record_walked_probe(
+        &self,
+        title_id: &str,
+        probe: Option<crate::library::discovery::PendingProbeSignature>,
+        result: &AppResult<LibraryTitleWalkResult>,
+        cancel_token: Option<&CancellationToken>,
+    ) {
+        if result.as_ref().is_ok_and(|walk| walk.can_record_probe)
+            && !library_scan_cancel_requested(cancel_token)
+            && let Some(probe) = probe
+            && let Err(error) = probe.record(self).await
+        {
+            warn!(
+                %error,
+                title_id = %title_id,
+                "failed to record background refresh probe after title scan"
+            );
         }
     }
 

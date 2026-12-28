@@ -17,25 +17,27 @@
 //!   on use and pruned by age.
 //! * result snapshots of finished runs: a record of what ran then. So are
 //!   ended transcodes whose file is gone and refused source downloads.
-//! * a disc's own map of its titles to episodes, inside its stored analysis:
-//!   its file links do move. Saving that map again is refused with
-//!   `MEDIA_DISC_EPISODE_TITLE_MISMATCH` until the disc is mapped anew.
 //! * `ps_catalog_matches`: the next comparison computes them again, and until
 //!   then a download whose episode is gone is refused.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use scryer_application::catalog_sources::refusal::ACQUISITION_TARGET_BUSY;
 use scryer_application::location::merge::engine::EPISODE_BEARING_EVENT_TYPES;
-use scryer_application::{AppError, AppResult, EpisodeMerge};
+use scryer_application::{
+    AppError, AppResult, EpisodeMerge, EpisodeRowNumber, EpisodeUnionApproval,
+};
+use scryer_domain::{LibraryNumbering, LifecycleCandidateState, ReleaseNumbering};
 use scryer_infrastructure_sql::domain_event_payload::{
     DomainEventPayloadEncoder, decode_domain_event_payload,
 };
 use serde_json::Value;
 
-use super::{SQL_BIND_CHUNK, bind_placeholders};
+use super::{EPISODE_COLUMNS, SQL_BIND_CHUNK, bind_placeholders, row_to_episode};
 use crate::media::catalog_sources::EpisodeNumberChanges;
-use crate::media::episode_lookup_retry::retry_parked_episodes_of_title_tx;
+use crate::media::episode_lookup_retry::{
+    episode_numbering_changed, retry_parked_episodes_of_title_tx, retry_parked_episodes_tx,
+};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTarget, SqlTx};
 
 /// Merges one statement carries. Each binds two ids.
@@ -273,19 +275,18 @@ pub(super) async fn merge_episodes_tx(
     title_id: &str,
     merges: &[EpisodeMerge],
 ) -> AppResult<Vec<String>> {
+    lock_lifecycle_candidates_tx(tx).await?;
     crate::media::episode_lookup_retry::lock_title_numbering_tx(tx, title_id).await?;
-    let mut merges = lock_present_rows(tx, title_id, merges).await?;
+    // File rows before episode rows, the order a disc analysis is saved in.
+    let disc_files = lock_disc_files_tx(tx, title_id, &[]).await?;
+    let discs = read_disc_choices(SqlExec::Tx(tx), &disc_files).await?;
+    let merges = lock_present_rows(tx, title_id, merges).await?;
     if merges.is_empty() {
         return Ok(Vec::new());
     }
     let offers = read_offer_downloads(tx, title_id).await?;
-    let submitting = offers
-        .iter()
-        .filter(|offer| offer.blocks_merge)
-        .flat_map(|offer| offer.episode_ids.iter().map(String::as_str))
-        .collect::<HashSet<_>>();
     let before = merges.len();
-    merges.retain(|merge| !submitting.contains(merge.from.as_str()));
+    let merges = without_held_by_submission(merges, &offers);
     if before != merges.len() {
         tracing::debug!(
             title_id,
@@ -294,7 +295,13 @@ pub(super) async fn merge_episodes_tx(
             "keeping episode rows while a reserved download is being submitted"
         );
     }
-    let merges = without_offer_conflicts(merges, &offers);
+    let merges = without_disc_conflicts(without_offer_conflicts(merges, &offers), &discs);
+    // Read after the renumbering this transaction made, if any.
+    let held = held_by_deletions(SqlExec::Tx(tx), title_id, &[], &merges).await?;
+    let merges = merges
+        .into_iter()
+        .filter(|merge| !held.contains(&merge.from))
+        .collect::<Vec<_>>();
     if merges.is_empty() {
         return Ok(Vec::new());
     }
@@ -326,6 +333,7 @@ pub(super) async fn merge_episodes_tx(
     rewrite_pending_coverage(tx, title_id, &kept_by_old).await?;
     rewrite_media_issues(tx, title_id, &kept_by_old).await?;
     rewrite_offer_downloads(tx, &offers, &kept_by_old).await?;
+    rewrite_disc_choices(tx, discs, &kept_by_old).await?;
     rewrite_domain_events(tx, title_id, &kept_by_old).await?;
     remove_emptied_rows(tx, title_id, &retired).await?;
     // A number the old row claimed can now name the kept one. The signature
@@ -739,28 +747,75 @@ async fn read_offer_downloads(tx: &mut SqlTx<'_>, title_id: &str) -> AppResult<V
     let open_offers = open_offers_sql(matches!(tx, SqlTx::Postgres(_)));
     for (sql, open) in [(open_offers.as_str(), true), (CLOSED_OFFERS, false)] {
         for row in fetch(tx, sql, &[SqlArg::Text(title_id.to_string())]).await? {
-            let blocks_merge = row.bool("blocks_merge")?;
-            let episode_ids = match episode_id_list(&row.text("target_episode_ids")?) {
-                Ok(ids) => ids,
-                Err(error) if open || blocks_merge => return Err(error),
-                // History nobody can read names no episode to follow.
-                Err(_) => continue,
-            };
-            offers.push(OfferDownload {
-                download_id: row.text("download_id")?,
-                offer: (
-                    row.text("source_id")?,
-                    row.i64("offer_key_version")?,
-                    row.text("offer_key")?,
-                ),
-                open,
-                blocks_merge,
-                episode_ids,
-                scope_key: row.text("target_scope_key")?,
-            });
+            offers.extend(offer_download(&row, open)?);
         }
     }
     Ok(offers)
+}
+
+fn offer_download(row: &SqlRow, open: bool) -> AppResult<Option<OfferDownload>> {
+    let blocks_merge = row.bool("blocks_merge")?;
+    let episode_ids = match episode_id_list(&row.text("target_episode_ids")?) {
+        Ok(ids) => ids,
+        Err(error) if open || blocks_merge => return Err(error),
+        // History nobody can read names no episode to follow.
+        Err(_) => return Ok(None),
+    };
+    Ok(Some(OfferDownload {
+        download_id: row.text("download_id")?,
+        offer: (
+            row.text("source_id")?,
+            row.i64("offer_key_version")?,
+            row.text("offer_key")?,
+        ),
+        open,
+        blocks_merge,
+        episode_ids,
+        scope_key: row.text("target_scope_key")?,
+    }))
+}
+
+/// The merges whose old row no reserved download may still submit for.
+fn without_held_by_submission(
+    mut merges: Vec<EpisodeMerge>,
+    offers: &[OfferDownload],
+) -> Vec<EpisodeMerge> {
+    let submitting = offers
+        .iter()
+        .filter(|offer| offer.blocks_merge)
+        .flat_map(|offer| offer.episode_ids.iter().map(String::as_str))
+        .collect::<HashSet<_>>();
+    merges.retain(|merge| !submitting.contains(merge.from.as_str()));
+    merges
+}
+
+/// See [`scryer_application::ShowRepository::list_episode_merges_held_by_downloads`].
+pub(super) async fn list_merges_held_by_downloads(
+    target: SqlTarget<'_>,
+    title_id: &str,
+    merges: &[EpisodeMerge],
+) -> AppResult<Vec<String>> {
+    if merges.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut offers = Vec::new();
+    let open_offers = open_offers_sql(matches!(target, SqlTarget::Postgres(_)));
+    for (sql, open) in [(open_offers.as_str(), true), (CLOSED_OFFERS, false)] {
+        let args = [SqlArg::Text(title_id.to_string())];
+        for row in SqlRuntime::fetch_all(SqlExec::Target(target), sql, &args).await? {
+            offers.extend(offer_download(&row, open)?);
+        }
+    }
+    let kept = without_offer_conflicts(
+        without_held_by_submission(merges.to_vec(), &offers),
+        &offers,
+    );
+    let kept = kept_by_old(&kept);
+    Ok(merges
+        .iter()
+        .filter(|merge| !kept.contains_key(&merge.from))
+        .map(|merge| merge.from.clone())
+        .collect())
 }
 
 /// The merges that leave every open source download a target of its own. When
@@ -797,6 +852,530 @@ fn without_offer_conflicts(
     }
 }
 
+/// The title's disc images.
+async fn disc_file_ids(exec: SqlExec<'_, '_>, title_id: &str) -> AppResult<Vec<String>> {
+    let rows = SqlRuntime::fetch_all(
+        exec,
+        "SELECT id, file_path FROM media_files WHERE title_id = {} ORDER BY id",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?;
+    let mut ids = Vec::new();
+    for row in &rows {
+        if scryer_domain::is_disc_image(std::path::Path::new(&row.text("file_path")?)) {
+            ids.push(row.text("id")?);
+        }
+    }
+    Ok(ids)
+}
+
+/// [`disc_file_ids`], holding their rows where writers run side by side,
+/// together with the files of `also`, so that both are taken in one bytewise
+/// id order.
+pub(super) async fn lock_disc_files_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    also: &[(String, String)],
+) -> AppResult<Vec<String>> {
+    let ids = disc_file_ids(SqlExec::Tx(tx), title_id).await?;
+    if matches!(tx, SqlTx::Postgres(_)) {
+        let locked = ids
+            .iter()
+            .chain(also.iter().map(|(id, _)| id))
+            .cloned()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        for chunk in locked.chunks(SQL_BIND_CHUNK) {
+            let sql = format!(
+                r#"SELECT id FROM media_files WHERE id IN ({}) ORDER BY id COLLATE "C" FOR UPDATE"#,
+                bind_placeholders(chunk.len())
+            );
+            fetch(tx, &sql, &text_args(chunk)).await?;
+        }
+    }
+    Ok(ids)
+}
+
+/// A disc image's saved analysis, holding its choice of an episode per title.
+struct DiscChoice {
+    file_id: String,
+    analysis: Value,
+}
+
+impl DiscChoice {
+    fn mappings(analysis: &mut Value) -> impl Iterator<Item = &mut Value> {
+        analysis
+            .pointer_mut("/details/disc/selection/episode_mappings")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+            .filter_map(|mapping| mapping.get_mut("episode_ids")?.as_array_mut())
+            .flatten()
+    }
+
+    fn episode_ids(&self) -> impl Iterator<Item = &str> {
+        self.analysis
+            .pointer("/details/disc/selection/episode_mappings")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|mapping| mapping.get("episode_ids")?.as_array())
+            .flatten()
+            .filter_map(Value::as_str)
+    }
+}
+
+/// The same executor again, for the next statement.
+fn again<'a, 'db>(exec: &'a mut SqlExec<'_, 'db>) -> SqlExec<'a, 'db> {
+    match exec {
+        SqlExec::Target(target) => SqlExec::Target(*target),
+        SqlExec::Tx(tx) => SqlExec::Tx(tx),
+    }
+}
+
+async fn read_disc_choices(
+    mut exec: SqlExec<'_, '_>,
+    file_ids: &[String],
+) -> AppResult<Vec<DiscChoice>> {
+    let mut discs = Vec::new();
+    for chunk in file_ids.chunks(SQL_BIND_CHUNK) {
+        let sql = format!(
+            "SELECT media_file_id, analysis FROM media_file_analyses WHERE media_file_id IN ({})",
+            bind_placeholders(chunk.len())
+        );
+        for row in SqlRuntime::fetch_all(again(&mut exec), &sql, &text_args(chunk)).await? {
+            let Some(stored) = row.opt_bytes("analysis")? else {
+                continue;
+            };
+            let json = scryer_infrastructure_sql::compressed_blob::decompress_text(
+                &stored,
+                scryer_infrastructure_sql::compressed_blob::MEDIA_ANALYSIS_MAX_BYTES,
+            )?;
+            let disc = DiscChoice {
+                file_id: row.text("media_file_id")?,
+                analysis: serde_json::from_str(&json).map_err(|error| {
+                    AppError::Repository(format!("a stored disc analysis: {error}"))
+                })?,
+            };
+            if disc.episode_ids().next().is_some() {
+                discs.push(disc);
+            }
+        }
+    }
+    Ok(discs)
+}
+
+/// The merges that leave each disc a title of its own per episode. A disc that
+/// maps two of its titles to rows that would become one keeps both rows.
+fn without_disc_conflicts(
+    mut merges: Vec<EpisodeMerge>,
+    discs: &[DiscChoice],
+) -> Vec<EpisodeMerge> {
+    loop {
+        let kept_by_old = kept_by_old(&merges);
+        let mut contested = HashSet::new();
+        for disc in discs {
+            let mut by_target: HashMap<&str, BTreeSet<&str>> = HashMap::new();
+            for id in disc.episode_ids() {
+                let target = kept_by_old.get(id).map_or(id, String::as_str);
+                by_target.entry(target).or_default().insert(id);
+            }
+            contested.extend(
+                by_target
+                    .into_values()
+                    .filter(|ids| ids.len() > 1)
+                    .flatten(),
+            );
+        }
+        let before = merges.len();
+        merges.retain(|merge| !contested.contains(merge.from.as_str()));
+        if merges.len() == before {
+            return merges;
+        }
+    }
+}
+
+pub(super) fn changed_since_preview() -> AppError {
+    AppError::validation_refused(
+        scryer_application::episode_merge_refusal::PREVIEW_STALE,
+        "the title changed since this merge was previewed; preview it again",
+    )
+}
+
+/// Keeps lifecycle candidates from being written until the transaction ends.
+/// The first statement of a union, so that it waits while holding nothing; on
+/// SQLite it also makes the transaction a writer from its start.
+pub(super) async fn lock_lifecycle_candidates_tx(tx: &mut SqlTx<'_>) -> AppResult<()> {
+    let sql = match tx {
+        SqlTx::Postgres(_) => "LOCK TABLE lifecycle_candidates IN SHARE MODE",
+        SqlTx::Sqlite(_) => "UPDATE lifecycle_candidates SET state = state WHERE 0",
+    };
+    tx.execute(sql, &[]).await?;
+    Ok(())
+}
+
+/// Refuses a title whose numbering the operator has chosen since the plan.
+pub(super) async fn require_automatic_numbering_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+) -> AppResult<()> {
+    let tags = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT tags FROM titles WHERE id = {}",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?
+    .ok_or_else(changed_since_preview)?
+    .opt_json("tags")?
+    .and_then(|tags| serde_json::from_value::<Vec<String>>(tags).ok())
+    .unwrap_or_default();
+    if ReleaseNumbering::from_title_tags(&tags) != ReleaseNumbering::Auto
+        || LibraryNumbering::from_title_tags(&tags) != LibraryNumbering::Official
+    {
+        return Err(changed_since_preview());
+    }
+    Ok(())
+}
+
+/// Keeps the title's seasons, in id order, with the lock a renumbered row's
+/// foreign key takes, and refuses when a season a row goes to is gone.
+pub(super) async fn lock_seasons_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    renumber: &[EpisodeRowNumber],
+) -> AppResult<()> {
+    let lock = match tx {
+        SqlTx::Postgres(_) => r#" ORDER BY id COLLATE "C" FOR KEY SHARE"#,
+        SqlTx::Sqlite(_) => "",
+    };
+    let mut seasons = HashSet::new();
+    for row in fetch(
+        tx,
+        &format!("SELECT id FROM collections WHERE title_id = {{}}{lock}"),
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?
+    {
+        seasons.insert(row.text("id")?);
+    }
+    if renumber
+        .iter()
+        .any(|row| !seasons.contains(&row.collection_id))
+    {
+        return Err(changed_since_preview());
+    }
+    Ok(())
+}
+
+/// Refuses when a row the union writes changed its number, or the files linked
+/// to the rows it merges are not the ones the plan read.
+pub(super) async fn require_planned_rows_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    merges: &[EpisodeMerge],
+    approval: &EpisodeUnionApproval,
+) -> AppResult<()> {
+    let planned = approval
+        .positions
+        .iter()
+        .map(|(id, season, number)| (id.as_str(), (season.as_str(), number.as_str())))
+        .collect::<HashMap<_, _>>();
+    let ids = planned.keys().map(|id| id.to_string()).collect::<Vec<_>>();
+    let mut unchanged = 0;
+    for chunk in ids.chunks(SQL_BIND_CHUNK) {
+        let sql = format!(
+            "SELECT id, season_number, episode_number FROM episodes WHERE id IN ({})",
+            bind_placeholders(chunk.len())
+        );
+        for row in fetch(tx, &sql, &text_args(chunk)).await? {
+            let season = row.opt_text("season_number")?.unwrap_or_default();
+            let number = row.opt_text("episode_number")?.unwrap_or_default();
+            if planned.get(row.text("id")?.as_str()) == Some(&(season.as_str(), number.as_str())) {
+                unchanged += 1;
+            }
+        }
+    }
+    if unchanged != planned.len() {
+        return Err(changed_since_preview());
+    }
+
+    let merged = merges
+        .iter()
+        .flat_map(|merge| [merge.from.clone(), merge.into.clone()])
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let mut linked = BTreeSet::new();
+    for chunk in merged.chunks(SQL_BIND_CHUNK) {
+        let sql = format!(
+            "SELECT fem.file_id, fem.episode_id, fem.role, fem.profile_slot
+               FROM media_files mf JOIN file_episode_map fem ON fem.file_id = mf.id
+              WHERE mf.title_id = {{}} AND fem.episode_id IN ({})",
+            bind_placeholders(chunk.len())
+        );
+        let mut args = vec![SqlArg::Text(title_id.to_string())];
+        args.extend(text_args(chunk));
+        for row in fetch(tx, &sql, &args).await? {
+            linked.insert((
+                row.text("file_id")?,
+                row.text("episode_id")?,
+                row.text("role")?,
+                row.text("profile_slot")?,
+            ));
+        }
+    }
+    let read = approval
+        .links
+        .iter()
+        .map(|link| {
+            (
+                link.file_id.clone(),
+                link.episode_id.clone(),
+                link.role.as_str().to_string(),
+                link.profile_slot.as_str().to_string(),
+            )
+        })
+        .collect::<BTreeSet<_>>();
+    if linked != read {
+        return Err(changed_since_preview());
+    }
+    Ok(())
+}
+
+/// The same refusals [`merge_episodes_tx`] filters by, raised for a union the
+/// operator approved whole, before it writes anything.
+pub(super) async fn require_unheld_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    renumber: &[EpisodeRowNumber],
+    merges: &[EpisodeMerge],
+) -> AppResult<()> {
+    let ids = disc_file_ids(SqlExec::Tx(tx), title_id).await?;
+    let discs = read_disc_choices(SqlExec::Tx(tx), &ids).await?;
+    if without_disc_conflicts(merges.to_vec(), &discs).len() != merges.len() {
+        return Err(AppError::validation_refused(
+            scryer_application::episode_merge_refusal::DISC_CONFLICT,
+            "a disc would map two of its titles to one episode; preview this merge again",
+        ));
+    }
+    let destinations = renumber
+        .iter()
+        .map(|row| (row.episode_id.clone(), row.collection_id.clone()))
+        .collect::<Vec<_>>();
+    if !held_by_deletions(SqlExec::Tx(tx), title_id, &destinations, merges)
+        .await?
+        .is_empty()
+    {
+        return Err(AppError::validation_refused(
+            scryer_application::episode_merge_refusal::PENDING_DELETION,
+            "a waiting deletion would reach more files after this merge; preview it again",
+        ));
+    }
+    Ok(())
+}
+
+/// See [`scryer_application::ShowRepository::list_episode_merges_held_by_pending_deletions`].
+pub(super) async fn list_merges_held_by_deletions(
+    target: SqlTarget<'_>,
+    title_id: &str,
+    destinations: &[(String, String)],
+    merges: &[EpisodeMerge],
+) -> AppResult<Vec<String>> {
+    let held = held_by_deletions(SqlExec::Target(target), title_id, destinations, merges).await?;
+    Ok(held.into_iter().collect())
+}
+
+/// The candidate states nothing re-opens. A blocked one is not among them: the
+/// executor puts it back to due.
+fn finished_candidate_states() -> Vec<LifecycleCandidateState> {
+    use LifecycleCandidateState as State;
+    [
+        State::Observing,
+        State::PendingAction,
+        State::Due,
+        State::Executing,
+        State::Succeeded,
+        State::Failed,
+        State::Canceled,
+        State::Excluded,
+        State::Blocked,
+    ]
+    .into_iter()
+    .filter(|state| match state {
+        State::Succeeded | State::Failed | State::Canceled | State::Excluded => true,
+        State::Observing
+        | State::PendingAction
+        | State::Due
+        | State::Executing
+        | State::Blocked => false,
+    })
+    .collect()
+}
+
+/// A file that covers several episodes is left out of the deletion of one of
+/// them, or of one season, and the union takes coverage away. So a waiting
+/// deletion holds a pair that would hand it a file it does not cover today.
+async fn held_by_deletions(
+    mut exec: SqlExec<'_, '_>,
+    title_id: &str,
+    destinations: &[(String, String)],
+    merges: &[EpisodeMerge],
+) -> AppResult<HashSet<String>> {
+    if merges.is_empty() {
+        return Ok(HashSet::new());
+    }
+    // Every state but a finished one. The column is wrapped so that the
+    // title's index serves the read, and not the state's, which grows with the
+    // library.
+    let finished = finished_candidate_states();
+    let mut args = vec![SqlArg::Text(title_id.to_string())];
+    args.extend(
+        finished
+            .iter()
+            .map(|state| SqlArg::Text(state.as_storage_str().to_string())),
+    );
+    let sql = format!(
+        "SELECT subject_kind, subject_id, decided_actions_json FROM lifecycle_candidates
+          WHERE title_id = {{}} AND subject_kind IN ('episode', 'season')
+            AND COALESCE(state, '') NOT IN ({})",
+        bind_placeholders(finished.len())
+    );
+    let mut episodes = HashSet::new();
+    let mut seasons = HashSet::new();
+    for row in SqlRuntime::fetch_all(again(&mut exec), &sql, &args).await? {
+        let deletes = scryer_application::lifecycle_rules::decided_actions_from_json(
+            row.opt_text("decided_actions_json")?.as_deref(),
+        )
+        .is_some_and(|actions| {
+            actions.delete_files || actions.delete_title || actions.transcode_replace.is_some()
+        });
+        if deletes {
+            match row.text("subject_kind")?.as_str() {
+                "episode" => episodes.insert(row.text("subject_id")?),
+                _ => seasons.insert(row.text("subject_id")?),
+            };
+        }
+    }
+    if episodes.is_empty() && seasons.is_empty() {
+        return Ok(HashSet::new());
+    }
+
+    let mut ids = merges
+        .iter()
+        .flat_map(|merge| [merge.from.as_str(), merge.into.as_str()])
+        .chain(destinations.iter().map(|(id, _)| id.as_str()))
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    ids.sort_unstable();
+    ids.dedup();
+    let mut season_of = HashMap::new();
+    let mut with_files = HashSet::new();
+    for chunk in ids.chunks(SQL_BIND_CHUNK) {
+        let binds = bind_placeholders(chunk.len());
+        let sql = format!("SELECT id, collection_id FROM episodes WHERE id IN ({binds})");
+        for row in SqlRuntime::fetch_all(again(&mut exec), &sql, &text_args(chunk)).await? {
+            season_of.insert(row.text("id")?, row.opt_text("collection_id")?);
+        }
+        let sql = format!(
+            "SELECT DISTINCT episode_id FROM file_episode_map WHERE episode_id IN ({binds})"
+        );
+        for row in SqlRuntime::fetch_all(again(&mut exec), &sql, &text_args(chunk)).await? {
+            with_files.insert(row.text("episode_id")?);
+        }
+    }
+    let destinations = destinations
+        .iter()
+        .map(|(id, season)| (id.as_str(), season.as_str()))
+        .collect::<HashMap<_, _>>();
+    let current = |id: &str| season_of.get(id).and_then(|season| season.as_deref());
+    // Files of `id` enter the season `into_season` with a deletion waiting.
+    let enters = |id: &str, into_season: &str| {
+        seasons.contains(into_season) && current(id) != Some(into_season) && with_files.contains(id)
+    };
+
+    let kept = merges
+        .iter()
+        .map(|merge| merge.into.as_str())
+        .collect::<HashSet<_>>();
+    // A row renumbered on its own has no pair to hold, so all of them are.
+    if destinations
+        .iter()
+        .any(|(id, season)| !kept.contains(id) && enters(id, season))
+    {
+        return Ok(merges.iter().map(|merge| merge.from.clone()).collect());
+    }
+    Ok(merges
+        .iter()
+        .filter(|merge| {
+            let season = destinations
+                .get(merge.into.as_str())
+                .copied()
+                .or_else(|| current(&merge.into));
+            (episodes.contains(&merge.into) && with_files.contains(&merge.from))
+                || season.is_some_and(|season| {
+                    enters(&merge.from, season) || enters(&merge.into, season)
+                })
+        })
+        .map(|merge| merge.from.clone())
+        .collect())
+}
+
+/// See [`scryer_application::ShowRepository::list_episode_merges_held_by_disc_choices`].
+pub(super) async fn list_merges_held_by_discs(
+    target: SqlTarget<'_>,
+    title_id: &str,
+    merges: &[EpisodeMerge],
+) -> AppResult<Vec<String>> {
+    if merges.is_empty() {
+        return Ok(Vec::new());
+    }
+    let ids = disc_file_ids(SqlExec::Target(target), title_id).await?;
+    let discs = read_disc_choices(SqlExec::Target(target), &ids).await?;
+    let kept = kept_by_old(&without_disc_conflicts(merges.to_vec(), &discs));
+    Ok(merges
+        .iter()
+        .filter(|merge| !kept.contains_key(&merge.from))
+        .map(|merge| merge.from.clone())
+        .collect())
+}
+
+/// Point each disc's choice at the kept rows.
+async fn rewrite_disc_choices(
+    tx: &mut SqlTx<'_>,
+    discs: Vec<DiscChoice>,
+    kept_by_old: &HashMap<String, String>,
+) -> AppResult<()> {
+    let mut rewrites = Vec::new();
+    for mut disc in discs {
+        let mut changed = false;
+        for id in DiscChoice::mappings(&mut disc.analysis) {
+            if let Some(kept) = id.as_str().and_then(|id| kept_by_old.get(id)) {
+                *id = Value::String(kept.clone());
+                changed = true;
+            }
+        }
+        if changed {
+            let stored = scryer_infrastructure_sql::compressed_blob::compress_text(
+                &disc.analysis.to_string(),
+                scryer_infrastructure_sql::compressed_blob::MEDIA_ANALYSIS_MAX_BYTES,
+            )?;
+            rewrites.push(vec![
+                SqlArg::Text(disc.file_id),
+                SqlArg::OptBytes(Some(stored)),
+            ]);
+        }
+    }
+    rewrite(
+        tx,
+        "UPDATE media_file_analyses SET analysis = changed.a
+           FROM changed WHERE media_file_analyses.media_file_id = changed.id",
+        &["id", "a"],
+        rewrites,
+    )
+    .await
+}
+
 async fn rewrite_offer_downloads(
     tx: &mut SqlTx<'_>,
     offers: &[OfferDownload],
@@ -824,7 +1403,118 @@ async fn rewrite_offer_downloads(
     .await
 }
 
+/// Refuses when a file of `approved` (id, path) is gone or was renamed. On
+/// PostgreSQL the rows stay locked, so a rename waits for this transaction;
+/// SQLite has one writer.
+pub(super) async fn require_approved_paths_tx(
+    tx: &mut SqlTx<'_>,
+    approved: &[(String, String)],
+) -> AppResult<()> {
+    let expected = approved
+        .iter()
+        .map(|(id, path)| (id.as_str(), path.as_str()))
+        .collect::<BTreeMap<_, _>>();
+    let lock = match tx {
+        SqlTx::Postgres(_) => r#" ORDER BY id COLLATE "C" FOR UPDATE"#,
+        SqlTx::Sqlite(_) => "",
+    };
+    let ids = expected.keys().map(|id| id.to_string()).collect::<Vec<_>>();
+    let mut found = 0;
+    for chunk in ids.chunks(SQL_BIND_CHUNK) {
+        let sql = format!(
+            "SELECT id, file_path FROM media_files WHERE id IN ({}){lock}",
+            bind_placeholders(chunk.len())
+        );
+        for row in fetch(tx, &sql, &text_args(chunk)).await? {
+            if expected.get(row.text("id")?.as_str()) == Some(&row.text("file_path")?.as_str()) {
+                found += 1;
+            }
+        }
+    }
+    if found != expected.len() {
+        return Err(AppError::validation_refused(
+            scryer_application::episode_merge_refusal::PREVIEW_STALE,
+            "a file changed since this merge was previewed; preview it again",
+        ));
+    }
+    Ok(())
+}
+
+/// What `update_episode_tx` does for a new number, season and type, with one
+/// read and one write per chunk.
+pub(super) async fn renumber_rows_tx(
+    tx: &mut SqlTx<'_>,
+    rows: &[EpisodeRowNumber],
+) -> AppResult<()> {
+    let mut numbers = EpisodeNumberChanges::default();
+    let mut renumbered = BTreeSet::new();
+    for chunk in rows.chunks(REWRITE_CHUNK) {
+        let ids = chunk
+            .iter()
+            .map(|row| row.episode_id.clone())
+            .collect::<Vec<_>>();
+        let sql = format!(
+            "SELECT {EPISODE_COLUMNS} FROM episodes WHERE id IN ({})",
+            bind_placeholders(chunk.len())
+        );
+        let mut before = HashMap::new();
+        for row in fetch(tx, &sql, &text_args(&ids)).await? {
+            let episode = row_to_episode(&row)?;
+            before.insert(episode.id.clone(), episode);
+        }
+        for row in chunk {
+            let old = before.get(&row.episode_id).ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::MEDIA_EPISODE_NOT_FOUND,
+                    format!("episode {}", row.episode_id),
+                )
+            })?;
+            let mut new = old.clone();
+            new.season_number = Some(row.season_number.clone());
+            new.episode_number = Some(row.episode_number.clone());
+            new.collection_id = Some(row.collection_id.clone());
+            new.episode_type = row.episode_type;
+            numbers.renumbered(
+                &new.title_id,
+                (old.season_number.as_deref(), old.episode_number.as_deref()),
+                (new.season_number.as_deref(), new.episode_number.as_deref()),
+            );
+            if episode_numbering_changed(old, &new) {
+                renumbered.extend([old.title_id.clone(), new.title_id]);
+            }
+        }
+        let values = chunk
+            .iter()
+            .map(|row| {
+                vec![
+                    SqlArg::Text(row.episode_id.clone()),
+                    SqlArg::Text(row.season_number.clone()),
+                    SqlArg::Text(row.episode_number.clone()),
+                    SqlArg::Text(row.collection_id.clone()),
+                    SqlArg::Text(row.episode_type.as_str().to_string()),
+                ]
+            })
+            .collect();
+        rewrite(
+            tx,
+            "UPDATE episodes
+                SET season_number = changed.s, episode_number = changed.e,
+                    collection_id = changed.c, episode_type = changed.t
+               FROM changed WHERE episodes.id = changed.id",
+            &["id", "s", "e", "c", "t"],
+            values,
+        )
+        .await?;
+    }
+    numbers.record_tx(tx).await?;
+    retry_parked_episodes_tx(tx, renumbered).await
+}
+
 /// History names episodes inside the compressed event payloads.
+///
+/// Read in pages, to bound memory, but inside the union's transaction all the
+/// same: history naming a row that is gone would be left behind by a commit
+/// between pages.
 async fn rewrite_domain_events(
     tx: &mut SqlTx<'_>,
     title_id: &str,

@@ -3,9 +3,10 @@ use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, CalendarEntryKind, CalendarFilter, CatalogOwnedProbe,
     CatalogOwnedSeriesMovieRecord, CollectionUpdate, EpisodeImageUrlUpdate, EpisodeMerge,
-    EpisodeUpdate, EpisodeWrite, FilmFileLink, FilmFileLinkState, PrimaryCollectionSummary,
-    ScopedExternalId, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, ShowRepository,
-    TitleCatalogFilter, TitleExternalIdLookup,
+    EpisodeRowNumber, EpisodeUnionApproval, EpisodeUpdate, EpisodeWrite, FilmFileLink,
+    FilmFileLinkState, PrimaryCollectionSummary, ScopedExternalId,
+    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, ShowRepository, TitleCatalogFilter,
+    TitleExternalIdLookup,
 };
 use scryer_domain::{
     AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, CalendarEpisode, Collection,
@@ -621,30 +622,7 @@ impl ShowRepository for ShowStore {
                 let bridge = bridge.clone();
                 let preserve = preserve.clone();
                 Box::pin(async move {
-                    // Before the bridge is read: one that is not stored has no
-                    // row to lock, and another write could store it meanwhile.
-                    lock_title_numbering_tx(tx, &title_id).await?;
-                    let renumbers =
-                        bridge_changes_translation_tx(tx, &title_id, bridge.as_ref()).await?;
-                    if !replace_anime_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &preserve)
-                        .await?
-                    {
-                        return Ok(false);
-                    }
-                    // The catalog comparison reads the bridge; see
-                    // `numbering_changes`.
-                    record_bridge_change_tx(tx, &title_id).await?;
-                    // The search projection carries the bridge's cour names, so
-                    // it is restated in the same transaction: a release named
-                    // after a cour has to find the title through the
-                    // projection, which is the only index the resolver reads.
-                    crate::media::titles::store::refresh_title_search_projection_tx(tx, &title_id)
-                        .await?;
-                    // A rewritten row may read every release as before.
-                    if renumbers {
-                        retry_parked_episodes_of_title_tx(tx, &title_id).await?;
-                    }
-                    Ok(true)
+                    store_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &preserve).await
                 })
             },
         )
@@ -815,6 +793,113 @@ impl ShowRepository for ShowStore {
             Box::pin(async move { episode_merge::merge_episodes_tx(tx, &title_id, &merges).await })
         })
         .await
+    }
+
+    async fn list_episode_merges_held_by_downloads(
+        &self,
+        title_id: &str,
+        merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        episode_merge::list_merges_held_by_downloads(self.read_target(), title_id, merges).await
+    }
+
+    async fn list_episode_merges_held_by_pending_deletions(
+        &self,
+        title_id: &str,
+        destinations: &[(String, String)],
+        merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        episode_merge::list_merges_held_by_deletions(
+            self.read_target(),
+            title_id,
+            destinations,
+            merges,
+        )
+        .await
+    }
+
+    async fn list_episode_merges_held_by_disc_choices(
+        &self,
+        title_id: &str,
+        merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        episode_merge::list_merges_held_by_discs(self.read_target(), title_id, merges).await
+    }
+
+    async fn apply_episode_union(
+        &self,
+        title_id: &str,
+        bridge: Option<Option<&AnimeNumberingBridge>>,
+        renumber: Vec<EpisodeRowNumber>,
+        merges: &[EpisodeMerge],
+        approval: &EpisodeUnionApproval,
+    ) -> AppResult<Vec<String>> {
+        let cache_key = title_id.to_string();
+        let title_id = title_id.to_string();
+        let writes_bridge = bridge.is_some();
+        let bridge = bridge.map(|bridge| bridge.cloned());
+        let merges = merges.to_vec();
+        let approval = approval.clone();
+        let result =
+            SqlRuntime::run_in_transaction(&self.datastore, "apply_episode_union", move |tx| {
+                let title_id = title_id.clone();
+                let bridge = bridge.clone();
+                let renumber = renumber.clone();
+                let merges = merges.clone();
+                let approval = approval.clone();
+                Box::pin(async move {
+                    // First, while nothing is held: no deletion is recorded
+                    // between the look for one and the commit.
+                    episode_merge::lock_lifecycle_candidates_tx(tx).await?;
+                    lock_title_numbering_tx(tx, &title_id).await?;
+                    episode_merge::require_automatic_numbering_tx(tx, &title_id).await?;
+                    // File rows before episode rows, the order a disc analysis
+                    // is saved in.
+                    episode_merge::lock_disc_files_tx(tx, &title_id, &approval.paths).await?;
+                    // The preview showed these paths. Checked here, where a
+                    // rename cannot land in between.
+                    episode_merge::require_approved_paths_tx(tx, &approval.paths).await?;
+                    // Seasons before episodes, the order a season's deletion
+                    // takes them in.
+                    episode_merge::lock_seasons_tx(tx, &title_id, &renumber).await?;
+                    let locked = renumber
+                        .iter()
+                        .map(|row| row.episode_id.clone())
+                        .chain(
+                            merges
+                                .iter()
+                                .flat_map(|merge| [merge.from.clone(), merge.into.clone()]),
+                        )
+                        .collect();
+                    // As strong as the removal: no new link lands on these rows
+                    // from here on.
+                    lock_episodes_tx(tx, locked, EpisodeLock::Remove).await?;
+                    // Refused by name before anything is written.
+                    episode_merge::require_unheld_tx(tx, &title_id, &renumber, &merges).await?;
+                    episode_merge::require_planned_rows_tx(tx, &title_id, &merges, &approval)
+                        .await?;
+                    if bridge.is_some()
+                        && get_anime_numbering_bridge_in(SqlExec::Tx(tx), &title_id).await?
+                            != approval.bridge
+                    {
+                        return Err(episode_merge::changed_since_preview());
+                    }
+                    if let Some(bridge) = bridge {
+                        store_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &[]).await?;
+                    }
+                    episode_merge::renumber_rows_tx(tx, &renumber).await?;
+                    let retired = episode_merge::merge_episodes_tx(tx, &title_id, &merges).await?;
+                    if retired.len() != merges.len() {
+                        return Err(episode_merge::changed_since_preview());
+                    }
+                    Ok(retired)
+                })
+            })
+            .await;
+        if writes_bridge {
+            self.bridge_cache.invalidate(&cache_key);
+        }
+        result
     }
 
     async fn delete_episode(&self, episode_id: &str) -> AppResult<()> {
@@ -2459,8 +2544,15 @@ async fn get_anime_numbering_bridge_query(
     target: SqlTarget<'_>,
     title_id: &str,
 ) -> AppResult<Option<AnimeNumberingBridge>> {
+    get_anime_numbering_bridge_in(SqlExec::Target(target), title_id).await
+}
+
+async fn get_anime_numbering_bridge_in(
+    exec: SqlExec<'_, '_>,
+    title_id: &str,
+) -> AppResult<Option<AnimeNumberingBridge>> {
     let row = SqlRuntime::fetch_optional(
-        SqlExec::Target(target),
+        exec,
         "SELECT generated_on, corroborating_order, source, seasons_json \
          FROM title_anime_numbering_bridges WHERE title_id = {}",
         &[SqlArg::Text(title_id.to_string())],
@@ -2535,6 +2627,34 @@ async fn bridge_changes_translation_tx(
         Some(next) => source != next.source || bridge_translation_changed(&seasons, &next.seasons),
         None => !seasons.is_empty(),
     })
+}
+
+/// Stores the bridge and restates what reads it. `false` when nothing
+/// changed.
+async fn store_numbering_bridge_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    bridge: Option<&AnimeNumberingBridge>,
+    preserve: &[scryer_domain::NumberingBridgeSource],
+) -> AppResult<bool> {
+    // Before the bridge is read: one that is not stored has no row to lock,
+    // and another write could store it meanwhile.
+    lock_title_numbering_tx(tx, title_id).await?;
+    let renumbers = bridge_changes_translation_tx(tx, title_id, bridge).await?;
+    if !replace_anime_numbering_bridge_tx(tx, title_id, bridge, preserve).await? {
+        return Ok(false);
+    }
+    // The catalog comparison reads the bridge; see `numbering_changes`.
+    record_bridge_change_tx(tx, title_id).await?;
+    // The search projection carries the bridge's cour names, so it is restated
+    // in the same transaction: a release named after a cour has to find the
+    // title through the projection, which is the only index the resolver reads.
+    crate::media::titles::store::refresh_title_search_projection_tx(tx, title_id).await?;
+    // A rewritten row may read every release as before.
+    if renumbers {
+        retry_parked_episodes_of_title_tx(tx, title_id).await?;
+    }
+    Ok(true)
 }
 
 async fn replace_anime_numbering_bridge_tx(
@@ -2612,6 +2732,8 @@ pub(crate) enum EpisodeLock {
     Write,
     /// To keep them while links to them change: the lock the foreign key takes.
     Reference,
+    /// To remove some of them: nothing new may refer to them meanwhile.
+    Remove,
 }
 
 /// Locks `ids` one after the other in the order of the
@@ -2629,6 +2751,7 @@ pub(crate) async fn lock_episodes_tx(
     let clause = match lock {
         EpisodeLock::Write => episode_write_lock(tx),
         EpisodeLock::Reference => " FOR KEY SHARE",
+        EpisodeLock::Remove => " FOR UPDATE",
     };
     let ids: Vec<SqlArg> = ids.into_iter().map(SqlArg::Text).collect();
     for chunk in ids.chunks(SQL_BIND_CHUNK) {

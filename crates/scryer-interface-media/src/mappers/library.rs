@@ -1208,6 +1208,89 @@ fn from_episode_link_repair_refusals(
         .collect()
 }
 
+fn from_episode_merge_refusals(
+    refusals: Vec<scryer_application::EpisodeMergeRefusalCount>,
+) -> Vec<crate::types::EpisodeMergeRefusalCountPayload> {
+    refusals
+        .into_iter()
+        .map(|count| crate::types::EpisodeMergeRefusalCountPayload {
+            reason: count.reason.to_string(),
+            pairs: count.pairs as i32,
+        })
+        .collect()
+}
+
+pub fn from_episode_merge_preview(
+    preview: scryer_application::EpisodeMergePreview,
+) -> crate::types::EpisodeMergePreviewPayload {
+    crate::types::EpisodeMergePreviewPayload {
+        title_id: preview.title_id.into(),
+        fingerprint: preview.fingerprint,
+        total_pairs: preview.total_pairs as i32,
+        pairs_to_merge: preview.pairs_to_merge as i32,
+        pairs_refused: preview.pairs_refused as i32,
+        refusals: from_episode_merge_refusals(preview.refusals),
+        total_file_changes: preview.total_file_changes as i32,
+        total_renumbered: preview.total_renumbered as i32,
+        pairs: preview
+            .pairs
+            .into_iter()
+            .map(|pair| crate::types::EpisodeMergePairPayload {
+                from_episode_id: pair.from_episode_id.into(),
+                into_episode_id: pair.into_episode_id.into(),
+                from_season: pair.from_season,
+                from_episode: pair.from_episode,
+                into_season: pair.into_season,
+                into_episode: pair.into_episode,
+                refusal: pair.refusal.map(str::to_string),
+            })
+            .collect(),
+        file_changes: preview
+            .file_changes
+            .into_iter()
+            .map(|change| crate::types::EpisodeMergeFileChangePayload {
+                file_id: change.file_id.into(),
+                file_path: change.file_path,
+                from_episode_id: change.from_episode_id.into(),
+                into_episode_id: change.into_episode_id.into(),
+                role_before: change.role_before.as_str().to_string(),
+                role_after: change.role_after.as_str().to_string(),
+            })
+            .collect(),
+        renumbered: preview
+            .renumbered
+            .into_iter()
+            .map(|row| crate::types::EpisodeMergeRenumberingPayload {
+                episode_id: row.episode_id.into(),
+                from_season: row.from_season,
+                from_episode: row.from_episode,
+                to_season: row.to_season,
+                to_episode: row.to_episode,
+            })
+            .collect(),
+        total_emptied_seasons: preview.total_emptied_seasons as i32,
+        emptied_seasons: preview
+            .emptied_seasons
+            .into_iter()
+            .map(|season| crate::types::EpisodeMergeSeasonPayload {
+                collection_id: season.collection_id.into(),
+                season_number: season.season_number,
+            })
+            .collect(),
+    }
+}
+
+pub fn from_episode_merge_run(
+    run: scryer_application::EpisodeMergeRun,
+) -> crate::types::EpisodeMergeRunPayload {
+    crate::types::EpisodeMergeRunPayload {
+        title_id: run.title_id.into(),
+        pairs_merged: run.pairs_merged as i32,
+        rows_renumbered: run.rows_renumbered as i32,
+        refusals: from_episode_merge_refusals(run.refusals),
+    }
+}
+
 pub fn from_episode_link_repair_preview(
     preview: scryer_application::EpisodeLinkRepairPreview,
 ) -> crate::types::EpisodeLinkRepairPreviewPayload {

@@ -73,19 +73,13 @@ mod sqlite_checkpoint_tests {
 
 const LIBRARY_PROBE_COLUMNS: &str = "title_id, path, probe_signature_scheme, probe_signature_value, last_probed_at, last_changed_at";
 
-const UPSERT_LIBRARY_PROBE_SIGNATURE_SQL: &str = "INSERT INTO library_probe_signatures (
+const INSERT_LIBRARY_PROBE_SIGNATURE_SQL: &str = "INSERT INTO library_probe_signatures (
     title_id, path, probe_signature_scheme, probe_signature_value, last_probed_at, last_changed_at,
     created_at, updated_at
 ) VALUES (
     {}, {}, {}, {}, {}, {}, {}, {}
 )
-ON CONFLICT(title_id) DO UPDATE SET
-    path = excluded.path,
-    probe_signature_scheme = excluded.probe_signature_scheme,
-    probe_signature_value = excluded.probe_signature_value,
-    last_probed_at = excluded.last_probed_at,
-    last_changed_at = excluded.last_changed_at,
-    updated_at = excluded.updated_at";
+ON CONFLICT(title_id) DO NOTHING";
 
 fn library_probe_signature_from_row(row: &SqlRow) -> AppResult<LibraryProbeSignature> {
     Ok(LibraryProbeSignature {
@@ -342,29 +336,67 @@ impl LibraryProbeRepository for LibraryProbeStore {
             .transpose()
     }
 
-    async fn upsert_probe_signature(&self, probe: &LibraryProbeSignature) -> AppResult<()> {
+    async fn replace_probe_signature(
+        &self,
+        observed: Option<&LibraryProbeSignature>,
+        probe: &LibraryProbeSignature,
+    ) -> AppResult<bool> {
         let now = Utc::now();
-        let args = vec![
-            SqlArg::Text(probe.title_id.clone()),
+        let fields = [
             SqlArg::Text(probe.path.clone()),
             SqlArg::OptText(probe.probe_signature_scheme.clone()),
             SqlArg::OptText(probe.probe_signature_value.clone()),
             SqlArg::OptTimestamp(probe.last_probed_at),
             SqlArg::OptTimestamp(probe.last_changed_at),
-            SqlArg::Timestamp(now),
-            SqlArg::Timestamp(now),
         ];
+        let title = SqlArg::Text(probe.title_id.clone());
+        let (sql, args) = match observed {
+            None => {
+                let mut args = vec![title];
+                args.extend(fields);
+                args.extend([SqlArg::Timestamp(now), SqlArg::Timestamp(now)]);
+                (INSERT_LIBRARY_PROBE_SIGNATURE_SQL.to_string(), args)
+            }
+            // Every write stamps the time of its probe, so the value and that
+            // time name the row as it was read.
+            Some(observed) => {
+                let mut args = fields.to_vec();
+                args.extend([SqlArg::Timestamp(now), title]);
+                let value = match &observed.probe_signature_value {
+                    Some(value) => {
+                        args.push(SqlArg::Text(value.clone()));
+                        "= {}"
+                    }
+                    None => "IS NULL",
+                };
+                let probed = match observed.last_probed_at {
+                    Some(probed) => {
+                        args.push(SqlArg::Timestamp(probed));
+                        "= {}"
+                    }
+                    None => "IS NULL",
+                };
+                let sql = format!(
+                    "UPDATE library_probe_signatures
+                        SET path = {{}}, probe_signature_scheme = {{}},
+                            probe_signature_value = {{}}, last_probed_at = {{}},
+                            last_changed_at = {{}}, updated_at = {{}}
+                      WHERE title_id = {{}} AND probe_signature_value {value}
+                        AND last_probed_at {probed}"
+                );
+                (sql, args)
+            }
+        };
 
         SqlRuntime::run_in_transaction(
             &self.datastore,
-            "upsert_library_probe_signature",
+            "replace_library_probe_signature",
             move |tx| {
+                let sql = sql.clone();
                 let args = args.clone();
-                Box::pin(async move {
-                    SqlRuntime::execute(SqlExec::Tx(tx), UPSERT_LIBRARY_PROBE_SIGNATURE_SQL, &args)
-                        .await?;
-                    Ok(())
-                })
+                Box::pin(
+                    async move { Ok(SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await? > 0) },
+                )
             },
         )
         .await

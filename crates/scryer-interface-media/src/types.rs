@@ -1728,6 +1728,123 @@ pub struct EpisodeLinkRepairRefusalCountPayload {
 }
 
 #[derive(SimpleObject, Clone)]
+/// One doubled episode: a row that goes into another one, or stays.
+pub struct EpisodeMergePairPayload {
+    /// Row that goes away when the pair is merged.
+    pub from_episode_id: ID,
+    /// Row that stays.
+    pub into_episode_id: ID,
+    /// Season of the row that goes, as stored now.
+    pub from_season: String,
+    /// Number of the row that goes, as stored now.
+    pub from_episode: String,
+    /// Season of the row that stays, once the merge is done.
+    pub into_season: String,
+    /// Number of the row that stays, once the merge is done.
+    pub into_episode: String,
+    /// `EPISODE_MERGE_*` reason the pair is left as it is. Null on a pair the
+    /// merge folds.
+    pub refusal: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A file link that changes episode row or role. No file on disk changes.
+pub struct EpisodeMergeFileChangePayload {
+    /// Media-file identity.
+    pub file_id: ID,
+    /// Absolute path of the file.
+    pub file_path: String,
+    /// Row the link is on now. Equals `intoEpisodeId` when only the role of the
+    /// kept row's link changes.
+    pub from_episode_id: ID,
+    /// Row the link is on afterwards.
+    pub into_episode_id: ID,
+    /// `primary` or `additional`, before.
+    pub role_before: String,
+    /// `primary` or `additional`, after.
+    pub role_after: String,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A kept row that takes the number the provider names.
+pub struct EpisodeMergeRenumberingPayload {
+    /// Row renumbered.
+    pub episode_id: ID,
+    /// Season before.
+    pub from_season: String,
+    /// Number before.
+    pub from_episode: String,
+    /// Season afterwards.
+    pub to_season: String,
+    /// Number afterwards.
+    pub to_episode: String,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A season that has episodes now and none after the merge. It stays listed.
+pub struct EpisodeMergeSeasonPayload {
+    /// Season identity.
+    pub collection_id: ID,
+    /// Season number.
+    pub season_number: String,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Number of pairs an episode merge leaves as they are for one reason.
+pub struct EpisodeMergeRefusalCountPayload {
+    /// `EPISODE_MERGE_*` reason.
+    pub reason: String,
+    /// Pairs left for that reason.
+    pub pairs: i32,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What merging the doubled episode rows of one title would do. Nothing is
+/// changed. Rows no provider id ties to another are not listed.
+pub struct EpisodeMergePreviewPayload {
+    /// Title the preview describes.
+    pub title_id: ID,
+    /// Names exactly what this preview lists. `applyEpisodeMerge` needs it.
+    pub fingerprint: String,
+    /// Doubled pairs found.
+    pub total_pairs: i32,
+    /// Pairs the merge folds.
+    pub pairs_to_merge: i32,
+    /// Pairs left as they are.
+    pub pairs_refused: i32,
+    /// Refused pairs counted by reason.
+    pub refusals: Vec<EpisodeMergeRefusalCountPayload>,
+    /// File links that change, in all.
+    pub total_file_changes: i32,
+    /// Rows that take another number, in all.
+    pub total_renumbered: i32,
+    /// The requested page of pairs, by the old season and number.
+    pub pairs: Vec<EpisodeMergePairPayload>,
+    /// The requested page of file link changes. Links of files that are not
+    /// live, such as recycled ones, follow their episode without being listed.
+    pub file_changes: Vec<EpisodeMergeFileChangePayload>,
+    /// The requested page of renumbered rows.
+    pub renumbered: Vec<EpisodeMergeRenumberingPayload>,
+    /// Seasons left without episodes, before paging.
+    pub total_emptied_seasons: i32,
+    /// The requested page of the seasons left without episodes.
+    pub emptied_seasons: Vec<EpisodeMergeSeasonPayload>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What applying an episode merge did.
+pub struct EpisodeMergeRunPayload {
+    /// Title merged.
+    pub title_id: ID,
+    /// Doubled rows folded and removed. Zero when nothing was written.
+    pub pairs_merged: i32,
+    /// Kept rows that took another number.
+    pub rows_renumbered: i32,
+    /// Pairs left as they are, counted by reason.
+    pub refusals: Vec<EpisodeMergeRefusalCountPayload>,
+}
+
+#[derive(SimpleObject, Clone)]
 /// What an episode link repair of one title would do. Nothing is changed.
 pub struct EpisodeLinkRepairPreviewPayload {
     /// Title the preview describes.

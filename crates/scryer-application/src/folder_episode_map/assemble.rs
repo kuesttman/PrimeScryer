@@ -143,6 +143,7 @@ pub fn propose_title_folder_episode_map(
                         title,
                         episodes,
                         folder_index: Some(index),
+                        catalog_map: None,
                         parsed: episode,
                         release_text: Some(&parsed.raw_title),
                         parsed_title_variants: variants,

@@ -5379,6 +5379,57 @@ pub trait ShowRepository: Send + Sync {
     ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
     }
+    /// The `from` rows [`Self::merge_episodes`] would leave out because of a
+    /// source download. Stores without those records hold none.
+    async fn list_episode_merges_held_by_downloads(
+        &self,
+        _title_id: &str,
+        _merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+    /// The `from` rows [`Self::merge_episodes`] would leave out because an
+    /// episode's or a season's lifecycle deletion still waiting would reach a
+    /// file it does not cover today. `destinations` names the season each
+    /// renumbered row goes to, by episode id; a renumbering that would do the
+    /// same on its own holds every merge. Stores without lifecycle records
+    /// hold none.
+    async fn list_episode_merges_held_by_pending_deletions(
+        &self,
+        _title_id: &str,
+        _destinations: &[(String, String)],
+        _merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    /// The `from` rows [`Self::merge_episodes`] would leave out because a disc
+    /// maps two of its titles to rows that would become one. Stores without
+    /// disc analyses hold none.
+    async fn list_episode_merges_held_by_disc_choices(
+        &self,
+        _title_id: &str,
+        _merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+    /// One union on demand, all in one transaction or nothing: the release
+    /// numbering `bridge` when it changes (`Some(None)` clears it), the
+    /// numbers the kept rows take, and [`Self::merge_episodes`]. When the
+    /// store would leave one of `merges` out, or the catalog no longer reads as
+    /// `approval` says, nothing is written and the request is refused with
+    /// `EPISODE_MERGE_PREVIEW_STALE`, or with the reason that holds a pair. Returns the rows that
+    /// went.
+    async fn apply_episode_union(
+        &self,
+        _title_id: &str,
+        _bridge: Option<Option<&scryer_domain::AnimeNumberingBridge>>,
+        _renumber: Vec<EpisodeRowNumber>,
+        _merges: &[EpisodeMerge],
+        _approval: &crate::EpisodeUnionApproval,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
     async fn set_episodes_monitored(
         &self,
         episode_ids: &[String],
@@ -9722,7 +9773,14 @@ pub trait LibraryProbeRepository: Send + Sync {
     async fn get_probe_signature(&self, title_id: &str)
     -> AppResult<Option<LibraryProbeSignature>>;
 
-    async fn upsert_probe_signature(&self, probe: &LibraryProbeSignature) -> AppResult<()>;
+    /// Write `probe` only while the title's row is still `observed`, `None`
+    /// meaning no row. `false` leaves the row as it is: it was dropped or
+    /// rewritten since it was read, and what dropped it has to stay seen.
+    async fn replace_probe_signature(
+        &self,
+        observed: Option<&LibraryProbeSignature>,
+        probe: &LibraryProbeSignature,
+    ) -> AppResult<bool>;
     async fn delete_probe_signatures_for_title_ids(&self, title_ids: &[String]) -> AppResult<u32>;
 }
 
@@ -9788,6 +9846,12 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
         _reason_code: Option<&str>,
     ) -> AppResult<()> {
         Ok(())
+    }
+
+    /// Whether a series or anime title has a pending file the catalog had no
+    /// episode for. Stores without the rows have none.
+    async fn title_has_pending_episode_lookup(&self, _title_id: &str) -> AppResult<bool> {
+        Ok(false)
     }
 
     /// Remove every row bound to `title_id`; the title they point at is gone.
@@ -11820,6 +11884,16 @@ pub trait MediaFileRepository: Send + Sync {
     ) -> AppResult<()>;
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>>;
+
+    /// The links of a title's files to `episode_ids`, live or not, and nothing
+    /// else about the files: no analysis is read.
+    async fn list_title_episode_file_links(
+        &self,
+        _title_id: &str,
+        _episode_ids: &[String],
+    ) -> AppResult<Vec<TitleEpisodeFileLink>> {
+        Ok(Vec::new())
+    }
 
     /// Primary link slots still reserved by recycled or superseded files.
     async fn list_inactive_episode_primaries(

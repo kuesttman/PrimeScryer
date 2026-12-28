@@ -1012,8 +1012,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"fileOperations"));
     // Drive connections add four queries: 269.
     // File tags add three queries: 269->272.
+    // The episode merge adds its preview, episodeMergePreview: 272->273.
+    assert!(query_field_names.contains(&"episodeMergePreview"));
     assert_eq!(
-        query_field_count, 272,
+        query_field_count, 273,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1337,8 +1339,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     // File tags add four mutations: 399->403.
+    // The episode merge adds applyEpisodeMerge: 403->404.
+    assert!(mutation_field_names.contains(&"applyEpisodeMerge"));
     assert_eq!(
-        mutation_field_count, 403,
+        mutation_field_count, 404,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2305,7 +2309,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // File tags add three payloads and FileTagOrigin: 1406->1410.
     assert_eq!(
         public_types.len(),
-        1410,
+        // The episode merge adds seven objects and two inputs: 1410->1419.
+        1419,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2481,7 +2486,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Google sign-in for Drive adds DriveOAuthStartPayload: OBJECT 740->741.
     assert!(public_type_names.contains(&"DriveOAuthStartPayload"));
     // File tags add three payloads: 741->744.
-    assert_eq!(kind_count("OBJECT"), 744);
+    // The episode merge adds seven payload objects: 744->751.
+    assert_eq!(kind_count("OBJECT"), 751);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2529,7 +2535,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // its 309 make 311.
     // Episode link repair adds three inputs: 314->317.
     // The local rename journal adds one input: 317->318.
-    assert_eq!(kind_count("INPUT_OBJECT"), 318);
+    // The episode merge adds its preview and apply inputs: 318->320.
+    assert_eq!(kind_count("INPUT_OBJECT"), 320);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
