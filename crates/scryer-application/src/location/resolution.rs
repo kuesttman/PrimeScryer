@@ -418,6 +418,7 @@ pub struct ConflictResolver {
     media_results: Mutex<BTreeMap<(String, String, PathBuf), MediaResultSender>>,
     /// What this operation has settled about its pairs of folders.
     folders: super::execution::FolderPairs,
+    full_comparison_sources: std::collections::HashSet<String>,
 }
 
 impl ConflictResolver {
@@ -431,6 +432,7 @@ impl ConflictResolver {
             claims: Mutex::new(BTreeMap::new()),
             media_results: Mutex::new(BTreeMap::new()),
             folders: super::execution::FolderPairs::default(),
+            full_comparison_sources: Default::default(),
         }
     }
 
@@ -438,6 +440,14 @@ impl ConflictResolver {
     /// [`super::execution::RootMoveFileMover::with_folder_pairs`].
     pub(crate) fn with_folder_pairs(mut self, folders: super::execution::FolderPairs) -> Self {
         self.folders = folders;
+        self
+    }
+
+    pub(super) fn with_full_comparison_sources(
+        mut self,
+        sources: std::collections::HashSet<String>,
+    ) -> Self {
+        self.full_comparison_sources = sources;
         self
     }
 
@@ -658,12 +668,22 @@ impl ConflictResolver {
                                 compared_before.saturating_add(total),
                             );
                         });
+                    let depth = if request
+                        .file
+                        .media_file_id
+                        .as_ref()
+                        .is_some_and(|id| self.full_comparison_sources.contains(id))
+                    {
+                        VerificationDepth::Full
+                    } else {
+                        request.depth
+                    };
                     let proof = compare_existing_in(
                         source,
                         &destination,
                         &comparison,
                         request.file.source_content.as_ref(),
-                        request.depth,
+                        depth,
                         &self.folders,
                     )
                     .await?;

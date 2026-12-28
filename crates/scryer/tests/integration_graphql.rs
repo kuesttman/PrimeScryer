@@ -564,6 +564,33 @@ struct FailingMediaFileRepo {
 
 #[async_trait]
 impl MediaFileRepository for FailingMediaFileRepo {
+    async fn protected_episode_segment_files(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        self.inner.protected_episode_segment_files(file_ids).await
+    }
+
+    async fn upgrade_touches_episode_file_segments(
+        &self,
+        profile_slot: &scryer_domain::ProfileSlot,
+        episode_ids: &[String],
+    ) -> AppResult<bool> {
+        self.inner
+            .upgrade_touches_episode_file_segments(profile_slot, episode_ids)
+            .await
+    }
+
+    async fn episode_merges_conflicting_with_segments(
+        &self,
+        title_id: &str,
+        merges: &[scryer_application::EpisodeMerge],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        self.inner
+            .episode_merges_conflicting_with_segments(title_id, merges)
+            .await
+    }
+
     fn supports_file_journal(&self) -> bool {
         self.commit_fault.is_some()
     }
@@ -1011,6 +1038,33 @@ struct CountingMediaFileRepo {
 
 #[async_trait]
 impl MediaFileRepository for CountingMediaFileRepo {
+    async fn protected_episode_segment_files(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        self.inner.protected_episode_segment_files(file_ids).await
+    }
+
+    async fn upgrade_touches_episode_file_segments(
+        &self,
+        profile_slot: &scryer_domain::ProfileSlot,
+        episode_ids: &[String],
+    ) -> AppResult<bool> {
+        self.inner
+            .upgrade_touches_episode_file_segments(profile_slot, episode_ids)
+            .await
+    }
+
+    async fn episode_merges_conflicting_with_segments(
+        &self,
+        title_id: &str,
+        merges: &[scryer_application::EpisodeMerge],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        self.inner
+            .episode_merges_conflicting_with_segments(title_id, merges)
+            .await
+    }
+
     async fn list_file_tag_assignments(
         &self,
         ids: &[String],

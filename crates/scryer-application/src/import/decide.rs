@@ -423,6 +423,44 @@ pub(crate) async fn decide_import(
         }
     }
 
+    if !input.operator_intent && !subject.is_unoccupied() {
+        let episode_ids = match input.scope {
+            crate::SubmissionScope::Episode { episode_id } => std::slice::from_ref(episode_id),
+            crate::SubmissionScope::EpisodeSet { episode_ids } => episode_ids.as_slice(),
+            _ => &[],
+        };
+        if !episode_ids.is_empty()
+            && let Err(error) = app
+                .ensure_unprotected_episode_upgrade(
+                    input.scoring_context.profile_slot(),
+                    episode_ids,
+                    &[],
+                )
+                .await
+        {
+            let rejection = if error.validation_reason()
+                == Some(crate::episode_segments_refusal::PROTECTED)
+            {
+                crate::upgrade::segment_upgrade_rejection()
+            } else {
+                tracing::warn!(%error, title_id = %input.title.id, "episode segment protection could not be checked");
+                ImportedFileRejection {
+                    message: "Episode segment protection could not be checked.".into(),
+                    recycle_reason: crate::episode_segments_refusal::LOOKUP_FAILED,
+                    skip_reason: Some(ImportSkipReason::PolicyMismatch),
+                    blocking_rule_codes: Vec::new(),
+                    declared_extent: None,
+                }
+            };
+            return ImportDecisionOutcome::Reject {
+                rejection,
+                disposition: RejectionDisposition::Hold,
+                better_library_copy: None,
+                blocklist: None,
+            };
+        }
+    }
+
     let candidate =
         crate::admission::CandidateFacts::new(scored.tier_index, scored.revision, scored.score)
             .with_language(scored.language)

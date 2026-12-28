@@ -2643,6 +2643,31 @@ impl CatalogQueries {
         Ok(from_delete_episode_files_preview(preview))
     }
 
+    /// Preview confirming ordered episode segments for up to 500 catalog files.
+    async fn preview_episode_file_segments(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Catalog files and their ordered episode positions.")] rows: Vec<
+            EpisodeFileSegmentsRowInput,
+        >,
+    ) -> GqlResult<EpisodeFileSegmentsPreviewPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let preview = app
+            .preview_episode_file_segments(
+                &actor,
+                rows.into_iter()
+                    .map(EpisodeFileSegmentsRowInput::into_application)
+                    .collect(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(EpisodeFileSegmentsPreviewPayload {
+            fingerprint: preview.fingerprint,
+            rows: preview.rows.into_iter().map(Into::into).collect(),
+        })
+    }
+
     /// Preview an episode link repair of one series or anime title: the files
     /// whose stored episode links are not the episodes their own names state,
     /// which of them a repair would move, and which it would leave with a

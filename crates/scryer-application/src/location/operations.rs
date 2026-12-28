@@ -67,8 +67,9 @@ use crate::location::classify::{
 };
 use crate::location::collisions::{CollisionNaming, ContentFacts, DestinationItem, PathCaseRule};
 use crate::location::execution::{
-    ImportFilePermissionsApplier, MergedSourceRetirement, MergedSourceRetirer, RootMoveAdmission,
-    RootMoveCatalog, RootMoveFileMover, RootMoveReconciler, TitlePlacementSnapshot,
+    IdenticalMediaCopy, ImportFilePermissionsApplier, MergedSourceRetirement, MergedSourceRetirer,
+    RootMoveAdmission, RootMoveCatalog, RootMoveFileMover, RootMoveReconciler,
+    TitlePlacementSnapshot,
 };
 use crate::location::executor::{LocationOperationRunner, OperationRunOutcome};
 use crate::location::hardlinks::{HardlinkFact, detect_hardlinks};
@@ -1377,6 +1378,19 @@ impl AppUseCase {
                 .unwrap_or_else(|| "source".into());
             contexts.insert(title.title_id.clone(), label);
         }
+        let tracked_sources = plan
+            .titles
+            .iter()
+            .flat_map(|title| &title.files)
+            .filter_map(|file| file.media_file_id.clone())
+            .filter(|id| !id.starts_with("conflict-media:"))
+            .collect::<Vec<_>>();
+        let full_comparison_sources = self
+            .services
+            .library
+            .media_files
+            .protected_episode_segment_files(&tracked_sources)
+            .await?;
         // One memory of settled folder pairs for the whole operation.
         let folders = super::execution::FolderPairs::default();
         let copy_mover = RootMoveFileMover::new(Disk::process(), permissions.clone())
@@ -1387,7 +1401,8 @@ impl AppUseCase {
                     self.services.library.location_operations.clone(),
                     contexts,
                 )
-                .with_folder_pairs(folders.clone()),
+                .with_folder_pairs(folders.clone())
+                .with_full_comparison_sources(full_comparison_sources),
             ));
         let mover: &dyn crate::location::executor::TitleFileMover = &copy_mover;
         let admission = RootMoveAdmission::new(plan, &catalog);
@@ -2089,6 +2104,7 @@ fn describe_location_operation_outcome(outcome: &OperationRunOutcome) -> String 
 
 #[derive(Clone)]
 struct RootMovePlanning {
+    segment_conflicts: BTreeMap<String, String>,
     planned: PlannedRootMove,
     classification: SelectionClassification,
 }
@@ -2515,18 +2531,29 @@ impl AppUseCase {
                 Some(cached) if cached.facts_digest != facts_digest => Some("facts_changed"),
                 Some(cached) => {
                     let mut planning = cached.planning;
-                    planning.planned.plan.free_space = match cached.free_space {
-                        Some(inputs) => self.root_move_free_space(inputs, probe).await,
-                        None => FreeSpaceEstimate::unknown(),
-                    };
-                    tracing::info!(
-                        cache = "hit",
-                        actor_id = %actor.id,
-                        title_count = titles.len(),
-                        elapsed_ms = planning_started.elapsed().as_millis() as u64,
-                        "location root move confirmation reused the previewed plan"
-                    );
-                    return Ok(planning);
+                    let conflicts = self
+                        .root_move_segment_conflicts(
+                            &planning.planned.dedup_candidates,
+                            &media_files_by_title,
+                            &merge_plans,
+                        )
+                        .await?;
+                    if conflicts != planning.segment_conflicts {
+                        Some("segment_copy_conflicts_changed")
+                    } else {
+                        planning.planned.plan.free_space = match cached.free_space {
+                            Some(inputs) => self.root_move_free_space(inputs, probe).await,
+                            None => FreeSpaceEstimate::unknown(),
+                        };
+                        tracing::info!(
+                            cache = "hit",
+                            actor_id = %actor.id,
+                            title_count = titles.len(),
+                            elapsed_ms = planning_started.elapsed().as_millis() as u64,
+                            "location root move confirmation reused the previewed plan"
+                        );
+                        return Ok(planning);
+                    }
                 }
             },
         };
@@ -2648,7 +2675,7 @@ impl AppUseCase {
             destination_library.name.clone(),
         );
 
-        let planned = build_root_move_plan(&RootMovePlanRequest {
+        let mut plan_request = RootMovePlanRequest {
             source_library_id,
             destination_library_id: Some(destination_library.id.clone()),
             library_names,
@@ -2662,9 +2689,41 @@ impl AppUseCase {
             free_space,
             case_rule,
             naming: CollisionNaming::from_source_library(source_library_label(&libraries)),
-        });
+        };
+        let mut planned = build_root_move_plan(&plan_request);
+        let segment_conflicts = self
+            .root_move_segment_conflicts(
+                &planned.dedup_candidates,
+                &media_files_by_title,
+                &merge_plans,
+            )
+            .await?;
+        if !segment_conflicts.is_empty() {
+            use crate::episode_segments_refusal as refusal;
+            for draft in &mut plan_request.titles {
+                if let Some(path) = segment_conflicts.get(&draft.title_id) {
+                    draft.class = TitleLocationClass::NeedsResolution;
+                    draft.blocked_reason = Some(refusal::IDENTICAL_COPY_CONFLICT_MESSAGE.into());
+                    draft.segment_conflict_path = Some(path.clone());
+                }
+            }
+            classification.downgrade_titles(|title_id| {
+                segment_conflicts.contains_key(title_id).then(|| {
+                    (
+                        refusal::IDENTICAL_COPY_CONFLICT,
+                        refusal::IDENTICAL_COPY_CONFLICT_MESSAGE.into(),
+                    )
+                })
+            });
+            plan_request.classification = classification.counts;
+            let candidates = std::mem::take(&mut planned.dedup_candidates);
+            planned = build_root_move_plan(&plan_request);
+            // Confirmation also rechecks the candidates whose title was blocked.
+            planned.dedup_candidates = candidates;
+        }
 
         let planning = RootMovePlanning {
+            segment_conflicts,
             planned,
             classification,
         };
@@ -2691,6 +2750,159 @@ impl AppUseCase {
             );
         }
         Ok(planning)
+    }
+
+    pub(super) async fn root_move_segment_conflicts(
+        &self,
+        candidates: &[crate::location::preview::PlanItem],
+        source_media: &BTreeMap<String, Vec<crate::TitleMediaFile>>,
+        merge_plans: &BTreeMap<String, MergePlan>,
+    ) -> AppResult<BTreeMap<String, String>> {
+        if candidates.is_empty() {
+            return Ok(BTreeMap::new());
+        }
+        let maps = merge_plans
+            .iter()
+            .filter_map(|(id, plan)| Some((id.as_str(), plan.identity_map.as_ref()?)))
+            .collect::<BTreeMap<_, _>>();
+        let merge_targets = candidates
+            .iter()
+            .filter_map(|item| maps.get(item.title_id.as_deref()?))
+            .map(|map| map.destination_title_id.clone())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let target_media = self.media_files_by_title(&merge_targets).await?;
+        let mut rows_by_path = BTreeMap::<(&str, &str), &crate::TitleMediaFile>::new();
+        for (title, files) in source_media.iter().chain(&target_media) {
+            for file in files {
+                rows_by_path
+                    .entry((title.as_str(), file.file_path.as_str()))
+                    .and_modify(|row| {
+                        if file.id < row.id {
+                            *row = file;
+                        }
+                    })
+                    .or_insert(file);
+            }
+        }
+        let copies = candidates
+            .iter()
+            .filter_map(|item| {
+                let source_title_id = item.title_id.as_deref()?;
+                let owner = maps
+                    .get(source_title_id)
+                    .map_or(source_title_id, |map| map.destination_title_id.as_str());
+                let source_id = item.media_file_id.as_deref()?;
+                let source_path = item.source_path.as_deref()?;
+                let survivor_path = item.destination_path.as_deref()?;
+                let survivor_id = rows_by_path.get(&(owner, survivor_path))?.id.as_str();
+                (source_id != survivor_id).then(|| IdenticalMediaCopy {
+                    source_title_id: source_title_id.to_owned(),
+                    source_id: source_id.to_owned(),
+                    source_path: source_path.to_owned(),
+                    survivor_id: survivor_id.to_owned(),
+                    survivor_path: survivor_path.to_owned(),
+                    full_content_verified: false,
+                })
+            })
+            .collect::<Vec<_>>();
+        let repo = &self.services.library.media_files;
+        let rejected = repo
+            .conflicting_identical_copy_segments(&copies, &maps)
+            .await?;
+        let mut proven = Vec::new();
+        for index in rejected {
+            let copy = &copies[index];
+            let owner = maps
+                .get(copy.source_title_id.as_str())
+                .map_or(copy.source_title_id.as_str(), |map| {
+                    map.destination_title_id.as_str()
+                });
+            let known = |title, path| {
+                rows_by_path
+                    .get(&(title, path))
+                    .and_then(|row| super::model::KnownSourceContent::from_media_file(row))
+                    .filter(|content| content.mark.is_some())
+            };
+            // MayMerge is only a sample. Preview can block when both complete
+            // hashes are recorded and the disk still vouches for both marks.
+            if let (Some(source), Some(survivor)) = (
+                known(copy.source_title_id.as_str(), copy.source_path.as_str()),
+                known(owner, copy.survivor_path.as_str()),
+            ) && source.full_blake3 == survivor.full_blake3
+            {
+                let left = Disk::process()
+                    .full_hash(
+                        source
+                            .ask(&stored_path_to_path_buf(&copy.source_path))
+                            .recorded_only(),
+                    )
+                    .await
+                    .into_known();
+                let right = Disk::process()
+                    .full_hash(
+                        survivor
+                            .ask(&stored_path_to_path_buf(&copy.survivor_path))
+                            .recorded_only(),
+                    )
+                    .await
+                    .into_known();
+                if let (Some(left), Some(right)) = (left, right)
+                    && left.blake3 == right.blake3
+                    && left.size_bytes == right.size_bytes
+                {
+                    proven.push(copy.clone());
+                }
+            }
+        }
+        let mut conflicts = BTreeMap::new();
+        if !proven.is_empty() {
+            for index in repo
+                .conflicting_identical_copy_segments(&proven, &maps)
+                .await?
+            {
+                let copy = &proven[index];
+                conflicts
+                    .entry(copy.source_title_id.clone())
+                    .or_insert_with(|| copy.source_path.clone());
+            }
+        }
+        Ok(conflicts)
+    }
+
+    /// Confirm content only for pairs whose catalog links cannot be combined.
+    pub(super) async fn proven_segment_copy_conflict<'a>(
+        &self,
+        copies: &'a [IdenticalMediaCopy],
+        maps: &BTreeMap<&str, &super::merge::map::MergeIdentityMap>,
+    ) -> AppResult<Option<&'a IdenticalMediaCopy>> {
+        if copies.is_empty() {
+            return Ok(None);
+        }
+        let repo = &self.services.library.media_files;
+        let conflicts = repo
+            .conflicting_identical_copy_segments(copies, maps)
+            .await?;
+        let mut proven = Vec::new();
+        let mut proven_indices = Vec::new();
+        for index in conflicts {
+            if copies[index].same_content().await {
+                proven.push(copies[index].clone());
+                proven_indices.push(index);
+            }
+        }
+        // Several possible sources for one survivor only conflict if more
+        // than one actually holds the same bytes.
+        if proven.is_empty() {
+            return Ok(None);
+        }
+        let confirmed = repo
+            .conflicting_identical_copy_segments(&proven, maps)
+            .await?;
+        Ok(confirmed
+            .first()
+            .map(|&index| &copies[proven_indices[index]]))
     }
 
     /// FR-080's estimate for a root move: the destination must hold the moved
@@ -2822,6 +3034,7 @@ impl AppUseCase {
             hardlinks: Vec::new(),
             destination_entries: Vec::new(),
             blocked_reason: classified.reason.clone(),
+            segment_conflict_path: None,
             destination_identity: classified.destination_identity.clone(),
             facet_conversion: classified.facet_conversion.clone(),
             associations: classified.associations,
@@ -3181,7 +3394,7 @@ impl AppUseCase {
     /// `current_operation_id` is deliberately `None` here: no operation exists
     /// during a preview, and a *second* operation holding the source title is
     /// exactly the OQ7 hazard the snapshot is asked to report.
-    async fn plan_destination_merges(
+    pub(super) async fn plan_destination_merges(
         &self,
         titles: &[Title],
         identities: &BTreeMap<String, DestinationIdentityOutcome>,
@@ -3937,6 +4150,90 @@ impl RootMoveCatalog for AppUseCaseRootMoveCatalog {
             .validate_folder_conflict(plan, Some(&operation.id), operation.verification_depth)
             .await
     }
+    async fn check_segment_copies_before_transfer(
+        &self,
+        operation_id: &str,
+        title: &super::root_move::RootMoveTitleExecution,
+    ) -> AppResult<()> {
+        // Read the projected survivor rows in one batch per title. The check
+        // runs before the transfer queue can write even a companion file.
+        let sources = title
+            .files
+            .iter()
+            .filter_map(|file| Some((file.media_file_id.as_ref()?, file)))
+            .filter(|(id, _)| !id.starts_with("conflict-media:"))
+            .collect::<Vec<_>>();
+        if sources.is_empty() {
+            return Ok(());
+        }
+        let repo = &self.app.services.library.media_files;
+        let ids = sources
+            .iter()
+            .map(|(id, _)| (*id).clone())
+            .collect::<Vec<_>>();
+        let protected = repo.protected_episode_segment_files(&ids).await?;
+        if protected.is_empty() {
+            return Ok(());
+        }
+        let owner = title
+            .merge_target_title_id
+            .as_deref()
+            .unwrap_or(&title.title_id);
+        let destinations = sources
+            .iter()
+            .filter(|(id, _)| protected.contains(*id))
+            .map(|(_, file)| file.destination_path.clone())
+            .collect::<Vec<_>>();
+        let rows = repo.list_media_files_by_paths(&destinations).await?;
+        let by_path = rows
+            .iter()
+            .filter(|(_, file)| file.title_id == owner)
+            .map(|(path, file)| (path.as_str(), file.id.as_str()))
+            .collect::<BTreeMap<_, _>>();
+        let copies = sources
+            .into_iter()
+            .filter_map(|(id, file)| {
+                let &survivor_id = by_path.get(file.destination_path.as_str())?;
+                (protected.contains(id) && id.as_str() != survivor_id).then(|| IdenticalMediaCopy {
+                    source_title_id: title.title_id.clone(),
+                    source_id: id.clone(),
+                    source_path: file.source_path.clone(),
+                    survivor_id: survivor_id.into(),
+                    survivor_path: file.destination_path.clone(),
+                    full_content_verified: false,
+                })
+            })
+            .collect::<Vec<_>>();
+        if copies.is_empty() {
+            return Ok(());
+        }
+        let map = if owner == title.title_id {
+            None
+        } else {
+            let snapshot = self
+                .app
+                .services
+                .library
+                .title_merges
+                .load_merge_snapshot(&title.title_id, owner, Some(operation_id))
+                .await?;
+            Some(plan_merge(&snapshot).require_identity_map()?.clone())
+        };
+        let maps = map
+            .as_ref()
+            .into_iter()
+            .map(|map| (title.title_id.as_str(), map))
+            .collect();
+        if let Some(copy) = self
+            .app
+            .proven_segment_copy_conflict(&copies, &maps)
+            .await?
+        {
+            return Err(copy.segment_conflict());
+        }
+        Ok(())
+    }
+
     async fn has_other_media_at_path(
         &self,
         title_id: &str,
@@ -4011,12 +4308,13 @@ impl RootMoveCatalog for AppUseCaseRootMoveCatalog {
     }
 
     async fn delete_media_file(&self, media_file_id: &str) -> AppResult<()> {
+        // Source cleanup runs only after this catalog reconciliation succeeds.
         match self
             .app
             .services
             .library
             .media_files
-            .delete_media_file(media_file_id)
+            .delete_unprotected_media_file(media_file_id)
             .await
         {
             Ok(()) => Ok(()),
@@ -4025,6 +4323,59 @@ impl RootMoveCatalog for AppUseCaseRootMoveCatalog {
             Err(AppError::NotFound(_) | AppError::NotFoundReason { .. }) => Ok(()),
             Err(error) => Err(error),
         }
+    }
+
+    async fn reconcile_identical_media_copies(
+        &self,
+        copies: &[IdenticalMediaCopy],
+        owner_title_id: &str,
+        operation_id: &str,
+    ) -> AppResult<()> {
+        let Some(first) = copies.first() else {
+            return Ok(());
+        };
+        let source_title_id = first.source_title_id.as_str();
+        let mut guards = Vec::new();
+        for title in std::collections::BTreeSet::from([source_title_id, owner_title_id]) {
+            guards.push(self.app.episode_segment_write_guard(title).await);
+        }
+        let repo = &self.app.services.library.media_files;
+        let ids = copies
+            .iter()
+            .map(|copy| copy.source_id.clone())
+            .collect::<Vec<_>>();
+        let protected = repo.protected_episode_segment_files(&ids).await?;
+        // On resume, older quick receipts may predate segment confirmation.
+        // A quick receipt alone cannot justify dropping a protected source.
+        for copy in copies
+            .iter()
+            .filter(|copy| protected.contains(&copy.source_id) && !copy.full_content_verified)
+        {
+            if !copy.same_content().await {
+                return Err(AppError::validation_refused_with_facts(
+                    crate::error_reasons::location::VERIFICATION_MISMATCH,
+                    "The protected source was preserved because the full comparison did not prove identity.",
+                    vec![crate::RefusalFact::new(
+                        "filePath",
+                        copy.source_path.as_str(),
+                    )],
+                ));
+            }
+        }
+        let map = if source_title_id != owner_title_id && !protected.is_empty() {
+            let snapshot = self
+                .app
+                .services
+                .library
+                .title_merges
+                .load_merge_snapshot(source_title_id, owner_title_id, Some(operation_id))
+                .await?;
+            Some(plan_merge(&snapshot).require_identity_map()?.clone())
+        } else {
+            None
+        };
+        repo.reconcile_identical_media_copies(copies, owner_title_id, map.as_ref())
+            .await
     }
 
     async fn set_media_file_content_hashes(

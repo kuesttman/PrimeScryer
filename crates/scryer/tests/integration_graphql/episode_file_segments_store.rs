@@ -1,0 +1,1285 @@
+use super::*;
+use scryer_application::episode_file_segments::{SegmentInput, SegmentPosition, SegmentRow};
+use scryer_application::episode_segments_refusal as refusal;
+use scryer_application::location::merge::engine::{TitleMergeRepository, plan_merge};
+use scryer_application::recycle_bin::RecycleBinConfig;
+use scryer_application::testing::{
+    UpgradeForTestInput, execute_manual_upgrade_for_test, execute_upgrade_for_test,
+};
+use scryer_application::upgrade::UpgradeResult;
+use scryer_application::{AppResult, AppUseCase, FileImporter};
+use scryer_domain::{ImportFileResult, ImportMode, ImportSourceSnapshot};
+use scryer_infrastructure_library::media::libraries::title_merge_store::TitleMergeStore;
+use scryer_infrastructure_workflow::workflow::file_importer::FsFileImporter;
+use std::path::Path;
+use std::time::Duration;
+
+fn input(world: &World, path: String) -> Vec<SegmentInput> {
+    vec![SegmentInput {
+        title_id: world.title.id.clone(),
+        file_path: path,
+        positions: vec![
+            SegmentPosition {
+                season: 1,
+                episode: 101,
+            },
+            SegmentPosition {
+                season: 1,
+                episode: 103,
+            },
+        ],
+    }]
+}
+
+async fn confirm(world: &World, rows: Vec<SegmentInput>, id: &str) -> (String, Vec<SegmentRow>) {
+    let preview = world
+        .ctx_app
+        .preview_episode_file_segments(&world.actor, rows.clone())
+        .await
+        .unwrap();
+    let run = world
+        .ctx_app
+        .apply_episode_file_segments(&world.actor, rows, preview.fingerprint, id.into())
+        .await
+        .unwrap();
+    assert!(
+        run.rows.iter().all(|row| row.refusal.is_none()),
+        "{:?}",
+        run.rows
+    );
+    (run.batch_id, run.rows)
+}
+
+async fn exercise_segment_merge_and_repair(world: World) {
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    let gap = world.episode(&season, 1, 102, 102, None, 102).await;
+    let last = world.episode(&season, 1, 103, 103, None, 103).await;
+    let kept = world.episode(&season, 1, 104, 104, None, 104).await;
+    let name = "Synthetic.Merge.S01E101.1080p.WEB-DL.mkv";
+    let file = world.file(name, &first).await;
+    let incumbent = world.file("incumbent.mkv", &last).await;
+    world.primary(&file, &first).await;
+    world.primary(&incumbent, &last).await;
+    let path = format!("/synthetic/{}/{name}", world.title.id);
+    let rows = input(&world, path);
+    let original = world.links().await;
+    let preview = world
+        .ctx_app
+        .preview_episode_file_segments(&world.actor, rows.clone())
+        .await
+        .unwrap();
+    let applied = world
+        .ctx_app
+        .apply_episode_file_segments(
+            &world.actor,
+            rows.clone(),
+            preview.fingerprint.clone(),
+            "first-confirm".into(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(applied.events.len(), 1);
+    let replayed = world
+        .ctx_app
+        .apply_episode_file_segments(
+            &world.actor,
+            rows.clone(),
+            preview.fingerprint,
+            "first-confirm".into(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(replayed.batch_id, applied.batch_id);
+    assert!(replayed.events.is_empty());
+    let stale = world
+        .ctx_app
+        .apply_episode_file_segments(
+            &world.actor,
+            rows.clone(),
+            "0".repeat(64),
+            "old-preview".into(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(stale.validation_reason(), Some(refusal::PREVIEW_STALE));
+    let reverted = world
+        .ctx_app
+        .revert_episode_file_segments(&world.actor, applied.batch_id)
+        .await
+        .unwrap();
+    assert!(reverted.rows[0].refusal.is_none());
+    assert_eq!(world.links().await, original);
+
+    let (batch, changed) = confirm(&world, rows.clone(), "merge-confirm").await;
+    assert_eq!(changed[0].after[0].episode_id, first);
+    assert_eq!(changed[0].after[1].episode_id, last);
+    let links = world.links().await;
+    assert_eq!(links[&(file.clone(), first.clone())], "primary");
+    assert_eq!(links[&(file.clone(), last.clone())], "additional");
+    assert_eq!(links[&(incumbent.clone(), last.clone())], "primary");
+    assert!(!links.keys().any(|(_, episode)| episode == &gap));
+
+    let repair = world
+        .ctx_app
+        .preview_episode_link_repair(&world.actor, &world.title.id, None, 0)
+        .await
+        .unwrap();
+    assert!(
+        repair
+            .items
+            .iter()
+            .any(|item| { item.file_id == file && item.refusal == Some(refusal::PROTECTED) })
+    );
+    let repair_run = world
+        .ctx_app
+        .apply_episode_link_repair(&world.actor, &world.title.id, &repair.fingerprint)
+        .await
+        .unwrap();
+    assert_eq!(repair_run.files_moved, 0);
+    assert!(
+        repair_run
+            .refusals
+            .iter()
+            .any(|item| item.reason == refusal::PROTECTED)
+    );
+    assert_eq!(world.links().await, links);
+
+    let refused = world
+        .shows
+        .merge_episodes(
+            &world.title.id,
+            &[EpisodeMerge {
+                from: last.clone(),
+                into: first.clone(),
+            }],
+        )
+        .await
+        .unwrap();
+    assert!(refused.is_empty());
+    assert_eq!(world.links().await, links);
+
+    // The roles can return to the same values after edits. The stored
+    // revision still prevents restoring the state that preceded confirmation.
+    world.primary(&file, &last).await;
+    world.primary(&incumbent, &last).await;
+    assert_eq!(world.links().await, links);
+    let edited = world
+        .ctx_app
+        .revert_episode_file_segments(&world.actor, batch.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        edited.rows[0].refusal.as_deref(),
+        Some(refusal::PREVIEW_STALE)
+    );
+
+    assert_eq!(
+        world
+            .shows
+            .merge_episodes(
+                &world.title.id,
+                &[EpisodeMerge {
+                    from: last.clone(),
+                    into: kept.clone(),
+                }]
+            )
+            .await
+            .unwrap(),
+        [last]
+    );
+    assert!(
+        world
+            .links()
+            .await
+            .contains_key(&(file.clone(), kept.clone()))
+    );
+    let reverted = world
+        .ctx_app
+        .revert_episode_file_segments(&world.actor, batch)
+        .await
+        .unwrap();
+    assert_eq!(
+        reverted.rows[0].refusal.as_deref(),
+        Some(refusal::PREVIEW_STALE)
+    );
+    assert_eq!(reverted.rows[0].before[1].episode_id, kept);
+    assert_eq!(
+        world
+            .media_files
+            .protected_episode_segment_files(std::slice::from_ref(&file))
+            .await
+            .unwrap(),
+        std::collections::HashSet::from([file])
+    );
+    world.close().await;
+}
+
+struct ConfirmDuringTransfer {
+    app: AppUseCase,
+    actor: User,
+    rows: Vec<SegmentInput>,
+    fingerprint: String,
+}
+
+#[async_trait::async_trait]
+impl FileImporter for ConfirmDuringTransfer {
+    async fn snapshot_import_source(&self, source: &Path) -> AppResult<ImportSourceSnapshot> {
+        FsFileImporter::new().snapshot_import_source(source).await
+    }
+
+    async fn import_file(
+        &self,
+        source: &Path,
+        destination: &Path,
+        mode: ImportMode,
+        expected_source: Option<&ImportSourceSnapshot>,
+    ) -> AppResult<ImportFileResult> {
+        // The upgrade has made its first protection check. Confirm a real
+        // batch in the same app before its transfer returns to finalization.
+        let applied = self
+            .app
+            .apply_episode_file_segments(
+                &self.actor,
+                self.rows.clone(),
+                self.fingerprint.clone(),
+                "during-transfer".into(),
+            )
+            .await?;
+        assert!(applied.rows[0].refusal.is_none(), "{:?}", applied.rows);
+        FsFileImporter::new()
+            .import_file(source, destination, mode, expected_source)
+            .await
+    }
+    async fn remove_import_source_after_verified_import(
+        &self,
+        guard: scryer_domain::ImportSourceCleanupGuard,
+        final_dest_path: &Path,
+    ) -> AppResult<()> {
+        FsFileImporter::new()
+            .remove_import_source_after_verified_import(guard, final_dest_path)
+            .await
+    }
+}
+
+async fn exercise_segment_upgrade_race(world: World) {
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    let last = world.episode(&season, 1, 103, 103, None, 103).await;
+    let temp = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+    let media = tempfile::tempdir_in(&temp).unwrap();
+    let downloads = tempfile::tempdir_in(&temp).unwrap();
+    let source = downloads.path().join("Synthetic.Merge.2160p.mkv");
+    std::fs::write(&source, b"synthetic upgrade").unwrap();
+    let segment_path = media.path().join("Synthetic.Merge.S01E101.mkv");
+    let incumbent_path = media.path().join("Synthetic.Merge.S01E103.mkv");
+    let mut files = Vec::new();
+    for (path, episode) in [(&segment_path, &first), (&incumbent_path, &last)] {
+        std::fs::write(path, b"original").unwrap();
+        let file = world
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: world.title.id.clone(),
+                file_path: path.to_string_lossy().into_owned(),
+                size_bytes: 8,
+                quality_label: Some("1080p".into()),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        world
+            .media_files
+            .link_file_to_episode(&file, episode)
+            .await
+            .unwrap();
+        world.primary(&file, episode).await;
+        files.push(
+            world
+                .media_files
+                .get_media_file_by_id(&file)
+                .await
+                .unwrap()
+                .unwrap(),
+        );
+    }
+    let rows = input(&world, segment_path.to_string_lossy().into_owned());
+    let preview = world
+        .ctx_app
+        .preview_episode_file_segments(&world.actor, rows.clone())
+        .await
+        .unwrap();
+    let importer = Arc::new(ConfirmDuringTransfer {
+        app: world.ctx_app.clone(),
+        actor: world.actor.clone(),
+        rows,
+        fingerprint: preview.fingerprint,
+    });
+    let app = world
+        .ctx_app
+        .with_test_overrides(|builder| builder.with_file_importer(importer));
+    let media_root = media.path().to_str().unwrap();
+    let recycle_config = RecycleBinConfig {
+        enabled: false,
+        base_path: media.path().join(".scryer-recycle"),
+        retention_days: 7,
+        cleanup_enabled: false,
+        validation_error: None,
+        source_roots: vec![media.path().to_path_buf()],
+    };
+
+    // The first attempt reaches the real transfer and learns of the new
+    // segment record before any incumbent can be moved. The second attempts
+    // to upgrade the other episode, where the compound file is additional.
+    for (at, episode) in [&first, &last].into_iter().enumerate() {
+        let destination = if at == 0 {
+            &segment_path
+        } else {
+            &incumbent_path
+        };
+        let upgrade = execute_upgrade_for_test(
+            &app,
+            UpgradeForTestInput {
+                actor: &world.actor,
+                title: &world.title,
+                existing_file: &files[at],
+                source_path: &source,
+                dest_path: destination,
+                parsed: scryer_application::parse_release_metadata("Synthetic.Merge.2160p.WEB-DL"),
+                final_score: 900,
+                target_episode_ids: std::slice::from_ref(episode),
+                media_root: Some(media_root),
+                recycle_config: &recycle_config,
+            },
+        );
+        let result = tokio::time::timeout(Duration::from_secs(30), upgrade)
+            .await
+            .expect("upgrade must complete")
+            .expect("upgrade attempt");
+        let UpgradeResult::Rejected(rejection) = result else {
+            panic!("an automatic upgrade of either segment must be held");
+        };
+        assert_eq!(rejection.recycle_reason, refusal::PROTECTED);
+        assert_eq!(std::fs::read(&segment_path).unwrap(), b"original");
+        assert_eq!(std::fs::read(&incumbent_path).unwrap(), b"original");
+        assert_eq!(std::fs::read(&source).unwrap(), b"synthetic upgrade");
+        assert_eq!(std::fs::read_dir(media.path()).unwrap().count(), 2);
+    }
+    let links = world.links().await;
+    assert_eq!(links[&(files[0].id.clone(), last)], "additional");
+    world.close().await;
+}
+
+#[test]
+fn sqlite_confirmed_segments_guard_repair_merge_and_upgrade() {
+    run_refresh_test("episode-segments-sqlite", || async {
+        tokio::time::timeout(Duration::from_secs(120), async {
+            exercise_segment_merge_and_repair(World::sqlite(MediaFacet::Series).await).await;
+            exercise_segment_rename_reversal(World::sqlite(MediaFacet::Series).await).await;
+            exercise_segment_end_protection(World::sqlite(MediaFacet::Series).await).await;
+            exercise_segment_manual_swap(World::sqlite(MediaFacet::Series).await).await;
+            exercise_segment_merge_undo(World::sqlite(MediaFacet::Series).await).await;
+            exercise_segment_title_merge(World::sqlite(MediaFacet::Series).await).await;
+            exercise_manual_segment_upgrade(
+                World::sqlite(MediaFacet::Series).await,
+                ManualReplacement::Retire,
+            )
+            .await;
+            exercise_manual_segment_upgrade(
+                World::sqlite(MediaFacet::Series).await,
+                ManualReplacement::Keep,
+            )
+            .await;
+            exercise_manual_segment_upgrade(
+                World::sqlite(MediaFacet::Series).await,
+                ManualReplacement::RetireOnlyVersion,
+            )
+            .await;
+            exercise_segment_upgrade_race(World::sqlite(MediaFacet::Series).await).await;
+        })
+        .await
+        .expect("SQLite segment tests must complete");
+    });
+}
+
+#[test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+fn postgres_confirmed_segments_guard_repair_merge_and_upgrade() {
+    run_refresh_test("episode-segments-postgres", || async {
+        tokio::time::timeout(Duration::from_secs(120), async {
+            let Some(world) = World::postgres(MediaFacet::Series).await else {
+                return;
+            };
+            exercise_segment_merge_and_repair(world).await;
+            exercise_segment_rename_reversal(World::postgres(MediaFacet::Series).await.unwrap())
+                .await;
+            exercise_segment_end_protection(World::postgres(MediaFacet::Series).await.unwrap())
+                .await;
+            exercise_segment_manual_swap(World::postgres(MediaFacet::Series).await.unwrap()).await;
+            exercise_segment_merge_undo(World::postgres(MediaFacet::Series).await.unwrap()).await;
+            exercise_segment_title_merge(World::postgres(MediaFacet::Series).await.unwrap()).await;
+            exercise_manual_segment_upgrade(
+                World::postgres(MediaFacet::Series).await.unwrap(),
+                ManualReplacement::RetireOnlyVersion,
+            )
+            .await;
+            exercise_segment_upgrade_race(World::postgres(MediaFacet::Series).await.unwrap()).await;
+        })
+        .await
+        .expect("PostgreSQL segment tests must complete");
+    });
+}
+
+async fn exercise_segment_rename_reversal(world: World) {
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    world.episode(&season, 1, 103, 103, None, 103).await;
+    let file = world.file("before.mkv", &first).await;
+    let before = world.links().await;
+    let path = format!("/synthetic/{}/before.mkv", world.title.id);
+    let (batch, _) = confirm(&world, input(&world, path), "rename").await;
+    let renamed = format!("/synthetic/{}/after.mkv", world.title.id);
+    world
+        .media_files
+        .update_media_file_path(&file, &renamed)
+        .await
+        .unwrap();
+    world
+        .exec(format!(
+            "UPDATE media_files SET size_bytes = 200 WHERE id = '{file}'"
+        ))
+        .await;
+    let body = world.run(
+        "mutation($input: ID!) { revertEpisodeFileSegments(batchId: $input) { rows { refusal filePath } } }",
+        json!(batch),
+    ).await;
+    assert!(body["errors"].is_null(), "{body}");
+    let row = &body["data"]["revertEpisodeFileSegments"]["rows"][0];
+    assert!(row["refusal"].is_null(), "{body}");
+    assert_eq!(row["filePath"].as_str(), Some(renamed.as_str()));
+    assert_eq!(world.links().await, before);
+    world.close().await;
+}
+
+async fn exercise_segment_end_protection(world: World) {
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    let last = world.episode(&season, 1, 103, 103, None, 103).await;
+    let file = world.file("edited.mkv", &first).await;
+    let rows = input(&world, format!("/synthetic/{}/edited.mkv", world.title.id));
+    let (batch, _) = confirm(&world, rows.clone(), "original-segments").await;
+    let alternate = world.file("alternate.mkv", &last).await;
+    world.primary(&alternate, &last).await;
+    let links = world.links().await;
+    let refused = world
+        .ctx_app
+        .revert_episode_file_segments(&world.actor, batch.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        refused.rows[0].refusal.as_deref(),
+        Some(refusal::PREVIEW_STALE)
+    );
+
+    let body = world.run(
+        "mutation($input: ID!) { revertEpisodeFileSegments(batchId: $input, mode: END_PROTECTION) { rows { refusal } } }",
+        json!(batch),
+    ).await;
+    assert!(body["errors"].is_null(), "{body}");
+    assert!(
+        body["data"]["revertEpisodeFileSegments"]["rows"][0]["refusal"].is_null(),
+        "{body}"
+    );
+    assert_eq!(world.links().await, links);
+    assert!(
+        world
+            .media_files
+            .protected_episode_segment_files(&[file])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    use scryer_application::DomainEventRepository;
+    use scryer_domain::{DomainEventFilter, DomainEventPayload, DomainEventType};
+    use scryer_infrastructure_workflow::workflow::stores::DomainEventStore;
+    let datastore = match &world.database {
+        Database::Sqlite(_) => world.ctx.db.datastore(),
+        Database::Postgres { pool, .. } => StoreDatastore::Postgres { pool: pool.clone() },
+    };
+    let events = DomainEventStore::new(datastore)
+        .list(&DomainEventFilter {
+            title_id: Some(world.title.id.clone()),
+            event_types: Some(vec![DomainEventType::MediaFileReassigned]),
+            limit: 10,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert!(events.iter().any(|event| matches!(
+        &event.payload,
+        DomainEventPayload::MediaFileReassigned(data)
+            if data.episode_segment_protection_ended == Some(true)
+                && data.previous_episode_ids == data.episode_ids
+    )));
+    confirm(&world, rows, "segments-after-end").await;
+    world.close().await;
+}
+
+async fn exercise_segment_manual_swap(world: World) {
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    let last = world.episode(&season, 1, 103, 103, None, 103).await;
+    let original = world.file("original.mkv", &first).await;
+    let path = format!("/synthetic/{}/original.mkv", world.title.id);
+    let (batch, _) = confirm(&world, input(&world, path), "converted-segments").await;
+    let replacement = world.file("converted.mkv", &first).await;
+
+    let links = world.links().await;
+    let error = world
+        .media_files
+        .replace_manual_media_file_for_upgrade(
+            &original,
+            &replacement,
+            &format!("/synthetic/{}/converted.mkv", world.title.id),
+            &[],
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.validation_reason(),
+        Some("EPISODE_SEGMENTS_REPLACEMENT_LINKS_CHANGED")
+    );
+    assert_eq!(world.links().await, links);
+    world
+        .media_files
+        .link_file_to_episode(&replacement, &last)
+        .await
+        .unwrap();
+    world
+        .media_files
+        .replace_manual_media_file_for_upgrade(
+            &original,
+            &replacement,
+            &format!("/synthetic/{}/converted.mkv", world.title.id),
+            &[],
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        world
+            .media_files
+            .protected_episode_segment_files(&[original, replacement.clone()])
+            .await
+            .unwrap(),
+        std::collections::HashSet::from([replacement.clone()]),
+    );
+    let run = world
+        .ctx_app
+        .revert_episode_file_segments(&world.actor, batch)
+        .await
+        .unwrap();
+    assert!(run.rows[0].refusal.is_none(), "{:?}", run.rows);
+    assert_eq!(run.rows[0].file_id.as_deref(), Some(replacement.as_str()));
+    world.close().await;
+}
+
+async fn exercise_segment_merge_undo(world: World) {
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    let last = world.episode(&season, 1, 103, 103, None, 103).await;
+    let kept = world.episode(&season, 1, 104, 104, None, 104).await;
+    let kept_first = world.episode(&season, 1, 102, 102, None, 102).await;
+    let file = world.file("merge-undo.mkv", &first).await;
+    let (batch, _) = confirm(
+        &world,
+        input(
+            &world,
+            format!("/synthetic/{}/merge-undo.mkv", world.title.id),
+        ),
+        "merge-undo",
+    )
+    .await;
+    let links = world.links().await;
+    assert_eq!(
+        world
+            .shows
+            .merge_episodes(
+                &world.title.id,
+                &[EpisodeMerge {
+                    from: last.clone(),
+                    into: kept
+                }],
+            )
+            .await
+            .unwrap(),
+        [last.clone()]
+    );
+    let merges = world.merges(10, 0).await;
+    assert_eq!(
+        world
+            .shows
+            .merge_episodes(
+                &world.title.id,
+                &[EpisodeMerge {
+                    from: first.clone(),
+                    into: kept_first
+                }],
+            )
+            .await
+            .unwrap(),
+        [first.clone()]
+    );
+    let newer = world
+        .merges(10, 0)
+        .await
+        .into_iter()
+        .find(|pair| pair["fromEpisodeId"].as_str() == Some(first.as_str()))
+        .unwrap();
+    let body = world.undo_pair(&newer["id"]).await;
+    assert!(body["errors"].is_null(), "{body}");
+    let body = world.undo_pair(&merges[0]["id"]).await;
+    assert!(body["errors"].is_null(), "{body}");
+    assert_eq!(world.links().await, links);
+    let run = world
+        .ctx_app
+        .revert_episode_file_segments(&world.actor, batch)
+        .await
+        .unwrap();
+    assert_eq!(run.rows[0].file_id.as_deref(), Some(file.as_str()));
+    assert_eq!(run.rows[0].before[0].episode_id, first);
+    assert_eq!(run.rows[0].before[1].episode_id, last);
+    world.close().await;
+}
+
+fn segment_test_datastore(world: &World) -> StoreDatastore {
+    match &world.database {
+        Database::Sqlite(_) => world.ctx.db.datastore(),
+        Database::Postgres { pool, .. } => StoreDatastore::Postgres { pool: pool.clone() },
+    }
+}
+
+async fn exercise_segment_title_merge(mut world: World) {
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    world.episode(&season, 1, 103, 103, None, 103).await;
+    let mut batches = Vec::new();
+    for name in ["restore.mkv", "end.mkv"] {
+        let file = world.file(name, &first).await;
+        let path = format!("/synthetic/{}/{name}", world.title.id);
+        let (batch, _) = confirm(&world, input(&world, path), name).await;
+        batches.push((batch, file));
+    }
+
+    let datastore = segment_test_datastore(&world);
+    let mut destination = world.title.clone();
+    destination.id = Id::new().0;
+    destination.name = "Segment merge destination".into();
+    destination.external_ids.clear();
+    destination.folder_path = None;
+    TitleStore::new(datastore.clone())
+        .create(destination.clone())
+        .await
+        .unwrap();
+    let source = std::mem::replace(&mut world.title, destination);
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    let last = world.episode(&season, 1, 103, 103, None, 103).await;
+    let store = TitleMergeStore::new(datastore);
+    let snapshot = store
+        .load_merge_snapshot(&source.id, &world.title.id, None)
+        .await
+        .unwrap();
+    store
+        .execute_title_merge(&plan_merge(&snapshot))
+        .await
+        .unwrap();
+
+    let (restore, restored_file) = &batches[0];
+    let run = world
+        .ctx_app
+        .revert_episode_file_segments(&world.actor, restore.clone())
+        .await
+        .unwrap();
+    assert!(run.rows[0].refusal.is_none(), "{:?}", run.rows);
+    assert_eq!(run.rows[0].title_id, world.title.id);
+    assert_eq!(run.rows[0].after[0].episode_id, first);
+
+    let (end, ended_file) = &batches[1];
+    let links = world.links().await;
+    assert!(!links.contains_key(&(restored_file.clone(), last.clone())));
+    assert!(links.contains_key(&(ended_file.clone(), last)));
+    let run = world
+        .ctx_app
+        .revert_episode_file_segments_with_mode(
+            &world.actor,
+            end.clone(),
+            scryer_application::episode_file_segments::SegmentRevertMode::EndProtection,
+        )
+        .await
+        .unwrap();
+    assert!(run.rows[0].refusal.is_none(), "{:?}", run.rows);
+    assert_eq!(run.rows[0].title_id, world.title.id);
+    assert_eq!(world.links().await, links);
+    assert!(
+        world
+            .media_files
+            .protected_episode_segment_files(&[restored_file.clone(), ended_file.clone()])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    world.close().await;
+}
+
+struct MustNotTransfer;
+
+#[async_trait::async_trait]
+impl FileImporter for MustNotTransfer {
+    async fn snapshot_import_source(&self, source: &Path) -> AppResult<ImportSourceSnapshot> {
+        FsFileImporter::new().snapshot_import_source(source).await
+    }
+
+    async fn import_file(
+        &self,
+        _source: &Path,
+        _destination: &Path,
+        _mode: ImportMode,
+        _expected_source: Option<&ImportSourceSnapshot>,
+    ) -> AppResult<ImportFileResult> {
+        panic!("different coverage must be refused before transferring the replacement");
+    }
+
+    async fn remove_import_source_after_verified_import(
+        &self,
+        _guard: scryer_domain::ImportSourceCleanupGuard,
+        _final_dest_path: &Path,
+    ) -> AppResult<()> {
+        panic!("the refused upgrade must preserve the import source");
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ManualReplacement {
+    Keep,
+    Retire,
+    RetireOnlyVersion,
+}
+
+async fn exercise_manual_segment_upgrade(world: World, policy: ManualReplacement) {
+    let keep = policy == ManualReplacement::Keep;
+    let require_only_version = policy == ManualReplacement::RetireOnlyVersion;
+    let media = tempfile::tempdir().unwrap();
+    let downloads = tempfile::tempdir().unwrap();
+    let media_root = media.path().canonicalize().unwrap();
+    let old_path = media_root.join("original.mkv");
+    let source = downloads.path().join("Synthetic.Merge.S01E101.2160p.mkv");
+    std::fs::write(&old_path, b"original").unwrap();
+    std::fs::write(&source, b"synthetic upgrade").unwrap();
+
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    let last = world.episode(&season, 1, 103, 103, None, 103).await;
+    let path = old_path.to_string_lossy().into_owned();
+    let file = world
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: world.title.id.clone(),
+            file_path: path.clone(),
+            size_bytes: 8,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    world
+        .media_files
+        .link_file_to_episode(&file, &first)
+        .await
+        .unwrap();
+    world.primary(&file, &first).await;
+    confirm(&world, input(&world, path), "manual-upgrade").await;
+    let before = world.links().await;
+    let old = world
+        .media_files
+        .get_media_file_by_id(&file)
+        .await
+        .unwrap()
+        .unwrap();
+
+    if keep {
+        seed_library_settings_definitions(&world.ctx).await;
+        world
+            .ctx
+            .settings_store
+            .upsert_setting_value(
+                "system",
+                scryer_application::IMPORT_KEEP_REPLACED_FILES_KEY,
+                Some(world.title.library_id.clone()),
+                "true",
+                "test",
+                None,
+            )
+            .await
+            .unwrap();
+    }
+    let importer: Arc<dyn FileImporter> = if keep {
+        Arc::new(FsFileImporter::new())
+    } else {
+        Arc::new(MustNotTransfer)
+    };
+    let app = world
+        .ctx_app
+        .with_test_overrides(|builder| builder.with_file_importer(importer));
+    let recycle_config = RecycleBinConfig {
+        enabled: false,
+        base_path: media_root.join(".scryer-recycle"),
+        retention_days: 7,
+        cleanup_enabled: false,
+        validation_error: None,
+        source_roots: vec![media_root.clone()],
+    };
+    let upgrade_input = |target_episode_ids| UpgradeForTestInput {
+        actor: &world.actor,
+        title: &world.title,
+        existing_file: &old,
+        source_path: &source,
+        dest_path: &old_path,
+        parsed: scryer_application::parse_release_metadata("Synthetic.Merge.S01E101.2160p"),
+        final_score: 900,
+        target_episode_ids,
+        media_root: media_root.to_str(),
+        recycle_config: &recycle_config,
+    };
+    let matching_episodes = [first.clone(), last.clone()];
+    let result = execute_manual_upgrade_for_test(
+        &app,
+        upgrade_input(std::slice::from_ref(&first)),
+        require_only_version,
+    )
+    .await;
+    assert_eq!(std::fs::read(&old_path).unwrap(), b"original");
+    if keep {
+        assert!(matches!(result.unwrap(), UpgradeResult::Upgraded(_)));
+        let files = world
+            .media_files
+            .list_media_files_for_title(&world.title.id)
+            .await
+            .unwrap();
+        let ids = files.iter().map(|row| row.id.clone()).collect::<Vec<_>>();
+        assert!(ids.iter().any(|id| id != &file));
+        assert_eq!(
+            world
+                .media_files
+                .protected_episode_segment_files(&ids)
+                .await
+                .unwrap(),
+            std::collections::HashSet::from([file.clone()])
+        );
+        let links = world.links().await;
+        assert_eq!(links[&(file.clone(), first.clone())], "additional");
+        assert_eq!(links[&(file.clone(), last.clone())], "additional");
+    } else {
+        let error = result.err().expect("different coverage must be refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::REPLACEMENT_LINKS_CHANGED)
+        );
+        assert_eq!(world.links().await, before);
+        assert_eq!(std::fs::read_dir(&media_root).unwrap().count(), 1);
+        assert_eq!(std::fs::read(&source).unwrap(), b"synthetic upgrade");
+    }
+
+    if require_only_version {
+        let app = world.ctx_app.with_test_overrides(|builder| {
+            builder.with_file_importer(Arc::new(FsFileImporter::new()))
+        });
+        let UpgradeResult::Upgraded(outcome) =
+            execute_manual_upgrade_for_test(&app, upgrade_input(&matching_episodes), true)
+                .await
+                .expect("a manual replacement with matching coverage must succeed")
+        else {
+            panic!("the manual replacement was rejected");
+        };
+        assert_eq!(std::fs::read(&old_path).unwrap(), b"synthetic upgrade");
+        assert_eq!(std::fs::read_dir(&media_root).unwrap().count(), 1);
+        let replacement = outcome.new_file_id;
+        assert_ne!(replacement, file);
+        assert_eq!(
+            world.links().await,
+            before
+                .into_iter()
+                .map(|((_, episode), role)| ((replacement.clone(), episode), role))
+                .collect::<std::collections::BTreeMap<_, _>>(),
+        );
+        assert_eq!(
+            world
+                .media_files
+                .protected_episode_segment_files(&[file, replacement.clone()])
+                .await
+                .unwrap(),
+            std::collections::HashSet::from([replacement]),
+        );
+    }
+    world.close().await;
+}
+
+#[test]
+fn sqlite_protected_identical_location_copies_require_matching_episode_links() {
+    run_refresh_test("episode-segments-location-dedup", || async {
+        tokio::time::timeout(Duration::from_secs(120), async {
+            for scenario in [
+                SegmentLocationCase::Matching,
+                SegmentLocationCase::KnownConflict,
+                SegmentLocationCase::LateConflict,
+                SegmentLocationCase::DifferentContent,
+            ] {
+                exercise_segment_location_dedup(World::sqlite(MediaFacet::Series).await, scenario)
+                    .await;
+            }
+        })
+        .await
+        .expect("location deduplication completes");
+    });
+}
+
+#[test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+fn postgres_protected_identical_location_copies_require_matching_episode_links() {
+    run_refresh_test("episode-segments-location-dedup-postgres", || async {
+        tokio::time::timeout(Duration::from_secs(120), async {
+            let Some(world) = World::postgres(MediaFacet::Series).await else {
+                return;
+            };
+            exercise_segment_location_dedup(world, SegmentLocationCase::Matching).await;
+            exercise_segment_location_dedup(
+                World::postgres(MediaFacet::Series).await.unwrap(),
+                SegmentLocationCase::LateConflict,
+            )
+            .await;
+        })
+        .await
+        .expect("PostgreSQL location deduplication completes");
+    });
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SegmentLocationCase {
+    Matching,
+    KnownConflict,
+    LateConflict,
+    DifferentContent,
+}
+
+async fn exercise_segment_location_dedup(mut world: World, case: SegmentLocationCase) {
+    use scryer_application::disk::{Disk, HashAsk};
+    use scryer_application::location::model::{PersistedContentHashes, TitleCheckpointState};
+    use scryer_application::location::preview::PlanItemKind;
+    use scryer_infrastructure_library::media::libraries::location_operation_store::LocationOperationStore;
+    use scryer_infrastructure_workflow::workflow::stores::workflow_operation_store::WorkflowOperationStore;
+
+    use scryer_application::LibraryRootDraft;
+    use scryer_application::location::classify::DestinationRequest;
+    use scryer_application::location::model::LocationOperationState;
+    use scryer_application::location::operations::{RootMovePreviewRequest, StartRootMoveRequest};
+    use scryer_application::location::preview::PlanConfirmationRequest;
+
+    let datastore = match &world.database {
+        Database::Sqlite(_) => world.ctx.db.datastore(),
+        Database::Postgres { pool, .. } => {
+            let datastore = StoreDatastore::Postgres { pool: pool.clone() };
+            scryer_infrastructure_identity::users::store::UserStore::new(datastore.clone())
+                .create(world.actor.clone())
+                .await
+                .unwrap();
+            datastore
+        }
+    };
+    let titles = TitleStore::new(datastore.clone());
+    let libraries = LibraryStore::new(datastore.clone());
+    world.ctx_app = world.ctx_app.with_test_overrides(|services| {
+        services
+            .with_location_operation_repository(Arc::new(LocationOperationStore::new(
+                datastore.clone(),
+            )))
+            .with_job_runs(Arc::new(WorkflowOperationStore::new(datastore.clone())))
+            .with_title_merge_repository(Arc::new(TitleMergeStore::new(datastore)))
+    });
+    let dirs = tempfile::tempdir().unwrap();
+    let root = dirs.path().canonicalize().unwrap();
+    let source_root = root.join("source");
+    let destination_root = root.join("destination");
+    let source_folder = source_root.join("Series");
+    let destination_folder = destination_root.join("Series");
+    std::fs::create_dir_all(&source_folder).unwrap();
+    std::fs::create_dir_all(&destination_folder).unwrap();
+    let source_path = source_folder.join("duplicate.mkv");
+    let destination_path = destination_folder.join("duplicate.mkv");
+    let bytes = vec![42; 3 * 1024 * 1024];
+    let mut incoming = bytes.clone();
+    if case == SegmentLocationCase::DifferentContent {
+        incoming[1536 * 1024] = 43;
+    }
+    std::fs::write(&source_path, &incoming).unwrap();
+    std::fs::write(&destination_path, &bytes).unwrap();
+    let companion = source_folder.join("cover.jpg");
+    std::fs::write(&companion, b"synthetic artwork").unwrap();
+
+    libraries
+        .set_root_path(&world.title.root_folder_id, source_root.to_str().unwrap())
+        .await
+        .unwrap();
+    titles
+        .set_folder_path(&world.title.id, source_folder.to_str().unwrap())
+        .await
+        .unwrap();
+    let mut library = libraries
+        .get_by_id(&world.title.library_id)
+        .await
+        .unwrap()
+        .unwrap();
+    library.id = Id::new().0;
+    library.name = "Segment move destination".into();
+    library.slug = "segment-move-destination".into();
+    library.is_default = false;
+    let library = libraries
+        .create(
+            library,
+            vec![LibraryRootDraft {
+                id: None,
+                path: destination_root.to_string_lossy().into_owned(),
+                is_default: true,
+            }],
+        )
+        .await
+        .unwrap();
+
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    world.episode(&season, 1, 103, 103, None, 103).await;
+    let source_file = world.file("duplicate.mkv", &first).await;
+    world
+        .media_files
+        .update_media_file_path(&source_file, source_path.to_str().unwrap())
+        .await
+        .unwrap();
+    let (batch, _) = confirm(
+        &world,
+        input(&world, source_path.to_string_lossy().into_owned()),
+        "move-dedup",
+    )
+    .await;
+
+    let mut destination = world.title.clone();
+    destination.id = Id::new().0;
+    destination.library_id = library.id;
+    destination.root_folder_id = library.roots[0].id.clone();
+    destination.folder_path = Some(destination_folder.to_string_lossy().into_owned());
+    titles.create(destination.clone()).await.unwrap();
+    let source = std::mem::replace(&mut world.title, destination);
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    let last = world.episode(&season, 1, 103, 103, None, 103).await;
+    let survivor = world.file("duplicate.mkv", &first).await;
+    world.primary(&survivor, &first).await;
+    world
+        .media_files
+        .update_media_file_path(&survivor, destination_path.to_str().unwrap())
+        .await
+        .unwrap();
+    if case == SegmentLocationCase::Matching {
+        world
+            .media_files
+            .link_file_to_episode(&survivor, &last)
+            .await
+            .unwrap();
+        world.primary(&survivor, &last).await;
+    }
+
+    if case == SegmentLocationCase::KnownConflict {
+        for (id, path) in [(&source_file, &source_path), (&survivor, &destination_path)] {
+            let hash = Disk::process()
+                .full_hash(HashAsk::new(path.as_path()))
+                .await
+                .into_known()
+                .expect("full hash");
+            world
+                .media_files
+                .update_media_file_content_hashes(
+                    id,
+                    &PersistedContentHashes::from_known(&hash, Utc::now()),
+                )
+                .await
+                .unwrap();
+        }
+    }
+
+    let mut unrelated = source.clone();
+    unrelated.id = Id::new().0;
+    unrelated.name = "Unrelated series".into();
+    unrelated.imdb_id = None;
+    unrelated.external_ids.clear();
+    unrelated.slug = None;
+    let unrelated_folder = source_root.join("Unrelated series");
+    std::fs::create_dir_all(&unrelated_folder).unwrap();
+    let unrelated_path = unrelated_folder.join("unrelated.mkv");
+    std::fs::write(&unrelated_path, b"unrelated synthetic media").unwrap();
+    unrelated.folder_path = Some(unrelated_folder.to_string_lossy().into_owned());
+    titles.create(unrelated.clone()).await.unwrap();
+    let unrelated_file = world
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: unrelated.id.clone(),
+            file_path: unrelated_path.to_string_lossy().into_owned(),
+            size_bytes: 25,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+
+    let request = RootMovePreviewRequest {
+        title_ids: vec![source.id.clone(), unrelated.id.clone()],
+        destination: DestinationRequest::to_root(world.title.root_folder_id.clone()),
+    };
+    let preview = world
+        .ctx_app
+        .preview_root_move(&world.actor, request.clone())
+        .await
+        .unwrap();
+    if case == SegmentLocationCase::KnownConflict {
+        let section = preview.plan.section(PlanItemKind::Blocked).unwrap();
+        assert_eq!(preview.plan.counts.for_kind(PlanItemKind::Blocked), 1);
+        let item = &section.items.items[0];
+        assert_eq!(item.title_id.as_deref(), Some(source.id.as_str()));
+        assert_eq!(
+            item.reason_code.as_deref(),
+            Some("EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT")
+        );
+        assert_eq!(item.source_path.as_deref(), source_path.to_str());
+        assert!(preview.execution.title(&unrelated.id).is_some());
+    } else {
+        assert_eq!(preview.plan.counts.for_kind(PlanItemKind::Dedup), 1);
+        let accepted = world
+            .ctx_app
+            .start_root_move(
+                &world.actor,
+                StartRootMoveRequest {
+                    title_ids: request.title_ids,
+                    destination: request.destination,
+                    confirmation: PlanConfirmationRequest {
+                        fingerprint: preview.plan.fingerprint,
+                        typed_confirmation: None,
+                    },
+                },
+            )
+            .await
+            .unwrap();
+        let operation = loop {
+            let operation = world
+                .ctx_app
+                .location_operation(&accepted.operation.id)
+                .await
+                .unwrap()
+                .unwrap();
+            if operation.state.is_terminal() {
+                break operation;
+            }
+            tokio::task::yield_now().await;
+        };
+        if case == SegmentLocationCase::LateConflict {
+            let checkpoints = world
+                .ctx_app
+                .location_operation_checkpoints(&operation.id)
+                .await
+                .unwrap();
+            let failed = checkpoints
+                .iter()
+                .find(|row| row.title_id == source.id)
+                .unwrap();
+            assert_eq!(failed.state, TitleCheckpointState::Failed);
+            let outcome = world
+                .ctx_app
+                .location_transfer_title_outcome(&world.actor, &operation.id, &source.id)
+                .await
+                .unwrap()
+                .unwrap();
+            let refusal = outcome.refusal.as_ref().unwrap();
+            assert_eq!(refusal.reason, "EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT");
+            assert_eq!(
+                refusal.facts.get("filePath"),
+                Some(&scryer_application::location::live::TitleRefusalFact::Text(
+                    source_path.to_string_lossy().into_owned(),
+                )),
+            );
+            assert_eq!(std::fs::read(&source_path).unwrap(), incoming);
+            assert!(companion.exists());
+            assert!(!destination_folder.join("cover.jpg").exists());
+        } else {
+            assert!(
+                matches!(
+                    operation.state,
+                    LocationOperationState::Completed
+                        | LocationOperationState::CompletedWithWarnings
+                ),
+                "{operation:?}"
+            );
+            assert!(!source_path.exists());
+            if case == SegmentLocationCase::DifferentContent {
+                let row = world
+                    .media_files
+                    .get_media_file_by_id(&source_file)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                assert_ne!(row.file_path, destination_path.to_string_lossy());
+                assert_eq!(std::fs::read(&row.file_path).unwrap(), incoming);
+            } else {
+                assert!(
+                    world
+                        .media_files
+                        .get_media_file_by_id(&source_file)
+                        .await
+                        .unwrap()
+                        .is_none()
+                );
+                let run = world
+                    .ctx_app
+                    .revert_episode_file_segments(&world.actor, batch)
+                    .await
+                    .unwrap();
+                assert!(run.rows[0].refusal.is_none(), "{:?}", run.rows);
+                assert_eq!(run.rows[0].file_id.as_deref(), Some(survivor.as_str()));
+                assert_eq!(run.rows[0].after[0].episode_id, first);
+            }
+        }
+        assert_eq!(
+            titles
+                .get_by_id(&unrelated.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .root_folder_id,
+            world.title.root_folder_id,
+        );
+        let moved = world
+            .media_files
+            .get_media_file_by_id(&unrelated_file)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            std::fs::read(&moved.file_path).unwrap(),
+            b"unrelated synthetic media"
+        );
+        assert_ne!(moved.file_path, unrelated_path.to_string_lossy());
+    }
+    if case != SegmentLocationCase::Matching {
+        assert_eq!(
+            world
+                .media_files
+                .protected_episode_segment_files(&[source_file.clone(), survivor])
+                .await
+                .unwrap(),
+            std::collections::HashSet::from([source_file]),
+        );
+    }
+    assert_eq!(std::fs::read(&destination_path).unwrap(), bytes);
+    world.close().await;
+}

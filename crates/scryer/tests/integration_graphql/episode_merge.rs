@@ -2755,3 +2755,6 @@ async fn postgres_graphql_episode_merge_takes_the_season_before_its_episodes() {
     assert_eq!(body["data"]["applyEpisodeMerge"]["pairsMerged"], 2);
     world.close().await;
 }
+
+#[path = "episode_file_segments_store.rs"]
+mod episode_file_segments_store;

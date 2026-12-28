@@ -3382,6 +3382,25 @@ impl AppUseCase {
                 incumbent.iter().map(|file| file.title_id.clone()).collect(),
             )
             .await?;
+        let _segments = if let Some(file) = incumbent.as_ref() {
+            let guard = self.episode_segment_write_guard(&file.title_id).await;
+            if !self
+                .services
+                .library
+                .media_files
+                .protected_episode_segment_files(std::slice::from_ref(&file.id))
+                .await?
+                .is_empty()
+            {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::jobs::RESTORE_DESTINATION_SEGMENTS_PROTECTED,
+                    "The destination has confirmed episode segments. Restore keeping both files.",
+                ));
+            }
+            Some(guard)
+        } else {
+            None
+        };
         let displaced_manifest = crate::recycle_bin::RecycleManifest {
             schema: None,
             entry_id: None,

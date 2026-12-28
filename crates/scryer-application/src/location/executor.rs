@@ -458,6 +458,15 @@ pub(super) fn finished_title_detail(notes: &[String], warnings: &[String]) -> Op
 /// remember.
 #[async_trait]
 pub trait TitleReconciler: Send + Sync {
+    /// Check catalog constraints that must hold before any destination is written.
+    async fn check_before_transfer(
+        &self,
+        _operation: &LocationOperation,
+        _title: &PlannedTitle,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
     /// Flip catalog ownership, apply merges, resolve roles (FR-031).
     async fn reconcile_title(
         &self,
@@ -610,8 +619,12 @@ pub(super) fn classify_title_failure(phase: TitleRunPhase, error: &AppError) -> 
     if phase == TitleRunPhase::CleaningUp {
         return LocationReasonCode::SourceCleanupFailed;
     }
-    if error.validation_reason() == Some(location::STALE_PLAN) {
-        return LocationReasonCode::StalePlan;
+    match error.validation_reason() {
+        Some(location::STALE_PLAN) => return LocationReasonCode::StalePlan,
+        Some(crate::episode_segments_refusal::IDENTICAL_COPY_CONFLICT) => {
+            return LocationReasonCode::MergeUnavailable;
+        }
+        _ => {}
     }
     match phase {
         TitleRunPhase::Moving => LocationReasonCode::StorageError,
@@ -1249,6 +1262,9 @@ impl<'a> LocationOperationRunner<'a> {
     ) -> AppResult<TitleRunOutcome> {
         let mut outcome = TitleStepOutcome::clean();
         *phase = TitleRunPhase::Moving;
+        self.reconciler
+            .check_before_transfer(operation, title)
+            .await?;
 
         self.write_title_checkpoint(
             operation,

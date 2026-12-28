@@ -320,6 +320,11 @@ impl crate::AppUseCase {
                 .delete_missing_media_file_if_unreserved(file_id, Some(expected_path))
                 .await
         } else {
+            let Some(file) = media_files.get_media_file_by_id(file_id).await? else {
+                return Ok(false);
+            };
+            let _segments = self.episode_segment_write_guard(&file.title_id).await;
+            self.ensure_unprotected_episode_files(&[file.id]).await?;
             self.delete_media_file_record_with_dependents(file_id)
                 .await
                 .map(|()| true)

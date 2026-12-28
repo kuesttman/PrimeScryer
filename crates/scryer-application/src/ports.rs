@@ -11585,6 +11585,115 @@ pub struct MediaFileHashCandidate {
 
 #[async_trait]
 pub trait MediaFileRepository: Send + Sync {
+    async fn protected_episode_segment_files(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>>;
+
+    /// Check a manual import's projected episode links before it retires an
+    /// original with confirmed segments. The swap checks the staged row again.
+    async fn check_manual_episode_segment_coverage(
+        &self,
+        old: &crate::TitleMediaFile,
+        _episode_ids: &[String],
+        _superseded_file_ids: &[String],
+        _staged_file_id: Option<&str>,
+    ) -> AppResult<()> {
+        if !self
+            .protected_episode_segment_files(std::slice::from_ref(&old.id))
+            .await?
+            .is_empty()
+        {
+            return Err(crate::episode_file_segments::protected_error());
+        }
+        Ok(())
+    }
+
+    /// Return the indices of copies that would discard or invalidate a segment record.
+    async fn conflicting_identical_copy_segments(
+        &self,
+        copies: &[crate::location::execution::IdenticalMediaCopy],
+        _maps: &std::collections::BTreeMap<&str, &crate::location::merge::map::MergeIdentityMap>,
+    ) -> AppResult<Vec<usize>> {
+        let ids = copies
+            .iter()
+            .map(|copy| copy.source_id.clone())
+            .collect::<Vec<_>>();
+        let protected = self.protected_episode_segment_files(&ids).await?;
+        Ok(copies
+            .iter()
+            .enumerate()
+            .filter_map(|(index, copy)| protected.contains(&copy.source_id).then_some(index))
+            .collect())
+    }
+
+    /// Drop verified duplicates and preserve any confirmed segment record on
+    /// the surviving row in the same transaction.
+    async fn reconcile_identical_media_copies(
+        &self,
+        copies: &[crate::location::execution::IdenticalMediaCopy],
+        _owner_title_id: &str,
+        _map: Option<&crate::location::merge::map::MergeIdentityMap>,
+    ) -> AppResult<()> {
+        for copy in copies {
+            match self.delete_unprotected_media_file(&copy.source_id).await {
+                Ok(()) | Err(AppError::NotFound(_) | AppError::NotFoundReason { .. }) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
+    }
+
+    async fn upgrade_touches_episode_file_segments(
+        &self,
+        profile_slot: &scryer_domain::ProfileSlot,
+        episode_ids: &[String],
+    ) -> AppResult<bool>;
+
+    async fn episode_merges_conflicting_with_segments(
+        &self,
+        title_id: &str,
+        merges: &[crate::EpisodeMerge],
+    ) -> AppResult<std::collections::HashSet<String>>;
+
+    async fn preview_episode_file_segments(
+        &self,
+        _rows: &[crate::episode_file_segments::SegmentInput],
+        _titles: &std::collections::HashMap<String, Title>,
+    ) -> AppResult<crate::episode_file_segments::SegmentPreview> {
+        Err(AppError::Repository(
+            "episode segment preview is unavailable".into(),
+        ))
+    }
+
+    async fn apply_episode_file_segments(
+        &self,
+        _request: &crate::episode_file_segments::SegmentApply,
+    ) -> AppResult<crate::episode_file_segments::SegmentRun> {
+        Err(AppError::Repository(
+            "episode segment confirmation is unavailable".into(),
+        ))
+    }
+
+    /// Stored title and library IDs of a confirmation, for authorization.
+    async fn episode_file_segment_batch_scope(
+        &self,
+        _batch_id: &str,
+    ) -> AppResult<Vec<(String, String)>> {
+        Err(AppError::Repository(
+            "episode segment batches are unavailable".into(),
+        ))
+    }
+
+    async fn revert_episode_file_segments(
+        &self,
+        _request: &crate::episode_file_segments::SegmentRevert,
+    ) -> AppResult<crate::episode_file_segments::SegmentRun> {
+        Err(AppError::Repository(
+            "episode segment reversal is unavailable".into(),
+        ))
+    }
+
     fn file_tags(&self) -> AppResult<&dyn crate::file_tags::FileTagRepository> {
         Err(AppError::Repository(
             "file tag storage is unavailable".into(),
@@ -12548,14 +12657,41 @@ pub trait MediaFileRepository: Send + Sync {
         }
     }
 
-    /// [`Self::replace_media_file_for_upgrade`] for a replacement no person
-    /// asked for. While the title's library keeps replaced files, it is
-    /// refused with `IMPORT_REPLACED_FILE_HAS_KEPT_VERSIONS`, and nothing is
-    /// changed, when the old file is no longer primary, on its row and for
-    /// every episode it serves, or when another file of its quality profile
-    /// is an additional version of the same movie, linked film or episode.
+    /// Retire the operator's selected file and atomically hand its active
+    /// segment record to a replacement with identical episode links.
+    async fn replace_manual_media_file_for_upgrade(
+        &self,
+        old_file_id: &str,
+        replacement_file_id: &str,
+        replacement_file_path: &str,
+        superseded_file_ids: &[String],
+    ) -> AppResult<()> {
+        let ids = [old_file_id.to_owned(), replacement_file_id.to_owned()]
+            .into_iter()
+            .chain(superseded_file_ids.iter().cloned())
+            .collect::<Vec<_>>();
+        if !self.protected_episode_segment_files(&ids).await?.is_empty() {
+            return Err(crate::episode_file_segments::protected_error());
+        }
+        self.replace_media_file_for_upgrade(
+            old_file_id,
+            replacement_file_id,
+            replacement_file_path,
+            superseded_file_ids,
+        )
+        .await
+    }
+
+    /// Swap the files under the only-version condition. While the title's
+    /// library keeps replaced files, the swap returns
+    /// `IMPORT_REPLACED_FILE_HAS_KEPT_VERSIONS` when the old file is no longer
+    /// primary on its row or for any episode it serves, or when another file
+    /// of its quality profile is an additional version of the same movie,
+    /// linked film or episode.
     /// The setting, the roles and the swap are one transaction, so an upgrade
-    /// that ends before it is always seen.
+    /// that ends before it is always seen. An operator-selected replacement
+    /// transfers the selected file's segment record under the same rules as
+    /// [`Self::replace_manual_media_file_for_upgrade`].
     ///
     /// The default refuses: a store that cannot decide this in the
     /// transaction of the swap must not swap.
@@ -12565,15 +12701,15 @@ pub trait MediaFileRepository: Send + Sync {
         _replacement_file_id: &str,
         _replacement_file_path: &str,
         _superseded_file_ids: &[String],
+        _operator_selected: bool,
     ) -> AppResult<()> {
         Err(AppError::Repository(
             "replacing only a file without kept versions is unavailable".into(),
         ))
     }
 
-    /// The refusal [`Self::replace_only_version_for_upgrade`] would give now,
-    /// asked before the old file is moved on disk. It decides nothing for
-    /// the swap, which checks again.
+    /// Check the only-version condition before the old file is moved on disk.
+    /// [`Self::replace_only_version_for_upgrade`] checks again in the swap.
     async fn ensure_only_version_for_upgrade(
         &self,
         _old_file_id: &str,
@@ -12598,6 +12734,7 @@ pub trait MediaFileRepository: Send + Sync {
         _old_file_id: &str,
         _replacement_file_id: &str,
         _superseded_file_ids: &[String],
+        _operator_selected: bool,
     ) -> AppResult<()> {
         Err(AppError::Repository(
             "keeping a replaced media file is unavailable".into(),
@@ -12726,6 +12863,14 @@ pub trait MediaFileRepository: Send + Sync {
             }
         }
         Ok(media_files)
+    }
+
+    /// Remove a redundant catalog row only while it has no confirmed episode
+    /// segments. The caller may remove the superseded source after this succeeds.
+    async fn delete_unprotected_media_file(&self, _file_id: &str) -> AppResult<()> {
+        Err(AppError::Repository(
+            "atomic deletion with episode segment protection is unavailable".into(),
+        ))
     }
 
     async fn delete_media_file(&self, file_id: &str) -> AppResult<()>;

@@ -1211,6 +1211,8 @@ pub struct LocationBlockedTitlePayload {
     pub reason: String,
     /// Machine-readable reason, for grouping and translation.
     pub reason_code: Option<String>,
+    /// The file whose episode segment links block the title, when applicable.
+    pub file_path: Option<String>,
 }
 
 #[derive(SimpleObject, Clone)]

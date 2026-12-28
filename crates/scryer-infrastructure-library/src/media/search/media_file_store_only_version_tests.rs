@@ -236,6 +236,7 @@ impl Case {
                 &self.replacement,
                 &self.path("placed"),
                 &[],
+                false,
             )
             .await
     }
@@ -325,7 +326,7 @@ async fn an_automated_swap_takes_only_the_only_version(datastore: StoreDatastore
             .add("upgrade", MediaFileRole::Additional, &main, &[1, 2])
             .await;
         case.store
-            .keep_replaced_media_file_for_upgrade(&case.old, &upgrade, &[])
+            .keep_replaced_media_file_for_upgrade(&case.old, &upgrade, &[], false)
             .await
             .expect("the upgrade keeps the old file");
         case.assert_refused("no longer primary").await;
@@ -350,7 +351,7 @@ async fn an_automated_swap_takes_only_the_only_version(datastore: StoreDatastore
         let before = case.rows().await;
         let refusal = case
             .store
-            .keep_replaced_media_file_for_upgrade(&case.old, &case.replacement, &[])
+            .keep_replaced_media_file_for_upgrade(&case.old, &case.replacement, &[], false)
             .await
             .expect_err("disabled retention refuses a kept upgrade");
         assert_eq!(
@@ -400,7 +401,7 @@ async fn an_automated_swap_takes_only_the_only_version(datastore: StoreDatastore
         .add("upgrade", MediaFileRole::Additional, &main, &[1])
         .await;
     case.store
-        .keep_replaced_media_file_for_upgrade(&case.old, &upgrade, &[])
+        .keep_replaced_media_file_for_upgrade(&case.old, &upgrade, &[], false)
         .await
         .expect("the upgrade takes one episode");
     case.assert_refused("primary for one episode of two").await;
@@ -529,7 +530,7 @@ async fn an_automated_swap_waits_for_an_upgrade_in_progress_on_postgres() {
             let path = case.path("placed");
             tokio::spawn(async move {
                 store
-                    .replace_only_version_for_upgrade(&old, &replacement, &path, &[])
+                    .replace_only_version_for_upgrade(&old, &replacement, &path, &[], false)
                     .await
             })
         };
@@ -797,6 +798,7 @@ async fn link_repair_and_swap_take_the_title_first_in_both_orders_on_postgres() 
                 case.replacement.clone(),
                 case.path("placed"),
                 vec![case.old.clone()],
+                false,
             )
             .await
             .expect("swap first");

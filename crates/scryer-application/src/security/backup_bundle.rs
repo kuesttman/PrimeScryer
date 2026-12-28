@@ -442,6 +442,22 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "ps_episode_file_segment_batches",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_episode_file_segments",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_episode_file_segment_links",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_episode_file_segment_merge_links",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "ps_episode_merges",
         classification: BackupTableClassification::Export,
     },
@@ -2191,6 +2207,26 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_file_batches",
         references: &[],
         instants: &["created_at", "closed_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_episode_file_segment_batches",
+        references: &[],
+        instants: &["created_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_episode_file_segments",
+        references: &["ps_episode_file_segment_batches"],
+        instants: &["created_at", "reverted_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_episode_file_segment_links",
+        references: &["ps_episode_file_segments"],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_episode_file_segment_merge_links",
+        references: &["ps_episode_merges", "ps_episode_file_segment_links"],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_episode_merges",

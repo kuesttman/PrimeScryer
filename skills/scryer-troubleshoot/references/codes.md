@@ -114,6 +114,24 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   unavailable source, a full disk and denied permissions never count. A
   manual import whose source cleanup failed six times carries the same code.
   Operator fixes the cause, then retries the import from the queue item.
+- `EPISODE_SEGMENTS_PROTECTED`: confirmation of a file's ordered episode
+  segments holds automatic upgrades for its covered episodes in the same quality
+  profile, including episodes where the file is additional.
+- `EPISODE_SEGMENTS_LOOKUP_FAILED`: Scryer could not verify segment protection
+  and held the operation. Fix the catalog read error before retrying.
+- `EPISODE_SEGMENTS_REPLACEMENT_LINKS_CHANGED`: a manual replacement cannot
+  preserve the protected file's episode links and roles. Compare the replacement's
+  coverage and roles with the protected file before retrying.
+- `EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT`: location moves
+  preserve both files when an identical destination cannot
+  inherit the source's protected episode links or segment record. A root preview
+  names the affected title and `filePath`; a title move lists the file in
+  `sourcePath` and reports `filePath` in the title refusal during execution.
+  Compare the episode links of both files, or end the segment protection of the
+  source, then retry.
+- `JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED`: a replace-existing recycle
+  restore encountered a destination with confirmed episode segments. The
+  destination and the recycle entry are kept. Choose **Keep both** to restore.
 - `IMPORT_UPGRADE_PREPARATION_FAILED`: preparing an upgrade failed, so the
   existing library file was kept and nothing was placed.
 - `IMPORT_DESTINATION_OTHER_QUALITY_PROFILE`: the import's destination path

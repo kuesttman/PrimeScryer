@@ -500,6 +500,7 @@ pub struct RootMoveTitleDraft {
     pub destination_entries: Vec<DestinationItem>,
     /// The explanation for a blocked or unresolved title (FR-016/FR-017).
     pub blocked_reason: Option<String>,
+    pub(super) segment_conflict_path: Option<String>,
     /// What destination-title detection concluded (FR-055), when the caller ran
     /// it. `None` for a same-library root move, where there is no destination
     /// library to detect against.
@@ -600,6 +601,8 @@ pub struct PlannedRootMove {
     pub execution: RootMoveExecutionPlan,
     /// Warnings the preview surfaces above the item list.
     pub warnings: Vec<String>,
+    /// The complete set, including candidates beyond the preview's sample.
+    pub(super) dedup_candidates: Vec<PlanItem>,
 }
 
 impl PlannedRootMove {
@@ -643,6 +646,7 @@ pub fn build_root_move_plan(request: &RootMovePlanRequest) -> PlannedRootMove {
         ..RootMoveExecutionPlan::default()
     };
     let mut plan_warnings: Vec<String> = Vec::new();
+    let mut dedup_candidates = Vec::new();
 
     for (index, draft) in request.titles.iter().enumerate() {
         let (mut title_execution, mut items, warnings) = plan_title(request, draft, index as i64);
@@ -670,6 +674,12 @@ pub fn build_root_move_plan(request: &RootMovePlanRequest) -> PlannedRootMove {
                 }
             }
         }
+        dedup_candidates.extend(
+            items
+                .iter()
+                .filter(|item| item.kind == PlanItemKind::Dedup)
+                .cloned(),
+        );
         builder.extend(items);
         plan_warnings.extend(warnings.iter().cloned());
         // FR-071 + FR-081: the merge summary is both what the preview shows and
@@ -702,6 +712,7 @@ pub fn build_root_move_plan(request: &RootMovePlanRequest) -> PlannedRootMove {
         plan,
         execution,
         warnings: plan_warnings,
+        dedup_candidates,
     }
 }
 
@@ -755,18 +766,21 @@ pub(super) fn plan_title(
         // Blocking classes are represented, never omitted (FR-015): the preview
         // lists them so the user can resolve or deselect them (FR-016).
         TitleLocationClass::Incompatible | TitleLocationClass::NeedsResolution => {
-            items.push(
-                PlanItem::new(PlanItemKind::Blocked)
-                    .with_title(draft.title_id.clone())
-                    .with_detail(
-                        draft.blocked_reason.clone().unwrap_or_else(|| {
-                            format!("\"{}\" needs a decision", draft.title_name)
-                        }),
-                    ),
-            );
-            // FR-066: an unmappable merge is refused per *record*, and the
-            // records are what the user acts on. One line each, so the preview
-            // can be read rather than parsed.
+            let mut blocked = PlanItem::new(PlanItemKind::Blocked)
+                .with_title(draft.title_id.clone())
+                .with_detail(
+                    draft
+                        .blocked_reason
+                        .clone()
+                        .unwrap_or_else(|| format!("\"{}\" needs a decision", draft.title_name)),
+                );
+            if let Some(path) = &draft.segment_conflict_path {
+                blocked = blocked
+                    .with_paths(Some(path.as_str()), None::<String>)
+                    .with_reason_code(crate::episode_segments_refusal::IDENTICAL_COPY_CONFLICT);
+            }
+            items.push(blocked);
+            // FR-066 lists each unmappable merge record with the blocked title.
             items.extend(blocked_merge_items(draft));
             return (None, items, warnings);
         }
@@ -1609,6 +1623,7 @@ mod tests {
             hardlinks: Vec::new(),
             destination_entries: Vec::new(),
             blocked_reason: None,
+            segment_conflict_path: None,
             destination_identity: None,
             facet_conversion: None,
             associations: TitleAssociationFacts::default(),

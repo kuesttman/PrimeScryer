@@ -1182,8 +1182,29 @@ pub(crate) async fn cleanup_superseded_episode_incumbents(
             return;
         }
     };
+    let _segment_guard = app.episode_segment_write_guard(&title.id).await;
+    let ids = superseded
+        .iter()
+        .map(|file| file.media_file.id.clone())
+        .collect::<Vec<_>>();
+    let protected = match app
+        .services
+        .library
+        .media_files
+        .protected_episode_segment_files(&ids)
+        .await
+    {
+        Ok(ids) => ids,
+        Err(error) => {
+            tracing::warn!(%error, title_id = %title.id, "superseded files stay because segment protection could not be checked");
+            return;
+        }
+    };
     let depth = app.resolve_verification_depth().await;
     for incumbent in superseded {
+        if protected.contains(&incumbent.media_file.id) {
+            continue;
+        }
         // A file another quality profile keeps is never this upgrade's to
         // recycle, whatever admission handed in.
         if incumbent.media_file.profile_slot != *replacement_profile_slot {

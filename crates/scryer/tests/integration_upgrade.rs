@@ -150,6 +150,33 @@ struct FailingPathUpdateMediaFileRepo {
 
 #[async_trait]
 impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
+    async fn protected_episode_segment_files(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        self.inner.protected_episode_segment_files(file_ids).await
+    }
+
+    async fn upgrade_touches_episode_file_segments(
+        &self,
+        profile_slot: &scryer_domain::ProfileSlot,
+        episode_ids: &[String],
+    ) -> AppResult<bool> {
+        self.inner
+            .upgrade_touches_episode_file_segments(profile_slot, episode_ids)
+            .await
+    }
+
+    async fn episode_merges_conflicting_with_segments(
+        &self,
+        title_id: &str,
+        merges: &[scryer_application::EpisodeMerge],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        self.inner
+            .episode_merges_conflicting_with_segments(title_id, merges)
+            .await
+    }
+
     async fn insert_media_file(&self, input: &InsertMediaFileInput) -> AppResult<String> {
         if self.fail_insert {
             return Err(AppError::Repository(
@@ -452,6 +479,7 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
         old_file_id: &str,
         replacement_file_id: &str,
         superseded_file_ids: &[String],
+        operator_selected: bool,
     ) -> AppResult<()> {
         let replacement_path = self
             .inner
@@ -468,6 +496,7 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
                 old_file_id,
                 replacement_file_id,
                 superseded_file_ids,
+                operator_selected,
             )
             .await?;
         if let Some((mount, hidden)) = &self.hide_mount_after_swap {

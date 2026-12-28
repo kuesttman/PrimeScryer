@@ -24,7 +24,9 @@ pub(super) mod history;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+use crate::media::search::media_file_store::episode_segments;
 use scryer_application::catalog_sources::refusal::ACQUISITION_TARGET_BUSY;
+use scryer_application::episode_file_segments::protected_error;
 use scryer_application::location::merge::engine::EPISODE_BEARING_EVENT_TYPES;
 use scryer_application::{
     AppError, AppResult, EpisodeMerge, EpisodeRowNumber, EpisodeUnionApproval,
@@ -328,10 +330,16 @@ pub(super) async fn merge_episodes_tx(
     let merges = without_disc_conflicts(without_offer_conflicts(merges, &offers), &discs);
     // Read after the renumbering this transaction made, if any.
     let held = held_by_deletions(SqlExec::Tx(tx), title_id, &[], &merges).await?;
-    let merges = merges
+    let mut merges = merges
         .into_iter()
         .filter(|merge| !held.contains(&merge.from))
         .collect::<Vec<_>>();
+    let segmented =
+        episode_segments::conflicting_merges(SqlExec::Tx(tx), title_id, &merges).await?;
+    if requested_by.is_some() && !segmented.is_empty() {
+        return Err(protected_error());
+    }
+    merges.retain(|merge| !segmented.contains(&merge.from));
     if merges.is_empty() {
         return Ok((Vec::new(), None));
     }
@@ -367,11 +375,56 @@ pub(super) async fn merge_episodes_tx(
     rewrite_disc_choices(tx, discs, &kept_by_old).await?;
     rewrite_domain_events(tx, title_id, &kept_by_old).await?;
     let run_id = snapshot.record(tx, title_id, requested_by).await?;
+    move_episode_segments(tx, title_id, &run_id).await?;
     remove_emptied_rows(tx, title_id, &retired).await?;
     // A number the old row claimed can now name the kept one. The signature
     // goes last, after the episodes, as in every write of an episode.
     retry_parked_episodes_of_title_tx(tx, title_id).await?;
     Ok((retired, Some(run_id)))
+}
+
+/// Journal which snapshot links moved, then invalidate stale reversals once
+/// per record. Undo checks the recorded revision and file identity.
+async fn move_episode_segments(tx: &mut SqlTx<'_>, title_id: &str, run_id: &str) -> AppResult<()> {
+    let by_run = [
+        SqlArg::Text(title_id.to_owned()),
+        SqlArg::Text(run_id.to_owned()),
+    ];
+    let moved = tx
+        .execute(
+            "INSERT INTO ps_episode_file_segment_merge_links
+            (merge_id, segment_id, snapshot, ordinal, file_id)
+         SELECT m.id, s.id, l.snapshot, l.ordinal, s.file_id
+           FROM ps_episode_merges m
+           JOIN ps_episode_file_segment_links l ON l.episode_id = m.from_episode_id
+           JOIN ps_episode_file_segments s ON s.id = l.segment_id AND s.title_id = m.title_id
+          WHERE m.title_id = {} AND m.run_id = {} AND s.reverted_at IS NULL",
+            &by_run,
+        )
+        .await?;
+    if moved == 0 {
+        return Ok(());
+    }
+    tx.execute(
+        "UPDATE ps_episode_file_segments SET revision = revision + 1
+          WHERE id IN (
+              SELECT j.segment_id FROM ps_episode_merges m
+              JOIN ps_episode_file_segment_merge_links j ON j.merge_id = m.id
+              WHERE m.title_id = {} AND m.run_id = {}
+          )",
+        &by_run,
+    )
+    .await?;
+    tx.execute(
+        "UPDATE ps_episode_file_segment_links AS l SET episode_id = m.into_episode_id
+           FROM ps_episode_merges m
+           JOIN ps_episode_file_segment_merge_links j ON j.merge_id = m.id
+          WHERE m.title_id = {} AND m.run_id = {} AND l.segment_id = j.segment_id
+            AND l.snapshot = j.snapshot AND l.ordinal = j.ordinal",
+        &by_run,
+    )
+    .await?;
+    Ok(())
 }
 
 pub(super) fn plain_reference_sql(
@@ -1218,6 +1271,12 @@ pub(super) async fn require_unheld_tx(
             scryer_application::episode_merge_refusal::PENDING_DELETION,
             "a waiting deletion would reach more files after this merge; preview it again",
         ));
+    }
+    if !episode_segments::conflicting_merges(SqlExec::Tx(tx), title_id, merges)
+        .await?
+        .is_empty()
+    {
+        return Err(protected_error());
     }
     Ok(())
 }

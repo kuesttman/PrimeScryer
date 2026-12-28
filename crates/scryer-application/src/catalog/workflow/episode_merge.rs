@@ -793,6 +793,19 @@ impl AppUseCase {
             }
         }
 
+        let held = self
+            .services
+            .library
+            .media_files
+            .episode_merges_conflicting_with_segments(&title.id, &merges)
+            .await?;
+        merges.retain(|merge| !held.contains(&merge.from));
+        for pair in &mut pairs {
+            if held.contains(&pair.from_episode_id) {
+                pair.refusal = Some(crate::episode_segments_refusal::PROTECTED);
+            }
+        }
+
         // With nothing to fold, nothing is renumbered either.
         let mut renumber = Vec::new();
         if !merges.is_empty() {

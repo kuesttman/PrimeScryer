@@ -1,3 +1,4 @@
+pub(crate) mod episode_segments;
 mod file_journal;
 pub(crate) mod file_tags;
 
@@ -480,6 +481,12 @@ async fn replace_file_episode_links_tx(
         locked_title.as_deref(),
         &file_row.text("title_id")?,
     )?;
+    if !episode_segments::protected_files(SqlExec::Tx(tx), &[file_id.to_owned()])
+        .await?
+        .is_empty()
+    {
+        return Ok(EpisodeLinkReplacement::Skipped);
+    }
     if file_row.opt_text("original_file_path")?.is_some() {
         return Ok(EpisodeLinkReplacement::Skipped);
     }
@@ -771,6 +778,11 @@ async fn reassign_file_episode_links_tx(
         });
     }
 
+    let edited = std::iter::once(request.file_id.clone())
+        .chain(contested.iter().map(|link| link.file_id.clone()))
+        .collect::<Vec<_>>();
+    episode_segments::mark_edited(tx, &edited).await?;
+
     // Demote before the file takes the primary role: one primary per episode
     // is a unique index, not a convention.
     for link in &contested {
@@ -877,6 +889,8 @@ async fn move_file_episode_links_tx(
 
     // The files: still this title's, and still without an import source.
     let mut profile_slots = HashMap::<String, String>::with_capacity(moved_ids.len());
+    episode_segments::require_unprotected_tx(tx, &moved_ids).await?;
+
     for chunk in file_ids.chunks(files_per_statement) {
         let mut args = vec![SqlArg::Text(request.title_id.clone())];
         args.extend(chunk.iter().cloned().map(SqlArg::Text));
@@ -1137,6 +1151,15 @@ async fn restore_file_episode_links_tx(
         .chain(&reassignment.demoted_links)
         .map(|link| &link.episode_id);
     lock_relinked_episodes_tx(tx, &reassignment.file_id, restored).await?;
+    let edited = std::iter::once(reassignment.file_id.clone())
+        .chain(
+            reassignment
+                .demoted_links
+                .iter()
+                .map(|link| link.file_id.clone()),
+        )
+        .collect::<Vec<_>>();
+    episode_segments::mark_edited(tx, &edited).await?;
     SqlRuntime::execute(
         SqlExec::Tx(tx),
         "DELETE FROM file_episode_map WHERE file_id = {}",
@@ -1329,6 +1352,8 @@ async fn move_media_file_profile_slot_tx(
     .map(row_to_file_episode_link)
     .collect::<AppResult<Vec<_>>>()?;
 
+    episode_segments::mark_edited(tx, std::slice::from_ref(&request.file_id)).await?;
+
     Ok(MediaFileProfileMoveOutcome::Moved(MediaFileProfileMove {
         file_id: file_id.to_string(),
         from_profile_slot: request.from_profile_slot.clone(),
@@ -1351,6 +1376,7 @@ async fn replace_media_file_for_upgrade_tx(
     replacement_file_id: String,
     replacement_file_path: String,
     replaced_file_ids: Vec<String>,
+    operator_selected: bool,
 ) -> AppResult<()> {
     if file_journal::reserves_row(SqlExec::Tx(tx), &old_file_id).await? {
         return Err(scryer_application::file_journal::open_moves_refusal());
@@ -1414,6 +1440,15 @@ async fn replace_media_file_for_upgrade_tx(
     .collect::<AppResult<Vec<_>>>()?;
     primary_episode_ids.sort();
     primary_episode_ids.dedup();
+    let transfer_segments = episode_segments::prepare_upgrade_transfer(
+        tx,
+        &old_file_id,
+        &replacement_file_id,
+        &replaced_file_ids,
+        &primary_episode_ids,
+        operator_selected,
+    )
+    .await?;
 
     // The other replaced files step down for those episodes
     // first: one primary per episode and quality profile is a
@@ -1508,6 +1543,9 @@ async fn replace_media_file_for_upgrade_tx(
         )));
     }
 
+    if transfer_segments {
+        episode_segments::transfer_upgrade_record(tx, old_file_id, replacement_file_id).await?;
+    }
     Ok(())
 }
 
@@ -1837,6 +1875,7 @@ async fn restore_media_file_profile_slot_tx(
         )
         .await?;
     }
+    episode_segments::mark_edited(tx, std::slice::from_ref(&moved.file_id)).await?;
     Ok(MediaFileProfileRestore {
         returned_as_additional,
     })
@@ -2368,8 +2407,204 @@ fn episode_progress_rows_sql(
     )
 }
 
+impl MediaFileStore {
+    async fn replace_media_file_row(
+        &self,
+        old_file_id: &str,
+        replacement_file_id: &str,
+        replacement_file_path: &str,
+        superseded_file_ids: &[String],
+        operator_selected: bool,
+    ) -> AppResult<()> {
+        let old_file_id = old_file_id.to_string();
+        let replacement_file_id = replacement_file_id.to_string();
+        let replacement_file_path = replacement_file_path.to_string();
+        // The old file and every other file the upgrade replaces. One
+        // upgrade replaces the few files of one release's episodes.
+        let mut replaced_file_ids = vec![old_file_id.clone()];
+        for file_id in superseded_file_ids {
+            if *file_id != replacement_file_id && !replaced_file_ids.contains(file_id) {
+                replaced_file_ids.push(file_id.clone());
+            }
+        }
+
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "replace_media_file_for_upgrade",
+            move |tx| {
+                let old_file_id = old_file_id.clone();
+                let replacement_file_id = replacement_file_id.clone();
+                let replacement_file_path = replacement_file_path.clone();
+                let replaced_file_ids = replaced_file_ids.clone();
+                Box::pin(async move {
+                    lock_media_file_title_tx(tx, &old_file_id).await?;
+                    replace_media_file_for_upgrade_tx(
+                        tx,
+                        old_file_id,
+                        replacement_file_id,
+                        replacement_file_path,
+                        replaced_file_ids,
+                        operator_selected,
+                    )
+                    .await
+                })
+            },
+        )
+        .await
+    }
+
+    async fn delete_file_row_if_unreserved(
+        &self,
+        file_id: &str,
+        expected_path: Option<&str>,
+        refuse_protected: bool,
+    ) -> AppResult<bool> {
+        let expected_path = expected_path.map(str::to_owned);
+        let file_id = file_id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "delete_media_file", move |tx| {
+            let file_id = file_id.clone();
+            let expected_path = expected_path.clone();
+            Box::pin(async move {
+                let title = lock_media_file_title_tx(tx, &file_id).await?;
+                if matches!(tx, SqlTx::Postgres(_)) && title.is_none() {
+                    return Ok(false);
+                }
+                let deleted = SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM media_files WHERE id = {} AND file_path = COALESCE({}, file_path)
+                     AND title_id = COALESCE({}, title_id)
+                     AND NOT EXISTS (SELECT 1 FROM ps_file_operations
+                         WHERE file_id = media_files.id AND closed_at IS NULL)
+                     AND ({} OR NOT EXISTS (SELECT 1 FROM ps_episode_file_segments
+                         WHERE file_id = media_files.id AND reverted_at IS NULL))",
+                    &[
+                        SqlArg::Text(file_id.clone()),
+                        SqlArg::OptText(expected_path.clone()),
+                        SqlArg::OptText(title),
+                        SqlArg::Bool(expected_path.is_none() && !refuse_protected),
+                    ],
+                )
+                .await?;
+                if deleted != 0 {
+                    episode_segments::mark_edited(tx, std::slice::from_ref(&file_id)).await?;
+                    release::delete_removed_file_data_tx(tx, std::slice::from_ref(&file_id))
+                        .await?;
+                } else if refuse_protected {
+                    episode_segments::require_unprotected_tx(tx, std::slice::from_ref(&file_id))
+                        .await?;
+                }
+                Ok(deleted != 0)
+            })
+        })
+        .await
+    }
+}
+
 #[async_trait]
 impl MediaFileRepository for MediaFileStore {
+    async fn protected_episode_segment_files(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<HashSet<String>> {
+        episode_segments::protected_files(self.datastore.read_exec(), file_ids).await
+    }
+
+    async fn check_manual_episode_segment_coverage(
+        &self,
+        old: &TitleMediaFile,
+        episode_ids: &[String],
+        superseded_file_ids: &[String],
+        staged_file_id: Option<&str>,
+    ) -> AppResult<()> {
+        episode_segments::check_manual_coverage(
+            &self.datastore,
+            old,
+            episode_ids,
+            superseded_file_ids,
+            staged_file_id,
+        )
+        .await
+    }
+
+    async fn conflicting_identical_copy_segments(
+        &self,
+        copies: &[scryer_application::location::execution::IdenticalMediaCopy],
+        maps: &std::collections::BTreeMap<
+            &str,
+            &scryer_application::location::merge::map::MergeIdentityMap,
+        >,
+    ) -> AppResult<Vec<usize>> {
+        episode_segments::conflicting_identical_copies(&self.datastore, copies, maps).await
+    }
+
+    async fn reconcile_identical_media_copies(
+        &self,
+        copies: &[scryer_application::location::execution::IdenticalMediaCopy],
+        owner_title_id: &str,
+        map: Option<&scryer_application::location::merge::map::MergeIdentityMap>,
+    ) -> AppResult<()> {
+        SqlRuntime::run_in_transaction(&self.datastore, "reconcile_identical_media_copies", |tx| {
+            let copies = copies.to_vec();
+            let owner_title_id = owner_title_id.to_owned();
+            let map = map.cloned();
+            Box::pin(async move {
+                episode_segments::reconcile_identical_copies(
+                    tx,
+                    &copies,
+                    &owner_title_id,
+                    map.as_ref(),
+                )
+                .await
+            })
+        })
+        .await
+    }
+
+    async fn upgrade_touches_episode_file_segments(
+        &self,
+        profile_slot: &ProfileSlot,
+        episode_ids: &[String],
+    ) -> AppResult<bool> {
+        episode_segments::upgrade_touches_segments(&self.datastore, profile_slot, episode_ids).await
+    }
+
+    async fn episode_merges_conflicting_with_segments(
+        &self,
+        title_id: &str,
+        merges: &[scryer_application::EpisodeMerge],
+    ) -> AppResult<HashSet<String>> {
+        episode_segments::conflicting_merges(self.datastore.read_exec(), title_id, merges).await
+    }
+
+    async fn preview_episode_file_segments(
+        &self,
+        rows: &[scryer_application::episode_file_segments::SegmentInput],
+        titles: &HashMap<String, scryer_domain::Title>,
+    ) -> AppResult<scryer_application::episode_file_segments::SegmentPreview> {
+        episode_segments::preview(&self.datastore, rows, titles).await
+    }
+
+    async fn apply_episode_file_segments(
+        &self,
+        request: &scryer_application::episode_file_segments::SegmentApply,
+    ) -> AppResult<scryer_application::episode_file_segments::SegmentRun> {
+        episode_segments::apply(&self.datastore, request).await
+    }
+
+    async fn episode_file_segment_batch_scope(
+        &self,
+        batch_id: &str,
+    ) -> AppResult<Vec<(String, String)>> {
+        episode_segments::batch_scope(&self.datastore, batch_id).await
+    }
+
+    async fn revert_episode_file_segments(
+        &self,
+        request: &scryer_application::episode_file_segments::SegmentRevert,
+    ) -> AppResult<scryer_application::episode_file_segments::SegmentRun> {
+        episode_segments::revert(&self.datastore, request).await
+    }
+
     fn file_tags(&self) -> AppResult<&dyn scryer_application::file_tags::FileTagRepository> {
         Ok(self)
     }
@@ -2436,6 +2671,8 @@ impl MediaFileRepository for MediaFileStore {
                                  AND f.file_path = candidate.value ->> 1
             WHERE NOT EXISTS (
                 SELECT 1 FROM ps_file_operations WHERE file_id = f.id AND closed_at IS NULL
+            ) AND NOT EXISTS (
+                SELECT 1 FROM ps_episode_file_segments WHERE file_id = f.id AND reverted_at IS NULL
             )"
         );
         SqlRuntime::fetch_all(
@@ -4839,6 +5076,7 @@ impl MediaFileRepository for MediaFileStore {
                 let ids = ids.clone();
                 Box::pin(async move {
                     lock_title_numbering_tx(tx, &title_id).await?;
+                    episode_segments::mark_role_edits(tx, std::slice::from_ref(&episode_id), &primary_file_id).await?;
                     // Every statement keeps to the primary's quality profile:
                     // an id from another one fails the count, and that
                     // profile's primary keeps its role.
@@ -4945,13 +5183,20 @@ impl MediaFileRepository for MediaFileStore {
         args.push(SqlArg::Text(source_path.to_owned()));
         let episode_placeholders = placeholders(episode_ids.len());
         let expected = episode_ids.len() as u64;
+        let title_id = title_id.to_owned();
+        let file_id = file_id.to_owned();
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "promote_episode_file_without_replacement",
             move |tx| {
                 let args = args.clone();
+                let title_id = title_id.clone();
+                let file_id = file_id.clone();
+                let episode_ids = episode_ids.clone();
                 let episode_placeholders = episode_placeholders.clone();
                 Box::pin(async move {
+                    lock_title_numbering_tx(tx, &title_id).await?;
+                    episode_segments::mark_role_edits(tx, &episode_ids, &file_id).await?;
                     let promoted = SqlRuntime::execute(
                         SqlExec::Tx(tx),
                         &format!(
@@ -5023,6 +5268,7 @@ impl MediaFileRepository for MediaFileStore {
                 let episodes = episodes.clone();
                 Box::pin(async move {
                     lock_title_numbering_tx(tx, &title_id).await?;
+                    episode_segments::mark_role_edits(tx, &episodes, &primary_file_id).await?;
                     let episode_placeholders = placeholders(episodes.len());
                     let episode_args = episodes.iter().cloned().map(SqlArg::Text);
                     let owned_args = || {
@@ -5110,38 +5356,29 @@ impl MediaFileRepository for MediaFileStore {
         replacement_file_path: &str,
         superseded_file_ids: &[String],
     ) -> AppResult<()> {
-        let old_file_id = old_file_id.to_string();
-        let replacement_file_id = replacement_file_id.to_string();
-        let replacement_file_path = replacement_file_path.to_string();
-        // The old file and every other file the upgrade replaces. One
-        // upgrade replaces the few files of one release's episodes.
-        let mut replaced_file_ids = vec![old_file_id.clone()];
-        for file_id in superseded_file_ids {
-            if *file_id != replacement_file_id && !replaced_file_ids.contains(file_id) {
-                replaced_file_ids.push(file_id.clone());
-            }
-        }
+        self.replace_media_file_row(
+            old_file_id,
+            replacement_file_id,
+            replacement_file_path,
+            superseded_file_ids,
+            false,
+        )
+        .await
+    }
 
-        SqlRuntime::run_in_transaction(
-            &self.datastore,
-            "replace_media_file_for_upgrade",
-            move |tx| {
-                let old_file_id = old_file_id.clone();
-                let replacement_file_id = replacement_file_id.clone();
-                let replacement_file_path = replacement_file_path.clone();
-                let replaced_file_ids = replaced_file_ids.clone();
-                Box::pin(async move {
-                    lock_media_file_title_tx(tx, &old_file_id).await?;
-                    replace_media_file_for_upgrade_tx(
-                        tx,
-                        old_file_id,
-                        replacement_file_id,
-                        replacement_file_path,
-                        replaced_file_ids,
-                    )
-                    .await
-                })
-            },
+    async fn replace_manual_media_file_for_upgrade(
+        &self,
+        old_file_id: &str,
+        replacement_file_id: &str,
+        replacement_file_path: &str,
+        superseded_file_ids: &[String],
+    ) -> AppResult<()> {
+        self.replace_media_file_row(
+            old_file_id,
+            replacement_file_id,
+            replacement_file_path,
+            superseded_file_ids,
+            true,
         )
         .await
     }
@@ -5152,6 +5389,7 @@ impl MediaFileRepository for MediaFileStore {
         replacement_file_id: &str,
         replacement_file_path: &str,
         superseded_file_ids: &[String],
+        operator_selected: bool,
     ) -> AppResult<()> {
         let dialect = dialect_for_datastore(&self.datastore);
         let old_file_id = old_file_id.to_string();
@@ -5180,6 +5418,7 @@ impl MediaFileRepository for MediaFileStore {
                         replacement_file_id,
                         replacement_file_path,
                         replaced_file_ids,
+                        operator_selected,
                     )
                     .await
                 })
@@ -5215,6 +5454,7 @@ impl MediaFileRepository for MediaFileStore {
         old_file_id: &str,
         replacement_file_id: &str,
         superseded_file_ids: &[String],
+        operator_selected: bool,
     ) -> AppResult<()> {
         let dialect = dialect_for_datastore(&self.datastore);
         let old_file_id = old_file_id.to_string();
@@ -5320,8 +5560,23 @@ impl MediaFileRepository for MediaFileStore {
                     .collect::<AppResult<Vec<_>>>()?;
                     primary_episode_ids.sort();
                     primary_episode_ids.dedup();
+                    let mut protected_ids = replaced_file_ids.clone();
+                    protected_ids.push(replacement_file_id.clone());
+                    let protected =
+                        episode_segments::protected_files(SqlExec::Tx(tx), &protected_ids).await?;
+                    if protected.iter().any(|id| !operator_selected || id != &old_file_id) {
+                        return Err(scryer_application::episode_file_segments::protected_error());
+                    }
 
                     if !primary_episode_ids.is_empty() {
+                        if protected.contains(&old_file_id) {
+                            episode_segments::mark_role_edits(
+                                tx,
+                                &primary_episode_ids,
+                                &replacement_file_id,
+                            )
+                            .await?;
+                        }
                         // The replaced files step down for those episodes
                         // first: one primary per episode and quality profile
                         // is a unique index. They keep their role for any
@@ -5605,31 +5860,19 @@ impl MediaFileRepository for MediaFileStore {
         file_id: &str,
         expected_path: Option<&str>,
     ) -> AppResult<bool> {
-        let expected_path = expected_path.map(str::to_owned);
-        let file_id = file_id.to_string();
-        SqlRuntime::run_in_transaction(&self.datastore, "delete_media_file", move |tx| {
-            let file_id = file_id.clone();
-            let expected_path = expected_path.clone();
-            Box::pin(async move {
-                let deleted = SqlRuntime::execute(
-                    SqlExec::Tx(tx),
-                    "DELETE FROM media_files WHERE id = {} AND file_path = COALESCE({}, file_path)
-                     AND NOT EXISTS (SELECT 1 FROM ps_file_operations
-                         WHERE file_id = media_files.id AND closed_at IS NULL)",
-                    &[
-                        SqlArg::Text(file_id.clone()),
-                        SqlArg::OptText(expected_path),
-                    ],
-                )
-                .await?;
-                if deleted != 0 {
-                    release::delete_removed_file_data_tx(tx, std::slice::from_ref(&file_id))
-                        .await?;
-                }
-                Ok(deleted != 0)
-            })
-        })
-        .await
+        self.delete_file_row_if_unreserved(file_id, expected_path, false)
+            .await
+    }
+
+    async fn delete_unprotected_media_file(&self, file_id: &str) -> AppResult<()> {
+        if !self
+            .delete_file_row_if_unreserved(file_id, None, true)
+            .await?
+            && file_journal::reserves_row(self.datastore.read_exec(), file_id).await?
+        {
+            return Err(scryer_application::file_journal::open_moves_refusal());
+        }
+        Ok(())
     }
 
     async fn list_media_file_releases(

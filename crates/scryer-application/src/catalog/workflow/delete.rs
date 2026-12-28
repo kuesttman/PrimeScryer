@@ -435,8 +435,21 @@ impl AppUseCase {
             .hold_titles_against_renames(vec![title.id.clone()])
             .await?;
 
+        // Title manifests may include its directory. Verify every catalog file
+        // together, and keep confirmation out until the title is gone.
+        let _segments = self.episode_segment_write_guard(id).await;
+        let files = self.services.library.media_files.list_media_files_for_title(id).await
+            .map_err(|error| {
+                tracing::warn!(%error, title_id = id, "could not verify lifecycle deletion targets");
+                AppError::validation_refused(
+                    crate::episode_segments_refusal::LOOKUP_FAILED,
+                    "the title's episode segment protection could not be verified",
+                )
+            })?;
+        let ids = files.iter().map(|file| file.id.clone()).collect::<Vec<_>>();
+        self.ensure_unprotected_episode_files(&ids).await?;
+        let deleted_paths = files.into_iter().map(|file| file.file_path).collect();
         delete_guard.activate();
-        let deleted_paths = self.tracked_media_file_paths(id).await;
         self.execute_delete_title_files_by_policy(
             id,
             preview_fingerprint,
@@ -2254,9 +2267,9 @@ impl AppUseCase {
             };
             self.delete_media_file_authorized(actor, other, other_deletion)
                 .await
-            .map_err(|error| {
-                crate::import_workflow::film_link::second_delete_failed(&other_title_id, error)
-            })?;
+                .map_err(|error| {
+                    crate::import_workflow::film_link::second_delete_failed(&other_title_id, error)
+                })?;
             // Both titles stay: removing their film files clears the pair, so
             // it is written back as it was, a broken pair keeping its reason.
             if let Err(error) = self
@@ -2301,6 +2314,14 @@ impl AppUseCase {
         let _renames_held = self
             .hold_titles_against_renames(vec![media_file.title_id.clone()])
             .await?;
+        let segments = if preserve_parent_records {
+            let guard = self.episode_segment_write_guard(&media_file.title_id).await;
+            self.ensure_unprotected_episode_files(std::slice::from_ref(&owned_file_id))
+                .await?;
+            Some(guard)
+        } else {
+            None
+        };
         let matching_movie_collection_ids = if preserve_parent_records {
             Vec::new()
         } else {
@@ -2371,6 +2392,7 @@ impl AppUseCase {
 
         self.delete_media_file_record_with_dependents(file_id)
             .await?;
+        drop(segments);
         // Only a film file can hold a pair: a series movie's file or a file
         // with no episode. An episode file costs no read here.
         if media_file.role.is_primary()

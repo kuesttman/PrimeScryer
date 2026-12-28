@@ -114,8 +114,10 @@ pub use indexer_category::{
 };
 mod download_client_settings;
 pub mod episode_file_reassign_refusal;
+pub mod episode_file_segments;
 pub mod episode_link_repair_refusal;
 pub mod episode_merge_refusal;
+pub mod episode_segments_refusal;
 pub use download_client_settings::{
     DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_INITIAL_SECONDS, DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_MAX_SECONDS,
     DOWNLOAD_CLIENT_FEEDBACK_POLL_CONCURRENCY, DownloadFeedbackSettings,

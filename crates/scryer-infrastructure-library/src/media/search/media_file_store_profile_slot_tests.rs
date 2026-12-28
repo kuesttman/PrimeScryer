@@ -794,7 +794,7 @@ async fn a_kept_upgrade_hands_the_role_on_and_keeps_the_old_episode_file() {
     let main_b = add_episode_file(&store, "main-b", &main, &[1]).await;
 
     store
-        .keep_replaced_media_file_for_upgrade(&main_a, &main_b, &[])
+        .keep_replaced_media_file_for_upgrade(&main_a, &main_b, &[], false)
         .await
         .expect("the replacement takes over and the old file stays");
 
@@ -842,7 +842,7 @@ async fn a_kept_upgrade_of_a_movie_leaves_one_primary_and_both_files() {
         .expect("the replacement is recorded as additional");
 
     store
-        .keep_replaced_media_file_for_upgrade(&main_a, &main_b, &[])
+        .keep_replaced_media_file_for_upgrade(&main_a, &main_b, &[], false)
         .await
         .expect("the replacement takes over and the old file stays");
 
@@ -874,7 +874,12 @@ async fn a_kept_multi_episode_upgrade_demotes_every_file_it_replaces() {
     let replacement = add_episode_file(&store, "main-r", &main, &[1, 2]).await;
 
     store
-        .keep_replaced_media_file_for_upgrade(&main_a, &replacement, std::slice::from_ref(&main_b))
+        .keep_replaced_media_file_for_upgrade(
+            &main_a,
+            &replacement,
+            std::slice::from_ref(&main_b),
+            false,
+        )
         .await
         .expect("the replacement takes over");
     assert_eq!(
@@ -897,7 +902,7 @@ async fn a_kept_multi_episode_upgrade_demotes_every_file_it_replaces() {
     // for the episode it still holds.
     let later = add_episode_file(&store, "main-later", &main, &[1]).await;
     store
-        .keep_replaced_media_file_for_upgrade(&replacement, &later, &[])
+        .keep_replaced_media_file_for_upgrade(&replacement, &later, &[], false)
         .await
         .expect("the later replacement takes episode 1");
     assert_eq!(
@@ -944,7 +949,7 @@ async fn a_kept_upgrade_is_refused_across_quality_profiles_or_without_both_rows(
     ]);
 
     let refused = store
-        .keep_replaced_media_file_for_upgrade(&main_a, &uhd_b, &[])
+        .keep_replaced_media_file_for_upgrade(&main_a, &uhd_b, &[], false)
         .await
         .expect_err("a replacement of another quality profile is refused");
     assert_eq!(
@@ -954,11 +959,11 @@ async fn a_kept_upgrade_is_refused_across_quality_profiles_or_without_both_rows(
     assert_eq!(episode_roles(&services, 1).await, settled);
 
     store
-        .keep_replaced_media_file_for_upgrade(&main_a, "no-such-file", &[])
+        .keep_replaced_media_file_for_upgrade(&main_a, "no-such-file", &[], false)
         .await
         .expect_err("a missing replacement fails the swap");
     store
-        .keep_replaced_media_file_for_upgrade("no-such-file", &main_a, &[])
+        .keep_replaced_media_file_for_upgrade("no-such-file", &main_a, &[], false)
         .await
         .expect_err("a missing old file fails the swap");
     assert_eq!(episode_roles(&services, 1).await, settled);

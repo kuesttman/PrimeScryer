@@ -1015,8 +1015,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The episode merge adds its preview, episodeMergePreview: 272->273.
     assert!(query_field_names.contains(&"episodeMergePreview"));
     assert!(query_field_names.contains(&"episodeMerges"));
+    assert!(query_field_names.contains(&"previewEpisodeFileSegments"));
     assert_eq!(
-        query_field_count, 274,
+        query_field_count, 275,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1343,8 +1344,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The episode merge adds applyEpisodeMerge: 403->404.
     assert!(mutation_field_names.contains(&"applyEpisodeMerge"));
     assert!(mutation_field_names.contains(&"undoEpisodeMerge"));
+    assert!(mutation_field_names.contains(&"applyEpisodeFileSegments"));
+    assert!(mutation_field_names.contains(&"revertEpisodeFileSegments"));
+    assert!(public_type_names.contains(&"EpisodeFileSegmentRevertMode"));
     assert_eq!(
-        mutation_field_count, 405,
+        mutation_field_count, 407,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2314,7 +2318,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // The episode merge adds seven objects and two inputs: 1410->1419.
         // Its history and undo add two objects, one input and
         // EpisodeMergeOrigin: 1419->1423.
-        1423,
+        // Episode file segments add four objects, two inputs and two enums.
+        1431,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2492,7 +2497,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // File tags add three payloads: 741->744.
     // The episode merge adds seven payload objects: 744->751.
     // Episode merge history and undo add two payloads: 751->753.
-    assert_eq!(kind_count("OBJECT"), 753);
+    assert_eq!(kind_count("OBJECT"), 757);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2542,7 +2547,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The local rename journal adds one input: 317->318.
     // The episode merge adds its preview and apply inputs: 318->320.
     // UndoEpisodeMergeInput: 320->321.
-    assert_eq!(kind_count("INPUT_OBJECT"), 321);
+    assert_eq!(kind_count("INPUT_OBJECT"), 323);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2631,7 +2636,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // PrimeScryer: the two release data enums: 330->332.
     // File tags add FileTagOrigin: 332->333.
     // EpisodeMergeOrigin: 333->334.
-    assert_eq!(kind_count("ENUM"), 334);
+    assert_eq!(kind_count("ENUM"), 336);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:

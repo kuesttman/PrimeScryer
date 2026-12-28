@@ -1224,6 +1224,7 @@ async fn execute_resolved_episode_import(
             announced_size_bytes,
             completed,
             bad_files,
+            manual_replacement,
             replaced_file,
         )
         .await
@@ -1295,9 +1296,11 @@ async fn execute_resolved_episode_import(
                 // about the release, so it keeps its place in the search space.
                 return Ok(EpisodeImportOutcome::Rejected {
                     blocklist: None,
+                    reason_code: (rejection.recycle_reason
+                        == crate::episode_segments_refusal::PROTECTED)
+                        .then(|| rejection.recycle_reason.to_owned()),
                     rejection,
                     disposition: crate::import_decide::RejectionDisposition::Hold,
-                    reason_code: None,
                     episode_ids: target_episode_ids.clone(),
                 });
             }

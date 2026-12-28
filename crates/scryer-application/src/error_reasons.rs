@@ -5709,6 +5709,9 @@ pub mod jobs {
         "JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION";
     /// Another file took the destination while the restore was placing its payload.
     pub const RESTORE_DESTINATION_OCCUPIED: &str = "JOB_RESTORE_DESTINATION_OCCUPIED";
+    /// Restore would replace a file with an active episode segment record.
+    pub const RESTORE_DESTINATION_SEGMENTS_PROTECTED: &str =
+        "JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED";
     /// Emptying the recycle bin is already running.
     pub const EMPTYING_RECYCLE_BIN_ALREADY_RUNNING: &str =
         "JOB_EMPTYING_RECYCLE_BIN_ALREADY_RUNNING";
@@ -5782,6 +5785,7 @@ pub mod jobs {
         PATH_OUTSIDE_LIBRARY_ROOT,
         RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION,
         RESTORE_DESTINATION_OCCUPIED,
+        RESTORE_DESTINATION_SEGMENTS_PROTECTED,
         EMPTYING_RECYCLE_BIN_ALREADY_RUNNING,
         TASK_FAILED,
         RUN_NOT_ACTIVE,

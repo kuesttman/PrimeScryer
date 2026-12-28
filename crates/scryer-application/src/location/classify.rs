@@ -602,17 +602,37 @@ impl SelectionClassification {
         else {
             return;
         };
+        Self::downgrade_title(&mut self.counts, title, reason_code, reason);
+    }
+
+    pub(super) fn downgrade_titles(
+        &mut self,
+        mut reason_for: impl FnMut(&str) -> Option<(&'static str, String)>,
+    ) {
+        for title in &mut self.titles {
+            if let Some((code, detail)) = reason_for(&title.title_id) {
+                Self::downgrade_title(&mut self.counts, title, code, detail);
+            }
+        }
+    }
+
+    fn downgrade_title(
+        counts: &mut ClassificationCounts,
+        title: &mut TitleClassification,
+        reason_code: &str,
+        reason: impl Into<String>,
+    ) {
         if title.class.blocks_start() {
             return;
         }
         match title.class {
-            TitleLocationClass::CrossLibraryTransfer => self.counts.cross_library_transfer -= 1,
-            TitleLocationClass::RootMove => self.counts.root_move -= 1,
-            TitleLocationClass::NoOp => self.counts.no_op -= 1,
-            TitleLocationClass::CatalogOnly => self.counts.catalog_only -= 1,
+            TitleLocationClass::CrossLibraryTransfer => counts.cross_library_transfer -= 1,
+            TitleLocationClass::RootMove => counts.root_move -= 1,
+            TitleLocationClass::NoOp => counts.no_op -= 1,
+            TitleLocationClass::CatalogOnly => counts.catalog_only -= 1,
             TitleLocationClass::Incompatible | TitleLocationClass::NeedsResolution => {}
         }
-        self.counts.needs_resolution += 1;
+        counts.needs_resolution += 1;
         title.class = TitleLocationClass::NeedsResolution;
         title.reason_code = Some(reason_code.to_string());
         title.reason = Some(reason.into());
