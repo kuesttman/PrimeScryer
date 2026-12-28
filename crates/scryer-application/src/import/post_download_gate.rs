@@ -1080,9 +1080,11 @@ fn build_synthetic_media_file_analysis(
     container_format: Option<String>,
 ) -> crate::MediaFileAnalysis {
     let (video_width, video_height) = infer_video_dimensions(parsed.quality.as_deref());
+    let mut details = scryer_media_types::AnalysisDetails::default();
+    details.report.status = scryer_media_types::ProbeStatus::Unsupported;
 
     crate::MediaFileAnalysis {
-        details: Default::default(),
+        details,
         video_codec: None,
         video_width,
         video_height,
@@ -1147,13 +1149,17 @@ fn path_is_symlink(path: &Path) -> bool {
 }
 
 fn media_review_hold(code: &'static str, message: impl Into<String>) -> ImportedFileGateDecision {
-    ImportedFileGateDecision::Rejected(ImportedFileRejection {
+    ImportedFileGateDecision::Rejected(media_review_rejection(code, message))
+}
+
+fn media_review_rejection(code: &'static str, message: impl Into<String>) -> ImportedFileRejection {
+    ImportedFileRejection {
         message: message.into(),
         recycle_reason: code,
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: vec![code.to_string()],
         declared_extent: None,
-    })
+    }
 }
 
 /// What a probe found when the file is shorter than its container declares,
@@ -1219,6 +1225,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
     disc_selection: Option<&scryer_media_types::DiscSelection>,
     release_listing_json: Option<&str>,
     profile_slot: &scryer_domain::ProfileSlot,
+    rejected_analysis: Option<&mut Option<crate::MediaFileAnalysis>>,
 ) -> ImportedFileGateDecision {
     // Before anything touches the file, and on the calling thread (the override
     // is thread-local, and the real probe hands off to `spawn_blocking`).
@@ -1323,49 +1330,126 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         }
     };
     use crate::media::analysis_summary as summary;
+    let container_truncation = container_truncation(&details.report);
+    let duration_seconds = summary::duration_seconds(&details);
+    if let Err(rejection) = validate_probe_details(
+        app,
+        title,
+        &mut details,
+        has_existing_file,
+        runtime_sample_validation.mode,
+        container_truncation,
+        duration_seconds,
+    )
+    .await
+    {
+        if let Some(output) = rejected_analysis {
+            *output = Some(summary::summarize(details));
+        }
+        return ImportedFileGateDecision::Rejected(rejection);
+    }
+
+    let without_episode_mappings = details
+        .disc
+        .as_ref()
+        .is_none_or(|disc| disc.selection.episode_mappings.is_empty());
+    let analysis = summary::summarize(details);
+    let (parsed_from_probe, _) = rescore_parsed_from_analysis(parsed, Some(&analysis));
+    let sample_rejection = without_episode_mappings
+        .then(|| {
+            sample_rejection(
+                runtime_sample_validation,
+                &title.facet,
+                &parsed_from_probe,
+                size_bytes,
+                duration_seconds,
+            )
+        })
+        .flatten();
+    let verdict = if let Some(rejection) = sample_rejection {
+        warn!(
+            path = %path.display(),
+            reason = %rejection.message,
+            "automatic import rejected by sample validation"
+        );
+        Err(rejection)
+    } else {
+        evaluate_import_analysis(
+            app,
+            title,
+            parsed,
+            quality_profile,
+            size_bytes,
+            has_existing_file,
+            existing_score,
+            is_filler,
+            runtime_sample_validation,
+            release_listing_json,
+            &analysis,
+            profile_slot,
+        )
+        .await
+    };
+    finish_import_analysis(analysis, verdict, container_truncation, rejected_analysis)
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+async fn validate_probe_details(
+    app: &AppUseCase,
+    title: &Title,
+    details: &mut scryer_media_types::AnalysisDetails,
+    has_existing_file: bool,
+    mode: RuntimeSampleValidationMode,
+    container_truncation: Option<ContainerTruncation>,
+    duration_seconds: Option<i32>,
+) -> Result<(), ImportedFileRejection> {
+    use crate::error_reasons::media as reasons;
     use scryer_media_types::ProbeStatus;
     match details.report.status {
         ProbeStatus::Encrypted => {
-            return media_review_hold(reasons::PROBE_ENCRYPTED, "encrypted media requires review");
+            return Err(media_review_rejection(
+                reasons::PROBE_ENCRYPTED,
+                "encrypted media requires review",
+            ));
         }
         ProbeStatus::Malformed => {
-            return media_review_hold(reasons::PROBE_MALFORMED, "malformed media requires review");
+            return Err(media_review_rejection(
+                reasons::PROBE_MALFORMED,
+                "malformed media requires review",
+            ));
         }
         _ => {}
     }
-    let container_truncation = container_truncation(&details.report);
     if let Some(truncation) = container_truncation
-        && runtime_sample_validation.mode == RuntimeSampleValidationMode::EnforceAutomatic
+        && mode == RuntimeSampleValidationMode::EnforceAutomatic
     {
-        return ImportedFileGateDecision::Rejected(container_truncation_hold(truncation));
+        return Err(container_truncation_hold(truncation));
     }
     let unavailable = details.report.status == ProbeStatus::Unsupported;
     let has_video_codec = details
         .selected_video()
         .is_some_and(|video| video.codec.is_some());
-    let duration_seconds = summary::duration_seconds(&details);
     // A replacement needs the facts the probe actually resolved, not a complete
     // inventory: an MKV prefix inventory stops at its coverage limit
     // (`budget_exhausted`) on every real file while still resolving duration and
     // codec. Sonarr's UpgradeSpecification compares quality only and never
     // blocks on partial media info. An operator override skips the runtime
     // check, so it needs only the codec, as release-0.22.0 allowed.
-    let operator_override =
-        runtime_sample_validation.mode == RuntimeSampleValidationMode::BypassRuntimeSampleCheck;
+    let operator_override = mode == RuntimeSampleValidationMode::BypassRuntimeSampleCheck;
     let unverified =
         unavailable || !has_video_codec || (duration_seconds.is_none() && !operator_override);
     if unverified && has_existing_file {
-        return media_review_hold(
+        return Err(media_review_rejection(
             reasons::UNVERIFIED_REPLACEMENT,
             "unavailable media analysis cannot authorize replacing an existing file",
-        );
+        ));
     }
 
     if details.container_format.as_deref() == Some("iso") {
         if details.report.status != scryer_media_types::ProbeStatus::Complete
             || !details.is_playable_video()
         {
-            return ImportedFileGateDecision::Rejected(disc_review_rejection(format!(
+            return Err(disc_review_rejection(format!(
                 "disc inspection requires review ({:?}); the source image has been preserved",
                 details.report.status
             )));
@@ -1376,14 +1460,14 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
                 .as_ref()
                 .is_none_or(|disc| disc.selection.episode_mappings.is_empty())
         {
-            return ImportedFileGateDecision::Rejected(disc_review_rejection(
+            return Err(disc_review_rejection(
                 "episodic disc imports require explicit disc-title-to-episode mappings",
             ));
         }
         if let Some(disc) = &mut details.disc
             && let Err(error) = app.validate_disc_episode_mappings(title, disc).await
         {
-            return ImportedFileGateDecision::Rejected(disc_review_rejection(error.to_string()));
+            return Err(disc_review_rejection(error.to_string()));
         }
     }
 
@@ -1398,7 +1482,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
                     | scryer_media_types::ProbeStatus::Encrypted
             )
         {
-            return ImportedFileGateDecision::Rejected(ImportedFileRejection {
+            return Err(ImportedFileRejection {
                 message: "video analysis is inconclusive; source preserved for review".to_string(),
                 recycle_reason: MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE,
                 skip_reason: Some(ImportSkipReason::PolicyMismatch),
@@ -1406,7 +1490,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
                 declared_extent: None,
             });
         }
-        return ImportedFileGateDecision::Rejected(ImportedFileRejection {
+        return Err(ImportedFileRejection {
             message: "imported file is not a valid video".to_string(),
             recycle_reason: "invalid_file",
             skip_reason: None,
@@ -1415,52 +1499,31 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         });
     }
 
-    let without_episode_mappings = details
-        .disc
-        .as_ref()
-        .is_none_or(|disc| disc.selection.episode_mappings.is_empty());
-    let accepted_analysis = summary::summarize(details);
-    let (parsed_from_probe, _) = rescore_parsed_from_analysis(parsed, Some(&accepted_analysis));
-    if without_episode_mappings
-        && let Some(rejection) = sample_rejection(
-            runtime_sample_validation,
-            &title.facet,
-            &parsed_from_probe,
-            size_bytes,
-            duration_seconds,
-        )
-    {
-        warn!(
-            path = %path.display(),
-            reason = %rejection.message,
-            "automatic import rejected by sample validation"
-        );
-        return ImportedFileGateDecision::Rejected(rejection);
-    }
+    Ok(())
+}
 
-    match evaluate_import_analysis(
-        app,
-        title,
-        parsed,
-        quality_profile,
-        size_bytes,
-        has_existing_file,
-        existing_score,
-        is_filler,
-        runtime_sample_validation,
-        release_listing_json,
-        accepted_analysis,
-        profile_slot,
-    )
-    .await
-    {
-        // Reached with a truncation only by an operator's import, which
-        // releases it: the acceptance carries it as a warning.
-        ImportedFileGateDecision::Accepted(mut accepted) => {
-            accepted.container_truncation = container_truncation;
-            ImportedFileGateDecision::Accepted(accepted)
+fn finish_import_analysis(
+    analysis: crate::MediaFileAnalysis,
+    verdict: Result<(scryer_rules::FileDoc, Option<String>), ImportedFileRejection>,
+    container_truncation: Option<ContainerTruncation>,
+    rejected_analysis: Option<&mut Option<crate::MediaFileAnalysis>>,
+) -> ImportedFileGateDecision {
+    match verdict {
+        Ok((rule_file_doc, audio_language_warning)) => {
+            ImportedFileGateDecision::Accepted(Box::new(ImportedFileAcceptance {
+                analysis: Some(analysis),
+                scan_error: None,
+                rule_file_doc: Some(rule_file_doc),
+                audio_language_warning,
+                container_truncation,
+            }))
         }
-        rejected => rejected,
+        Err(rejection) => {
+            if let Some(output) = rejected_analysis {
+                *output = Some(analysis);
+            }
+            ImportedFileGateDecision::Rejected(rejection)
+        }
     }
 }
 
@@ -1479,9 +1542,9 @@ async fn evaluate_import_analysis(
     is_filler: bool,
     runtime_sample_validation: RuntimeSampleValidation,
     release_listing_json: Option<&str>,
-    accepted_analysis: crate::MediaFileAnalysis,
+    analysis: &crate::MediaFileAnalysis,
     profile_slot: &scryer_domain::ProfileSlot,
-) -> ImportedFileGateDecision {
+) -> Result<(scryer_rules::FileDoc, Option<String>), ImportedFileRejection> {
     let category_hint = facet_to_category_hint(&title.facet);
     let required_audio_resolution = app.resolve_required_audio_languages_for_title(title).await;
     let required_audio_resolution_failed = required_audio_resolution.is_err();
@@ -1494,31 +1557,23 @@ async fn evaluate_import_analysis(
         Vec::new()
     });
 
-    let mut scoring_analyses = accepted_analysis
-        .details
-        .disc
-        .as_ref()
-        .map_or_default(|disc| {
-            disc.selection
-                .episode_mappings
-                .iter()
-                .filter_map(|mapping| {
-                    disc.titles.iter().find(|item| {
-                        item.id == mapping.disc_title_id
-                            || item.aliases.contains(&mapping.disc_title_id)
-                    })
+    let mut scoring_analyses = analysis.details.disc.as_ref().map_or_default(|disc| {
+        disc.selection
+            .episode_mappings
+            .iter()
+            .filter_map(|mapping| {
+                disc.titles.iter().find(|item| {
+                    item.id == mapping.disc_title_id
+                        || item.aliases.contains(&mapping.disc_title_id)
                 })
-                .map(|item| crate::media::disc_analysis::for_title(&accepted_analysis, item))
-                .collect::<Vec<_>>()
-        });
+            })
+            .map(|item| crate::media::disc_analysis::for_title(analysis, item))
+            .collect::<Vec<_>>()
+    });
     if scoring_analyses.is_empty() {
-        scoring_analyses.push(accepted_analysis.clone());
+        scoring_analyses.push(analysis.clone());
     }
-    let quality_size_bytes = accepted_analysis
-        .details
-        .disc
-        .is_none()
-        .then_some(size_bytes);
+    let quality_size_bytes = analysis.details.disc.is_none().then_some(size_bytes);
 
     // Required audio language gate (post-download, file truth). Distinguishes a
     // provable absence (reject) from an untagged/indeterminate result (accept +
@@ -1549,7 +1604,7 @@ async fn evaluate_import_analysis(
             ) {
                 crate::RequiredAudioVerdict::Satisfied => {}
                 crate::RequiredAudioVerdict::Missing(missing) => {
-                    return ImportedFileGateDecision::Rejected(ImportedFileRejection {
+                    return Err(ImportedFileRejection {
                         message: format!(
                             "imported file is missing required audio language(s): {}",
                             missing.join(", ")
@@ -1584,7 +1639,7 @@ async fn evaluate_import_analysis(
             crate::ScoringPersona::default()
         });
 
-    // **One FileDoc constructor** (D5). Built from `accepted_analysis` — the
+    // **One FileDoc constructor** (D5). Built from `analysis` — the
     // same `MediaFileAnalysis` this import persists on the row — so the document
     // a rule sees at import is byte-for-byte the one it sees when the bar is
     // re-derived from that row. The import path used to build its doc straight
@@ -1592,7 +1647,7 @@ async fn evaluate_import_analysis(
     // probe string (`"h264"`), while re-derivation goes through
     // `VideoCodec::as_str()` (`"H.264"`): any rule reading
     // `input.file.video_codec` scored differently on the two sides, permanently.
-    let rule_file_doc = crate::user_rule_input::file_doc_from_analysis(&accepted_analysis);
+    let rule_file_doc = crate::user_rule_input::file_doc_from_analysis(analysis);
 
     let user_rules_engine = app
         .services
@@ -1681,7 +1736,7 @@ async fn evaluate_import_analysis(
                         reason = %rejection.message,
                         "post-download rule evaluation failed; holding import for review"
                     );
-                    return ImportedFileGateDecision::Rejected(rejection);
+                    return Err(rejection);
                 }
             };
 
@@ -1689,7 +1744,7 @@ async fn evaluate_import_analysis(
                 finalize_post_download_rule_scores(&resolved_profile, &mut decision, entries);
 
             if !blocking_rule_codes.is_empty() {
-                return ImportedFileGateDecision::Rejected(ImportedFileRejection {
+                return Err(ImportedFileRejection {
                     message: format!(
                         "post-download score {} rejected import: {}",
                         decision.release_score,
@@ -1704,13 +1759,7 @@ async fn evaluate_import_analysis(
         }
     }
 
-    ImportedFileGateDecision::Accepted(Box::new(ImportedFileAcceptance {
-        analysis: Some(accepted_analysis),
-        scan_error: None,
-        rule_file_doc: Some(rule_file_doc),
-        audio_language_warning,
-        container_truncation: None,
-    }))
+    Ok((rule_file_doc, audio_language_warning))
 }
 
 #[expect(
@@ -1732,6 +1781,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
     _disc_selection: Option<&scryer_media_types::DiscSelection>,
     _release_listing_json: Option<&str>,
     profile_slot: &scryer_domain::ProfileSlot,
+    rejected_analysis: Option<&mut Option<crate::MediaFileAnalysis>>,
 ) -> ImportedFileGateDecision {
     if scryer_domain::is_disc_image(path) {
         return ImportedFileGateDecision::Rejected(disc_review_rejection(
@@ -1770,15 +1820,15 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
             "unavailable media analysis cannot authorize replacing an existing file",
         );
     }
-    let mut analysis = if handling == Some(MediaHandling::StreamLink) {
+    let analysis = if handling == Some(MediaHandling::StreamLink) {
         build_synthetic_media_file_analysis(parsed, inferred_container_format_for_path(path))
     } else {
         let mut analysis = build_stream_pointer_media_file_analysis();
         analysis.container_format = inferred_container_format_for_path(path);
+        analysis.details.report.status = scryer_media_types::ProbeStatus::Unsupported;
         analysis
     };
-    analysis.details.report.status = scryer_media_types::ProbeStatus::Unsupported;
-    evaluate_import_analysis(
+    let verdict = evaluate_import_analysis(
         _app,
         _title,
         parsed,
@@ -1789,10 +1839,11 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         _is_filler,
         _runtime_sample_validation,
         _release_listing_json,
-        analysis,
+        &analysis,
         profile_slot,
     )
-    .await
+    .await;
+    finish_import_analysis(analysis, verdict, None, rejected_analysis)
 }
 
 /// Test hook: what the probe reports for the next file.
@@ -1931,6 +1982,49 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
     bad_files: &TitleBadFiles,
     profile_slot: &scryer_domain::ProfileSlot,
 ) -> Result<PreparedImportCandidate, ImportedFileRejection> {
+    prepare_import_candidate_with_destination_analysis(
+        app,
+        title,
+        parsed,
+        quality_profile,
+        path,
+        size_bytes,
+        has_existing_file,
+        existing_score,
+        is_filler,
+        runtime_sample_validation,
+        disc_selection,
+        release_listing_json,
+        bad_files,
+        profile_slot,
+        None,
+    )
+    .await
+}
+
+/// Give a deferred destination check any analysis already obtained for a
+/// rejected file. A failed snapshot or changed source cannot supply it.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "deferred filename checks can receive the probe analysis on rejection"
+)]
+pub(crate) async fn prepare_import_candidate_with_destination_analysis(
+    app: &AppUseCase,
+    title: &Title,
+    parsed: &crate::ParsedReleaseMetadata,
+    quality_profile: &crate::QualityProfile,
+    path: &Path,
+    size_bytes: i64,
+    has_existing_file: bool,
+    existing_score: Option<i32>,
+    is_filler: bool,
+    runtime_sample_validation: RuntimeSampleValidation,
+    disc_selection: Option<&scryer_media_types::DiscSelection>,
+    release_listing_json: Option<&str>,
+    bad_files: &TitleBadFiles,
+    profile_slot: &scryer_domain::ProfileSlot,
+    mut rejected_analysis: Option<&mut Option<crate::MediaFileAnalysis>>,
+) -> Result<PreparedImportCandidate, ImportedFileRejection> {
     if let Some(selection) = disc_selection {
         match disc_selection_source(path, selection).await? {
             DiscSelectionSource::Image => {}
@@ -1977,6 +2071,7 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
             disc_selection,
             release_listing_json,
             profile_slot,
+            rejected_analysis.as_deref_mut(),
         )
         .await;
         let accepted = match decision {
@@ -2020,16 +2115,22 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
             revalidated = Some(source_snapshot_after);
             continue;
         }
-        let accepted = accepted?;
+        let mut accepted = accepted?;
         // The proof is the stable snapshot's own sample; no extra read of the
         // file. The entries are read once per unit of work.
-        match bad_files
+        let content_check = match bad_files
             .matches(app, &title.id, &source_snapshot_after.proof)
             .await
         {
-            Ok(true) => return Err(content_block_rejection(path)),
-            Ok(false) => {}
-            Err(error) => return Err(content_block_lookup_rejection(path, error)),
+            Ok(true) => Err(content_block_rejection(path)),
+            Ok(false) => Ok(()),
+            Err(error) => Err(content_block_lookup_rejection(path, error)),
+        };
+        if let Err(rejection) = content_check {
+            if let Some(output) = rejected_analysis {
+                *output = accepted.analysis.take();
+            }
+            return Err(rejection);
         }
 
         let (parsed, rescore_changes) = rescore_from_mediainfo(parsed, accepted.as_ref());
@@ -3009,6 +3110,28 @@ mod tests {
     use scryer_domain::Episode;
     use std::assert_matches;
 
+    #[tokio::test]
+    async fn synthetic_stream_pointer_does_not_supply_measured_rename_dimensions() {
+        let parsed = crate::parse_release_metadata("Example.S01E01.1080p.WEB-DL");
+        let analysis = build_synthetic_media_file_analysis(&parsed, Some("strm".into()));
+        assert_eq!(
+            (analysis.video_width, analysis.video_height),
+            (Some(1920), Some(1080))
+        );
+        let title = short_form_series(None).await;
+        let (tokens, _) = crate::library::rename::title_rename_tokens(
+            &title,
+            Some(crate::library::rename::RenameMediaEvidence::from_analysis(
+                &analysis, &title,
+            )),
+            &parsed,
+            "strm",
+        );
+        assert_eq!(tokens["dimensions"], "");
+        assert_eq!(tokens["hd"], "");
+        assert_eq!(tokens["quality"], "1080p");
+    }
+
     fn snapshot_of(len: u64, numbers: u64, sample: &str) -> scryer_domain::ImportSourceSnapshot {
         let _ = numbers;
         scryer_domain::ImportSourceSnapshot {
@@ -3100,6 +3223,7 @@ mod tests {
                 None,
                 None,
                 &scryer_domain::ProfileSlot::main(),
+                None,
             ),
         )
         .await
@@ -3162,6 +3286,7 @@ mod tests {
                 None,
                 None,
                 &scryer_domain::ProfileSlot::main(),
+                None,
             ),
         )
         .await

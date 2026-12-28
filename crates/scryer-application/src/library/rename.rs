@@ -5356,6 +5356,13 @@ impl<'a> FileNameTemplate<'a> {
         self.tokens.contains(token)
     }
 
+    /// Whether a provisional import name can lack the new measured values.
+    pub(crate) fn reads_probe_measurements(&self) -> bool {
+        PROBE_MEASUREMENT_RENAME_TOKENS
+            .iter()
+            .any(|token| self.reads(token))
+    }
+
     fn render(&self, tokens: &BTreeMap<String, String>) -> String {
         let render = |tokens: &BTreeMap<String, String>| {
             let pieces = render_rename_template_tokens(self.text, tokens, self.colon_replacement)
@@ -7043,6 +7050,28 @@ const TITLE_EXTERNAL_ID_TOKENS: [(&str, &str); 6] = [
     ("anilist_id", "anilist"),
 ];
 
+const PROBE_MEASUREMENT_RENAME_TOKENS: &[&str] = &[
+    "dimensions",
+    "frame_rate",
+    "container",
+    "subtitle_languages",
+    "duration_minutes",
+    "video_bitrate",
+    "total_bitrate",
+    "hd",
+];
+
+const FILE_AND_CATALOG_RENAME_TOKENS: &[&str] = &[
+    "file_size",
+    "original_language",
+    "country",
+    "network",
+    "studio",
+    "status",
+    "premiere_date",
+    "decade",
+];
+
 #[cfg(test)]
 fn is_supported_rename_template_token(token: &str) -> bool {
     matches!(
@@ -7084,9 +7113,11 @@ fn is_supported_rename_template_token(token: &str) -> bool {
             | "dual_audio_label"
             | "video_codec_label"
             | "episode_code"
-    ) || TITLE_EXTERNAL_ID_TOKENS
-        .iter()
-        .any(|(token_name, _)| *token_name == token)
+    ) || PROBE_MEASUREMENT_RENAME_TOKENS.contains(&token)
+        || FILE_AND_CATALOG_RENAME_TOKENS.contains(&token)
+        || TITLE_EXTERNAL_ID_TOKENS
+            .iter()
+            .any(|(token_name, _)| *token_name == token)
 }
 
 fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet) -> bool {
@@ -7098,6 +7129,7 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
             | "original_title"
             | "year"
             | "quality"
+            | "edition"
             | "source"
             | "dynamic_range"
             | "revision"
@@ -7118,9 +7150,11 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
             | "audio_label"
             | "dual_audio_label"
             | "video_codec_label"
-    ) || TITLE_EXTERNAL_ID_TOKENS
-        .iter()
-        .any(|(token_name, _)| *token_name == token);
+    ) || PROBE_MEASUREMENT_RENAME_TOKENS.contains(&token)
+        || FILE_AND_CATALOG_RENAME_TOKENS.contains(&token)
+        || TITLE_EXTERNAL_ID_TOKENS
+            .iter()
+            .any(|(token_name, _)| *token_name == token);
 
     common
         || matches!(
@@ -7128,7 +7162,7 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
             "title_with_article" | "title_first_character" | "title_initial"
         )
         || match facet {
-            MediaFacet::Movie => token == "edition",
+            MediaFacet::Movie => false,
             MediaFacet::Series | MediaFacet::Anime => matches!(
                 token,
                 "season"
@@ -7204,7 +7238,7 @@ fn title_external_id_value(title: &Title, source: &str) -> Option<String> {
 /// Import and library rename both build this, so a file renders the same name
 /// whichever pass names it.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct RenameMediaEvidence {
+pub(crate) struct RenameMediaEvidence<'a> {
     analyzed: crate::media::release_labels::ResolvedAnalysisReleaseLabels,
     audio_stream_count: usize,
     quality_label: Option<String>,
@@ -7223,9 +7257,84 @@ pub(crate) struct RenameMediaEvidence {
     /// edition the current name no longer says.
     kept: Option<Box<crate::MediaFileRelease>>,
     bitrate_bps: Option<u64>,
+    file: RenameFileMeasurements<'a>,
     has_analysis: bool,
     /// Release names recorded for the file, for facts its current name lost.
     origin_names: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct RenameFileMeasurements<'a> {
+    width: Option<i32>,
+    height: Option<i32>,
+    frame_rate: Option<&'a str>,
+    container: Option<&'a str>,
+    subtitle_languages: &'a [String],
+    duration_seconds: Option<i32>,
+    size_bytes: i64,
+    video_bitrate_kbps: Option<i32>,
+    total_bitrate_bps: Option<u64>,
+}
+
+impl RenameFileMeasurements<'_> {
+    fn insert_tokens(&self, tokens: &mut BTreeMap<String, String>, measured_quality: Option<&str>) {
+        let dimensions = self
+            .width
+            .zip(self.height)
+            .filter(|(width, height)| *width > 0 && *height > 0)
+            .map(|(width, height)| format!("{width}x{height}"));
+        let frame_rate = self
+            .frame_rate
+            .and_then(|rate| rate.trim().parse::<f64>().ok())
+            .filter(|rate| rate.is_finite() && *rate > 0.0)
+            .map(|rate| rename_labels::trim_decimal(format!("{rate:.3}")));
+        let container = self
+            .container
+            .map(str::trim)
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let container = match container.as_str() {
+            "matroska" => "mkv".to_string(),
+            "mpegts" => "ts".to_string(),
+            _ => container,
+        };
+        let subtitle_languages = self
+            .subtitle_languages
+            .iter()
+            .map(|code| code.trim())
+            .filter(|code| !code.is_empty() && !code.eq_ignore_ascii_case("und"))
+            .map(str::to_ascii_uppercase)
+            .collect::<Vec<_>>()
+            .join("+");
+        let duration = self
+            .duration_seconds
+            .filter(|&seconds| seconds > 0)
+            .map(|seconds| ((i64::from(seconds) + 30) / 60).to_string());
+        let video_kbps = self
+            .video_bitrate_kbps
+            .and_then(|kbps| u64::try_from(kbps).ok())
+            .unwrap_or_default();
+        let definition = if self.width.is_some() || self.height.is_some() {
+            rename_labels::definition_label(measured_quality)
+        } else {
+            ""
+        };
+        let labels = [
+            ("dimensions", dimensions.unwrap_or_default()),
+            ("frame_rate", frame_rate.unwrap_or_default()),
+            ("container", container),
+            ("subtitle_languages", subtitle_languages),
+            ("duration_minutes", duration.unwrap_or_default()),
+            ("file_size", rename_labels::file_size_label(self.size_bytes)),
+            ("video_bitrate", rename_labels::bitrate_label(video_kbps)),
+            (
+                "total_bitrate",
+                rename_labels::bitrate_label(self.total_bitrate_bps.unwrap_or_default() / 1_000),
+            ),
+            ("hd", definition.to_string()),
+        ];
+        tokens.extend(labels.map(|(name, value)| (name.to_string(), value)));
+    }
 }
 
 fn file_bitrate_bps(
@@ -7262,8 +7371,18 @@ fn estimated_video_bitrate_bps(file: &TitleMediaFile) -> Option<u64> {
         .filter(|&bps| bps > 0)
 }
 
-impl RenameMediaEvidence {
-    pub(crate) fn from_media_file(media_file: &TitleMediaFile, title: Option<&Title>) -> Self {
+impl<'a> RenameMediaEvidence<'a> {
+    pub(crate) fn from_media_file(media_file: &'a TitleMediaFile, title: Option<&Title>) -> Self {
+        // Older stream-pointer rows can have inferred sizes without a probe status.
+        let (video_width, video_height) = if media_file.analysis_details.report.status
+            == scryer_media_types::ProbeStatus::Unsupported
+            || (media_file.container_format.as_deref() == Some("strm")
+                && media_file.video_codec.is_none())
+        {
+            (None, None)
+        } else {
+            (media_file.video_width, media_file.video_height)
+        };
         let original_language = title.and_then(|title| {
             crate::audio_requirements::known_original_language(
                 title.language.as_deref(),
@@ -7304,6 +7423,17 @@ impl RenameMediaEvidence {
                 media_file.video_bitrate_kbps,
             )
             .or_else(|| estimated_video_bitrate_bps(media_file)),
+            file: RenameFileMeasurements {
+                width: video_width,
+                height: video_height,
+                frame_rate: media_file.video_frame_rate.as_deref(),
+                container: media_file.container_format.as_deref(),
+                subtitle_languages: &media_file.subtitle_languages,
+                duration_seconds: media_file.duration_seconds,
+                size_bytes: media_file.size_bytes,
+                video_bitrate_kbps: media_file.video_bitrate_kbps,
+                total_bitrate_bps: media_file.analysis_details.overall_bitrate_bps,
+            },
             kept: media_file.release.clone(),
             has_analysis: media_file.has_published_local_analysis()
                 || media_file.video_codec.is_some()
@@ -7318,7 +7448,7 @@ impl RenameMediaEvidence {
     /// [`Self::from_media_file`] for a rename with `template`, with the
     /// recorded release names when the template reads a fact they can hold.
     pub(crate) fn for_template(
-        media_file: &TitleMediaFile,
+        media_file: &'a TitleMediaFile,
         template: &FileNameTemplate<'_>,
         title: &Title,
     ) -> Self {
@@ -7335,7 +7465,13 @@ impl RenameMediaEvidence {
     /// A file still being imported has its probe but no recorded row yet; the
     /// parsed release name supplies missing facts, except unknown fields of
     /// an explicitly analyzed primary audio track.
-    pub(crate) fn from_analysis(analysis: &crate::MediaFileAnalysis, title: &Title) -> Self {
+    pub(crate) fn from_analysis(analysis: &'a crate::MediaFileAnalysis, title: &Title) -> Self {
+        let (video_width, video_height) =
+            if analysis.details.report.status == scryer_media_types::ProbeStatus::Unsupported {
+                (None, None)
+            } else {
+                (analysis.video_width, analysis.video_height)
+            };
         let original_language = crate::audio_requirements::known_original_language(
             title.language.as_deref(),
             title.country.as_deref(),
@@ -7363,8 +7499,24 @@ impl RenameMediaEvidence {
             ),
             video_bit_depth: analysis.video_bit_depth,
             bitrate_bps: file_bitrate_bps(&analysis.details, analysis.video_bitrate_kbps),
+            file: RenameFileMeasurements {
+                width: video_width,
+                height: video_height,
+                frame_rate: analysis.video_frame_rate.as_deref(),
+                container: analysis.container_format.as_deref(),
+                subtitle_languages: &analysis.subtitle_languages,
+                duration_seconds: analysis.duration_seconds,
+                video_bitrate_kbps: analysis.video_bitrate_kbps,
+                total_bitrate_bps: analysis.details.overall_bitrate_bps,
+                ..RenameFileMeasurements::default()
+            },
             ..Self::default()
         }
+    }
+
+    pub(crate) fn with_file_size(mut self, size_bytes: i64) -> Self {
+        self.file.size_bytes = size_bytes;
+        self
     }
 }
 
@@ -7389,7 +7541,7 @@ fn resolve_rename_common_metadata(
 }
 
 fn resolve_rename_common_metadata_from_evidence(
-    evidence: RenameMediaEvidence,
+    evidence: RenameMediaEvidence<'_>,
     parsed_current: &ParsedReleaseMetadata,
     title_token: &str,
     year_token: Option<&str>,
@@ -7411,9 +7563,7 @@ fn resolve_rename_common_metadata_from_evidence(
         release_group,
         edition,
         kept,
-        bitrate_bps: _,
-        has_analysis: _,
-        origin_names: _,
+        ..
     } = evidence;
     // The recorded columns and the current name come first; the kept data
     // only fills what neither says.
@@ -7618,7 +7768,7 @@ fn from_streaming_service(source_label: &str) -> bool {
 /// The tokens every rename template can use for `title`'s file: title, year,
 /// media labels, extension, and the title's external ids.
 ///
-/// The second value is the file's edition, which only movie templates render.
+/// The second value is the file's edition.
 ///
 /// A series or anime file's `title` keeps the title name as the catalog spells
 /// it, including a disambiguating year such as "Name (2018)"; movie templates
@@ -7626,7 +7776,7 @@ fn from_streaming_service(source_label: &str) -> bool {
 /// `year` is populated either way.
 pub(crate) fn title_rename_tokens(
     title: &impl NamingTitle,
-    evidence: Option<RenameMediaEvidence>,
+    evidence: Option<RenameMediaEvidence<'_>>,
     parsed_current: &ParsedReleaseMetadata,
     extension: &str,
 ) -> (BTreeMap<String, String>, String) {
@@ -7637,7 +7787,7 @@ pub(crate) fn title_rename_tokens(
 
 fn title_rename_tokens_with_facts(
     title: &impl NamingTitle,
-    evidence: Option<RenameMediaEvidence>,
+    evidence: Option<RenameMediaEvidence<'_>>,
     parsed_current: &ParsedReleaseMetadata,
     extension: &str,
 ) -> (BTreeMap<String, String>, String, Option<RenameFileFacts>) {
@@ -7660,6 +7810,13 @@ fn title_rename_tokens_with_facts(
     let fallback_year = metadata.year.map(|value| value.to_string());
     let year = year_token.as_deref().or(fallback_year.as_deref());
     let mut evidence = evidence.unwrap_or_default();
+    // Movies retain their recorded edition override. Episodic names can now
+    // state an edition themselves, with recorded values filling an omission.
+    if metadata.facet != MediaFacet::Movie
+        && let Some(edition) = non_empty_owned(parsed_current.edition.clone())
+    {
+        evidence.edition = Some(edition);
+    }
     let bitrate_bps = evidence.bitrate_bps;
     let has_analysis = evidence.has_analysis;
     let analyzed_quality = evidence.analyzed.quality.is_some() || evidence.quality_label.is_some();
@@ -7709,6 +7866,11 @@ fn title_rename_tokens_with_facts(
     } else {
         audio_label
     };
+    let mut tokens = BTreeMap::new();
+    evidence
+        .file
+        .insert_tokens(&mut tokens, evidence.analyzed.quality.as_deref());
+    insert_catalog_file_tokens(&mut tokens, metadata);
     let common = resolve_rename_common_metadata_from_evidence(
         evidence,
         parsed_current,
@@ -7716,7 +7878,6 @@ fn title_rename_tokens_with_facts(
         year,
         extension,
     );
-    let mut tokens = BTreeMap::new();
     insert_common_rename_tokens(&mut tokens, common.common);
     insert_title_name_variant_tokens(&mut tokens, title, year.unwrap_or_default());
     let title_token = tokens.get("title").cloned().unwrap_or_default();
@@ -7768,6 +7929,61 @@ fn title_rename_tokens_with_facts(
     ];
     tokens.extend(labels.map(|(name, value)| (name.to_string(), value)));
     (tokens, common.edition, facts)
+}
+
+fn insert_catalog_file_tokens(tokens: &mut BTreeMap<String, String>, title: &Title) {
+    let parse_date = |value: &str| {
+        let value = value.trim();
+        chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
+            .ok()
+            .or_else(|| {
+                chrono::DateTime::parse_from_rfc3339(value)
+                    .ok()
+                    .map(|date| date.date_naive())
+            })
+    };
+    let premiere = title
+        .first_aired
+        .as_deref()
+        .and_then(parse_date)
+        .or_else(|| {
+            if title.facet != MediaFacet::Movie {
+                return None;
+            }
+            title
+                .movie_release_dates
+                .as_ref()
+                .and_then(|dates| {
+                    dates
+                        .any_market_theatrical_dates
+                        .iter()
+                        .chain(&dates.theatrical_dates)
+                        .find_map(|date| parse_date(date))
+                })
+                .or_else(|| title.digital_release_date.as_deref().and_then(parse_date))
+        });
+    let premiere_date = premiere.map(|date| date.to_string());
+    let decade = title
+        .year
+        .filter(|&year| year > 0)
+        .or_else(|| premiere.map(|date| chrono::Datelike::year(&date)))
+        .map(|year| format!("{}s", year / 10 * 10))
+        .unwrap_or_default();
+    let fields = [
+        ("original_language", title.language.as_deref()),
+        ("country", title.country.as_deref()),
+        ("network", title.network.as_deref()),
+        ("studio", title.studio.as_deref()),
+        ("status", title.content_status.as_deref()),
+        ("premiere_date", premiere_date.as_deref()),
+        ("decade", Some(decade.as_str())),
+    ];
+    tokens.extend(fields.map(|(token, value)| {
+        (
+            token.to_string(),
+            value.unwrap_or_default().trim().to_string(),
+        )
+    }));
 }
 
 /// `title_with_year` and `title_without_year` read the same way for every
@@ -8508,7 +8724,7 @@ fn series_media_file_rename_tokens(
     rename_metadata: &ResolvedSeriesRenameMetadata,
     template: &FileNameTemplate<'_>,
 ) -> (BTreeMap<String, String>, Option<RenameFileFacts>) {
-    let (mut tokens, _, facts) = title_rename_tokens_with_facts(
+    let (mut tokens, edition, facts) = title_rename_tokens_with_facts(
         title,
         Some(RenameMediaEvidence::for_template(
             media_file,
@@ -8518,6 +8734,7 @@ fn series_media_file_rename_tokens(
         parsed,
         extension,
     );
+    tokens.insert("edition".to_string(), edition);
     insert_series_rename_tokens(
         &mut tokens,
         SeriesRenameNumbering {

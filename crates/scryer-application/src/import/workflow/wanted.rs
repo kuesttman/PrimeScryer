@@ -317,6 +317,7 @@ async fn execute_resolved_episode_import(
             use_season_folders,
             &effective_parsed,
             prepared.accepted.analysis.as_ref(),
+            source_size,
             &ext,
             source_video,
             title_folder_path,
@@ -555,49 +556,12 @@ async fn execute_resolved_episode_import(
             )
         }
     };
-    let precheck_ext =
-        import_video_destination_extension(source_video, content_qualified).to_string();
-    let precheck_quality_label = quality_override
-        .as_deref()
-        .and_then(|value| non_empty_string(Some(value.to_string())))
-        .or_else(|| parsed.quality.clone());
-    let precheck_parsed = parsed_with_quality_override(parsed, precheck_quality_label.as_deref());
-    let precheck_dest_path = episode_import_dest_path(
-        naming_title,
-        use_season_folders,
-        &precheck_parsed,
-        None,
-        &precheck_ext,
-        source_video,
-        title_folder_path,
-        rename_enabled,
-        rename_template,
-        colon_replacement,
-        season_folder_template,
-        specials_folder_template,
-        rename_season,
-        rename_episode_number,
-        rename_absolute_number,
-        rename_episode_title,
-        precheck_quality_label.as_deref(),
-        rename_season_name,
-        &quality_profile_token,
-    );
-    if destination_kept_for_other_profile(
-        other_profile_incumbents
-            .iter()
-            .map(|incumbent| &incumbent.media_file),
-        &precheck_dest_path,
-        profile_slot,
-    )
-    .is_some()
-    {
-        return Ok(destination_other_profile_outcome(
-            &precheck_dest_path,
-            &target_episode_ids,
-        ));
-    }
-
+    // Only filename checks wait for the probe. The source and season folder
+    // are already known, so unpacking and space checks still run first.
+    use crate::import_checks::ImportCheckPhase;
+    let check_after_analysis = rename_enabled
+        && crate::library::rename::FileNameTemplate::new(rename_template)
+            .reads_probe_measurements();
     let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(
         app,
         Some(&title.library_id),
@@ -605,51 +569,128 @@ async fn execute_resolved_episode_import(
         completed,
     )
     .await?;
-    let retained_check_file = retained_incumbent.as_ref().filter(|incumbent| {
-        incumbent.episode_ids.len() == target_episode_ids.len()
-            && incumbent.episode_ids.iter().all(|id| target_episode_ids.contains(id))
-    }).map(|incumbent| incumbent.media_file.clone());
-    let check_files = retained_check_file.as_ref().map_or(existing_files.as_slice(), std::slice::from_ref);
-    let check_ctx = crate::import_checks::ImportCheckContext {
-        import_mode,
-        source_path: source_video,
-        dest_path: &precheck_dest_path,
-        source_size: source_size as u64,
-        parsed: &precheck_parsed,
-        existing_files: check_files,
-        content_qualified_video: content_qualified.is_some(),
+    let retained_check_file = retained_incumbent
+        .as_ref()
+        .filter(|incumbent| {
+            incumbent.episode_ids.len() == target_episode_ids.len()
+                && incumbent
+                    .episode_ids
+                    .iter()
+                    .all(|id| target_episode_ids.contains(id))
+        })
+        .map(|incumbent| incumbent.media_file.clone());
+    let check_files = retained_check_file
+        .as_ref()
+        .map_or(existing_files.as_slice(), std::slice::from_ref);
+    let held_for_other_profile = |destination: &Path| {
+        destination_kept_for_other_profile(
+            other_profile_incumbents
+                .iter()
+                .map(|incumbent| &incumbent.media_file),
+            destination,
+            profile_slot,
+        )
+        .map(|_| destination_other_profile_outcome(destination, &target_episode_ids))
     };
-    if let crate::import_checks::ImportVerdict::Reject { reason, code } =
-        crate::import_checks::run_import_checks_and_report(app, &check_ctx, completed, title).await?
-    {
-        tracing::debug!(file = %precheck_dest_path.display(), %code, %reason, "skipping episode file");
-        return Ok(EpisodeImportOutcome::Skipped {
-            refused: false,
-            blocklist: None,
-            message: reason,
-            reason_code: Some(code.as_str().to_string()),
-            skip_reason: Some(
-                skip_reason_for_import_check_rejection(
+    let check_import = async |destination: &Path,
+                              parsed: &crate::ParsedReleaseMetadata,
+                              phase: ImportCheckPhase|
+           -> AppResult<Option<EpisodeImportOutcome>> {
+        if phase != ImportCheckPhase::BeforeAnalysis
+            && let Some(outcome) = held_for_other_profile(destination)
+        {
+            return Ok(Some(outcome));
+        }
+        let check_ctx = crate::import_checks::ImportCheckContext {
+            import_mode,
+            source_path: source_video,
+            dest_path: destination,
+            source_size: source_size as u64,
+            parsed,
+            existing_files: if phase == ImportCheckPhase::BeforeAnalysis {
+                &[]
+            } else {
+                check_files
+            },
+            content_qualified_video: content_qualified.is_some(),
+        };
+        if let crate::import_checks::ImportVerdict::Reject { reason, code } =
+            crate::import_checks::run_import_check_phase_and_report(
+                app, &check_ctx, completed, title, phase,
+            )
+            .await?
+        {
+            tracing::debug!(file = %destination.display(), %code, %reason, "skipping episode file");
+            return Ok(Some(EpisodeImportOutcome::Skipped {
+                refused: false,
+                blocklist: None,
+                message: reason,
+                reason_code: Some(code.as_str().to_string()),
+                skip_reason: Some(
+                    skip_reason_for_import_check_rejection(
+                        app,
+                        import_id,
+                        completed,
+                        code,
+                        source_video,
+                        destination,
+                    )
+                    .await?,
+                ),
+                episode_ids: target_episode_ids.clone(),
+                already_present_destination: reused_episode_destination(
                     app,
-                    import_id,
-                    completed,
+                    &title.id,
+                    profile_slot,
                     code,
-                    source_video,
-                    &precheck_dest_path,
+                    destination,
                 )
                 .await?,
-            ),
-            episode_ids: target_episode_ids.clone(),
-            already_present_destination: reused_episode_destination(
-                app,
-                &title.id,
-                profile_slot,
-                code,
-                &precheck_dest_path,
-            )
-            .await?,
-            declared_extent: None,
-        });
+                declared_extent: None,
+            }));
+        }
+        Ok(None)
+    };
+    let ext = import_video_destination_extension(source_video, content_qualified).to_string();
+    let final_destination =
+        |parsed: &crate::ParsedReleaseMetadata, analysis: Option<&crate::MediaFileAnalysis>| {
+            let quality_label = quality_override
+                .as_deref()
+                .and_then(|value| non_empty_string(Some(value.to_string())))
+                .or_else(|| parsed.quality.clone());
+            let effective_parsed = parsed_with_quality_override(parsed, quality_label.as_deref());
+            let destination = episode_import_dest_path(
+                naming_title,
+                use_season_folders,
+                &effective_parsed,
+                analysis,
+                source_size,
+                &ext,
+                source_video,
+                title_folder_path,
+                rename_enabled,
+                rename_template,
+                colon_replacement,
+                season_folder_template,
+                specials_folder_template,
+                rename_season,
+                rename_episode_number,
+                rename_absolute_number,
+                rename_episode_title,
+                quality_label.as_deref(),
+                rename_season_name,
+                &quality_profile_token,
+            );
+            (destination, effective_parsed)
+        };
+    let (precheck_dest_path, precheck_parsed) = final_destination(parsed, None);
+    let phase = if check_after_analysis {
+        ImportCheckPhase::BeforeAnalysis
+    } else {
+        ImportCheckPhase::All
+    };
+    if let Some(outcome) = check_import(&precheck_dest_path, &precheck_parsed, phase).await? {
+        return Ok(outcome);
     }
 
     // **One runtime basis per scope** (D4): the episodes this file actually
@@ -680,7 +721,8 @@ async fn execute_resolved_episode_import(
             scope_size_basis.total_runtime_minutes,
         )
         .await;
-    let prepared = match crate::post_download_gate::prepare_import_candidate_with_disc_selection(
+    let mut rejected_analysis = None;
+    let prepared = crate::post_download_gate::prepare_import_candidate_with_destination_analysis(
         app,
         title,
         parsed,
@@ -695,14 +737,67 @@ async fn execute_resolved_episode_import(
         release_listing_json,
         bad_files,
         profile_slot,
+        check_after_analysis.then_some(&mut rejected_analysis),
     )
-    .await
-    {
+    .await;
+    // A measured destination has the same precedence whether the gate
+    // accepted or rejected the file.
+    let destination = match &prepared {
+        Ok(prepared) => Some(final_destination(
+            &prepared.parsed,
+            prepared.accepted.analysis.as_ref(),
+        )),
+        Err(_) => rejected_analysis.as_ref().map(|analysis| {
+            let (rescored, _) =
+                crate::post_download_gate::rescore_parsed_from_analysis(parsed, Some(analysis));
+            final_destination(&rescored, Some(analysis))
+        }),
+    };
+    if check_after_analysis {
+        if let Some((path, parsed)) = &destination {
+            if let Some(outcome) =
+                check_import(path, parsed, ImportCheckPhase::FinalFilename).await?
+            {
+                return Ok(outcome);
+            }
+        } else {
+            // Without usable measurements, only act on what the provisional
+            // path and the rows already loaded for these episodes prove.
+            if let Some(outcome) = held_for_other_profile(&precheck_dest_path) {
+                return Ok(outcome);
+            }
+            let stored_destination = path_to_stored_string(&precheck_dest_path);
+            if !retain_offer_files
+                && precheck_dest_path == source_video
+                && let Some(file) = check_files
+                    .iter()
+                    .find(|file| file.file_path == stored_destination)
+            {
+                if completed.is_some() {
+                    record_library_file_for_download(app, import_id, source_video, source_video)
+                        .await?;
+                }
+                return Ok(EpisodeImportOutcome::Skipped {
+                    refused: false,
+                    blocklist: None,
+                    message: format!("source is already cataloged at {}", source_video.display()),
+                    reason_code: Some(
+                        crate::import_checks::ImportCheckCode::DuplicateFile
+                            .as_str()
+                            .to_string(),
+                    ),
+                    skip_reason: Some(ImportSkipReason::AlreadyImported),
+                    episode_ids: target_episode_ids.clone(),
+                    already_present_destination: Some((file.file_path.clone(), file.id.clone())),
+                    declared_extent: None,
+                });
+            }
+        }
+    }
+
+    let prepared = match prepared {
         Ok(prepared) => prepared,
         Err(rejection) => {
-            // A band miss is held for the operator (ImportBlocked), not
-            // burned: expected runtimes are estimates and legitimate outliers
-            // must stay grabbable after review.
             if rejection.requires_review() {
                 return Ok(EpisodeImportOutcome::Skipped {
                     refused: false,
@@ -715,13 +810,15 @@ async fn execute_resolved_episode_import(
                     declared_extent: rejection.declared_extent,
                 });
             }
-            // The probe refused the bytes outright. A corrupt container or a
-            // source that changed under the import means the release is not
-            // what it claimed, so it is burned and the scope reopened. A
-            // user/system rule veto on the file is also an import failure.
             let rejection = origin.held_rejection(rejection);
-            let disposition =
-                crate::import_decide::prepare_rejection_disposition_for_origin(&rejection, origin);
+            // Without a measured destination, a different cataloged path
+            // cannot prove a duplicate without new disk I/O. Keep the source
+            // whenever precedence could not be settled.
+            let disposition = if check_after_analysis && destination.is_none() {
+                crate::import_decide::RejectionDisposition::Hold
+            } else {
+                crate::import_decide::prepare_rejection_disposition_for_origin(&rejection, origin)
+            };
             return Ok(EpisodeImportOutcome::Rejected {
                 blocklist: None,
                 rejection,
@@ -731,6 +828,8 @@ async fn execute_resolved_episode_import(
             });
         }
     };
+
+    let dest_path = destination.map_or(precheck_dest_path, |(path, _)| path);
 
     let validate_coverage = if translated_tmdb_coverage {
         super::coverage_validation::validate_translated_episode_coverage
@@ -826,34 +925,6 @@ async fn execute_resolved_episode_import(
         None => parsed.clone(),
     };
 
-    let ext = precheck_ext;
-    let effective_quality_label = quality_override
-        .as_deref()
-        .and_then(|value| non_empty_string(Some(value.to_string())))
-        .or_else(|| prepared.parsed.quality.clone());
-    let effective_parsed =
-        parsed_with_quality_override(&prepared.parsed, effective_quality_label.as_deref());
-    let dest_path = episode_import_dest_path(
-        naming_title,
-        use_season_folders,
-        &effective_parsed,
-        prepared.accepted.analysis.as_ref(),
-        &ext,
-        source_video,
-        title_folder_path,
-        rename_enabled,
-        rename_template,
-        colon_replacement,
-        season_folder_template,
-        specials_folder_template,
-        rename_season,
-        rename_episode_number,
-        rename_absolute_number,
-        rename_episode_title,
-        effective_quality_label.as_deref(),
-        rename_season_name,
-        &quality_profile_token,
-    );
     let manual_replacement = matches!(
         runtime_sample_mode,
         crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck

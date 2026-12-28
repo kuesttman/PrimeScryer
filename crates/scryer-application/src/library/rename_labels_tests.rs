@@ -1,7 +1,7 @@
 use super::library_rename_tests::{test_media_file, test_movie_collection, test_movie_title};
 use super::rename_labels::{
-    bitrate_label, episode_code, names_4k, parse_block_group, streaming_service_label,
-    version_label_cut_inside_block,
+    bitrate_label, episode_code, file_size_label, names_4k, parse_block_group,
+    streaming_service_label, version_label_cut_inside_block,
 };
 use super::*;
 use scryer_domain::{ExternalId, MediaFacet, Title};
@@ -160,6 +160,274 @@ fn label_values() {
     }
     assert!(!names_4k("The 4K Story (2021)", "The 4K Story", None));
     assert!(names_4k("The 4K Story - 4K", "The 4K Story", None));
+}
+
+#[test]
+fn analyzed_file_and_catalog_tokens_are_empty_without_evidence() {
+    let mut title = test_movie_title("Fixture");
+    title.year = None;
+    let parsed = parse_release_metadata("Fixture.1080p.8.3.Mbps");
+    let template = "{dimensions}{frame_rate}{container}{subtitle_languages}{duration_minutes}{file_size}{video_bitrate}{total_bitrate}{hd}{original_language}{country}{network}{studio}{status}{premiere_date}{decade}";
+    for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        validate_rename_template_for_facet(template, &facet).unwrap();
+    }
+    let tokens = title_rename_tokens(&title, None, &parsed, "mkv").0;
+    assert_eq!(render_rename_template(template, &tokens), "");
+    for token in template[1..template.len() - 1].split("}{") {
+        let optional = format!("{{title}}{{?{token}: - {{{token}}}}}.{{ext}}");
+        assert_eq!(render_rename_template(&optional, &tokens), "Fixture.mkv");
+    }
+}
+
+#[test]
+fn only_templates_reading_probe_values_need_analyzed_import_destinations() {
+    for template in [
+        "{title} {[dimensions, hd]}.{ext}",
+        "{title}{?frame_rate: - {frame_rate}}.{ext}",
+        "{title} {container} {subtitle_languages} {duration_minutes} {video_bitrate} {total_bitrate}.{ext}",
+    ] {
+        assert!(FileNameTemplate::new(template).reads_probe_measurements());
+    }
+    for template in [
+        "{title} {file_size} {status}.{ext}",
+        "{title} {{dimensions}}.{ext}",
+    ] {
+        assert!(!FileNameTemplate::new(template).reads_probe_measurements());
+    }
+}
+
+#[test]
+fn file_size_labels_promote_units_when_rounding_reaches_1024() {
+    let mib = 1024 * 1024;
+    let gib = 1024 * mib;
+    for (bytes, expected) in [
+        (mib - 52, "1023.9 KiB"),
+        (mib - 51, "1 MiB"),
+        (mib - 1, "1 MiB"),
+        (gib - 52_429, "1023.9 MiB"),
+        (gib - 52_428, "1 GiB"),
+        (gib - 1, "1 GiB"),
+    ] {
+        assert_eq!(file_size_label(bytes), expected, "{bytes} bytes");
+    }
+}
+
+#[test]
+fn analyzed_file_and_catalog_tokens_render_recorded_values() {
+    let mut title = test_movie_title("Fixture");
+    title.year = Some(1999);
+    title.language = Some("jpn".into());
+    title.country = Some("JP".into());
+    title.network = Some("A/B".into());
+    title.studio = Some("C*D".into());
+    title.content_status = Some("Ended".into());
+    title.first_aired = Some("1999-03-02".into());
+    let mut file = analyzed("a", "/library/Fixture.mkv", 8_300);
+    file.video_frame_rate = Some("23.9760".into());
+    file.container_format = Some("Matroska".into());
+    file.subtitle_languages = vec!["eng".into(), "por".into()];
+    file.duration_seconds = Some(1_440);
+    file.size_bytes = 1_610_612_736;
+    file.analysis_details.overall_bitrate_bps = Some(11_600_000);
+    let parsed = parse_release_metadata("Fixture");
+    let tokens = title_rename_tokens(
+        &title,
+        Some(RenameMediaEvidence::from_media_file(&file, Some(&title))),
+        &parsed,
+        "mkv",
+    )
+    .0;
+    for (token, expected) in [
+        ("dimensions", "1920x1080"),
+        ("frame_rate", "23.976"),
+        ("container", "mkv"),
+        ("subtitle_languages", "ENG+POR"),
+        ("duration_minutes", "24"),
+        ("file_size", "1.5 GiB"),
+        ("video_bitrate", "8.3 Mbps"),
+        ("total_bitrate", "12 Mbps"),
+        ("hd", "FHD"),
+        ("original_language", "jpn"),
+        ("country", "JP"),
+        ("network", "A B"),
+        ("studio", "C D"),
+        ("status", "Ended"),
+        ("premiere_date", "1999-03-02"),
+        ("decade", "1990s"),
+    ] {
+        assert_eq!(
+            render_rename_template(&format!("{{{token}}}"), &tokens),
+            expected
+        );
+    }
+    assert_eq!(
+        render_rename_template("{title}.{ext}", &tokens),
+        "Fixture.mkv"
+    );
+    title.year = Some(2000);
+    assert_eq!(
+        title_rename_tokens(&title, None, &parsed, "mkv").0["decade"],
+        "2000s"
+    );
+}
+
+#[test]
+fn premiere_and_decade_use_the_catalog_dates_already_loaded_for_movies() {
+    let mut title = test_movie_title("Fixture");
+    title.year = None;
+    title.digital_release_date = Some("2000-05-03".into());
+    let parsed = parse_release_metadata("Fixture");
+    let tokens = title_rename_tokens(&title, None, &parsed, "mkv").0;
+    assert_eq!(tokens["premiere_date"], "2000-05-03");
+    assert_eq!(tokens["decade"], "2000s");
+
+    title.movie_release_dates = Some(scryer_domain::MovieReleaseDates {
+        any_market_theatrical_dates: vec!["1999-12-29T00:00:00Z".into()],
+        ..Default::default()
+    });
+    let tokens = title_rename_tokens(&title, None, &parsed, "mkv").0;
+    assert_eq!(tokens["premiere_date"], "1999-12-29");
+    assert_eq!(tokens["decade"], "1990s");
+}
+
+#[test]
+fn definition_uses_measured_dimensions_and_bitrates_do_not_substitute_for_each_other() {
+    let title = film();
+    let parsed = parse_release_metadata("Dune.2160p");
+    let mut file = bare_file("a", "/library/Dune.mkv");
+    for (width, height, definition) in [
+        (720, 480, "SD"),
+        (1280, 544, "HD"),
+        (1920, 800, "FHD"),
+        (3840, 1600, "UHD"),
+    ] {
+        file.video_width = Some(width);
+        file.video_height = Some(height);
+        file.video_frame_rate = Some("24.000".into());
+        file.video_bitrate_kbps = Some(800);
+        let tokens = title_rename_tokens(
+            &title,
+            Some(RenameMediaEvidence::from_media_file(&file, Some(&title))),
+            &parsed,
+            "mkv",
+        )
+        .0;
+        assert_eq!(tokens["hd"], definition);
+        assert_eq!(tokens["frame_rate"], "24");
+        assert_eq!(tokens["video_bitrate"], "800 kbps");
+        assert_eq!(tokens["total_bitrate"], "");
+        assert_eq!(tokens["bitrate"], "800 kbps");
+    }
+}
+
+#[test]
+fn edition_in_episode_templates_uses_current_name_then_kept_release() {
+    let mut title = test_movie_title("Fixture");
+    let mut file = bare_file("a", "/library/Fixture.S01E01.mkv");
+    file.release = Some(Box::new(crate::derive_media_file_release(
+        "Fixture.S01E01.1080p.BluRay.mkv",
+        crate::ReleaseNameSource::Download,
+        crate::ReleaseDataOrigin::Import,
+        crate::ReleaseNameHints {
+            edition: Some("Extended"),
+            ..Default::default()
+        },
+    )));
+    let template = "{title} {episode_code}{?edition: - {edition}}.{ext}";
+    for facet in [MediaFacet::Series, MediaFacet::Anime] {
+        title.facet = facet;
+        validate_rename_template_for_facet(template, &title.facet).unwrap();
+        let render = |file: &TitleMediaFile| {
+            series_file_name_for_episodes(
+                &title,
+                file,
+                &[super::library_rename_tests::test_series_episode()],
+                &HashMap::new(),
+                template,
+                ColonReplacement::Remove,
+                &RenameQualityProfileNames::default(),
+            )
+            .unwrap()
+        };
+        assert_eq!(render(&file), "Fixture S01E01 - Extended.mkv");
+        let mut current = file.clone();
+        current.edition = Some("Extended".into());
+        current.file_path = "/library/Fixture.S01E01.Directors.Cut.1080p.mkv".into();
+        assert_eq!(render(&current), "Fixture S01E01 - Director's Cut.mkv");
+        let imported = crate::import_workflow::episode_import_rename_tokens(
+            &title,
+            &parse_release_metadata("Fixture.S01E01.Directors.Cut.1080p"),
+            None,
+            0,
+            "mkv",
+            1,
+            "1",
+            None,
+            None,
+            None,
+            None,
+        );
+        assert_eq!(
+            render_rename_file_name(template, &imported),
+            render(&current)
+        );
+        current.file_path.clone_from(&file.file_path);
+        current.edition = None;
+        current.release = None;
+        assert_eq!(render(&current), "Fixture S01E01.mkv");
+    }
+}
+
+#[test]
+fn default_file_templates_keep_their_exact_names() {
+    use crate::settings::keys::{
+        DEFAULT_RENAME_TEMPLATE_ANIME, DEFAULT_RENAME_TEMPLATE_MOVIE,
+        DEFAULT_RENAME_TEMPLATE_SERIES,
+    };
+
+    for (facet, template, expected) in [
+        (
+            MediaFacet::Movie,
+            DEFAULT_RENAME_TEMPLATE_MOVIE,
+            "Fixture (1999) - 1080p.mkv",
+        ),
+        (
+            MediaFacet::Series,
+            DEFAULT_RENAME_TEMPLATE_SERIES,
+            "Fixture - S01E05 - 1080p.mkv",
+        ),
+        (
+            MediaFacet::Anime,
+            DEFAULT_RENAME_TEMPLATE_ANIME,
+            "Fixture - S01E05 (18) - Pilot - 1080p.mkv",
+        ),
+    ] {
+        let mut title = test_movie_title("Fixture");
+        title.facet = facet;
+        title.year = Some(1999);
+        title.content_status = Some("Continuing".into());
+        let mut file = analyzed("a", "/library/Fixture.mkv", 8_300);
+        file.edition = Some("Extended".into());
+        let mut tokens = title_rename_tokens(
+            &title,
+            Some(RenameMediaEvidence::from_media_file(&file, Some(&title))),
+            &parse_release_metadata("Fixture"),
+            "mkv",
+        )
+        .0;
+        insert_series_rename_tokens(
+            &mut tokens,
+            SeriesRenameNumbering {
+                season: "1",
+                season_order: "1",
+                episode: "5",
+                absolute_episode: "18",
+                episode_title: "Pilot",
+                season_name: "",
+            },
+        );
+        assert_eq!(render_rename_file_name(template, &tokens), expected);
+    }
 }
 
 #[test]
