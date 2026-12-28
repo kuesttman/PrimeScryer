@@ -273,6 +273,7 @@ pub(super) async fn merge_episodes_tx(
     title_id: &str,
     merges: &[EpisodeMerge],
 ) -> AppResult<Vec<String>> {
+    lock_lifecycle_candidates_tx(tx).await?;
     crate::media::episode_lookup_retry::lock_title_numbering_tx(tx, title_id).await?;
     // File rows before episode rows, the order a disc analysis is saved in.
     let disc_files = lock_disc_files_tx(tx, title_id, &[]).await?;
@@ -991,6 +992,18 @@ fn without_disc_conflicts(
             return merges;
         }
     }
+}
+
+/// Keeps lifecycle candidates from being written until the transaction ends.
+/// The first statement of a union, so that it waits while holding nothing; on
+/// SQLite it also makes the transaction a writer from its start.
+pub(super) async fn lock_lifecycle_candidates_tx(tx: &mut SqlTx<'_>) -> AppResult<()> {
+    let sql = match tx {
+        SqlTx::Postgres(_) => "LOCK TABLE lifecycle_candidates IN SHARE MODE",
+        SqlTx::Sqlite(_) => "UPDATE lifecycle_candidates SET state = state WHERE 0",
+    };
+    tx.execute(sql, &[]).await?;
+    Ok(())
 }
 
 /// The same refusals [`merge_episodes_tx`] filters by, raised for a union the

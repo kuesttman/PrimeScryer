@@ -1693,3 +1693,77 @@ async fn postgres_graphql_episode_merge_leaves_a_pair_a_pending_deletion_would_r
     };
     exercise_pending_deletion(world).await;
 }
+
+/// Returns once some backend waits on a lock `holder` has. The bound only
+/// fails the test.
+async fn blocked_on(pool: &sqlx::PgPool, holder: i32) {
+    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        loop {
+            let waiting: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))",
+            )
+            .bind(holder)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+            if waiting > 0 {
+                return;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the merge waits on the held row");
+}
+
+fn pool_of(world: &World) -> sqlx::PgPool {
+    match &world.database {
+        Database::Postgres { pool, .. } => pool.clone(),
+        Database::Sqlite(_) => panic!("a PostgreSQL world"),
+    }
+}
+
+/// From the union's look for waiting deletions to its commit, none can be
+/// recorded. The union is stopped inside that window by a row it has still to
+/// write.
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_graphql_episode_merge_keeps_a_new_deletion_waiting_until_it_commits() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    let s1 = world.season(1).await;
+    let s3 = world.season(3).await;
+    world.episode(&s1, 1, 1, 11, None, 1).await;
+    let old = world.episode(&s3, 3, 1, 11, None, 1).await;
+    world.file("moving.mkv", &old).await;
+    world.serve(&[(1, 1, 11)]).await;
+    let preview = world.preview().await;
+    assert_eq!(preview["pairsToMerge"], 1, "{preview}");
+
+    let pool = pool_of(&world);
+    let mut held = pool.begin().await.unwrap();
+    let holder: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *held)
+        .await
+        .unwrap();
+    sqlx::query("SELECT 1 FROM file_episode_map WHERE episode_id = $1 FOR UPDATE")
+        .bind(&old)
+        .fetch_all(&mut *held)
+        .await
+        .unwrap();
+    let (body, ()) = tokio::join!(world.apply(&preview["fingerprint"]), async {
+        blocked_on(&pool, holder).await;
+        // The lock an insert of a candidate takes.
+        let mut writer = pool.begin().await.unwrap();
+        let refused = sqlx::query("LOCK TABLE lifecycle_candidates IN ROW EXCLUSIVE MODE NOWAIT")
+            .execute(&mut *writer)
+            .await;
+        writer.rollback().await.unwrap();
+        held.rollback().await.unwrap();
+        assert!(refused.is_err(), "a deletion could be recorded mid-union");
+    });
+    assert!(body["errors"].is_null(), "{body}");
+    assert_eq!(body["data"]["applyEpisodeMerge"]["pairsMerged"], 1);
+    world.close().await;
+}

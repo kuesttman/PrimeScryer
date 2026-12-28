@@ -847,6 +847,9 @@ impl ShowRepository for ShowStore {
                 let merges = merges.clone();
                 let approved_paths = approved_paths.clone();
                 Box::pin(async move {
+                    // First, while nothing is held: no deletion is recorded
+                    // between the look for one and the commit.
+                    episode_merge::lock_lifecycle_candidates_tx(tx).await?;
                     lock_title_numbering_tx(tx, &title_id).await?;
                     // File rows before episode rows, the order a disc analysis
                     // is saved in.
