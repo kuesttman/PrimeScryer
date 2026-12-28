@@ -1040,6 +1040,23 @@ impl<'a> RootMoveReconciler<'a> {
         self
     }
 
+    /// Drop the waiting identical copies, one transaction for all of them.
+    async fn flush_identical_copies(
+        &self,
+        pending: &mut Vec<IdenticalMediaCopy>,
+        owner_title_id: &str,
+        operation_id: &str,
+    ) -> AppResult<()> {
+        if pending.is_empty() {
+            return Ok(());
+        }
+        self.catalog
+            .reconcile_identical_media_copies(pending, owner_title_id, operation_id)
+            .await?;
+        pending.clear();
+        Ok(())
+    }
+
     /// Write the waiting media-file paths. When the grouped write fails, they
     /// are written again one at a time, so the rows before the failing one are
     /// kept and the same error is returned, as writing each in turn would.
@@ -1314,10 +1331,13 @@ impl TitleReconciler for RootMoveReconciler<'_> {
         // judged against the catalog as the writes before it left it.
         let mut owner_media: Option<Option<HashMap<String, BTreeSet<String>>>> = None;
         let mut owner_paths = HashMap::new();
-        // Path writes wait here and go out together, ahead of any removal, so
-        // the catalog sees them in the order the loop decided them.
+        // Consecutive writes of one kind wait here and go out together. Each
+        // kind flushes the other first, so the catalog sees them in the order
+        // the loop decided them: a later path may be one a removal frees, and
+        // a removal's survivor may be a row a path write put there. At most
+        // one of the two holds anything at a time.
         let mut pending_paths: Vec<(String, String)> = Vec::new();
-        let mut identical_copies = Vec::new();
+        let mut pending_copies: Vec<IdenticalMediaCopy> = Vec::new();
         for file in planned.files.iter().chain(
             self.plan
                 .catalog_paths
@@ -1376,7 +1396,8 @@ impl TitleReconciler for RootMoveReconciler<'_> {
             };
             if let Some(survivor_id) = survivor {
                 let resolution = resolution.expect("a survivor requires an identical resolution");
-                identical_copies.push(IdenticalMediaCopy {
+                self.flush_media_file_paths(&mut pending_paths).await?;
+                pending_copies.push(IdenticalMediaCopy {
                     source_title_id: title.title_id.clone(),
                     source_id: media_file_id.to_string(),
                     source_path: file.source_path.clone(),
@@ -1408,15 +1429,14 @@ impl TitleReconciler for RootMoveReconciler<'_> {
                         .insert(media_file_id.to_string());
                     *path = destination.to_string();
                 }
+                self.flush_identical_copies(&mut pending_copies, owner_title_id, &operation.id)
+                    .await?;
                 pending_paths.push((media_file_id.to_string(), destination.to_string()));
             }
         }
         self.flush_media_file_paths(&mut pending_paths).await?;
-        if !identical_copies.is_empty() {
-            self.catalog
-                .reconcile_identical_media_copies(&identical_copies, owner_title_id, &operation.id)
-                .await?;
-        }
+        self.flush_identical_copies(&mut pending_copies, owner_title_id, &operation.id)
+            .await?;
 
         // For a merge there is no source title left to point anywhere —
         // the destination title owns the folder and keeps the one it
