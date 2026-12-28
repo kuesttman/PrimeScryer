@@ -274,7 +274,7 @@ pub(super) async fn merge_episodes_tx(
 ) -> AppResult<Vec<String>> {
     crate::media::episode_lookup_retry::lock_title_numbering_tx(tx, title_id).await?;
     // File rows before episode rows, the order a disc analysis is saved in.
-    let disc_files = lock_disc_files_tx(tx, title_id).await?;
+    let disc_files = lock_disc_files_tx(tx, title_id, &[]).await?;
     let discs = read_disc_choices(SqlExec::Tx(tx), &disc_files).await?;
     let merges = lock_present_rows(tx, title_id, merges).await?;
     if merges.is_empty() {
@@ -859,16 +859,26 @@ async fn disc_file_ids(exec: SqlExec<'_, '_>, title_id: &str) -> AppResult<Vec<S
     Ok(ids)
 }
 
-/// [`disc_file_ids`], holding their rows where writers run side by side.
+/// [`disc_file_ids`], holding their rows where writers run side by side,
+/// together with the files of `also`, so that both are taken in one bytewise
+/// id order.
 pub(super) async fn lock_disc_files_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
+    also: &[(String, String)],
 ) -> AppResult<Vec<String>> {
     let ids = disc_file_ids(SqlExec::Tx(tx), title_id).await?;
     if matches!(tx, SqlTx::Postgres(_)) {
-        for chunk in ids.chunks(SQL_BIND_CHUNK) {
+        let locked = ids
+            .iter()
+            .chain(also.iter().map(|(id, _)| id))
+            .cloned()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        for chunk in locked.chunks(SQL_BIND_CHUNK) {
             let sql = format!(
-                "SELECT id FROM media_files WHERE id IN ({}) ORDER BY id FOR UPDATE",
+                r#"SELECT id FROM media_files WHERE id IN ({}) ORDER BY id COLLATE "C" FOR UPDATE"#,
                 bind_placeholders(chunk.len())
             );
             fetch(tx, &sql, &text_args(chunk)).await?;
@@ -974,6 +984,24 @@ fn without_disc_conflicts(
             return merges;
         }
     }
+}
+
+/// The same refusals [`merge_episodes_tx`] filters by, raised for a union the
+/// operator approved whole, before it writes anything.
+pub(super) async fn require_unheld_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    merges: &[EpisodeMerge],
+) -> AppResult<()> {
+    let ids = disc_file_ids(SqlExec::Tx(tx), title_id).await?;
+    let discs = read_disc_choices(SqlExec::Tx(tx), &ids).await?;
+    if without_disc_conflicts(merges.to_vec(), &discs).len() != merges.len() {
+        return Err(AppError::validation_refused(
+            scryer_application::episode_merge_refusal::DISC_CONFLICT,
+            "a disc would map two of its titles to one episode; preview this merge again",
+        ));
+    }
+    Ok(())
 }
 
 /// See [`scryer_application::ShowRepository::list_episode_merges_held_by_disc_choices`].

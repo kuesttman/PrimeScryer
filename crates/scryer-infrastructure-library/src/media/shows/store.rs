@@ -833,9 +833,12 @@ impl ShowRepository for ShowStore {
                 let approved_paths = approved_paths.clone();
                 Box::pin(async move {
                     lock_title_numbering_tx(tx, &title_id).await?;
-                    if let Some(bridge) = bridge {
-                        store_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &[]).await?;
-                    }
+                    // File rows before episode rows, the order a disc analysis
+                    // is saved in.
+                    episode_merge::lock_disc_files_tx(tx, &title_id, &approved_paths).await?;
+                    // The preview showed these paths. Checked here, where a
+                    // rename cannot land in between.
+                    episode_merge::require_approved_paths_tx(tx, &approved_paths).await?;
                     let locked = renumber
                         .iter()
                         .map(|row| row.episode_id.clone())
@@ -846,11 +849,11 @@ impl ShowRepository for ShowStore {
                         )
                         .collect();
                     lock_episodes_tx(tx, locked, EpisodeLock::Write).await?;
-                    // The preview showed these paths. Checked here, where a
-                    // rename cannot land in between.
-                    episode_merge::require_approved_paths_tx(tx, &approved_paths).await?;
-                    // Before the renumbering takes any episode row.
-                    episode_merge::lock_disc_files_tx(tx, &title_id).await?;
+                    // Refused by name before anything is written.
+                    episode_merge::require_unheld_tx(tx, &title_id, &merges).await?;
+                    if let Some(bridge) = bridge {
+                        store_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &[]).await?;
+                    }
                     episode_merge::renumber_rows_tx(tx, &renumber).await?;
                     let retired = episode_merge::merge_episodes_tx(tx, &title_id, &merges).await?;
                     if retired.len() != merges.len() {

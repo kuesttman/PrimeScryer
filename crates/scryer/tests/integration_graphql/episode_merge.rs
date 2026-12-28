@@ -1429,7 +1429,7 @@ async fn exercise_disc_selection(world: World) {
         .unwrap_err();
     assert_eq!(
         refused.validation_reason(),
-        Some("EPISODE_MERGE_PREVIEW_STALE"),
+        Some("EPISODE_MERGE_DISC_CONFLICT"),
         "{refused}"
     );
     assert_eq!(world.dump().await, unchanged);
