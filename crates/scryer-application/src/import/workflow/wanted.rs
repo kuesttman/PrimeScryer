@@ -829,8 +829,7 @@ async fn execute_resolved_episode_import(
         }
     };
 
-    let (dest_path, effective_parsed) =
-        destination.unwrap_or((precheck_dest_path, precheck_parsed));
+    let dest_path = destination.map_or(precheck_dest_path, |(path, _)| path);
 
     let validate_coverage = if translated_tmdb_coverage {
         super::coverage_validation::validate_translated_episode_coverage
