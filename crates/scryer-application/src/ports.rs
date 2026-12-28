@@ -9816,6 +9816,12 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
         Ok(())
     }
 
+    /// Whether a series or anime title has a pending file the catalog had no
+    /// episode for. Stores without the rows have none.
+    async fn title_has_pending_episode_lookup(&self, _title_id: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+
     /// Remove every row bound to `title_id`; the title they point at is gone.
     async fn delete_for_title(&self, title_id: &str) -> AppResult<u32>;
 

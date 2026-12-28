@@ -2829,7 +2829,7 @@ async fn begin_background_refresh_probe(
     app: &AppUseCase,
     title_id: &str,
     path: &Path,
-) -> AppResult<Option<LibraryProbeSignature>> {
+) -> AppResult<Option<(LibraryProbeSignature, bool)>> {
     let path_string = path_to_stored_string(path);
     let now = Utc::now();
     let (scheme, value) = compute_library_probe_signature(path).await?;
@@ -2852,14 +2852,16 @@ async fn begin_background_refresh_probe(
         return Ok(None);
     }
 
-    Ok(Some(LibraryProbeSignature {
+    let unsigned = stored_probe.is_none();
+    let probe = LibraryProbeSignature {
         title_id: title_id.to_string(),
         path: path_string,
         probe_signature_scheme: Some(scheme),
         probe_signature_value: Some(value),
         last_probed_at: Some(now),
         last_changed_at: stored_probe.and_then(|probe| probe.last_changed_at),
-    }))
+    };
+    Ok(Some((probe, unsigned)))
 }
 
 pub(crate) async fn run_background_refresh_probe_with_delta<T, Fut>(
@@ -2871,13 +2873,28 @@ pub(crate) async fn run_background_refresh_probe_with_delta<T, Fut>(
 where
     Fut: std::future::Future<Output = AppResult<(T, HashSet<String>, HashSet<String>)>>,
 {
-    let Some(mut probe) = begin_background_refresh_probe(app, title_id, path).await? else {
+    let Some((mut probe, unsigned)) = begin_background_refresh_probe(app, title_id, path).await?
+    else {
         return Ok(BackgroundRefreshProbeOutcome::Unchanged);
     };
 
     let (payload, discovered_paths, existing_paths) = scan_and_diff.await?;
-    if discovered_paths != existing_paths {
+    let paths_changed = discovered_paths != existing_paths;
+    if paths_changed {
         probe.last_changed_at = probe.last_probed_at;
+    }
+    // A change of numbering drops the signature of a title with a file it had
+    // no episode for. That file may already be in the catalog, so no path
+    // differs and the folder has to be read all the same.
+    if paths_changed
+        || (unsigned
+            && app
+                .services
+                .library
+                .library_scan_unmatched_items
+                .title_has_pending_episode_lookup(title_id)
+                .await?)
+    {
         Ok(BackgroundRefreshProbeOutcome::Changed(payload, probe))
     } else {
         app.services

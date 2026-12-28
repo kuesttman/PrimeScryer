@@ -7,16 +7,20 @@ use std::sync::Arc;
 use async_graphql::{Request, Variables};
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{
-    InsertMediaFileInput, LibraryRepository, MediaFileRepository, ShowRepository, TitleRepository,
+    InsertMediaFileInput, JobKey, JobTriggerSource, LibraryRepository, MediaFileRepository,
+    ShowRepository, TitleRepository,
 };
 use scryer_domain::{
     AppPermissionMask, Collection, CollectionType, Episode, ExternalId, Id, MediaFacet, Title, User,
 };
+use scryer_infrastructure_library::media::libraries::scan_unmatched_store::LibraryScanUnmatchedStore;
+use scryer_infrastructure_library::media::libraries::state_store::LibraryProbeStore;
 use scryer_infrastructure_library::media::libraries::store::LibraryStore;
 use scryer_infrastructure_library::media::search::media_file_store::MediaFileStore;
 use scryer_infrastructure_library::media::shows::store::ShowStore;
 use scryer_infrastructure_library::media::titles::store::TitleStore;
 use scryer_infrastructure_sql::runtime::StoreDatastore;
+use scryer_infrastructure_sql::types::SettingDefinitionSeed;
 use sqlx::Row;
 
 use super::*;
@@ -124,8 +128,12 @@ impl World {
 
         let shows = ShowStore::new(datastore.clone());
         let media_files = MediaFileStore::new(datastore.clone());
+        let probes = LibraryProbeStore::new(datastore.clone());
+        let unmatched = LibraryScanUnmatchedStore::new(datastore.clone());
         let app = ctx.app.with_test_overrides(|builder| {
             builder
+                .with_library_probe_signatures(Arc::new(probes))
+                .with_library_scan_unmatched_items(Arc::new(unmatched))
                 .with_test_titles(Arc::new(titles))
                 .with_shows(Arc::new(shows.clone()))
                 .with_libraries(Arc::new(libraries))
@@ -1148,4 +1156,144 @@ async fn graphql_episode_merge_refuses_with_a_code() {
             "{denied}"
         );
     }
+}
+
+/// A file the catalog holds with no episode, parked because its number had no
+/// row. The union gives the number a row and drops the folder signature, so the
+/// next refresh reads the folder although no path moved, and only that one.
+async fn exercise_parked_file_after_union(world: World) {
+    let ctx = &world.ctx;
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "service".into(),
+            scope: "system".into(),
+            key_name: scryer_application::SETUP_COMPLETE_KEY.into(),
+            data_type: "boolean".into(),
+            default_value_json: "false".into(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .unwrap();
+    let operator = world.ctx_app.find_or_create_default_user().await.unwrap();
+    world.ctx_app.complete_setup(&operator).await.unwrap();
+
+    let media = tempfile::tempdir().unwrap();
+    let folder = media.path().join("Synthetic Merge");
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("Synthetic.Merge.S01E01.1080p.WEB-DL.mkv");
+    std::fs::write(&file, b"synthetic").unwrap();
+    world
+        .exec(format!(
+            "UPDATE library_roots SET path = '{}' WHERE id = '{}'",
+            media.path().display(),
+            world.title.root_folder_id
+        ))
+        .await;
+    world
+        .exec(format!(
+            "UPDATE titles SET folder_path = '{}', metadata_language = 'eng',
+                    metadata_fetched_at = '{}' WHERE id = '{}'",
+            folder.display(),
+            chrono::Utc::now().to_rfc3339(),
+            world.title.id
+        ))
+        .await;
+    let s1 = world.season(1).await;
+    let s2 = world.season(2).await;
+    let s3 = world.season(3).await;
+    let moved = world.episode(&s2, 2, 1, 11, None, 1).await;
+    world.episode(&s3, 3, 1, 11, None, 1).await;
+    world.episode(&s1, 1, 2, 12, None, 2).await;
+    world.episode(&s2, 2, 2, 12, None, 2).await;
+
+    let refresh = || async {
+        world
+            .ctx_app
+            .run_scheduled_job_now(
+                JobKey::BackgroundLibraryRefreshSeries,
+                JobTriggerSource::ScheduledInterval,
+            )
+            .await
+            .unwrap();
+    };
+    // No row at S01E01 yet: the file is parked and the folder signed.
+    refresh().await;
+    let parked = world.dump().await;
+    assert_eq!(parked["library_scan_unmatched_items"].len(), 1);
+    assert!(parked["library_scan_unmatched_items"][0].contains("episode_lookup_failed"));
+    assert_eq!(parked["library_probe_signatures"].len(), 1);
+    // The catalog holds the same file, with no episode.
+    let file_id = world
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: world.title.id.clone(),
+            file_path: file.to_string_lossy().into_owned(),
+            size_bytes: 9,
+            quality_label: Some("1080p".to_string()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+
+    world.serve(&[(1, 1, 11), (1, 2, 12)]).await;
+    let preview = world.preview().await;
+    let body = world.apply(&preview["fingerprint"]).await;
+    assert!(body["errors"].is_null(), "{body}");
+    assert_eq!(world.dump().await["library_probe_signatures"].len(), 0);
+    assert!(world.links().await.is_empty());
+
+    refresh().await;
+    assert_eq!(
+        world.links().await.keys().cloned().collect::<Vec<_>>(),
+        vec![(file_id, moved)]
+    );
+    let settled = world.dump().await;
+    assert_eq!(settled["library_probe_signatures"].len(), 1);
+    refresh().await;
+    assert_eq!(
+        world.dump().await["library_probe_signatures"],
+        settled["library_probe_signatures"]
+    );
+    world.close().await;
+}
+
+/// A scheduled refresh runs the whole walk, whose unoptimised frames need more
+/// stack than a test thread has.
+fn run_refresh_test<Fut>(name: &str, test: impl FnOnce() -> Fut + Send + 'static)
+where
+    Fut: std::future::Future<Output = ()> + 'static,
+{
+    let thread = std::thread::Builder::new()
+        .name(name.to_string())
+        .stack_size(64 * 1024 * 1024)
+        .spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(Box::pin(test()));
+        })
+        .unwrap();
+    if let Err(panic) = thread.join() {
+        std::panic::resume_unwind(panic);
+    }
+}
+
+#[test]
+fn graphql_episode_merge_has_the_next_refresh_link_a_parked_file() {
+    run_refresh_test("parked-file-sqlite", || async {
+        exercise_parked_file_after_union(World::sqlite(MediaFacet::Series).await).await;
+    });
+}
+
+#[test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+fn postgres_graphql_episode_merge_has_the_next_refresh_link_a_parked_file() {
+    run_refresh_test("parked-file-postgres", || async {
+        let Some(world) = World::postgres(MediaFacet::Series).await else {
+            return;
+        };
+        exercise_parked_file_after_union(world).await;
+    });
 }

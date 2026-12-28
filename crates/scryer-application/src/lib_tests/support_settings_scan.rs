@@ -783,6 +783,14 @@ impl LibraryScanUnmatchedItemRepository for TrackingLibraryScanUnmatchedItemRepo
         Ok(())
     }
 
+    async fn title_has_pending_episode_lookup(&self, title_id: &str) -> AppResult<bool> {
+        Ok(self.items.lock().await.iter().any(|item| {
+            item.title_id.as_deref() == Some(title_id)
+                && item.status == PendingImportStatus::Pending
+                && item.reason_code == "episode_lookup_failed"
+        }))
+    }
+
     async fn delete_for_title(&self, title_id: &str) -> AppResult<u32> {
         let mut items = self.items.lock().await;
         let before = items.len();
