@@ -976,16 +976,19 @@ fn sqlite_protected_identical_location_batches_resume_in_order() {
 #[test]
 #[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
 fn postgres_protected_identical_location_batches_resume_in_order() {
-    run_refresh_test("episode-segments-location-batch-resume-postgres", || async {
-        tokio::time::timeout(Duration::from_secs(120), async {
-            let Some(world) = World::postgres(MediaFacet::Series).await else {
-                return;
-            };
-            exercise_segment_location_batch_resume(world).await;
-        })
-        .await
-        .expect("PostgreSQL location batch retry completes");
-    });
+    run_refresh_test(
+        "episode-segments-location-batch-resume-postgres",
+        || async {
+            tokio::time::timeout(Duration::from_secs(120), async {
+                let Some(world) = World::postgres(MediaFacet::Series).await else {
+                    return;
+                };
+                exercise_segment_location_batch_resume(world).await;
+            })
+            .await
+            .expect("PostgreSQL location batch retry completes");
+        },
+    );
 }
 
 async fn exercise_segment_location_batch_resume(mut world: World) {
@@ -994,8 +997,8 @@ async fn exercise_segment_location_batch_resume(mut world: World) {
     use scryer_application::location::classify::TitleLocationClass;
     use scryer_application::location::live::TitleRefusalFact;
     use scryer_application::location::model::{
-        LocationExecutionMode, LocationOperation, LocationOperationCounters, LocationOperationState,
-        LocationOperationType, VerificationDepth,
+        LocationExecutionMode, LocationOperation, LocationOperationCounters,
+        LocationOperationState, LocationOperationType, VerificationDepth,
     };
     use scryer_application::location::operations::LocationResumeDecision;
     use scryer_application::location::resolution::{
