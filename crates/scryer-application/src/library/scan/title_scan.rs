@@ -1658,6 +1658,7 @@ async fn reconcile_scan_path_changes(
     actor: DomainEventActor,
     require_verified_inventory: bool,
     source_reads: TitleScanSourceReads,
+    destinations_reserved: bool,
     eligible_pair: impl Fn(&TitleMediaFile, &LibraryFile) -> Option<(PathBuf, Vec<String>)>,
 ) -> AppResult<TitleScanPathChanges> {
     let mut changes = TitleScanPathChanges {
@@ -1809,19 +1810,24 @@ async fn reconcile_scan_path_changes(
             ]
         })
         .collect::<Vec<_>>();
+    // Folder assignment already holds the inventory's destinations. It only
+    // needs to try the old paths here, without waiting for a competing move.
+    let old_paths =
+        destinations_reserved.then(|| locked_paths.iter().step_by(2).cloned().collect::<Vec<_>>());
     let permits = app
         .runtime
         .imports
         .execution_coordinator
-        .try_acquire_destinations(&locked_paths)
+        .try_acquire_destinations(old_paths.as_deref().unwrap_or(&locked_paths))
         .await;
+    let permits_per_pair = if destinations_reserved { 1 } else { 2 };
     let mut confirmed = Vec::new();
     for ((record, file, volume, anchor, episodes), (paths, permits)) in pairs.into_iter().zip(
         locked_paths
             .as_chunks::<2>()
             .0
             .iter()
-            .zip(permits.as_chunks::<2>().0),
+            .zip(permits.chunks_exact(permits_per_pair)),
     ) {
         if library_scan_cancel_requested(cancel_token) {
             return Ok(changes);
@@ -2385,6 +2391,7 @@ struct FolderReconciliationEvidence {
     source_reads: TitleScanSourceReads,
     movie_paths_needing_collection: HashSet<String>,
     occupied_paths: HashSet<String>,
+    holds_reconciliation_locks: bool,
 }
 
 pub(crate) struct FolderReconciliationInventory {
@@ -2393,6 +2400,11 @@ pub(crate) struct FolderReconciliationInventory {
     evidence: Option<FolderReconciliationEvidence>,
     started: Instant,
     discovery_ms: u64,
+}
+
+pub(crate) struct FolderReconciliationLocks {
+    _segments: tokio::sync::OwnedMutexGuard<()>,
+    _destinations: Vec<tokio::sync::OwnedMutexGuard<()>>,
 }
 
 impl LibraryScanMediaAnalysisPool {
@@ -3162,7 +3174,6 @@ fn launch_pending_title_scan_analysis_tasks(
 struct TitleScanAnalysisFinalizeContext<'a> {
     app: &'a AppUseCase,
     title: &'a Title,
-    scan_mode: &'a LibraryScanMode,
     episode_links: &'a mut ScannedEpisodeLinks,
     summary: &'a mut LibraryScanSummary,
     db_elapsed: &'a mut Duration,
@@ -3217,7 +3228,7 @@ async fn finalize_title_scan_analysis_task_result(
         ctx.title,
         plan,
         analysis_outcome,
-        ctx.scan_mode.clone(),
+        false,
         ctx.episode_links,
         ctx.summary,
         ctx.db_elapsed,
@@ -3262,7 +3273,7 @@ async fn finalize_failed_title_scan_analysis(
         ctx.title,
         plan,
         None,
-        ctx.scan_mode.clone(),
+        false,
         ctx.episode_links,
         ctx.summary,
         ctx.db_elapsed,
@@ -3478,7 +3489,7 @@ impl AppUseCase {
         let inventory = self
             .list_title_folder_reconciliation(actor, title_id)
             .await?;
-        self.reconcile_title_folder_inventory(actor, inventory)
+        self.reconcile_title_folder_inventory(actor, inventory, None)
             .await
     }
 
@@ -4068,15 +4079,22 @@ impl AppUseCase {
             preserved_paths,
             ..Default::default()
         });
-        self.reconcile_title_folder_inventory(actor, inventory)
+        self.reconcile_title_folder_inventory(actor, inventory, None)
             .await
     }
 
     pub(crate) async fn reconcile_title_folder_inventory(
         &self,
         actor: &User,
-        inventory: FolderReconciliationInventory,
+        mut inventory: FolderReconciliationInventory,
+        locks: Option<&FolderReconciliationLocks>,
     ) -> AppResult<LibraryScanSummary> {
+        if locks.is_some() {
+            inventory
+                .evidence
+                .get_or_insert_with(Default::default)
+                .holds_reconciliation_locks = true;
+        }
         let FolderReconciliationInventory {
             title,
             files,
@@ -4124,6 +4142,40 @@ impl AppUseCase {
             "folder reconciliation completed"
         );
         result.map(|result| result.summary)
+    }
+
+    pub(crate) async fn lock_folder_reconciliation(
+        &self,
+        inventory: &FolderReconciliationInventory,
+    ) -> AppResult<FolderReconciliationLocks> {
+        let title_id = &inventory.title.id;
+        let segments = self.episode_segment_write_guard(title_id).await;
+        let mut seen = HashSet::new();
+        let paths = inventory
+            .files
+            .iter()
+            .filter(|file| {
+                seen.insert(path_identity_key(&file.path).unwrap_or_else(|| file.path.clone()))
+            })
+            .map(|file| stored_path_to_path_buf(&file.path))
+            .collect::<Vec<_>>();
+        // An upgrade can own a destination while waiting for the segments.
+        // Reserve the whole inventory without waiting, before detaching rows.
+        let destinations = self
+            .runtime
+            .imports
+            .execution_coordinator
+            .try_acquire_destinations(&paths)
+            .await
+            .into_iter()
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(|| {
+                folder_reconciliation_unavailable(title_id, paths.len(), "destination_busy")
+            })?;
+        Ok(FolderReconciliationLocks {
+            _segments: segments,
+            _destinations: destinations,
+        })
     }
 
     pub async fn scan_title_library(
@@ -4673,6 +4725,7 @@ impl AppUseCase {
             source_reads,
             movie_paths_needing_collection,
             occupied_paths,
+            ..
         } = folder_evidence.unwrap_or_default();
         let mut reads = MovieScanReads::with_source_reads(source_reads);
         let mut can_record_probe = true;
@@ -4836,6 +4889,7 @@ impl AppUseCase {
             preserved_paths,
             source_reads,
             occupied_paths,
+            holds_reconciliation_locks,
             ..
         } = folder_evidence.unwrap_or_default();
         let started_at = Instant::now();
@@ -5157,6 +5211,24 @@ impl AppUseCase {
             .keys()
             .cloned()
             .collect::<HashSet<_>>();
+        let known_file_ids = existing_records_by_path
+            .values()
+            .map(|file| file.id.clone())
+            .collect::<Vec<_>>();
+        let confirmed_segments = self
+            .services
+            .library
+            .media_files
+            .ordered_active_segment_episodes(&known_file_ids)
+            .await?;
+        let confirmed_episodes_by_id = if confirmed_segments.is_empty() {
+            HashMap::new()
+        } else {
+            title_episodes
+                .iter()
+                .map(|episode| (episode.id.as_str(), episode))
+                .collect()
+        };
         let mut remaining_existing_paths = existing_records_by_path
             .keys()
             .filter(|path| !preserved_paths.contains(*path))
@@ -5343,6 +5415,7 @@ impl AppUseCase {
                 actor_event.clone(),
                 refresh_rename_anchor.is_some(),
                 source_reads,
+                holds_reconciliation_locks,
                 |record, file| {
                     let source_path = stored_path_to_path_buf(&file.path);
                     let old_path = stored_path_to_path_buf(&record.file_path);
@@ -5378,14 +5451,18 @@ impl AppUseCase {
                         },
                         Some(&title_filename_index),
                     );
-                    // A name without episode evidence may keep its stored
-                    // links. A name that makes a claim must resolve exactly
-                    // to the full stored set, including multi-episode files.
+                    // A confirmed segment file may state only its first
+                    // segment in the filename. This path already matched its
+                    // unique stored source signature.
                     let same_target = if let Some(movie_id) = parsed.target_series_movie_link_id() {
                         matches!(record.series_movie_link_ids.as_slice(), [id] if id == movie_id)
                             && same_episodes(&parsed.target_episodes())
                     } else {
-                        parsed.confident_episode_target().is_some_and(same_episodes)
+                        parsed.confident_episode_target().is_some_and(|episodes| {
+                            same_episodes(episodes)
+                                || matches!(episodes, [episode] if confirmed_segments.get(&record.id)
+                                       .and_then(|ids| ids.first()) == Some(&episode.id))
+                        })
                             || parsed.unmatched_reason() == Some("episode_identity_missing")
                     };
                     if !same_target {
@@ -5590,8 +5667,10 @@ impl AppUseCase {
                 let stored_episode_ids = existing
                     .and_then(|existing| stored_episode_ids_by_file.get(&existing.id))
                     .filter(|_| !is_disc_image);
+                let confirmed = existing.and_then(|file| confirmed_segments.get(&file.id));
                 let mut replaced_episode_ids = None;
-                if catalog_context_complete
+                if confirmed.is_none()
+                    && catalog_context_complete
                     && let (Some(existing), Some(stored_episode_ids)) =
                         (existing, stored_episode_ids)
                     && episode_links_may_be_reconciled(existing)
@@ -5668,16 +5747,22 @@ impl AppUseCase {
                 };
                 let target_episodes = if is_disc_image {
                     Vec::new()
+                } else if let Some(ids) = confirmed {
+                    ids.iter()
+                        .filter_map(|id| confirmed_episodes_by_id.get(id.as_str()).copied())
+                        .cloned()
+                        .collect()
                 } else {
                     arr_targets.unwrap_or_else(|| filename_parse.target_episodes())
                 };
-                let series_movie_link_id = if is_disc_image || matches!(arr_file, Some(Ok(_))) {
-                    None
-                } else {
-                    filename_parse
-                        .target_series_movie_link_id()
-                        .map(str::to_string)
-                };
+                let series_movie_link_id =
+                    if is_disc_image || confirmed.is_some() || matches!(arr_file, Some(Ok(_))) {
+                        None
+                    } else {
+                        filename_parse
+                            .target_series_movie_link_id()
+                            .map(str::to_string)
+                    };
 
                 if !is_disc_image && target_episodes.is_empty() && series_movie_link_id.is_none() {
                     let reason = filename_parse.unmatched_reason().unwrap_or_else(|| {
@@ -5849,7 +5934,7 @@ impl AppUseCase {
                         &title,
                         plan,
                         None,
-                        scan_mode.clone(),
+                        holds_reconciliation_locks,
                         &mut episode_links,
                         &mut summary,
                         &mut db_elapsed,
@@ -5882,7 +5967,6 @@ impl AppUseCase {
                         TitleScanAnalysisFinalizeContext {
                             app: self,
                             title: &title,
-                            scan_mode: &scan_mode,
                             episode_links: &mut episode_links,
                             summary: &mut summary,
                             db_elapsed: &mut db_elapsed,
@@ -5948,7 +6032,6 @@ impl AppUseCase {
                 TitleScanAnalysisFinalizeContext {
                     app: self,
                     title: &title,
-                    scan_mode: &scan_mode,
                     episode_links: &mut episode_links,
                     summary: &mut summary,
                     db_elapsed: &mut db_elapsed,
@@ -6053,7 +6136,11 @@ impl AppUseCase {
                     }
                     let db_started = Instant::now();
                     let delete_result = self
-                        .delete_missing_media_file_if_unreserved(&record.id, &record.file_path)
+                        .delete_missing_media_file_with_segment_guard(
+                            &record.id,
+                            &record.file_path,
+                            holds_reconciliation_locks.then_some(title.id.as_str()),
+                        )
                         .await;
                     db_elapsed = db_elapsed.saturating_add(db_started.elapsed());
                     match delete_result {

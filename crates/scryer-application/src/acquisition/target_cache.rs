@@ -237,8 +237,8 @@ struct TitlePatch {
 }
 
 impl AppUseCase {
-    /// The target set the background walk rotates over, minus nothing: the
-    /// walk applies location locks, paused scopes and blocked facets itself.
+    /// The target set the background walk rotates over. The walk applies
+    /// location locks, paused scopes and blocked facets itself.
     pub(crate) async fn cached_acquisition_targets(
         &self,
         now: &DateTime<Utc>,
@@ -313,7 +313,7 @@ impl AppUseCase {
         } else {
             None
         };
-        let rebuilt_cutoff = if full_cutoff {
+        let mut rebuilt_cutoff = if full_cutoff {
             let quality = self
                 .derive_cutoff_quality_targets_for_search(now, None, true)
                 .await?;
@@ -364,6 +364,34 @@ impl AppUseCase {
                     missing,
                     cutoff,
                     recheck_at: title_transitions.soonest_for(title_id),
+                });
+            }
+        }
+
+        // Confirmation and reversal publish title events, so the same cache
+        // refresh that updates the missing targets also updates protection.
+        let cutoff_batches = rebuilt_cutoff
+            .iter()
+            .chain(patches.iter().filter_map(|patch| patch.cutoff.as_ref()));
+        let episode_ids = cutoff_batches
+            .flatten()
+            .filter_map(|target| target.episode_id.clone())
+            .collect::<Vec<_>>();
+        if !episode_ids.is_empty() {
+            let protected = self
+                .services
+                .library
+                .media_files
+                .protected_episode_upgrade_scopes(&episode_ids)
+                .await?;
+            for batch in rebuilt_cutoff
+                .iter_mut()
+                .chain(patches.iter_mut().filter_map(|patch| patch.cutoff.as_mut()))
+            {
+                batch.retain(|target| {
+                    !target.episode_id.as_ref().is_some_and(|id| {
+                        protected.contains(&(id.clone(), target.profile_slot.clone()))
+                    })
                 });
             }
         }

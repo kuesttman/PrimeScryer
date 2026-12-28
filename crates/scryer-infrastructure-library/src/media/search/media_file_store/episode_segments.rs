@@ -1,8 +1,9 @@
 use super::*;
 use crate::media::catalog_sources::time_arg;
 use scryer_application::episode_file_segments::{
-    self as segments, SegmentApply, SegmentInput, SegmentLink, SegmentPosition, SegmentPreview,
-    SegmentRevert, SegmentRevertMode, SegmentRow, SegmentRun,
+    self as segments, SegmentApply, SegmentInput, SegmentLink, SegmentPage, SegmentPosition,
+    SegmentPreview, SegmentRecord, SegmentRevert, SegmentRevertMode, SegmentRow, SegmentRun,
+    SegmentStatus,
 };
 use scryer_application::episode_segments_refusal as refusal;
 use scryer_application::location::execution::IdenticalMediaCopy;
@@ -35,6 +36,170 @@ fn text_args<'a>(values: impl IntoIterator<Item = &'a String>) -> Vec<SqlArg> {
 
 fn json(value: &impl Serialize) -> AppResult<String> {
     serde_json::to_string(value).map_err(repo_err)
+}
+
+pub(crate) async fn title_has_active_segments(
+    exec: SqlExec<'_, '_>,
+    title_id: &str,
+) -> AppResult<bool> {
+    Ok(SqlRuntime::fetch_optional(
+        exec,
+        "SELECT 1 FROM ps_episode_file_segments s
+         JOIN media_files mf ON mf.id = s.file_id AND mf.title_id = s.title_id
+         WHERE s.title_id = {} AND s.reverted_at IS NULL LIMIT 1",
+        &[SqlArg::Text(title_id.to_owned())],
+    )
+    .await?
+    .is_some())
+}
+
+pub(super) async fn ordered_active_episodes(
+    mut exec: SqlExec<'_, '_>,
+    ids: &[String],
+) -> AppResult<HashMap<String, Vec<String>>> {
+    let mut episodes: HashMap<String, Vec<String>> = HashMap::new();
+    let (ids, per_statement) = id_list_statements(ids, 1, 0, max_binds(&exec), CHUNK);
+    for chunk in ids.chunks(per_statement) {
+        let rows = SqlRuntime::fetch_all(
+            again(&mut exec),
+            &format!(
+                "SELECT s.file_id, l.episode_id FROM ps_episode_file_segments s
+                 JOIN ps_episode_file_segment_links l ON l.segment_id = s.id
+                 WHERE s.reverted_at IS NULL AND l.snapshot = 'after'
+                   AND s.file_id IN ({})
+                 ORDER BY s.file_id, l.ordinal",
+                placeholders(chunk.len())
+            ),
+            &text_args(chunk),
+        )
+        .await?;
+        for row in rows {
+            episodes
+                .entry(row.text("file_id")?)
+                .or_default()
+                .push(row.text("episode_id")?);
+        }
+    }
+    Ok(episodes)
+}
+
+pub(super) async fn list_records(
+    mut exec: SqlExec<'_, '_>,
+    title_id: &str,
+    page: SegmentPage,
+) -> AppResult<Vec<SegmentRecord>> {
+    let join = if page.status || page.file_path || page.file_exists {
+        "LEFT JOIN media_files mf ON mf.id = s.file_id AND mf.title_id = s.title_id"
+    } else {
+        ""
+    };
+    let positions = if page.positions { ", s.positions" } else { "" };
+    let file_id = if page.file_id { ", s.file_id" } else { "" };
+    let record_id = if page.positions { ", s.id" } else { "" };
+    let path = if page.file_path {
+        ", COALESCE(mf.file_path, s.file_path) AS file_path"
+    } else {
+        ""
+    };
+    let status = if page.status {
+        ", CASE WHEN s.protection_ended = 1 THEN 1
+                WHEN s.reverted_at IS NOT NULL THEN 2
+                WHEN mf.id IS NULL THEN 3
+                ELSE 0 END AS status"
+    } else {
+        ""
+    };
+    let exists = if page.file_exists {
+        ", mf.id IS NOT NULL AS file_exists"
+    } else {
+        ""
+    };
+    let rows = SqlRuntime::fetch_all(
+        again(&mut exec),
+        &format!(
+            "SELECT s.library_id {record_id}{file_id}{positions}{path}{status}{exists}
+             FROM ps_episode_file_segments s {join}
+             WHERE s.title_id = {{}} ORDER BY s.id LIMIT {{}} OFFSET {{}}"
+        ),
+        &[
+            SqlArg::Text(title_id.to_owned()),
+            SqlArg::I32(page.limit),
+            SqlArg::I32(page.offset),
+        ],
+    )
+    .await?;
+
+    // Records written by migration 0013 have the ordered episode IDs only.
+    let mut legacy = HashMap::<String, Vec<SegmentPosition>>::new();
+    if page.positions {
+        for row in &rows {
+            if row.opt_text("positions")?.is_none() {
+                legacy.insert(row.text("id")?, Vec::new());
+            }
+        }
+    }
+    if !legacy.is_empty() {
+        let rows = SqlRuntime::fetch_all(
+            exec,
+            &format!(
+                "SELECT l.segment_id, e.season_number, e.episode_number
+                 FROM ps_episode_file_segment_links l JOIN episodes e ON e.id = l.episode_id
+                 WHERE l.snapshot = 'after' AND l.segment_id IN ({})
+                 ORDER BY l.segment_id, l.ordinal",
+                placeholders(legacy.len())
+            ),
+            &text_args(legacy.keys()),
+        )
+        .await?;
+        for row in rows {
+            let parse = |column| -> AppResult<Option<i32>> {
+                Ok(row.opt_text(column)?.and_then(|number| number.parse().ok()))
+            };
+            if let (Some(season), Some(episode)) =
+                (parse("season_number")?, parse("episode_number")?)
+            {
+                legacy
+                    .get_mut(&row.text("segment_id")?)
+                    .expect("requested segment")
+                    .push(SegmentPosition { season, episode });
+            }
+        }
+    }
+    rows.into_iter()
+        .map(|row| {
+            let positions = if page.positions {
+                match row.opt_text("positions")? {
+                    Some(value) => serde_json::from_str(&value).map_err(repo_err)?,
+                    None => legacy.remove(&row.text("id")?).unwrap_or_default(),
+                }
+            } else {
+                Vec::new()
+            };
+            let status = match if page.status { row.i32("status")? } else { 0 } {
+                1 => SegmentStatus::Ended,
+                2 => SegmentStatus::Reverted,
+                3 => SegmentStatus::Orphaned,
+                _ => SegmentStatus::Active,
+            };
+            Ok(SegmentRecord {
+                file_id: if page.file_id {
+                    row.text("file_id")?
+                } else {
+                    String::new()
+                },
+                title_id: title_id.to_owned(),
+                library_id: row.text("library_id")?,
+                file_path: if page.file_path {
+                    row.text("file_path")?
+                } else {
+                    String::new()
+                },
+                file_exists: page.file_exists && row.bool("file_exists")?,
+                positions,
+                status,
+            })
+        })
+        .collect()
 }
 
 pub(crate) async fn protected_files(
@@ -498,6 +663,206 @@ pub(super) async fn transfer_upgrade_record(
         return Err(segments::stale_error());
     }
     Ok(())
+}
+
+/// Save the proof while the old row is still represented by DELETE RETURNING.
+/// A folder assignment has already written the new folder by this point, so
+/// keep the recorded folder as a fallback for a path in the previous folder.
+pub(super) async fn remember_detached(
+    tx: &mut SqlTx<'_>,
+    file_id: &str,
+    file_path: String,
+    size: i64,
+    digest: Option<String>,
+    previous_folder: Option<String>,
+) -> AppResult<()> {
+    // Detach changes the identity evidence only. A reversal still checks the
+    // live links against the restored snapshot and rejects prior edits.
+    tx.execute(
+        "WITH evidence AS (
+             SELECT s.id, CAST({} AS TEXT) AS path, t.folder_path AS current_folder,
+                    COALESCE({}, s.identity_folder) AS recorded_folder
+               FROM ps_episode_file_segments s JOIN titles t ON t.id = s.title_id
+              WHERE s.file_id = {} AND s.reverted_at IS NULL
+         )
+         UPDATE ps_episode_file_segments AS s SET
+             file_path = evidence.path,
+             identity_relative_path = CASE
+                 WHEN substr(evidence.path, 1, length(rtrim(current_folder, '/')) + 1)
+                      = rtrim(current_folder, '/') || '/'
+                     THEN substr(evidence.path, length(rtrim(current_folder, '/')) + 2)
+                 WHEN substr(evidence.path, 1, length(rtrim(recorded_folder, '/')) + 1)
+                      = rtrim(recorded_folder, '/') || '/'
+                     THEN substr(evidence.path, length(rtrim(recorded_folder, '/')) + 2)
+             END,
+             identity_size = {}, identity_full_blake3 = {}
+         FROM evidence WHERE s.id = evidence.id",
+        &[
+            SqlArg::Text(file_path),
+            SqlArg::OptText(previous_folder),
+            SqlArg::Text(file_id.to_owned()),
+            SqlArg::I64(size),
+            SqlArg::OptText(digest),
+        ],
+    )
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn restore_scanned_coverage(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    file_id: &str,
+    has_candidate: bool,
+) -> AppResult<Vec<String>> {
+    if !has_candidate || !reattach_recataloged(tx, title_id, Some(file_id)).await? {
+        return Ok(Vec::new());
+    }
+    let ids = [file_id.to_owned()];
+    Ok(ordered_active_episodes(SqlExec::Tx(tx), &ids)
+        .await?
+        .remove(file_id)
+        .unwrap_or_default())
+}
+
+/// A scan and the segment confirmation serialize on the title. The new row,
+/// its protected coverage and the moved record commit together. Folder
+/// reconciliation can also supply a title to recover already cataloged rows.
+pub(super) async fn reattach_recataloged(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    new_file_id: Option<&str>,
+) -> AppResult<bool> {
+    let dialect = if matches!(tx, SqlTx::Postgres(_)) {
+        SqlDialect::Postgres
+    } else {
+        SqlDialect::Sqlite
+    };
+    let live = live_media_file_predicate(dialect, "mf");
+    let records = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        &format!(
+            "WITH detached AS (
+                 SELECT s.id, s.title_id, s.identity_size,
+                        s.identity_full_blake3, t.folder_path,
+                        rtrim(t.folder_path, '/') || '/' || s.identity_relative_path AS target_path
+                   FROM ps_episode_file_segments s JOIN titles t ON t.id = s.title_id
+                  WHERE s.title_id = {{}} AND s.reverted_at IS NULL
+                    AND (s.identity_relative_path IS NOT NULL OR s.identity_full_blake3 IS NOT NULL)
+                    AND NOT EXISTS (SELECT 1 FROM media_files old WHERE old.id = s.file_id)
+             ), evidence AS (
+                 SELECT s.id AS segment_id, mf.id AS file_id
+                   FROM detached s JOIN media_files mf ON mf.file_path = s.target_path
+                  WHERE mf.title_id = s.title_id
+                    AND mf.size_bytes = s.identity_size AND {live}
+                 UNION
+                 SELECT s.id AS segment_id, mf.id AS file_id
+                   FROM detached s JOIN media_files mf ON mf.full_blake3 = s.identity_full_blake3
+                  WHERE mf.title_id = s.title_id AND {live}
+                    AND substr(mf.file_path, 1, length(rtrim(s.folder_path, '/')) + 1)
+                        = rtrim(s.folder_path, '/') || '/'
+             ), counted AS (
+                 SELECT *, COUNT(*) OVER (PARTITION BY segment_id) AS destinations,
+                           COUNT(*) OVER (PARTITION BY file_id) AS sources
+                   FROM evidence
+             ), unique_match AS (
+                 SELECT m.segment_id, m.file_id FROM counted m
+                  WHERE m.destinations = 1 AND m.sources = 1
+                    AND m.file_id = COALESCE({{}}, m.file_id)
+                    AND NOT EXISTS (SELECT 1 FROM ps_episode_file_segments existing
+                         WHERE existing.file_id = m.file_id AND existing.reverted_at IS NULL)
+             )
+             SELECT m.segment_id, m.file_id FROM unique_match m
+              WHERE EXISTS (SELECT 1 FROM ps_episode_file_segment_links l
+                     WHERE l.segment_id = m.segment_id AND l.snapshot = 'after')
+                AND NOT EXISTS (
+                    SELECT 1 FROM ps_episode_file_segment_links l
+                     LEFT JOIN episodes e ON e.id = l.episode_id
+                     WHERE l.segment_id = m.segment_id AND l.snapshot = 'after'
+                       AND (e.id IS NULL OR e.title_id <> {{}})
+                )
+              ORDER BY m.segment_id"
+        ),
+        &[
+            SqlArg::Text(title_id.to_owned()),
+            SqlArg::OptText(new_file_id.map(str::to_owned)),
+            SqlArg::Text(title_id.to_owned()),
+        ],
+    )
+    .await?;
+
+    for chunk in records.chunks(CHUNK) {
+        let choices = vec!["(CAST({} AS TEXT), CAST({} AS TEXT))"; chunk.len()].join(", ");
+        let cte = format!("WITH choices(segment_id, file_id) AS (VALUES {choices})");
+        let mut args = Vec::with_capacity(chunk.len() * 2);
+        for row in chunk {
+            args.push(SqlArg::Text(row.text("segment_id")?));
+            args.push(SqlArg::Text(row.text("file_id")?));
+        }
+        // A live primary keeps its role even if the record saved it as
+        // additional. If nobody holds the role, the first recorded primary
+        // claim wins; later chunks see the role already written. Extra links
+        // present on the destination stay in place and still prevent an undo
+        // whose recorded links do not match.
+        tx.execute(
+            &format!(
+                "{cte}
+                 INSERT INTO file_episode_map (file_id, episode_id, profile_slot, role, is_filler)
+                 SELECT c.file_id, l.episode_id, mf.profile_slot,
+                        CASE WHEN incumbent.file_id IS NULL AND l.role = 'primary'
+                                  AND ROW_NUMBER() OVER (
+                                      PARTITION BY l.episode_id, mf.profile_slot
+                                      ORDER BY CASE WHEN l.role = 'primary' THEN 0 ELSE 1 END,
+                                               c.segment_id
+                                  ) = 1 THEN 'primary'
+                             ELSE 'additional' END,
+                        l.is_filler
+                   FROM choices c JOIN media_files mf ON mf.id = c.file_id
+                   JOIN ps_episode_file_segment_links l ON l.segment_id = c.segment_id
+                   LEFT JOIN file_episode_map incumbent
+                     ON incumbent.episode_id = l.episode_id
+                    AND incumbent.profile_slot = mf.profile_slot AND incumbent.role = 'primary'
+                  WHERE l.snapshot = 'after'
+                 ON CONFLICT (file_id, episode_id) DO UPDATE
+                 SET role = CASE WHEN file_episode_map.role = 'primary' THEN 'primary'
+                                 ELSE excluded.role END,
+                     is_filler = excluded.is_filler"
+            ),
+            &args,
+        )
+        .await?;
+        tx.execute(
+            &format!(
+                "{cte}
+                 UPDATE ps_episode_file_segment_links AS l SET role = fem.role
+                   FROM choices c JOIN file_episode_map fem ON fem.file_id = c.file_id
+                  WHERE l.segment_id = c.segment_id AND l.episode_id = fem.episode_id
+                    AND l.snapshot = 'after' AND l.role <> fem.role"
+            ),
+            &args,
+        )
+        .await?;
+        // In a new profile, the snapshot just written is the baseline for
+        // undo. Subsequent edits to the destination can still invalidate it.
+        let updated = tx.execute(
+            &format!(
+                "{cte}
+                 UPDATE ps_episode_file_segments AS s SET
+                     file_id = mf.id, file_path = mf.file_path, identity_folder = t.folder_path,
+                     profile_slot = mf.profile_slot,
+                     revision = CASE WHEN s.profile_slot <> mf.profile_slot THEN 1 ELSE s.revision END,
+                     identity_relative_path = NULL, identity_size = NULL, identity_full_blake3 = NULL
+                   FROM choices c JOIN media_files mf ON mf.id = c.file_id
+                   JOIN titles t ON t.id = mf.title_id
+                  WHERE s.id = c.segment_id AND s.reverted_at IS NULL"
+            ),
+            &args,
+        ).await?;
+        if updated != chunk.len() as u64 {
+            return Err(segments::stale_error());
+        }
+    }
+    Ok(!records.is_empty())
 }
 
 /// Follow the title-before-file order of the repair, merge and upgrade paths.
@@ -1026,6 +1391,8 @@ async fn record(
             SqlArg::Text(file.path.clone()),
             SqlArg::Text(file.slot.clone()),
             at.clone(),
+            SqlArg::Text(json(&request.rows[row.row_number as usize].positions)?),
+            SqlArg::OptText(request.titles[&row.title_id].folder_path.clone()),
         ]);
         for (snapshot, snapshot_links) in [("before", &row.before), ("after", &row.after)] {
             links.extend(snapshot_links.iter().enumerate().map(|(ordinal, link)| {
@@ -1040,11 +1407,16 @@ async fn record(
             }));
         }
     }
-    SqlRuntime::execute_batch_insert(tx,
+    SqlRuntime::execute_batch_insert(
+        tx,
         "INSERT INTO ps_episode_file_segments
-            (id, batch_id, row_number, title_id, library_id, file_id, file_path, profile_slot, created_at)",
-        9, records, "",
-    ).await?;
+            (id, batch_id, row_number, title_id, library_id, file_id, file_path, profile_slot,
+             created_at, positions, identity_folder)",
+        11,
+        records,
+        "",
+    )
+    .await?;
     SqlRuntime::execute_batch_insert(
         tx,
         "INSERT INTO ps_episode_file_segment_links
@@ -1291,14 +1663,19 @@ async fn reversal_files(
     Ok(files)
 }
 
-async fn close_records(tx: &mut SqlTx<'_>, ids: &[String]) -> AppResult<()> {
+async fn close_records(
+    tx: &mut SqlTx<'_>,
+    ids: &[String],
+    protection_ended: bool,
+) -> AppResult<()> {
     for chunk in ids.chunks(CHUNK) {
-        let mut args = vec![now(tx)];
+        let mut args = vec![now(tx), SqlArg::I32(i32::from(protection_ended))];
         args.extend(text_args(chunk));
         let changed = tx
             .execute(
                 &format!(
-                    "UPDATE ps_episode_file_segments SET reverted_at = {{}}, revision = revision + 1
+                    "UPDATE ps_episode_file_segments SET reverted_at = {{}}, protection_ended = {{}},
+                          revision = revision + 1
                       WHERE id IN ({}) AND reverted_at IS NULL",
                     placeholders(chunk.len())
                 ),
@@ -1367,7 +1744,7 @@ async fn revert_tx(
             events.push(event);
             ids.push(record.id.clone());
         }
-        close_records(tx, &ids).await?;
+        close_records(tx, &ids, true).await?;
         let events = crate::workflow::stores::prepare_domain_events(events).await?;
         let events = crate::workflow::stores::append_prepared_domain_events_tx(tx, &events).await?;
         return Ok(SegmentRun {
@@ -1392,7 +1769,6 @@ async fn revert_tx(
                 .row
                 .after
                 .iter()
-                .filter(|link| link.role.is_primary())
                 .map(|link| (link.episode_id.clone(), record.slot.clone()))
         })
         .collect();
@@ -1431,10 +1807,19 @@ async fn revert_tx(
         let primary_targets = row
             .after
             .iter()
-            .filter(|link| link.role.is_primary())
-            .map(|link| (link.episode_id.clone(), record.slot.clone()))
+            .enumerate()
+            .filter_map(|(index, link)| {
+                let scope = (link.episode_id.clone(), record.slot.clone());
+                // This scope has at most one primary. Keep it when this
+                // file still holds the role and undo would make it additional.
+                (link.role.is_primary()
+                    || primaries
+                        .get(&scope)
+                        .is_some_and(|primary| primary.file_id == record.file_id))
+                .then_some((index, scope))
+            })
             .collect::<Vec<_>>();
-        if primary_targets.iter().any(|scope| {
+        if primary_targets.iter().any(|(_, scope)| {
             claimed.contains(scope)
                 || primaries
                     .get(scope)
@@ -1443,11 +1828,14 @@ async fn revert_tx(
             row.refusal = Some(refusal::PROTECTED.to_owned());
             continue;
         }
-        claimed.extend(primary_targets);
+        for (index, scope) in primary_targets {
+            row.after[index].role = MediaFileRole::Primary;
+            claimed.insert(scope);
+        }
         mark.push(record.id.clone());
     }
 
-    close_records(tx, &mark).await?;
+    close_records(tx, &mark, false).await?;
     let writes = stored
         .iter()
         .filter(|record| !record.reverted && record.row.refusal.is_none())
@@ -1519,6 +1907,39 @@ pub(super) async fn upgrade_touches_segments(
         }
     }
     Ok(false)
+}
+
+pub(super) async fn protected_upgrade_scopes(
+    datastore: &StoreDatastore,
+    episode_ids: &[String],
+) -> AppResult<HashSet<(String, ProfileSlot)>> {
+    let live = live_media_file_predicate_for(datastore, "mf");
+    let (ids, size) =
+        id_list_statements(episode_ids, 1, 0, max_binds(&datastore.read_exec()), CHUNK);
+    let mut scopes = HashSet::new();
+    for chunk in ids.chunks(size) {
+        let rows = SqlRuntime::fetch_all(
+            datastore.read_exec(),
+            &format!(
+                "SELECT DISTINCT l.episode_id, mf.profile_slot
+                   FROM ps_episode_file_segment_links l
+                   JOIN ps_episode_file_segments s ON s.id = l.segment_id
+                   JOIN media_files mf ON mf.id = s.file_id AND mf.title_id = s.title_id
+                  WHERE l.snapshot = 'after' AND l.episode_id IN ({})
+                    AND s.reverted_at IS NULL AND {live}",
+                placeholders(chunk.len())
+            ),
+            &text_args(chunk),
+        )
+        .await?;
+        for row in rows {
+            scopes.insert((
+                row.text("episode_id")?,
+                ProfileSlot::from_stored(row.text("profile_slot")?),
+            ));
+        }
+    }
+    Ok(scopes)
 }
 
 /// Returns the source rows whose union would collapse two ordered segments

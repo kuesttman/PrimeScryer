@@ -11584,8 +11584,59 @@ pub struct MediaFileHashCandidate {
     pub size_bytes: i64,
 }
 
+#[derive(Debug)]
+pub struct ScannedMediaFile {
+    pub id: String,
+    /// Confirmed coverage restored by the same transaction, in playback order.
+    pub confirmed_episode_ids: Vec<String>,
+}
+
 #[async_trait]
 pub trait MediaFileRepository: Send + Sync {
+    /// Detach a file from a folder the operator is giving up.
+    async fn detach_media_file_from_title_folder(
+        &self,
+        file_id: &str,
+        _previous_folder: &str,
+    ) -> AppResult<()> {
+        self.delete_media_file(file_id).await
+    }
+
+    /// Recover detached records whose destination rows were cataloged already.
+    async fn reconcile_detached_episode_segments(&self, _title_id: &str) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn title_has_active_episode_segments(&self, _title_id: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn link_scanned_file_to_episode(&self, file_id: &str, episode_id: &str) -> AppResult<()> {
+        self.link_file_to_episode(file_id, episode_id).await
+    }
+
+    async fn ordered_active_segment_episodes(
+        &self,
+        _file_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, Vec<String>>> {
+        Ok(Default::default())
+    }
+
+    async fn protected_episode_upgrade_scopes(
+        &self,
+        _episode_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<(String, scryer_domain::ProfileSlot)>> {
+        Ok(Default::default())
+    }
+
+    async fn list_episode_file_segments(
+        &self,
+        _title_id: &str,
+        _page: crate::episode_file_segments::SegmentPage,
+    ) -> AppResult<Vec<crate::episode_file_segments::SegmentRecord>> {
+        Ok(Vec::new())
+    }
+
     async fn protected_episode_segment_files(
         &self,
         file_ids: &[String],
@@ -11769,8 +11820,13 @@ pub trait MediaFileRepository: Send + Sync {
     async fn insert_scanned_media_file(
         &self,
         input: &InsertMediaFileInput,
-    ) -> AppResult<Option<String>> {
-        self.insert_media_file(input).await.map(Some)
+    ) -> AppResult<Option<ScannedMediaFile>> {
+        self.insert_media_file(input).await.map(|id| {
+            Some(ScannedMediaFile {
+                id,
+                confirmed_episode_ids: Vec::new(),
+            })
+        })
     }
 
     async fn has_open_file_move_batch(&self, _title_id: &str) -> AppResult<bool> {
@@ -11856,6 +11912,7 @@ pub trait MediaFileRepository: Send + Sync {
     ) -> AppResult<Option<String>> {
         self.insert_scanned_media_file_with_episode_links(input, verified_episode_ids, false)
             .await
+            .map(|file| file.map(|file| file.id))
     }
 
     /// When eligible for a first scan election, an empty episode/profile
@@ -11865,7 +11922,7 @@ pub trait MediaFileRepository: Send + Sync {
         _input: &InsertMediaFileInput,
         _verified_episode_ids: &[String],
         _allow_initial_primary: bool,
-    ) -> AppResult<Option<String>> {
+    ) -> AppResult<Option<ScannedMediaFile>> {
         Err(AppError::Repository(
             "atomic scanned media file insertion is unavailable".into(),
         ))

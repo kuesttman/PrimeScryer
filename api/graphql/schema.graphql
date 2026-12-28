@@ -8400,11 +8400,11 @@ One episode link and its role.
 """
 type EpisodeFileSegmentLinkPayload {
 	"""
-	/// Catalog episode identity.
+	Catalog episode identity.
 	"""
 	episodeId: ID!
 	"""
-	/// Role of the file for this episode.
+	Role of the file for this episode.
 	"""
 	role: EpisodeFileSegmentRoleValue!
 }
@@ -8414,13 +8414,61 @@ An episode position in the title's catalog numbering.
 """
 input EpisodeFileSegmentPositionInput {
 	"""
-	/// Season number, including zero for specials.
+	Season number, including zero for specials.
 	"""
 	season: Int!
 	"""
-	/// Episode number in that season.
+	Episode number in that season.
 	"""
 	episode: Int!
+}
+
+"""
+An episode position in the title's catalog numbering.
+"""
+type EpisodeFileSegmentPositionPayload {
+	"""
+	Season number, including zero for specials.
+	"""
+	season: Int!
+	"""
+	Episode number in that season.
+	"""
+	episode: Int!
+}
+
+"""
+A confirmed episode file segment record.
+"""
+type EpisodeFileSegmentRecordPayload {
+	"""
+	Current or last known catalog file identity.
+	"""
+	fileId: ID!
+	"""
+	Catalog title identity.
+	"""
+	titleId: ID!
+	"""
+	Current or last known catalog path.
+	"""
+	filePath: String!
+	"""
+	Whether the file still has a row in this title's catalog.
+	"""
+	fileExists: Boolean!
+	"""
+	Catalog positions in playback order.
+	"""
+	positions: [EpisodeFileSegmentPositionPayload!]!
+	"""
+	Current situation of the record.
+	"""
+	status: EpisodeFileSegmentStatusValue!
+	"""
+	Stable reason code for an orphaned record.
+	"""
+	reasonCode: String
 }
 
 """
@@ -8428,11 +8476,11 @@ How to end a file's confirmed episode segment record.
 """
 enum EpisodeFileSegmentRevertMode {
 	"""
-	/// Restore the original links and roles when the recorded change still holds.
+	Restore the original links and roles when the recorded change still holds.
 	"""
 	RESTORE_LINKS
 	"""
-	/// End protection and keep the current links and roles.
+	End protection and keep the current links and roles.
 	"""
 	END_PROTECTION
 }
@@ -8442,13 +8490,35 @@ The file's role for one episode in its quality profile.
 """
 enum EpisodeFileSegmentRoleValue {
 	"""
-	/// The primary file of the episode.
+	The primary file of the episode.
 	"""
 	PRIMARY
 	"""
-	/// An additional file of the episode.
+	An additional file of the episode.
 	"""
 	ADDITIONAL
+}
+
+"""
+Current situation of a confirmed episode file segment record.
+"""
+enum EpisodeFileSegmentStatusValue {
+	"""
+	The record protects its catalog file.
+	"""
+	ACTIVE
+	"""
+	The operator ended protection and kept the links.
+	"""
+	ENDED
+	"""
+	The operator restored the original links.
+	"""
+	REVERTED
+	"""
+	The record has no uniquely identified catalog file.
+	"""
+	ORPHANED
 }
 
 """
@@ -8456,11 +8526,11 @@ Preview of confirming a batch of episode file segments.
 """
 type EpisodeFileSegmentsPreviewPayload {
 	"""
-	/// Fingerprint required to confirm these rows against the current catalog.
+	Fingerprint required to confirm these rows against the current catalog.
 	"""
 	fingerprint: String!
 	"""
-	/// Proposed changes and refusals, in input order.
+	Proposed changes and refusals, in input order.
 	"""
 	rows: [EpisodeFileSegmentsRowPayload!]!
 }
@@ -8470,15 +8540,15 @@ One catalog file and its episodes in playback order.
 """
 input EpisodeFileSegmentsRowInput {
 	"""
-	/// Series or anime title that owns the file.
+	Series or anime title that owns the file.
 	"""
 	titleId: ID!
 	"""
-	/// Exact full path stored in the catalog.
+	Exact full path stored in the catalog.
 	"""
 	filePath: String!
 	"""
-	/// Episode positions in playback order, starting with the first segment.
+	Episode positions in playback order, starting with the first segment.
 	"""
 	positions: [EpisodeFileSegmentPositionInput!]!
 }
@@ -8488,31 +8558,31 @@ The proposed or recorded change for one input row.
 """
 type EpisodeFileSegmentsRowPayload {
 	"""
-	/// Zero-based index in the original input.
+	Zero-based index in the original input.
 	"""
 	rowNumber: Int!
 	"""
-	/// Catalog title identity.
+	Catalog title identity.
 	"""
 	titleId: ID!
 	"""
-	/// Exact catalog path from the request.
+	Exact catalog path from the request.
 	"""
 	filePath: String!
 	"""
-	/// Catalog file identity when resolved.
+	Catalog file identity when resolved.
 	"""
 	fileId: ID
 	"""
-	/// Stable refusal code when the row could not be changed.
+	Stable refusal code when the row could not be changed.
 	"""
 	refusal: String
 	"""
-	/// File links at the start of the operation.
+	File links at the start of the operation.
 	"""
 	before: [EpisodeFileSegmentLinkPayload!]!
 	"""
-	/// Proposed or recorded result, in segment order for confirmation.
+	Proposed or recorded result, in segment order for confirmation.
 	"""
 	after: [EpisodeFileSegmentLinkPayload!]!
 }
@@ -8522,11 +8592,11 @@ Result of confirming or reversing an episode file segment batch.
 """
 type EpisodeFileSegmentsRunPayload {
 	"""
-	/// Durable batch identity used for reversal.
+	Durable batch identity used for reversal.
 	"""
 	batchId: ID!
 	"""
-	/// Changes and refusals, in the order of the original input.
+	Changes and refusals, in the order of the original input.
 	"""
 	rows: [EpisodeFileSegmentsRowPayload!]!
 }
@@ -33020,6 +33090,23 @@ type QueryRoot {
 		"""
 		rows: [EpisodeFileSegmentsRowInput!]!
 	): EpisodeFileSegmentsPreviewPayload!
+	"""
+	Return one page of confirmed episode file segment records for a title.
+	"""
+	episodeFileSegments(
+		"""
+		Catalog title identity.
+		"""
+		titleId: ID!,
+		"""
+		Page size; clamps to 1 through 300.
+		"""
+		limit: Int! = 50,
+		"""
+		Zero-based page offset.
+		"""
+		offset: Int! = 0
+	): [EpisodeFileSegmentRecordPayload!]!
 	"""
 	Preview an episode link repair of one series or anime title: the files
 	whose stored episode links are not the episodes their own names state,

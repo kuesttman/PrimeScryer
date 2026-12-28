@@ -1886,6 +1886,78 @@ pub struct EpisodeFileSegmentPositionInput {
     pub episode: i32,
 }
 
+#[derive(SimpleObject)]
+/// An episode position in the title's catalog numbering.
+pub struct EpisodeFileSegmentPositionPayload {
+    /// Season number, including zero for specials.
+    pub season: i32,
+    /// Episode number in that season.
+    pub episode: i32,
+}
+
+#[derive(Enum, Clone, Copy, PartialEq, Eq)]
+/// Current situation of a confirmed episode file segment record.
+pub enum EpisodeFileSegmentStatusValue {
+    /// The record protects its catalog file.
+    Active,
+    /// The operator ended protection and kept the links.
+    Ended,
+    /// The operator restored the original links.
+    Reverted,
+    /// The record has no uniquely identified catalog file.
+    Orphaned,
+}
+
+#[derive(SimpleObject)]
+/// A confirmed episode file segment record.
+pub struct EpisodeFileSegmentRecordPayload {
+    /// Current or last known catalog file identity.
+    pub file_id: ID,
+    /// Catalog title identity.
+    pub title_id: ID,
+    /// Current or last known catalog path.
+    pub file_path: String,
+    /// Whether the file still has a row in this title's catalog.
+    pub file_exists: bool,
+    /// Catalog positions in playback order.
+    pub positions: Vec<EpisodeFileSegmentPositionPayload>,
+    /// Current situation of the record.
+    pub status: EpisodeFileSegmentStatusValue,
+    /// Stable reason code for an orphaned record.
+    pub reason_code: Option<String>,
+}
+
+impl From<scryer_application::episode_file_segments::SegmentRecord>
+    for EpisodeFileSegmentRecordPayload
+{
+    fn from(record: scryer_application::episode_file_segments::SegmentRecord) -> Self {
+        use scryer_application::episode_file_segments::SegmentStatus;
+        let status = match record.status {
+            SegmentStatus::Active => EpisodeFileSegmentStatusValue::Active,
+            SegmentStatus::Ended => EpisodeFileSegmentStatusValue::Ended,
+            SegmentStatus::Reverted => EpisodeFileSegmentStatusValue::Reverted,
+            SegmentStatus::Orphaned => EpisodeFileSegmentStatusValue::Orphaned,
+        };
+        Self {
+            file_id: record.file_id.into(),
+            title_id: record.title_id.into(),
+            file_path: record.file_path,
+            file_exists: record.file_exists,
+            positions: record
+                .positions
+                .into_iter()
+                .map(|position| EpisodeFileSegmentPositionPayload {
+                    season: position.season,
+                    episode: position.episode,
+                })
+                .collect(),
+            status,
+            reason_code: (status == EpisodeFileSegmentStatusValue::Orphaned)
+                .then(|| scryer_application::episode_segments_refusal::ORPHANED.to_owned()),
+        }
+    }
+}
+
 #[derive(InputObject)]
 /// One catalog file and its episodes in playback order.
 pub struct EpisodeFileSegmentsRowInput {

@@ -19,6 +19,36 @@ pub struct SegmentPosition {
     pub episode: i32,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub enum SegmentStatus {
+    Active,
+    Ended,
+    Reverted,
+    Orphaned,
+}
+
+#[derive(Debug)]
+pub struct SegmentRecord {
+    pub file_id: String,
+    pub title_id: String,
+    pub library_id: String,
+    pub file_path: String,
+    pub file_exists: bool,
+    pub positions: Vec<SegmentPosition>,
+    pub status: SegmentStatus,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct SegmentPage {
+    pub limit: i32,
+    pub offset: i32,
+    pub file_id: bool,
+    pub positions: bool,
+    pub status: bool,
+    pub file_path: bool,
+    pub file_exists: bool,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct SegmentInput {
     pub title_id: String,
@@ -160,6 +190,29 @@ fn validate_rows(rows: &[SegmentInput]) -> AppResult<()> {
 }
 
 impl AppUseCase {
+    pub async fn list_episode_file_segments(
+        &self,
+        actor: &User,
+        title_id: &str,
+        mut page: SegmentPage,
+    ) -> AppResult<Vec<SegmentRecord>> {
+        page.limit = page.limit.clamp(1, 300);
+        page.offset = page.offset.max(0);
+        let records = self
+            .services
+            .library
+            .media_files
+            .list_episode_file_segments(title_id, page)
+            .await?;
+        let scope = records
+            .iter()
+            .map(|record| (record.title_id.clone(), record.library_id.clone()))
+            .collect::<Vec<_>>();
+        self.segment_titles(actor, [title_id.to_owned()], &scope)
+            .await?;
+        Ok(records)
+    }
+
     pub async fn preview_episode_file_segments(
         &self,
         actor: &User,

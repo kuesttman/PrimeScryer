@@ -138,8 +138,8 @@ async fn keeps_release_data_through_the_life_of_a_file(datastore: StoreDatastore
         .await
         .unwrap()
         .unwrap();
-    assert!(release(&store, &scanned).await.is_some());
-    store.delete_media_file(&scanned).await.unwrap();
+    assert!(release(&store, &scanned.id).await.is_some());
+    store.delete_media_file(&scanned.id).await.unwrap();
     let kept = release(&store, &id).await.unwrap();
 
     // Only the library that holds the file may read it.
