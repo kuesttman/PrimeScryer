@@ -859,6 +859,9 @@ impl ShowRepository for ShowStore {
                     // The preview showed these paths. Checked here, where a
                     // rename cannot land in between.
                     episode_merge::require_approved_paths_tx(tx, &approval.paths).await?;
+                    // Seasons before episodes, the order a season's deletion
+                    // takes them in.
+                    episode_merge::lock_seasons_tx(tx, &title_id, &renumber).await?;
                     let locked = renumber
                         .iter()
                         .map(|row| row.episode_id.clone())

@@ -1841,3 +1841,49 @@ async fn postgres_graphql_episode_merge_keeps_a_new_deletion_waiting_until_it_co
     assert_eq!(body["data"]["applyEpisodeMerge"]["pairsMerged"], 1);
     world.close().await;
 }
+
+/// A season's deletion takes the season and then its episodes. The union has
+/// to take them in the same order, or the two wait on each other.
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_graphql_episode_merge_takes_the_season_before_its_episodes() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    let s1 = world.season(1).await;
+    let s2 = world.season(2).await;
+    let s3 = world.season(3).await;
+    world.episode(&s2, 2, 1, 11, None, 1).await;
+    world.episode(&s3, 3, 1, 11, None, 1).await;
+    world.episode(&s1, 1, 2, 12, None, 2).await;
+    world.episode(&s2, 2, 2, 12, None, 2).await;
+    world.serve(&[(1, 1, 11), (1, 2, 12)]).await;
+    let preview = world.preview().await;
+    assert_eq!(preview["totalRenumbered"], 1, "{preview}");
+
+    let pool = pool_of(&world);
+    let mut deletion = pool.begin().await.unwrap();
+    let holder: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *deletion)
+        .await
+        .unwrap();
+    // The lock a deletion of the destination season takes first.
+    sqlx::query("SELECT 1 FROM collections WHERE id = $1 FOR UPDATE")
+        .bind(&s1)
+        .fetch_all(&mut *deletion)
+        .await
+        .unwrap();
+    let (body, ()) = tokio::join!(world.apply(&preview["fingerprint"]), async {
+        blocked_on(&pool, holder).await;
+        let episodes =
+            sqlx::query("SELECT 1 FROM episodes WHERE collection_id = $1 FOR UPDATE NOWAIT")
+                .bind(&s1)
+                .fetch_all(&mut *deletion)
+                .await;
+        deletion.rollback().await.unwrap();
+        episodes.expect("the union holds no episode of the season it waits for");
+    });
+    assert!(body["errors"].is_null(), "{body}");
+    assert_eq!(body["data"]["applyEpisodeMerge"]["pairsMerged"], 2);
+    world.close().await;
+}

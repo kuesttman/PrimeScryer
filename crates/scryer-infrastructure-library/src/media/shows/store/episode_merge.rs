@@ -1038,6 +1038,36 @@ pub(super) async fn require_automatic_numbering_tx(
     Ok(())
 }
 
+/// Keeps the title's seasons, in id order, with the lock a renumbered row's
+/// foreign key takes, and refuses when a season a row goes to is gone.
+pub(super) async fn lock_seasons_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    renumber: &[EpisodeRowNumber],
+) -> AppResult<()> {
+    let lock = match tx {
+        SqlTx::Postgres(_) => r#" ORDER BY id COLLATE "C" FOR KEY SHARE"#,
+        SqlTx::Sqlite(_) => "",
+    };
+    let mut seasons = HashSet::new();
+    for row in fetch(
+        tx,
+        &format!("SELECT id FROM collections WHERE title_id = {{}}{lock}"),
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?
+    {
+        seasons.insert(row.text("id")?);
+    }
+    if renumber
+        .iter()
+        .any(|row| !seasons.contains(&row.collection_id))
+    {
+        return Err(changed_since_preview());
+    }
+    Ok(())
+}
+
 /// Refuses when a row the union writes changed its number, or the files linked
 /// to the rows it merges are not the ones the plan read.
 pub(super) async fn require_planned_rows_tx(
