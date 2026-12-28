@@ -19,6 +19,7 @@ pub enum FileTagSource {
         measured_value: Option<String>,
         threshold: Option<String>,
     },
+    Computed,
 }
 
 #[derive(Clone, Debug)]

@@ -6652,7 +6652,7 @@ async fn file_tags_match_title_tag_permissions_and_batch_atomically() {
             .as_array()
             .unwrap()
             .len(),
-        5
+        6
     );
 
     let create = r#"mutation {

@@ -272,6 +272,19 @@ async fn restore_bundle_parts_into_postgres_pool(
             }
         }
 
+        // Check the bundle's row counts before adding the system definition to pre-0015 bundles.
+        if row_counts.contains_key("ps_file_tag_definitions") {
+            sqlx::raw_sql(
+                scryer_infrastructure_datastore::ps_migrations::EPISODE_SEGMENTS_TAG_MIGRATION
+                    .postgres,
+            )
+            .execute(&mut *tx)
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!("failed to restore episode segments tag: {error}"))
+            })?;
+        }
+
         scryer_application::check_restore_deadline()?;
         Ok(())
     };

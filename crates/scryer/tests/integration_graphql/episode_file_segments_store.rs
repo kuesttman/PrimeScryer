@@ -1,6 +1,7 @@
 use super::*;
 use scryer_application::episode_file_segments::{SegmentInput, SegmentPosition, SegmentRow};
 use scryer_application::episode_segments_refusal as refusal;
+use scryer_application::file_tags::{FileTagChange, FileTagRepository, FileTagSource};
 use scryer_application::location::merge::engine::{TitleMergeRepository, plan_merge};
 use scryer_application::recycle_bin::RecycleBinConfig;
 use scryer_application::testing::{
@@ -49,6 +50,289 @@ async fn confirm(world: &World, rows: Vec<SegmentInput>, id: &str) -> (String, V
         run.rows
     );
     (run.batch_id, run.rows)
+}
+
+const SEGMENTS_TAG_ID: &str = "system:episode_segments";
+const SEGMENT_TAG_PAGE: &str = r#"
+    query($input: ID!, $after: ID) {
+        fileTagFileCount(tagId: $input)
+        taggedMediaFileIds(tagId: $input, after: $after, limit: 1)
+    }"#;
+
+#[test]
+fn sqlite_computed_episode_segments_file_tag() {
+    run_refresh_test("segment-tag-sqlite", || async {
+        tokio::time::timeout(Duration::from_secs(120), async {
+            exercise_computed_file_tag(World::sqlite(MediaFacet::Series).await).await;
+        })
+        .await
+        .expect("SQLite computed tag test must complete");
+    });
+}
+
+#[test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+fn postgres_computed_episode_segments_file_tag() {
+    run_refresh_test("segment-tag-postgres", || async {
+        tokio::time::timeout(Duration::from_secs(120), async {
+            let Some(world) = World::postgres(MediaFacet::Series).await else {
+                return;
+            };
+            exercise_computed_file_tag(world).await;
+        })
+        .await
+        .expect("PostgreSQL computed tag test must complete");
+    });
+}
+
+async fn title_with_file_tags(world: &World, actor: &User) -> Value {
+    let req = Request::new(
+        "query($input: ID!) {
+            title(id: $input) {
+                mediaFiles { id tags { origin definition { code } ruleId reason { measure } } }
+            }
+        }",
+    )
+    .variables(Variables::from_json(json!({ "input": world.title.id })))
+    .data(actor.clone())
+    .data(scryer_interface::RequestLoaders::new(
+        world.ctx_app.clone(),
+        actor.clone(),
+    ));
+    serde_json::to_value(world.schema.execute(req).await).unwrap()
+}
+
+async fn file_tags(world: &World, file_id: &str) -> Value {
+    let body = title_with_file_tags(world, &world.actor).await;
+    assert_no_errors(&body);
+    body["data"]["title"]["mediaFiles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|file| file["id"] == file_id)
+        .expect("catalog file in title response")["tags"]
+        .clone()
+}
+
+async fn segment_tag_page(world: &World, actor: &User, after: Option<&str>) -> Value {
+    let req = Request::new(SEGMENT_TAG_PAGE)
+        .variables(Variables::from_json(
+            json!({ "input": SEGMENTS_TAG_ID, "after": after }),
+        ))
+        .data(actor.clone());
+    let body = serde_json::to_value(world.schema.execute(req).await).unwrap();
+    assert_no_errors(&body);
+    body["data"].clone()
+}
+
+async fn exercise_computed_file_tag(world: World) {
+    let vocabulary = world
+        .run(
+            r#"{ fileTagDefinitions(after: "A", limit: 1) { id code name system } }"#,
+            Value::Null,
+        )
+        .await;
+    assert_no_errors(&vocabulary);
+    assert_eq!(
+        vocabulary["data"]["fileTagDefinitions"],
+        json!([{ "id": SEGMENTS_TAG_ID, "code": "EPISODE_SEGMENTS", "name": null, "system": true }])
+    );
+
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    world.episode(&season, 1, 103, 103, None, 103).await;
+    let file = world.file("first.mkv", &first).await;
+    let other = world.file("second.mkv", &first).await;
+    let rows = input(&world, format!("/synthetic/{}/first.mkv", world.title.id));
+    let other_rows = input(&world, format!("/synthetic/{}/second.mkv", world.title.id));
+    assert_eq!(file_tags(&world, &file).await, json!([]));
+    let (batch, _) = confirm(&world, rows.clone(), "tag-first").await;
+    let (other_batch, _) = confirm(&world, other_rows.clone(), "tag-second").await;
+
+    let tagged = json!({ "origin": "COMPUTED", "definition": { "code": "EPISODE_SEGMENTS" },
+                        "ruleId": null, "reason": null });
+    assert_eq!(file_tags(&world, &file).await, json!([tagged]));
+    assert_eq!(file_tags(&world, &other).await, json!([tagged]));
+
+    let mut ordered = [file.as_str(), other.as_str()];
+    ordered.sort_unstable();
+    for (after, expected) in [
+        (None, json!([ordered[0]])),
+        (Some(ordered[0]), json!([ordered[1]])),
+        (Some(ordered[1]), json!([])),
+    ] {
+        assert_eq!(
+            segment_tag_page(&world, &world.actor, after).await,
+            json!({ "fileTagFileCount": 2, "taggedMediaFileIds": expected })
+        );
+    }
+    let another_library = LibraryStore::new(segment_test_datastore(&world))
+        .list(None)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|library| library.id != world.title.library_id)
+        .expect("a default library without these files");
+    let mut viewer = User::new_admin("segment-tag-viewer");
+    viewer.authorization = UserAuthorization {
+        libraries: HashMap::from([(
+            another_library.id,
+            LibraryPermissionMask::from_permission(LibraryPermission::View),
+        )]),
+        loaded: true,
+        ..UserAuthorization::default()
+    };
+    assert_eq!(
+        segment_tag_page(&world, &viewer, None).await,
+        json!({ "fileTagFileCount": 0, "taggedMediaFileIds": [] })
+    );
+    let denied = title_with_file_tags(&world, &viewer).await;
+    assert_eq!(
+        denied["errors"][0]["extensions"]["reason"], "AUTHORIZATION_LIBRARY_ACCESS_DENIED",
+        "{denied}"
+    );
+    assert!(denied["data"]["title"].is_null(), "{denied}");
+    // Check the field's loader directly because the title query hides the whole file.
+    let loaders = scryer_interface::RequestLoaders::new(world.ctx_app.clone(), viewer.clone());
+    assert!(
+        loaders
+            .media_file_tags
+            .load_one(file.clone())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    viewer.authorization.libraries.insert(
+        world.title.library_id.clone(),
+        LibraryPermissionMask::from_permission(LibraryPermission::View),
+    );
+    assert_eq!(
+        segment_tag_page(&world, &viewer, None).await,
+        json!({ "fileTagFileCount": 2, "taggedMediaFileIds": [ordered[0]] })
+    );
+
+    let manual = format!(
+        r#"mutation($input: ID!) {{ setManualFileTag(tagId: $input, fileIds: ["{file}"], apply: true) }}"#
+    );
+    let applied = world.run(&manual, json!("system:low_quality")).await;
+    assert_no_errors(&applied);
+    let mut rule = FileTagChange {
+        tag_id: "system:low_quality".into(),
+        file_ids: vec![file.clone()],
+        source: FileTagSource::Rule {
+            rule_id: "bitrate-rule".into(),
+            measure: "bitrate_kbps".into(),
+            measured_value: Some("450".into()),
+            threshold: Some("1000".into()),
+        },
+        apply: true,
+        assigned_at: chrono::Utc::now(),
+        allowed_libraries: vec![world.title.library_id.clone()],
+    };
+    assert_eq!(
+        world.media_files.change_assignments(&rule).await.unwrap(),
+        1
+    );
+    assert_eq!(
+        file_tags(&world, &file).await,
+        json!([
+            tagged,
+            { "origin": "MANUAL", "definition": { "code": "LOW_QUALITY" }, "ruleId": null, "reason": null },
+            { "origin": "RULE", "definition": { "code": "LOW_QUALITY" },
+              "ruleId": "bitrate-rule", "reason": { "measure": "bitrate_kbps" } }
+        ])
+    );
+    for mutation in [
+        manual.clone(),
+        manual.replace("apply: true", "apply: false"),
+        "mutation($input: ID!) { updateFileTagDefinition(id: $input, color: \"green\") { id } }"
+            .into(),
+        "mutation($input: ID!) { deleteFileTagDefinition(id: $input) }".into(),
+    ] {
+        let refused = world.run(&mutation, json!(SEGMENTS_TAG_ID)).await;
+        assert_eq!(
+            refused["errors"][0]["extensions"]["reason"], "FILE_TAG_COMPUTED_IMMUTABLE",
+            "{refused}"
+        );
+    }
+    // There is no public file-tag rule mutation yet. The rule writer enters
+    // through the same repository port that persists manual assignments.
+    rule.tag_id = SEGMENTS_TAG_ID.into();
+    assert_eq!(
+        world
+            .media_files
+            .change_assignments(&rule)
+            .await
+            .unwrap_err()
+            .validation_reason(),
+        Some("FILE_TAG_COMPUTED_IMMUTABLE")
+    );
+
+    let reverted = world
+        .ctx_app
+        .revert_episode_file_segments(&world.actor, other_batch)
+        .await
+        .unwrap();
+    assert!(reverted.rows[0].refusal.is_none(), "{:?}", reverted.rows);
+    assert_eq!(file_tags(&world, &other).await, json!([]));
+    assert_eq!(
+        segment_tag_page(&world, &world.actor, None).await,
+        json!({ "fileTagFileCount": 1, "taggedMediaFileIds": [&file] })
+    );
+    let ended = world.run(
+        "mutation($input: ID!) { revertEpisodeFileSegments(batchId: $input, mode: END_PROTECTION) { rows { refusal } } }",
+        json!(batch),
+    ).await;
+    assert_no_errors(&ended);
+    assert!(
+        ended["data"]["revertEpisodeFileSegments"]["rows"][0]["refusal"].is_null(),
+        "{ended}"
+    );
+    assert_eq!(file_tags(&world, &file).await.as_array().unwrap().len(), 2);
+    let empty = json!({ "fileTagFileCount": 0, "taggedMediaFileIds": [] });
+    assert_eq!(segment_tag_page(&world, &world.actor, None).await, empty);
+
+    confirm(&world, rows, "tag-orphan").await;
+    world.media_files.delete_media_file(&file).await.unwrap();
+    assert!(segment_records(&world).await.iter().any(|record| {
+        record["fileId"] == file.as_str()
+            && record["status"] == "ORPHANED"
+            && record["fileExists"] == false
+    }));
+    assert_eq!(segment_tag_page(&world, &world.actor, None).await, empty);
+    assert!(
+        world
+            .media_files
+            .list_assignments(&[file])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    confirm(&world, other_rows, "tag-title-mismatch").await;
+    assert_eq!(
+        segment_tag_page(&world, &world.actor, None).await,
+        json!({ "fileTagFileCount": 1, "taggedMediaFileIds": [&other] })
+    );
+    let mut previous_title = world.title.clone();
+    previous_title.id = Id::new().0;
+    previous_title.name = "Previous segment title".into();
+    previous_title.external_ids.clear();
+    previous_title.folder_path = None;
+    let previous_title = TitleStore::new(segment_test_datastore(&world))
+        .create(previous_title)
+        .await
+        .unwrap();
+    world
+        .exec(format!(
+            "UPDATE ps_episode_file_segments SET title_id = '{}' \
+             WHERE file_id = '{other}' AND reverted_at IS NULL",
+            previous_title.id
+        ))
+        .await;
+    assert_eq!(file_tags(&world, &other).await, json!([]));
+    assert_eq!(segment_tag_page(&world, &world.actor, None).await, empty);
+    world.close().await;
 }
 
 async fn exercise_segment_merge_and_repair(world: World) {
@@ -1117,6 +1401,14 @@ async fn exercise_segment_recatalog_undo(world: World) {
         .await
         .unwrap();
     assert_ne!(old, replacement);
+    assert_eq!(
+        file_tags(&world, &replacement).await[0]["origin"],
+        "COMPUTED"
+    );
+    assert_eq!(
+        segment_tag_page(&world, &world.actor, None).await,
+        json!({ "fileTagFileCount": 1, "taggedMediaFileIds": [&replacement] })
+    );
     let undone = world
         .ctx_app
         .revert_episode_file_segments(&world.actor, batch)

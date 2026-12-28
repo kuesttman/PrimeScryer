@@ -3563,6 +3563,7 @@ const ja: LocaleDictionary = {
     "ファイルまたはフォルダーの所有権が変更されました。適用する前にプレビューを更新してください。",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "続行する前に、一覧にある完全削除を確認してください。",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE": "算出されたファイルタグとその定義は変更できません。",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "同一のファイル間で、エピソードの関連付けまたはセグメントの記録が競合しています。両方のファイルを保持しました。",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

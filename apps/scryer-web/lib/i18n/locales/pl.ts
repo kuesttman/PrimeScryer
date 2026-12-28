@@ -53,6 +53,8 @@ const pl: LocaleDictionary = {
     "Zmieniły się pliki lub właściciel folderu. Przed zastosowaniem odśwież podgląd.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Przed kontynuowaniem potwierdź wymienione trwałe usunięcia.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Nie można zmieniać wyliczanych etykiet plików ani ich definicji.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Identyczne pliki mają sprzeczne powiązania z odcinkami lub zapisy segmentów. Oba pliki zachowano.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

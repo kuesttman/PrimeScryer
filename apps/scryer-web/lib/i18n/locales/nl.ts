@@ -3526,6 +3526,8 @@ const nl: LocaleDictionary = {
     "Bestanden of het eigendom van mappen zijn gewijzigd. Vernieuw het voorbeeld voordat je het toepast.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bevestig de vermelde definitieve verwijderingen voordat je doorgaat.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Berekende bestandstags en hun definities kunnen niet worden gewijzigd.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "De identieke bestanden hebben conflicterende afleveringskoppelingen of segmentregistraties. Beide bestanden zijn behouden.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

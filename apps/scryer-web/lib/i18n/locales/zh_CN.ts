@@ -3147,6 +3147,7 @@ const zh_CN: LocaleDictionary = {
     "文件或文件夹归属已变更。套用前请刷新预览。",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "继续前请确认列出的永久删除项目。",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE": "无法修改计算生成的文件标签及其定义。",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "两个内容相同的文件存在冲突的剧集关联或分段记录。两个文件均已保留。",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
