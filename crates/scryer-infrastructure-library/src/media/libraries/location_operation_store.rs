@@ -2142,6 +2142,37 @@ mod tests {
         );
     }
 
+    /// The live plan is compared with the one read back from storage, so the
+    /// automatic naming state of its title has to survive that round trip.
+    #[tokio::test]
+    async fn recovery_commit_accepts_a_title_with_automatic_naming() {
+        use scryer_domain::title_naming::AutomaticNaming;
+        for naming in [
+            AutomaticNaming::Pending,
+            AutomaticNaming::Pinned {
+                language: "en".into(),
+                name: "Synthetic Title".into(),
+            },
+        ] {
+            let store = test_store().await;
+            let mut plan = recovery_fixture(&store).await;
+            plan.title.automatic_naming = Some(naming.clone());
+            let mut op = operation(RECOVERY_OPERATION, LocationOperationState::Moving);
+            op.operation_type = LocationOperationType::TitleFolderRecovery;
+            op.mode = LocationExecutionMode::CopyPreserveSources;
+            store
+                .create_location_operation(&op, Some(&serde_json::to_string(&plan).unwrap()))
+                .await
+                .expect("operation should persist");
+            record_recovery_receipt(&store).await;
+            store
+                .commit_title_folder_recovery(RECOVERY_OPERATION, &plan, &recovery_event())
+                .await
+                .unwrap_or_else(|error| panic!("{naming:?}: {error:?}"));
+            assert_eq!(recovery_media_path(&store).await, RECOVERY_DESTINATION);
+        }
+    }
+
     /// A receipt counts at the operation's depth or deeper: a quick receipt
     /// commits a quick recovery, a full one commits either, and a quick one
     /// under a full recovery is refused with nothing changed.

@@ -1,6 +1,7 @@
 //! Language-specific naming tokens. Catalog collation is deliberately separate.
 
 use regex::Regex;
+use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use unicode_segmentation::UnicodeSegmentation;
@@ -24,7 +25,7 @@ pub fn has_only_latin_letters(name: &str) -> bool {
     !NON_LATIN_LETTER.is_match(name)
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AutomaticNaming {
     Pending,
     Pinned { language: String, name: String },

@@ -3029,11 +3029,13 @@ impl TitleRepository for TitleStore {
             );
             let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
             for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                let mut tags: Vec<String> = decode_title_json_or_default(&row, "tags")?;
+                tags.retain(|tag| !is_automatic_naming_tag(tag));
                 signals.push(
                     scryer_application::transcoding::content::TitleContentSignals {
                         title_id: row.text("id")?,
                         facet: parse_facet(&row.text("facet")?),
-                        tags: decode_title_json_or_default(&row, "tags")?,
+                        tags,
                         external_ids: decode_title_json_or_default(&row, "external_ids")?,
                         genre_tags: Vec::new(),
                     },

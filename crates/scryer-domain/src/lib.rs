@@ -2231,7 +2231,8 @@ pub struct Title {
     pub monitored: bool,
     pub tags: Vec<String>,
     /// Internal filesystem naming state. Absent on titles from before automatic naming.
-    #[serde(skip)]
+    /// A stored recovery plan is compared with the live title, so it must survive JSON.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub automatic_naming: Option<title_naming::AutomaticNaming>,
     pub external_ids: Vec<ExternalId>,
     pub root_folder_id: String,
