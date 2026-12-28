@@ -349,8 +349,7 @@ mod location_lock_tests {
                 std::path::Path::new("/library/灯の旅"),
             )
             .await
-            .err()
-            .expect("an import without a Latin spelling needs operator review");
+            .expect_err("an import without a Latin spelling needs operator review");
             assert!(error.requires_manual_reconciliation());
             assert_eq!(
                 error.reason(),
