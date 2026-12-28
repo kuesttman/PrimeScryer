@@ -6504,6 +6504,61 @@ const tr: LocaleDictionary = {
     "Ad kaydedilemeden önce yapım veya klasörü değişti. Yeniden deneyin.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer, kayıtlı klasörden içeriğin adını belirleyemedi.",
+  "episodeMerge.action": "Yinelenen bölümleri birleştir",
+  "episodeMerge.noFilesDeleted": "Bu işlem hiçbir dosyayı silmez.",
+  "episodeMerge.before": "Önce: {{value}}",
+  "episodeMerge.after": "Sonra: {{value}}",
+  "episodeMerge.noPairs": "Yinelenen bölüm çifti bulunamadı.",
+  "episodeMerge.toMerge": "Birleştirilecek",
+  "episodeMerge.pairs": "Bölüm çiftleri",
+  "episodeMerge.fileChanges": "Dosya bağlantısı değişiklikleri",
+  "episodeMerge.renumbered": "Numaralandırma değişiklikleri",
+  "episodeMerge.emptySeasons": "Boş kalan sezonlar",
+  "episodeMerge.undoRun": "Tüm birleştirmeyi geri al",
+  "episodeMerge.undoPair": "Çiftin birleştirmesini geri al",
+  "episodeMerge.undone": "Geri alındı",
+  "episodeMerge.applied": "Birleştirilen çift sayısı: {{count}}",
+  "episodeMerge.restored": "Geri yüklenen çift sayısı: {{count}}",
+  "episodeMerge.confirm": "Uygun tüm çiftleri birleştir ({{count}})",
+  "episodeMerge.undoHelp":
+    "Bölümleri ve dosya bağlantılarını geri yükler. İndirmeler, aranan öğeler ve geçmiş, korunan bölümde kalır.",
+  "episodeMerge.undoFailed": "Hiçbir çift geri yüklenemedi.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Yalnızca dizi ve anime bölümleri birleştirilebilir.",
+  "episodeMerge.refusal.previewStale":
+    "Önizleme değişti. Onaylamadan önce güncel planı incele.",
+  "episodeMerge.refusal.providerUnavailable":
+    "Meta veri sağlayıcısına erişilemiyor.",
+  "episodeMerge.refusal.answerIncomplete":
+    "Sağlayıcı eksik bir bölüm listesi döndürdü.",
+  "episodeMerge.refusal.numberingPinned": "Bölüm numaralandırması sabitlenmiş.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "Yayın sırası hâlâ eski numaraları kullanıyor.",
+  "episodeMerge.refusal.titleBusy":
+    "Bu yapım için tarama veya başka bir dosya işlemi sürüyor.",
+  "episodeMerge.refusal.downloadBusy":
+    "Bu yapım için bir indirme isteği gönderiliyor.",
+  "episodeMerge.refusal.seasonMissing": "Gerekli sezon eksik.",
+  "episodeMerge.refusal.idsDisagree":
+    "Sağlayıcı kimlikleri uyuşmuyor veya incelenmeleri gerekiyor.",
+  "episodeMerge.refusal.numberReused": "Eski numara zaten kullanılıyor.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "Sağlayıcı eski sezonu hâlâ listeliyor.",
+  "episodeMerge.refusal.special": "Özel bölüm",
+  "episodeMerge.refusal.numberUnresolved":
+    "Eski numara korunan bölüme yönlendirmiyor.",
+  "episodeMerge.refusal.offerConflict": "İndirme çakışması",
+  "episodeMerge.refusal.discConflict": "Disk eşleştirme çakışması",
+  "episodeMerge.refusal.pendingDeletion": "Bekleyen dosya silme işlemi",
+  "episodeMerge.refusal.keptApart": "Geri alındıktan sonra ayrı tutuldu",
+  "episodeMerge.refusal.runNotFound": "Bu çift veya işlem artık geçmişte yok.",
+  "episodeMerge.refusal.alreadyUndone": "Zaten geri alındı.",
+  "episodeMerge.refusal.linksChanged":
+    "Dosya bağlantıları veya rolleri değişti.",
+  "episodeMerge.refusal.positionTaken":
+    "Özgün konumu veya kimliği başka bir bölüm kullanıyor.",
+  "episodeMerge.refusal.invalidUndoTarget":
+    "Tek bir çift veya işlemin tamamını seç.",
   "rename.previewButton": "Yeniden adlandırmayı önizle",
   "rename.previewing": "Önizleniyor…",
   "rename.applyButton": "Yeniden adlandırmayı uygula",

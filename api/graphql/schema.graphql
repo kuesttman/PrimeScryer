@@ -8625,6 +8625,24 @@ type EpisodeMergeFileChangePayload {
 }
 
 """
+Episode numbers in a recorded merge.
+"""
+type EpisodeMergeNumberingPayload {
+	"""
+	Season number, when known.
+	"""
+	seasonNumber: String
+	"""
+	Episode number within the season, when known.
+	"""
+	episodeNumber: String
+	"""
+	Absolute episode number, when known.
+	"""
+	absoluteNumber: String
+}
+
+"""
 What initiated a recorded episode merge.
 """
 enum EpisodeMergeOrigin {
@@ -8776,6 +8794,16 @@ type EpisodeMergeRecordPayload {
 	Episode the merge kept.
 	"""
 	intoEpisodeId: ID!
+	"""
+	Numbering of the removed episode at merge time.
+	Null if the snapshot is unreadable.
+	"""
+	fromNumbering: EpisodeMergeNumberingPayload
+	"""
+	Current numbering of the kept episode.
+	Null if the episode no longer exists.
+	"""
+	intoNumbering: EpisodeMergeNumberingPayload
 	"""
 	What started the merge.
 	"""

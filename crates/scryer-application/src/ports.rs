@@ -5443,6 +5443,7 @@ pub trait ShowRepository: Send + Sync {
         _title_id: &str,
         _limit: i64,
         _offset: i64,
+        _numbering: crate::EpisodeMergeNumberingSelection,
     ) -> AppResult<Vec<crate::EpisodeMergeRecord>> {
         Ok(Vec::new())
     }

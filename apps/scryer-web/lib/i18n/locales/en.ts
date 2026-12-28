@@ -6520,6 +6520,59 @@ const en: LocaleDictionary = {
     "The title or its folder changed before the name could be saved. Try again.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer could not determine the title name from the recorded folder.",
+  "episodeMerge.action": "Merge duplicate episodes",
+  "episodeMerge.noFilesDeleted": "No files are deleted by this action.",
+  "episodeMerge.before": "Before: {{value}}",
+  "episodeMerge.after": "After: {{value}}",
+  "episodeMerge.noPairs": "No duplicate episode pairs found.",
+  "episodeMerge.toMerge": "To merge",
+  "episodeMerge.pairs": "Episode pairs",
+  "episodeMerge.fileChanges": "File link changes",
+  "episodeMerge.renumbered": "Number changes",
+  "episodeMerge.emptySeasons": "Seasons left empty",
+  "episodeMerge.undoRun": "Undo run",
+  "episodeMerge.undoPair": "Undo pair",
+  "episodeMerge.undone": "Undone",
+  "episodeMerge.applied": "Pairs merged: {{count}}",
+  "episodeMerge.restored": "Pairs restored: {{count}}",
+  "episodeMerge.confirm": "Merge all eligible pairs ({{count}})",
+  "episodeMerge.undoHelp":
+    "Restores episode rows and file links. Downloads, wanted items, and history stay with the kept episode.",
+  "episodeMerge.undoFailed": "No pairs could be restored.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Only series and anime have episodes to merge.",
+  "episodeMerge.refusal.previewStale":
+    "The preview changed. Review the updated plan before confirming.",
+  "episodeMerge.refusal.providerUnavailable": "Metadata provider unavailable.",
+  "episodeMerge.refusal.answerIncomplete":
+    "The provider returned an incomplete episode list.",
+  "episodeMerge.refusal.numberingPinned": "Episode numbering is pinned.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "The release order still uses the old numbers.",
+  "episodeMerge.refusal.titleBusy":
+    "A scan or another file operation is running for this title.",
+  "episodeMerge.refusal.downloadBusy":
+    "A download is being submitted for this title.",
+  "episodeMerge.refusal.seasonMissing": "The required season is missing.",
+  "episodeMerge.refusal.idsDisagree":
+    "The provider IDs disagree or need review.",
+  "episodeMerge.refusal.numberReused": "The old number is already in use.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "The provider still lists the old season.",
+  "episodeMerge.refusal.special": "Special episode",
+  "episodeMerge.refusal.numberUnresolved":
+    "The old number does not resolve to the kept episode.",
+  "episodeMerge.refusal.offerConflict": "Download conflict",
+  "episodeMerge.refusal.discConflict": "Disc mapping conflict",
+  "episodeMerge.refusal.pendingDeletion": "Pending file deletion",
+  "episodeMerge.refusal.keptApart": "Kept apart after undo",
+  "episodeMerge.refusal.runNotFound":
+    "This pair or run is no longer in history.",
+  "episodeMerge.refusal.alreadyUndone": "Already undone.",
+  "episodeMerge.refusal.linksChanged": "The file links or roles have changed.",
+  "episodeMerge.refusal.positionTaken":
+    "Another episode occupies the original position or ID.",
+  "episodeMerge.refusal.invalidUndoTarget": "Choose one pair or an entire run.",
   "rename.previewButton": "Preview Rename",
   "rename.previewing": "Previewing…",
   "rename.applyButton": "Apply Rename",

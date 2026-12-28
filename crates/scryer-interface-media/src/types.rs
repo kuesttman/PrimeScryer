@@ -1856,6 +1856,17 @@ pub enum EpisodeMergeOrigin {
 }
 
 #[derive(SimpleObject, Clone)]
+/// Episode numbers in a recorded merge.
+pub struct EpisodeMergeNumberingPayload {
+    /// Season number, when known.
+    pub season_number: Option<String>,
+    /// Episode number within the season, when known.
+    pub episode_number: Option<String>,
+    /// Absolute episode number, when known.
+    pub absolute_number: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
 /// One recorded episode merge.
 pub struct EpisodeMergeRecordPayload {
     /// Identifies this pair in the history. Undoes it alone.
@@ -1868,6 +1879,12 @@ pub struct EpisodeMergeRecordPayload {
     pub from_episode_id: ID,
     /// Episode the merge kept.
     pub into_episode_id: ID,
+    /// Numbering of the removed episode at merge time.
+    /// Null if the snapshot is unreadable.
+    pub from_numbering: Option<EpisodeMergeNumberingPayload>,
+    /// Current numbering of the kept episode.
+    /// Null if the episode no longer exists.
+    pub into_numbering: Option<EpisodeMergeNumberingPayload>,
     /// What started the merge.
     pub origin: EpisodeMergeOrigin,
     /// User who applied the merge. Null for an automatic one.

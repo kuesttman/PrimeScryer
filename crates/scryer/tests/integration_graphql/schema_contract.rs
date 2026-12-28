@@ -2314,7 +2314,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // The episode merge adds seven objects and two inputs: 1410->1419.
         // Its history and undo add two objects, one input and
         // EpisodeMergeOrigin: 1419->1423.
-        1423,
+        // EpisodeMergeNumberingPayload: 1423->1424.
+        1424,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2492,7 +2493,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // File tags add three payloads: 741->744.
     // The episode merge adds seven payload objects: 744->751.
     // Episode merge history and undo add two payloads: 751->753.
-    assert_eq!(kind_count("OBJECT"), 753);
+    // EpisodeMergeNumberingPayload: 753->754.
+    assert_eq!(kind_count("OBJECT"), 754);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

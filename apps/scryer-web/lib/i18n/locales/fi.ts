@@ -6607,6 +6607,60 @@ const fi: LocaleDictionary = {
     "Nimike tai sen kansio muuttui ennen kuin nimi ehdittiin tallentaa. Yritä uudelleen.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer ei pystynyt päättelemään nimikkeen nimeä tallennetusta kansiosta.",
+  "episodeMerge.action": "Yhdistä päällekkäiset jaksot",
+  "episodeMerge.noFilesDeleted": "Tämä toiminto ei poista tiedostoja.",
+  "episodeMerge.before": "Ennen: {{value}}",
+  "episodeMerge.after": "Jälkeen: {{value}}",
+  "episodeMerge.noPairs": "Päällekkäisiä jaksopareja ei löytynyt.",
+  "episodeMerge.toMerge": "Yhdistettävät",
+  "episodeMerge.pairs": "Jaksoparit",
+  "episodeMerge.fileChanges": "Tiedostolinkkien muutokset",
+  "episodeMerge.renumbered": "Numerointimuutokset",
+  "episodeMerge.emptySeasons": "Tyhjiksi jäävät kaudet",
+  "episodeMerge.undoRun": "Kumoa koko ajo",
+  "episodeMerge.undoPair": "Kumoa parin yhdistäminen",
+  "episodeMerge.undone": "Kumottu",
+  "episodeMerge.applied": "Yhdistetyt parit: {{count}}",
+  "episodeMerge.restored": "Palautetut parit: {{count}}",
+  "episodeMerge.confirm": "Yhdistä kaikki soveltuvat parit ({{count}})",
+  "episodeMerge.undoHelp":
+    "Palauttaa jaksot ja tiedostolinkit. Lataukset, etsittävät kohteet ja historia jäävät säilytetylle jaksolle.",
+  "episodeMerge.undoFailed": "Yhtään paria ei voitu palauttaa.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Vain sarjojen ja animen jaksoja voi yhdistää.",
+  "episodeMerge.refusal.previewStale":
+    "Esikatselu on muuttunut. Tarkista päivitetty suunnitelma ennen vahvistamista.",
+  "episodeMerge.refusal.providerUnavailable":
+    "Metatietojen tarjoaja ei ole käytettävissä.",
+  "episodeMerge.refusal.answerIncomplete":
+    "Tarjoaja palautti puutteellisen jaksoluettelon.",
+  "episodeMerge.refusal.numberingPinned": "Jaksojen numerointi on lukittu.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "Julkaisujärjestys käyttää edelleen vanhoja numeroita.",
+  "episodeMerge.refusal.titleBusy":
+    "Nimikkeelle on käynnissä tarkistus tai muu tiedostotoiminto.",
+  "episodeMerge.refusal.downloadBusy":
+    "Nimikkeen latausta lähetetään parhaillaan.",
+  "episodeMerge.refusal.seasonMissing": "Tarvittava kausi puuttuu.",
+  "episodeMerge.refusal.idsDisagree":
+    "Tarjoajan tunnukset eroavat tai vaativat tarkistusta.",
+  "episodeMerge.refusal.numberReused": "Vanha numero on jo käytössä.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "Tarjoaja listaa edelleen vanhan kauden.",
+  "episodeMerge.refusal.special": "Erikoisjakso",
+  "episodeMerge.refusal.numberUnresolved":
+    "Vanha numero ei osoita säilytettyyn jaksoon.",
+  "episodeMerge.refusal.offerConflict": "Latausristiriita",
+  "episodeMerge.refusal.discConflict": "Levyn kohdistusristiriita",
+  "episodeMerge.refusal.pendingDeletion": "Odottava tiedostojen poisto",
+  "episodeMerge.refusal.keptApart": "Pidetään erillään kumoamisen jälkeen",
+  "episodeMerge.refusal.runNotFound": "Pari tai ajo ei enää ole historiassa.",
+  "episodeMerge.refusal.alreadyUndone": "Jo kumottu.",
+  "episodeMerge.refusal.linksChanged":
+    "Tiedostolinkit tai tiedostojen roolit ovat muuttuneet.",
+  "episodeMerge.refusal.positionTaken":
+    "Toinen jakso käyttää alkuperäistä paikkaa tai tunnusta.",
+  "episodeMerge.refusal.invalidUndoTarget": "Valitse yksi pari tai koko ajo.",
   "rename.previewButton": "Esikatsele uudelleennimeäminen",
   "rename.previewing": "Esikatsellaan…",
   "rename.applyButton": "Nimeä uudelleen",

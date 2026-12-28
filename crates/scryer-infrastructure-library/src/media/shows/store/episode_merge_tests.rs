@@ -278,7 +278,7 @@ async fn large_undo_groups_keep_apart_only_from_the_kept_row(harness: &Harness) 
     assert_eq!(catalog.merge(&pairs).await.len(), old.len());
     let history = catalog
         .store
-        .list_episode_merges("show", 17, 0)
+        .list_episode_merges("show", 17, 0, Default::default())
         .await
         .unwrap();
     assert_eq!(

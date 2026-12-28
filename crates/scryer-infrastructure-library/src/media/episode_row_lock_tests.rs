@@ -765,7 +765,7 @@ async fn postgres_undo_allows_a_wanted_insert_and_holds_the_run_anchor() {
         .unwrap();
     let pair = catalog
         .shows
-        .list_episode_merges(WAITING, 2, 0)
+        .list_episode_merges(WAITING, 2, 0, Default::default())
         .await
         .unwrap()
         .into_iter()

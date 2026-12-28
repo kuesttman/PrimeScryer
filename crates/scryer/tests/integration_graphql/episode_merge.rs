@@ -53,6 +53,8 @@ const MERGES: &str = r#"
     query Merges($titleId: ID!, $limit: Int!, $offset: Int!) {
       episodeMerges(titleId: $titleId, limit: $limit, offset: $offset) {
         id runId titleId fromEpisodeId intoEpisodeId origin requestedBy createdAt undoneAt
+        fromNumbering { seasonNumber episodeNumber absoluteNumber }
+        intoNumbering { seasonNumber episodeNumber absoluteNumber }
       }
     }
 "#;
@@ -1315,6 +1317,14 @@ async fn exercise_merge_undo_refusals(world: World) {
     assert_eq!(log.len(), 1);
     assert_eq!(log[0]["origin"], "AUTOMATIC");
     assert!(log[0]["requestedBy"].is_null());
+    let from_numbering = json!({
+        "seasonNumber": "3", "episodeNumber": "1", "absoluteNumber": "1",
+    });
+    let into_numbering = json!({
+        "seasonNumber": "1", "episodeNumber": "1", "absoluteNumber": "1",
+    });
+    assert_eq!(log[0]["fromNumbering"], from_numbering);
+    assert_eq!(log[0]["intoNumbering"], into_numbering);
     let id = &log[0]["id"];
 
     world
@@ -1362,11 +1372,52 @@ async fn exercise_merge_undo_refusals(world: World) {
         world.links().await,
         BTreeMap::from([((file, old.clone()), "primary".to_string())])
     );
-    assert!(!world.merges(10, 0).await[0]["undoneAt"].is_null());
+    let undone = world.merges(10, 0).await;
+    assert!(!undone[0]["undoneAt"].is_null());
+    assert_eq!(undone[0]["fromNumbering"], from_numbering);
+    assert_eq!(undone[0]["intoNumbering"], into_numbering);
     assert_eq!(
         reason(&world.undo_pair(id).await),
         "EPISODE_MERGE_ALREADY_UNDONE"
     );
+
+    world
+        .exec(format!(
+            "UPDATE episodes SET absolute_number = NULL WHERE id = '{kept}'"
+        ))
+        .await;
+    let updated = world.merges(10, 0).await;
+    assert_eq!(updated[0]["fromNumbering"], from_numbering);
+    assert_eq!(
+        updated[0]["intoNumbering"],
+        json!({ "seasonNumber": "1", "episodeNumber": "1", "absoluteNumber": null })
+    );
+
+    let id_text = id.as_str().unwrap();
+    world
+        .exec(format!(
+            "UPDATE ps_episode_merges SET into_episode_id = 'missing-episode' WHERE id = '{id_text}'"
+        ))
+        .await;
+    let missing = world.merges(10, 0).await;
+    assert_eq!(missing[0]["fromNumbering"], from_numbering);
+    assert_eq!(missing[0]["intoNumbering"], Value::Null);
+
+    world
+        .exec(format!(
+            "UPDATE ps_episode_merges SET removed_row = 'invalid JSON', into_episode_id = '{kept}'
+             WHERE id = '{id_text}'"
+        ))
+        .await;
+    let unreadable = world.merges(10, 0).await;
+    assert_eq!(unreadable[0]["fromNumbering"], Value::Null);
+    assert_eq!(unreadable[0]["intoNumbering"], updated[0]["intoNumbering"]);
+
+    world
+        .exec(format!(
+            "UPDATE episodes SET absolute_number = '1' WHERE id = '{kept}'"
+        ))
+        .await;
 
     // The refused undo rolls back after its answer returns, and pruning skips
     // rows still locked. This update waits for that lock to be released.

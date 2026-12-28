@@ -510,6 +510,7 @@ export const SeriesOverviewContainer = React.memo(
     const [episodeDetailsLoaded, setEpisodeDetailsLoaded] = React.useState<
       ReadonlySet<string>
     >(() => new Set());
+    const episodeDetailsVersionRef = React.useRef(0);
     const episodeDetailsLoadedRef = React.useRef(episodeDetailsLoaded);
     episodeDetailsLoadedRef.current = episodeDetailsLoaded;
     const [episodeDetailsLoading, setEpisodeDetailsLoading] = React.useState<
@@ -1093,6 +1094,10 @@ export const SeriesOverviewContainer = React.memo(
         }
 
         const requestedTitleId = titleId;
+        const requestedVersion = episodeDetailsVersionRef.current;
+        const isCurrent = () =>
+          currentTitleIdRef.current === requestedTitleId &&
+          episodeDetailsVersionRef.current === requestedVersion;
         setEpisodeDetailsLoading((current) => ({
           ...current,
           [episodeId]: true,
@@ -1108,7 +1113,7 @@ export const SeriesOverviewContainer = React.memo(
           if (error) {
             throw error;
           }
-          if (currentTitleIdRef.current !== requestedTitleId) {
+          if (!isCurrent()) {
             return;
           }
 
@@ -1158,18 +1163,20 @@ export const SeriesOverviewContainer = React.memo(
             return loaded;
           });
         } catch (error: unknown) {
-          if (currentTitleIdRef.current === requestedTitleId) {
+          if (isCurrent()) {
             setGlobalStatus(
               userFacingGraphQlErrorMessage(error, t("status.apiError"), t),
               { level: "ERROR" },
             );
           }
         } finally {
-          setEpisodeDetailsLoading((current) => {
-            const next = { ...current };
-            delete next[episodeId];
-            return next;
-          });
+          if (isCurrent()) {
+            setEpisodeDetailsLoading((current) => {
+              const next = { ...current };
+              delete next[episodeId];
+              return next;
+            });
+          }
         }
       },
       [client, setGlobalStatus, t, titleId],
@@ -1193,12 +1200,17 @@ export const SeriesOverviewContainer = React.memo(
         if (!titleId) {
           return;
         }
+        const requestedTitleId = titleId;
+        const requestedVersion = episodeDetailsVersionRef.current;
+        const isCurrent = () =>
+          currentTitleIdRef.current === requestedTitleId &&
+          episodeDetailsVersionRef.current === requestedVersion;
         if (link.linkedEpisodeId) {
           await loadEpisodeDetail(link.linkedEpisodeId);
         }
+        if (!isCurrent()) return;
 
-        const requestedTitleId = titleId;
-        const requestKey = `${requestedTitleId}:${link.id}`;
+        const requestKey = `${requestedTitleId}:${requestedVersion}:${link.id}`;
         if (seriesMovieDetailLoadingRef.current.has(requestKey)) {
           return;
         }
@@ -1215,7 +1227,7 @@ export const SeriesOverviewContainer = React.memo(
           if (error) {
             throw error;
           }
-          if (currentTitleIdRef.current !== requestedTitleId) {
+          if (!isCurrent()) {
             return;
           }
 
@@ -1269,7 +1281,7 @@ export const SeriesOverviewContainer = React.memo(
             return next;
           });
         } catch (error: unknown) {
-          if (currentTitleIdRef.current === requestedTitleId) {
+          if (isCurrent()) {
             setGlobalStatus(
               userFacingGraphQlErrorMessage(error, t("status.apiError"), t),
               { level: "ERROR" },
@@ -2329,6 +2341,18 @@ export const SeriesOverviewContainer = React.memo(
       title: manualImportTitle,
       onImportQueued: reloadTitleAndDownloads,
     });
+    const refreshAfterEpisodeMerge = React.useCallback(async () => {
+      if (currentTitleIdRef.current !== titleId) return;
+      // A run can change links outside the preview or history page that was
+      // open. Invalidate cached details and let the timeline reload on demand.
+      episodeDetailsVersionRef.current += 1;
+      setEpisodeDetailsLoaded(new Set());
+      setEpisodeDetailsLoading({});
+      setMediaFilesByEpisode({});
+      setMediaFilesBySeriesMovieLink({});
+      await refreshTitleDetail();
+    }, [refreshTitleDetail, titleId]);
+
     const handleOpenFixMatch = React.useCallback(() => {
       setFixMatchOpen(true);
     }, []);
@@ -2360,6 +2384,7 @@ export const SeriesOverviewContainer = React.memo(
           clearingReleaseBlocklistEntryId={blocklistClear.clearingEntryId}
           onClearReleaseBlocklistEntry={blocklistClear.clear}
           onTitleChanged={refreshTitleDetail}
+          onEpisodeMergeChanged={refreshAfterEpisodeMerge}
           onBackToList={onBackToList}
           onSetCollectionMonitored={handleSetCollectionMonitored}
           onSetEpisodeMonitored={handleSetEpisodeMonitored}

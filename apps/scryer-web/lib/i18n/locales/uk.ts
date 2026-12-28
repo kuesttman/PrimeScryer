@@ -6621,6 +6621,61 @@ const uk: LocaleDictionary = {
     "Тайтл або його папка змінилися до того, як вдалося зберегти назву. Спробуйте ще раз.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer не вдалося визначити назву твору за зареєстрованою папкою.",
+  "episodeMerge.action": "Об’єднати дублікати епізодів",
+  "episodeMerge.noFilesDeleted": "Ця дія не видаляє жодного файлу.",
+  "episodeMerge.before": "До: {{value}}",
+  "episodeMerge.after": "Після: {{value}}",
+  "episodeMerge.noPairs": "Пар дубльованих епізодів не знайдено.",
+  "episodeMerge.toMerge": "До об’єднання",
+  "episodeMerge.pairs": "Пари епізодів",
+  "episodeMerge.fileChanges": "Зміни прив’язок файлів",
+  "episodeMerge.renumbered": "Зміни нумерації",
+  "episodeMerge.emptySeasons": "Сезони, які залишаться порожніми",
+  "episodeMerge.undoRun": "Скасувати все об’єднання",
+  "episodeMerge.undoPair": "Скасувати об’єднання пари",
+  "episodeMerge.undone": "Скасовано",
+  "episodeMerge.applied": "Об’єднано пар: {{count}}",
+  "episodeMerge.restored": "Відновлено пар: {{count}}",
+  "episodeMerge.confirm": "Об’єднати всі придатні пари ({{count}})",
+  "episodeMerge.undoHelp":
+    "Відновлює епізоди та прив’язки файлів. Завантаження, шукані позиції та історія залишаються у збереженого епізоду.",
+  "episodeMerge.undoFailed": "Не вдалося відновити жодної пари.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Об’єднувати можна лише епізоди серіалів і аніме.",
+  "episodeMerge.refusal.previewStale":
+    "Попередній перегляд змінився. Перевірте оновлений план перед підтвердженням.",
+  "episodeMerge.refusal.providerUnavailable":
+    "Постачальник метаданих недоступний.",
+  "episodeMerge.refusal.answerIncomplete":
+    "Постачальник повернув неповний список епізодів.",
+  "episodeMerge.refusal.numberingPinned": "Нумерацію епізодів зафіксовано.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "Порядок випусків досі використовує старі номери.",
+  "episodeMerge.refusal.titleBusy":
+    "Триває сканування або інша операція з файлами цієї назви.",
+  "episodeMerge.refusal.downloadBusy":
+    "Надсилається завдання на завантаження цієї назви.",
+  "episodeMerge.refusal.seasonMissing": "Потрібний сезон відсутній.",
+  "episodeMerge.refusal.idsDisagree":
+    "Ідентифікатори постачальника різняться або потребують перевірки.",
+  "episodeMerge.refusal.numberReused": "Старий номер уже використовується.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "Постачальник досі вказує старий сезон.",
+  "episodeMerge.refusal.special": "Спеціальний епізод",
+  "episodeMerge.refusal.numberUnresolved":
+    "Старий номер не веде до збереженого епізоду.",
+  "episodeMerge.refusal.offerConflict": "Конфлікт завантаження",
+  "episodeMerge.refusal.discConflict": "Конфлікт прив’язки диска",
+  "episodeMerge.refusal.pendingDeletion": "Очікується видалення файлів",
+  "episodeMerge.refusal.keptApart": "Розділено після скасування",
+  "episodeMerge.refusal.runNotFound":
+    "Пари або операції більше немає в історії.",
+  "episodeMerge.refusal.alreadyUndone": "Уже скасовано.",
+  "episodeMerge.refusal.linksChanged": "Прив’язки або ролі файлів змінилися.",
+  "episodeMerge.refusal.positionTaken":
+    "Інший епізод займає початкову позицію або ідентифікатор.",
+  "episodeMerge.refusal.invalidUndoTarget":
+    "Виберіть одну пару або всю операцію.",
   "rename.previewButton": "Попередній перегляд перейменування",
   "rename.previewing": "Попередній перегляд…",
   "rename.applyButton": "Застосувати перейменування",
