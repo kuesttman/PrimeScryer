@@ -1628,7 +1628,7 @@ async fn exercise_pending_deletion(world: World) {
                 .to_string(),
         )
         .await;
-    lifecycle_candidate(&world, "one", "episode", &kept, "observing").await;
+    lifecycle_candidate(&world, "one", "episode", &kept, "blocked").await;
     lifecycle_candidate(&world, "two", "season", &s1, "due").await;
     world.serve(&[(1, 1, 11), (1, 2, 12)]).await;
 

@@ -25,6 +25,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use scryer_application::catalog_sources::refusal::ACQUISITION_TARGET_BUSY;
 use scryer_application::location::merge::engine::EPISODE_BEARING_EVENT_TYPES;
 use scryer_application::{AppError, AppResult, EpisodeMerge, EpisodeRowNumber};
+use scryer_domain::LifecycleCandidateState;
 use scryer_infrastructure_sql::domain_event_payload::{
     DomainEventPayloadEncoder, decode_domain_event_payload,
 };
@@ -1035,6 +1036,33 @@ pub(super) async fn list_merges_held_by_deletions(
     Ok(held.into_iter().collect())
 }
 
+/// The candidate states nothing re-opens. A blocked one is not among them: the
+/// executor puts it back to due.
+fn finished_candidate_states() -> Vec<LifecycleCandidateState> {
+    use LifecycleCandidateState as State;
+    [
+        State::Observing,
+        State::PendingAction,
+        State::Due,
+        State::Executing,
+        State::Succeeded,
+        State::Failed,
+        State::Canceled,
+        State::Excluded,
+        State::Blocked,
+    ]
+    .into_iter()
+    .filter(|state| match state {
+        State::Succeeded | State::Failed | State::Canceled | State::Excluded => true,
+        State::Observing
+        | State::PendingAction
+        | State::Due
+        | State::Executing
+        | State::Blocked => false,
+    })
+    .collect()
+}
+
 /// A file that covers several episodes is left out of the deletion of one of
 /// them, or of one season, and the union takes coverage away. So a waiting
 /// deletion holds a pair that would hand it a file it does not cover today.
@@ -1047,30 +1075,25 @@ async fn held_by_deletions(
     if merges.is_empty() {
         return Ok(HashSet::new());
     }
-    use scryer_domain::LifecycleCandidateState as State;
-    // The state is wrapped so that the title's index serves the read, and not
-    // the state's, which grows with the library.
+    // Every state but a finished one. The column is wrapped so that the
+    // title's index serves the read, and not the state's, which grows with the
+    // library.
+    let finished = finished_candidate_states();
     let mut args = vec![SqlArg::Text(title_id.to_string())];
     args.extend(
-        [
-            State::Observing,
-            State::PendingAction,
-            State::Due,
-            State::Executing,
-        ]
-        .map(|state| SqlArg::Text(state.as_storage_str().to_string())),
+        finished
+            .iter()
+            .map(|state| SqlArg::Text(state.as_storage_str().to_string())),
+    );
+    let sql = format!(
+        "SELECT subject_kind, subject_id, decided_actions_json FROM lifecycle_candidates
+          WHERE title_id = {{}} AND subject_kind IN ('episode', 'season')
+            AND COALESCE(state, '') NOT IN ({})",
+        bind_placeholders(finished.len())
     );
     let mut episodes = HashSet::new();
     let mut seasons = HashSet::new();
-    for row in SqlRuntime::fetch_all(
-        again(&mut exec),
-        "SELECT subject_kind, subject_id, decided_actions_json FROM lifecycle_candidates
-          WHERE title_id = {} AND subject_kind IN ('episode', 'season')
-            AND COALESCE(state, '') IN ({}, {}, {}, {})",
-        &args,
-    )
-    .await?
-    {
+    for row in SqlRuntime::fetch_all(again(&mut exec), &sql, &args).await? {
         let deletes = scryer_application::lifecycle_rules::decided_actions_from_json(
             row.opt_text("decided_actions_json")?.as_deref(),
         )
