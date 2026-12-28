@@ -2312,7 +2312,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert_eq!(
         public_types.len(),
         // The episode merge adds seven objects and two inputs: 1410->1419.
-        1419,
+        // Its history and undo add two objects, one input and
+        // EpisodeMergeOrigin: 1419->1423.
+        1423,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and

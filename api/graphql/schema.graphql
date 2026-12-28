@@ -8756,14 +8756,41 @@ type EpisodeMergePreviewPayload {
 One recorded episode merge.
 """
 type EpisodeMergeRecordPayload {
+	"""
+	Identifies this pair in the history. Undoes it alone.
+	"""
 	id: ID!
+	"""
+	Run that merged the pair. Undoes every pair of that run.
+	"""
 	runId: ID!
+	"""
+	Title whose episodes were merged.
+	"""
 	titleId: ID!
+	"""
+	Doubled episode the merge removed.
+	"""
 	fromEpisodeId: ID!
+	"""
+	Episode the merge kept.
+	"""
 	intoEpisodeId: ID!
+	"""
+	What started the merge.
+	"""
 	origin: EpisodeMergeOrigin!
+	"""
+	User who applied the merge. Null for an automatic one.
+	"""
 	requestedBy: ID
+	"""
+	When the pair was merged.
+	"""
 	createdAt: DateTime!
+	"""
+	When the merge was undone. Null while it stands.
+	"""
 	undoneAt: DateTime
 }
 
@@ -32817,11 +32844,11 @@ type QueryRoot {
 		"""
 		Title whose episode merge history to list.
 		"""
-		titleId: ID!
+		titleId: ID!,
 		"""
 		Maximum entries to return. Defaults to 50 and is capped at 400.
 		"""
-		limit: Int
+		limit: Int,
 		"""
 		Entries to skip. Defaults to zero.
 		"""
