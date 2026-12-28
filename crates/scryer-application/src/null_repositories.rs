@@ -3778,8 +3778,12 @@ impl LibraryProbeRepository for NullLibraryProbeRepository {
         Ok(None)
     }
 
-    async fn upsert_probe_signature(&self, _probe: &LibraryProbeSignature) -> AppResult<()> {
-        Ok(())
+    async fn replace_probe_signature(
+        &self,
+        _observed: Option<&LibraryProbeSignature>,
+        _probe: &LibraryProbeSignature,
+    ) -> AppResult<bool> {
+        Ok(true)
     }
 
     async fn delete_probe_signatures_for_title_ids(&self, _: &[String]) -> AppResult<u32> {

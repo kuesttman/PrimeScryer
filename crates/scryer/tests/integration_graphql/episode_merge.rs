@@ -7,7 +7,8 @@ use std::sync::Arc;
 use async_graphql::{Request, Variables};
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{
-    InsertMediaFileInput, JobKey, JobTriggerSource, LibraryRepository, MediaFileRepository,
+    AppResult, EpisodeMerge, EpisodeRowNumber, InsertMediaFileInput, JobKey, JobTriggerSource,
+    LibraryProbeRepository, LibraryProbeSignature, LibraryRepository, MediaFileRepository,
     ShowRepository, TitleRepository,
 };
 use scryer_domain::{
@@ -1223,10 +1224,18 @@ async fn graphql_episode_merge_refuses_with_a_code() {
     }
 }
 
-/// A file the catalog holds with no episode, parked because its number had no
-/// row. The union gives the number a row and drops the folder signature, so the
-/// next refresh reads the folder although no path moved, and only that one.
-async fn exercise_parked_file_after_union(world: World) {
+/// A title with an unlinked catalog file the last refresh parked: its number
+/// has no row until the union moves one there.
+struct Parked {
+    media: tempfile::TempDir,
+    path: std::path::PathBuf,
+    file_id: String,
+    season_one: String,
+    moved: String,
+    emptied: String,
+}
+
+async fn park_a_file(world: &World) -> Parked {
     let ctx = &world.ctx;
     ctx.settings_store
         .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
@@ -1268,22 +1277,12 @@ async fn exercise_parked_file_after_union(world: World) {
     let s2 = world.season(2).await;
     let s3 = world.season(3).await;
     let moved = world.episode(&s2, 2, 1, 11, None, 1).await;
-    world.episode(&s3, 3, 1, 11, None, 1).await;
+    let emptied = world.episode(&s3, 3, 1, 11, None, 1).await;
     world.episode(&s1, 1, 2, 12, None, 2).await;
     world.episode(&s2, 2, 2, 12, None, 2).await;
 
-    let refresh = || async {
-        world
-            .ctx_app
-            .run_scheduled_job_now(
-                JobKey::BackgroundLibraryRefreshSeries,
-                JobTriggerSource::ScheduledInterval,
-            )
-            .await
-            .unwrap();
-    };
     // No row at S01E01 yet: the file is parked and the folder signed.
-    refresh().await;
+    refresh(&world.ctx_app).await;
     let parked = world.dump().await;
     assert_eq!(parked["library_scan_unmatched_items"].len(), 1);
     assert!(parked["library_scan_unmatched_items"][0].contains("episode_lookup_failed"));
@@ -1301,6 +1300,36 @@ async fn exercise_parked_file_after_union(world: World) {
         .await
         .unwrap();
 
+    Parked {
+        media,
+        path: file,
+        file_id,
+        season_one: s1,
+        moved,
+        emptied,
+    }
+}
+
+async fn refresh(app: &scryer_application::AppUseCase) {
+    app.run_scheduled_job_now(
+        JobKey::BackgroundLibraryRefreshSeries,
+        JobTriggerSource::ScheduledInterval,
+    )
+    .await
+    .unwrap();
+}
+
+/// A file the catalog holds with no episode, parked because its number had no
+/// row. The union gives the number a row and drops the folder signature, so the
+/// next refresh reads the folder although no path moved, and only that one.
+async fn exercise_parked_file_after_union(world: World) {
+    let Parked {
+        media: _media,
+        file_id,
+        moved,
+        ..
+    } = park_a_file(&world).await;
+
     world.serve(&[(1, 1, 11), (1, 2, 12)]).await;
     let preview = world.preview().await;
     let body = world.apply(&preview["fingerprint"]).await;
@@ -1308,14 +1337,14 @@ async fn exercise_parked_file_after_union(world: World) {
     assert_eq!(world.dump().await["library_probe_signatures"].len(), 0);
     assert!(world.links().await.is_empty());
 
-    refresh().await;
+    refresh(&world.ctx_app).await;
     assert_eq!(
         world.links().await.keys().cloned().collect::<Vec<_>>(),
         vec![(file_id, moved)]
     );
     let settled = world.dump().await;
     assert_eq!(settled["library_probe_signatures"].len(), 1);
-    refresh().await;
+    refresh(&world.ctx_app).await;
     assert_eq!(
         world.dump().await["library_probe_signatures"],
         settled["library_probe_signatures"]
@@ -1446,4 +1475,114 @@ async fn postgres_graphql_episode_merge_carries_a_disc_selection_to_the_kept_row
         return;
     };
     exercise_disc_selection(world).await;
+}
+
+/// The real probe store, with a union committing right after the refresh read
+/// the title's signature.
+struct UnionAfterRead {
+    probes: LibraryProbeStore,
+    union: std::sync::Mutex<Option<PendingUnion>>,
+}
+
+struct PendingUnion {
+    shows: ShowStore,
+    title_id: String,
+    renumber: Vec<EpisodeRowNumber>,
+    merges: Vec<EpisodeMerge>,
+}
+
+#[async_trait::async_trait]
+impl LibraryProbeRepository for UnionAfterRead {
+    async fn get_probe_signature(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Option<LibraryProbeSignature>> {
+        let read = self.probes.get_probe_signature(title_id).await?;
+        let union = self.union.lock().unwrap().take();
+        if let Some(union) = union {
+            union
+                .shows
+                .apply_episode_union(&union.title_id, None, union.renumber, &union.merges, &[])
+                .await?;
+        }
+        Ok(read)
+    }
+
+    async fn replace_probe_signature(
+        &self,
+        observed: Option<&LibraryProbeSignature>,
+        probe: &LibraryProbeSignature,
+    ) -> AppResult<bool> {
+        self.probes.replace_probe_signature(observed, probe).await
+    }
+
+    async fn delete_probe_signatures_for_title_ids(&self, title_ids: &[String]) -> AppResult<u32> {
+        self.probes
+            .delete_probe_signatures_for_title_ids(title_ids)
+            .await
+    }
+}
+
+/// The folder changed on disk without a path moving, and the union commits
+/// while the refresh holds the signature it read. The refresh must not put a
+/// signature back over the one the union dropped.
+async fn exercise_union_during_refresh(world: World) {
+    let parked = park_a_file(&world).await;
+    let store = match &world.database {
+        Database::Sqlite(_) => world.ctx.library_probe.clone(),
+        Database::Postgres { pool, .. } => {
+            LibraryProbeStore::new(StoreDatastore::Postgres { pool: pool.clone() })
+        }
+    };
+    let probes = Arc::new(UnionAfterRead {
+        probes: store,
+        union: std::sync::Mutex::new(Some(PendingUnion {
+            shows: world.shows.clone(),
+            title_id: world.title.id.clone(),
+            renumber: vec![EpisodeRowNumber {
+                episode_id: parked.moved.clone(),
+                season_number: "1".to_string(),
+                episode_number: "1".to_string(),
+                collection_id: parked.season_one.clone(),
+                episode_type: scryer_domain::EpisodeType::Standard,
+            }],
+            merges: vec![EpisodeMerge {
+                from: parked.emptied.clone(),
+                into: parked.moved.clone(),
+            }],
+        })),
+    });
+    let app = world
+        .ctx_app
+        .with_test_overrides(|builder| builder.with_library_probe_signatures(probes.clone()));
+    // Same paths, another signature.
+    std::fs::write(&parked.path, b"synthetic, rewritten").unwrap();
+
+    refresh(&app).await;
+    assert!(probes.union.lock().unwrap().is_none(), "the union ran");
+    assert!(world.links().await.is_empty());
+    refresh(&app).await;
+    assert_eq!(
+        world.links().await.keys().cloned().collect::<Vec<_>>(),
+        vec![(parked.file_id, parked.moved)]
+    );
+    world.close().await;
+}
+
+#[test]
+fn graphql_episode_merge_outlasts_a_refresh_that_read_the_old_signature() {
+    run_refresh_test("union-during-refresh-sqlite", || async {
+        exercise_union_during_refresh(World::sqlite(MediaFacet::Series).await).await;
+    });
+}
+
+#[test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+fn postgres_graphql_episode_merge_outlasts_a_refresh_that_read_the_old_signature() {
+    run_refresh_test("union-during-refresh-postgres", || async {
+        let Some(world) = World::postgres(MediaFacet::Series).await else {
+            return;
+        };
+        exercise_union_during_refresh(world).await;
+    });
 }

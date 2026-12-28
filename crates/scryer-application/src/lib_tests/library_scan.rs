@@ -17343,7 +17343,23 @@ impl LibraryProbeRepository for RecordingProbeRepo {
         Ok(self.rows.lock().await.get(title_id).cloned())
     }
 
-    async fn upsert_probe_signature(&self, probe: &LibraryProbeSignature) -> AppResult<()> {
+    async fn replace_probe_signature(
+        &self,
+        observed: Option<&LibraryProbeSignature>,
+        probe: &LibraryProbeSignature,
+    ) -> AppResult<bool> {
+        let mut rows = self.rows.lock().await;
+        let stored = rows.get(&probe.title_id);
+        if stored.map(|row| (&row.probe_signature_value, row.last_probed_at))
+            != observed.map(|row| (&row.probe_signature_value, row.last_probed_at))
+        {
+            return Ok(false);
+        }
+        // The unsigned row a first probe takes records no signature.
+        if probe.probe_signature_value.is_none() {
+            rows.insert(probe.title_id.clone(), probe.clone());
+            return Ok(true);
+        }
         if let Some(app) = self.union_probe.get()
             && app
                 .acquire_location_title_exclusive(
@@ -17359,11 +17375,8 @@ impl LibraryProbeRepository for RecordingProbeRepo {
         }
         self.writes
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        self.rows
-            .lock()
-            .await
-            .insert(probe.title_id.clone(), probe.clone());
-        Ok(())
+        rows.insert(probe.title_id.clone(), probe.clone());
+        Ok(true)
     }
 
     async fn delete_probe_signatures_for_title_ids(&self, _: &[String]) -> AppResult<u32> {
@@ -17641,7 +17654,10 @@ async fn a_changed_refresh_probe_keeps_the_signature_from_before_listing() {
     let BackgroundRefreshProbeOutcome::Changed((), during) = during else {
         panic!("expected the signature from before the folder changed");
     };
-    assert_eq!(during.probe_signature_value, before.probe_signature_value);
+    assert_eq!(
+        during.next.probe_signature_value,
+        before.next.probe_signature_value
+    );
     assert_eq!(probes.writes.load(Ordering::SeqCst), 0);
 }
 

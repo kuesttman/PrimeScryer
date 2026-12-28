@@ -180,7 +180,7 @@ pub(crate) struct LibraryScanTitleWork {
     /// Linked folders the walk that listed this work's files found in the
     /// title's folder; the title walk converts them.
     linked_folders: Vec<std::path::PathBuf>,
-    pending_probe_signature: Option<crate::LibraryProbeSignature>,
+    pending_probe_signature: Option<crate::library::discovery::PendingProbeSignature>,
 }
 
 impl LibraryScanTitleWork {

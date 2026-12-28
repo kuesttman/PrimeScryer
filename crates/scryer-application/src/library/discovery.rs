@@ -2822,14 +2822,35 @@ async fn compute_library_probe_signature(path: &Path) -> AppResult<(String, Stri
 
 pub(crate) enum BackgroundRefreshProbeOutcome<T> {
     Unchanged,
-    Changed(T, LibraryProbeSignature),
+    Changed(T, PendingProbeSignature),
+}
+
+/// A folder signature a walk has still to record, and the row it was taken
+/// against.
+#[derive(Clone, Debug)]
+pub(crate) struct PendingProbeSignature {
+    observed: LibraryProbeSignature,
+    pub(crate) next: LibraryProbeSignature,
+}
+
+impl PendingProbeSignature {
+    /// Records nothing when the row was dropped or rewritten meanwhile: the
+    /// next refresh then reads the folder again.
+    pub(crate) async fn record(&self, app: &AppUseCase) -> AppResult<()> {
+        app.services
+            .library
+            .library_probe_signatures
+            .replace_probe_signature(Some(&self.observed), &self.next)
+            .await?;
+        Ok(())
+    }
 }
 
 async fn begin_background_refresh_probe(
     app: &AppUseCase,
     title_id: &str,
     path: &Path,
-) -> AppResult<Option<(LibraryProbeSignature, bool)>> {
+) -> AppResult<Option<(PendingProbeSignature, bool)>> {
     let path_string = path_to_stored_string(path);
     let now = Utc::now();
     let (scheme, value) = compute_library_probe_signature(path).await?;
@@ -2852,16 +2873,38 @@ async fn begin_background_refresh_probe(
         return Ok(None);
     }
 
-    let unsigned = stored_probe.is_none();
-    let probe = LibraryProbeSignature {
+    let unsigned = stored_probe
+        .as_ref()
+        .is_none_or(|probe| probe.probe_signature_value.is_none());
+    let next = LibraryProbeSignature {
         title_id: title_id.to_string(),
         path: path_string,
         probe_signature_scheme: Some(scheme),
         probe_signature_value: Some(value),
         last_probed_at: Some(now),
-        last_changed_at: stored_probe.and_then(|probe| probe.last_changed_at),
+        last_changed_at: stored_probe
+            .as_ref()
+            .and_then(|probe| probe.last_changed_at),
     };
-    Ok(Some((probe, unsigned)))
+    // A title with no row gets an unsigned one first, so that whatever drops
+    // signatures while the folder is read has a row to drop.
+    let observed = match stored_probe {
+        Some(probe) => probe,
+        None => {
+            let claim = LibraryProbeSignature {
+                probe_signature_scheme: None,
+                probe_signature_value: None,
+                ..next.clone()
+            };
+            app.services
+                .library
+                .library_probe_signatures
+                .replace_probe_signature(None, &claim)
+                .await?;
+            claim
+        }
+    };
+    Ok(Some((PendingProbeSignature { observed, next }, unsigned)))
 }
 
 pub(crate) async fn run_background_refresh_probe_with_delta<T, Fut>(
@@ -2881,7 +2924,7 @@ where
     let (payload, discovered_paths, existing_paths) = scan_and_diff.await?;
     let paths_changed = discovered_paths != existing_paths;
     if paths_changed {
-        probe.last_changed_at = probe.last_probed_at;
+        probe.next.last_changed_at = probe.next.last_probed_at;
     }
     // A change of numbering drops the signature of a title with a file it had
     // no episode for. That file may already be in the catalog, so no path
@@ -2897,11 +2940,7 @@ where
     {
         Ok(BackgroundRefreshProbeOutcome::Changed(payload, probe))
     } else {
-        app.services
-            .library
-            .library_probe_signatures
-            .upsert_probe_signature(&probe)
-            .await?;
+        probe.record(app).await?;
         Ok(BackgroundRefreshProbeOutcome::Unchanged)
     }
 }

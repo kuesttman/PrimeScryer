@@ -143,7 +143,7 @@ impl Catalog {
 
     async fn sign(&self, title_id: &str) {
         self.probes
-            .upsert_probe_signature(&signature(title_id))
+            .replace_probe_signature(None, &signature(title_id))
             .await
             .expect("store signature");
     }

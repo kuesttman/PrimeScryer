@@ -9758,7 +9758,14 @@ pub trait LibraryProbeRepository: Send + Sync {
     async fn get_probe_signature(&self, title_id: &str)
     -> AppResult<Option<LibraryProbeSignature>>;
 
-    async fn upsert_probe_signature(&self, probe: &LibraryProbeSignature) -> AppResult<()>;
+    /// Write `probe` only while the title's row is still `observed`, `None`
+    /// meaning no row. `false` leaves the row as it is: it was dropped or
+    /// rewritten since it was read, and what dropped it has to stay seen.
+    async fn replace_probe_signature(
+        &self,
+        observed: Option<&LibraryProbeSignature>,
+        probe: &LibraryProbeSignature,
+    ) -> AppResult<bool>;
     async fn delete_probe_signatures_for_title_ids(&self, title_ids: &[String]) -> AppResult<u32>;
 }
 

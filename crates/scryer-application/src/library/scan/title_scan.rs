@@ -4529,19 +4529,14 @@ impl AppUseCase {
     async fn record_walked_probe(
         &self,
         title_id: &str,
-        probe: Option<crate::LibraryProbeSignature>,
+        probe: Option<crate::library::discovery::PendingProbeSignature>,
         result: &AppResult<LibraryTitleWalkResult>,
         cancel_token: Option<&CancellationToken>,
     ) {
         if result.as_ref().is_ok_and(|walk| walk.can_record_probe)
             && !library_scan_cancel_requested(cancel_token)
             && let Some(probe) = probe
-            && let Err(error) = self
-                .services
-                .library
-                .library_probe_signatures
-                .upsert_probe_signature(&probe)
-                .await
+            && let Err(error) = probe.record(self).await
         {
             warn!(
                 %error,
