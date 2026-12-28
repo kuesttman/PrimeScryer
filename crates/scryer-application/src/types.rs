@@ -2511,17 +2511,52 @@ pub enum EpisodeMergeOrigin {
     Automatic,
 }
 
+/// Episode numbers in a recorded merge.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct EpisodeMergeNumbering {
+    /// Season number, when known.
+    pub season_number: Option<String>,
+    /// Episode number within the season, when known.
+    pub episode_number: Option<String>,
+    /// Absolute episode number, when known.
+    pub absolute_number: Option<String>,
+}
+
+/// Numbering requested on a page of merge history.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct EpisodeMergeNumberingSelection {
+    /// Read the removed episode's saved numbering.
+    pub from: bool,
+    /// Read the kept episode's current numbering.
+    pub into: bool,
+}
+
 /// One pair in a title's merge history.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EpisodeMergeRecord {
+    /// Identifies this pair in the history. Undoes it alone.
     pub id: String,
+    /// Run that merged the pair. Undoes every pair of that run.
     pub run_id: String,
+    /// Title whose episodes were merged.
     pub title_id: String,
+    /// Doubled episode the merge removed.
     pub from_episode_id: String,
+    /// Episode the merge kept.
     pub into_episode_id: String,
+    /// Numbering of the removed episode at merge time.
+    /// Null if the snapshot is unreadable.
+    pub from_numbering: Option<EpisodeMergeNumbering>,
+    /// Current numbering of the kept episode.
+    /// Null if the episode no longer exists.
+    pub into_numbering: Option<EpisodeMergeNumbering>,
+    /// What started the merge.
     pub origin: EpisodeMergeOrigin,
+    /// User who applied the merge. Null for an automatic one.
     pub requested_by: Option<String>,
+    /// When the pair was merged.
     pub created_at: DateTime<chrono::Utc>,
+    /// When the merge was undone. Null while it stands.
     pub undone_at: Option<DateTime<chrono::Utc>>,
 }
 

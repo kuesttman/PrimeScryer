@@ -2,7 +2,10 @@
 
 use chrono::{DateTime, Utc};
 use scryer_application::episode_merge_refusal as refusal;
-use scryer_application::{EpisodeMergeOrigin, EpisodeMergeRecord, EpisodeMergeUndoTarget};
+use scryer_application::{
+    EpisodeMergeNumbering, EpisodeMergeNumberingSelection, EpisodeMergeOrigin, EpisodeMergeRecord,
+    EpisodeMergeUndoTarget,
+};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use super::*;
@@ -284,13 +287,32 @@ pub(in crate::media::shows::store) async fn list(
     title_id: &str,
     limit: i64,
     offset: i64,
+    numbering: EpisodeMergeNumberingSelection,
 ) -> AppResult<Vec<EpisodeMergeRecord>> {
+    let snapshot_column = if numbering.from { ", removed_row" } else { "" };
+    let (kept_columns, kept_join) = if numbering.into {
+        (
+            ", kept.id AS kept_id, kept.season_number, kept.episode_number, kept.absolute_number",
+            "LEFT JOIN episodes kept ON kept.id = page.into_episode_id
+                                    AND kept.title_id = page.title_id",
+        )
+    } else {
+        ("", "")
+    };
+    let sql = format!(
+        "SELECT page.*{kept_columns}
+           FROM (
+               SELECT id, run_id, title_id, from_episode_id, into_episode_id,
+                      origin, requested_by, created_at, undone_at{snapshot_column}
+                 FROM ps_episode_merges WHERE title_id = {{}}
+                ORDER BY created_at DESC, id DESC LIMIT {{}} OFFSET {{}}
+           ) page
+           {kept_join}
+          ORDER BY page.created_at DESC, page.id DESC"
+    );
     SqlRuntime::fetch_all(
         SqlExec::Target(target),
-        "SELECT id, run_id, title_id, from_episode_id, into_episode_id, origin, requested_by,
-                created_at, undone_at
-           FROM ps_episode_merges WHERE title_id = {}
-          ORDER BY created_at DESC, id DESC LIMIT {} OFFSET {}",
+        &sql,
         &[
             SqlArg::Text(title_id.to_string()),
             SqlArg::I64(limit.clamp(1, 400)),
@@ -305,12 +327,32 @@ pub(in crate::media::shows::store) async fn list(
             "automatic" => EpisodeMergeOrigin::Automatic,
             _ => return Err(AppError::Repository("unknown episode merge origin".into())),
         };
+        // The snapshot is text on both engines. Deserialize only the three
+        // numbering fields so damaged snapshots remain listable.
+        let from_numbering = if numbering.from {
+            row.text("removed_row")
+                .ok()
+                .and_then(|snapshot| serde_json::from_str(&snapshot).ok())
+        } else {
+            None
+        };
+        let into_numbering = if numbering.into && row.opt_text("kept_id")?.is_some() {
+            Some(EpisodeMergeNumbering {
+                season_number: row.opt_text("season_number")?,
+                episode_number: row.opt_text("episode_number")?,
+                absolute_number: row.opt_text("absolute_number")?,
+            })
+        } else {
+            None
+        };
         Ok(EpisodeMergeRecord {
             id: row.text("id")?,
             run_id: row.text("run_id")?,
             title_id: row.text("title_id")?,
             from_episode_id: row.text("from_episode_id")?,
             into_episode_id: row.text("into_episode_id")?,
+            from_numbering,
+            into_numbering,
             origin,
             requested_by: row.opt_text("requested_by")?,
             created_at: row.timestamp("created_at")?,
