@@ -884,7 +884,8 @@ async fn copy_lifecycle_exclusions(
              SELECT {new_id}, x.rule_set_id, x.title_id, x.subject_kind, p.from_id,
                     x.reason, x.created_by, x.created_at
                FROM restored p JOIN lifecycle_rule_exclusions x ON x.subject_id = p.into_id
-              WHERE x.title_id = {{}} AND x.subject_kind = 'episode'",
+              WHERE x.title_id = {{}} AND x.subject_kind = 'episode'
+             ON CONFLICT DO NOTHING",
             values_cte("restored", &["from_id", "into_id"], chunk.len())
         );
         tx.execute(&sql, &args).await?;
@@ -938,13 +939,23 @@ async fn mark_kept_apart(
 }
 
 async fn write_restored_links(tx: &mut SqlTx<'_>, links: UndoLinks) -> AppResult<()> {
-    let ids = links.current.keys().cloned().collect::<Vec<_>>();
-    for chunk in ids.chunks(SQL_BIND_CHUNK) {
+    // Remove only the links this undo read. A link added meanwhile stays.
+    let read = links
+        .current
+        .iter()
+        .flat_map(|(episode, links)| links.keys().map(move |file| (file, episode)))
+        .collect::<Vec<_>>();
+    for chunk in read.chunks(MERGE_CHUNK) {
+        let args = chunk
+            .iter()
+            .flat_map(|(file, episode)| [file, episode].map(|id| SqlArg::Text(id.to_string())))
+            .collect::<Vec<_>>();
         let sql = format!(
-            "DELETE FROM file_episode_map WHERE episode_id IN ({})",
-            bind_placeholders(chunk.len())
+            "{} DELETE FROM file_episode_map
+              WHERE (file_id, episode_id) IN (SELECT file_id, episode_id FROM stale)",
+            values_cte("stale", &["file_id", "episode_id"], chunk.len())
         );
-        tx.execute(&sql, &text_args(chunk)).await?;
+        tx.execute(&sql, &args).await?;
     }
     let mut rows = Vec::new();
     let mut restored = links.restored.into_iter().collect::<Vec<_>>();

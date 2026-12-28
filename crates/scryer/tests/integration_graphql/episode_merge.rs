@@ -1583,7 +1583,7 @@ async fn exercise_undo_lifecycle_exclusions(world: World) {
             )
             .await
             .unwrap(),
-        [old.clone()],
+        std::slice::from_ref(&old),
     );
     let history = world.merges(10, 0).await;
     assert_eq!(history.len(), 1);
