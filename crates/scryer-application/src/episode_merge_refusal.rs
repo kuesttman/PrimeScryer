@@ -42,6 +42,8 @@ pub const NUMBER_UNRESOLVED: &str = "EPISODE_MERGE_NUMBER_UNRESOLVED";
 /// An open source download holds both rows, or a reserved one is still being
 /// submitted.
 pub const OFFER_CONFLICT: &str = "EPISODE_MERGE_OFFER_CONFLICT";
+/// A disc maps one title to each of the two rows, or would after the merge.
+pub const DISC_CONFLICT: &str = "EPISODE_MERGE_DISC_CONFLICT";
 
 /// Reasons a whole request is refused with.
 pub const ALL_REQUEST: &[&str] = &[
@@ -64,6 +66,7 @@ pub const ALL_PAIR: &[&str] = &[
     SPECIAL,
     NUMBER_UNRESOLVED,
     OFFER_CONFLICT,
+    DISC_CONFLICT,
 ];
 
 #[cfg(test)]
@@ -76,7 +79,7 @@ mod tests {
         let all = ALL_REQUEST.iter().chain(ALL_PAIR).collect::<Vec<_>>();
         let distinct = all.iter().collect::<BTreeSet<_>>();
         assert_eq!(distinct.len(), all.len(), "a reason is listed twice");
-        assert_eq!(all.len(), 15, "a reason is missing from its list");
+        assert_eq!(all.len(), 16, "a reason is missing from its list");
         for reason in all {
             assert!(reason.starts_with("EPISODE_MERGE_"), "{reason}");
             assert!(

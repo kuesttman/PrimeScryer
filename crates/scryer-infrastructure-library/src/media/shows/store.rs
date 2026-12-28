@@ -802,6 +802,14 @@ impl ShowRepository for ShowStore {
         episode_merge::list_merges_held_by_downloads(self.read_target(), title_id, merges).await
     }
 
+    async fn list_episode_merges_held_by_disc_choices(
+        &self,
+        title_id: &str,
+        merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        episode_merge::list_merges_held_by_discs(self.read_target(), title_id, merges).await
+    }
+
     async fn apply_episode_union(
         &self,
         title_id: &str,
@@ -841,6 +849,8 @@ impl ShowRepository for ShowStore {
                     // The preview showed these paths. Checked here, where a
                     // rename cannot land in between.
                     episode_merge::require_approved_paths_tx(tx, &approved_paths).await?;
+                    // Before the renumbering takes any episode row.
+                    episode_merge::lock_disc_files_tx(tx, &title_id).await?;
                     episode_merge::renumber_rows_tx(tx, &renumber).await?;
                     let retired = episode_merge::merge_episodes_tx(tx, &title_id, &merges).await?;
                     if retired.len() != merges.len() {

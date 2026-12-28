@@ -5388,6 +5388,16 @@ pub trait ShowRepository: Send + Sync {
     ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
     }
+    /// The `from` rows [`Self::merge_episodes`] would leave out because a disc
+    /// maps two of its titles to rows that would become one. Stores without
+    /// disc analyses hold none.
+    async fn list_episode_merges_held_by_disc_choices(
+        &self,
+        _title_id: &str,
+        _merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
     /// One union on demand, all in one transaction or nothing: the release
     /// numbering `bridge` when it changes (`Some(None)` clears it), the
     /// numbers the kept rows take, and [`Self::merge_episodes`]. When the

@@ -656,6 +656,18 @@ impl AppUseCase {
             }
         }
 
+        let held = shows
+            .list_episode_merges_held_by_disc_choices(&title.id, &merges)
+            .await?
+            .into_iter()
+            .collect::<HashSet<_>>();
+        merges.retain(|merge| !held.contains(&merge.from));
+        for pair in &mut pairs {
+            if held.contains(&pair.from_episode_id) {
+                pair.refusal = Some(refusal::DISC_CONFLICT);
+            }
+        }
+
         // With nothing to fold, nothing is renumbered either.
         let mut renumber = Vec::new();
         if !merges.is_empty() {

@@ -17,9 +17,6 @@
 //!   on use and pruned by age.
 //! * result snapshots of finished runs: a record of what ran then. So are
 //!   ended transcodes whose file is gone and refused source downloads.
-//! * a disc's own map of its titles to episodes, inside its stored analysis:
-//!   its file links do move. Saving that map again is refused with
-//!   `MEDIA_DISC_EPISODE_TITLE_MISMATCH` until the disc is mapped anew.
 //! * `ps_catalog_matches`: the next comparison computes them again, and until
 //!   then a download whose episode is gone is refused.
 
@@ -276,6 +273,9 @@ pub(super) async fn merge_episodes_tx(
     merges: &[EpisodeMerge],
 ) -> AppResult<Vec<String>> {
     crate::media::episode_lookup_retry::lock_title_numbering_tx(tx, title_id).await?;
+    // File rows before episode rows, the order a disc analysis is saved in.
+    let disc_files = lock_disc_files_tx(tx, title_id).await?;
+    let discs = read_disc_choices(SqlExec::Tx(tx), &disc_files).await?;
     let merges = lock_present_rows(tx, title_id, merges).await?;
     if merges.is_empty() {
         return Ok(Vec::new());
@@ -291,7 +291,7 @@ pub(super) async fn merge_episodes_tx(
             "keeping episode rows while a reserved download is being submitted"
         );
     }
-    let merges = without_offer_conflicts(merges, &offers);
+    let merges = without_disc_conflicts(without_offer_conflicts(merges, &offers), &discs);
     if merges.is_empty() {
         return Ok(Vec::new());
     }
@@ -323,6 +323,7 @@ pub(super) async fn merge_episodes_tx(
     rewrite_pending_coverage(tx, title_id, &kept_by_old).await?;
     rewrite_media_issues(tx, title_id, &kept_by_old).await?;
     rewrite_offer_downloads(tx, &offers, &kept_by_old).await?;
+    rewrite_disc_choices(tx, discs, &kept_by_old).await?;
     rewrite_domain_events(tx, title_id, &kept_by_old).await?;
     remove_emptied_rows(tx, title_id, &retired).await?;
     // A number the old row claimed can now name the kept one. The signature
@@ -839,6 +840,195 @@ fn without_offer_conflicts(
             return merges;
         }
     }
+}
+
+/// The title's disc images.
+async fn disc_file_ids(exec: SqlExec<'_, '_>, title_id: &str) -> AppResult<Vec<String>> {
+    let rows = SqlRuntime::fetch_all(
+        exec,
+        "SELECT id, file_path FROM media_files WHERE title_id = {} ORDER BY id",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?;
+    let mut ids = Vec::new();
+    for row in &rows {
+        if scryer_domain::is_disc_image(std::path::Path::new(&row.text("file_path")?)) {
+            ids.push(row.text("id")?);
+        }
+    }
+    Ok(ids)
+}
+
+/// [`disc_file_ids`], holding their rows where writers run side by side.
+pub(super) async fn lock_disc_files_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+) -> AppResult<Vec<String>> {
+    let ids = disc_file_ids(SqlExec::Tx(tx), title_id).await?;
+    if matches!(tx, SqlTx::Postgres(_)) {
+        for chunk in ids.chunks(SQL_BIND_CHUNK) {
+            let sql = format!(
+                "SELECT id FROM media_files WHERE id IN ({}) ORDER BY id FOR UPDATE",
+                bind_placeholders(chunk.len())
+            );
+            fetch(tx, &sql, &text_args(chunk)).await?;
+        }
+    }
+    Ok(ids)
+}
+
+/// A disc image's saved analysis, holding its choice of an episode per title.
+struct DiscChoice {
+    file_id: String,
+    analysis: Value,
+}
+
+impl DiscChoice {
+    fn mappings(analysis: &mut Value) -> impl Iterator<Item = &mut Value> {
+        analysis
+            .pointer_mut("/details/disc/selection/episode_mappings")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+            .filter_map(|mapping| mapping.get_mut("episode_ids")?.as_array_mut())
+            .flatten()
+    }
+
+    fn episode_ids(&self) -> impl Iterator<Item = &str> {
+        self.analysis
+            .pointer("/details/disc/selection/episode_mappings")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|mapping| mapping.get("episode_ids")?.as_array())
+            .flatten()
+            .filter_map(Value::as_str)
+    }
+}
+
+/// The same executor again, for the next statement.
+fn again<'a, 'db>(exec: &'a mut SqlExec<'_, 'db>) -> SqlExec<'a, 'db> {
+    match exec {
+        SqlExec::Target(target) => SqlExec::Target(*target),
+        SqlExec::Tx(tx) => SqlExec::Tx(tx),
+    }
+}
+
+async fn read_disc_choices(
+    mut exec: SqlExec<'_, '_>,
+    file_ids: &[String],
+) -> AppResult<Vec<DiscChoice>> {
+    let mut discs = Vec::new();
+    for chunk in file_ids.chunks(SQL_BIND_CHUNK) {
+        let sql = format!(
+            "SELECT media_file_id, analysis FROM media_file_analyses WHERE media_file_id IN ({})",
+            bind_placeholders(chunk.len())
+        );
+        for row in SqlRuntime::fetch_all(again(&mut exec), &sql, &text_args(chunk)).await? {
+            let Some(stored) = row.opt_bytes("analysis")? else {
+                continue;
+            };
+            let json = scryer_infrastructure_sql::compressed_blob::decompress_text(
+                &stored,
+                scryer_infrastructure_sql::compressed_blob::MEDIA_ANALYSIS_MAX_BYTES,
+            )?;
+            let disc = DiscChoice {
+                file_id: row.text("media_file_id")?,
+                analysis: serde_json::from_str(&json).map_err(|error| {
+                    AppError::Repository(format!("a stored disc analysis: {error}"))
+                })?,
+            };
+            if disc.episode_ids().next().is_some() {
+                discs.push(disc);
+            }
+        }
+    }
+    Ok(discs)
+}
+
+/// The merges that leave each disc a title of its own per episode. A disc that
+/// maps two of its titles to rows that would become one keeps both rows.
+fn without_disc_conflicts(
+    mut merges: Vec<EpisodeMerge>,
+    discs: &[DiscChoice],
+) -> Vec<EpisodeMerge> {
+    loop {
+        let kept_by_old = kept_by_old(&merges);
+        let mut contested = HashSet::new();
+        for disc in discs {
+            let mut by_target: HashMap<&str, BTreeSet<&str>> = HashMap::new();
+            for id in disc.episode_ids() {
+                let target = kept_by_old.get(id).map_or(id, String::as_str);
+                by_target.entry(target).or_default().insert(id);
+            }
+            contested.extend(
+                by_target
+                    .into_values()
+                    .filter(|ids| ids.len() > 1)
+                    .flatten(),
+            );
+        }
+        let before = merges.len();
+        merges.retain(|merge| !contested.contains(merge.from.as_str()));
+        if merges.len() == before {
+            return merges;
+        }
+    }
+}
+
+/// See [`scryer_application::ShowRepository::list_episode_merges_held_by_disc_choices`].
+pub(super) async fn list_merges_held_by_discs(
+    target: SqlTarget<'_>,
+    title_id: &str,
+    merges: &[EpisodeMerge],
+) -> AppResult<Vec<String>> {
+    if merges.is_empty() {
+        return Ok(Vec::new());
+    }
+    let ids = disc_file_ids(SqlExec::Target(target), title_id).await?;
+    let discs = read_disc_choices(SqlExec::Target(target), &ids).await?;
+    let kept = kept_by_old(&without_disc_conflicts(merges.to_vec(), &discs));
+    Ok(merges
+        .iter()
+        .filter(|merge| !kept.contains_key(&merge.from))
+        .map(|merge| merge.from.clone())
+        .collect())
+}
+
+/// Point each disc's choice at the kept rows.
+async fn rewrite_disc_choices(
+    tx: &mut SqlTx<'_>,
+    discs: Vec<DiscChoice>,
+    kept_by_old: &HashMap<String, String>,
+) -> AppResult<()> {
+    let mut rewrites = Vec::new();
+    for mut disc in discs {
+        let mut changed = false;
+        for id in DiscChoice::mappings(&mut disc.analysis) {
+            if let Some(kept) = id.as_str().and_then(|id| kept_by_old.get(id)) {
+                *id = Value::String(kept.clone());
+                changed = true;
+            }
+        }
+        if changed {
+            let stored = scryer_infrastructure_sql::compressed_blob::compress_text(
+                &disc.analysis.to_string(),
+                scryer_infrastructure_sql::compressed_blob::MEDIA_ANALYSIS_MAX_BYTES,
+            )?;
+            rewrites.push(vec![
+                SqlArg::Text(disc.file_id),
+                SqlArg::OptBytes(Some(stored)),
+            ]);
+        }
+    }
+    rewrite(
+        tx,
+        "UPDATE media_file_analyses SET analysis = changed.a
+           FROM changed WHERE media_file_analyses.media_file_id = changed.id",
+        &["id", "a"],
+        rewrites,
+    )
+    .await
 }
 
 async fn rewrite_offer_downloads(

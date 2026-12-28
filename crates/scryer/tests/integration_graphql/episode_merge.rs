@@ -395,6 +395,71 @@ impl World {
         id
     }
 
+    /// A disc image whose saved choice maps one title to each of `episodes`.
+    async fn disc(&self, name: &str, episodes: &[&str]) -> String {
+        let id = self
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: self.title.id.clone(),
+                file_path: format!("/synthetic/{}/{name}", self.title.id),
+                size_bytes: 100,
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let titles = (1..=episodes.len())
+            .map(|at| {
+                json!({ "id": format!("0000{at}"), "duration_seconds": 1440.0,
+                        "report": { "status": "complete" } })
+            })
+            .collect::<Vec<_>>();
+        let mappings = episodes
+            .iter()
+            .enumerate()
+            .map(|(at, episode)| {
+                json!({ "disc_title_id": format!("0000{}", at + 1), "episode_ids": [episode] })
+            })
+            .collect::<Vec<_>>();
+        let mut analysis = scryer_application::MediaFileAnalysis::default();
+        analysis.details.revision = 1;
+        analysis.details.disc = Some(
+            serde_json::from_value(json!({
+                "disc_type": "bluray", "selected_title_id": "00001", "titles": titles,
+                "selection": { "episode_mappings": mappings },
+            }))
+            .unwrap(),
+        );
+        let row = self
+            .media_files
+            .get_media_file_by_id(&id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            self.media_files
+                .update_media_file_analysis_if_unchanged(&row, analysis)
+                .await
+                .unwrap()
+        );
+        id
+    }
+
+    async fn disc_episodes(&self, file: &str) -> Vec<String> {
+        self.media_files
+            .get_media_file_by_id(file)
+            .await
+            .unwrap()
+            .unwrap()
+            .analysis_details
+            .disc
+            .unwrap()
+            .selection
+            .episode_mappings
+            .into_iter()
+            .flat_map(|mapping| mapping.episode_ids)
+            .collect()
+    }
+
     async fn primary(&self, file: &str, episode: &str) {
         self.media_files
             .set_media_file_roles_for_episode(&self.title.id, episode, file, &[])
@@ -1296,4 +1361,89 @@ fn postgres_graphql_episode_merge_has_the_next_refresh_link_a_parked_file() {
         };
         exercise_parked_file_after_union(world).await;
     });
+}
+
+/// A disc image keeps its episode choice through the union, on the kept row;
+/// where that would map two of its titles to one episode, the pair stays.
+async fn exercise_disc_selection(world: World) {
+    let s1 = world.season(1).await;
+    let s3 = world.season(3).await;
+    let kept = world.episode(&s1, 1, 1, 11, None, 1).await;
+    let old = world.episode(&s3, 3, 1, 11, None, 1).await;
+    let kept_two = world.episode(&s1, 1, 2, 12, None, 2).await;
+    let old_two = world.episode(&s3, 3, 2, 12, None, 2).await;
+    let moving = world.disc("moving.iso", &[&old]).await;
+    let clashing = world.disc("clashing.iso", &[&kept_two, &old_two]).await;
+    world.serve(&[(1, 1, 11), (1, 2, 12)]).await;
+
+    let preview = world.preview().await;
+    assert_eq!(preview["pairsToMerge"], 1, "{preview}");
+    assert_eq!(
+        preview["refusals"],
+        json!([{ "reason": "EPISODE_MERGE_DISC_CONFLICT", "pairs": 1 }])
+    );
+    let unchanged = world.dump().await;
+    // The store checks again inside its transaction.
+    let refused = world
+        .shows
+        .apply_episode_union(
+            &world.title.id,
+            None,
+            Vec::new(),
+            &[scryer_application::EpisodeMerge {
+                from: old_two.clone(),
+                into: kept_two.clone(),
+            }],
+            &[],
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.validation_reason(),
+        Some("EPISODE_MERGE_PREVIEW_STALE"),
+        "{refused}"
+    );
+    assert_eq!(world.dump().await, unchanged);
+
+    let clashing_before = world.disc_episodes(&clashing).await;
+    let body = world.apply(&preview["fingerprint"]).await;
+    assert!(body["errors"].is_null(), "{body}");
+    assert_eq!(body["data"]["applyEpisodeMerge"]["pairsMerged"], 1);
+    assert_eq!(world.disc_episodes(&moving).await, vec![kept.clone()]);
+    assert_eq!(world.disc_episodes(&clashing).await, clashing_before);
+    let links = world.links().await;
+    assert!(links.contains_key(&(moving.clone(), kept)), "{links:?}");
+    // The rewritten choice is one the store accepts again.
+    let saved = world
+        .media_files
+        .get_media_file_by_id(&moving)
+        .await
+        .unwrap()
+        .unwrap();
+    let analysis = scryer_application::MediaFileAnalysis {
+        details: saved.analysis_details.clone(),
+        ..Default::default()
+    };
+    assert!(
+        world
+            .media_files
+            .update_media_file_analysis_if_unchanged(&saved, analysis)
+            .await
+            .unwrap()
+    );
+    world.close().await;
+}
+
+#[tokio::test]
+async fn graphql_episode_merge_carries_a_disc_selection_to_the_kept_row() {
+    exercise_disc_selection(World::sqlite(MediaFacet::Series).await).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_graphql_episode_merge_carries_a_disc_selection_to_the_kept_row() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    exercise_disc_selection(world).await;
 }
