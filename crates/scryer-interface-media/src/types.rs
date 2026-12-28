@@ -1858,14 +1858,23 @@ pub enum EpisodeMergeOrigin {
 #[derive(SimpleObject, Clone)]
 /// One recorded episode merge.
 pub struct EpisodeMergeRecordPayload {
+    /// Identifies this pair in the history. Undoes it alone.
     pub id: ID,
+    /// Run that merged the pair. Undoes every pair of that run.
     pub run_id: ID,
+    /// Title whose episodes were merged.
     pub title_id: ID,
+    /// Doubled episode the merge removed.
     pub from_episode_id: ID,
+    /// Episode the merge kept.
     pub into_episode_id: ID,
+    /// What started the merge.
     pub origin: EpisodeMergeOrigin,
+    /// User who applied the merge. Null for an automatic one.
     pub requested_by: Option<ID>,
+    /// When the pair was merged.
     pub created_at: DateTime<Utc>,
+    /// When the merge was undone. Null while it stands.
     pub undone_at: Option<DateTime<Utc>>,
 }
 
