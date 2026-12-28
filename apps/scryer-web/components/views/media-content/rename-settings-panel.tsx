@@ -56,81 +56,13 @@ const RENAME_MISSING_METADATA_POLICY_OPTIONS = [
   { value: "SKIP", label: "settings.renameMissingMetadataPolicySkip" },
 ];
 
-const COMMON_RENAME_TOKENS = [
-  "title",
-  "title_with_year",
-  "title_without_year",
-  "original_title",
-  "year",
-  "quality",
-  "source",
-  "dynamic_range",
-  "revision",
-  "is_3d",
-  "video_codec",
-  "audio_codec",
-  "audio_channels",
-  "audio_languages",
-  "video_bit_depth",
-  "group",
-  "ext",
-  "title_with_article",
-  "title_first_character",
-  "title_initial",
-  "quality_profile",
-  "quality_label",
-  "bitrate",
-  "streaming_service",
-  "source_label",
-  "dynamic_range_label",
-  "audio_label",
-  "dual_audio_label",
-  "video_codec_label",
-];
-const EXTERNAL_ID_RENAME_TOKENS = [
-  "imdb_id",
-  "tmdb_id",
-  "tvdb_id",
-  "anidb_id",
-  "mal_id",
-  "anilist_id",
-];
-const EPISODE_RENAME_TOKENS = [
-  "season",
-  "season_order",
-  "season_name",
-  "episode",
-  "episode_title",
-  "absolute_episode",
-  "episode_code",
-];
-const VALID_MOVIE_RENAME_TOKENS = new Set([
-  ...COMMON_RENAME_TOKENS,
-  "edition",
-  ...EXTERNAL_ID_RENAME_TOKENS,
-]);
-const VALID_EPISODE_RENAME_TOKENS = new Set([
-  ...COMMON_RENAME_TOKENS,
-  ...EPISODE_RENAME_TOKENS,
-  ...EXTERNAL_ID_RENAME_TOKENS,
-]);
-const VALID_FOLDER_TOKENS = new Set([
-  "title",
-  "title_with_year",
-  "title_without_year",
-  "original_title",
-  "year",
-  "title_with_article",
-  "title_first_character",
-  "title_initial",
-  "imdb_id",
-  "tmdb_id",
-  "tvdb_id",
-  "anidb_id",
-  "mal_id",
-  "anilist_id",
-]);
-const TITLE_ORDER_TOKENS = [
+type TokenDescription = {
+  token: string;
+  labelKey: string;
+};
+
+const TITLE_TOKEN_DESCRIPTIONS: TokenDescription[] = [
+  { token: "title", labelKey: "settings.renameTokenTitle" },
   {
     token: "title_with_article",
     labelKey: "settings.renameTokenTitleWithArticle",
@@ -139,31 +71,17 @@ const TITLE_ORDER_TOKENS = [
     token: "title_first_character",
     labelKey: "settings.renameTokenTitleFirstCharacter",
   },
-  {
-    token: "title_initial",
-    labelKey: "settings.renameTokenTitleInitial",
-  },
-];
-const VALID_SEASON_FOLDER_TOKENS = new Set([
-  ...VALID_FOLDER_TOKENS,
-  "season",
-  "season_name",
-]);
-
-const TITLE_YEAR_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] = [
+  { token: "title_initial", labelKey: "settings.renameTokenTitleInitial" },
   { token: "title_with_year", labelKey: "settings.renameTokenTitleWithYear" },
   {
     token: "title_without_year",
     labelKey: "settings.renameTokenTitleWithoutYear",
   },
-];
-
-const FOLDER_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] = [
-  { token: "title", labelKey: "settings.renameTokenTitle" },
-  ...TITLE_ORDER_TOKENS,
-  ...TITLE_YEAR_TOKEN_DESCRIPTIONS,
   { token: "original_title", labelKey: "discovery.originalTitle" },
   { token: "year", labelKey: "settings.renameTokenYear" },
+];
+
+const EXTERNAL_ID_RENAME_TOKEN_DESCRIPTIONS: TokenDescription[] = [
   { token: "imdb_id", labelKey: "settings.renameTokenImdbId" },
   { token: "tmdb_id", labelKey: "settings.renameTokenTmdbId" },
   { token: "tvdb_id", labelKey: "settings.renameTokenTvdbId" },
@@ -171,110 +89,168 @@ const FOLDER_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] = [
   { token: "mal_id", labelKey: "settings.renameTokenMalId" },
   { token: "anilist_id", labelKey: "settings.renameTokenAnilistId" },
 ];
-const MOVIE_FOLDER_TOKEN_DESCRIPTIONS = [...FOLDER_TOKEN_DESCRIPTIONS];
+const SEASON_TOKEN_DESCRIPTIONS: TokenDescription[] = [
+  { token: "season", labelKey: "settings.renameTokenSeason" },
+  { token: "season_name", labelKey: "settings.renameTokenSeasonName" },
+];
+const FOLDER_TOKEN_DESCRIPTIONS = [
+  ...TITLE_TOKEN_DESCRIPTIONS,
+  ...EXTERNAL_ID_RENAME_TOKEN_DESCRIPTIONS,
+];
 const SEASON_FOLDER_TOKEN_DESCRIPTIONS = [
   ...FOLDER_TOKEN_DESCRIPTIONS,
-  { token: "season", labelKey: "settings.renameTokenSeason" },
-  { token: "season_name", labelKey: "settings.renameTokenSeasonName" },
+  ...SEASON_TOKEN_DESCRIPTIONS,
 ];
+const VALID_FOLDER_TOKENS = new Set(
+  FOLDER_TOKEN_DESCRIPTIONS.map(({ token }) => token),
+);
+const VALID_SEASON_FOLDER_TOKENS = new Set(
+  SEASON_FOLDER_TOKEN_DESCRIPTIONS.map(({ token }) => token),
+);
 
-const SHARED_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
+const RENAME_TOKEN_GROUPS: { labelKey: string; tokens: TokenDescription[] }[] =
   [
-    { token: "title", labelKey: "settings.renameTokenTitle" },
-    ...TITLE_ORDER_TOKENS,
-    ...TITLE_YEAR_TOKEN_DESCRIPTIONS,
-    { token: "original_title", labelKey: "discovery.originalTitle" },
-    { token: "year", labelKey: "settings.renameTokenYear" },
-    { token: "quality", labelKey: "settings.renameTokenQuality" },
-    { token: "source", labelKey: "settings.renameTokenSource" },
-    { token: "dynamic_range", labelKey: "settings.renameTokenDynamicRange" },
-    { token: "revision", labelKey: "settings.renameTokenRevision" },
-    { token: "is_3d", labelKey: "settings.renameTokenIs3d" },
-    { token: "video_codec", labelKey: "settings.renameTokenVideoCodec" },
-    { token: "audio_codec", labelKey: "settings.renameTokenAudioCodec" },
-    { token: "audio_channels", labelKey: "settings.renameTokenAudioChannels" },
     {
-      token: "audio_languages",
-      labelKey: "settings.renameTokenAudioLanguages",
+      labelKey: "settings.renameGroupTitle",
+      tokens: TITLE_TOKEN_DESCRIPTIONS,
     },
     {
-      token: "video_bit_depth",
-      labelKey: "settings.renameTokenVideoBitDepth",
-    },
-    { token: "group", labelKey: "settings.renameTokenGroup" },
-    {
-      token: "quality_profile",
-      labelKey: "settings.renameTokenQualityProfile",
-    },
-    { token: "quality_label", labelKey: "settings.renameTokenQualityLabel" },
-    { token: "bitrate", labelKey: "settings.renameTokenBitrate" },
-    {
-      token: "streaming_service",
-      labelKey: "settings.renameTokenStreamingService",
-    },
-    { token: "source_label", labelKey: "settings.renameTokenSourceLabel" },
-    {
-      token: "dynamic_range_label",
-      labelKey: "settings.renameTokenDynamicRangeLabel",
-    },
-    { token: "audio_label", labelKey: "settings.renameTokenAudioLabel" },
-    {
-      token: "dual_audio_label",
-      labelKey: "settings.renameTokenDualAudioLabel",
+      labelKey: "settings.renameGroupEpisode",
+      tokens: [
+        ...SEASON_TOKEN_DESCRIPTIONS,
+        { token: "season_order", labelKey: "settings.renameTokenSeasonOrder" },
+        { token: "episode", labelKey: "settings.renameTokenEpisode" },
+        {
+          token: "absolute_episode",
+          labelKey: "settings.renameTokenAbsoluteEpisode",
+        },
+        {
+          token: "episode_title",
+          labelKey: "settings.renameTokenEpisodeTitle",
+        },
+        { token: "episode_code", labelKey: "settings.renameTokenEpisodeCode" },
+      ],
     },
     {
-      token: "video_codec_label",
-      labelKey: "settings.renameTokenVideoCodecLabel",
+      labelKey: "settings.renameGroupVideo",
+      tokens: [
+        { token: "quality", labelKey: "settings.renameTokenQuality" },
+        {
+          token: "quality_label",
+          labelKey: "settings.renameTokenQualityLabel",
+        },
+        { token: "dimensions", labelKey: "settings.renameTokenDimensions" },
+        { token: "hd", labelKey: "settings.renameTokenHd" },
+        { token: "frame_rate", labelKey: "settings.renameTokenFrameRate" },
+        { token: "video_codec", labelKey: "settings.renameTokenVideoCodec" },
+        {
+          token: "video_codec_label",
+          labelKey: "settings.renameTokenVideoCodecLabel",
+        },
+        {
+          token: "video_bit_depth",
+          labelKey: "settings.renameTokenVideoBitDepth",
+        },
+        {
+          token: "dynamic_range",
+          labelKey: "settings.renameTokenDynamicRange",
+        },
+        {
+          token: "dynamic_range_label",
+          labelKey: "settings.renameTokenDynamicRangeLabel",
+        },
+        { token: "is_3d", labelKey: "settings.renameTokenIs3d" },
+        { token: "container", labelKey: "settings.renameTokenContainer" },
+        { token: "ext", labelKey: "settings.renameTokenExt" },
+        {
+          token: "duration_minutes",
+          labelKey: "settings.renameTokenDurationMinutes",
+        },
+        { token: "file_size", labelKey: "settings.renameTokenFileSize" },
+        { token: "bitrate", labelKey: "settings.renameTokenBitrate" },
+        {
+          token: "video_bitrate",
+          labelKey: "settings.renameTokenVideoBitrate",
+        },
+        {
+          token: "total_bitrate",
+          labelKey: "settings.renameTokenTotalBitrate",
+        },
+      ],
     },
-    { token: "ext", labelKey: "settings.renameTokenExt" },
+    {
+      labelKey: "settings.renameGroupAudioSubtitles",
+      tokens: [
+        { token: "audio_codec", labelKey: "settings.renameTokenAudioCodec" },
+        {
+          token: "audio_channels",
+          labelKey: "settings.renameTokenAudioChannels",
+        },
+        {
+          token: "audio_languages",
+          labelKey: "settings.renameTokenAudioLanguages",
+        },
+        { token: "audio_label", labelKey: "settings.renameTokenAudioLabel" },
+        {
+          token: "dual_audio_label",
+          labelKey: "settings.renameTokenDualAudioLabel",
+        },
+        {
+          token: "subtitle_languages",
+          labelKey: "settings.renameTokenSubtitleLanguages",
+        },
+      ],
+    },
+    {
+      labelKey: "settings.renameGroupRelease",
+      tokens: [
+        { token: "edition", labelKey: "settings.renameTokenEdition" },
+        { token: "source", labelKey: "settings.renameTokenSource" },
+        { token: "source_label", labelKey: "settings.renameTokenSourceLabel" },
+        {
+          token: "streaming_service",
+          labelKey: "settings.renameTokenStreamingService",
+        },
+        { token: "revision", labelKey: "settings.renameTokenRevision" },
+        { token: "group", labelKey: "settings.renameTokenGroup" },
+        {
+          token: "quality_profile",
+          labelKey: "settings.renameTokenQualityProfile",
+        },
+      ],
+    },
+    {
+      labelKey: "settings.renameGroupCatalog",
+      tokens: [
+        ...EXTERNAL_ID_RENAME_TOKEN_DESCRIPTIONS,
+        {
+          token: "original_language",
+          labelKey: "settings.renameTokenOriginalLanguage",
+        },
+        { token: "country", labelKey: "settings.renameTokenCountry" },
+        { token: "network", labelKey: "settings.renameTokenNetwork" },
+        { token: "studio", labelKey: "settings.renameTokenStudio" },
+        { token: "status", labelKey: "settings.renameTokenStatus" },
+        {
+          token: "premiere_date",
+          labelKey: "settings.renameTokenPremiereDate",
+        },
+        { token: "decade", labelKey: "settings.renameTokenDecade" },
+      ],
+    },
   ];
-
-const MOVIE_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] = [
-  { token: "edition", labelKey: "settings.renameTokenEdition" },
-];
-
-const EXTERNAL_ID_RENAME_TOKEN_DESCRIPTIONS: {
-  token: string;
-  labelKey: string;
-}[] = [
-  { token: "imdb_id", labelKey: "settings.renameTokenImdbId" },
-  { token: "tmdb_id", labelKey: "settings.renameTokenTmdbId" },
-  { token: "tvdb_id", labelKey: "settings.renameTokenTvdbId" },
-  { token: "anidb_id", labelKey: "settings.renameTokenAnidbId" },
-  { token: "mal_id", labelKey: "settings.renameTokenMalId" },
-  { token: "anilist_id", labelKey: "settings.renameTokenAnilistId" },
-];
-
-const SERIES_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
-  [
-    { token: "season", labelKey: "settings.renameTokenSeason" },
-    { token: "season_order", labelKey: "settings.renameTokenSeasonOrder" },
-    { token: "season_name", labelKey: "settings.renameTokenSeasonName" },
-    { token: "episode", labelKey: "settings.renameTokenEpisode" },
-    {
-      token: "absolute_episode",
-      labelKey: "settings.renameTokenAbsoluteEpisode",
-    },
-    { token: "episode_title", labelKey: "settings.renameTokenEpisodeTitle" },
-    { token: "episode_code", labelKey: "settings.renameTokenEpisodeCode" },
-  ];
-
-const ANIME_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] = [
-  { token: "season", labelKey: "settings.renameTokenSeason" },
-  { token: "season_order", labelKey: "settings.renameTokenSeasonOrder" },
-  { token: "season_name", labelKey: "settings.renameTokenSeasonName" },
-  { token: "episode", labelKey: "settings.renameTokenEpisode" },
-  {
-    token: "absolute_episode",
-    labelKey: "settings.renameTokenAbsoluteEpisode",
-  },
-  { token: "episode_title", labelKey: "settings.renameTokenEpisodeTitle" },
-];
-
-type TokenDescription = {
-  token: string;
-  labelKey: string;
-};
+const allRenameTokens = (episodic: boolean) =>
+  RENAME_TOKEN_GROUPS.flatMap(({ labelKey, tokens }) =>
+    episodic || labelKey !== "settings.renameGroupEpisode" ? tokens : [],
+  );
+const MOVIE_RENAME_TOKENS = allRenameTokens(false);
+const EPISODE_RENAME_TOKENS = allRenameTokens(true);
+const VALID_MOVIE_RENAME_TOKENS = new Set(
+  MOVIE_RENAME_TOKENS.map(({ token }) => token),
+);
+const VALID_EPISODE_RENAME_TOKENS = new Set(
+  EPISODE_RENAME_TOKENS.map(({ token }) => token),
+);
 
 const RENAME_SPACE_FILTER_REFERENCES: { code: string; labelKey: string }[] = [
   { code: "space:_", labelKey: "settings.renameSpaceUnderscoreFilterLabel" },
@@ -287,6 +263,7 @@ type TokenApplicability = "files" | "folders";
 
 type TokenReference = TokenDescription & {
   appliesTo: TokenApplicability[];
+  example?: string;
 };
 
 type TemplateFilterSuggestion = {
@@ -316,24 +293,11 @@ const RENAME_FILTER_AUTOCOMPLETE_SUGGESTIONS: TemplateFilterSuggestion[] = [
 
 function getRenameTokenDescriptions(
   scopeId: ViewCategoryId,
-): { token: string; labelKey: string }[] {
-  const scopeSpecific =
-    scopeId === "MOVIE"
-      ? MOVIE_RENAME_TOKEN_DESCRIPTIONS
-      : scopeId === "ANIME"
-        ? ANIME_RENAME_TOKEN_DESCRIPTIONS
-        : SERIES_RENAME_TOKEN_DESCRIPTIONS;
-  const shared =
-    scopeId === "SERIES"
-      ? SHARED_RENAME_TOKEN_DESCRIPTIONS.filter(
-          (token) => token.token !== "group",
-        )
-      : SHARED_RENAME_TOKEN_DESCRIPTIONS;
-  return [
-    ...scopeSpecific,
-    ...EXTERNAL_ID_RENAME_TOKEN_DESCRIPTIONS,
-    ...shared,
-  ];
+): TokenDescription[] {
+  if (scopeId === "MOVIE") return MOVIE_RENAME_TOKENS;
+  return EPISODE_RENAME_TOKENS.filter(({ token }) =>
+    scopeId === "SERIES" ? token !== "group" : token !== "episode_code",
+  );
 }
 
 function getValidRenameTokens(scopeId: ViewCategoryId): ReadonlySet<string> {
@@ -342,33 +306,28 @@ function getValidRenameTokens(scopeId: ViewCategoryId): ReadonlySet<string> {
     : VALID_EPISODE_RENAME_TOKENS;
 }
 
-function getRenameReferenceTokens(
+type TokenReferenceGroup = { labelKey: string; tokens: TokenReference[] };
+
+function getRenameReferenceGroups(
   renameTokenDescriptions: TokenDescription[],
   scopeId: ViewCategoryId,
-): TokenReference[] {
-  const tokens = new Map<string, TokenReference>();
-  const addToken = (item: TokenDescription, appliesTo: TokenApplicability) => {
-    const existing = tokens.get(item.token);
-    if (existing) {
-      if (!existing.appliesTo.includes(appliesTo)) {
-        existing.appliesTo.push(appliesTo);
-      }
-      return;
-    }
-    tokens.set(item.token, {
-      ...item,
-      appliesTo: [appliesTo],
-    });
-  };
-
+): TokenReferenceGroup[] {
+  const fileTokens = new Set(renameTokenDescriptions.map(({ token }) => token));
   const folderTokens =
-    scopeId === "MOVIE"
-      ? MOVIE_FOLDER_TOKEN_DESCRIPTIONS
-      : SEASON_FOLDER_TOKEN_DESCRIPTIONS;
-  folderTokens.forEach((item) => addToken(item, "folders"));
-  renameTokenDescriptions.forEach((item) => addToken(item, "files"));
+    scopeId === "MOVIE" ? VALID_FOLDER_TOKENS : VALID_SEASON_FOLDER_TOKENS;
+  const examples = getRenameSampleValues(scopeId);
 
-  return Array.from(tokens.values());
+  return RENAME_TOKEN_GROUPS.map(({ labelKey, tokens }) => ({
+    labelKey,
+    tokens: tokens.flatMap((item) => {
+      const appliesTo: TokenApplicability[] = [];
+      if (fileTokens.has(item.token)) appliesTo.push("files");
+      if (folderTokens.has(item.token)) appliesTo.push("folders");
+      return appliesTo.length
+        ? [{ ...item, appliesTo, example: examples[item.token] }]
+        : [];
+    }),
+  })).filter(({ tokens }) => tokens.length > 0);
 }
 
 function validateRenameTemplate(
@@ -516,6 +475,22 @@ const RENAME_PREVIEW_MOVIE_SAMPLE: Record<string, string> = {
   audio_label: "Dual",
   dual_audio_label: "Dual",
   video_codec_label: "x265",
+  dimensions: "3840x2160",
+  hd: "UHD",
+  duration_minutes: "117",
+  file_size: "18 GiB",
+  video_bitrate: "19 Mbps",
+  total_bitrate: "21 Mbps",
+  original_language: "spa",
+  country: "ES",
+  network: "Canal 8",
+  studio: "Harbor Studios",
+  status: "Released",
+  premiere_date: "2008-07-18",
+  decade: "2000s",
+  frame_rate: "23.976",
+  container: "mkv",
+  subtitle_languages: "ENG+POR",
 };
 
 const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
@@ -558,6 +533,22 @@ const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   audio_label: "Dual",
   dual_audio_label: "Dual",
   video_codec_label: "x264",
+  dimensions: "1920x1080",
+  hd: "FHD",
+  duration_minutes: "24",
+  file_size: "1.5 GiB",
+  video_bitrate: "7.5 Mbps",
+  total_bitrate: "8.3 Mbps",
+  original_language: "fra",
+  country: "FR",
+  network: "Canal 8",
+  studio: "Harbor Studios",
+  status: "Ended",
+  premiere_date: "1994-09-22",
+  decade: "1990s",
+  frame_rate: "23.976",
+  container: "mkv",
+  subtitle_languages: "ENG+POR",
 };
 
 const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
@@ -600,27 +591,51 @@ const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   audio_label: "LEG",
   dual_audio_label: "",
   video_codec_label: "x264",
+  dimensions: "1920x1080",
+  hd: "FHD",
+  duration_minutes: "24",
+  file_size: "251 MiB",
+  video_bitrate: "1.2 Mbps",
+  total_bitrate: "1.4 Mbps",
+  original_language: "jpn",
+  country: "JP",
+  network: "TV Tokyo",
+  studio: "Harbor Studios",
+  status: "Continuing",
+  premiere_date: "1999-10-20",
+  decade: "1990s",
+  frame_rate: "23.976",
+  container: "mkv",
+  subtitle_languages: "ENG+POR",
 };
 
-function applyRenameTemplate(
-  template: string,
+function getRenameSampleValues(
   scopeId: ViewCategoryId,
-): string | null {
+): Record<string, string> {
   const sampleValues =
     scopeId === "MOVIE"
       ? RENAME_PREVIEW_MOVIE_SAMPLE
       : scopeId === "ANIME"
         ? RENAME_PREVIEW_ANIME_SAMPLE
         : RENAME_PREVIEW_SERIES_SAMPLE;
-  // The episode code reads the same numbers as the other tokens, as on the
-  // server.
   const { season, episode } = sampleValues;
-  return previewRenameFileName(template, getValidRenameTokens(scopeId), {
+  return {
     ...sampleValues,
     ...(season && {
       episode_code: `S${season.padStart(2, "0")}E${episode.padStart(2, "0")}`,
     }),
-  });
+  };
+}
+
+function applyRenameTemplate(
+  template: string,
+  scopeId: ViewCategoryId,
+): string | null {
+  return previewRenameFileName(
+    template,
+    getValidRenameTokens(scopeId),
+    getRenameSampleValues(scopeId),
+  );
 }
 
 function applyFolderTemplate(
@@ -831,12 +846,12 @@ function suggestRenameTokens(
 }
 
 function RenameTokenReferenceList({
-  tokens,
+  groups,
   onFileTokenClick,
   onFolderTokenClick,
   t,
 }: {
-  tokens: TokenReference[];
+  groups: TokenReferenceGroup[];
   onFileTokenClick: (token: string) => void;
   onFolderTokenClick: (token: string) => void;
   t: Translate;
@@ -862,43 +877,57 @@ function RenameTokenReferenceList({
       <h3 className="text-xs font-semibold uppercase text-muted-foreground">
         {t("settings.renameReferenceTokens")}
       </h3>
-      <div className="grid gap-1.5 2xl:grid-cols-2">
-        {tokens.map((item) => (
-          <div
-            key={item.token}
-            className="flex items-center justify-between gap-3 rounded-md border border-border/70 bg-muted/40 px-2.5 py-2"
-          >
-            <div className="min-w-0 space-y-1">
-              <code className="block font-[family-name:var(--font-code)] text-xs text-[var(--scry-accent-text)]">
-                {`{${item.token}}`}
-              </code>
-              <p className="text-xs leading-snug text-muted-foreground">
-                {t(item.labelKey)}
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
-              {item.appliesTo.map((scope) => {
-                const Icon = applicabilityIcons[scope];
-                return (
-                  <ActionTooltip
-                    key={`${item.token}-${scope}`}
-                    content={applicabilityLabels[scope]}
-                  >
-                    <button
-                      type="button"
-                      aria-label={applicabilityLabels[scope]}
-                      className="inline-flex size-7 items-center justify-center rounded-full border border-border bg-background/70 text-muted-foreground transition-colors hover:border-[var(--scry-accent)] hover:bg-accent hover:text-foreground"
-                      onClick={() => applicabilityActions[scope](item.token)}
-                    >
-                      <Icon className="size-3.5" aria-hidden="true" />
-                    </button>
-                  </ActionTooltip>
-                );
-              })}
-            </div>
+      {groups.map(({ labelKey, tokens }) => (
+        <div key={labelKey} className="space-y-1.5">
+          <h4 className="text-xs font-semibold text-card-foreground">
+            {t(labelKey)}
+          </h4>
+          <div className="grid gap-1.5 2xl:grid-cols-2">
+            {tokens.map((item) => (
+              <div
+                key={item.token}
+                className="flex items-center justify-between gap-3 rounded-md border border-border/70 bg-muted/40 px-2.5 py-2"
+              >
+                <div className="min-w-0 space-y-1">
+                  <code className="block font-[family-name:var(--font-code)] text-xs text-[var(--scry-accent-text)]">
+                    {`{${item.token}}`}
+                  </code>
+                  <p className="text-xs leading-snug text-muted-foreground">
+                    {t(item.labelKey)}
+                  </p>
+                  {item.example && (
+                    <samp className="block break-words text-xs text-card-foreground">
+                      {item.example}
+                    </samp>
+                  )}
+                </div>
+                <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                  {item.appliesTo.map((scope) => {
+                    const Icon = applicabilityIcons[scope];
+                    return (
+                      <ActionTooltip
+                        key={`${item.token}-${scope}`}
+                        content={applicabilityLabels[scope]}
+                      >
+                        <button
+                          type="button"
+                          aria-label={applicabilityLabels[scope]}
+                          className="inline-flex size-7 items-center justify-center rounded-full border border-border bg-background/70 text-muted-foreground transition-colors hover:border-[var(--scry-accent)] hover:bg-accent hover:text-foreground"
+                          onClick={() =>
+                            applicabilityActions[scope](item.token)
+                          }
+                        >
+                          <Icon className="size-3.5" aria-hidden="true" />
+                        </button>
+                      </ActionTooltip>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
     </section>
   );
 }
@@ -1025,12 +1054,12 @@ function RenameFunctionReference({ t }: { t: Translate }) {
 }
 
 function RenameReferencePanel({
-  tokens,
+  groups,
   onFolderTokenClick,
   onRenameTokenClick,
   t,
 }: {
-  tokens: TokenReference[];
+  groups: TokenReferenceGroup[];
   onFolderTokenClick: (token: string) => void;
   onRenameTokenClick: (token: string) => void;
   t: Translate;
@@ -1042,7 +1071,7 @@ function RenameReferencePanel({
       </CardHeader>
       <CardContent className="space-y-5">
         <RenameTokenReferenceList
-          tokens={tokens}
+          groups={groups}
           onFileTokenClick={onRenameTokenClick}
           onFolderTokenClick={onFolderTokenClick}
           t={t}
@@ -1275,9 +1304,9 @@ export function RenameSettingsPanel({
     () => getRenameTokenDescriptions(activeQualityScopeId),
     [activeQualityScopeId],
   );
-  const referenceTokens = React.useMemo(
+  const referenceGroups = React.useMemo(
     () =>
-      getRenameReferenceTokens(renameTokenDescriptions, activeQualityScopeId),
+      getRenameReferenceGroups(renameTokenDescriptions, activeQualityScopeId),
     [activeQualityScopeId, renameTokenDescriptions],
   );
   const [referenceSlot, setReferenceSlot] = React.useState<HTMLElement | null>(
@@ -1316,7 +1345,9 @@ export function RenameSettingsPanel({
   // What the fields held before a model filled them, to put back.
   const [replaced, setReplaced] = React.useState<{
     scope: ViewCategoryId;
-    values: Omit<RenameModel, "id" | "labelKey">;
+    values: Partial<
+      Pick<RenameModel, "folder" | "file" | "season" | "specials">
+    >;
   } | null>(null);
   const fillFields = (values: Partial<RenameModel>) => {
     const fill = (input: TemplateField | null, value?: string) => {
@@ -1342,6 +1373,14 @@ export function RenameSettingsPanel({
     });
     fillFields(model);
   };
+  const applyFileModel = (file: string) => {
+    setReplaced({
+      scope: activeQualityScopeId,
+      values: { file: templateValue },
+    });
+    fillFields({ file });
+  };
+  const models = renameModels(activeQualityScopeId);
 
   // A file template without the extension token still saves, but only after
   // the person confirms it. The held submit event is replayed on confirm.
@@ -1372,9 +1411,7 @@ export function RenameSettingsPanel({
             // Choosing a model is an action, so no choice stays selected.
             value=""
             onValueChange={(id) => {
-              const model = renameModels(activeQualityScopeId).find(
-                (candidate) => candidate.id === id,
-              );
+              const model = models.find((candidate) => candidate.id === id);
               if (model) applyModel(model);
             }}
             disabled={mediaSettingsLoading}
@@ -1383,16 +1420,36 @@ export function RenameSettingsPanel({
               <SelectValue placeholder={t("settings.renameModelPlaceholder")} />
             </SelectTrigger>
             <SelectContent>
-              {renameModels(activeQualityScopeId).map((model) => (
-                <SelectItem key={model.id} value={model.id}>
-                  {t(model.labelKey)}
-                </SelectItem>
-              ))}
+              {models.map(
+                (model) =>
+                  model.labelKey && (
+                    <SelectItem key={model.id} value={model.id}>
+                      {t(model.labelKey)}
+                    </SelectItem>
+                  ),
+              )}
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">
             {t("settings.renameModelHelp")}
           </p>
+          <div className="flex flex-wrap gap-2">
+            {models.map(
+              (model) =>
+                model.server && (
+                  <Button
+                    key={model.id}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={mediaSettingsLoading}
+                    onClick={() => applyFileModel(model.file)}
+                  >
+                    {model.server}
+                  </Button>
+                ),
+            )}
+          </div>
           {replaced?.scope === activeQualityScopeId ? (
             <Button
               type="button"
@@ -1796,7 +1853,7 @@ export function RenameSettingsPanel({
       {referenceSlot
         ? createPortal(
             <RenameReferencePanel
-              tokens={referenceTokens}
+              groups={referenceGroups}
               onFolderTokenClick={insertFolderToken}
               onRenameTokenClick={insertToken}
               t={t}

@@ -268,6 +268,45 @@ pub(crate) fn bitrate_label(kbps: u64) -> String {
     }
 }
 
+pub(super) fn definition_label(measured_quality: Option<&str>) -> &'static str {
+    match measured_quality {
+        Some("4320p" | "2160p") => "UHD",
+        Some("1440p" | "1080p") => "FHD",
+        Some("720p") => "HD",
+        Some("576p" | "480p") => "SD",
+        _ => "",
+    }
+}
+
+pub(super) fn trim_decimal(value: String) -> String {
+    value
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .to_string()
+}
+
+pub(super) fn file_size_label(size_bytes: i64) -> String {
+    if size_bytes <= 0 {
+        return String::new();
+    }
+    let mut value = size_bytes as f64;
+    let mut unit = "B";
+    let mut larger_units = ["KiB", "MiB", "GiB", "TiB", "PiB", "EiB"].into_iter();
+    while value >= 1024.0
+        && let Some(next) = larger_units.next()
+    {
+        value /= 1024.0;
+        unit = next;
+    }
+    let rounded = format!("{value:.1}");
+    if rounded == "1024.0"
+        && let Some(next) = larger_units.next()
+    {
+        return format!("1 {next}");
+    }
+    format!("{} {unit}", trim_decimal(rounded))
+}
+
 /// The source of a file, a remux named as such.
 pub(crate) fn source_label(source: &str, is_remux: bool) -> String {
     let source = source.trim();

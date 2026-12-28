@@ -317,17 +317,27 @@ fn measured_disk_space(ctx: &ImportCheckContext<'_>) -> (ImportVerdict, Option<(
 
 // ── Pipeline ─────────────────────────────────────────────────────────────────
 
+/// Templates that need the probe can check the source and destination volume
+/// before the filename is known, then check just that filename after the probe.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ImportCheckPhase {
+    All,
+    BeforeAnalysis,
+    FinalFilename,
+}
+
 /// Run all pre-import checks in order. Short-circuits on the first `Reject`.
 #[cfg(test)]
 pub fn run_import_checks(ctx: &ImportCheckContext<'_>) -> ImportVerdict {
-    run_observed_checks(ctx, crate::disk::Depth::Quick).0
+    run_observed_checks(ctx, crate::disk::Depth::Quick, ImportCheckPhase::All).0
 }
 
 fn run_observed_checks(
     ctx: &ImportCheckContext<'_>,
     depth: crate::disk::Depth,
+    phase: ImportCheckPhase,
 ) -> (ImportVerdict, Option<(u64, String)>) {
-    run_checks_with_measurement(ctx, depth, measured_disk_space)
+    run_checks_with_measurement(ctx, depth, phase, measured_disk_space)
 }
 
 /// `run_observed_checks` on the blocking pool: the checks stat the source,
@@ -335,6 +345,7 @@ fn run_observed_checks(
 async fn run_observed_checks_off_runtime(
     ctx: &ImportCheckContext<'_>,
     depth: crate::disk::Depth,
+    phase: ImportCheckPhase,
 ) -> (ImportVerdict, Option<(u64, String)>) {
     let source_path = ctx.source_path.to_path_buf();
     let dest_path = ctx.dest_path.to_path_buf();
@@ -357,6 +368,7 @@ async fn run_observed_checks_off_runtime(
                     content_qualified_video,
                 },
                 depth,
+                phase,
             )
         })
     })
@@ -365,15 +377,19 @@ async fn run_observed_checks_off_runtime(
         Ok(result) => result,
         Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
         // The blocking pool refused the task (runtime shutting down).
-        Err(_) => run_observed_checks(ctx, depth),
+        Err(_) => run_observed_checks(ctx, depth, phase),
     }
 }
 
 fn run_checks_with_measurement(
     ctx: &ImportCheckContext<'_>,
     depth: crate::disk::Depth,
+    phase: ImportCheckPhase,
     measure: impl FnOnce(&ImportCheckContext<'_>) -> (ImportVerdict, Option<(u64, String)>),
 ) -> (ImportVerdict, Option<(u64, String)>) {
+    if phase == ImportCheckPhase::FinalFilename {
+        return (check_not_already_imported(ctx, depth), None);
+    }
     let checks: &[fn(&ImportCheckContext<'_>) -> ImportVerdict] = &[
         // Active-download suffixes change the apparent extension, so this
         // transient check must run before extension validation.
@@ -390,7 +406,7 @@ fn run_checks_with_measurement(
     }
 
     let (verdict, measurement) = measure(ctx);
-    if !verdict.is_accept() {
+    if !verdict.is_accept() || phase == ImportCheckPhase::BeforeAnalysis {
         return (verdict, measurement);
     }
     (check_not_already_imported(ctx, depth), measurement)
@@ -525,14 +541,31 @@ pub(crate) async fn run_import_checks_and_report(
     completed: Option<&scryer_domain::CompletedDownload>,
     title: &scryer_domain::Title,
 ) -> crate::AppResult<ImportVerdict> {
+    run_import_check_phase_and_report(app, ctx, completed, title, ImportCheckPhase::All).await
+}
+
+pub(crate) async fn run_import_check_phase_and_report(
+    app: &crate::AppUseCase,
+    ctx: &ImportCheckContext<'_>,
+    completed: Option<&scryer_domain::CompletedDownload>,
+    title: &scryer_domain::Title,
+    phase: ImportCheckPhase,
+) -> crate::AppResult<ImportVerdict> {
     use scryer_domain::import_space::{SpaceIncidentUpdate, SpaceMeasurement};
-    let held = destination_rows(app, ctx).await;
+    let (held, depth) = if phase == ImportCheckPhase::BeforeAnalysis {
+        // No content comparison or catalog lookup uses the provisional name.
+        (None, crate::disk::Depth::Quick)
+    } else {
+        (
+            destination_rows(app, ctx).await,
+            verification_disk_depth(app).await,
+        )
+    };
     let ctx = &ImportCheckContext {
         existing_files: held.as_deref().unwrap_or(ctx.existing_files),
         ..*ctx
     };
-    let depth = verification_disk_depth(app).await;
-    let (mut verdict, measured) = run_observed_checks_off_runtime(ctx, depth).await;
+    let (mut verdict, measured) = run_observed_checks_off_runtime(ctx, depth, phase).await;
     if crate::catalog_sources::offer_downloads::retain_offer_files(completed) {
         let occupied = || {
             crate::AppError::validation_refused(
@@ -966,10 +999,12 @@ mod tests {
         let src = dir.path().join("episode.mkv");
         let dest = dir.path().join("destination.mkv");
         let ctx = dummy_ctx(&src, &dest, 5, &parsed, &[]);
-        let (verdict, measurement) =
-            run_checks_with_measurement(&ctx, crate::disk::Depth::Quick, |_| {
-                (ImportVerdict::Accept, None)
-            });
+        let (verdict, measurement) = run_checks_with_measurement(
+            &ctx,
+            crate::disk::Depth::Quick,
+            ImportCheckPhase::All,
+            |_| (ImportVerdict::Accept, None),
+        );
         assert!(verdict.is_accept());
         assert!(measurement.is_none());
     }
@@ -984,10 +1019,12 @@ mod tests {
         std::fs::write(&dest, b"video").unwrap();
         let rows = [cataloged(&dest)];
         let ctx = dummy_ctx(&src, &dest, 5, &parsed, &rows);
-        let (verdict, measurement) =
-            run_checks_with_measurement(&ctx, crate::disk::Depth::Quick, |_| {
-                (ImportVerdict::Accept, Some((123, "device:fixture".into())))
-            });
+        let (verdict, measurement) = run_checks_with_measurement(
+            &ctx,
+            crate::disk::Depth::Quick,
+            ImportCheckPhase::All,
+            |_| (ImportVerdict::Accept, Some((123, "device:fixture".into()))),
+        );
         assert_matches!(
             verdict,
             ImportVerdict::Reject {
@@ -1085,8 +1122,19 @@ mod tests {
                 (verdict, measured.map(|(_, volume)| volume))
             };
             assert_eq!(
-                observed(run_observed_checks_off_runtime(&ctx, crate::disk::Depth::Quick).await),
-                observed(run_observed_checks(&ctx, crate::disk::Depth::Quick)),
+                observed(
+                    run_observed_checks_off_runtime(
+                        &ctx,
+                        crate::disk::Depth::Quick,
+                        ImportCheckPhase::All,
+                    )
+                    .await
+                ),
+                observed(run_observed_checks(
+                    &ctx,
+                    crate::disk::Depth::Quick,
+                    ImportCheckPhase::All,
+                )),
                 "{} -> {}",
                 src.display(),
                 dest.display()

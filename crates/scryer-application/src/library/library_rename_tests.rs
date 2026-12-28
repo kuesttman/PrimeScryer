@@ -2066,6 +2066,7 @@ fn media_file_recorded_from_analysis(
     media_file.video_width = analysis.video_width;
     media_file.video_height = analysis.video_height;
     media_file.video_bitrate_kbps = analysis.video_bitrate_kbps;
+    media_file.video_frame_rate = analysis.video_frame_rate.clone();
     media_file.video_hdr_format = analysis.video_hdr_format.clone();
     media_file.dovi_profile = analysis.dovi_profile;
     media_file.dovi_bl_compat_id = analysis.dovi_bl_compat_id;
@@ -2074,6 +2075,9 @@ fn media_file_recorded_from_analysis(
     media_file.audio_channels = analysis.audio_channels;
     media_file.audio_streams = analysis.audio_streams.clone();
     media_file.audio_languages = analysis.audio_languages.clone();
+    media_file.subtitle_languages = analysis.subtitle_languages.clone();
+    media_file.duration_seconds = analysis.duration_seconds;
+    media_file.container_format = analysis.container_format.clone();
     media_file.video_bit_depth = analysis.video_bit_depth;
     media_file.quality_label = None;
     media_file.release_group = None;
@@ -2085,7 +2089,7 @@ fn media_file_recorded_from_analysis(
     media_file
 }
 
-fn test_series_episode() -> Episode {
+pub(super) fn test_series_episode() -> Episode {
     Episode {
         layout: None,
         id: "episode-1".to_string(),
@@ -2154,6 +2158,8 @@ fn import_and_library_rename_render_identical_series_tokens() {
     for (channels, layout, expected_channels) in [(2, "stereo", "2.0"), (6, "5.1(side)", "5.1")] {
         let mut analysis = probed_series_analysis(channels, layout);
         analysis.video_hdr_format = Some("HDR10+".to_string());
+        analysis.subtitle_languages = vec!["eng".into(), "por".into()];
+        analysis.details.overall_bitrate_bps = Some(850_000);
         let media_file = media_file_recorded_from_analysis(
             &format!("/library/Lantern Harbor/{release}.mkv"),
             &episode.id,
@@ -2164,6 +2170,7 @@ fn import_and_library_rename_render_identical_series_tokens() {
             &title,
             &parsed,
             Some(&analysis),
+            media_file.size_bytes,
             "mkv",
             1,
             "1",
@@ -2175,6 +2182,10 @@ fn import_and_library_rename_render_identical_series_tokens() {
         let library_tokens = library_series_tokens(&title, &media_file, &episode, &parsed);
 
         assert_eq!(import_tokens, library_tokens, "{channels}-channel track");
+        assert_eq!(import_tokens["container"], "mkv");
+        assert_eq!(import_tokens["file_size"], "1000 B");
+        assert_eq!(import_tokens["subtitle_languages"], "ENG+POR");
+        assert_eq!(import_tokens["total_bitrate"], "850 kbps");
         assert_eq!(
             import_tokens.get("audio_codec").map(String::as_str),
             Some("AAC")
@@ -2223,6 +2234,7 @@ fn import_and_library_rename_keep_the_year_in_series_file_titles() {
             &title,
             &parsed,
             Some(&analysis),
+            media_file.size_bytes,
             "mkv",
             1,
             "1",
@@ -2311,6 +2323,7 @@ fn file_rename_tokens_for(title: &Title) -> BTreeMap<String, String> {
         title,
         &parsed,
         Some(&analysis),
+        media_file.size_bytes,
         "mkv",
         1,
         "1",
