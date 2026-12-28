@@ -962,6 +962,380 @@ fn postgres_protected_identical_location_copies_require_matching_episode_links()
     });
 }
 
+#[test]
+fn sqlite_protected_identical_location_batches_resume_in_order() {
+    run_refresh_test("episode-segments-location-batch-resume", || async {
+        tokio::time::timeout(Duration::from_secs(120), async {
+            exercise_segment_location_batch_resume(World::sqlite(MediaFacet::Series).await).await;
+        })
+        .await
+        .expect("location batch retry completes");
+    });
+}
+
+#[test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+fn postgres_protected_identical_location_batches_resume_in_order() {
+    run_refresh_test("episode-segments-location-batch-resume-postgres", || async {
+        tokio::time::timeout(Duration::from_secs(120), async {
+            let Some(world) = World::postgres(MediaFacet::Series).await else {
+                return;
+            };
+            exercise_segment_location_batch_resume(world).await;
+        })
+        .await
+        .expect("PostgreSQL location batch retry completes");
+    });
+}
+
+async fn exercise_segment_location_batch_resume(mut world: World) {
+    use scryer_application::LocationOperationRepository;
+    use scryer_application::disk::{Disk, HashAsk};
+    use scryer_application::location::classify::TitleLocationClass;
+    use scryer_application::location::live::TitleRefusalFact;
+    use scryer_application::location::model::{
+        LocationExecutionMode, LocationOperation, LocationOperationCounters, LocationOperationState,
+        LocationOperationType, VerificationDepth,
+    };
+    use scryer_application::location::operations::LocationResumeDecision;
+    use scryer_application::location::resolution::{
+        FileResolution, ResolutionDisposition, file_version,
+    };
+    use scryer_application::location::root_move::{
+        RootMoveExecutionPlan, RootMoveFileExecution, RootMoveTitleExecution,
+    };
+    use scryer_application::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
+    use scryer_infrastructure_library::media::libraries::location_operation_store::LocationOperationStore;
+    use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime};
+    use scryer_infrastructure_workflow::workflow::stores::workflow_operation_store::WorkflowOperationStore;
+
+    let datastore = match &world.database {
+        Database::Sqlite(_) => world.ctx.db.datastore(),
+        Database::Postgres { pool, .. } => StoreDatastore::Postgres { pool: pool.clone() },
+    };
+    let store = Arc::new(LocationOperationStore::new(datastore.clone()));
+    world.ctx_app = world.ctx_app.with_test_overrides(|services| {
+        services
+            .with_location_operation_repository(store.clone())
+            .with_job_runs(Arc::new(WorkflowOperationStore::new(datastore.clone())))
+    });
+    let dirs = tempfile::tempdir().unwrap();
+    let root = dirs.path().canonicalize().unwrap();
+    let folder = root.join("Series");
+    std::fs::create_dir(&folder).unwrap();
+    LibraryStore::new(datastore.clone())
+        .set_root_path(&world.title.root_folder_id, &path_to_stored_string(&root))
+        .await
+        .unwrap();
+    let path = |name: &str| path_to_stored_string(folder.join(name));
+    let folder_path = path_to_stored_string(&folder);
+    let reused_path = path("reused.mkv");
+    let previous_path = path("previous.mkv");
+    let first_survivor_path = path("first-survivor.mkv");
+    let late_source_path = path("late-source.mkv");
+    let late_survivor_path = path("late-survivor.mkv");
+    TitleStore::new(datastore.clone())
+        .set_folder_path(&world.title.id, &folder_path)
+        .await
+        .unwrap();
+
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    let last = world.episode(&season, 1, 103, 103, None, 103).await;
+    let first_copy = world.file("reused.mkv", &first).await;
+    let moved = world.file("previous.mkv", &first).await;
+    let first_survivor = world.file("first-survivor.mkv", &first).await;
+    let late_copy = world.file("late-source.mkv", &first).await;
+    let late_survivor = world.file("late-survivor.mkv", &first).await;
+    for (id, file_path, content) in [
+        (&first_copy, &reused_path, b"first sample"),
+        (&moved, &previous_path, b"first sample"),
+        (&first_survivor, &first_survivor_path, b"first sample"),
+        (&late_copy, &late_source_path, b"other sample"),
+        (&late_survivor, &late_survivor_path, b"other sample"),
+    ] {
+        std::fs::write(stored_path_to_path_buf(file_path), content).unwrap();
+        world
+            .media_files
+            .update_media_file_path(id, file_path)
+            .await
+            .unwrap();
+    }
+    for id in [&moved, &first_survivor] {
+        world
+            .media_files
+            .link_file_to_episode(id, &last)
+            .await
+            .unwrap();
+    }
+    // Both protected copies and their survivors can hold the same additional
+    // links because the file being moved holds the two primary links.
+    world.primary(&moved, &first).await;
+    world.primary(&moved, &last).await;
+    let (batch, _) = confirm(
+        &world,
+        [reused_path.clone(), late_source_path.clone()]
+            .into_iter()
+            .flat_map(|path| input(&world, path))
+            .collect(),
+        "location-batch-resume",
+    )
+    .await;
+
+    // Seed the journal at the executor boundary. The public manual-move
+    // planner maps each relative name once and cannot express this reuse.
+    let title = &world.title;
+    let plan = RootMoveExecutionPlan {
+        titles: vec![RootMoveTitleExecution {
+            title_id: title.id.clone(),
+            title_name: title.name.clone(),
+            sequence: 0,
+            class: TitleLocationClass::RootMove,
+            source_library_id: title.library_id.clone(),
+            source_root_id: title.root_folder_id.clone(),
+            source_folder_path: Some(folder_path.clone()),
+            destination_library_id: title.library_id.clone(),
+            destination_root_id: title.root_folder_id.clone(),
+            destination_folder_path: Some(folder_path),
+            destination_root_path: None,
+            source_root_path: None,
+            same_volume: None,
+            files: Vec::new(),
+            deduplicated_sources: Vec::new(),
+            renamed_destinations: Vec::new(),
+            prune_directories: Vec::new(),
+            warnings: Vec::new(),
+            converted_facet: None,
+            dropped_tag_prefixes: Vec::new(),
+            merge_target_title_id: None,
+        }],
+        catalog_paths: BTreeMap::from([(
+            title.id.clone(),
+            [
+                (&first_copy, &reused_path, &first_survivor_path),
+                (&moved, &previous_path, &reused_path),
+                (&late_copy, &late_source_path, &late_survivor_path),
+            ]
+            .into_iter()
+            .map(|(id, source, destination)| RootMoveFileExecution {
+                media_file_id: Some(id.clone()),
+                source_path: source.clone(),
+                destination_path: destination.clone(),
+                size_bytes: 12,
+                source_content: None,
+            })
+            .collect(),
+        )]),
+        ..RootMoveExecutionPlan::default()
+    };
+    let now = Utc::now();
+    let operation = LocationOperation {
+        id: Id::new().0,
+        operation_type: LocationOperationType::RootMove,
+        mode: LocationExecutionMode::UserMovedFiles,
+        state: LocationOperationState::Queued,
+        initiated_by_user_id: None,
+        source_library_id: Some(title.library_id.clone()),
+        destination_library_id: Some(title.library_id.clone()),
+        source_root_id: Some(title.root_folder_id.clone()),
+        destination_root_id: Some(title.root_folder_id.clone()),
+        plan_fingerprint: "segment-batch-resume".into(),
+        verification_depth: VerificationDepth::Full,
+        verification_fallback_count: 0,
+        counters: LocationOperationCounters {
+            titles_total: 1,
+            ..LocationOperationCounters::default()
+        },
+        detail: None,
+        reason_code: None,
+        job_run_id: None,
+        workflow_operation_id: None,
+        cancel_requested: false,
+        cancel_requested_at: None,
+        confirmed_at: Some(now),
+        started_at: None,
+        created_at: now,
+        updated_at: now,
+        completed_at: None,
+    };
+    let plan_json = serde_json::to_string(&plan).unwrap();
+    store
+        .create_location_operation(&operation, Some(&plan_json))
+        .await
+        .unwrap();
+    for (source, destination) in [
+        (&reused_path, &first_survivor_path),
+        (&late_source_path, &late_survivor_path),
+    ] {
+        let source_file = stored_path_to_path_buf(source);
+        let destination_file = stored_path_to_path_buf(destination);
+        let disk = Disk::process();
+        let source_hash = disk
+            .full_hash(HashAsk::new(&source_file))
+            .await
+            .into_known()
+            .unwrap();
+        let destination_hash = disk
+            .full_hash(HashAsk::new(&destination_file))
+            .await
+            .into_known()
+            .unwrap();
+        assert_eq!(source_hash.blake3, destination_hash.blake3);
+        store
+            .save_file_resolution(&FileResolution {
+                operation_id: operation.id.clone(),
+                title_id: title.id.clone(),
+                source_path: source.clone(),
+                original_destination: destination.clone(),
+                destination_path: destination.clone(),
+                disposition: ResolutionDisposition::Identical,
+                completed: true,
+                source_version: Some(file_version(&source_file).await.unwrap()),
+                destination_version: Some(file_version(&destination_file).await.unwrap()),
+                identity_hash: Some(destination_hash.blake3),
+                warning: None,
+                reason_code: None,
+            })
+            .await
+            .unwrap();
+    }
+    // The manual move has already settled the disk: the incoming primary
+    // occupies the old duplicate's name, with the same bytes.
+    std::fs::rename(
+        stored_path_to_path_buf(&previous_path),
+        stored_path_to_path_buf(&reused_path),
+    )
+    .unwrap();
+    std::fs::remove_file(stored_path_to_path_buf(&late_source_path)).unwrap();
+    let read_disk = || {
+        std::fs::read_dir(&folder)
+            .unwrap()
+            .map(|entry| {
+                let entry = entry.unwrap();
+                (
+                    entry.file_name().into_string().unwrap(),
+                    std::fs::read(entry.path()).unwrap(),
+                )
+            })
+            .collect::<BTreeMap<_, _>>()
+    };
+    let expected_disk = BTreeMap::from([
+        ("first-survivor.mkv".into(), b"first sample".to_vec()),
+        ("late-survivor.mkv".into(), b"other sample".to_vec()),
+        ("reused.mkv".into(), b"first sample".to_vec()),
+    ]);
+    let read_segments = async || {
+        SqlRuntime::fetch_all(
+            datastore.read_exec(),
+            "SELECT file_id, file_path FROM ps_episode_file_segments
+              WHERE batch_id = {} AND reverted_at IS NULL ORDER BY row_number",
+            &[SqlArg::Text(batch.clone())],
+        )
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| (row.text("file_id").unwrap(), row.text("file_path").unwrap()))
+        .collect::<Vec<_>>()
+    };
+
+    let outcome = world
+        .ctx_app
+        .run_root_move(&operation.id, &plan)
+        .await
+        .unwrap();
+    assert_eq!(outcome.state, LocationOperationState::Failed, "{outcome:?}");
+    let refusal = world
+        .ctx_app
+        .location_transfer_title_outcome(&world.actor, &operation.id, &title.id)
+        .await
+        .unwrap()
+        .unwrap()
+        .refusal
+        .unwrap();
+    assert_eq!(refusal.reason, refusal::IDENTICAL_COPY_CONFLICT);
+    assert_eq!(
+        refusal.facts.get("filePath"),
+        Some(&TitleRefusalFact::Text(late_source_path.clone())),
+    );
+    assert_eq!(
+        read_segments().await,
+        [
+            (first_survivor.clone(), first_survivor_path.clone()),
+            (late_copy.clone(), late_source_path.clone()),
+        ]
+    );
+    let read_files = async || {
+        SqlRuntime::fetch_all(
+            datastore.read_exec(),
+            "SELECT id, file_path FROM media_files WHERE title_id = {} ORDER BY id LIMIT 6",
+            &[SqlArg::Text(title.id.clone())],
+        )
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| (row.text("id").unwrap(), row.text("file_path").unwrap()))
+        .collect::<BTreeMap<_, _>>()
+    };
+    let expected_files = BTreeMap::from([
+        (first_survivor.clone(), first_survivor_path.clone()),
+        (moved.clone(), reused_path.clone()),
+        (late_survivor.clone(), late_survivor_path.clone()),
+    ]);
+    let mut after_failure = expected_files.clone();
+    after_failure.insert(late_copy.clone(), late_source_path.clone());
+    assert_eq!(read_files().await, after_failure);
+    assert_eq!(read_disk(), expected_disk);
+
+    world
+        .media_files
+        .link_file_to_episode(&late_survivor, &last)
+        .await
+        .unwrap();
+    let LocationResumeDecision::Resume(resume_plan) = world
+        .ctx_app
+        .resume_location_operation(&operation.id)
+        .await
+        .unwrap()
+    else {
+        panic!("the failed operation must be resumable");
+    };
+    let outcome = world
+        .ctx_app
+        .run_root_move(&operation.id, &resume_plan)
+        .await
+        .unwrap();
+    assert!(
+        matches!(
+            outcome.state,
+            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
+        ),
+        "{outcome:?}"
+    );
+    assert_eq!(read_files().await, expected_files);
+    assert_eq!(
+        read_segments().await,
+        [
+            (first_survivor.clone(), first_survivor_path),
+            (late_survivor.clone(), late_survivor_path),
+        ]
+    );
+    let expected_links = [
+        (first_survivor, "additional"),
+        (moved, "primary"),
+        (late_survivor, "additional"),
+    ]
+    .into_iter()
+    .flat_map(|(id, role)| {
+        [&first, &last]
+            .into_iter()
+            .map(move |episode| ((id.clone(), episode.clone()), role.to_string()))
+    })
+    .collect::<BTreeMap<_, _>>();
+    assert_eq!(world.links().await, expected_links);
+    assert_eq!(read_disk(), expected_disk);
+    world.close().await;
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SegmentLocationCase {
     Matching,
