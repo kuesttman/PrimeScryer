@@ -785,6 +785,32 @@ impl LibraryMutations {
         Ok(from_reassign_episode_file_result(result))
     }
 
+    /// Confirm the eligible rows of an episode file segment preview atomically.
+    async fn apply_episode_file_segments(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The same catalog files and positions used for the preview.")] rows: Vec<
+            EpisodeFileSegmentsRowInput,
+        >,
+        #[graphql(desc = "Fingerprint returned by the preview.")] fingerprint: String,
+        #[graphql(desc = "Caller-chosen identifier for retrying this exact confirmation.")]
+        request_id: ID,
+    ) -> GqlResult<EpisodeFileSegmentsRunPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.apply_episode_file_segments(
+            &actor,
+            rows.into_iter()
+                .map(EpisodeFileSegmentsRowInput::into_application)
+                .collect(),
+            fingerprint,
+            request_id.to_string(),
+        )
+        .await
+        .map(Into::into)
+        .map_err(to_gql_error)
+    }
+
     /// Move the stored episode links of one title's files to the episodes
     /// their own names state, exactly as `episodeLinkRepairPreview` listed.
     ///
@@ -862,6 +888,25 @@ impl LibraryMutations {
         Ok(UndoEpisodeMergePayload {
             pairs_undone: restored as i32,
         })
+    }
+
+    /// Restore the original links and roles, or explicitly end protection while keeping the current links.
+    async fn revert_episode_file_segments(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Batch identity returned by confirmation.")] batch_id: ID,
+        #[graphql(
+            desc = "Choose whether to restore links or only end protection.",
+            default
+        )]
+        mode: EpisodeFileSegmentRevertMode,
+    ) -> GqlResult<EpisodeFileSegmentsRunPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.revert_episode_file_segments_with_mode(&actor, batch_id.to_string(), mode.into())
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
     }
 
     /// Put back the episode links one repair run moved.

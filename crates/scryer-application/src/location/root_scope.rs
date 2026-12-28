@@ -473,6 +473,8 @@ pub struct BlockedTitle {
     pub title_name: String,
     pub reason: String,
     pub reason_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_path: Option<String>,
 }
 
 /// The every-title ledger FR-023 demands: assigned titles in, the same number
@@ -1263,6 +1265,7 @@ pub struct RootScopeTitleDraft {
     /// `Some` is what makes the title [`RootScopeTitleOutcome::Blocked`].
     pub blocked_reason: Option<String>,
     pub blocked_reason_code: Option<String>,
+    pub(super) segment_conflict_path: Option<String>,
 
     /// Where this title's folder lands, from [`resolve_root_scope_folders`].
     /// `None` for a change to an unconfigured path, which needs no resolution:
@@ -1292,6 +1295,7 @@ impl RootScopeTitleDraft {
             hardlinks: Vec::new(),
             blocked_reason: None,
             blocked_reason_code: None,
+            segment_conflict_path: None,
             resolved: None,
             destination_entries: Vec::new(),
             destination_identity: None,
@@ -1406,6 +1410,7 @@ pub struct PlannedRootScope {
     pub content: RootContentInventory,
     pub retirement: RootRetirementContract,
     pub warnings: Vec<String>,
+    pub(super) dedup_candidates: Vec<PlanItem>,
 }
 
 impl PlannedRootScope {
@@ -1668,6 +1673,11 @@ pub fn build_root_scope_plan(request: &RootScopePlanRequest) -> PlannedRootScope
         }
     }
     let classification = classification_from(request, &accounting, &content, &title_items);
+    let dedup_candidates = title_items
+        .iter()
+        .filter(|item| item.kind == PlanItemKind::Dedup)
+        .cloned()
+        .collect();
     builder.extend(title_items);
 
     // FR-024 (7) / FR-027: unexplained content is listed, item by item, so it is
@@ -1712,6 +1722,7 @@ pub fn build_root_scope_plan(request: &RootScopePlanRequest) -> PlannedRootScope
         content,
         retirement,
         warnings,
+        dedup_candidates,
     }
 }
 
@@ -1734,6 +1745,7 @@ fn build_accounting(titles: &[RootScopeTitleDraft]) -> TitleAccounting {
                         format!("\"{}\" needs a repair before it can move", draft.title_name)
                     }),
                     reason_code: draft.blocked_reason_code.clone(),
+                    file_path: draft.segment_conflict_path.clone(),
                 });
             }
         }
@@ -1874,6 +1886,7 @@ fn root_move_draft(
         hardlinks: draft.hardlinks.clone(),
         destination_entries: draft.destination_entries.clone(),
         blocked_reason: draft.blocked_reason.clone(),
+        segment_conflict_path: draft.segment_conflict_path.clone(),
         destination_identity: draft.destination_identity.clone(),
         facet_conversion: None,
         associations: TitleAssociationFacts::default(),
@@ -2441,6 +2454,45 @@ mod change_path_tests {
         // It produces no instructions, but the runner still knows it existed.
         assert_eq!(planned.execution.unresolved_titles, 1);
         assert_eq!(planned.execution.titles.len(), 1);
+    }
+
+    #[test]
+    fn a_segment_conflict_names_the_file_and_keeps_the_other_title_in_the_preview() {
+        use crate::episode_segments_refusal as refusal;
+        let path = "/media/old/Movie D/episode.mkv";
+        let mut conflict = blocked(
+            "movie-d",
+            "/media/old/Movie D",
+            refusal::IDENTICAL_COPY_CONFLICT_MESSAGE,
+        );
+        conflict.blocked_reason_code = Some(refusal::IDENTICAL_COPY_CONFLICT.into());
+        conflict.segment_conflict_path = Some(path.into());
+        let planned = build_root_scope_plan(&request(vec![
+            conflict,
+            title(
+                "movie-a",
+                "/media/old/Movie A",
+                vec![tracked("/media/old/Movie A/a.mkv", 10)],
+            ),
+        ]));
+
+        assert_eq!(planned.accounting.blocked, 1);
+        let blocked = &planned.accounting.blocked_titles[0];
+        assert_eq!(blocked.title_id, "movie-d");
+        assert_eq!(blocked.file_path.as_deref(), Some(path));
+        assert_eq!(
+            blocked.reason_code.as_deref(),
+            Some(refusal::IDENTICAL_COPY_CONFLICT)
+        );
+        let item = &planned
+            .plan
+            .section(PlanItemKind::Blocked)
+            .unwrap()
+            .items
+            .items[0];
+        assert_eq!(item.source_path.as_deref(), Some(path));
+        assert_eq!(item.reason_code, blocked.reason_code);
+        assert!(planned.execution.title("movie-a").is_some());
     }
 
     // ── US4 scenario 2: identity, role, and default retention ────────────────

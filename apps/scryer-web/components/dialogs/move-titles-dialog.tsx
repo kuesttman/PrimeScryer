@@ -1357,6 +1357,8 @@ function SummaryCell({ label, value }: { label: string; value: string }) {
 
 /** Plan item reasons the dialog explains in the reader's language. */
 const PLAN_ITEM_REASON_KEYS: Record<string, string> = {
+  EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT:
+    "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT",
   merge_quality_profile_not_on_destination:
     "qualityProfiles.merge.planItemBlocked",
 };
@@ -1501,7 +1503,10 @@ function ClassificationGroup({
               />
               {entry.reason ? (
                 <span className="block text-muted-foreground">
-                  {entry.reason}
+                  {entry.reasonCode ===
+                  "EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT"
+                    ? t("error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT")
+                    : entry.reason}
                 </span>
               ) : null}
             </li>

@@ -1147,8 +1147,30 @@ pub(in crate::media::shows::store) async fn undo(
 
     let now = time_arg(matches!(tx, SqlTx::Postgres(_)), Utc::now());
     for chunk in selected.chunks(MERGE_CHUNK) {
+        let ids = chunk
+            .iter()
+            .map(|pair| SqlArg::Text(pair.id.clone()))
+            .collect::<Vec<_>>();
+        // Undo only the links still pointing to this merge's destination.
+        // A subsequent merge may have advanced the same record's revision.
+        // Undo leaves that revision advanced.
+        tx.execute(
+            &format!(
+                "UPDATE ps_episode_file_segment_links AS l SET episode_id = m.from_episode_id
+                   FROM ps_episode_merges m
+                   JOIN ps_episode_file_segment_merge_links j ON j.merge_id = m.id
+                   JOIN ps_episode_file_segments s ON s.id = j.segment_id
+                  WHERE j.merge_id IN ({}) AND s.reverted_at IS NULL
+                    AND s.title_id = m.title_id AND s.file_id = j.file_id
+                    AND l.segment_id = j.segment_id AND l.snapshot = j.snapshot
+                    AND l.ordinal = j.ordinal AND l.episode_id = m.into_episode_id",
+                bind_placeholders(chunk.len())
+            ),
+            &ids,
+        )
+        .await?;
         let mut args = vec![now.clone()];
-        args.extend(chunk.iter().map(|pair| SqlArg::Text(pair.id.clone())));
+        args.extend(ids);
         let sql = format!(
             "UPDATE ps_episode_merges SET undone_at = {{}} WHERE id IN ({})",
             bind_placeholders(chunk.len())

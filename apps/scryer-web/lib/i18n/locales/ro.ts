@@ -54,6 +54,8 @@ const ro: LocaleDictionary = {
     "Fișierele sau proprietatea folderelor s-au schimbat. Reîmprospătați previzualizarea înainte de aplicare.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirmați ștergerile definitive listate înainte de a continua.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "Fișierele identice au legături cu episoadele sau înregistrări de segmente incompatibile. Ambele fișiere au fost păstrate.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Un fișier s-a schimbat de la previzualizare. Reîmprospătați previzualizarea.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -2048,6 +2050,8 @@ const ro: LocaleDictionary = {
     "Se refuză înlocuirea fișierului, deoarece coșul de reciclare nu este disponibil.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Destinația restaurării s-a schimbat după confirmare; previzualizați și reîncercați acest element.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "Fișierul de destinație are segmente de episod confirmate. Restaurează păstrând ambele fișiere.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Un alt fișier a ocupat destinația restaurării. Fișierul selectat se află încă în coșul de reciclare.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -14615,6 +14619,8 @@ const ro: LocaleDictionary = {
     "Fișierele folosesc sezoanele comunității",
   "pendingImports.layoutChoice.failed":
     "Salvarea numerotării bibliotecii a eșuat.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "Protecția segmentelor de episod a împiedicat această acțiune.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "În așteptare: această bibliotecă păstrează fișierele înlocuite, iar ținta are o versiune principală și una suplimentară.",
   "pendingImports.review.start": "Verifică unul câte unul",

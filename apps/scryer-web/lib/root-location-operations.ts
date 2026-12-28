@@ -26,6 +26,7 @@ export type LocationBlockedTitle = {
   titleName: string;
   reason: string;
   reasonCode: string | null;
+  filePath: string | null;
 };
 
 /**
@@ -247,6 +248,9 @@ const ROOT_REASON_CODES: readonly string[] = [
 
 /** The translation key for a reason code, or null when there is none. */
 export function rootReasonKey(code: string | null | undefined): string | null {
+  if (code === "EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT") {
+    return "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT";
+  }
   if (!code || !ROOT_REASON_CODES.includes(code)) {
     return null;
   }

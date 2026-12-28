@@ -404,6 +404,10 @@ fn episode_number(value: Option<&str>) -> Option<u32> {
 
 /// Plan the repair of one title from its catalog and the title listing of its
 /// files (one row per link). Reads nothing and touches no disk.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "repair plans from catalog rows, numbering and file protection read in batches"
+)]
 pub(crate) fn plan_episode_link_repair(
     title: &Title,
     collections: &[Collection],
@@ -412,6 +416,7 @@ pub(crate) fn plan_episode_link_repair(
     bridge: Option<&AnimeNumberingBridge>,
     rows: &[TitleMediaFile],
     inactive: &[crate::FileEpisodeLinkRecord],
+    segmented: &HashSet<String>,
 ) -> EpisodeLinkRepairPlan {
     let stored = StoredLinks::read(rows, inactive);
     let mut by_position = HashMap::<(u32, u32), Vec<&Episode>>::new();
@@ -468,6 +473,26 @@ pub(crate) fn plan_episode_link_repair(
                 file.links.keys().cloned().collect::<BTreeSet<_>>(),
             )
         };
+        if segmented.contains(file_id) {
+            let (season, numbers) = named_position(file_path)
+                .map(|(season, numbers, _)| (season, numbers))
+                .unwrap_or_default();
+            plan.files_examined += 1;
+            refused.push(PlannedFile {
+                item: EpisodeLinkRepairItem {
+                    file_id: file_id.to_owned(),
+                    file_path: file_path.to_owned(),
+                    named_season: season,
+                    named_episodes: numbers,
+                    linked_episode_ids: stored_ids.into_iter().collect(),
+                    target_episode_ids: Vec::new(),
+                    refusal: Some(crate::episode_segments_refusal::PROTECTED),
+                    conflicting_file_id: None,
+                },
+                link_move: None,
+            });
+            continue;
+        }
         if scryer_domain::is_disc_image(Path::new(file_path)) {
             continue;
         }
@@ -781,11 +806,25 @@ impl AppUseCase {
             .media_files
             .list_inactive_episode_primaries(&title.id)
             .await?;
+        let ids = run
+            .iter()
+            .map(|change| change.file_id.clone())
+            .collect::<Vec<_>>();
+        let segmented = self
+            .services
+            .library
+            .media_files
+            .protected_episode_segment_files(&ids)
+            .await?;
         let stored = StoredLinks::read(&rows, &inactive);
         let mut protected = HashSet::new();
         let mut candidates = Vec::new();
         let mut refused = Vec::new();
         for change in run {
+            if segmented.contains(&change.file_id) {
+                refused.push(crate::episode_segments_refusal::PROTECTED);
+                continue;
+            }
             let file = stored.by_file.get(change.file_id.as_str());
             let original_slot = change
                 .profile_slot
@@ -937,6 +976,13 @@ impl AppUseCase {
             .media_files
             .list_inactive_episode_primaries(&title.id)
             .await?;
+        let ids = rows.iter().map(|row| row.id.clone()).collect::<Vec<_>>();
+        let segmented = self
+            .services
+            .library
+            .media_files
+            .protected_episode_segment_files(&ids)
+            .await?;
         let title = title.clone();
         tokio::task::spawn_blocking(move || {
             plan_episode_link_repair(
@@ -947,6 +993,7 @@ impl AppUseCase {
                 bridge.as_ref(),
                 &rows,
                 &inactive,
+                &segmented,
             )
         })
         .await

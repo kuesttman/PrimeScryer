@@ -2513,6 +2513,56 @@ async fn psc144_restore_collision_preserves_all_files() {
 
 #[cfg(unix)]
 #[tokio::test]
+async fn replacing_a_protected_recycle_destination_preserves_both_files() {
+    let fixture = TitleDeleteFixture::new().await;
+    let (app, original, entry_id) = recycled_kept_feature(&fixture).await;
+    let payload = fixture
+        .fixture
+        .root_a()
+        .join(".scryer-recycle")
+        .join(&entry_id)
+        .join(original.file_name().unwrap());
+    std::fs::write(&original, b"protected incumbent").unwrap();
+    let files = Arc::new(MockMediaFileRepo::default());
+    let incumbent = files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: fixture.kept.id.clone(),
+            file_path: crate::stored_paths::path_to_stored_string(&original),
+            size_bytes: 19,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    files
+        .segment_protection
+        .lock()
+        .unwrap()
+        .insert(incumbent.clone());
+    let app = app.with_test_overrides(|services| services.with_media_files(files.clone()));
+
+    let run = restore_replacing_existing(&fixture, &app, &entry_id).await;
+    let summary: serde_json::Value =
+        serde_json::from_str(run.summary_json.as_deref().expect("restore result")).unwrap();
+    assert_eq!(
+        summary["items"][0]["reason"],
+        "JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED"
+    );
+    assert_eq!(std::fs::read(original).unwrap(), b"protected incumbent");
+    assert_eq!(
+        std::fs::read(payload).unwrap(),
+        b"synthetic-other-feature content"
+    );
+    assert!(
+        files
+            .get_media_file_by_id(&incumbent)
+            .await
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
 async fn psc144_restore_db_failure_keeps_foreign_occupant() {
     let fixture = TitleDeleteFixture::new().await;
     let (app, original, entry_id) = recycled_kept_feature(&fixture).await;

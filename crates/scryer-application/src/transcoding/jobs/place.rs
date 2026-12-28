@@ -850,6 +850,7 @@ pub(crate) async fn place_transcode_output(
             None,
             None,
             &bad_files,
+            !is_automated(job),
             // This job was told to replace its original; a job told to keep
             // it places the encode beside it instead, below. A job nobody
             // asked for by hand replaces it only while the swap finds no

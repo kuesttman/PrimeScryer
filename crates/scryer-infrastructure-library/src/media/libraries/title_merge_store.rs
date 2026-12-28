@@ -819,6 +819,7 @@ async fn repoint_media_files(
     map: &MergeIdentityMap,
     outcome: &mut MergeOutcome,
 ) -> AppResult<()> {
+    repoint_episode_file_segments(tx, map).await?;
     let moved = tx
         .execute(
             "UPDATE media_files SET title_id = {} WHERE title_id = {}",
@@ -925,6 +926,32 @@ async fn repoint_media_files(
     }
 
     Ok(())
+}
+
+async fn repoint_episode_file_segments(
+    tx: &mut SqlTx<'_>,
+    map: &MergeIdentityMap,
+) -> AppResult<()> {
+    let moved = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        "UPDATE ps_episode_file_segments SET title_id = {},
+            library_id = (SELECT library_id FROM titles WHERE id = {})
+          WHERE reverted_at IS NULL
+            AND file_id IN (SELECT id FROM media_files WHERE title_id = {})
+          RETURNING file_id",
+        &[
+            SqlArg::Text(map.destination_title_id.clone()),
+            SqlArg::Text(map.destination_title_id.clone()),
+            SqlArg::Text(map.source_title_id.clone()),
+        ],
+    )
+    .await?;
+    let ids = moved
+        .iter()
+        .map(|row| row.text("file_id"))
+        .collect::<AppResult<Vec<_>>>()?;
+    crate::media::search::media_file_store::episode_segments::remap_segment_episodes(tx, &ids, map)
+        .await
 }
 
 /// Step 2. History follows the content: `history_events.title_id` and

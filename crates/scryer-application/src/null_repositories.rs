@@ -1510,6 +1510,35 @@ pub struct NullMediaFileRepository;
 
 #[async_trait]
 impl MediaFileRepository for NullMediaFileRepository {
+    async fn protected_episode_segment_files(
+        &self,
+        _file_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        Err(AppError::Repository(
+            "episode segment protection is unavailable".into(),
+        ))
+    }
+
+    async fn upgrade_touches_episode_file_segments(
+        &self,
+        _profile_slot: &scryer_domain::ProfileSlot,
+        _episode_ids: &[String],
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "episode segment protection is unavailable".into(),
+        ))
+    }
+
+    async fn episode_merges_conflicting_with_segments(
+        &self,
+        _title_id: &str,
+        _merges: &[crate::EpisodeMerge],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        Err(AppError::Repository(
+            "episode segment protection is unavailable".into(),
+        ))
+    }
+
     async fn insert_media_file(&self, _input: &InsertMediaFileInput) -> AppResult<String> {
         Err(AppError::Repository(
             "media file repository is not configured".to_string(),

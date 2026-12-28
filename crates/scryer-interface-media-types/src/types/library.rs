@@ -1878,6 +1878,154 @@ pub struct ReassignEpisodeFileInput {
 }
 
 #[derive(InputObject)]
+/// An episode position in the title's catalog numbering.
+pub struct EpisodeFileSegmentPositionInput {
+    /// Season number, including zero for specials.
+    pub season: i32,
+    /// Episode number in that season.
+    pub episode: i32,
+}
+
+#[derive(InputObject)]
+/// One catalog file and its episodes in playback order.
+pub struct EpisodeFileSegmentsRowInput {
+    /// Series or anime title that owns the file.
+    pub title_id: ID,
+    /// Exact full path stored in the catalog.
+    pub file_path: String,
+    /// Episode positions in playback order, starting with the first segment.
+    pub positions: Vec<EpisodeFileSegmentPositionInput>,
+}
+
+impl EpisodeFileSegmentsRowInput {
+    pub fn into_application(self) -> scryer_application::episode_file_segments::SegmentInput {
+        use scryer_application::episode_file_segments::{SegmentInput, SegmentPosition};
+        SegmentInput {
+            title_id: self.title_id.to_string(),
+            file_path: self.file_path,
+            positions: self
+                .positions
+                .into_iter()
+                .map(|position| SegmentPosition {
+                    season: position.season,
+                    episode: position.episode,
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Enum, Clone, Copy, Default, PartialEq, Eq)]
+/// How to end a file's confirmed episode segment record.
+pub enum EpisodeFileSegmentRevertMode {
+    /// Restore the original links and roles when the recorded change still holds.
+    #[default]
+    RestoreLinks,
+    /// End protection and keep the current links and roles.
+    EndProtection,
+}
+
+impl From<EpisodeFileSegmentRevertMode>
+    for scryer_application::episode_file_segments::SegmentRevertMode
+{
+    fn from(mode: EpisodeFileSegmentRevertMode) -> Self {
+        match mode {
+            EpisodeFileSegmentRevertMode::RestoreLinks => Self::RestoreLinks,
+            EpisodeFileSegmentRevertMode::EndProtection => Self::EndProtection,
+        }
+    }
+}
+
+#[derive(async_graphql::Enum, Clone, Copy, PartialEq, Eq)]
+/// The file's role for one episode in its quality profile.
+pub enum EpisodeFileSegmentRoleValue {
+    /// The primary file of the episode.
+    Primary,
+    /// An additional file of the episode.
+    Additional,
+}
+
+#[derive(SimpleObject)]
+/// One episode link and its role.
+pub struct EpisodeFileSegmentLinkPayload {
+    /// Catalog episode identity.
+    pub episode_id: ID,
+    /// Role of the file for this episode.
+    pub role: EpisodeFileSegmentRoleValue,
+}
+
+#[derive(SimpleObject)]
+/// The proposed or recorded change for one input row.
+pub struct EpisodeFileSegmentsRowPayload {
+    /// Zero-based index in the original input.
+    pub row_number: i32,
+    /// Catalog title identity.
+    pub title_id: ID,
+    /// Exact catalog path from the request.
+    pub file_path: String,
+    /// Catalog file identity when resolved.
+    pub file_id: Option<ID>,
+    /// Stable refusal code when the row could not be changed.
+    pub refusal: Option<String>,
+    /// File links at the start of the operation.
+    pub before: Vec<EpisodeFileSegmentLinkPayload>,
+    /// Proposed or recorded result, in segment order for confirmation.
+    pub after: Vec<EpisodeFileSegmentLinkPayload>,
+}
+
+impl From<scryer_application::episode_file_segments::SegmentRow> for EpisodeFileSegmentsRowPayload {
+    fn from(row: scryer_application::episode_file_segments::SegmentRow) -> Self {
+        use scryer_application::MediaFileRole;
+        use scryer_application::episode_file_segments::SegmentLink;
+        fn from_link(link: SegmentLink) -> EpisodeFileSegmentLinkPayload {
+            EpisodeFileSegmentLinkPayload {
+                episode_id: link.episode_id.into(),
+                role: match link.role {
+                    MediaFileRole::Primary => EpisodeFileSegmentRoleValue::Primary,
+                    MediaFileRole::Additional => EpisodeFileSegmentRoleValue::Additional,
+                },
+            }
+        }
+        Self {
+            row_number: row.row_number,
+            title_id: row.title_id.into(),
+            file_path: row.file_path,
+            file_id: row.file_id.map(Into::into),
+            refusal: row.refusal,
+            before: row.before.into_iter().map(from_link).collect(),
+            after: row.after.into_iter().map(from_link).collect(),
+        }
+    }
+}
+
+#[derive(SimpleObject)]
+/// Preview of confirming a batch of episode file segments.
+pub struct EpisodeFileSegmentsPreviewPayload {
+    /// Fingerprint required to confirm these rows against the current catalog.
+    pub fingerprint: String,
+    /// Proposed changes and refusals, in input order.
+    pub rows: Vec<EpisodeFileSegmentsRowPayload>,
+}
+
+#[derive(SimpleObject)]
+/// Result of confirming or reversing an episode file segment batch.
+pub struct EpisodeFileSegmentsRunPayload {
+    /// Durable batch identity used for reversal.
+    pub batch_id: ID,
+    /// Changes and refusals, in the order of the original input.
+    pub rows: Vec<EpisodeFileSegmentsRowPayload>,
+}
+
+impl From<scryer_application::episode_file_segments::SegmentRun> for EpisodeFileSegmentsRunPayload {
+    fn from(run: scryer_application::episode_file_segments::SegmentRun) -> Self {
+        Self {
+            batch_id: run.batch_id.into(),
+            rows: run.rows.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(InputObject)]
 /// Request to preview an episode link repair of one series or anime title.
 pub struct EpisodeLinkRepairPreviewInput {
     /// Title whose stored episode links are compared with its file names.

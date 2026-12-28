@@ -291,6 +291,7 @@ impl AppUseCase {
                 tag_conflicts,
                 recheck_shared,
                 super::action_execution::RecheckFilePresence::Probe,
+                true,
             )
             .await
         {
@@ -947,6 +948,7 @@ impl AppUseCase {
                     tag_conflicts,
                     recheck_shared,
                     super::action_execution::RecheckFilePresence::Probe,
+                    true,
                 )
                 .await;
             let (title, input) = match decision {
@@ -1087,6 +1089,7 @@ impl AppUseCase {
                                     tag_conflicts,
                                     recheck_shared,
                                     super::action_execution::RecheckFilePresence::Probe,
+                                    true,
                                 )
                                 .await
                             {
@@ -1144,6 +1147,15 @@ impl AppUseCase {
                 Err(AppError::LocationOperationBusy(_)) => Ok(SequenceStepResult::Held(
                     execution_reason::LOCATION_OPERATION_HOLD,
                 )),
+                Err(error)
+                    if crate::episode_segments_refusal::holds_deletion(
+                        error.validation_reason(),
+                    ) =>
+                {
+                    Ok(SequenceStepResult::Held(
+                        execution_reason::EPISODE_SEGMENTS_PROTECTED,
+                    ))
+                }
                 other => other,
             };
             match result {

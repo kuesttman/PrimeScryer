@@ -3273,6 +3273,7 @@ mod tests {
                     demoted_file_ids: Vec::new(),
                     episode_link_repair: None,
                     episode_link_repair_blocks: None,
+                    episode_segment_protection_ended: None,
                 }),
             });
             changes.push(change);

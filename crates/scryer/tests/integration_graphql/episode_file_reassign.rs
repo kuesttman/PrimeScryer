@@ -1963,3 +1963,6 @@ async fn graphql_reassign_episode_file_puts_the_links_back_when_the_rename_fails
 
 #[path = "episode_link_repair.rs"]
 mod episode_link_repair;
+
+#[path = "episode_file_segments.rs"]
+mod episode_file_segments;

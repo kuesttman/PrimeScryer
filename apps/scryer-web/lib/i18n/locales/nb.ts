@@ -53,6 +53,8 @@ const nb: LocaleDictionary = {
     "Filer eller mappeeierskap er endret. Oppdater forhåndsvisningen før du bruker endringen.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bekreft de oppførte permanente slettingene før du fortsetter.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "De identiske filene har motstridende episodekoblinger eller segmentregistreringer. Begge filene ble beholdt.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "En fil er endret siden forhåndsvisningen. Oppdater forhåndsvisningen.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -2018,6 +2020,8 @@ const nb: LocaleDictionary = {
     "Nekter å erstatte filen fordi papirkurven er utilgjengelig.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Gjenopprettingsmålet ble endret etter bekreftelsen; forhåndsvis og prøv dette elementet på nytt.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "Målfilen har bekreftede episodesegmenter. Behold begge filene ved gjenoppretting.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "En annen fil tok plassen til gjenopprettingen. Den valgte filen ligger fortsatt i papirkurven.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -14348,6 +14352,8 @@ const nb: LocaleDictionary = {
     "Filene bruker fellesskapets sesonger",
   "pendingImports.layoutChoice.failed":
     "Kunne ikke lagre biblioteknummereringen.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "Beskyttelse av episodesegmenter hindret denne handlingen.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "På vent: Dette biblioteket beholder erstattede filer, og målet har både en primær og en ekstra versjon.",
   "pendingImports.review.start": "Gå gjennom én om gangen",

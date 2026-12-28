@@ -51,6 +51,8 @@ const fi: LocaleDictionary = {
     "Tiedostot tai kansion omistajuus muuttuivat. Päivitä esikatselu ennen käyttöönottoa.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Vahvista luetellut pysyvät poistot ennen jatkamista.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "Identtisillä tiedostoilla on ristiriitaiset jaksokytkennät tai segmenttitietueet. Molemmat tiedostot säilytettiin.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Tiedosto muuttui esikatselun jälkeen. Päivitä esikatselu.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -2017,6 +2019,8 @@ const fi: LocaleDictionary = {
     "Tiedostoa ei korvata, koska roskakori ei ole käytettävissä.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Palautuskohde muuttui vahvistuksen jälkeen; esikatsele ja yritä tätä kohdetta uudelleen.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "Kohdetiedostolla on vahvistettuja jaksosegmenttejä. Säilytä palautettaessa molemmat tiedostot.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Toinen tiedosto varasi palautuksen kohdepolun. Valittu tiedosto on yhä roskakorissa.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -14279,6 +14283,8 @@ const fi: LocaleDictionary = {
     "Tiedostot käyttävät yhteisön kausia",
   "pendingImports.layoutChoice.failed":
     "Kirjaston numeroinnin tallentaminen epäonnistui.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "Jaksosegmenttien suojaus esti tämän toiminnon.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "Pidossa: tämä kirjasto säilyttää korvatut tiedostot, ja kohteella on sekä ensisijainen että lisäversio.",
   "pendingImports.review.start": "Käy läpi yksi kerrallaan",

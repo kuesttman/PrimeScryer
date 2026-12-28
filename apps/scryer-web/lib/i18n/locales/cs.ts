@@ -513,6 +513,8 @@ const cs: LocaleDictionary = {
     "Soubor nebyl nahrazen, protože koš není dostupný.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Cíl obnovení se po potvrzení změnil; zobrazte náhled a zkuste tuto položku znovu.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "Cílový soubor má potvrzené segmenty epizod. Při obnovení zachovejte oba soubory.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Cílové místo pro obnovení obsadil jiný soubor. Vybraný soubor zůstal v koši.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -1054,6 +1056,8 @@ const cs: LocaleDictionary = {
     "Soubory nebo vlastnictví složky se změnily. Před použitím obnovte náhled.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Před pokračováním potvrďte uvedená trvalá smazání.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "Totožné soubory mají neslučitelné vazby na epizody nebo záznamy segmentů. Oba soubory byly zachovány.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Soubor se od náhledu změnil. Obnovte náhled.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -11544,6 +11548,8 @@ const cs: LocaleDictionary = {
   "pendingImports.layoutChoice.community": "Soubory používají komunitní řady",
   "pendingImports.layoutChoice.failed":
     "Číslování knihovny se nepodařilo uložit.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "Ochrana segmentů epizod zabránila této akci.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "Pozastaveno: tato knihovna uchovává nahrazené soubory a cíl má hlavní i další verzi.",
   "pendingImports.review.start": "Kontrolovat po jednom",

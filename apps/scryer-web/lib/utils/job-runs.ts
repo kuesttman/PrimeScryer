@@ -427,6 +427,22 @@ export function libraryDeletionFailureReason(
   return typeof reason === "string" && reason !== "" ? reason : null;
 }
 
+/** Whether a recycle restore preserved a destination with confirmed segments. */
+export function recycleRestoreHeldByEpisodeSegments(
+  run: Pick<JobRun, "jobKey" | "summaryJson">,
+): boolean {
+  if (run.jobKey !== "RECYCLE_BIN_RESTORE") return false;
+  const items = jsonRecord(run.summaryJson)?.items;
+  return (
+    Array.isArray(items) &&
+    items.some(
+      (item: unknown) =>
+        isRecord(item) &&
+        item.reason === "JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED",
+    )
+  );
+}
+
 /** How far a running library deletion has got, from its progress. */
 export function libraryDeletionProgress(
   run: Pick<JobRun, "jobKey" | "status" | "progressJson">,

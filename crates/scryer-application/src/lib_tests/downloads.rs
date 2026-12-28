@@ -8270,6 +8270,72 @@ async fn superseded_cleanup_leaves_another_quality_profiles_file_alone() {
     assert!(recycled_added.is_empty(), "{recycled_added:?}");
 }
 
+#[tokio::test]
+async fn superseded_cleanup_keeps_segmented_incumbent_and_recycles_unprotected_one() {
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let media_files = Arc::new(MockMediaFileRepo::default());
+        let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            media_files: media_files.clone(),
+            ..Default::default()
+        })
+        .await;
+        let folder = fixture.library_dir.path().join("Fail Closed Pack");
+        std::fs::create_dir_all(&folder).unwrap();
+        let segmented_path = folder.join("segmented.mkv");
+        let ordinary_path = folder.join("ordinary.mkv");
+        let mut ids = Vec::new();
+        for path in [&segmented_path, &ordinary_path] {
+            std::fs::write(path, b"incumbent").unwrap();
+            let id = media_files
+                .insert_media_file(&crate::InsertMediaFileInput {
+                    title_id: fixture.title.id.clone(),
+                    file_path: path.to_string_lossy().into_owned(),
+                    size_bytes: 9,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            media_files
+                .link_file_to_episode(&id, &fixture.episode.id)
+                .await
+                .unwrap();
+            ids.push(id);
+        }
+        media_files
+            .segment_protection
+            .lock()
+            .unwrap()
+            .insert(ids[0].clone());
+        let superseded = media_files
+            .list_live_media_files_for_episode_ids(
+                &fixture.title.id,
+                std::slice::from_ref(&fixture.episode.id),
+            )
+            .await
+            .unwrap();
+        assert_eq!(superseded.len(), 2);
+        crate::import::workflow::cleanup_superseded_episode_incumbents(
+            &fixture.app,
+            &fixture.title,
+            &superseded,
+            "replacement",
+            &folder.join("replacement.mkv"),
+            &scryer_domain::ProfileSlot::main(),
+        )
+        .await;
+        assert_eq!(std::fs::read(&segmented_path).unwrap(), b"incumbent");
+        assert!(!ordinary_path.exists());
+        let remaining = media_files
+            .list_media_files_for_title(&fixture.title.id)
+            .await
+            .unwrap();
+        assert!(remaining.iter().any(|file| file.id == ids[0]));
+        assert!(!remaining.iter().any(|file| file.id == ids[1]));
+    })
+    .await
+    .expect("superseded cleanup completes");
+}
+
 /// No set-aside upgrade name is left in `folder`.
 #[cfg(unix)]
 fn assert_no_upgrade_guard_names(folder: &Path) {

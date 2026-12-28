@@ -8396,6 +8396,142 @@ type EmptyRecycleBinPayload {
 }
 
 """
+One episode link and its role.
+"""
+type EpisodeFileSegmentLinkPayload {
+	"""
+	Catalog episode identity.
+	"""
+	episodeId: ID!
+	"""
+	Role of the file for this episode.
+	"""
+	role: EpisodeFileSegmentRoleValue!
+}
+
+"""
+An episode position in the title's catalog numbering.
+"""
+input EpisodeFileSegmentPositionInput {
+	"""
+	Season number, including zero for specials.
+	"""
+	season: Int!
+	"""
+	Episode number in that season.
+	"""
+	episode: Int!
+}
+
+"""
+How to end a file's confirmed episode segment record.
+"""
+enum EpisodeFileSegmentRevertMode {
+	"""
+	Restore the original links and roles when the recorded change still holds.
+	"""
+	RESTORE_LINKS
+	"""
+	End protection and keep the current links and roles.
+	"""
+	END_PROTECTION
+}
+
+"""
+The file's role for one episode in its quality profile.
+"""
+enum EpisodeFileSegmentRoleValue {
+	"""
+	The primary file of the episode.
+	"""
+	PRIMARY
+	"""
+	An additional file of the episode.
+	"""
+	ADDITIONAL
+}
+
+"""
+Preview of confirming a batch of episode file segments.
+"""
+type EpisodeFileSegmentsPreviewPayload {
+	"""
+	Fingerprint required to confirm these rows against the current catalog.
+	"""
+	fingerprint: String!
+	"""
+	Proposed changes and refusals, in input order.
+	"""
+	rows: [EpisodeFileSegmentsRowPayload!]!
+}
+
+"""
+One catalog file and its episodes in playback order.
+"""
+input EpisodeFileSegmentsRowInput {
+	"""
+	Series or anime title that owns the file.
+	"""
+	titleId: ID!
+	"""
+	Exact full path stored in the catalog.
+	"""
+	filePath: String!
+	"""
+	Episode positions in playback order, starting with the first segment.
+	"""
+	positions: [EpisodeFileSegmentPositionInput!]!
+}
+
+"""
+The proposed or recorded change for one input row.
+"""
+type EpisodeFileSegmentsRowPayload {
+	"""
+	Zero-based index in the original input.
+	"""
+	rowNumber: Int!
+	"""
+	Catalog title identity.
+	"""
+	titleId: ID!
+	"""
+	Exact catalog path from the request.
+	"""
+	filePath: String!
+	"""
+	Catalog file identity when resolved.
+	"""
+	fileId: ID
+	"""
+	Stable refusal code when the row could not be changed.
+	"""
+	refusal: String
+	"""
+	File links at the start of the operation.
+	"""
+	before: [EpisodeFileSegmentLinkPayload!]!
+	"""
+	Proposed or recorded result, in segment order for confirmation.
+	"""
+	after: [EpisodeFileSegmentLinkPayload!]!
+}
+
+"""
+Result of confirming or reversing an episode file segment batch.
+"""
+type EpisodeFileSegmentsRunPayload {
+	"""
+	Durable batch identity used for reversal.
+	"""
+	batchId: ID!
+	"""
+	Changes and refusals, in the order of the original input.
+	"""
+	rows: [EpisodeFileSegmentsRowPayload!]!
+}
+
+"""
 One file whose stored episode links are not the episodes its name states.
 """
 type EpisodeLinkRepairItemPayload {
@@ -18021,6 +18157,10 @@ type LocationBlockedTitlePayload {
 	Machine-readable reason, for grouping and translation.
 	"""
 	reasonCode: String
+	"""
+	The file whose episode segment links block the title, when applicable.
+	"""
+	filePath: String
 }
 
 """
@@ -26143,6 +26283,23 @@ type MutationRoot {
 		input: ReassignEpisodeFileInput!
 	): ReassignEpisodeFilePayload!
 	"""
+	Confirm the eligible rows of an episode file segment preview atomically.
+	"""
+	applyEpisodeFileSegments(
+		"""
+		The same catalog files and positions used for the preview.
+		"""
+		rows: [EpisodeFileSegmentsRowInput!]!,
+		"""
+		Fingerprint returned by the preview.
+		"""
+		fingerprint: String!,
+		"""
+		Caller-chosen identifier for retrying this exact confirmation.
+		"""
+		requestId: ID!
+	): EpisodeFileSegmentsRunPayload!
+	"""
 	Move the stored episode links of one title's files to the episodes
 	their own names state, exactly as `episodeLinkRepairPreview` listed.
 	
@@ -26187,6 +26344,19 @@ type MutationRoot {
 		"""
 		input: UndoEpisodeMergeInput!
 	): UndoEpisodeMergePayload!
+	"""
+	Restore the original links and roles, or explicitly end protection while keeping the current links.
+	"""
+	revertEpisodeFileSegments(
+		"""
+		Batch identity returned by confirmation.
+		"""
+		batchId: ID!,
+		"""
+		Choose whether to restore links or only end protection.
+		"""
+		mode: EpisodeFileSegmentRevertMode! = RESTORE_LINKS
+	): EpisodeFileSegmentsRunPayload!
 	"""
 	Put back the episode links one repair run moved.
 	
@@ -32841,6 +33011,15 @@ type QueryRoot {
 		"""
 		input: DeleteEpisodeFilesPreviewInput!
 	): DeleteEpisodeFilesPreviewPayload!
+	"""
+	Preview confirming ordered episode segments for up to 500 catalog files.
+	"""
+	previewEpisodeFileSegments(
+		"""
+		Catalog files and their ordered episode positions.
+		"""
+		rows: [EpisodeFileSegmentsRowInput!]!
+	): EpisodeFileSegmentsPreviewPayload!
 	"""
 	Preview an episode link repair of one series or anime title: the files
 	whose stored episode links are not the episodes their own names state,

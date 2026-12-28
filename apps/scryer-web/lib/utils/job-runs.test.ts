@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   jobInstanceKey,
   libraryDeletionFailureReason,
+  recycleRestoreHeldByEpisodeSegments,
   libraryDeletionProgress,
   longRunningJobs,
   mergeLatestJobRun,
@@ -478,5 +479,31 @@ test("library deletion runs report their pass while running and their reason whe
   assert.equal(
     libraryDeletionFailureReason({ ...failed, summaryJson: { reason: null } }),
     null,
+  );
+});
+
+test("recycle restore reads the protected destination reason from a batch result", () => {
+  const summaryJson = {
+    items: [
+      { status: "completed" },
+      {
+        status: "failed",
+        reason: "JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED",
+      },
+    ],
+  };
+  assert.equal(
+    recycleRestoreHeldByEpisodeSegments({
+      jobKey: "RECYCLE_BIN_RESTORE",
+      summaryJson: JSON.stringify(summaryJson),
+    }),
+    true,
+  );
+  assert.equal(
+    recycleRestoreHeldByEpisodeSegments({
+      jobKey: "RECYCLE_BIN_PURGE",
+      summaryJson,
+    }),
+    false,
   );
 });

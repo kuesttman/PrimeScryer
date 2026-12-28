@@ -1359,6 +1359,8 @@ const zh_CN: LocaleDictionary = {
     "拒绝取代文件，因为回收站无法使用。",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "确认后还原目的地已变更；请预览后重试此项目。",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "目标文件有已确认的剧集分段。恢复时请选择保留两个文件。",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "另一个文件占用了还原目标位置。所选文件仍在回收站中。",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING": "此计划脚本已在执行中。",
@@ -3145,6 +3147,8 @@ const zh_CN: LocaleDictionary = {
     "文件或文件夹归属已变更。套用前请刷新预览。",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "继续前请确认列出的永久删除项目。",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "两个内容相同的文件存在冲突的剧集关联或分段记录。两个文件均已保留。",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "预览后有文件已变更。请刷新预览。",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -12514,6 +12518,8 @@ const zh_CN: LocaleDictionary = {
   "pendingImports.layoutChoice.official": "文件使用官方季别",
   "pendingImports.layoutChoice.community": "文件使用社区季别",
   "pendingImports.layoutChoice.failed": "无法保存媒体库编号。",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "剧集分段保护阻止了此操作。",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "已暂缓：此媒体库保留被替换的文件，且目标同时有主版本和附加版本。",
   "pendingImports.review.start": "逐个核对",

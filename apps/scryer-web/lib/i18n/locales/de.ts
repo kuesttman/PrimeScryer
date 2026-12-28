@@ -1504,6 +1504,8 @@ const de: LocaleDictionary = {
     "Die Datei wird nicht ersetzt, weil der Papierkorb nicht verfügbar ist.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Das Wiederherstellungsziel hat sich nach der Bestätigung geändert; erstelle eine neue Vorschau und versuche dieses Element erneut.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "Die Zieldatei hat bestätigte Episodensegmente. Behalte bei der Wiederherstellung beide Dateien.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Eine andere Datei belegt das Wiederherstellungsziel. Die ausgewählte Datei liegt weiterhin im Papierkorb.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -3564,6 +3566,8 @@ const de: LocaleDictionary = {
     "Dateien oder Ordnerzuordnung haben sich geändert. Aktualisiere die Vorschau vor dem Anwenden.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bestätige die aufgeführten endgültigen Löschungen, bevor du fortfährst.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "Die identischen Dateien haben widersprüchliche Episodenzuordnungen oder Segmenteinträge. Beide Dateien wurden behalten.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Eine Datei hat sich seit der Vorschau geändert. Aktualisiere die Vorschau.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -14153,6 +14157,8 @@ const de: LocaleDictionary = {
     "Dateien verwenden Community-Staffeln",
   "pendingImports.layoutChoice.failed":
     "Die Bibliotheksnummerierung konnte nicht gespeichert werden.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "Der Schutz der Episodensegmente hat diese Aktion verhindert.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "Zurückgehalten: Diese Bibliothek behält ersetzte Dateien, und das Ziel hat eine primäre und eine zusätzliche Version.",
   "pendingImports.review.start": "Einzeln prüfen",

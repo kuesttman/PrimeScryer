@@ -6207,6 +6207,9 @@ pub struct MediaFileReassignedEventData {
     /// Total number of blocks, present on the first event of a split run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub episode_link_repair_blocks: Option<usize>,
+    /// An operator ended segment protection while keeping the current links.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episode_segment_protection_ended: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]

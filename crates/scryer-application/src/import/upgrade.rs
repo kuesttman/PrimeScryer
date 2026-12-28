@@ -64,8 +64,8 @@ impl UpgradeOutcome {
 pub(crate) enum ReplacedFile {
     /// Recycle it, or delete it when the recycle bin is off.
     Retire,
-    /// [`Self::Retire`] for a replacement no person asked for: while the
-    /// library keeps replaced files, the swap is refused with
+    /// [`Self::Retire`] with an extra condition: while the library keeps
+    /// replaced files, the swap is refused with
     /// [`crate::error_reasons::import::REPLACED_FILE_HAS_KEPT_VERSIONS`]
     /// unless the old file is still the only version. A refused swap leaves
     /// the old file at its path and in the catalog.
@@ -413,6 +413,7 @@ pub(crate) async fn execute_upgrade(
     announced_size_bytes: Option<i64>,
     completed: Option<&scryer_domain::CompletedDownload>,
     bad_files: &crate::post_download_gate::TitleBadFiles,
+    operator_replacement: bool,
     replaced_file: ReplacedFile,
 ) -> AppResult<UpgradeResult> {
     crate::catalog_sources::offer_downloads::require_empty_offer_target(completed, true)?;
@@ -429,11 +430,47 @@ pub(crate) async fn execute_upgrade(
     if let Some(rejection) = bad_files.upgrade_refusal(app, &[existing_file]).await {
         return Ok(UpgradeResult::Rejected(rejection));
     }
+    let episode_upgrade = title.facet != scryer_domain::MediaFacet::Movie;
+    let segment_incumbents = episode_upgrade.then(|| {
+        std::iter::once(&existing_file.id)
+            .chain(superseded_file_ids)
+            .filter(|id| !operator_replacement || *id != &existing_file.id)
+            .cloned()
+            .collect::<Vec<_>>()
+    });
+    if let Some(incumbents) = &segment_incumbents {
+        let checked = if operator_replacement {
+            app.ensure_unprotected_episode_files(incumbents).await
+        } else {
+            app.ensure_unprotected_episode_upgrade(
+                import_profile_slot,
+                target_episode_ids,
+                incumbents,
+            )
+            .await
+        };
+        if let Err(error) = checked {
+            return segment_upgrade_refusal(error);
+        }
+    }
     let audit_actor = DomainEventActor::from(actor);
 
     let renames_held = app
         .hold_title_for_replacement(&existing_file.title_id)
         .await?;
+    let manual_coverage = (episode_upgrade && operator_replacement && !replaced_file.is_kept())
+        .then(|| replaced_episode_ids(target_episode_ids, existing_file));
+    let media_files = &app.services.library.media_files;
+    if let Some(episode_ids) = &manual_coverage {
+        media_files
+            .check_manual_episode_segment_coverage(
+                existing_file,
+                episode_ids,
+                superseded_file_ids,
+                None,
+            )
+            .await?;
+    }
     let old_path = stored_path_to_path_buf(&existing_file.file_path);
     ensure_old_file_disposition_ready(recycle_config, &old_path)?;
     // A kept file stays at its path, so the replacement takes a name of its
@@ -470,7 +507,7 @@ pub(crate) async fn execute_upgrade(
         dest_path.to_path_buf()
     };
 
-    let replacement = prepare_replacement_before_old_removal(
+    let mut replacement = prepare_replacement_before_old_removal(
         app,
         import_id,
         title,
@@ -490,14 +527,56 @@ pub(crate) async fn execute_upgrade(
         import_mode,
         announced_size_bytes,
         completed,
+        episode_upgrade,
     )
     .await?;
 
+    replacement.operator_selected = operator_replacement;
+    // Preparation took the title's segment guard after transfer and before
+    // publishing the replacement row. Keep it through the physical swap.
+    if let Some(mut incumbents) = segment_incumbents {
+        incumbents.push(replacement.new_file_id.clone());
+        let checked = if operator_replacement {
+            async {
+                app.ensure_unprotected_episode_files(&incumbents).await?;
+                if let Some(episode_ids) = &manual_coverage {
+                    media_files
+                        .check_manual_episode_segment_coverage(
+                            existing_file,
+                            episode_ids,
+                            superseded_file_ids,
+                            Some(&replacement.new_file_id),
+                        )
+                        .await?;
+                }
+                Ok(())
+            }
+            .await
+        } else {
+            app.ensure_unprotected_episode_upgrade(
+                import_profile_slot,
+                target_episode_ids,
+                &incumbents,
+            )
+            .await
+        };
+        if let Err(error) = checked {
+            rollback_new_replacement(
+                app,
+                &replacement.new_file_id,
+                &replacement.import_path,
+                replacement.reused_existing,
+                replacement.destination_created,
+            )
+            .await;
+            return segment_upgrade_refusal(error);
+        }
+    }
     let finalized = finalize_prepared_upgrade(
         app,
         title,
         existing_file,
-        &replacement,
+        &mut replacement,
         recycle_config,
         &old_path,
         replacement_media_root,
@@ -505,6 +584,7 @@ pub(crate) async fn execute_upgrade(
         replaced_file,
     )
     .await?;
+    drop(replacement.segment_guard.take());
     drop(renames_held);
     let recycle_entry_committed = finalized.recycled;
 
@@ -666,7 +746,9 @@ pub(crate) async fn replace_paired_film_file(
             )
         })?;
     let final_path_string = path_to_stored_string(&dest_path);
-    let replacement = PreparedUpgradeReplacement {
+    let mut replacement = PreparedUpgradeReplacement {
+        segment_guard: None,
+        operator_selected: false,
         new_file_id: claimed.media_file_id,
         reused_existing: matches!(
             claimed.disposition,
@@ -696,7 +778,7 @@ pub(crate) async fn replace_paired_film_file(
         app,
         other,
         paired_old,
-        &replacement,
+        &mut replacement,
         &recycle.recycle_config,
         &old_path,
         Some(&recycle.media_root),
@@ -802,6 +884,8 @@ struct FinalizedUpgrade {
 }
 
 struct PreparedUpgradeReplacement {
+    segment_guard: Option<tokio::sync::OwnedMutexGuard<()>>,
+    operator_selected: bool,
     new_file_id: String,
     reused_existing: bool,
     destination_created: bool,
@@ -1317,7 +1401,34 @@ async fn reconcile_same_path_upgrade_guard(
         return Ok(false);
     }
 
-    match validated.manifest.phase.as_str() {
+    let phase = validated.manifest.phase.as_str();
+    let segments = if matches!(
+        phase,
+        UPGRADE_GUARD_PHASE_PLACING
+            | UPGRADE_GUARD_PHASE_PLANNED
+            | UPGRADE_GUARD_PHASE_OLD_MOVED
+            | UPGRADE_GUARD_PHASE_REPLACEMENT_MOVED
+    ) && old_media_row_active(app, &validated.manifest).await?
+    {
+        // Recovery already holds the global guard. Never wait for the
+        // per-title guard that a live swap acquires before the global one.
+        let Some(guard) = app
+            .try_episode_segment_write_guard(&validated.manifest.title_id)
+            .await
+        else {
+            return Ok(false);
+        };
+        app.ensure_unprotected_episode_files(std::slice::from_ref(
+            &validated.manifest.replacement_file_id,
+        ))
+        .await?;
+        Some(guard)
+    } else {
+        None
+    };
+
+    let _segments = segments;
+    match phase {
         UPGRADE_GUARD_PHASE_PLACING => {
             reconcile_placing_upgrade_guard(app, guard_path, &validated).await
         }
@@ -1751,6 +1862,7 @@ async fn prepare_replacement_before_old_removal(
     import_mode: ImportMode,
     announced_size_bytes: Option<i64>,
     completed: Option<&scryer_domain::CompletedDownload>,
+    hold_segments_for_swap: bool,
 ) -> AppResult<PreparedUpgradeReplacement> {
     let import_path_string = path_to_stored_string(import_path);
     // The replacement is transferred exactly like a first import: through the
@@ -1788,6 +1900,11 @@ async fn prepare_replacement_before_old_removal(
         }
     })?;
 
+    let segment_guard = if hold_segments_for_swap {
+        Some(app.episode_segment_write_guard(&title.id).await)
+    } else {
+        None
+    };
     let media_file_input = InsertMediaFileInput {
         title_id: title.id.clone(),
         file_path: import_path_string.clone(),
@@ -1879,6 +1996,8 @@ async fn prepare_replacement_before_old_removal(
     };
 
     Ok(PreparedUpgradeReplacement {
+        segment_guard,
+        operator_selected: false,
         new_file_id,
         reused_existing,
         destination_created,
@@ -1949,6 +2068,7 @@ pub(crate) async fn place_beside_original(
         ImportMode::HardlinkOrCopy,
         None,
         None,
+        title.facet != scryer_domain::MediaFacet::Movie,
     )
     .await?;
     // The import linked every target episode when it claimed the
@@ -1994,7 +2114,7 @@ async fn finalize_prepared_upgrade(
     app: &AppUseCase,
     title: &Title,
     existing_file: &TitleMediaFile,
-    replacement: &PreparedUpgradeReplacement,
+    replacement: &mut PreparedUpgradeReplacement,
     recycle_config: &RecycleBinConfig,
     old_path: &Path,
     replacement_media_root: Option<&str>,
@@ -2044,6 +2164,24 @@ async fn finalize_prepared_upgrade(
     }
 }
 
+pub(crate) fn segment_upgrade_rejection() -> crate::post_download_gate::ImportedFileRejection {
+    crate::post_download_gate::ImportedFileRejection {
+        message: "The upgrade would replace a file with confirmed episode segments.".into(),
+        recycle_reason: crate::episode_segments_refusal::PROTECTED,
+        skip_reason: Some(scryer_domain::ImportSkipReason::PolicyMismatch),
+        blocking_rule_codes: Vec::new(),
+        declared_extent: None,
+    }
+}
+
+fn segment_upgrade_refusal(error: AppError) -> AppResult<UpgradeResult> {
+    if error.validation_reason() == Some(crate::episode_segments_refusal::PROTECTED) {
+        Ok(UpgradeResult::Rejected(segment_upgrade_rejection()))
+    } else {
+        Err(error)
+    }
+}
+
 /// Ask, before the old file is moved, whether the swap would refuse it. The
 /// replacement took as long as its copy to prepare, so this is where an
 /// upgrade that ended meanwhile is usually found, with nothing to restore.
@@ -2088,6 +2226,16 @@ async fn swap_replaced_media_file(
     if replaced_file == ReplacedFile::RetireOnlyVersion {
         media_files
             .replace_only_version_for_upgrade(
+                &existing_file.id,
+                &replacement.new_file_id,
+                &replacement.final_path_string,
+                &replacement.superseded_file_ids,
+                replacement.operator_selected,
+            )
+            .await
+    } else if replacement.operator_selected {
+        media_files
+            .replace_manual_media_file_for_upgrade(
                 &existing_file.id,
                 &replacement.new_file_id,
                 &replacement.final_path_string,
@@ -2156,6 +2304,7 @@ async fn finalize_kept_upgrade(
             &existing_file.id,
             &replacement.new_file_id,
             &replacement.superseded_file_ids,
+            replacement.operator_selected,
         )
         .await
         .map_err(|error| match error.validation_reason() {
@@ -2264,7 +2413,7 @@ async fn finalize_distinct_path_upgrade(
     app: &AppUseCase,
     title: &Title,
     existing_file: &TitleMediaFile,
-    replacement: &PreparedUpgradeReplacement,
+    replacement: &mut PreparedUpgradeReplacement,
     recycle_config: &RecycleBinConfig,
     old_path: &Path,
     replacement_media_root: Option<&str>,
@@ -2313,7 +2462,7 @@ async fn finalize_distinct_path_upgrade(
         )
         .await;
         return match rollback_result {
-            Ok(()) if has_kept_versions(&error) => Err(error),
+            Ok(()) if error.validation_reason().is_some() => Err(error),
             Ok(()) => Err(AppError::Repository(format!(
                 "failed to replace media file record after old-file disposition; restored old file: {error}"
             ))),
@@ -2351,6 +2500,9 @@ async fn finalize_distinct_path_upgrade(
     })?;
 
     let replacement_physical_path = stored_path_to_path_buf(&replacement.final_path_string);
+    // The old identity is gone and the replacement has been verified.
+    // Finalizing the old file's recycle entry no longer needs this guard.
+    drop(replacement.segment_guard.take());
     let recycled = commit_old_file_disposition_after_db_success(
         old_disposition,
         &replacement.new_file_id,
@@ -2657,7 +2809,7 @@ async fn finalize_same_path_upgrade(
     app: &AppUseCase,
     title: &Title,
     existing_file: &TitleMediaFile,
-    replacement: &PreparedUpgradeReplacement,
+    replacement: &mut PreparedUpgradeReplacement,
     recycle_config: &RecycleBinConfig,
     old_path: &Path,
     replacement_media_root: Option<&str>,
@@ -2850,7 +3002,7 @@ async fn finalize_same_path_upgrade(
         }
         remove_same_path_upgrade_guard_file(&guard_path).await;
         rollback_record().await;
-        if has_kept_versions(&error) {
+        if error.validation_reason().is_some() {
             return Err(error);
         }
         return Err(AppError::Repository(format!(
@@ -2892,6 +3044,9 @@ async fn finalize_same_path_upgrade(
     })?;
 
     let replacement_physical_path = stored_path_to_path_buf(&replacement.final_path_string);
+    // The old identity is gone and the replacement has been verified.
+    // Finalizing the old file's recycle entry no longer needs this guard.
+    drop(replacement.segment_guard.take());
     let recycled = dispose_old_file_after_verified_upgrade(
         recycle_config,
         existing_file,

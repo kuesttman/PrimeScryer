@@ -122,6 +122,10 @@ const RELEASED_CHECKSUMS: &[(i64, &str)] = &[
         12,
         "42ce902d6b350e86fb11cbe17f86bee276a4a4035811578737d0f4b7530d189a",
     ),
+    (
+        13,
+        "209e98e840566c72da161830651de8a6a9e5061e8ed49868e6efda411588974b",
+    ),
 ];
 
 // ---------------------------------------------------------------------------
@@ -1083,6 +1087,14 @@ async fn sqlite_episode_merge_migration_upgrades_the_released_track() {
         .unwrap();
     assert!(sqlite_table_exists(&pool, "ps_episode_merges").await);
     assert!(sqlite_table_exists(&pool, "ps_episode_merge_kept_apart").await);
+    for table in [
+        "ps_episode_file_segment_batches",
+        "ps_episode_file_segments",
+        "ps_episode_file_segment_links",
+        "ps_episode_file_segment_merge_links",
+    ] {
+        assert!(sqlite_table_exists(&pool, table).await);
+    }
     assert_eq!(sqlite_ledger(&pool).await, registry_rows(PS_MIGRATIONS));
 }
 
@@ -1104,6 +1116,14 @@ async fn postgres_episode_merge_migration_upgrades_the_released_track() {
         .unwrap();
     assert!(pg_table_exists(&pool, "ps_episode_merges").await);
     assert!(pg_table_exists(&pool, "ps_episode_merge_kept_apart").await);
+    for table in [
+        "ps_episode_file_segment_batches",
+        "ps_episode_file_segments",
+        "ps_episode_file_segment_links",
+        "ps_episode_file_segment_merge_links",
+    ] {
+        assert!(pg_table_exists(&pool, table).await);
+    }
     assert_eq!(pg_ledger(&pool).await, registry_rows(PS_MIGRATIONS));
     pool.close().await;
     scratch.finish().await;

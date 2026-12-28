@@ -51,6 +51,44 @@ use crate::ports::LocationOperationRepository;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::{AppError, AppResult};
 
+/// Catalog rows on the two sides of an identical-copy resolution.
+#[derive(Debug, Clone)]
+pub struct IdenticalMediaCopy {
+    pub source_title_id: String,
+    pub source_id: String,
+    pub source_path: String,
+    pub survivor_id: String,
+    pub survivor_path: String,
+    /// The resolution proved the full content, or established two links to one file.
+    pub(super) full_content_verified: bool,
+}
+
+impl IdenticalMediaCopy {
+    pub fn segment_conflict(&self) -> AppError {
+        use crate::episode_segments_refusal as refusal;
+        AppError::validation_refused_with_facts(
+            refusal::IDENTICAL_COPY_CONFLICT,
+            refusal::IDENTICAL_COPY_CONFLICT_MESSAGE,
+            vec![crate::RefusalFact::new(
+                "filePath",
+                self.source_path.as_str(),
+            )],
+        )
+    }
+
+    /// Read both files whole. This comparison never changes either name.
+    pub(super) async fn same_content(&self) -> bool {
+        Disk::process()
+            .check(
+                stored_path_to_path_buf(&self.source_path),
+                stored_path_to_path_buf(&self.survivor_path),
+                crate::disk::Depth::Full,
+            )
+            .await
+            == crate::disk::Check::Same
+    }
+}
+
 // ── Seam: configured destination permissions ────────────────────────────────
 
 /// Applies the operator's configured file and folder permissions to content a
@@ -165,6 +203,14 @@ pub trait RootMoveCatalog: Send + Sync {
             "Folder conflict cleanup is unavailable".into(),
         ))
     }
+    async fn check_segment_copies_before_transfer(
+        &self,
+        _operation_id: &str,
+        _title: &super::root_move::RootMoveTitleExecution,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn has_other_media_at_path(
         &self,
         _title_id: &str,
@@ -209,6 +255,18 @@ pub trait RootMoveCatalog: Send + Sync {
     /// removes the duplicate that would otherwise point at a dropped file.
     /// A row that is already gone is success — cleanup runs again on resume.
     async fn delete_media_file(&self, media_file_id: &str) -> AppResult<()>;
+
+    async fn reconcile_identical_media_copies(
+        &self,
+        copies: &[IdenticalMediaCopy],
+        _owner_title_id: &str,
+        _operation_id: &str,
+    ) -> AppResult<()> {
+        for copy in copies {
+            self.delete_media_file(&copy.source_id).await?;
+        }
+        Ok(())
+    }
 
     /// Assign the folder the title now owns.
     async fn set_title_folder_path(&self, title_id: &str, stored_path: &str) -> AppResult<()>;
@@ -982,6 +1040,23 @@ impl<'a> RootMoveReconciler<'a> {
         self
     }
 
+    /// Drop the waiting identical copies, one transaction for all of them.
+    async fn flush_identical_copies(
+        &self,
+        pending: &mut Vec<IdenticalMediaCopy>,
+        owner_title_id: &str,
+        operation_id: &str,
+    ) -> AppResult<()> {
+        if pending.is_empty() {
+            return Ok(());
+        }
+        self.catalog
+            .reconcile_identical_media_copies(pending, owner_title_id, operation_id)
+            .await?;
+        pending.clear();
+        Ok(())
+    }
+
     /// Write the waiting media-file paths. When the grouped write fails, they
     /// are written again one at a time, so the rows before the failing one are
     /// kept and the same error is returned, as writing each in turn would.
@@ -1157,6 +1232,19 @@ impl<'a> RootMoveReconciler<'a> {
 
 #[async_trait]
 impl TitleReconciler for RootMoveReconciler<'_> {
+    async fn check_before_transfer(
+        &self,
+        operation: &LocationOperation,
+        title: &PlannedTitle,
+    ) -> AppResult<()> {
+        if let Some(planned) = self.plan.title(&title.title_id) {
+            self.catalog
+                .check_segment_copies_before_transfer(&operation.id, planned)
+                .await?;
+        }
+        Ok(())
+    }
+
     async fn reconcile_title(
         &self,
         operation: &LocationOperation,
@@ -1241,10 +1329,17 @@ impl TitleReconciler for RootMoveReconciler<'_> {
         // The owner's media rows, read once on the first identical copy and
         // kept in step with this loop's own writes, so each identical copy is
         // judged against the catalog as the writes before it left it.
-        let mut owner_media: Option<Option<Vec<(String, String)>>> = None;
-        // Path writes wait here and go out together, ahead of any removal, so
-        // the catalog sees them in the order the loop decided them.
+        let mut owner_media: Option<Option<HashMap<String, BTreeSet<String>>>> = None;
+        let mut owner_paths = HashMap::new();
+        // Consecutive writes of one kind wait here and go out together. Each
+        // kind flushes the other first, so the catalog sees them in the order
+        // the loop decided them: a later path may be one a removal frees, and
+        // a removal's survivor may be a row a path write put there. At most
+        // one of the two holds anything at a time. Each batch commits
+        // atomically, with ordered per-row replay for failed path batches.
+        // A later conflict leaves earlier commits intact for resume.
         let mut pending_paths: Vec<(String, String)> = Vec::new();
+        let mut pending_copies: Vec<IdenticalMediaCopy> = Vec::new();
         for file in planned.files.iter().chain(
             self.plan
                 .catalog_paths
@@ -1256,58 +1351,94 @@ impl TitleReconciler for RootMoveReconciler<'_> {
                 continue;
             };
             let resolution = resolution_by_source.get(file.source_path.as_str()).copied();
-            let redundant = match resolution {
+            let survivor = match resolution {
                 Some(row)
                     if row.disposition == super::resolution::ResolutionDisposition::Identical =>
                 {
                     if owner_media.is_none() {
                         // The read must see the writes decided before it.
                         self.flush_media_file_paths(&mut pending_paths).await?;
-                        owner_media = Some(
-                            self.catalog
-                                .media_file_paths_for_title(owner_title_id)
-                                .await?,
-                        );
+                        let rows = self
+                            .catalog
+                            .media_file_paths_for_title(owner_title_id)
+                            .await?;
+                        owner_media = Some(rows.map(|rows| {
+                            let mut by_path = HashMap::<String, BTreeSet<String>>::new();
+                            for (id, path) in rows {
+                                by_path.entry(path.clone()).or_default().insert(id.clone());
+                                owner_paths.insert(id, path);
+                            }
+                            by_path
+                        }));
                     }
                     match owner_media.as_ref().and_then(Option::as_ref) {
                         Some(rows) => rows
-                            .iter()
-                            .any(|(id, path)| id != media_file_id && *path == row.destination_path),
+                            .get(&row.destination_path)
+                            .and_then(|ids| ids.iter().find(|id| id.as_str() != media_file_id))
+                            .cloned(),
                         None => {
                             self.flush_media_file_paths(&mut pending_paths).await?;
-                            self.catalog
+                            if self
+                                .catalog
                                 .has_other_media_at_path(
                                     owner_title_id,
                                     &row.destination_path,
                                     media_file_id,
                                 )
                                 .await?
+                            {
+                                self.catalog.delete_media_file(media_file_id).await?;
+                                continue;
+                            }
+                            None
                         }
                     }
                 }
-                _ => false,
+                _ => None,
             };
-            if redundant {
+            if let Some(survivor_id) = survivor {
+                let resolution = resolution.expect("a survivor requires an identical resolution");
                 self.flush_media_file_paths(&mut pending_paths).await?;
-                self.catalog.delete_media_file(media_file_id).await?;
-                if let Some(Some(rows)) = owner_media.as_mut() {
-                    rows.retain(|(id, _)| id != media_file_id);
+                pending_copies.push(IdenticalMediaCopy {
+                    source_title_id: title.title_id.clone(),
+                    source_id: media_file_id.to_string(),
+                    source_path: file.source_path.clone(),
+                    survivor_id,
+                    survivor_path: resolution.destination_path.clone(),
+                    full_content_verified: resolution.identity_hash.is_some(),
+                });
+                if let Some(path) = owner_paths.remove(media_file_id)
+                    && let Some(ids) = owner_media
+                        .as_mut()
+                        .and_then(Option::as_mut)
+                        .and_then(|rows| rows.get_mut(&path))
+                {
+                    ids.remove(media_file_id);
                 }
             } else {
                 let destination = resolution
                     .map(|row| row.destination_path.as_str())
                     .unwrap_or(&file.destination_path);
-                if let Some(Some(rows)) = owner_media.as_mut() {
-                    for (id, path) in rows.iter_mut() {
-                        if id == media_file_id {
-                            *path = destination.to_string();
-                        }
+                if let Some(path) = owner_paths.get_mut(media_file_id)
+                    && let Some(Some(rows)) = owner_media.as_mut()
+                    && path.as_str() != destination
+                {
+                    if let Some(ids) = rows.get_mut(path.as_str()) {
+                        ids.remove(media_file_id);
                     }
+                    rows.entry(destination.to_string())
+                        .or_default()
+                        .insert(media_file_id.to_string());
+                    *path = destination.to_string();
                 }
+                self.flush_identical_copies(&mut pending_copies, owner_title_id, &operation.id)
+                    .await?;
                 pending_paths.push((media_file_id.to_string(), destination.to_string()));
             }
         }
         self.flush_media_file_paths(&mut pending_paths).await?;
+        self.flush_identical_copies(&mut pending_copies, owner_title_id, &operation.id)
+            .await?;
 
         // For a merge there is no source title left to point anywhere —
         // the destination title owns the folder and keeps the one it

@@ -149,6 +149,34 @@ pub async fn execute_upgrade_for_test_in_profile_slot(
     import_mode: scryer_domain::ImportMode,
     import_profile_slot: Option<&scryer_domain::ProfileSlot>,
 ) -> crate::AppResult<crate::upgrade::UpgradeResult> {
+    execute_selected_upgrade_for_test(app, input, import_mode, import_profile_slot, false, false)
+        .await
+}
+
+pub async fn execute_manual_upgrade_for_test(
+    app: &AppUseCase,
+    input: UpgradeForTestInput<'_>,
+    require_only_version: bool,
+) -> crate::AppResult<crate::upgrade::UpgradeResult> {
+    execute_selected_upgrade_for_test(
+        app,
+        input,
+        scryer_domain::ImportMode::HardlinkOrCopy,
+        None,
+        true,
+        require_only_version,
+    )
+    .await
+}
+
+async fn execute_selected_upgrade_for_test(
+    app: &AppUseCase,
+    input: UpgradeForTestInput<'_>,
+    import_mode: scryer_domain::ImportMode,
+    import_profile_slot: Option<&scryer_domain::ProfileSlot>,
+    operator_selected: bool,
+    require_only_version: bool,
+) -> crate::AppResult<crate::upgrade::UpgradeResult> {
     let UpgradeForTestInput {
         actor,
         title,
@@ -183,9 +211,12 @@ pub async fn execute_upgrade_for_test_in_profile_slot(
     )
     .map(|root| crate::stored_paths::path_to_stored_string(&root));
 
-    // The title's library decides whether the replaced file stays, as it
-    // does for an import.
-    let replaced_file = crate::upgrade::replaced_file_policy(app, title).await?;
+    let replaced_file = if require_only_version {
+        crate::upgrade::ReplacedFile::RetireOnlyVersion
+    } else {
+        // Use the same library policy as an import.
+        crate::upgrade::replaced_file_policy(app, title).await?
+    };
     // Tests exercise the upgrade without a queued import record; the
     // progress writes for this id simply match no row.
     let result = crate::upgrade::execute_upgrade(
@@ -211,6 +242,7 @@ pub async fn execute_upgrade_for_test_in_profile_slot(
         None,
         None,
         &crate::post_download_gate::TitleBadFiles::for_title(&title.id),
+        operator_selected,
         replaced_file,
     )
     .await?;

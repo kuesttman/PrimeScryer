@@ -81,7 +81,6 @@ use crate::location::identity::{
     DestinationIdentityOutcome, DestinationTitleCandidate, IdentityRedirects, SourceTitleIdentity,
     detect_destination_title,
 };
-use crate::location::merge::engine::plan_merge;
 use crate::location::merge::summary::MergePreviewSummary;
 use crate::location::model::{LocationExecutionMode, LocationOperation, LocationOperationType};
 use crate::location::operations::{
@@ -337,22 +336,7 @@ impl AppUseCase {
         // FR-066/FR-071 at preview time, not at the checkpoint: the user must
         // confirm a plan whose central question — "can these two titles actually
         // be folded together?" — has already been asked.
-        let mut merge_summaries: BTreeMap<String, MergePreviewSummary> = BTreeMap::new();
-        for title in &titles {
-            let Some(destination_title_id) = identities
-                .get(&title.id)
-                .and_then(DestinationIdentityOutcome::merge_target)
-            else {
-                continue;
-            };
-            let snapshot = self
-                .services
-                .library
-                .title_merges
-                .load_merge_snapshot(&title.id, destination_title_id, None)
-                .await?;
-            merge_summaries.insert(title.id.clone(), plan_merge(&snapshot).summary);
-        }
+        let merge_plans = self.plan_destination_merges(&titles, &identities).await?;
 
         // Which folders the destination root already has, and who owns them
         // (FR-024 (3), FR-025). A path change resolves nothing: the re-anchored
@@ -435,7 +419,7 @@ impl AppUseCase {
             owners: self.title_ownership_holders().await?,
         };
         let (
-            merge_summaries,
+            merge_plans,
             resolved_by_title,
             identities,
             scope_library,
@@ -443,7 +427,7 @@ impl AppUseCase {
             media_files_by_title,
             blocker_facts,
         ) = (
-            &merge_summaries,
+            &merge_plans,
             &resolved_by_title,
             &identities,
             &library,
@@ -466,7 +450,7 @@ impl AppUseCase {
                         None => root_scope_title_blockers(
                             title,
                             blocker_facts,
-                            merge_summaries.get(&title.id),
+                            merge_plans.get(&title.id).map(|plan| &plan.summary),
                         ),
                     };
 
@@ -499,9 +483,10 @@ impl AppUseCase {
                     resolved,
                     destination_entries: facts.destination_entries,
                     destination_identity: identities.get(&title.id).cloned(),
-                    merge_summary: merge_summaries.get(&title.id).cloned(),
+                    merge_summary: merge_plans.get(&title.id).map(|plan| plan.summary.clone()),
                     blocked_reason,
                     blocked_reason_code,
+                    segment_conflict_path: None,
                     ..RootScopeTitleDraft::new(title.id.clone(), title.name.clone())
                 })
             })
@@ -572,7 +557,7 @@ impl AppUseCase {
             },
         };
 
-        let mut planned = build_root_scope_plan(&RootScopePlanRequest {
+        let mut plan_request = RootScopePlanRequest {
             library_id: library.id.clone(),
             root_id: call.root_id.clone(),
             // The *configured* source path and the path the user typed, not the
@@ -601,7 +586,26 @@ impl AppUseCase {
             same_volume,
             case_rule,
             naming,
-        });
+        };
+        let mut planned = build_root_scope_plan(&plan_request);
+        let conflicts = self
+            .root_move_segment_conflicts(
+                &planned.dedup_candidates,
+                media_files_by_title,
+                merge_plans,
+            )
+            .await?;
+        if !conflicts.is_empty() {
+            use crate::episode_segments_refusal as refusal;
+            for draft in &mut plan_request.titles {
+                if let Some(path) = conflicts.get(&draft.title_id) {
+                    draft.blocked_reason = Some(refusal::IDENTICAL_COPY_CONFLICT_MESSAGE.into());
+                    draft.blocked_reason_code = Some(refusal::IDENTICAL_COPY_CONFLICT.into());
+                    draft.segment_conflict_path = Some(path.clone());
+                }
+            }
+            planned = build_root_scope_plan(&plan_request);
+        }
 
         let assigned_title_ids: Vec<String> = titles.iter().map(|title| title.id.clone()).collect();
         planned.execution.root_change = Some(match &destination_root {

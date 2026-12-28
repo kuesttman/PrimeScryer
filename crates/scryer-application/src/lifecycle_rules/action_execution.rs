@@ -260,6 +260,8 @@ pub mod execution_reason {
     pub const ACTIVE_ACQUISITION: &str = "active_acquisition";
     /// The library keeps versions and the target has both file roles.
     pub const KEPT_VERSIONS_PROTECTED: &str = "kept_versions_protected";
+    /// Target files have confirmed segments, or their protection could not be verified.
+    pub const EPISODE_SEGMENTS_PROTECTED: &str = "episode_segments_protected";
     /// Acquisition activity could not be ruled out.
     pub const ACQUISITION_UNKNOWN: &str = "acquisition_unknown";
     /// A storage-pressure deletion owns the conservative global filesystem
@@ -364,6 +366,7 @@ pub mod execution_reason {
         WATCH_RECHECK_NEWER_FAVORITE,
         ACTIVE_ACQUISITION,
         KEPT_VERSIONS_PROTECTED,
+        EPISODE_SEGMENTS_PROTECTED,
         ACQUISITION_UNKNOWN,
         STORAGE_DELETION_IN_PROGRESS,
         ACTION_NOT_FULLY_SUPPORTED,
@@ -416,7 +419,7 @@ pub mod execution_reason {
                     "{reason} has a stray underscore"
                 );
             }
-            assert_eq!(ALL.len(), 40);
+            assert_eq!(ALL.len(), 41);
         }
     }
 }
@@ -1747,6 +1750,7 @@ impl AppUseCase {
         tag_conflicts: &Option<HashSet<String>>,
         recheck_shared: &LifecycleRecheckShared,
         presence: RecheckFilePresence,
+        check_segment_scope: bool,
     ) -> SafetyDecision {
         // (1) Re-read the rule and the gates: both can move between selection
         // and execution, and a lowered gate must stop a leased worker before
@@ -2109,6 +2113,43 @@ impl AppUseCase {
         }
         if high_risk && candidate.subject_kind != "title" && subject.ambiguous_files {
             return SafetyDecision::Hold(execution_reason::AMBIGUOUS_EPISODE_FILE_COVERAGE);
+        }
+        let deletes_title = sequence
+            .steps
+            .iter()
+            .any(|step| step.kind == LifecycleActionStepKind::DeleteTitleAndFiles);
+        let deletes_files = sequence.steps.iter().any(|step| {
+            matches!(
+                step.kind,
+                LifecycleActionStepKind::DeleteFiles | LifecycleActionStepKind::TranscodeReplace
+            )
+        });
+        if check_segment_scope
+            && title.facet != scryer_domain::MediaFacet::Movie
+            && (deletes_title || deletes_files)
+        {
+            let profile = super::scoped_deletion::candidate_deletion_profile(candidate);
+            let files = if deletes_title {
+                files_by_title
+                    .get(&title.id)
+                    .map(Vec::as_slice)
+                    .unwrap_or_default()
+            } else {
+                &subject.files
+            };
+            let ids = files
+                .iter()
+                .filter(|file| {
+                    deletes_title
+                        || profile
+                            .as_ref()
+                            .is_ok_and(|slot| slot == &file.profile_slot)
+                })
+                .map(|file| file.id.clone())
+                .collect::<Vec<_>>();
+            if self.ensure_unprotected_episode_files(&ids).await.is_err() {
+                return SafetyDecision::Hold(execution_reason::EPISODE_SEGMENTS_PROTECTED);
+            }
         }
         if library.keep_replaced_files
             && sequence.steps.iter().any(|step| {

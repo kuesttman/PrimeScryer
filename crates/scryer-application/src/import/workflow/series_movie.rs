@@ -3210,6 +3210,7 @@ async fn import_movie_download(
             release_evidence.announced_size_bytes(),
             Some(completed),
             &bad_files,
+            manual_replacement,
             replaced_file,
         )
         .await
@@ -4251,6 +4252,7 @@ async fn import_series_movie_download(
                 release_evidence.announced_size_bytes(),
                 Some(completed),
                 &bad_files,
+                manual_replacement,
                 replaced_file,
             )
             .await

@@ -1735,7 +1735,8 @@ pub(crate) async fn unlink_title_media_in_folder(
         return Ok(0);
     }
 
-    detach_title_media_in_folder(app, &title.id, folder_path).await
+    let _segments = app.episode_segment_write_guard(&title.id).await;
+    detach_title_media_in_folder_inner(app, &title.id, folder_path, None, true).await
 }
 
 /// Drop every catalog media row of `title_id` that lives inside `folder_path`,
@@ -1766,6 +1767,16 @@ pub(crate) async fn detach_title_media_in_folder_except(
     folder_path: &Path,
     kept_folder: Option<&str>,
 ) -> AppResult<u32> {
+    detach_title_media_in_folder_inner(app, title_id, folder_path, kept_folder, false).await
+}
+
+async fn detach_title_media_in_folder_inner(
+    app: &AppUseCase,
+    title_id: &str,
+    folder_path: &Path,
+    kept_folder: Option<&str>,
+    automatic: bool,
+) -> AppResult<u32> {
     if app
         .scan_file_move_claims()
         .await?
@@ -1793,14 +1804,27 @@ pub(crate) async fn detach_title_media_in_folder_except(
         })
         .map(|media_file| media_file.id)
         .collect::<Vec<_>>();
+    let protected = if automatic && !media_file_ids.is_empty() {
+        app.services
+            .library
+            .media_files
+            .protected_episode_segment_files(&media_file_ids)
+            .await?
+    } else {
+        Default::default()
+    };
+    let mut deleted = 0u32;
     for media_file_id in &media_file_ids {
+        if protected.contains(media_file_id) {
+            continue;
+        }
         app.services
             .library
             .media_files
             .delete_media_file(media_file_id)
             .await?;
+        deleted += 1;
     }
-    let deleted = media_file_ids.len() as u32;
     tracing::info!(
         title_id = %title_id,
         folder_path = %folder_path,

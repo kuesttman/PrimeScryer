@@ -301,6 +301,8 @@ pub(crate) type CatalogHook =
 
 #[derive(Default, Clone)]
 pub(crate) struct MockMediaFileRepo {
+    pub(super) segment_protection: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
+    pub(super) segment_lookup_fails: Arc<AtomicBool>,
     /// PrimeScryer: reads of kept release data for titles.
     pub(super) release_reads: Arc<std::sync::atomic::AtomicUsize>,
     pub(super) folder_path_shows: Option<Arc<MockShowRepo>>,
@@ -632,6 +634,42 @@ fn mock_first_scan_episode_role(
 
 #[async_trait]
 impl MediaFileRepository for MockMediaFileRepo {
+    async fn protected_episode_segment_files(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        if self
+            .segment_lookup_fails
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository(
+                "injected segment lookup failure".into(),
+            ));
+        }
+        let active = self.segment_protection.lock().unwrap();
+        Ok(file_ids
+            .iter()
+            .filter(|id| active.contains(*id))
+            .cloned()
+            .collect())
+    }
+
+    async fn upgrade_touches_episode_file_segments(
+        &self,
+        _profile_slot: &scryer_domain::ProfileSlot,
+        _episode_ids: &[String],
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn episode_merges_conflicting_with_segments(
+        &self,
+        _title_id: &str,
+        _merges: &[crate::EpisodeMerge],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        Ok(std::collections::HashSet::new())
+    }
+
     async fn list_media_file_releases_for_titles(
         &self,
         _title_ids: &[String],
@@ -1738,6 +1776,7 @@ impl MediaFileRepository for MockMediaFileRepo {
         replacement_file_id: &str,
         replacement_file_path: &str,
         superseded_file_ids: &[String],
+        operator_selected: bool,
     ) -> AppResult<()> {
         self.only_version(
             &self.before_only_version_swap,
@@ -1745,6 +1784,16 @@ impl MediaFileRepository for MockMediaFileRepo {
             replacement_file_id,
         )
         .await?;
+        if operator_selected {
+            return self
+                .replace_manual_media_file_for_upgrade(
+                    old_file_id,
+                    replacement_file_id,
+                    replacement_file_path,
+                    superseded_file_ids,
+                )
+                .await;
+        }
         self.replace_media_file_for_upgrade(
             old_file_id,
             replacement_file_id,
@@ -1759,6 +1808,7 @@ impl MediaFileRepository for MockMediaFileRepo {
         old_file_id: &str,
         replacement_file_id: &str,
         superseded_file_ids: &[String],
+        _operator_selected: bool,
     ) -> AppResult<()> {
         if self
             .fail_next_kept_role_swap
@@ -1799,6 +1849,17 @@ impl MediaFileRepository for MockMediaFileRepo {
             .find(|entry| entry.file_path == file_path)
             .cloned())
     }
+    async fn delete_unprotected_media_file(&self, file_id: &str) -> AppResult<()> {
+        if !self
+            .protected_episode_segment_files(&[file_id.to_owned()])
+            .await?
+            .is_empty()
+        {
+            return Err(crate::episode_file_segments::protected_error());
+        }
+        self.delete_media_file(file_id).await
+    }
+
     async fn delete_media_file(&self, file_id: &str) -> AppResult<()> {
         let hook = self.before_media_file_delete.lock().unwrap().take();
         if let Some(hook) = hook {

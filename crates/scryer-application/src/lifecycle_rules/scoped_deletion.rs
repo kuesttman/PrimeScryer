@@ -1014,6 +1014,7 @@ impl AppUseCase {
                         tag_conflicts,
                         recheck_shared,
                         recheck_presence,
+                        false, // The file is checked under the segment guard below.
                     )
                     .await
                 {
@@ -1107,6 +1108,21 @@ impl AppUseCase {
                     checkpoint.files[index].completed = true;
                     checkpoint.files[index].error = None;
                     checkpoint.files[index].error_reason = None;
+                }
+                Err(error)
+                    if crate::episode_segments_refusal::holds_deletion(
+                        error.validation_reason(),
+                    ) =>
+                {
+                    let reason = execution_reason::EPISODE_SEGMENTS_PROTECTED;
+                    checkpoint.files[index].record_reason(reason);
+                    self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
+                        .await?;
+                    return Ok(ActionResult::Held {
+                        reason,
+                        detail: serde_json::to_value(checkpoint)
+                            .map_err(|error| AppError::Repository(error.to_string()))?,
+                    });
                 }
                 Err(error) => {
                     failed = true;

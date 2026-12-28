@@ -24,6 +24,8 @@ export const LIFECYCLE_EXECUTION_REASON_KEYS: Readonly<Record<string, string>> =
       "settings.lifecycleExecutionReason.watchRecheckUnavailable",
     watch_recheck_unmapped:
       "settings.lifecycleExecutionReason.watchRecheckUnmapped",
+    episode_segments_protected:
+      "settings.lifecycleExecutionReason.episodeSegmentsProtected",
     kept_versions_protected:
       "settings.lifecycleExecutionReason.keptVersionsProtected",
     active_acquisition: "settings.lifecycleExecutionReason.activeAcquisition",

@@ -53,6 +53,8 @@ const hu: LocaleDictionary = {
     "A fájlok vagy a mappák tulajdonviszonya megváltozott. Alkalmazás előtt frissítse az előnézetet.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "A folytatás előtt erősítse meg a felsorolt végleges törléseket.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "Az azonos fájlok epizódkapcsolatai vagy szegmensrekordjai ütköznek. Mindkét fájl megmaradt.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Egy fájl megváltozott az előnézet óta. Frissítse az előnézetet.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -2034,6 +2036,8 @@ const hu: LocaleDictionary = {
     "A fájl cseréje megtagadva, mert a lomtár nem érhető el.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "A visszaállítási cél megváltozott a megerősítés után; tekintse meg az előnézetet, és próbálja újra ezt az elemet.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "A célfájlhoz megerősített epizódszegmensek tartoznak. A visszaállításkor tartsa meg mindkét fájlt.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Egy másik fájl elfoglalta a visszaállítás célhelyét. A kiválasztott fájl továbbra is a lomtárban van.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -14332,6 +14336,8 @@ const hu: LocaleDictionary = {
     "A fájlok a közösségi évadokat követik",
   "pendingImports.layoutChoice.failed":
     "Nem sikerült menteni a könyvtár számozását.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "Az epizódszegmensek védelme megakadályozta ezt a műveletet.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "Visszatartva: ez a könyvtár megőrzi a lecserélt fájlokat, és a célnak elsődleges és további verziója is van.",
   "pendingImports.review.start": "Ellenőrzés egyenként",

@@ -2867,3 +2867,117 @@ async fn a_journal_failing_its_identity_check_holds_the_candidate_across_passes(
         assert!(held.remaining_path.exists(), "{pass} pass deletes nothing");
     }
 }
+
+#[tokio::test]
+async fn confirmed_segments_hold_lifecycle_deletion_in_every_scope() {
+    use scryer_domain::LifecycleRuleSubjectKind as Subject;
+    use scryer_rules::lifecycle_actions::LifecycleActionHead as Head;
+
+    for (scope, whole_title, unreadable) in [
+        (Subject::Episode, false, false),
+        (Subject::Season, false, false),
+        (Subject::Title, false, false),
+        (Subject::Title, true, false),
+        (Subject::Title, true, true),
+    ] {
+        let fixture = title_fixture("Protected lifecycle segments", MediaFacet::Series).await;
+        let (_, episode) = season_and_episode(&fixture, 1, 2, "2020-01-02").await;
+        let relative = "Protected/Season 01/S01E02.mkv";
+        let file_id = add_episode_file(&fixture, &episode, relative).await;
+        let steps = if whole_title {
+            vec![LifecycleActionStep {
+                id: "delete_title_and_files".into(),
+                kind: LifecycleActionStepKind::DeleteTitleAndFiles,
+                parameters: LifecycleActionStepParameters::None,
+            }]
+        } else {
+            deletion_steps()
+        };
+        let mut draft = sequence_draft(steps);
+        let heads = if whole_title {
+            vec![Head::DeleteTitle]
+        } else {
+            vec![Head::Unmonitor, Head::DeleteFiles]
+        };
+        draft.rego_source = crate::lib_tests::heads_source_at("match := true\n", &heads, scope);
+        let (rule_set_id, candidate) = arm_and_evaluate(&fixture.execution, draft).await;
+        arm_destructive(&fixture, &rule_set_id).await;
+
+        // Confirmation arrives after the candidate was planned.
+        if unreadable {
+            fixture
+                .execution
+                .media_files
+                .segment_lookup_fails
+                .store(true, Ordering::SeqCst);
+        } else {
+            fixture
+                .execution
+                .media_files
+                .segment_protection
+                .lock()
+                .unwrap()
+                .insert(file_id.clone());
+        }
+        let report = fixture
+            .execution
+            .app
+            .run_every_rule_action_pass_for_tests()
+            .await
+            .unwrap();
+        assert_eq!(report.executed, 0, "{scope:?}: {report:?}");
+        let held = rule_candidates(&fixture.execution, &rule_set_id).await;
+        assert!(
+            held.iter().any(|held| {
+                held.id == candidate.id && held.state_reason == "episode_segments_protected"
+            }),
+            "{scope:?}: {held:?}"
+        );
+        assert!(fixture.root.join(relative).is_file());
+        assert!(media_file_row_exists(&fixture.execution.app, &file_id).await);
+    }
+}
+
+#[tokio::test]
+async fn lifecycle_delete_rechecks_segment_protection_between_files() {
+    let fixture = title_fixture("Late segment protection", MediaFacet::Series).await;
+    let (_, episode) = season_and_episode(&fixture, 1, 2, "2020-01-02").await;
+    let paths = [
+        "Protected/Season 01/S01E02-a.mkv",
+        "Protected/Season 01/S01E02-b.mkv",
+    ];
+    let mut ids = Vec::new();
+    for path in paths {
+        ids.push(add_episode_file(&fixture, &episode, path).await);
+    }
+    let (rule_set_id, candidate) =
+        arm_and_evaluate(&fixture.execution, sequence_draft(deletion_steps())).await;
+    arm_destructive(&fixture, &rule_set_id).await;
+
+    let files = &fixture.execution.media_files;
+    let protection = files.segment_protection.clone();
+    *files.before_media_file_delete.lock().unwrap() = Some(Box::new(move |_| {
+        protection.lock().unwrap().extend(ids);
+    }));
+    let report = fixture
+        .execution
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .unwrap();
+    assert_eq!(report.executed, 0, "{report:?}");
+    let held = rule_candidates(&fixture.execution, &rule_set_id).await;
+    assert!(
+        held.iter().any(|held| {
+            held.id == candidate.id && held.state_reason == "episode_segments_protected"
+        }),
+        "{held:?}"
+    );
+    assert_eq!(
+        paths
+            .iter()
+            .filter(|path| fixture.root.join(path).is_file())
+            .count(),
+        1
+    );
+}

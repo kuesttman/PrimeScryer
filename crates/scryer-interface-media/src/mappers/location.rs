@@ -773,6 +773,7 @@ fn from_blocked_title(title: &BlockedTitle) -> LocationBlockedTitlePayload {
         title_name: title.title_name.clone(),
         reason: title.reason.clone(),
         reason_code: title.reason_code.clone(),
+        file_path: title.file_path.as_deref().map(display_path),
     }
 }
 
