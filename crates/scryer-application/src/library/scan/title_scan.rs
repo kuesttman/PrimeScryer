@@ -5221,14 +5221,6 @@ impl AppUseCase {
             .media_files
             .ordered_active_segment_episodes(&known_file_ids)
             .await?;
-        let confirmed_episodes_by_id = if confirmed_segments.is_empty() {
-            HashMap::new()
-        } else {
-            title_episodes
-                .iter()
-                .map(|episode| (episode.id.as_str(), episode))
-                .collect()
-        };
         let mut remaining_existing_paths = existing_records_by_path
             .keys()
             .filter(|path| !preserved_paths.contains(*path))
@@ -5397,6 +5389,14 @@ impl AppUseCase {
             }
         }
 
+        let confirmed_episodes_by_id = if confirmed_segments.is_empty() {
+            HashMap::new()
+        } else {
+            title_episodes
+                .iter()
+                .map(|episode| (episode.id.as_str(), episode))
+                .collect()
+        };
         let arr_episodes = (!arr_files.is_empty()).then(|| ArrEpisodeLookup::new(&title_episodes));
         let mut arr_adoptions = ScannedArrAdoptions::default();
         let refresh_rename_anchor = refresh_inventory_folder
