@@ -1368,6 +1368,11 @@ async fn exercise_merge_undo_refusals(world: World) {
         "EPISODE_MERGE_ALREADY_UNDONE"
     );
 
+    // The refused undo rolls back after its answer returns, and pruning skips
+    // rows still locked. This update waits for that lock to be released.
+    world
+        .exec("UPDATE ps_episode_merges SET origin = origin".to_string())
+        .await;
     world
         .shows
         .prune_episode_merges(chrono::Utc::now() + chrono::Duration::days(1))
