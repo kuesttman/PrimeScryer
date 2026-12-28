@@ -776,6 +776,11 @@ function TitleLedger({
                   <span className="block opacity-90">
                     {key ? t(key) : title.reason}
                   </span>
+                  {title.filePath ? (
+                    <span className="block break-all font-[family-name:var(--font-code)]">
+                      {title.filePath}
+                    </span>
+                  ) : null}
                 </li>
               );
             })}

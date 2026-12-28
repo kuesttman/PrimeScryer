@@ -696,6 +696,8 @@ const zh_TW: LocaleDictionary = {
     "檔案或資料夾歸屬已變更。套用前請重新整理預覽。",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "繼續前請確認列出的永久刪除項目。",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "兩個內容相同的檔案有互相衝突的集數連結或分段記錄。兩個檔案皆已保留。",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "預覽後有檔案已變更。請重新整理預覽。",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -10193,6 +10195,8 @@ const zh_TW: LocaleDictionary = {
   "pendingImports.layoutChoice.official": "檔案使用官方季別",
   "pendingImports.layoutChoice.community": "檔案使用社群季別",
   "pendingImports.layoutChoice.failed": "無法儲存媒體庫編號。",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "單集片段保護阻止了這項操作。",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "已暫緩：此媒體庫保留被取代的檔案，且目標同時有主要版本和附加版本。",
   "pendingImports.review.start": "逐一核對",
@@ -11398,6 +11402,8 @@ const zh_TW: LocaleDictionary = {
     "拒絕取代檔案，因為資源回收筒無法使用。",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "確認後還原目的地已變更；請預覽後重試此項目。",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "目標檔案有已確認的集數分段。還原時請保留兩個檔案。",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "另一個檔案占用了還原的目標位置。選取的檔案仍在資源回收筒中。",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":

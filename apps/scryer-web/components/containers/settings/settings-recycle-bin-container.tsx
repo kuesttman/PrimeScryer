@@ -24,7 +24,10 @@ import {
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useJobRunToasts } from "@/components/root/job-run-provider";
 import type { LibraryRecord } from "@/lib/types";
-import { normalizeJobRun } from "@/lib/utils/job-runs";
+import {
+  normalizeJobRun,
+  recycleRestoreHeldByEpisodeSegments,
+} from "@/lib/utils/job-runs";
 import {
   APP_PERMISSIONS,
   LIBRARY_PERMISSIONS,
@@ -319,7 +322,7 @@ export function SettingsRecycleBinContainer() {
       const run = normalizeJobRun(runValue);
       if (!run) throw new Error(t("status.apiError"));
       setPendingItemIds((current) => new Set([...current, ...entryIds]));
-      const unregister = registerInteractiveJobRun(run, () => {
+      const unregister = registerInteractiveJobRun(run, (completedRun) => {
         unregister();
         jobUnregistersRef.current.delete(unregister);
         setPendingItemIds((current) => {
@@ -328,6 +331,12 @@ export function SettingsRecycleBinContainer() {
           return next;
         });
         setItemsRefreshRevision((current) => current + 1);
+        if (recycleRestoreHeldByEpisodeSegments(completedRun)) {
+          setGlobalStatus(
+            t("error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED"),
+            { level: "WARNING" },
+          );
+        }
       });
       jobUnregistersRef.current.add(unregister);
       setGlobalStatus(message, { level: "SUCCESS" });

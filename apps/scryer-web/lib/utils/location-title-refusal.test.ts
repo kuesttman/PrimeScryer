@@ -139,3 +139,16 @@ test("a source kept where a cleanup set it aside names that path", () => {
     ],
   );
 });
+
+test("a segment conflict names the affected file in a path segment", () => {
+  const reason = "EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT";
+  const path = "/library/Series/episode.mkv";
+  assert.deepEqual(
+    locationTitleRefusalMessage(reason, { filePath: path }, translate),
+    [
+      { kind: "text", text: en[ERROR_REASON_KEYS[reason]] },
+      { kind: "text", text: " " },
+      { kind: "path", path },
+    ],
+  );
+});

@@ -53,6 +53,8 @@ const pl: LocaleDictionary = {
     "Zmieniły się pliki lub właściciel folderu. Przed zastosowaniem odśwież podgląd.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Przed kontynuowaniem potwierdź wymienione trwałe usunięcia.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "Identyczne pliki mają sprzeczne powiązania z odcinkami lub zapisy segmentów. Oba pliki zachowano.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Plik zmienił się od czasu podglądu. Odśwież podgląd.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -2043,6 +2045,8 @@ const pl: LocaleDictionary = {
     "Odmowa zastąpienia pliku, ponieważ kosz jest niedostępny.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Miejsce docelowe przywracania zmieniło się po potwierdzeniu; wyświetl podgląd i ponów ten element.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "Plik docelowy ma zatwierdzone segmenty odcinków. Przywróć plik, zachowując obie wersje.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Inny plik zajął ścieżkę docelową przywracania. Wybrany plik nadal znajduje się w koszu.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -14395,6 +14399,8 @@ const pl: LocaleDictionary = {
     "Pliki używają sezonów społecznościowych",
   "pendingImports.layoutChoice.failed":
     "Nie udało się zapisać numeracji biblioteki.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "Ochrona segmentów odcinków zablokowała tę czynność.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "Wstrzymano: ta biblioteka zachowuje zastąpione pliki, a obiekt ma wersję główną i dodatkową.",
   "pendingImports.review.start": "Sprawdzaj po kolei",

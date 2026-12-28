@@ -53,6 +53,8 @@ const sv: LocaleDictionary = {
     "Filer eller mappars ägarskap har ändrats. Uppdatera förhandsgranskningen innan du verkställer.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bekräfta de listade permanenta raderingarna innan du fortsätter.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "De identiska filerna har motstridiga avsnittskopplingar eller segmentposter. Båda filerna behölls.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "En fil har ändrats sedan förhandsgranskningen. Uppdatera förhandsgranskningen.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -2024,6 +2026,8 @@ const sv: LocaleDictionary = {
     "Vägrar att ersätta filen eftersom papperskorgen inte är tillgänglig.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Återställningsmålet ändrades efter bekräftelsen; förhandsgranska och försök igen med det här objektet.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "Målfilen har bekräftade avsnittssegment. Återställ och behåll båda filerna.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "En annan fil tog platsen för återställningen. Den valda filen ligger kvar i papperskorgen.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -14324,6 +14328,8 @@ const sv: LocaleDictionary = {
     "Filerna använder gemenskapens säsonger",
   "pendingImports.layoutChoice.failed":
     "Det gick inte att spara bibliotekets numrering.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "Skyddet av avsnittssegment förhindrade den här åtgärden.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "Pausad: Det här biblioteket behåller ersatta filer, och målet har både en primär och en extra version.",
   "pendingImports.review.start": "Granska en i taget",

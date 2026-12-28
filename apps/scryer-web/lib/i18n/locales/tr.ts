@@ -52,6 +52,8 @@ const tr: LocaleDictionary = {
     "Dosyalar veya klasör sahipliği değişti. Uygulamadan önce önizlemeyi yenileyin.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Devam etmeden önce listelenen kalıcı silmeleri onaylayın.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "Özdeş dosyaların bölüm bağlantıları veya parça kayıtları çakışıyor. Her iki dosya da korundu.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Önizlemeden sonra bir dosya değişti. Önizlemeyi yenileyin.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -1990,6 +1992,8 @@ const tr: LocaleDictionary = {
     "Geri dönüşüm kutusu kullanılamadığı için dosyanın yerine yenisini koyma reddediliyor.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Geri yükleme hedefi onaydan sonra değişti; bu öğeyi önizleyip yeniden deneyin.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "Hedef dosyada onaylanmış bölüm parçaları var. Her iki dosyayı koruyarak geri yükleyin.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Geri yükleme hedefini başka bir dosya aldı. Seçilen dosya hâlâ geri dönüşüm kutusunda.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -14026,6 +14030,8 @@ const tr: LocaleDictionary = {
     "Dosyalar topluluk sezonlarını kullanıyor",
   "pendingImports.layoutChoice.failed":
     "Kitaplık numaralandırması kaydedilemedi.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "Bölüm segmentlerinin korunması bu işlemi engelledi.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "Beklemede: Bu kitaplık değiştirilen dosyaları saklar ve hedefin hem birincil hem de ek sürümü vardır.",
   "pendingImports.review.start": "Tek tek incele",

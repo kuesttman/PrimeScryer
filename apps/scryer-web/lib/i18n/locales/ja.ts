@@ -1507,6 +1507,8 @@ const ja: LocaleDictionary = {
     "ごみ箱を利用できないため、ファイルの置き換えを拒否しました。",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "確認後に復元先が変更されました。この項目をプレビューして再試行してください。",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "復元先のファイルには確認済みのエピソードセグメントがあります。両方のファイルを保持して復元してください。",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "復元先が別のファイルに占有されました。選択したファイルはごみ箱に残っています。",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -3561,6 +3563,8 @@ const ja: LocaleDictionary = {
     "ファイルまたはフォルダーの所有権が変更されました。適用する前にプレビューを更新してください。",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "続行する前に、一覧にある完全削除を確認してください。",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "同一のファイル間で、エピソードの関連付けまたはセグメントの記録が競合しています。両方のファイルを保持しました。",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "プレビュー後にファイルが変更されました。プレビューを更新してください。",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -13903,6 +13907,8 @@ const ja: LocaleDictionary = {
     "ファイルはコミュニティのシーズンを使用",
   "pendingImports.layoutChoice.failed":
     "ライブラリの番号付けを保存できませんでした。",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "エピソードの区間保護により、この操作は実行されませんでした。",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "保留中：このライブラリは置き換え前のファイルを保持し、対象にはメイン版と追加版があります。",
   "pendingImports.review.start": "1 件ずつ確認",

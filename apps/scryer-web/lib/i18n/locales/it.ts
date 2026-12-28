@@ -1504,6 +1504,8 @@ const it: LocaleDictionary = {
     "Sostituzione del file rifiutata perché il cestino non è disponibile.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "La destinazione del ripristino è cambiata dopo la conferma; visualizza l'anteprima e riprova questo elemento.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "Il file di destinazione ha segmenti di episodi confermati. Ripristina mantenendo entrambi i file.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Un altro file ha occupato la destinazione del ripristino. Il file selezionato è ancora nel cestino.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -3546,6 +3548,8 @@ const it: LocaleDictionary = {
     "I file o la proprietà delle cartelle sono cambiati. Aggiorna l'anteprima prima di applicare.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Conferma le eliminazioni definitive elencate prima di continuare.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "I file identici hanno collegamenti agli episodi o registrazioni dei segmenti incompatibili. Entrambi i file sono stati conservati.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Un file è cambiato dopo l'anteprima. Aggiorna l'anteprima.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -14089,6 +14093,8 @@ const it: LocaleDictionary = {
     "I file usano le stagioni della community",
   "pendingImports.layoutChoice.failed":
     "Impossibile salvare la numerazione della libreria.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "La protezione dei segmenti degli episodi ha impedito questa azione.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "In attesa: questa libreria conserva i file sostituiti e la destinazione ha una versione principale e una aggiuntiva.",
   "pendingImports.review.start": "Rivedi uno alla volta",

@@ -55,6 +55,8 @@ const el: LocaleDictionary = {
     "Τα αρχεία ή η κυριότητα των φακέλων άλλαξαν. Ανανεώστε την προεπισκόπηση πριν από την εφαρμογή.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Επιβεβαιώστε τις οριστικές διαγραφές της λίστας πριν συνεχίσετε.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "Τα πανομοιότυπα αρχεία έχουν ασύμβατες συνδέσεις με επεισόδια ή εγγραφές τμημάτων. Διατηρήθηκαν και τα δύο αρχεία.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Ένα αρχείο άλλαξε μετά την προεπισκόπηση. Ανανεώστε την προεπισκόπηση.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -2055,6 +2057,8 @@ const el: LocaleDictionary = {
     "Το αρχείο δεν θα αντικατασταθεί, επειδή ο κάδος ανακύκλωσης δεν είναι διαθέσιμος.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Ο προορισμός επαναφοράς άλλαξε μετά την επιβεβαίωση· κάντε προεπισκόπηση και δοκιμάστε ξανά για αυτό το στοιχείο.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "Το αρχείο προορισμού έχει επιβεβαιωμένα τμήματα επεισοδίων. Διατηρήστε και τα δύο αρχεία κατά την επαναφορά.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Ένα άλλο αρχείο κατέλαβε τη θέση επαναφοράς. Το επιλεγμένο αρχείο παραμένει στον κάδο ανακύκλωσης.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -14594,6 +14598,8 @@ const el: LocaleDictionary = {
     "Τα αρχεία χρησιμοποιούν κοινοτικές σεζόν",
   "pendingImports.layoutChoice.failed":
     "Η αποθήκευση της αρίθμησης βιβλιοθήκης απέτυχε.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "Η προστασία των τμημάτων επεισοδίων απέτρεψε αυτή την ενέργεια.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "Σε αναμονή: Αυτή η βιβλιοθήκη διατηρεί τα αρχεία που αντικαθίστανται και ο στόχος έχει κύρια και πρόσθετη έκδοση.",
   "pendingImports.review.start": "Έλεγχος ένα προς ένα",

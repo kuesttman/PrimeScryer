@@ -51,6 +51,8 @@ const en: LocaleDictionary = {
     "Files or folder ownership changed. Refresh the preview before applying.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirm the listed permanent deletions before continuing.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "The identical files have conflicting episode links or segment records. Both files were kept.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "A file changed since the preview. Refresh the preview.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -1998,6 +2000,8 @@ const en: LocaleDictionary = {
     "Refusing to replace the file because the recycle bin is unavailable.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Restore destination changed after confirmation; preview and retry this item.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "The destination has confirmed episode segments. Restore keeping both files.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Another file took the restore destination. The selected file is still in the recycle bin.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -13986,6 +13990,8 @@ const en: LocaleDictionary = {
   "pendingImports.layoutChoice.official": "Files use official seasons",
   "pendingImports.layoutChoice.community": "Files use community seasons",
   "pendingImports.layoutChoice.failed": "Failed to save the library numbering.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "Episode segment protection prevented this action.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "Held: this library keeps replaced files and the target has both a primary and an additional version.",
   "pendingImports.review.start": "Review one by one",

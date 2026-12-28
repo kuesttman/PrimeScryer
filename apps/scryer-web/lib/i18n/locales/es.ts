@@ -1507,6 +1507,8 @@ const es: LocaleDictionary = {
     "Se rechaza reemplazar el archivo porque la papelera de reciclaje no está disponible.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "El destino de la restauración cambió después de la confirmación; previsualiza y reintenta este elemento.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "El archivo de destino tiene segmentos de episodios confirmados. Restaura conservando ambos archivos.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Otro archivo ocupó el destino de la restauración. El archivo seleccionado sigue en la papelera.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -3562,6 +3564,8 @@ const es: LocaleDictionary = {
     "Los archivos o la propiedad de las carpetas han cambiado. Actualiza la vista previa antes de aplicar.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirma las eliminaciones permanentes indicadas antes de continuar.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "Los archivos idénticos tienen vínculos de episodios o registros de segmentos incompatibles. Se conservaron ambos archivos.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Un archivo ha cambiado desde la vista previa. Actualiza la vista previa.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -14148,6 +14152,8 @@ const es: LocaleDictionary = {
     "Los archivos usan temporadas de la comunidad",
   "pendingImports.layoutChoice.failed":
     "No se pudo guardar la numeración de la biblioteca.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "La protección de los segmentos de episodios impidió esta acción.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "En espera: esta biblioteca conserva los archivos reemplazados y el objetivo tiene una versión principal y otra adicional.",
   "pendingImports.review.start": "Revisar uno a uno",

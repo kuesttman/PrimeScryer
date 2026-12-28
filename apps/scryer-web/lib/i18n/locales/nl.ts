@@ -1493,6 +1493,8 @@ const nl: LocaleDictionary = {
     "Het bestand wordt niet vervangen, omdat de prullenbak niet beschikbaar is.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "De herstelbestemming is na de bevestiging gewijzigd; bekijk het voorbeeld en probeer dit item opnieuw.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "Het doelbestand heeft bevestigde afleveringssegmenten. Herstel met behoud van beide bestanden.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Een ander bestand heeft de locatie voor het herstel ingenomen. Het geselecteerde bestand staat nog in de prullenbak.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -3524,6 +3526,8 @@ const nl: LocaleDictionary = {
     "Bestanden of het eigendom van mappen zijn gewijzigd. Vernieuw het voorbeeld voordat je het toepast.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bevestig de vermelde definitieve verwijderingen voordat je doorgaat.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "De identieke bestanden hebben conflicterende afleveringskoppelingen of segmentregistraties. Beide bestanden zijn behouden.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Een bestand is gewijzigd sinds het voorbeeld. Vernieuw het voorbeeld.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -13925,6 +13929,8 @@ const nl: LocaleDictionary = {
     "Bestanden gebruiken communityseizoenen",
   "pendingImports.layoutChoice.failed":
     "Opslaan van de bibliotheeknummering mislukt.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "De bescherming van afleveringssegmenten heeft deze actie tegengehouden.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "In de wacht: deze bibliotheek bewaart vervangen bestanden en het doel heeft een primaire en een extra versie.",
   "pendingImports.review.start": "Eén voor één nalopen",

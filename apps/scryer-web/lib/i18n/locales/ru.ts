@@ -7237,6 +7237,8 @@ const ru: LocaleDictionary = {
   "pendingImports.layoutChoice.community": "Файлы используют сезоны сообщества",
   "pendingImports.layoutChoice.failed":
     "Не удалось сохранить нумерацию библиотеки.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "Защита сегментов эпизодов заблокировала это действие.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "Приостановлено: эта библиотека сохраняет заменённые файлы, а у цели есть основная и дополнительная версии.",
   "pendingImports.review.start": "Проверять по одному",
@@ -9314,6 +9316,8 @@ const ru: LocaleDictionary = {
     "Замена файла запрещена: корзина недоступна.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Путь назначения восстановления изменился после подтверждения; просмотрите этот элемент и повторите попытку.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "У файла назначения есть подтверждённые сегменты эпизодов. При восстановлении сохраните оба файла.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Другой файл занял место, предназначенное для восстановления. Выбранный файл остался в корзине.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -14661,6 +14665,8 @@ const ru: LocaleDictionary = {
     "Файлы или принадлежность папок изменились. Обновите предпросмотр перед применением.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Подтвердите перечисленные безвозвратные удаления, чтобы продолжить.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "У одинаковых файлов несовместимые связи с эпизодами или записи сегментов. Оба файла сохранены.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Файл изменился после предпросмотра. Обновите предпросмотр.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":

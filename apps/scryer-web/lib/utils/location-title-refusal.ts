@@ -48,6 +48,7 @@ export const LOCATION_TITLE_REFUSAL_REASONS: ReadonlySet<string> = new Set([
   "LOCATION_CONFLICT_MEDIA_MISSING",
   "LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED",
   "LOCATION_CONFLICT_FILE_CHANGED",
+  "EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT",
 ]);
 
 /**
@@ -129,6 +130,17 @@ export function locationTitleRefusalMessage(
   }
   if (last < message.length) {
     segments.push({ kind: "text", text: message.slice(last) });
+  }
+  if (
+    reason === "EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT" &&
+    isRecord(facts) &&
+    typeof facts.filePath === "string" &&
+    facts.filePath
+  ) {
+    segments.push(
+      { kind: "text", text: " " },
+      { kind: "path", path: facts.filePath },
+    );
   }
   return segments;
 }

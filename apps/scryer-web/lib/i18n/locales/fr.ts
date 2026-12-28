@@ -1503,6 +1503,8 @@ const fr: LocaleDictionary = {
     "Refus de remplacer le fichier, car la corbeille est indisponible.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "La destination de restauration a changé après la confirmation ; prévisualisez et réessayez cet élément.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "Le fichier de destination contient des segments d’épisode confirmés. Restaurez en conservant les deux fichiers.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Un autre fichier a pris la place prévue pour la restauration. Le fichier sélectionné est toujours dans la corbeille.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -3438,6 +3440,8 @@ const fr: LocaleDictionary = {
     "Des fichiers ou la propriété d'un dossier ont changé. Actualisez l'aperçu avant d'appliquer.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirmez les suppressions définitives listées avant de continuer.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "Les fichiers identiques ont des liens vers des épisodes ou des enregistrements de segments incompatibles. Les deux fichiers ont été conservés.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Un fichier a changé depuis l'aperçu. Actualisez l'aperçu.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -14194,6 +14198,8 @@ const fr: LocaleDictionary = {
     "Les fichiers utilisent les saisons communautaires",
   "pendingImports.layoutChoice.failed":
     "Échec de l'enregistrement de la numérotation de la bibliothèque.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "La protection des segments d’épisodes a empêché cette action.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "En attente : cette bibliothèque conserve les fichiers remplacés et la cible possède une version principale et une version supplémentaire.",
   "pendingImports.review.start": "Vérifier un par un",

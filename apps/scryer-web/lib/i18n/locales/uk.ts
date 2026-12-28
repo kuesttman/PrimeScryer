@@ -54,6 +54,8 @@ const uk: LocaleDictionary = {
     "Файли або власник папки змінилися. Оновіть попередній перегляд перед застосуванням.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Підтвердьте перелічені остаточні видалення, перш ніж продовжити.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "Однакові файли мають несумісні зв’язки з епізодами або записи сегментів. Обидва файли збережено.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Файл змінився після попереднього перегляду. Оновіть попередній перегляд.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -2021,6 +2023,8 @@ const uk: LocaleDictionary = {
     "Заміну файлу відхилено, бо кошик недоступний.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Місце відновлення змінилося після підтвердження; перегляньте й повторіть для цього елемента.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "Цільовий файл має підтверджені сегменти епізодів. Під час відновлення збережіть обидва файли.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Інший файл зайняв місце, призначене для відновлення. Вибраний файл залишився в кошику.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -14298,6 +14302,8 @@ const uk: LocaleDictionary = {
     "Файли використовують спільнотні сезони",
   "pendingImports.layoutChoice.failed":
     "Не вдалося зберегти нумерацію бібліотеки.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "Захист сегментів епізодів заблокував цю дію.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "Призупинено: ця бібліотека зберігає замінені файли, а ціль має основну й додаткову версії.",
   "pendingImports.review.start": "Перевіряти по одному",

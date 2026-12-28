@@ -6330,6 +6330,7 @@ const LOCATION_TITLE_ACCOUNTING_FIELDS = `
       titleName
       reason
       reasonCode
+      filePath
     }`;
 
 /** FR-027's three buckets plus the directory facts cleanup may act on. */

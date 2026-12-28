@@ -1485,6 +1485,8 @@ const ko: LocaleDictionary = {
     "휴지통을 사용할 수 없어 파일을 교체하지 않습니다.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "확인 후 복원 대상이 변경되었습니다. 이 항목을 미리 보고 다시 시도하세요.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "대상 파일에 확인된 에피소드 세그먼트가 있습니다. 두 파일을 모두 유지하는 방식으로 복원하세요.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "다른 파일이 복원 대상 경로를 차지했습니다. 선택한 파일은 휴지통에 남아 있습니다.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -3505,6 +3507,8 @@ const ko: LocaleDictionary = {
     "파일 또는 폴더 소유가 변경되었습니다. 적용하기 전에 미리보기를 새로고침하세요.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "계속하기 전에 표시된 영구 삭제를 확인하세요.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "동일한 파일의 에피소드 연결 또는 세그먼트 기록이 서로 충돌합니다. 두 파일을 모두 보존했습니다.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "미리보기 이후 파일이 변경되었습니다. 미리보기를 새로고침하세요.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -13550,6 +13554,8 @@ const ko: LocaleDictionary = {
   "pendingImports.layoutChoice.community": "파일이 커뮤니티 시즌을 사용함",
   "pendingImports.layoutChoice.failed":
     "라이브러리 번호 체계를 저장하지 못했습니다.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "에피소드 구간 보호로 인해 이 작업이 차단되었습니다.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "보류됨: 이 라이브러리는 교체된 파일을 보존하며 대상에 기본 버전과 추가 버전이 모두 있습니다.",
   "pendingImports.review.start": "하나씩 검토",

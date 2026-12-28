@@ -53,6 +53,8 @@ const sr: LocaleDictionary = {
     "Датотеке или власништво над фасциклом су се променили. Освежите преглед пре примене.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Потврдите наведена трајна брисања пре наставка.",
+  "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
+    "Идентичне датотеке имају неусклађене везе са епизодама или записе о сегментима. Обе датотеке су сачуване.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Датотека се променила након прегледа. Освежите преглед.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
@@ -2013,6 +2015,8 @@ const sr: LocaleDictionary = {
     "Датотека неће бити замењена јер корпа за отпатке није доступна.",
   "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
     "Одредиште враћања се променило након потврде; прегледајте и поново покушајте ову ставку.",
+  "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED":
+    "Одредишна датотека има потврђене сегменте епизода. При враћању задржите обе датотеке.",
   "error.reason.JOB_RESTORE_DESTINATION_OCCUPIED":
     "Друга датотека заузела је одредиште враћања. Изабрана датотека је и даље у корпи.",
   "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
@@ -14294,6 +14298,8 @@ const sr: LocaleDictionary = {
   "pendingImports.layoutChoice.community": "Датотеке користе сезоне заједнице",
   "pendingImports.layoutChoice.failed":
     "Чување нумерисања библиотеке није успело.",
+  "settings.lifecycleExecutionReason.episodeSegmentsProtected":
+    "Заштита сегмената епизода спречила је ову радњу.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "На чекању: ова библиотека чува замењене датотеке, а циљ има главну и додатну верзију.",
   "pendingImports.review.start": "Провери једно по једно",
