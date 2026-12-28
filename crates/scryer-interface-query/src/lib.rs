@@ -2693,6 +2693,27 @@ impl CatalogQueries {
         Ok(from_episode_merge_preview(preview))
     }
 
+    /// Recorded episode merges of one title, most recent first.
+    async fn episode_merges(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title whose episode merge history to list.")] title_id: ID,
+        #[graphql(desc = "Maximum entries to return. Defaults to 50 and is capped at 400.")]
+        limit: Option<i32>,
+        #[graphql(desc = "Entries to skip. Defaults to zero.")] offset: Option<i32>,
+    ) -> GqlResult<Vec<EpisodeMergeRecordPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let records = app
+            .episode_merges(&actor, title_id.as_str(), limit, offset)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(records
+            .into_iter()
+            .map(mappers::from_episode_merge_record)
+            .collect())
+    }
+
     /// Preview deleting one media file without changing files.
     async fn delete_media_file_preview(
         &self,

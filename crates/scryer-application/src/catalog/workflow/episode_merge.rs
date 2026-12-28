@@ -440,17 +440,81 @@ impl AppUseCase {
                 "the title changed since this merge was previewed; preview it again",
             ));
         }
-        self.in_catalog_numbering_pass(self.write_episode_merge(&title, plan))
+        self.in_catalog_numbering_pass(self.write_episode_merge(&title, plan, &actor.id))
             .await
+    }
+
+    pub async fn episode_merges(
+        &self,
+        actor: &User,
+        title_id: &str,
+        limit: Option<i32>,
+        offset: Option<i32>,
+    ) -> AppResult<Vec<crate::EpisodeMergeRecord>> {
+        let title = self.episode_merge_history_title(actor, title_id).await?;
+        self.services
+            .catalog
+            .shows
+            .list_episode_merges(
+                &title.id,
+                i64::from(limit.unwrap_or(50).clamp(1, 400)),
+                i64::from(offset.unwrap_or(0).max(0)),
+            )
+            .await
+    }
+
+    pub async fn undo_episode_merge(
+        &self,
+        actor: &User,
+        title_id: &str,
+        target: crate::EpisodeMergeUndoTarget,
+    ) -> AppResult<usize> {
+        let title = self.episode_merge_history_title(actor, title_id).await?;
+        let _hydration_guard = self
+            .runtime
+            .catalog
+            .title_hydration_locks
+            .acquire(&title.id)
+            .await;
+        let _location_guard = self
+            .acquire_location_title_exclusive(
+                &crate::location::ownership_guard::EPISODE_MERGE_UNDO_ENTRY,
+                &title.id,
+                || {
+                    refused(
+                        refusal::TITLE_BUSY,
+                        "a scan or another change of this title's files is running; try again \
+                         when it ends",
+                    )
+                },
+            )
+            .await?;
+        let _title_guard = self.episode_link_repair_guard(&title.id).await?;
+        let title = self.episode_merge_history_title(actor, title_id).await?;
+        self.ensure_facet_enabled(&title.facet, "undoing an episode merge")
+            .await?;
+        let restored = self
+            .in_catalog_numbering_pass(
+                self.services
+                    .catalog
+                    .shows
+                    .undo_episode_merge(&title.id, target),
+            )
+            .await?;
+        self.runtime.acquisition.target_cache.mark_title(&title.id);
+        self.invalidate_monitored_title_matcher().await;
+        Ok(restored)
     }
 
     async fn write_episode_merge(
         &self,
         title: &Title,
         plan: MergePlan,
+        requested_by: &str,
     ) -> AppResult<EpisodeMergeRun> {
         let mut run = EpisodeMergeRun {
             title_id: title.id.clone(),
+            run_id: None,
             pairs_merged: 0,
             rows_renumbered: 0,
             refusals: Vec::new(),
@@ -482,7 +546,7 @@ impl AppUseCase {
             run.rows_renumbered = renumber.len();
             // One transaction: the rows are the only proof of the old numbers,
             // so what they mean never changes without them.
-            let retired = self
+            let (retired, run_id) = self
                 .services
                 .catalog
                 .shows
@@ -493,8 +557,10 @@ impl AppUseCase {
                     renumber,
                     &plan.merges,
                     &approval,
+                    requested_by,
                 )
                 .await?;
+            run.run_id = run_id;
             run.pairs_merged = retired.len();
             if plan.numbering_changed {
                 self.invalidate_monitored_title_matcher().await;
@@ -509,6 +575,13 @@ impl AppUseCase {
     }
 
     async fn episode_merge_title(&self, actor: &User, title_id: &str) -> AppResult<Title> {
+        let title = self.episode_merge_history_title(actor, title_id).await?;
+        self.ensure_facet_enabled(&title.facet, "merging episodes")
+            .await?;
+        Ok(title)
+    }
+
+    async fn episode_merge_history_title(&self, actor: &User, title_id: &str) -> AppResult<Title> {
         let title = self
             .services
             .catalog
@@ -533,8 +606,6 @@ impl AppUseCase {
                 "only series and anime titles have episode rows to merge",
             ));
         }
-        self.ensure_facet_enabled(&title.facet, "merging episodes")
-            .await?;
         Ok(title)
     }
 
@@ -656,6 +727,17 @@ impl AppUseCase {
         let mut merges =
             merges_release_numbers_reach(title, &row_plan.merges, &doubled, &catalog, &numbering);
         let mut pairs = doubled_pairs(&row_plan, &merges, &numbering, named, &stored);
+        let kept_apart = shows
+            .list_episode_merges_kept_apart(&title.id, &row_plan.merges)
+            .await?
+            .into_iter()
+            .collect::<HashSet<_>>();
+        merges.retain(|merge| !kept_apart.contains(&merge.from));
+        for pair in &mut pairs {
+            if kept_apart.contains(&pair.from_episode_id) {
+                pair.refusal = Some(refusal::KEPT_APART);
+            }
+        }
         // The same filter the store applies inside its transaction.
         let held = shows
             .list_episode_merges_held_by_downloads(&title.id, &merges)

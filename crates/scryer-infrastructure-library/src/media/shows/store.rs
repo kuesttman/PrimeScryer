@@ -790,7 +790,11 @@ impl ShowRepository for ShowStore {
         SqlRuntime::run_in_transaction(&self.datastore, "merge_episodes", move |tx| {
             let title_id = title_id.clone();
             let merges = merges.clone();
-            Box::pin(async move { episode_merge::merge_episodes_tx(tx, &title_id, &merges).await })
+            Box::pin(async move {
+                let (retired, _) =
+                    episode_merge::merge_episodes_tx(tx, &title_id, &merges, None).await?;
+                Ok(retired)
+            })
         })
         .await
     }
@@ -833,13 +837,15 @@ impl ShowRepository for ShowStore {
         renumber: Vec<EpisodeRowNumber>,
         merges: &[EpisodeMerge],
         approval: &EpisodeUnionApproval,
-    ) -> AppResult<Vec<String>> {
+        requested_by: &str,
+    ) -> AppResult<(Vec<String>, Option<String>)> {
         let cache_key = title_id.to_string();
         let title_id = title_id.to_string();
         let writes_bridge = bridge.is_some();
         let bridge = bridge.map(|bridge| bridge.cloned());
         let merges = merges.to_vec();
         let approval = approval.clone();
+        let requested_by = requested_by.to_string();
         let result =
             SqlRuntime::run_in_transaction(&self.datastore, "apply_episode_union", move |tx| {
                 let title_id = title_id.clone();
@@ -847,6 +853,7 @@ impl ShowRepository for ShowStore {
                 let renumber = renumber.clone();
                 let merges = merges.clone();
                 let approval = approval.clone();
+                let requested_by = requested_by.clone();
                 Box::pin(async move {
                     // First, while nothing is held: no deletion is recorded
                     // between the look for one and the commit.
@@ -888,11 +895,17 @@ impl ShowRepository for ShowStore {
                         store_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &[]).await?;
                     }
                     episode_merge::renumber_rows_tx(tx, &renumber).await?;
-                    let retired = episode_merge::merge_episodes_tx(tx, &title_id, &merges).await?;
+                    let (retired, run_id) = episode_merge::merge_episodes_tx(
+                        tx,
+                        &title_id,
+                        &merges,
+                        Some(&requested_by),
+                    )
+                    .await?;
                     if retired.len() != merges.len() {
                         return Err(episode_merge::changed_since_preview());
                     }
-                    Ok(retired)
+                    Ok((retired, run_id))
                 })
             })
             .await;
@@ -900,6 +913,48 @@ impl ShowRepository for ShowStore {
             self.bridge_cache.invalidate(&cache_key);
         }
         result
+    }
+
+    async fn list_episode_merges_kept_apart(
+        &self,
+        title_id: &str,
+        merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        Ok(episode_merge::history::kept_apart(
+            SqlExec::Target(self.read_target()),
+            title_id,
+            merges,
+        )
+        .await?
+        .into_iter()
+        .collect())
+    }
+
+    async fn list_episode_merges(
+        &self,
+        title_id: &str,
+        limit: i64,
+        offset: i64,
+    ) -> AppResult<Vec<scryer_application::EpisodeMergeRecord>> {
+        episode_merge::history::list(self.read_target(), title_id, limit, offset).await
+    }
+
+    async fn undo_episode_merge(
+        &self,
+        title_id: &str,
+        target: scryer_application::EpisodeMergeUndoTarget,
+    ) -> AppResult<usize> {
+        let title_id = title_id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "undo_episode_merge", move |tx| {
+            let title_id = title_id.clone();
+            let target = target.clone();
+            Box::pin(async move { episode_merge::history::undo(tx, &title_id, &target).await })
+        })
+        .await
+    }
+
+    async fn prune_episode_merges(&self, cutoff: chrono::DateTime<Utc>) -> AppResult<()> {
+        episode_merge::history::prune(&self.datastore, cutoff).await
     }
 
     async fn delete_episode(&self, episode_id: &str) -> AppResult<()> {

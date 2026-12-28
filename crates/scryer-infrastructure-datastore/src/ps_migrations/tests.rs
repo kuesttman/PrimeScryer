@@ -118,6 +118,10 @@ const RELEASED_CHECKSUMS: &[(i64, &str)] = &[
         11,
         "1fe18f435d2597232472e6966a8895a538633db870071113f1908379ff486ef1",
     ),
+    (
+        12,
+        "42ce902d6b350e86fb11cbe17f86bee276a4a4035811578737d0f4b7530d189a",
+    ),
 ];
 
 // ---------------------------------------------------------------------------
@@ -1062,6 +1066,47 @@ fn released_migrations_are_immutable() {
             "released migration {version} was removed from the registry"
         );
     }
+}
+
+#[tokio::test]
+async fn sqlite_episode_merge_migration_upgrades_the_released_track() {
+    let pool = memory_pool().await;
+    super::sqlite::run_ps_migrations_with(&pool, MigrationMode::Apply, &PS_MIGRATIONS[..11])
+        .await
+        .unwrap();
+    assert!(!sqlite_table_exists(&pool, "ps_episode_merges").await);
+    super::sqlite::run_ps_migrations(&pool, MigrationMode::Apply)
+        .await
+        .unwrap();
+    super::sqlite::run_ps_migrations(&pool, MigrationMode::ValidateOnly)
+        .await
+        .unwrap();
+    assert!(sqlite_table_exists(&pool, "ps_episode_merges").await);
+    assert!(sqlite_table_exists(&pool, "ps_episode_merge_kept_apart").await);
+    assert_eq!(sqlite_ledger(&pool).await, registry_rows(PS_MIGRATIONS));
+}
+
+#[tokio::test]
+async fn postgres_episode_merge_migration_upgrades_the_released_track() {
+    let Some(scratch) = PgScratch::create("postgres_episode_merge_migration").await else {
+        return;
+    };
+    let pool = scratch.pool().await;
+    super::postgres::run_ps_migrations_with(&pool, MigrationMode::Apply, &PS_MIGRATIONS[..11])
+        .await
+        .unwrap();
+    assert!(!pg_table_exists(&pool, "ps_episode_merges").await);
+    super::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
+        .await
+        .unwrap();
+    super::postgres::run_ps_migrations(&pool, MigrationMode::ValidateOnly)
+        .await
+        .unwrap();
+    assert!(pg_table_exists(&pool, "ps_episode_merges").await);
+    assert!(pg_table_exists(&pool, "ps_episode_merge_kept_apart").await);
+    assert_eq!(pg_ledger(&pool).await, registry_rows(PS_MIGRATIONS));
+    pool.close().await;
+    scratch.finish().await;
 }
 
 // ---------------------------------------------------------------------------

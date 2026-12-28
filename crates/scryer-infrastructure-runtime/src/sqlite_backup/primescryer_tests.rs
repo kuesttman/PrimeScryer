@@ -485,10 +485,34 @@ VALUES ('source-b', 'ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
         'ignore', 'Item C', 'user-a', '2026-02-01T00:02:00.000Z');
 "#;
 
+pub(crate) const MERGE_HISTORY_TABLES: [&str; 2] =
+    ["ps_episode_merges", "ps_episode_merge_kept_apart"];
+
+pub(crate) const MERGE_HISTORY_ROWS: &str = r#"
+INSERT INTO ps_episode_merges (
+    id, run_id, title_id, pair_order, run_size, group_size, from_episode_id,
+    into_episode_id, removed_row, removed_links, kept_links_before, kept_links_after,
+    file_links_after, disc_links, origin, requested_by, created_at, undone_at
+) VALUES (
+    'merge-a', 'run-a', 'title-a', 0, 1, 1, 'episode-old', 'episode-new',
+    '{"id":"episode-old","title_id":"title-a"}', '{}', '{}', '{}', '{}', '[]', 'operator',
+    'user-a', '2026-01-01T00:03:00.000Z', '2026-01-01T00:04:00.000Z'
+);
+INSERT INTO ps_episode_merge_kept_apart (title_id, first_episode_id, second_episode_id)
+VALUES ('title-a', 'episode-new', 'episode-old');
+"#;
+
 /// Every row of every catalog table, as sorted JSON per table.
 async fn catalog_rows(pool: &sqlx::SqlitePool) -> BTreeMap<String, Vec<String>> {
+    table_rows(pool, CATALOG_TABLES).await
+}
+
+async fn table_rows(
+    pool: &sqlx::SqlitePool,
+    tables: impl IntoIterator<Item = &'static str>,
+) -> BTreeMap<String, Vec<String>> {
     let mut rows = BTreeMap::new();
-    for table in CATALOG_TABLES {
+    for table in tables {
         let columns: Vec<String> =
             sqlx::query_scalar("SELECT name FROM pragma_table_info(?1) ORDER BY cid")
                 .bind(table)
@@ -563,13 +587,23 @@ async fn sqlite_catalog_tables_round_trip_through_a_backup() {
     let temp = tempfile::tempdir().unwrap();
     let pool = migrated_pool(&temp).await;
     sqlx::raw_sql(CATALOG_ROWS).execute(&pool).await.unwrap();
-    let exported = catalog_rows(&pool).await;
+    sqlx::raw_sql(MERGE_HISTORY_ROWS)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let tables = CATALOG_TABLES.into_iter().chain(MERGE_HISTORY_TABLES);
+    let exported = table_rows(&pool, tables.clone()).await;
     let staging = BackupBundleStaging::new().unwrap();
     let counts = export_parts(&pool, BACKUP_TABLE_CATALOG, &[], &staging).await;
     for (table, rows) in &exported {
         assert_eq!(counts.get(table), Some(&(rows.len() as u64)), "{table}");
     }
     sqlx::raw_sql(LATER_CATALOG_ROWS)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    sqlx::raw_sql("DELETE FROM ps_episode_merges; DELETE FROM ps_episode_merge_kept_apart")
         .execute(&pool)
         .await
         .unwrap();
@@ -585,7 +619,7 @@ async fn sqlite_catalog_tables_round_trip_through_a_backup() {
     .expect("a bundle with every catalog table restores");
 
     assert_eq!(
-        catalog_rows(&pool).await,
+        table_rows(&pool, tables).await,
         exported,
         "the restore brings back exactly the exported rows"
     );

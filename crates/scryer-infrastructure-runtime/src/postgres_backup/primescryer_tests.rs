@@ -568,8 +568,15 @@ VALUES ('source-b', 'ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 
 /// Every row of every catalog table, as sorted JSON per table.
 async fn catalog_rows(pool: &PgPool) -> BTreeMap<String, Vec<String>> {
+    table_rows(pool, CATALOG_TABLES).await
+}
+
+async fn table_rows(
+    pool: &PgPool,
+    tables: impl IntoIterator<Item = &'static str>,
+) -> BTreeMap<String, Vec<String>> {
     let mut rows = BTreeMap::new();
-    for table in CATALOG_TABLES {
+    for table in tables {
         let mut values: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT row_to_json(t)::text FROM {table} t"
         )))
@@ -591,13 +598,25 @@ async fn postgres_catalog_tables_round_trip_through_a_backup() {
     };
     let pool = scratch.pool();
     sqlx::raw_sql(CATALOG_ROWS).execute(pool).await.unwrap();
-    let exported = catalog_rows(pool).await;
+    sqlx::raw_sql(sqlite_side::MERGE_HISTORY_ROWS)
+        .execute(pool)
+        .await
+        .unwrap();
+    let tables = CATALOG_TABLES
+        .into_iter()
+        .chain(sqlite_side::MERGE_HISTORY_TABLES);
+    let exported = table_rows(pool, tables.clone()).await;
     let staging = BackupBundleStaging::new().unwrap();
     let counts = export_parts(pool, BACKUP_TABLE_CATALOG, &[], &staging).await;
     for (table, rows) in &exported {
         assert_eq!(counts.get(table), Some(&(rows.len() as u64)), "{table}");
     }
     sqlx::raw_sql(LATER_CATALOG_ROWS)
+        .execute(pool)
+        .await
+        .unwrap();
+
+    sqlx::raw_sql("DELETE FROM ps_episode_merges; DELETE FROM ps_episode_merge_kept_apart")
         .execute(pool)
         .await
         .unwrap();
@@ -613,7 +632,7 @@ async fn postgres_catalog_tables_round_trip_through_a_backup() {
     .expect("a bundle with every catalog table restores");
 
     assert_eq!(
-        catalog_rows(pool).await,
+        table_rows(pool, tables).await,
         exported,
         "the restore brings back exactly the exported rows"
     );

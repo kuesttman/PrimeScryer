@@ -1921,6 +1921,17 @@ pub struct ApplyEpisodeMergeInput {
 }
 
 #[derive(InputObject)]
+/// Request to undo one episode merge or an entire run.
+pub struct UndoEpisodeMergeInput {
+    /// Title whose episode merge is undone.
+    pub title_id: ID,
+    /// One pair from `episodeMerges`. Supply exactly one of `mergeId` and `runId`.
+    pub merge_id: Option<ID>,
+    /// An entire run from `episodeMerges`.
+    pub run_id: Option<ID>,
+}
+
+#[derive(InputObject)]
 /// Request to put back the episode links one repair run moved.
 pub struct RevertEpisodeLinkRepairInput {
     /// Title the repair ran on.

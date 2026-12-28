@@ -5427,8 +5427,37 @@ pub trait ShowRepository: Send + Sync {
         _renumber: Vec<EpisodeRowNumber>,
         _merges: &[EpisodeMerge],
         _approval: &crate::EpisodeUnionApproval,
+        _requested_by: &str,
+    ) -> AppResult<(Vec<String>, Option<String>)> {
+        Ok((Vec::new(), None))
+    }
+    async fn list_episode_merges_kept_apart(
+        &self,
+        _title_id: &str,
+        _merges: &[EpisodeMerge],
     ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
+    }
+    async fn list_episode_merges(
+        &self,
+        _title_id: &str,
+        _limit: i64,
+        _offset: i64,
+    ) -> AppResult<Vec<crate::EpisodeMergeRecord>> {
+        Ok(Vec::new())
+    }
+    async fn undo_episode_merge(
+        &self,
+        _title_id: &str,
+        _target: crate::EpisodeMergeUndoTarget,
+    ) -> AppResult<usize> {
+        Err(AppError::validation_refused(
+            crate::episode_merge_refusal::RUN_NOT_FOUND,
+            "the episode merge is no longer available",
+        ))
+    }
+    async fn prune_episode_merges(&self, _cutoff: DateTime<Utc>) -> AppResult<()> {
+        Ok(())
     }
     async fn set_episodes_monitored(
         &self,

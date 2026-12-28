@@ -813,8 +813,8 @@ impl LibraryMutations {
     ///
     /// The same union a refresh does: what refers to a doubled row moves to the
     /// kept one and the emptied row is removed. No file is moved, renamed or
-    /// deleted, nothing is searched or grabbed, and there is no undo. With no
-    /// pair to fold, nothing is written.
+    /// deleted and nothing is searched or grabbed. The run is recorded in
+    /// `episodeMerges`. With no pair to fold, nothing is written.
     async fn apply_episode_merge(
         &self,
         ctx: &Context<'_>,
@@ -828,6 +828,37 @@ impl LibraryMutations {
             .await
             .map_err(to_gql_error)?;
         Ok(from_episode_merge_run(run))
+    }
+
+    /// Restore the removed episode rows and their file links, and keep the
+    /// restored pairs apart. A run is restored in one transaction. Downloads,
+    /// wanted items and history stay on the kept rows. No files are touched.
+    async fn undo_episode_merge(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title and either one pair or a whole run to undo.")]
+        input: UndoEpisodeMergeInput,
+    ) -> GqlResult<UndoEpisodeMergePayload> {
+        use scryer_application::EpisodeMergeUndoTarget;
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let target = match (input.merge_id, input.run_id) {
+            (Some(id), None) => EpisodeMergeUndoTarget::Pair(String::from(id)),
+            (None, Some(id)) => EpisodeMergeUndoTarget::Run(String::from(id)),
+            _ => {
+                return Err(to_gql_error(AppError::validation_refused(
+                    scryer_application::episode_merge_refusal::INVALID_UNDO_TARGET,
+                    "choose either one episode merge or an entire run",
+                )));
+            }
+        };
+        let restored = app
+            .undo_episode_merge(&actor, input.title_id.as_str(), target)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(UndoEpisodeMergePayload {
+            pairs_undone: restored as i32,
+        })
     }
 
     /// Put back the episode links one repair run moved.

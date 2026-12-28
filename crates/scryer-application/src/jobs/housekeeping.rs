@@ -1433,6 +1433,13 @@ impl AppUseCase {
         }
         if !general_settings.keep_history_forever {
             self.services
+                .catalog
+                .shows
+                .prune_episode_merges(
+                    self.runtime.environment.now() - chrono::Duration::days(history_retention_days),
+                )
+                .await?;
+            self.services
                 .library
                 .media_files
                 .prune_closed_file_move_batches(

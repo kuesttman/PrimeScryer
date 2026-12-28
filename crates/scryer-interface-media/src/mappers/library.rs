@@ -1285,9 +1285,30 @@ pub fn from_episode_merge_run(
 ) -> crate::types::EpisodeMergeRunPayload {
     crate::types::EpisodeMergeRunPayload {
         title_id: run.title_id.into(),
+        run_id: run.run_id.map(Into::into),
         pairs_merged: run.pairs_merged as i32,
         rows_renumbered: run.rows_renumbered as i32,
         refusals: from_episode_merge_refusals(run.refusals),
+    }
+}
+
+pub fn from_episode_merge_record(
+    record: scryer_application::EpisodeMergeRecord,
+) -> crate::types::EpisodeMergeRecordPayload {
+    use crate::types::{EpisodeMergeOrigin, EpisodeMergeRecordPayload};
+    EpisodeMergeRecordPayload {
+        id: record.id.into(),
+        run_id: record.run_id.into(),
+        title_id: record.title_id.into(),
+        from_episode_id: record.from_episode_id.into(),
+        into_episode_id: record.into_episode_id.into(),
+        origin: match record.origin {
+            scryer_application::EpisodeMergeOrigin::Operator => EpisodeMergeOrigin::Operator,
+            scryer_application::EpisodeMergeOrigin::Automatic => EpisodeMergeOrigin::Automatic,
+        },
+        requested_by: record.requested_by.map(Into::into),
+        created_at: record.created_at,
+        undone_at: record.undone_at,
     }
 }
 

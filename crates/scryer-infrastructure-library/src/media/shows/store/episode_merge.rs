@@ -20,6 +20,8 @@
 //! * `ps_catalog_matches`: the next comparison computes them again, and until
 //!   then a download whose episode is gone is refused.
 
+pub(super) mod history;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use scryer_application::catalog_sources::refusal::ACQUISITION_TARGET_BUSY;
@@ -274,15 +276,39 @@ pub(super) async fn merge_episodes_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
     merges: &[EpisodeMerge],
-) -> AppResult<Vec<String>> {
+    requested_by: Option<&str>,
+) -> AppResult<(Vec<String>, Option<String>)> {
+    if merges.is_empty() {
+        return Ok((Vec::new(), None));
+    }
     lock_lifecycle_candidates_tx(tx).await?;
     crate::media::episode_lookup_retry::lock_title_numbering_tx(tx, title_id).await?;
+    let kept_apart = history::kept_apart(SqlExec::Tx(tx), title_id, merges).await?;
+    if requested_by.is_some() && !kept_apart.is_empty() {
+        return Err(AppError::validation_refused(
+            scryer_application::episode_merge_refusal::KEPT_APART,
+            "an operator has kept this episode pair apart; preview the merge again",
+        ));
+    }
+    let merges = merges
+        .iter()
+        .filter(|merge| !kept_apart.contains(&merge.from))
+        .cloned()
+        .collect::<Vec<_>>();
+    if merges.is_empty() {
+        return Ok((Vec::new(), None));
+    }
+
     // File rows before episode rows, the order a disc analysis is saved in.
     let disc_files = lock_disc_files_tx(tx, title_id, &[]).await?;
     let discs = read_disc_choices(SqlExec::Tx(tx), &disc_files).await?;
-    let merges = lock_present_rows(tx, title_id, merges).await?;
+    if requested_by.is_none() {
+        // The operator path already holds the seasons before renumbering.
+        lock_seasons_tx(tx, title_id, &[]).await?;
+    }
+    let merges = lock_present_rows(tx, title_id, &merges).await?;
     if merges.is_empty() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), None));
     }
     let offers = read_offer_downloads(tx, title_id).await?;
     let before = merges.len();
@@ -303,8 +329,9 @@ pub(super) async fn merge_episodes_tx(
         .filter(|merge| !held.contains(&merge.from))
         .collect::<Vec<_>>();
     if merges.is_empty() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), None));
     }
+    let snapshot = history::MergeSnapshot::capture(tx, &merges, &discs).await?;
     let kept_by_old = kept_by_old(&merges);
     let retired = merges
         .iter()
@@ -335,11 +362,12 @@ pub(super) async fn merge_episodes_tx(
     rewrite_offer_downloads(tx, &offers, &kept_by_old).await?;
     rewrite_disc_choices(tx, discs, &kept_by_old).await?;
     rewrite_domain_events(tx, title_id, &kept_by_old).await?;
+    let run_id = snapshot.record(tx, title_id, requested_by).await?;
     remove_emptied_rows(tx, title_id, &retired).await?;
     // A number the old row claimed can now name the kept one. The signature
     // goes last, after the episodes, as in every write of an episode.
     retry_parked_episodes_of_title_tx(tx, title_id).await?;
-    Ok(retired)
+    Ok((retired, Some(run_id)))
 }
 
 pub(super) fn plain_reference_sql(
@@ -878,15 +906,19 @@ pub(super) async fn lock_disc_files_tx(
     also: &[(String, String)],
 ) -> AppResult<Vec<String>> {
     let ids = disc_file_ids(SqlExec::Tx(tx), title_id).await?;
+    let locked = ids
+        .iter()
+        .chain(also.iter().map(|(id, _)| id))
+        .cloned()
+        .collect::<BTreeSet<_>>();
+    lock_files_tx(tx, locked).await?;
+    Ok(ids)
+}
+
+async fn lock_files_tx(tx: &mut SqlTx<'_>, ids: BTreeSet<String>) -> AppResult<()> {
     if matches!(tx, SqlTx::Postgres(_)) {
-        let locked = ids
-            .iter()
-            .chain(also.iter().map(|(id, _)| id))
-            .cloned()
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect::<Vec<_>>();
-        for chunk in locked.chunks(SQL_BIND_CHUNK) {
+        let ids = ids.into_iter().collect::<Vec<_>>();
+        for chunk in ids.chunks(SQL_BIND_CHUNK) {
             let sql = format!(
                 r#"SELECT id FROM media_files WHERE id IN ({}) ORDER BY id COLLATE "C" FOR UPDATE"#,
                 bind_placeholders(chunk.len())
@@ -894,7 +926,7 @@ pub(super) async fn lock_disc_files_tx(
             fetch(tx, &sql, &text_args(chunk)).await?;
         }
     }
-    Ok(ids)
+    Ok(())
 }
 
 /// A disc image's saved analysis, holding its choice of an episode per title.
@@ -1044,7 +1076,7 @@ pub(super) async fn lock_seasons_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
     renumber: &[EpisodeRowNumber],
-) -> AppResult<()> {
+) -> AppResult<HashSet<String>> {
     let lock = match tx {
         SqlTx::Postgres(_) => r#" ORDER BY id COLLATE "C" FOR KEY SHARE"#,
         SqlTx::Sqlite(_) => "",
@@ -1065,7 +1097,7 @@ pub(super) async fn lock_seasons_tx(
     {
         return Err(changed_since_preview());
     }
-    Ok(())
+    Ok(seasons)
 }
 
 /// Refuses when a row the union writes changed its number, or the files linked
@@ -1213,18 +1245,11 @@ fn finished_candidate_states() -> Vec<LifecycleCandidateState> {
     .collect()
 }
 
-/// A file that covers several episodes is left out of the deletion of one of
-/// them, or of one season, and the union takes coverage away. So a waiting
-/// deletion holds a pair that would hand it a file it does not cover today.
-async fn held_by_deletions(
-    mut exec: SqlExec<'_, '_>,
+/// Pending child scopes whose action can remove files.
+async fn pending_deletion_subjects(
+    exec: SqlExec<'_, '_>,
     title_id: &str,
-    destinations: &[(String, String)],
-    merges: &[EpisodeMerge],
-) -> AppResult<HashSet<String>> {
-    if merges.is_empty() {
-        return Ok(HashSet::new());
-    }
+) -> AppResult<(HashSet<String>, HashSet<String>)> {
     // Every state but a finished one. The column is wrapped so that the
     // title's index serves the read, and not the state's, which grows with the
     // library.
@@ -1243,7 +1268,7 @@ async fn held_by_deletions(
     );
     let mut episodes = HashSet::new();
     let mut seasons = HashSet::new();
-    for row in SqlRuntime::fetch_all(again(&mut exec), &sql, &args).await? {
+    for row in SqlRuntime::fetch_all(exec, &sql, &args).await? {
         let deletes = scryer_application::lifecycle_rules::decided_actions_from_json(
             row.opt_text("decided_actions_json")?.as_deref(),
         )
@@ -1257,6 +1282,22 @@ async fn held_by_deletions(
             };
         }
     }
+    Ok((episodes, seasons))
+}
+
+/// A file that covers several episodes is left out of the deletion of one of
+/// them, or of one season, and the union takes coverage away. So a waiting
+/// deletion holds a pair that would hand it a file it does not cover today.
+async fn held_by_deletions(
+    mut exec: SqlExec<'_, '_>,
+    title_id: &str,
+    destinations: &[(String, String)],
+    merges: &[EpisodeMerge],
+) -> AppResult<HashSet<String>> {
+    if merges.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let (episodes, seasons) = pending_deletion_subjects(again(&mut exec), title_id).await?;
     if episodes.is_empty() && seasons.is_empty() {
         return Ok(HashSet::new());
     }

@@ -42,8 +42,22 @@ const PREVIEW: &str = r#"
 const APPLY: &str = r#"
     mutation Apply($input: ApplyEpisodeMergeInput!) {
       applyEpisodeMerge(input: $input) {
-        pairsMerged rowsRenumbered refusals { reason pairs }
+        runId pairsMerged rowsRenumbered refusals { reason pairs }
       }
+    }
+"#;
+
+const MERGES: &str = r#"
+    query Merges($titleId: ID!, $limit: Int!, $offset: Int!) {
+      episodeMerges(titleId: $titleId, limit: $limit, offset: $offset) {
+        id runId titleId fromEpisodeId intoEpisodeId origin requestedBy createdAt undoneAt
+      }
+    }
+"#;
+
+const UNDO: &str = r#"
+    mutation Undo($input: UndoEpisodeMergeInput!) {
+      undoEpisodeMerge(input: $input) { pairsUndone }
     }
 "#;
 
@@ -210,6 +224,27 @@ impl World {
             json!({ "titleId": self.title.id, "fingerprint": fingerprint }),
         )
         .await
+    }
+
+    async fn merges(&self, limit: i32, offset: i32) -> Vec<Value> {
+        let request = Request::new(MERGES)
+            .variables(Variables::from_json(json!({
+                "titleId": self.title.id, "limit": limit, "offset": offset,
+            })))
+            .data(self.actor.clone());
+        let body = serde_json::to_value(self.schema.execute(request).await).unwrap();
+        assert!(body["errors"].is_null(), "{body}");
+        body["data"]["episodeMerges"].as_array().unwrap().clone()
+    }
+
+    async fn undo_pair(&self, id: &Value) -> Value {
+        self.run(UNDO, json!({ "titleId": self.title.id, "mergeId": id }))
+            .await
+    }
+
+    async fn undo_run(&self, id: &Value) -> Value {
+        self.run(UNDO, json!({ "titleId": self.title.id, "runId": id }))
+            .await
     }
 
     async fn exec(&self, sql: String) {
@@ -535,7 +570,7 @@ fn duplicate_refusals(repair: &Value) -> i64 {
 
 /// Seasons 3 to 17 of an older numbering beside the 375 episodes the provider
 /// names in seasons 1 and 2, with files on both sides.
-async fn exercise_long_anime(world: World) {
+async fn exercise_long_anime(world: World, statements: UndoStatements) {
     const OLD_PRIMARY: i64 = 354;
     const OLD_ADDITIONAL: i64 = 296;
     let position = |g: i64| {
@@ -639,12 +674,20 @@ async fn exercise_long_anime(world: World) {
     assert_eq!(world.dump().await, changed, "a stale apply writes nothing");
 
     let links_before = world.links().await;
+    let catalog_before = world.dump().await;
     let preview = world.preview().await;
     let body = world.apply(&preview["fingerprint"]).await;
     assert!(body["errors"].is_null(), "{body}");
     let run = &body["data"]["applyEpisodeMerge"];
     assert_eq!(run["pairsMerged"], 375, "{run}");
     assert_eq!(run["refusals"], json!([]));
+    let page = world.merges(2, 373).await;
+    assert_eq!(page.len(), 2);
+    assert_ne!(page[0]["id"], page[1]["id"]);
+    assert_eq!(page[0]["runId"], run["runId"]);
+    assert_eq!(page[0]["origin"], "OPERATOR");
+    assert_eq!(page[0]["requestedBy"], json!(world.actor.id));
+    assert!(world.merges(2, 375).await.is_empty());
 
     // Every file keeps a link, moved exactly as the preview listed.
     let mut expected = links_before.clone();
@@ -680,6 +723,34 @@ async fn exercise_long_anime(world: World) {
         "{body}"
     );
     assert_eq!(world.dump().await, before, "a second apply writes nothing");
+    let occupied = world.episode(&seasons[&3], 3, 1, 99, None, 1).await;
+    let occupied_catalog = world.dump().await;
+    let refused = world.undo_run(&run["runId"]).await;
+    assert_eq!(reason(&refused), "EPISODE_MERGE_POSITION_TAKEN");
+    assert_eq!(
+        world.dump().await,
+        occupied_catalog,
+        "a refusal leaves the entire run intact"
+    );
+    world.shows.delete_episode(&occupied).await.unwrap();
+    let statements_before = statements.get();
+    let undone = world.undo_run(&run["runId"]).await;
+    let statement_count = statements.get() - statements_before;
+    assert!(
+        (1..=60).contains(&statement_count),
+        "undo ran {statement_count} statements"
+    );
+    assert_eq!(
+        undone["data"]["undoEpisodeMerge"]["pairsUndone"], 375,
+        "{undone}"
+    );
+    assert_eq!(world.links().await, links_before);
+    let catalog_after = world.dump().await;
+    for table in ["episodes", "file_episode_map"] {
+        assert_eq!(catalog_after[table], catalog_before[table], "{table}");
+    }
+    let repeated = world.undo_run(&run["runId"]).await;
+    assert_eq!(reason(&repeated), "EPISODE_MERGE_ALREADY_UNDONE");
     world.close().await;
 }
 
@@ -740,6 +811,7 @@ async fn exercise_renumbering_and_roles(world: World) {
                 )],
                 ..Default::default()
             },
+            &world.actor.id,
         )
         .await
         .unwrap_err();
@@ -762,6 +834,7 @@ async fn exercise_renumbering_and_roles(world: World) {
     let failed = world.apply(&preview["fingerprint"]).await;
     assert!(!failed["errors"].is_null(), "{failed}");
     assert_eq!(world.dump().await, before, "all of the union or none of it");
+    assert!(world.merges(10, 0).await.is_empty());
     world.fail_episode_removal(false).await;
 
     // A scan walking the title refuses the union.
@@ -808,6 +881,14 @@ async fn exercise_renumbering_and_roles(world: World) {
             (special, at("0", "1")),
             (special_old, at("3", "3")),
         ])
+    );
+    let undo = world
+        .undo_run(&body["data"]["applyEpisodeMerge"]["runId"])
+        .await;
+    assert_eq!(undo["data"]["undoEpisodeMerge"]["pairsUndone"], 2, "{undo}");
+    assert_eq!(
+        world.dump().await["file_episode_map"],
+        before["file_episode_map"]
     );
     world.close().await;
 }
@@ -904,6 +985,7 @@ async fn exercise_held_by_submission(world: World) {
             vec![row_number(&world, &kept, 1, 9).await],
             &[merge],
             &EpisodeUnionApproval::default(),
+            "synthetic-operator",
         )
         .await
         .unwrap_err();
@@ -1019,6 +1101,7 @@ async fn exercise_offer_collision(world: World) {
             vec![row_number(&world, &kept, 1, 9).await],
             &[merge],
             &EpisodeUnionApproval::default(),
+            "synthetic-operator",
         )
         .await
         .unwrap_err();
@@ -1069,6 +1152,7 @@ async fn exercise_batched_renumbering(world: World) {
             rows.clone(),
             &[],
             &EpisodeUnionApproval::default(),
+            "synthetic-operator",
         )
         .await
         .unwrap();
@@ -1132,16 +1216,49 @@ async fn postgres_graphql_episode_merge_batched_renumbering_writes_what_single_w
 
 #[tokio::test]
 async fn graphql_episode_merge_folds_a_long_renumbering() {
-    exercise_long_anime(World::sqlite(MediaFacet::Anime).await).await;
+    let statements = UndoStatements::install();
+    exercise_long_anime(World::sqlite(MediaFacet::Anime).await, statements).await;
 }
 
 #[tokio::test]
 #[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
 async fn postgres_graphql_episode_merge_folds_a_long_renumbering() {
+    let statements = UndoStatements::install();
     let Some(world) = World::postgres(MediaFacet::Anime).await else {
         return;
     };
-    exercise_long_anime(world).await;
+    exercise_long_anime(world, statements).await;
+}
+
+#[derive(Clone, Default)]
+struct UndoStatements(Arc<std::sync::atomic::AtomicUsize>);
+
+impl UndoStatements {
+    fn install() -> Self {
+        use tracing_subscriber::layer::SubscriberExt;
+        let counter = Self::default();
+        tracing::subscriber::set_global_default(
+            tracing_subscriber::registry().with(counter.clone()),
+        )
+        .expect("install SQL counter in this test's Nextest process");
+        counter
+    }
+
+    fn get(&self) -> usize {
+        self.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for UndoStatements {
+    fn on_event(
+        &self,
+        event: &tracing::Event<'_>,
+        _ctx: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        if event.metadata().target() == "sqlx::query" {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
 }
 
 #[tokio::test]
@@ -1156,6 +1273,257 @@ async fn postgres_graphql_episode_merge_renumbers_the_kept_row_and_keeps_roles()
         return;
     };
     exercise_renumbering_and_roles(world).await;
+}
+
+async fn exercise_merge_undo_refusals(world: World) {
+    let s1 = world.season(1).await;
+    let s3 = world.season(3).await;
+    let kept = world.episode(&s1, 1, 1, 11, None, 1).await;
+    let old = world.episode(&s3, 3, 1, 11, Some(111), 1).await;
+    let file = world.file("old.mkv", &old).await;
+    world.primary(&file, &old).await;
+    world.serve(&[(1, 1, 11)]).await;
+
+    // The metadata path records the union with its own origin.
+    assert_eq!(
+        world
+            .ctx_app
+            .hydrate_all_titles_for_current_language()
+            .await
+            .unwrap(),
+        1
+    );
+    assert!(world.shows.get_episode_by_id(&old).await.unwrap().is_none());
+    let log = world.merges(10, 0).await;
+    assert_eq!(log.len(), 1);
+    assert_eq!(log[0]["origin"], "AUTOMATIC");
+    assert!(log[0]["requestedBy"].is_null());
+    let id = &log[0]["id"];
+
+    world
+        .exec(format!(
+            "UPDATE file_episode_map SET role = 'additional' WHERE file_id = '{file}'"
+        ))
+        .await;
+    assert_eq!(
+        reason(&world.undo_pair(id).await),
+        "EPISODE_MERGE_LINKS_CHANGED"
+    );
+    world.primary(&file, &kept).await;
+
+    let occupant = world.episode(&s3, 3, 1, 99, None, 1).await;
+    assert_eq!(
+        reason(&world.undo_pair(id).await),
+        "EPISODE_MERGE_POSITION_TAKEN"
+    );
+    world.shows.delete_episode(&occupant).await.unwrap();
+
+    world
+        .exec(
+            "INSERT INTO lifecycle_rule_sets (id, name) VALUES ('synthetic-rule', 'synthetic')"
+                .to_string(),
+        )
+        .await;
+    lifecycle_candidate(&world, "waiting", "season", &s3, "due").await;
+    assert_eq!(
+        reason(&world.undo_pair(id).await),
+        "EPISODE_MERGE_PENDING_DELETION"
+    );
+    world
+        .exec("UPDATE lifecycle_candidates SET state = 'canceled' WHERE id = 'waiting'".to_string())
+        .await;
+
+    let scan = world.ctx_app.title_scan_lease(&world.title.id);
+    assert_eq!(
+        reason(&world.undo_pair(id).await),
+        "EPISODE_MERGE_TITLE_BUSY"
+    );
+    drop(scan);
+    let body = world.undo_pair(id).await;
+    assert_eq!(body["data"]["undoEpisodeMerge"]["pairsUndone"], 1, "{body}");
+    assert_eq!(
+        world.links().await,
+        BTreeMap::from([((file, old.clone()), "primary".to_string())])
+    );
+    assert!(!world.merges(10, 0).await[0]["undoneAt"].is_null());
+    assert_eq!(
+        reason(&world.undo_pair(id).await),
+        "EPISODE_MERGE_ALREADY_UNDONE"
+    );
+
+    world
+        .shows
+        .prune_episode_merges(chrono::Utc::now() + chrono::Duration::days(1))
+        .await
+        .unwrap();
+    assert!(world.merges(10, 0).await.is_empty());
+    assert_eq!(
+        reason(&world.undo_pair(id).await),
+        "EPISODE_MERGE_RUN_NOT_FOUND"
+    );
+    assert_eq!(
+        world.preview().await["refusals"],
+        json!([
+            { "reason": "EPISODE_MERGE_KEPT_APART", "pairs": 1 }
+        ])
+    );
+    assert_eq!(
+        world
+            .ctx_app
+            .hydrate_all_titles_for_current_language()
+            .await
+            .unwrap(),
+        1
+    );
+    assert!(world.shows.get_episode_by_id(&old).await.unwrap().is_some());
+    assert!(
+        world
+            .shows
+            .merge_episodes(
+                &world.title.id,
+                &[EpisodeMerge {
+                    from: old,
+                    into: kept,
+                }]
+            )
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(world.merges(10, 0).await.is_empty());
+    world.close().await;
+}
+
+#[test]
+fn graphql_episode_merge_undo_refuses_and_keeps_pairs_apart_after_pruning() {
+    run_refresh_test("merge-undo-sqlite", || async {
+        exercise_merge_undo_refusals(World::sqlite(MediaFacet::Series).await).await;
+    });
+}
+
+#[test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+fn postgres_graphql_episode_merge_undo_refuses_and_keeps_pairs_apart_after_pruning() {
+    run_refresh_test("merge-undo-postgres", || async {
+        let Some(world) = World::postgres(MediaFacet::Series).await else {
+            return;
+        };
+        exercise_merge_undo_refusals(world).await;
+    });
+}
+
+async fn exercise_partial_merge_undo(world: World) {
+    let s1 = world.season(1).await;
+    let s3 = world.season(3).await;
+    let s4 = world.season(4).await;
+    let kept = world.episode(&s1, 1, 1, 11, None, 1).await;
+    let first = world.episode(&s3, 3, 1, 11, None, 1).await;
+    let second = world.episode(&s4, 4, 1, 11, None, 1).await;
+    let unrelated = world.episode(&s1, 1, 2, 12, None, 2).await;
+    let a = world.file("a.mkv", &first).await;
+    let b = world.file("b.mkv", &second).await;
+    world.primary(&a, &first).await;
+    world.primary(&b, &second).await;
+    let original_links = world.links().await;
+
+    world
+        .shows
+        .merge_episodes(
+            &world.title.id,
+            &[
+                EpisodeMerge {
+                    from: first.clone(),
+                    into: kept.clone(),
+                },
+                EpisodeMerge {
+                    from: second.clone(),
+                    into: kept.clone(),
+                },
+            ],
+        )
+        .await
+        .unwrap();
+    let rows = world.merges(10, 0).await;
+    assert_eq!(rows.len(), 2);
+    let first_row = rows
+        .iter()
+        .find(|row| row["fromEpisodeId"].as_str() == Some(first.as_str()))
+        .unwrap();
+    let second_row = rows
+        .iter()
+        .find(|row| row["fromEpisodeId"].as_str() == Some(second.as_str()))
+        .unwrap();
+
+    world
+        .media_files
+        .link_file_to_episode(&a, &unrelated)
+        .await
+        .unwrap();
+    assert_eq!(
+        reason(&world.undo_pair(&first_row["id"]).await),
+        "EPISODE_MERGE_LINKS_CHANGED"
+    );
+    world
+        .exec(format!(
+            "DELETE FROM file_episode_map WHERE file_id = '{a}' AND episode_id = '{unrelated}'"
+        ))
+        .await;
+
+    let first_undo = world.undo_pair(&first_row["id"]).await;
+    assert_eq!(
+        first_undo["data"]["undoEpisodeMerge"]["pairsUndone"], 1,
+        "{first_undo}"
+    );
+    assert_eq!(
+        world.links().await,
+        BTreeMap::from([
+            ((a, first), "primary".to_string()),
+            ((b, kept), "primary".to_string()),
+        ])
+    );
+    assert_eq!(
+        reason(&world.undo_run(&first_row["runId"]).await),
+        "EPISODE_MERGE_ALREADY_UNDONE"
+    );
+
+    let missing_season = world.dump().await["collections"].clone();
+    world
+        .exec(format!("DELETE FROM collections WHERE id = '{s4}'"))
+        .await;
+    let refused = world.undo_pair(&second_row["id"]).await;
+    assert_eq!(reason(&refused), "EPISODE_MERGE_SEASON_MISSING");
+    assert_eq!(
+        world.dump().await["collections"].len() + 1,
+        missing_season.len()
+    );
+    world
+        .exec(format!(
+            "INSERT INTO collections (id, title_id, collection_type, collection_index, created_at)
+        VALUES ('{s4}', '{}', 'season', '4', '2026-01-01T00:00:00Z')",
+            world.title.id
+        ))
+        .await;
+    let second_undo = world.undo_pair(&second_row["id"]).await;
+    assert_eq!(
+        second_undo["data"]["undoEpisodeMerge"]["pairsUndone"], 1,
+        "{second_undo}"
+    );
+    assert_eq!(world.links().await, original_links);
+    world.close().await;
+}
+
+#[tokio::test]
+async fn graphql_episode_merge_undo_restores_one_pair_of_a_shared_kept_row() {
+    exercise_partial_merge_undo(World::sqlite(MediaFacet::Series).await).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_graphql_episode_merge_undo_restores_one_pair_of_a_shared_kept_row() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    exercise_partial_merge_undo(world).await;
 }
 
 #[tokio::test]
@@ -1433,6 +1801,7 @@ async fn exercise_disc_selection(world: World) {
                 into: kept_two.clone(),
             }],
             &EpisodeUnionApproval::default(),
+            "synthetic-operator",
         )
         .await
         .unwrap_err();
@@ -1469,6 +1838,12 @@ async fn exercise_disc_selection(world: World) {
             .await
             .unwrap()
     );
+    let undo = world
+        .undo_run(&body["data"]["applyEpisodeMerge"]["runId"])
+        .await;
+    assert_eq!(undo["data"]["undoEpisodeMerge"]["pairsUndone"], 1, "{undo}");
+    assert_eq!(world.disc_episodes(&moving).await, vec![old]);
+    assert_eq!(world.disc_episodes(&clashing).await, clashing_before);
     world.close().await;
 }
 
@@ -1517,6 +1892,7 @@ impl LibraryProbeRepository for UnionAfterRead {
                     union.renumber,
                     &union.merges,
                     &EpisodeUnionApproval::default(),
+                    "synthetic-operator",
                 )
                 .await?;
         }
@@ -1672,6 +2048,7 @@ async fn exercise_pending_deletion(world: World) {
             Vec::new(),
             &merges,
             &EpisodeUnionApproval::default(),
+            "synthetic-operator",
         )
         .await
         .unwrap_err();
@@ -1739,7 +2116,14 @@ async fn exercise_stale_plan(world: World) {
         async move {
             world
                 .shows
-                .apply_episode_union(&world.title.id, None, Vec::new(), merges, &approval)
+                .apply_episode_union(
+                    &world.title.id,
+                    None,
+                    Vec::new(),
+                    merges,
+                    &approval,
+                    &world.actor.id,
+                )
                 .await
         }
     };
