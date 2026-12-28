@@ -119,7 +119,10 @@ pub(crate) fn automatic_name_from_metadata(
     };
     let chosen = select_naming_name(order, &candidates, original)?;
     Some((
-        chosen.language.and_then(naming_language).unwrap_or_default(),
+        chosen
+            .language
+            .and_then(naming_language)
+            .unwrap_or_default(),
         chosen.name.to_owned(),
     ))
 }
@@ -491,13 +494,17 @@ mod tests {
         let mut update = crate::TitleMetadataUpdate {
             name: Some("灯の旅".into()),
             language: crate::MetadataFieldUpdate::Set("jpn".into()),
-            tagged_aliases: [("灯の旅", "jpn"), ("Die Reise", "deu"), ("Le voyage", "fra")]
-                .map(|(name, language)| scryer_domain::TaggedAlias {
-                    name: name.into(),
-                    language: language.into(),
-                    country: None,
-                })
-                .into(),
+            tagged_aliases: [
+                ("灯の旅", "jpn"),
+                ("Die Reise", "deu"),
+                ("Le voyage", "fra"),
+            ]
+            .map(|(name, language)| scryer_domain::TaggedAlias {
+                name: name.into(),
+                language: language.into(),
+                country: None,
+            })
+            .into(),
             aliases: vec!["Lichtreise".into()],
             ..Default::default()
         };

@@ -2978,10 +2978,9 @@ fn sequence_step_before_state_holds(
                     .collect::<Option<Vec<_>>>()
             })
             .is_some_and(|tags| {
-                title_tags_for_snapshot(title).into_iter().eq(
-                    tags.into_iter()
-                        .filter(|tag| !scryer_domain::title_naming::is_automatic_naming_tag(tag)),
-                )
+                title_tags_for_snapshot(title).into_iter().eq(tags
+                    .into_iter()
+                    .filter(|tag| !scryer_domain::title_naming::is_automatic_naming_tag(tag)))
             }),
         (LifecycleActionStepKind::Monitor, LifecycleActionStepParameters::None)
             if candidate.subject_kind == "title"
