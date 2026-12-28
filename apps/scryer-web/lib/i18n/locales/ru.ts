@@ -1429,6 +1429,60 @@ const ru: LocaleDictionary = {
     "Тайтл или его папка изменились до того, как имя удалось сохранить. Повторите попытку.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer не удалось определить имя произведения по зарегистрированной папке.",
+  "episodeMerge.action": "Объединить дубликаты эпизодов",
+  "episodeMerge.noFilesDeleted": "Эта операция не удаляет файлы.",
+  "episodeMerge.before": "До: {{value}}",
+  "episodeMerge.after": "После: {{value}}",
+  "episodeMerge.noPairs": "Пары дублирующихся эпизодов не найдены.",
+  "episodeMerge.toMerge": "К объединению",
+  "episodeMerge.pairs": "Пары эпизодов",
+  "episodeMerge.fileChanges": "Изменения привязок файлов",
+  "episodeMerge.renumbered": "Изменения нумерации",
+  "episodeMerge.emptySeasons": "Сезоны, которые останутся пустыми",
+  "episodeMerge.undoRun": "Отменить всё объединение",
+  "episodeMerge.undoPair": "Отменить объединение пары",
+  "episodeMerge.undone": "Отменено",
+  "episodeMerge.applied": "Объединено пар: {{count}}",
+  "episodeMerge.restored": "Восстановлено пар: {{count}}",
+  "episodeMerge.confirm": "Объединить все подходящие пары ({{count}})",
+  "episodeMerge.undoHelp":
+    "Восстанавливает эпизоды и привязки файлов. Загрузки, разыскиваемые позиции и история остаются у сохранённого эпизода.",
+  "episodeMerge.undoFailed": "Не удалось восстановить ни одной пары.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Объединять можно только эпизоды сериалов и аниме.",
+  "episodeMerge.refusal.previewStale":
+    "Предпросмотр изменился. Проверьте обновлённый план перед подтверждением.",
+  "episodeMerge.refusal.providerUnavailable":
+    "Поставщик метаданных недоступен.",
+  "episodeMerge.refusal.answerIncomplete":
+    "Поставщик вернул неполный список эпизодов.",
+  "episodeMerge.refusal.numberingPinned": "Нумерация эпизодов зафиксирована.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "Порядок выпусков всё ещё использует старые номера.",
+  "episodeMerge.refusal.titleBusy":
+    "Идёт сканирование или другая операция с файлами этого произведения.",
+  "episodeMerge.refusal.downloadBusy":
+    "Отправляется задание на загрузку для этого произведения.",
+  "episodeMerge.refusal.seasonMissing": "Необходимый сезон отсутствует.",
+  "episodeMerge.refusal.idsDisagree":
+    "Идентификаторы поставщика расходятся или требуют проверки.",
+  "episodeMerge.refusal.numberReused": "Старый номер уже используется.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "Поставщик всё ещё указывает старый сезон.",
+  "episodeMerge.refusal.special": "Специальный эпизод",
+  "episodeMerge.refusal.numberUnresolved":
+    "Старый номер не ведёт к сохранённому эпизоду.",
+  "episodeMerge.refusal.offerConflict": "Конфликт загрузки",
+  "episodeMerge.refusal.discConflict": "Конфликт привязки диска",
+  "episodeMerge.refusal.pendingDeletion": "Ожидается удаление файлов",
+  "episodeMerge.refusal.keptApart": "Разделены после отмены",
+  "episodeMerge.refusal.runNotFound": "Пары или операции больше нет в истории.",
+  "episodeMerge.refusal.alreadyUndone": "Уже отменено.",
+  "episodeMerge.refusal.linksChanged": "Привязки или роли файлов изменились.",
+  "episodeMerge.refusal.positionTaken":
+    "Исходную позицию или идентификатор занимает другой эпизод.",
+  "episodeMerge.refusal.invalidUndoTarget":
+    "Выберите одну пару или всю операцию.",
   "rename.previewButton": "Предварительный просмотр",
   "rename.previewing": "Подготовка предпросмотра…",
   "rename.applyButton": "Применить переименование",

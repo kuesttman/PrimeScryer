@@ -3484,6 +3484,62 @@ const cs: LocaleDictionary = {
     "Titul nebo jeho složka se změnily dřív, než bylo možné název uložit. Zkuste to znovu.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Z evidované složky se nepodařilo určit název titulu.",
+  "episodeMerge.action": "Sloučit duplicitní epizody",
+  "episodeMerge.noFilesDeleted": "Tato akce nesmaže žádné soubory.",
+  "episodeMerge.before": "Před: {{value}}",
+  "episodeMerge.after": "Po: {{value}}",
+  "episodeMerge.noPairs": "Nebyly nalezeny žádné dvojice duplicitních epizod.",
+  "episodeMerge.toMerge": "Ke sloučení",
+  "episodeMerge.pairs": "Dvojice epizod",
+  "episodeMerge.fileChanges": "Změny vazeb souborů",
+  "episodeMerge.renumbered": "Změny číslování",
+  "episodeMerge.emptySeasons": "Řady, které zůstanou prázdné",
+  "episodeMerge.undoRun": "Vrátit celé sloučení",
+  "episodeMerge.undoPair": "Vrátit sloučení dvojice",
+  "episodeMerge.undone": "Vráceno",
+  "episodeMerge.applied": "Sloučené dvojice: {{count}}",
+  "episodeMerge.restored": "Obnovené dvojice: {{count}}",
+  "episodeMerge.confirm": "Sloučit všechny vhodné dvojice ({{count}})",
+  "episodeMerge.undoHelp":
+    "Obnoví epizody a vazby souborů. Stahování, hledané položky a historie zůstanou u zachované epizody.",
+  "episodeMerge.undoFailed": "Nepodařilo se obnovit žádnou dvojici.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Epizody lze slučovat jen u seriálů a anime.",
+  "episodeMerge.refusal.previewStale":
+    "Náhled se změnil. Před potvrzením zkontrolujte aktualizovaný plán.",
+  "episodeMerge.refusal.providerUnavailable":
+    "Poskytovatel metadat není dostupný.",
+  "episodeMerge.refusal.answerIncomplete":
+    "Poskytovatel vrátil neúplný seznam epizod.",
+  "episodeMerge.refusal.numberingPinned":
+    "Číslování epizod je pevně nastavené.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "Pořadí vydání stále používá původní čísla.",
+  "episodeMerge.refusal.titleBusy":
+    "U tohoto titulu probíhá prohledávání nebo jiná operace se soubory.",
+  "episodeMerge.refusal.downloadBusy":
+    "Pro tento titul se právě odesílá požadavek na stažení.",
+  "episodeMerge.refusal.seasonMissing": "Potřebná řada chybí.",
+  "episodeMerge.refusal.idsDisagree":
+    "ID od poskytovatele se neshodují nebo vyžadují kontrolu.",
+  "episodeMerge.refusal.numberReused": "Původní číslo se už používá.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "Poskytovatel stále uvádí původní řadu.",
+  "episodeMerge.refusal.special": "Speciální epizoda",
+  "episodeMerge.refusal.numberUnresolved":
+    "Původní číslo neodkazuje na zachovanou epizodu.",
+  "episodeMerge.refusal.offerConflict": "Konflikt stahování",
+  "episodeMerge.refusal.discConflict": "Konflikt přiřazení disku",
+  "episodeMerge.refusal.pendingDeletion": "Čekající smazání souborů",
+  "episodeMerge.refusal.keptApart": "Po vrácení zůstaly oddělené",
+  "episodeMerge.refusal.runNotFound":
+    "Dvojice nebo celé sloučení už není v historii.",
+  "episodeMerge.refusal.alreadyUndone": "Už bylo vráceno.",
+  "episodeMerge.refusal.linksChanged": "Vazby nebo role souborů se změnily.",
+  "episodeMerge.refusal.positionTaken":
+    "Původní pozici nebo ID už používá jiná epizoda.",
+  "episodeMerge.refusal.invalidUndoTarget":
+    "Vyberte jednu dvojici nebo celé sloučení.",
   "rename.previewButton": "Náhled přejmenování",
   "rename.previewing": "Vytváření náhledu…",
   "rename.applyButton": "Použít přejmenování",

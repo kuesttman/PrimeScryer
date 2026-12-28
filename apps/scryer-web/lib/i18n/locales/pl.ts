@@ -6688,6 +6688,63 @@ const pl: LocaleDictionary = {
     "Tytuł lub jego folder zmienił się, zanim udało się zapisać nazwę. Spróbuj ponownie.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer nie mógł ustalić nazwy tytułu na podstawie zapisanego folderu.",
+  "episodeMerge.action": "Scal zduplikowane odcinki",
+  "episodeMerge.noFilesDeleted": "Ta operacja nie usuwa żadnych plików.",
+  "episodeMerge.before": "Przed: {{value}}",
+  "episodeMerge.after": "Po: {{value}}",
+  "episodeMerge.noPairs": "Nie znaleziono par zduplikowanych odcinków.",
+  "episodeMerge.toMerge": "Do scalenia",
+  "episodeMerge.pairs": "Pary odcinków",
+  "episodeMerge.fileChanges": "Zmiany powiązań plików",
+  "episodeMerge.renumbered": "Zmiany numeracji",
+  "episodeMerge.emptySeasons": "Sezony, które pozostaną puste",
+  "episodeMerge.undoRun": "Cofnij całe scalenie",
+  "episodeMerge.undoPair": "Cofnij scalenie pary",
+  "episodeMerge.undone": "Cofnięto",
+  "episodeMerge.applied": "Scalone pary: {{count}}",
+  "episodeMerge.restored": "Przywrócone pary: {{count}}",
+  "episodeMerge.confirm": "Scal wszystkie pasujące pary ({{count}})",
+  "episodeMerge.undoHelp":
+    "Przywraca odcinki i powiązania plików. Pobrania, poszukiwane pozycje i historia pozostają przy zachowanym odcinku.",
+  "episodeMerge.undoFailed": "Nie udało się przywrócić żadnej pary.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Scalać można tylko odcinki seriali i anime.",
+  "episodeMerge.refusal.previewStale":
+    "Podgląd uległ zmianie. Przed potwierdzeniem sprawdź zaktualizowany plan.",
+  "episodeMerge.refusal.providerUnavailable":
+    "Dostawca metadanych jest niedostępny.",
+  "episodeMerge.refusal.answerIncomplete":
+    "Dostawca zwrócił niepełną listę odcinków.",
+  "episodeMerge.refusal.numberingPinned":
+    "Numeracja odcinków jest zablokowana.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "Kolejność wydań nadal korzysta ze starych numerów.",
+  "episodeMerge.refusal.titleBusy":
+    "Trwa skanowanie lub inna operacja na plikach tego tytułu.",
+  "episodeMerge.refusal.downloadBusy":
+    "Trwa przesyłanie zadania pobierania dla tego tytułu.",
+  "episodeMerge.refusal.seasonMissing": "Brakuje wymaganego sezonu.",
+  "episodeMerge.refusal.idsDisagree":
+    "Identyfikatory dostawcy są rozbieżne lub wymagają sprawdzenia.",
+  "episodeMerge.refusal.numberReused": "Stary numer jest już używany.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "Dostawca nadal wymienia stary sezon.",
+  "episodeMerge.refusal.special": "Odcinek specjalny",
+  "episodeMerge.refusal.numberUnresolved":
+    "Stary numer nie wskazuje na zachowany odcinek.",
+  "episodeMerge.refusal.offerConflict": "Konflikt pobierania",
+  "episodeMerge.refusal.discConflict": "Konflikt przypisania płyty",
+  "episodeMerge.refusal.pendingDeletion": "Oczekujące usunięcie plików",
+  "episodeMerge.refusal.keptApart": "Pozostają rozdzielone po cofnięciu",
+  "episodeMerge.refusal.runNotFound":
+    "Tej pary lub operacji nie ma już w historii.",
+  "episodeMerge.refusal.alreadyUndone": "Już cofnięto.",
+  "episodeMerge.refusal.linksChanged":
+    "Powiązania lub role plików uległy zmianie.",
+  "episodeMerge.refusal.positionTaken":
+    "Inny odcinek zajmuje pierwotną pozycję lub identyfikator.",
+  "episodeMerge.refusal.invalidUndoTarget":
+    "Wybierz jedną parę lub całą operację.",
   "rename.previewButton": "Podgląd zmiany nazw",
   "rename.previewing": "Tworzenie podglądu…",
   "rename.applyButton": "Zastosuj zmianę nazw",

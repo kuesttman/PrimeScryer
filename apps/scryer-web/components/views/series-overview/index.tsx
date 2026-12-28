@@ -87,6 +87,8 @@ import { TitleRatingsStrip } from "../title-ratings-strip";
 import { TitleListProvenance } from "@/components/common/title-list-provenance";
 import { TitleSettingsPanel } from "../title-settings-panel";
 import { TitleOverviewPosterEdit } from "../title-overview-poster-edit";
+import { TitleEpisodeMergeAction } from "@/components/common/title-episode-merge-action";
+import { useInstanceFeatures } from "@/lib/context/instance-features-context";
 import { useTitleSettingsFocusRequest } from "@/lib/hooks/use-title-settings-focus";
 import { movieTitlePlacesByLink } from "@/lib/utils/same-film";
 import { SeasonSection, SeriesMovieTimelineSection } from "./season-section";
@@ -171,6 +173,7 @@ type Props = {
   clearingReleaseBlocklistEntryId?: string | null;
   onClearReleaseBlocklistEntry?: (entryId: string) => Promise<void> | void;
   onTitleChanged?: () => Promise<void>;
+  onEpisodeMergeChanged?: () => Promise<void>;
   /** Picks the quality profile searches look for; null for a main-only title. */
   searchQualityProfilePicker?: React.ReactNode;
   /** Key of the quality profile searches look for; omitted for the main one. */
@@ -274,6 +277,7 @@ function SeriesOverviewViewImpl({
   clearingReleaseBlocklistEntryId,
   onClearReleaseBlocklistEntry,
   onTitleChanged,
+  onEpisodeMergeChanged,
   searchQualityProfilePicker = null,
   searchQualityProfileKey,
   onBackToList,
@@ -325,6 +329,7 @@ function SeriesOverviewViewImpl({
   const grab = useGrab();
   const { confirmReplaceConflict, replaceConflictDialog } =
     useDownloadConflictConfirmation();
+  const { disabledFacets } = useInstanceFeatures();
   const backLabel = title?.facet === "ANIME" ? t("nav.anime") : t("nav.series");
   const sortedCollections = React.useMemo(
     () => sortDbCollections(collections),
@@ -358,6 +363,7 @@ function SeriesOverviewViewImpl({
     [title?.id, title?.sameFilmElsewhere],
   );
 
+  const [episodeMergeRevision, setEpisodeMergeRevision] = React.useState(0);
   const [expandedKeys, setExpandedKeys] = React.useState<Set<string>>(
     new Set(),
   );
@@ -1598,13 +1604,27 @@ function SeriesOverviewViewImpl({
                     onNamingNameChanged={rename?.cancel}
                     onOpenFixMatch={onOpenFixMatch}
                     footerActions={
-                      rename ? (
-                        <TitleRenamePreviewButton
-                          rename={rename}
-                          id="series-overview-rename-preview"
-                          dataUi="series-overview-rename-preview"
-                        />
-                      ) : null
+                      <>
+                        {rename ? (
+                          <TitleRenamePreviewButton
+                            rename={rename}
+                            id="series-overview-rename-preview"
+                            dataUi="series-overview-rename-preview"
+                          />
+                        ) : null}
+                        {(title.facet === "SERIES" ||
+                          title.facet === "ANIME") &&
+                        !disabledFacets.includes(title.facet) ? (
+                          <TitleEpisodeMergeAction
+                            titleId={title.id}
+                            onTitleChanged={async () => {
+                              handleClearEpisodeSelection();
+                              setEpisodeMergeRevision((current) => current + 1);
+                              await onEpisodeMergeChanged?.();
+                            }}
+                          />
+                        ) : null}
+                      </>
                     }
                     footerContent={
                       rename?.plan ? (
@@ -1713,7 +1733,7 @@ function SeriesOverviewViewImpl({
                     if (item.kind === "seriesMovie") {
                       return (
                         <SeriesMovieTimelineSection
-                          key={item.key}
+                          key={`${item.key}:${episodeMergeRevision}`}
                           link={item.link}
                           sameFilmPlaces={sameFilmPlacesByLink.get(
                             item.link.id,
@@ -1812,7 +1832,7 @@ function SeriesOverviewViewImpl({
 
                     return (
                       <SeasonSection
-                        key={item.key}
+                        key={`${item.key}:${episodeMergeRevision}`}
                         collection={collection}
                         episodes={sortedEpisodes}
                         episodesReady={collection.id in episodesByCollection}

@@ -6591,6 +6591,61 @@ const da: LocaleDictionary = {
     "Titlen eller dens mappe blev ændret, før navnet kunne gemmes. Prøv igen.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer kunne ikke udlede titlens navn fra den registrerede mappe.",
+  "episodeMerge.action": "Flet dublerede afsnit",
+  "episodeMerge.noFilesDeleted": "Denne handling sletter ingen filer.",
+  "episodeMerge.before": "Før: {{value}}",
+  "episodeMerge.after": "Efter: {{value}}",
+  "episodeMerge.noPairs": "Ingen par af dublerede afsnit fundet.",
+  "episodeMerge.toMerge": "Kan flettes",
+  "episodeMerge.pairs": "Par af afsnit",
+  "episodeMerge.fileChanges": "Ændrede filtilknytninger",
+  "episodeMerge.renumbered": "Ændret nummerering",
+  "episodeMerge.emptySeasons": "Sæsoner, der bliver tomme",
+  "episodeMerge.undoRun": "Fortryd hele kørslen",
+  "episodeMerge.undoPair": "Fortryd for parret",
+  "episodeMerge.undone": "Fortrudt",
+  "episodeMerge.applied": "Flettede par: {{count}}",
+  "episodeMerge.restored": "Gendannede par: {{count}}",
+  "episodeMerge.confirm": "Flet alle egnede par ({{count}})",
+  "episodeMerge.undoHelp":
+    "Gendanner afsnit og filtilknytninger. Downloads, ønskede emner og historik bliver på det afsnit, der beholdes.",
+  "episodeMerge.undoFailed": "Ingen par kunne gendannes.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Kun serier og anime har afsnit, der kan flettes.",
+  "episodeMerge.refusal.previewStale":
+    "Forhåndsvisningen er ændret. Gennemgå den opdaterede plan, før du bekræfter.",
+  "episodeMerge.refusal.providerUnavailable":
+    "Metadataudbyderen er ikke tilgængelig.",
+  "episodeMerge.refusal.answerIncomplete":
+    "Udbyderen returnerede en ufuldstændig afsnitsliste.",
+  "episodeMerge.refusal.numberingPinned": "Afsnitsnummereringen er låst.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "Udgivelsesrækkefølgen bruger stadig de gamle numre.",
+  "episodeMerge.refusal.titleBusy":
+    "Titlen scannes, eller en anden filhandling er i gang.",
+  "episodeMerge.refusal.downloadBusy":
+    "En download til denne titel er ved at blive sendt.",
+  "episodeMerge.refusal.seasonMissing": "Den nødvendige sæson mangler.",
+  "episodeMerge.refusal.idsDisagree":
+    "Udbyderens id’er stemmer ikke overens eller skal kontrolleres.",
+  "episodeMerge.refusal.numberReused": "Det gamle nummer er allerede i brug.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "Udbyderen viser stadig den gamle sæson.",
+  "episodeMerge.refusal.special": "Specialafsnit",
+  "episodeMerge.refusal.numberUnresolved":
+    "Det gamle nummer henviser ikke til det afsnit, der beholdes.",
+  "episodeMerge.refusal.offerConflict": "Downloadkonflikt",
+  "episodeMerge.refusal.discConflict": "Konflikt i disktilknytning",
+  "episodeMerge.refusal.pendingDeletion": "Filsletning afventer",
+  "episodeMerge.refusal.keptApart": "Holdt adskilt efter fortrydelse",
+  "episodeMerge.refusal.runNotFound":
+    "Parret eller kørslen findes ikke længere i historikken.",
+  "episodeMerge.refusal.alreadyUndone": "Allerede fortrudt.",
+  "episodeMerge.refusal.linksChanged":
+    "Filtilknytningerne eller filrollerne er ændret.",
+  "episodeMerge.refusal.positionTaken":
+    "Et andet afsnit bruger den oprindelige placering eller det oprindelige id.",
+  "episodeMerge.refusal.invalidUndoTarget": "Vælg ét par eller en hel kørsel.",
   "rename.previewButton": "Forhåndsvis omdøbning",
   "rename.previewing": "Forhåndsviser…",
   "rename.applyButton": "Udfør omdøbning",

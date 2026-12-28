@@ -6618,6 +6618,59 @@ const sr: LocaleDictionary = {
     "Наслов или његова фасцикла су се променили пре чувања назива. Покушај поново.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer није могао да утврди назив наслова из евидентиране фасцикле.",
+  "episodeMerge.action": "Споји дуплиране епизоде",
+  "episodeMerge.noFilesDeleted": "Ова радња не брише ниједну датотеку.",
+  "episodeMerge.before": "Пре: {{value}}",
+  "episodeMerge.after": "После: {{value}}",
+  "episodeMerge.noPairs": "Нема парова дуплираних епизода.",
+  "episodeMerge.toMerge": "За спајање",
+  "episodeMerge.pairs": "Парови епизода",
+  "episodeMerge.fileChanges": "Промене веза датотека",
+  "episodeMerge.renumbered": "Промене нумерације",
+  "episodeMerge.emptySeasons": "Сезоне које остају празне",
+  "episodeMerge.undoRun": "Опозови цело спајање",
+  "episodeMerge.undoPair": "Опозови спајање пара",
+  "episodeMerge.undone": "Опозвано",
+  "episodeMerge.applied": "Спојени парови: {{count}}",
+  "episodeMerge.restored": "Враћени парови: {{count}}",
+  "episodeMerge.confirm": "Споји све одговарајуће парове ({{count}})",
+  "episodeMerge.undoHelp":
+    "Враћа епизоде и везе датотека. Преузимања, тражене ставке и историја остају уз задржану епизоду.",
+  "episodeMerge.undoFailed": "Ниједан пар није могао да се врати.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Само серије и аниме имају епизоде за спајање.",
+  "episodeMerge.refusal.previewStale":
+    "Преглед се променио. Провери ажурирани план пре потврде.",
+  "episodeMerge.refusal.providerUnavailable":
+    "Добављач метаподатака није доступан.",
+  "episodeMerge.refusal.answerIncomplete":
+    "Добављач је вратио непотпуну листу епизода.",
+  "episodeMerge.refusal.numberingPinned": "Нумерација епизода је закључана.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "Редослед издања још користи старе бројеве.",
+  "episodeMerge.refusal.titleBusy":
+    "У току је скенирање или друга радња над датотекама овог наслова.",
+  "episodeMerge.refusal.downloadBusy":
+    "Шаље се захтев за преузимање овог наслова.",
+  "episodeMerge.refusal.seasonMissing": "Недостаје потребна сезона.",
+  "episodeMerge.refusal.idsDisagree":
+    "Идентификатори добављача се разликују или захтевају проверу.",
+  "episodeMerge.refusal.numberReused": "Стари број је већ у употреби.",
+  "episodeMerge.refusal.seasonStillNamed": "Добављач још наводи стару сезону.",
+  "episodeMerge.refusal.special": "Специјална епизода",
+  "episodeMerge.refusal.numberUnresolved":
+    "Стари број не упућује на задржану епизоду.",
+  "episodeMerge.refusal.offerConflict": "Сукоб преузимања",
+  "episodeMerge.refusal.discConflict": "Сукоб при додели диска",
+  "episodeMerge.refusal.pendingDeletion": "Брисање датотека на чекању",
+  "episodeMerge.refusal.keptApart": "Остављене раздвојене после опозива",
+  "episodeMerge.refusal.runNotFound": "Пара или поступка више нема у историји.",
+  "episodeMerge.refusal.alreadyUndone": "Већ је опозвано.",
+  "episodeMerge.refusal.linksChanged": "Везе или улоге датотека су промењене.",
+  "episodeMerge.refusal.positionTaken":
+    "Друга епизода заузима првобитни положај или идентификатор.",
+  "episodeMerge.refusal.invalidUndoTarget":
+    "Изабери један пар или цео поступак.",
   "rename.previewButton": "Прегледај преименовање",
   "rename.previewing": "Преглед…",
   "rename.applyButton": "Примени преименовање",

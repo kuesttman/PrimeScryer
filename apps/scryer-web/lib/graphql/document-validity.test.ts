@@ -6,6 +6,7 @@ import { buildSchema, Kind, parse, validate, type DocumentNode } from "graphql";
 
 import * as pendingImportConflicts from "../pending-import-conflicts.ts";
 import * as drive from "./drive.ts";
+import * as episodeMerge from "./episode-merge.ts";
 import * as indexerClients from "./indexer-clients.ts";
 import * as mutations from "./mutations.ts";
 import * as operationsCenter from "./operations-center.ts";
@@ -54,6 +55,7 @@ const documents = collectDocuments({
   mutations,
   operationsCenter,
   drive,
+  episodeMerge,
   indexerClients,
   pendingImportConflicts,
   transcoding,
@@ -72,6 +74,7 @@ test("pending import conflict documents validate against the API schema", () => 
 });
 
 test("collects the hand-written operations", () => {
+  assert.equal(collectDocuments({ episodeMerge }).length, 4);
   assert.ok(
     documents.length >= 300,
     `only found ${documents.length} exported documents; the collection logic no longer matches the export style`,

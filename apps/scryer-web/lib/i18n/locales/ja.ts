@@ -6439,6 +6439,64 @@ const ja: LocaleDictionary = {
     "名前を保存する前に、作品またはそのフォルダーが変更されました。もう一度お試しください。",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "記録されているフォルダーから作品の名前を特定できませんでした。",
+  "episodeMerge.action": "重複エピソードを統合",
+  "episodeMerge.noFilesDeleted":
+    "この操作でファイルが削除されることはありません。",
+  "episodeMerge.before": "変更前：{{value}}",
+  "episodeMerge.after": "変更後：{{value}}",
+  "episodeMerge.noPairs":
+    "重複するエピソードの組み合わせは見つかりませんでした。",
+  "episodeMerge.toMerge": "統合対象",
+  "episodeMerge.pairs": "エピソードの組み合わせ",
+  "episodeMerge.fileChanges": "ファイルの紐付けの変更",
+  "episodeMerge.renumbered": "番号の変更",
+  "episodeMerge.emptySeasons": "空になるシーズン",
+  "episodeMerge.undoRun": "一括統合を取り消す",
+  "episodeMerge.undoPair": "この組み合わせの統合を取り消す",
+  "episodeMerge.undone": "取り消し済み",
+  "episodeMerge.applied": "統合した組み合わせ：{{count}} 件",
+  "episodeMerge.restored": "復元した組み合わせ：{{count}} 件",
+  "episodeMerge.confirm": "対象をすべて統合（{{count}} 件）",
+  "episodeMerge.undoHelp":
+    "エピソードとファイルの紐付けを復元します。ダウンロード、検索対象、履歴は統合先のエピソードに残ります。",
+  "episodeMerge.undoFailed": "復元できた組み合わせはありません。",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "統合できるのはシリーズとアニメのエピソードです。",
+  "episodeMerge.refusal.previewStale":
+    "プレビューが変わりました。確認する前に最新の内容を確認してください。",
+  "episodeMerge.refusal.providerUnavailable":
+    "メタデータの提供元に接続できません。",
+  "episodeMerge.refusal.answerIncomplete":
+    "提供元から取得したエピソード一覧に不足があります。",
+  "episodeMerge.refusal.numberingPinned": "エピソード番号が固定されています。",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "リリース順では古い番号がまだ使われています。",
+  "episodeMerge.refusal.titleBusy":
+    "このタイトルでスキャンまたは別のファイル操作が進行中です。",
+  "episodeMerge.refusal.downloadBusy":
+    "このタイトルのダウンロードを送信中です。",
+  "episodeMerge.refusal.seasonMissing": "必要なシーズンがありません。",
+  "episodeMerge.refusal.idsDisagree":
+    "提供元の ID が一致していないか、確認が必要です。",
+  "episodeMerge.refusal.numberReused": "古い番号はすでに使われています。",
+  "episodeMerge.refusal.seasonStillNamed":
+    "提供元には古いシーズンがまだ登録されています。",
+  "episodeMerge.refusal.special": "特別編",
+  "episodeMerge.refusal.numberUnresolved":
+    "古い番号が統合先のエピソードに対応していません。",
+  "episodeMerge.refusal.offerConflict": "ダウンロードの競合",
+  "episodeMerge.refusal.discConflict": "ディスク割り当ての競合",
+  "episodeMerge.refusal.pendingDeletion": "ファイル削除待ち",
+  "episodeMerge.refusal.keptApart": "取り消し後は個別に保持",
+  "episodeMerge.refusal.runNotFound":
+    "この組み合わせまたは実行は履歴にありません。",
+  "episodeMerge.refusal.alreadyUndone": "すでに取り消されています。",
+  "episodeMerge.refusal.linksChanged":
+    "ファイルの紐付けまたは役割が変わりました。",
+  "episodeMerge.refusal.positionTaken":
+    "元の位置または ID は別のエピソードが使用しています。",
+  "episodeMerge.refusal.invalidUndoTarget":
+    "組み合わせを一つ選ぶか、実行全体を選んでください。",
   "rename.previewButton": "リネームプレビュー",
   "rename.previewing": "プレビュー中…",
   "rename.applyButton": "リネーム適用",

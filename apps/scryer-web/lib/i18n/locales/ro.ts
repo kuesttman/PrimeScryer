@@ -6739,6 +6739,63 @@ const ro: LocaleDictionary = {
     "Titlul sau dosarul său s-a schimbat înainte ca numele să poată fi salvat. Încearcă din nou.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer nu a putut determina numele titlului din dosarul înregistrat.",
+  "episodeMerge.action": "Combină episoadele duplicate",
+  "episodeMerge.noFilesDeleted": "Această acțiune nu șterge niciun fișier.",
+  "episodeMerge.before": "Înainte: {{value}}",
+  "episodeMerge.after": "După: {{value}}",
+  "episodeMerge.noPairs": "Nu s-au găsit perechi de episoade duplicate.",
+  "episodeMerge.toMerge": "De combinat",
+  "episodeMerge.pairs": "Perechi de episoade",
+  "episodeMerge.fileChanges": "Modificări ale legăturilor fișierelor",
+  "episodeMerge.renumbered": "Schimbări de numerotare",
+  "episodeMerge.emptySeasons": "Sezoane rămase goale",
+  "episodeMerge.undoRun": "Anulează operațiunea",
+  "episodeMerge.undoPair": "Anulează pentru această pereche",
+  "episodeMerge.undone": "Anulat",
+  "episodeMerge.applied": "Perechi combinate: {{count}}",
+  "episodeMerge.restored": "Perechi restaurate: {{count}}",
+  "episodeMerge.confirm": "Combină toate perechile eligibile ({{count}})",
+  "episodeMerge.undoHelp":
+    "Restaurează episoadele și legăturile fișierelor. Descărcările, elementele căutate și istoricul rămân la episodul păstrat.",
+  "episodeMerge.undoFailed": "Nu s-a putut restaura nicio pereche.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Doar serialele și animeurile au episoade de combinat.",
+  "episodeMerge.refusal.previewStale":
+    "Previzualizarea s-a schimbat. Verifică planul actualizat înainte de confirmare.",
+  "episodeMerge.refusal.providerUnavailable":
+    "Furnizorul de metadate nu este disponibil.",
+  "episodeMerge.refusal.answerIncomplete":
+    "Furnizorul a returnat o listă incompletă de episoade.",
+  "episodeMerge.refusal.numberingPinned":
+    "Numerotarea episoadelor este fixată.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "Ordinea lansărilor folosește încă numerele vechi.",
+  "episodeMerge.refusal.titleBusy":
+    "Pentru acest titlu este în curs o scanare sau o altă operațiune cu fișiere.",
+  "episodeMerge.refusal.downloadBusy":
+    "Se trimite o descărcare pentru acest titlu.",
+  "episodeMerge.refusal.seasonMissing": "Lipsește sezonul necesar.",
+  "episodeMerge.refusal.idsDisagree":
+    "ID-urile furnizorului nu coincid sau trebuie verificate.",
+  "episodeMerge.refusal.numberReused": "Numărul vechi este deja folosit.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "Furnizorul încă listează sezonul vechi.",
+  "episodeMerge.refusal.special": "Episod special",
+  "episodeMerge.refusal.numberUnresolved":
+    "Numărul vechi nu duce la episodul păstrat.",
+  "episodeMerge.refusal.offerConflict": "Conflict de descărcare",
+  "episodeMerge.refusal.discConflict": "Conflict de asociere a discului",
+  "episodeMerge.refusal.pendingDeletion": "Ștergere de fișiere în așteptare",
+  "episodeMerge.refusal.keptApart": "Păstrate separat după anulare",
+  "episodeMerge.refusal.runNotFound":
+    "Perechea sau operațiunea nu mai apare în istoric.",
+  "episodeMerge.refusal.alreadyUndone": "Operațiune deja anulată.",
+  "episodeMerge.refusal.linksChanged":
+    "Legăturile sau rolurile fișierelor s-au schimbat.",
+  "episodeMerge.refusal.positionTaken":
+    "Un alt episod ocupă poziția sau ID-ul inițial.",
+  "episodeMerge.refusal.invalidUndoTarget":
+    "Alege o pereche sau o operațiune întreagă.",
   "rename.previewButton": "Previzualizează redenumirea",
   "rename.previewing": "Se previzualizează…",
   "rename.applyButton": "Aplică redenumirea",

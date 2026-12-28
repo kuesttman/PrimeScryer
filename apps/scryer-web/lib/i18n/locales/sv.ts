@@ -6609,6 +6609,62 @@ const sv: LocaleDictionary = {
     "Titeln eller dess mapp ändrades innan namnet kunde sparas. Försök igen.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer kunde inte härleda titelns namn från den registrerade mappen.",
+  "episodeMerge.action": "Slå ihop dubbla avsnitt",
+  "episodeMerge.noFilesDeleted": "Åtgärden tar inte bort några filer.",
+  "episodeMerge.before": "Före: {{value}}",
+  "episodeMerge.after": "Efter: {{value}}",
+  "episodeMerge.noPairs": "Inga dubblettpar hittades.",
+  "episodeMerge.toMerge": "Kan slås ihop",
+  "episodeMerge.pairs": "Avsnittspar",
+  "episodeMerge.fileChanges": "Ändringar i filkopplingar",
+  "episodeMerge.renumbered": "Ändrad numrering",
+  "episodeMerge.emptySeasons": "Säsonger som blir tomma",
+  "episodeMerge.undoRun": "Ångra hela körningen",
+  "episodeMerge.undoPair": "Ångra för paret",
+  "episodeMerge.undone": "Ångrad",
+  "episodeMerge.applied": "Sammanslagna par: {{count}}",
+  "episodeMerge.restored": "Återställda par: {{count}}",
+  "episodeMerge.confirm": "Slå ihop alla giltiga par ({{count}})",
+  "episodeMerge.undoHelp":
+    "Återställer avsnitt och filkopplingar. Nedladdningar, önskade objekt och historik ligger kvar på det avsnitt som behålls.",
+  "episodeMerge.undoFailed": "Inga par kunde återställas.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Bara serier och anime har avsnitt som kan slås ihop.",
+  "episodeMerge.refusal.previewStale":
+    "Förhandsvisningen har ändrats. Granska den uppdaterade planen innan du bekräftar.",
+  "episodeMerge.refusal.providerUnavailable":
+    "Metadataleverantören är otillgänglig.",
+  "episodeMerge.refusal.answerIncomplete":
+    "Leverantören skickade en ofullständig avsnittslista.",
+  "episodeMerge.refusal.numberingPinned": "Avsnittsnumreringen är låst.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "Utgivningsordningen använder fortfarande de gamla numren.",
+  "episodeMerge.refusal.titleBusy":
+    "En genomsökning eller annan filåtgärd pågår för titeln.",
+  "episodeMerge.refusal.downloadBusy":
+    "En nedladdning för titeln håller på att skickas.",
+  "episodeMerge.refusal.seasonMissing": "Den nödvändiga säsongen saknas.",
+  "episodeMerge.refusal.idsDisagree":
+    "Leverantörens ID:n skiljer sig åt eller behöver granskas.",
+  "episodeMerge.refusal.numberReused": "Det gamla numret används redan.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "Leverantören listar fortfarande den gamla säsongen.",
+  "episodeMerge.refusal.special": "Specialavsnitt",
+  "episodeMerge.refusal.numberUnresolved":
+    "Det gamla numret leder inte till avsnittet som behålls.",
+  "episodeMerge.refusal.offerConflict": "Nedladdningskonflikt",
+  "episodeMerge.refusal.discConflict": "Konflikt i skivtilldelning",
+  "episodeMerge.refusal.pendingDeletion": "Väntande filborttagning",
+  "episodeMerge.refusal.keptApart": "Hålls isär efter ångring",
+  "episodeMerge.refusal.runNotFound":
+    "Paret eller körningen finns inte längre i historiken.",
+  "episodeMerge.refusal.alreadyUndone": "Redan ångrad.",
+  "episodeMerge.refusal.linksChanged":
+    "Filkopplingarna eller filrollerna har ändrats.",
+  "episodeMerge.refusal.positionTaken":
+    "Ett annat avsnitt använder den ursprungliga placeringen eller ID:t.",
+  "episodeMerge.refusal.invalidUndoTarget":
+    "Välj ett par eller en hel körning.",
   "rename.previewButton": "Förhandsgranska namnbyte",
   "rename.previewing": "Förhandsgranskar…",
   "rename.applyButton": "Verkställ namnbyte",
