@@ -2624,7 +2624,7 @@ fn rename_preview_facts_share_the_filename_evidence() {
         &options,
     )
     .expect("plan a catalog file without reading its path")
-    .finalize(&mut *options.planning);
+    .finalize(&title, options.destination_folder, &mut *options.planning);
     let facts = analyzed.facts.expect("existing analysis");
     assert_eq!(facts.audio, RenameAudio::Leg);
     assert_eq!(facts.resolution.as_deref(), Some("4K"));
@@ -2644,7 +2644,7 @@ fn rename_preview_facts_share_the_filename_evidence() {
         &options,
     )
     .expect("plan an older collection using its filename")
-    .finalize(&mut *options.planning);
+    .finalize(&title, options.destination_folder, &mut *options.planning);
     assert!(only_name.facts.is_none());
     assert!(only_name.normalized_filename.is_some());
 }

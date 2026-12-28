@@ -3115,7 +3115,7 @@ mod numbering_bridge_replacement_tests {
                     ..Default::default()
                 },
                 super::HydrationSource::Interactive,
-                DEFAULT_NAMING_LANGUAGE_ORDER,
+                super::DEFAULT_NAMING_LANGUAGE_ORDER,
             )
             .await
             .expect("persist revised movie dates");
