@@ -1586,3 +1586,110 @@ fn postgres_graphql_episode_merge_outlasts_a_refresh_that_read_the_old_signature
         exercise_union_during_refresh(world).await;
     });
 }
+
+async fn lifecycle_candidate(world: &World, id: &str, kind: &str, subject: &str, state: &str) {
+    let now = chrono::Utc::now().to_rfc3339();
+    world
+        .exec(format!(
+            "INSERT INTO lifecycle_candidates (id, rule_set_id, revision_number, title_id,
+                    subject_kind, subject_id, state, action_kind, decided_actions_json,
+                    first_matched_at, last_matched_at, due_at, last_evaluated_at,
+                    created_at, updated_at)
+             VALUES ('{id}', 'synthetic-rule', 1, '{}', '{kind}', '{subject}', '{state}',
+                     'sequence', '{{\"delete_files\":true}}',
+                     '{now}', '{now}', '{now}', '{now}', '{now}', '{now}')",
+            world.title.id
+        ))
+        .await;
+}
+
+/// A file shared by two rows is kept out of an episode's or a season's
+/// deletion while it covers both. A pair whose union would hand a waiting
+/// deletion files it does not cover today stays as two rows.
+async fn exercise_pending_deletion(world: World) {
+    let s1 = world.season(1).await;
+    let s3 = world.season(3).await;
+    let kept = world.episode(&s1, 1, 1, 11, None, 1).await;
+    let old = world.episode(&s3, 3, 1, 11, None, 1).await;
+    let kept_two = world.episode(&s1, 1, 2, 12, None, 2).await;
+    let old_two = world.episode(&s3, 3, 2, 12, None, 2).await;
+    let shared = world.file("shared.mkv", &kept).await;
+    world
+        .exec(format!(
+            "INSERT INTO file_episode_map (file_id, episode_id, role, profile_slot)
+             SELECT file_id, '{old}', role, profile_slot
+               FROM file_episode_map WHERE file_id = '{shared}'"
+        ))
+        .await;
+    world.file("moving.mkv", &old_two).await;
+    world
+        .exec(
+            "INSERT INTO lifecycle_rule_sets (id, name) VALUES ('synthetic-rule', 'synthetic')"
+                .to_string(),
+        )
+        .await;
+    lifecycle_candidate(&world, "one", "episode", &kept, "observing").await;
+    lifecycle_candidate(&world, "two", "season", &s1, "due").await;
+    world.serve(&[(1, 1, 11), (1, 2, 12)]).await;
+
+    let preview = world.preview().await;
+    assert_eq!(preview["pairsToMerge"], 0, "{preview}");
+    assert_eq!(
+        preview["refusals"],
+        json!([{ "reason": "EPISODE_MERGE_PENDING_DELETION", "pairs": 2 }])
+    );
+    let unchanged = world.dump().await;
+    let merges = [
+        EpisodeMerge {
+            from: old.clone(),
+            into: kept.clone(),
+        },
+        EpisodeMerge {
+            from: old_two.clone(),
+            into: kept_two.clone(),
+        },
+    ];
+    let refused = world
+        .shows
+        .apply_episode_union(&world.title.id, None, Vec::new(), &merges, &[])
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.validation_reason(),
+        Some("EPISODE_MERGE_PENDING_DELETION"),
+        "{refused}"
+    );
+    // A metadata refresh folds through the same rows and holds them too.
+    assert!(
+        world
+            .shows
+            .merge_episodes(&world.title.id, &merges)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(world.dump().await, unchanged);
+
+    // A deletion that is over holds nothing.
+    world
+        .exec("UPDATE lifecycle_candidates SET state = 'canceled'".to_string())
+        .await;
+    let preview = world.preview().await;
+    assert_eq!(preview["pairsToMerge"], 2, "{preview}");
+    world.close().await;
+}
+
+#[tokio::test]
+async fn graphql_episode_merge_leaves_a_pair_a_pending_deletion_would_reach_further_through() {
+    exercise_pending_deletion(World::sqlite(MediaFacet::Series).await).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_graphql_episode_merge_leaves_a_pair_a_pending_deletion_would_reach_further_through()
+ {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    exercise_pending_deletion(world).await;
+}

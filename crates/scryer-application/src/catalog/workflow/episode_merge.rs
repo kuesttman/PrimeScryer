@@ -675,6 +675,36 @@ impl AppUseCase {
             }
         }
 
+        let collection_of_season = collections
+            .iter()
+            .filter(|collection| {
+                matches!(
+                    collection.collection_type,
+                    CollectionType::Season | CollectionType::Specials
+                )
+            })
+            .map(|collection| (collection.collection_index.as_str(), collection.id.as_str()))
+            .collect::<HashMap<_, _>>();
+        let destinations = row_plan
+            .rows
+            .iter()
+            .filter_map(|((season, _), id)| {
+                let collection = collection_of_season.get(season.as_str())?;
+                Some((id.clone(), collection.to_string()))
+            })
+            .collect::<Vec<_>>();
+        let held = shows
+            .list_episode_merges_held_by_pending_deletions(&title.id, &destinations, &merges)
+            .await?
+            .into_iter()
+            .collect::<HashSet<_>>();
+        merges.retain(|merge| !held.contains(&merge.from));
+        for pair in &mut pairs {
+            if held.contains(&pair.from_episode_id) {
+                pair.refusal = Some(refusal::PENDING_DELETION);
+            }
+        }
+
         // With nothing to fold, nothing is renumbered either.
         let mut renumber = Vec::new();
         if !merges.is_empty() {

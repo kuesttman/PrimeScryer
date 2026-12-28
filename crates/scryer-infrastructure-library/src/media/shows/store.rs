@@ -802,6 +802,21 @@ impl ShowRepository for ShowStore {
         episode_merge::list_merges_held_by_downloads(self.read_target(), title_id, merges).await
     }
 
+    async fn list_episode_merges_held_by_pending_deletions(
+        &self,
+        title_id: &str,
+        destinations: &[(String, String)],
+        merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        episode_merge::list_merges_held_by_deletions(
+            self.read_target(),
+            title_id,
+            destinations,
+            merges,
+        )
+        .await
+    }
+
     async fn list_episode_merges_held_by_disc_choices(
         &self,
         title_id: &str,
@@ -850,7 +865,7 @@ impl ShowRepository for ShowStore {
                         .collect();
                     lock_episodes_tx(tx, locked, EpisodeLock::Write).await?;
                     // Refused by name before anything is written.
-                    episode_merge::require_unheld_tx(tx, &title_id, &merges).await?;
+                    episode_merge::require_unheld_tx(tx, &title_id, &renumber, &merges).await?;
                     if let Some(bridge) = bridge {
                         store_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &[]).await?;
                     }

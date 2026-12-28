@@ -292,6 +292,12 @@ pub(super) async fn merge_episodes_tx(
         );
     }
     let merges = without_disc_conflicts(without_offer_conflicts(merges, &offers), &discs);
+    // Read after the renumbering this transaction made, if any.
+    let held = held_by_deletions(SqlExec::Tx(tx), title_id, &[], &merges).await?;
+    let merges = merges
+        .into_iter()
+        .filter(|merge| !held.contains(&merge.from))
+        .collect::<Vec<_>>();
     if merges.is_empty() {
         return Ok(Vec::new());
     }
@@ -991,6 +997,7 @@ fn without_disc_conflicts(
 pub(super) async fn require_unheld_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
+    renumber: &[EpisodeRowNumber],
     merges: &[EpisodeMerge],
 ) -> AppResult<()> {
     let ids = disc_file_ids(SqlExec::Tx(tx), title_id).await?;
@@ -1001,7 +1008,144 @@ pub(super) async fn require_unheld_tx(
             "a disc would map two of its titles to one episode; preview this merge again",
         ));
     }
+    let destinations = renumber
+        .iter()
+        .map(|row| (row.episode_id.clone(), row.collection_id.clone()))
+        .collect::<Vec<_>>();
+    if !held_by_deletions(SqlExec::Tx(tx), title_id, &destinations, merges)
+        .await?
+        .is_empty()
+    {
+        return Err(AppError::validation_refused(
+            scryer_application::episode_merge_refusal::PENDING_DELETION,
+            "a waiting deletion would reach more files after this merge; preview it again",
+        ));
+    }
     Ok(())
+}
+
+/// See [`scryer_application::ShowRepository::list_episode_merges_held_by_pending_deletions`].
+pub(super) async fn list_merges_held_by_deletions(
+    target: SqlTarget<'_>,
+    title_id: &str,
+    destinations: &[(String, String)],
+    merges: &[EpisodeMerge],
+) -> AppResult<Vec<String>> {
+    let held = held_by_deletions(SqlExec::Target(target), title_id, destinations, merges).await?;
+    Ok(held.into_iter().collect())
+}
+
+/// A file that covers several episodes is left out of the deletion of one of
+/// them, or of one season, and the union takes coverage away. So a waiting
+/// deletion holds a pair that would hand it a file it does not cover today.
+async fn held_by_deletions(
+    mut exec: SqlExec<'_, '_>,
+    title_id: &str,
+    destinations: &[(String, String)],
+    merges: &[EpisodeMerge],
+) -> AppResult<HashSet<String>> {
+    if merges.is_empty() {
+        return Ok(HashSet::new());
+    }
+    use scryer_domain::LifecycleCandidateState as State;
+    // The state is wrapped so that the title's index serves the read, and not
+    // the state's, which grows with the library.
+    let mut args = vec![SqlArg::Text(title_id.to_string())];
+    args.extend(
+        [
+            State::Observing,
+            State::PendingAction,
+            State::Due,
+            State::Executing,
+        ]
+        .map(|state| SqlArg::Text(state.as_storage_str().to_string())),
+    );
+    let mut episodes = HashSet::new();
+    let mut seasons = HashSet::new();
+    for row in SqlRuntime::fetch_all(
+        again(&mut exec),
+        "SELECT subject_kind, subject_id, decided_actions_json FROM lifecycle_candidates
+          WHERE title_id = {} AND subject_kind IN ('episode', 'season')
+            AND COALESCE(state, '') IN ({}, {}, {}, {})",
+        &args,
+    )
+    .await?
+    {
+        let deletes = scryer_application::lifecycle_rules::decided_actions_from_json(
+            row.opt_text("decided_actions_json")?.as_deref(),
+        )
+        .is_some_and(|actions| {
+            actions.delete_files || actions.delete_title || actions.transcode_replace.is_some()
+        });
+        if deletes {
+            match row.text("subject_kind")?.as_str() {
+                "episode" => episodes.insert(row.text("subject_id")?),
+                _ => seasons.insert(row.text("subject_id")?),
+            };
+        }
+    }
+    if episodes.is_empty() && seasons.is_empty() {
+        return Ok(HashSet::new());
+    }
+
+    let mut ids = merges
+        .iter()
+        .flat_map(|merge| [merge.from.as_str(), merge.into.as_str()])
+        .chain(destinations.iter().map(|(id, _)| id.as_str()))
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    ids.sort_unstable();
+    ids.dedup();
+    let mut season_of = HashMap::new();
+    let mut with_files = HashSet::new();
+    for chunk in ids.chunks(SQL_BIND_CHUNK) {
+        let binds = bind_placeholders(chunk.len());
+        let sql = format!("SELECT id, collection_id FROM episodes WHERE id IN ({binds})");
+        for row in SqlRuntime::fetch_all(again(&mut exec), &sql, &text_args(chunk)).await? {
+            season_of.insert(row.text("id")?, row.opt_text("collection_id")?);
+        }
+        let sql = format!(
+            "SELECT DISTINCT episode_id FROM file_episode_map WHERE episode_id IN ({binds})"
+        );
+        for row in SqlRuntime::fetch_all(again(&mut exec), &sql, &text_args(chunk)).await? {
+            with_files.insert(row.text("episode_id")?);
+        }
+    }
+    let destinations = destinations
+        .iter()
+        .map(|(id, season)| (id.as_str(), season.as_str()))
+        .collect::<HashMap<_, _>>();
+    let current = |id: &str| season_of.get(id).and_then(|season| season.as_deref());
+    // Files of `id` enter the season `into_season` with a deletion waiting.
+    let enters = |id: &str, into_season: &str| {
+        seasons.contains(into_season) && current(id) != Some(into_season) && with_files.contains(id)
+    };
+
+    let kept = merges
+        .iter()
+        .map(|merge| merge.into.as_str())
+        .collect::<HashSet<_>>();
+    // A row renumbered on its own has no pair to hold, so all of them are.
+    if destinations
+        .iter()
+        .any(|(id, season)| !kept.contains(id) && enters(id, season))
+    {
+        return Ok(merges.iter().map(|merge| merge.from.clone()).collect());
+    }
+    Ok(merges
+        .iter()
+        .filter(|merge| {
+            let season = destinations
+                .get(merge.into.as_str())
+                .copied()
+                .or_else(|| current(&merge.into));
+            (episodes.contains(&merge.into) && with_files.contains(&merge.from))
+                || season.is_some_and(|season| {
+                    enters(&merge.from, season) || enters(&merge.into, season)
+                })
+        })
+        .map(|merge| merge.from.clone())
+        .collect())
 }
 
 /// See [`scryer_application::ShowRepository::list_episode_merges_held_by_disc_choices`].

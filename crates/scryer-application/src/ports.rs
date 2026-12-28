@@ -5388,6 +5388,21 @@ pub trait ShowRepository: Send + Sync {
     ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
     }
+    /// The `from` rows [`Self::merge_episodes`] would leave out because an
+    /// episode's or a season's lifecycle deletion still waiting would reach a
+    /// file it does not cover today. `destinations` names the season each
+    /// renumbered row goes to, by episode id; a renumbering that would do the
+    /// same on its own holds every merge. Stores without lifecycle records
+    /// hold none.
+    async fn list_episode_merges_held_by_pending_deletions(
+        &self,
+        _title_id: &str,
+        _destinations: &[(String, String)],
+        _merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
     /// The `from` rows [`Self::merge_episodes`] would leave out because a disc
     /// maps two of its titles to rows that would become one. Stores without
     /// disc analyses hold none.
