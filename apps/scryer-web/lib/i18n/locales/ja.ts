@@ -2034,6 +2034,8 @@ const ja: LocaleDictionary = {
     "DeleteFiles に互換性のない Unmonitor の前提ステップがあります。",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles にはそれより前の Unmonitor ステップが必要です。",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "除外の保存中に選択した項目が変更されました。一覧を更新して、もう一度選択してください。",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "ライフサイクルの除外が見つかりませんでした。",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "必須フィールドが空です。",

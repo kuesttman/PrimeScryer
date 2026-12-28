@@ -2577,6 +2577,8 @@ const el: LocaleDictionary = {
     "Το DeleteFiles έχει ασύμβατη προϋπόθεση Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "Το DeleteFiles απαιτεί προηγούμενο βήμα Unmonitor.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "Το επιλεγμένο στοιχείο άλλαξε κατά την αποθήκευση της εξαίρεσης. Ανανεώστε τη λίστα και επιλέξτε το ξανά.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "Δεν βρέθηκε η εξαίρεση κύκλου ζωής.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Ένα υποχρεωτικό πεδίο είναι κενό.",

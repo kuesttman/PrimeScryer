@@ -44,6 +44,7 @@ Preview:
 | `LIFECYCLE_PREVIEW_SUBJECT_OUTSIDE_LIBRARIES` | A title is outside the rule's libraries. |
 | `LIFECYCLE_PREVIEW_NO_DECISION` | A subject got neither a decision nor an error from the rule. |
 | `LIFECYCLE_SUBJECT_NOT_FOUND`, `LIFECYCLE_SUBJECT_ID_REQUIRED`, `LIFECYCLE_SUBJECT_KIND_INVALID`, `LIFECYCLE_MOVIE_HAS_NO_EPISODES` | A subject in the selection or exclusion is wrong. |
+| `LIFECYCLE_EXCLUSION_SUBJECT_CHANGED` | The subject disappeared or changed titles before the exclusion was saved. Refresh the candidates and ask the operator to select the subject again. |
 
 State changes:
 

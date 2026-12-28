@@ -2533,6 +2533,8 @@ const nb: LocaleDictionary = {
     "DeleteFiles har en Unmonitor-forutsetning som ikke er kompatibel.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles krever et tidligere Unmonitor-trinn.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "Det valgte elementet ble endret mens unntaket ble lagret. Oppdater listen og velg elementet på nytt.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "Livssyklusunntaket ble ikke funnet.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Et obligatorisk felt er tomt.",

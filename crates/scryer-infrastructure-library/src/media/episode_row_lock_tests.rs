@@ -574,6 +574,112 @@ async fn postgres_a_batch_deletion_takes_the_seasons_before_the_episodes() {
     .await;
 }
 
+#[tokio::test]
+async fn postgres_an_automatic_merge_takes_the_season_before_its_episodes() {
+    let Some(schema) = postgres_schema().await else {
+        return;
+    };
+    tokio::time::timeout(RACE_BOUND, async {
+        let catalog = catalog_stored_backwards(&schema, 2).await;
+        let (mut gate, gate_pid) = postgres_gate(&schema.pool).await;
+        sqlx::query("SELECT id FROM collections WHERE id = 'synthetic-season' FOR UPDATE")
+            .execute(&mut *gate)
+            .await
+            .unwrap();
+        let shows = catalog.shows.clone();
+        let merge = tokio::spawn(async move {
+            shows
+                .merge_episodes(WAITING, &[merge_of_second(WAITING)])
+                .await
+        });
+        postgres_waiter(&schema.pool, &[gate_pid]).await;
+
+        // A deletion holds the season before detaching its episodes.
+        let episodes = sqlx::query("SELECT id FROM episodes WHERE title_id = $1 FOR UPDATE NOWAIT")
+            .bind(WAITING)
+            .fetch_all(&mut *gate)
+            .await
+            .expect("the waiting merge holds no episodes");
+        assert_eq!(episodes.len(), 2);
+        gate.rollback().await.unwrap();
+        assert_eq!(settled(merge).await.unwrap(), [episode_id(WAITING, 2)]);
+        schema.drop_schema().await;
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn postgres_an_automatic_merge_never_reaches_for_a_new_season_after_its_episodes() {
+    let Some(schema) = postgres_schema().await else {
+        return;
+    };
+    tokio::time::timeout(RACE_BOUND, async {
+        let catalog = catalog_stored_backwards(&schema, 2).await;
+        let pair = merge_of_second(WAITING);
+        sqlx::query(
+            "INSERT INTO wanted_items (id, title_id, episode_id, collection_id, media_type)
+             VALUES ('synthetic-wanted', $1, $2, 'synthetic-season', 'episode')",
+        )
+        .bind(WAITING)
+        .bind(&pair.from)
+        .execute(&schema.pool)
+        .await
+        .unwrap();
+
+        let (mut gate, gate_pid) = postgres_gate(&schema.pool).await;
+        sqlx::query("SELECT id FROM episodes WHERE id = $1 FOR UPDATE")
+            .bind(&pair.into)
+            .execute(&mut *gate)
+            .await
+            .unwrap();
+        let shows = catalog.shows.clone();
+        let merge = tokio::spawn(async move {
+            shows
+                .merge_episodes(WAITING, &[merge_of_second(WAITING)])
+                .await
+        });
+        postgres_waiter(&schema.pool, &[gate_pid]).await;
+        // A season added after the merge's season locks is absent from that
+        // set. Moving a wanted item would later take its FK lock.
+        sqlx::query(
+            "INSERT INTO collections (id, title_id, collection_type, collection_index, created_at)
+             VALUES ('new-season', $1, 'season', '2', now())",
+        )
+        .bind(WAITING)
+        .execute(&mut *gate)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE episodes SET collection_id = 'new-season' WHERE id = $1")
+            .bind(&pair.into)
+            .execute(&mut *gate)
+            .await
+            .unwrap();
+        gate.commit().await.unwrap();
+
+        assert!(settled(merge).await.unwrap().is_empty());
+        assert!(
+            catalog
+                .shows
+                .get_episode_by_id(&pair.from)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        assert_eq!(
+            catalog
+                .shows
+                .merge_episodes(WAITING, &[pair])
+                .await
+                .unwrap(),
+            [episode_id(WAITING, 2)],
+        );
+        schema.drop_schema().await;
+    })
+    .await
+    .unwrap();
+}
+
 /// A title edit that leaves Community takes the title, its episodes and then
 /// the signature. A merge takes the episodes and then the signature: while the
 /// two wait for the same episode, the signature is free, and both go through.

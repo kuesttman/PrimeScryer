@@ -2564,6 +2564,8 @@ const pl: LocaleDictionary = {
     "DeleteFiles ma niezgodny warunek wstępny Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles wymaga wcześniejszego kroku Unmonitor.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "Wybrana pozycja zmieniła się podczas zapisywania wykluczenia. Odśwież listę i wybierz ją ponownie.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "Nie znaleziono wykluczenia cyklu życia.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Wymagane pole jest puste.",

@@ -2499,6 +2499,8 @@ const tr: LocaleDictionary = {
     "DeleteFiles adımının Unmonitor ön koşulu uyumsuz.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles adımı daha önce bir Unmonitor adımı gerektirir.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "Hariç tutma kaydedilirken seçilen öğe değişti. Listeyi yenileyip öğeyi tekrar seçin.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "Yaşam döngüsü hariç tutması bulunamadı.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Gerekli bir alan boş.",

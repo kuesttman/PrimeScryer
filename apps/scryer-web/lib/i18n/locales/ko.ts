@@ -2004,6 +2004,8 @@ const ko: LocaleDictionary = {
     "DeleteFiles의 Unmonitor 선행 단계가 호환되지 않습니다.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles에는 앞선 Unmonitor 단계가 필요합니다.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "제외 설정을 저장하는 동안 선택한 항목이 변경되었습니다. 목록을 새로 고침한 후 항목을 다시 선택하세요.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "수명 주기 제외 항목을 찾을 수 없습니다.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "필수 필드가 비어 있습니다.",

@@ -2530,6 +2530,8 @@ const sr: LocaleDictionary = {
     "DeleteFiles има неусклађен предуслов Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles захтева ранији корак Unmonitor.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "Изабрана ставка се променила током чувања изузетка. Освежите листу и поново изаберите ставку.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "Изузетак животног циклуса није пронађен.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Обавезно поље је празно.",

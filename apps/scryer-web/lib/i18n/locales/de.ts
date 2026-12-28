@@ -2034,6 +2034,8 @@ const de: LocaleDictionary = {
     "DeleteFiles hat eine inkompatible Unmonitor-Voraussetzung.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles erfordert einen vorherigen Unmonitor-Schritt.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "Das ausgewählte Element wurde beim Speichern der Ausnahme geändert. Aktualisiere die Liste und wähle es erneut aus.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "Der Lebenszyklus-Ausschluss wurde nicht gefunden.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Ein Pflichtfeld ist leer.",

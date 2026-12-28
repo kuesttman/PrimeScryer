@@ -2534,6 +2534,8 @@ const uk: LocaleDictionary = {
     "DeleteFiles має несумісну передумову Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles потребує попереднього кроку Unmonitor.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "Вибраний елемент змінився під час збереження винятку. Оновіть список і виберіть його знову.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "Виключення життєвого циклу не знайдено.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Обов'язкове поле порожнє.",

@@ -2571,6 +2571,8 @@ const ro: LocaleDictionary = {
     "DeleteFiles are o condiție prealabilă Unmonitor incompatibilă.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles necesită un pas Unmonitor anterior.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "Elementul selectat s-a schimbat în timpul salvării excluderii. Reîncarcă lista și selectează-l din nou.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "Excluderea din ciclul de viață nu a fost găsită.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Un câmp obligatoriu este gol.",

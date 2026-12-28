@@ -9833,6 +9833,8 @@ const ru: LocaleDictionary = {
     "У действия DeleteFiles несовместимое предварительное условие Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "Перед действием DeleteFiles требуется шаг Unmonitor.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "Выбранный элемент изменился во время сохранения исключения. Обновите список и выберите его снова.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "Исключение жизненного цикла не найдено.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Обязательное поле не заполнено.",

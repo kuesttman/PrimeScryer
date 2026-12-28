@@ -2549,6 +2549,8 @@ const hu: LocaleDictionary = {
     "A DeleteFiles lépésnek nem kompatibilis Unmonitor előfeltétele van.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "A DeleteFiles lépéshez egy korábbi Unmonitor lépés szükséges.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "A kiválasztott elem megváltozott a kizárás mentése közben. Frissítsd a listát, és válaszd ki újra.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "Az életciklus-kizárás nem található.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Egy kötelező mező üres.",

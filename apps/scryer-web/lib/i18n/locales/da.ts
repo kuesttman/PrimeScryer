@@ -2537,6 +2537,8 @@ const da: LocaleDictionary = {
     "DeleteFiles har en uforenelig Unmonitor-forudsætning.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles kræver et tidligere Unmonitor-trin.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "Det valgte element ændrede sig, mens undtagelsen blev gemt. Opdater listen, og vælg elementet igen.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "Livscyklusundtagelsen blev ikke fundet.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Et påkrævet felt er tomt.",

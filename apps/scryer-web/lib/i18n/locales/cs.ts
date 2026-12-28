@@ -12998,6 +12998,8 @@ const cs: LocaleDictionary = {
     "DeleteFiles má nekompatibilní předpoklad Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles vyžaduje dřívější krok Unmonitor.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "Vybraná položka se během ukládání výjimky změnila. Obnovte seznam a vyberte ji znovu.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "Výjimka z pravidel životního cyklu nebyla nalezena.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Povinné pole je prázdné.",

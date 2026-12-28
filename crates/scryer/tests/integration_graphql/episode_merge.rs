@@ -9,10 +9,11 @@ use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{
     AppResult, EpisodeMerge, EpisodeRowNumber, EpisodeUnionApproval, InsertMediaFileInput, JobKey,
     JobTriggerSource, LibraryProbeRepository, LibraryProbeSignature, LibraryRepository,
-    MediaFileRepository, ShowRepository, TitleRepository,
+    LifecycleExclusionRepository, MediaFileRepository, ShowRepository, TitleRepository,
 };
 use scryer_domain::{
-    AppPermissionMask, Collection, CollectionType, Episode, ExternalId, Id, MediaFacet, Title, User,
+    AppPermissionMask, Collection, CollectionType, Episode, ExternalId, Id, LifecycleRuleExclusion,
+    LifecycleRuleSubjectKind, MediaFacet, Title, User,
 };
 use scryer_infrastructure_configuration::customization::lifecycle_evaluation_store::LifecycleEvaluationStore;
 use scryer_infrastructure_library::media::libraries::scan_unmatched_store::LibraryScanUnmatchedStore;
@@ -62,6 +63,12 @@ const UNDO: &str = r#"
     }
 "#;
 
+const EXCLUDE: &str = r#"
+    mutation Exclude($input: ExcludeLifecycleSubjectInput!) {
+      excludeLifecycleSubject(input: $input) { id subjectId }
+    }
+"#;
+
 const REPAIR_PREVIEW: &str = r#"
     query Repair($input: EpisodeLinkRepairPreviewInput!) {
       episodeLinkRepairPreview(input: $input) {
@@ -96,6 +103,14 @@ struct World {
 type Named = (i32, i32, i64);
 
 impl World {
+    fn exclusions(&self) -> LifecycleEvaluationStore {
+        let datastore = match &self.database {
+            Database::Sqlite(_) => self.ctx.db.datastore(),
+            Database::Postgres { pool, .. } => StoreDatastore::Postgres { pool: pool.clone() },
+        };
+        LifecycleEvaluationStore::new(datastore)
+    }
+
     async fn sqlite(facet: MediaFacet) -> Self {
         let ctx = TestContext::new().await;
         let title = prepare(&ctx, facet).await;
@@ -1353,6 +1368,11 @@ async fn exercise_merge_undo_refusals(world: World) {
         "EPISODE_MERGE_ALREADY_UNDONE"
     );
 
+    // The refused undo rolls back after its answer returns, and pruning skips
+    // rows still locked. This update waits for that lock to be released.
+    world
+        .exec("UPDATE ps_episode_merges SET origin = origin".to_string())
+        .await;
     world
         .shows
         .prune_episode_merges(chrono::Utc::now() + chrono::Duration::days(1))
@@ -1663,6 +1683,250 @@ async fn postgres_graphql_episode_merge_undo_copies_current_lifecycle_exclusions
         return;
     };
     exercise_undo_lifecycle_exclusions(world).await;
+}
+
+const EXCLUSION_RACE_BOUND: std::time::Duration = std::time::Duration::from_secs(120);
+
+fn race_exclusion(
+    world: &World,
+    kind: LifecycleRuleSubjectKind,
+    id: &str,
+) -> LifecycleRuleExclusion {
+    LifecycleRuleExclusion {
+        id: Id::new().0,
+        rule_set_id: None,
+        title_id: world.title.id.clone(),
+        subject_kind: kind,
+        subject_id: id.to_string(),
+        reason: "synthetic protection".into(),
+        created_by: None,
+        created_at: chrono::Utc::now(),
+    }
+}
+
+async fn exclusion_after_subject_resolution(world: World) {
+    let s1 = world.season(1).await;
+    let s2 = world.season(2).await;
+    let kept = world.episode(&s1, 1, 1, 11, None, 1).await;
+    let old = world.episode(&s2, 2, 1, 11, None, 1).await;
+    let file = world.file("protected.mkv", &old).await;
+    let store = world.exclusions();
+    let (resolved, wait_resolved) = tokio::sync::oneshot::channel();
+    let (removed, wait_removed) = tokio::sync::oneshot::channel();
+    tokio::join!(
+        async {
+            // These are the coordinates the application hands to the store
+            // after resolving a subject, before its write can start.
+            assert!(world.shows.get_episode_by_id(&old).await.unwrap().is_some());
+            assert!(
+                world
+                    .shows
+                    .get_collection_by_id(&s2)
+                    .await
+                    .unwrap()
+                    .is_some()
+            );
+            let episode = race_exclusion(&world, LifecycleRuleSubjectKind::Episode, &old);
+            let season = race_exclusion(&world, LifecycleRuleSubjectKind::Season, &s2);
+            resolved.send(()).unwrap();
+            wait_removed.await.unwrap();
+            for exclusion in [episode, season] {
+                let refusal = store.create_exclusion(&exclusion).await.unwrap_err();
+                assert_eq!(
+                    refusal.reason(),
+                    Some("LIFECYCLE_EXCLUSION_SUBJECT_CHANGED"),
+                );
+            }
+        },
+        async {
+            wait_resolved.await.unwrap();
+            let pair = EpisodeMerge {
+                from: old.clone(),
+                into: kept.clone(),
+            };
+            assert_eq!(
+                world
+                    .shows
+                    .merge_episodes(&world.title.id, &[pair])
+                    .await
+                    .unwrap(),
+                std::slice::from_ref(&old),
+            );
+            world.shows.delete_collection(&s2).await.unwrap();
+            removed.send(()).unwrap();
+        },
+    );
+    assert!(store.list_exclusions(None).await.unwrap().is_empty());
+    assert_eq!(
+        world.links().await,
+        BTreeMap::from([((file, kept), "additional".to_string())]),
+    );
+    world.close().await;
+}
+
+#[tokio::test]
+async fn sqlite_lifecycle_exclusion_refuses_a_subject_removed_after_resolution() {
+    tokio::time::timeout(
+        EXCLUSION_RACE_BOUND,
+        exclusion_after_subject_resolution(World::sqlite(MediaFacet::Series).await),
+    )
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_lifecycle_exclusion_refuses_a_subject_removed_after_resolution() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    tokio::time::timeout(
+        EXCLUSION_RACE_BOUND,
+        exclusion_after_subject_resolution(world),
+    )
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_lifecycle_exclusion_waits_for_the_episode_the_merge_is_removing() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    tokio::time::timeout(EXCLUSION_RACE_BOUND, async {
+        let s1 = world.season(1).await;
+        let s2 = world.season(2).await;
+        let kept = world.episode(&s1, 1, 1, 11, None, 1).await;
+        let old = world.episode(&s2, 2, 1, 11, None, 1).await;
+        let file = world.file("protected.mkv", &old).await;
+        let pool = pool_of(&world);
+
+        let mut gate = pool.begin().await.unwrap();
+        let holder = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *gate)
+            .await
+            .unwrap();
+        sqlx::query("SELECT 1 FROM file_episode_map WHERE file_id = $1 FOR UPDATE")
+            .bind(&file)
+            .execute(&mut *gate)
+            .await
+            .unwrap();
+
+        let pair = EpisodeMerge {
+            from: old.clone(),
+            into: kept.clone(),
+        };
+        let (retired, body) = tokio::join!(
+            world
+                .shows
+                .merge_episodes(&world.title.id, std::slice::from_ref(&pair)),
+            async {
+                // The merge waits on the link with both episode rows locked.
+                let merge_pid = blocked_on(&pool, holder).await;
+                let request = world.run(
+                    EXCLUDE,
+                    json!({
+                        "titleId": world.title.id,
+                        "subjectKind": "EPISODE",
+                        "subjectId": old,
+                    }),
+                );
+                tokio::pin!(request);
+                tokio::select! {
+                    body = &mut request => panic!("the request finished before the merge: {body}"),
+                    _ = blocked_on(&pool, merge_pid) => {}
+                }
+                gate.commit().await.unwrap();
+                request.await
+            },
+        );
+        assert_eq!(retired.unwrap(), [old]);
+        assert_eq!(
+            body["errors"][0]["extensions"]["reason"], "LIFECYCLE_EXCLUSION_SUBJECT_CHANGED",
+            "{body}",
+        );
+        assert!(
+            world
+                .exclusions()
+                .list_exclusions(None)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            world.links().await,
+            BTreeMap::from([((file, kept), "additional".to_string())]),
+        );
+        world.close().await;
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_lifecycle_exclusion_committed_while_a_merge_waits_follows_the_file() {
+    let Some(world) = World::postgres(MediaFacet::Series).await else {
+        return;
+    };
+    tokio::time::timeout(EXCLUSION_RACE_BOUND, async {
+        let s1 = world.season(1).await;
+        let s2 = world.season(2).await;
+        let mut kept = world.episode(&s1, 1, 1, 11, None, 1).await;
+        let mut old = world.episode(&s2, 2, 1, 11, None, 1).await;
+        // The merge locks the lower id first. The old row must stay free
+        // while the merge waits, so the exclusion can commit on it.
+        if kept > old {
+            std::mem::swap(&mut kept, &mut old);
+        }
+        let file = world.file("protected.mkv", &old).await;
+        let store = world.exclusions();
+        let exclusion = race_exclusion(&world, LifecycleRuleSubjectKind::Episode, &old);
+
+        let pool = pool_of(&world);
+        let mut gate = pool.begin().await.unwrap();
+        let holder = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *gate)
+            .await
+            .unwrap();
+        sqlx::query("SELECT id FROM episodes WHERE id = $1 FOR UPDATE")
+            .bind(&kept)
+            .execute(&mut *gate)
+            .await
+            .unwrap();
+        let pair = EpisodeMerge {
+            from: old.clone(),
+            into: kept.clone(),
+        };
+        let (retired, ()) = tokio::join!(
+            world
+                .shows
+                .merge_episodes(&world.title.id, std::slice::from_ref(&pair)),
+            async {
+                blocked_on(&pool, holder).await;
+                store.create_exclusion(&exclusion).await.unwrap();
+                gate.commit().await.unwrap();
+            },
+        );
+        assert_eq!(retired.unwrap(), [old]);
+        assert_eq!(
+            store
+                .get_exclusion(&exclusion.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .subject_id,
+            kept,
+        );
+        assert_eq!(
+            world.links().await,
+            BTreeMap::from([((file, kept), "additional".to_string())]),
+        );
+        world.close().await;
+    })
+    .await
+    .unwrap();
 }
 
 async fn exercise_undo_keeps_a_blocked_deletion_ambiguous(world: World) {
@@ -2374,24 +2638,24 @@ async fn postgres_graphql_episode_merge_refuses_a_link_the_plan_did_not_read() {
 
 /// Returns once some backend waits on a lock `holder` has. The bound only
 /// fails the test.
-async fn blocked_on(pool: &sqlx::PgPool, holder: i32) {
+async fn blocked_on(pool: &sqlx::PgPool, holder: i32) -> i32 {
     tokio::time::timeout(std::time::Duration::from_secs(120), async {
         loop {
-            let waiting: i64 = sqlx::query_scalar(
-                "SELECT count(*) FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))",
+            let waiting: Option<i32> = sqlx::query_scalar(
+                "SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)) LIMIT 1",
             )
             .bind(holder)
-            .fetch_one(pool)
+            .fetch_optional(pool)
             .await
             .unwrap();
-            if waiting > 0 {
-                return;
+            if let Some(waiter) = waiting {
+                return waiter;
             }
             tokio::task::yield_now().await;
         }
     })
     .await
-    .expect("the merge waits on the held row");
+    .expect("a transaction waits on the held row")
 }
 
 fn pool_of(world: &World) -> sqlx::PgPool {

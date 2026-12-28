@@ -14745,6 +14745,8 @@ pub trait LifecycleExclusionRepository: Send + Sync {
         id: &str,
     ) -> AppResult<Option<scryer_domain::LifecycleRuleExclusion>>;
 
+    /// Save only while the exact subject still belongs to the title. The
+    /// existence and ownership check is atomic with the insert.
     async fn create_exclusion(
         &self,
         exclusion: &scryer_domain::LifecycleRuleExclusion,

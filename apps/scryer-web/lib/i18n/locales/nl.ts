@@ -2016,6 +2016,8 @@ const nl: LocaleDictionary = {
     "DeleteFiles heeft een incompatibele Unmonitor-voorwaarde.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles vereist een eerdere Unmonitor-stap.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "Het geselecteerde item is gewijzigd tijdens het opslaan van de uitsluiting. Vernieuw de lijst en selecteer het opnieuw.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "De levenscyclusuitsluiting is niet gevonden.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Een verplicht veld is leeg.",
