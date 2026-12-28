@@ -442,6 +442,14 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "ps_episode_merges",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_episode_merge_kept_apart",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "ps_file_operations",
         classification: BackupTableClassification::Export,
     },
@@ -2183,6 +2191,16 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_file_batches",
         references: &[],
         instants: &["created_at", "closed_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_episode_merges",
+        references: &[],
+        instants: &["created_at", "undone_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_episode_merge_kept_apart",
+        references: &[],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_file_operations",

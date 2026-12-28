@@ -47,6 +47,18 @@ pub const DISC_CONFLICT: &str = "EPISODE_MERGE_DISC_CONFLICT";
 /// A lifecycle deletion waiting on the title would reach more files through
 /// the kept row or its season than it does today.
 pub const PENDING_DELETION: &str = "EPISODE_MERGE_PENDING_DELETION";
+/// An operator restored this pair and chose to keep its rows apart.
+pub const KEPT_APART: &str = "EPISODE_MERGE_KEPT_APART";
+/// A pair or complete run is absent from the title's retained history.
+pub const RUN_NOT_FOUND: &str = "EPISODE_MERGE_RUN_NOT_FOUND";
+/// A requested pair was already restored.
+pub const ALREADY_UNDONE: &str = "EPISODE_MERGE_ALREADY_UNDONE";
+/// File links or roles no longer match the state left by the merge.
+pub const LINKS_CHANGED: &str = "EPISODE_MERGE_LINKS_CHANGED";
+/// Another episode occupies the restored row's id or position.
+pub const POSITION_TAKEN: &str = "EPISODE_MERGE_POSITION_TAKEN";
+/// The request must select one pair or one run.
+pub const INVALID_UNDO_TARGET: &str = "EPISODE_MERGE_INVALID_UNDO_TARGET";
 
 /// Reasons a whole request is refused with.
 pub const ALL_REQUEST: &[&str] = &[
@@ -59,6 +71,11 @@ pub const ALL_REQUEST: &[&str] = &[
     TITLE_BUSY,
     DOWNLOAD_BUSY,
     SEASON_MISSING,
+    RUN_NOT_FOUND,
+    ALREADY_UNDONE,
+    LINKS_CHANGED,
+    POSITION_TAKEN,
+    INVALID_UNDO_TARGET,
 ];
 
 /// Reasons one pair of rows is left as it is.
@@ -71,6 +88,34 @@ pub const ALL_PAIR: &[&str] = &[
     OFFER_CONFLICT,
     DISC_CONFLICT,
     PENDING_DELETION,
+    KEPT_APART,
+];
+
+/// All stable episode merge reasons.
+pub const ALL: &[&str] = &[
+    NOT_EPISODIC_TITLE,
+    PREVIEW_STALE,
+    PROVIDER_UNAVAILABLE,
+    ANSWER_INCOMPLETE,
+    NUMBERING_PINNED,
+    RELEASE_ORDER_CONFLICT,
+    TITLE_BUSY,
+    DOWNLOAD_BUSY,
+    SEASON_MISSING,
+    RUN_NOT_FOUND,
+    ALREADY_UNDONE,
+    LINKS_CHANGED,
+    POSITION_TAKEN,
+    INVALID_UNDO_TARGET,
+    IDS_DISAGREE,
+    NUMBER_REUSED,
+    SEASON_STILL_NAMED,
+    SPECIAL,
+    NUMBER_UNRESOLVED,
+    OFFER_CONFLICT,
+    DISC_CONFLICT,
+    PENDING_DELETION,
+    KEPT_APART,
 ];
 
 #[cfg(test)]
@@ -83,7 +128,8 @@ mod tests {
         let all = ALL_REQUEST.iter().chain(ALL_PAIR).collect::<Vec<_>>();
         let distinct = all.iter().collect::<BTreeSet<_>>();
         assert_eq!(distinct.len(), all.len(), "a reason is listed twice");
-        assert_eq!(all.len(), 17, "a reason is missing from its list");
+        assert_eq!(all, ALL.iter().collect::<Vec<_>>());
+        assert_eq!(all.len(), 23, "a reason is missing from its list");
         for reason in all {
             assert!(reason.starts_with("EPISODE_MERGE_"), "{reason}");
             assert!(

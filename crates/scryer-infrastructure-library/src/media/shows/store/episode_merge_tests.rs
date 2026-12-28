@@ -1,6 +1,6 @@
 //! Merging doubled episode rows against the real schema, on both engines.
 
-use scryer_application::{EpisodeMerge, ShowRepository};
+use scryer_application::{EpisodeMerge, EpisodeMergeUndoTarget, ShowRepository};
 use scryer_infrastructure_sql::domain_event_payload::{
     decode_domain_event_payload, encode_domain_event_payload,
 };
@@ -25,6 +25,8 @@ on_both_engines_with_catalog!(
     a_second_merge_and_foreign_rows_change_nothing,
     only_rows_with_something_attached_are_in_use,
     growing_tables_are_reached_through_an_index,
+    large_undo_groups_keep_apart_only_from_the_kept_row,
+    pruning_drops_only_marks_for_missing_titles,
 );
 
 struct Catalog<'a> {
@@ -230,6 +232,80 @@ impl<'a> Catalog<'a> {
 
 fn scope(ids: &str) -> String {
     blake3::hash(ids.as_bytes()).to_hex().to_string()
+}
+
+async fn pruning_drops_only_marks_for_missing_titles(harness: &Harness) {
+    let catalog = Catalog::new(harness).await;
+    catalog
+        .sql(
+            "WITH RECURSIVE marks(n) AS (
+             SELECT 1 UNION ALL SELECT n + 1 FROM marks WHERE n < 401
+         )
+         INSERT INTO ps_episode_merge_kept_apart (title_id, first_episode_id, second_episode_id)
+         SELECT 'gone', 'a', 'b' || CAST(n AS TEXT) FROM marks",
+        )
+        .await;
+    catalog.sql(
+        "INSERT INTO ps_episode_merge_kept_apart (title_id, first_episode_id, second_episode_id)
+         VALUES ('show', 'a', 'b')",
+    ).await;
+
+    let cutoff = chrono::Utc::now();
+    for _ in 0..2 {
+        catalog.store.prune_episode_merges(cutoff).await.unwrap();
+        assert_eq!(
+            catalog
+                .values("SELECT title_id AS v FROM ps_episode_merge_kept_apart")
+                .await,
+            ["show"]
+        );
+    }
+}
+
+async fn large_undo_groups_keep_apart_only_from_the_kept_row(harness: &Harness) {
+    let catalog = Catalog::new(harness).await;
+    catalog.episode("kept", 1, 1, false).await;
+    let old = (1..=17)
+        .map(|number| format!("old-{number}"))
+        .collect::<Vec<_>>();
+    for (number, id) in (1..).zip(&old) {
+        catalog.episode(id, 2, number, false).await;
+    }
+    let pairs = old
+        .iter()
+        .map(|id| (id.as_str(), "kept"))
+        .collect::<Vec<_>>();
+    assert_eq!(catalog.merge(&pairs).await.len(), old.len());
+    let history = catalog
+        .store
+        .list_episode_merges("show", 17, 0)
+        .await
+        .unwrap();
+    assert_eq!(
+        catalog
+            .store
+            .undo_episode_merge(
+                "show",
+                EpisodeMergeUndoTarget::Run(history[0].run_id.clone())
+            )
+            .await
+            .unwrap(),
+        old.len()
+    );
+    let mut expected = old
+        .iter()
+        .map(|id| format!("kept {id}"))
+        .collect::<Vec<_>>();
+    expected.sort_unstable();
+    assert_eq!(
+        catalog
+            .values(
+                "SELECT first_episode_id || ' ' || second_episode_id AS v
+             FROM ps_episode_merge_kept_apart WHERE title_id = 'show' ORDER BY v"
+            )
+            .await,
+        expected
+    );
 }
 
 async fn files_end_on_the_kept_row_once(harness: &Harness) {

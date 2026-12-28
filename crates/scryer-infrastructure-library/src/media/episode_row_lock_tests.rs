@@ -4,7 +4,7 @@
 
 use scryer_application::{
     EpisodeFileReassignOutcome, EpisodeFileReassignRequest, EpisodeLinkReplacement,
-    InsertMediaFileInput, MediaFileAnalysis, MediaFileRepository,
+    EpisodeMergeUndoTarget, InsertMediaFileInput, MediaFileAnalysis, MediaFileRepository,
 };
 use scryer_domain::EpisodeSkipPolicy;
 
@@ -632,5 +632,107 @@ async fn postgres_a_merge_and_a_title_edit_do_not_deadlock() {
     assert_eq!(edited.expect("edit title").name, "Synthetic Renamed Show");
     assert_eq!(merged.expect("merge episodes"), [episode_id(WAITING, 2)]);
     assert!(!catalog.signed(WAITING).await);
+    schema.drop_schema().await;
+}
+
+#[tokio::test]
+async fn postgres_undo_allows_a_wanted_insert_and_holds_the_run_anchor() {
+    let Some(schema) = postgres_schema().await else {
+        return;
+    };
+    let catalog = catalog_stored_backwards(&schema, 4).await;
+    let restored = episode_id(WAITING, 4);
+    let kept = episode_id(WAITING, 3);
+    catalog
+        .shows
+        .merge_episodes(
+            WAITING,
+            &[
+                merge_of_second(WAITING),
+                EpisodeMerge {
+                    from: restored.clone(),
+                    into: kept.clone(),
+                },
+            ],
+        )
+        .await
+        .unwrap();
+    let pair = catalog
+        .shows
+        .list_episode_merges(WAITING, 2, 0)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|pair| pair.from_episode_id == restored)
+        .unwrap();
+    let (mut gate, gate_pid) = postgres_gate(&schema.pool).await;
+    sqlx::query("SELECT id FROM episodes WHERE id = $1 FOR NO KEY UPDATE")
+        .bind(&kept)
+        .execute(&mut *gate)
+        .await
+        .unwrap();
+    let shows = catalog.shows.clone();
+    let undo = tokio::spawn(async move {
+        shows
+            .undo_episode_merge(WAITING, EpisodeMergeUndoTarget::Pair(pair.id))
+            .await
+    });
+    postgres_waiter(&schema.pool, &[gate_pid]).await;
+
+    let mut wanted = tokio::time::timeout(RACE_BOUND, async {
+        let mut wanted = schema.pool.begin().await.unwrap();
+        sqlx::query(
+            "INSERT INTO wanted_items (id, title_id, episode_id, media_type)
+             VALUES ('wanted-during-undo', $1, $2, 'episode')",
+        )
+        .bind(WAITING)
+        .bind(&kept)
+        .execute(&mut *wanted)
+        .await
+        .expect("the undo's title lock allows the foreign key check");
+        wanted
+    })
+    .await
+    .expect("inserting a wanted item does not wait for the undo");
+
+    tokio::time::timeout(
+        RACE_BOUND,
+        catalog
+            .shows
+            .prune_episode_merges(chrono::Utc::now() + chrono::Duration::days(1)),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let anchor: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM ps_episode_merges WHERE title_id = $1 AND pair_order = 0)",
+    )
+    .bind(WAITING)
+    .fetch_one(&schema.pool)
+    .await
+    .unwrap();
+    assert!(anchor, "pruning skips the anchor of the run being undone");
+
+    gate.commit().await.unwrap();
+    // Keep the INSERT's episode KEY SHARE lock until the undo finishes.
+    assert_eq!(settled(undo).await.unwrap(), 1);
+    assert_eq!(
+        sqlx::query_scalar::<_, String>(
+            "SELECT episode_id FROM wanted_items WHERE id = 'wanted-during-undo'"
+        )
+        .fetch_one(&mut *wanted)
+        .await
+        .unwrap(),
+        kept
+    );
+    wanted.commit().await.unwrap();
+    assert!(
+        catalog
+            .shows
+            .get_episode_by_id(&restored)
+            .await
+            .unwrap()
+            .is_some()
+    );
     schema.drop_schema().await;
 }

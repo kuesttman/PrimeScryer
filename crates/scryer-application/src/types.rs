@@ -2499,9 +2499,36 @@ pub struct EpisodeMergePreview {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EpisodeMergeRun {
     pub title_id: String,
+    pub run_id: Option<String>,
     pub pairs_merged: usize,
     pub rows_renumbered: usize,
     pub refusals: Vec<EpisodeMergeRefusalCount>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EpisodeMergeOrigin {
+    Operator,
+    Automatic,
+}
+
+/// One pair in a title's merge history.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeMergeRecord {
+    pub id: String,
+    pub run_id: String,
+    pub title_id: String,
+    pub from_episode_id: String,
+    pub into_episode_id: String,
+    pub origin: EpisodeMergeOrigin,
+    pub requested_by: Option<String>,
+    pub created_at: DateTime<chrono::Utc>,
+    pub undone_at: Option<DateTime<chrono::Utc>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EpisodeMergeUndoTarget {
+    Pair(String),
+    Run(String),
 }
 
 /// What applying or reverting an episode link repair did.

@@ -1836,12 +1836,53 @@ pub struct EpisodeMergePreviewPayload {
 pub struct EpisodeMergeRunPayload {
     /// Title merged.
     pub title_id: ID,
+    /// Identifies the recorded run when at least one pair merged.
+    pub run_id: Option<ID>,
     /// Doubled rows folded and removed. Zero when nothing was written.
     pub pairs_merged: i32,
     /// Kept rows that took another number.
     pub rows_renumbered: i32,
     /// Pairs left as they are, counted by reason.
     pub refusals: Vec<EpisodeMergeRefusalCountPayload>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+/// What initiated a recorded episode merge.
+pub enum EpisodeMergeOrigin {
+    /// An operator applied a preview.
+    Operator,
+    /// A metadata refresh reconciled the rows.
+    Automatic,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One recorded episode merge.
+pub struct EpisodeMergeRecordPayload {
+    /// Identifies this pair in the history. Undoes it alone.
+    pub id: ID,
+    /// Run that merged the pair. Undoes every pair of that run.
+    pub run_id: ID,
+    /// Title whose episodes were merged.
+    pub title_id: ID,
+    /// Doubled episode the merge removed.
+    pub from_episode_id: ID,
+    /// Episode the merge kept.
+    pub into_episode_id: ID,
+    /// What started the merge.
+    pub origin: EpisodeMergeOrigin,
+    /// User who applied the merge. Null for an automatic one.
+    pub requested_by: Option<ID>,
+    /// When the pair was merged.
+    pub created_at: DateTime<Utc>,
+    /// When the merge was undone. Null while it stands.
+    pub undone_at: Option<DateTime<Utc>>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Result of undoing an episode merge.
+pub struct UndoEpisodeMergePayload {
+    /// Number of pairs restored in one transaction.
+    pub pairs_undone: i32,
 }
 
 #[derive(SimpleObject, Clone)]

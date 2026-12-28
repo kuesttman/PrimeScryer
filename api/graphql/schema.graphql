@@ -8625,6 +8625,20 @@ type EpisodeMergeFileChangePayload {
 }
 
 """
+What initiated a recorded episode merge.
+"""
+enum EpisodeMergeOrigin {
+	"""
+	An operator applied a preview.
+	"""
+	OPERATOR
+	"""
+	A metadata refresh reconciled the rows.
+	"""
+	AUTOMATIC
+}
+
+"""
 One doubled episode: a row that goes into another one, or stays.
 """
 type EpisodeMergePairPayload {
@@ -8739,6 +8753,48 @@ type EpisodeMergePreviewPayload {
 }
 
 """
+One recorded episode merge.
+"""
+type EpisodeMergeRecordPayload {
+	"""
+	Identifies this pair in the history. Undoes it alone.
+	"""
+	id: ID!
+	"""
+	Run that merged the pair. Undoes every pair of that run.
+	"""
+	runId: ID!
+	"""
+	Title whose episodes were merged.
+	"""
+	titleId: ID!
+	"""
+	Doubled episode the merge removed.
+	"""
+	fromEpisodeId: ID!
+	"""
+	Episode the merge kept.
+	"""
+	intoEpisodeId: ID!
+	"""
+	What started the merge.
+	"""
+	origin: EpisodeMergeOrigin!
+	"""
+	User who applied the merge. Null for an automatic one.
+	"""
+	requestedBy: ID
+	"""
+	When the pair was merged.
+	"""
+	createdAt: DateTime!
+	"""
+	When the merge was undone. Null while it stands.
+	"""
+	undoneAt: DateTime
+}
+
+"""
 Number of pairs an episode merge leaves as they are for one reason.
 """
 type EpisodeMergeRefusalCountPayload {
@@ -8786,6 +8842,10 @@ type EpisodeMergeRunPayload {
 	Title merged.
 	"""
 	titleId: ID!
+	"""
+	Identifies the recorded run when at least one pair merged.
+	"""
+	runId: ID
 	"""
 	Doubled rows folded and removed. Zero when nothing was written.
 	"""
@@ -26076,8 +26136,8 @@ type MutationRoot {
 	
 	The same union a refresh does: what refers to a doubled row moves to the
 	kept one and the emptied row is removed. No file is moved, renamed or
-	deleted, nothing is searched or grabbed, and there is no undo. With no
-	pair to fold, nothing is written.
+	deleted and nothing is searched or grabbed. The run is recorded in
+	`episodeMerges`. With no pair to fold, nothing is written.
 	"""
 	applyEpisodeMerge(
 		"""
@@ -26085,6 +26145,20 @@ type MutationRoot {
 		"""
 		input: ApplyEpisodeMergeInput!
 	): EpisodeMergeRunPayload!
+	"""
+	Restore the removed episode rows and their file links, and keep the
+	restored pairs apart. Undoing a run restores its remaining pairs in one
+	transaction. Each restored episode receives a copy of all current
+	episode-level lifecycle exclusions on the kept episode, with new IDs
+	and the same rules, reasons and authors. The kept episode retains its
+	exclusions, downloads, wanted items and history. No files are touched.
+	"""
+	undoEpisodeMerge(
+		"""
+		Title and either one pair or a whole run to undo.
+		"""
+		input: UndoEpisodeMergeInput!
+	): UndoEpisodeMergePayload!
 	"""
 	Put back the episode links one repair run moved.
 	
@@ -32763,6 +32837,23 @@ type QueryRoot {
 		"""
 		input: EpisodeMergePreviewInput!
 	): EpisodeMergePreviewPayload!
+	"""
+	Recorded episode merges of one title, most recent first.
+	"""
+	episodeMerges(
+		"""
+		Title whose episode merge history to list.
+		"""
+		titleId: ID!,
+		"""
+		Maximum entries to return. Defaults to 50 and is capped at 400.
+		"""
+		limit: Int,
+		"""
+		Entries to skip. Defaults to zero.
+		"""
+		offset: Int
+	): [EpisodeMergeRecordPayload!]!
 	"""
 	Preview deleting one media file without changing files.
 	"""
@@ -47845,6 +47936,34 @@ type UiTourProgressPayload {
 	When the outcome was recorded.
 	"""
 	recordedAt: DateTime!
+}
+
+"""
+Request to undo one episode merge or an entire run.
+"""
+input UndoEpisodeMergeInput {
+	"""
+	Title whose episode merge is undone.
+	"""
+	titleId: ID!
+	"""
+	One pair from `episodeMerges`. Supply exactly one of `mergeId` and `runId`.
+	"""
+	mergeId: ID
+	"""
+	An entire run from `episodeMerges`.
+	"""
+	runId: ID
+}
+
+"""
+Result of undoing an episode merge.
+"""
+type UndoEpisodeMergePayload {
+	"""
+	Number of pairs restored in one transaction.
+	"""
+	pairsUndone: Int!
 }
 
 """

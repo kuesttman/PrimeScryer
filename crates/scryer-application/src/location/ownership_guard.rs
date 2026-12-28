@@ -653,6 +653,14 @@ pub const EPISODE_MERGE_ENTRY: GuardedEntry = GuardedEntry {
     constant: "EPISODE_MERGE_ENTRY",
 };
 
+/// An operator restoring episode rows and file links from the merge history.
+pub const EPISODE_MERGE_UNDO_ENTRY: GuardedEntry = GuardedEntry {
+    action: GuardedAction::MediaFileMutation,
+    module: "catalog/workflow/episode_merge.rs",
+    function: "undo_episode_merge",
+    constant: "EPISODE_MERGE_UNDO_ENTRY",
+};
+
 /// An operator moving one media file to another quality profile of its
 /// title, which rewrites its profile and roles and renames it on disk.
 pub const MEDIA_FILE_PROFILE_MOVE_ENTRY: GuardedEntry = GuardedEntry {
@@ -875,6 +883,7 @@ pub const GUARDED_ENTRIES: &[&GuardedEntry] = &[
     &EPISODE_FILE_REASSIGN_ENTRY,
     &EPISODE_LINK_REPAIR_ENTRY,
     &EPISODE_MERGE_ENTRY,
+    &EPISODE_MERGE_UNDO_ENTRY,
     &MEDIA_FILE_PROFILE_MOVE_ENTRY,
     &LIBRARY_ROOTS_UPDATE_ENTRY,
     &LIBRARY_DELETE_ENTRY,
