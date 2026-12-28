@@ -676,13 +676,16 @@ async fn moving_a_file_to_another_quality_profile_refuses_with_codes() {
     assert!(files.iter().all(|file| file.profile_slot.is_main()));
 }
 
-/// A file moves to the added quality profile, and the result says what
-/// changed. The renaming itself is covered by the import tests, which run the
-/// filesystem renamer.
+/// A file moves to the added quality profile, takes the name that profile
+/// renders, and the result says what changed. The film has no collection, as
+/// one linked by hand does.
 #[cfg(unix)]
 #[tokio::test]
 async fn a_file_moves_to_another_quality_profile() {
-    let ctx = TestContext::new().await;
+    let mut ctx = TestContext::new().await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
     let fixture = ProfilesFixture::new(&ctx).await;
     fixture.set_movie_template(PROFILE_MOVIE_TEMPLATE).await;
     let key = fixture.add_movie_profile().await;
@@ -724,7 +727,12 @@ async fn a_file_moves_to_another_quality_profile() {
     assert_eq!(result["file"]["qualityProfile"]["isMain"], false);
     let new_path = result["file"]["filePath"].as_str().expect("new path");
     // Nothing is deleted: the file is on disk where the catalog says.
-    assert!(std::path::Path::new(new_path).is_file(), "{moved}");
+    assert_ne!(new_path, path.to_string_lossy(), "{moved}");
+    assert_eq!(
+        std::fs::read(new_path).expect("moved file"),
+        b"synthetic film"
+    );
+    assert!(!path.exists(), "{moved}");
 }
 
 #[tokio::test]
