@@ -1691,6 +1691,14 @@ async fn exercise_pending_deletion(world: World) {
     );
     assert_eq!(world.dump().await, unchanged);
 
+    // The blocked deletion holds its pair by itself: the executor puts it
+    // back to due.
+    world
+        .exec("UPDATE lifecycle_candidates SET state = 'canceled' WHERE id = 'two'".to_string())
+        .await;
+    let preview = world.preview().await;
+    assert_eq!(preview["pairsToMerge"], 1, "{preview}");
+
     // A deletion that is over holds nothing.
     world
         .exec("UPDATE lifecycle_candidates SET state = 'canceled'".to_string())
