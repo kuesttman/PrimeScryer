@@ -786,6 +786,7 @@ struct RenamePlanSettings {
     specials_folder_template: String,
     collision_policy: RenameCollisionPolicy,
     missing_metadata_policy: RenameMissingMetadataPolicy,
+    uncollected_movie_file_ids: HashSet<String>,
 }
 
 /// The name of each added quality profile of one title, by key. Empty for a
@@ -1494,6 +1495,7 @@ impl AppUseCase {
             ),
             collision_policy: self.read_collision_policy(facet_settings).await?,
             missing_metadata_policy: self.read_missing_metadata_policy(facet_settings).await?,
+            uncollected_movie_file_ids: HashSet::new(),
         })
     }
 
@@ -1660,7 +1662,12 @@ impl AppUseCase {
         file_ids: &[&str],
         follow_film_links: bool,
     ) -> AppResult<Vec<ReassignedFileRename>> {
-        let settings = self.read_rename_plan_settings(&title.facet).await?;
+        let mut settings = self.read_rename_plan_settings(&title.facet).await?;
+        if title.facet == MediaFacet::Movie {
+            settings
+                .uncollected_movie_file_ids
+                .extend(file_ids.iter().map(|id| (*id).to_owned()));
+        }
         let effective_languages = self
             .resolve_metadata_languages_for_titles(std::slice::from_ref(title))
             .await;
@@ -4374,6 +4381,7 @@ impl AppUseCase {
                 let items = match title.facet.clone() {
                     MediaFacet::Movie => {
                         let mut options = MovieRenamePlanOptions {
+                            uncollected_file_ids: &settings.uncollected_movie_file_ids,
                             recorded_folder: recorded_folder.as_deref(),
                             media_root: &media_root,
                             destination_folder: kept_folder
@@ -4980,7 +4988,7 @@ fn parse_missing_metadata_policy(raw: &str) -> Option<RenameMissingMetadataPolic
 
 fn build_movie_rename_plan_items(
     title: &impl NamingTitle,
-    mut collections: Vec<Collection>,
+    collections: Vec<Collection>,
     media_files: Vec<TitleMediaFile>,
     options: &mut MovieRenamePlanOptions<'_>,
 ) -> Vec<RenamePlanItem> {
@@ -4992,28 +5000,52 @@ fn build_movie_rename_plan_items(
             acc
         },
     );
+    let mut sources = collections
+        .iter()
+        .map(|collection| {
+            let file = collection
+                .ordered_path
+                .as_deref()
+                .and_then(|path| media_files_by_path.get(path));
+            (Some(collection), file)
+        })
+        .collect::<Vec<_>>();
+    if !options.uncollected_file_ids.is_empty() {
+        // A freshly linked movie has a media row and no collection. Explicit
+        // file renames can plan from that row without creating a collection.
+        let collected_paths: HashSet<_> = collections
+            .iter()
+            .filter_map(|collection| collection.ordered_path.as_deref())
+            .collect();
+        sources.extend(
+            media_files_by_path
+                .values()
+                .filter(|file| {
+                    options.uncollected_file_ids.contains(&file.id)
+                        && !collected_paths.contains(file.file_path.as_str())
+                })
+                .map(|file| (None, Some(file))),
+        );
+    }
     // Main files claim their names first, so a file kept for an added quality
     // profile never takes a main file's name when the template does not tell
     // the two apart.
-    collections.sort_by_cached_key(|collection| {
-        let profile_slot = collection
-            .ordered_path
-            .as_deref()
-            .and_then(|path| media_files_by_path.get(path))
-            .map(|media_file| media_file.profile_slot.clone())
-            .unwrap_or_default();
-        (profile_slot, collection.id.clone())
+    sources.sort_by_cached_key(|(collection, file)| {
+        (
+            file.map(|file| file.profile_slot.clone()).unwrap_or_default(),
+            collection.is_none(),
+            collection.map_or_else(
+                || file.map(|file| file.id.clone()).unwrap_or_default(),
+                |collection| collection.id.clone(),
+            ),
+        )
     });
 
     let template =
         FileNameTemplate::new(options.template).with_colon_replacement(options.colon_replacement);
-    let mut pending = collections
+    let mut pending = sources
         .into_iter()
-        .filter_map(|collection| {
-            let matched_media_file = collection
-                .ordered_path
-                .as_deref()
-                .and_then(|path| media_files_by_path.get(path));
+        .filter_map(|(collection, matched_media_file)| {
             // A scan may give each movie variant its own collection. Keep the
             // role lookup even though only Primary contributes rename actions.
             if matched_media_file.is_some_and(|file| !file.role.is_primary()) {
@@ -5021,7 +5053,7 @@ fn build_movie_rename_plan_items(
             }
             Some((
                 matched_media_file.map(|media_file| media_file.id.clone()),
-                prepare_movie_rename(title, &collection, matched_media_file, &template, options),
+                prepare_movie_rename(title, collection, matched_media_file, &template, options),
             ))
         })
         .collect::<Vec<_>>();
@@ -5143,6 +5175,7 @@ fn settle_version_ties<'a, K: std::hash::Hash + Eq>(
 }
 
 struct MovieRenamePlanOptions<'a> {
+    uncollected_file_ids: &'a HashSet<String>,
     recorded_folder: Option<&'a Path>,
     destination_folder: &'a Path,
     media_root: &'a str,
@@ -9257,19 +9290,21 @@ pub(crate) fn build_rename_plan_from_items(
 
 fn prepare_movie_rename(
     title: &impl NamingTitle,
-    collection: &Collection,
+    collection: Option<&Collection>,
     media_file: Option<&TitleMediaFile>,
     template: &FileNameTemplate<'_>,
     options: &MovieRenamePlanOptions<'_>,
 ) -> Result<PendingRename, Box<RenamePlanItem>> {
     let item_ids = RenamePlanItemIds {
-        collection_id: Some(collection.id.clone()),
+        collection_id: collection.map(|collection| collection.id.clone()),
         media_file_id: media_file.map(|media_file| media_file.id.clone()),
         series_movie_link_ids: Vec::new(),
     };
     let mut source_file = prepare_rename_plan_source(
         item_ids.clone(),
-        collection.ordered_path.clone(),
+        media_file
+            .map(|file| file.file_path.clone())
+            .or_else(|| collection.and_then(|collection| collection.ordered_path.clone())),
         media_file.and_then(|media_file| u64::try_from(media_file.size_bytes).ok()),
         media_file,
     )?;
@@ -9310,8 +9345,7 @@ fn prepare_movie_rename(
         tokens.insert(
             "quality".to_string(),
             collection
-                .label
-                .clone()
+                .and_then(|collection| collection.label.clone())
                 .or(parsed.quality.clone())
                 .unwrap_or_default(),
         );

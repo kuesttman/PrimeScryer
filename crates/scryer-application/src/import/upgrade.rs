@@ -3475,10 +3475,10 @@ mod kept_upgrade_name_tests {
         let legacy = kept_upgrade_sibling_path(&title, dest, release);
         assert!(name_of(&legacy).contains(release));
 
-        title.tags.push(format!(
-            "{}en:Lantern Harbor",
-            scryer_domain::title_naming::AUTOMATIC_NAMING_TAG_PREFIX
-        ));
+        title.automatic_naming = Some(scryer_domain::title_naming::AutomaticNaming::Pinned {
+            language: "en".into(),
+            name: "Lantern Harbor".into(),
+        });
         let own = kept_upgrade_sibling_path(&title, dest, release);
         let hash = blake3::hash(release.as_bytes()).to_hex();
         assert_eq!(

@@ -2,7 +2,7 @@ use crate::library::naming_names::{
     DEFAULT_NAMING_LANGUAGE_ORDER, automatic_name_from_metadata, naming_language_order,
     validate_automatic_name,
 };
-use scryer_domain::title_naming::AUTOMATIC_NAMING_TAG_PREFIX;
+use scryer_domain::title_naming::{AutomaticNaming, is_automatic_naming_tag};
 
 pub(crate) const HYDRATION_BULK_BATCH_SIZE: usize = 20;
 pub(crate) const TITLE_MORE_LIKE_THIS_HYDRATION_LIMIT: usize = 24;
@@ -535,6 +535,7 @@ mod title_recommendation_refresh_queue_tests {
             metadata_fetched_at: None,
             min_availability: None,
             digital_release_date: None,
+            automatic_naming: None,
             movie_release_dates: None,
             folder_path: None,
         }
@@ -749,8 +750,7 @@ impl AppUseCase {
         let mut tags = normalize_tags(&request.tags);
         self.canonicalize_title_quality_profile_tags(&mut tags)
             .await?;
-        tags.retain(|tag| !tag.starts_with(AUTOMATIC_NAMING_TAG_PREFIX));
-        tags.push(AUTOMATIC_NAMING_TAG_PREFIX.to_owned());
+        tags.retain(|tag| !is_automatic_naming_tag(tag));
         let mut title = Title {
             id: Id::new().0,
             library_id: library_id.clone(),
@@ -758,6 +758,7 @@ impl AppUseCase {
             facet: request.facet,
             monitored: request.monitored,
             tags,
+            automatic_naming: Some(AutomaticNaming::Pending),
             canonical_tags: vec![],
             external_ids: sanitize_ids(request.external_ids),
             root_folder_id,

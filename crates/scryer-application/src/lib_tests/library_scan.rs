@@ -11889,10 +11889,8 @@ async fn resolve_pending_import_creates_unmonitored_movie_title_and_keeps_item_b
     assert!(result.created);
     assert!(!result.title.monitored);
     assert_eq!(result.title.name, "Matched Movie");
-    assert_eq!(
-        result.title.tags,
-        vec![scryer_domain::title_naming::AUTOMATIC_NAMING_TAG_PREFIX.to_string()],
-    );
+    assert!(result.title.tags.is_empty());
+    assert!(result.title.awaits_automatic_naming());
     assert_ne!(result.title.root_folder_id, "should-be-cleared");
     assert_eq!(result.title.min_availability, None);
     assert_eq!(

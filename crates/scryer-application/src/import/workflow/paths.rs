@@ -604,6 +604,14 @@ pub(crate) async fn ensure_import_title_folder_available(
     {
         naming_title.require_latin_destination(Path::new(media_root), folder_path, true)?;
     }
+    ensure_import_folder_ownership(app, title, folder_path).await
+}
+
+async fn ensure_import_folder_ownership(
+    app: &AppUseCase,
+    title: &Title,
+    folder_path: &Path,
+) -> AppResult<()> {
     crate::folder_ownership::ensure_title_folder_is_not_a_library_root(app, title).await?;
     crate::folder_ownership::ensure_folder_move_available_to_title(app, title, folder_path).await?;
     crate::folder_ownership::ensure_folder_available_to_title(app, title, folder_path).await

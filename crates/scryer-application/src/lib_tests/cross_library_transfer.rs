@@ -690,6 +690,7 @@ async fn a_transfer_without_a_destination_match_carries_the_title_into_the_desti
         transferred.tags, title.tags,
         "title-specific settings and tags are preserved verbatim"
     );
+    assert_eq!(transferred.automatic_naming(), title.automatic_naming());
     assert!(
         transferred
             .tags

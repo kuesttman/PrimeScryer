@@ -1608,6 +1608,7 @@ pub(super) fn test_movie_title(name: &str) -> Title {
         metadata_fetched_at: None,
         min_availability: None,
         digital_release_date: None,
+        automatic_naming: None,
         movie_release_dates: None,
         folder_path: None,
     }
@@ -2498,6 +2499,7 @@ fn movie_rename_items_render_title_year_tokens() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        uncollected_file_ids: &HashSet::new(),
         colon_replacement: ColonReplacement::Remove,
         recorded_folder: None,
         destination_folder: &configured_title_folder_path(
@@ -2563,6 +2565,7 @@ fn movie_rename_items_use_matched_media_file_analysis_instead_of_path_parse() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        uncollected_file_ids: &HashSet::new(),
         colon_replacement: ColonReplacement::Remove,
         recorded_folder: None,
         destination_folder: &configured_title_folder_path(
@@ -2606,6 +2609,7 @@ fn rename_preview_facts_share_the_filename_evidence() {
     media_file.analysis_details.overall_bitrate_bps = Some(8_300_123);
     let mut planning = RenamePlanningState::default();
     let options = MovieRenamePlanOptions {
+        uncollected_file_ids: &HashSet::new(),
         colon_replacement: ColonReplacement::Remove,
         recorded_folder: None,
         destination_folder: Path::new("/library/Film"),
@@ -2618,7 +2622,7 @@ fn rename_preview_facts_share_the_filename_evidence() {
 
     let analyzed = prepare_movie_rename(
         &title,
-        &collection,
+        Some(&collection),
         Some(&media_file),
         &FileNameTemplate::new(options.template),
         &options,
@@ -2638,7 +2642,7 @@ fn rename_preview_facts_share_the_filename_evidence() {
 
     let only_name = prepare_movie_rename(
         &title,
-        &collection,
+        Some(&collection),
         None,
         &FileNameTemplate::new(options.template),
         &options,
@@ -2669,6 +2673,7 @@ fn movie_rename_items_render_external_id_tokens() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        uncollected_file_ids: &HashSet::new(),
         colon_replacement: ColonReplacement::Remove,
         recorded_folder: None,
         destination_folder: &configured_title_folder_path(
@@ -2710,6 +2715,7 @@ fn movie_rename_items_use_saved_hydrated_localized_title_name() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        uncollected_file_ids: &HashSet::new(),
         colon_replacement: ColonReplacement::Remove,
         recorded_folder: None,
         destination_folder: &configured_title_folder_path(
@@ -3261,9 +3267,10 @@ fn keeping_the_data_does_not_change_a_recorded_source() {
 #[test]
 fn import_accepts_preserved_filename_but_validates_generated_path_components() {
     let mut title = test_movie_title("Lantern Trip");
-    title
-        .tags
-        .push("scryer:automatic-naming:eng:Lantern Trip".into());
+    title.automatic_naming = Some(scryer_domain::title_naming::AutomaticNaming::Pinned {
+        language: "eng".into(),
+        name: "Lantern Trip".into(),
+    });
     let base = Path::new("/library/既存");
     let destination = base.join("Season 1/灯の旅.mkv");
     assert!(
@@ -3292,9 +3299,10 @@ fn release_group_is_omitted_from_new_names_when_it_contains_non_latin_letters() 
         tokens.remove("group")
     };
     assert_eq!(group(&title).as_deref(), Some("星組"));
-    title
-        .tags
-        .push("scryer:automatic-naming:eng:Lantern Trip".into());
+    title.automatic_naming = Some(scryer_domain::title_naming::AutomaticNaming::Pinned {
+        language: "eng".into(),
+        name: "Lantern Trip".into(),
+    });
     assert_eq!(group(&title).as_deref(), Some(""));
 }
 

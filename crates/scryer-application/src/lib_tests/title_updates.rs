@@ -414,10 +414,7 @@ async fn update_title_metadata_changes_name_and_tags() {
         .expect("update title metadata");
 
     assert_eq!(updated.name, "Updated Name");
-    assert_eq!(
-        updated.tags,
-        tags_with_disk_name(["action", "drama"], "Original")
-    );
+    assert_tags_and_disk_name(&updated, &["action", "drama"], "Original");
     let events = title_updated_events(&app, &created.id).await;
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].actor_user_id.as_deref(), Some(user.id.as_str()));
@@ -2413,7 +2410,7 @@ fn tagged_delay_profile(tags: Vec<String>) -> crate::DelayProfile {
     }
 }
 
-async fn stored_title_tags(app: &AppUseCase, title_id: &str) -> Vec<String> {
+async fn stored_title(app: &AppUseCase, title_id: &str) -> Title {
     app.services
         .catalog
         .titles
@@ -2421,14 +2418,15 @@ async fn stored_title_tags(app: &AppUseCase, title_id: &str) -> Vec<String> {
         .await
         .expect("title should load")
         .expect("title should exist")
-        .tags
 }
 
-fn tags_with_disk_name<const N: usize>(tags: [&str; N], disk_name: &str) -> Vec<String> {
-    let mut tags = tags.map(str::to_owned).to_vec();
-    let prefix = scryer_domain::title_naming::AUTOMATIC_NAMING_TAG_PREFIX;
-    tags.push(format!("{prefix}:{disk_name}"));
-    tags
+async fn stored_title_tags(app: &AppUseCase, title_id: &str) -> Vec<String> {
+    stored_title(app, title_id).await.tags
+}
+
+fn assert_tags_and_disk_name(title: &Title, tags: &[&str], disk_name: &str) {
+    assert_eq!(title.tags.as_slice(), tags);
+    assert_eq!(title.automatic_naming(), Some(("", disk_name)));
 }
 
 /// Creation is the third door into the bag. A title that could be *born*
@@ -2471,9 +2469,10 @@ async fn creating_a_title_refuses_a_label_the_registry_does_not_define() {
         )
         .await
         .expect("a reserved entry is not a user tag and is not gated");
-    assert_eq!(
-        with_options.tags,
-        tags_with_disk_name(["scryer:monitor-type:all"], "Born With Options")
+    assert_tags_and_disk_name(
+        &with_options,
+        &["scryer:monitor-type:all"],
+        "Born With Options",
     );
 
     // The same creation succeeds once an administrator defines the tag.
@@ -2493,10 +2492,7 @@ async fn creating_a_title_refuses_a_label_the_registry_does_not_define() {
         )
         .await
         .expect("a defined label is accepted at creation");
-    assert_eq!(
-        created.tags,
-        tags_with_disk_name(["not defined"], "Born Tagged")
-    );
+    assert_tags_and_disk_name(&created, &["not defined"], "Born Tagged");
 }
 
 #[tokio::test]
@@ -2534,10 +2530,7 @@ async fn the_raw_tag_write_refuses_a_label_the_registry_does_not_define() {
         )
         .await
         .expect("a defined label is accepted");
-    assert_eq!(
-        updated.tags,
-        tags_with_disk_name(["not defined"], "Registry Gate")
-    );
+    assert_tags_and_disk_name(&updated, &["not defined"], "Registry Gate");
 }
 
 #[tokio::test]
@@ -2578,9 +2571,10 @@ async fn the_tag_patch_refuses_the_reserved_namespace_and_undefined_labels() {
         .expect_err("an undefined label must be refused");
     assert!(undefined.to_string().contains("keep"), "{undefined}");
 
-    assert_eq!(
-        stored_title_tags(&app, &title.id).await,
-        tags_with_disk_name(["scryer:monitor-type:all"], &title.name)
+    assert_tags_and_disk_name(
+        &stored_title(&app, &title.id).await,
+        &["scryer:monitor-type:all"],
+        &title.name,
     );
 }
 
@@ -2617,12 +2611,12 @@ async fn the_tag_patch_preserves_structured_entries_and_emits_one_event_per_titl
         updated[0].tags,
         vec![
             "scryer:monitor-type:all".to_string(),
-            title.tags[0].clone(),
             "keep".to_string(),
             "needs review".to_string(),
         ],
         "the structured entry survives and the labels arrive normalized"
     );
+    assert_eq!(updated[0].automatic_naming(), title.automatic_naming());
 
     // Removing one leaves the other and the structured entry alone.
     app.update_title_tags(
@@ -2633,13 +2627,10 @@ async fn the_tag_patch_preserves_structured_entries_and_emits_one_event_per_titl
     )
     .await
     .expect("tags should be removed");
-    assert_eq!(
-        stored_title_tags(&app, &title.id).await,
-        vec![
-            "scryer:monitor-type:all".to_string(),
-            title.tags[0].clone(),
-            "keep".to_string()
-        ]
+    assert_tags_and_disk_name(
+        &stored_title(&app, &title.id).await,
+        &["scryer:monitor-type:all", "keep"],
+        &title.name,
     );
 
     // One title-updated event per patch call, so the catalog refreshes once.
@@ -2831,10 +2822,7 @@ async fn the_series_movie_tag_patch_gates_on_the_registry_and_patches_the_link()
 
     // The series title itself is untouched: a series movie's tags are its own.
     // The series keeps only the monitoring default it was added with.
-    assert_eq!(
-        series.tags,
-        tags_with_disk_name(["scryer:monitor-type:futureepisodes"], &series.name)
-    );
+    assert_tags_and_disk_name(&series, &["scryer:monitor-type:futureepisodes"], &series.name);
     assert_eq!(stored_title_tags(&app, &series.id).await, series.tags);
 
     app.update_series_movie_tags(
@@ -2922,13 +2910,15 @@ async fn renaming_a_tag_rewrites_titles_and_delay_profiles() {
     assert_eq!(renamed.counts.release_rule_sets, 0);
     assert_eq!(renamed.counts.managed_tag_filters, 0);
 
-    assert_eq!(
-        stored_title_tags(&app, &first.id).await,
-        vec![first.tags[0].clone(), "archive".to_string()]
+    assert_tags_and_disk_name(
+        &stored_title(&app, &first.id).await,
+        &["archive"],
+        &first.name,
     );
-    assert_eq!(
-        stored_title_tags(&app, &second.id).await,
-        vec![second.tags[0].clone(), "archive".to_string()]
+    assert_tags_and_disk_name(
+        &stored_title(&app, &second.id).await,
+        &["archive"],
+        &second.name,
     );
     let profiles = app
         .get_delay_profiles(&user)
@@ -3159,10 +3149,11 @@ async fn deleting_a_tag_strips_it_from_titles_and_delay_profiles() {
     assert_eq!(counts.titles, 1);
     assert_eq!(counts.delay_profiles, 1);
 
-    assert_eq!(
-        stored_title_tags(&app, &title.id).await,
-        tags_with_disk_name(["scryer:monitor-type:all"], &title.name),
-        "deleting a tag must not disturb structured settings entries"
+    // Deleting a tag leaves the structured option and the pinned name in place.
+    assert_tags_and_disk_name(
+        &stored_title(&app, &title.id).await,
+        &["scryer:monitor-type:all"],
+        &title.name,
     );
     let profiles = app
         .get_delay_profiles(&user)
@@ -3201,7 +3192,7 @@ async fn the_tag_patch_enforces_the_per_title_ceiling() {
     .expect("the ceiling itself is allowed");
     assert_eq!(
         stored_title_tags(&app, &title.id).await.len(),
-        crate::MAX_USER_TAGS_PER_TITLE + title.tags.len()
+        crate::MAX_USER_TAGS_PER_TITLE
     );
 
     let error = app
@@ -3219,11 +3210,13 @@ async fn the_tag_patch_enforces_the_per_title_ceiling() {
             .contains(&crate::MAX_USER_TAGS_PER_TITLE.to_string()),
         "{error}"
     );
+    let stored = stored_title(&app, &title.id).await;
     assert_eq!(
-        stored_title_tags(&app, &title.id).await.len(),
-        crate::MAX_USER_TAGS_PER_TITLE + title.tags.len(),
+        stored.tags.len(),
+        crate::MAX_USER_TAGS_PER_TITLE,
         "a refused patch leaves the bag as it was"
     );
+    assert_eq!(stored.automatic_naming(), title.automatic_naming());
 }
 
 #[tokio::test]

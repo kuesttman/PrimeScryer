@@ -1470,6 +1470,7 @@ async fn graphql_traverses_core_graph_relationships() {
         metadata_fetched_at: None,
         min_availability: None,
         digital_release_date: None,
+        automatic_naming: None,
         movie_release_dates: None,
         folder_path: None,
     };
@@ -2056,6 +2057,7 @@ async fn graphql_wanted_latest_decision_explanation_follows_the_selection() {
             metadata_fetched_at: None,
             min_availability: None,
             digital_release_date: None,
+            automatic_naming: None,
             movie_release_dates: None,
             folder_path: None,
         })

@@ -2230,6 +2230,9 @@ pub struct Title {
     pub facet: MediaFacet,
     pub monitored: bool,
     pub tags: Vec<String>,
+    /// Internal filesystem naming state. Absent on titles from before automatic naming.
+    #[serde(skip)]
+    pub automatic_naming: Option<title_naming::AutomaticNaming>,
     pub external_ids: Vec<ExternalId>,
     pub root_folder_id: String,
     pub created_by: Option<String>,

@@ -221,10 +221,10 @@ fn automatic_naming_omits_non_latin_catalog_labels() {
     let tokens = title_rename_tokens(&title, None, &parsed, "mkv").0;
     assert_eq!(tokens["network"], "東京テレビ");
 
-    title.tags.push(format!(
-        "{}en:Lantern Harbor",
-        scryer_domain::title_naming::AUTOMATIC_NAMING_TAG_PREFIX
-    ));
+    title.automatic_naming = Some(scryer_domain::title_naming::AutomaticNaming::Pinned {
+        language: "en".into(),
+        name: "Lantern Harbor".into(),
+    });
     for tokens in [
         build_title_folder_tokens(&title, None),
         title_rename_tokens(&title, None, &parsed, "mkv").0,
@@ -650,6 +650,7 @@ fn plan(files: Vec<TitleMediaFile>, template: &str) -> Vec<RenamePlanItem> {
         collections,
         files,
         &mut MovieRenamePlanOptions {
+            uncollected_file_ids: &HashSet::new(),
             colon_replacement: ColonReplacement::Remove,
             recorded_folder: None,
             destination_folder: Path::new("/media/Movies/Film"),

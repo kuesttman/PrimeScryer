@@ -1585,7 +1585,7 @@ impl TitleRepository for MockTitleRepo {
         }
 
         if let Some(mut tags) = tags {
-            title.preserve_automatic_naming_in(&mut tags);
+            tags.retain(|tag| !scryer_domain::title_naming::is_automatic_naming_tag(tag));
             title.tags = tags;
         }
 
@@ -1730,6 +1730,8 @@ impl TitleRepository for MockTitleRepo {
             .find(|entry| entry.id == id)
             .ok_or_else(|| AppError::NotFound(format!("title {}", id)))?;
         title.external_ids = external_ids;
+        let mut tags = tags;
+        tags.retain(|tag| !scryer_domain::title_naming::is_automatic_naming_tag(tag));
         title.tags = tags;
         Ok(title.clone())
     }

@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use unicode_segmentation::UnicodeSegmentation;
 
-/// The reserved title tag is empty until a spelling has been pinned.
+/// On-disk marker used by the title store for automatic naming state.
 pub const AUTOMATIC_NAMING_TAG_PREFIX: &str = "scryer:automatic-naming:";
 
 /// Whether a stored tag holds automatic naming state.
@@ -24,40 +24,34 @@ pub fn has_only_latin_letters(name: &str) -> bool {
     !NON_LATIN_LETTER.is_match(name)
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AutomaticNaming {
+    Pending,
+    Pinned { language: String, name: String },
+}
+
 impl crate::Title {
     /// `None` is a title from before automatic naming. An empty spelling
     /// marks a new title for which no name has been pinned yet.
     pub fn automatic_naming(&self) -> Option<(&str, &str)> {
-        let value = self
-            .tags
-            .iter()
-            .find_map(|tag| tag.strip_prefix(AUTOMATIC_NAMING_TAG_PREFIX))?;
-        Some(value.split_once(':').unwrap_or(("", "")))
+        match self.automatic_naming.as_ref()? {
+            AutomaticNaming::Pending => Some(("", "")),
+            AutomaticNaming::Pinned { language, name } => Some((language, name)),
+        }
     }
 
     pub fn awaits_automatic_naming(&self) -> bool {
-        self.automatic_naming()
-            .is_some_and(|(_, name)| name.is_empty())
+        self.automatic_naming == Some(AutomaticNaming::Pending)
     }
 
     /// When updating, call on the current persisted row under its write lock.
     pub fn pin_automatic_naming(&mut self, language: &str, name: &str) {
-        if self.awaits_automatic_naming() {
-            self.tags.retain(|tag| tag != AUTOMATIC_NAMING_TAG_PREFIX);
-            self.tags
-                .push(format!("{AUTOMATIC_NAMING_TAG_PREFIX}{language}:{name}"));
+        if !name.is_empty() && self.awaits_automatic_naming() {
+            self.automatic_naming = Some(AutomaticNaming::Pinned {
+                language: language.to_owned(),
+                name: name.to_owned(),
+            });
         }
-    }
-
-    /// Catalog tag edits cannot overwrite or discard the pinned spelling.
-    pub fn preserve_automatic_naming_in(&self, tags: &mut Vec<String>) {
-        tags.retain(|tag| !is_automatic_naming_tag(tag));
-        tags.extend(
-            self.tags
-                .iter()
-                .filter(|tag| is_automatic_naming_tag(tag))
-                .cloned(),
-        );
     }
 }
 

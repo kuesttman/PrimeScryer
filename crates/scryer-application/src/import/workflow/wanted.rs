@@ -373,14 +373,7 @@ async fn execute_resolved_episode_import(
         let dest_path = match prior_additional_file.as_ref() {
             Some(prior) => PathBuf::from(&prior.file_path),
             None => {
-                let destination =
-                    additional_import_dest_path(naming_title, &canonical_dest_path, &effective_parsed);
-                naming_title.require_latin_destination(
-                    title_folder_path,
-                    &destination,
-                    rename_enabled,
-                )?;
-                destination
+                additional_import_dest_path(naming_title, &canonical_dest_path, &effective_parsed)
             }
         };
         let existing_files = match prior_additional_file.as_ref() {
@@ -454,6 +447,7 @@ async fn execute_resolved_episode_import(
             });
         }
 
+        naming_title.require_latin_destination(title_folder_path, &dest_path, rename_enabled)?;
         persist_title_folder_path_if_missing(app, title, title_folder_path).await?;
         let destination_ownership = ImportDestinationOwnership::episodes(&target_episode_ids)
             .in_profile_slot(profile_slot);
@@ -762,19 +756,6 @@ async fn execute_resolved_episode_import(
             final_destination(&rescored, Some(analysis))
         }),
     };
-    if let Some((dest_path, _)) = &destination
-        && title.automatic_naming().is_some()
-    {
-        let stored_destination = path_to_stored_string(dest_path);
-        let already_cataloged = existing_files
-            .iter()
-            .chain(other_profile_incumbents.iter().map(|row| &row.media_file))
-            .chain(retained_incumbent.iter().map(|row| &row.media_file))
-            .any(|file| file.file_path == stored_destination);
-        if !already_cataloged {
-            naming_title.require_latin_destination(title_folder_path, dest_path, rename_enabled)?;
-        }
-    }
     if check_after_analysis {
         if let Some((path, parsed)) = &destination {
             if let Some(outcome) =
@@ -1196,6 +1177,7 @@ async fn execute_resolved_episode_import(
                 episode_ids: target_episode_ids.clone(),
             });
         }
+        naming_title.require_latin_destination(title_folder_path, &dest_path, rename_enabled)?;
         let replacement_media_root = title_folder_path
             .parent()
             .and_then(|path| path.to_str())
@@ -1326,6 +1308,7 @@ async fn execute_resolved_episode_import(
         }
     }
 
+    naming_title.require_latin_destination(title_folder_path, &dest_path, rename_enabled)?;
     persist_title_folder_path_if_missing(app, title, title_folder_path).await?;
     let destination_ownership = ImportDestinationOwnership::episodes(&target_episode_ids)
         .in_profile_slot(profile_slot)
