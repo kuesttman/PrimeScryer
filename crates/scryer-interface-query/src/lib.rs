@@ -2729,8 +2729,13 @@ impl CatalogQueries {
     ) -> GqlResult<Vec<EpisodeMergeRecordPayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
+        let fields = ctx.look_ahead();
+        let numbering = scryer_application::EpisodeMergeNumberingSelection {
+            from: fields.field("fromNumbering").exists(),
+            into: fields.field("intoNumbering").exists(),
+        };
         let records = app
-            .episode_merges(&actor, title_id.as_str(), limit, offset)
+            .episode_merges(&actor, title_id.as_str(), limit, offset, numbering)
             .await
             .map_err(to_gql_error)?;
         Ok(records

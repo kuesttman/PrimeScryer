@@ -935,8 +935,9 @@ impl ShowRepository for ShowStore {
         title_id: &str,
         limit: i64,
         offset: i64,
+        numbering: scryer_application::EpisodeMergeNumberingSelection,
     ) -> AppResult<Vec<scryer_application::EpisodeMergeRecord>> {
-        episode_merge::history::list(self.read_target(), title_id, limit, offset).await
+        episode_merge::history::list(self.read_target(), title_id, limit, offset, numbering).await
     }
 
     async fn undo_episode_merge(

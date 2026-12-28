@@ -6338,6 +6338,64 @@ const nl: LocaleDictionary = {
     "De titel of de map is gewijzigd voordat de naam kon worden opgeslagen. Probeer het opnieuw.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer kon de titelnaam niet uit de geregistreerde map afleiden.",
+  "episodeMerge.action": "Dubbele afleveringen samenvoegen",
+  "episodeMerge.noFilesDeleted":
+    "Bij deze actie worden geen bestanden verwijderd.",
+  "episodeMerge.before": "Voor: {{value}}",
+  "episodeMerge.after": "Na: {{value}}",
+  "episodeMerge.noPairs": "Geen dubbele afleveringsparen gevonden.",
+  "episodeMerge.toMerge": "Samen te voegen",
+  "episodeMerge.pairs": "Afleveringsparen",
+  "episodeMerge.fileChanges": "Gewijzigde bestandskoppelingen",
+  "episodeMerge.renumbered": "Gewijzigde nummering",
+  "episodeMerge.emptySeasons": "Seizoenen die leeg achterblijven",
+  "episodeMerge.undoRun": "Uitvoering ongedaan maken",
+  "episodeMerge.undoPair": "Paar ongedaan maken",
+  "episodeMerge.undone": "Ongedaan gemaakt",
+  "episodeMerge.applied": "Samengevoegde paren: {{count}}",
+  "episodeMerge.restored": "Herstelde paren: {{count}}",
+  "episodeMerge.confirm": "Alle geschikte paren samenvoegen ({{count}})",
+  "episodeMerge.undoHelp":
+    "Herstelt afleveringen en bestandskoppelingen. Downloads, gezochte items en geschiedenis blijven gekoppeld aan de behouden aflevering.",
+  "episodeMerge.undoFailed": "Er konden geen paren worden hersteld.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Alleen series en anime hebben afleveringen die kunnen worden samengevoegd.",
+  "episodeMerge.refusal.previewStale":
+    "Het voorbeeld is gewijzigd. Bekijk het bijgewerkte plan voordat je bevestigt.",
+  "episodeMerge.refusal.providerUnavailable":
+    "Metadataprovider niet beschikbaar.",
+  "episodeMerge.refusal.answerIncomplete":
+    "De provider stuurde een onvolledige afleveringslijst.",
+  "episodeMerge.refusal.numberingPinned":
+    "De nummering van afleveringen is vastgezet.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "De releasevolgorde gebruikt nog de oude nummers.",
+  "episodeMerge.refusal.titleBusy":
+    "Voor deze titel is een scan of andere bestandsbewerking bezig.",
+  "episodeMerge.refusal.downloadBusy":
+    "Er wordt een download voor deze titel ingediend.",
+  "episodeMerge.refusal.seasonMissing": "Het vereiste seizoen ontbreekt.",
+  "episodeMerge.refusal.idsDisagree":
+    "De provider-ID’s komen niet overeen of moeten worden gecontroleerd.",
+  "episodeMerge.refusal.numberReused": "Het oude nummer is al in gebruik.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "De provider vermeldt het oude seizoen nog.",
+  "episodeMerge.refusal.special": "Speciale aflevering",
+  "episodeMerge.refusal.numberUnresolved":
+    "Het oude nummer verwijst niet naar de behouden aflevering.",
+  "episodeMerge.refusal.offerConflict": "Downloadconflict",
+  "episodeMerge.refusal.discConflict": "Conflict bij schijftoewijzing",
+  "episodeMerge.refusal.pendingDeletion": "Bestandsverwijdering in behandeling",
+  "episodeMerge.refusal.keptApart": "Gescheiden na ongedaan maken",
+  "episodeMerge.refusal.runNotFound":
+    "Dit paar of deze uitvoering staat niet meer in de geschiedenis.",
+  "episodeMerge.refusal.alreadyUndone": "Al ongedaan gemaakt.",
+  "episodeMerge.refusal.linksChanged":
+    "De bestandskoppelingen of -rollen zijn gewijzigd.",
+  "episodeMerge.refusal.positionTaken":
+    "Een andere aflevering gebruikt de oorspronkelijke positie of ID.",
+  "episodeMerge.refusal.invalidUndoTarget":
+    "Kies één paar of een volledige uitvoering.",
   "rename.previewButton": "Hernoemen voorvertonen",
   "rename.previewing": "Voorvertonen…",
   "rename.applyButton": "Hernoemen toepassen",

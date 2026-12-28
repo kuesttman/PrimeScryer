@@ -6646,6 +6646,62 @@ const hu: LocaleDictionary = {
     "A cím vagy a mappája megváltozott, mielőtt a nevet menteni lehetett volna. Próbáld újra.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "A Scryer nem tudta megállapítani a cím nevét a nyilvántartott mappából.",
+  "episodeMerge.action": "Ismétlődő epizódok egyesítése",
+  "episodeMerge.noFilesDeleted": "Ez a művelet nem töröl fájlokat.",
+  "episodeMerge.before": "Előtte: {{value}}",
+  "episodeMerge.after": "Utána: {{value}}",
+  "episodeMerge.noPairs": "Nincsenek ismétlődő epizódpárok.",
+  "episodeMerge.toMerge": "Egyesíthető",
+  "episodeMerge.pairs": "Epizódpárok",
+  "episodeMerge.fileChanges": "Fájlkapcsolatok változásai",
+  "episodeMerge.renumbered": "Számozás változásai",
+  "episodeMerge.emptySeasons": "Kiürülő évadok",
+  "episodeMerge.undoRun": "Futtatás visszavonása",
+  "episodeMerge.undoPair": "Pár egyesítésének visszavonása",
+  "episodeMerge.undone": "Visszavonva",
+  "episodeMerge.applied": "Egyesített párok: {{count}}",
+  "episodeMerge.restored": "Visszaállított párok: {{count}}",
+  "episodeMerge.confirm": "Minden alkalmas pár egyesítése ({{count}})",
+  "episodeMerge.undoHelp":
+    "Visszaállítja az epizódokat és a fájlkapcsolatokat. A letöltések, a keresett elemek és az előzmények a megtartott epizódnál maradnak.",
+  "episodeMerge.undoFailed": "Egyetlen párat sem sikerült visszaállítani.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Csak sorozatok és animék epizódjai egyesíthetők.",
+  "episodeMerge.refusal.previewStale":
+    "Az előnézet megváltozott. Megerősítés előtt ellenőrizd a frissített tervet.",
+  "episodeMerge.refusal.providerUnavailable":
+    "A metaadat-szolgáltató nem érhető el.",
+  "episodeMerge.refusal.answerIncomplete":
+    "A szolgáltató hiányos epizódlistát adott vissza.",
+  "episodeMerge.refusal.numberingPinned": "Az epizódok számozása rögzített.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "A megjelenési sorrend még a régi számokat használja.",
+  "episodeMerge.refusal.titleBusy":
+    "A címhez vizsgálat vagy más fájlművelet van folyamatban.",
+  "episodeMerge.refusal.downloadBusy":
+    "A címhez tartozó letöltés beküldése folyamatban van.",
+  "episodeMerge.refusal.seasonMissing": "Hiányzik a szükséges évad.",
+  "episodeMerge.refusal.idsDisagree":
+    "A szolgáltatói azonosítók eltérnek vagy ellenőrzésre szorulnak.",
+  "episodeMerge.refusal.numberReused": "A régi szám már használatban van.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "A szolgáltató még listázza a régi évadot.",
+  "episodeMerge.refusal.special": "Különkiadás",
+  "episodeMerge.refusal.numberUnresolved":
+    "A régi szám nem a megtartott epizódra mutat.",
+  "episodeMerge.refusal.offerConflict": "Letöltési ütközés",
+  "episodeMerge.refusal.discConflict": "Lemez-hozzárendelési ütközés",
+  "episodeMerge.refusal.pendingDeletion": "Függőben lévő fájltörlés",
+  "episodeMerge.refusal.keptApart": "Visszavonás után külön maradnak",
+  "episodeMerge.refusal.runNotFound":
+    "A pár vagy a futtatás már nincs az előzményekben.",
+  "episodeMerge.refusal.alreadyUndone": "Már vissza lett vonva.",
+  "episodeMerge.refusal.linksChanged":
+    "A fájlkapcsolatok vagy a fájlok szerepei megváltoztak.",
+  "episodeMerge.refusal.positionTaken":
+    "Az eredeti pozíciót vagy azonosítót másik epizód foglalja el.",
+  "episodeMerge.refusal.invalidUndoTarget":
+    "Válassz egy párat vagy egy teljes futtatást.",
   "rename.previewButton": "Átnevezés előnézete",
   "rename.previewing": "Előnézet…",
   "rename.applyButton": "Átnevezés alkalmazása",

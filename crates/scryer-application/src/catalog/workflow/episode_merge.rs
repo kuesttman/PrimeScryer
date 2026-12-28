@@ -450,6 +450,7 @@ impl AppUseCase {
         title_id: &str,
         limit: Option<i32>,
         offset: Option<i32>,
+        numbering: crate::EpisodeMergeNumberingSelection,
     ) -> AppResult<Vec<crate::EpisodeMergeRecord>> {
         let title = self.episode_merge_history_title(actor, title_id).await?;
         self.services
@@ -459,6 +460,7 @@ impl AppUseCase {
                 &title.id,
                 i64::from(limit.unwrap_or(50).clamp(1, 400)),
                 i64::from(offset.unwrap_or(0).max(0)),
+                numbering,
             )
             .await
     }

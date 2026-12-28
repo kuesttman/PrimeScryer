@@ -6753,6 +6753,63 @@ const el: LocaleDictionary = {
     "Ο τίτλος ή ο φάκελός του άλλαξε πριν αποθηκευτεί το όνομα. Δοκιμάστε ξανά.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Το Scryer δεν μπόρεσε να προσδιορίσει το όνομα του τίτλου από τον καταγεγραμμένο φάκελο.",
+  "episodeMerge.action": "Συγχώνευση διπλότυπων επεισοδίων",
+  "episodeMerge.noFilesDeleted": "Αυτή η ενέργεια δεν διαγράφει αρχεία.",
+  "episodeMerge.before": "Πριν: {{value}}",
+  "episodeMerge.after": "Μετά: {{value}}",
+  "episodeMerge.noPairs": "Δεν βρέθηκαν ζεύγη διπλότυπων επεισοδίων.",
+  "episodeMerge.toMerge": "Προς συγχώνευση",
+  "episodeMerge.pairs": "Ζεύγη επεισοδίων",
+  "episodeMerge.fileChanges": "Αλλαγές συνδέσεων αρχείων",
+  "episodeMerge.renumbered": "Αλλαγές αρίθμησης",
+  "episodeMerge.emptySeasons": "Σεζόν που μένουν κενές",
+  "episodeMerge.undoRun": "Αναίρεση εκτέλεσης",
+  "episodeMerge.undoPair": "Αναίρεση για το ζεύγος",
+  "episodeMerge.undone": "Αναιρέθηκε",
+  "episodeMerge.applied": "Ζεύγη που συγχωνεύτηκαν: {{count}}",
+  "episodeMerge.restored": "Ζεύγη που επαναφέρθηκαν: {{count}}",
+  "episodeMerge.confirm": "Συγχώνευση όλων των επιλέξιμων ζευγών ({{count}})",
+  "episodeMerge.undoHelp":
+    "Επαναφέρει επεισόδια και συνδέσεις αρχείων. Οι λήψεις, τα ζητούμενα στοιχεία και το ιστορικό παραμένουν στο επεισόδιο που διατηρείται.",
+  "episodeMerge.undoFailed": "Δεν ήταν δυνατή η επαναφορά κανενός ζεύγους.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Μόνο οι σειρές και τα anime έχουν επεισόδια προς συγχώνευση.",
+  "episodeMerge.refusal.previewStale":
+    "Η προεπισκόπηση άλλαξε. Ελέγξτε το ενημερωμένο σχέδιο πριν επιβεβαιώσετε.",
+  "episodeMerge.refusal.providerUnavailable":
+    "Ο πάροχος μεταδεδομένων δεν είναι διαθέσιμος.",
+  "episodeMerge.refusal.answerIncomplete":
+    "Ο πάροχος επέστρεψε ελλιπή λίστα επεισοδίων.",
+  "episodeMerge.refusal.numberingPinned":
+    "Η αρίθμηση των επεισοδίων είναι κλειδωμένη.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "Η σειρά κυκλοφορίας χρησιμοποιεί ακόμα τους παλιούς αριθμούς.",
+  "episodeMerge.refusal.titleBusy":
+    "Για αυτόν τον τίτλο εκτελείται σάρωση ή άλλη εργασία αρχείων.",
+  "episodeMerge.refusal.downloadBusy":
+    "Υποβάλλεται αίτημα λήψης για αυτόν τον τίτλο.",
+  "episodeMerge.refusal.seasonMissing": "Η απαιτούμενη σεζόν λείπει.",
+  "episodeMerge.refusal.idsDisagree":
+    "Τα αναγνωριστικά του παρόχου διαφέρουν ή χρειάζονται έλεγχο.",
+  "episodeMerge.refusal.numberReused": "Ο παλιός αριθμός χρησιμοποιείται ήδη.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "Ο πάροχος εξακολουθεί να εμφανίζει την παλιά σεζόν.",
+  "episodeMerge.refusal.special": "Ειδικό επεισόδιο",
+  "episodeMerge.refusal.numberUnresolved":
+    "Ο παλιός αριθμός δεν αντιστοιχεί στο επεισόδιο που διατηρείται.",
+  "episodeMerge.refusal.offerConflict": "Διένεξη λήψης",
+  "episodeMerge.refusal.discConflict": "Διένεξη αντιστοίχισης δίσκου",
+  "episodeMerge.refusal.pendingDeletion": "Εκκρεμεί διαγραφή αρχείων",
+  "episodeMerge.refusal.keptApart": "Παραμένουν χωριστά μετά την αναίρεση",
+  "episodeMerge.refusal.runNotFound":
+    "Το ζεύγος ή η εκτέλεση δεν υπάρχει πλέον στο ιστορικό.",
+  "episodeMerge.refusal.alreadyUndone": "Έχει ήδη αναιρεθεί.",
+  "episodeMerge.refusal.linksChanged":
+    "Οι συνδέσεις ή οι ρόλοι των αρχείων έχουν αλλάξει.",
+  "episodeMerge.refusal.positionTaken":
+    "Άλλο επεισόδιο χρησιμοποιεί την αρχική θέση ή το αναγνωριστικό.",
+  "episodeMerge.refusal.invalidUndoTarget":
+    "Επιλέξτε ένα ζεύγος ή μια ολόκληρη εκτέλεση.",
   "rename.previewButton": "Προεπισκόπηση μετονομασίας",
   "rename.previewing": "Προεπισκόπηση…",
   "rename.applyButton": "Εφαρμογή μετονομασίας",

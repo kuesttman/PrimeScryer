@@ -1295,13 +1295,23 @@ pub fn from_episode_merge_run(
 pub fn from_episode_merge_record(
     record: scryer_application::EpisodeMergeRecord,
 ) -> crate::types::EpisodeMergeRecordPayload {
-    use crate::types::{EpisodeMergeOrigin, EpisodeMergeRecordPayload};
+    use crate::types::{
+        EpisodeMergeNumberingPayload, EpisodeMergeOrigin, EpisodeMergeRecordPayload,
+    };
+    let numbering =
+        |numbers: scryer_application::EpisodeMergeNumbering| EpisodeMergeNumberingPayload {
+            season_number: numbers.season_number,
+            episode_number: numbers.episode_number,
+            absolute_number: numbers.absolute_number,
+        };
     EpisodeMergeRecordPayload {
         id: record.id.into(),
         run_id: record.run_id.into(),
         title_id: record.title_id.into(),
         from_episode_id: record.from_episode_id.into(),
         into_episode_id: record.into_episode_id.into(),
+        from_numbering: record.from_numbering.map(numbering),
+        into_numbering: record.into_numbering.map(numbering),
         origin: match record.origin {
             scryer_application::EpisodeMergeOrigin::Operator => EpisodeMergeOrigin::Operator,
             scryer_application::EpisodeMergeOrigin::Automatic => EpisodeMergeOrigin::Automatic,

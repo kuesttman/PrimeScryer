@@ -50,6 +50,11 @@ const DECISION_TAGS: Readonly<Record<string, DecisionTagDefinition>> = {
     tone: "positive",
     symbol: "audio",
   },
+  EPISODE_MERGE_FOLD: {
+    key: "episodeMerge.toMerge",
+    tone: "positive",
+    symbol: "link",
+  },
   UNPROVEN: { key: "rename.tag.unproven", tone: "neutral", symbol: "question" },
 };
 

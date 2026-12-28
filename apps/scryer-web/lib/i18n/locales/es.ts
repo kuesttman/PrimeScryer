@@ -6504,6 +6504,63 @@ const es: LocaleDictionary = {
     "El título o su carpeta cambió antes de que se pudiera guardar el nombre. Vuelve a intentarlo.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "Scryer no pudo determinar el nombre del título a partir de la carpeta registrada.",
+  "episodeMerge.action": "Unir episodios duplicados",
+  "episodeMerge.noFilesDeleted": "Esta acción no elimina ningún archivo.",
+  "episodeMerge.before": "Antes: {{value}}",
+  "episodeMerge.after": "Después: {{value}}",
+  "episodeMerge.noPairs": "No se encontraron pares de episodios duplicados.",
+  "episodeMerge.toMerge": "Para unir",
+  "episodeMerge.pairs": "Pares de episodios",
+  "episodeMerge.fileChanges": "Cambios en los vínculos de archivos",
+  "episodeMerge.renumbered": "Cambios de numeración",
+  "episodeMerge.emptySeasons": "Temporadas que quedan vacías",
+  "episodeMerge.undoRun": "Deshacer ejecución",
+  "episodeMerge.undoPair": "Deshacer par",
+  "episodeMerge.undone": "Deshecho",
+  "episodeMerge.applied": "Pares unidos: {{count}}",
+  "episodeMerge.restored": "Pares restaurados: {{count}}",
+  "episodeMerge.confirm": "Unir todos los pares aptos ({{count}})",
+  "episodeMerge.undoHelp":
+    "Restaura episodios y vínculos de archivos. Las descargas, los elementos buscados y el historial permanecen en el episodio conservado.",
+  "episodeMerge.undoFailed": "No se pudo restaurar ningún par.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "Solo las series y el anime tienen episodios que se puedan unir.",
+  "episodeMerge.refusal.previewStale":
+    "La vista previa ha cambiado. Revisa el plan actualizado antes de confirmar.",
+  "episodeMerge.refusal.providerUnavailable":
+    "Proveedor de metadatos no disponible.",
+  "episodeMerge.refusal.answerIncomplete":
+    "El proveedor devolvió una lista de episodios incompleta.",
+  "episodeMerge.refusal.numberingPinned":
+    "La numeración de los episodios está fijada.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "El orden de los lanzamientos aún usa los números anteriores.",
+  "episodeMerge.refusal.titleBusy":
+    "Hay un escaneo u otra operación de archivos en curso para este título.",
+  "episodeMerge.refusal.downloadBusy":
+    "Se está enviando una descarga para este título.",
+  "episodeMerge.refusal.seasonMissing": "Falta la temporada necesaria.",
+  "episodeMerge.refusal.idsDisagree":
+    "Los ID del proveedor no coinciden o requieren revisión.",
+  "episodeMerge.refusal.numberReused": "El número anterior ya está en uso.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "El proveedor aún incluye la temporada anterior.",
+  "episodeMerge.refusal.special": "Episodio especial",
+  "episodeMerge.refusal.numberUnresolved":
+    "El número anterior no lleva al episodio conservado.",
+  "episodeMerge.refusal.offerConflict": "Conflicto de descarga",
+  "episodeMerge.refusal.discConflict": "Conflicto de asignación de disco",
+  "episodeMerge.refusal.pendingDeletion": "Eliminación de archivos pendiente",
+  "episodeMerge.refusal.keptApart": "Separados tras deshacer",
+  "episodeMerge.refusal.runNotFound":
+    "Este par o esta ejecución ya no está en el historial.",
+  "episodeMerge.refusal.alreadyUndone": "Ya se deshizo.",
+  "episodeMerge.refusal.linksChanged":
+    "Los vínculos o roles de los archivos han cambiado.",
+  "episodeMerge.refusal.positionTaken":
+    "Otro episodio ocupa la posición o el ID original.",
+  "episodeMerge.refusal.invalidUndoTarget":
+    "Elige un par o una ejecución entera.",
   "rename.previewButton": "Vista previa de renombrado",
   "rename.previewing": "Generando vista previa…",
   "rename.applyButton": "Aplicar renombrado",

@@ -6314,6 +6314,61 @@ const ko: LocaleDictionary = {
     "이름을 저장하기 전에 타이틀 또는 해당 폴더가 변경되었습니다. 다시 시도하세요.",
   "error.reason.LIBRARY_RENAME_FOLDER_NAME_UNCLEAR":
     "기록된 폴더에서 제목의 이름을 확인할 수 없습니다.",
+  "episodeMerge.action": "중복 에피소드 병합",
+  "episodeMerge.noFilesDeleted": "이 작업은 파일을 삭제하지 않습니다.",
+  "episodeMerge.before": "변경 전: {{value}}",
+  "episodeMerge.after": "변경 후: {{value}}",
+  "episodeMerge.noPairs": "중복 에피소드 쌍을 찾지 못했습니다.",
+  "episodeMerge.toMerge": "병합 대상",
+  "episodeMerge.pairs": "에피소드 쌍",
+  "episodeMerge.fileChanges": "파일 연결 변경",
+  "episodeMerge.renumbered": "번호 변경",
+  "episodeMerge.emptySeasons": "비게 되는 시즌",
+  "episodeMerge.undoRun": "전체 병합 되돌리기",
+  "episodeMerge.undoPair": "이 쌍의 병합 되돌리기",
+  "episodeMerge.undone": "되돌림 완료",
+  "episodeMerge.applied": "병합된 쌍: {{count}}개",
+  "episodeMerge.restored": "복원된 쌍: {{count}}개",
+  "episodeMerge.confirm": "병합 가능한 모든 쌍 병합 ({{count}}개)",
+  "episodeMerge.undoHelp":
+    "에피소드와 파일 연결을 복원합니다. 다운로드, 찾는 항목, 기록은 유지된 에피소드에 남습니다.",
+  "episodeMerge.undoFailed": "복원할 수 있는 쌍이 없었습니다.",
+  "episodeMerge.refusal.notEpisodicTitle":
+    "시리즈와 애니메이션 에피소드만 병합할 수 있습니다.",
+  "episodeMerge.refusal.previewStale":
+    "미리보기가 변경되었습니다. 확인하기 전에 새 계획을 검토하세요.",
+  "episodeMerge.refusal.providerUnavailable":
+    "메타데이터 제공자를 사용할 수 없습니다.",
+  "episodeMerge.refusal.answerIncomplete":
+    "제공자가 불완전한 에피소드 목록을 반환했습니다.",
+  "episodeMerge.refusal.numberingPinned": "에피소드 번호가 고정되어 있습니다.",
+  "episodeMerge.refusal.releaseOrderConflict":
+    "릴리스 순서에서 여전히 이전 번호를 사용합니다.",
+  "episodeMerge.refusal.titleBusy":
+    "이 타이틀을 스캔 중이거나 다른 파일 작업이 진행 중입니다.",
+  "episodeMerge.refusal.downloadBusy":
+    "이 타이틀의 다운로드 요청을 전송 중입니다.",
+  "episodeMerge.refusal.seasonMissing": "필요한 시즌이 누락되었습니다.",
+  "episodeMerge.refusal.idsDisagree":
+    "제공자 ID가 일치하지 않거나 검토가 필요합니다.",
+  "episodeMerge.refusal.numberReused": "이전 번호가 이미 사용 중입니다.",
+  "episodeMerge.refusal.seasonStillNamed":
+    "제공자 목록에 이전 시즌이 아직 있습니다.",
+  "episodeMerge.refusal.special": "특별 에피소드",
+  "episodeMerge.refusal.numberUnresolved":
+    "이전 번호가 유지된 에피소드를 가리키지 않습니다.",
+  "episodeMerge.refusal.offerConflict": "다운로드 충돌",
+  "episodeMerge.refusal.discConflict": "디스크 매핑 충돌",
+  "episodeMerge.refusal.pendingDeletion": "파일 삭제 대기 중",
+  "episodeMerge.refusal.keptApart": "되돌린 뒤 따로 유지됨",
+  "episodeMerge.refusal.runNotFound":
+    "이 쌍 또는 실행이 기록에 더 이상 없습니다.",
+  "episodeMerge.refusal.alreadyUndone": "이미 되돌렸습니다.",
+  "episodeMerge.refusal.linksChanged": "파일 연결 또는 역할이 변경되었습니다.",
+  "episodeMerge.refusal.positionTaken":
+    "다른 에피소드가 원래 위치나 ID를 사용 중입니다.",
+  "episodeMerge.refusal.invalidUndoTarget":
+    "한 쌍 또는 전체 실행을 선택하세요.",
   "rename.previewButton": "이름 변경 미리보기",
   "rename.previewing": "미리보기 중…",
   "rename.applyButton": "이름 변경 적용",
