@@ -111,7 +111,20 @@ quality), `bitrate` (`8.3 Mbps`), `streaming_service` (`AMZN`, `CR`),
 (`Dolby Vision`, `HDR10`; empty for SDR), `audio_label` (`Dual`, `LEG`,
 `MULTi`), `dual_audio_label` (`Dual`, `MULTi`), `video_codec_label` (`x264`,
 `x265`) and, for series and anime,
-`episode_code` (`S01E05`, or `S01E02-E03`). A block, `{[quality_label,
+`episode_code` (`S01E05`, or `S01E02-E03`). All three scopes support
+`edition`. For episodes, the current filename supplies it first and the
+recorded release fills an omission.
+
+File analysis supplies `dimensions` (`1920x1080`), `frame_rate` (`23.976`),
+`container` (`mkv`), `subtitle_languages` (`ENG+POR`), `duration_minutes`
+(rounded to the nearest minute), `video_bitrate`, `total_bitrate`, and `hd`
+(`SD`, `HD`, `FHD`, `UHD`). The recorded file size supplies `file_size`
+(`1.5 GiB`). Catalog tokens are `original_language`, `country`, `network`,
+`studio`, `status`, `premiere_date`, and `decade` (`1990s`). Missing values
+are empty. Catalog status can change and appears only when the template uses
+`status`.
+
+A block, `{[quality_label,
 bitrate]}` or `{(...)}`, writes its tokens inside one pair of brackets, each
 separator only between present parts; an empty block disappears. Blocks are
 for file templates only. Where versions of a movie or episode would get labels
