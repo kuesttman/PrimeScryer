@@ -125,6 +125,8 @@ const KEYED_REFERENCES: &[KeyedReference] = &[
                    AND kept.source_scope = episode_external_ids.source_scope",
         doubled: Doubled::Drop,
     },
+    // These rows are read and moved under both episode locks. An exclusion
+    // that committed while the merge waited for those locks follows the file.
     KeyedReference {
         table: "lifecycle_rule_exclusions",
         column: "subject_id",
@@ -302,11 +304,13 @@ pub(super) async fn merge_episodes_tx(
     // File rows before episode rows, the order a disc analysis is saved in.
     let disc_files = lock_disc_files_tx(tx, title_id, &[]).await?;
     let discs = read_disc_choices(SqlExec::Tx(tx), &disc_files).await?;
-    if requested_by.is_none() {
+    let seasons = if requested_by.is_none() {
         // The operator path already holds the seasons before renumbering.
-        lock_seasons_tx(tx, title_id, &[]).await?;
-    }
-    let merges = lock_present_rows(tx, title_id, &merges).await?;
+        Some(lock_seasons_tx(tx, title_id, &[]).await?)
+    } else {
+        None
+    };
+    let merges = lock_present_rows(tx, title_id, &merges, seasons.as_ref()).await?;
     if merges.is_empty() {
         return Ok((Vec::new(), None));
     }
@@ -401,6 +405,7 @@ async fn lock_present_rows(
     tx: &mut SqlTx<'_>,
     title_id: &str,
     merges: &[EpisodeMerge],
+    seasons: Option<&HashSet<String>>,
 ) -> AppResult<Vec<EpisodeMerge>> {
     let old = merges
         .iter()
@@ -428,10 +433,20 @@ async fn lock_present_rows(
         let mut args = vec![SqlArg::Text(title_id.to_string())];
         args.extend(text_args(chunk));
         let sql = format!(
-            "SELECT id FROM episodes WHERE title_id = {{}} AND id IN ({}) ORDER BY id{order_and_lock}",
+            "SELECT id, collection_id FROM episodes
+              WHERE title_id = {{}} AND id IN ({}) ORDER BY id{order_and_lock}",
             bind_placeholders(chunk.len())
         );
         for row in fetch(tx, &sql, &args).await? {
+            // A refresh can move an episode to a newly created season while
+            // the merge waits for the episode. Moving a wanted item may take
+            // that season's FK lock, which would invert the lock order.
+            if let Some(seasons) = seasons
+                && let Some(season) = row.opt_text("collection_id")?
+                && !seasons.contains(&season)
+            {
+                continue;
+            }
             present.insert(row.text("id")?);
         }
     }

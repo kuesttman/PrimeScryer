@@ -23,8 +23,8 @@ use scryer_domain::{
     LIFECYCLE_TERMINAL_CANDIDATE_STATES, LifecycleActionJobReceipt, LifecycleActionJobReceiptState,
     LifecycleActionRun, LifecycleActionRunStatus, LifecycleActionStepKey, LifecycleActionStepRun,
     LifecycleActionStepState, LifecycleCandidate, LifecycleCandidateState, LifecycleEvaluationRun,
-    LifecycleEvaluationRunStatus, LifecycleRuleExclusion, LifecycleSequenceTerminalMembership,
-    LifecycleSequenceTerminalOutcome, MediaFacet,
+    LifecycleEvaluationRunStatus, LifecycleRuleExclusion, LifecycleRuleSubjectKind,
+    LifecycleSequenceTerminalMembership, LifecycleSequenceTerminalOutcome, MediaFacet,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
@@ -2343,24 +2343,56 @@ impl LifecycleExclusionRepository for LifecycleEvaluationStore {
     }
 
     async fn create_exclusion(&self, exclusion: &LifecycleRuleExclusion) -> AppResult<()> {
-        execute_write(
+        let subject_kind = exclusion.subject_kind;
+        let subject = match subject_kind {
+            LifecycleRuleSubjectKind::Title => "SELECT 1 FROM titles WHERE id = {} AND id = {}",
+            LifecycleRuleSubjectKind::Season => {
+                "SELECT 1 FROM collections WHERE id = {} AND title_id = {}
+                   AND collection_type IN ('season', 'specials')"
+            }
+            LifecycleRuleSubjectKind::Episode => {
+                "SELECT 1 FROM episodes WHERE id = {} AND title_id = {}"
+            }
+        };
+        // The insert is SQLite's first statement, so it takes the writer lock
+        // before reading the subject. PostgreSQL holds the row through commit
+        // and rechecks it if a deletion or ownership change wins the lock.
+        let lock = match (&self.datastore, subject_kind) {
+            (StoreDatastore::Postgres { .. }, LifecycleRuleSubjectKind::Title) => " FOR KEY SHARE",
+            (StoreDatastore::Postgres { .. }, _) => " FOR SHARE",
+            (StoreDatastore::Sqlite { .. }, _) => "",
+        };
+        let rows = SqlRuntime::execute_write(
             &self.datastore,
             "create_lifecycle_rule_exclusion",
-            "INSERT INTO lifecycle_rule_exclusions
-                (id, rule_set_id, title_id, subject_kind, subject_id, reason, created_by, created_at)
-             VALUES ({}, {}, {}, {}, {}, {}, {}, {})",
+            &format!(
+                "INSERT INTO lifecycle_rule_exclusions
+                    (id, rule_set_id, title_id, subject_kind, subject_id, reason,
+                     created_by, created_at)
+                 SELECT {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}
+                 WHERE EXISTS ({subject}{lock})"
+            ),
             vec![
                 SqlArg::Text(exclusion.id.clone()),
                 SqlArg::OptText(exclusion.rule_set_id.clone()),
                 SqlArg::Text(exclusion.title_id.clone()),
-                SqlArg::Text(exclusion.subject_kind.as_storage_str().to_string()),
+                SqlArg::Text(subject_kind.as_storage_str().to_string()),
                 SqlArg::Text(exclusion.subject_id.clone()),
                 SqlArg::Text(exclusion.reason.clone()),
                 SqlArg::OptText(exclusion.created_by.clone()),
                 SqlArg::Timestamp(exclusion.created_at),
+                SqlArg::Text(exclusion.subject_id.clone()),
+                SqlArg::Text(exclusion.title_id.clone()),
             ],
         )
-        .await
+        .await?;
+        if rows == 0 {
+            return Err(AppError::validation_refused(
+                scryer_application::error_reasons::lifecycle::EXCLUSION_SUBJECT_CHANGED,
+                "the subject changed while saving the exclusion; refresh and select it again",
+            ));
+        }
+        Ok(())
     }
 
     async fn delete_exclusion(&self, id: &str) -> AppResult<()> {

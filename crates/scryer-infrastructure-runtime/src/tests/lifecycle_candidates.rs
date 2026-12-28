@@ -1454,6 +1454,9 @@ async fn listing_filters_by_decided_action_and_rule_set_before_the_limit() {
 #[tokio::test]
 async fn exclusions_allow_one_global_row_and_one_row_per_rule_and_title() {
     let (services, db) = temp_services("scryer_lifecycle_exclusions").await;
+    TitleRepository::create(&title_store(&services), make_test_title("title-1", None))
+        .await
+        .expect("seed title");
     seed_rule_set(&services, "rule-a").await;
     seed_rule_set(&services, "rule-b").await;
     let store = evaluation_store(&services);
@@ -1693,6 +1696,9 @@ async fn housekeeping_prunes_only_evaluation_runs_older_than_retention() {
 #[tokio::test]
 async fn deleting_a_rule_set_takes_its_candidates_runs_and_exclusions_with_it() {
     let (services, db) = temp_services("scryer_lifecycle_cascade").await;
+    TitleRepository::create(&title_store(&services), make_test_title("title-1", None))
+        .await
+        .expect("seed title");
     seed_rule_set(&services, "rule-a").await;
     let store = evaluation_store(&services);
     let rules = crate::LifecycleRuleSetStore::new(services.datastore());
@@ -2775,6 +2781,29 @@ async fn deletion_confirmation_and_attempts_round_trip() {
 #[tokio::test]
 async fn lifecycle_scope_candidates_and_exclusions_have_independent_subject_identity() {
     let (services, db) = temp_services("lifecycle_scope_identity").await;
+    let mut title = make_test_title("title-1", None);
+    title.facet = MediaFacet::Series;
+    title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    TitleRepository::create(&title_store(&services), title)
+        .await
+        .expect("seed show");
+    sqlx::query(
+        "INSERT INTO collections (id, title_id, collection_type, collection_index, created_at)
+         VALUES ('season-1', 'title-1', 'season', '1', '2026-01-01T00:00:00Z')",
+    )
+    .execute(&services.pool)
+    .await
+    .expect("seed season");
+    sqlx::query(
+        "INSERT INTO episodes
+             (id, title_id, collection_id, episode_type, episode_number, season_number, created_at)
+         VALUES
+             ('episode-1', 'title-1', 'season-1', 'standard', '1', '1', '2026-01-01T00:00:00Z'),
+             ('episode-2', 'title-1', 'season-1', 'standard', '2', '1', '2026-01-01T00:00:00Z')",
+    )
+    .execute(&services.pool)
+    .await
+    .expect("seed episodes");
     seed_rule_set(&services, "rule-a").await;
     let store = evaluation_store(&services);
     for (index, (kind, subject)) in [
@@ -3812,6 +3841,9 @@ async fn poster_deletion_dates_take_the_earliest_counting_candidate_per_subject(
     for row in &seeded {
         store.create_candidate(row).await.expect("create candidate");
     }
+    TitleRepository::create(&catalog, make_test_title("movie-excluded", None))
+        .await
+        .expect("seed excluded movie");
     for exclusion in [
         LifecycleRuleExclusion {
             id: "excl-season".to_string(),

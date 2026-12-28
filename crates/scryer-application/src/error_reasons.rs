@@ -2054,6 +2054,8 @@ pub mod lifecycle {
     pub const ARM_COUNT_MISMATCH: &str = "LIFECYCLE_ARM_COUNT_MISMATCH";
     /// Lifecycle exclusion was not found.
     pub const EXCLUSION_NOT_FOUND: &str = "LIFECYCLE_EXCLUSION_NOT_FOUND";
+    /// The subject disappeared or no longer belongs to the title when saving an exclusion.
+    pub const EXCLUSION_SUBJECT_CHANGED: &str = "LIFECYCLE_EXCLUSION_SUBJECT_CHANGED";
     /// The lifecycle rule failed to compile.
     pub const RULE_COMPILE_FAILED: &str = "LIFECYCLE_RULE_COMPILE_FAILED";
     /// Ambiguous lifecycle file coverage.
@@ -2172,6 +2174,7 @@ pub mod lifecycle {
     pub const ALL: &[&str] = &[
         ARM_COUNT_MISMATCH,
         EXCLUSION_NOT_FOUND,
+        EXCLUSION_SUBJECT_CHANGED,
         RULE_COMPILE_FAILED,
         FILE_COVERAGE_AMBIGUOUS,
         CHILD_DELETION_SUBJECT_REQUIRED,

@@ -2536,6 +2536,8 @@ const sv: LocaleDictionary = {
     "DeleteFiles har en inkompatibel Unmonitor-förutsättning.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles kräver ett tidigare Unmonitor-steg.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "Det valda objektet ändrades medan undantaget sparades. Uppdatera listan och välj objektet igen.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "Livscykelundantaget hittades inte.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Ett obligatoriskt fält är tomt.",

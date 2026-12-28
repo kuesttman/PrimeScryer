@@ -2533,6 +2533,8 @@ const fi: LocaleDictionary = {
     "DeleteFiles-vaiheella on yhteensopimaton Unmonitor-edellytys.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles vaatii aiemman Unmonitor-vaiheen.",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "Valittu kohde muuttui poikkeuksen tallentamisen aikana. Päivitä luettelo ja valitse kohde uudelleen.",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND":
     "Elinkaaren poissulkemista ei löytynyt.",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "Pakollinen kenttä on tyhjä.",

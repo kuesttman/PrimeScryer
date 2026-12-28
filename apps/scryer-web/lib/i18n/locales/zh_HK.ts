@@ -11847,6 +11847,8 @@ const zh_HK: LocaleDictionary = {
     "DeleteFiles 的 Unmonitor 前置條件不相容。",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
     "DeleteFiles 需要先前的 Unmonitor 步驟。",
+  "error.reason.LIFECYCLE_EXCLUSION_SUBJECT_CHANGED":
+    "儲存排除設定期間，所選項目已變更。請重新整理清單，再選取一次。",
   "error.reason.LIFECYCLE_EXCLUSION_NOT_FOUND": "找不到生命週期排除項目。",
   "error.reason.LIFECYCLE_FIELD_REQUIRED": "必填欄位為空。",
   "error.reason.LIFECYCLE_FILE_OWNERSHIP_CHANGED":
