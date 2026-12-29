@@ -16935,6 +16935,19 @@ const tr: LocaleDictionary = {
   "drive.picker.loadMore": "Daha fazla yükle",
   "drive.picker.choose": "“{{folder}}” klasörünü kullan",
   "drive.picker.chooseNone": "Önce bir drive açın",
+  "intake.refusal.globInvalid":
+    "Glob deseni geçersiz veya desteklenmeyen bir sözdizimi kullanıyor.",
+  "intake.refusal.regexInvalid": "Düzenli ifade geçersiz.",
+  "intake.refusal.regexTooLarge": "Derlenmiş düzenli ifade çok büyük.",
+  "intake.refusal.limit": "Giriş filtreleri önizlemesi bir sınırı aşıyor.",
+  "intake.refusal.busy":
+    "Giriş filtreleri önizlemesi zaten çalışıyor. Tekrar deneyin.",
+  "intake.refusal.cursorInvalid":
+    "Sayfa imleci geçersiz. Yeni bir önizleme başlatın.",
+  "intake.refusal.outsideRoot":
+    "Drive’da yapılandırılmış kök klasörün içinden bir klasör seçin.",
+  "intake.refusal.pathInvalid":
+    "Drive’daki bir ad giriş yolunda gösterilemiyor.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Bu anahtar dosyası kullanılamaz. Bir hizmet hesabının JSON anahtarını gönderin.",
   "error.reason.DRIVE_AUTH_FAILED":

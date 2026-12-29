@@ -2128,6 +2128,7 @@ fn library_series_tokens(
     let source = GroupedTitleMediaFile {
         file: media_file.clone(),
         episode_ids: vec![episode.id.clone()],
+        confirmed_episode_ids: Vec::new(),
     };
     let rename_metadata = resolve_series_rename_metadata(
         &[],

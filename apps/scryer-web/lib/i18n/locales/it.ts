@@ -17446,6 +17446,21 @@ const it: LocaleDictionary = {
   "drive.picker.loadMore": "Carica altri",
   "drive.picker.choose": "Usa “{{folder}}”",
   "drive.picker.chooseNone": "Apri prima un Drive",
+  "intake.refusal.globInvalid":
+    "Il pattern glob non è valido o usa una sintassi non supportata.",
+  "intake.refusal.regexInvalid": "L’espressione regolare non è valida.",
+  "intake.refusal.regexTooLarge":
+    "L’espressione regolare compilata è troppo grande.",
+  "intake.refusal.limit":
+    "L’anteprima dei filtri di ingresso supera un limite.",
+  "intake.refusal.busy":
+    "Un’anteprima dei filtri di ingresso è già in corso. Riprova.",
+  "intake.refusal.cursorInvalid":
+    "Il cursore della pagina non è valido. Avvia una nuova anteprima.",
+  "intake.refusal.outsideRoot":
+    "Scegli una cartella all’interno della radice di Drive configurata.",
+  "intake.refusal.pathInvalid":
+    "Un nome di Drive non può essere rappresentato in un percorso di ingresso.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Questo file di chiave non è utilizzabile. Invia la chiave JSON di un account di servizio.",
   "error.reason.DRIVE_AUTH_FAILED":

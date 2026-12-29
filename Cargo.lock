@@ -5959,6 +5959,7 @@ dependencies = [
  "quinn",
  "rand_core 0.10.1",
  "regex",
+ "regex-syntax",
  "reqwest",
  "rustls",
  "rustls-pki-types",

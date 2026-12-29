@@ -2670,6 +2670,32 @@ impl CatalogQueries {
         })
     }
 
+    /// Return one page of confirmed episode file segment records for a title.
+    async fn episode_file_segments(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Catalog title identity.")] title_id: ID,
+        #[graphql(default = 50, desc = "Page size; clamps to 1 through 300.")] limit: i32,
+        #[graphql(default = 0, desc = "Zero-based page offset.")] offset: i32,
+    ) -> GqlResult<Vec<EpisodeFileSegmentRecordPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let selection = ctx.look_ahead();
+        let page = scryer_application::episode_file_segments::SegmentPage {
+            limit,
+            offset,
+            file_id: selection.field("fileId").exists(),
+            positions: selection.field("positions").exists(),
+            status: selection.field("status").exists() || selection.field("reasonCode").exists(),
+            file_path: selection.field("filePath").exists(),
+            file_exists: selection.field("fileExists").exists(),
+        };
+        app.list_episode_file_segments(&actor, title_id.as_str(), page)
+            .await
+            .map(|records| records.into_iter().map(Into::into).collect())
+            .map_err(to_gql_error)
+    }
+
     /// Preview an episode link repair of one series or anime title: the files
     /// whose stored episode links are not the episodes their own names state,
     /// which of them a repair would move, and which it would leave with a

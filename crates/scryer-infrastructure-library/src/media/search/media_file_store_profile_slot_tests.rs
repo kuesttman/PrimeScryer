@@ -152,7 +152,7 @@ async fn psc180_sqlite_first_scan_links_respect_existing_links_and_profiles() {
                 "additional".to_string(),
                 main.as_str().to_string(),
             ),
-            (verified, "primary".to_string(), uhd.as_str().to_string()),
+            (verified.id, "primary".to_string(), uhd.as_str().to_string()),
         ];
         expected.sort_unstable();
         assert_eq!(episode_roles(&services, 1).await, expected);

@@ -17233,6 +17233,21 @@ const nb: LocaleDictionary = {
   "drive.picker.loadMore": "Last inn flere",
   "drive.picker.choose": "Bruk «{{folder}}»",
   "drive.picker.chooseNone": "Åpne en disk først",
+  "intake.refusal.globInvalid":
+    "Globmønsteret er ugyldig eller bruker syntaks som ikke støttes.",
+  "intake.refusal.regexInvalid": "Det regulære uttrykket er ugyldig.",
+  "intake.refusal.regexTooLarge":
+    "Det kompilerte regulære uttrykket er for stort.",
+  "intake.refusal.limit":
+    "Forhåndsvisningen av inntaksfiltrene overskrider en grense.",
+  "intake.refusal.busy":
+    "En forhåndsvisning av inntaksfiltrene kjører allerede. Prøv igjen.",
+  "intake.refusal.cursorInvalid":
+    "Sidemarkøren er ugyldig. Start en ny forhåndsvisning.",
+  "intake.refusal.outsideRoot":
+    "Velg en mappe i den konfigurerte rotmappen i Drive.",
+  "intake.refusal.pathInvalid":
+    "Et navn i Drive kan ikke brukes i en inntaksbane.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Nøkkelfilen kan ikke brukes. Send JSON-nøkkelen til en tjenestekonto.",
   "error.reason.DRIVE_AUTH_FAILED":

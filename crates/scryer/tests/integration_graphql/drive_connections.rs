@@ -29,6 +29,41 @@ const ADD: &str = "mutation($files: [DriveKeyFile!]!) { addDriveServiceAccounts(
 const LIST: &str = "{ driveAccounts { id kind email projectId shortKeyId isPrimary \
                     lastTestedAt lastTestReason } }";
 
+#[tokio::test]
+async fn intake_filter_page_checks_permission_and_exposes_rule_facts() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let harness = Harness::new().await;
+        let mut viewer = User::new_admin("intake-viewer");
+        viewer.authorization.app = AppPermissionMask::default();
+        viewer.authorization.loaded = true;
+        harness.ctx.users.create(viewer.clone()).await.unwrap();
+        let query = "query($pattern: String!) {
+            previewIntakeFilterPage(input: {rootId: \"root\", folderId: \"entry\",
+                rules: [{action: INCLUDE, target: FILE, syntax: REGEX, pattern: $pattern}]})
+            { nextCursor unusableItems { id name code } }
+        }";
+        let denied = harness
+            .execute_as(viewer, query, json!({"pattern": "["}))
+            .await;
+        assert_eq!(denied["errors"][0]["extensions"]["code"], "UNAUTHORIZED");
+        let invalid = harness.execute(query, json!({"pattern": "["})).await;
+        let extensions = &invalid["errors"][0]["extensions"];
+        assert_eq!(extensions["code"], "VALIDATION_ERROR");
+        assert_eq!(extensions["reason"], "INTAKE_REGEX_INVALID");
+        assert_eq!(extensions["ruleIndex"], "0");
+
+        let too_long = harness
+            .execute(query, json!({"pattern": "x".repeat(513)}))
+            .await;
+        let extensions = &too_long["errors"][0]["extensions"];
+        assert_eq!(extensions["reason"], "INTAKE_FILTER_LIMIT");
+        assert_eq!(extensions["ruleIndex"], "0");
+        assert_eq!(extensions["limit"], "512");
+    })
+    .await
+    .expect("intake preview test completes");
+}
+
 /// The PEM of a fresh key and its base64 body, which must appear nowhere.
 fn fresh_key() -> (String, String) {
     let pair = KeyPair::generate(KeySize::Rsa2048).expect("test key");

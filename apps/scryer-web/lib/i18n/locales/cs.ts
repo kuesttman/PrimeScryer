@@ -16991,6 +16991,19 @@ const cs: LocaleDictionary = {
   "drive.picker.loadMore": "Načíst další",
   "drive.picker.choose": "Použít „{{folder}}“",
   "drive.picker.chooseNone": "Nejprve otevřete disk",
+  "intake.refusal.globInvalid":
+    "Vzor glob je neplatný nebo používá nepodporovanou syntaxi.",
+  "intake.refusal.regexInvalid": "Regulární výraz je neplatný.",
+  "intake.refusal.regexTooLarge":
+    "Zkompilovaný regulární výraz je příliš velký.",
+  "intake.refusal.limit": "Náhled filtrů vstupní složky překročil limit.",
+  "intake.refusal.busy":
+    "Náhled filtrů vstupní složky už probíhá. Zkuste to znovu.",
+  "intake.refusal.cursorInvalid":
+    "Kurzor stránky je neplatný. Spusťte nový náhled.",
+  "intake.refusal.outsideRoot": "Vyberte složku v nastaveném kořeni Disku.",
+  "intake.refusal.pathInvalid":
+    "Název na Disku nelze použít v cestě vstupní složky.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Tento soubor s klíčem nelze použít. Odešlete klíč JSON servisního účtu.",
   "error.reason.DRIVE_AUTH_FAILED":

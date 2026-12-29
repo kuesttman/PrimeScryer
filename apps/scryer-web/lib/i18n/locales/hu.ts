@@ -17244,6 +17244,18 @@ const hu: LocaleDictionary = {
   "drive.picker.loadMore": "Továbbiak betöltése",
   "drive.picker.choose": "„{{folder}}” használata",
   "drive.picker.chooseNone": "Előbb nyisson meg egy meghajtót",
+  "intake.refusal.globInvalid":
+    "A glob minta érvénytelen, vagy nem támogatott szintaxist használ.",
+  "intake.refusal.regexInvalid": "A reguláris kifejezés érvénytelen.",
+  "intake.refusal.regexTooLarge": "A lefordított reguláris kifejezés túl nagy.",
+  "intake.refusal.limit": "A bemeneti szűrők előnézete túllép egy korlátot.",
+  "intake.refusal.busy": "A bemeneti szűrők előnézete már fut. Próbáld újra.",
+  "intake.refusal.cursorInvalid":
+    "Az oldal kurzora érvénytelen. Indíts új előnézetet.",
+  "intake.refusal.outsideRoot":
+    "Válassz egy mappát a beállított Drive-gyökérmappán belül.",
+  "intake.refusal.pathInvalid":
+    "Egy Drive-név nem használható a bemeneti útvonalban.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Ez a kulcsfájl nem használható. Egy szolgáltatásfiók JSON-kulcsát küldje el.",
   "error.reason.DRIVE_AUTH_FAILED":

@@ -17502,6 +17502,21 @@ const es: LocaleDictionary = {
   "drive.picker.loadMore": "Cargar más",
   "drive.picker.choose": "Usar “{{folder}}”",
   "drive.picker.chooseNone": "Abre primero una unidad",
+  "intake.refusal.globInvalid":
+    "El patrón glob no es válido o usa una sintaxis incompatible.",
+  "intake.refusal.regexInvalid": "La expresión regular no es válida.",
+  "intake.refusal.regexTooLarge":
+    "La expresión regular compilada es demasiado grande.",
+  "intake.refusal.limit":
+    "La vista previa de los filtros de entrada supera un límite.",
+  "intake.refusal.busy":
+    "Ya hay una vista previa de los filtros de entrada en curso. Inténtalo de nuevo.",
+  "intake.refusal.cursorInvalid":
+    "El cursor de página no es válido. Inicia una nueva vista previa.",
+  "intake.refusal.outsideRoot":
+    "Elige una carpeta dentro de la raíz configurada de Drive.",
+  "intake.refusal.pathInvalid":
+    "Un nombre de Drive no se puede representar en una ruta de entrada.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Este archivo de clave no se puede usar. Envía la clave JSON de una cuenta de servicio.",
   "error.reason.DRIVE_AUTH_FAILED":

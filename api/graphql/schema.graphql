@@ -8424,6 +8424,54 @@ input EpisodeFileSegmentPositionInput {
 }
 
 """
+An episode position in the title's catalog numbering.
+"""
+type EpisodeFileSegmentPositionPayload {
+	"""
+	Season number, including zero for specials.
+	"""
+	season: Int!
+	"""
+	Episode number in that season.
+	"""
+	episode: Int!
+}
+
+"""
+A confirmed episode file segment record.
+"""
+type EpisodeFileSegmentRecordPayload {
+	"""
+	Current or last known catalog file identity.
+	"""
+	fileId: ID!
+	"""
+	Catalog title identity.
+	"""
+	titleId: ID!
+	"""
+	Current or last known catalog path.
+	"""
+	filePath: String!
+	"""
+	Whether the file still has a row in this title's catalog.
+	"""
+	fileExists: Boolean!
+	"""
+	Catalog positions in playback order.
+	"""
+	positions: [EpisodeFileSegmentPositionPayload!]!
+	"""
+	Current situation of the record.
+	"""
+	status: EpisodeFileSegmentStatusValue!
+	"""
+	Stable reason code for an orphaned record.
+	"""
+	reasonCode: String
+}
+
+"""
 How to end a file's confirmed episode segment record.
 """
 enum EpisodeFileSegmentRevertMode {
@@ -8449,6 +8497,28 @@ enum EpisodeFileSegmentRoleValue {
 	An additional file of the episode.
 	"""
 	ADDITIONAL
+}
+
+"""
+Current situation of a confirmed episode file segment record.
+"""
+enum EpisodeFileSegmentStatusValue {
+	"""
+	The record protects its catalog file.
+	"""
+	ACTIVE
+	"""
+	The operator ended protection and kept the links.
+	"""
+	ENDED
+	"""
+	The operator restored the original links.
+	"""
+	REVERTED
+	"""
+	The record has no uniquely identified catalog file.
+	"""
+	ORPHANED
 }
 
 """
@@ -13084,6 +13154,147 @@ type IntConfigValuePayload {
 	Signed integer value.
 	"""
 	value: Int!
+}
+
+enum IntakeFilterAction {
+	"""
+	Admit the file or directory.
+	"""
+	INCLUDE
+	"""
+	Exclude the file or prune the directory.
+	"""
+	EXCLUDE
+}
+
+input IntakeFilterPageInput {
+	"""
+	The folder ID of a configured Drive root.
+	"""
+	rootId: ID!
+	"""
+	The intake folder ID, at or under the configured root.
+	"""
+	folderId: ID!
+	"""
+	Rules in evaluation order, up to 32.
+	"""
+	rules: [IntakeFilterRuleInput!]!
+	"""
+	Page size from 1 through 100. Defaults to 50.
+	"""
+	first: Int
+	"""
+	Opaque continuation from the previous page of this same query.
+	"""
+	after: String
+}
+
+type IntakeFilterPagePayload {
+	"""
+	Admitted direct children. A pruned directory is omitted.
+	"""
+	items: [IntakeItemPayload!]!
+	"""
+	Children skipped because their paths are invalid or too long. They contribute to no counts or bytes.
+	"""
+	unusableItems: [IntakeUnusableItemPayload!]!
+	"""
+	Matches per rule in input order, indexed from zero.
+	"""
+	ruleMatches: [Int!]!
+	"""
+	Files admitted by default because no rule matched.
+	"""
+	defaultMatches: Int!
+	"""
+	Directories pruned by rules. Their descendants are not counted.
+	"""
+	prunedDirectories: Int!
+	"""
+	Total known bytes of admitted files in this page.
+	"""
+	admittedBytes: Long!
+	"""
+	Continue whenever this is present, even if this page has no items.
+	"""
+	nextCursor: String
+}
+
+input IntakeFilterRuleInput {
+	"""
+	Decision when this is the first applicable rule.
+	"""
+	action: IntakeFilterAction!
+	"""
+	Kind of item the rule applies to.
+	"""
+	target: IntakeFilterTarget!
+	"""
+	Pattern syntax.
+	"""
+	syntax: IntakeFilterSyntax!
+	"""
+	Pattern. A leading slash anchors it at the intake folder.
+	Directory patterns can match with or without a final slash. A match must consume part of the path before that slash.
+	"""
+	pattern: String!
+}
+
+enum IntakeFilterSyntax {
+	"""
+	A glob with *, ?, ** and character classes.
+	"""
+	GLOB
+	"""
+	A Rust regular expression with bounded compilation.
+	"""
+	REGEX
+}
+
+enum IntakeFilterTarget {
+	"""
+	A file other than a shortcut.
+	"""
+	FILE
+	"""
+	A real directory.
+	"""
+	DIRECTORY
+}
+
+type IntakeItemPayload {
+	"""
+	Drive ID of the admitted item.
+	"""
+	id: ID!
+	"""
+	Name as returned by Drive.
+	"""
+	name: String!
+	"""
+	Kind of admitted item.
+	"""
+	target: IntakeFilterTarget!
+	"""
+	Size when Drive reports it.
+	"""
+	sizeBytes: Long
+}
+
+type IntakeUnusableItemPayload {
+	"""
+	Drive ID of the skipped item.
+	"""
+	id: ID!
+	"""
+	Name as returned by Drive.
+	"""
+	name: String!
+	"""
+	Stable reason code for skipping this item.
+	"""
+	code: String!
 }
 
 """
@@ -33141,6 +33352,23 @@ type QueryRoot {
 		rows: [EpisodeFileSegmentsRowInput!]!
 	): EpisodeFileSegmentsPreviewPayload!
 	"""
+	Return one page of confirmed episode file segment records for a title.
+	"""
+	episodeFileSegments(
+		"""
+		Catalog title identity.
+		"""
+		titleId: ID!,
+		"""
+		Page size; clamps to 1 through 300.
+		"""
+		limit: Int! = 50,
+		"""
+		Zero-based page offset.
+		"""
+		offset: Int! = 0
+	): [EpisodeFileSegmentRecordPayload!]!
+	"""
 	Preview an episode link repair of one series or anime title: the files
 	whose stored episode links are not the episodes their own names state,
 	which of them a repair would move, and which it would leave with a
@@ -35312,6 +35540,11 @@ type QueryRoot {
 		"""
 		pageToken: String
 	): DriveFolderPagePayload!
+	"""
+	Tests ordered intake filters on one page of a Drive folder. Requires system settings permission.
+	Paths are relative to the selected folder. Counts describe this page only.
+	"""
+	previewIntakeFilterPage(input: IntakeFilterPageInput!): IntakeFilterPagePayload!
 	"""
 	Overlay settings, libraries, templates and progress. Only the parts
 	selected are read. Requires catalog or library settings access.

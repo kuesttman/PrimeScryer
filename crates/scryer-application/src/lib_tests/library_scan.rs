@@ -4773,7 +4773,7 @@ async fn psc180_interrupted_scan_leaves_committed_episode_covered() {
                 original_file_path: None,
             },
             None,
-            LibraryScanMode::Full,
+            false,
             &mut Default::default(),
             &mut summary,
             &mut db_elapsed,

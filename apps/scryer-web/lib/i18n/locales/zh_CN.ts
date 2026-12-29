@@ -15488,6 +15488,14 @@ const zh_CN: LocaleDictionary = {
   "drive.picker.loadMore": "加载更多",
   "drive.picker.choose": "使用“{{folder}}”",
   "drive.picker.chooseNone": "请先打开一个云端硬盘",
+  "intake.refusal.globInvalid": "Glob 模式无效或使用了不受支持的语法。",
+  "intake.refusal.regexInvalid": "正则表达式无效。",
+  "intake.refusal.regexTooLarge": "编译后的正则表达式过大。",
+  "intake.refusal.limit": "入口筛选规则的预览超出限制。",
+  "intake.refusal.busy": "入口筛选规则的预览正在进行。请重试。",
+  "intake.refusal.cursorInvalid": "分页游标无效。请重新开始预览。",
+  "intake.refusal.outsideRoot": "请在已配置的云端硬盘根目录中选择一个文件夹。",
+  "intake.refusal.pathInvalid": "云端硬盘中的某个名称无法用于入口路径。",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "无法使用此密钥文件。请发送服务账号的 JSON 密钥。",
   "error.reason.DRIVE_AUTH_FAILED":

@@ -16888,6 +16888,20 @@ const en: LocaleDictionary = {
   "drive.picker.loadMore": "Load more",
   "drive.picker.choose": "Use “{{folder}}”",
   "drive.picker.chooseNone": "Open a drive first",
+  "intake.refusal.globInvalid":
+    "The glob pattern is invalid or uses unsupported syntax.",
+  "intake.refusal.regexInvalid": "The regular expression is invalid.",
+  "intake.refusal.regexTooLarge":
+    "The compiled regular expression is too large.",
+  "intake.refusal.limit": "The intake filter preview exceeds a limit.",
+  "intake.refusal.busy":
+    "An intake filter preview is already running. Try again.",
+  "intake.refusal.cursorInvalid":
+    "The page cursor is invalid. Start a new preview.",
+  "intake.refusal.outsideRoot":
+    "Choose a folder within the configured Drive root.",
+  "intake.refusal.pathInvalid":
+    "A Drive name cannot be represented in an intake path.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "This key file cannot be used. Send the JSON key of a service account.",
   "error.reason.DRIVE_AUTH_FAILED":

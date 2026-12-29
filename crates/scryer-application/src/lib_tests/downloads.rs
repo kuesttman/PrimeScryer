@@ -6244,6 +6244,7 @@ async fn duplicate_destination_case(
         parsed.quality.as_deref(),
         None,
         "",
+        false,
     );
     if use_hd_template {
         assert_eq!(
@@ -6301,7 +6302,7 @@ async fn duplicate_destination_case(
             .await
             .expect("catalog other profile's file")
             .expect("insert file and episode link");
-        Some((id, profile_slot))
+        Some((id.id, profile_slot))
     } else {
         None
     };

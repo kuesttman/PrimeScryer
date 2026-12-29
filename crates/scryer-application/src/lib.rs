@@ -16,6 +16,7 @@ pub mod delete_refusal;
 pub mod diagnostics;
 pub mod drive_connections;
 pub mod identify;
+pub mod intake;
 /// Read a media file's analysis with the probe Scryer analyses files with.
 #[cfg(feature = "runtime-media-analysis")]
 pub use mediaprobe::probe as probe_media_file;
@@ -176,6 +177,7 @@ pub use acquisition::anime_numbering::{ExactCourTitleMatch, exact_cour_title_mat
 pub use ports::ApprovalProfileChoices;
 pub use ports::ObservationTouch;
 pub use ports::ReleaseDecisionCodeTally;
+pub use ports::ScannedMediaFile;
 pub use ports::UnfinishedLibraryScanSession;
 pub use ports::content_status_has_ended;
 pub use ports::ensure_acquisition_scopes_grabbed_per_row;
