@@ -343,6 +343,24 @@ test("testing a disabled source is per row and announces the typed result", asyn
   );
 });
 
+test("a test failure names its source outside another source's editor", async (t) => {
+  const screen = setup(t);
+  screen.rows[0].name = "Fonte A";
+  screen.view().onTest(screen.rows[0]);
+  screen.view().onEdit(screen.rows[1]);
+  screen.mutation.resolve({ error: stale });
+  await setImmediate();
+
+  const tree = screen.render();
+  const editor = find(tree, (node) => node.type === "source-editor");
+  assert.equal(editor?.props.visible, true);
+  assert.equal(editor?.props.error, null);
+  assert.equal(
+    find(tree, (node) => node.props.role === "alert")?.props.children,
+    "Fonte A · error.reason.ACQUISITION_SOURCE_STALE",
+  );
+});
+
 test("a source row shows its last test with text, a symbol and a timestamp", (t) => {
   const screen = setup(t);
   const testedAt = "2026-01-01T10:20:30Z";

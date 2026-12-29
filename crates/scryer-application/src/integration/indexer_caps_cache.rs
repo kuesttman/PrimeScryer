@@ -145,14 +145,42 @@ pub struct IndexerCapsRefreshContext<'a> {
     pub ttl: chrono::Duration,
 }
 
-pub(crate) fn connection_identity(config: &IndexerConfig) -> serde_json::Value {
-    serde_json::json!({
-        "provider": config.provider_type.trim().to_ascii_lowercase(),
-        "endpoint": config.base_url.trim().trim_end_matches('/'),
-        "config": config.config_json.as_deref().and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok()),
-        "secret": config.api_key_encrypted,
-        "proxy": config.proxy_config_id,
-    })
+/// The decrypted fields that identify a native indexer connection.
+pub struct IndexerConnectionSettings<'a> {
+    pub provider_type: &'a str,
+    pub base_url: &'a str,
+    pub config_json: Option<&'a str>,
+    pub api_key: Option<&'a str>,
+    pub proxy_id: Option<&'a str>,
+    pub parent_id: Option<&'a str>,
+    pub child_key: Option<&'a str>,
+}
+
+impl IndexerConnectionSettings<'_> {
+    pub fn identity(&self) -> serde_json::Value {
+        serde_json::json!({
+            "provider": self.provider_type.trim().to_ascii_lowercase(),
+            "endpoint": self.base_url.trim().trim_end_matches('/'),
+            "config": self.config_json.and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok()),
+            "secret": self.api_key,
+            "proxy": self.proxy_id,
+            "parent": self.parent_id,
+            "child": self.child_key,
+        })
+    }
+}
+
+pub fn connection_identity(config: &IndexerConfig) -> serde_json::Value {
+    IndexerConnectionSettings {
+        provider_type: &config.provider_type,
+        base_url: &config.base_url,
+        config_json: config.config_json.as_deref(),
+        api_key: config.api_key_encrypted.as_deref(),
+        proxy_id: config.proxy_config_id.as_deref(),
+        parent_id: config.managed_parent_config_id.as_deref(),
+        child_key: config.managed_child_key.as_deref(),
+    }
+    .identity()
 }
 
 #[cfg(test)]

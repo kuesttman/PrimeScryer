@@ -359,7 +359,8 @@ pub use integration::dynamic_config_fields::{
 };
 pub use integration::indexer_caps_cache::{
     CapsRequestCache, DEFAULT_INDEXER_CAPS_TTL, IndexerCapsDiagnostic, IndexerCapsRefreshContext,
-    IndexerCapsSource, ResolvedIndexerCaps, cached_indexer_caps,
+    IndexerCapsSource, IndexerConnectionSettings, ResolvedIndexerCaps, cached_indexer_caps,
+    connection_identity,
 };
 pub use integration::tracked_downloads;
 pub use interactive_indexer_search_config::{

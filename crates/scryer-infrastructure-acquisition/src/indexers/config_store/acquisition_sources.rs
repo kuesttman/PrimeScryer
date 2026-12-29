@@ -9,6 +9,46 @@ use scryer_domain::Id;
 use super::*;
 use crate::queries::sql_runtime::SqlTx;
 
+/// Called while the indexer's update lock is held. Target only stored tests
+/// reached by the source's native ref or the managed-parent index.
+pub(super) async fn reconcile_indexer_tests(
+    tx: &mut SqlTx<'_>,
+    id: &str,
+    previous_version: SqlArg,
+    updated_at: DateTime<Utc>,
+    connection_changed: bool,
+) -> AppResult<()> {
+    let affected = "SELECT s.id, TRUE AS own FROM ps_acquisition_sources s
+                    WHERE s.kind IN ('torznab', 'newznab') AND s.native_ref = {}
+                    UNION ALL
+                    SELECT s.id, FALSE FROM indexers i
+                    JOIN ps_acquisition_sources s ON s.kind = i.provider_type AND s.native_ref = i.id
+                    WHERE i.managed_parent_config_id = {}";
+    let mut args = vec![SqlArg::Text(id.into()), SqlArg::Text(id.into())];
+    let sql = if connection_changed {
+        format!(
+            "DELETE FROM ps_acquisition_source_tests WHERE source_id IN (SELECT id FROM ({affected}) affected)"
+        )
+    } else {
+        args.extend([
+            SqlArg::Timestamp(updated_at),
+            SqlArg::Timestamp(updated_at),
+            previous_version,
+        ]);
+        format!(
+            "WITH affected AS ({affected})
+             UPDATE ps_acquisition_source_tests AS t
+             SET indexer_updated_at = CASE WHEN affected.own THEN {{}} ELSE t.indexer_updated_at END,
+                 parent_updated_at = CASE WHEN affected.own THEN t.parent_updated_at ELSE {{}} END
+             FROM affected
+             WHERE t.source_id = affected.id
+               AND (CASE WHEN affected.own THEN t.indexer_updated_at ELSE t.parent_updated_at END) = {{}}"
+        )
+    };
+    tx.execute(&sql, &args).await?;
+    Ok(())
+}
+
 fn source_select(tests: SourceTestProjection) -> String {
     let (summary, test_join) = match tests {
         SourceTestProjection::Omit => (
@@ -160,11 +200,7 @@ impl AcquisitionSourceRepository for IndexerConfigStore {
     async fn test_target(&self, id: &str) -> AppResult<SourceTestTarget> {
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            "SELECT s.native_ref, s.kind, parent.updated_at AS parent_updated_at
-             FROM ps_acquisition_sources s
-             LEFT JOIN indexers i ON i.id = s.native_ref AND i.provider_type = s.kind
-             LEFT JOIN indexers parent ON parent.id = i.managed_parent_config_id
-             WHERE s.id = {}",
+            "SELECT native_ref, kind FROM ps_acquisition_sources WHERE id = {}",
             &[SqlArg::Text(id.into())],
         )
         .await?
@@ -172,7 +208,6 @@ impl AcquisitionSourceRepository for IndexerConfigStore {
         Ok(SourceTestTarget {
             native_ref: row.text("native_ref")?,
             kind: SourceKind::from_provider(&row.text("kind")?)?,
-            parent_updated_at: row.opt_timestamp("parent_updated_at")?,
         })
     }
 
@@ -260,7 +295,8 @@ impl AcquisitionSourceRepository for IndexerConfigStore {
                     connection_changed = edit.connection_changed;
                     let indexer = edit.indexer;
                     let updated_at = Utc::now();
-                    old_indexer_version = Some((indexer.updated_at, updated_at));
+                    old_indexer_version =
+                        Some((indexer.id.clone(), indexer.updated_at, updated_at));
                     let mut update = String::from("UPDATE indexers SET updated_at = {}, name = {}");
                     let mut args = vec![SqlArg::Timestamp(updated_at), SqlArg::Text(indexer.name)];
                     if edit.connection_changed {
@@ -301,6 +337,7 @@ impl AcquisitionSourceRepository for IndexerConfigStore {
                 native_update.clone(),
                 id.to_owned(),
             );
+            let old_indexer_version = old_indexer_version.clone();
             Box::pin(async move {
                 if tx.execute(&sql, &args).await? == 0 {
                     return Err(refusal::not_found());
@@ -310,21 +347,13 @@ impl AcquisitionSourceRepository for IndexerConfigStore {
                 {
                     return Err(refusal::stale());
                 }
-                if connection_changed {
-                    tx.execute(
-                        "DELETE FROM ps_acquisition_source_tests WHERE source_id = {}",
-                        &[SqlArg::Text(id.clone())],
-                    )
-                    .await?;
-                } else if let Some((previous, updated)) = old_indexer_version {
-                    tx.execute(
-                        "UPDATE ps_acquisition_source_tests SET indexer_updated_at = {}
-                         WHERE source_id = {} AND indexer_updated_at = {}",
-                        &[
-                            SqlArg::Timestamp(updated),
-                            SqlArg::Text(id.clone()),
-                            SqlArg::Timestamp(previous),
-                        ],
+                if let Some((native_ref, previous, updated)) = old_indexer_version {
+                    reconcile_indexer_tests(
+                        tx,
+                        &native_ref,
+                        SqlArg::Timestamp(previous),
+                        updated,
+                        connection_changed,
                     )
                     .await?;
                 }
@@ -388,7 +417,7 @@ impl AcquisitionSourceRepository for IndexerConfigStore {
         &self,
         id: &str,
         config: &IndexerConfig,
-        parent_updated_at: Option<DateTime<Utc>>,
+        tested_parent: Option<&IndexerConfig>,
         result: &SourceTestResult,
     ) -> AppResult<()> {
         let capabilities = serde_json::to_string(&result.capabilities).map_err(|_| {
@@ -397,11 +426,16 @@ impl AcquisitionSourceRepository for IndexerConfigStore {
         let status = result.status.code();
         let tested_at = result.tested_at;
         let duration_ms = result.duration_ms;
-        let expected_updated_at = config.updated_at;
+        let encryption_key = self.encryption_key()?;
+        let expected_connection = connection_identity(config);
+        let expected_parent = tested_parent.map(connection_identity);
         SqlRuntime::run_in_transaction(&self.datastore, "record_acquisition_source_test", |tx| {
             let (id, capabilities) = (id.to_owned(), capabilities.clone());
             let (native_ref, kind) = (config.id.clone(), config.provider_type.clone());
             let parent_id = config.managed_parent_config_id.clone();
+            let expected_connection = expected_connection.clone();
+            let expected_parent = expected_parent.clone();
+            let encryption_key = encryption_key.clone();
             Box::pin(async move {
                 // Match the source edit's lock order. The network request took
                 // place outside the transaction.
@@ -418,20 +452,22 @@ impl AcquisitionSourceRepository for IndexerConfigStore {
                     // Managed children use the parent's connection.
                     let parent = SqlRuntime::fetch_optional(
                         SqlExec::Tx(tx),
-                        &format!("SELECT updated_at FROM indexers WHERE id = {{}}{lock}"),
+                        &format!("SELECT {INDEXER_CONNECTION_COLUMNS} FROM indexers WHERE id = {{}}{lock}"),
                         &[SqlArg::Text(parent_id)],
                     ).await?;
-                    let version = parent.map(|row| row.timestamp("updated_at")).transpose()?;
-                    if version != parent_updated_at {
+                    let parent = parent.as_ref()
+                        .map(|row| row_to_connection_identity(row, encryption_key.as_ref()))
+                        .transpose()?;
+                    if parent != expected_parent {
                         return Err(refusal::stale());
                     }
                 }
                 let native = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
-                    &format!("SELECT updated_at FROM indexers WHERE id = {{}} AND provider_type = {{}}{lock}"),
-                    &[SqlArg::Text(native_ref.clone()), SqlArg::Text(kind)],
+                    &format!("SELECT {INDEXER_CONNECTION_COLUMNS} FROM indexers WHERE id = {{}}{lock}"),
+                    &[SqlArg::Text(native_ref.clone())],
                 ).await?.ok_or_else(refusal::missing_indexer)?;
-                if native.timestamp("updated_at")? != expected_updated_at {
+                if row_to_connection_identity(&native, encryption_key.as_ref())? != expected_connection {
                     return Err(refusal::stale());
                 }
                 // Copy the native timestamp as stored so legacy SQLite timestamp

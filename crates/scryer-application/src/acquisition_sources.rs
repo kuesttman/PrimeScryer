@@ -85,7 +85,6 @@ pub struct AcquisitionSource {
 pub struct SourceTestTarget {
     pub native_ref: String,
     pub kind: SourceKind,
-    pub parent_updated_at: Option<DateTime<Utc>>,
 }
 
 pub struct SourcePage {
@@ -139,7 +138,7 @@ pub trait AcquisitionSourceRepository: Send + Sync {
         &self,
         id: &str,
         config: &IndexerConfig,
-        parent_updated_at: Option<DateTime<Utc>>,
+        tested_parent: Option<&IndexerConfig>,
         result: &SourceTestResult,
     ) -> AppResult<()>;
 }

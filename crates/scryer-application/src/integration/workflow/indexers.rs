@@ -1786,43 +1786,44 @@ impl AppUseCase {
                     desired.managed_metadata_json.as_deref(),
                 )
                 .or_else(|| desired.managed_metadata_json.clone());
+                let update = IndexerConfigUpdate {
+                    id: existing.id.clone(),
+                    name: Some(desired.name.clone()),
+                    provider_type: Some(desired.provider_type.clone()),
+                    derived_base_url: Some(desired.base_url.clone()),
+                    rate_limit_seconds: if existing.rate_limit_seconds.is_none() {
+                        managed_rate_limit_seconds
+                    } else {
+                        None
+                    },
+                    rate_limit_burst: None,
+                    max_queries_per_minute: None,
+                    max_requests_per_month: None,
+                    max_grabs_per_month: None,
+                    is_enabled: Some(desired.is_enabled && !locally_disabled),
+                    // The parent's sync profile seeds a child's search
+                    // flags at creation; afterwards the operator owns
+                    // them here, like the rate limit, and a sync must
+                    // not undo that choice.
+                    enable_interactive_search: None,
+                    enable_auto_search: None,
+                    proxy_config_id: Some(parent.proxy_config_id.clone()),
+                    download_client_id: None,
+                    seeding_profile_id: None,
+                    managed_parent_config_id: Some(Some(parent.id.clone())),
+                    managed_child_key: Some(Some(desired.child_key.clone())),
+                    managed_metadata_json: Some(managed_metadata_json),
+                    // Sync plans no longer fetch caps, so a plan without a
+                    // snapshot must not clear the stored one — the background
+                    // enrichment pass owns caps_snapshot_json refreshes.
+                    caps_snapshot_json: desired.caps_snapshot_json.clone().map(Some),
+                    config_json: Some(desired.config_json.clone()),
+                };
                 let updated = try_sync_step!(
                     self.services
                         .integrations
                         .indexer_configs
-                        .update(IndexerConfigUpdate {
-                            id: existing.id.clone(),
-                            name: Some(desired.name.clone()),
-                            provider_type: Some(desired.provider_type.clone()),
-                            derived_base_url: Some(desired.base_url.clone()),
-                            rate_limit_seconds: if existing.rate_limit_seconds.is_none() {
-                                managed_rate_limit_seconds
-                            } else {
-                                None
-                            },
-                            rate_limit_burst: None,
-                            max_queries_per_minute: None,
-                            max_requests_per_month: None,
-                            max_grabs_per_month: None,
-                            is_enabled: Some(desired.is_enabled && !locally_disabled),
-                            // The parent's sync profile seeds a child's search
-                            // flags at creation; afterwards the operator owns
-                            // them here, like the rate limit, and a sync must
-                            // not undo that choice.
-                            enable_interactive_search: None,
-                            enable_auto_search: None,
-                            proxy_config_id: Some(parent.proxy_config_id.clone()),
-                            download_client_id: None,
-                            seeding_profile_id: None,
-                            managed_parent_config_id: Some(Some(parent.id.clone())),
-                            managed_child_key: Some(Some(desired.child_key.clone())),
-                            managed_metadata_json: Some(managed_metadata_json),
-                            // Sync plans no longer fetch caps, so a plan without a
-                            // snapshot must not clear the stored one — the background
-                            // enrichment pass owns caps_snapshot_json refreshes.
-                            caps_snapshot_json: desired.caps_snapshot_json.clone().map(Some),
-                            config_json: Some(desired.config_json.clone()),
-                        })
+                        .update_from_sync_snapshot(update, &existing)
                         .await
                 );
                 // Capabilities fetched over the old connection stay usable but
@@ -1839,11 +1840,14 @@ impl AppUseCase {
                                 self.services
                                     .integrations
                                     .indexer_configs
-                                    .update(IndexerConfigUpdate {
-                                        id: updated.id.clone(),
-                                        caps_snapshot_json: Some(Some(stale)),
-                                        ..Default::default()
-                                    })
+                                    .update_from_sync_snapshot(
+                                        IndexerConfigUpdate {
+                                            id: updated.id.clone(),
+                                            caps_snapshot_json: Some(Some(stale)),
+                                            ..Default::default()
+                                        },
+                                        &updated,
+                                    )
                                     .await
                             ),
                             None => updated,
@@ -2547,14 +2551,13 @@ impl AppUseCase {
             .map_err(redact_configuration_error)?;
         let base_url = derive_indexer_base_url_from_config_fields(&fields, Some(&config))
             .map_err(redact_configuration_error)?;
-        let connection_changed = current.base_url != base_url
-            || current.config_json.as_deref() != Some(config.as_str())
-            || current.api_key_encrypted.is_some();
+        let previous_connection = crate::connection_identity(&current);
         current.base_url = base_url;
         current.config_json = Some(config);
+        current.api_key_encrypted = None;
         Ok(PreparedIndexerEdit {
+            connection_changed: previous_connection != crate::connection_identity(&current),
             indexer: current,
-            connection_changed,
         })
     }
 }
