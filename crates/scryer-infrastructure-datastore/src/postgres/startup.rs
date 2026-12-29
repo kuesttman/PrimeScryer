@@ -231,6 +231,16 @@ fn startup_failure_message(failure: &RetryFailure<StartupConnectError>) -> Strin
     }
 }
 
+/// Turns off just-in-time compilation for a new session.
+///
+/// Catalog queries stop at one page but are planned with the cost of a whole
+/// walk, so PostgreSQL spends seconds compiling statements that run in
+/// milliseconds. This runs as a statement because a connection pooler can
+/// refuse startup options, and it changes nothing on a server without the
+/// setting.
+const DISABLE_JIT_SQL: &str =
+    "SELECT set_config(name, 'off', false) FROM pg_settings WHERE name = 'jit'";
+
 /// Opens the pool, retrying "not ready yet" failures within `policy`.
 pub(super) async fn connect_pool_with_startup_retry(
     connect_options: PgConnectOptions,
@@ -242,7 +252,14 @@ pub(super) async fn connect_pool_with_startup_retry(
         |budget| {
             let connect_options = connect_options.clone();
             async move {
-                let pool_options = PgPoolOptions::new().max_connections(max_connections);
+                let pool_options = PgPoolOptions::new()
+                    .max_connections(max_connections)
+                    .after_connect(|connection, _| {
+                        Box::pin(async move {
+                            sqlx::query(DISABLE_JIT_SQL).execute(connection).await?;
+                            Ok(())
+                        })
+                    });
                 let Some(budget) = budget else {
                     return pool_options
                         .connect_with(connect_options)
@@ -595,5 +612,34 @@ mod tests {
             "{message}"
         );
         assert!(!is_startup_window_exhausted(&AppError::Repository(message)));
+    }
+
+    #[tokio::test]
+    async fn postgres_sessions_run_without_jit() {
+        let Some(url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+            .ok()
+            .filter(|url| !url.trim().is_empty())
+        else {
+            eprintln!("skipping PostgreSQL session test; SCRYER_TEST_POSTGRES_URL is not set");
+            return;
+        };
+        // The server default is asked to be on, so the test does not pass
+        // merely because a server ships with the setting off.
+        let options: PgConnectOptions = url.trim().parse().expect("PostgreSQL test URL");
+        let options = options.options([("jit", "on")]);
+        let policy = StartupRetryPolicy::with_window(Duration::ZERO);
+        let pool = connect_pool_with_startup_retry(options, 2, policy)
+            .await
+            .expect("open pool");
+
+        let mut first = pool.acquire().await.expect("first session");
+        let mut second = pool.acquire().await.expect("second session");
+        for connection in [&mut first, &mut second] {
+            let jit: String = sqlx::query_scalar("SHOW jit")
+                .fetch_one(&mut **connection)
+                .await
+                .expect("read setting");
+            assert_eq!(jit, "off");
+        }
     }
 }
