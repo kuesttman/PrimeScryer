@@ -397,9 +397,13 @@ impl DriveConnectionMutations {
     async fn start_intake_execution_preview(
         &self,
         ctx: &Context<'_>,
-        batch_id: ID,
+        #[graphql(desc = "The intake batch ID.")] batch_id: ID,
+        #[graphql(desc = "The inventory revision last read by the caller.")]
         expected_inventory_revision: Long,
-        expected_plan_version: Long,
+        #[graphql(desc = "The plan version last read by the caller.")] expected_plan_version: Long,
+        #[graphql(
+            desc = "A caller-chosen ID that makes a repeated request return the same review."
+        )]
         request_id: String,
     ) -> GqlResult<IntakeExecutionPreviewPayload> {
         let (drive, actor) = intake(ctx).await?;
@@ -426,11 +430,13 @@ impl DriveConnectionMutations {
     async fn set_intake_execution_selection(
         &self,
         ctx: &Context<'_>,
-        preview_id: ID,
+        #[graphql(desc = "The review ID.")] preview_id: ID,
+        #[graphql(desc = "The selection version last read by the caller.")]
         expected_selection_version: Long,
+        #[graphql(desc = "The groups to change. Omit when changing all eligible groups.")]
         group_ids: Option<Vec<ID>>,
-        all_eligible: Option<bool>,
-        selected: bool,
+        #[graphql(desc = "Whether to change every eligible group.")] all_eligible: Option<bool>,
+        #[graphql(desc = "Whether the groups become selected.")] selected: bool,
     ) -> GqlResult<IntakeExecutionPreviewPayload> {
         let (drive, actor) = intake(ctx).await?;
         let selection = match (all_eligible.unwrap_or(false), group_ids) {
