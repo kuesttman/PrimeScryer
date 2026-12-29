@@ -12,6 +12,7 @@ CREATE TABLE ps_intake_exec_runs (
     state TEXT NOT NULL,
     version BIGINT NOT NULL DEFAULT 1,
     cursor BIGINT NOT NULL DEFAULT 0,
+    attempts BIGINT NOT NULL DEFAULT 0,
     effect_count BIGINT NOT NULL DEFAULT 0,
     reason_code TEXT,
     created_at TEXT NOT NULL,

@@ -6,7 +6,7 @@ use scryer_application::intake::execution::{
 use scryer_application::intake::execution_review::State;
 use serde::{Deserialize, Serialize};
 
-use super::execution_review::{check_binding, get_row};
+use super::execution_review::{check_binding, get_row, retry_delay_seconds};
 use super::*;
 use crate::workflow::stores::append_domain_event_tx;
 
@@ -19,11 +19,15 @@ const COPY_ROW: &str = "r.owner_id, r.cursor, r.binding, r.request_body";
 const ARCHIVE: &str = "i.action = 'ARCHIVE_IDENTICAL' AND i.reason_code IS NULL";
 const PAGE: i64 = INVENTORY_PAGE as i64;
 const REQUEST_GRACE: TimeDelta = TimeDelta::seconds(30);
-const COPY_RETRY: TimeDelta = TimeDelta::seconds(5);
+const INTERRUPT_COPY: &str =
+    "UPDATE ps_intake_exec_runs SET state = 'INTERRUPTED', reason_code = {},
+    closed_at = {}, next_run_at = NULL, version = version + 1
+    WHERE id = {} AND version = {} AND state = 'COPYING'";
 
 pub(super) struct CopyWork {
     id: String,
     version: i64,
+    attempts: i64,
     pub(super) due: DateTime<Utc>,
 }
 
@@ -46,6 +50,10 @@ struct Binding {
     account_id: String,
     credential_revision: i64,
     source: scryer_application::intake::InventorySource,
+}
+
+fn decode_copy<T: serde::de::DeserializeOwned>(row: &SqlRow, column: &str) -> AppResult<T> {
+    deserialize(row, column).map_err(|_| refusal(refusal::EXEC_REVIEW_FAILED))
 }
 
 fn run(row: &SqlRow) -> AppResult<Run> {
@@ -131,7 +139,7 @@ async fn materialize_page(
         };
         let intent = Intent {
             group_version: item.i64("source_version")?,
-            snapshot: deserialize(item, "snapshot")?,
+            snapshot: decode_copy(item, "snapshot")?,
             destination_key: item.opt_text("destination_key")?,
         };
         values.push(vec![
@@ -160,7 +168,7 @@ async fn materialize_page(
     SqlRuntime::execute(
         SqlExec::Tx(tx),
         "UPDATE ps_intake_exec_runs SET state = {}, cursor = {}, effect_count = {}, next_run_at = {},
-            version = version + 1 WHERE id = {}",
+            attempts = 0, version = version + 1 WHERE id = {}",
         &[
             text(state),
             SqlArg::I64(cursor),
@@ -179,8 +187,8 @@ async fn copy_checkpoint(
     run: Run,
     schedule: CopySchedule,
 ) -> AppResult<Run> {
-    let binding: Binding = deserialize(row, "binding")?;
-    let approval: Approval = deserialize(row, "request_body")?;
+    let binding: Binding = decode_copy(row, "binding")?;
+    let approval: Approval = decode_copy(row, "request_body")?;
     let owner = row.text("owner_id")?;
     materialize_page(
         tx,
@@ -198,7 +206,7 @@ impl IntakeStore {
     pub(super) async fn next_copy(&self, now: DateTime<Utc>) -> AppResult<Option<CopyWork>> {
         let Some(mut row) = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            "SELECT id, version, next_run_at FROM ps_intake_exec_runs WHERE state = 'COPYING'
+            "SELECT id, version, attempts, next_run_at FROM ps_intake_exec_runs WHERE state = 'COPYING'
              ORDER BY next_run_at NULLS LAST, id LIMIT 1",
             &[],
         )
@@ -211,7 +219,7 @@ impl IntakeStore {
         if due > now
             && let Some(legacy) = SqlRuntime::fetch_optional(
                 self.datastore.read_exec(),
-                "SELECT id, version FROM ps_intake_exec_runs
+                "SELECT id, version, attempts FROM ps_intake_exec_runs
                  WHERE state = 'COPYING' AND next_run_at IS NULL
                  ORDER BY next_run_at NULLS LAST, id LIMIT 1",
                 &[],
@@ -224,6 +232,7 @@ impl IntakeStore {
         Ok(Some(CopyWork {
             id: row.text("id")?,
             version: row.i64("version")?,
+            attempts: row.i64("attempts")?,
             due,
         }))
     }
@@ -259,13 +268,20 @@ impl IntakeStore {
                         let closed = tx_time(tx, now);
                         SqlRuntime::execute(
                             SqlExec::Tx(tx),
-                            "UPDATE ps_intake_exec_runs SET state = 'INTERRUPTED', reason_code = {},
-                                closed_at = {}, next_run_at = NULL, version = version + 1 WHERE id = {}",
-                            &[text(refusal::EXEC_REVIEW_NOT_FOUND), closed, text(&run.id)],
+                            INTERRUPT_COPY,
+                            &[
+                                text(refusal::EXEC_REVIEW_NOT_FOUND),
+                                closed,
+                                args[0].clone(),
+                                args[1].clone(),
+                            ],
                         )
                         .await?;
                     } else {
-                        let schedule = CopySchedule { now, next_run_at: now };
+                        let schedule = CopySchedule {
+                            now,
+                            next_run_at: now,
+                        };
                         copy_checkpoint(tx, &row, run, schedule).await?;
                     }
                     Ok(true)
@@ -274,17 +290,39 @@ impl IntakeStore {
             .await;
         match result {
             Ok(progressed) => Ok(progressed),
+            // The page rolled back. Close that version in a separate transaction.
+            Err(AppError::ValidationRefused {
+                reason: refusal::EXEC_REVIEW_FAILED,
+                ..
+            }) => {
+                let updated = SqlRuntime::execute_write(
+                    &self.datastore,
+                    "interrupt_intake_approval",
+                    INTERRUPT_COPY,
+                    vec![
+                        text(refusal::EXEC_REVIEW_FAILED),
+                        self.time(now),
+                        text(work.id),
+                        SqlArg::I64(work.version),
+                    ],
+                )
+                .await?;
+                Ok(updated > 0)
+            }
             Err(error) => {
                 tracing::warn!(execution_id = %work.id, %error, "intake approval checkpoint deferred");
                 // A failed page rolls back. Delay that version only, in case the
                 // request advanced it or the commit succeeded despite the error.
+                let attempts = work.attempts.saturating_add(1);
+                let delay = TimeDelta::seconds(retry_delay_seconds(attempts));
                 let updated = SqlRuntime::execute_write(
                     &self.datastore,
                     "defer_intake_approval",
-                    "UPDATE ps_intake_exec_runs SET next_run_at = {}, version = version + 1
+                    "UPDATE ps_intake_exec_runs SET next_run_at = {}, attempts = {}, version = version + 1
                         WHERE id = {} AND version = {} AND state = 'COPYING'",
                     vec![
-                        self.time(now + COPY_RETRY),
+                        self.time(now + delay),
+                        SqlArg::I64(attempts),
                         text(work.id),
                         SqlArg::I64(work.version),
                     ],
@@ -322,7 +360,7 @@ impl Repository for IntakeStore {
                 ).await? {
                     let run = run(&row)?;
                     check_access(&libraries, &run.library_ids)?;
-                    if deserialize::<Approval>(&row, "request_body")? != approval {
+                    if decode_copy::<Approval>(&row, "request_body")? != approval {
                         return Err(refusal(refusal::REQUEST_REUSED));
                     }
                     if run.state == RunState::Copying {
@@ -338,10 +376,18 @@ impl Repository for IntakeStore {
                 }
                 if let Some(row) = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
-                    "SELECT id, library_ids FROM ps_intake_exec_runs WHERE review_id = {} AND owner_id = {}",
+                    "SELECT id, library_ids, state, reason_code FROM ps_intake_exec_runs
+                     WHERE review_id = {} AND owner_id = {}",
                     &[text(&approval.preview_id), text(&owner)],
                 ).await? {
                     check_access(&libraries, &deserialize::<Vec<String>>(&row, "library_ids")?)?;
+                    if row.text("state")? == "INTERRUPTED" {
+                        let reason = match row.opt_text("reason_code")?.as_deref() {
+                            Some(refusal::EXEC_REVIEW_FAILED) => refusal::EXEC_REVIEW_FAILED,
+                            _ => refusal::EXEC_REVIEW_NOT_FOUND,
+                        };
+                        return Err(refusal(reason));
+                    }
                     return Err(refusal::execution_already_approved(row.text("id")?));
                 }
 

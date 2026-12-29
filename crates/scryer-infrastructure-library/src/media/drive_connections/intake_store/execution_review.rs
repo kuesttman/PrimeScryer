@@ -19,6 +19,10 @@ const COPYING: &str = "EXISTS (SELECT 1 FROM ps_intake_exec_runs x
     WHERE x.review_id = r.id AND x.state = 'COPYING')";
 const BLOCKED: &str = "blocked = 0 AND has_action = 1";
 
+pub(super) fn retry_delay_seconds(attempts: i64) -> i64 {
+    (5_i64 << (attempts.clamp(1, 7) - 1)).min(300)
+}
+
 fn work(row: &SqlRow) -> AppResult<Work> {
     let context: Option<ReviewContext> = deserialize(row, "context")
         .ok()
@@ -403,7 +407,7 @@ impl ReviewRepository for IntakeStore {
                                         drive_refusal::DAILY_LIMIT_EXCEEDED => 300,
                                         // Failed storage repeats the page's Drive reads.
                                         refusal::EXEC_REVIEW_RETRY => 60,
-                                        _ => (5_i64 << (attempts.clamp(1, 7) - 1)).min(300),
+                                        _ => retry_delay_seconds(attempts),
                                     };
                                     (attempts, now + chrono::Duration::seconds(delay))
                                 } else {
