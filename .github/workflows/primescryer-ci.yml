@@ -863,9 +863,9 @@ jobs:
       - name: Run lane
         env:
           NEXTEST_LANE: ${{ matrix.id }}
-          # Runner loss was observed while compiling this unit-test binary.
-          # Bound Cargo concurrency on this lane and retain the default elsewhere.
-          CARGO_BUILD_JOBS: ${{ matrix.id == 'application-unit' && '2' || '' }}
+          # The runner is lost when compiling this unit-test binary exhausts memory.
+          # One job keeps the compiler within the runner; other lanes keep the default.
+          CARGO_BUILD_JOBS: ${{ matrix.id == 'application-unit' && '1' || '' }}
         run: |
           set -euo pipefail
           export SCRYER_EMBED_UI_DIR="${GITHUB_WORKSPACE}/scryer-web-out"
