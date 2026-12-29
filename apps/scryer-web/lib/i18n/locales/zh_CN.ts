@@ -1532,6 +1532,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LIBRARY_SCAN_CANCEL_UNAVAILABLE": "无法取消此媒体库扫描会话。",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "此文件夹不是可供扫描的有效作品边界。",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE": "媒体库的根文件夹不可用",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND": "找不到媒体库扫描会话。",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED": "此媒体类型不支持媒体库扫描。",
   "error.reason.LIBRARY_SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES":

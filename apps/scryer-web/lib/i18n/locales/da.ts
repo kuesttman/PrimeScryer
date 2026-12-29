@@ -2221,6 +2221,8 @@ const da: LocaleDictionary = {
     "Biblioteksscanningen kan ikke annulleres.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Mappen er ikke en gyldig titelgrænse for scanning.",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "Bibliotekets rodmappe er ikke tilgængelig",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "Biblioteksscanningen blev ikke fundet.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":

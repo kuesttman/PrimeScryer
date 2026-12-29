@@ -4,8 +4,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, UNIX_EPOCH};
 
 use super::*;
-use crate::disk::{Disk, DiskError, EntryKind, Listed, PathReading, Visited};
+use crate::disk::{Disk, DiskError, EntryKind, PathReading, Visited};
+use crate::filesystem_walk::FilesystemWalker;
 use crate::library::linked_adoption::{self, LinkedFolder};
+use crate::library_scan_helpers::library_scan_root_unavailable;
 #[cfg(test)]
 use crate::library_filename_parser::library_title_walk;
 #[cfg(test)]
@@ -20,11 +22,9 @@ use scryer_domain::is_standalone_video_file as is_video_file;
 use unicode_normalization::UnicodeNormalization;
 
 const LIBRARY_SCAN_DISCOVERY_WORK_QUEUE_CAPACITY: usize = 16;
-// `_v2` marks the move from SHA-256 to domain-separated BLAKE3. The change
-// needs no migration: the freshness check compares the stored scheme to the
-// live one, so every `_v1` row reads as changed, is recomputed, and is upserted
-// on its next probe. Cost is one extra probe per path on the first pass.
-const LIBRARY_PROBE_SIGNATURE_DIRECTORY_SCHEME: &str = "immediate_children_v2";
+// An old scheme makes the next refresh compare paths, without forcing a
+// title walk when the inventory still matches the catalog.
+const LIBRARY_PROBE_SIGNATURE_DIRECTORY_SCHEME: &str = "recursive_names_v3";
 const LIBRARY_PROBE_SIGNATURE_FILE_SCHEME: &str = "file_snapshot_v2";
 pub(crate) const LIBRARY_SCAN_MAX_RECURSIVE_DEPTH: usize = 3;
 
@@ -1221,16 +1221,26 @@ impl BoundaryFrame {
             None
         };
         let mut leaf = !folded;
+        // Only the library traversal can settle interrupted conversions.
+        // Depth zero in a title-boundary verification is just a title folder.
+        let library_root = depth == 0 && settle;
         note_boundary_probe(&path, BoundaryProbe::ReadDir);
         let mut listing = tokio::fs::read_dir(&path)
             .await
-            .map_err(|e| AppError::Repository(e.to_string()))?;
+            .map_err(|error| {
+                if library_root {
+                    library_scan_root_unavailable(&path, Some(error))
+                } else {
+                    AppError::Repository(error.to_string())
+                }
+            })?;
         let sidecar_names = boundary_sidecar_names(episodic);
         let mut listed = [ListedSidecar::Absent; 2];
         let listed = &mut listed[..sidecar_names.len()];
         let mut children = Vec::new();
         let mut listing_error = None;
         let mut listing_complete = false;
+        let mut has_entries = false;
         let mut evidence = BoundaryEvidence::default();
 
         let folder_name = titles
@@ -1284,6 +1294,9 @@ impl BoundaryFrame {
                     listing_complete = true;
                     break;
                 }
+                Err(error) if library_root => {
+                    return Err(library_scan_root_unavailable(&path, Some(error)));
+                }
                 Err(error) => {
                     let error = error.to_string();
                     inspection_error.get_or_insert_with(|| error.clone());
@@ -1291,6 +1304,7 @@ impl BoundaryFrame {
                     break;
                 }
             };
+            has_entries = true;
             let kind = match boundary_entry_file_type(&entry).await {
                 Ok(kind) => ChildKind::from(kind),
                 Err(error) => {
@@ -1405,6 +1419,9 @@ impl BoundaryFrame {
             }
         }
         drop(listing);
+        if library_root && listing_complete && !has_entries {
+            return Err(library_scan_root_unavailable(&path, None));
+        }
         if !leftovers.is_empty() && !cancel.is_cancelled() {
             // A linked folder conversion cut short here is settled by the
             // names Scryer built for it, and the folder it leaves is walked.
@@ -1590,7 +1607,7 @@ async fn discover_title_folder_boundaries(
     let resolved_root = Disk::process()
         .canonicalize(&root)
         .await
-        .map_err(|error| AppError::Repository(error.words().to_string()))?;
+        .map_err(|error| library_scan_root_unavailable(&root, Some(error.into())))?;
     let episodic = policy.facet != MediaFacet::Movie;
     let ownership_index = FolderOwnershipIndex::new(&policy);
     let mut root_frame = BoundaryFrame::open(
@@ -2813,7 +2830,7 @@ pub(crate) fn derive_movie_probe_path(
     Some(first)
 }
 
-async fn compute_library_probe_signature(path: &Path) -> AppResult<(String, String)> {
+async fn compute_library_probe_signature(path: &Path) -> AppResult<Option<(&'static str, String)>> {
     let path = path.to_path_buf();
     tokio::task::spawn_blocking(move || compute_library_probe_signature_blocking(path))
         .await
@@ -2822,7 +2839,7 @@ async fn compute_library_probe_signature(path: &Path) -> AppResult<(String, Stri
 
 pub(crate) enum BackgroundRefreshProbeOutcome<T> {
     Unchanged,
-    Changed(T, PendingProbeSignature),
+    Changed(T, Option<PendingProbeSignature>),
 }
 
 /// A folder signature a walk has still to record, and the row it was taken
@@ -2850,10 +2867,10 @@ async fn begin_background_refresh_probe(
     app: &AppUseCase,
     title_id: &str,
     path: &Path,
+    (scheme, value): (&str, String),
 ) -> AppResult<Option<(PendingProbeSignature, bool)>> {
     let path_string = path_to_stored_string(path);
     let now = Utc::now();
-    let (scheme, value) = compute_library_probe_signature(path).await?;
     let stored_probe = app
         .services
         .library
@@ -2862,7 +2879,7 @@ async fn begin_background_refresh_probe(
         .await?;
     let unchanged = stored_probe.as_ref().is_some_and(|probe| {
         probe.path == path_string
-            && probe.probe_signature_scheme.as_deref() == Some(scheme.as_str())
+            && probe.probe_signature_scheme.as_deref() == Some(scheme)
             && probe.probe_signature_value.as_deref() == Some(value.as_str())
     });
 
@@ -2879,7 +2896,7 @@ async fn begin_background_refresh_probe(
     let next = LibraryProbeSignature {
         title_id: title_id.to_string(),
         path: path_string,
-        probe_signature_scheme: Some(scheme),
+        probe_signature_scheme: Some(scheme.to_string()),
         probe_signature_value: Some(value),
         last_probed_at: Some(now),
         last_changed_at: stored_probe
@@ -2915,14 +2932,29 @@ pub(crate) async fn run_background_refresh_probe_with_delta<T, Fut>(
     scan_and_diff: Fut,
 ) -> AppResult<BackgroundRefreshProbeOutcome<T>>
 where
-    Fut: std::future::Future<Output = AppResult<(T, HashSet<String>, HashSet<String>)>>,
+    Fut: std::future::Future<Output = AppResult<(T, HashSet<String>, HashSet<String>, bool)>>,
 {
-    let Some((mut probe, unsigned)) = begin_background_refresh_probe(app, title_id, path).await?
-    else {
-        return Ok(BackgroundRefreshProbeOutcome::Unchanged);
+    let pending = match compute_library_probe_signature(path).await? {
+        Some(signature) => {
+            let Some(pending) = begin_background_refresh_probe(app, title_id, path, signature).await?
+            else {
+                return Ok(BackgroundRefreshProbeOutcome::Unchanged);
+            };
+            Some(pending)
+        }
+        None => None,
     };
 
-    let (payload, discovered_paths, existing_paths) = scan_and_diff.await?;
+    let (payload, discovered_paths, existing_paths, inventory_complete) = scan_and_diff.await?;
+    let Some((mut probe, unsigned)) = pending.filter(|_| inventory_complete) else {
+        // An incomplete read can reveal new paths but cannot prove any
+        // disappeared. Leave the stored signature for the next refresh.
+        return Ok(if discovered_paths.is_subset(&existing_paths) {
+            BackgroundRefreshProbeOutcome::Unchanged
+        } else {
+            BackgroundRefreshProbeOutcome::Changed(payload, None)
+        });
+    };
     let paths_changed = discovered_paths != existing_paths;
     if paths_changed {
         probe.next.last_changed_at = probe.next.last_probed_at;
@@ -2939,14 +2971,16 @@ where
                 .title_has_pending_episode_lookup(title_id)
                 .await?)
     {
-        Ok(BackgroundRefreshProbeOutcome::Changed(payload, probe))
+        Ok(BackgroundRefreshProbeOutcome::Changed(payload, Some(probe)))
     } else {
         probe.record(app).await?;
         Ok(BackgroundRefreshProbeOutcome::Unchanged)
     }
 }
 
-fn compute_library_probe_signature_blocking(path: PathBuf) -> AppResult<(String, String)> {
+fn compute_library_probe_signature_blocking(
+    path: PathBuf,
+) -> AppResult<Option<(&'static str, String)>> {
     let disk = Disk::process();
     let reading = disk.follow_blocking(&path);
     if reading.exists() != Some(true) {
@@ -2957,64 +2991,71 @@ fn compute_library_probe_signature_blocking(path: PathBuf) -> AppResult<(String,
         )));
     }
 
-    if reading.is(EntryKind::Directory) {
-        let mut markers = Vec::new();
-        let entries =
-            (disk.list_blocking(&path)).map_err(|error| AppError::Repository(error.to_string()))?;
-        for Listed {
-            path: child_path,
-            reading: listed,
-        } in entries
-        {
-            let followed = match listed.kind() {
-                Some(EntryKind::Other) => continue,
-                Some(_) => disk.follow_blocking(&child_path),
-                None => {
-                    return Err(AppError::Repository(format!(
-                        "failed to inspect filesystem entry {}",
-                        child_path.display()
-                    )));
-                }
-            };
-            let shown = match listed.kind() {
-                Some(EntryKind::Symlink) => followed.kind(),
-                kind => kind,
-            };
-            // A linked folder reads apart from a real one, so a refresh walks
-            // a title whose folder holds one and converts it, and walks it
-            // again once it is a real folder. The listing already says so.
-            let kind = match (shown, listed.kind()) {
-                (Some(EntryKind::Directory), Some(EntryKind::Symlink)) => "linkdir",
-                (Some(EntryKind::Directory), _) => "dir",
-                (Some(EntryKind::File), _) => "file",
-                _ => continue,
-            };
-
-            if kind != "file" {
-                crate::import::archive_extraction::note_pass_workspace_parent(&path, &child_path);
-            }
-            if should_skip_library_top_level_entry(&child_path, kind != "file") {
-                continue;
-            }
-
-            let marker = probe_marker(followed);
-            let name = child_path
-                .file_name()
-                .map_or_default(|value| value.to_string_lossy().into_owned());
-            markers.push(format!("{name}|{kind}|{marker}"));
-        }
-        markers.sort();
-        let payload = markers.join("\n");
-        Ok((
-            LIBRARY_PROBE_SIGNATURE_DIRECTORY_SCHEME.to_string(),
-            blake3_identity_hex(HashDomain::LibraryProbe, payload),
-        ))
-    } else {
-        Ok((
-            LIBRARY_PROBE_SIGNATURE_FILE_SCHEME.to_string(),
+    if !reading.is(EntryKind::Directory) {
+        return Ok(Some((
+            LIBRARY_PROBE_SIGNATURE_FILE_SCHEME,
             blake3_identity_hex(HashDomain::LibraryProbe, probe_marker(reading)),
-        ))
+        )));
     }
+
+    let mut markers = Vec::new();
+    let mut top_complete = true;
+    let complete =
+        FilesystemWalker::for_library_probe().walk_with_completeness(&path, |listing| {
+            let top_level = listing.path == path;
+            let dirs = listing.subdirs.iter().map(|child| {
+                let kind = if listing.is_linked_subdir(child) {
+                    b'L'
+                } else {
+                    b'D'
+                };
+                (child, kind)
+            });
+            let files = listing.files.iter().map(|child| (child, b'F'));
+            for (child, kind) in dirs.chain(files) {
+                // Preserve the existing metadata signal for direct children.
+                // Descendants use listing names and kinds only.
+                let metadata = if top_level {
+                    let reading = listing
+                        .followed_link(child)
+                        .unwrap_or_else(|| disk.follow_blocking(child));
+                    let expected = if kind == b'F' {
+                        EntryKind::File
+                    } else {
+                        EntryKind::Directory
+                    };
+                    if !reading.is(expected) {
+                        top_complete = false;
+                    }
+                    Some(probe_marker(reading))
+                } else {
+                    None
+                };
+                let relative = child
+                    .strip_prefix(&path)
+                    .expect("listed child is within the walk");
+                markers.push((relative.to_path_buf(), kind, metadata));
+            }
+            Ok(true)
+        })?;
+    if !complete || !top_complete {
+        return Ok(None);
+    }
+    markers.sort_unstable();
+    let mut payload = Vec::new();
+    for (relative, kind, metadata) in markers {
+        // NUL cannot occur in filesystem names or in the numeric marker.
+        payload.extend_from_slice(relative.as_os_str().as_encoded_bytes());
+        payload.extend_from_slice(&[0, kind]);
+        if let Some(metadata) = metadata {
+            payload.extend_from_slice(metadata.as_bytes());
+        }
+        payload.push(0);
+    }
+    Ok(Some((
+        LIBRARY_PROBE_SIGNATURE_DIRECTORY_SCHEME,
+        blake3_identity_hex_of_bytes(HashDomain::LibraryProbe, payload),
+    )))
 }
 
 /// `modified|len` from a reading that found the path, else `unknown`.
@@ -5790,6 +5831,7 @@ mod tests {
     fn a_probe_signature_notes_a_folder_holding_a_pass_workspace_and_stays_the_same() {
         let (_dir, root, title) = movie_library_with_hidden(None);
         let without = compute_library_probe_signature_blocking(title.clone()).unwrap();
+        assert!(without.is_some());
         assert!(noted_under(&root).is_empty());
         std::fs::create_dir(title.join(PASS_WORKSPACE_NAME)).unwrap();
 
@@ -5806,6 +5848,37 @@ mod tests {
                 "without archive support nothing is noted"
             );
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_probe_reads_nested_video_names_without_probing_each_file() {
+        let fixture = tempfile::tempdir().unwrap();
+        let title = fixture.path().join("Harbor Lights");
+        let season = title.join("Season 02");
+        std::fs::create_dir_all(&season).unwrap();
+        let video = season.join("Harbor Lights S02E01.mkv");
+        std::fs::write(&video, b"synthetic").unwrap();
+        std::fs::write(season.join("Harbor Lights S02E02.mkv"), b"synthetic").unwrap();
+
+        let disk = Disk::process();
+        let _volumes = crate::disk::test_support::install_volumes(
+            &disk,
+            [(
+                fixture.path().to_path_buf(),
+                crate::disk::VolumeClass::LibraryRoot,
+            )],
+        );
+        let reads = crate::disk::test_support::list_links_as_files(&disk, fixture.path()).unwrap();
+        let before = compute_library_probe_signature_blocking(title.clone()).unwrap();
+        assert!(before.is_some());
+        assert_eq!(reads.followed_reads(), 2, "only the title and season");
+        assert_eq!(reads.own_kind_reads(), 0);
+
+        std::fs::rename(video, fixture.path().join("moved.mkv")).unwrap();
+        let after = compute_library_probe_signature_blocking(title).unwrap();
+        assert!(after.is_some());
+        assert_ne!(before, after);
     }
 
     #[cfg(unix)]

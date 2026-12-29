@@ -3976,6 +3976,10 @@ impl LibraryRepository for NullLibraryRepository {
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>> {
         Ok(std::collections::HashMap::new())
     }
+
+    async fn catalogued_scan_roots(&self, _roots: &[(&str, &str)]) -> AppResult<Vec<usize>> {
+        Ok(Vec::new())
+    }
 }
 
 #[derive(Default)]

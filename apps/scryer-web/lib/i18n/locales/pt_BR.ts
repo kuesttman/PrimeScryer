@@ -1708,6 +1708,8 @@ const pt_BR: LocaleDictionary = {
     "A sessão de verificação da biblioteca não pode ser cancelada.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "A pasta não é um limite de título válido para a verificação.",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "A pasta raiz da biblioteca está indisponível",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "A sessão de verificação da biblioteca não foi encontrada.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":

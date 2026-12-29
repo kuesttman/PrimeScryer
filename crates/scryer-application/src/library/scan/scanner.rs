@@ -47,6 +47,12 @@ pub struct LibraryScanSummary {
     pub arr_files_direct: usize,
     pub arr_files_from_history: usize,
     pub arr_files_conflicted: usize,
+    /// Unavailable roots the run skipped. The jobs layer stores the paths as outcome facts.
+    pub(crate) unavailable_roots: Vec<String>,
+    /// A multi-root run skipped an unused missing root.
+    pub(crate) skipped_missing_root: bool,
+    /// A scheduled job skipped its only unused missing root before opening a session.
+    pub(crate) sole_missing_root: Option<String>,
 }
 
 impl LibraryScanSummary {
@@ -64,6 +70,8 @@ impl LibraryScanSummary {
         self.arr_files_conflicted = self
             .arr_files_conflicted
             .saturating_add(delta.arr_files_conflicted);
+        self.unavailable_roots
+            .extend_from_slice(&delta.unavailable_roots);
     }
 }
 

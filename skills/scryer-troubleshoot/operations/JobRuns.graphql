@@ -11,5 +11,7 @@ query JobRuns($jobKey: JobKeyValue!, $limit: Int) {
     summaryText
     summaryJson
     errorText
+    outcomeReason
+    outcomeFacts { key value values }
   }
 }

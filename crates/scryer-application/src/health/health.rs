@@ -489,6 +489,13 @@ impl AppUseCase {
     // the owner's readings do not carry; one stat answers both questions.
     #[allow(clippy::disallowed_methods)]
     async fn check_root_folders(&self) -> Vec<HealthCheckResult> {
+        use crate::library_scan_helpers::{
+            LibraryScanRootState, classify_library_scan_root, library_scan_roots_with_catalog,
+            read_library_scan_root,
+        };
+        use std::io::ErrorKind;
+        use std::path::Path;
+
         let mut results = Vec::new();
         let root_folders = match self.health_library_roots().await {
             Ok(root_folders) => root_folders,
@@ -503,21 +510,62 @@ impl AppUseCase {
             }
         };
         let mut seen = HashSet::new();
-
+        let mut readings = Vec::new();
         for root in root_folders {
             if !seen.insert(root.normalized_path.clone()) {
                 continue;
             }
+            let path = Path::new(&root.path);
+            let (reading, read_only) = match tokio::fs::metadata(path).await {
+                Ok(metadata) if metadata.is_dir() => (
+                    read_library_scan_root(path).await,
+                    metadata.permissions().readonly(),
+                ),
+                Ok(_) => (Err(ErrorKind::NotADirectory.into()), false),
+                Err(error) => (Err(error), false),
+            };
+            readings.push((root, reading, read_only));
+        }
+        let occupied = match library_scan_roots_with_catalog(
+            self,
+            readings
+                .iter()
+                .map(|(root, reading, _)| (root.library_id.as_str(), root.path.as_str(), reading)),
+        )
+        .await
+        {
+            Ok(occupied) => occupied,
+            Err(error) => {
+                return vec![HealthCheckResult {
+                    source: "RootFolder".into(),
+                    status: HealthCheckStatus::Error,
+                    message: format!("Failed to check library root catalog: {error}"),
+                    reason: None,
+                    facts: Vec::new(),
+                }];
+            }
+        };
+
+        for (index, (root, reading, read_only)) in readings.into_iter().enumerate() {
             let label = health_library_root_label(&root);
-            match tokio::fs::metadata(&root.path).await {
-                Err(_) => results.push(HealthCheckResult {
+            match classify_library_scan_root(reading, occupied.contains(&index)) {
+                LibraryScanRootState::Unavailable(_) => {
+                    results.push(HealthCheckResult {
+                        source: "RootFolder".into(),
+                        status: HealthCheckStatus::Error,
+                        message: format!("{label} root folder is unavailable ({})", root.path),
+                        reason: Some(crate::error_reasons::library::SCAN_ROOT_UNAVAILABLE),
+                        facts: Vec::new(),
+                    });
+                }
+                LibraryScanRootState::Missing => results.push(HealthCheckResult {
                     source: "RootFolder".into(),
                     status: HealthCheckStatus::Error,
                     message: format!("{label} root folder does not exist: {}", root.path),
                     reason: None,
                     facts: Vec::new(),
                 }),
-                Ok(metadata) if metadata.permissions().readonly() => {
+                LibraryScanRootState::Ready if read_only => {
                     results.push(HealthCheckResult {
                         source: "RootFolder".into(),
                         status: HealthCheckStatus::Warning,
@@ -526,7 +574,7 @@ impl AppUseCase {
                         facts: Vec::new(),
                     });
                 }
-                Ok(_) => {}
+                LibraryScanRootState::Ready | LibraryScanRootState::Empty => {}
             }
         }
 

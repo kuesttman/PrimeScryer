@@ -77,6 +77,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import {
   JOB_RUN_STATUS_KEYS,
   JOB_TRIGGER_SOURCE_KEYS,
+  jobRunOutcomeText,
 } from "@/lib/utils/activity-jobs";
 import {
   type HealthCheckFacts,
@@ -1679,6 +1680,16 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                       {selectedJobHistory.map((run) => {
                         const healthCheckIssues = parseHealthCheckIssues(run);
                         const hashFailures = parseFullHashBackfillFailures(run);
+                        const translatedOutcome = jobRunOutcomeText(
+                          run,
+                          t,
+                          (value) => formatDate(value, t, dateTimeFormat),
+                        );
+                        const outcome = translatedOutcome ?? run.errorText;
+                        const summary =
+                          run.status === "FAILED" && translatedOutcome
+                            ? null
+                            : run.summaryText;
 
                         return (
                           <div
@@ -1718,14 +1729,14 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                                     ),
                                   })}
                                 </p>
-                                {run.summaryText ? (
+                                {summary ? (
                                   <p className="text-sm text-[var(--scry-ink2)]">
-                                    {run.summaryText}
+                                    {summary}
                                   </p>
                                 ) : null}
-                                {run.errorText ? (
+                                {outcome ? (
                                   <p className="text-sm text-[var(--scry-danger-text-soft)]">
-                                    {run.errorText}
+                                    {outcome}
                                   </p>
                                 ) : null}
                               </div>

@@ -34,6 +34,7 @@ import {
   waitingTranscodeJobRowId,
   type ActivityJobRun,
 } from "./activity-jobs.ts";
+import { normalizeJobRun } from "./job-runs.ts";
 
 const dictionary = en as Record<string, string>;
 const t = (key: string) => dictionary[key] ?? key;
@@ -668,6 +669,20 @@ test("a failure is filled from the facts kept with its reason", () => {
   assert.equal(
     jobRunOutcomeText({ outcomeReason: "SOMETHING_NEW", outcomeFacts: [] }, tp),
     null,
+  );
+});
+
+test("an unavailable library root shows the localized outcome and its path", () => {
+  const recorded = normalizeJobRun({
+    id: "scan-1",
+    jobKey: "LIBRARY_SCAN_SERIES",
+    outcomeReason: "LIBRARY_SCAN_ROOT_UNAVAILABLE",
+    outcomeFacts: [{ key: "path", value: "/mnt/drive/series" }],
+  });
+  assert.ok(recorded);
+  assert.equal(
+    jobRunOutcomeText(recorded, tp),
+    "The library root is unavailable (/mnt/drive/series)",
   );
 });
 

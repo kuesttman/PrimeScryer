@@ -1,5 +1,5 @@
 import type { Translate } from "@/components/root/types";
-import type { JobKey, JobRunStatus, JobTriggerSource } from "@/lib/types";
+import type { JobKey, JobRun, JobRunStatus, JobTriggerSource } from "@/lib/types";
 import {
   graphQlErrorExtension,
   userFacingGraphQlErrorMessage,
@@ -12,6 +12,7 @@ import {
 import {
   isTerminalJobRunStatus,
   normalizeCustomJobId,
+  normalizeJobReasonFacts,
   normalizeJobRunStatus,
   normalizeTriggerSource,
 } from "./job-runs.ts";
@@ -89,24 +90,6 @@ export type ActivityJobRun = {
    */
   runOfTranscodeJob: string | null;
 };
-
-/** Facts as `TranscodeJobFact` carries them; malformed entries are dropped. */
-function normalizeFacts(value: unknown): TranscodeJobReasonFact[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((entry: unknown) => {
-    if (!isRecord(entry) || typeof entry.key !== "string") return [];
-    const values = Array.isArray(entry.values)
-      ? entry.values.filter((item): item is string => typeof item === "string")
-      : undefined;
-    return [
-      {
-        key: entry.key,
-        value: typeof entry.value === "string" ? entry.value : null,
-        ...(values && values.length > 0 ? { values } : {}),
-      },
-    ];
-  });
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -188,7 +171,7 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
     summaryText: optionalString(value.summaryText),
     errorText: optionalString(value.errorText),
     outcomeReason: optionalString(value.outcomeReason),
-    outcomeFacts: normalizeFacts(value.outcomeFacts),
+    outcomeFacts: normalizeJobReasonFacts(value.outcomeFacts),
     worker: optionalString(runsOn.worker),
     progress: {
       done: optionalCount(progress.done),
@@ -202,7 +185,7 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
         ? {
             position: optionalCount(queue.position),
             waitingFor,
-            reasonFacts: normalizeFacts(queue.reasonFacts),
+            reasonFacts: normalizeJobReasonFacts(queue.reasonFacts),
           }
         : null,
     sourceRead:
@@ -240,7 +223,7 @@ export function normalizeWaitingTranscodeJob(
   // The facts are the reason's, so they go with it only when it is shown.
   const reasonFacts =
     waitingFor !== null && waitingFor === reason
-      ? normalizeFacts(value.reasonFacts)
+      ? normalizeJobReasonFacts(value.reasonFacts)
       : [];
   const queuedAt = typeof value.queuedAt === "string" ? value.queuedAt : "";
   return {
@@ -590,6 +573,7 @@ function graphQlErrorFacts(
 export const JOB_RUN_OUTCOME_KEYS: Readonly<Record<string, string>> = {
   JOB_RUN_CANCELLED: "activity.jobs.outcome.cancelled",
   JOB_RUN_ABANDONED: "activity.jobs.outcome.abandoned",
+  LIBRARY_SCAN_ROOT_UNAVAILABLE: "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE",
 };
 
 /**
@@ -793,15 +777,23 @@ export function jobRunOutcomeKey(reason: string | null): string | null {
  * with its reason, or null when this client does not know the reason.
  */
 export function jobRunOutcomeText(
-  run: Pick<ActivityJobRun, "outcomeReason" | "outcomeFacts">,
+  run: Pick<JobRun, "outcomeReason" | "outcomeFacts">,
   t: Translate,
   formatTime: (value: string) => string = (value) => value,
 ): string | null {
-  const key = jobRunOutcomeKey(run.outcomeReason);
-  if (key === null || run.outcomeReason === null) return null;
+  const reason = run.outcomeReason ?? null;
+  const key = jobRunOutcomeKey(reason);
+  if (key === null || reason === null) return null;
+  const facts = run.outcomeFacts ?? [];
+  if (reason === "LIBRARY_SCAN_ROOT_UNAVAILABLE") {
+    const path = facts.find((fact) => fact.key === "path")?.value;
+    const paths = facts.find((fact) => fact.key === "paths")?.values ?? [];
+    const roots = path || paths.join(", ");
+    return roots ? `${t(key)} (${roots})` : t(key);
+  }
   return (
-    (Object.hasOwn(TRANSCODE_JOB_REASON_KEYS, run.outcomeReason)
-      ? transcodeReasonText(run.outcomeReason, run.outcomeFacts, t, formatTime)
+    (Object.hasOwn(TRANSCODE_JOB_REASON_KEYS, reason)
+      ? transcodeReasonText(reason, facts, t, formatTime)
       : null) ?? t(key)
   );
 }

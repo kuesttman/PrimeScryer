@@ -2216,6 +2216,8 @@ const nb: LocaleDictionary = {
     "Økten for bibliotekskanning kan ikke avbrytes.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Mappen er ikke en gyldig tittelgrense for skanning.",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "Bibliotekets rotmappe er utilgjengelig",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "Økten for bibliotekskanning ble ikke funnet.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":

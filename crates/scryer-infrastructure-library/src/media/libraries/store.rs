@@ -399,6 +399,42 @@ impl LibraryRepository for LibraryStore {
             .collect()
     }
 
+    async fn catalogued_scan_roots(&self, roots: &[(&str, &str)]) -> AppResult<Vec<usize>> {
+        // Every title names its root, so one existence check per configured
+        // root answers this from the title's root index.
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT r.library_id, r.path
+               FROM library_roots r
+              WHERE EXISTS (
+                    SELECT 1 FROM titles t
+                     WHERE t.root_folder_id = r.id
+                       AND (t.library_id IS NULL OR t.library_id = r.library_id)
+              )",
+            &[],
+        )
+        .await?;
+        let mut occupied = HashSet::with_capacity(rows.len());
+        for row in rows {
+            let path = row.text("path")?;
+            occupied.insert((
+                row.text("library_id")?,
+                scryer_domain::trim_library_root_path(&path),
+            ));
+        }
+        Ok(roots
+            .iter()
+            .enumerate()
+            .filter(|(_, (library_id, path))| {
+                occupied.contains(&(
+                    (*library_id).to_string(),
+                    scryer_domain::trim_library_root_path(path),
+                ))
+            })
+            .map(|(index, _)| index)
+            .collect())
+    }
+
     async fn full_hash_backfill_enabled(
         &self,
         library_ids: &[String],
@@ -1421,6 +1457,47 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![(root_id.as_str(), "/mnt/duplicate-id-library")]
         );
+    }
+
+    #[tokio::test]
+    async fn catalogued_scan_roots_hold_a_title_of_their_own_library() {
+        let store = test_store().await;
+        let pool = store_pool(&store);
+        for id in ["scan-roots", "other-scan-roots", "unused-scan-roots"] {
+            create_movie_library(&store, id).await;
+        }
+        let root_id = |library: Library| library.roots[0].id.clone();
+        let used = root_id(store.get_by_id("scan-roots").await.unwrap().unwrap());
+        let foreign = root_id(store.get_by_id("other-scan-roots").await.unwrap().unwrap());
+        let now = Utc::now().to_rfc3339();
+        for (id, library_id, root_folder_id) in [
+            ("own", "scan-roots", &used),
+            ("mismatched", "scan-roots", &foreign),
+        ] {
+            sqlx::query(
+                "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+                 VALUES (?1, ?2, ?3, ?1, 'movie', ?4)",
+            )
+            .bind(id)
+            .bind(library_id)
+            .bind(root_folder_id)
+            .bind(&now)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let found = store
+            .catalogued_scan_roots(&[
+                ("unused-scan-roots", "/mnt/unused-scan-roots"),
+                ("scan-roots", "/mnt/scan-roots/"),
+                ("other-scan-roots", "/mnt/other-scan-roots"),
+                ("other-scan-roots", "/mnt/scan-roots"),
+                ("scan-roots", "/mnt/scan"),
+                ("scan-roots", "/mnt/scan-roots"),
+            ])
+            .await
+            .unwrap();
+        assert_eq!(found, [1, 5]);
     }
 
     #[tokio::test]

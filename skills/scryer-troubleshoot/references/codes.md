@@ -347,8 +347,20 @@ delay to the next slot:
 ## Health checks
 
 From `HealthChecks.graphql`: `summaryJson.checks[] = {source, status, message, reason?, facts?}`.
-Only `ArchiveWorkspaces` sends a `reason` code, with its counts in `facts`;
-branch on `source` and `status` for the others.
+For `ArchiveWorkspaces`, read `reason` and the counts in `facts`. For
+`RootFolder`, `LIBRARY_SCAN_ROOT_UNAVAILABLE` means the root cannot be read as
+a directory, or it is missing or empty while titles of the library are assigned
+to it. A missing unused root still has a `RootFolder` error without a reason.
+An empty, readable, unused root is healthy.
+Branch on `source` and `status` for checks without a reason.
+
+For a library scan or background refresh, `JobRuns.graphql` reports the same
+code in `outcomeReason`. Read the affected root from the `path` fact's `value`
+or multiple roots from the `paths` fact's `values`. A run with usable roots can
+finish with a warning after skipping the unavailable ones.
+An empty, readable, unused root contributes zero items. If the only root
+is missing and unused, scheduled runs skip it and manual runs refuse it.
+`LIBRARY_ROOTS_NOT_CONFIGURED` is reserved for a library with no configured root.
 
 | source | status | condition |
 |---|---|---|
@@ -356,7 +368,7 @@ branch on `source` and `status` for the others.
 | DownloadClient | warning | all clients disabled; clients reporting errors; output path unresolvable after remote path mapping; output roots overlap library roots; invalid remote path mappings |
 | Indexer | warning | no indexer configured, or all disabled |
 | Indexer | error | all indexers failing |
-| RootFolder | error / warning | root folder missing / read-only |
+| RootFolder | error / warning | root folder unavailable / read-only |
 | RecycleBin | error | recycle bin cleanup disabled |
 | DiskSpace | error / warning | under 100 MB / under 500 MB free |
 | ReleaseAgeUnknown | warning | an indexer returns releases with no publish time |

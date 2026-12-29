@@ -2,6 +2,8 @@ use super::*;
 
 pub(super) struct MockLibraryRepo {
     pub(super) libraries: Arc<Mutex<Vec<Library>>>,
+    pub(super) scan_root_titles: Option<Arc<Mutex<Vec<Title>>>>,
+    pub(super) scan_root_files: Option<Arc<Mutex<Vec<TitleMediaFile>>>>,
     pub(super) app_permissions: Arc<Mutex<HashMap<String, AppPermissionMask>>>,
     pub(super) grants: Arc<Mutex<HashMap<String, Vec<LibraryGrant>>>>,
     /// How many `get_by_id` reads reached the store.
@@ -17,6 +19,8 @@ impl MockLibraryRepo {
     pub(super) fn with_libraries(libraries: Vec<Library>) -> Self {
         Self {
             libraries: Arc::new(Mutex::new(libraries)),
+            scan_root_titles: None,
+            scan_root_files: None,
             app_permissions: Arc::new(Mutex::new(HashMap::new())),
             grants: Arc::new(Mutex::new(HashMap::new())),
             get_by_id_reads: AtomicUsize::new(0),
@@ -303,6 +307,41 @@ impl LibraryRepository for MockLibraryRepo {
 
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>> {
         Ok(std::collections::HashMap::new())
+    }
+
+    async fn catalogued_scan_roots(&self, roots: &[(&str, &str)]) -> AppResult<Vec<usize>> {
+        use crate::catalog_workflow::library_path_is_under_root;
+
+        let Some(titles) = &self.scan_root_titles else {
+            return Ok(Vec::new());
+        };
+        let titles = titles.lock().await;
+        let files = match &self.scan_root_files {
+            Some(files) => Some(files.lock().await),
+            None => None,
+        };
+        Ok(roots
+            .iter()
+            .enumerate()
+            .filter_map(|(index, (library_id, path))| {
+                titles
+                    .iter()
+                    .filter(|title| title.library_id == *library_id)
+                    .any(|title| {
+                        title
+                            .folder_path
+                            .as_deref()
+                            .is_some_and(|folder| library_path_is_under_root(folder, path))
+                            || files.as_ref().is_some_and(|files| {
+                                files.iter().any(|file| {
+                                    file.title_id == title.id
+                                        && library_path_is_under_root(&file.file_path, path)
+                                })
+                            })
+                    })
+                    .then_some(index)
+            })
+            .collect())
     }
 }
 

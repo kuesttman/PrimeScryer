@@ -13,7 +13,7 @@ import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   jobRunEventsSubscription,
-  jobRunsQuery,
+  jobRunHistoryQuery,
   jobsQuery,
   latestJobRunsQuery,
   recentJobRunsQuery,
@@ -365,7 +365,7 @@ export const SystemJobsContainer = memo(function SystemJobsContainer() {
     }
     client
       .query(
-        jobRunsQuery,
+        jobRunHistoryQuery,
         {
           jobKey: selectedJobKey,
           ...(selectedCustomJobId ? { customJobId: selectedCustomJobId } : {}),

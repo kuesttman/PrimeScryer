@@ -1,6 +1,7 @@
 use super::*;
 use crate::library::library::library_scan_cancel_requested;
 use crate::library_scan_coordinator::{LibraryScanCoordinator, LibraryScanProjectionReplay};
+use std::collections::HashSet;
 use tokio_util::sync::CancellationToken;
 
 const LIBRARY_SCAN_DISCOVERY_WORK_QUEUE_CAPACITY: usize = 16;
@@ -64,19 +65,122 @@ where
     queued_batches_rx
 }
 
-pub(crate) fn require_directory_library_path(library_path: &str) -> AppResult<&Path> {
-    let root = Path::new(library_path);
-    if !crate::disk::Disk::process()
-        .follow_blocking(root)
-        .is(crate::disk::EntryKind::Directory)
-    {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::library::PATH_NOT_DIRECTORY,
-            format!("library path is not a directory: {library_path}"),
-        ));
-    }
+pub(crate) enum LibraryScanRootState {
+    Ready,
+    Empty,
+    Missing,
+    Unavailable(Option<std::io::Error>),
+}
 
-    Ok(root)
+pub(crate) async fn read_library_scan_root(root: &Path) -> std::io::Result<bool> {
+    crate::disk::Disk::process()
+        .has_entries(root)
+        .await
+        .map_err(Into::into)
+}
+
+pub(crate) async fn library_scan_roots_with_catalog<'a>(
+    app: &AppUseCase,
+    readings: impl IntoIterator<Item = (&'a str, &'a str, &'a std::io::Result<bool>)>,
+) -> AppResult<HashSet<usize>> {
+    let (indexes, candidates): (Vec<_>, Vec<_>) = readings
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, (library_id, path, reading))| match reading {
+            Ok(false) => Some((index, (library_id, path))),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Some((index, (library_id, path)))
+            }
+            _ => None,
+        })
+        .unzip();
+    if candidates.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let occupied = app
+        .services
+        .catalog
+        .libraries
+        .catalogued_scan_roots(&candidates)
+        .await?;
+    Ok(occupied.into_iter().map(|index| indexes[index]).collect())
+}
+
+pub(crate) fn classify_library_scan_root(
+    reading: std::io::Result<bool>,
+    has_catalog: bool,
+) -> LibraryScanRootState {
+    match reading {
+        Ok(true) => LibraryScanRootState::Ready,
+        Ok(false) if !has_catalog => LibraryScanRootState::Empty,
+        Ok(false) => LibraryScanRootState::Unavailable(None),
+        Err(error) if !has_catalog && error.kind() == std::io::ErrorKind::NotFound => {
+            LibraryScanRootState::Missing
+        }
+        Err(error) => LibraryScanRootState::Unavailable(Some(error)),
+    }
+}
+
+pub(crate) fn library_scan_root_unavailable(
+    root: &Path,
+    error: Option<std::io::Error>,
+) -> AppError {
+    use std::io::ErrorKind;
+
+    if root.as_os_str().is_empty() {
+        return AppError::validation_refused(
+            crate::error_reasons::library::ROOTS_NOT_CONFIGURED,
+            "library roots are not configured",
+        );
+    }
+    let message = match error {
+        Some(error) => match error.kind() {
+            ErrorKind::NotFound => "The library root does not exist.".to_string(),
+            ErrorKind::NotADirectory => "The library root is not a directory.".to_string(),
+            ErrorKind::NotConnected => "The library root is disconnected.".to_string(),
+            _ => format!("The library root could not be read ({error})."),
+        },
+        None => "The library root is empty.".to_string(),
+    };
+    AppError::validation_refused_with_facts(
+        crate::error_reasons::library::SCAN_ROOT_UNAVAILABLE,
+        message,
+        vec![crate::RefusalFact::new(
+            "path",
+            crate::stored_paths::path_to_stored_string(root),
+        )],
+    )
+}
+
+#[cfg(test)]
+#[test]
+fn root_read_errors_other_than_absence_are_unavailable_with_or_without_catalog() {
+    use std::io::ErrorKind;
+
+    let root = Path::new("/synthetic/library");
+    for kind in [
+        ErrorKind::NotConnected,
+        ErrorKind::PermissionDenied,
+        ErrorKind::NotADirectory,
+    ] {
+        for catalogued in [true, false] {
+            let LibraryScanRootState::Unavailable(error) =
+                classify_library_scan_root(Err(kind.into()), catalogued)
+            else {
+                panic!("read error {kind:?} must be unavailable");
+            };
+            assert_eq!(error.as_ref().unwrap().kind(), kind);
+            let error = library_scan_root_unavailable(root, error);
+            assert_eq!(
+                error.validation_reason(),
+                Some("LIBRARY_SCAN_ROOT_UNAVAILABLE")
+            );
+            assert_eq!(
+                error.refusal_facts(),
+                &[crate::RefusalFact::new("path", "/synthetic/library")]
+            );
+        }
+    }
 }
 
 pub(crate) struct LibraryScanSessionDropGuard {

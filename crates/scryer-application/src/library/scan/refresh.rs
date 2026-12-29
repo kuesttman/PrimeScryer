@@ -2,7 +2,6 @@ use super::*;
 use crate::library::linked_adoption::{
     LinkedFolder, ResolvedRoots, adopt_pending, adopting, convert_adopted,
 };
-use crate::library_scan_helpers::require_directory_library_path;
 use crate::stored_paths::path_to_stored_string;
 
 async fn title_ready_for_background_refresh(app: &AppUseCase, title: &Title) -> AppResult<bool> {
@@ -118,7 +117,8 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
                 .into_iter()
                 .map(|file| file.file_path)
                 .collect::<HashSet<_>>();
-            Ok::<_, AppError>((file_scan, discovered_paths, existing_paths))
+            let complete = file_scan.inventory_complete;
+            Ok((file_scan, discovered_paths, existing_paths, complete))
         })
         .await
         .map_err(|error| {
@@ -134,7 +134,7 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
             summary.skipped += 1;
         }
         BackgroundRefreshProbeOutcome::Changed(file_scan, probe) => {
-            let scope = if file_scan.inventory_complete {
+            let scope = if probe.is_some() {
                 LibraryScanTitleWorkScope::CompleteEpisodicInventory {
                     folder: folder_path.to_path_buf(),
                     files: file_scan.files,
@@ -148,7 +148,7 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
                 LibraryScanTitleWalkMode::Additive,
                 false,
             );
-            work.pending_probe_signature = Some(probe);
+            work.pending_probe_signature = probe;
             executor.enqueue(work);
             summary.matched += 1;
         }
@@ -173,7 +173,7 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
 
     let probe_outcome =
         run_background_refresh_probe_with_delta(app, &title.id, &entry.path, async {
-            let discovered_files = if entry.is_dir {
+            let (discovered_files, complete) = if entry.is_dir {
                 let scan = app
                     .services
                     .library
@@ -190,9 +190,12 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
                     super::scan_title_scan::TitleFolderLinks::background(Some(session_id)),
                 )
                 .await?;
-                without_dead_links(&entry.path, scan.files).await
+                (
+                    without_dead_links(&entry.path, scan.files).await,
+                    scan.inventory_complete,
+                )
             } else {
-                vec![movie_refresh_entry_to_library_file(entry)]
+                (vec![movie_refresh_entry_to_library_file(entry)], true)
             };
 
             let discovered_paths = discovered_files
@@ -205,7 +208,7 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
                 .filter(|path| movie_refresh_entry_contains_path(entry, path))
                 .collect::<HashSet<_>>();
 
-            Ok::<_, AppError>((discovered_files, discovered_paths, existing_paths))
+            Ok((discovered_files, discovered_paths, existing_paths, complete))
         })
         .await
         .map_err(|error| {
@@ -221,12 +224,8 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
             summary.skipped += 1;
         }
         BackgroundRefreshProbeOutcome::Changed(discovered_files, probe) => {
-            let discovered_paths = discovered_files
-                .iter()
-                .map(|file| file.path.clone())
-                .collect::<HashSet<_>>();
             let scan_folder_path = Some(path_to_stored_string(&entry.path));
-            let mut cleanup = LibraryScanMovieCleanupContext {
+            let cleanup = LibraryScanMovieCleanupContext {
                 canonical_folder_path: title
                     .folder_path
                     .as_deref()
@@ -235,21 +234,8 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
                     .map(ToString::to_string)
                     .or_else(|| scan_folder_path.clone()),
                 scan_folder_path,
-                ..Default::default()
+                folder_partly_unread: probe.is_none(),
             };
-            for collection in collections {
-                let Some(ordered_path) = collection.ordered_path.as_deref() else {
-                    continue;
-                };
-                if movie_refresh_entry_contains_path(entry, ordered_path)
-                    && !discovered_paths.contains(ordered_path)
-                {
-                    cleanup
-                        .stale_collection_paths
-                        .insert(collection.id.clone(), ordered_path.to_owned());
-                }
-            }
-
             let mut work = super::scan_candidates::movie_title_work(
                 title.clone(),
                 discovered_files,
@@ -257,7 +243,7 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
                 cleanup,
                 false,
             );
-            work.pending_probe_signature = Some(probe);
+            work.pending_probe_signature = probe;
             executor.enqueue(work);
             summary.matched += 1;
         }
@@ -679,7 +665,7 @@ pub(super) async fn background_refresh_series(
 ) -> AppResult<LibraryScanSummary> {
     let started_at = Instant::now();
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
-    let root = require_directory_library_path(library_path)?;
+    let root = Path::new(library_path);
 
     let (folders, linked_folders, boundary_rejections, refused_before) = refresh_title_boundaries(
         app,
@@ -919,7 +905,7 @@ pub(super) async fn background_refresh_movies(
 ) -> AppResult<LibraryScanSummary> {
     let started_at = Instant::now();
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
-    let root = require_directory_library_path(library_path)?;
+    let root = Path::new(library_path);
 
     let (folders, linked_folders, boundary_rejections, refused_before) = refresh_title_boundaries(
         app,

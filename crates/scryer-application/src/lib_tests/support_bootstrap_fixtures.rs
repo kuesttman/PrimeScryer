@@ -1622,7 +1622,10 @@ pub(super) fn bootstrap_with_scan_unmatched_and_metadata_tracking_and_repos(
         ..Default::default()
     });
 
-    let linked_libraries = titles.share_library_roots(MockLibraryRepo::default());
+    let linked_libraries = titles.share_library_roots(MockLibraryRepo {
+        scan_root_files: Some(media_files.store.clone()),
+        ..MockLibraryRepo::default()
+    });
     let services = AppServices::builder(
         titles.clone(),
         shows.clone(),

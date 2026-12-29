@@ -10,9 +10,28 @@ import type {
   LibraryScanProgress,
   LibraryScanStatus,
 } from "@/lib/types";
+import type { TranscodeJobReasonFact } from "./transcode-error-message.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Facts carried by a job reason. Drop malformed entries from the response. */
+export function normalizeJobReasonFacts(value: unknown): TranscodeJobReasonFact[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry: unknown) => {
+    if (!isRecord(entry) || typeof entry.key !== "string") return [];
+    const values = Array.isArray(entry.values)
+      ? entry.values.filter((item): item is string => typeof item === "string")
+      : undefined;
+    return [
+      {
+        key: entry.key,
+        value: typeof entry.value === "string" ? entry.value : null,
+        ...(values && values.length > 0 ? { values } : {}),
+      },
+    ];
+  });
 }
 
 function normalizeLibraryScanFacet(
@@ -234,6 +253,9 @@ export function normalizeJobRun(value: unknown): JobRun | null {
     summaryText:
       typeof value.summaryText === "string" ? value.summaryText : null,
     errorText: typeof value.errorText === "string" ? value.errorText : null,
+    outcomeReason:
+      typeof value.outcomeReason === "string" ? value.outcomeReason : null,
+    outcomeFacts: normalizeJobReasonFacts(value.outcomeFacts),
     progressJson: value.progressJson ?? null,
     libraryScanProgress: normalizeLibraryScanProgress(
       value.libraryScanProgress,

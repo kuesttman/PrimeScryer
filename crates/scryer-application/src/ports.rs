@@ -4109,6 +4109,14 @@ pub trait LibraryRepository: Send + Sync {
     /// title counts toward a root of its own library only. Roots with no
     /// titles are absent.
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>>;
+    /// Indexes in `roots` (library id, path) whose configured root holds at
+    /// least one title of that library.
+    async fn catalogued_scan_roots(&self, roots: &[(&str, &str)]) -> AppResult<Vec<usize>> {
+        let _ = roots;
+        Err(AppError::Repository(
+            "this library store cannot check scan root catalog entries".into(),
+        ))
+    }
     /// Whether the background full-hash backfill reads each of these
     /// libraries' files, keyed by library id. A library absent from the map
     /// does not exist. Stores without the setting keep the job on.

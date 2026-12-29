@@ -2046,10 +2046,7 @@ async fn cleanup_missing_movie_title_records(
         } else {
             false
         };
-        let stale_at_refresh = cleanup.stale_collection_paths.get(&collection.id)
-            == collection.ordered_path.as_ref()
-            && collection.ordered_path.is_some();
-        if outside_canonical_folder || missing_by_path || stale_at_refresh {
+        if outside_canonical_folder || missing_by_path {
             stale_collections.push((collection.id, collection.ordered_path));
         }
     }

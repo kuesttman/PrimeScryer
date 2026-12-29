@@ -122,6 +122,12 @@ export type JobRun = {
   summaryJson: unknown;
   summaryText: string | null;
   errorText: string | null;
+  outcomeReason?: string | null;
+  outcomeFacts?: {
+    key: string;
+    value?: string | null;
+    values?: readonly string[] | null;
+  }[];
   progressJson: unknown;
   libraryScanProgress: LibraryScanProgress | null;
 };

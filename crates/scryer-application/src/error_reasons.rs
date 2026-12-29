@@ -173,6 +173,8 @@ pub mod library {
     pub const ROOTS_NOT_CONFIGURED: &str = "LIBRARY_ROOTS_NOT_CONFIGURED";
     /// Library path is not a directory.
     pub const PATH_NOT_DIRECTORY: &str = "LIBRARY_PATH_NOT_DIRECTORY";
+    /// A scan root with catalog entries is missing or empty, or the root could not be read.
+    pub const SCAN_ROOT_UNAVAILABLE: &str = "LIBRARY_SCAN_ROOT_UNAVAILABLE";
     /// Default  library was not found.
     pub const DEFAULT_LIBRARY_NOT_FOUND: &str = "LIBRARY_DEFAULT_LIBRARY_NOT_FOUND";
     /// Requested facet does not match title facet.
@@ -441,6 +443,7 @@ pub mod library {
         SCAN_CANCEL_UNAVAILABLE,
         ROOTS_NOT_CONFIGURED,
         PATH_NOT_DIRECTORY,
+        SCAN_ROOT_UNAVAILABLE,
         DEFAULT_LIBRARY_NOT_FOUND,
         REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
         RENAMER_DISABLED,

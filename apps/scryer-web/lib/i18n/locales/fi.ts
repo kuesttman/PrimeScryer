@@ -2217,6 +2217,8 @@ const fi: LocaleDictionary = {
     "Kirjaston tarkistusistuntoa ei voi peruuttaa.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Kansio ei ole kelvollinen nimikkeen raja tarkistusta varten.",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "Kirjaston juurikansio ei ole käytettävissä",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "Kirjaston tarkistusistuntoa ei löytynyt.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":
