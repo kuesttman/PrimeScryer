@@ -258,7 +258,7 @@ async fn review_freezes_missing_folders_and_requires_a_distinct_stationary_equal
         );
         let mut published_context = context.clone();
         published_context.routes.push(serde_json::from_value(serde_json::json!({
-            "selection": {"kind": "SERIES", "library_id": "lib", "root_id": "lib-root", "drive_id": "drive"},
+            "selection": {"kind": "Series", "library_id": "lib", "root_id": "lib-root", "drive_id": "drive"},
             "root_path": "/fixtures/library",
             "drive_folder_id": "published",
             "naming": {
