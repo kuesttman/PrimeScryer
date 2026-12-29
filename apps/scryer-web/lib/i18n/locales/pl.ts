@@ -17438,6 +17438,41 @@ const pl: LocaleDictionary = {
   "intake.refusal.requestReused": "To żądanie należy do innego skanu.",
   "intake.refusal.profileName": "Wpisz nazwę profilu o długości do 128 bajtów.",
   "intake.refusal.profileNotFound": "Nie znaleziono profilu.",
+  "intake.refusal.notVideo":
+    "Nazwa pozycji nie została rozpoznana jako nazwa pliku wideo.",
+  "intake.refusal.identityUncertain":
+    "Brakuje danych pozwalających zidentyfikować tytuł lub odcinek.",
+  "intake.refusal.evidenceMissing":
+    "W inwentarzu lub katalogu brakuje informacji o pliku.",
+  "intake.refusal.planRoute":
+    "Brakuje trasy docelowej, jest ona nieprawidłowa lub niedostępna.",
+  "intake.refusal.planState":
+    "Plan identyfikacji nie jest jeszcze gotowy do tej operacji.",
+  "intake.refusal.planFailed":
+    "Identyfikacja została zatrzymana. Odśwież stronę przed rozpoczęciem nowego podglądu.",
+  "intake.refusal.groupResolution": "Korekta grupy jest nieprawidłowa.",
+  "intake.refusal.groupVersion":
+    "Grupa się zmieniła. Odśwież stronę przed ponowną edycją.",
+  "intake.refusal.groupNotFound": "Nie znaleziono grupy identyfikacji.",
+  "intake.refusal.planDestinationConflict":
+    "Miejsce docelowe koliduje z innym plikiem lub nie można ustalić jego nazwy.",
+  "intake.refusal.groupKept":
+    "Operator zdecydował się zostawić grupę w bieżącej lokalizacji.",
+  "intake.refusal.planNewTitle": "Tytułu nie ma w katalogu.",
+  "intake.refusal.planNewSeason": "Sezonu nie ma w katalogu.",
+  "intake.refusal.planNewEpisode":
+    "W katalogu nie powiązano żadnego pliku z tym filmem lub odcinkiem.",
+  "intake.refusal.planDifferentBytes":
+    "Istniejący plik ma inny rozmiar lub sumę kontrolną.",
+  "intake.refusal.planEqualBytes":
+    "Istniejący plik ma ten sam rozmiar i sumę kontrolną MD5.",
+  "intake.refusal.planCatalogPath":
+    "Plik jest już w miejscu docelowym zapisanym w katalogu.",
+  "intake.refusal.planEvidenceConflict": "Dostępne dane o pliku są sprzeczne.",
+  "intake.refusal.planVersion":
+    "Podgląd się zmienił. Odśwież stronę przed ponownym uruchomieniem.",
+  "intake.refusal.planKindRequired":
+    "Wybierz kategorię multimediów dla nowego tytułu.",
   "intake.refusal.scanFailed":
     "Nie udało się kontynuować skanowania folderu wejściowego.",
   "intake.refusal.globInvalid":

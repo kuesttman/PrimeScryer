@@ -17259,6 +17259,41 @@ const fi: LocaleDictionary = {
   "intake.refusal.requestReused": "Pyyntö kuuluu toiseen tarkistukseen.",
   "intake.refusal.profileName": "Anna profiilille enintään 128 tavun nimi.",
   "intake.refusal.profileNotFound": "Profiilia ei löytynyt.",
+  "intake.refusal.notVideo":
+    "Kohteen nimeä ei tunnisteta videotiedoston nimeksi.",
+  "intake.refusal.identityUncertain":
+    "Tiedot eivät riitä nimikkeen tai jakson tunnistamiseen.",
+  "intake.refusal.evidenceMissing":
+    "Inventaario tai luettelo ei sisällä tarpeeksi tietoja tiedostosta.",
+  "intake.refusal.planRoute":
+    "Kohdereitti puuttuu, on virheellinen tai ei ole käytettävissä.",
+  "intake.refusal.planState":
+    "Tunnistussuunnitelma ei ole vielä valmis tähän toimintoon.",
+  "intake.refusal.planFailed":
+    "Tunnistus pysähtyi. Päivitä sivu ennen uuden esikatselun aloittamista.",
+  "intake.refusal.groupResolution": "Ryhmän korjaus on virheellinen.",
+  "intake.refusal.groupVersion":
+    "Ryhmä on muuttunut. Päivitä sivu ennen uutta muokkausta.",
+  "intake.refusal.groupNotFound": "Tunnistusryhmää ei löytynyt.",
+  "intake.refusal.planDestinationConflict":
+    "Kohde on ristiriidassa toisen tiedoston kanssa tai sen nimeä ei voitu määrittää.",
+  "intake.refusal.groupKept":
+    "Käyttäjä päätti säilyttää ryhmän nykyisessä sijainnissa.",
+  "intake.refusal.planNewTitle": "Nimike puuttuu luettelosta.",
+  "intake.refusal.planNewSeason": "Kausi puuttuu luettelosta.",
+  "intake.refusal.planNewEpisode":
+    "Luettelossa tähän elokuvaan tai jaksoon ei ole liitetty tiedostoa.",
+  "intake.refusal.planDifferentBytes":
+    "Olemassa olevan tiedoston koko tai tarkistussumma poikkeaa.",
+  "intake.refusal.planEqualBytes":
+    "Olemassa olevan tiedoston koko ja MD5-tarkistussumma ovat samat.",
+  "intake.refusal.planCatalogPath":
+    "Tiedosto on jo luetteloon merkityssä kohteessa.",
+  "intake.refusal.planEvidenceConflict":
+    "Tiedostosta saatavilla olevat tiedot ovat ristiriitaisia.",
+  "intake.refusal.planVersion":
+    "Esikatselu muuttui. Päivitä sivu ennen uutta käynnistystä.",
+  "intake.refusal.planKindRequired": "Valitse uudelle nimikkeelle medialuokka.",
   "intake.refusal.scanFailed":
     "Saapuvien tiedostojen tarkistus ei voinut jatkua.",
   "intake.refusal.globInvalid":

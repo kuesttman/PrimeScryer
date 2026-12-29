@@ -16978,6 +16978,41 @@ const en: LocaleDictionary = {
   "intake.refusal.requestReused": "This request belongs to a different scan.",
   "intake.refusal.profileName": "Enter a profile name of up to 128 bytes.",
   "intake.refusal.profileNotFound": "The profile was not found.",
+  "intake.refusal.notVideo":
+    "This entry does not have a supported video filename.",
+  "intake.refusal.identityUncertain":
+    "There is insufficient evidence to identify the title or episode.",
+  "intake.refusal.evidenceMissing":
+    "There is insufficient information about the file in the inventory or catalog.",
+  "intake.refusal.planRoute":
+    "A destination route is missing, invalid, or inaccessible.",
+  "intake.refusal.planState":
+    "The identification plan is not ready for this operation.",
+  "intake.refusal.planFailed":
+    "Identification stopped. Refresh before starting a new preview.",
+  "intake.refusal.groupResolution": "The group correction is invalid.",
+  "intake.refusal.groupVersion":
+    "The group has changed. Refresh before editing it again.",
+  "intake.refusal.groupNotFound": "The identification group was not found.",
+  "intake.refusal.planDestinationConflict":
+    "The destination conflicts with another file or its name cannot be resolved.",
+  "intake.refusal.groupKept": "The operator chose to keep this group in place.",
+  "intake.refusal.planNewTitle": "The title is missing from the catalog.",
+  "intake.refusal.planNewSeason": "The season is missing from the catalog.",
+  "intake.refusal.planNewEpisode":
+    "The catalog has no file linked to this movie or episode.",
+  "intake.refusal.planDifferentBytes":
+    "The existing file differs in size or checksum.",
+  "intake.refusal.planEqualBytes":
+    "The existing file has the same size and MD5 checksum.",
+  "intake.refusal.planCatalogPath":
+    "The file is already at its cataloged destination.",
+  "intake.refusal.planEvidenceConflict":
+    "The available file evidence is inconsistent.",
+  "intake.refusal.planVersion":
+    "The preview changed. Refresh before starting it again.",
+  "intake.refusal.planKindRequired":
+    "Choose a media category for the new title.",
   "intake.refusal.scanFailed": "The intake scan could not continue.",
   "intake.refusal.globInvalid":
     "The glob pattern is invalid or uses unsupported syntax.",

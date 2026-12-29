@@ -16884,6 +16884,39 @@ const ko: LocaleDictionary = {
   "intake.refusal.requestReused": "이 요청은 다른 스캔에 속합니다.",
   "intake.refusal.profileName": "128바이트 이하의 프로필 이름을 입력하세요.",
   "intake.refusal.profileNotFound": "프로필을 찾을 수 없습니다.",
+  "intake.refusal.notVideo":
+    "이 항목의 이름을 동영상 파일 이름으로 인식할 수 없습니다.",
+  "intake.refusal.identityUncertain":
+    "타이틀 또는 에피소드를 식별할 근거가 부족합니다.",
+  "intake.refusal.evidenceMissing":
+    "인벤토리 또는 카탈로그에 파일 정보가 부족합니다.",
+  "intake.refusal.planRoute":
+    "대상 경로가 없거나 유효하지 않거나 접근할 수 없습니다.",
+  "intake.refusal.planState":
+    "식별 계획이 아직 이 작업을 수행할 수 있는 상태가 아닙니다.",
+  "intake.refusal.planFailed":
+    "식별이 중단되었습니다. 새 미리보기를 시작하기 전에 페이지를 새로고침하세요.",
+  "intake.refusal.groupResolution": "그룹 수정 내용이 유효하지 않습니다.",
+  "intake.refusal.groupVersion":
+    "그룹이 변경되었습니다. 다시 편집하기 전에 페이지를 새로고침하세요.",
+  "intake.refusal.groupNotFound": "식별 그룹을 찾을 수 없습니다.",
+  "intake.refusal.planDestinationConflict":
+    "대상이 다른 파일과 충돌하거나 이름을 결정할 수 없습니다.",
+  "intake.refusal.groupKept": "운영자가 이 그룹을 현재 위치에 두기로 했습니다.",
+  "intake.refusal.planNewTitle": "카탈로그에 이 타이틀이 없습니다.",
+  "intake.refusal.planNewSeason": "카탈로그에 이 시즌이 없습니다.",
+  "intake.refusal.planNewEpisode":
+    "카탈로그에서 이 영화 또는 에피소드에 연결된 파일이 없습니다.",
+  "intake.refusal.planDifferentBytes":
+    "기존 파일의 크기 또는 체크섬이 다릅니다.",
+  "intake.refusal.planEqualBytes": "기존 파일의 크기와 MD5 체크섬이 같습니다.",
+  "intake.refusal.planCatalogPath":
+    "파일이 이미 카탈로그에 등록된 대상 위치에 있습니다.",
+  "intake.refusal.planEvidenceConflict":
+    "파일에 관해 확인된 정보가 서로 일치하지 않습니다.",
+  "intake.refusal.planVersion":
+    "미리보기가 변경되었습니다. 다시 시작하기 전에 페이지를 새로고침하세요.",
+  "intake.refusal.planKindRequired": "새 제목의 미디어 카테고리를 선택하세요.",
   "intake.refusal.scanFailed": "수신 폴더 스캔을 계속할 수 없습니다.",
   "intake.refusal.globInvalid":
     "glob 패턴이 잘못되었거나 지원하지 않는 구문을 사용합니다.",

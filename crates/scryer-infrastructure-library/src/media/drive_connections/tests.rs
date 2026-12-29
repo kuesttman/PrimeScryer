@@ -2503,6 +2503,7 @@ async fn inventory_regressions(harness: &Harness) {
                     path: Some("file.mkv".into()),
                     rule_index: None,
                     size_bytes: Some(1),
+                    md5: None,
                     reason: None,
                 }],
                 skipped_ids: vec![],

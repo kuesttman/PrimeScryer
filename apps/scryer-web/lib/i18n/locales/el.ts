@@ -17696,6 +17696,42 @@ const el: LocaleDictionary = {
   "intake.refusal.requestReused": "Το αίτημα ανήκει σε άλλη σάρωση.",
   "intake.refusal.profileName": "Εισαγάγετε όνομα προφίλ έως 128 byte.",
   "intake.refusal.profileNotFound": "Το προφίλ δεν βρέθηκε.",
+  "intake.refusal.notVideo":
+    "Το όνομα της καταχώρισης δεν αναγνωρίζεται ως όνομα αρχείου βίντεο.",
+  "intake.refusal.identityUncertain":
+    "Τα διαθέσιμα στοιχεία δεν επαρκούν για την ταυτοποίηση του τίτλου ή του επεισοδίου.",
+  "intake.refusal.evidenceMissing":
+    "Δεν υπάρχουν αρκετές πληροφορίες για το αρχείο στην απογραφή ή στον κατάλογο.",
+  "intake.refusal.planRoute":
+    "Μια διαδρομή προορισμού λείπει, δεν είναι έγκυρη ή δεν είναι προσβάσιμη.",
+  "intake.refusal.planState":
+    "Το σχέδιο ταυτοποίησης δεν είναι ακόμα έτοιμο για αυτή την ενέργεια.",
+  "intake.refusal.planFailed":
+    "Η ταυτοποίηση διακόπηκε. Ανανεώστε τη σελίδα πριν ξεκινήσετε νέα προεπισκόπηση.",
+  "intake.refusal.groupResolution": "Η διόρθωση της ομάδας δεν είναι έγκυρη.",
+  "intake.refusal.groupVersion":
+    "Η ομάδα άλλαξε. Ανανεώστε τη σελίδα πριν την επεξεργαστείτε ξανά.",
+  "intake.refusal.groupNotFound": "Η ομάδα ταυτοποίησης δεν βρέθηκε.",
+  "intake.refusal.planDestinationConflict":
+    "Ο προορισμός συγκρούεται με άλλο αρχείο ή δεν μπορεί να προσδιοριστεί το όνομά του.",
+  "intake.refusal.groupKept":
+    "Ο χειριστής επέλεξε να διατηρήσει την ομάδα στην τρέχουσα θέση της.",
+  "intake.refusal.planNewTitle": "Ο τίτλος λείπει από τον κατάλογο.",
+  "intake.refusal.planNewSeason": "Η σεζόν λείπει από τον κατάλογο.",
+  "intake.refusal.planNewEpisode":
+    "Στον κατάλογο δεν υπάρχει αρχείο συνδεδεμένο με αυτή την ταινία ή το επεισόδιο.",
+  "intake.refusal.planDifferentBytes":
+    "Το υπάρχον αρχείο έχει διαφορετικό μέγεθος ή άθροισμα ελέγχου.",
+  "intake.refusal.planEqualBytes":
+    "Το υπάρχον αρχείο έχει το ίδιο μέγεθος και άθροισμα ελέγχου MD5.",
+  "intake.refusal.planCatalogPath":
+    "Το αρχείο βρίσκεται ήδη στον προορισμό που έχει καταγραφεί στον κατάλογο.",
+  "intake.refusal.planEvidenceConflict":
+    "Τα διαθέσιμα στοιχεία για το αρχείο είναι αντιφατικά.",
+  "intake.refusal.planVersion":
+    "Η προεπισκόπηση άλλαξε. Ανανεώστε τη σελίδα πριν ξεκινήσετε ξανά.",
+  "intake.refusal.planKindRequired":
+    "Επιλέξτε κατηγορία πολυμέσων για τον νέο τίτλο.",
   "intake.refusal.scanFailed":
     "Η σάρωση εισερχομένων δεν μπόρεσε να συνεχιστεί.",
   "intake.refusal.globInvalid":

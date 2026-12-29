@@ -1,3 +1,5 @@
+mod identification;
+
 use std::collections::HashSet;
 
 use async_trait::async_trait;
@@ -646,7 +648,7 @@ impl InventoryRepository for IntakeStore {
                 ).await?.is_none() {
                     return Ok(true);
                 }
-                for table in ["ps_intake_items", "ps_intake_folders"] {
+                for table in ["ps_intake_items", "ps_intake_folders", "ps_intake_groups"] {
                     let sql = format!("SELECT sequence FROM {table} WHERE batch_id = {{}} ORDER BY sequence LIMIT 1");
                     if SqlRuntime::fetch_optional(SqlExec::Tx(tx), &sql, &[text(&id)]).await?.is_some() {
                         let sql = format!(
@@ -657,6 +659,9 @@ impl InventoryRepository for IntakeStore {
                         SqlRuntime::execute(SqlExec::Tx(tx), &sql, &[text(&id), text(&id), SqlArg::I64(PRUNE_LIMIT)]).await?;
                         return Ok(true);
                     }
+                }
+                if identification::prune_replay_keys(tx, &id, PRUNE_LIMIT).await? {
+                    return Ok(true);
                 }
                 SqlRuntime::execute(
                     SqlExec::Tx(tx), "DELETE FROM ps_intake_batches WHERE id = {}", &[text(&id)],
@@ -781,8 +786,8 @@ async fn accept(
         tx,
         "INSERT INTO ps_intake_items
              (batch_id, drive_file_id, sequence, decision, rule_index, path, target, size_bytes,
-              name_json, parent_path, reason)",
-        11,
+              name_json, parent_path, reason, md5)",
+        12,
         items,
         "",
     )
@@ -845,7 +850,7 @@ fn item_values(
     item: Option<InventoryObservation>,
     parent: &str,
 ) -> AppResult<Vec<SqlArg>> {
-    let (decision, rule, path, target, size, name, parent_path, reason) =
+    let (decision, rule, path, target, size, name, parent_path, reason, md5) =
         match item {
             Some(item) => (
                 Some(item.decision.as_str().to_owned()),
@@ -863,9 +868,10 @@ fn item_values(
                 })?),
                 Some(parent.to_owned()),
                 item.reason.map(str::to_owned),
+                item.md5,
             ),
             // A shortcut counts as an observation but never appears in intakeItems.
-            None => (None, None, None, None, None, None, None, None),
+            None => (None, None, None, None, None, None, None, None, None),
         };
     Ok(vec![
         text(batch_id),
@@ -879,5 +885,6 @@ fn item_values(
         SqlArg::OptText(name),
         SqlArg::OptText(parent_path),
         SqlArg::OptText(reason),
+        SqlArg::OptText(md5),
     ])
 }

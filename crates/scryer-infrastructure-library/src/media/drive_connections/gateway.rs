@@ -627,6 +627,7 @@ impl DriveGateway for GoogleDriveGateway {
                 name: item.name,
                 target,
                 size_bytes,
+                md5: item.md5,
                 can_list_children: item.capabilities.can_list_children,
             });
         }

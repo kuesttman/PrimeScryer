@@ -17084,6 +17084,41 @@ const cs: LocaleDictionary = {
   "intake.refusal.profileName":
     "Zadejte název profilu o délce nejvýše 128 bajtů.",
   "intake.refusal.profileNotFound": "Profil nebyl nalezen.",
+  "intake.refusal.notVideo":
+    "Název této položky nebyl rozpoznán jako název souboru videa.",
+  "intake.refusal.identityUncertain":
+    "Pro identifikaci titulu nebo epizody není dostatek podkladů.",
+  "intake.refusal.evidenceMissing":
+    "V inventáři nebo katalogu není o souboru dost informací.",
+  "intake.refusal.planRoute":
+    "Cílová trasa chybí, je neplatná nebo není přístupná.",
+  "intake.refusal.planState":
+    "Plán identifikace ještě není připraven na tuto operaci.",
+  "intake.refusal.planFailed":
+    "Identifikace se zastavila. Před spuštěním nového náhledu obnovte stránku.",
+  "intake.refusal.groupResolution": "Oprava skupiny je neplatná.",
+  "intake.refusal.groupVersion":
+    "Skupina se změnila. Před další úpravou obnovte stránku.",
+  "intake.refusal.groupNotFound": "Skupina identifikace nebyla nalezena.",
+  "intake.refusal.planDestinationConflict":
+    "Cíl je v konfliktu s jiným souborem nebo nelze určit jeho název.",
+  "intake.refusal.groupKept":
+    "Operátor se rozhodl ponechat tuto skupinu na stávajícím místě.",
+  "intake.refusal.planNewTitle": "Titul v katalogu chybí.",
+  "intake.refusal.planNewSeason": "Řada v katalogu chybí.",
+  "intake.refusal.planNewEpisode":
+    "V katalogu není k tomuto filmu ani epizodě přiřazen žádný soubor.",
+  "intake.refusal.planDifferentBytes":
+    "Stávající soubor má jinou velikost nebo kontrolní součet.",
+  "intake.refusal.planEqualBytes":
+    "Stávající soubor má stejnou velikost a kontrolní součet MD5.",
+  "intake.refusal.planCatalogPath":
+    "Soubor je již v cílovém umístění zaznamenaném v katalogu.",
+  "intake.refusal.planEvidenceConflict":
+    "Dostupné údaje o souboru si odporují.",
+  "intake.refusal.planVersion":
+    "Náhled se změnil. Před novým spuštěním obnovte stránku.",
+  "intake.refusal.planKindRequired": "Vyberte kategorii médií pro nový titul.",
   "intake.refusal.scanFailed": "Prohledávání vstupu nemohlo pokračovat.",
   "intake.refusal.globInvalid":
     "Vzor glob je neplatný nebo používá nepodporovanou syntaxi.",

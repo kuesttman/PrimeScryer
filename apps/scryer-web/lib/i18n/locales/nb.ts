@@ -17327,6 +17327,42 @@ const nb: LocaleDictionary = {
   "intake.refusal.requestReused": "Forespørselen tilhører en annen skanning.",
   "intake.refusal.profileName": "Skriv inn et profilnavn på høyst 128 byte.",
   "intake.refusal.profileNotFound": "Profilen ble ikke funnet.",
+  "intake.refusal.notVideo":
+    "Navnet på oppføringen gjenkjennes ikke som et videofilnavn.",
+  "intake.refusal.identityUncertain":
+    "Det finnes ikke nok opplysninger til å identifisere tittelen eller episoden.",
+  "intake.refusal.evidenceMissing":
+    "Inventaret eller katalogen inneholder ikke nok opplysninger om filen.",
+  "intake.refusal.planRoute":
+    "En målrute mangler, er ugyldig eller er utilgjengelig.",
+  "intake.refusal.planState":
+    "Identifiseringsplanen er ennå ikke klar for denne handlingen.",
+  "intake.refusal.planFailed":
+    "Identifiseringen stoppet. Oppdater siden før du starter en ny forhåndsvisning.",
+  "intake.refusal.groupResolution": "Gruppekorrigeringen er ugyldig.",
+  "intake.refusal.groupVersion":
+    "Gruppen er endret. Oppdater siden før du redigerer den på nytt.",
+  "intake.refusal.groupNotFound": "Fant ikke identifiseringsgruppen.",
+  "intake.refusal.planDestinationConflict":
+    "Målet er i konflikt med en annen fil, eller navnet kan ikke bestemmes.",
+  "intake.refusal.groupKept":
+    "Operatøren valgte å beholde gruppen på gjeldende plassering.",
+  "intake.refusal.planNewTitle": "Tittelen mangler i katalogen.",
+  "intake.refusal.planNewSeason": "Sesongen mangler i katalogen.",
+  "intake.refusal.planNewEpisode":
+    "Katalogen har ingen fil knyttet til denne filmen eller episoden.",
+  "intake.refusal.planDifferentBytes":
+    "Den eksisterende filen har en annen størrelse eller kontrollsum.",
+  "intake.refusal.planEqualBytes":
+    "Den eksisterende filen har samme størrelse og MD5-kontrollsum.",
+  "intake.refusal.planCatalogPath":
+    "Filen er allerede på målet som er registrert i katalogen.",
+  "intake.refusal.planEvidenceConflict":
+    "De tilgjengelige opplysningene om filen er motstridende.",
+  "intake.refusal.planVersion":
+    "Forhåndsvisningen er endret. Oppdater siden før du starter på nytt.",
+  "intake.refusal.planKindRequired":
+    "Velg en mediekategori for den nye tittelen.",
   "intake.refusal.scanFailed": "Skanningen av inngangen kunne ikke fortsette.",
   "intake.refusal.globInvalid":
     "Globmønsteret er ugyldig eller bruker syntaks som ikke støttes.",

@@ -557,6 +557,22 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "ps_intake_items",
         classification: BackupTableClassification::ResetOnRestore,
     },
+    BackupTableCatalogEntry {
+        table: "ps_intake_plans",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_intake_groups",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_intake_plan_items",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_intake_replay_keys",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
     // PrimeScryer: end.
     // Legacy: no current migration creates this table, but installs that
     // upgraded through the pre-0122 schema may still carry it. The entry is
@@ -2367,6 +2383,26 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
     PrimeScryerBackupTable {
         table: "ps_intake_items",
         references: &["ps_intake_batches"],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_intake_plans",
+        references: &["ps_intake_batches"],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_intake_groups",
+        references: &["ps_intake_plans"],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_intake_plan_items",
+        references: &["ps_intake_items", "ps_intake_groups"],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_intake_replay_keys",
+        references: &["ps_intake_plans"],
         instants: &[],
     },
 ];

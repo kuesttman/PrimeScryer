@@ -4,7 +4,7 @@
 
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 use scryer_application::drive_connections::{DriveConnections, SecretText};
-use scryer_application::intake::InventoryState;
+use scryer_application::intake::{InventoryState, identification::GroupResolution};
 use scryer_domain::AppPermission;
 use scryer_interface_core::require_app_permission;
 
@@ -12,7 +12,7 @@ use crate::context::{app_from_ctx, require_config_app_permission, to_gql_error};
 use crate::types::{
     DriveAccountTestPayload, DriveKeyFile, DriveKeyUploadPayload, DriveOAuthSecret,
     DriveOAuthStartPayload, DriveRootPayload, IntakeBatchPayload, IntakeProfilePayload, Long,
-    StartIntakePreviewInput,
+    ResolveIntakeGroupInput, StartIntakeIdentificationInput, StartIntakePreviewInput,
 };
 
 /// Google Drive connection changes.
@@ -265,6 +265,91 @@ impl DriveConnectionMutations {
         #[graphql(desc = "The intake batch ID.")] batch_id: ID,
     ) -> GqlResult<IntakeBatchPayload> {
         change_intake(ctx, batch_id, InventoryState::Cancelled).await
+    }
+
+    /// Queues identification of a completed inventory or rebuilds a preview using its current version.
+    /// Rebuilding discards all manual group corrections.
+    async fn start_intake_identification(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            desc = "The inventory revision, expected plan version for a rebuild, and destination routes."
+        )]
+        input: StartIntakeIdentificationInput,
+    ) -> GqlResult<bool> {
+        let (drive, actor) = intake(ctx).await?;
+        drive
+            .intake_identification()
+            .map_err(to_gql_error)?
+            .start(
+                &app_from_ctx(ctx)?,
+                &actor,
+                &input.batch_id,
+                input.expected_revision.0,
+                input.expected_plan_version.map(|version| version.0),
+                input.routes.into_iter().map(Into::into).collect(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
+    }
+
+    /// Resumes the caller's identification from its saved checkpoint after INTAKE_PLAN_FAILED
+    /// or after access to the routes is restored following INTAKE_PLAN_ROUTE.
+    /// Keeps all manual group corrections.
+    async fn resume_intake_identification(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The intake batch ID.")] batch_id: ID,
+        #[graphql(desc = "The plan version most recently read by the caller.")]
+        expected_plan_version: Long,
+    ) -> GqlResult<bool> {
+        let (drive, actor) = intake(ctx).await?;
+        drive
+            .intake_identification()
+            .map_err(to_gql_error)?
+            .resume(
+                &app_from_ctx(ctx)?,
+                &actor,
+                &batch_id,
+                expected_plan_version.0,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
+    }
+
+    /// Queues a versioned group correction and recalculates affected decisions.
+    async fn resolve_intake_group(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The group, its expected version and the operator's correction.")]
+        input: ResolveIntakeGroupInput,
+    ) -> GqlResult<bool> {
+        let (drive, actor) = intake(ctx).await?;
+        let season = input.season.map(u32::try_from).transpose().map_err(|_| {
+            use scryer_application::intake::refusal::{GROUP_RESOLUTION, refused};
+            to_gql_error(refused(GROUP_RESOLUTION, None, None))
+        })?;
+        drive
+            .intake_identification()
+            .map_err(to_gql_error)?
+            .resolve(
+                &app_from_ctx(ctx)?,
+                &actor,
+                &input.batch_id,
+                &input.group_id,
+                input.expected_version.0,
+                GroupResolution {
+                    keep: input.keep,
+                    title_id: input.title_id.map(|id| id.0),
+                    season,
+                    kind: input.kind.map(Into::into),
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
     }
 
     /// Saves the source and rules of the caller's completed scan as a named profile.

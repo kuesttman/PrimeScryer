@@ -97,6 +97,321 @@ async fn intake_inventory_uses_the_preview_permission_and_stable_refusals() {
     );
 }
 
+#[tokio::test]
+async fn intake_identification_requires_settings_access_and_hides_other_owners() {
+    use scryer_application::intake::{InventoryRepository, InventorySnapshot, InventorySource};
+    use std::time::Duration;
+
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let harness = Harness::new().await;
+        let store = IntakeStore::new(harness.ctx.db.datastore());
+        let batch = store
+            .start(
+                &harness.actor.id,
+                "fixture",
+                InventorySnapshot {
+                    source: InventorySource {
+                        drive_id: "drive".into(),
+                        root_id: "root".into(),
+                        folder_id: "entry".into(),
+                        folder_name: None,
+                    },
+                    account_id: "account".into(),
+                    credential_revision: 1,
+                    rules: vec![],
+                },
+                chrono::Utc::now(),
+            )
+            .await
+            .unwrap();
+        let query = "query($id: ID!) { intakePlan(batchId: $id) { state } }";
+        let vars = json!({"id": batch.id});
+        let mut viewer = User::new_admin("fixture-viewer");
+        viewer.authorization.app = AppPermissionMask::default();
+        viewer.authorization.loaded = true;
+        harness.ctx.users.create(viewer.clone()).await.unwrap();
+        let denied = harness.execute_as(viewer, query, vars.clone()).await;
+        assert_eq!(denied["errors"][0]["extensions"]["code"], "UNAUTHORIZED");
+
+        let owned = harness.execute(query, vars.clone()).await;
+        assert!(owned.get("errors").is_none(), "{owned}");
+        assert_eq!(owned["data"]["intakePlan"], Value::Null);
+
+        let mut other = User::new_admin("fixture-other-operator");
+        other.authorization.app = AppPermissionMask::ALL;
+        other.authorization.loaded = true;
+        harness.ctx.users.create(other.clone()).await.unwrap();
+        let hidden = harness.execute_as(other, query, vars).await;
+        assert_eq!(
+            hidden["errors"][0]["extensions"]["reason"],
+            "INTAKE_BATCH_NOT_FOUND"
+        );
+    })
+    .await
+    .expect("identification API authorization test completes");
+}
+
+#[tokio::test]
+async fn intake_identification_resumes_a_failed_route_when_permission_returns() {
+    use scryer_application::intake::identification::{
+        IdentificationRepository, IntakeKind, IntakeNaming, PlanRoute, PlanState, RouteSelection,
+    };
+    use scryer_application::intake::{
+        InventoryRepository, InventorySnapshot, InventorySource, InventoryState, refusal,
+    };
+    use scryer_domain::LibraryPermissionMask;
+
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let harness = Harness::new().await;
+        let store = IntakeStore::new(harness.ctx.db.datastore());
+        let actor = &harness.actor;
+        let now = chrono::Utc::now();
+        let batch = InventoryRepository::start(
+            &store,
+            &actor.id,
+            "resume-route",
+            InventorySnapshot {
+                source: InventorySource {
+                    drive_id: "drive".into(),
+                    root_id: "root".into(),
+                    folder_id: "entry".into(),
+                    folder_name: None,
+                },
+                account_id: "synthetic-account".into(),
+                credential_revision: 1,
+                rules: vec![],
+            },
+            now,
+        )
+        .await
+        .unwrap();
+        let inventory = InventoryRepository::work(&store, now)
+            .await
+            .unwrap()
+            .unwrap();
+        store
+            .finish(&inventory, InventoryState::Ready, None, now)
+            .await
+            .unwrap();
+        let batch = store.batch(&actor.id, &batch.id, now).await.unwrap();
+        let library_id = "series_default_library";
+        IdentificationRepository::start(
+            &store,
+            &actor.id,
+            &batch.id,
+            batch.revision,
+            None,
+            vec![PlanRoute {
+                selection: RouteSelection {
+                    kind: IntakeKind::Series,
+                    library_id: library_id.into(),
+                    root_id: format!("canonical_root_for_{library_id}"),
+                    drive_id: "drive".into(),
+                },
+                root_path: "/synthetic/library".into(),
+                drive_folder_id: "destination".into(),
+                naming: serde_json::from_value::<IntakeNaming>(json!({
+                    "template": "{title} {episode_code}", "folder_template": "{title}",
+                    "season_template": "Season {season}", "specials_template": "Specials",
+                    "colon_replacement": "remove", "missing_metadata": "skip"
+                }))
+                .unwrap(),
+            }],
+        )
+        .await
+        .unwrap();
+        let checkpoint = IdentificationRepository::work(&store, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        store.fail(&checkpoint, refusal::PLAN_ROUTE).await.unwrap();
+
+        let mutation = "mutation($batch: ID!, $version: Long!) {
+            resumeIntakeIdentification(batchId: $batch, expectedPlanVersion: $version)
+        }";
+        let vars = json!({"batch": batch.id, "version": checkpoint.version});
+        let mut operator = actor.clone();
+        operator.authorization.app = AppPermissionMask::NONE;
+        operator.authorization.default_library = LibraryPermissionMask::NONE;
+        operator.authorization.libraries.clear();
+        let denied = harness
+            .execute_as(operator.clone(), mutation, vars.clone())
+            .await;
+        assert_eq!(denied["errors"][0]["extensions"]["code"], "UNAUTHORIZED");
+
+        operator.authorization.app = AppPermissionMask::MANAGE_SYSTEM_SETTINGS;
+        let denied = harness
+            .execute_as(operator.clone(), mutation, vars.clone())
+            .await;
+        assert_eq!(
+            denied["errors"][0]["extensions"]["reason"],
+            refusal::PLAN_ROUTE
+        );
+        let failed = store.status(&actor.id, &batch.id).await.unwrap().unwrap();
+        assert_eq!(failed.state, PlanState::Failed);
+        assert_eq!(failed.reason.as_deref(), Some(refusal::PLAN_ROUTE));
+
+        operator
+            .authorization
+            .libraries
+            .insert(library_id.into(), LibraryPermissionMask::MANAGE_LIBRARY);
+        let resumed = harness.execute_as(operator, mutation, vars).await;
+        assert!(resumed.get("errors").is_none(), "{resumed}");
+        assert_eq!(resumed["data"]["resumeIntakeIdentification"], true);
+        let work = IdentificationRepository::work(&store, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (work.phase, work.cursor, work.version),
+            (checkpoint.phase, checkpoint.cursor, checkpoint.version)
+        );
+    })
+    .await
+    .expect("identification route resume test completes");
+}
+
+#[tokio::test]
+async fn intake_identification_classifies_routes_and_refuses_a_disabled_facet() {
+    use scryer_application::LibraryRepository;
+    use scryer_application::intake::identification::{
+        Identification, IdentificationRepository, IntakeKind, IntakeNaming, PlanRoute, PlanState,
+        RouteSelection,
+    };
+    use scryer_application::intake::{
+        FilterTarget, InventoryDecision, InventoryObservation, InventoryPage, InventoryRepository,
+        InventorySnapshot, InventorySource, InventoryState,
+    };
+    use scryer_infrastructure_library::catalog_local_facts::CatalogLocalFactsStore;
+    use std::time::Duration;
+    use tokio_util::sync::CancellationToken;
+
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let harness = Harness::new().await;
+        super::seed_typed_settings_definitions(&harness.ctx).await;
+        let store = Arc::new(IntakeStore::new(harness.ctx.db.datastore()));
+        let planner = Identification::new(
+            store.clone(),
+            Arc::new(CatalogLocalFactsStore::new(harness.ctx.db.datastore())),
+        );
+        let now = chrono::Utc::now();
+        let actor = &harness.actor;
+        harness.ctx.libraries
+            .set_app_permission_mask_for_user(&actor.id, AppPermissionMask::ALL)
+            .await.unwrap();
+        let inventory = InventoryRepository::start(
+            &*store, &actor.id, "classify-fixture",
+            InventorySnapshot {
+                source: InventorySource {
+                    drive_id: "drive".into(),
+                    root_id: "root".into(),
+                    folder_id: "intake".into(),
+                    folder_name: None,
+                },
+                account_id: "synthetic-account".into(),
+                credential_revision: 1,
+                rules: vec![],
+            }, now,
+        ).await.unwrap();
+        let work = InventoryRepository::work(&*store, now).await.unwrap().unwrap();
+        let folder = store.next_folder(&work, now).await.unwrap().unwrap();
+        let name = "Synthetic.Episode.2020.S01E01.1080p.WEB-DL.mkv";
+        store.accept(&work, &folder, InventoryPage {
+            observed: 1,
+            skipped_ids: vec![],
+            items: vec![InventoryObservation {
+                id: "fixture-file".into(),
+                name: name.into(),
+                reason: None,
+                decision: InventoryDecision::Included,
+                rule_index: None,
+                path: Some(name.into()),
+                target: FilterTarget::File,
+                size_bytes: Some(10),
+                md5: Some("0123456789abcdef0123456789abcdef".into()),
+            }],
+            next_token: None,
+        }, now).await.unwrap();
+        store.finish(&work, InventoryState::Ready, None, now).await.unwrap();
+        let inventory = store.batch(&actor.id, &inventory.id, now).await.unwrap();
+        let route = |kind: IntakeKind| {
+            let library_id = format!("{}_default_library", kind.facet().as_str());
+            PlanRoute {
+                selection: RouteSelection {
+                    kind,
+                    root_id: format!("canonical_root_for_{library_id}"),
+                    library_id,
+                    drive_id: "drive".into(),
+                },
+                root_path: "/synthetic/library".into(),
+                drive_folder_id: "destination".into(),
+                naming: serde_json::from_value::<IntakeNaming>(json!({
+                    "template": "{title} {episode_code}", "folder_template": "{title}",
+                    "season_template": "Season {season}", "specials_template": "Specials",
+                    "colon_replacement": "remove", "missing_metadata": "skip"
+                })).unwrap(),
+            }
+        };
+
+        let mut version = None;
+        for (routes, expected) in [
+            (vec![route(IntakeKind::Series), route(IntakeKind::Anime)], "INTAKE_PLAN_KIND_REQUIRED"),
+            (vec![route(IntakeKind::Anime)], "INTAKE_PLAN_NEW_TITLE"),
+            (vec![route(IntakeKind::Anime)], "INTAKE_PLAN_FACET_DISABLED"),
+        ] {
+            if expected == "INTAKE_PLAN_FACET_DISABLED" {
+                harness.data("mutation {
+                    updateGeneralSettings(input: { disabledFacets: [ANIME] }) { disabledFacets }
+                }", json!({})).await;
+                let response = harness.execute(
+                    "mutation($input: StartIntakeIdentificationInput!) {
+                        startIntakeIdentification(input: $input)
+                    }",
+                    json!({"input": {
+                        "batchId": inventory.id, "expectedRevision": inventory.revision,
+                        "expectedPlanVersion": version,
+                        "routes": [{"kind": "ANIME", "libraryId": "anime_default_library",
+                            "rootId": "canonical_root_for_anime_default_library", "driveId": "drive"}],
+                    }}),
+                ).await;
+                assert_eq!(response["errors"][0]["extensions"]["reason"], "SETTINGS_FACET_DISABLED");
+            }
+            // Seed the persisted job directly to cover a previously admitted
+            // route whose facet is now disabled, without contacting Drive.
+            IdentificationRepository::start(
+                &*store, &actor.id, &inventory.id, inventory.revision, version, routes,
+            ).await.unwrap();
+            let stop = CancellationToken::new();
+            let completed = async {
+                loop {
+                    let status = store.status(&actor.id, &inventory.id).await.unwrap().unwrap();
+                    match status.state {
+                        PlanState::Ready => {
+                            stop.cancel();
+                            break status.version;
+                        }
+                        PlanState::Failed => panic!("identification failed: {:?}", status.reason),
+                        PlanState::Resolving => tokio::task::yield_now().await,
+                    }
+                }
+            };
+            let ((), current) = tokio::join!(planner.run(&harness.ctx.app, stop.clone()), completed);
+            version = Some(current);
+            let group = store.groups(&inventory.id, 0, 1).await.unwrap().remove(0);
+            let items = IdentificationRepository::items(&*store, &inventory.id, &group.id, 0, 1)
+                .await.unwrap();
+            assert_eq!(items[0].reason, expected);
+            if expected == "INTAKE_PLAN_NEW_TITLE" {
+                let destination = items[0].details.destination.as_ref().unwrap();
+                assert_eq!(destination.library_id, "anime_default_library");
+                assert!(!destination.relative_path.contains(".."));
+            } else {
+                assert!(items[0].details.destination.is_none());
+            }
+        }
+    }).await.expect("intake identification completes");
+}
+
 /// The PEM of a fresh key and its base64 body, which must appear nowhere.
 fn fresh_key() -> (String, String) {
     let pair = KeyPair::generate(KeySize::Rsa2048).expect("test key");
@@ -120,6 +435,7 @@ struct Harness {
 impl Harness {
     async fn new() -> Self {
         let ctx = TestContext::new().await;
+        let intake_store = Arc::new(IntakeStore::new(ctx.db.datastore()));
         let connections = Arc::new(
             DriveConnections::new(
                 Arc::new(DriveConnectionStore::new(ctx.db.datastore())),
@@ -127,9 +443,11 @@ impl Harness {
                 Arc::new(GoogleDriveGateway::new()),
                 Arc::new(SystemDriveClock),
             )
-            .with_inventory(scryer_application::intake::Inventory::new(Arc::new(
-                IntakeStore::new(ctx.db.datastore()),
-            ))),
+            .with_inventory(scryer_application::intake::Inventory::new(intake_store.clone()))
+            .with_intake_identification(scryer_application::intake::identification::Identification::new(
+                intake_store,
+                Arc::new(scryer_infrastructure_library::catalog_local_facts::CatalogLocalFactsStore::new(ctx.db.datastore())),
+            )),
         );
         let app = ctx
             .app

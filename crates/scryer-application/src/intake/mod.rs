@@ -13,6 +13,7 @@ use crate::{AppError, AppResult};
 use refusal::refused;
 
 mod filter;
+pub mod identification;
 mod inventory;
 pub use inventory::*;
 pub mod refusal;
@@ -36,6 +37,7 @@ pub struct IntakeItem {
     pub name: String,
     pub target: FilterTarget,
     pub size_bytes: Option<i64>,
+    pub md5: Option<String>,
     pub can_list_children: bool,
 }
 

@@ -32,6 +32,7 @@ pub struct DriveConnections {
     /// Writes that end the use of a key, kept apart from the request.
     writes: TaskTracker,
     inventory: Option<crate::intake::Inventory>,
+    identification: Option<crate::intake::identification::Identification>,
     intake_calls: tokio::sync::Semaphore,
 }
 
@@ -49,6 +50,7 @@ impl DriveConnections {
             clock,
             writes: TaskTracker::new(),
             inventory: None,
+            identification: None,
             intake_calls: tokio::sync::Semaphore::new(2),
             pending_oauth: PendingOAuthFlows::default(),
         }
@@ -333,6 +335,22 @@ impl DriveConnections {
     pub fn inventory(&self) -> AppResult<&crate::intake::Inventory> {
         self.inventory.as_ref().ok_or_else(|| {
             crate::intake::refusal::refused(crate::intake::refusal::SCAN_FAILED, None, None)
+        })
+    }
+
+    pub fn with_intake_identification(
+        mut self,
+        identification: crate::intake::identification::Identification,
+    ) -> Self {
+        self.identification = Some(identification);
+        self
+    }
+
+    pub fn intake_identification(
+        &self,
+    ) -> AppResult<&crate::intake::identification::Identification> {
+        self.identification.as_ref().ok_or_else(|| {
+            crate::intake::refusal::refused(crate::intake::refusal::PLAN_FAILED, None, None)
         })
     }
 

@@ -17026,6 +17026,41 @@ const tr: LocaleDictionary = {
   "intake.refusal.requestReused": "Bu istek başka bir taramaya ait.",
   "intake.refusal.profileName": "En fazla 128 baytlık bir profil adı girin.",
   "intake.refusal.profileNotFound": "Profil bulunamadı.",
+  "intake.refusal.notVideo":
+    "Bu girdinin adı video dosyası adı olarak tanınmıyor.",
+  "intake.refusal.identityUncertain":
+    "Başlığı veya bölümü tanımlamak için yeterli kanıt yok.",
+  "intake.refusal.evidenceMissing":
+    "Envanterde veya katalogda dosya hakkında yeterli bilgi yok.",
+  "intake.refusal.planRoute":
+    "Bir hedef rotası eksik, geçersiz veya erişilemiyor.",
+  "intake.refusal.planState":
+    "Tanımlama planı henüz bu işlem için hazır değil.",
+  "intake.refusal.planFailed":
+    "Tanımlama durdu. Yeni bir önizleme başlatmadan önce sayfayı yenileyin.",
+  "intake.refusal.groupResolution": "Grup düzeltmesi geçersiz.",
+  "intake.refusal.groupVersion":
+    "Grup değişti. Yeniden düzenlemeden önce sayfayı yenileyin.",
+  "intake.refusal.groupNotFound": "Tanımlama grubu bulunamadı.",
+  "intake.refusal.planDestinationConflict":
+    "Hedef başka bir dosyayla çakışıyor veya adı belirlenemiyor.",
+  "intake.refusal.groupKept":
+    "Operatör bu grubu mevcut konumunda bırakmayı seçti.",
+  "intake.refusal.planNewTitle": "Başlık katalogda bulunmuyor.",
+  "intake.refusal.planNewSeason": "Sezon katalogda bulunmuyor.",
+  "intake.refusal.planNewEpisode":
+    "Katalogda bu film veya bölümle ilişkilendirilmiş dosya yok.",
+  "intake.refusal.planDifferentBytes":
+    "Mevcut dosyanın boyutu veya sağlama toplamı farklı.",
+  "intake.refusal.planEqualBytes":
+    "Mevcut dosyanın boyutu ve MD5 sağlama toplamı aynı.",
+  "intake.refusal.planCatalogPath": "Dosya zaten katalogda kayıtlı hedefte.",
+  "intake.refusal.planEvidenceConflict":
+    "Dosya hakkında mevcut bilgiler birbiriyle çelişiyor.",
+  "intake.refusal.planVersion":
+    "Önizleme değişti. Yeniden başlatmadan önce sayfayı yenileyin.",
+  "intake.refusal.planKindRequired":
+    "Yeni başlık için bir medya kategorisi seçin.",
   "intake.refusal.scanFailed": "Gelen dosya taraması devam edemedi.",
   "intake.refusal.globInvalid":
     "Glob deseni geçersiz veya desteklenmeyen bir sözdizimi kullanıyor.",

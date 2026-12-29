@@ -17332,6 +17332,42 @@ const uk: LocaleDictionary = {
   "intake.refusal.profileName":
     "Введіть назву профілю завдовжки до 128 байтів.",
   "intake.refusal.profileNotFound": "Профіль не знайдено.",
+  "intake.refusal.notVideo":
+    "Назву цього запису не розпізнано як назву відеофайлу.",
+  "intake.refusal.identityUncertain":
+    "Недостатньо відомостей для ідентифікації назви або епізоду.",
+  "intake.refusal.evidenceMissing":
+    "В описі або каталозі недостатньо відомостей про файл.",
+  "intake.refusal.planRoute":
+    "Один із маршрутів призначення відсутній, недійсний або недоступний.",
+  "intake.refusal.planState":
+    "План ідентифікації ще не готовий до цієї операції.",
+  "intake.refusal.planFailed":
+    "Ідентифікацію зупинено. Оновіть сторінку перед створенням нового попереднього перегляду.",
+  "intake.refusal.groupResolution": "Виправлення групи недійсне.",
+  "intake.refusal.groupVersion":
+    "Група змінилася. Оновіть сторінку, перш ніж знову її редагувати.",
+  "intake.refusal.groupNotFound": "Групу ідентифікації не знайдено.",
+  "intake.refusal.planDestinationConflict":
+    "Цільове розташування конфліктує з іншим файлом або його назву не вдалося визначити.",
+  "intake.refusal.groupKept":
+    "Оператор вирішив залишити групу в поточному розташуванні.",
+  "intake.refusal.planNewTitle": "Назви немає в каталозі.",
+  "intake.refusal.planNewSeason": "Сезону немає в каталозі.",
+  "intake.refusal.planNewEpisode":
+    "У каталозі немає файлу, пов’язаного з цим фільмом або епізодом.",
+  "intake.refusal.planDifferentBytes":
+    "Наявний файл відрізняється розміром або контрольною сумою.",
+  "intake.refusal.planEqualBytes":
+    "Розмір і контрольна сума MD5 наявного файлу збігаються.",
+  "intake.refusal.planCatalogPath":
+    "Файл уже перебуває в цільовому розташуванні, указаному в каталозі.",
+  "intake.refusal.planEvidenceConflict":
+    "Наявні відомості про файл суперечать одне одному.",
+  "intake.refusal.planVersion":
+    "Попередній перегляд змінився. Оновіть сторінку перед повторним запуском.",
+  "intake.refusal.planKindRequired":
+    "Виберіть категорію медіа для нової назви.",
   "intake.refusal.scanFailed":
     "Не вдалося продовжити сканування вхідної папки.",
   "intake.refusal.globInvalid":

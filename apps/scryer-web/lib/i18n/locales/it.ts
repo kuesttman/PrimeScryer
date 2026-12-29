@@ -17545,6 +17545,43 @@ const it: LocaleDictionary = {
   "intake.refusal.profileName":
     "Inserisci un nome profilo di massimo 128 byte.",
   "intake.refusal.profileNotFound": "Profilo non trovato.",
+  "intake.refusal.notVideo":
+    "Il nome di questa voce non è riconosciuto come nome di un file video.",
+  "intake.refusal.identityUncertain":
+    "Gli elementi disponibili non bastano a identificare il titolo o l’episodio.",
+  "intake.refusal.evidenceMissing":
+    "Nell’inventario o nel catalogo mancano informazioni sul file.",
+  "intake.refusal.planRoute":
+    "Un percorso di destinazione è mancante, non valido o inaccessibile.",
+  "intake.refusal.planState":
+    "Il piano di identificazione non è ancora pronto per questa operazione.",
+  "intake.refusal.planFailed":
+    "L’identificazione si è interrotta. Aggiorna la pagina prima di avviare una nuova anteprima.",
+  "intake.refusal.groupResolution": "La correzione del gruppo non è valida.",
+  "intake.refusal.groupVersion":
+    "Il gruppo è cambiato. Aggiorna la pagina prima di modificarlo di nuovo.",
+  "intake.refusal.groupNotFound":
+    "Il gruppo di identificazione non è stato trovato.",
+  "intake.refusal.planDestinationConflict":
+    "La destinazione è in conflitto con un altro file o non è possibile determinarne il nome.",
+  "intake.refusal.groupKept":
+    "L’operatore ha scelto di lasciare il gruppo nella posizione attuale.",
+  "intake.refusal.planNewTitle": "Il titolo non è presente nel catalogo.",
+  "intake.refusal.planNewSeason": "La stagione non è presente nel catalogo.",
+  "intake.refusal.planNewEpisode":
+    "Nel catalogo non è associato alcun file a questo film o episodio.",
+  "intake.refusal.planDifferentBytes":
+    "Il file esistente differisce per dimensione o checksum.",
+  "intake.refusal.planEqualBytes":
+    "Il file esistente ha la stessa dimensione e lo stesso checksum MD5.",
+  "intake.refusal.planCatalogPath":
+    "Il file si trova già nella destinazione registrata nel catalogo.",
+  "intake.refusal.planEvidenceConflict":
+    "Le informazioni disponibili sul file sono contraddittorie.",
+  "intake.refusal.planVersion":
+    "L’anteprima è cambiata. Aggiorna la pagina prima di riavviarla.",
+  "intake.refusal.planKindRequired":
+    "Scegli una categoria multimediale per il nuovo titolo.",
   "intake.refusal.scanFailed":
     "La scansione della cartella in arrivo non può proseguire.",
   "intake.refusal.globInvalid":

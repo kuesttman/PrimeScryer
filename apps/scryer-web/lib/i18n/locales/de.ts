@@ -17549,6 +17549,43 @@ const de: LocaleDictionary = {
   "intake.refusal.profileName":
     "Gib einen Profilnamen mit höchstens 128 Byte ein.",
   "intake.refusal.profileNotFound": "Das Profil wurde nicht gefunden.",
+  "intake.refusal.notVideo":
+    "Der Name dieses Eintrags wird nicht als Videodateiname erkannt.",
+  "intake.refusal.identityUncertain":
+    "Die Angaben reichen nicht aus, um den Titel oder die Folge zu identifizieren.",
+  "intake.refusal.evidenceMissing":
+    "Im Inventar oder Katalog fehlen Angaben zur Datei.",
+  "intake.refusal.planRoute":
+    "Eine Zielroute fehlt, ist ungültig oder nicht zugänglich.",
+  "intake.refusal.planState":
+    "Der Identifizierungsplan ist für diesen Vorgang noch nicht bereit.",
+  "intake.refusal.planFailed":
+    "Die Identifizierung wurde angehalten. Lade die Seite neu, bevor du eine neue Vorschau startest.",
+  "intake.refusal.groupResolution": "Die Gruppenkorrektur ist ungültig.",
+  "intake.refusal.groupVersion":
+    "Die Gruppe wurde geändert. Lade die Seite neu, bevor du sie erneut bearbeitest.",
+  "intake.refusal.groupNotFound":
+    "Die Identifizierungsgruppe wurde nicht gefunden.",
+  "intake.refusal.planDestinationConflict":
+    "Das Ziel kollidiert mit einer anderen Datei oder sein Name lässt sich nicht bestimmen.",
+  "intake.refusal.groupKept":
+    "Der Betreiber hat entschieden, diese Gruppe am aktuellen Speicherort zu belassen.",
+  "intake.refusal.planNewTitle": "Der Titel fehlt im Katalog.",
+  "intake.refusal.planNewSeason": "Die Staffel fehlt im Katalog.",
+  "intake.refusal.planNewEpisode":
+    "Im Katalog ist mit diesem Film oder dieser Folge keine Datei verknüpft.",
+  "intake.refusal.planDifferentBytes":
+    "Die vorhandene Datei unterscheidet sich in Größe oder Prüfsumme.",
+  "intake.refusal.planEqualBytes":
+    "Die vorhandene Datei hat dieselbe Größe und dieselbe MD5-Prüfsumme.",
+  "intake.refusal.planCatalogPath":
+    "Die Datei befindet sich bereits am im Katalog verzeichneten Ziel.",
+  "intake.refusal.planEvidenceConflict":
+    "Die verfügbaren Angaben zur Datei widersprechen sich.",
+  "intake.refusal.planVersion":
+    "Die Vorschau wurde geändert. Aktualisiere die Seite vor einem erneuten Start.",
+  "intake.refusal.planKindRequired":
+    "Wähle eine Medienkategorie für den neuen Titel.",
   "intake.refusal.scanFailed":
     "Der Eingangsscan konnte nicht fortgesetzt werden.",
   "intake.refusal.globInvalid":
