@@ -1577,6 +1577,9 @@ async fn exercise_segment_rename_reversal(world: World) {
     let first = world.episode(&season, 1, 101, 101, None, 101).await;
     world.episode(&season, 1, 103, 103, None, 103).await;
     let file = world.file("before.mkv", &first).await;
+    // The only file of an episode is its primary one. Undo keeps that role, so
+    // the links come back exactly as they were.
+    world.primary(&file, &first).await;
     let before = world.links().await;
     let path = format!("/synthetic/{}/before.mkv", world.title.id);
     let (batch, _) = confirm(&world, input(&world, path), "rename").await;
