@@ -1631,6 +1631,16 @@ async fn explain_replay(datastore: &StoreDatastore, batch: &str, version: i64) {
         StoreDatastore::Sqlite { .. } => None,
     };
     for (index, sql, args) in probes {
+        // The fixture's items and groups fit in one block, where reading the
+        // whole table is the cheaper choice. Rule it out to see whether the
+        // indexes serve the page.
+        if index == "ps_intake_plan_items_replay"
+            && let Some(tx) = pg_tx.as_mut()
+        {
+            SqlRuntime::execute(SqlExec::Tx(tx), "SET LOCAL enable_seqscan = off", &[])
+                .await
+                .unwrap();
+        }
         let (rows, column) = if let Some(tx) = pg_tx.as_mut() {
             (
                 SqlRuntime::fetch_all(SqlExec::Tx(tx), &format!("EXPLAIN {sql}"), &args)
