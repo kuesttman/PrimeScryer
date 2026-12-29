@@ -1437,6 +1437,69 @@ fn coverage_fingerprint(item: &PlannedItem) -> Option<String> {
     }
 }
 
+/// Reads the inventory file whose sequence `sequence` selects for each
+/// `wanted` key. SQLite's CROSS JOIN and Postgres's limited lateral keep the
+/// bounded page on the outside, with or without statistics: starting from the
+/// batch would read all of it for every page.
+fn wanted_files(postgres: bool, sequence: &str) -> String {
+    if postgres {
+        format!(
+            "FROM wanted w JOIN LATERAL (
+                 SELECT sequence, drive_file_id, name_json, path, size_bytes, md5
+                 FROM ps_intake_items WHERE batch_id = {{}} AND sequence = ({sequence}) LIMIT 1
+             ) i ON TRUE
+             WHERE TRUE"
+        )
+    } else {
+        format!(
+            "FROM wanted w CROSS JOIN ps_intake_items i
+             WHERE i.batch_id = {{}} AND i.sequence = ({sequence})"
+        )
+    }
+}
+
+fn earlier_coverage_sql(postgres: bool, keys: usize, by_fingerprint: bool) -> String {
+    let values = vec!["(CAST({} AS TEXT), CAST({} AS TEXT))"; keys].join(", ");
+    let fingerprint = if by_fingerprint {
+        "AND d.content_md5 = w.fingerprint"
+    } else {
+        ""
+    };
+    let files = wanted_files(
+        postgres,
+        &format!(
+            "SELECT d.sequence FROM ps_intake_plan_items d
+             WHERE d.batch_id = {{}} AND d.coverage_key = w.key {fingerprint}
+               AND d.position < {{}}
+             ORDER BY d.position LIMIT 1"
+        ),
+    );
+    format!(
+        "WITH wanted(key, fingerprint) AS (VALUES {values})
+         SELECT {FILE}, w.key AS coverage_key, w.fingerprint AS wanted_fingerprint {files}"
+    )
+}
+
+fn catalog_observations_sql(postgres: bool, paths: usize) -> String {
+    let values = vec!["(CAST({} AS TEXT))"; paths].join(", ");
+    let files = wanted_files(
+        postgres,
+        "SELECT candidate.sequence FROM ps_intake_items candidate
+         WHERE candidate.batch_id = {} AND candidate.path = w.path
+           AND candidate.decision = 'INCLUDED' AND candidate.target = 'FILE' LIMIT 1",
+    );
+    format!(
+        "WITH wanted(path) AS (VALUES {values})
+         SELECT {FILE} {files}
+           AND NOT EXISTS (
+              SELECT 1 FROM ps_intake_items other
+              WHERE other.batch_id = {{}} AND other.path = w.path
+                AND other.decision = 'INCLUDED' AND other.target = 'FILE'
+                AND other.sequence <> i.sequence LIMIT 1 OFFSET 0
+           )"
+    )
+}
+
 async fn earlier_coverage(
     tx: &mut SqlTx<'_>,
     batch: &str,
@@ -1465,23 +1528,7 @@ async fn earlier_coverage(
     if keys.is_empty() {
         return Ok(HashMap::new());
     }
-    let values = vec!["(CAST({} AS TEXT), CAST({} AS TEXT))"; keys.len()].join(", ");
-    let fingerprint = if by_fingerprint {
-        "AND d.content_md5 = w.fingerprint"
-    } else {
-        ""
-    };
-    let sql = format!(
-        "WITH wanted(key, fingerprint) AS (VALUES {values})
-         SELECT {FILE}, w.key AS coverage_key, w.fingerprint AS wanted_fingerprint FROM wanted w
-         JOIN ps_intake_plan_items prior ON prior.batch_id = {{}} AND prior.position = (
-               SELECT d.position FROM ps_intake_plan_items d
-               WHERE d.batch_id = {{}} AND d.coverage_key = w.key {fingerprint}
-                 AND d.position < {{}}
-               ORDER BY d.position LIMIT 1
-           )
-         JOIN ps_intake_items i ON i.batch_id = prior.batch_id AND i.sequence = prior.sequence"
-    );
+    let sql = earlier_coverage_sql(matches!(tx, SqlTx::Postgres(_)), keys.len(), by_fingerprint);
     let mut args: Vec<_> = keys
         .into_iter()
         .flat_map(|(key, fingerprint)| [text(key), SqlArg::OptText(fingerprint)])
@@ -1511,27 +1558,13 @@ async fn catalog_observations<'a>(
     if paths.is_empty() {
         return Ok(HashMap::new());
     }
-    let values = vec!["(CAST({} AS TEXT))"; paths.len()].join(", ");
+    let sql = catalog_observations_sql(matches!(tx, SqlTx::Postgres(_)), paths.len());
     let mut args: Vec<_> = paths.into_iter().map(text).collect();
     args.extend([
         text(&work.batch_id),
         text(&work.batch_id),
         text(&work.batch_id),
     ]);
-    let sql = format!(
-        "WITH wanted(path) AS (VALUES {values})
-         SELECT {FILE} FROM wanted w JOIN ps_intake_items i
-           ON i.batch_id = {{}} AND i.sequence = (
-              SELECT candidate.sequence FROM ps_intake_items candidate
-              WHERE candidate.batch_id = {{}} AND candidate.path = w.path
-                AND candidate.decision = 'INCLUDED' AND candidate.target = 'FILE' LIMIT 1
-           )
-         WHERE NOT EXISTS (
-              SELECT 1 FROM ps_intake_items other
-              WHERE other.batch_id = {{}} AND other.path = w.path
-                AND other.decision = 'INCLUDED' AND other.target = 'FILE' AND other.sequence <> i.sequence LIMIT 1
-         )"
-    );
     SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
         .await?
         .iter()
