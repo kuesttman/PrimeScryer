@@ -798,6 +798,7 @@ impl AppUseCase {
         let mut repointed = FolderMediaPathChanges::default();
         let mut rebuild_associations = false;
         let rebuilt: AppResult<(u32, LibraryScanSummary, Title)> = async {
+            let mut locks = None;
             let (detached, inventory) = if let Some(previous) = previous_folder.as_deref() {
                 let mut inventory = self
                     .list_title_folder_reconciliation(actor, &title_id)
@@ -812,6 +813,11 @@ impl AppUseCase {
                         cached_media,
                     )
                     .await?;
+                if matches!(context.title.facet, MediaFacet::Series | MediaFacet::Anime) {
+                    // Reserve destinations before detaching any catalog rows.
+                    rebuild_associations = !repointed.media.is_empty();
+                    locks = Some(self.lock_folder_reconciliation(&inventory).await?);
+                }
                 rebuild_associations = true;
                 let detached = detach_title_media_in_folder_except(
                     self,
@@ -829,12 +835,20 @@ impl AppUseCase {
                 .await?;
             let scan = match inventory {
                 Some(inventory) => {
-                    self.reconcile_title_folder_inventory(actor, inventory)
+                    self.reconcile_title_folder_inventory(actor, inventory, locks.as_ref())
                         .await?
                 }
                 None => self.reconcile_title_folder(actor, &title_id).await?,
             };
             let title = self.reload_folder_match_title(&title_id).await?;
+            if detached != 0 {
+                self.services
+                    .library
+                    .media_files
+                    .reconcile_detached_episode_segments(&title_id)
+                    .await?;
+            }
+            drop(locks);
             Ok((detached, scan, title))
         }
         .await;

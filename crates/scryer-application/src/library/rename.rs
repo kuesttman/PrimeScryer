@@ -4362,6 +4362,16 @@ impl AppUseCase {
         let community = scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
             == scryer_domain::LibraryNumbering::Community;
         let chain_episode_ids = episode_ids_by_media_file(&media_files);
+        let confirmed_segments = if title.facet == MediaFacet::Movie {
+            HashMap::new()
+        } else {
+            let ids = chain_episode_ids.keys().cloned().collect::<Vec<_>>();
+            self.services
+                .library
+                .media_files
+                .ordered_active_segment_episodes(&ids)
+                .await?
+        };
         if community && !scryer_domain::library_layout_applied(&title.tags) {
             layout_checks.push(RenameLayoutCheck::from_episodes(
                 &title.id,
@@ -4407,6 +4417,7 @@ impl AppUseCase {
                             collections,
                             episodes,
                             media_files,
+                            &confirmed_segments,
                             &media_root,
                             &settings.folder_template,
                             &settings.season_folder_template,
@@ -6506,18 +6517,20 @@ pub fn build_rename_plan_fingerprint(
 struct GroupedTitleMediaFile {
     file: TitleMediaFile,
     episode_ids: Vec<String>,
+    confirmed_episode_ids: Vec<String>,
 }
 
-struct ResolvedSeriesRenameMetadata {
+pub(crate) struct ResolvedSeriesRenameMetadata {
+    confirmed: bool,
     collection_id: Option<String>,
-    season: String,
+    pub(crate) season: String,
     season_order: String,
-    episode: String,
-    absolute_episode: String,
-    episode_title: String,
+    pub(crate) episode: String,
+    pub(crate) absolute_episode: String,
+    pub(crate) episode_title: String,
     /// The layout season's name, when the file sits in a community layout
     /// season that has one; empty otherwise.
-    season_name: String,
+    pub(crate) season_name: String,
 }
 
 #[derive(Clone)]
@@ -8358,6 +8371,7 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
     mut collections: Vec<Collection>,
     episodes: Vec<Episode>,
     media_files: Vec<TitleMediaFile>,
+    confirmed_segments: &HashMap<String, Vec<String>>,
     media_root: &str,
     folder_template: &str,
     season_folder_template: &str,
@@ -8384,6 +8398,11 @@ pub(crate) fn build_series_rename_plan_items_from_media_files(
     // profile never takes a main file's name when the template does not tell
     // the two apart.
     let mut grouped_files = group_title_media_files(media_files);
+    for source in &mut grouped_files {
+        if let Some(ids) = confirmed_segments.get(&source.file.id) {
+            source.confirmed_episode_ids.clone_from(ids);
+        }
+    }
     grouped_files.sort_by(|left, right| {
         left.file
             .profile_slot
@@ -8674,6 +8693,7 @@ fn group_title_media_files(media_files: Vec<TitleMediaFile>) -> Vec<GroupedTitle
         grouped.push(GroupedTitleMediaFile {
             file: media_file,
             episode_ids,
+            confirmed_episode_ids: Vec::new(),
         });
     }
 
@@ -8836,6 +8856,7 @@ pub(crate) fn series_file_name_for_episodes(
     let source = GroupedTitleMediaFile {
         file: media_file.clone(),
         episode_ids: episodes.iter().map(|episode| episode.id.clone()).collect(),
+        confirmed_episode_ids: Vec::new(),
     };
     let episodes_by_id = episodes
         .iter()
@@ -8899,6 +8920,9 @@ fn series_media_file_rename_tokens(
             season_name: title.optional_naming_text(&rename_metadata.season_name),
         },
     );
+    if rename_metadata.confirmed {
+        render_confirmed_episode_range(&mut tokens, &rename_metadata.episode);
+    }
     (tokens, facts)
 }
 
@@ -8910,6 +8934,11 @@ fn resolve_series_rename_metadata(
     parsed: &ParsedReleaseMetadata,
     numbering: scryer_domain::LibraryNumbering,
 ) -> ResolvedSeriesRenameMetadata {
+    if let Some(name) =
+        confirmed_segment_name(&source.confirmed_episode_ids, episodes_by_id, numbering)
+    {
+        return name;
+    }
     let linked_episodes =
         select_sorted_episodes(&source.episode_ids, episodes_by_id, collections_by_id);
     if let Some(placement) = scryer_domain::layout_placement(numbering, &linked_episodes) {
@@ -8918,6 +8947,7 @@ fn resolve_series_rename_metadata(
         let season = placement.season_number.to_string();
         let episode = layout_episode_token(&placement);
         return ResolvedSeriesRenameMetadata {
+            confirmed: false,
             collection_id: None,
             season_order: season.clone(),
             absolute_episode: format_number_token(
@@ -8960,6 +8990,7 @@ fn resolve_series_rename_metadata(
             .unwrap_or_default();
 
         return ResolvedSeriesRenameMetadata {
+            confirmed: false,
             collection_id: None,
             season_order: collection
                 .and_then(|value| non_empty_owned(value.narrative_order.clone()))
@@ -8990,6 +9021,7 @@ fn resolve_series_rename_metadata(
         .unwrap_or_default();
 
     ResolvedSeriesRenameMetadata {
+        confirmed: false,
         collection_id: None,
         season_order: if season.is_empty() {
             String::new()
@@ -9004,6 +9036,73 @@ fn resolve_series_rename_metadata(
         season,
         episode,
     }
+}
+
+pub(crate) fn render_confirmed_episode_range(tokens: &mut BTreeMap<String, String>, episode: &str) {
+    if let Some((first, last)) = episode.split_once('-') {
+        tokens.insert("episode".to_owned(), format!("{first}-E{last}"));
+    }
+}
+
+pub(crate) fn confirmed_segment_name(
+    ordered_ids: &[String],
+    episodes_by_id: &HashMap<String, Episode>,
+    numbering: scryer_domain::LibraryNumbering,
+) -> Option<ResolvedSeriesRenameMetadata> {
+    let ordered = ordered_ids
+        .iter()
+        .map(|id| episodes_by_id.get(id))
+        .collect::<Option<Vec<_>>>()?;
+    let first = ordered.first()?;
+    let (season, episode, mut numbers, same_season, season_name) =
+        if let Some(layout) = scryer_domain::layout_placement(numbering, &ordered) {
+            (
+                layout.season_number,
+                layout.episode_numbers[0],
+                layout.episode_numbers,
+                true,
+                layout.season_name.unwrap_or_default(),
+            )
+        } else {
+            let season = parse_sort_number(first.season_number.as_deref())?;
+            (
+                season,
+                parse_sort_number(first.episode_number.as_deref())?,
+                collect_episode_numbers(&ordered),
+                ordered
+                    .iter()
+                    .all(|entry| parse_sort_number(entry.season_number.as_deref()) == Some(season)),
+                "",
+            )
+        };
+    numbers.sort_unstable();
+    let contiguous = same_season
+        && numbers.len() == ordered.len()
+        && numbers
+            .windows(2)
+            .all(|pair| pair[0].checked_add(1) == Some(pair[1]));
+    let episodes = if contiguous {
+        ordered.as_slice()
+    } else {
+        &ordered[..1]
+    };
+    let episode = if contiguous && numbers.len() > 1 {
+        format!("{:02}-{:02}", numbers[0], numbers[numbers.len() - 1])
+    } else {
+        episode.to_string()
+    };
+    let absolute_episode = format_number_token(collect_absolute_episode_numbers(episodes), 3, true)
+        .unwrap_or_else(|| episode.clone());
+    Some(ResolvedSeriesRenameMetadata {
+        confirmed: true,
+        collection_id: None,
+        season: season.to_string(),
+        season_order: season.to_string(),
+        season_name: season_name.to_owned(),
+        episode,
+        absolute_episode,
+        episode_title: join_episode_titles(episodes).unwrap_or_default(),
+    })
 }
 
 fn select_sorted_episodes<'a>(

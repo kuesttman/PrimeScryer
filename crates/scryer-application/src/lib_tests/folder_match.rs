@@ -2857,6 +2857,47 @@ async fn assignment_of_a_renamed_folder_refuses_a_busy_destination() {
 }
 
 #[tokio::test]
+async fn folder_assignment_does_not_wait_for_an_import_at_a_recatalog_destination() {
+    let mut seeded = RenamedTitleFolderFixture::seed().await;
+    seeded.original[0].source_signature_scheme = None;
+    seeded.original[0].source_signature_value = None;
+    let file = &seeded.original[0];
+    for row in &seeded.original {
+        let dest = seeded.destination(row);
+        std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+        std::fs::copy(&row.file_path, dest).unwrap();
+    }
+    {
+        let mut rows = seeded.fixture.media_files.store.lock().await;
+        let row = rows.iter_mut().find(|row| row.id == file.id).unwrap();
+        row.source_signature_scheme = None;
+        row.source_signature_value = None;
+    }
+    let dest = seeded.destination(file);
+    let _permit = seeded
+        .fixture
+        .app
+        .runtime
+        .imports
+        .execution_coordinator
+        .acquire_destination(&dest)
+        .await;
+    let error = tokio::time::timeout(std::time::Duration::from_secs(30), seeded.apply())
+        .await
+        .expect("folder assignment must not wait for the reserved destination")
+        .expect_err("folder assignment must be retried");
+    assert_eq!(
+        error.reason(),
+        Some(crate::error_reasons::library::OWNED_FOLDER_UNAVAILABLE)
+    );
+    seeded.assert_retry_preserves_catalog(error).await;
+    for row in &seeded.original {
+        assert!(Path::new(&row.file_path).is_file());
+        assert!(seeded.destination(row).is_file());
+    }
+}
+
+#[tokio::test]
 async fn assignment_of_a_renamed_folder_refuses_a_failed_destination_stat() {
     let seeded = RenamedTitleFolderFixture::seed().await;
     std::fs::rename(&seeded.previous, &seeded.selected).unwrap();

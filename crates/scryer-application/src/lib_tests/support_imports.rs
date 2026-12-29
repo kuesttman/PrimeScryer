@@ -743,7 +743,7 @@ impl MediaFileRepository for MockMediaFileRepo {
         input: &InsertMediaFileInput,
         verified_episode_ids: &[String],
         allow_initial_primary: bool,
-    ) -> AppResult<Option<String>> {
+    ) -> AppResult<Option<crate::ScannedMediaFile>> {
         let mut files = self.store.lock().await;
         if files.iter().any(|file| file.file_path == input.file_path) {
             return Ok(None);
@@ -776,7 +776,10 @@ impl MediaFileRepository for MockMediaFileRepo {
         }
         drop(files);
         self.title_roles.lock().await.insert(id.clone(), input.role);
-        Ok(Some(id))
+        Ok(Some(crate::ScannedMediaFile {
+            id,
+            confirmed_episode_ids: Vec::new(),
+        }))
     }
 
     async fn claim_import_destination(

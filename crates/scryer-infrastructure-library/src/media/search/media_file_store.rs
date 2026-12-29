@@ -16,8 +16,8 @@ use scryer_application::{
     MediaFileProfileRestore, MediaFileRelease, MediaFileRepository, MediaFileRole,
     MissingEpisodeCandidate, MissingScopeCandidates, MissingSeriesMovieLinkCandidate,
     MissingTitleCandidate, ReleaseBackfill, ReleaseContent, ReleaseDataOrigin,
-    SETTINGS_SCOPE_SYSTEM, TitleEpisodeFileLink, TitleEpisodeProgressSummary, TitleMediaFile,
-    TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary,
+    SETTINGS_SCOPE_SYSTEM, ScannedMediaFile, TitleEpisodeFileLink, TitleEpisodeProgressSummary,
+    TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary,
     derive_primary_quality_label, keep_replaced_files_is_on,
 };
 use scryer_domain::{Id, ProfileSlot};
@@ -120,15 +120,30 @@ macro_rules! guarded_scanned_values {
     };
 }
 
+macro_rules! return_scanned_file {
+    () => {
+        " RETURNING id, EXISTS (
+             SELECT 1 FROM ps_episode_file_segments s
+              WHERE s.title_id = media_files.title_id
+                AND s.reverted_at IS NULL
+                AND (s.identity_size = media_files.size_bytes
+                     OR s.identity_full_blake3 = media_files.full_blake3)
+                AND NOT EXISTS (SELECT 1 FROM media_files old WHERE old.id = s.file_id)
+         ) AS may_recatalog_segments"
+    };
+}
+
 const INSERT_MEDIA_FILE_IF_MISSING_SQL: &str = concat!(
     guarded_scanned_values!("{}"),
-    " ON CONFLICT(file_path) DO NOTHING RETURNING id",
+    " ON CONFLICT(file_path) DO NOTHING",
+    return_scanned_file!(),
 );
 
 const POSTGRES_INSERT_SCANNED_MEDIA_FILE_SQL: &str = concat!(
     "WITH owner AS MATERIALIZED (SELECT id FROM titles WHERE id = {} FOR NO KEY UPDATE) ",
     guarded_scanned_values!("COALESCE((SELECT id FROM owner), {})"),
-    " ON CONFLICT(file_path) DO NOTHING RETURNING id",
+    " ON CONFLICT(file_path) DO NOTHING",
+    return_scanned_file!(),
 );
 
 macro_rules! update_media_file_on_path_conflict {
@@ -190,7 +205,9 @@ const POSTGRES_UPSERT_SCANNED_MEDIA_FILE_SQL: &str = concat!(
 const SQLITE_SCANNED_UPSERT: &str = concat!(
     guarded_scanned_values!("{}"),
     update_media_file_on_path_conflict!(),
-    " RETURNING id",
+    " WHERE NOT EXISTS (SELECT 1 FROM ps_episode_file_segments s
+                        WHERE s.file_id = media_files.id AND s.reverted_at IS NULL)",
+    return_scanned_file!(),
 );
 
 const POSTGRES_SCANNED_UPSERT: &str = concat!(
@@ -201,7 +218,9 @@ const POSTGRES_SCANNED_UPSERT: &str = concat!(
      ) "#,
     guarded_scanned_values!("(SELECT CAST({} AS TEXT) FROM owners HAVING COUNT(*) >= 0)"),
     update_media_file_on_path_conflict!(),
-    " RETURNING id",
+    " WHERE NOT EXISTS (SELECT 1 FROM ps_episode_file_segments s
+                        WHERE s.file_id = media_files.id AND s.reverted_at IS NULL)",
+    return_scanned_file!(),
 );
 
 /// Clear one row's stored hash unless the size and signature it is about to
@@ -2458,25 +2477,32 @@ impl MediaFileStore {
         file_id: &str,
         expected_path: Option<&str>,
         refuse_protected: bool,
+        previous_folder: Option<&str>,
     ) -> AppResult<bool> {
         let expected_path = expected_path.map(str::to_owned);
         let file_id = file_id.to_string();
+        let previous_folder = previous_folder.map(str::to_owned);
         SqlRuntime::run_in_transaction(&self.datastore, "delete_media_file", move |tx| {
             let file_id = file_id.clone();
             let expected_path = expected_path.clone();
+            let previous_folder = previous_folder.clone();
             Box::pin(async move {
                 let title = lock_media_file_title_tx(tx, &file_id).await?;
                 if matches!(tx, SqlTx::Postgres(_)) && title.is_none() {
                     return Ok(false);
                 }
-                let deleted = SqlRuntime::execute(
+                let deleted = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
                     "DELETE FROM media_files WHERE id = {} AND file_path = COALESCE({}, file_path)
                      AND title_id = COALESCE({}, title_id)
                      AND NOT EXISTS (SELECT 1 FROM ps_file_operations
                          WHERE file_id = media_files.id AND closed_at IS NULL)
                      AND ({} OR NOT EXISTS (SELECT 1 FROM ps_episode_file_segments
-                         WHERE file_id = media_files.id AND reverted_at IS NULL))",
+                         WHERE file_id = media_files.id AND reverted_at IS NULL))
+                     RETURNING file_path, size_bytes, full_blake3,
+                         EXISTS (SELECT 1 FROM ps_episode_file_segments s
+                                  WHERE s.file_id = media_files.id AND s.reverted_at IS NULL)
+                           AS segment_record",
                     &[
                         SqlArg::Text(file_id.clone()),
                         SqlArg::OptText(expected_path.clone()),
@@ -2485,15 +2511,25 @@ impl MediaFileStore {
                     ],
                 )
                 .await?;
-                if deleted != 0 {
-                    episode_segments::mark_edited(tx, std::slice::from_ref(&file_id)).await?;
+                if let Some(row) = &deleted {
+                    if row.bool("segment_record")? {
+                        episode_segments::remember_detached(
+                            tx,
+                            &file_id,
+                            row.text("file_path")?,
+                            row.i64("size_bytes")?,
+                            row.opt_text("full_blake3")?,
+                            previous_folder,
+                        )
+                        .await?;
+                    }
                     release::delete_removed_file_data_tx(tx, std::slice::from_ref(&file_id))
                         .await?;
                 } else if refuse_protected {
                     episode_segments::require_unprotected_tx(tx, std::slice::from_ref(&file_id))
                         .await?;
                 }
-                Ok(deleted != 0)
+                Ok(deleted.is_some())
             })
         })
         .await
@@ -2502,6 +2538,64 @@ impl MediaFileStore {
 
 #[async_trait]
 impl MediaFileRepository for MediaFileStore {
+    async fn title_has_active_episode_segments(&self, title_id: &str) -> AppResult<bool> {
+        episode_segments::title_has_active_segments(self.datastore.read_exec(), title_id).await
+    }
+
+    async fn reconcile_detached_episode_segments(&self, title_id: &str) -> AppResult<()> {
+        let title_id = title_id.to_owned();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "reconcile_detached_episode_segments",
+            |tx| {
+                let title_id = title_id.clone();
+                Box::pin(async move {
+                    lock_title_numbering_tx(tx, &title_id).await?;
+                    episode_segments::reattach_recataloged(tx, &title_id, None).await?;
+                    Ok(())
+                })
+            },
+        )
+        .await
+    }
+
+    async fn detach_media_file_from_title_folder(
+        &self,
+        file_id: &str,
+        previous_folder: &str,
+    ) -> AppResult<()> {
+        if !self
+            .delete_file_row_if_unreserved(file_id, None, false, Some(previous_folder))
+            .await?
+            && file_journal::reserves_row(self.datastore.read_exec(), file_id).await?
+        {
+            return Err(scryer_application::file_journal::open_moves_refusal());
+        }
+        Ok(())
+    }
+
+    async fn ordered_active_segment_episodes(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<HashMap<String, Vec<String>>> {
+        episode_segments::ordered_active_episodes(self.datastore.read_exec(), file_ids).await
+    }
+
+    async fn protected_episode_upgrade_scopes(
+        &self,
+        episode_ids: &[String],
+    ) -> AppResult<HashSet<(String, ProfileSlot)>> {
+        episode_segments::protected_upgrade_scopes(&self.datastore, episode_ids).await
+    }
+
+    async fn list_episode_file_segments(
+        &self,
+        title_id: &str,
+        page: scryer_application::episode_file_segments::SegmentPage,
+    ) -> AppResult<Vec<scryer_application::episode_file_segments::SegmentRecord>> {
+        episode_segments::list_records(self.datastore.read_exec(), title_id, page).await
+    }
+
     async fn protected_episode_segment_files(
         &self,
         file_ids: &[String],
@@ -2889,8 +2983,9 @@ impl MediaFileRepository for MediaFileStore {
     async fn insert_scanned_media_file(
         &self,
         input: &InsertMediaFileInput,
-    ) -> AppResult<Option<String>> {
+    ) -> AppResult<Option<ScannedMediaFile>> {
         let id = Id::new().0;
+        let title_id = input.title_id.clone();
         let mut args = media_file_insert_args(&self.datastore, input, &id)?;
         if matches!(self.datastore, StoreDatastore::Postgres { .. }) {
             args.insert(0, SqlArg::Text(input.file_path.clone()));
@@ -2899,25 +2994,35 @@ impl MediaFileRepository for MediaFileStore {
         args.push(SqlArg::Text(input.file_path.clone()));
         SqlRuntime::run_in_transaction(&self.datastore, "insert_scanned_media_file", move |tx| {
             let args = args.clone();
+            let title_id = title_id.clone();
             Box::pin(async move {
                 let query = if matches!(tx, SqlTx::Postgres(_)) {
                     POSTGRES_SCANNED_UPSERT
                 } else {
                     SQLITE_SCANNED_UPSERT
                 };
-                let id = SqlRuntime::fetch_optional(SqlExec::Tx(tx), query, &args)
-                    .await?
-                    .map(|row| row.text("id"))
-                    .transpose()?;
-                if let Some(id) = &id {
+                let row = SqlRuntime::fetch_optional(SqlExec::Tx(tx), query, &args).await?;
+                if let Some(row) = row {
+                    let id = row.text("id")?;
+                    let confirmed_episode_ids = episode_segments::restore_scanned_coverage(
+                        tx,
+                        &title_id,
+                        &id,
+                        row.bool("may_recatalog_segments")?,
+                    )
+                    .await?;
                     release::record_releases_tx(
                         tx,
-                        std::slice::from_ref(id),
+                        std::slice::from_ref(&id),
                         release::Incoming::Catalog(ReleaseDataOrigin::Scan),
                     )
                     .await?;
+                    return Ok(Some(ScannedMediaFile {
+                        id,
+                        confirmed_episode_ids,
+                    }));
                 }
-                Ok(id)
+                Ok(None)
             })
         })
         .await
@@ -2928,7 +3033,7 @@ impl MediaFileRepository for MediaFileStore {
         input: &InsertMediaFileInput,
         verified_episode_ids: &[String],
         allow_initial_primary: bool,
-    ) -> AppResult<Option<String>> {
+    ) -> AppResult<Option<ScannedMediaFile>> {
         let id = Id::new().0;
         let mut args = media_file_insert_args(&self.datastore, input, &id)?;
         args.push(SqlArg::Text(input.file_path.clone()));
@@ -2961,12 +3066,18 @@ impl MediaFileRepository for MediaFileStore {
                         return Ok(None);
                     };
                     let file_id = row.text("id")?;
+                    let confirmed_episode_ids = episode_segments::restore_scanned_coverage(
+                        tx, &title_id, &file_id, row.bool("may_recatalog_segments")?,
+                    ).await?;
                     release::record_releases_tx(
                         tx,
                         std::slice::from_ref(&file_id),
                         release::Incoming::Catalog(ReleaseDataOrigin::Scan),
                     )
                     .await?;
+                    if !confirmed_episode_ids.is_empty() {
+                        return Ok(Some(ScannedMediaFile { id: file_id, confirmed_episode_ids }));
+                    }
                     for episode_batch in episode_ids.chunks(256) {
                         // The row was inserted just above, so its quality
                         // profile is the input's and the links carry it.
@@ -3003,7 +3114,7 @@ impl MediaFileRepository for MediaFileStore {
                             ));
                         }
                     }
-                    Ok(Some(file_id))
+                    Ok(Some(ScannedMediaFile { id: file_id, confirmed_episode_ids }))
                 })
             },
         )
@@ -3312,6 +3423,46 @@ impl MediaFileRepository for MediaFileStore {
         Ok(())
     }
 
+    async fn link_scanned_file_to_episode(&self, file_id: &str, episode_id: &str) -> AppResult<()> {
+        if matches!(self.datastore, StoreDatastore::Postgres { .. }) {
+            execute_write(
+                &self.datastore,
+                "link_file_to_episode",
+                "WITH owner AS MATERIALIZED (
+                     SELECT mf.id, mf.profile_slot FROM media_files mf
+                       JOIN titles t ON t.id = mf.title_id
+                      WHERE mf.id = {} FOR NO KEY UPDATE OF t
+                 )
+                 INSERT INTO file_episode_map (file_id, episode_id, profile_slot)
+                 SELECT id, {}, profile_slot FROM owner
+                 WHERE NOT EXISTS (SELECT 1 FROM ps_episode_file_segments
+                     WHERE file_id = owner.id AND reverted_at IS NULL)
+                 ON CONFLICT(file_id, episode_id) DO NOTHING",
+                vec![
+                    SqlArg::Text(file_id.to_string()),
+                    SqlArg::Text(episode_id.to_string()),
+                ],
+            )
+            .await?;
+            return Ok(());
+        }
+        execute_write(
+            &self.datastore,
+            "link_file_to_episode",
+            "INSERT INTO file_episode_map (file_id, episode_id, profile_slot)
+             SELECT id, {}, profile_slot FROM media_files
+              WHERE id = {} AND NOT EXISTS (SELECT 1 FROM ps_episode_file_segments
+                     WHERE file_id = media_files.id AND reverted_at IS NULL)
+             ON CONFLICT(file_id, episode_id) DO NOTHING",
+            vec![
+                SqlArg::Text(episode_id.to_owned()),
+                SqlArg::Text(file_id.to_owned()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
     async fn link_first_scan_file_to_episode(
         &self,
         file_id: &str,
@@ -3344,7 +3495,10 @@ impl MediaFileRepository for MediaFileStore {
                         "INSERT INTO file_episode_map (file_id, episode_id, profile_slot, role)
                          SELECT file_id, episode_id, profile_slot,
                                 CASE WHEN file_role = 'primary' THEN {role} ELSE 'additional' END
-                         FROM target WHERE TRUE"
+                         FROM target WHERE NOT EXISTS (
+                             SELECT 1 FROM ps_episode_file_segments
+                              WHERE file_id = target.file_id AND reverted_at IS NULL
+                         )"
                     );
                     let write = if postgres {
                         // The statement snapshot may predate a concurrent primary.
@@ -3356,6 +3510,8 @@ impl MediaFileRepository for MediaFileStore {
                                 INSERT INTO file_episode_map (file_id, episode_id, profile_slot, role)
                                 SELECT file_id, episode_id, profile_slot, 'additional' FROM target
                                 WHERE NOT EXISTS (SELECT 1 FROM inserted)
+                                  AND NOT EXISTS (SELECT 1 FROM ps_episode_file_segments
+                                      WHERE file_id = target.file_id AND reverted_at IS NULL)
                                 ON CONFLICT(file_id, episode_id) DO NOTHING
                              )
                              SELECT EXISTS (SELECT 1 FROM inserted WHERE role = 'primary')
@@ -5860,13 +6016,13 @@ impl MediaFileRepository for MediaFileStore {
         file_id: &str,
         expected_path: Option<&str>,
     ) -> AppResult<bool> {
-        self.delete_file_row_if_unreserved(file_id, expected_path, false)
+        self.delete_file_row_if_unreserved(file_id, expected_path, false, None)
             .await
     }
 
     async fn delete_unprotected_media_file(&self, file_id: &str) -> AppResult<()> {
         if !self
-            .delete_file_row_if_unreserved(file_id, None, true)
+            .delete_file_row_if_unreserved(file_id, None, true, None)
             .await?
             && file_journal::reserves_row(self.datastore.read_exec(), file_id).await?
         {
@@ -7810,7 +7966,12 @@ fn missing_scope_episode_sql(
                 SELECT 1 FROM file_episode_map fem
                  INNER JOIN media_files mf ON mf.id = fem.file_id
                  WHERE fem.episode_id = e.id
-                   AND fem.role = 'primary'
+                   AND (fem.role = 'primary' OR EXISTS (
+                       SELECT 1 FROM ps_episode_file_segments s
+                       JOIN ps_episode_file_segment_links l ON l.segment_id = s.id
+                         AND l.snapshot = 'after' AND l.episode_id = e.id
+                       WHERE s.file_id = mf.id AND s.reverted_at IS NULL
+                   ))
                    AND {live_file}
             )
           ORDER BY e.id",

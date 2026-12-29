@@ -1016,9 +1016,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"episodeMergePreview"));
     assert!(query_field_names.contains(&"episodeMerges"));
     assert!(query_field_names.contains(&"previewEpisodeFileSegments"));
+    assert!(query_field_names.contains(&"episodeFileSegments"));
+    assert!(public_type_names.contains(&"EpisodeFileSegmentRecordPayload"));
+    assert!(public_type_names.contains(&"EpisodeFileSegmentPositionPayload"));
+    assert!(public_type_names.contains(&"EpisodeFileSegmentStatusValue"));
     assert!(query_field_names.contains(&"previewIntakeFilterPage"));
     assert_eq!(
-        query_field_count, 276,
+        query_field_count, 277,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2321,8 +2325,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // EpisodeMergeOrigin: 1419->1423.
         // EpisodeMergeNumberingPayload: 1423->1424.
         // Episode file segments add four objects, two inputs and two enums: 1424->1432.
-        // Intake filter preview adds three objects, two inputs and three enums.
-        1440,
+        // Segment records add two payloads and one enum: 1432->1435.
+        // Intake filter preview adds three objects, two inputs and three enums: 1435->1443.
+        1443,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2502,8 +2507,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Episode merge history and undo add two payloads: 751->753.
     // EpisodeMergeNumberingPayload: 753->754.
     // Episode file segments add four payloads: 754->758.
-    // Intake filter preview adds three payloads: 758->761.
-    assert_eq!(kind_count("OBJECT"), 761);
+    // Segment records add two payloads: 758->760.
+    // Intake filter preview adds three payloads: 760->763.
+    assert_eq!(kind_count("OBJECT"), 763);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2642,7 +2648,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // PrimeScryer: the two release data enums: 330->332.
     // File tags add FileTagOrigin: 332->333.
     // EpisodeMergeOrigin: 333->334.
-    assert_eq!(kind_count("ENUM"), 339);
+    // Segment records add their status enum: 336->337.
+    // Intake filter preview adds three enums: 337->340.
+    assert_eq!(kind_count("ENUM"), 340);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:
