@@ -17467,6 +17467,20 @@ const sr: LocaleDictionary = {
   "intake.refusal.planVersion": "Преглед је промењен.",
   "intake.refusal.planKindRequired":
     "Izaberite kategoriju medija za novi naslov.",
+  "intake.refusal.execReviewNotFound": "Pregled nedostaje ili je istekao.",
+  "intake.refusal.execReviewStale": "Pokrenite novi pregled izvršavanja.",
+  "intake.refusal.execReviewState": "Pregled još nije dostupan.",
+  "intake.refusal.execSelectionStale": "Osvežite trenutni izbor.",
+  "intake.refusal.execSelectionIneligible": "Neke grupe nije moguće izabrati.",
+  "intake.refusal.execCrossDrive": "Odredište je na drugom disku.",
+  "intake.refusal.execRootBindingRequired":
+    "Potvrdite korenu fasciklu biblioteke za objavljivanje.",
+  "intake.refusal.execDestinationMissing": "Odredišna fascikla nije pronađena.",
+  "intake.refusal.execSurvivorUnsafe": "Kopija koja ostaje nije potvrđena.",
+  "intake.refusal.execAreaOverlap":
+    "Izvor ili odredište preklapa se sa zaštićenom oblašću.",
+  "intake.refusal.execDriveRead":
+    "Podatke sa Google diska nije bilo moguće proveriti.",
   "intake.refusal.scanFailed":
     "Скенирање улазних датотека није могло да се настави.",
   "intake.refusal.globInvalid":

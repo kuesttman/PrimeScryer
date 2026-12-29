@@ -1370,7 +1370,13 @@ impl DatastoreAssembly {
             )
             .with_inventory(scryer_application::intake::Inventory::new(store.clone()))
             .with_intake_identification(
-                scryer_application::intake::identification::Identification::new(store, catalog),
+                scryer_application::intake::identification::Identification::new(
+                    store.clone(),
+                    catalog,
+                ),
+            )
+            .with_intake_execution_review(
+                scryer_application::intake::execution_review::ExecutionReview::new(store),
             ),
         )
     }

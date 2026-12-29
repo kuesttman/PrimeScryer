@@ -17244,6 +17244,20 @@ const cs: LocaleDictionary = {
     "Dostupné údaje o souboru si odporují.",
   "intake.refusal.planVersion": "Náhled se změnil.",
   "intake.refusal.planKindRequired": "Vyberte kategorii médií pro nový titul.",
+  "intake.refusal.execReviewNotFound": "Kontrola chybí nebo vypršela.",
+  "intake.refusal.execReviewStale": "Spusťte novou kontrolu provedení.",
+  "intake.refusal.execReviewState": "Kontrola zatím není dostupná.",
+  "intake.refusal.execSelectionStale": "Obnovte aktuální výběr.",
+  "intake.refusal.execSelectionIneligible": "Některé skupiny nelze vybrat.",
+  "intake.refusal.execCrossDrive": "Cíl je na jiném disku Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Před zveřejněním ověřte kořen knihovny.",
+  "intake.refusal.execDestinationMissing":
+    "Cílovou složku se nepodařilo určit.",
+  "intake.refusal.execSurvivorUnsafe": "Zachovaná kopie nebyla ověřena.",
+  "intake.refusal.execAreaOverlap":
+    "Zdroj nebo cíl zasahuje do chráněné oblasti.",
+  "intake.refusal.execDriveRead": "Údaje z Disku Google se nepodařilo ověřit.",
   "intake.refusal.scanFailed": "Prohledávání vstupu nemohlo pokračovat.",
   "intake.refusal.globInvalid":
     "Vzor glob je neplatný nebo používá nepodporovanou syntaxi.",

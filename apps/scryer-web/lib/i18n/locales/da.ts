@@ -17454,6 +17454,21 @@ const da: LocaleDictionary = {
     "De tilgængelige oplysninger om filen er modstridende.",
   "intake.refusal.planVersion": "Forhåndsvisningen er ændret.",
   "intake.refusal.planKindRequired": "Vælg en mediekategori for den nye titel.",
+  "intake.refusal.execReviewNotFound": "Gennemgangen mangler eller er udløbet.",
+  "intake.refusal.execReviewStale": "Start en ny gennemgang af kørslen.",
+  "intake.refusal.execReviewState": "Gennemgangen er endnu ikke tilgængelig.",
+  "intake.refusal.execSelectionStale": "Opdater det aktuelle valg.",
+  "intake.refusal.execSelectionIneligible": "Nogle grupper kan ikke vælges.",
+  "intake.refusal.execCrossDrive": "Destinationen ligger på et andet Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Bekræft bibliotekets rodmappe for at udgive.",
+  "intake.refusal.execDestinationMissing":
+    "Destinationsmappen kunne ikke findes.",
+  "intake.refusal.execSurvivorUnsafe": "Den bevarede kopi er ikke bekræftet.",
+  "intake.refusal.execAreaOverlap":
+    "Kilden eller destinationen overlapper et beskyttet område.",
+  "intake.refusal.execDriveRead":
+    "Oplysningerne fra Drive kunne ikke bekræftes.",
   "intake.refusal.scanFailed": "Skanningen af indgangen kunne ikke fortsætte.",
   "intake.refusal.globInvalid":
     "Globmønstret er ugyldigt eller bruger syntaks, der ikke understøttes.",

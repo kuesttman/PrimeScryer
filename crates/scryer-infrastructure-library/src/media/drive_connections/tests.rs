@@ -2639,6 +2639,8 @@ async fn inventory_regressions(harness: &Harness) {
                     rule_index: None,
                     size_bytes: Some(1),
                     md5: None,
+                    mime_type: None,
+                    version: None,
                     reason: None,
                 }],
                 skipped_ids: vec![],

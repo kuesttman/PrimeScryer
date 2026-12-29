@@ -17140,6 +17140,20 @@ const en: LocaleDictionary = {
   "intake.refusal.planVersion": "The preview changed.",
   "intake.refusal.planKindRequired":
     "Choose a media category for the new title.",
+  "intake.refusal.execReviewNotFound": "Review missing or expired.",
+  "intake.refusal.execReviewStale": "Start a new execution review.",
+  "intake.refusal.execReviewState": "The review is still unavailable.",
+  "intake.refusal.execSelectionStale": "Refresh the current selection.",
+  "intake.refusal.execSelectionIneligible": "Some groups cannot be selected.",
+  "intake.refusal.execCrossDrive": "Destination on another Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verify the library root to publish.",
+  "intake.refusal.execDestinationMissing":
+    "Destination folder could not be resolved.",
+  "intake.refusal.execSurvivorUnsafe": "Surviving copy unverified.",
+  "intake.refusal.execAreaOverlap":
+    "Source or destination overlaps a protected area.",
+  "intake.refusal.execDriveRead": "Drive evidence could not be verified.",
   "intake.refusal.scanFailed": "The intake scan could not continue.",
   "intake.refusal.globInvalid":
     "The glob pattern is invalid or uses unsupported syntax.",

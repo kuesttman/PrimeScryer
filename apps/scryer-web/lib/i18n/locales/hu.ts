@@ -17506,6 +17506,21 @@ const hu: LocaleDictionary = {
     "A fájlról elérhető adatok ellentmondásosak.",
   "intake.refusal.planVersion": "Az előnézet megváltozott.",
   "intake.refusal.planKindRequired": "Válassz médiakategóriát az új címhez.",
+  "intake.refusal.execReviewNotFound": "A felülvizsgálat hiányzik vagy lejárt.",
+  "intake.refusal.execReviewStale":
+    "Indítson új végrehajtási felülvizsgálatot.",
+  "intake.refusal.execReviewState": "A felülvizsgálat még nem érhető el.",
+  "intake.refusal.execSelectionStale": "Frissítse az aktuális kijelölést.",
+  "intake.refusal.execSelectionIneligible":
+    "Egyes csoportok nem jelölhetők ki.",
+  "intake.refusal.execCrossDrive": "A cél egy másik Drive-on található.",
+  "intake.refusal.execRootBindingRequired":
+    "A közzétételhez ellenőrizze a könyvtár gyökérmappáját.",
+  "intake.refusal.execDestinationMissing": "A célmappa nem található.",
+  "intake.refusal.execSurvivorUnsafe": "A megmaradó másolat nincs ellenőrizve.",
+  "intake.refusal.execAreaOverlap":
+    "A forrás vagy a cél átfed egy védett területtel.",
+  "intake.refusal.execDriveRead": "A Drive adatait nem sikerült ellenőrizni.",
   "intake.refusal.scanFailed": "A beérkező fájlok beolvasása nem folytatható.",
   "intake.refusal.globInvalid":
     "A glob minta érvénytelen, vagy nem támogatott szintaxist használ.",

@@ -220,6 +220,25 @@ pub trait DriveGateway: Send + Sync {
         page_token: Option<&str>,
         deadline: Instant,
     ) -> DriveResult<crate::intake::IntakeChildren>;
+    /// Reads exact Drive metadata for an execution review.
+    async fn review_item(
+        &self,
+        _credential: &DriveCredential,
+        _id: &str,
+        _deadline: Instant,
+    ) -> DriveResult<scryer_google_drive::DriveItem> {
+        Err(super::refusal::UNAVAILABLE)
+    }
+    /// Lists a page for collision detection in an execution review.
+    async fn review_children(
+        &self,
+        _credential: &DriveCredential,
+        _parent: &scryer_google_drive::DriveItem,
+        _after: Option<&str>,
+        _deadline: Instant,
+    ) -> DriveResult<scryer_google_drive::FolderPage> {
+        Err(super::refusal::UNAVAILABLE)
+    }
     /// Checks the intake folder and its configured root without a metadata cache.
     async fn check_intake_anchor(
         &self,

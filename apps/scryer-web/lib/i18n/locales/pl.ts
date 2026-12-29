@@ -17604,6 +17604,20 @@ const pl: LocaleDictionary = {
   "intake.refusal.planVersion": "Podgląd się zmienił.",
   "intake.refusal.planKindRequired":
     "Wybierz kategorię multimediów dla nowego tytułu.",
+  "intake.refusal.execReviewNotFound": "Przegląd nie istnieje lub wygasł.",
+  "intake.refusal.execReviewStale": "Rozpocznij nowy przegląd wykonania.",
+  "intake.refusal.execReviewState": "Przegląd nie jest jeszcze dostępny.",
+  "intake.refusal.execSelectionStale": "Odśwież bieżący wybór.",
+  "intake.refusal.execSelectionIneligible": "Niektórych grup nie można wybrać.",
+  "intake.refusal.execCrossDrive": "Miejsce docelowe jest na innym Dysku.",
+  "intake.refusal.execRootBindingRequired":
+    "Zweryfikuj folder główny biblioteki, aby opublikować.",
+  "intake.refusal.execDestinationMissing":
+    "Nie udało się ustalić folderu docelowego.",
+  "intake.refusal.execSurvivorUnsafe": "Nie zweryfikowano zachowywanej kopii.",
+  "intake.refusal.execAreaOverlap":
+    "Źródło lub cel pokrywa się z chronionym obszarem.",
+  "intake.refusal.execDriveRead": "Nie udało się zweryfikować danych z Dysku.",
   "intake.refusal.scanFailed":
     "Nie udało się kontynuować skanowania folderu wejściowego.",
   "intake.refusal.globInvalid":

@@ -17725,6 +17725,23 @@ const de: LocaleDictionary = {
   "intake.refusal.planVersion": "Die Vorschau wurde geändert.",
   "intake.refusal.planKindRequired":
     "Wähle eine Medienkategorie für den neuen Titel.",
+  "intake.refusal.execReviewNotFound": "Prüfung fehlt oder ist abgelaufen.",
+  "intake.refusal.execReviewStale": "Starte eine neue Ausführungsprüfung.",
+  "intake.refusal.execReviewState": "Die Prüfung ist noch nicht verfügbar.",
+  "intake.refusal.execSelectionStale": "Aktualisiere die aktuelle Auswahl.",
+  "intake.refusal.execSelectionIneligible":
+    "Einige Gruppen können nicht ausgewählt werden.",
+  "intake.refusal.execCrossDrive": "Das Ziel liegt auf einem anderen Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Bestätige den Bibliotheksstammordner zur Veröffentlichung.",
+  "intake.refusal.execDestinationMissing":
+    "Der Zielordner konnte nicht ermittelt werden.",
+  "intake.refusal.execSurvivorUnsafe":
+    "Die verbleibende Kopie wurde nicht bestätigt.",
+  "intake.refusal.execAreaOverlap":
+    "Quelle oder Ziel überschneidet sich mit einem geschützten Bereich.",
+  "intake.refusal.execDriveRead":
+    "Die Daten aus Drive konnten nicht bestätigt werden.",
   "intake.refusal.scanFailed":
     "Der Eingangsscan konnte nicht fortgesetzt werden.",
   "intake.refusal.globInvalid":

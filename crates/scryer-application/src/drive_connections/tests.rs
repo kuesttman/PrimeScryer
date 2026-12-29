@@ -419,6 +419,8 @@ impl DriveGateway for Gateway {
                             target: FilterTarget::Directory,
                             size_bytes: None,
                             md5: None,
+                            mime_type: None,
+                            version: None,
                             can_list_children: true,
                         },
                         IntakeItem {
@@ -427,6 +429,8 @@ impl DriveGateway for Gateway {
                             target: FilterTarget::File,
                             size_bytes: Some(100),
                             md5: None,
+                            mime_type: None,
+                            version: None,
                             can_list_children: true,
                         },
                         IntakeItem {
@@ -435,6 +439,8 @@ impl DriveGateway for Gateway {
                             target: FilterTarget::Directory,
                             size_bytes: None,
                             md5: None,
+                            mime_type: None,
+                            version: None,
                             can_list_children: true,
                         },
                         IntakeItem {
@@ -443,6 +449,8 @@ impl DriveGateway for Gateway {
                             target: FilterTarget::File,
                             size_bytes: Some(42),
                             md5: None,
+                            mime_type: None,
+                            version: None,
                             can_list_children: true,
                         },
                     ],

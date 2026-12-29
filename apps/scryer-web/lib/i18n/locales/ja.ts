@@ -17467,6 +17467,21 @@ const ja: LocaleDictionary = {
   "intake.refusal.planVersion": "プレビューが変更されました。",
   "intake.refusal.planKindRequired":
     "新しいタイトルのメディアカテゴリを選択してください。",
+  "intake.refusal.execReviewNotFound":
+    "レビューが見つからないか、期限切れです。",
+  "intake.refusal.execReviewStale": "実行レビューをやり直してください。",
+  "intake.refusal.execReviewState": "レビューはまだ利用できません。",
+  "intake.refusal.execSelectionStale": "現在の選択を更新してください。",
+  "intake.refusal.execSelectionIneligible": "選択できないグループがあります。",
+  "intake.refusal.execCrossDrive": "保存先は別のドライブにあります。",
+  "intake.refusal.execRootBindingRequired":
+    "公開するにはライブラリのルートを確認してください。",
+  "intake.refusal.execDestinationMissing":
+    "保存先フォルダを特定できませんでした。",
+  "intake.refusal.execSurvivorUnsafe": "保持するコピーを確認できませんでした。",
+  "intake.refusal.execAreaOverlap":
+    "移動元または移動先が保護領域と重なっています。",
+  "intake.refusal.execDriveRead": "ドライブの情報を確認できませんでした。",
   "intake.refusal.scanFailed":
     "受け入れフォルダのスキャンを続行できませんでした。",
   "intake.refusal.globInvalid":

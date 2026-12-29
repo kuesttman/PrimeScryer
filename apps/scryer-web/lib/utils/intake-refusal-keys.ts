@@ -39,6 +39,17 @@ export const INTAKE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   INTAKE_PLAN_KIND_REQUIRED: "intake.refusal.planKindRequired",
   INTAKE_PLAN_FACET_DISABLED: "error.reason.SETTINGS_FACET_DISABLED",
   SETTINGS_FACET_DISABLED: "error.reason.SETTINGS_FACET_DISABLED",
+  INTAKE_EXEC_REVIEW_NOT_FOUND: "intake.refusal.execReviewNotFound",
+  INTAKE_EXEC_REVIEW_STALE: "intake.refusal.execReviewStale",
+  INTAKE_EXEC_REVIEW_STATE: "intake.refusal.execReviewState",
+  INTAKE_EXEC_SELECTION_STALE: "intake.refusal.execSelectionStale",
+  INTAKE_EXEC_SELECTION_INELIGIBLE: "intake.refusal.execSelectionIneligible",
+  INTAKE_EXEC_CROSS_DRIVE: "intake.refusal.execCrossDrive",
+  INTAKE_EXEC_ROOT_BINDING_REQUIRED: "intake.refusal.execRootBindingRequired",
+  INTAKE_EXEC_DESTINATION_MISSING: "intake.refusal.execDestinationMissing",
+  INTAKE_EXEC_SURVIVOR_UNSAFE: "intake.refusal.execSurvivorUnsafe",
+  INTAKE_EXEC_AREA_OVERLAP: "intake.refusal.execAreaOverlap",
+  INTAKE_EXEC_DRIVE_READ: "intake.refusal.execDriveRead",
   INTAKE_SCAN_FAILED: "intake.refusal.scanFailed",
 };
 

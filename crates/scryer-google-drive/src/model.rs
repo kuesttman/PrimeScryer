@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-pub(crate) const ITEM_FIELDS: &str = "id,name,mimeType,size,md5Checksum,parents,trashed,driveId,\
+pub(crate) const ITEM_FIELDS: &str = "id,name,mimeType,size,md5Checksum,parents,trashed,driveId,version,\
 capabilities(canRename,canMoveItemWithinDrive,canTrash,canDelete,canAddChildren,canListChildren,canDeleteChildren)";
 pub(crate) const DRIVE_FIELDS: &str = "id,name,\
 capabilities(canListChildren,canAddChildren,canRename,canTrashChildren,canDeleteChildren)";

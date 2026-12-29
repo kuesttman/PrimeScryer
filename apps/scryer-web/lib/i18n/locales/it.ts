@@ -17713,6 +17713,23 @@ const it: LocaleDictionary = {
   "intake.refusal.planVersion": "L’anteprima è cambiata.",
   "intake.refusal.planKindRequired":
     "Scegli una categoria multimediale per il nuovo titolo.",
+  "intake.refusal.execReviewNotFound": "Revisione mancante o scaduta.",
+  "intake.refusal.execReviewStale":
+    "Avvia una nuova revisione dell’esecuzione.",
+  "intake.refusal.execReviewState": "La revisione non è ancora disponibile.",
+  "intake.refusal.execSelectionStale": "Aggiorna la selezione corrente.",
+  "intake.refusal.execSelectionIneligible":
+    "Alcuni gruppi non sono selezionabili.",
+  "intake.refusal.execCrossDrive": "La destinazione è su un altro Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verifica la radice della libreria per pubblicare.",
+  "intake.refusal.execDestinationMissing":
+    "Impossibile individuare la cartella di destinazione.",
+  "intake.refusal.execSurvivorUnsafe":
+    "La copia conservata non è stata verificata.",
+  "intake.refusal.execAreaOverlap":
+    "L’origine o la destinazione si sovrappone a un’area protetta.",
+  "intake.refusal.execDriveRead": "Impossibile verificare i dati di Drive.",
   "intake.refusal.scanFailed":
     "La scansione della cartella in arrivo non può proseguire.",
   "intake.refusal.globInvalid":

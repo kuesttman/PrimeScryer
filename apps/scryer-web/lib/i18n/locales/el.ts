@@ -17865,6 +17865,23 @@ const el: LocaleDictionary = {
   "intake.refusal.planVersion": "Η προεπισκόπηση άλλαξε.",
   "intake.refusal.planKindRequired":
     "Επιλέξτε κατηγορία πολυμέσων για τον νέο τίτλο.",
+  "intake.refusal.execReviewNotFound": "Ο έλεγχος λείπει ή έχει λήξει.",
+  "intake.refusal.execReviewStale": "Ξεκινήστε νέο έλεγχο εκτέλεσης.",
+  "intake.refusal.execReviewState": "Ο έλεγχος δεν είναι ακόμη διαθέσιμος.",
+  "intake.refusal.execSelectionStale": "Ανανεώστε την τρέχουσα επιλογή.",
+  "intake.refusal.execSelectionIneligible":
+    "Ορισμένες ομάδες δεν μπορούν να επιλεγούν.",
+  "intake.refusal.execCrossDrive": "Ο προορισμός βρίσκεται σε άλλο Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Επαληθεύστε τη ρίζα της βιβλιοθήκης για δημοσίευση.",
+  "intake.refusal.execDestinationMissing":
+    "Δεν ήταν δυνατός ο εντοπισμός του φακέλου προορισμού.",
+  "intake.refusal.execSurvivorUnsafe":
+    "Το αντίγραφο που παραμένει δεν επαληθεύτηκε.",
+  "intake.refusal.execAreaOverlap":
+    "Η πηγή ή ο προορισμός επικαλύπτει προστατευμένη περιοχή.",
+  "intake.refusal.execDriveRead":
+    "Δεν ήταν δυνατή η επαλήθευση των δεδομένων του Drive.",
   "intake.refusal.scanFailed":
     "Η σάρωση εισερχομένων δεν μπόρεσε να συνεχιστεί.",
   "intake.refusal.globInvalid":

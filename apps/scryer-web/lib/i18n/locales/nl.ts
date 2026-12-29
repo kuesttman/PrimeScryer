@@ -17556,6 +17556,23 @@ const nl: LocaleDictionary = {
   "intake.refusal.planVersion": "Het voorbeeld is gewijzigd.",
   "intake.refusal.planKindRequired":
     "Kies een mediacategorie voor de nieuwe titel.",
+  "intake.refusal.execReviewNotFound": "Beoordeling ontbreekt of is verlopen.",
+  "intake.refusal.execReviewStale": "Start een nieuwe uitvoeringsbeoordeling.",
+  "intake.refusal.execReviewState": "De beoordeling is nog niet beschikbaar.",
+  "intake.refusal.execSelectionStale": "Vernieuw de huidige selectie.",
+  "intake.refusal.execSelectionIneligible":
+    "Sommige groepen kunnen niet worden geselecteerd.",
+  "intake.refusal.execCrossDrive": "De bestemming staat op een andere Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verifieer de bibliotheekhoofdmap om te publiceren.",
+  "intake.refusal.execDestinationMissing":
+    "De bestemmingsmap kon niet worden bepaald.",
+  "intake.refusal.execSurvivorUnsafe":
+    "De behouden kopie is niet geverifieerd.",
+  "intake.refusal.execAreaOverlap":
+    "De bron of bestemming overlapt met een beschermd gebied.",
+  "intake.refusal.execDriveRead":
+    "De gegevens van Drive konden niet worden geverifieerd.",
   "intake.refusal.scanFailed": "De invoerscan kon niet doorgaan.",
   "intake.refusal.globInvalid":
     "Het globpatroon is ongeldig of gebruikt niet-ondersteunde syntaxis.",

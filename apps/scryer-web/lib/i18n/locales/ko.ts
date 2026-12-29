@@ -17043,6 +17043,18 @@ const ko: LocaleDictionary = {
     "파일에 관해 확인된 정보가 서로 일치하지 않습니다.",
   "intake.refusal.planVersion": "미리보기가 변경되었습니다.",
   "intake.refusal.planKindRequired": "새 제목의 미디어 카테고리를 선택하세요.",
+  "intake.refusal.execReviewNotFound": "검토를 찾을 수 없거나 만료되었습니다.",
+  "intake.refusal.execReviewStale": "새 실행 검토를 시작하세요.",
+  "intake.refusal.execReviewState": "검토를 아직 사용할 수 없습니다.",
+  "intake.refusal.execSelectionStale": "현재 선택을 새로 고치세요.",
+  "intake.refusal.execSelectionIneligible": "일부 그룹을 선택할 수 없습니다.",
+  "intake.refusal.execCrossDrive": "대상이 다른 드라이브에 있습니다.",
+  "intake.refusal.execRootBindingRequired":
+    "게시하려면 라이브러리 루트를 확인하세요.",
+  "intake.refusal.execDestinationMissing": "대상 폴더를 찾을 수 없습니다.",
+  "intake.refusal.execSurvivorUnsafe": "보존할 사본을 확인하지 못했습니다.",
+  "intake.refusal.execAreaOverlap": "원본 또는 대상이 보호 영역과 겹칩니다.",
+  "intake.refusal.execDriveRead": "드라이브 정보를 확인하지 못했습니다.",
   "intake.refusal.scanFailed": "수신 폴더 스캔을 계속할 수 없습니다.",
   "intake.refusal.globInvalid":
     "glob 패턴이 잘못되었거나 지원하지 않는 구문을 사용합니다.",

@@ -294,6 +294,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0022_drive_write_access.sql"
         ),
     },
+    PsMigration {
+        version: 23,
+        description: "intake_execution_review",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0023_intake_execution_review.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0023_intake_execution_review.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

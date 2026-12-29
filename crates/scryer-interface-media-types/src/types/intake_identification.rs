@@ -337,3 +337,179 @@ impl From<InventoryList<PlannedItem>> for IntakePlanItemsPayload {
         }
     }
 }
+
+use scryer_application::intake::execution_review::{Action, Group, Item, Review, Segment, State};
+
+/// Proposed action for one file in an execution review.
+#[derive(Enum, Clone, Copy, Eq, PartialEq)]
+#[graphql(remote = "Action")]
+pub enum IntakeExecutionAction {
+    Keep,
+    ArchiveIdentical,
+    Publish,
+}
+
+/// State of the read-only execution review.
+#[derive(Enum, Clone, Copy, Eq, PartialEq)]
+#[graphql(remote = "State")]
+pub enum IntakeExecutionState {
+    Building,
+    Ready,
+    Stale,
+    Failed,
+}
+
+/// A review and its independent selection version.
+#[derive(SimpleObject)]
+pub struct IntakeExecutionPreviewPayload {
+    id: ID,
+    batch_id: ID,
+    inventory_revision: Long,
+    plan_version: Long,
+    selection_version: Long,
+    state: IntakeExecutionState,
+    reason: Option<String>,
+    expires_at: String,
+}
+
+impl From<Review> for IntakeExecutionPreviewPayload {
+    fn from(review: Review) -> Self {
+        Self {
+            id: ID(review.id),
+            batch_id: ID(review.batch),
+            inventory_revision: Long(review.inventory_revision),
+            plan_version: Long(review.plan_version),
+            selection_version: Long(review.selection_version),
+            state: review.state.into(),
+            reason: review.reason,
+            expires_at: review.expires_at.to_rfc3339(),
+        }
+    }
+}
+
+/// Number of files per proposed action, including blocked files.
+#[derive(SimpleObject)]
+pub struct IntakeExecutionCountPayload {
+    action: IntakeExecutionAction,
+    count: Long,
+}
+
+impl From<(Action, i64)> for IntakeExecutionCountPayload {
+    fn from((action, count): (Action, i64)) -> Self {
+        Self {
+            action: action.into(),
+            count: Long(count),
+        }
+    }
+}
+
+/// The group is the unit of selection.
+#[derive(SimpleObject)]
+pub struct IntakeExecutionGroupPayload {
+    id: ID,
+    label: String,
+    source_version: Long,
+    eligible: bool,
+    selected: bool,
+}
+
+/// One page of execution groups.
+#[derive(SimpleObject)]
+pub struct IntakeExecutionGroupsPayload {
+    items: Vec<IntakeExecutionGroupPayload>,
+    next_cursor: Option<String>,
+}
+
+impl From<InventoryList<Group>> for IntakeExecutionGroupsPayload {
+    fn from(page: InventoryList<Group>) -> Self {
+        Self {
+            items: page
+                .items
+                .into_iter()
+                .map(|group| IntakeExecutionGroupPayload {
+                    id: ID(group.id),
+                    label: group.label,
+                    source_version: Long(group.source_version),
+                    eligible: group.eligible,
+                    selected: group.selected,
+                })
+                .collect(),
+            next_cursor: page.next_cursor,
+        }
+    }
+}
+
+/// One folder in an archive path. An absent ID means it would be created.
+#[derive(SimpleObject)]
+pub struct IntakeExecutionSegmentPayload {
+    name: String,
+    id: Option<ID>,
+}
+
+impl From<Segment> for IntakeExecutionSegmentPayload {
+    fn from(segment: Segment) -> Self {
+        Self {
+            name: segment.name,
+            id: segment.id.map(ID),
+        }
+    }
+}
+
+/// One reviewed file and its proposed effect.
+#[derive(SimpleObject)]
+pub struct IntakeExecutionItemPayload {
+    id: ID,
+    source_path: String,
+    source_parent_id: Option<ID>,
+    source_version: Option<String>,
+    action: IntakeExecutionAction,
+    destination_path: Option<String>,
+    proposed_destination: Option<IntakePlanDestinationPayload>,
+    destination_anchor_id: Option<ID>,
+    folders: Vec<IntakeExecutionSegmentPayload>,
+    survivor_id: Option<ID>,
+    survivor_path: Option<String>,
+    proposed_survivor: Option<IntakePlanPairPayload>,
+    reason: Option<String>,
+}
+
+/// One page of reviewed files in a group.
+#[derive(SimpleObject)]
+pub struct IntakeExecutionItemsPayload {
+    items: Vec<IntakeExecutionItemPayload>,
+    next_cursor: Option<String>,
+}
+
+impl From<InventoryList<Item>> for IntakeExecutionItemsPayload {
+    fn from(page: InventoryList<Item>) -> Self {
+        Self {
+            items: page
+                .items
+                .into_iter()
+                .map(|item| {
+                    let snapshot = item.snapshot;
+                    let (survivor_id, survivor_path) = snapshot
+                        .survivor
+                        .map(|proof| (Some(ID(proof.id)), Some(proof.path)))
+                        .unwrap_or_default();
+                    IntakeExecutionItemPayload {
+                        id: ID(snapshot.before.id),
+                        source_path: snapshot.before.path,
+                        source_parent_id: snapshot.before.parent_id.map(ID),
+                        source_version: snapshot.before.version,
+                        action: item.action.into(),
+                        destination_path: snapshot.destination_path,
+                        proposed_destination: snapshot.proposed.map(Into::into),
+                        destination_anchor_id: snapshot.destination_anchor_id.map(ID),
+                        folders: snapshot.folders.into_iter().map(Into::into).collect(),
+                        survivor_id,
+                        survivor_path,
+                        proposed_survivor: snapshot.proposed_survivor.map(Into::into),
+                        reason: item.reason,
+                    }
+                })
+                .collect(),
+            next_cursor: page.next_cursor,
+        }
+    }
+}

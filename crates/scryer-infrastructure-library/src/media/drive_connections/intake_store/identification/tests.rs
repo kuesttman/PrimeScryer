@@ -126,6 +126,8 @@ async fn durable_identification(harness: &Harness) {
                 rule_index: None,
                 reason: None,
                 size_bytes: Some(if n == 5 { 11 } else { 10 }),
+                mime_type: None,
+                version: None,
                 md5: match n {
                     3 => Some(MD5_B.into()),
                     6 => None,
@@ -541,6 +543,8 @@ async fn replay_destination_conflict(harness: &Harness, same_bytes: bool) {
                     reason: None,
                     size_bytes: Some(10),
                     md5: Some(md5.into()),
+                    mime_type: None,
+                    version: None,
                 }
             })
             .collect();
@@ -862,6 +866,8 @@ async fn identification_fixture_with_evidence(
                     reason: None,
                     size_bytes,
                     md5: md5.map(str::to_owned),
+                    mime_type: None,
+                    version: None,
                 }
             })
             .collect();

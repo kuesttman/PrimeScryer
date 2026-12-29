@@ -17496,6 +17496,20 @@ const uk: LocaleDictionary = {
   "intake.refusal.planVersion": "Попередній перегляд змінився.",
   "intake.refusal.planKindRequired":
     "Виберіть категорію медіа для нової назви.",
+  "intake.refusal.execReviewNotFound": "Перевірка відсутня або прострочена.",
+  "intake.refusal.execReviewStale": "Почніть нову перевірку виконання.",
+  "intake.refusal.execReviewState": "Перевірка поки недоступна.",
+  "intake.refusal.execSelectionStale": "Оновіть поточний вибір.",
+  "intake.refusal.execSelectionIneligible": "Деякі групи неможливо вибрати.",
+  "intake.refusal.execCrossDrive": "Місце призначення на іншому Диску.",
+  "intake.refusal.execRootBindingRequired":
+    "Підтвердьте кореневу папку бібліотеки для публікації.",
+  "intake.refusal.execDestinationMissing":
+    "Не вдалося визначити папку призначення.",
+  "intake.refusal.execSurvivorUnsafe": "Копію, що залишиться, не перевірено.",
+  "intake.refusal.execAreaOverlap":
+    "Джерело або призначення перетинається із захищеною областю.",
+  "intake.refusal.execDriveRead": "Не вдалося перевірити дані Диска.",
   "intake.refusal.scanFailed":
     "Не вдалося продовжити сканування вхідної папки.",
   "intake.refusal.globInvalid":

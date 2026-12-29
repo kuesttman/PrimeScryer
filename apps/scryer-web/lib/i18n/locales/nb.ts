@@ -17492,6 +17492,20 @@ const nb: LocaleDictionary = {
   "intake.refusal.planVersion": "Forhåndsvisningen er endret.",
   "intake.refusal.planKindRequired":
     "Velg en mediekategori for den nye tittelen.",
+  "intake.refusal.execReviewNotFound": "Gjennomgangen mangler eller er utløpt.",
+  "intake.refusal.execReviewStale": "Start en ny gjennomgang av kjøringen.",
+  "intake.refusal.execReviewState": "Gjennomgangen er ennå ikke tilgjengelig.",
+  "intake.refusal.execSelectionStale": "Oppdater gjeldende valg.",
+  "intake.refusal.execSelectionIneligible": "Noen grupper kan ikke velges.",
+  "intake.refusal.execCrossDrive": "Målet ligger på en annen Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Bekreft bibliotekets rotmappe for å publisere.",
+  "intake.refusal.execDestinationMissing": "Målmappen ble ikke funnet.",
+  "intake.refusal.execSurvivorUnsafe": "Den bevarte kopien er ikke bekreftet.",
+  "intake.refusal.execAreaOverlap":
+    "Kilden eller målet overlapper et beskyttet område.",
+  "intake.refusal.execDriveRead":
+    "Opplysningene fra Drive kunne ikke bekreftes.",
   "intake.refusal.scanFailed": "Skanningen av inngangen kunne ikke fortsette.",
   "intake.refusal.globInvalid":
     "Globmønsteret er ugyldig eller bruker syntaks som ikke støttes.",

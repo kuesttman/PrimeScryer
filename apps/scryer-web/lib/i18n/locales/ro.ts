@@ -17799,6 +17799,21 @@ const ro: LocaleDictionary = {
   "intake.refusal.planVersion": "Previzualizarea s-a schimbat.",
   "intake.refusal.planKindRequired":
     "Alege o categorie media pentru noul titlu.",
+  "intake.refusal.execReviewNotFound": "Revizuirea lipsește sau a expirat.",
+  "intake.refusal.execReviewStale": "Pornește o nouă revizuire a execuției.",
+  "intake.refusal.execReviewState": "Revizuirea nu este încă disponibilă.",
+  "intake.refusal.execSelectionStale": "Actualizează selecția curentă.",
+  "intake.refusal.execSelectionIneligible":
+    "Unele grupuri nu pot fi selectate.",
+  "intake.refusal.execCrossDrive": "Destinația este pe alt Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verifică rădăcina bibliotecii pentru a publica.",
+  "intake.refusal.execDestinationMissing":
+    "Folderul de destinație nu a putut fi identificat.",
+  "intake.refusal.execSurvivorUnsafe": "Copia păstrată nu a fost verificată.",
+  "intake.refusal.execAreaOverlap":
+    "Sursa sau destinația se suprapune cu o zonă protejată.",
+  "intake.refusal.execDriveRead": "Datele din Drive nu au putut fi verificate.",
   "intake.refusal.scanFailed":
     "Scanarea folderului de intrare nu a putut continua.",
   "intake.refusal.globInvalid":

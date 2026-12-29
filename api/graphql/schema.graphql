@@ -13585,6 +13585,101 @@ type IntakeBatchPayload {
 }
 
 """
+Proposed action for one file in an execution review.
+"""
+enum IntakeExecutionAction {
+	KEEP
+	ARCHIVE_IDENTICAL
+	PUBLISH
+}
+
+"""
+Number of files per proposed action, including blocked files.
+"""
+type IntakeExecutionCountPayload {
+	action: IntakeExecutionAction!
+	count: Long!
+}
+
+"""
+The group is the unit of selection.
+"""
+type IntakeExecutionGroupPayload {
+	id: ID!
+	label: String!
+	sourceVersion: Long!
+	eligible: Boolean!
+	selected: Boolean!
+}
+
+"""
+One page of execution groups.
+"""
+type IntakeExecutionGroupsPayload {
+	items: [IntakeExecutionGroupPayload!]!
+	nextCursor: String
+}
+
+"""
+One reviewed file and its proposed effect.
+"""
+type IntakeExecutionItemPayload {
+	id: ID!
+	sourcePath: String!
+	sourceParentId: ID
+	sourceVersion: String
+	action: IntakeExecutionAction!
+	destinationPath: String
+	proposedDestination: IntakePlanDestinationPayload
+	destinationAnchorId: ID
+	folders: [IntakeExecutionSegmentPayload!]!
+	survivorId: ID
+	survivorPath: String
+	proposedSurvivor: IntakePlanPairPayload
+	reason: String
+}
+
+"""
+One page of reviewed files in a group.
+"""
+type IntakeExecutionItemsPayload {
+	items: [IntakeExecutionItemPayload!]!
+	nextCursor: String
+}
+
+"""
+A review and its independent selection version.
+"""
+type IntakeExecutionPreviewPayload {
+	id: ID!
+	batchId: ID!
+	inventoryRevision: Long!
+	planVersion: Long!
+	selectionVersion: Long!
+	state: IntakeExecutionState!
+	reason: String
+	expiresAt: String!
+}
+
+"""
+One folder in an archive path. An absent ID means it would be created.
+"""
+type IntakeExecutionSegmentPayload {
+	name: String!
+	id: ID
+}
+
+"""
+State of the read-only execution review.
+"""
+enum IntakeExecutionState {
+	BUILDING
+	READY
+	STALE
+	FAILED
+}
+
+"""
 What an intake filter rule does with the items it matches.
 """
 enum IntakeFilterAction {
@@ -30319,6 +30414,14 @@ type MutationRoot {
 		input: ResolveIntakeGroupInput!
 	): Boolean!
 	"""
+	Prepares a paginated execution review using only Drive reads.
+	"""
+	startIntakeExecutionPreview(batchId: ID!, expectedInventoryRevision: Long!, expectedPlanVersion: Long!, requestId: String!): IntakeExecutionPreviewPayload!
+	"""
+	Changes the versioned selection. Supply group IDs or select all eligible groups.
+	"""
+	setIntakeExecutionSelection(previewId: ID!, expectedSelectionVersion: Long!, groupIds: [ID!], allEligible: Boolean, selected: Boolean!): IntakeExecutionPreviewPayload!
+	"""
 	Saves the source and rules of the caller's completed scan as a named profile.
 	"""
 	saveIntakeProfile(
@@ -37132,6 +37235,22 @@ type QueryRoot {
 		"""
 		first: Int
 	): IntakePlanItemsPayload!
+	"""
+	State of the caller's execution review.
+	"""
+	intakeExecutionPreview(id: ID!): IntakeExecutionPreviewPayload!
+	"""
+	Counts reviewed files by action, including blocked files.
+	"""
+	intakeExecutionCounts(previewId: ID!): [IntakeExecutionCountPayload!]!
+	"""
+	Groups in an execution review. Defaults to 50 and allows at most 100.
+	"""
+	intakeExecutionGroups(previewId: ID!, after: String, first: Int): IntakeExecutionGroupsPayload!
+	"""
+	Files in one execution group. Defaults to 50 and allows at most 100.
+	"""
+	intakeExecutionItems(previewId: ID!, groupId: ID!, after: String, first: Int): IntakeExecutionItemsPayload!
 	"""
 	The caller's saved intake profiles. Defaults to 50 and allows at most 100.
 	"""

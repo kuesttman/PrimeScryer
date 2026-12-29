@@ -17418,6 +17418,20 @@ const fi: LocaleDictionary = {
     "Tiedostosta saatavilla olevat tiedot ovat ristiriitaisia.",
   "intake.refusal.planVersion": "Esikatselu muuttui.",
   "intake.refusal.planKindRequired": "Valitse uudelle nimikkeelle medialuokka.",
+  "intake.refusal.execReviewNotFound": "Tarkistus puuttuu tai on vanhentunut.",
+  "intake.refusal.execReviewStale": "Aloita uusi suorituksen tarkistus.",
+  "intake.refusal.execReviewState": "Tarkistus ei ole vielä käytettävissä.",
+  "intake.refusal.execSelectionStale": "Päivitä nykyinen valinta.",
+  "intake.refusal.execSelectionIneligible": "Joitakin ryhmiä ei voi valita.",
+  "intake.refusal.execCrossDrive": "Kohde on toisessa Drivessa.",
+  "intake.refusal.execRootBindingRequired":
+    "Vahvista kirjaston juurikansio ennen julkaisua.",
+  "intake.refusal.execDestinationMissing": "Kohdekansiota ei voitu määrittää.",
+  "intake.refusal.execSurvivorUnsafe":
+    "Säilytettävää kopiota ei ole vahvistettu.",
+  "intake.refusal.execAreaOverlap":
+    "Lähde tai kohde on päällekkäin suojatun alueen kanssa.",
+  "intake.refusal.execDriveRead": "Driven tietoja ei voitu vahvistaa.",
   "intake.refusal.scanFailed":
     "Saapuvien tiedostojen tarkistus ei voinut jatkua.",
   "intake.refusal.globInvalid":

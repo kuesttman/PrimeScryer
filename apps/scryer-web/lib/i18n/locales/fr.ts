@@ -17832,6 +17832,24 @@ const fr: LocaleDictionary = {
   "intake.refusal.planVersion": "L’aperçu a changé.",
   "intake.refusal.planKindRequired":
     "Choisissez une catégorie de média pour le nouveau titre.",
+  "intake.refusal.execReviewNotFound": "Révision introuvable ou expirée.",
+  "intake.refusal.execReviewStale": "Lancez une nouvelle révision d’exécution.",
+  "intake.refusal.execReviewState": "La révision est encore indisponible.",
+  "intake.refusal.execSelectionStale": "Actualisez la sélection actuelle.",
+  "intake.refusal.execSelectionIneligible":
+    "Certains groupes ne peuvent pas être sélectionnés.",
+  "intake.refusal.execCrossDrive":
+    "La destination se trouve sur un autre Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Vérifiez la racine de la bibliothèque pour publier.",
+  "intake.refusal.execDestinationMissing":
+    "Le dossier de destination est introuvable.",
+  "intake.refusal.execSurvivorUnsafe":
+    "La copie conservée n’a pas été vérifiée.",
+  "intake.refusal.execAreaOverlap":
+    "La source ou la destination chevauche une zone protégée.",
+  "intake.refusal.execDriveRead":
+    "Les données de Drive n’ont pas pu être vérifiées.",
   "intake.refusal.scanFailed":
     "L’analyse des fichiers entrants a été interrompue.",
   "intake.refusal.globInvalid":

@@ -17766,6 +17766,23 @@ const es: LocaleDictionary = {
   "intake.refusal.planVersion": "La vista previa cambió.",
   "intake.refusal.planKindRequired":
     "Elige una categoría multimedia para el nuevo título.",
+  "intake.refusal.execReviewNotFound": "La revisión no existe o ha caducado.",
+  "intake.refusal.execReviewStale": "Inicia una nueva revisión de ejecución.",
+  "intake.refusal.execReviewState": "La revisión aún no está disponible.",
+  "intake.refusal.execSelectionStale": "Actualiza la selección actual.",
+  "intake.refusal.execSelectionIneligible":
+    "Hay grupos que no se pueden seleccionar.",
+  "intake.refusal.execCrossDrive": "El destino está en otra unidad de Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verifica la raíz de la biblioteca para publicar.",
+  "intake.refusal.execDestinationMissing":
+    "No se pudo localizar la carpeta de destino.",
+  "intake.refusal.execSurvivorUnsafe":
+    "La copia que se conserva no está verificada.",
+  "intake.refusal.execAreaOverlap":
+    "El origen o el destino se solapa con una zona protegida.",
+  "intake.refusal.execDriveRead":
+    "No se pudieron verificar los datos de Drive.",
   "intake.refusal.scanFailed": "El escaneo de entrada no pudo continuar.",
   "intake.refusal.globInvalid":
     "El patrón glob no es válido o usa una sintaxis incompatible.",

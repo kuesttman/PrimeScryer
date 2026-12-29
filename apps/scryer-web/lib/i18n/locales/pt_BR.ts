@@ -17647,6 +17647,22 @@ const pt_BR: LocaleDictionary = {
     "Os dados disponíveis sobre o arquivo são contraditórios.",
   "intake.refusal.planVersion": "A prévia mudou.",
   "intake.refusal.planKindRequired": "Escolha o tipo de mídia do novo título.",
+  "intake.refusal.execReviewNotFound": "Revisão ausente ou expirada.",
+  "intake.refusal.execReviewStale": "Inicie uma nova revisão de execução.",
+  "intake.refusal.execReviewState": "A revisão ainda está indisponível.",
+  "intake.refusal.execSelectionStale": "Atualize a seleção atual.",
+  "intake.refusal.execSelectionIneligible":
+    "Alguns grupos não podem ser selecionados.",
+  "intake.refusal.execCrossDrive": "Destino em outro Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verifique a raiz da biblioteca para publicar.",
+  "intake.refusal.execDestinationMissing":
+    "A pasta de destino não pôde ser localizada.",
+  "intake.refusal.execSurvivorUnsafe": "Cópia sobrevivente sem comprovação.",
+  "intake.refusal.execAreaOverlap":
+    "A origem ou o destino coincide com uma área protegida.",
+  "intake.refusal.execDriveRead":
+    "Não foi possível verificar os dados do Drive.",
   "intake.refusal.scanFailed": "A varredura da entrada não pôde continuar.",
   "intake.refusal.globInvalid":
     "O padrão glob é inválido ou usa sintaxe incompatível.",

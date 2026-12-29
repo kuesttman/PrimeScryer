@@ -17188,6 +17188,19 @@ const tr: LocaleDictionary = {
   "intake.refusal.planVersion": "Önizleme değişti.",
   "intake.refusal.planKindRequired":
     "Yeni başlık için bir medya kategorisi seçin.",
+  "intake.refusal.execReviewNotFound": "İnceleme bulunamadı veya süresi doldu.",
+  "intake.refusal.execReviewStale": "Yeni bir yürütme incelemesi başlatın.",
+  "intake.refusal.execReviewState": "İnceleme henüz kullanılamıyor.",
+  "intake.refusal.execSelectionStale": "Geçerli seçimi yenileyin.",
+  "intake.refusal.execSelectionIneligible": "Bazı gruplar seçilemiyor.",
+  "intake.refusal.execCrossDrive": "Hedef başka bir Drive’da.",
+  "intake.refusal.execRootBindingRequired":
+    "Yayımlamak için kitaplığın kök klasörünü doğrulayın.",
+  "intake.refusal.execDestinationMissing": "Hedef klasör belirlenemedi.",
+  "intake.refusal.execSurvivorUnsafe": "Korunacak kopya doğrulanamadı.",
+  "intake.refusal.execAreaOverlap":
+    "Kaynak veya hedef, korunan bir alanla çakışıyor.",
+  "intake.refusal.execDriveRead": "Drive verileri doğrulanamadı.",
   "intake.refusal.scanFailed": "Gelen dosya taraması devam edemedi.",
   "intake.refusal.globInvalid":
     "Glob deseni geçersiz veya desteklenmeyen bir sözdizimi kullanıyor.",

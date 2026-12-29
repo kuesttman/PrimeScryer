@@ -17627,6 +17627,21 @@ const ru: LocaleDictionary = {
   "intake.refusal.planVersion": "Предпросмотр изменился.",
   "intake.refusal.planKindRequired":
     "Выберите категорию медиа для нового заголовка.",
+  "intake.refusal.execReviewNotFound": "Проверка отсутствует или просрочена.",
+  "intake.refusal.execReviewStale": "Начните новую проверку выполнения.",
+  "intake.refusal.execReviewState": "Проверка пока недоступна.",
+  "intake.refusal.execSelectionStale": "Обновите текущий выбор.",
+  "intake.refusal.execSelectionIneligible": "Некоторые группы нельзя выбрать.",
+  "intake.refusal.execCrossDrive":
+    "Папка назначения находится на другом Диске.",
+  "intake.refusal.execRootBindingRequired":
+    "Подтвердите корневую папку библиотеки для публикации.",
+  "intake.refusal.execDestinationMissing":
+    "Не удалось определить папку назначения.",
+  "intake.refusal.execSurvivorUnsafe": "Сохраняемая копия не проверена.",
+  "intake.refusal.execAreaOverlap":
+    "Источник или назначение пересекается с защищённой областью.",
+  "intake.refusal.execDriveRead": "Не удалось проверить данные Диска.",
   "intake.refusal.scanFailed":
     "Не удалось продолжить сканирование входящей папки.",
   "intake.refusal.globInvalid":

@@ -17512,6 +17512,21 @@ const sv: LocaleDictionary = {
   "intake.refusal.planVersion": "Förhandsvisningen har ändrats.",
   "intake.refusal.planKindRequired":
     "Välj en mediekategori för den nya titeln.",
+  "intake.refusal.execReviewNotFound": "Granskningen saknas eller har löpt ut.",
+  "intake.refusal.execReviewStale": "Starta en ny granskning av körningen.",
+  "intake.refusal.execReviewState": "Granskningen är ännu inte tillgänglig.",
+  "intake.refusal.execSelectionStale": "Uppdatera det aktuella urvalet.",
+  "intake.refusal.execSelectionIneligible": "Vissa grupper kan inte väljas.",
+  "intake.refusal.execCrossDrive": "Målet finns på en annan Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verifiera bibliotekets rotmapp för att publicera.",
+  "intake.refusal.execDestinationMissing": "Målmappen kunde inte hittas.",
+  "intake.refusal.execSurvivorUnsafe":
+    "Kopian som ska bevaras är inte verifierad.",
+  "intake.refusal.execAreaOverlap":
+    "Källan eller målet överlappar ett skyddat område.",
+  "intake.refusal.execDriveRead":
+    "Uppgifterna från Drive kunde inte verifieras.",
   "intake.refusal.scanFailed":
     "Skanningen av inkommande filer kunde inte fortsätta.",
   "intake.refusal.globInvalid":
