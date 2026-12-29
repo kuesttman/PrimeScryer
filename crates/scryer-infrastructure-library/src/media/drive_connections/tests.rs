@@ -435,7 +435,7 @@ impl DriveClock for ReviewClock {
 
 pub(super) struct ReviewDriveFixture {
     pub files: Vec<DriveItem>,
-    pub next_error: Mutex<Option<&'static str>>,
+    pub next_error: Mutex<Option<(&'static str, &'static str)>>,
     pub reads: AtomicUsize,
 }
 
@@ -605,8 +605,14 @@ impl DriveGateway for PausedGateway {
     ) -> DriveResult<DriveItem> {
         let fixture = self.review.as_ref().expect("review fixture");
         fixture.reads.fetch_add(1, Ordering::SeqCst);
-        if let Some(code) = fixture.next_error.lock().unwrap().take() {
-            return Err(code);
+        {
+            let mut next = fixture.next_error.lock().unwrap();
+            if let Some((target, code)) = *next
+                && target == id
+            {
+                *next = None;
+                return Err(code);
+            }
         }
         fixture
             .files
