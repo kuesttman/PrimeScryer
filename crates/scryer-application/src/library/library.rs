@@ -2468,12 +2468,18 @@ fn scheduled_library_job_skip(
     checked_root: &Option<LibraryScanRootState>,
     library_paths: &[String],
 ) -> Option<LibraryScanSummary> {
-    let (Some(LibraryScanRootState::Missing), [path]) = (checked_root, library_paths) else {
+    let [path] = library_paths else {
         return None;
     };
+    match checked_root {
+        Some(LibraryScanRootState::Missing) => {}
+        Some(LibraryScanRootState::Unavailable(Some(error)))
+            if error.kind() == std::io::ErrorKind::NotADirectory => {}
+        _ => return None,
+    }
     tracing::info!(
         library_path = %path,
-        "skipping scheduled library job: the only root folder does not exist"
+        "skipping scheduled library job: the only root is not an existing folder"
     );
     Some(LibraryScanSummary {
         sole_missing_root: Some(path.clone()),
@@ -2502,6 +2508,7 @@ fn configured_library_scan_paths(library: &scryer_domain::Library) -> AppResult<
 mod scan_root_tests {
     use super::*;
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn a_root_that_empties_after_preflight_does_not_stop_the_next_root() {
         let fixture = tempfile::tempdir().unwrap();
@@ -2515,7 +2522,7 @@ mod scan_root_tests {
         std::fs::create_dir(&healthy_title).unwrap();
         std::fs::write(healthy_title.join("Healthy.Film.2020.mkv"), b"synthetic").unwrap();
 
-        let (app, user) = crate::lib_tests::bootstrap();
+        let (app, user) = crate::lib_tests::bootstrap_walking_movie_app(&healthy).await;
         let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
         let paths = [interrupted, healthy].map(|path| path.to_string_lossy().into_owned());
         let roots = app

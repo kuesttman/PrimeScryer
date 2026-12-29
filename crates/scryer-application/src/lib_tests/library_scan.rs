@@ -19722,6 +19722,14 @@ fn walking(app: AppUseCase) -> AppUseCase {
     })
 }
 
+/// A movie library at `root` whose scans walk the real folder.
+#[cfg(unix)]
+pub(crate) async fn bootstrap_walking_movie_app(root: &Path) -> (AppUseCase, User) {
+    let (app, user, _) =
+        bootstrap_movie_scan_app(root, Vec::new(), Arc::new(EmptySearchMetadataGateway)).await;
+    (walking(app), user)
+}
+
 /// A series library root and a folder outside it.
 #[cfg(unix)]
 struct LinkedSeriesFixture {
@@ -21226,7 +21234,7 @@ async fn automatic_movie_refresh_keeps_inventory_and_warns_when_a_subfolder_cann
         if unreadable {
             use std::os::unix::fs::PermissionsExt;
 
-            std::fs::set_permissions(branch, std::fs::Permissions::from_mode(0)).unwrap();
+            std::fs::set_permissions(branch, std::fs::Permissions::from_mode(0o000)).unwrap();
             if std::fs::read_dir(branch).is_ok() {
                 // A privileged runner can read mode 000. A link loop still
                 // fails through the real filesystem on such a runner.
