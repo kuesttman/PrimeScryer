@@ -727,6 +727,8 @@ fn decode_head(spec: &RequestHeadSpec, value: &Value) -> Result<Option<RequestHe
     }
     match spec.value_kind {
         RequestValueKind::Flag => Ok(None),
+        // Only lifecycle rules check file tags; no request head has this kind.
+        RequestValueKind::FileTagChecks => Err(format!("'{name}' cannot be set by a request rule")),
         RequestValueKind::Text | RequestValueKind::Choice => {
             let text = value
                 .as_string()
@@ -1112,6 +1114,7 @@ fn not_literal(spec: &RequestHeadSpec, at: (usize, usize)) -> RuleScanIssue {
         RequestValueKind::Number => "a whole number literal",
         RequestValueKind::TextList => "an array of string literals",
         RequestValueKind::NumberList => "an array of whole number literals",
+        RequestValueKind::FileTagChecks => "a file tag check",
         RequestValueKind::Text | RequestValueKind::Choice | RequestValueKind::Flag => {
             "a string literal"
         }
@@ -1227,6 +1230,9 @@ fn scan_value_rule(
             }
             RequestValueKind::TextList => scan_list_value(scan, head, value),
             RequestValueKind::NumberList => scan_number_list_value(scan, head, value),
+            RequestValueKind::FileTagChecks => {
+                scan.errors.push(not_literal(spec, source_position(refr)));
+            }
             RequestValueKind::Flag => {}
         }
     }
