@@ -41,7 +41,11 @@ import { LibrarySingleSelect } from "@/components/common/library-single-select";
 import { FilterableSelect } from "@/components/ui/filterable-select";
 import { Label } from "@/components/ui/label";
 import { LazyRegoEditor } from "@/components/common/lazy-rego-editor";
-import { EditorValidationStatus } from "@/components/common/editor-validation-status";
+import {
+  EditorValidationPlacement,
+  EditorValidationStatus,
+} from "@/components/common/editor-validation-status";
+import { LifecycleFileTagTemplateFields } from "@/components/views/settings/lifecycle-file-tag-template-fields";
 import {
   LifecycleDecidedActionsSummary,
   LifecycleRuleSourceFindings,
@@ -73,6 +77,7 @@ import {
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { useTranslate } from "@/lib/context/translate-context";
+import { fileTagLabel } from "@/lib/types/file-tags";
 import type {
   LifecyclePreviewResult,
   LifecyclePreviewTitle,
@@ -84,6 +89,7 @@ import type {
 } from "@/lib/types/lifecycle-rule-sets";
 import {
   LIFECYCLE_PREVIEW_LIMIT_MAX,
+  applyLifecycleFileTagTemplate,
   previewOutcomeBadgeTone,
   previewOutcomeLabelKey,
   ruleStateLabelKey,
@@ -465,6 +471,7 @@ function PreviewOutcomeCell({ title }: { title: LifecyclePreviewTitle }) {
 }
 
 function LifecyclePreviewPanel({
+  draft,
   ruleSetRecords,
   libraries,
   previewRuleSetId,
@@ -491,7 +498,7 @@ function LifecyclePreviewPanel({
   | "previewing"
   | "previewResult"
   | "previewError"
->) {
+> & { draft?: LifecycleRuleSetDraft }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
   const [selectedSubject, setSelectedSubject] = React.useState<
@@ -505,7 +512,16 @@ function LifecyclePreviewPanel({
   const canRun =
     !previewing &&
     Boolean(previewLibraryId || selectedSubject) &&
-    Boolean(previewRuleSetId);
+    Boolean(draft ? draft.regoSource : previewRuleSetId);
+  const availableLibraries = draft?.libraryIds.length
+    ? libraries.filter((library) => draft.libraryIds.includes(library.id))
+    : libraries;
+  const titleNames = new Map(
+    previewResult?.titles.map((subject) => [
+      subject.titleId,
+      subject.titleName,
+    ]),
+  );
 
   return (
     <PaneSection
@@ -515,33 +531,37 @@ function LifecyclePreviewPanel({
     >
       <div className={FORM_SHELL}>
         <div className="grid gap-3 md:grid-cols-3">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <label
-              htmlFor="settings-lifecycle-preview-rule"
-              className="block text-sm font-medium text-[var(--scry-ink2)]"
-            >
-              {t("settings.lifecyclePreviewRuleSelect")}
-            </label>
-            <FilterableSelect
-              id="settings-lifecycle-preview-rule"
-              optionIdPrefix="settings-lifecycle-preview-rule"
-              filterByValue={false}
-              placeholder={t("settings.lifecyclePreviewRuleSelectPlaceholder")}
-              value={previewRuleSetId}
-              onValueChange={setPreviewRuleSetId}
-              options={ruleSetRecords.map((record) => ({
-                value: record.id,
-                label: record.name,
-              }))}
-            />
-          </div>
+          {!draft ? (
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label
+                htmlFor="settings-lifecycle-preview-rule"
+                className="block text-sm font-medium text-[var(--scry-ink2)]"
+              >
+                {t("settings.lifecyclePreviewRuleSelect")}
+              </label>
+              <FilterableSelect
+                id="settings-lifecycle-preview-rule"
+                optionIdPrefix="settings-lifecycle-preview-rule"
+                filterByValue={false}
+                placeholder={t(
+                  "settings.lifecyclePreviewRuleSelectPlaceholder",
+                )}
+                value={previewRuleSetId}
+                onValueChange={setPreviewRuleSetId}
+                options={ruleSetRecords.map((record) => ({
+                  value: record.id,
+                  label: record.name,
+                }))}
+              />
+            </div>
+          ) : null}
           <LibrarySingleSelect
             id="settings-lifecycle-preview-library"
             label={t("settings.lifecyclePreviewLibrary")}
             placeholder={t("settings.lifecyclePreviewLibraryPlaceholder")}
             value={previewLibraryId}
             onValueChange={setPreviewLibraryId}
-            libraries={libraries}
+            libraries={availableLibraries}
           />
           <div className="flex min-w-0 flex-col gap-1.5">
             <label
@@ -738,12 +758,56 @@ function LifecyclePreviewPanel({
                 </TableBody>
               </Table>
             </div>
+            {previewResult.fileTags?.length ? (
+              <div className="space-y-2">
+                <h3 className="font-medium">{t("fileTags.title")}</h3>
+                <ul className="divide-y divide-border">
+                  {previewResult.fileTags.map((file) => (
+                    <li
+                      key={file.fileId}
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2"
+                    >
+                      <span className="min-w-0 break-all">
+                        {file.fileName}
+                        {titleNames.has(file.titleId) ? (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            · {titleNames.get(file.titleId)}
+                          </span>
+                        ) : null}
+                      </span>
+                      {file.tags.map(({ definition, status }) => (
+                        <Badge
+                          key={definition.code}
+                          tone={
+                            status === "MARKED"
+                              ? "positive"
+                              : status === "INDETERMINATE"
+                                ? "warning"
+                                : "neutral"
+                          }
+                        >
+                          {fileTagLabel(definition, t)} ·{" "}
+                          {t(FILE_TAG_PREVIEW_STATUS_KEYS[status])}
+                        </Badge>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
     </PaneSection>
   );
 }
+
+const FILE_TAG_PREVIEW_STATUS_KEYS = {
+  MARKED: "fileTags.previewMarked",
+  CLEAR: "fileTags.previewClear",
+  INDETERMINATE: "fileTags.insufficientData",
+} as const;
 
 /// The fact document the rule read for one subject, collapsed until asked
 /// for so a long preview stays scannable.
@@ -802,6 +866,10 @@ export function SettingsLifecycleRulesSection({
     ? ruleSetRecords.find((record) => record.id === editingRuleSetId)
     : undefined;
   const editingSystemOwned = editingRecord?.systemOwned === true;
+  const fileTagTemplate = ruleSetDraft.fileTagTemplate;
+  const invalidFileTagTemplate = Boolean(
+    fileTagTemplate && !ruleSetDraft.regoSource,
+  );
   // The saved next run describes the saved schedule, so it shows only while
   // the editor still holds that schedule.
   const editingNextRunAt =
@@ -1229,7 +1297,15 @@ export function SettingsLifecycleRulesSection({
                       placeholder={t(
                         "settings.lifecycleRuleTemplatePlaceholder",
                       )}
-                      value=""
+                      value={
+                        fileTagTemplate
+                          ? (LIFECYCLE_RULE_TEMPLATES.find(
+                              (template) =>
+                                template.fileTagTemplate?.kind ===
+                                fileTagTemplate.kind,
+                            )?.id ?? "")
+                          : ""
+                      }
                       onValueChange={(id) => {
                         const template = LIFECYCLE_RULE_TEMPLATES.find(
                           (candidate) => candidate.id === id,
@@ -1243,40 +1319,64 @@ export function SettingsLifecycleRulesSection({
                     />
                   ) : null}
 
-                  <RuleEditorSurface
-                    idPrefix="settings-lifecycle-rule"
-                    schema={builderSchema}
-                    builderStatus={builderStatus}
-                    variant={null}
-                    mode={editorMode}
-                    onModeChange={setEditorMode}
-                    available={!editingSystemOwned}
-                    onEditAsRego={editAsRego}
-                    model={ruleSetDraft.builderModel}
-                    onModelChange={setBuilderModel}
-                    options={builderOptions}
-                    generatedSource={ruleSetDraft.regoSource}
-                    feedback={validationStatus}
-                    starterSource={LIFECYCLE_STARTER_SOURCE}
-                    editor={(readOnly, source) => (
-                      <LazyRegoEditor
-                        ruleFamily="lifecycle"
-                        ruleVariant={null}
-                        id="settings-lifecycle-rule-rego-source"
-                        value={source}
-                        readOnly={editingSystemOwned || readOnly}
-                        onChange={editRegoSource}
-                        diagnostics={regoDiagnostics(
-                          ruleSetDraft.regoSource,
-                          validationResult,
-                          t,
-                        )}
-                        feedback={validationStatus}
-                        minLines={12}
-                        maxLines={35}
+                  {fileTagTemplate ? (
+                    <>
+                      <LifecycleFileTagTemplateFields
+                        parameters={fileTagTemplate}
+                        onChange={(parameters) =>
+                          setRuleSetDraft((draft) =>
+                            applyLifecycleFileTagTemplate(draft, parameters),
+                          )
+                        }
                       />
-                    )}
-                  />
+                      {invalidFileTagTemplate ? (
+                        <p
+                          role="status"
+                          className="text-sm text-[var(--scry-danger-text)]"
+                        >
+                          {t("fileTags.invalidTemplateParameters")}
+                        </p>
+                      ) : null}
+                      <EditorValidationPlacement.Provider value="inline">
+                        {validationStatus}
+                      </EditorValidationPlacement.Provider>
+                    </>
+                  ) : (
+                    <RuleEditorSurface
+                      idPrefix="settings-lifecycle-rule"
+                      schema={builderSchema}
+                      builderStatus={builderStatus}
+                      variant={null}
+                      mode={editorMode}
+                      onModeChange={setEditorMode}
+                      available={!editingSystemOwned}
+                      onEditAsRego={editAsRego}
+                      model={ruleSetDraft.builderModel}
+                      onModelChange={setBuilderModel}
+                      options={builderOptions}
+                      generatedSource={ruleSetDraft.regoSource}
+                      feedback={validationStatus}
+                      starterSource={LIFECYCLE_STARTER_SOURCE}
+                      editor={(readOnly, source) => (
+                        <LazyRegoEditor
+                          ruleFamily="lifecycle"
+                          ruleVariant={null}
+                          id="settings-lifecycle-rule-rego-source"
+                          value={source}
+                          readOnly={editingSystemOwned || readOnly}
+                          onChange={editRegoSource}
+                          diagnostics={regoDiagnostics(
+                            ruleSetDraft.regoSource,
+                            validationResult,
+                            t,
+                          )}
+                          feedback={validationStatus}
+                          minLines={12}
+                          maxLines={35}
+                        />
+                      )}
+                    />
+                  )}
 
                   <LifecycleRuleSourceFindings
                     source={ruleSetDraft.regoSource}
@@ -1373,15 +1473,22 @@ export function SettingsLifecycleRulesSection({
                 </fieldset>
 
                 <div className="flex gap-2">
-                  {editingSystemOwned ? null : editingRuleSetId ? (
+                  {editingSystemOwned ? null : editingRuleSetId ||
+                    fileTagTemplate ? (
                     <Button
                       id="settings-lifecycle-rule-save"
                       type="submit"
-                      disabled={mutatingRuleSetId !== null || validating}
+                      disabled={
+                        mutatingRuleSetId !== null ||
+                        validating ||
+                        invalidFileTagTemplate
+                      }
                     >
                       {mutatingRuleSetId !== null
                         ? t("label.saving")
-                        : t("settings.lifecycleRuleUpdate")}
+                        : editingRuleSetId
+                          ? t("settings.lifecycleRuleUpdate")
+                          : t("fileTags.saveDraft")}
                     </Button>
                   ) : (
                     <>
@@ -1419,6 +1526,15 @@ export function SettingsLifecycleRulesSection({
           </Card>
         ) : null}
 
+        {isEditorOpen && fileTagTemplate ? (
+          <LifecyclePreviewPanel
+            key={editorSessionKey}
+            draft={ruleSetDraft}
+            ruleSetRecords={ruleSetRecords}
+            libraries={libraries}
+            {...previewProps}
+          />
+        ) : null}
         {operationsPanels}
       </div>
       <GutterPanel

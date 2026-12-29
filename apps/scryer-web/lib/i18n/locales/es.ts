@@ -9687,6 +9687,20 @@ const es: LocaleDictionary = {
   "fileTags.episodeSegments": "Episodios no consecutivos",
   "fileTags.episodeSegmentsDetail":
     "Se ha confirmado que este archivo contiene episodios no consecutivos.",
+  "fileTags.minimumHeight": "Altura mínima (px)",
+  "fileTags.maximumHeight": "Altura máxima (px)",
+  "fileTags.minimumVideoBitrate": "Tasa de bits de vídeo mínima (Mbps)",
+  "fileTags.maximumVideoBitrate": "Tasa de bits de vídeo máxima (Mbps)",
+  "fileTags.allowedCodecs": "Códecs permitidos",
+  "fileTags.lowQualityTemplateHelp": "Indica al menos un mínimo.",
+  "fileTags.mediumTemplateHelp":
+    "Deja vacíos ambos límites de tasa de bits para comprobar solo la altura.",
+  "fileTags.invalidTemplateParameters":
+    "Revisa los parámetros de la plantilla.",
+  "fileTags.saveDraft": "Guardar como borrador",
+  "fileTags.previewMarked": "Se etiquetaría",
+  "fileTags.previewClear": "Sin etiqueta",
+  "fileTags.insufficientData": "Datos insuficientes",
   "fileTags.readOnly": "Solo lectura",
   "mediaFile.makePrimary": "Hacer principal",
   "mediaFile.audioCount": "{{count}} audio",

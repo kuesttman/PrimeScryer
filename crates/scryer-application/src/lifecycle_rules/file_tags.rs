@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 use scryer_rules::lifecycle_actions::scan_lifecycle_action_heads;
 use scryer_rules::lifecycle_actions::{
-    FileTagThreshold, LifecycleActionLiteral, LifecycleFileTagCheck,
+    FileTagThreshold, LifecycleActionLiteral, LifecycleFileTagCheck, MediumVersionRange,
 };
 use scryer_rules::validation::ValidationDiagnostic;
 
@@ -298,6 +298,7 @@ pub(super) fn preview_checks<'a>(
         .filter(|file| file.title_id == title_id)
         .map(|file| (file.id.as_str(), file))
         .collect();
+    let mut medium_versions = HashMap::new();
     checks
         .iter()
         .map(|check| {
@@ -310,7 +311,20 @@ pub(super) fn preview_checks<'a>(
             let definition = definitions.get(&check.tag_code).ok_or_else(|| {
                 AppError::validation_refused(DEFINITION_NOT_FOUND, "The file tag does not exist.")
             })?;
-            let (evidence, status) = evidence(file, &check.threshold);
+            let (evidence, status) = match &check.threshold {
+                FileTagThreshold::MissingMedium(range) => {
+                    // Every check for this range shares the same subject inventory.
+                    let best = *medium_versions.entry(*range).or_insert_with(|| {
+                        files
+                            .values()
+                            .map(|file| medium_version_fit(file, range))
+                            .max()
+                            .unwrap_or(MediumVersionFit::Outside)
+                    });
+                    missing_medium_evidence(file, range, best)
+                }
+                threshold => evidence(file, threshold),
+            };
             Ok(EvaluatedFileTagCheck {
                 file,
                 definition,
@@ -326,27 +340,36 @@ fn evidence(
     threshold: &FileTagThreshold,
 ) -> (FileTagPreviewEvidence, FileTagPreviewStatus) {
     let numeric = |value: Option<i32>, threshold: i32| {
-        value
-            .filter(|value| *value > 0)
-            .map(|value| (value.to_string(), value < threshold))
+        positive_measure(value).map(|value| (value.to_string(), value < threshold))
     };
-    let (measure, measured, threshold) = match *threshold {
+    let (measure, measured, threshold) = match threshold {
         FileTagThreshold::VideoHeight(pixels) => (
             "video_height",
-            numeric(file.video_height, pixels),
+            numeric(file.video_height, *pixels),
             pixels.to_string(),
         ),
         FileTagThreshold::VideoBitrateKbps(kbps) => (
             "video_bitrate_kbps",
-            numeric(file.video_bitrate_kbps, kbps),
+            numeric(file.video_bitrate_kbps, *kbps),
             kbps.to_string(),
         ),
         FileTagThreshold::VideoCodec(codec) => (
             "video_codec",
             file.video_codec
-                .map(|value| (value.to_string(), value != codec)),
+                .map(|value| (value.to_string(), value != *codec)),
             codec.to_string(),
         ),
+        FileTagThreshold::VideoCodecAllowlist(codecs) => (
+            "video_codec_allowlist",
+            file.video_codec
+                .map(|value| (value.to_string(), !codecs.contains(&value))),
+            codecs
+                .iter()
+                .map(|codec| codec.as_str())
+                .collect::<Vec<_>>()
+                .join(","),
+        ),
+        FileTagThreshold::MissingMedium(_) => unreachable!("requires a subject inventory"),
     };
     let (measured_value, status) = match measured.filter(|_| file.has_published_local_analysis()) {
         Some((value, true)) => (Some(value), FileTagPreviewStatus::Marked),
@@ -358,6 +381,67 @@ fn evidence(
             measure,
             measured_value,
             threshold,
+        },
+        status,
+    )
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum MediumVersionFit {
+    Outside,
+    Unknown,
+    Inside,
+}
+
+fn positive_measure(value: Option<i32>) -> Option<i32> {
+    value.filter(|value| *value > 0)
+}
+
+fn medium_version_fit(file: &TitleMediaFile, range: &MediumVersionRange) -> MediumVersionFit {
+    if !file.has_published_local_analysis() {
+        return MediumVersionFit::Unknown;
+    }
+    let within =
+        |value, (min, max)| positive_measure(value).map(|value| (min..=max).contains(&value));
+    let height = within(file.video_height, range.height);
+    let bitrate = range
+        .bitrate_kbps
+        .map_or(Some(true), |bounds| within(file.video_bitrate_kbps, bounds));
+    match (height, bitrate) {
+        (Some(false), _) | (_, Some(false)) => MediumVersionFit::Outside,
+        (Some(true), Some(true)) => MediumVersionFit::Inside,
+        _ => MediumVersionFit::Unknown,
+    }
+}
+
+fn missing_medium_evidence(
+    file: &TitleMediaFile,
+    range: &MediumVersionRange,
+    best: MediumVersionFit,
+) -> (FileTagPreviewEvidence, FileTagPreviewStatus) {
+    let status = match best {
+        MediumVersionFit::Outside => FileTagPreviewStatus::Marked,
+        MediumVersionFit::Unknown => FileTagPreviewStatus::Indeterminate,
+        MediumVersionFit::Inside => FileTagPreviewStatus::Clear,
+    };
+    let measured_value = (status != FileTagPreviewStatus::Indeterminate
+        && file.has_published_local_analysis())
+    .then(|| {
+        let height =
+            positive_measure(file.video_height).map_or_else(String::new, |value| value.to_string());
+        if range.bitrate_kbps.is_none() {
+            return height;
+        }
+        let bitrate = positive_measure(file.video_bitrate_kbps)
+            .map_or_else(String::new, |value| value.to_string());
+        format!("{height}:{bitrate}")
+    })
+    .filter(|value| !value.is_empty() && value != ":");
+    (
+        FileTagPreviewEvidence {
+            measure: "missing_medium",
+            measured_value,
+            threshold: range.to_string(),
         },
         status,
     )

@@ -412,13 +412,51 @@ pub struct LifecycleFileTagCheck {
     pub threshold: FileTagThreshold,
 }
 
-/// Numeric measures match strictly below the threshold. A codec matches when
-/// it differs from the expected codec.
+/// A comparison to perform against the live file or its subject's versions.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FileTagThreshold {
     VideoHeight(i32),
     VideoBitrateKbps(i32),
     VideoCodec(VideoCodec),
+    VideoCodecAllowlist(Vec<VideoCodec>),
+    MissingMedium(MediumVersionRange),
+}
+
+/// Inclusive limits on measured video properties, in pixels and kbps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct MediumVersionRange {
+    pub height: (i32, i32),
+    pub bitrate_kbps: Option<(i32, i32)>,
+}
+
+impl MediumVersionRange {
+    fn parse(threshold: &str) -> Option<Self> {
+        fn bounds(raw: &str) -> Option<(i32, i32)> {
+            let (min, max) = raw.split_once(':')?;
+            let min = min.parse::<i32>().ok()?;
+            let max = max.parse::<i32>().ok()?;
+            (min > 0 && max >= min).then_some((min, max))
+        }
+
+        let (height, bitrate_kbps) = match threshold.split_once(',') {
+            Some((height, bitrate)) => (height, Some(bounds(bitrate)?)),
+            None => (threshold, None),
+        };
+        Some(Self {
+            height: bounds(height)?,
+            bitrate_kbps,
+        })
+    }
+}
+
+impl std::fmt::Display for MediumVersionRange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}:{}", self.height.0, self.height.1)?;
+        if let Some((min, max)) = self.bitrate_kbps {
+            write!(f, ",{min}:{max}")?;
+        }
+        Ok(())
+    }
 }
 
 impl FileTagThreshold {
@@ -428,6 +466,18 @@ impl FileTagThreshold {
             "video_height" => positive().map(Self::VideoHeight),
             "video_bitrate_kbps" => positive().map(Self::VideoBitrateKbps),
             "video_codec" => VideoCodec::parse(threshold).map(Self::VideoCodec),
+            "video_codec_allowlist" => {
+                let mut codecs = Vec::new();
+                for value in threshold.split(',') {
+                    let codec = VideoCodec::parse(value)?;
+                    if codecs.contains(&codec) {
+                        return None;
+                    }
+                    codecs.push(codec);
+                }
+                Some(Self::VideoCodecAllowlist(codecs))
+            }
+            "missing_medium" => MediumVersionRange::parse(threshold).map(Self::MissingMedium),
             _ => None,
         }
     }

@@ -9557,6 +9557,20 @@ const ja: LocaleDictionary = {
   "fileTags.episodeSegments": "連続しないエピソード",
   "fileTags.episodeSegmentsDetail":
     "このファイルに連続しないエピソードが含まれていることが確認されました。",
+  "fileTags.minimumHeight": "最小の高さ (px)",
+  "fileTags.maximumHeight": "最大の高さ (px)",
+  "fileTags.minimumVideoBitrate": "最小映像ビットレート (Mbps)",
+  "fileTags.maximumVideoBitrate": "最大映像ビットレート (Mbps)",
+  "fileTags.allowedCodecs": "許可するコーデック",
+  "fileTags.lowQualityTemplateHelp": "最小値を少なくとも一つ指定してください。",
+  "fileTags.mediumTemplateHelp":
+    "高さだけを確認するには、ビットレートの上下限を空欄にしてください。",
+  "fileTags.invalidTemplateParameters":
+    "テンプレートの設定値を確認してください。",
+  "fileTags.saveDraft": "下書きとして保存",
+  "fileTags.previewMarked": "タグ付け対象",
+  "fileTags.previewClear": "タグ付け対象外",
+  "fileTags.insufficientData": "データ不足",
   "fileTags.readOnly": "読み取り専用",
   "mediaFile.makePrimary": "プライマリにする",
   "mediaFile.audioCount": "{{count}}音声",

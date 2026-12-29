@@ -1,4 +1,9 @@
 import { graphQlErrorNumberExtension } from "../graphql/error-message.ts";
+import {
+  fileTagTemplateFromSource,
+  fileTagTemplateSource,
+  type FileTagTemplateParameters,
+} from "./lifecycle-file-tag-templates.ts";
 import type { RuleBuilderSchema } from "./rule-builder.ts";
 import {
   attachedRuleBuilderModel,
@@ -209,6 +214,18 @@ export function newLifecycleRuleBuilderDraft(
   return withNewRuleBuilderModel(binding, initialLifecycleRuleDraft());
 }
 
+export function applyLifecycleFileTagTemplate(
+  draft: LifecycleRuleSetDraft,
+  parameters: FileTagTemplateParameters,
+): LifecycleRuleSetDraft {
+  return {
+    ...draft,
+    builderModel: null,
+    fileTagTemplate: parameters,
+    regoSource: fileTagTemplateSource(parameters),
+  };
+}
+
 /// A stored model opens in the builder only while it still regenerates the
 /// stored source.
 export function lifecycleRuleDraftFromDetail(
@@ -225,6 +242,7 @@ export function lifecycleRuleDraftFromDetail(
       normalizeScriptSchedule(detail.ruleSet.schedule) ??
       defaultLifecycleRuleSchedule(),
     maxTitlesPerRun: detail.ruleSet.maxTitlesPerRun ?? null,
+    fileTagTemplate: fileTagTemplateFromSource(detail.revision.regoSource),
     builderModel: attachedRuleBuilderModel(
       binding.schema,
       detail.builderModel,
@@ -345,7 +363,10 @@ export function clampLifecyclePreviewLimit(limit: number): number {
 
 type LifecyclePreviewInputOptions = {
   ruleSetId?: string | null;
-  draft?: LifecycleRuleSetDraft;
+  draft?: Pick<
+    LifecycleRuleSetDraft,
+    "libraryIds" | "regoSource" | "graceDays"
+  >;
   libraryId?: string | null;
   limit?: number;
   titleIds?: string[];

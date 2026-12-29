@@ -3636,6 +3636,20 @@ const ru: LocaleDictionary = {
   "fileTags.episodeSegments": "Несмежные эпизоды",
   "fileTags.episodeSegmentsDetail":
     "Подтверждено, что этот файл содержит эпизоды, которые не идут подряд.",
+  "fileTags.minimumHeight": "Минимальная высота (px)",
+  "fileTags.maximumHeight": "Максимальная высота (px)",
+  "fileTags.minimumVideoBitrate": "Минимальный битрейт видео (Mbps)",
+  "fileTags.maximumVideoBitrate": "Максимальный битрейт видео (Mbps)",
+  "fileTags.allowedCodecs": "Разрешённые кодеки",
+  "fileTags.lowQualityTemplateHelp":
+    "Задайте хотя бы одно минимальное значение.",
+  "fileTags.mediumTemplateHelp":
+    "Оставьте оба предела битрейта пустыми, чтобы проверять только высоту.",
+  "fileTags.invalidTemplateParameters": "Проверьте параметры шаблона.",
+  "fileTags.saveDraft": "Сохранить как черновик",
+  "fileTags.previewMarked": "Будет помечен",
+  "fileTags.previewClear": "Без метки",
+  "fileTags.insufficientData": "Недостаточно данных",
   "fileTags.readOnly": "Только чтение",
   "mediaFile.makePrimary": "Сделать основным",
   "mediaFile.audioCount": "{{count}} аудиодорожек",

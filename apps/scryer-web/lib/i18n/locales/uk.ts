@@ -9594,6 +9594,20 @@ const uk: LocaleDictionary = {
   "fileTags.episodeSegments": "Епізоди не підряд",
   "fileTags.episodeSegmentsDetail":
     "Підтверджено, що цей файл містить епізоди, які не йдуть підряд.",
+  "fileTags.minimumHeight": "Мінімальна висота (px)",
+  "fileTags.maximumHeight": "Максимальна висота (px)",
+  "fileTags.minimumVideoBitrate": "Мінімальний бітрейт відео (Mbps)",
+  "fileTags.maximumVideoBitrate": "Максимальний бітрейт відео (Mbps)",
+  "fileTags.allowedCodecs": "Дозволені кодеки",
+  "fileTags.lowQualityTemplateHelp":
+    "Задайте принаймні одне мінімальне значення.",
+  "fileTags.mediumTemplateHelp":
+    "Залиште обидві межі бітрейту порожніми, щоб перевіряти лише висоту.",
+  "fileTags.invalidTemplateParameters": "Перевірте параметри шаблону.",
+  "fileTags.saveDraft": "Зберегти як чернетку",
+  "fileTags.previewMarked": "Отримав би позначку",
+  "fileTags.previewClear": "Без позначки",
+  "fileTags.insufficientData": "Недостатньо даних",
   "fileTags.readOnly": "Лише читання",
   "mediaFile.makePrimary": "Зробити основним",
   "mediaFile.audioCount": "Аудіо: {{count}}",

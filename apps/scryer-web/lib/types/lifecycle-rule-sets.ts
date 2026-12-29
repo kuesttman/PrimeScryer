@@ -166,6 +166,7 @@ export type LifecycleRuleSetDraft = {
   /// what the builder generated from this model. Null once the source is
   /// edited by hand, and for every rule the builder did not make.
   builderModel: import("../utils/rule-builder").RuleBuilderModel | null;
+  fileTagTemplate?: import("../utils/lifecycle-file-tag-templates").FileTagTemplateParameters;
 };
 
 export type LifecycleValidationResult = {
@@ -214,6 +215,18 @@ export type LifecyclePreviewResult = {
   sourceContentHash: string;
   evaluatedAt: string;
   titles: LifecyclePreviewTitle[];
+  fileTags?: {
+    fileId: string;
+    titleId: string;
+    fileName: string;
+    tags: {
+      definition: Pick<
+        import("./file-tags").FileTagAssignment["definition"],
+        "code" | "name"
+      >;
+      status: "MARKED" | "CLEAR" | "INDETERMINATE";
+    }[];
+  }[];
 };
 
 /// Lifecycle state of one candidate. The states past `OBSERVING` are written by

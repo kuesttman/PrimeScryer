@@ -1568,6 +1568,162 @@ async fn persisted_rule_rows(ctx: &TestContext) -> Vec<(&'static str, i64)> {
 }
 
 #[tokio::test]
+async fn lifecycle_file_tag_templates_use_analyzed_versions_of_each_subject() {
+    let ctx = TestContext::new().await;
+    for title in ["missing", "empty", "at-min", "at-max", "show"] {
+        seed_title(&ctx, title, title, true).await;
+    }
+    seed_low_file(&ctx, "show", "shared").await;
+    link_file_tag_episode(&ctx, "show", "shared", "e1").await;
+    sqlx::raw_sql(
+        "UPDATE media_files SET video_height = 2160, video_bitrate_kbps = 6000 WHERE id = 'shared';
+         INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, created_at)
+         VALUES ('e2', 'show', 'standard', '1', '2', '2026-01-01T00:00:00Z');
+         INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at, scan_status, video_height, video_bitrate_kbps, video_codec)
+         VALUES ('below-height', 'missing', '/synthetic/below-height.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 1079, NULL, 'hevc'),
+                ('below-rate', 'missing', '/synthetic/below-rate.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 1080, 2999, 'av1'),
+                ('above-rate', 'missing', '/synthetic/above-rate.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 1080, 5001, NULL),
+                ('at-min-file', 'at-min', '/synthetic/at-min.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 1080, 3000, 'avc'),
+                ('at-max-file', 'at-max', '/synthetic/at-max.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 1080, 5000, NULL),
+                ('e1-medium', 'show', '/synthetic/e1-medium.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 1080, 4000, NULL);
+         INSERT INTO file_episode_map (file_id, episode_id)
+         VALUES ('shared', 'e2'), ('e1-medium', 'e1')",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    let medium = r#"
+        mark_file_tags contains {
+            "file_id": file.id, "tag_code": "MISSING_MEDIUM",
+            "measure": "missing_medium", "threshold": "1080:1080,3000:5000",
+        } if {
+            input.subject.facet == "movie"
+            some file in input.facts.files
+        }
+        mark_file_tags_episode contains {
+            "file_id": file.id, "tag_code": "MISSING_MEDIUM",
+            "measure": "missing_medium", "threshold": "1080:1080,3000:5000",
+        } if { some file in input.episode.facts.files }
+    "#;
+    let before = persisted_rule_rows(&ctx).await;
+    let preview = preview_file_tags(
+        &ctx,
+        json!({"titleIds": ["missing", "empty", "at-min", "at-max", "show"], "regoSource": medium}),
+    )
+    .await;
+    let files = preview["fileTags"].as_array().unwrap();
+    assert_eq!(files.len(), 7);
+    for (id, status) in [
+        ("below-height", "MARKED"),
+        ("below-rate", "MARKED"),
+        ("above-rate", "MARKED"),
+        ("at-min-file", "CLEAR"),
+        ("at-max-file", "CLEAR"),
+        ("shared", "MARKED"),
+        ("e1-medium", "CLEAR"),
+    ] {
+        let file = files.iter().find(|file| file["fileId"] == id).unwrap();
+        assert_eq!(file["tags"][0]["status"], status, "{id}");
+    }
+    let shared = files
+        .iter()
+        .find(|file| file["fileId"] == "shared")
+        .unwrap();
+    for id in ["e1", "e2"] {
+        assert!(
+            shared["subjectIds"]
+                .as_array()
+                .unwrap()
+                .contains(&json!(id))
+        );
+    }
+    let first_episode = preview_file_tags(
+        &ctx,
+        json!({"titleIds": ["show"], "subjectIds": ["e1"], "regoSource": medium}),
+    )
+    .await;
+    let files = first_episode["fileTags"].as_array().unwrap();
+    assert_eq!(files.len(), 2);
+    assert!(
+        files
+            .iter()
+            .all(|file| file["tags"][0]["status"] == "CLEAR")
+    );
+    assert_eq!(persisted_rule_rows(&ctx).await, before);
+
+    let height_only = preview_file_tags(
+        &ctx,
+        json!({"titleIds": ["missing"], "regoSource": medium.replace(",3000:5000", "")}),
+    )
+    .await;
+    let files = height_only["fileTags"].as_array().unwrap();
+    assert_eq!(files.len(), 3);
+    assert!(
+        files
+            .iter()
+            .all(|file| file["tags"][0]["status"] == "CLEAR")
+    );
+
+    sqlx::query("UPDATE media_files SET scan_status = 'pending' WHERE id = 'above-rate'")
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+    let pending =
+        preview_file_tags(&ctx, json!({"titleIds": ["missing"], "regoSource": medium})).await;
+    for file in pending["fileTags"].as_array().unwrap() {
+        assert_eq!(file["tags"][0]["status"], "INDETERMINATE");
+    }
+    assert_eq!(pending["fileTags"].as_array().unwrap().len(), 3);
+    assert_eq!(pending["titles"][0]["outcome"], "UNKNOWN");
+    assert_eq!(persisted_rule_rows(&ctx).await, before);
+
+    let codecs = r#"
+        mark_file_tags contains {
+            "file_id": file.id, "tag_code": "NONSTANDARD_CODEC",
+            "measure": "video_codec_allowlist", "threshold": "H.264,AV1",
+        } if { some file in input.facts.files }
+    "#;
+    let preview = preview_file_tags(
+        &ctx,
+        json!({"titleIds": ["missing", "at-min", "at-max"], "regoSource": codecs}),
+    )
+    .await;
+    let files = preview["fileTags"].as_array().unwrap();
+    for (id, status, codec) in [
+        ("below-height", "MARKED", Some("H.265")),
+        ("below-rate", "CLEAR", Some("AV1")),
+        ("at-min-file", "CLEAR", Some("H.264")),
+        ("at-max-file", "INDETERMINATE", None),
+        ("above-rate", "INDETERMINATE", None),
+    ] {
+        let file = files.iter().find(|file| file["fileId"] == id).unwrap();
+        assert_eq!(file["tags"][0]["status"], status, "{id}");
+        assert_eq!(
+            file["tags"][0]["evidence"][0]["measuredValue"],
+            json!(codec)
+        );
+    }
+    assert_eq!(persisted_rule_rows(&ctx).await, before);
+
+    let created = create_rule(&ctx, "Missing medium version", medium).await;
+    let id = created["ruleSet"]["id"].as_str().unwrap();
+    observe_rule_with_gates(&ctx, id).await;
+    set_rule_state(&ctx, id, "ENABLED", Value::Null).await;
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    let marks = rule_file_tags(&ctx, id).await;
+    assert_eq!(
+        marks,
+        [("shared".to_string(), "system:missing_medium".to_string())]
+    );
+    sqlx::query("INSERT INTO file_episode_map (file_id, episode_id) VALUES ('e1-medium', 'e2')")
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    assert!(rule_file_tags(&ctx, id).await.is_empty());
+}
+
+#[tokio::test]
 async fn lifecycle_file_tag_preview_keeps_all_evidence_and_refuses_non_live_or_foreign_files() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("file-tag-preview.db");

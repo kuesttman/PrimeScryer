@@ -9689,6 +9689,20 @@ const pl: LocaleDictionary = {
   "fileTags.episodeSegments": "Nieciągłe odcinki",
   "fileTags.episodeSegmentsDetail":
     "Potwierdzono, że ten plik zawiera odcinki, które nie następują bezpośrednio po sobie.",
+  "fileTags.minimumHeight": "Minimalna wysokość (px)",
+  "fileTags.maximumHeight": "Maksymalna wysokość (px)",
+  "fileTags.minimumVideoBitrate": "Minimalna przepływność wideo (Mbps)",
+  "fileTags.maximumVideoBitrate": "Maksymalna przepływność wideo (Mbps)",
+  "fileTags.allowedCodecs": "Dozwolone kodeki",
+  "fileTags.lowQualityTemplateHelp":
+    "Ustaw co najmniej jedną wartość minimalną.",
+  "fileTags.mediumTemplateHelp":
+    "Pozostaw oba limity przepływności puste, aby sprawdzać tylko wysokość.",
+  "fileTags.invalidTemplateParameters": "Sprawdź parametry szablonu.",
+  "fileTags.saveDraft": "Zapisz jako szkic",
+  "fileTags.previewMarked": "Otrzymałby etykietę",
+  "fileTags.previewClear": "Bez etykiety",
+  "fileTags.insufficientData": "Za mało danych",
   "fileTags.readOnly": "Tylko do odczytu",
   "mediaFile.makePrimary": "Ustaw jako główny",
   "mediaFile.audioCount": "Audio: {{count}}",

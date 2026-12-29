@@ -9633,7 +9633,7 @@ const pt_BR: LocaleDictionary = {
   "fileTags.lowQuality": "Baixa qualidade",
   "fileTags.lowQualityDetail":
     "Este arquivo está abaixo da qualidade esperada.",
-  "fileTags.nonstandardCodec": "Codec atípico",
+  "fileTags.nonstandardCodec": "Codec fora do padrão",
   "fileTags.nonstandardCodecDetail":
     "Este arquivo usa um codec fora do padrão esperado.",
   "fileTags.subtitledOnly": "Só legendado",
@@ -9645,6 +9645,19 @@ const pt_BR: LocaleDictionary = {
   "fileTags.episodeSegments": "Episódios não seguidos",
   "fileTags.episodeSegmentsDetail":
     "Foi confirmado que este arquivo contém episódios que não são seguidos.",
+  "fileTags.minimumHeight": "Altura mínima (px)",
+  "fileTags.maximumHeight": "Altura máxima (px)",
+  "fileTags.minimumVideoBitrate": "Taxa mínima de vídeo (Mbps)",
+  "fileTags.maximumVideoBitrate": "Taxa máxima de vídeo (Mbps)",
+  "fileTags.allowedCodecs": "Codecs permitidos",
+  "fileTags.lowQualityTemplateHelp": "Defina pelo menos um valor mínimo.",
+  "fileTags.mediumTemplateHelp":
+    "Deixe os dois limites de taxa em branco para verificar só a altura.",
+  "fileTags.invalidTemplateParameters": "Confira os parâmetros do modelo.",
+  "fileTags.saveDraft": "Salvar como rascunho",
+  "fileTags.previewMarked": "Receberia a etiqueta",
+  "fileTags.previewClear": "Sem etiqueta",
+  "fileTags.insufficientData": "Dados insuficientes",
   "fileTags.readOnly": "Somente leitura",
   "mediaFile.makePrimary": "Tornar principal",
   "mediaFile.audioCount": "{{count}} Áudio",

@@ -45,7 +45,18 @@ For episodes use `mark_file_tags_episode` and `input.episode.facts.files`.
 `video_height` (pixels) and `video_bitrate_kbps` match strictly below a
 positive threshold. `video_codec` matches when the analyzed codec differs
 from the expected codec, using canonical names for comparison and evidence.
-An unobserved measure is indeterminate. Computed tags such as
+`video_codec_allowlist` matches when the analyzed codec is outside the
+comma-separated allowlist, for example `"H.264,H.265,AV1"`.
+`missing_medium` matches the subject's existing files when none of its
+versions fit the inclusive height range and optional inclusive video bitrate
+range. Write the threshold as `"1080:1080"` for height alone or
+`"1080:1080,3000:5000"` to also require 3–5 Mbps. Use all of the subject's
+files when emitting checks for this measure. A version that could fit based
+on incomplete analysis makes the result indeterminate unless another
+version is known to fit. For movie and episode rules, gate the title head on
+`input.subject.facet == "movie"` so a show's episodes are checked separately.
+
+An unobserved required measure is indeterminate. Computed tags such as
 `EPISODE_SEGMENTS` are refused. A source can declare up to 16 file tag
 `contains` rules and return up to 500 checks per subject. Preview omits
 checks from excluded subjects.

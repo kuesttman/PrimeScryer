@@ -76,6 +76,7 @@ import type {
 import {
   LIFECYCLE_FILTER_ALL,
   LIFECYCLE_PREVIEW_LIMIT_DEFAULT,
+  applyLifecycleFileTagTemplate,
   lifecycleRuleBuilder,
   clampLifecyclePreviewLimit,
   copyLifecycleRuleDraft,
@@ -395,30 +396,36 @@ export function SettingsLifecycleRulesContainer({
   /// create themselves. `libraryIds` stays empty because which libraries a rule
   /// covers is an instance-specific decision no template can make.
   const openTemplateEditor = useCallback(
-    (template: LifecycleRuleTemplate) =>
-      openRuleTemplateDraft<LifecycleRuleSetDraft>({
+    (template: LifecycleRuleTemplate) => {
+      const draft = {
+        ...initialLifecycleRuleDraft(),
+        name: template.name,
+        description: t(template.descriptionKey),
+        regoSource: template.regoSource,
+        graceDays: template.graceDays,
+        maxTitlesPerRun: template.maxTitlesPerRun ?? null,
+      };
+      const open = (next: LifecycleRuleSetDraft) => {
+        shownDraftRef.current = next;
+        setEditingRuleSetId(null);
+        // Applying a template leaves unsaved work.
+        startEditorSession(next, initialLifecycleRuleDraft());
+        setIsEditorOpen(true);
+      };
+      if (template.fileTagTemplate) {
+        open(applyLifecycleFileTagTemplate(draft, template.fileTagTemplate));
+        return;
+      }
+      return openRuleTemplateDraft<LifecycleRuleSetDraft>({
         schema: servedSchema.schema,
         whenSchemaReady,
         binding: lifecycleRuleBuilder,
-        draft: {
-          ...initialLifecycleRuleDraft(),
-          name: template.name,
-          description: t(template.descriptionKey),
-          regoSource: template.regoSource,
-          graceDays: template.graceDays,
-          maxTitlesPerRun: template.maxTitlesPerRun ?? null,
-        },
+        draft,
         model: (schema) => ruleTemplateBuilderModel(schema, template.id),
-        open: (next) => {
-          shownDraftRef.current = next;
-          setEditingRuleSetId(null);
-          /// Baseline stays at the empty draft on purpose: a freshly applied
-          /// template counts as unsaved work, so navigating away from it asks.
-          startEditorSession(next, initialLifecycleRuleDraft());
-          setIsEditorOpen(true);
-        },
+        open,
         isShowing: (draft) => shownDraftRef.current === draft,
-      }),
+      });
+    },
     [servedSchema.schema, startEditorSession, t, whenSchemaReady],
   );
 
@@ -801,10 +808,10 @@ export function SettingsLifecycleRulesContainer({
   /// them versions. A half the editor did not change is not sent.
   const submitRuleSet = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // Create Enabled is the form's first submit button, so Enter takes it too.
     const enableOnCreate =
+      !ruleSetDraft.fileTagTemplate &&
       (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
-      LIFECYCLE_CREATE_ENABLED;
+        LIFECYCLE_CREATE_ENABLED;
     if (
       builderEditor.attached &&
       isIncompleteRuleBuilderDraft(builderBinding, ruleSetDraft)
@@ -900,8 +907,30 @@ export function SettingsLifecycleRulesContainer({
     }
   };
 
+  const draftPreview = useMemo(() => {
+    if (section !== "rules" || !isEditorOpen || !ruleSetDraft.fileTagTemplate) {
+      return null;
+    }
+    return {
+      regoSource: ruleSetDraft.regoSource,
+      libraryIds: ruleSetDraft.libraryIds,
+      graceDays: ruleSetDraft.graceDays,
+    };
+  }, [
+    isEditorOpen,
+    section,
+    ruleSetDraft.fileTagTemplate,
+    ruleSetDraft.regoSource,
+    ruleSetDraft.libraryIds,
+    ruleSetDraft.graceDays,
+  ]);
+  const previewInScope =
+    !draftPreview?.libraryIds.length ||
+    draftPreview.libraryIds.includes(previewLibraryId);
+  const selectedPreviewLibrary = previewInScope ? previewLibraryId : "";
   const runPreview = useCallback(
     async (subject?: LifecycleTestSubject) => {
+      if (draftPreview && !draftPreview.regoSource) return;
       const request = ++previewRequest.current;
       setPreviewing(true);
       setPreviewError(null);
@@ -909,7 +938,8 @@ export function SettingsLifecycleRulesContainer({
         const { data, error } = await client
           .mutation(previewLifecycleRuleMutation, {
             input: lifecyclePreviewInput({
-              ruleSetId: previewRuleSetId,
+              ruleSetId: draftPreview ? undefined : previewRuleSetId,
+              draft: draftPreview ?? undefined,
               titleIds: subject ? [subject.titleId] : undefined,
               // A whole-title pick evaluates every level of the rule; a
               // season or episode picked from the results narrows to it.
@@ -917,7 +947,7 @@ export function SettingsLifecycleRulesContainer({
                 subject && subject.subjectId !== subject.titleId
                   ? [subject.subjectId]
                   : undefined,
-              libraryId: previewLibraryId,
+              libraryId: selectedPreviewLibrary,
               limit: previewLimit,
             }),
           })
@@ -935,7 +965,14 @@ export function SettingsLifecycleRulesContainer({
         if (request === previewRequest.current) setPreviewing(false);
       }
     },
-    [client, previewLibraryId, previewLimit, previewRuleSetId, t],
+    [
+      client,
+      draftPreview,
+      selectedPreviewLibrary,
+      previewLimit,
+      previewRuleSetId,
+      t,
+    ],
   );
 
   // Results and sample targets belong to the matcher and library that produced
@@ -1211,7 +1248,7 @@ export function SettingsLifecycleRulesContainer({
         validationResult={validationResult}
         previewRuleSetId={previewRuleSetId}
         setPreviewRuleSetId={setPreviewRuleSetId}
-        previewLibraryId={previewLibraryId}
+        previewLibraryId={selectedPreviewLibrary}
         setPreviewLibraryId={setPreviewLibraryId}
         previewLimit={previewLimit}
         setPreviewLimit={(limit) =>

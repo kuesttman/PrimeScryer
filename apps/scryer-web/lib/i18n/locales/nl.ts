@@ -9559,6 +9559,20 @@ const nl: LocaleDictionary = {
   "fileTags.episodeSegments": "Niet-opeenvolgende afleveringen",
   "fileTags.episodeSegmentsDetail":
     "Er is bevestigd dat dit bestand afleveringen bevat die niet op elkaar volgen.",
+  "fileTags.minimumHeight": "Minimale hoogte (px)",
+  "fileTags.maximumHeight": "Maximale hoogte (px)",
+  "fileTags.minimumVideoBitrate": "Minimale videobitsnelheid (Mbps)",
+  "fileTags.maximumVideoBitrate": "Maximale videobitsnelheid (Mbps)",
+  "fileTags.allowedCodecs": "Toegestane codecs",
+  "fileTags.lowQualityTemplateHelp": "Stel minstens één minimumwaarde in.",
+  "fileTags.mediumTemplateHelp":
+    "Laat beide bitsnelheidsgrenzen leeg om alleen de hoogte te controleren.",
+  "fileTags.invalidTemplateParameters":
+    "Controleer de parameters van de sjabloon.",
+  "fileTags.saveDraft": "Opslaan als concept",
+  "fileTags.previewMarked": "Zou een label krijgen",
+  "fileTags.previewClear": "Zonder label",
+  "fileTags.insufficientData": "Onvoldoende gegevens",
   "fileTags.readOnly": "Alleen-lezen",
   "mediaFile.makePrimary": "Primair maken",
   "mediaFile.audioCount": "{{count}} audio",
