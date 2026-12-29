@@ -554,6 +554,11 @@ async fn acquisition_source_write_contract(
     }
     store.unlink(child_source).await.unwrap();
 
+    // A backoff earned by the old connection must not block the corrected one.
+    let backoff = scryer_application::IndexerSystemBackoff {
+        disabled_until: chrono::Utc::now() + chrono::TimeDelta::hours(1),
+        escalation_level: 1,
+    };
     for patch in [
         r#"apiKey: "new-synthetic-key""#,
         r#"baseUrl: "https://other-indexer.example.invalid""#,
@@ -561,6 +566,10 @@ async fn acquisition_source_write_contract(
         let tested_config = indexers.get_by_id(native_ref).await.unwrap().unwrap();
         store
             .record_test(id, &tested_config, None, &test_result)
+            .await
+            .unwrap();
+        indexers
+            .set_system_backoff(native_ref, backoff.clone())
             .await
             .unwrap();
         let edit_connection = format!(
@@ -580,7 +589,18 @@ async fn acquisition_source_write_contract(
             .unwrap_err();
         assert_eq!(stale.validation_reason(), Some("ACQUISITION_SOURCE_STALE"));
         assert!(store.source(id).await.unwrap().last_test.is_none());
+        assert!(
+            !indexers
+                .list_system_backoffs()
+                .await
+                .unwrap()
+                .contains_key(native_ref)
+        );
     }
+    indexers
+        .set_system_backoff(native_ref, backoff)
+        .await
+        .unwrap();
     let edit = format!(
         r#"mutation {{
         updateAcquisitionSource(id: "{id}", input: {{name: "Edited", limits: {{maxInFlight: 2}}}}) {{
@@ -652,6 +672,14 @@ async fn acquisition_source_write_contract(
     assert_no_errors(&edited);
     assert_eq!(edited["data"]["updateAcquisitionSource"]["name"], "Edited");
     assert_eq!(edited["data"]["updateAcquisitionSource"]["maxInFlight"], 2);
+    assert!(
+        indexers
+            .list_system_backoffs()
+            .await
+            .unwrap()
+            .contains_key(native_ref),
+        "renaming keeps the provider's backoff"
+    );
     changes.try_recv().expect("edited indexer notification");
 
     let template = indexers.get_by_id(native_ref).await.unwrap().unwrap();
