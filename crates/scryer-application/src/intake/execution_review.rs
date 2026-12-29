@@ -481,11 +481,19 @@ impl ExecutionReview {
                     return Ok(Checkpoint::Failed(drive_refusal::AUTH_FAILED));
                 }
                 Err(Block(reason)) => {
+                    // An outage is not the file's fault: spend one of its
+                    // attempts only while the drive root still answers.
+                    let item_attempt = match &reader {
+                        Some(reader) if reason == drive_refusal::UNAVAILABLE => {
+                            reader.item(&context.inventory.source.root_id).await.is_ok()
+                        }
+                        _ => false,
+                    };
                     return Ok(Checkpoint::Progress {
                         items,
                         retry: Some(ReviewRetry {
                             reason,
-                            item_attempt: reason == drive_refusal::UNAVAILABLE,
+                            item_attempt,
                         }),
                     });
                 }

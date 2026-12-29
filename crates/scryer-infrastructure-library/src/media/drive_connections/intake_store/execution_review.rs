@@ -369,12 +369,13 @@ impl ReviewRepository for IntakeStore {
                             if last.is_some() {
                                 save_items(tx, id, items).await?;
                             }
+                            let expiry = tx_time(tx, expires_at);
                             if ready {
                                 SqlRuntime::execute(
                                     SqlExec::Tx(tx),
                                     "UPDATE ps_intake_exec_reviews
                                      SET state = 'READY', expires_at = {}, attempts = 0, reason_code = NULL WHERE id = {}",
-                                    &[tx_time(tx, expires_at), text(id)],
+                                    &[expiry, text(id)],
                                 ).await?;
                             } else {
                                 // Attempts belong to the first item after the cursor.
@@ -382,15 +383,17 @@ impl ReviewRepository for IntakeStore {
                                     let attempts = if last.is_some() { 0 } else { current.attempts };
                                     let attempts =
                                         attempts.saturating_add(i64::from(retry.item_attempt));
-                                    let delay = if retry.reason == drive_refusal::DAILY_LIMIT_EXCEEDED {
-                                        300
-                                    } else {
-                                        (5_i64 << (attempts.clamp(1, 7) - 1)).min(300)
+                                    let delay = match retry.reason {
+                                        drive_refusal::DAILY_LIMIT_EXCEEDED => 300,
+                                        // Failed storage repeats the page's Drive reads.
+                                        refusal::EXEC_REVIEW_RETRY => 60,
+                                        _ => (5_i64 << (attempts.clamp(1, 7) - 1)).min(300),
                                     };
                                     (attempts, now + chrono::Duration::seconds(delay))
                                 } else {
                                     (0, now)
                                 };
+                                let due = tx_time(tx, available_at);
                                 SqlRuntime::execute(
                                     SqlExec::Tx(tx),
                                     "UPDATE ps_intake_exec_reviews
@@ -399,9 +402,9 @@ impl ReviewRepository for IntakeStore {
                                     &[
                                         SqlArg::I64(last.unwrap_or(current.cursor)),
                                         SqlArg::I64(attempts),
-                                        tx_time(tx, available_at),
+                                        due,
                                         SqlArg::OptText(retry.map(|retry| retry.reason.into())),
-                                        tx_time(tx, expires_at),
+                                        expiry,
                                         text(id),
                                     ],
                                 ).await?;
