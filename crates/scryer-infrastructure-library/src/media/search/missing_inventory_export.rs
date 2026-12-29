@@ -270,6 +270,21 @@ fn batch_values<'a>(ids: impl Iterator<Item = (usize, &'a str)>) -> (String, Vec
     (values.join(", "), args)
 }
 
+/// The seasons named by a batch of keys, read key by key. PostgreSQL would
+/// otherwise read every season of the catalog to join a full batch.
+fn batched_collections(datastore: &StoreDatastore, column: &str) -> String {
+    match datastore {
+        StoreDatastore::Sqlite { .. } => {
+            format!("batch b CROSS JOIN collections c ON c.{column} = b.id")
+        }
+        StoreDatastore::Postgres { .. } => format!(
+            "batch b CROSS JOIN LATERAL (
+                 SELECT s.id, s.title_id, s.collection_type, s.collection_index
+                 FROM collections s WHERE s.{column} = b.id OFFSET 0) c"
+        ),
+    }
+}
+
 fn collections_sql(
     datastore: &StoreDatastore,
     predicates: &InventorySql,
@@ -320,11 +335,12 @@ fn collections_sql(
         )
     };
     args.push(SqlArg::I64(window.limit));
+    let source = batched_collections(datastore, "title_id");
     let sql = format!(
         "WITH batch(position, id) AS (VALUES {values})
          SELECT c.id, b.position AS title_position, c.collection_type, {number} AS number_key
-         FROM batch b CROSS JOIN collections c
-         WHERE c.title_id = b.id {seek} {qualified}
+         FROM {source}
+         WHERE TRUE {seek} {qualified}
          ORDER BY b.position, {kind}, {number} IS NULL, number_key, {id} LIMIT {{}}"
     );
     (sql, args)
@@ -391,13 +407,14 @@ fn episodes_sql(
     } else {
         (String::new(), "")
     };
+    let source = batched_collections(datastore, "id");
     let sql = format!(
         "WITH batch(position, id) AS (VALUES {values}), page AS MATERIALIZED (
              SELECT e.id, b.position AS collection_position, c.title_id, c.collection_index,
                     COALESCE(e.episode_number, e.absolute_number) AS episode_number,
                     e.title AS episode_title, {number} AS number_key
-             FROM batch b CROSS JOIN collections c CROSS JOIN {episodes}
-             WHERE c.id = b.id AND e.collection_id = c.id AND e.title_id = c.title_id
+             FROM {source} CROSS JOIN {episodes}
+             WHERE e.collection_id = c.id AND e.title_id = c.title_id
                AND {aired} AND {episode_missing} {seek}
              ORDER BY b.position, {number} IS NULL, number_key, {id} LIMIT {{}}
          )
@@ -438,7 +455,10 @@ pub(super) fn cursor_queries(datastore: &StoreDatastore) -> [(String, Vec<SqlArg
         window: &window,
         selection: TitleSelection::default(),
     };
-    let series = [(0, "series-4000".into()), (1, "series-4001".into())];
+    // Full batches, so the planner weighs the pages it really gets.
+    let series: Vec<_> = (0..PAGE_SIZE as usize)
+        .map(|index| (index, format!("series-{}", 4000 + index)))
+        .collect();
     let season = (
         0,
         SeasonKey {
@@ -447,7 +467,6 @@ pub(super) fn cursor_queries(datastore: &StoreDatastore) -> [(String, Vec<SqlArg
             number: Some(1.0),
         },
     );
-    // A full batch, so the planner weighs the page it really gets.
     let collections: Vec<_> = (0..PAGE_SIZE as usize)
         .map(|index| (index, format!("season-series-{}", 4000 + index)))
         .collect();
