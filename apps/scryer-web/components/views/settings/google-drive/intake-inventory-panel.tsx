@@ -40,7 +40,12 @@ import {
   DriveFolderPickerDialog,
   type DrivePlace,
 } from "./drive-folder-picker-dialog";
-import { MUTED_TEXT_CLASS, PANEL_CLASS } from "./panel-classes";
+import {
+  MUTED_TEXT_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_TITLE_CLASS,
+} from "./panel-classes";
 
 type Counts = {
   ruleMatches: number[];
@@ -60,10 +65,19 @@ type Batch = Counts & {
   unusable: number;
   reason: string | null;
 };
-type Profile = IntakeDraft & { id: string; name: string };
+type SavedDraft = IntakeDraft & { folderName: string | null };
+
+// The server refuses a longer name or one with control characters. The name is
+// only shown, so the scan goes on without it and the folder ID takes its place.
+function displayFolderName(name: string): string | null {
+  return /\p{Cc}/u.test(name) || new TextEncoder().encode(name).length > 255
+    ? null
+    : name;
+}
+type Profile = SavedDraft & { id: string; name: string };
 type ProfilePage = { items: Profile[]; nextCursor: string | null };
 type Tracked = { id: string; draft: IntakeDraft };
-type Current = IntakeDraft & { batch: Batch };
+type Current = SavedDraft & { batch: Batch };
 type Decision = "INCLUDED" | "EXCLUDED" | "UNUSABLE";
 type Item = {
   driveFileId: string;
@@ -211,7 +225,11 @@ function InventoryItems({ batchId }: { batchId: string }) {
           {page.items.map((item) => (
             <li key={item.driveFileId} className="py-1">
               <div>
-                {item.parentPath}
+                {item.parentPath ? (
+                  <span className={MUTED_TEXT_CLASS}>
+                    {item.parentPath.replace(/\/$/, "")}/
+                  </span>
+                ) : null}
                 {item.name ?? item.driveFileId}
               </div>
               {item.reason ? (
@@ -246,6 +264,7 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
   const client = useClient();
   const t = useTranslate();
   const [restoring, setRestoring] = React.useState(true);
+  const [restoreError, setRestoreError] = React.useState<string | null>(null);
   const [tracked, setTracked] = React.useState<Tracked | null>(null);
   const [rootId, setRootId] = React.useState("");
   const [folder, setFolder] = React.useState<DrivePlace | null>(null);
@@ -340,18 +359,22 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
           )
           .toPromise();
         if (cancelled) return;
-        if (!result.data) throw result.error;
+        if (result.error || !result.data) throw result.error;
         const current = result.data.currentIntakeBatch;
         if (current) {
-          const { batch, rootId, folderId, rules } = current;
+          const { batch, rootId, folderId, folderName, rules } = current;
           setTracked({ id: batch.id, draft: { rootId, folderId, rules } });
           setRootId(rootId);
-          setFolder({ id: folderId, name: folderId });
+          setFolder({ id: folderId, name: folderName ?? folderId });
           setRows(makeRows(rules));
           setBatch(batch);
         }
       } catch (error) {
-        if (!cancelled) showError(error);
+        if (!cancelled) {
+          setRestoreError(
+            userFacingGraphQlErrorMessage(error, t("drive.actionFailed"), t),
+          );
+        }
       } finally {
         if (!cancelled) setRestoring(false);
       }
@@ -359,7 +382,7 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
     return () => {
       cancelled = true;
     };
-  }, [client, restoring, showError]);
+  }, [client, restoring, t]);
 
   const action = async (run: () => Promise<void>) => {
     setBusy(true);
@@ -397,12 +420,17 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
       }
       const result = await client
         .mutation<{ startIntakePreview: Batch }>(startIntakePreviewMutation, {
-          input: { ...draft, requestId: attempt.current.key },
+          input: {
+            ...draft,
+            folderName: displayFolderName(folder.name),
+            requestId: attempt.current.key,
+          },
         })
         .toPromise();
       if (!result.data) throw result.error;
       const started = result.data.startIntakePreview;
       attempt.current = null;
+      setRestoreError(null);
       setBatch(started);
       setTracked({ id: started.id, draft });
     });
@@ -484,393 +512,420 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
 
   return (
     <section
-      className={`${PANEL_CLASS} min-w-0 space-y-4`}
+      className={`${PANEL_CLASS} min-w-0`}
       aria-labelledby="intake-title"
     >
-      <h3 id="intake-title" className="text-base font-semibold">
-        {t("intake.title")}
-      </h3>
-      <div className="grid items-end gap-2 sm:grid-cols-2">
-        <SingleSelectField
-          id="intake-drive"
-          label={t("drive.picker.sharedDrives")}
-          value={rootId}
-          disabled={blocked}
-          placeholder={t("intake.chooseDrive")}
-          options={roots.map((entry) => ({
-            value: entry.folderId,
-            label: entry.driveName,
-          }))}
-          onValueChange={(id) => {
-            setRootId(id);
-            const selected = roots.find((entry) => entry.folderId === id);
-            setFolder(selected ? { id, name: selected.folderName } : null);
-            setPreview(null);
-          }}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!root || blocked}
-          className="h-auto min-h-9 min-w-0 justify-start whitespace-normal break-all text-left"
-          onClick={() => setPicker(true)}
-        >
-          <FolderOpen aria-hidden="true" />{" "}
-          {folder?.id === root?.folderId && root
-            ? root.folderName
-            : (folder?.name ?? t("intake.chooseFolder"))}
-        </Button>
+      <div className={PANEL_HEADER_CLASS}>
+        <h2 id="intake-title" className={PANEL_TITLE_CLASS}>
+          {t("intake.title")}
+        </h2>
       </div>
-      {picker && root ? (
-        <DriveFolderPickerDialog
-          initialPath={[{ id: root.folderId, name: root.folderName }]}
-          scope={{
-            driveId: root.driveId,
-            title: t("intake.chooseFolder"),
-            description: t("intake.folderHelp"),
-          }}
-          saving={false}
-          error={null}
-          onChoose={(_, id, name) => {
-            setFolder({ id, name });
-            setPreview(null);
-            setPicker(false);
-          }}
-          onRevoked={() => setPicker(false)}
-          onClose={() => setPicker(false)}
-        />
-      ) : null}
+      <div className="space-y-4 p-4">
+        <div className="grid items-end gap-2 sm:grid-cols-2">
+          <SingleSelectField
+            id="intake-drive"
+            label={t("drive.picker.sharedDrives")}
+            value={rootId}
+            disabled={blocked}
+            placeholder={t("intake.chooseDrive")}
+            options={roots.map((entry) => ({
+              value: entry.folderId,
+              label: entry.driveName,
+            }))}
+            onValueChange={(id) => {
+              setRootId(id);
+              const selected = roots.find((entry) => entry.folderId === id);
+              setFolder(selected ? { id, name: selected.folderName } : null);
+              setPreview(null);
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!root || blocked}
+            className="h-auto min-h-9 min-w-0 justify-start whitespace-normal break-all text-left"
+            onClick={() => setPicker(true)}
+          >
+            <FolderOpen aria-hidden="true" />{" "}
+            {folder?.name ?? t("intake.chooseFolder")}
+          </Button>
+        </div>
+        {picker && root ? (
+          <DriveFolderPickerDialog
+            initialPath={[{ id: root.folderId, name: root.folderName }]}
+            scope={{
+              driveId: root.driveId,
+              title: t("intake.chooseFolder"),
+              description: t("intake.folderHelp"),
+            }}
+            saving={false}
+            error={null}
+            onChoose={(_, id, name) => {
+              setFolder({ id, name });
+              setPreview(null);
+              setPicker(false);
+            }}
+            onRevoked={() => setPicker(false)}
+            onClose={() => setPicker(false)}
+          />
+        ) : null}
 
-      <fieldset disabled={blocked} className="space-y-2">
-        <legend className="mb-2 font-medium">{t("intake.filters")}</legend>
-        <p className={MUTED_TEXT_CLASS}>{t("intake.firstRule")}</p>
-        <ol className="space-y-2">
-          {rows.map(({ key, rule }, index) => (
-            <li key={key} className="min-w-0 space-y-2 rounded-md border p-2">
-              <div className="grid gap-2 sm:grid-cols-3">
-                <SingleSelectField
-                  id={`intake-${key}-action`}
-                  label={t("intake.action")}
-                  size="sm"
-                  value={rule.action}
-                  onValueChange={(value) =>
-                    patch(key, { action: value as IntakeRule["action"] })
-                  }
-                  options={[
-                    { value: "INCLUDE", label: t("intake.include") },
-                    { value: "EXCLUDE", label: t("filterBuilder.exclude") },
-                  ]}
-                />
-                <SingleSelectField
-                  id={`intake-${key}-target`}
-                  label={t("label.type")}
-                  size="sm"
-                  value={rule.target}
-                  onValueChange={(value) =>
-                    patch(key, { target: value as IntakeRule["target"] })
-                  }
-                  options={[
-                    { value: "FILE", label: t("transcoding.compare.file") },
-                    { value: "DIRECTORY", label: t("intake.folder") },
-                  ]}
-                />
-                <SingleSelectField
-                  id={`intake-${key}-syntax`}
-                  label={t("intake.syntax")}
-                  size="sm"
-                  value={rule.syntax}
-                  onValueChange={(value) =>
-                    patch(key, { syntax: value as IntakeRule["syntax"] })
-                  }
-                  options={[
-                    { value: "GLOB", label: "Glob" },
-                    { value: "REGEX", label: "Regex" },
-                  ]}
-                />
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  aria-label={t("intake.pattern")}
-                  placeholder={t("intake.pattern")}
-                  value={rule.pattern}
-                  className="min-w-32 flex-1 font-mono"
-                  maxLength={512}
-                  onChange={(event) =>
-                    patch(key, { pattern: event.target.value })
-                  }
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  disabled={index === 0}
-                  aria-label={t("label.moveUp")}
-                  onClick={() => move(index, -1)}
-                >
-                  <ArrowUp aria-hidden="true" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  disabled={index + 1 === rows.length}
-                  aria-label={t("label.moveDown")}
-                  onClick={() => move(index, 1)}
-                >
-                  <ArrowDown aria-hidden="true" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("label.remove")}
-                  onClick={() =>
-                    editRows(rows.filter((row) => row.key !== key))
-                  }
-                >
-                  <Trash2 aria-hidden="true" />
-                </Button>
-              </div>
-              {preview || currentBatch ? (
-                <p className={`flex flex-wrap gap-x-4 ${MUTED_TEXT_CLASS}`}>
-                  {preview ? (
-                    <span>
-                      {t("intake.pageMatches", {
-                        count: preview.ruleMatches[index] ?? 0,
-                      })}
-                    </span>
-                  ) : null}
-                  {currentBatch ? (
-                    <span>
-                      {t("intake.scanMatches", {
-                        count: currentBatch.ruleMatches[index] ?? 0,
-                      })}
-                    </span>
-                  ) : null}
-                </p>
-              ) : null}
-            </li>
-          ))}
-        </ol>
+        <fieldset disabled={blocked} className="space-y-2">
+          <legend className="mb-2 font-medium">{t("intake.filters")}</legend>
+          <p className={MUTED_TEXT_CLASS}>{t("intake.firstRule")}</p>
+          <ol className="space-y-2">
+            {rows.map(({ key, rule }, index) => (
+              <li key={key} className="min-w-0 space-y-2 rounded-md border p-2">
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <SingleSelectField
+                    id={`intake-${key}-action`}
+                    label={t("intake.action")}
+                    size="sm"
+                    value={rule.action}
+                    onValueChange={(value) =>
+                      patch(key, { action: value as IntakeRule["action"] })
+                    }
+                    options={[
+                      { value: "INCLUDE", label: t("intake.include") },
+                      { value: "EXCLUDE", label: t("filterBuilder.exclude") },
+                    ]}
+                  />
+                  <SingleSelectField
+                    id={`intake-${key}-target`}
+                    label={t("label.type")}
+                    size="sm"
+                    value={rule.target}
+                    onValueChange={(value) =>
+                      patch(key, { target: value as IntakeRule["target"] })
+                    }
+                    options={[
+                      { value: "FILE", label: t("transcoding.compare.file") },
+                      { value: "DIRECTORY", label: t("intake.folder") },
+                    ]}
+                  />
+                  <SingleSelectField
+                    id={`intake-${key}-syntax`}
+                    label={t("intake.syntax")}
+                    size="sm"
+                    value={rule.syntax}
+                    onValueChange={(value) =>
+                      patch(key, { syntax: value as IntakeRule["syntax"] })
+                    }
+                    options={[
+                      { value: "GLOB", label: "Glob" },
+                      { value: "REGEX", label: "Regex" },
+                    ]}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    aria-label={t("intake.pattern")}
+                    placeholder={t("intake.pattern")}
+                    value={rule.pattern}
+                    className="min-w-32 flex-1 font-mono"
+                    maxLength={512}
+                    onChange={(event) =>
+                      patch(key, { pattern: event.target.value })
+                    }
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={index === 0}
+                    aria-label={t("label.moveUp")}
+                    onClick={() => move(index, -1)}
+                  >
+                    <ArrowUp aria-hidden="true" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={index + 1 === rows.length}
+                    aria-label={t("label.moveDown")}
+                    onClick={() => move(index, 1)}
+                  >
+                    <ArrowDown aria-hidden="true" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("label.remove")}
+                    onClick={() =>
+                      editRows(rows.filter((row) => row.key !== key))
+                    }
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                </div>
+                {preview || currentBatch ? (
+                  <p className={`flex flex-wrap gap-x-4 ${MUTED_TEXT_CLASS}`}>
+                    {preview ? (
+                      <span>
+                        {t("intake.pageMatches", {
+                          count: (
+                            preview.ruleMatches[index] ?? 0
+                          ).toLocaleString(),
+                        })}
+                      </span>
+                    ) : null}
+                    {currentBatch ? (
+                      <span>
+                        {t("intake.scanMatches", {
+                          count: (
+                            currentBatch.ruleMatches[index] ?? 0
+                          ).toLocaleString(),
+                        })}
+                      </span>
+                    ) : null}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={rows.length >= 32}
+              onClick={() =>
+                editRows([
+                  ...rows,
+                  ...makeRows([{ ...EXAMPLE_INTAKE_RULE, pattern: "" }]),
+                ])
+              }
+            >
+              {t("intake.addRule")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={rows.length >= 32}
+              onClick={() =>
+                editRows([...rows, ...makeRows([EXAMPLE_INTAKE_RULE])])
+              }
+            >
+              {t("intake.example")}
+            </Button>
+          </div>
+        </fieldset>
+
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            size="sm"
             variant="secondary"
-            disabled={rows.length >= 32}
-            onClick={() =>
-              editRows([
-                ...rows,
-                ...makeRows([{ ...EXAMPLE_INTAKE_RULE, pattern: "" }]),
-              ])
-            }
+            disabled={!canRun || blocked}
+            onClick={() => readPreview()}
           >
-            {t("intake.addRule")}
+            {t("intake.testPage")}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={rows.length >= 32}
-            onClick={() =>
-              editRows([...rows, ...makeRows([EXAMPLE_INTAKE_RULE])])
-            }
-          >
-            {t("intake.example")}
+          <Button type="button" disabled={!canRun || blocked} onClick={start}>
+            {t("intake.start")}
           </Button>
+          {batch?.state === "SCANNING" ? (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => change("pause")}
+            >
+              {t("activity.jobs.pause")}
+            </Button>
+          ) : null}
+          {batch?.state === "PAUSED" ? (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => change("resume")}
+            >
+              {t("activity.jobs.resume")}
+            </Button>
+          ) : null}
+          {batch && active ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => change("cancel")}
+            >
+              {t("label.cancel")}
+            </Button>
+          ) : null}
         </div>
-      </fieldset>
 
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={!canRun || blocked}
-          onClick={() => readPreview()}
-        >
-          {t("intake.testPage")}
-        </Button>
-        <Button type="button" disabled={!canRun || blocked} onClick={start}>
-          {t("intake.start")}
-        </Button>
-        {batch?.state === "SCANNING" ? (
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={busy}
-            onClick={() => change("pause")}
-          >
-            {t("activity.jobs.pause")}
-          </Button>
+        {(restoring || busy || (active && batch === null)) && !error ? (
+          <p role="status" className={MUTED_TEXT_CLASS}>
+            {t("label.loading")}
+          </p>
         ) : null}
-        {batch?.state === "PAUSED" ? (
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={busy}
-            onClick={() => change("resume")}
-          >
-            {t("activity.jobs.resume")}
-          </Button>
+        {error ? (
+          <p role="alert" className="text-[var(--scry-danger-text)]">
+            {error}
+          </p>
         ) : null}
-        {batch && active ? (
+        {restoreError ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="alert" className="text-[var(--scry-danger-text)]">
+              {restoreError}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy || active}
+              onClick={() => {
+                setRestoreError(null);
+                setRestoring(true);
+              }}
+            >
+              {t("label.retry")}
+            </Button>
+          </div>
+        ) : null}
+        {notice ? <p role="status">{notice}</p> : null}
+        {preview ? (
+          <div className="space-y-2 rounded-md border p-3">
+            <h4 className="font-medium">{t("intake.pageTest")}</h4>
+            <Summary counts={preview} />
+            <ul
+              className={`max-h-36 overflow-auto break-all ${MUTED_TEXT_CLASS}`}
+            >
+              {preview.items.map((item) => (
+                <li key={item.id}>{item.name}</li>
+              ))}
+            </ul>
+            {preview.nextCursor ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => readPreview(preview.nextCursor ?? undefined)}
+              >
+                {t("label.loadMore")}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {batch ? (
+          <div className="space-y-2 rounded-md border p-3">
+            <h4 className="font-medium">{t(STATUS_LABEL[batch.state])}</h4>
+            <p className={MUTED_TEXT_CLASS}>
+              {t("intake.observed", { count: batch.observed.toLocaleString() })}
+            </p>
+            {batch.reason ? (
+              <p role="status">
+                {t(
+                  INTAKE_REFUSAL_KEYS[batch.reason] ??
+                    DRIVE_REFUSAL_KEYS[batch.reason] ??
+                    "drive.actionFailed",
+                )}
+              </p>
+            ) : null}
+            <Summary counts={batch} />
+            {batch.unusable > 0 ? (
+              <p role="status" className="text-[var(--scry-warning-text)]">
+                {t("intake.unusableNotice", {
+                  count: batch.unusable.toLocaleString(),
+                })}
+              </p>
+            ) : null}
+            <InventoryItems key={batch.id} batchId={batch.id} />
+            {currentBatch?.state === "READY" ? (
+              <form
+                className="flex flex-wrap gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  saveProfile();
+                }}
+              >
+                <Input
+                  aria-label={t("intake.profileName")}
+                  placeholder={t("intake.profileName")}
+                  className="min-w-36 flex-1"
+                  value={profileName}
+                  maxLength={128}
+                  onChange={(event) => setProfileName(event.target.value)}
+                />
+                <Button type="submit" disabled={busy || !profileName.trim()}>
+                  {t("intake.saveFilters")}
+                </Button>
+              </form>
+            ) : null}
+          </div>
+        ) : null}
+        <div className="space-y-2">
           <Button
             type="button"
+            size="sm"
             variant="outline"
             disabled={busy}
-            onClick={() => change("cancel")}
+            onClick={() => void action(() => readProfiles())}
           >
-            {t("label.cancel")}
+            {t("intake.profiles")}
           </Button>
-        ) : null}
-      </div>
-
-      {(restoring || busy || (active && batch === null)) && !error ? (
-        <p role="status" className={MUTED_TEXT_CLASS}>
-          {t("label.loading")}
-        </p>
-      ) : null}
-      {error ? (
-        <p role="alert" className="text-[var(--scry-danger-text)]">
-          {error}
-        </p>
-      ) : null}
-      {notice ? <p role="status">{notice}</p> : null}
-      {preview ? (
-        <div className="space-y-2 rounded-md border p-3">
-          <h4 className="font-medium">{t("intake.pageTest")}</h4>
-          <Summary counts={preview} />
-          <ul
-            className={`max-h-36 overflow-auto break-all ${MUTED_TEXT_CLASS}`}
-          >
-            {preview.items.map((item) => (
-              <li key={item.id}>{item.name}</li>
-            ))}
-          </ul>
-          {preview.nextCursor ? (
+          {profiles ? (
+            <ul className="space-y-1">
+              {profiles.items.map((profile) => (
+                <li
+                  key={profile.id}
+                  className="flex min-w-0 items-center gap-2"
+                >
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-auto min-w-0 whitespace-normal break-all text-left"
+                    disabled={
+                      blocked ||
+                      !roots.some((entry) => entry.folderId === profile.rootId)
+                    }
+                    onClick={() => {
+                      setRootId(profile.rootId);
+                      setFolder({
+                        id: profile.folderId,
+                        name: profile.folderName ?? profile.folderId,
+                      });
+                      setProfileName(profile.name);
+                      editRows(makeRows(profile.rules));
+                    }}
+                  >
+                    {profile.name}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={busy}
+                    aria-label={t("label.delete")}
+                    onClick={() => removeProfile(profile.id)}
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {profiles?.nextCursor ? (
             <Button
               type="button"
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() => readPreview(preview.nextCursor ?? undefined)}
+              onClick={() =>
+                void action(() =>
+                  readProfiles(profiles.nextCursor ?? undefined),
+                )
+              }
             >
               {t("label.loadMore")}
             </Button>
           ) : null}
         </div>
-      ) : null}
-      {batch ? (
-        <div className="space-y-2 rounded-md border p-3">
-          <h4 className="font-medium">{t(STATUS_LABEL[batch.state])}</h4>
-          <p className={MUTED_TEXT_CLASS}>
-            {t("intake.observed", { count: batch.observed.toLocaleString() })}
-          </p>
-          {batch.reason ? (
-            <p role="status">
-              {t(
-                INTAKE_REFUSAL_KEYS[batch.reason] ??
-                  DRIVE_REFUSAL_KEYS[batch.reason] ??
-                  "drive.actionFailed",
-              )}
-            </p>
-          ) : null}
-          <Summary counts={batch} />
-          {batch.unusable > 0 ? (
-            <p role="status" className={MUTED_TEXT_CLASS}>
-              {t("intake.unusableNotice", {
-                count: batch.unusable.toLocaleString(),
-              })}
-            </p>
-          ) : null}
-          <InventoryItems key={batch.id} batchId={batch.id} />
-          {currentBatch?.state === "READY" ? (
-            <form
-              className="flex flex-wrap gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                saveProfile();
-              }}
-            >
-              <Input
-                aria-label={t("intake.profileName")}
-                placeholder={t("intake.profileName")}
-                className="min-w-36 flex-1"
-                value={profileName}
-                maxLength={128}
-                onChange={(event) => setProfileName(event.target.value)}
-              />
-              <Button type="submit" disabled={busy || !profileName.trim()}>
-                {t("intake.saveFilters")}
-              </Button>
-            </form>
-          ) : null}
-        </div>
-      ) : null}
-      <div className="space-y-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() => void action(() => readProfiles())}
-        >
-          {t("intake.profiles")}
-        </Button>
-        {profiles ? (
-          <ul className="space-y-1">
-            {profiles.items.map((profile) => (
-              <li key={profile.id} className="flex min-w-0 items-center gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-auto min-w-0 whitespace-normal break-all text-left"
-                  disabled={
-                    blocked ||
-                    !roots.some((entry) => entry.folderId === profile.rootId)
-                  }
-                  onClick={() => {
-                    setRootId(profile.rootId);
-                    setFolder({
-                      id: profile.folderId,
-                      name:
-                        roots.find(
-                          (entry) => entry.folderId === profile.folderId,
-                        )?.folderName ?? profile.folderId,
-                    });
-                    setProfileName(profile.name);
-                    editRows(makeRows(profile.rules));
-                  }}
-                >
-                  {profile.name}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  disabled={busy}
-                  aria-label={t("label.delete")}
-                  onClick={() => removeProfile(profile.id)}
-                >
-                  <Trash2 aria-hidden="true" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {profiles?.nextCursor ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() =>
-              void action(() => readProfiles(profiles.nextCursor ?? undefined))
-            }
-          >
-            {t("label.loadMore")}
-          </Button>
-        ) : null}
       </div>
     </section>
   );

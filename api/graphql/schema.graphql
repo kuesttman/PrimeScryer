@@ -4162,6 +4162,10 @@ type CurrentIntakeBatchPayload {
 	"""
 	folderId: ID!
 	"""
+	The display name of the intake folder at the start of the scan, when provided.
+	"""
+	folderName: String
+	"""
 	The rules used to start the scan, in evaluation order.
 	"""
 	rules: [IntakeProfileRulePayload!]!
@@ -13507,6 +13511,10 @@ type IntakeProfilePayload {
 	The selected intake folder ID.
 	"""
 	folderId: ID!
+	"""
+	The saved display name of the intake folder, when provided.
+	"""
+	folderName: String
 	"""
 	The saved rules in evaluation order.
 	"""
@@ -40940,6 +40948,10 @@ input StartIntakePreviewInput {
 	The intake folder ID, at or under the configured root.
 	"""
 	folderId: ID!
+	"""
+	Optional display name for the intake folder, up to 255 bytes and without control characters.
+	"""
+	folderName: String
 	"""
 	Rules in evaluation order, up to 32.
 	"""

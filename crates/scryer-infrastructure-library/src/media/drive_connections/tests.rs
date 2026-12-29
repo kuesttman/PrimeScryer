@@ -499,6 +499,16 @@ impl DriveGateway for PausedGateway {
         unreachable!("not part of saving a folder")
     }
 
+    async fn check_intake_anchor(
+        &self,
+        _credential: &DriveCredential,
+        _root: &DriveRoot,
+        _entry_id: &str,
+        _deadline: tokio::time::Instant,
+    ) -> DriveResult<()> {
+        unreachable!("not part of saving a folder")
+    }
+
     async fn folders(
         &self,
         _credential: &DriveCredential,
@@ -777,8 +787,10 @@ enum IntakeScenario {
     InvalidName,
     Incomplete,
     DailyLimit,
-    Unavailable,
     RejectToken,
+    SiblingFolders,
+    DriveAccessLost,
+    EntryTrashed,
 }
 
 async fn fake_drive(held: bool) -> FakeDrive {
@@ -822,10 +834,16 @@ async fn fake_drive(held: bool) -> FakeDrive {
                     .map(|(id, _)| id.to_owned());
                 let (status, body) = match folder {
                     None if head.starts_with("GET /drive/v3/files?") => {
-                        let folder = ["intake-entry", "intake-nested", "intake-scale"]
-                            .into_iter()
-                            .find(|id| head.contains(id))
-                            .expect("known list parent");
+                        let folder = [
+                            "intake-entry",
+                            "intake-nested",
+                            "intake-scale",
+                            "intake-sibling-a",
+                            "intake-sibling-b",
+                        ]
+                        .into_iter()
+                        .find(|id| head.contains(id))
+                        .expect("known list parent");
                         seen.lock().unwrap().push(format!("list {folder}"));
                         let _ = list_arrival.send(folder.to_owned());
                         if list_released.wait_for(|open| *open).await.is_err() {
@@ -852,10 +870,17 @@ async fn fake_drive(held: bool) -> FakeDrive {
                             return;
                         }
                         let scenario = *scripted.lock().unwrap();
-                        if id == "intake-nested" && matches!(scenario, IntakeScenario::Gone) {
+                        if matches!(scenario, IntakeScenario::DriveAccessLost)
+                            || (id == "intake-nested" && matches!(scenario, IntakeScenario::Gone))
+                        {
                             fake_folder("gone")
                         } else {
                             let (status, mut body) = fake_folder(&id);
+                            if matches!(scenario, IntakeScenario::EntryTrashed)
+                                && id != "intake-root"
+                            {
+                                body["trashed"] = serde_json::json!(true);
+                            }
                             if id == "intake-nested" {
                                 match scenario {
                                     IntakeScenario::Rename => {
@@ -944,6 +969,9 @@ fn fake_intake_folder(id: &str) -> serde_json::Value {
                 folder["name"] = json!("shows");
                 folder["parents"] = json!(["intake-entry"]);
             }
+            "intake-sibling-a" | "intake-sibling-b" => {
+                folder["parents"] = json!(["intake-entry"]);
+            }
             _ => {}
         }
     }
@@ -962,7 +990,6 @@ fn fake_inventory_response(
             "403 Forbidden",
             json!({"error": {"errors": [{"reason": "dailyLimitExceeded"}]}}),
         ),
-        IntakeScenario::Unavailable => ("503 Service Unavailable", json!({})),
         IntakeScenario::RejectToken if head.contains("pageToken=inventory-next") => (
             "400 Bad Request",
             json!({"error": {"errors": [{"reason": "invalid", "location": "pageToken"}]}}),
@@ -971,7 +998,16 @@ fn fake_inventory_response(
             ("200 OK", json!({"incompleteSearch": true}))
         }
         _ => {
-            let mut response = fake_intake_list(head);
+            let mut response = fake_intake_list(folder, head);
+            if matches!(scenario, IntakeScenario::SiblingFolders)
+                && folder == "intake-entry"
+                && !head.contains("pageToken=")
+            {
+                response["files"]
+                    .as_array_mut()
+                    .unwrap()
+                    .extend(["intake-sibling-a", "intake-sibling-b"].map(fake_intake_folder));
+            }
             if folder == "intake-entry"
                 && matches!(scenario, IntakeScenario::NotListable)
                 && let Some(files) = response["files"].as_array_mut()
@@ -998,7 +1034,7 @@ fn fake_inventory_response(
     }
 }
 
-fn fake_intake_list(head: &str) -> serde_json::Value {
+fn fake_intake_list(folder: &str, head: &str) -> serde_json::Value {
     use serde_json::json;
 
     let kept = json!({
@@ -1032,10 +1068,15 @@ fn fake_intake_list(head: &str) -> serde_json::Value {
                 json!({"files": files})
             };
         }
-        if head.contains("intake-nested") {
+        if folder == "intake-nested" || folder.starts_with("intake-sibling-") {
+            let file_id = if folder == "intake-nested" {
+                "nested-video".to_owned()
+            } else {
+                format!("{folder}-video")
+            };
             return json!({"files": [{
-                "id": "nested-video", "name": "episode.mkv", "mimeType": "video/mp4",
-                "size": "8", "driveId": "intake-drive", "parents": ["intake-nested"],
+                "id": file_id, "name": "episode.mkv", "mimeType": "video/mp4",
+                "size": "8", "driveId": "intake-drive", "parents": [folder],
             }]});
         }
         child["size"] = json!("42");
@@ -1716,7 +1757,7 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
     seed_inventory_user(harness, "operator").await;
     use scryer_application::intake::{
         FilterAction, FilterRule, FilterSyntax, FilterTarget, Inventory, InventoryDecision,
-        InventoryRepository, InventoryState, PREVIEW_TTL,
+        InventoryRepository, InventorySnapshot, InventoryState, PREVIEW_TTL,
     };
 
     let fake = fake_drive(false).await;
@@ -1763,12 +1804,43 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
             pattern: "skip/".into(),
         }];
         let inventory = drive.inventory().unwrap();
+        for invalid in ["name\nwith control".to_owned(), "é".repeat(128)] {
+            let error = inventory
+                .start(
+                    &drive,
+                    "operator",
+                    "intake-root",
+                    "intake-entry",
+                    Some(invalid),
+                    rules.clone(),
+                    "invalid-folder-name",
+                )
+                .await
+                .unwrap_err();
+            assert_eq!(error.validation_reason(), Some(refusal::REQUEST_INVALID));
+        }
+        let long_request = "r".repeat(129);
+        let error = inventory
+            .start(
+                &drive,
+                "operator",
+                "intake-root",
+                "intake-entry",
+                None,
+                rules.clone(),
+                &long_request,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(error.validation_reason(), Some(refusal::REQUEST_INVALID));
+        let folder_name = format!("{}x", "é".repeat(127));
         let batch = inventory
             .start(
                 &drive,
                 "operator",
                 "intake-root",
                 "intake-entry",
+                Some(folder_name.clone()),
                 rules.clone(),
                 "request",
             )
@@ -1780,18 +1852,22 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
                 "operator",
                 "intake-root",
                 "intake-entry",
+                Some("Renamed since the first request".into()),
                 rules,
                 "request",
             )
             .await
             .unwrap();
         assert_eq!(retry.id, batch.id);
+        let current = inventory.current("operator").await.unwrap().unwrap();
+        assert_eq!(current.source.folder_name, Some(folder_name));
         let competing = inventory
             .start(
                 &drive,
                 "someone-else",
                 "intake-root",
                 "intake-entry",
+                None,
                 vec![],
                 "other",
             )
@@ -1917,6 +1993,7 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
                     "operator",
                     "intake-root",
                     "intake-scale",
+                    None,
                     vec![],
                     "scale",
                 )
@@ -1936,6 +2013,7 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
                 "operator",
                 "intake-root",
                 "intake-entry",
+                None,
                 vec![],
                 "cancel",
             )
@@ -1956,6 +2034,7 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
                 "operator",
                 "intake-root",
                 "intake-entry",
+                None,
                 vec![],
                 "cap",
             )
@@ -1977,6 +2056,26 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
         assert_eq!(capped.reason.as_deref(), Some(intake::ENTRY_LIMIT));
 
         let tomorrow = Utc::now() + PREVIEW_TTL + chrono::Duration::seconds(1);
+        // An expired batch no longer holds its request ID.
+        let again = store
+            .start(
+                "operator",
+                "request",
+                InventorySnapshot {
+                    source: current.source.clone(),
+                    account_id: account.id.clone(),
+                    credential_revision: account.credential_revision,
+                    rules: vec![],
+                },
+                tomorrow,
+            )
+            .await
+            .unwrap();
+        assert_ne!(again.id, batch.id);
+        inventory
+            .change("operator", &again.id, InventoryState::Cancelled)
+            .await
+            .unwrap();
         assert!(!store.prune_chunk(Utc::now()).await.unwrap());
         while store.prune_chunk(tomorrow).await.unwrap() {}
         assert!(inventory.batch("operator", &batch.id).await.is_err());
@@ -2092,6 +2191,7 @@ async fn inventory_regressions(harness: &Harness) {
                 owner,
                 "intake-root",
                 "intake-entry",
+                None,
                 rules.clone(),
                 $request,
             )
@@ -2126,6 +2226,13 @@ async fn inventory_regressions(harness: &Harness) {
         assert_eq!(item.parent_path.as_deref(), Some(""));
         assert_eq!(item.reason.as_deref(), Some(code));
         let calls = fake.asked.lock().unwrap();
+        if matches!(scenario, IntakeScenario::Gone) {
+            assert!(calls[before..].ends_with(&[
+                "intake-nested".to_owned(),
+                "intake-entry".to_owned(),
+                "intake-root".to_owned(),
+            ]));
+        }
         if matches!(scenario, IntakeScenario::NotListable) {
             assert!(
                 !calls[before..]
@@ -2133,6 +2240,42 @@ async fn inventory_regressions(harness: &Harness) {
                     .any(|call| call == "intake-nested" || call == "list intake-nested")
             );
         }
+    }
+
+    for (scenario, request) in [
+        (IntakeScenario::DriveAccessLost, "drive-access-lost"),
+        (IntakeScenario::EntryTrashed, "entry-trashed"),
+    ] {
+        *fake.scenario.lock().unwrap() = IntakeScenario::SiblingFolders;
+        let batch = start!(request).await.unwrap();
+        let mut worker = inventory.worker();
+        // The two entry pages and the first child warm the ancestor cache.
+        for _ in 0..3 {
+            assert!(worker.step(&drive).await.unwrap());
+        }
+        let pending = SqlRuntime::fetch_optional(
+            harness.datastore.read_exec(),
+            "SELECT COUNT(*) AS n FROM ps_intake_folders WHERE batch_id = {}",
+            &[SqlArg::Text(batch.id.clone())],
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(pending.i64("n").unwrap(), 2);
+        let before = fake.asked.lock().unwrap().len();
+        *fake.scenario.lock().unwrap() = scenario;
+        assert!(worker.step(&drive).await.unwrap());
+        let failed = inventory.batch(owner, &batch.id).await.unwrap();
+        assert_eq!(failed.state, InventoryState::Failed);
+        assert_eq!(failed.reason.as_deref(), Some(intake::ANCHOR_UNUSABLE));
+        assert_eq!(failed.summary.unusable, 0);
+        let calls = fake.asked.lock().unwrap();
+        assert_eq!(calls[before], "intake-sibling-a");
+        assert!(
+            calls[before + 1..]
+                .iter()
+                .any(|call| call == "intake-entry")
+        );
     }
 
     *fake.scenario.lock().unwrap() = IntakeScenario::InvalidName;
@@ -2197,14 +2340,34 @@ async fn inventory_regressions(harness: &Harness) {
     assert_eq!(failed.observed, 3);
     assert_eq!(failed.summary.rule_matches, [1]);
 
-    for (scenario, code) in [
-        (IntakeScenario::DailyLimit, refusal::DAILY_LIMIT_EXCEEDED),
-        (IntakeScenario::Unavailable, refusal::UNAVAILABLE),
-    ] {
-        *fake.scenario.lock().unwrap() = scenario;
+    for code in [refusal::DAILY_LIMIT_EXCEEDED, refusal::UNAVAILABLE] {
+        *fake.scenario.lock().unwrap() = if code == refusal::DAILY_LIMIT_EXCEEDED {
+            IntakeScenario::DailyLimit
+        } else {
+            IntakeScenario::Normal
+        };
         let batch = start!(code).await.unwrap();
         let mut worker = inventory.worker();
-        assert!(worker.step(&drive).await.unwrap());
+        if code == refusal::UNAVAILABLE {
+            while fake.list_arrived.try_recv().is_ok() {}
+            fake.list_release.send_replace(false);
+            let expire_list = async {
+                assert_eq!(
+                    fake.list_arrived.recv().await.as_deref(),
+                    Some("intake-entry")
+                );
+                // Pause only after the request is held, so virtual time cannot
+                // outrun the real socket exchange that reaches the listing.
+                tokio::time::pause();
+                tokio::time::advance(std::time::Duration::from_secs(60)).await;
+                tokio::time::resume();
+            };
+            let (stepped, ()) = tokio::join!(worker.step(&drive), expire_list);
+            assert!(stepped.unwrap());
+            fake.list_release.send_replace(true);
+        } else {
+            assert!(worker.step(&drive).await.unwrap());
+        }
         let paused = inventory.batch(owner, &batch.id).await.unwrap();
         assert_eq!(paused.state, InventoryState::Paused);
         assert_eq!(paused.reason.as_deref(), Some(code));
@@ -2469,18 +2632,18 @@ async fn inventory_reuses_ancestors_until_expiry_and_checks_a_moved_target() {
     let at = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
     let mut cache = IntakeAncestorCache::default();
     macro_rules! read_page {
-        ($now:expr, $token:expr) => {
+        ($now:expr, $folder:expr, $path:expr, $token:expr) => {
             within(gateway.intake_page(
                 &key,
                 IntakeScope {
                     root: &root,
                     entry: Some(IntakePath {
                         folder_id: "intake-entry",
-                        relative_path: "shows/",
+                        relative_path: $path,
                     }),
                     ancestors: Some((&mut cache, $now)),
                 },
-                "intake-nested",
+                $folder,
                 200,
                 $token,
                 tokio::time::Instant::now() + ROOT_CHECKS_TIME,
@@ -2489,7 +2652,7 @@ async fn inventory_reuses_ancestors_until_expiry_and_checks_a_moved_target() {
         };
     }
 
-    let first = read_page!(at, None).unwrap();
+    let first = read_page!(at, "intake-nested", "shows/", None).unwrap();
     assert_eq!(
         std::mem::take(&mut *fake.asked.lock().unwrap()),
         [
@@ -2499,13 +2662,31 @@ async fn inventory_reuses_ancestors_until_expiry_and_checks_a_moved_target() {
             "list intake-nested"
         ]
     );
-    let cached = read_page!(at + chrono::Duration::seconds(30), Some("continuation")).unwrap();
+    let warm = at + chrono::Duration::seconds(30);
+    for (folder, path) in [
+        ("intake-sibling-a", "intake-sibling-a/"),
+        ("intake-sibling-b", "intake-sibling-b/"),
+    ] {
+        let sibling = read_page!(warm, folder, path, None).unwrap();
+        assert_eq!(sibling.items[0].id, format!("{folder}-video"));
+        assert_eq!(
+            std::mem::take(&mut *fake.asked.lock().unwrap()),
+            [folder.to_owned(), format!("list {folder}")]
+        );
+    }
+    let cached = read_page!(warm, "intake-nested", "shows/", Some("continuation")).unwrap();
     assert_eq!(first.items[0].id, cached.items[0].id);
     assert_eq!(
         std::mem::take(&mut *fake.asked.lock().unwrap()),
         ["intake-nested", "list intake-nested"]
     );
-    let expired = read_page!(at + chrono::Duration::minutes(5), Some("continuation")).unwrap();
+    let expired = read_page!(
+        at + chrono::Duration::minutes(5),
+        "intake-nested",
+        "shows/",
+        None
+    )
+    .unwrap();
     assert_eq!(expired.items[0].id, first.items[0].id);
     assert_eq!(
         std::mem::take(&mut *fake.asked.lock().unwrap()),
@@ -2517,7 +2698,13 @@ async fn inventory_reuses_ancestors_until_expiry_and_checks_a_moved_target() {
         ]
     );
     *fake.scenario.lock().unwrap() = IntakeScenario::Moved;
-    let error = read_page!(at + chrono::Duration::seconds(301), Some("continuation")).unwrap_err();
+    let error = read_page!(
+        at + chrono::Duration::seconds(301),
+        "intake-nested",
+        "shows/",
+        None
+    )
+    .unwrap_err();
     assert_eq!(error, intake::FOLDER_OUTSIDE_ROOT);
     assert_eq!(*fake.asked.lock().unwrap(), ["intake-nested"]);
 }

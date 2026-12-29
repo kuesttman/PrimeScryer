@@ -167,6 +167,14 @@ pub trait DriveGateway: Send + Sync {
         page_token: Option<&str>,
         deadline: Instant,
     ) -> DriveResult<crate::intake::IntakeChildren>;
+    /// Checks the intake folder and its configured root without a metadata cache.
+    async fn check_intake_anchor(
+        &self,
+        credential: &DriveCredential,
+        root: &DriveRoot,
+        entry_id: &str,
+        deadline: Instant,
+    ) -> DriveResult<()>;
     /// Fails unless Google issues a token to this key, which may not be
     /// stored yet: nothing of it is kept.
     async fn check_key(&self, key: &SecretText) -> DriveResult<()>;

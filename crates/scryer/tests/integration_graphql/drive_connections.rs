@@ -410,6 +410,7 @@ async fn current_intake_batch_is_owned_and_deleting_user_clears_only_their_profi
                 drive_id: "drive".into(),
                 root_id: "root".into(),
                 folder_id: "samples".into(),
+                folder_name: None,
             },
             account_id: "account".into(),
             credential_revision: 1,
@@ -417,9 +418,11 @@ async fn current_intake_batch_is_owned_and_deleting_user_clears_only_their_profi
         };
         let now = chrono::Utc::now();
         let mut ids = Vec::new();
-        for actor in [&harness.actor, &other] {
+        for (actor, folder_name) in [(&harness.actor, Some("Samples")), (&other, None)] {
+            let mut snapshot = snapshot.clone();
+            snapshot.source.folder_name = folder_name.map(str::to_owned);
             let batch = store
-                .start(&actor.id, "request", snapshot.clone(), now)
+                .start(&actor.id, "request", snapshot, now)
                 .await
                 .unwrap();
             let work = store.work(now).await.unwrap().unwrap();
@@ -434,16 +437,25 @@ async fn current_intake_batch_is_owned_and_deleting_user_clears_only_their_profi
                 .unwrap();
             ids.push(ready.id);
         }
-        let query =
-            "{ currentIntakeBatch { batch { id unusable } rootId folderId rules { pattern } } }";
-        for (actor, id) in [(&harness.actor, &ids[0]), (&other, &ids[1])] {
+        let query = "{
+            currentIntakeBatch { batch { id unusable } rootId folderId folderName rules { pattern } }
+            intakeProfiles { items { folderName } }
+        }";
+        for (actor, id, folder_name) in [
+            (&harness.actor, &ids[0], Some("Samples")),
+            (&other, &ids[1], None),
+        ] {
             let response = harness.execute_as(actor.clone(), query, json!({})).await;
             assert_eq!(
                 response["data"]["currentIntakeBatch"],
                 json!({
                     "batch": {"id": id, "unusable": 0},
-                    "rootId": "root", "folderId": "samples", "rules": [],
+                    "rootId": "root", "folderId": "samples", "folderName": folder_name, "rules": [],
                 })
+            );
+            assert_eq!(
+                response["data"]["intakeProfiles"]["items"],
+                json!([{ "folderName": folder_name }])
             );
         }
         harness.ctx.users.delete(&other.id).await.unwrap();

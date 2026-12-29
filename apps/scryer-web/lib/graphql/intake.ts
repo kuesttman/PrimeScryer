@@ -32,6 +32,7 @@ export const currentIntakeBatchQuery = `query CurrentIntakeBatch {
     batch { ${batch} }
     rootId
     folderId
+    folderName
     rules { action target syntax pattern }
   }
 }`;
@@ -70,6 +71,7 @@ export const intakeProfilesQuery = `query IntakeProfiles($after: String) {
       name
       rootId
       folderId
+      folderName
       rules { action target syntax pattern }
     }
     nextCursor

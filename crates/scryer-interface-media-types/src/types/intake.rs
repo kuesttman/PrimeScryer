@@ -68,6 +68,8 @@ pub struct StartIntakePreviewInput {
     pub root_id: ID,
     /// The intake folder ID, at or under the configured root.
     pub folder_id: ID,
+    /// Optional display name for the intake folder, up to 255 bytes and without control characters.
+    pub folder_name: Option<String>,
     /// Rules in evaluation order, up to 32.
     pub rules: Vec<IntakeFilterRuleInput>,
     /// A caller-generated key for retrying this request.
@@ -233,6 +235,8 @@ pub struct IntakeProfilePayload {
     root_id: ID,
     /// The selected intake folder ID.
     folder_id: ID,
+    /// The saved display name of the intake folder, when provided.
+    folder_name: Option<String>,
     /// The saved rules in evaluation order.
     rules: Vec<IntakeProfileRulePayload>,
 }
@@ -245,6 +249,7 @@ impl From<InventoryProfile> for IntakeProfilePayload {
             drive_id: ID(profile.source.drive_id),
             root_id: ID(profile.source.root_id),
             folder_id: ID(profile.source.folder_id),
+            folder_name: profile.source.folder_name,
             rules: profile.rules.into_iter().map(Into::into).collect(),
         }
     }
@@ -288,6 +293,8 @@ pub struct CurrentIntakeBatchPayload {
     root_id: ID,
     /// The selected intake folder ID.
     folder_id: ID,
+    /// The display name of the intake folder at the start of the scan, when provided.
+    folder_name: Option<String>,
     /// The rules used to start the scan, in evaluation order.
     rules: Vec<IntakeProfileRulePayload>,
 }
@@ -298,6 +305,7 @@ impl From<CurrentInventoryBatch> for CurrentIntakeBatchPayload {
             batch: current.batch.into(),
             root_id: ID(current.source.root_id),
             folder_id: ID(current.source.folder_id),
+            folder_name: current.source.folder_name,
             rules: current.rules.into_iter().map(Into::into).collect(),
         }
     }

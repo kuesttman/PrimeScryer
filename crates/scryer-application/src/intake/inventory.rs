@@ -136,6 +136,8 @@ pub struct InventorySource {
     pub drive_id: String,
     pub root_id: String,
     pub folder_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_name: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -144,6 +146,18 @@ pub struct InventorySnapshot {
     pub account_id: String,
     pub credential_revision: i64,
     pub rules: Vec<FilterRule>,
+}
+
+impl InventorySnapshot {
+    /// Whether two requests describe the same scan, regardless of display names.
+    pub fn same_scan(&self, other: &Self) -> bool {
+        self.source.drive_id == other.source.drive_id
+            && self.source.root_id == other.source.root_id
+            && self.source.folder_id == other.source.folder_id
+            && self.account_id == other.account_id
+            && self.credential_revision == other.credential_revision
+            && self.rules == other.rules
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -335,31 +349,39 @@ impl Inventory {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn start(
         &self,
         drive: &DriveConnections,
         owner: &str,
         root: &str,
         folder: &str,
+        folder_name: Option<String>,
         rules: Vec<FilterRule>,
         request: &str,
     ) -> AppResult<InventoryBatch> {
-        if request.is_empty() || request.chars().any(char::is_control) {
+        if request.is_empty() || request.len() > 128 || request.chars().any(char::is_control) {
             return Err(drive_refusal::refused(drive_refusal::REQUEST_INVALID));
         }
-        if request.len() > 128 {
-            return Err(refusal::refused(
-                refusal::FILTER_LIMIT,
-                None,
-                Some(("requestId", 128)),
-            ));
+        if folder_name
+            .as_ref()
+            .is_some_and(|name| name.len() > 255 || name.chars().any(char::is_control))
+        {
+            return Err(drive_refusal::refused(drive_refusal::REQUEST_INVALID));
         }
         let permit = SLOT
             .clone()
             .try_acquire_owned()
             .map_err(|_| refusal::refused(refusal::FILTER_BUSY, None, None))?;
         let (rules, _) = compile(rules, permit).await?;
-        let snapshot = drive.inventory_snapshot(root, folder, rules).await?;
+        let snapshot = drive
+            .inventory_snapshot(
+                root,
+                folder,
+                folder_name.filter(|name| !name.is_empty()),
+                rules,
+            )
+            .await?;
         let (store, wake) = (self.store.clone(), self.wake.clone());
         let (owner, request, now) = (owner.to_owned(), request.to_owned(), drive.intake_now());
         self.writes
@@ -624,7 +646,7 @@ impl InventoryWorker<'_> {
         };
         if let Err(error) = result {
             // Repository failures retain the exact cursor for the worker's backoff.
-            let Some(reason) = error.validation_reason() else {
+            let Some(mut reason) = error.validation_reason() else {
                 return Err(error);
             };
             let recovery = if reason == drive_refusal::PAGE_TOKEN_REJECTED
@@ -644,7 +666,16 @@ impl InventoryWorker<'_> {
                         | refusal::FILTER_LIMIT
                 )
             {
-                Some(InventoryFolderRecovery::Unusable(reason))
+                match drive.check_inventory_anchor(&work.snapshot).await {
+                    Ok(()) => Some(InventoryFolderRecovery::Unusable(reason)),
+                    Err(error) => {
+                        let Some(anchor_reason) = error.validation_reason() else {
+                            return Err(error);
+                        };
+                        reason = anchor_reason;
+                        None
+                    }
+                }
             } else {
                 None
             };

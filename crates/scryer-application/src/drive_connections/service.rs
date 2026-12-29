@@ -354,6 +354,7 @@ impl DriveConnections {
         &self,
         root_id: &str,
         folder_id: &str,
+        folder_name: Option<String>,
         rules: Vec<crate::intake::FilterRule>,
     ) -> AppResult<crate::intake::InventorySnapshot> {
         checked_id(folder_id)?;
@@ -364,6 +365,7 @@ impl DriveConnections {
                 drive_id: root.drive_id,
                 root_id: root.folder_id,
                 folder_id: folder_id.into(),
+                folder_name,
             },
             account_id: credential.account_id,
             credential_revision: credential.revision,
@@ -379,12 +381,7 @@ impl DriveConnections {
     ) -> AppResult<crate::intake::IntakeChildren> {
         use crate::intake::{IntakePath, IntakeScope, PAGE_BUDGET};
         let root = self.inventory_root(snapshot).await?;
-        let credential = self.primary_credential().await?;
-        if credential.account_id != snapshot.account_id
-            || credential.revision != snapshot.credential_revision
-        {
-            return Err(refused(refusal::CREDENTIAL_CHANGED));
-        }
+        let credential = self.inventory_credential(snapshot).await?;
         let result = self
             .read_intake_page(
                 &credential,
@@ -402,6 +399,52 @@ impl DriveConnections {
                 tokio::time::Instant::now() + PAGE_BUDGET,
             )
             .await;
+        self.check_inventory_binding(snapshot).await?;
+        result
+    }
+
+    pub(crate) async fn check_inventory_anchor(
+        &self,
+        snapshot: &crate::intake::InventorySnapshot,
+    ) -> AppResult<()> {
+        use crate::intake::{PAGE_BUDGET, refusal as intake};
+        let root = self.inventory_root(snapshot).await?;
+        let credential = self.inventory_credential(snapshot).await?;
+        let deadline = tokio::time::Instant::now() + PAGE_BUDGET;
+        let _permit = tokio::time::timeout_at(deadline, self.intake_calls.acquire())
+            .await
+            .map_err(|_| refused(refusal::UNAVAILABLE))?
+            .map_err(|_| refused(refusal::UNAVAILABLE))?;
+        let result = self
+            .gateway
+            .check_intake_anchor(&credential, &root, &snapshot.source.folder_id, deadline)
+            .await;
+        self.check_inventory_binding(snapshot).await?;
+        match result {
+            Err(intake::ANCHOR_UNUSABLE) => {
+                Err(intake::refused(intake::ANCHOR_UNUSABLE, None, None))
+            }
+            result => self.used(&credential, result).await,
+        }
+    }
+
+    async fn inventory_credential(
+        &self,
+        snapshot: &crate::intake::InventorySnapshot,
+    ) -> AppResult<DriveCredential> {
+        let credential = self.primary_credential().await?;
+        if credential.account_id != snapshot.account_id
+            || credential.revision != snapshot.credential_revision
+        {
+            return Err(refused(refusal::CREDENTIAL_CHANGED));
+        }
+        Ok(credential)
+    }
+
+    async fn check_inventory_binding(
+        &self,
+        snapshot: &crate::intake::InventorySnapshot,
+    ) -> AppResult<()> {
         // Switching the primary account need not retire the previous client.
         // Recheck bindings before using the answer, even on an item failure.
         self.inventory_root(snapshot).await?;
@@ -412,7 +455,7 @@ impl DriveConnections {
         }) {
             return Err(refused(refusal::CREDENTIAL_CHANGED));
         }
-        result
+        Ok(())
     }
 
     async fn inventory_root(

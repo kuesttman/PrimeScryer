@@ -152,13 +152,24 @@ impl InventoryRepository for IntakeStore {
                     "SELECT {BATCH}, snapshot FROM ps_intake_batches WHERE owner_id = {{}} AND request_id = {{}}"
                 );
                 if let Some(prior) = SqlRuntime::fetch_optional(SqlExec::Tx(tx), &sql, &args).await? {
-                    if prior.timestamp("expires_at")? <= now {
-                        return Err(refusal(refusal::BATCH_NOT_FOUND));
+                    if prior.timestamp("expires_at")? > now {
+                        let prior_snapshot = deserialize::<InventorySnapshot>(&prior, "snapshot")?;
+                        if !prior_snapshot.same_scan(&snapshot) {
+                            return Err(refusal(refusal::REQUEST_REUSED));
+                        }
+                        return batch(&prior);
                     }
-                    if deserialize::<InventorySnapshot>(&prior, "snapshot")? != snapshot {
-                        return Err(refusal(refusal::REQUEST_REUSED));
-                    }
-                    return batch(&prior);
+                    // An expired batch gives its request ID back; the
+                    // housekeeper still removes its rows in bounded chunks.
+                    // Request IDs cannot hold a control character, so no
+                    // later request can meet the replacement.
+                    let expired = prior.text("id")?;
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE ps_intake_batches SET request_id = {} WHERE id = {}",
+                        &[text(format!("expired\n{expired}")), text(expired)],
+                    )
+                    .await?;
                 }
                 reserve_scan(tx, now).await?;
                 let summary = InventorySummary {

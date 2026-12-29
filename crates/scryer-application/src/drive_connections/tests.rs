@@ -391,6 +391,16 @@ impl DriveGateway for Gateway {
         }
     }
 
+    async fn check_intake_anchor(
+        &self,
+        _credential: &DriveCredential,
+        _root: &DriveRoot,
+        _entry_id: &str,
+        _deadline: tokio::time::Instant,
+    ) -> DriveResult<()> {
+        unreachable!("not part of previewing one page")
+    }
+
     async fn check_key(&self, key: &SecretText) -> DriveResult<()> {
         // A file claiming this account with a key that is another's.
         if key.expose().contains("foreign") {
