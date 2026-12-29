@@ -3,8 +3,8 @@
 use std::collections::HashSet;
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-use chrono::{NaiveDate, Utc};
-use scryer_domain::{CollectionType, EpisodeType, Library, MediaFacet, User};
+use chrono::{DateTime, NaiveDate, Utc};
+use scryer_domain::{CollectionType, EpisodeType, Library, LibraryPermission, MediaFacet, User};
 use serde::{Deserialize, Serialize};
 
 use crate::authorization::privileged_library_access;
@@ -17,7 +17,17 @@ pub mod refusal {
     /// The title or collection does not exist in the requested scope.
     pub const SCOPE_NOT_FOUND: &str = "MISSING_INVENTORY_SCOPE_NOT_FOUND";
 
-    pub const ALL: &[&str] = &[CURSOR_INVALID, SCOPE_NOT_FOUND];
+    /// The request does not contain between one and one hundred priority targets.
+    pub const PRIORITY_BATCH_SIZE: &str = "MISSING_INVENTORY_PRIORITY_BATCH_SIZE";
+    /// The supplied file is not a live copy of this movie.
+    pub const REVIEW_FILE_INVALID: &str = "MISSING_INVENTORY_REVIEW_FILE_INVALID";
+
+    pub const ALL: &[&str] = &[
+        CURSOR_INVALID,
+        SCOPE_NOT_FOUND,
+        PRIORITY_BATCH_SIZE,
+        REVIEW_FILE_INVALID,
+    ];
 
     #[test]
     fn codes_are_unique_and_area_prefixed() {
@@ -96,6 +106,8 @@ pub struct Totals {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct TitleKey {
+    #[serde(default)]
+    pub high_priority: bool,
     pub library_id: String,
     pub sort_key: String,
     pub tie_key: String,
@@ -112,8 +124,64 @@ pub struct SeasonKey {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct EpisodeKey {
+    #[serde(default)]
+    pub high_priority: bool,
     pub number: Option<f64>,
     pub id: String,
+}
+
+pub const MAX_PRIORITY_TARGETS: usize = 100;
+
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct PriorityTarget {
+    pub title_id: String,
+    pub episode_id: Option<String>,
+}
+
+impl PriorityTarget {
+    pub fn scope_key(&self) -> String {
+        match &self.episode_id {
+            Some(id) => format!("episode:{id}"),
+            None => format!("movie:{}", self.title_id),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MovieFileReviewReason {
+    CutConfirmed,
+    CamRejected,
+}
+
+impl MovieFileReviewReason {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::CutConfirmed => "CUT_CONFIRMED",
+            Self::CamRejected => "CAM_REJECTED",
+        }
+    }
+
+    pub fn from_stored(reason: &str) -> AppResult<Self> {
+        match reason {
+            "CUT_CONFIRMED" => Ok(Self::CutConfirmed),
+            "CAM_REJECTED" => Ok(Self::CamRejected),
+            _ => Err(AppError::Repository(
+                "invalid movie file review reason".into(),
+            )),
+        }
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct MovieFileReviewKey {
+    pub recorded_at: DateTime<Utc>,
+    pub file_id: String,
+}
+
+pub struct MovieFileReview {
+    pub key: MovieFileReviewKey,
+    pub reason: MovieFileReviewReason,
+    pub replacement_priority: bool,
 }
 
 pub struct MissingLibrary {
@@ -262,10 +330,17 @@ impl<K: Serialize + for<'de> Deserialize<'de>> Window<K> {
     }
 }
 
-fn scope_not_found() -> AppError {
+pub fn scope_not_found() -> AppError {
     AppError::not_found_reason(
         refusal::SCOPE_NOT_FOUND,
         "Missing inventory scope not found",
+    )
+}
+
+fn library_access_denied() -> AppError {
+    AppError::unauthorized_reason(
+        LIBRARY_ACCESS_DENIED,
+        "You do not have access to this library".to_string(),
     )
 }
 
@@ -295,7 +370,7 @@ impl AppUseCase {
         filter.normalize(&disabled);
         let library_ids = permitted_library_ids(&allowed, &filter);
         let window = Window::new(
-            ("missing-inventory-v2-titles", &filter, &library_ids),
+            ("missing-inventory-v3-titles", &filter, &library_ids),
             paging,
         )?;
         let libraries = if selection.libraries {
@@ -332,6 +407,84 @@ impl AppUseCase {
         })
     }
 
+    pub async fn set_missing_inventory_priority(
+        &self,
+        actor: &User,
+        mut targets: Vec<PriorityTarget>,
+        high: bool,
+    ) -> AppResult<i32> {
+        if !(1..=MAX_PRIORITY_TARGETS).contains(&targets.len()) {
+            return Err(AppError::validation_refused(
+                refusal::PRIORITY_BATCH_SIZE,
+                "Supply between 1 and 100 missing inventory priority targets",
+            ));
+        }
+        targets.sort_unstable();
+        targets.dedup();
+        let context = self.library_permission_context(actor, None).await?;
+        let libraries: Vec<_> = context
+            .libraries_with_any(&[LibraryPermission::ManageTitles])
+            .map(|library| library.id.clone())
+            .collect();
+        if libraries.is_empty() {
+            return Err(library_access_denied());
+        }
+        self.services
+            .catalog
+            .libraries
+            .set_missing_inventory_priority(&libraries, targets, high, &actor.id)
+            .await
+            .map(|count| count as i32)
+    }
+
+    pub async fn set_missing_movie_file_review(
+        &self,
+        actor: &User,
+        title_id: &str,
+        file_id: &str,
+        reason: Option<MovieFileReviewReason>,
+    ) -> AppResult<bool> {
+        let library_id = self
+            .services
+            .catalog
+            .libraries
+            .title_library_id(title_id)
+            .await?
+            .ok_or_else(scope_not_found)?;
+        self.require_library_permission(actor, &library_id, LibraryPermission::ManageTitles)
+            .await?;
+        self.services
+            .catalog
+            .libraries
+            .set_missing_movie_file_review(&library_id, title_id, file_id, reason, actor)
+            .await
+    }
+
+    pub async fn missing_library_movie_file_reviews(
+        &self,
+        actor: &User,
+        title_id: &str,
+        paging: Paging,
+    ) -> AppResult<Page<MovieFileReview>> {
+        let library_id = self.missing_inventory_library(actor, title_id).await?;
+        let window = Window::new(
+            (
+                "missing-inventory-movie-file-reviews",
+                &library_id,
+                title_id,
+            ),
+            paging,
+        )?;
+        let items = self
+            .services
+            .catalog
+            .libraries
+            .missing_inventory_movie_file_reviews(&library_id, title_id, &window)
+            .await?
+            .ok_or_else(scope_not_found)?;
+        window.page(items, |item| item.key.clone())
+    }
+
     pub async fn missing_inventory_export(
         &self,
         actor: &User,
@@ -360,10 +513,7 @@ impl AppUseCase {
             .filter(|library| privileged_library_access(&authorization, &library.id))
             .collect();
         if allowed.is_empty() {
-            return Err(AppError::unauthorized_reason(
-                LIBRARY_ACCESS_DENIED,
-                "You do not have access to this library".to_string(),
-            ));
+            return Err(library_access_denied());
         }
         Ok(allowed)
     }
@@ -428,7 +578,7 @@ impl AppUseCase {
         filter.normalize(&self.disabled_facets().await?);
         let window = Window::new(
             (
-                "missing-inventory-v2-episodes",
+                "missing-inventory-v3-episodes",
                 &library_id,
                 title_id,
                 collection_id,

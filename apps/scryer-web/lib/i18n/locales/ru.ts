@@ -4320,6 +4320,10 @@ const ru: LocaleDictionary = {
   "missingInventory.exportInvalid": "Недопустимый формат экспорта или фильтр.",
   "missingInventory.cursorInvalid":
     "Страница больше недействительна. Вернитесь на первую страницу.",
+  "missingInventory.priorityBatchSize":
+    "Выберите от 1 до 100 фильмов или эпизодов.",
+  "missingInventory.reviewFileInvalid":
+    "Этот файл не является доступной копией фильма.",
   "missingInventory.scopeNotFound": "Название или коллекция не найдены.",
   "wanted.tabWanted": "Разыскиваемые элементы",
   "wanted.tabCutoff": "Порог качества не достигнут",
@@ -7587,8 +7591,6 @@ const ru: LocaleDictionary = {
     "Библиотека, указанная для перемещения, не существует.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Корневая папка, указанная для перемещения, не является настроенным корнем библиотеки.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Действия с метками файлов доступны только в предварительном просмотре.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Файл не входит в список активных файлов проверяемого элемента.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

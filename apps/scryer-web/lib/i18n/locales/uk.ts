@@ -10482,6 +10482,10 @@ const uk: LocaleDictionary = {
   "missingInventory.exportInvalid": "Неприпустимий формат експорту або фільтр.",
   "missingInventory.cursorInvalid":
     "Сторінка більше не дійсна. Поверніться на першу сторінку.",
+  "missingInventory.priorityBatchSize":
+    "Виберіть від 1 до 100 фільмів або епізодів.",
+  "missingInventory.reviewFileInvalid":
+    "Цей файл не є доступною копією фільму.",
   "missingInventory.scopeNotFound": "Назву або колекцію не знайдено.",
   "wanted.tabWanted": "Бажані елементи",
   "wanted.tabCutoff": "Цільовий рівень не досягнуто",
@@ -14664,8 +14668,6 @@ const uk: LocaleDictionary = {
     "Бібліотеки, яку називає це переміщення, не існує.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Коренева папка, яку називає це переміщення, не є налаштованою кореневою папкою бібліотеки.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Дії з мітками файлів доступні лише в попередньому перегляді.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Файл не належить до активних файлів оцінюваного елемента.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

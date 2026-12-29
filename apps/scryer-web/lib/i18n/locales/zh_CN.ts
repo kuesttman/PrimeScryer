@@ -9238,6 +9238,8 @@ const zh_CN: LocaleDictionary = {
   "missingInventory.exportFailed": "无法完成导出。",
   "missingInventory.exportInvalid": "导出格式或筛选条件无效。",
   "missingInventory.cursorInvalid": "此页已失效，请返回第一页。",
+  "missingInventory.priorityBatchSize": "请选择 1 至 100 部电影或集。",
+  "missingInventory.reviewFileInvalid": "此文件不是该电影的可用副本。",
   "missingInventory.scopeNotFound": "未找到该作品或合集。",
   "wanted.tabWanted": "想要的项目",
   "wanted.tabCutoff": "未达阈值",
@@ -12799,8 +12801,6 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LIFECYCLE_MOVE_LIBRARY_NOT_FOUND": "此移动指定的媒体库不存在。",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "此移动指定的根文件夹不是已设置的媒体库根目录。",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "文件标签操作仅可在预览中使用。",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "此文件不在被评估项目的有效文件中。",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

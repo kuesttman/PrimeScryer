@@ -6926,6 +6926,8 @@ const zh_HK: LocaleDictionary = {
   "missingInventory.exportFailed": "未能完成匯出。",
   "missingInventory.exportInvalid": "匯出格式或篩選條件無效。",
   "missingInventory.cursorInvalid": "此頁已失效，請返回第一頁。",
+  "missingInventory.priorityBatchSize": "請選擇 1 至 100 部電影或集數。",
+  "missingInventory.reviewFileInvalid": "這個檔案並非該電影的可用副本。",
   "missingInventory.scopeNotFound": "找不到該作品或合輯。",
   "wanted.tabWanted": "想要的項目",
   "wanted.tabCutoff": "未達閾值",
@@ -13153,8 +13155,6 @@ const zh_HK: LocaleDictionary = {
   "error.reason.LIFECYCLE_MOVE_LIBRARY_NOT_FOUND": "此移動指定的媒體庫不存在。",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "此移動指定的根資料夾不是已設定的媒體庫根目錄。",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "檔案標籤操作只可在預覽中使用。",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "此檔案不屬於受評估項目的有效檔案。",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

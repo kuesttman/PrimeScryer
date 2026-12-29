@@ -10381,6 +10381,10 @@ const ja: LocaleDictionary = {
     "エクスポート形式またはフィルターが無効です。",
   "missingInventory.cursorInvalid":
     "このページは無効になりました。最初のページに戻ってください。",
+  "missingInventory.priorityBatchSize":
+    "映画またはエピソードを1〜100件選択してください。",
+  "missingInventory.reviewFileInvalid":
+    "このファイルは映画の利用可能なコピーではありません。",
   "missingInventory.scopeNotFound":
     "タイトルまたはコレクションが見つかりませんでした。",
   "wanted.tabWanted": "ウォンテッド項目",
@@ -14273,8 +14277,6 @@ const ja: LocaleDictionary = {
     "この移動が指定するライブラリは存在しません。",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "この移動が指定するルートフォルダーは、設定済みのライブラリのルートではありません。",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "ファイルタグのアクションはプレビューでのみ利用できます。",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "このファイルは評価対象の有効なファイルに含まれていません。",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

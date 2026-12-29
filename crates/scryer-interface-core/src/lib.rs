@@ -12,6 +12,7 @@ use scryer_domain::{AppPermission, Id, LibraryPermission, User};
 use tokio::sync::{broadcast, watch};
 
 pub mod loaders;
+pub mod missing_inventory;
 pub mod refusal;
 pub mod toast_history;
 

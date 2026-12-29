@@ -8323,6 +8323,9 @@ pub async fn start_background_acquisition_poller(
         std::time::Duration::from_hours(1), Some(lifecycle_evaluation_offset),
     ).await;
 
+    // The durable queue may already contain work from a previous process.
+    app.wake_file_tag_retirement();
+
     let media_server_signal_cadence = std::time::Duration::from_secs(
         crate::jobs::MEDIA_SERVER_SIGNAL_SYNC_INTERVAL_SECONDS as u64,
     );
@@ -8538,6 +8541,7 @@ pub async fn start_background_acquisition_poller(
         // the select never pushes the re-arm further out.
         let deferred_retry_deadline = deferred_retry_at
             .unwrap_or_else(|| tokio::time::Instant::now() + std::time::Duration::from_hours(1));
+        let lifecycle_wake_ready = !supervisor.is_running("lifecycle_rule_evaluation");
         tokio::select! {
             _ = token.cancelled() => {
                 info!("background acquisition poller shutting down");
@@ -8611,6 +8615,9 @@ pub async fn start_background_acquisition_poller(
                     housekeeping.advertise(&app).await;
                 }
                 lifecycle_evaluation_interval.reload(&app, &changed).await;
+                if settings_change_may_touch(&changed, crate::settings::keys::DISABLED_FACETS_KEY) {
+                    app.wake_file_tag_retirement();
+                }
                 prowlarr_sync_interval.reload(&app, &changed).await;
                 list_sync_interval.reload(&app, &changed).await;
                 // Every settings writer reaches this broadcast, including the
@@ -8749,8 +8756,17 @@ pub async fn start_background_acquisition_poller(
                     }
                 }).await;
             }
-            _ = lifecycle_evaluation_interval.tick() => {
-                lifecycle_evaluation_interval.reset(&app).await;
+            scheduled = async {
+                tokio::select! {
+                    _ = lifecycle_evaluation_interval.tick() => true,
+                    _ = app.runtime.jobs.lifecycle_evaluation_wake.notified(), if lifecycle_wake_ready => false,
+                }
+            } => {
+                if scheduled {
+                    lifecycle_evaluation_interval.reset(&app).await;
+                } else if matches!(app.file_tag_retirement_has_work().await, Ok(false)) {
+                    continue;
+                }
                 admit_scheduled_job(&app, &mut supervisor, "lifecycle_rule_evaluation", lifecycle_evaluation_interval.period, None, move |app| async move {
                     if let Err(e) = app.run_scheduled_job_now(JobKey::LifecycleRuleEvaluation, JobTriggerSource::ScheduledInterval).await {
                         warn!(error = %e, "scheduled lifecycle rule evaluation failed");

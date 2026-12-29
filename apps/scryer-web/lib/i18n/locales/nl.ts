@@ -10433,6 +10433,10 @@ const nl: LocaleDictionary = {
     "De exportindeling of het filter is ongeldig.",
   "missingInventory.cursorInvalid":
     "Deze pagina is niet meer geldig. Ga terug naar de eerste pagina.",
+  "missingInventory.priorityBatchSize":
+    "Selecteer 1 tot 100 films of afleveringen.",
+  "missingInventory.reviewFileInvalid":
+    "Dit bestand is geen beschikbare kopie van de film.",
   "missingInventory.scopeNotFound": "De titel of verzameling is niet gevonden.",
   "wanted.tabWanted": "Gewenste items",
   "wanted.tabCutoff": "Cutoff niet bereikt",
@@ -14299,8 +14303,6 @@ const nl: LocaleDictionary = {
     "De bibliotheek die deze verplaatsing noemt, bestaat niet.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "De hoofdmap die deze verplaatsing noemt, is geen ingestelde bibliotheekhoofdmap.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Acties voor bestandstags zijn alleen beschikbaar in het voorbeeld.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Het bestand hoort niet bij de actieve bestanden van het beoordeelde item.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

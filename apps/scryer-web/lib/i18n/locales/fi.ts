@@ -10448,6 +10448,9 @@ const fi: LocaleDictionary = {
   "missingInventory.exportInvalid": "Vientimuoto tai suodatin ei kelpaa.",
   "missingInventory.cursorInvalid":
     "Sivu ei ole enää kelvollinen. Palaa ensimmäiselle sivulle.",
+  "missingInventory.priorityBatchSize": "Valitse 1–100 elokuvaa tai jaksoa.",
+  "missingInventory.reviewFileInvalid":
+    "Tämä tiedosto ei ole elokuvan käytettävissä oleva kopio.",
   "missingInventory.scopeNotFound": "Nimikettä tai kokoelmaa ei löytynyt.",
   "wanted.tabWanted": "Halutut kohteet",
   "wanted.tabCutoff": "Raja-arvo saavuttamatta",
@@ -14587,8 +14590,6 @@ const fi: LocaleDictionary = {
     "Tämän siirron nimeämää kirjastoa ei ole olemassa.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Tämän siirron nimeämä juurikansio ei ole määritetty kirjaston juuri.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Tiedostotunnisteiden toiminnot ovat käytettävissä vain esikatselussa.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Tiedosto ei kuulu arvioitavan kohteen nykyisiin tiedostoihin.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

@@ -10709,6 +10709,10 @@ const el: LocaleDictionary = {
     "Η μορφή εξαγωγής ή το φίλτρο δεν είναι έγκυρο.",
   "missingInventory.cursorInvalid":
     "Η σελίδα δεν ισχύει πλέον. Επιστρέψτε στην πρώτη σελίδα.",
+  "missingInventory.priorityBatchSize":
+    "Επιλέξτε από 1 έως 100 ταινίες ή επεισόδια.",
+  "missingInventory.reviewFileInvalid":
+    "Αυτό το αρχείο δεν είναι διαθέσιμο αντίγραφο της ταινίας.",
   "missingInventory.scopeNotFound": "Δεν βρέθηκε ο τίτλος ή η συλλογή.",
   "wanted.tabWanted": "Ζητούμενα στοιχεία",
   "wanted.tabCutoff": "Κάτω από το όριο αναβάθμισης",
@@ -14970,8 +14974,6 @@ const el: LocaleDictionary = {
     "Η βιβλιοθήκη που ορίζει αυτή η μετακίνηση δεν υπάρχει.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Ο ριζικός φάκελος που ορίζει αυτή η μετακίνηση δεν είναι ρυθμισμένος ριζικός φάκελος βιβλιοθήκης.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Οι ενέργειες ετικετών αρχείων διατίθενται μόνο στην προεπισκόπηση.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Το αρχείο δεν ανήκει στα τρέχοντα αρχεία του στοιχείου που αξιολογείται.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

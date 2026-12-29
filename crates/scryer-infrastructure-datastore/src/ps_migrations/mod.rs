@@ -255,13 +255,33 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
         ),
     },
     PsMigration {
-        version: 22,
-        description: "acquisition_source_tests",
+        version: 19,
+        description: "file_tag_rule_work",
         sqlite: include_str!(
-            "../../../scryer/src/db/primescryer/sqlite/0022_acquisition_source_tests.sql"
+            "../../../scryer/src/db/primescryer/sqlite/0019_file_tag_rule_work.sql"
         ),
         postgres: include_str!(
-            "../../../scryer/src/db/primescryer/postgres/0022_acquisition_source_tests.sql"
+            "../../../scryer/src/db/primescryer/postgres/0019_file_tag_rule_work.sql"
+        ),
+    },
+    PsMigration {
+        version: 20,
+        description: "missing_inventory_editorial",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0020_missing_inventory_editorial.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0020_missing_inventory_editorial.sql"
+        ),
+    },
+    PsMigration {
+        version: 21,
+        description: "acquisition_source_tests",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0021_acquisition_source_tests.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0021_acquisition_source_tests.sql"
         ),
     },
 ];

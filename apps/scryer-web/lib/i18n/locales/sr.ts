@@ -10458,6 +10458,10 @@ const sr: LocaleDictionary = {
   "missingInventory.exportInvalid": "Формат извоза или филтер није важећи.",
   "missingInventory.cursorInvalid":
     "Stranica više nije važeća. Vratite se na prvu stranicu.",
+  "missingInventory.priorityBatchSize":
+    "Изаберите од 1 до 100 филмова или епизода.",
+  "missingInventory.reviewFileInvalid":
+    "Ова датотека није доступна копија филма.",
   "missingInventory.scopeNotFound": "Naslov ili kolekcija nisu pronađeni.",
   "wanted.tabWanted": "Тражене ставке",
   "wanted.tabCutoff": "Граница није достигнута",
@@ -14655,8 +14659,6 @@ const sr: LocaleDictionary = {
     "Библиотека коју ово премештање наводи не постоји.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Коренска фасцикла коју ово премештање наводи није подешена коренска фасцикла библиотеке.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Радње са ознакама датотека доступне су само у прегледу.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Датотека није међу активним датотекама ставке која се оцењује.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

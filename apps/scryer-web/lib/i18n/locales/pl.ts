@@ -10577,6 +10577,10 @@ const pl: LocaleDictionary = {
     "Format eksportu lub filtr jest nieprawidłowy.",
   "missingInventory.cursorInvalid":
     "Strona straciła ważność. Wróć do pierwszej strony.",
+  "missingInventory.priorityBatchSize":
+    "Wybierz od 1 do 100 filmów lub odcinków.",
+  "missingInventory.reviewFileInvalid":
+    "Ten plik nie jest dostępną kopią filmu.",
   "missingInventory.scopeNotFound": "Nie znaleziono tytułu lub kolekcji.",
   "wanted.tabWanted": "Poszukiwane elementy",
   "wanted.tabCutoff": "Poniżej poziomu docelowego",
@@ -14765,8 +14769,6 @@ const pl: LocaleDictionary = {
     "Biblioteka wskazana przez to przeniesienie nie istnieje.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Folder główny wskazany przez to przeniesienie nie jest skonfigurowanym folderem głównym biblioteki.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Akcje dotyczące tagów plików są dostępne tylko w podglądzie.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Plik nie należy do aktualnych plików ocenianego elementu.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

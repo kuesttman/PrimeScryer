@@ -10282,6 +10282,10 @@ const en: LocaleDictionary = {
   "missingInventory.exportInvalid": "The export format or filter is invalid.",
   "missingInventory.cursorInvalid":
     "The page is no longer valid. Return to the first page.",
+  "missingInventory.priorityBatchSize":
+    "Select between 1 and 100 movies or episodes.",
+  "missingInventory.reviewFileInvalid":
+    "This file is not a live copy of the movie.",
   "missingInventory.scopeNotFound":
     "The title or collection could not be found.",
   "wanted.tabWanted": "Wanted Items",
@@ -14349,8 +14353,6 @@ const en: LocaleDictionary = {
     "The library this move names does not exist.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "The root folder this move names is not a configured library root.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "File tag actions are only available in preview.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "The file is outside the live files of the evaluated subject.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

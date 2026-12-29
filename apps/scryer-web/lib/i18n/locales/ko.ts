@@ -10130,6 +10130,10 @@ const ko: LocaleDictionary = {
     "내보내기 형식 또는 필터가 올바르지 않습니다.",
   "missingInventory.cursorInvalid":
     "페이지가 더 이상 유효하지 않습니다. 첫 페이지로 돌아가세요.",
+  "missingInventory.priorityBatchSize":
+    "영화 또는 에피소드를 1개 이상 100개 이하로 선택하세요.",
+  "missingInventory.reviewFileInvalid":
+    "이 파일은 영화의 사용 가능한 사본이 아닙니다.",
   "missingInventory.scopeNotFound": "작품 또는 컬렉션을 찾을 수 없습니다.",
   "wanted.tabWanted": "찾는 항목",
   "wanted.tabCutoff": "컷오프 미충족",
@@ -13911,8 +13915,6 @@ const ko: LocaleDictionary = {
     "이 이동이 지정한 라이브러리가 없습니다.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "이 이동이 지정한 루트 폴더는 구성된 라이브러리 루트가 아닙니다.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "파일 태그 작업은 미리 보기에서만 사용할 수 있습니다.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "이 파일은 평가 대상의 현재 파일에 포함되지 않습니다.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

@@ -10304,6 +10304,10 @@ const tr: LocaleDictionary = {
   "missingInventory.exportInvalid": "Dışa aktarma biçimi veya filtre geçersiz.",
   "missingInventory.cursorInvalid":
     "Sayfa artık geçerli değil. İlk sayfaya dönün.",
+  "missingInventory.priorityBatchSize":
+    "1 ile 100 arasında film veya bölüm seçin.",
+  "missingInventory.reviewFileInvalid":
+    "Bu dosya, filmin kullanılabilir bir kopyası değil.",
   "missingInventory.scopeNotFound": "Başlık veya koleksiyon bulunamadı.",
   "wanted.tabWanted": "Aranan öğeler",
   "wanted.tabCutoff": "Kalite sınırına ulaşılmadı",
@@ -14390,8 +14394,6 @@ const tr: LocaleDictionary = {
     "Bu taşımanın adlandırdığı kitaplık yok.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Bu taşımanın adlandırdığı kök klasör yapılandırılmış bir kitaplık kökü değil.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Dosya etiketi işlemleri yalnızca önizlemede kullanılabilir.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Dosya, değerlendirilen öğenin etkin dosyaları arasında değil.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

@@ -180,6 +180,49 @@ impl TaggedFileCursor {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct RuleFileTagEvidence {
+    pub measure: &'static str,
+    pub measured_value: Option<String>,
+    pub threshold: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct RuleFileTagVerdict {
+    pub complete: bool,
+    /// Present evidence marks, a present key without evidence holds, and an
+    /// absent key clears only when every relevant subject decided.
+    pub tags: std::collections::BTreeMap<String, Option<RuleFileTagEvidence>>,
+}
+
+impl Default for RuleFileTagVerdict {
+    fn default() -> Self {
+        Self {
+            complete: true,
+            tags: Default::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct RuleFileTagFile {
+    pub file_id: String,
+    pub title_id: String,
+    pub library_id: String,
+    pub facet: MediaFacet,
+    /// An absent verdict means no eligible subject reached the file in this page.
+    pub verdict: Option<RuleFileTagVerdict>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuleFileTagRetirement {
+    pub rule_id: String,
+    pub facet: String,
+    pub revision: Option<i64>,
+    pub state: Option<String>,
+    pub rego_source: Option<String>,
+}
+
 #[async_trait]
 pub trait FileTagRepository: Send + Sync {
     async fn list_definitions(&self, after: &str, limit: i64) -> AppResult<Vec<FileTagDefinition>>;
@@ -197,6 +240,35 @@ pub trait FileTagRepository: Send + Sync {
     ) -> AppResult<FileTagDefinition>;
     async fn delete_definition(&self, id: &str) -> AppResult<i64>;
     async fn change_assignments(&self, change: &FileTagChange) -> AppResult<u64>;
+    /// Returns false if the rule changed after the page was selected.
+    async fn reconcile_rule_file_tags(
+        &self,
+        rule: &scryer_domain::LifecycleRuleSet,
+        files: &[RuleFileTagFile],
+        checkpoint: Option<&str>,
+        assigned_at: DateTime<Utc>,
+    ) -> AppResult<bool>;
+    async fn rule_file_tag_cursor(&self, rule_id: &str) -> AppResult<Option<String>>;
+    /// Sweep one page after a complete, successful walk. The returned cursor
+    /// is the last file inspected, or None when there is no work left.
+    async fn sweep_unreached_rule_file_tags(
+        &self,
+        rule: &scryer_domain::LifecycleRuleSet,
+        disabled: &[MediaFacet],
+        after: &str,
+    ) -> AppResult<Option<String>>;
+    async fn list_rule_file_tag_retirements(
+        &self,
+        disabled: &[MediaFacet],
+        limit: i64,
+    ) -> AppResult<Vec<RuleFileTagRetirement>>;
+    async fn has_rule_file_tag_retirement(&self, disabled: &[MediaFacet]) -> AppResult<bool>;
+    async fn retire_rule_file_tags(
+        &self,
+        work: &RuleFileTagRetirement,
+        retained_codes: Option<&[String]>,
+        limit: i64,
+    ) -> AppResult<bool>;
     async fn list_assignments(&self, file_ids: &[String]) -> AppResult<Vec<FileTagRow>>;
     async fn count_tagged_files(&self, tag_id: &str, libraries: &[String]) -> AppResult<i64>;
     async fn tagged_file_ids(

@@ -10479,6 +10479,10 @@ const de: LocaleDictionary = {
     "Das Exportformat oder der Filter ist ungültig.",
   "missingInventory.cursorInvalid":
     "Die Seite ist nicht mehr gültig. Kehre zur ersten Seite zurück.",
+  "missingInventory.priorityBatchSize":
+    "Wähle 1 bis 100 Filme oder Episoden aus.",
+  "missingInventory.reviewFileInvalid":
+    "Diese Datei ist keine verfügbare Kopie des Films.",
   "missingInventory.scopeNotFound":
     "Der Titel oder die Sammlung wurde nicht gefunden.",
   "wanted.tabWanted": "Gesuchte Elemente",
@@ -14476,8 +14480,6 @@ const de: LocaleDictionary = {
     "Die Bibliothek, die diese Verschiebung nennt, existiert nicht.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Der Stammordner, den diese Verschiebung nennt, ist kein konfigurierter Bibliotheks-Stammordner.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Aktionen für Datei-Tags sind nur in der Vorschau verfügbar.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Die Datei gehört nicht zu den aktuellen Dateien des geprüften Eintrags.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

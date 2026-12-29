@@ -10461,6 +10461,10 @@ const pt_BR: LocaleDictionary = {
     "O formato de exportação ou o filtro é inválido.",
   "missingInventory.cursorInvalid":
     "A página perdeu a validade. Volte à primeira página.",
+  "missingInventory.priorityBatchSize":
+    "Selecione de 1 a 100 filmes ou episódios.",
+  "missingInventory.reviewFileInvalid":
+    "Este arquivo não é uma cópia disponível do filme.",
   "missingInventory.scopeNotFound": "O título ou a coleção não foi encontrado.",
   "wanted.tabWanted": "Itens procurados",
   "wanted.tabCutoff": "Corte não atingido",
@@ -14428,8 +14432,6 @@ const pt_BR: LocaleDictionary = {
     "A biblioteca indicada nesta movimentação não existe.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "A pasta raiz indicada nesta movimentação não é uma raiz de biblioteca configurada.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "As ações de etiqueta por arquivo só estão disponíveis na prévia.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "O arquivo não está entre os arquivos ativos do item avaliado.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

@@ -393,6 +393,54 @@ async fn postgres_restore_of_a_bundle_without_fork_tables_keeps_their_rows() {
 }
 
 #[tokio::test]
+async fn postgres_restore_prunes_orphaned_missing_inventory_editorial() {
+    use crate::sqlite_backup::primescryer_tests::{
+        EDITORIAL_KEYS, EDITORIAL_REVIEWS, EDITORIAL_ROWS, EDITORIAL_TABLES, EDITORIAL_TITLES,
+        LOCAL_EDITORIAL_TITLES,
+    };
+
+    let Some(scratch) =
+        Scratch::create("postgres_restore_prunes_orphaned_missing_inventory_editorial").await
+    else {
+        return;
+    };
+    let pool = scratch.pool();
+    sqlx::raw_sql(EDITORIAL_TITLES).execute(pool).await.unwrap();
+    for skip in [EDITORIAL_TABLES, &[]] {
+        if skip.is_empty() {
+            sqlx::raw_sql(EDITORIAL_ROWS).execute(pool).await.unwrap();
+        }
+        let staging = BackupBundleStaging::new().unwrap();
+        let counts = export_parts(pool, BackupCatalog::CURRENT.tables, skip, &staging).await;
+        if !skip.is_empty() {
+            sqlx::raw_sql(LOCAL_EDITORIAL_TITLES)
+                .execute(pool)
+                .await
+                .unwrap();
+            sqlx::raw_sql(EDITORIAL_ROWS).execute(pool).await.unwrap();
+        }
+        restore_parts(pool, &counts, &staging).await.unwrap();
+        let keys: Vec<String> = sqlx::query_scalar(EDITORIAL_KEYS)
+            .fetch_all(pool)
+            .await
+            .unwrap();
+        let reviews: Vec<(String, i64)> = sqlx::query_as(EDITORIAL_REVIEWS)
+            .fetch_all(pool)
+            .await
+            .unwrap();
+        assert_eq!(keys, ["episode:saved-episode", "movie:saved-movie"]);
+        assert_eq!(reviews, [(String::from("gone-file"), 4_000_000_000)]);
+        for table in EDITORIAL_TABLES {
+            sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table}")))
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+    }
+    scratch.finish().await;
+}
+
+#[tokio::test]
 async fn postgres_restore_refuses_a_fork_child_without_its_parent() {
     let Some(scratch) =
         Scratch::create("postgres_restore_refuses_a_fork_child_without_its_parent").await
@@ -636,6 +684,45 @@ async fn postgres_catalog_tables_round_trip_through_a_backup() {
         exported,
         "the restore brings back exactly the exported rows"
     );
+    scratch.finish().await;
+}
+
+#[tokio::test]
+async fn postgres_restore_without_file_tags_queues_only_orphan_rules() {
+    let Some(scratch) =
+        Scratch::create("postgres_restore_without_file_tags_queues_only_orphan_rules").await
+    else {
+        return;
+    };
+    let pool = scratch.pool();
+    sqlx::raw_sql(sqlite_side::RESTORE_FILE_TAGS_CATALOG)
+        .execute(pool)
+        .await
+        .unwrap();
+    let staging = BackupBundleStaging::new().unwrap();
+    let counts = export_parts(
+        pool,
+        BACKUP_TABLE_CATALOG,
+        sqlite_side::LEGACY_FILE_TAG_TABLES,
+        &staging,
+    )
+    .await;
+    sqlx::raw_sql(sqlite_side::RESTORE_LOCAL_FILE_TAGS)
+        .execute(pool)
+        .await
+        .unwrap();
+
+    restore_parts(pool, &counts, &staging).await.unwrap();
+    let work: Vec<(String, String, String)> = sqlx::query_as(sqlite_side::RESTORED_FILE_TAG_WORK)
+        .fetch_all(pool)
+        .await
+        .unwrap();
+    assert_eq!(work, sqlite_side::orphan_file_tag_work());
+    let marks: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ps_file_tag_assignments")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert_eq!(marks, 4, "restore leaves withdrawal to the queued worker");
     scratch.finish().await;
 }
 

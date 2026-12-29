@@ -716,9 +716,6 @@ impl AppUseCase {
             .await;
         let rule_set = self.require_lifecycle_rule_set(rule_set_id).await?;
         let mut detail = self.load_lifecycle_rule_detail(rule_set).await?;
-        if state != LifecycleRuleState::Disabled && detail.declared_actions.marks_file_tags() {
-            return Err(super::file_tags::preview_only());
-        }
         let enabling = state == LifecycleRuleState::Enabled;
         // Enabling a rule whose actions can delete is the confirmed step.
         let destructive = enabling && detail.declared_actions.destructive;
@@ -730,6 +727,10 @@ impl AppUseCase {
                 crate::error_reasons::lifecycle::RULE_HAS_NO_EFFECT,
                 "this rule's action never changes anything, so it can only run as a dry run",
             ));
+        }
+
+        if enabling && detail.declared_actions.marks_file_tags() {
+            self.rule_file_tag_definitions(&detail).await?;
         }
 
         if destructive {
@@ -778,6 +779,7 @@ impl AppUseCase {
             ));
         }
         drop(mutation);
+        self.wake_file_tag_retirement();
 
         // A rule is scheduled while it is not disabled, so only crossing that
         // line changes what the scheduler holds.
@@ -2545,9 +2547,13 @@ impl AppUseCase {
             result.records.into_iter().next().map(|record| {
                 let mut decision = record.decision;
                 evaluation.retain_heads(&mut decision.actions);
+                let had_file_tags = !decision.actions.mark_file_tags.is_empty();
+                decision.actions.mark_file_tags.clear();
                 if decision.outcome == LifecycleOutcome::Match
-                    && evaluation.heads != super::profile_evaluations::LifecycleEvaluationHeads::All
                     && decision.actions.is_empty()
+                    && (had_file_tags
+                        || evaluation.heads
+                            != super::profile_evaluations::LifecycleEvaluationHeads::All)
                 {
                     decision.outcome = LifecycleOutcome::NoMatch;
                 }

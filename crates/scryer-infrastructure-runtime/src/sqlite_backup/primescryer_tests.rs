@@ -316,6 +316,79 @@ async fn sqlite_restore_of_a_bundle_without_fork_tables_keeps_their_rows() {
     pool.close().await;
 }
 
+pub(crate) const EDITORIAL_TABLES: &[&str] =
+    &["ps_missing_priorities", "ps_missing_movie_file_reviews"];
+pub(crate) const EDITORIAL_TITLES: &str = "
+    INSERT INTO titles (id, name, facet, library_id, root_folder_id, status, created_at)
+    VALUES ('saved-movie', 'Saved Film', 'movie', 'movie_default_library',
+            'canonical_root_for_movie_default_library', 'active', '2020-01-01'),
+           ('saved-series', 'Saved Series', 'series', 'series_default_library',
+            'canonical_root_for_series_default_library', 'active', '2020-01-01');
+    INSERT INTO episodes (id, title_id, episode_type, created_at)
+    VALUES ('saved-episode', 'saved-series', 'standard', '2020-01-01');";
+pub(crate) const LOCAL_EDITORIAL_TITLES: &str = "
+    INSERT INTO titles (id, name, facet, library_id, root_folder_id, status, created_at)
+    VALUES ('gone-title', 'Local Film', 'movie', 'movie_default_library',
+            'canonical_root_for_movie_default_library', 'active', '2020-01-01');
+    INSERT INTO episodes (id, title_id, episode_type, created_at)
+    VALUES ('gone-episode', 'saved-series', 'standard', '2020-01-01');";
+pub(crate) const EDITORIAL_ROWS: &str = "
+    INSERT INTO ps_missing_priorities (scope_key, title_id, episode_id, updated_by, updated_at)
+    VALUES ('movie:saved-movie', 'saved-movie', NULL, 'operator', '2020-01-01T00:00:00.000Z'),
+           ('movie:gone-title', 'gone-title', NULL, 'operator', '2020-01-01T00:00:00.000Z'),
+           ('episode:gone-episode', 'saved-series', 'gone-episode', 'operator', '2020-01-01T00:00:00.000Z'),
+           ('episode:saved-episode', 'saved-series', 'saved-episode', 'operator', '2020-01-01T00:00:00.000Z');
+    INSERT INTO ps_missing_movie_file_reviews
+        (title_id, file_id, size_bytes, reason, recorded_by, recorded_at)
+    VALUES ('saved-movie', 'gone-file', 4000000000, 'CAM_REJECTED', 'operator', '2020-01-01T00:00:00.000Z'),
+           ('gone-title', 'orphan-file', 100, 'CAM_REJECTED', 'operator', '2020-01-01T00:00:00.000Z');";
+pub(crate) const EDITORIAL_KEYS: &str =
+    "SELECT scope_key FROM ps_missing_priorities ORDER BY scope_key";
+pub(crate) const EDITORIAL_REVIEWS: &str =
+    "SELECT file_id, size_bytes FROM ps_missing_movie_file_reviews ORDER BY file_id";
+
+#[tokio::test]
+async fn sqlite_restore_prunes_orphaned_missing_inventory_editorial() {
+    let temp = tempfile::tempdir().unwrap();
+    let pool = migrated_pool(&temp).await;
+    sqlx::raw_sql(EDITORIAL_TITLES)
+        .execute(&pool)
+        .await
+        .unwrap();
+    for skip in [EDITORIAL_TABLES, &[]] {
+        if skip.is_empty() {
+            sqlx::raw_sql(EDITORIAL_ROWS).execute(&pool).await.unwrap();
+        }
+        let staging = BackupBundleStaging::new().unwrap();
+        let counts = export_parts(&pool, BackupCatalog::CURRENT.tables, skip, &staging).await;
+        if !skip.is_empty() {
+            sqlx::raw_sql(LOCAL_EDITORIAL_TITLES)
+                .execute(&pool)
+                .await
+                .unwrap();
+            sqlx::raw_sql(EDITORIAL_ROWS).execute(&pool).await.unwrap();
+        }
+        restore_parts(&pool, &counts, &staging).await.unwrap();
+        let keys: Vec<String> = sqlx::query_scalar(EDITORIAL_KEYS)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        let reviews: Vec<(String, i64)> = sqlx::query_as(EDITORIAL_REVIEWS)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(keys, ["episode:saved-episode", "movie:saved-movie"]);
+        assert_eq!(reviews, [(String::from("gone-file"), 4_000_000_000)]);
+        for table in EDITORIAL_TABLES {
+            sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table}")))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+    }
+    pool.close().await;
+}
+
 #[tokio::test]
 async fn sqlite_restore_refuses_a_fork_child_without_its_parent() {
     let temp = tempfile::tempdir().unwrap();
@@ -661,6 +734,76 @@ pub(crate) fn remove_offer_acquisition_columns(staging: &BackupBundleStaging) {
     }
     assert!(!legacy.is_empty());
     std::fs::write(path, legacy).unwrap();
+}
+
+#[tokio::test]
+async fn sqlite_restore_without_file_tags_queues_only_orphan_rules() {
+    let temp = tempfile::tempdir().unwrap();
+    let pool = migrated_pool(&temp).await;
+    sqlx::raw_sql(RESTORE_FILE_TAGS_CATALOG)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let staging = BackupBundleStaging::new().unwrap();
+    let counts = export_parts(
+        &pool,
+        BACKUP_TABLE_CATALOG,
+        LEGACY_FILE_TAG_TABLES,
+        &staging,
+    )
+    .await;
+    sqlx::raw_sql(RESTORE_LOCAL_FILE_TAGS)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    restore_parts(&pool, &counts, &staging).await.unwrap();
+    let work: Vec<(String, String, String)> = sqlx::query_as(RESTORED_FILE_TAG_WORK)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(work, orphan_file_tag_work());
+    let marks: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ps_file_tag_assignments")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(marks, 4, "restore leaves withdrawal to the queued worker");
+    pool.close().await;
+}
+
+pub(crate) const LEGACY_FILE_TAG_TABLES: &[&str] = &[
+    "ps_file_tag_definitions",
+    "ps_file_tag_assignments",
+    "ps_file_tag_rule_work",
+    "ps_file_tag_rule_unreached",
+];
+pub(crate) const RESTORE_FILE_TAGS_CATALOG: &str = "
+    INSERT INTO lifecycle_rule_sets (id, name, state, created_at, updated_at)
+    VALUES ('restored-rule', 'Restored rule', 'enabled',
+            '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+    INSERT INTO titles (id, name, facet, library_id, root_folder_id, created_at)
+    VALUES ('file-tag-title', 'Synthetic Movie', 'movie', 'library-movie', 'root-fixture',
+            '2026-01-01T00:00:00.000Z');
+    INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+    VALUES ('f1', 'file-tag-title', '/synthetic/f1.mkv', 1, '2026-01-01T00:00:00.000Z'),
+           ('f2', 'file-tag-title', '/synthetic/f2.mkv', 1, '2026-01-01T00:00:00.000Z');";
+pub(crate) const RESTORE_LOCAL_FILE_TAGS: &str = "
+    INSERT INTO lifecycle_rule_sets (id, name, state, created_at, updated_at)
+    VALUES ('local-rule', 'Local rule', 'enabled', '2026-01-01', '2026-01-01');
+    INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, measure, assigned_at)
+    VALUES ('f1', 'system:low_quality', 'local-rule', 'video_height', '2026-01-01T00:00:00.000Z'),
+           ('f2', 'system:low_quality', 'local-rule', 'video_height', '2026-01-01T00:00:00.000Z'),
+           ('f1', 'system:low_quality', 'restored-rule', 'video_height', '2026-01-01T00:00:00.000Z'),
+           ('f1', 'system:low_quality', '', NULL, '2026-01-01T00:00:00.000Z');
+    INSERT INTO ps_file_tag_rule_work (rule_id, facet, cursor)
+    VALUES ('local-rule', 'movie', 'old-cursor'), ('restored-rule', 'evaluation', 'old-cursor');";
+pub(crate) const RESTORED_FILE_TAG_WORK: &str =
+    "SELECT rule_id, facet, cursor FROM ps_file_tag_rule_work ORDER BY rule_id, facet";
+
+pub(crate) fn orphan_file_tag_work() -> Vec<(String, String, String)> {
+    ["anime", "movie", "series"]
+        .map(|facet| ("local-rule".into(), facet.into(), String::new()))
+        .into()
 }
 
 #[tokio::test]
