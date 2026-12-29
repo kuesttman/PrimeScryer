@@ -3147,7 +3147,8 @@ const zh_CN: LocaleDictionary = {
     "文件或文件夹归属已变更。套用前请刷新预览。",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "继续前请确认列出的永久删除项目。",
-  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE": "无法修改计算生成的文件标签及其定义。",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "无法修改计算生成的文件标签及其定义。",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "两个内容相同的文件存在冲突的剧集关联或分段记录。两个文件均已保留。",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -8461,6 +8462,19 @@ const zh_CN: LocaleDictionary = {
   "scoring.refreshFailed": "无法刷新分数。请检查您的选择项目与权限。",
   "mediaFile.primary": "主要",
   "mediaFile.additional": "附加",
+  "fileTags.missingMedium": "缺少中等清晰度版本",
+  "fileTags.missingMediumDetail": "预期的中等分辨率范围内没有可用版本。",
+  "fileTags.lowQuality": "低画质",
+  "fileTags.lowQualityDetail": "此文件的画质低于预期。",
+  "fileTags.nonstandardCodec": "非常规编码",
+  "fileTags.nonstandardCodecDetail": "此文件使用的编码不在预期范围内。",
+  "fileTags.subtitledOnly": "仅字幕版",
+  "fileTags.subtitledOnlyDetail": "此版本仅提供字幕版。",
+  "fileTags.unknownLanguage": "语言未知",
+  "fileTags.unknownLanguageDetail": "尚未识别此文件的语言。",
+  "fileTags.episodeSegments": "分段",
+  "fileTags.episodeSegmentsDetail": "此文件的剧集分段已确认。",
+  "fileTags.readOnly": "只读",
   "mediaFile.makePrimary": "设为主要",
   "mediaFile.audioCount": "{{count}} 个音频",
   "mediaFile.commentary": "评论音轨",

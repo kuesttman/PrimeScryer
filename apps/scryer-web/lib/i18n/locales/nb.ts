@@ -9559,6 +9559,24 @@ const nb: LocaleDictionary = {
     "Kunne ikke oppdatere poengsummer. Sjekk utvalget og tillatelsene dine.",
   "mediaFile.primary": "Primær",
   "mediaFile.additional": "Tillegg",
+  "fileTags.missingMedium": "Mangler mellomversjon",
+  "fileTags.missingMediumDetail":
+    "Ingen versjon er tilgjengelig i det forventede mellomområdet for oppløsning.",
+  "fileTags.lowQuality": "Lav kvalitet",
+  "fileTags.lowQualityDetail": "Denne filen har lavere kvalitet enn forventet.",
+  "fileTags.nonstandardCodec": "Uvanlig kodek",
+  "fileTags.nonstandardCodecDetail":
+    "Denne filen bruker en kodek utenfor det forventede utvalget.",
+  "fileTags.subtitledOnly": "Kun med undertekster",
+  "fileTags.subtitledOnlyDetail":
+    "Denne versjonen er bare tilgjengelig med undertekster.",
+  "fileTags.unknownLanguage": "Ukjent språk",
+  "fileTags.unknownLanguageDetail":
+    "Språket i denne filen er ikke identifisert.",
+  "fileTags.episodeSegments": "Segmenter",
+  "fileTags.episodeSegmentsDetail":
+    "Episodesegmentene er bekreftet for denne filen.",
+  "fileTags.readOnly": "Skrivebeskyttet",
   "mediaFile.makePrimary": "Gjør til primær",
   "mediaFile.audioCount": "{{count}} lydspor",
   "mediaFile.commentary": "Kommentar",

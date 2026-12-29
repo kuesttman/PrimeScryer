@@ -89,7 +89,7 @@ async fn title_with_file_tags(world: &World, actor: &User) -> Value {
     let req = Request::new(
         "query($input: ID!) {
             title(id: $input) {
-                mediaFiles { id tags { origin definition { code } ruleId reason { measure } } }
+                mediaFiles { id tags { origin definition { code readOnly } ruleId reason { measure } } }
             }
         }",
     )
@@ -128,14 +128,17 @@ async fn segment_tag_page(world: &World, actor: &User, after: Option<&str>) -> V
 async fn exercise_computed_file_tag(world: World) {
     let vocabulary = world
         .run(
-            r#"{ fileTagDefinitions(after: "A", limit: 1) { id code name system } }"#,
+            r#"{ fileTagDefinitions(after: "A", limit: 1) { id code name system readOnly } }"#,
             Value::Null,
         )
         .await;
     assert_no_errors(&vocabulary);
     assert_eq!(
         vocabulary["data"]["fileTagDefinitions"],
-        json!([{ "id": SEGMENTS_TAG_ID, "code": "EPISODE_SEGMENTS", "name": null, "system": true }])
+        json!([{
+            "id": SEGMENTS_TAG_ID, "code": "EPISODE_SEGMENTS", "name": null,
+            "system": true, "readOnly": true
+        }])
     );
 
     let season = world.season(1).await;
@@ -149,7 +152,7 @@ async fn exercise_computed_file_tag(world: World) {
     let (batch, _) = confirm(&world, rows.clone(), "tag-first").await;
     let (other_batch, _) = confirm(&world, other_rows.clone(), "tag-second").await;
 
-    let tagged = json!({ "origin": "COMPUTED", "definition": { "code": "EPISODE_SEGMENTS" },
+    let tagged = json!({ "origin": "COMPUTED", "definition": { "code": "EPISODE_SEGMENTS", "readOnly": true },
                         "ruleId": null, "reason": null });
     assert_eq!(file_tags(&world, &file).await, json!([tagged]));
     assert_eq!(file_tags(&world, &other).await, json!([tagged]));
@@ -237,8 +240,9 @@ async fn exercise_computed_file_tag(world: World) {
         file_tags(&world, &file).await,
         json!([
             tagged,
-            { "origin": "MANUAL", "definition": { "code": "LOW_QUALITY" }, "ruleId": null, "reason": null },
-            { "origin": "RULE", "definition": { "code": "LOW_QUALITY" },
+            { "origin": "MANUAL", "definition": { "code": "LOW_QUALITY", "readOnly": false },
+              "ruleId": null, "reason": null },
+            { "origin": "RULE", "definition": { "code": "LOW_QUALITY", "readOnly": false },
               "ruleId": "bitrate-rule", "reason": { "measure": "bitrate_kbps" } }
         ])
     );

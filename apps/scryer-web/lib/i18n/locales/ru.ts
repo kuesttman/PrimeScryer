@@ -3593,6 +3593,22 @@ const ru: LocaleDictionary = {
   "mediaFile.scanFailed": "Ошибка сканирования",
   "mediaFile.primary": "Основной",
   "mediaFile.additional": "Дополнительный",
+  "fileTags.missingMedium": "Нет средней версии",
+  "fileTags.missingMediumDetail":
+    "Нет версии в ожидаемом среднем диапазоне разрешений.",
+  "fileTags.lowQuality": "Низкое качество",
+  "fileTags.lowQualityDetail": "Качество этого файла ниже ожидаемого.",
+  "fileTags.nonstandardCodec": "Нестандартный кодек",
+  "fileTags.nonstandardCodecDetail":
+    "Файл использует кодек, которого нет в ожидаемом наборе.",
+  "fileTags.subtitledOnly": "Только с субтитрами",
+  "fileTags.subtitledOnlyDetail": "Эта версия доступна только с субтитрами.",
+  "fileTags.unknownLanguage": "Неизвестный язык",
+  "fileTags.unknownLanguageDetail": "Язык этого файла не определён.",
+  "fileTags.episodeSegments": "Сегменты",
+  "fileTags.episodeSegmentsDetail":
+    "Сегменты эпизодов для этого файла подтверждены.",
+  "fileTags.readOnly": "Только чтение",
   "mediaFile.makePrimary": "Сделать основным",
   "mediaFile.audioCount": "{{count}} аудиодорожек",
   "mediaFile.subtitleCount": "{{count}} субтитров",

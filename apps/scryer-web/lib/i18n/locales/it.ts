@@ -9603,6 +9603,25 @@ const it: LocaleDictionary = {
     "Impossibile aggiornare i punteggi. Controlla la selezione e i permessi.",
   "mediaFile.primary": "Principale",
   "mediaFile.additional": "Aggiuntivo",
+  "fileTags.missingMedium": "Manca versione media",
+  "fileTags.missingMediumDetail":
+    "Nessuna versione è disponibile nell’intervallo di risoluzione intermedio previsto.",
+  "fileTags.lowQuality": "Bassa qualità",
+  "fileTags.lowQualityDetail":
+    "La qualità di questo file è inferiore a quella prevista.",
+  "fileTags.nonstandardCodec": "Codec atipico",
+  "fileTags.nonstandardCodecDetail":
+    "Questo file usa un codec che non rientra tra quelli previsti.",
+  "fileTags.subtitledOnly": "Solo con sottotitoli",
+  "fileTags.subtitledOnlyDetail":
+    "Questa versione è disponibile solo con sottotitoli.",
+  "fileTags.unknownLanguage": "Lingua sconosciuta",
+  "fileTags.unknownLanguageDetail":
+    "La lingua di questo file non è stata identificata.",
+  "fileTags.episodeSegments": "Segmenti",
+  "fileTags.episodeSegmentsDetail":
+    "I segmenti degli episodi sono stati confermati per questo file.",
+  "fileTags.readOnly": "Sola lettura",
   "mediaFile.makePrimary": "Rendi principale",
   "mediaFile.audioCount": "{{count}} audio",
   "mediaFile.commentary": "Commento",

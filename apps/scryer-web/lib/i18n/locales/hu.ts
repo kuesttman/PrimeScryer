@@ -9578,6 +9578,22 @@ const hu: LocaleDictionary = {
     "Nem sikerült frissíteni a pontszámokat. Ellenőrizze a kijelölést és a jogosultságait.",
   "mediaFile.primary": "Elsődleges",
   "mediaFile.additional": "További",
+  "fileTags.missingMedium": "Hiányzó közepes verzió",
+  "fileTags.missingMediumDetail":
+    "A várt közepes felbontási tartományban nincs elérhető verzió.",
+  "fileTags.lowQuality": "Gyenge minőség",
+  "fileTags.lowQualityDetail": "A fájl minősége a várt szint alatt van.",
+  "fileTags.nonstandardCodec": "Szokatlan kodek",
+  "fileTags.nonstandardCodecDetail":
+    "A fájl a várt készleten kívüli kodeket használ.",
+  "fileTags.subtitledOnly": "Csak felirattal",
+  "fileTags.subtitledOnlyDetail": "Ez a verzió csak felirattal érhető el.",
+  "fileTags.unknownLanguage": "Ismeretlen nyelv",
+  "fileTags.unknownLanguageDetail": "A fájl nyelve nincs azonosítva.",
+  "fileTags.episodeSegments": "Szakaszok",
+  "fileTags.episodeSegmentsDetail":
+    "A fájl epizódszakaszai meg vannak erősítve.",
+  "fileTags.readOnly": "Csak olvasható",
   "mediaFile.makePrimary": "Elsődlegessé tétel",
   "mediaFile.audioCount": "{{count}} hangsáv",
   "mediaFile.commentary": "Kommentár",

@@ -9546,6 +9546,24 @@ const da: LocaleDictionary = {
     "Kunne ikke opdatere point. Kontrollér dit valg og dine tilladelser.",
   "mediaFile.primary": "Primær",
   "mediaFile.additional": "Ekstra",
+  "fileTags.missingMedium": "Mangler mellemversion",
+  "fileTags.missingMediumDetail":
+    "Der er ingen version i det forventede mellemområde for opløsning.",
+  "fileTags.lowQuality": "Lav kvalitet",
+  "fileTags.lowQualityDetail": "Denne fil har lavere kvalitet end forventet.",
+  "fileTags.nonstandardCodec": "Atypisk codec",
+  "fileTags.nonstandardCodecDetail":
+    "Denne fil bruger et codec uden for det forventede udvalg.",
+  "fileTags.subtitledOnly": "Kun med undertekster",
+  "fileTags.subtitledOnlyDetail":
+    "Denne version er kun tilgængelig med undertekster.",
+  "fileTags.unknownLanguage": "Ukendt sprog",
+  "fileTags.unknownLanguageDetail":
+    "Sproget i denne fil er ikke identificeret.",
+  "fileTags.episodeSegments": "Segmenter",
+  "fileTags.episodeSegmentsDetail":
+    "Episodesegmenterne er bekræftet for denne fil.",
+  "fileTags.readOnly": "Skrivebeskyttet",
   "mediaFile.makePrimary": "Gør primær",
   "mediaFile.audioCount": "{{count}} lyd",
   "mediaFile.commentary": "Kommentarspor",

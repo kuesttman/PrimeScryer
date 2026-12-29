@@ -696,7 +696,8 @@ const zh_TW: LocaleDictionary = {
     "檔案或資料夾歸屬已變更。套用前請重新整理預覽。",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "繼續前請確認列出的永久刪除項目。",
-  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE": "無法修改計算產生的檔案標籤及其定義。",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "無法修改計算產生的檔案標籤及其定義。",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "兩個內容相同的檔案有互相衝突的集數連結或分段記錄。兩個檔案皆已保留。",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -5925,6 +5926,19 @@ const zh_TW: LocaleDictionary = {
   "scoring.refreshFailed": "無法重新整理分數。請檢查您的選取項目與權限。",
   "mediaFile.primary": "主要",
   "mediaFile.additional": "附加",
+  "fileTags.missingMedium": "缺少中解析度版本",
+  "fileTags.missingMediumDetail": "預期的中等解析度範圍內沒有可用版本。",
+  "fileTags.lowQuality": "低畫質",
+  "fileTags.lowQualityDetail": "此檔案的畫質低於預期。",
+  "fileTags.nonstandardCodec": "非標準編解碼",
+  "fileTags.nonstandardCodecDetail": "此檔案使用的編解碼格式不在預期範圍內。",
+  "fileTags.subtitledOnly": "僅字幕版",
+  "fileTags.subtitledOnlyDetail": "此版本只提供字幕版。",
+  "fileTags.unknownLanguage": "語言未知",
+  "fileTags.unknownLanguageDetail": "尚未辨識此檔案的語言。",
+  "fileTags.episodeSegments": "分段",
+  "fileTags.episodeSegmentsDetail": "此檔案的集數分段已確認。",
+  "fileTags.readOnly": "唯讀",
   "mediaFile.makePrimary": "設為主要",
   "mediaFile.audioCount": "{{count}} 個音訊",
   "mediaFile.commentary": "評論音軌",

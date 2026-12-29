@@ -3563,7 +3563,8 @@ const ja: LocaleDictionary = {
     "ファイルまたはフォルダーの所有権が変更されました。適用する前にプレビューを更新してください。",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "続行する前に、一覧にある完全削除を確認してください。",
-  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE": "算出されたファイルタグとその定義は変更できません。",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "算出されたファイルタグとその定義は変更できません。",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "同一のファイル間で、エピソードの関連付けまたはセグメントの記録が競合しています。両方のファイルを保持しました。",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9505,6 +9506,23 @@ const ja: LocaleDictionary = {
     "スコアを更新できませんでした。選択内容と権限を確認してください。",
   "mediaFile.primary": "プライマリ",
   "mediaFile.additional": "追加",
+  "fileTags.missingMedium": "中解像度版なし",
+  "fileTags.missingMediumDetail":
+    "想定される中解像度の範囲に該当するバージョンがありません。",
+  "fileTags.lowQuality": "低品質",
+  "fileTags.lowQualityDetail": "このファイルは想定される品質を下回っています。",
+  "fileTags.nonstandardCodec": "規格外コーデック",
+  "fileTags.nonstandardCodecDetail":
+    "このファイルは想定外のコーデックを使用しています。",
+  "fileTags.subtitledOnly": "字幕版のみ",
+  "fileTags.subtitledOnlyDetail":
+    "このバージョンは字幕付きでのみ利用できます。",
+  "fileTags.unknownLanguage": "言語不明",
+  "fileTags.unknownLanguageDetail": "このファイルの言語は特定されていません。",
+  "fileTags.episodeSegments": "区間",
+  "fileTags.episodeSegmentsDetail":
+    "このファイルのエピソード区間は確定済みです。",
+  "fileTags.readOnly": "読み取り専用",
   "mediaFile.makePrimary": "プライマリにする",
   "mediaFile.audioCount": "{{count}}音声",
   "mediaFile.commentary": "コメンタリー",

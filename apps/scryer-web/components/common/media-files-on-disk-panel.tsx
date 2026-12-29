@@ -1,5 +1,6 @@
 import * as React from "react";
 import { FileScoreSummary } from "@/components/common/score-breakdown";
+import { FileTagBadges } from "@/components/common/file-tag-badge";
 import { RefreshScoresButton } from "@/components/common/refresh-scores-button";
 import { ReportMediaIssueDialog } from "@/components/common/report-media-issue-dialog";
 import {
@@ -48,6 +49,7 @@ import {
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { ExternalSubtitleRecord } from "@/lib/types/subtitles";
+import type { FileTagAssignment } from "@/lib/types/file-tags";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
 import { formatUiDate } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -71,6 +73,7 @@ export type MediaFileOnDisk = MediaInfoFile & {
   sizeBytes: number | null | undefined;
   role?: string | null;
   createdAt?: string | null;
+  tags?: readonly FileTagAssignment[] | null;
   /** The title's quality profile the file is kept under. */
   qualityProfile?: QualityProfileAssignment | null;
 };
@@ -434,6 +437,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                   {file.releaseGroup.trim()}
                 </span>
               ) : null}
+              <FileTagBadges tags={file.tags} />
             </div>
             <FileScoreSummary
               idPrefix={selectorId(fileRowIdPrefix, "score", file.id)}

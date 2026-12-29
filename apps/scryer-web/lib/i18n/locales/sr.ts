@@ -9534,6 +9534,22 @@ const sr: LocaleDictionary = {
     "Бодови нису могли да се освеже. Проверите избор и дозволе.",
   "mediaFile.primary": "Главна",
   "mediaFile.additional": "Додатна",
+  "fileTags.missingMedium": "Nedostaje srednja verzija",
+  "fileTags.missingMediumDetail":
+    "Nema dostupne verzije u očekivanom srednjem opsegu rezolucije.",
+  "fileTags.lowQuality": "Nizak kvalitet",
+  "fileTags.lowQualityDetail": "Kvalitet ove datoteke je ispod očekivanog.",
+  "fileTags.nonstandardCodec": "Nestandardni kodek",
+  "fileTags.nonstandardCodecDetail":
+    "Ova datoteka koristi kodek izvan očekivanog skupa.",
+  "fileTags.subtitledOnly": "Samo sa titlovima",
+  "fileTags.subtitledOnlyDetail": "Ova verzija je dostupna samo sa titlovima.",
+  "fileTags.unknownLanguage": "Nepoznat jezik",
+  "fileTags.unknownLanguageDetail": "Jezik ove datoteke nije identifikovan.",
+  "fileTags.episodeSegments": "Segmenti",
+  "fileTags.episodeSegmentsDetail":
+    "Segmenti epizoda su potvrđeni za ovu datoteku.",
+  "fileTags.readOnly": "Samo za čitanje",
   "mediaFile.makePrimary": "Постави као главну",
   "mediaFile.audioCount": "Аудио: {{count}}",
   "mediaFile.commentary": "Коментар",

@@ -6376,6 +6376,22 @@ const cs: LocaleDictionary = {
     "Skóre se nepodařilo obnovit. Zkontrolujte výběr a oprávnění.",
   "mediaFile.primary": "Primární",
   "mediaFile.additional": "Doplňkové",
+  "fileTags.missingMedium": "Chybí střední verze",
+  "fileTags.missingMediumDetail":
+    "V očekávaném středním rozsahu rozlišení není žádná verze.",
+  "fileTags.lowQuality": "Nízká kvalita",
+  "fileTags.lowQualityDetail": "Tento soubor nedosahuje očekávané kvality.",
+  "fileTags.nonstandardCodec": "Nestandardní kodek",
+  "fileTags.nonstandardCodecDetail":
+    "Tento soubor používá kodek mimo očekávanou sadu.",
+  "fileTags.subtitledOnly": "Pouze s titulky",
+  "fileTags.subtitledOnlyDetail": "Tato verze je dostupná pouze s titulky.",
+  "fileTags.unknownLanguage": "Neznámý jazyk",
+  "fileTags.unknownLanguageDetail": "Jazyk tohoto souboru nebyl rozpoznán.",
+  "fileTags.episodeSegments": "Segmenty",
+  "fileTags.episodeSegmentsDetail":
+    "Segmenty epizod jsou pro tento soubor potvrzené.",
+  "fileTags.readOnly": "Pouze ke čtení",
   "mediaFile.makePrimary": "Nastavit jako primární",
   "mediaFile.audioCount": "Zvuk: {{count}}",
   "mediaFile.commentary": "Komentář",

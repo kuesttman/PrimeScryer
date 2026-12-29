@@ -9559,6 +9559,24 @@ const sv: LocaleDictionary = {
     "Det gick inte att uppdatera poängen. Kontrollera ditt urval och dina behörigheter.",
   "mediaFile.primary": "Primär",
   "mediaFile.additional": "Ytterligare",
+  "fileTags.missingMedium": "Mellanversion saknas",
+  "fileTags.missingMediumDetail":
+    "Det finns ingen version inom det förväntade mellanintervallet för upplösning.",
+  "fileTags.lowQuality": "Låg kvalitet",
+  "fileTags.lowQualityDetail": "Den här filen har lägre kvalitet än förväntat.",
+  "fileTags.nonstandardCodec": "Ovanlig kodek",
+  "fileTags.nonstandardCodecDetail":
+    "Den här filen använder en kodek utanför det förväntade urvalet.",
+  "fileTags.subtitledOnly": "Endast med undertexter",
+  "fileTags.subtitledOnlyDetail":
+    "Den här versionen är bara tillgänglig med undertexter.",
+  "fileTags.unknownLanguage": "Okänt språk",
+  "fileTags.unknownLanguageDetail":
+    "Språket i den här filen har inte identifierats.",
+  "fileTags.episodeSegments": "Segment",
+  "fileTags.episodeSegmentsDetail":
+    "Avsnittssegmenten har bekräftats för den här filen.",
+  "fileTags.readOnly": "Skrivskyddad",
   "mediaFile.makePrimary": "Gör till primär",
   "mediaFile.audioCount": "{{count}} ljudspår",
   "mediaFile.commentary": "Kommentar",
