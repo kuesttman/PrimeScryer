@@ -338,13 +338,14 @@ pub(crate) const EDITORIAL_ROWS: &str = "
            ('movie:gone-title', 'gone-title', NULL, 'operator', '2020-01-01T00:00:00.000Z'),
            ('episode:gone-episode', 'saved-series', 'gone-episode', 'operator', '2020-01-01T00:00:00.000Z'),
            ('episode:saved-episode', 'saved-series', 'saved-episode', 'operator', '2020-01-01T00:00:00.000Z');
-    INSERT INTO ps_missing_movie_file_reviews (title_id, file_id, reason, recorded_by, recorded_at)
-    VALUES ('saved-movie', 'gone-file', 'CAM_REJECTED', 'operator', '2020-01-01T00:00:00.000Z'),
-           ('gone-title', 'orphan-file', 'CAM_REJECTED', 'operator', '2020-01-01T00:00:00.000Z');";
+    INSERT INTO ps_missing_movie_file_reviews
+        (title_id, file_id, size_bytes, reason, recorded_by, recorded_at)
+    VALUES ('saved-movie', 'gone-file', 4000000000, 'CAM_REJECTED', 'operator', '2020-01-01T00:00:00.000Z'),
+           ('gone-title', 'orphan-file', 100, 'CAM_REJECTED', 'operator', '2020-01-01T00:00:00.000Z');";
 pub(crate) const EDITORIAL_KEYS: &str =
     "SELECT scope_key FROM ps_missing_priorities ORDER BY scope_key";
-pub(crate) const EDITORIAL_FILES: &str =
-    "SELECT file_id FROM ps_missing_movie_file_reviews ORDER BY file_id";
+pub(crate) const EDITORIAL_REVIEWS: &str =
+    "SELECT file_id, size_bytes FROM ps_missing_movie_file_reviews ORDER BY file_id";
 
 #[tokio::test]
 async fn sqlite_restore_prunes_orphaned_missing_inventory_editorial() {
@@ -372,12 +373,12 @@ async fn sqlite_restore_prunes_orphaned_missing_inventory_editorial() {
             .fetch_all(&pool)
             .await
             .unwrap();
-        let files: Vec<String> = sqlx::query_scalar(EDITORIAL_FILES)
+        let reviews: Vec<(String, i64)> = sqlx::query_as(EDITORIAL_REVIEWS)
             .fetch_all(&pool)
             .await
             .unwrap();
         assert_eq!(keys, ["episode:saved-episode", "movie:saved-movie"]);
-        assert_eq!(files, ["gone-file"]);
+        assert_eq!(reviews, [(String::from("gone-file"), 4_000_000_000)]);
         for table in EDITORIAL_TABLES {
             sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table}")))
                 .execute(&pool)

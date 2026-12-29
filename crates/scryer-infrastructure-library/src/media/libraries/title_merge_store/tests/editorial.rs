@@ -30,10 +30,11 @@ async fn movie_editorial_follows_the_merge(store: &TitleMergeStore, datastore: &
     .await;
     run(
         datastore,
-        "INSERT INTO ps_missing_movie_file_reviews (title_id, file_id, reason, recorded_by, recorded_at)
-         VALUES ('title-source', 'cam', 'CAM_REJECTED', 'source', '2020-01-01T00:00:00.000Z'),
-                ('title-source', 'gone', 'CUT_CONFIRMED', 'source', '2020-01-01T00:00:00.000Z'),
-                ('title-destination', 'gone', 'CAM_REJECTED', 'destination', '2020-01-01T00:00:00.000Z')",
+        "INSERT INTO ps_missing_movie_file_reviews
+             (title_id, file_id, size_bytes, reason, recorded_by, recorded_at)
+         VALUES ('title-source', 'cam', 100, 'CAM_REJECTED', 'source', '2020-01-01T00:00:00.000Z'),
+                ('title-source', 'gone', 200, 'CUT_CONFIRMED', 'source', '2020-01-01T00:00:00.000Z'),
+                ('title-destination', 'gone', 300, 'CAM_REJECTED', 'destination', '2020-01-01T00:00:00.000Z')",
         vec![],
     )
     .await;
@@ -64,7 +65,7 @@ async fn movie_editorial_follows_the_merge(store: &TitleMergeStore, datastore: &
         text(
             datastore,
             "SELECT recorded_by AS value FROM ps_missing_movie_file_reviews
-         WHERE title_id = 'title-destination' AND file_id = 'gone'",
+         WHERE title_id = 'title-destination' AND file_id = 'gone' AND size_bytes = 300",
             vec![]
         )
         .await
@@ -198,13 +199,15 @@ async fn review_follows_a_reassigned_path(datastore: &StoreDatastore) {
     // An older catalog write could have moved the file without moving its review.
     run(
         datastore,
-        "INSERT INTO ps_missing_movie_file_reviews (title_id, file_id, reason, recorded_by, recorded_at)
-         VALUES ('older-owner', {}, 'CAM_REJECTED', 'operator', '2020-01-01T00:00:00.000Z'),
-                ('older-owner', 'unrelated-file', 'CUT_CONFIRMED', 'operator', '2020-01-01T00:00:00.000Z')",
+        "INSERT INTO ps_missing_movie_file_reviews
+             (title_id, file_id, size_bytes, reason, recorded_by, recorded_at)
+         VALUES ('older-owner', {}, 100, 'CAM_REJECTED', 'operator', '2020-01-01T00:00:00.000Z'),
+                ('older-owner', 'unrelated-file', 500, 'CUT_CONFIRMED', 'operator', '2020-01-01T00:00:00.000Z')",
         vec![SqlArg::Text(file_id.clone())],
     )
     .await;
     input.title_id = DESTINATION.into();
+    input.size_bytes = 200;
     assert_eq!(
         store
             .insert_scanned_media_file(&input)
@@ -218,6 +221,7 @@ async fn review_follows_a_reassigned_path(datastore: &StoreDatastore) {
         datastore,
         &file_id,
         DESTINATION,
+        100,
         "CAM_REJECTED",
         "operator",
         "2020-01-01T00:00:00.000Z",
@@ -225,9 +229,10 @@ async fn review_follows_a_reassigned_path(datastore: &StoreDatastore) {
     .await;
     run(
         datastore,
-        "INSERT INTO ps_missing_movie_file_reviews (title_id, file_id, reason, recorded_by, recorded_at)
-         VALUES ('title-source', {}, 'CUT_CONFIRMED', 'destination-operator', '2020-01-02T00:00:00.000Z'),
-                ('older-owner', {}, 'CAM_REJECTED', 'earlier-operator', '2020-01-03T00:00:00.000Z')",
+        "INSERT INTO ps_missing_movie_file_reviews
+             (title_id, file_id, size_bytes, reason, recorded_by, recorded_at)
+         VALUES ('title-source', {}, 300, 'CUT_CONFIRMED', 'destination-operator', '2020-01-02T00:00:00.000Z'),
+                ('older-owner', {}, 400, 'CAM_REJECTED', 'earlier-operator', '2020-01-03T00:00:00.000Z')",
         vec![SqlArg::Text(file_id.clone()), SqlArg::Text(file_id.clone())],
     )
     .await;
@@ -237,6 +242,7 @@ async fn review_follows_a_reassigned_path(datastore: &StoreDatastore) {
         datastore,
         &file_id,
         SOURCE,
+        300,
         "CUT_CONFIRMED",
         "destination-operator",
         "2020-01-02T00:00:00.000Z",
@@ -246,6 +252,7 @@ async fn review_follows_a_reassigned_path(datastore: &StoreDatastore) {
         datastore,
         "unrelated-file",
         "older-owner",
+        500,
         "CUT_CONFIRMED",
         "operator",
         "2020-01-01T00:00:00.000Z",
@@ -257,13 +264,14 @@ async fn assert_file_review(
     datastore: &StoreDatastore,
     file_id: &str,
     title_id: &str,
+    size_bytes: i64,
     reason: &str,
     operator: &str,
     recorded_at: &str,
 ) {
     let rows = SqlRuntime::fetch_all(
         datastore.read_exec(),
-        "SELECT title_id, reason, recorded_by, recorded_at
+        "SELECT title_id, size_bytes, reason, recorded_by, recorded_at
            FROM ps_missing_movie_file_reviews WHERE file_id = {}",
         &[SqlArg::Text(file_id.into())],
     )
@@ -271,6 +279,7 @@ async fn assert_file_review(
     .unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].text("title_id").unwrap(), title_id);
+    assert_eq!(rows[0].i64("size_bytes").unwrap(), size_bytes);
     assert_eq!(rows[0].text("reason").unwrap(), reason);
     assert_eq!(rows[0].text("recorded_by").unwrap(), operator);
     assert_eq!(

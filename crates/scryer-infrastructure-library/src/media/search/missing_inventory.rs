@@ -24,6 +24,7 @@ mod tests;
 
 const ACTIVE: &str = "t.status = 'active' AND t.deleted_at IS NULL";
 const YEAR_NULL: &str = "(CASE WHEN t.year IS NULL THEN 1 ELSE 0 END)";
+const MOVIE_REVIEW_SIZE_MATCHES: &str = "r.size_bytes = mf.size_bytes";
 
 struct InventorySql {
     movie_file: String,
@@ -50,7 +51,7 @@ impl InventorySql {
                 "mf.title_id = t.id AND {live} AND NOT EXISTS (
                     SELECT 1 FROM ps_missing_movie_file_reviews r
                     WHERE r.title_id = mf.title_id AND r.file_id = mf.id
-                      AND r.reason = 'CAM_REJECTED' {per_row})"
+                      AND r.reason = 'CAM_REJECTED' AND {MOVIE_REVIEW_SIZE_MATCHES} {per_row})"
             ),
             episode_missing: episode_missing_sql("e", &live, per_row),
             live_media_file: live,

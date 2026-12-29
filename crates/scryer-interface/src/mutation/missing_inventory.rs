@@ -49,7 +49,7 @@ impl MissingInventoryMutations {
     }
 
     /// Save or clear an editorial decision on one movie copy. Returns whether it changed.
-    /// The decision follows the copy when it is reassigned with the same file ID.
+    /// A decision follows the same file ID on reassignment and applies to a live copy only when its size matches the recorded size.
     async fn set_missing_movie_file_review(
         &self,
         ctx: &Context<'_>,

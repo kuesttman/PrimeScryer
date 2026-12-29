@@ -30425,7 +30425,7 @@ type MutationRoot {
 	): Int!
 	"""
 	Save or clear an editorial decision on one movie copy. Returns whether it changed.
-	The decision follows the copy when it is reassigned with the same file ID.
+	A decision follows the same file ID on reassignment and applies to a live copy only when its size matches the recorded size.
 	"""
 	setMissingMovieFileReview(
 		"""

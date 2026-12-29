@@ -48,8 +48,9 @@ const EDITORIAL: &str = "
     VALUES ('review-plan', 'Test Movie', 'test movie', 'Test Movie', 'movie',
             'movie_default_library', 'canonical_root_for_movie_default_library',
             FALSE, 'active', '2020-01-01');
-    INSERT INTO ps_missing_movie_file_reviews (title_id, file_id, reason, recorded_by, recorded_at)
-    SELECT 'review-plan', id, 'CAM_REJECTED', 'operator', '2020-01-01T00:00:00.000Z'
+    INSERT INTO ps_missing_movie_file_reviews
+        (title_id, file_id, size_bytes, reason, recorded_by, recorded_at)
+    SELECT 'review-plan', id, 1, 'CAM_REJECTED', 'operator', '2020-01-01T00:00:00.000Z'
     FROM titles WHERE facet <> 'movie';
     ANALYZE ps_missing_priorities;
     ANALYZE ps_missing_movie_file_reviews;";
@@ -326,6 +327,19 @@ async fn missing_inventory_sqlite_query_plans() {
                 .any(|line| line.starts_with("SEARCH ") && line.contains(index)),
             "expected cursor probe on {index} in {plan:?}"
         );
+        if index == EDITORIAL_INDEXES[1] {
+            assert!(
+                plan.iter()
+                    .any(|line| { line.starts_with("SEARCH mf ") && line.contains("(id=?)") }),
+                "expected live file probe by ID in {plan:?}"
+            );
+            assert!(
+                plan.iter().any(|line| {
+                    line.starts_with("SEARCH r ") && line.contains("(title_id=? AND file_id=?)")
+                }),
+                "expected movie review probe by title and file ID in {plan:?}"
+            );
+        }
     }
     let page = details(&page);
     let totals = details(&totals);
@@ -516,6 +530,26 @@ async fn missing_inventory_postgres_query_plans() {
             "expected cursor probe on {index} in {plan}"
         );
         assert_no_catalog_scan(&plan);
+        if index == EDITORIAL_INDEXES[1] {
+            let nodes = postgres_nodes(&plan);
+            assert!(
+                nodes
+                    .iter()
+                    .any(|node| node["Index Name"] == "media_files_pkey"),
+                "expected live file probe by ID in {plan}"
+            );
+            assert!(
+                nodes.iter().any(|node| {
+                    matches!(
+                        node["Index Name"].as_str(),
+                        Some("ps_missing_movie_file_reviews_pkey" | REVIEW_FILE_INDEX)
+                    ) && node["Index Cond"]
+                        .as_str()
+                        .is_some_and(|condition| condition.contains("file_id"))
+                }),
+                "expected movie review probe by file ID in {plan}"
+            );
+        }
     }
     let page = postgres_plan(&page);
     assert!(

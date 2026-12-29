@@ -16,6 +16,7 @@ CREATE INDEX ps_idx_missing_priorities_episode ON ps_missing_priorities (episode
 CREATE TABLE ps_missing_movie_file_reviews (
     title_id TEXT NOT NULL,
     file_id TEXT NOT NULL,
+    size_bytes BIGINT NOT NULL,
     reason TEXT NOT NULL CHECK (reason IN ('CUT_CONFIRMED', 'CAM_REJECTED')),
     recorded_by TEXT NOT NULL,
     recorded_at TIMESTAMPTZ NOT NULL,

@@ -395,7 +395,7 @@ async fn postgres_restore_of_a_bundle_without_fork_tables_keeps_their_rows() {
 #[tokio::test]
 async fn postgres_restore_prunes_orphaned_missing_inventory_editorial() {
     use crate::sqlite_backup::primescryer_tests::{
-        EDITORIAL_FILES, EDITORIAL_KEYS, EDITORIAL_ROWS, EDITORIAL_TABLES, EDITORIAL_TITLES,
+        EDITORIAL_KEYS, EDITORIAL_REVIEWS, EDITORIAL_ROWS, EDITORIAL_TABLES, EDITORIAL_TITLES,
         LOCAL_EDITORIAL_TITLES,
     };
 
@@ -424,12 +424,12 @@ async fn postgres_restore_prunes_orphaned_missing_inventory_editorial() {
             .fetch_all(pool)
             .await
             .unwrap();
-        let files: Vec<String> = sqlx::query_scalar(EDITORIAL_FILES)
+        let reviews: Vec<(String, i64)> = sqlx::query_as(EDITORIAL_REVIEWS)
             .fetch_all(pool)
             .await
             .unwrap();
         assert_eq!(keys, ["episode:saved-episode", "movie:saved-movie"]);
-        assert_eq!(files, ["gone-file"]);
+        assert_eq!(reviews, [(String::from("gone-file"), 4_000_000_000)]);
         for table in EDITORIAL_TABLES {
             sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table}")))
                 .execute(pool)

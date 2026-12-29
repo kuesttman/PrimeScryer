@@ -13,6 +13,7 @@ use scryer_application::{AppUseCase, LibraryFile, LibraryFileBatchReceiver, Libr
 use scryer_infrastructure_library::drive_connections::{
     DriveConnectionStore, KeyedDriveSecretCipher,
 };
+use scryer_infrastructure_sql::runtime::{SqlRuntime, StoreDatastore};
 use std::{
     future::{Future, poll_fn},
     sync::{
@@ -609,6 +610,110 @@ async fn missing_inventory_editorial_validates_batch_access_and_keeps_another_co
             {"fileId": "second"}
         ])
     );
+}
+
+#[tokio::test]
+async fn missing_inventory_review_expires_when_a_scan_changes_the_size_at_the_same_path() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    sqlx::raw_sql(CATALOG).execute(ctx.db.pool()).await.unwrap();
+    assert_review_expires_on_size_change(&ctx.schema, &ctx.app, &admin, ctx.db.datastore()).await;
+}
+
+async fn assert_review_expires_on_size_change(
+    schema: &scryer_interface::ApiSchema,
+    app: &AppUseCase,
+    actor: &User,
+    datastore: StoreDatastore,
+) {
+    let media_files = MediaFileStore::new(datastore.clone());
+    let mut scan = InsertMediaFileInput {
+        title_id: "present".into(),
+        file_path: "/synthetic/present.mkv".into(),
+        size_bytes: 4_000_000_000,
+        role: MediaFileRole::Additional,
+        ..Default::default()
+    };
+    let mark = r#"mutation($reason: MissingMovieFileReviewReason) {
+        setMissingMovieFileReview(titleId: "present", fileId: "additional", reason: $reason)
+    }"#;
+    let inventory = r#"{
+        missingLibraryTitles(filter: {facets: [MOVIE]}) { items { id } totals { movies } }
+        missingLibraryMovieFileReviews(titleId: "present") { items { fileId reason } }
+    }"#;
+
+    for (reason, rejected) in [("CAM_REJECTED", true), ("CUT_CONFIRMED", false)] {
+        for review_visible in [true, false, true] {
+            if review_visible {
+                let body = inventory_query(schema, actor, mark, json!({"reason": reason})).await;
+                assert_no_errors(&body);
+                assert_eq!(body["data"]["setMissingMovieFileReview"], true);
+            } else {
+                assert_eq!(
+                    media_files
+                        .insert_scanned_media_file(&scan)
+                        .await
+                        .unwrap()
+                        .unwrap()
+                        .id,
+                    "additional"
+                );
+                scan.size_bytes += 1;
+                let retained = SqlRuntime::fetch_optional(
+                    datastore.read_exec(),
+                    "SELECT 1 AS present FROM ps_missing_movie_file_reviews
+                     WHERE title_id = 'present' AND file_id = 'additional'",
+                    &[],
+                )
+                .await
+                .unwrap();
+                assert!(retained.is_some());
+            }
+
+            let body = inventory_query(schema, actor, inventory, json!({})).await;
+            assert_no_errors(&body);
+            let page = &body["data"]["missingLibraryTitles"];
+            let missing = rejected && review_visible;
+            assert_eq!(page["totals"]["movies"], 1 + i64::from(missing));
+            assert_eq!(
+                page["items"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|row| row["id"] == "present"),
+                missing
+            );
+            let reviews = if review_visible {
+                json!([{"fileId": "additional", "reason": reason}])
+            } else {
+                json!([])
+            };
+            assert_eq!(
+                body["data"]["missingLibraryMovieFileReviews"]["items"],
+                reviews
+            );
+            let mut export = app
+                .missing_inventory_export(
+                    actor,
+                    Filter {
+                        facets: vec![MediaFacet::Movie],
+                        ..Default::default()
+                    },
+                    ExportFormat::Csv,
+                )
+                .await
+                .unwrap();
+            let exported = export.next_page().await.unwrap();
+            assert_eq!(exported.iter().any(|row| row.id == "present"), missing);
+        }
+
+        let unchanged = inventory_query(schema, actor, mark, json!({"reason": reason})).await;
+        assert_no_errors(&unchanged);
+        assert_eq!(unchanged["data"]["setMissingMovieFileReview"], false);
+    }
+    let cleared = inventory_query(schema, actor, mark, json!({"reason": null})).await;
+    assert_no_errors(&cleared);
+    assert_eq!(cleared["data"]["setMissingMovieFileReview"], true);
 }
 
 async fn assert_missing_inventory_editorial_decisions(
@@ -1426,7 +1531,6 @@ async fn missing_inventory_sqlite_paginates_catalog() {
 async fn missing_inventory_postgres_matches_catalog_semantics() {
     use scryer_infrastructure_datastore::{MigrationMode, postgres, ps_migrations};
     use scryer_infrastructure_library::media::libraries::store::LibraryStore;
-    use scryer_infrastructure_sql::runtime::StoreDatastore;
 
     let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
         eprintln!("skipped: SCRYER_TEST_POSTGRES_URL must name an isolated test database");
@@ -1455,9 +1559,8 @@ async fn missing_inventory_postgres_matches_catalog_semantics() {
     let actor = ctx.app.find_or_create_default_user().await.unwrap();
     // The account lives in the context's own database, so load its permissions there.
     let actor = ctx.app.attach_user_authorization(actor).await.unwrap();
-    let libraries = Arc::new(LibraryStore::new(StoreDatastore::Postgres {
-        pool: pool.clone(),
-    }));
+    let datastore = StoreDatastore::Postgres { pool: pool.clone() };
+    let libraries = Arc::new(LibraryStore::new(datastore.clone()));
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_libraries(libraries));
@@ -1493,6 +1596,7 @@ async fn missing_inventory_postgres_matches_catalog_semantics() {
     .execute(&pool)
     .await
     .unwrap();
+    assert_review_expires_on_size_change(&schema, &app, &actor, datastore).await;
     sqlx::raw_sql(PAGINATION_CATALOG)
         .execute(&pool)
         .await

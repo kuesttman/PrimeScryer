@@ -10,7 +10,9 @@ use scryer_domain::{
     MovieFileReviewChangedEventData, NewDomainEvent, User,
 };
 
-use super::{ACTIVE, InventorySql, id_scope, live_media_file_predicate_for};
+use super::{
+    ACTIVE, InventorySql, MOVIE_REVIEW_SIZE_MATCHES, id_scope, live_media_file_predicate_for,
+};
 use crate::media::shows::store::{EpisodeLock, lock_episodes_tx};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime, SqlTx, StoreDatastore};
 use crate::workflow::stores::append_domain_event_tx;
@@ -42,8 +44,9 @@ pub(crate) async fn copy_title_editorial_for_merge(
     let source = &map.source_title_id;
     let destination = &map.destination_title_id;
     tx.execute(
-        "INSERT INTO ps_missing_movie_file_reviews (title_id, file_id, reason, recorded_by, recorded_at)
-         SELECT {}, file_id, reason, recorded_by, recorded_at
+        "INSERT INTO ps_missing_movie_file_reviews
+             (title_id, file_id, size_bytes, reason, recorded_by, recorded_at)
+         SELECT {}, file_id, size_bytes, reason, recorded_by, recorded_at
            FROM ps_missing_movie_file_reviews WHERE title_id = {}
          ON CONFLICT (title_id, file_id) DO NOTHING",
         &[
@@ -93,9 +96,9 @@ pub(crate) async fn copy_title_editorial_for_merge(
 
 // The destination review wins. Without one, the review with the lowest title ID is kept.
 // Binds: destination title, file, destination title.
-const COPY_REASSIGNED_REVIEW_SQL: &str =
-    "INSERT INTO ps_missing_movie_file_reviews (title_id, file_id, reason, recorded_by, recorded_at)
-     SELECT {}, file_id, reason, recorded_by, recorded_at
+const COPY_REASSIGNED_REVIEW_SQL: &str = "INSERT INTO ps_missing_movie_file_reviews
+         (title_id, file_id, size_bytes, reason, recorded_by, recorded_at)
+     SELECT {}, file_id, size_bytes, reason, recorded_by, recorded_at
        FROM ps_missing_movie_file_reviews WHERE file_id = {} AND title_id <> {}
       ORDER BY title_id LIMIT 1
      ON CONFLICT (title_id, file_id) DO NOTHING";
@@ -255,41 +258,51 @@ pub(crate) async fn set_review(
                 &args,
             ).await?.map(|row| row.text("reason")).transpose()?;
             let new_reason = reason.map(MovieFileReviewReason::as_str);
-            if previous.as_deref() == new_reason {
-                return Ok(false);
-            }
 
             if let Some(reason) = new_reason {
                 let file_sql = format!(
-                    "SELECT mf.id FROM media_files mf WHERE mf.title_id = {{}} AND mf.id = {{}}
+                    "SELECT mf.size_bytes FROM media_files mf WHERE mf.title_id = {{}} AND mf.id = {{}}
                      AND {live}"
                 );
-                if SqlRuntime::fetch_optional(SqlExec::Tx(tx), &file_sql, &args).await?.is_none() {
+                let Some(file) = SqlRuntime::fetch_optional(SqlExec::Tx(tx), &file_sql, &args).await?
+                else {
+                    if previous.as_deref() == new_reason {
+                        return Ok(false);
+                    }
                     return Err(AppError::validation_refused(
                         refusal::REVIEW_FILE_INVALID,
                         "The file is not a live copy of this movie",
                     ));
-                }
+                };
                 let recorded_at = tx.timestamp_text_arg(
                     &now.to_rfc3339_opts(SecondsFormat::Millis, true),
                 )?;
                 let args = [
                     args[0].clone(),
                     args[1].clone(),
+                    SqlArg::I64(file.i64("size_bytes")?),
                     SqlArg::Text(reason.into()),
                     SqlArg::Text(actor.id.clone()),
                     recorded_at,
                 ];
-                tx.execute(
+                let changed = tx.execute(
                     "INSERT INTO ps_missing_movie_file_reviews
-                         (title_id, file_id, reason, recorded_by, recorded_at)
-                     VALUES ({}, {}, {}, {}, {})
-                     ON CONFLICT (title_id, file_id) DO UPDATE SET reason = excluded.reason,
+                         (title_id, file_id, size_bytes, reason, recorded_by, recorded_at)
+                     VALUES ({}, {}, {}, {}, {}, {})
+                     ON CONFLICT (title_id, file_id) DO UPDATE SET size_bytes = excluded.size_bytes,
+                         reason = excluded.reason,
                          recorded_by = excluded.recorded_by, recorded_at = excluded.recorded_at
-                     WHERE ps_missing_movie_file_reviews.reason <> excluded.reason",
+                     WHERE ps_missing_movie_file_reviews.reason <> excluded.reason
+                        OR ps_missing_movie_file_reviews.size_bytes <> excluded.size_bytes",
                     &args,
                 ).await?;
+                if changed == 0 {
+                    return Ok(false);
+                }
             } else {
+                if previous.is_none() {
+                    return Ok(false);
+                }
                 tx.execute(
                     "DELETE FROM ps_missing_movie_file_reviews WHERE title_id = {} AND file_id = {}",
                     &args,
@@ -372,12 +385,13 @@ pub(super) fn review_page_sql(
         args.push(SqlArg::Text(after.file_id.clone()));
     }
     args.push(SqlArg::I64(window.limit));
-    let live = live_media_file_predicate_for(datastore, "mf");
     let InventorySql {
         movie_file,
+        live_media_file: live,
         per_row,
         ..
     } = InventorySql::new(datastore);
+    // The scalar lookup yields NULL when the copy is gone and false when it has changed.
     let sql = format!(
         "WITH scope AS MATERIALIZED (
              SELECT t.id FROM titles t WHERE t.id = {{}} AND t.library_id = {{}}
@@ -390,9 +404,11 @@ pub(super) fn review_page_sql(
              SELECT r.title_id, r.file_id, r.reason, r.recorded_at
              FROM ps_missing_movie_file_reviews r
              WHERE r.title_id = {{}} AND EXISTS (SELECT 1 FROM scope) {seek}
-               AND ((r.reason = 'CAM_REJECTED' AND EXISTS (SELECT 1 FROM movie_missing))
-                    OR EXISTS (SELECT 1 FROM media_files mf
-                               WHERE mf.id = r.file_id AND mf.title_id = r.title_id AND {live} {per_row}))
+               AND COALESCE(
+                   (SELECT {MOVIE_REVIEW_SIZE_MATCHES} FROM media_files mf
+                    WHERE mf.id = r.file_id AND mf.title_id = r.title_id AND {live} {per_row}),
+                   r.reason = 'CAM_REJECTED' AND EXISTS (SELECT 1 FROM movie_missing)
+               )
              ORDER BY r.recorded_at DESC, r.file_id DESC LIMIT {{}}
          )
          SELECT page.* FROM scope LEFT JOIN page ON TRUE
