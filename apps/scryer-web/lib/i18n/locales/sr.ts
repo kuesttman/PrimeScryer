@@ -9540,6 +9540,16 @@ const sr: LocaleDictionary = {
     "Бодови нису могли да се освеже. Проверите избор и дозволе.",
   "mediaFile.primary": "Главна",
   "mediaFile.additional": "Додатна",
+  "fileTags.title": "Oznake datoteka",
+  "fileTags.allTags": "Sve oznake",
+  "fileTags.tagUnavailable": "Oznaka nije dostupna",
+  "fileTags.libraryUnavailable": "Biblioteka nije dostupna",
+  "fileTags.noTaggedFiles": "Nema označenih datoteka",
+  "fileTags.noMatchingFiles": "Nijedna datoteka ne odgovara ovim filterima",
+  "fileTags.moreEpisodes": "Više epizoda na stranici naslova",
+  "fileTags.clearFilters": "Obriši filtere",
+  "fileTags.invalidCursor":
+    "Veza do stranice nije važeća za ove filtere. Vratite se na prvu stranicu.",
   "fileTags.missingMedium": "Nedostaje srednja verzija",
   "fileTags.missingMediumDetail":
     "Nema dostupne verzije u očekivanom srednjem opsegu rezolucije.",

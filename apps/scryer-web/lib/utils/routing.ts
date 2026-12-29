@@ -982,6 +982,17 @@ export function resolveAppRoute(
     );
   }
 
+  if (root === "file-tags") {
+    return rawSegments.length === 1
+      ? canonicalOrRedirect(
+          currentPath,
+          parsedRoute("/file-tags", "file-tags"),
+          search,
+          hash,
+        )
+      : { kind: "not-found" };
+  }
+
   if (isMediaView(root)) {
     return resolveMediaRoute(
       currentPath,

@@ -9374,6 +9374,16 @@ const en: LocaleDictionary = {
     "Could not refresh scores. Check your selection and permissions.",
   "mediaFile.primary": "Primary",
   "mediaFile.additional": "Additional",
+  "fileTags.title": "File tags",
+  "fileTags.allTags": "All tags",
+  "fileTags.tagUnavailable": "Tag unavailable",
+  "fileTags.libraryUnavailable": "Library unavailable",
+  "fileTags.noTaggedFiles": "No tagged files",
+  "fileTags.noMatchingFiles": "No files match these filters",
+  "fileTags.moreEpisodes": "More episodes on the title page",
+  "fileTags.clearFilters": "Clear filters",
+  "fileTags.invalidCursor":
+    "This page link is invalid for these filters. Return to the first page.",
   "fileTags.missingMedium": "Missing medium version",
   "fileTags.missingMediumDetail":
     "No version is available in the expected middle resolution range.",

@@ -9668,6 +9668,16 @@ const fr: LocaleDictionary = {
     "Impossible d'actualiser les scores. Vérifiez votre sélection et vos permissions.",
   "mediaFile.primary": "Principal",
   "mediaFile.additional": "Supplémentaire",
+  "fileTags.title": "Étiquettes de fichiers",
+  "fileTags.allTags": "Toutes les étiquettes",
+  "fileTags.tagUnavailable": "Étiquette indisponible",
+  "fileTags.libraryUnavailable": "Bibliothèque indisponible",
+  "fileTags.noTaggedFiles": "Aucun fichier étiqueté",
+  "fileTags.noMatchingFiles": "Aucun fichier ne correspond à ces filtres",
+  "fileTags.moreEpisodes": "Plus d’épisodes sur la page du titre",
+  "fileTags.clearFilters": "Effacer les filtres",
+  "fileTags.invalidCursor":
+    "Ce lien de page est invalide avec ces filtres. Revenez à la première page.",
   "fileTags.missingMedium": "Version moyenne manquante",
   "fileTags.missingMediumDetail":
     "Aucune version n’est disponible dans la plage de résolution moyenne attendue.",
