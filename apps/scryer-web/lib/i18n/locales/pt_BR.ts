@@ -17479,7 +17479,16 @@ const pt_BR: LocaleDictionary = {
   "intake.plan.decision": "Decisão",
   "intake.plan.correct": "Corrigir grupo",
   "intake.plan.leave": "Deixar na entrada",
-  "intake.plan.catalogTitle": "Título da biblioteca",
+  "intake.plan.catalogTitle": "Título na biblioteca",
+  "intake.plan.keepCurrent": "Manter o atual",
+  "intake.plan.chooseTitleKind": "Escolha o tipo para buscar o título",
+  "intake.plan.comparedWith": "Comparado com",
+  "intake.plan.chooseLibrary": "Escolha uma biblioteca",
+  "intake.plan.chooseRoot": "Escolha uma pasta raiz",
+  "intake.plan.invalidSeason":
+    "Informe um número inteiro de temporada entre 0 e {{max}}.",
+  "intake.plan.correctionRequired":
+    "Escolha um tipo, informe a temporada ou deixe o grupo na entrada.",
   "intake.plan.rebuild": "Refazer a prévia",
   "intake.plan.rebuildConfirm":
     "Refazer a prévia descarta todas as correções dos grupos.",
@@ -17516,8 +17525,7 @@ const pt_BR: LocaleDictionary = {
     "O arquivo já está no destino registrado no catálogo.",
   "intake.refusal.planEvidenceConflict":
     "Os dados disponíveis sobre o arquivo são contraditórios.",
-  "intake.refusal.planVersion":
-    "A prévia mudou. Atualize a página antes de iniciá-la novamente.",
+  "intake.refusal.planVersion": "A prévia mudou.",
   "intake.refusal.planKindRequired": "Escolha o tipo de mídia do novo título.",
   "intake.refusal.scanFailed": "A varredura da entrada não pôde continuar.",
   "intake.refusal.globInvalid":

@@ -17551,7 +17551,16 @@ const de: LocaleDictionary = {
   "intake.plan.decision": "Entscheidung",
   "intake.plan.correct": "Gruppe korrigieren",
   "intake.plan.leave": "Im Eingangsordner lassen",
-  "intake.plan.catalogTitle": "Titel aus der Bibliothek",
+  "intake.plan.catalogTitle": "Titel in der Bibliothek",
+  "intake.plan.keepCurrent": "Aktuellen Wert beibehalten",
+  "intake.plan.chooseTitleKind": "Wähle einen Typ, um den Titel zu suchen",
+  "intake.plan.comparedWith": "Verglichen mit",
+  "intake.plan.chooseLibrary": "Wähle eine Bibliothek",
+  "intake.plan.chooseRoot": "Wähle einen Stammordner",
+  "intake.plan.invalidSeason":
+    "Gib eine ganze Staffelnummer von 0 bis {{max}} ein.",
+  "intake.plan.correctionRequired":
+    "Wähle einen Typ, gib eine Staffel ein oder lass die Gruppe im Eingangsordner.",
   "intake.plan.rebuild": "Vorschau neu erstellen",
   "intake.plan.rebuildConfirm":
     "Beim Neuerstellen der Vorschau gehen alle Gruppenkorrekturen verloren.",
@@ -17589,8 +17598,7 @@ const de: LocaleDictionary = {
     "Die Datei befindet sich bereits am im Katalog verzeichneten Ziel.",
   "intake.refusal.planEvidenceConflict":
     "Die verfügbaren Angaben zur Datei widersprechen sich.",
-  "intake.refusal.planVersion":
-    "Die Vorschau wurde geändert. Aktualisiere die Seite vor einem erneuten Start.",
+  "intake.refusal.planVersion": "Die Vorschau wurde geändert.",
   "intake.refusal.planKindRequired":
     "Wähle eine Medienkategorie für den neuen Titel.",
   "intake.refusal.scanFailed":

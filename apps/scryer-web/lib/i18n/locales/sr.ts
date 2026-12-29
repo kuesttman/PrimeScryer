@@ -17307,7 +17307,15 @@ const sr: LocaleDictionary = {
   "intake.plan.decision": "Одлука",
   "intake.plan.correct": "Исправи групу",
   "intake.plan.leave": "Остави у улазној фасцикли",
-  "intake.plan.catalogTitle": "Наслов из библиотеке",
+  "intake.plan.catalogTitle": "Наслов у библиотеци",
+  "intake.plan.keepCurrent": "Задржи тренутну вредност",
+  "intake.plan.chooseTitleKind": "Изаберите тип да бисте потражили наслов",
+  "intake.plan.comparedWith": "Упоређено са",
+  "intake.plan.chooseLibrary": "Изаберите библиотеку",
+  "intake.plan.chooseRoot": "Изаберите коренску фасциклу",
+  "intake.plan.invalidSeason": "Унесите цео број сезоне од 0 до {{max}}.",
+  "intake.plan.correctionRequired":
+    "Изаберите тип, унесите сезону или оставите групу у улазној фасцикли.",
   "intake.plan.rebuild": "Поново направи преглед",
   "intake.plan.rebuildConfirm":
     "Поновно прављење прегледа одбацује све исправке група.",
@@ -17343,8 +17351,7 @@ const sr: LocaleDictionary = {
     "Datoteka je već na odredištu upisanom u katalog.",
   "intake.refusal.planEvidenceConflict":
     "Dostupni podaci o datoteci su protivrečni.",
-  "intake.refusal.planVersion":
-    "Pregled je promenjen. Osvežite stranicu pre ponovnog pokretanja.",
+  "intake.refusal.planVersion": "Преглед је промењен.",
   "intake.refusal.planKindRequired":
     "Izaberite kategoriju medija za novi naslov.",
   "intake.refusal.scanFailed":

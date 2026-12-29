@@ -17598,7 +17598,16 @@ const es: LocaleDictionary = {
   "intake.plan.decision": "Decisión",
   "intake.plan.correct": "Corregir grupo",
   "intake.plan.leave": "Dejar en la carpeta de entrada",
-  "intake.plan.catalogTitle": "Título de la biblioteca",
+  "intake.plan.catalogTitle": "Título en la biblioteca",
+  "intake.plan.keepCurrent": "Mantener el actual",
+  "intake.plan.chooseTitleKind": "Elige el tipo para buscar el título",
+  "intake.plan.comparedWith": "Comparado con",
+  "intake.plan.chooseLibrary": "Elige una biblioteca",
+  "intake.plan.chooseRoot": "Elige una carpeta raíz",
+  "intake.plan.invalidSeason":
+    "Introduce un número de temporada entero entre 0 y {{max}}.",
+  "intake.plan.correctionRequired":
+    "Elige un tipo, indica una temporada o deja el grupo en la carpeta de entrada.",
   "intake.plan.rebuild": "Rehacer la vista previa",
   "intake.plan.rebuildConfirm":
     "Al rehacer la vista previa se descartan todas las correcciones de los grupos.",
@@ -17634,8 +17643,7 @@ const es: LocaleDictionary = {
     "El archivo ya está en el destino registrado en el catálogo.",
   "intake.refusal.planEvidenceConflict":
     "Los datos disponibles sobre el archivo son contradictorios.",
-  "intake.refusal.planVersion":
-    "La vista previa cambió. Actualiza la página antes de iniciarla de nuevo.",
+  "intake.refusal.planVersion": "La vista previa cambió.",
   "intake.refusal.planKindRequired":
     "Elige una categoría multimedia para el nuevo título.",
   "intake.refusal.scanFailed": "El escaneo de entrada no pudo continuar.",

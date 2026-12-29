@@ -86,26 +86,37 @@ export function IntakePlanDestinations({
   );
   const drivesById = new Map(drives.map((drive) => [drive.driveId, drive]));
 
+  const missing = new Set<string>();
   const routes = categories.flatMap(({ kind }) => {
     const route = draft[kind];
-    const library = route && librariesById.get(route.libraryId);
-    return route &&
-      library?.facet === intakeRouteFacet(kind) &&
-      library.roots.some((root) => root.id === route.rootId) &&
-      drivesById.has(route.driveId)
-      ? [route]
-      : [];
+    if (!route?.libraryId) return [];
+    const library = librariesById.get(route.libraryId);
+    if (library?.facet !== intakeRouteFacet(kind)) {
+      missing.add("intake.plan.chooseLibrary");
+      return [];
+    }
+    const hasRoot = library.roots.some((root) => root.id === route.rootId);
+    const hasDrive = drivesById.has(route.driveId);
+    if (!hasRoot) missing.add("intake.plan.chooseRoot");
+    if (!hasDrive) missing.add("intake.chooseDrive");
+    return hasRoot && hasDrive ? [route] : [];
   });
-  const incomplete = categories.some(
-    ({ kind }) =>
-      draft[kind]?.libraryId && !routes.some((route) => route.kind === kind),
-  );
-  const submitDisabled =
-    busy ||
-    result.fetching ||
-    !!result.error ||
-    incomplete ||
-    routes.length === 0;
+  if (routes.length === 0 && missing.size === 0) {
+    missing.add("intake.plan.chooseLibrary");
+  }
+  const submitHint = busy
+    ? t("label.loading")
+    : result.error
+      ? null
+      : result.fetching || !result.data
+        ? t("label.loading")
+        : [...missing].map((key) => t(key)).join(" · ");
+  const submitHintId = `${id}-destination-hint`;
+  const describedBy = submitHint
+    ? submitHintId
+    : result.error
+      ? `${id}-libraries-error`
+      : undefined;
   const submitText = t(
     onClose ? "intake.plan.rebuild" : "intake.plan.identify",
   );
@@ -115,7 +126,11 @@ export function IntakePlanDestinations({
       <legend className="font-medium">{t("intake.plan.destinations")}</legend>
       {result.error ? (
         <div className="space-y-2">
-          <p role="alert" className="text-[var(--scry-danger-text)]">
+          <p
+            id={`${id}-libraries-error`}
+            role="alert"
+            className="text-[var(--scry-danger-text)]"
+          >
             {userFacingGraphQlErrorMessage(
               result.error,
               t("status.failedToLoad"),
@@ -131,9 +146,7 @@ export function IntakePlanDestinations({
             {t("label.retry")}
           </Button>
         </div>
-      ) : !result.data ? (
-        <p role="status">{t("label.loading")}</p>
-      ) : (
+      ) : result.data ? (
         categories.map(({ kind, label }) => {
           const options = libraries.filter(
             ({ facet }) => facet === intakeRouteFacet(kind),
@@ -215,20 +228,30 @@ export function IntakePlanDestinations({
             </fieldset>
           );
         })
-      )}
+      ) : null}
     </fieldset>
+  );
+  const hint = submitHint ? (
+    <p id={submitHintId} className="text-sm text-muted-foreground">
+      {submitHint}
+    </p>
+  ) : null;
+  const submit = (
+    <Button
+      type="button"
+      disabled={!!describedBy}
+      aria-describedby={describedBy}
+      onClick={() => onSubmit(routes)}
+    >
+      {submitText}
+    </Button>
   );
   if (!onClose) {
     return (
       <div className="space-y-3">
         {fields}
-        <Button
-          type="button"
-          disabled={submitDisabled}
-          onClick={() => onSubmit(routes)}
-        >
-          {submitText}
-        </Button>
+        {hint}
+        {submit}
       </div>
     );
   }
@@ -256,6 +279,7 @@ export function IntakePlanDestinations({
             {error}
           </p>
         ) : null}
+        {hint}
         <DialogFooter>
           <Button
             type="button"
@@ -265,13 +289,7 @@ export function IntakePlanDestinations({
           >
             {t("label.cancel")}
           </Button>
-          <Button
-            type="button"
-            disabled={submitDisabled}
-            onClick={() => onSubmit(routes)}
-          >
-            {submitText}
-          </Button>
+          {submit}
         </DialogFooter>
       </DialogContent>
     </Dialog>

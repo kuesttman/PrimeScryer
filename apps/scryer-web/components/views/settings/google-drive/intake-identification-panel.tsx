@@ -4,6 +4,7 @@ import { useClient } from "urql";
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
+  ERROR_REASON_KEYS,
   hasGraphQlErrorReason,
   userFacingGraphQlErrorMessage,
 } from "@/lib/graphql/error-message";
@@ -13,10 +14,13 @@ import {
   resumeIntakeIdentificationMutation,
   startIntakeIdentificationMutation,
 } from "@/lib/graphql/intake";
+import { useBackoffPoller } from "@/lib/hooks/use-backoff-poller";
 import { type DriveRoot, settleDriveAction } from "@/lib/utils/drive";
 import { DRIVE_REFUSAL_KEYS } from "@/lib/utils/drive-refusal-keys";
 import {
   createIntakeRequestGuard,
+  type GroupRestore,
+  intakeCorrectionRefresh,
   type IntakeGroup,
   type IntakeGroupCorrection,
   type IntakePlan,
@@ -26,9 +30,9 @@ import { intakeReasonKey } from "@/lib/utils/intake-refusal-keys";
 
 import { IntakeGroupCorrectionDialog } from "./intake-group-correction";
 import { IntakePlanDestinations } from "./intake-plan-destinations";
-import { type GroupRestore, IntakePlanResults } from "./intake-plan-results";
+import { IntakePlanResults } from "./intake-plan-results";
 
-const pollDelays = [1_000, 2_000, 4_000, 8_000];
+const pollDelays = [0, 1_000, 2_000, 4_000, 8_000];
 const commands = {
   start: [startIntakeIdentificationMutation, "startIntakeIdentification"],
   resume: [resumeIntakeIdentificationMutation, "resumeIntakeIdentification"],
@@ -50,6 +54,7 @@ function useIntakePlan(batchId: string) {
   const client = useClient();
   const [reads] = React.useState(createIntakeRequestGuard);
   const pending = React.useRef<Promise<boolean> | null>(null);
+  const watching = React.useRef(false);
   const [plan, setPlan] = React.useState<IntakePlan | null>();
   const [refreshing, setRefreshing] = React.useState(false);
   const [failure, setFailure] = React.useState<{ error: unknown } | null>(null);
@@ -72,11 +77,12 @@ function useIntakePlan(batchId: string) {
         setPlan(next);
         setFailure(null);
         setRefreshing(false);
-        return next?.state === "RESOLVING";
+        watching.current = next?.state === "RESOLVING";
+        return watching.current;
       } catch (error) {
         if (!current()) return false;
         setFailure({ error });
-        return !isBlocked(error);
+        return watching.current && !isBlocked(error);
       }
     })();
     pending.current = request;
@@ -91,58 +97,26 @@ function useIntakePlan(batchId: string) {
     pending.current = null;
   }, [reads]);
 
+  const poller = useBackoffPoller(pollDelays, read);
   React.useEffect(() => {
-    void read();
-    return invalidate;
-  }, [invalidate, read]);
-
-  const polling =
-    (refreshing || plan?.state === "RESOLVING") && !isBlocked(failure?.error);
-  React.useEffect(() => {
-    if (!polling) return;
-    let timer: number | undefined;
-    let stopped = false;
-    let running = false;
-    let delays = 0;
-
-    function schedule(delay: number) {
-      if (!stopped && document.visibilityState === "visible") {
-        timer = window.setTimeout(tick, delay);
-      }
-    }
-
-    async function tick() {
-      if (stopped || running || document.visibilityState !== "visible") return;
-      running = true;
-      const again = await read();
-      running = false;
-      if (again)
-        schedule(pollDelays[Math.min(delays++, pollDelays.length - 1)]);
-    }
-
-    function visibilityChanged() {
-      window.clearTimeout(timer);
-      if (document.visibilityState === "visible") void tick();
-    }
-
-    document.addEventListener("visibilitychange", visibilityChanged);
-    schedule(refreshing ? 0 : pollDelays[delays++]);
+    poller.restart();
     return () => {
-      stopped = true;
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", visibilityChanged);
+      invalidate();
+      watching.current = false;
     };
-  }, [polling, read, refreshing]);
+  }, [batchId, client, invalidate, poller]);
 
   return {
     plan,
     refreshing,
     failure,
-    read,
+    retry: poller.restart,
     refresh: () => {
       invalidate();
+      watching.current = true;
       setFailure(null);
       setRefreshing(true);
+      poller.restart();
     },
   };
 }
@@ -160,7 +134,7 @@ export function IntakeIdentificationPanel({
 }) {
   const t = useTranslate();
   const client = useClient();
-  const { plan, refreshing, failure, read, refresh } = useIntakePlan(batchId);
+  const { plan, refreshing, failure, retry, refresh } = useIntakePlan(batchId);
   const [actions] = React.useState(createIntakeRequestGuard);
   const [busy, setBusy] = React.useState(false);
   const [actionError, setActionError] = React.useState<{
@@ -207,20 +181,20 @@ export function IntakeIdentificationPanel({
     );
     if (!current()) return;
     setBusy(false);
-    if (outcome.ok) {
-      setRestore(undefined);
+    const correctionRefresh =
+      command === "correct" && correction
+        ? intakeCorrectionRefresh(
+            { id: correction.group.id, pages: correction.pages },
+            outcome,
+          )
+        : null;
+    if (outcome.ok || correctionRefresh) {
+      setGroupConflict(correctionRefresh?.conflict ?? false);
+      setRestore(correctionRefresh?.restore);
       setCorrection(null);
       setRebuilding(false);
       modalReturn.current = heading.current;
-      heading.current?.focus();
-      refresh();
-      return;
-    }
-    if (correction && hasReason(outcome.error, "INTAKE_GROUP_VERSION")) {
-      setGroupConflict(true);
-      setRestore({ id: correction.group.id, pages: correction.pages });
-      setCorrection(null);
-      modalReturn.current = heading.current;
+      if (outcome.ok) heading.current?.focus();
       refresh();
       return;
     }
@@ -240,7 +214,7 @@ export function IntakeIdentificationPanel({
       hasReason(outcome.error, "INTAKE_PLAN_STATE") ||
       hasReason(outcome.error, "INTAKE_GROUP_NOT_FOUND")
     ) {
-      void read();
+      retry();
     }
   }
 
@@ -268,7 +242,11 @@ export function IntakeIdentificationPanel({
           : "";
   const failureReason = plan?.reason ?? "INTAKE_PLAN_FAILED";
   const failureKey =
-    intakeReasonKey(failureReason) ?? DRIVE_REFUSAL_KEYS[failureReason];
+    intakeReasonKey(failureReason) ??
+    DRIVE_REFUSAL_KEYS[failureReason] ??
+    (Object.hasOwn(ERROR_REASON_KEYS, failureReason)
+      ? ERROR_REASON_KEYS[failureReason]
+      : undefined);
   const displayedActionError = actionError
     ? errorMessage(actionError.error)
     : null;
@@ -302,12 +280,7 @@ export function IntakeIdentificationPanel({
           <p role="alert" className="text-[var(--scry-danger-text)]">
             {errorMessage(failure.error)}
           </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void read()}
-          >
+          <Button type="button" variant="outline" size="sm" onClick={retry}>
             {t("label.retry")}
           </Button>
         </div>
@@ -394,6 +367,7 @@ export function IntakeIdentificationPanel({
       {correction && plan && !blocked ? (
         <IntakeGroupCorrectionDialog
           label={correction.group.label}
+          currentTitleId={correction.group.titleId}
           routes={plan.routes}
           busy={busy}
           error={displayedActionError}

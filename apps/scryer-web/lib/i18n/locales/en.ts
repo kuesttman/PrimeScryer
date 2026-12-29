@@ -16981,7 +16981,15 @@ const en: LocaleDictionary = {
   "intake.plan.decision": "Decision",
   "intake.plan.correct": "Correct group",
   "intake.plan.leave": "Leave in intake",
-  "intake.plan.catalogTitle": "Library title",
+  "intake.plan.catalogTitle": "Title in library",
+  "intake.plan.keepCurrent": "Keep current",
+  "intake.plan.chooseTitleKind": "Choose a type to search for the title",
+  "intake.plan.comparedWith": "Compared with",
+  "intake.plan.chooseLibrary": "Choose a library",
+  "intake.plan.chooseRoot": "Choose a root folder",
+  "intake.plan.invalidSeason": "Enter a whole season number from 0 to {{max}}.",
+  "intake.plan.correctionRequired":
+    "Choose a type, enter a season or leave the group in intake.",
   "intake.plan.rebuild": "Rebuild preview",
   "intake.plan.rebuildConfirm":
     "Rebuilding the preview discards all group corrections.",
@@ -17016,8 +17024,7 @@ const en: LocaleDictionary = {
     "The file is already at its cataloged destination.",
   "intake.refusal.planEvidenceConflict":
     "The available file evidence is inconsistent.",
-  "intake.refusal.planVersion":
-    "The preview changed. Refresh before starting it again.",
+  "intake.refusal.planVersion": "The preview changed.",
   "intake.refusal.planKindRequired":
     "Choose a media category for the new title.",
   "intake.refusal.scanFailed": "The intake scan could not continue.",

@@ -17440,7 +17440,15 @@ const pl: LocaleDictionary = {
   "intake.plan.decision": "Decyzja",
   "intake.plan.correct": "Popraw grupę",
   "intake.plan.leave": "Pozostaw w folderze wejściowym",
-  "intake.plan.catalogTitle": "Tytuł z biblioteki",
+  "intake.plan.catalogTitle": "Tytuł w bibliotece",
+  "intake.plan.keepCurrent": "Zachowaj bieżącą wartość",
+  "intake.plan.chooseTitleKind": "Wybierz typ, aby wyszukać tytuł",
+  "intake.plan.comparedWith": "Porównano z",
+  "intake.plan.chooseLibrary": "Wybierz bibliotekę",
+  "intake.plan.chooseRoot": "Wybierz folder główny",
+  "intake.plan.invalidSeason": "Wpisz całkowity numer sezonu od 0 do {{max}}.",
+  "intake.plan.correctionRequired":
+    "Wybierz typ, wpisz sezon lub pozostaw grupę w folderze wejściowym.",
   "intake.plan.rebuild": "Utwórz podgląd od nowa",
   "intake.plan.rebuildConfirm":
     "Utworzenie podglądu od nowa odrzuci wszystkie poprawki grup.",
@@ -17475,8 +17483,7 @@ const pl: LocaleDictionary = {
   "intake.refusal.planCatalogPath":
     "Plik jest już w miejscu docelowym zapisanym w katalogu.",
   "intake.refusal.planEvidenceConflict": "Dostępne dane o pliku są sprzeczne.",
-  "intake.refusal.planVersion":
-    "Podgląd się zmienił. Odśwież stronę przed ponownym uruchomieniem.",
+  "intake.refusal.planVersion": "Podgląd się zmienił.",
   "intake.refusal.planKindRequired":
     "Wybierz kategorię multimediów dla nowego tytułu.",
   "intake.refusal.scanFailed":

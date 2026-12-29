@@ -17350,7 +17350,16 @@ const sv: LocaleDictionary = {
   "intake.plan.decision": "Beslut",
   "intake.plan.correct": "Korrigera grupp",
   "intake.plan.leave": "Lämna i inkorgen",
-  "intake.plan.catalogTitle": "Titel från biblioteket",
+  "intake.plan.catalogTitle": "Titel i biblioteket",
+  "intake.plan.keepCurrent": "Behåll nuvarande värde",
+  "intake.plan.chooseTitleKind": "Välj en typ för att söka efter titeln",
+  "intake.plan.comparedWith": "Jämfört med",
+  "intake.plan.chooseLibrary": "Välj ett bibliotek",
+  "intake.plan.chooseRoot": "Välj en rotmapp",
+  "intake.plan.invalidSeason":
+    "Ange ett helt säsongsnummer mellan 0 och {{max}}.",
+  "intake.plan.correctionRequired":
+    "Välj en typ, ange en säsong eller lämna gruppen i intagsmappen.",
   "intake.plan.rebuild": "Skapa om förhandsvisning",
   "intake.plan.rebuildConfirm":
     "När förhandsvisningen skapas om försvinner alla gruppkorrigeringar.",
@@ -17386,8 +17395,7 @@ const sv: LocaleDictionary = {
     "Filen finns redan på destinationen som är registrerad i katalogen.",
   "intake.refusal.planEvidenceConflict":
     "De tillgängliga uppgifterna om filen är motstridiga.",
-  "intake.refusal.planVersion":
-    "Förhandsvisningen har ändrats. Uppdatera sidan innan du startar om.",
+  "intake.refusal.planVersion": "Förhandsvisningen har ändrats.",
   "intake.refusal.planKindRequired":
     "Välj en mediekategori för den nya titeln.",
   "intake.refusal.scanFailed":

@@ -17029,6 +17029,15 @@ const tr: LocaleDictionary = {
   "intake.plan.correct": "Grubu düzelt",
   "intake.plan.leave": "Giriş klasöründe bırak",
   "intake.plan.catalogTitle": "Kitaplıktaki başlık",
+  "intake.plan.keepCurrent": "Geçerli değeri koru",
+  "intake.plan.chooseTitleKind": "Başlığı aramak için bir tür seçin",
+  "intake.plan.comparedWith": "Karşılaştırılan dosya",
+  "intake.plan.chooseLibrary": "Bir kitaplık seçin",
+  "intake.plan.chooseRoot": "Bir kök klasör seçin",
+  "intake.plan.invalidSeason":
+    "0 ile {{max}} arasında bir tam sayı sezon numarası girin.",
+  "intake.plan.correctionRequired":
+    "Bir tür seçin, sezon girin veya grubu giriş klasöründe bırakın.",
   "intake.plan.rebuild": "Önizlemeyi yeniden oluştur",
   "intake.plan.rebuildConfirm":
     "Önizleme yeniden oluşturulduğunda tüm grup düzeltmeleri silinir.",
@@ -17063,8 +17072,7 @@ const tr: LocaleDictionary = {
   "intake.refusal.planCatalogPath": "Dosya zaten katalogda kayıtlı hedefte.",
   "intake.refusal.planEvidenceConflict":
     "Dosya hakkında mevcut bilgiler birbiriyle çelişiyor.",
-  "intake.refusal.planVersion":
-    "Önizleme değişti. Yeniden başlatmadan önce sayfayı yenileyin.",
+  "intake.refusal.planVersion": "Önizleme değişti.",
   "intake.refusal.planKindRequired":
     "Yeni başlık için bir medya kategorisi seçin.",
   "intake.refusal.scanFailed": "Gelen dosya taraması devam edemedi.",

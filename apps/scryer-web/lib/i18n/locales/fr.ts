@@ -17665,7 +17665,16 @@ const fr: LocaleDictionary = {
   "intake.plan.decision": "Décision",
   "intake.plan.correct": "Corriger le groupe",
   "intake.plan.leave": "Laisser dans le dossier d’arrivée",
-  "intake.plan.catalogTitle": "Titre de la bibliothèque",
+  "intake.plan.catalogTitle": "Titre dans la bibliothèque",
+  "intake.plan.keepCurrent": "Conserver la valeur actuelle",
+  "intake.plan.chooseTitleKind": "Choisissez le type pour rechercher le titre",
+  "intake.plan.comparedWith": "Comparé avec",
+  "intake.plan.chooseLibrary": "Choisissez une bibliothèque",
+  "intake.plan.chooseRoot": "Choisissez un dossier racine",
+  "intake.plan.invalidSeason":
+    "Saisissez un numéro de saison entier entre 0 et {{max}}.",
+  "intake.plan.correctionRequired":
+    "Choisissez un type, indiquez une saison ou laissez le groupe dans le dossier d’arrivée.",
   "intake.plan.rebuild": "Recréer l’aperçu",
   "intake.plan.rebuildConfirm":
     "Recréer l’aperçu efface toutes les corrections de groupes.",
@@ -17675,7 +17684,7 @@ const fr: LocaleDictionary = {
   "intake.decision.additionalVersion": "Version supplémentaire",
   "intake.decision.identical": "Copie identique",
   "intake.decision.alreadyPresent": "Déjà présent",
-  "intake.decision.keep": "Garder à l’arrivée",
+  "intake.decision.keep": "Garder dans le dossier d’arrivée",
   "intake.refusal.planRoute":
     "Un chemin de destination est manquant, non valide ou inaccessible.",
   "intake.refusal.planState":
@@ -17702,8 +17711,7 @@ const fr: LocaleDictionary = {
     "Le fichier se trouve déjà à la destination enregistrée dans le catalogue.",
   "intake.refusal.planEvidenceConflict":
     "Les informations disponibles sur le fichier se contredisent.",
-  "intake.refusal.planVersion":
-    "L’aperçu a changé. Actualisez la page avant de le relancer.",
+  "intake.refusal.planVersion": "L’aperçu a changé.",
   "intake.refusal.planKindRequired":
     "Choisissez une catégorie de média pour le nouveau titre.",
   "intake.refusal.scanFailed":

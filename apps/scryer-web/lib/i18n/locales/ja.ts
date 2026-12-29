@@ -17305,7 +17305,16 @@ const ja: LocaleDictionary = {
   "intake.plan.decision": "判定",
   "intake.plan.correct": "グループを修正",
   "intake.plan.leave": "取り込みフォルダに残す",
-  "intake.plan.catalogTitle": "ライブラリのタイトル",
+  "intake.plan.catalogTitle": "ライブラリ内のタイトル",
+  "intake.plan.keepCurrent": "現在の値を維持",
+  "intake.plan.chooseTitleKind": "タイトルを検索するには種類を選択してください",
+  "intake.plan.comparedWith": "比較対象",
+  "intake.plan.chooseLibrary": "ライブラリを選択",
+  "intake.plan.chooseRoot": "ルートフォルダーを選択",
+  "intake.plan.invalidSeason":
+    "シーズン番号は 0 から {{max}} までの整数を入力してください。",
+  "intake.plan.correctionRequired":
+    "種類を選ぶか、シーズンを入力するか、グループを取り込みフォルダーに残してください。",
   "intake.plan.rebuild": "プレビューを作り直す",
   "intake.plan.rebuildConfirm":
     "プレビューを作り直すと、グループの修正がすべて破棄されます。",
@@ -17341,8 +17350,7 @@ const ja: LocaleDictionary = {
     "ファイルはすでにカタログに登録された保存先にあります。",
   "intake.refusal.planEvidenceConflict":
     "ファイルに関する情報に矛盾があります。",
-  "intake.refusal.planVersion":
-    "プレビューが変更されました。再開する前にページを更新してください。",
+  "intake.refusal.planVersion": "プレビューが変更されました。",
   "intake.refusal.planKindRequired":
     "新しいタイトルのメディアカテゴリを選択してください。",
   "intake.refusal.scanFailed":

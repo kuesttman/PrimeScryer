@@ -17293,6 +17293,14 @@ const da: LocaleDictionary = {
   "intake.plan.correct": "Ret gruppe",
   "intake.plan.leave": "Lad ligge i inputmappen",
   "intake.plan.catalogTitle": "Titel i biblioteket",
+  "intake.plan.keepCurrent": "Behold den nuværende",
+  "intake.plan.chooseTitleKind": "Vælg en type for at søge efter titlen",
+  "intake.plan.comparedWith": "Sammenlignet med",
+  "intake.plan.chooseLibrary": "Vælg et bibliotek",
+  "intake.plan.chooseRoot": "Vælg en rodmappe",
+  "intake.plan.invalidSeason": "Angiv et helt sæsonnummer fra 0 til {{max}}.",
+  "intake.plan.correctionRequired":
+    "Vælg en type, angiv en sæson, eller lad gruppen blive i indbakken.",
   "intake.plan.rebuild": "Gendan forhåndsvisning",
   "intake.plan.rebuildConfirm":
     "En ny forhåndsvisning sletter alle grupperettelser.",
@@ -17328,8 +17336,7 @@ const da: LocaleDictionary = {
     "Filen er allerede på den destination, der er registreret i kataloget.",
   "intake.refusal.planEvidenceConflict":
     "De tilgængelige oplysninger om filen er modstridende.",
-  "intake.refusal.planVersion":
-    "Forhåndsvisningen er ændret. Opdater siden, før du starter igen.",
+  "intake.refusal.planVersion": "Forhåndsvisningen er ændret.",
   "intake.refusal.planKindRequired": "Vælg en mediekategori for den nye titel.",
   "intake.refusal.scanFailed": "Skanningen af indgangen kunne ikke fortsætte.",
   "intake.refusal.globInvalid":

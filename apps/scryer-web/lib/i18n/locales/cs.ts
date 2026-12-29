@@ -17086,7 +17086,15 @@ const cs: LocaleDictionary = {
   "intake.plan.decision": "Rozhodnutí",
   "intake.plan.correct": "Opravit skupinu",
   "intake.plan.leave": "Ponechat ve vstupní složce",
-  "intake.plan.catalogTitle": "Titul z knihovny",
+  "intake.plan.catalogTitle": "Titul v knihovně",
+  "intake.plan.keepCurrent": "Ponechat aktuální",
+  "intake.plan.chooseTitleKind": "Vyberte typ, abyste mohli vyhledat titul",
+  "intake.plan.comparedWith": "Porovnáno s",
+  "intake.plan.chooseLibrary": "Vyberte knihovnu",
+  "intake.plan.chooseRoot": "Vyberte kořenovou složku",
+  "intake.plan.invalidSeason": "Zadejte celé číslo řady od 0 do {{max}}.",
+  "intake.plan.correctionRequired":
+    "Vyberte typ, zadejte řadu nebo ponechte skupinu ve vstupní složce.",
   "intake.plan.rebuild": "Vytvořit náhled znovu",
   "intake.plan.rebuildConfirm":
     "Opětovné vytvoření náhledu zahodí všechny opravy skupin.",
@@ -17121,8 +17129,7 @@ const cs: LocaleDictionary = {
     "Soubor je již v cílovém umístění zaznamenaném v katalogu.",
   "intake.refusal.planEvidenceConflict":
     "Dostupné údaje o souboru si odporují.",
-  "intake.refusal.planVersion":
-    "Náhled se změnil. Před novým spuštěním obnovte stránku.",
+  "intake.refusal.planVersion": "Náhled se změnil.",
   "intake.refusal.planKindRequired": "Vyberte kategorii médií pro nový titul.",
   "intake.refusal.scanFailed": "Prohledávání vstupu nemohlo pokračovat.",
   "intake.refusal.globInvalid":

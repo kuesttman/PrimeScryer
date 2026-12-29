@@ -17546,7 +17546,16 @@ const it: LocaleDictionary = {
   "intake.plan.decision": "Decisione",
   "intake.plan.correct": "Correggi gruppo",
   "intake.plan.leave": "Lascia nella cartella di ingresso",
-  "intake.plan.catalogTitle": "Titolo della libreria",
+  "intake.plan.catalogTitle": "Titolo nella libreria",
+  "intake.plan.keepCurrent": "Mantieni il valore attuale",
+  "intake.plan.chooseTitleKind": "Scegli il tipo per cercare il titolo",
+  "intake.plan.comparedWith": "Confrontato con",
+  "intake.plan.chooseLibrary": "Scegli una libreria",
+  "intake.plan.chooseRoot": "Scegli una cartella radice",
+  "intake.plan.invalidSeason":
+    "Inserisci un numero di stagione intero da 0 a {{max}}.",
+  "intake.plan.correctionRequired":
+    "Scegli un tipo, indica una stagione o lascia il gruppo nella cartella di ingresso.",
   "intake.plan.rebuild": "Ricrea anteprima",
   "intake.plan.rebuildConfirm":
     "Ricreare l’anteprima scarta tutte le correzioni dei gruppi.",
@@ -17583,8 +17592,7 @@ const it: LocaleDictionary = {
     "Il file si trova già nella destinazione registrata nel catalogo.",
   "intake.refusal.planEvidenceConflict":
     "Le informazioni disponibili sul file sono contraddittorie.",
-  "intake.refusal.planVersion":
-    "L’anteprima è cambiata. Aggiorna la pagina prima di riavviarla.",
+  "intake.refusal.planVersion": "L’anteprima è cambiata.",
   "intake.refusal.planKindRequired":
     "Scegli una categoria multimediale per il nuovo titolo.",
   "intake.refusal.scanFailed":

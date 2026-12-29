@@ -16,6 +16,7 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { intakeCorrectionTitlesQuery } from "@/lib/graphql/intake";
 import {
+  intakeGroupLinkKey,
   type IntakeGroupCorrection,
   type IntakeKind,
   type IntakeRoute,
@@ -23,6 +24,8 @@ import {
 } from "@/lib/utils/intake-identification";
 
 import { useIntakeCategories } from "./intake-plan-destinations";
+
+const maxSeason = 2_147_483_647;
 
 function TitleOptions({
   route,
@@ -73,29 +76,33 @@ function TitleOptions({
     );
   }
   if (!result.data) return <p role="status">{t("label.loading")}</p>;
-  if (!result.data.titles.items.length)
-    return <p role="status">{t("label.none")}</p>;
 
   return (
-    <SingleSelectField
-      id={id}
-      label={t("intake.plan.catalogTitle")}
-      options={[
-        { value: "none", label: t("label.none") },
-        ...result.data.titles.items.map(({ id, name, year }) => ({
-          value: id,
-          label: year ? `${name} (${year})` : name,
-        })),
-      ]}
-      value={titleId || "none"}
-      onValueChange={(value) => onChange(value === "none" ? "" : value)}
-      disabled={disabled}
-    />
+    <>
+      {result.data.titles.items.length === 0 ? (
+        <p role="status">{t("search.noMatchesFor", { query })}</p>
+      ) : null}
+      <SingleSelectField
+        id={id}
+        label={t("intake.plan.catalogTitle")}
+        options={[
+          { value: "none", label: t("intake.plan.keepCurrent") },
+          ...result.data.titles.items.map(({ id, name, year }) => ({
+            value: id,
+            label: year ? `${name} (${year})` : name,
+          })),
+        ]}
+        value={titleId || "none"}
+        onValueChange={(value) => onChange(value === "none" ? "" : value)}
+        disabled={disabled}
+      />
+    </>
   );
 }
 
 export function IntakeGroupCorrectionDialog({
   label,
+  currentTitleId,
   routes,
   busy,
   error,
@@ -104,6 +111,7 @@ export function IntakeGroupCorrectionDialog({
   onSubmit,
 }: {
   label: string;
+  currentTitleId: string | null;
   routes: IntakeRoute[];
   busy: boolean;
   error: string | null;
@@ -114,27 +122,39 @@ export function IntakeGroupCorrectionDialog({
   const t = useTranslate();
   const id = React.useId();
   const categories = useIntakeCategories();
-  const [keep, setKeep] = React.useState(false);
-  const [kind, setKind] = React.useState<IntakeKind | undefined>();
-  const [season, setSeason] = React.useState("");
-  const [query, setQuery] = React.useState("");
-  const [search, setSearch] = React.useState("");
-  const [titleId, setTitleId] = React.useState("");
   const options = categories.filter((category) =>
     routes.some((route) => route.kind === category.kind),
   );
+  const [keep, setKeep] = React.useState(false);
+  const [kind, setKind] = React.useState<IntakeKind | undefined>(() =>
+    routes.length === 1 ? options[0]?.kind : undefined,
+  );
+  const [season, setSeason] = React.useState("");
+  const [badSeasonInput, setBadSeasonInput] = React.useState(false);
+  const [query, setQuery] = React.useState("");
+  const [search, setSearch] = React.useState("");
+  const [titleId, setTitleId] = React.useState("");
   const route = options.some((option) => option.kind === kind)
     ? routes.find((route) => route.kind === kind)
     : undefined;
   const episodic = route?.kind !== "MOVIE";
   const seasonNumber = episodic && season !== "" ? Number(season) : undefined;
   const invalidSeason =
-    seasonNumber !== undefined &&
-    (!Number.isInteger(seasonNumber) ||
-      seasonNumber < 0 ||
-      seasonNumber > 2_147_483_647);
-  const invalidCorrection =
-    !keep && (invalidSeason || (!route && seasonNumber === undefined));
+    episodic &&
+    (badSeasonInput ||
+      (seasonNumber !== undefined &&
+        (!Number.isInteger(seasonNumber) ||
+          seasonNumber < 0 ||
+          seasonNumber > maxSeason)));
+  const requiredCorrection = !keep && !route && seasonNumber === undefined;
+  const submitHint = busy
+    ? t("label.saving")
+    : !keep && invalidSeason
+      ? t("intake.plan.invalidSeason", { max: maxSeason })
+      : requiredCorrection
+        ? t("intake.plan.correctionRequired")
+        : null;
+  const titleHintId = route ? undefined : `${id}-title-hint`;
   return (
     <Dialog
       open
@@ -151,7 +171,10 @@ export function IntakeGroupCorrectionDialog({
         }}
       >
         <DialogTitle>{t("intake.plan.correct")}</DialogTitle>
-        <DialogDescription className="wrap-anywhere">{label}</DialogDescription>
+        <DialogDescription className="wrap-anywhere">
+          {label}
+          <span className="block">{t(intakeGroupLinkKey(currentTitleId))}</span>
+        </DialogDescription>
         <div className="flex items-center gap-2">
           <Checkbox
             id={`${id}-keep`}
@@ -170,13 +193,14 @@ export function IntakeGroupCorrectionDialog({
               options={[
                 {
                   value: "none",
-                  label: t("settings.indexerDownloadClientAutomatic"),
+                  label: t("intake.plan.keepCurrent"),
                 },
                 ...options.map(({ kind, label }) => ({ value: kind, label })),
               ]}
               onValueChange={(value) => {
                 setKind(options.find((option) => option.kind === value)?.kind);
                 setSeason("");
+                setBadSeasonInput(false);
                 setSearch("");
                 setTitleId("");
               }}
@@ -188,62 +212,79 @@ export function IntakeGroupCorrectionDialog({
                   type="number"
                   id={`${id}-season`}
                   value={season}
+                  placeholder={t("intake.plan.keepCurrent")}
                   min={0}
-                  max={2_147_483_647}
+                  max={maxSeason}
                   step={1}
                   aria-invalid={invalidSeason}
-                  onChange={(event) => setSeason(event.target.value)}
+                  aria-describedby={
+                    invalidSeason ? `${id}-save-hint` : undefined
+                  }
+                  onChange={(event) => {
+                    setSeason(event.currentTarget.value);
+                    setBadSeasonInput(event.currentTarget.validity.badInput);
+                  }}
                 />
               </div>
             ) : null}
-            {route ? (
-              <form
-                className="min-w-0 space-y-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const term = query.trim();
-                  if (!term || term === search) return;
-                  setSearch(term);
-                  setTitleId("");
-                }}
-              >
-                <label htmlFor={`${id}-query`}>
-                  {t("intake.plan.catalogTitle")}
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  <Input
-                    className="min-w-0 flex-1"
-                    id={`${id}-query`}
-                    value={query}
-                    placeholder={t("queue.assignTitlePlaceholder")}
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
-                  <Button
-                    type="submit"
-                    variant="outline"
-                    disabled={!query.trim()}
-                  >
-                    {t("label.search")}
-                  </Button>
-                </div>
-                {search ? (
-                  <TitleOptions
-                    key={`${route.kind}:${search}`}
-                    route={route}
-                    query={search}
-                    id={`${id}-title`}
-                    titleId={titleId}
-                    onChange={setTitleId}
-                    disabled={busy}
-                  />
-                ) : null}
-              </form>
-            ) : null}
+            <form
+              className="min-w-0 space-y-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const term = query.trim();
+                if (!route || !term || term === search) return;
+                setSearch(term);
+                setTitleId("");
+              }}
+            >
+              <label htmlFor={`${id}-query`}>
+                {t("intake.plan.catalogTitle")}
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  className="min-w-0 flex-1"
+                  id={`${id}-query`}
+                  value={query}
+                  disabled={!route}
+                  aria-describedby={titleHintId}
+                  placeholder={t("queue.assignTitlePlaceholder")}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+                <Button
+                  type="submit"
+                  variant="outline"
+                  disabled={!route || !query.trim()}
+                  aria-describedby={titleHintId}
+                >
+                  {t("label.search")}
+                </Button>
+              </div>
+              {!route ? (
+                <p id={titleHintId} className="text-sm text-muted-foreground">
+                  {t("intake.plan.chooseTitleKind")}
+                </p>
+              ) : search ? (
+                <TitleOptions
+                  key={`${route.kind}:${search}`}
+                  route={route}
+                  query={search}
+                  id={`${id}-title`}
+                  titleId={titleId}
+                  onChange={setTitleId}
+                  disabled={busy}
+                />
+              ) : null}
+            </form>
           </fieldset>
         ) : null}
         {error ? (
           <p role="alert" className="text-[var(--scry-danger-text)]">
             {error}
+          </p>
+        ) : null}
+        {submitHint ? (
+          <p id={`${id}-save-hint`} className="text-sm text-muted-foreground">
+            {submitHint}
           </p>
         ) : null}
         <DialogFooter>
@@ -257,7 +298,8 @@ export function IntakeGroupCorrectionDialog({
           </Button>
           <Button
             type="button"
-            disabled={busy || invalidCorrection}
+            disabled={!!submitHint}
+            aria-describedby={submitHint ? `${id}-save-hint` : undefined}
             onClick={() =>
               onSubmit(
                 keep

@@ -16887,7 +16887,16 @@ const ko: LocaleDictionary = {
   "intake.plan.decision": "결정",
   "intake.plan.correct": "그룹 수정",
   "intake.plan.leave": "입력 폴더에 그대로 두기",
-  "intake.plan.catalogTitle": "라이브러리 제목",
+  "intake.plan.catalogTitle": "라이브러리 내 제목",
+  "intake.plan.keepCurrent": "현재 값 유지",
+  "intake.plan.chooseTitleKind": "제목을 검색하려면 유형을 선택하세요",
+  "intake.plan.comparedWith": "비교 대상",
+  "intake.plan.chooseLibrary": "라이브러리를 선택하세요",
+  "intake.plan.chooseRoot": "루트 폴더를 선택하세요",
+  "intake.plan.invalidSeason":
+    "시즌 번호는 0부터 {{max}}까지의 정수로 입력하세요.",
+  "intake.plan.correctionRequired":
+    "유형을 선택하거나 시즌을 입력하거나 그룹을 수집 폴더에 그대로 두세요.",
   "intake.plan.rebuild": "미리보기 다시 만들기",
   "intake.plan.rebuildConfirm":
     "미리보기를 다시 만들면 모든 그룹 수정 사항이 삭제됩니다.",
@@ -16921,8 +16930,7 @@ const ko: LocaleDictionary = {
     "파일이 이미 카탈로그에 등록된 대상 위치에 있습니다.",
   "intake.refusal.planEvidenceConflict":
     "파일에 관해 확인된 정보가 서로 일치하지 않습니다.",
-  "intake.refusal.planVersion":
-    "미리보기가 변경되었습니다. 다시 시작하기 전에 페이지를 새로고침하세요.",
+  "intake.refusal.planVersion": "미리보기가 변경되었습니다.",
   "intake.refusal.planKindRequired": "새 제목의 미디어 카테고리를 선택하세요.",
   "intake.refusal.scanFailed": "수신 폴더 스캔을 계속할 수 없습니다.",
   "intake.refusal.globInvalid":

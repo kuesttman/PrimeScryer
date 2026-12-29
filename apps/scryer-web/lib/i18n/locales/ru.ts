@@ -17466,7 +17466,15 @@ const ru: LocaleDictionary = {
   "intake.plan.decision": "Решение",
   "intake.plan.correct": "Исправить группу",
   "intake.plan.leave": "Оставить во входной папке",
-  "intake.plan.catalogTitle": "Произведение из библиотеки",
+  "intake.plan.catalogTitle": "Произведение в библиотеке",
+  "intake.plan.keepCurrent": "Оставить текущее значение",
+  "intake.plan.chooseTitleKind": "Выберите тип, чтобы искать произведение",
+  "intake.plan.comparedWith": "Сравнение с файлом",
+  "intake.plan.chooseLibrary": "Выберите библиотеку",
+  "intake.plan.chooseRoot": "Выберите корневую папку",
+  "intake.plan.invalidSeason": "Введите целый номер сезона от 0 до {{max}}.",
+  "intake.plan.correctionRequired":
+    "Выберите тип, укажите сезон или оставьте группу во входной папке.",
   "intake.plan.rebuild": "Создать предпросмотр заново",
   "intake.plan.rebuildConfirm":
     "Новый предпросмотр сбросит все исправления групп.",
@@ -17502,8 +17510,7 @@ const ru: LocaleDictionary = {
     "Файл уже находится в месте назначения, указанном в каталоге.",
   "intake.refusal.planEvidenceConflict":
     "Доступные сведения о файле противоречат друг другу.",
-  "intake.refusal.planVersion":
-    "Предпросмотр изменился. Обновите страницу перед повторным запуском.",
+  "intake.refusal.planVersion": "Предпросмотр изменился.",
   "intake.refusal.planKindRequired":
     "Выберите категорию медиа для нового заголовка.",
   "intake.refusal.scanFailed":

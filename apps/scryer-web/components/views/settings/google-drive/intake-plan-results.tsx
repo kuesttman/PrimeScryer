@@ -26,13 +26,14 @@ import { mergeIntakePage } from "@/lib/utils/intake-draft";
 import {
   compareIntakeFile,
   createIntakeRequestGuard,
+  type GroupRestore,
+  intakeGroupLinkKey,
   type IntakeGroup,
+  type IntakePage,
   type IntakePlanFile,
+  readIntakePages,
 } from "@/lib/utils/intake-identification";
 import { intakeReasonKey } from "@/lib/utils/intake-refusal-keys";
-
-type Page<T> = { items: T[]; nextCursor: string | null };
-export type GroupRestore = { id: string; pages: number };
 
 function usePlanPages<T extends { id: string }>(
   query: string,
@@ -42,7 +43,7 @@ function usePlanPages<T extends { id: string }>(
 ) {
   const client = useClient();
   const [guard] = React.useState(createIntakeRequestGuard);
-  const [page, setPage] = React.useState<Page<T> | null>(null);
+  const [page, setPage] = React.useState<IntakePage<T> | null>(null);
   const [pages, setPages] = React.useState(0);
   const [loading, setLoading] = React.useState(true);
   const [failure, setFailure] = React.useState<{
@@ -56,36 +57,25 @@ function usePlanPages<T extends { id: string }>(
       setLoading(true);
       setFailure(null);
       try {
-        let cursor = after;
-        const items: T[] = [];
-        let found = false;
-        let reads = 0;
-        // A version change invalidates every cursor. On conflict, recover the
-        // group from the new snapshot up to the depth the operator had loaded.
-        do {
-          const variables = groupId
-            ? { batchId, groupId, after: cursor }
-            : { batchId, after: cursor };
-          const result = await client
-            .query<{ page: Page<T> }>(query, variables, {
-              requestPolicy: "network-only",
-            })
-            .toPromise();
-          if (!current()) return;
-          if (result.error || !result.data) throw result.error;
-          const next = result.data.page;
-          items.push(...next.items);
-          found = next.items.some(({ id }) => id === restore?.id);
-          cursor = next.nextCursor;
-          reads++;
-        } while (
-          !after &&
-          restore &&
-          cursor &&
-          reads < restore.pages &&
-          !found
+        const next = await readIntakePages(
+          async (cursor) => {
+            const variables = groupId
+              ? { batchId, groupId, after: cursor }
+              : { batchId, after: cursor };
+            const result = await client
+              .query<{ page: IntakePage<T> }>(query, variables, {
+                requestPolicy: "network-only",
+              })
+              .toPromise();
+            if (result.error || !result.data) throw result.error;
+            return result.data.page;
+          },
+          after,
+          after === null ? (restore?.pages ?? 1) : 1,
+          current,
         );
-        const nextPage = { items, nextCursor: cursor };
+        if (!next || !current()) return;
+        const { pages: reads, ...nextPage } = next;
         setPage((previous) =>
           mergeIntakePage(after ? previous : null, nextPage),
         );
@@ -166,6 +156,25 @@ function PageActions({
   );
 }
 
+function FileLocationText({
+  location,
+}: {
+  location: { name: string; folder: string };
+}) {
+  return (
+    <>
+      <div dir="auto" className="wrap-anywhere font-medium">
+        {location.name}
+      </div>
+      {location.folder ? (
+        <div dir="auto" className="wrap-anywhere text-xs text-muted-foreground">
+          {location.folder}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function FileLocation({
   label,
   location,
@@ -173,27 +182,59 @@ function FileLocation({
   label: string;
   location: { name: string; folder: string } | null;
 }) {
+  const t = useTranslate();
   return (
     <TableCell role="cell" className="block align-top sm:table-cell">
       <div className="text-xs font-medium text-muted-foreground sm:hidden">
         {label}
       </div>
       {location ? (
-        <>
-          <div dir="auto" className="wrap-anywhere font-medium">
-            {location.name}
-          </div>
-          <div
-            dir="auto"
-            className="wrap-anywhere text-xs text-muted-foreground"
-          >
-            {location.folder}
-          </div>
-        </>
+        <FileLocationText location={location} />
       ) : (
-        <span aria-label={label}>—</span>
+        <>
+          <span aria-hidden="true">—</span>
+          <span className="sr-only">{t("intake.plan.noDestination")}</span>
+        </>
       )}
     </TableCell>
+  );
+}
+
+export function IntakePlanFileRow({
+  file,
+  sourceFolder,
+  destinationRoot,
+}: {
+  file: IntakePlanFile;
+  sourceFolder: string;
+  destinationRoot?: string;
+}) {
+  const t = useTranslate();
+  const { before, after, compared } = compareIntakeFile(
+    file,
+    sourceFolder,
+    destinationRoot,
+  );
+  const reason = intakeReasonKey(file.reason);
+  return (
+    <TableRow role="row" className="block sm:table-row">
+      <FileLocation label={t("rename.currentPath")} location={before} />
+      <FileLocation label={t("rename.proposedPath")} location={after} />
+      <TableCell role="cell" className="block align-top sm:table-cell">
+        <DecisionCodeTag code={file.decision} />
+        <div className="mt-1 wrap-anywhere text-xs text-muted-foreground">
+          {reason ? t(reason) : file.reason}
+        </div>
+        {compared ? (
+          <div className="mt-2">
+            <div className="text-xs text-muted-foreground">
+              {t("intake.plan.comparedWith")}
+            </div>
+            <FileLocationText location={compared} />
+          </div>
+        ) : null}
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -238,39 +279,15 @@ function GroupFiles({
             {page.items.map((file) => {
               const folderId = file.destination?.driveFolderId;
               const drive = folderId ? drives.get(folderId) : undefined;
-              const root = drive
-                ? `${drive.driveName}/${drive.folderName}`
-                : folderId;
-              const { before, after } = compareIntakeFile(
-                file,
-                sourceFolder,
-                root,
-              );
-              const reason = intakeReasonKey(file.reason);
               return (
-                <TableRow
+                <IntakePlanFileRow
                   key={file.id}
-                  role="row"
-                  className="block sm:table-row"
-                >
-                  <FileLocation
-                    label={t("rename.currentPath")}
-                    location={before}
-                  />
-                  <FileLocation
-                    label={t("rename.proposedPath")}
-                    location={after}
-                  />
-                  <TableCell
-                    role="cell"
-                    className="block align-top sm:table-cell"
-                  >
-                    <DecisionCodeTag code={file.decision} />
-                    <div className="mt-1 wrap-anywhere text-xs text-muted-foreground">
-                      {reason ? t(reason) : file.reason}
-                    </div>
-                  </TableCell>
-                </TableRow>
+                  file={file}
+                  sourceFolder={sourceFolder}
+                  destinationRoot={
+                    drive ? `${drive.driveName}/${drive.folderName}` : folderId
+                  }
+                />
               );
             })}
           </TableBody>
@@ -328,9 +345,7 @@ function GroupRow({
             {group.label}
           </span>
           <DecisionTag
-            label={t(
-              group.titleId ? "intake.plan.linked" : "intake.plan.unlinked",
-            )}
+            label={t(intakeGroupLinkKey(group.titleId))}
             symbol={group.titleId ? "link" : "dash"}
             tone={group.titleId ? "info" : "neutral"}
           />

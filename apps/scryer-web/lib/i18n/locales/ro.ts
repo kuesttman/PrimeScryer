@@ -17635,7 +17635,16 @@ const ro: LocaleDictionary = {
   "intake.plan.decision": "Decizie",
   "intake.plan.correct": "Corectează grupul",
   "intake.plan.leave": "Lasă în folderul de intrare",
-  "intake.plan.catalogTitle": "Titlu din bibliotecă",
+  "intake.plan.catalogTitle": "Titlu în bibliotecă",
+  "intake.plan.keepCurrent": "Păstrează valoarea actuală",
+  "intake.plan.chooseTitleKind": "Alege tipul pentru a căuta titlul",
+  "intake.plan.comparedWith": "Comparat cu",
+  "intake.plan.chooseLibrary": "Alege o bibliotecă",
+  "intake.plan.chooseRoot": "Alege un dosar rădăcină",
+  "intake.plan.invalidSeason":
+    "Introdu un număr întreg de sezon între 0 și {{max}}.",
+  "intake.plan.correctionRequired":
+    "Alege un tip, introdu un sezon sau lasă grupul în dosarul de intrare.",
   "intake.plan.rebuild": "Refă previzualizarea",
   "intake.plan.rebuildConfirm":
     "Refacerea previzualizării elimină toate corecturile grupurilor.",
@@ -17671,8 +17680,7 @@ const ro: LocaleDictionary = {
     "Fișierul se află deja la destinația înregistrată în catalog.",
   "intake.refusal.planEvidenceConflict":
     "Informațiile disponibile despre fișier sunt contradictorii.",
-  "intake.refusal.planVersion":
-    "Previzualizarea s-a schimbat. Reîmprospătează pagina înainte de a o porni din nou.",
+  "intake.refusal.planVersion": "Previzualizarea s-a schimbat.",
   "intake.refusal.planKindRequired":
     "Alege o categorie media pentru noul titlu.",
   "intake.refusal.scanFailed":

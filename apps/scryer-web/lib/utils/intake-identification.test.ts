@@ -7,9 +7,14 @@ import { intakeReasonKey } from "./intake-refusal-keys.ts";
 import {
   compareIntakeFile,
   createIntakeRequestGuard,
+  intakeCorrectionRefresh,
+  intakeGroupLinkKey,
+  readIntakePages,
 } from "./intake-identification.ts";
 import { t } from "../i18n/index.ts";
 import { userFacingGraphQlErrorMessage } from "../graphql/error-message.ts";
+import { intakePlanItemsQuery } from "../graphql/intake.ts";
+import ptBR from "../i18n/locales/pt_BR.ts";
 
 test("every server intake reason resolves to a translated key", () => {
   const rust = readFileSync(
@@ -100,7 +105,12 @@ test("a late batch or group response cannot replace the newest one", async () =>
 });
 
 test("before and after use the intake and Drive folders and keep names separate", () => {
-  const file = { sourceName: "Sample.mkv", sourcePath: "Sub/Sample.mkv" };
+  const file = {
+    sourceName: "Sample.mkv",
+    sourcePath: "Sub/Sample.mkv",
+    decision: "NEW_EPISODE",
+    pair: null,
+  };
   assert.deepEqual(
     compareIntakeFile(
       {
@@ -113,6 +123,7 @@ test("before and after use the intake and Drive folders and keep names separate"
     {
       before: { name: "Sample.mkv", folder: "Inbox/Sub" },
       after: { name: "Sample S01E01.mkv", folder: "Shared/Shows/Season 1" },
+      compared: null,
     },
   );
   assert.deepEqual(
@@ -120,6 +131,99 @@ test("before and after use the intake and Drive folders and keep names separate"
       { ...file, sourcePath: "Sample.mkv", destination: null },
       "Inbox",
     ),
-    { before: { name: "Sample.mkv", folder: "Inbox" }, after: null },
+    {
+      before: { name: "Sample.mkv", folder: "Inbox" },
+      after: null,
+      compared: null,
+    },
   );
+});
+
+const restore = { id: "corrected-group", pages: 3 };
+const versionConflict = {
+  graphQLErrors: [
+    {
+      extensions: { code: "VALIDATION_ERROR", reason: "INTAKE_GROUP_VERSION" },
+    },
+  ],
+};
+
+for (const [name, outcome, conflict] of [
+  ["an accepted correction", { ok: true }, false],
+  ["a version conflict", { ok: false, error: versionConflict }, true],
+] as const) {
+  test(`${name} restores the group and the depth from the new snapshot`, async () => {
+    const reload = intakeCorrectionRefresh(restore, outcome);
+    assert.deepEqual(reload, { restore, conflict });
+    const cursors: (string | null)[] = [];
+    const page = await readIntakePages(
+      async (after) => {
+        cursors.push(after);
+        return {
+          items: [{ id: after ?? restore.id }],
+          nextCursor: `new-${cursors.length}`,
+        };
+      },
+      null,
+      reload.restore.pages,
+      () => true,
+    );
+    assert.deepEqual(cursors, [null, "new-1", "new-2"]);
+    assert.deepEqual(page, {
+      items: [{ id: restore.id }, { id: "new-1" }, { id: "new-2" }],
+      nextCursor: "new-3",
+      pages: 3,
+    });
+  });
+}
+
+test("correction copy describes preserving the current value and reports the active link", () => {
+  assert.equal(ptBR["intake.plan.keepCurrent"], "Manter o atual");
+  assert.equal(ptBR["intake.plan.catalogTitle"], "Título na biblioteca");
+  assert.equal(
+    ptBR["intake.plan.chooseTitleKind"],
+    "Escolha o tipo para buscar o título",
+  );
+  for (const [titleId, message] of [
+    ["title-1", "Vinculado"],
+    [null, "Sem vínculo"],
+  ] as const) {
+    const key = intakeGroupLinkKey(titleId);
+    assert.equal(ptBR[key], message);
+  }
+});
+
+test("a rejected correction that can be edited keeps its dialog", () => {
+  const outcome = { ok: false, error: new Error("synthetic failure") } as const;
+  assert.equal(intakeCorrectionRefresh(restore, outcome), null);
+});
+
+test("comparison decisions request the existing path and display its name and folder separately", () => {
+  assert.match(intakePlanItemsQuery, /\bpair\s*\{\s*path\s*\}/);
+  for (const decision of [
+    "IDENTICAL",
+    "ADDITIONAL_VERSION",
+    "ALREADY_PRESENT",
+  ]) {
+    const file = {
+      sourceName: "Incoming.mkv",
+      sourcePath: "Incoming.mkv",
+      destination: null,
+      decision,
+      pair: { path: "/library/Example/Existing.mkv" },
+    };
+    const compared = compareIntakeFile(file, "Inbox").compared;
+    assert.deepEqual(compared, {
+      name: "Existing.mkv",
+      folder: "/library/Example",
+    });
+    assert.equal(
+      compareIntakeFile({ ...file, pair: null }, "Inbox").compared,
+      null,
+    );
+    assert.equal(
+      compareIntakeFile({ ...file, decision: "KEEP" }, "Inbox").compared,
+      null,
+    );
+  }
 });

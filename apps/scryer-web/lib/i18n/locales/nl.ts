@@ -17388,7 +17388,16 @@ const nl: LocaleDictionary = {
   "intake.plan.decision": "Beslissing",
   "intake.plan.correct": "Groep corrigeren",
   "intake.plan.leave": "In de invoermap laten",
-  "intake.plan.catalogTitle": "Titel uit de bibliotheek",
+  "intake.plan.catalogTitle": "Titel in de bibliotheek",
+  "intake.plan.keepCurrent": "Huidige waarde behouden",
+  "intake.plan.chooseTitleKind": "Kies het type om de titel te zoeken",
+  "intake.plan.comparedWith": "Vergeleken met",
+  "intake.plan.chooseLibrary": "Kies een bibliotheek",
+  "intake.plan.chooseRoot": "Kies een hoofdmap",
+  "intake.plan.invalidSeason":
+    "Voer een geheel seizoensnummer in van 0 tot en met {{max}}.",
+  "intake.plan.correctionRequired":
+    "Kies een type, voer een seizoen in of laat de groep in de invoermap staan.",
   "intake.plan.rebuild": "Voorbeeld opnieuw maken",
   "intake.plan.rebuildConfirm":
     "Een nieuw voorbeeld verwijdert alle groepscorrecties.",
@@ -17425,8 +17434,7 @@ const nl: LocaleDictionary = {
     "Het bestand staat al op de bestemming die in de catalogus is vastgelegd.",
   "intake.refusal.planEvidenceConflict":
     "De beschikbare bestandsgegevens spreken elkaar tegen.",
-  "intake.refusal.planVersion":
-    "Het voorbeeld is gewijzigd. Vernieuw de pagina voordat je opnieuw begint.",
+  "intake.refusal.planVersion": "Het voorbeeld is gewijzigd.",
   "intake.refusal.planKindRequired":
     "Kies een mediacategorie voor de nieuwe titel.",
   "intake.refusal.scanFailed": "De invoerscan kon niet doorgaan.",

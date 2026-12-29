@@ -17334,7 +17334,15 @@ const uk: LocaleDictionary = {
   "intake.plan.decision": "Рішення",
   "intake.plan.correct": "Виправити групу",
   "intake.plan.leave": "Залишити у вхідній папці",
-  "intake.plan.catalogTitle": "Назва з бібліотеки",
+  "intake.plan.catalogTitle": "Назва в бібліотеці",
+  "intake.plan.keepCurrent": "Залишити поточне значення",
+  "intake.plan.chooseTitleKind": "Виберіть тип, щоб знайти назву",
+  "intake.plan.comparedWith": "Порівняно з",
+  "intake.plan.chooseLibrary": "Виберіть бібліотеку",
+  "intake.plan.chooseRoot": "Виберіть кореневу теку",
+  "intake.plan.invalidSeason": "Введіть цілий номер сезону від 0 до {{max}}.",
+  "intake.plan.correctionRequired":
+    "Виберіть тип, укажіть сезон або залиште групу у вхідній теці.",
   "intake.plan.rebuild": "Створити попередній перегляд заново",
   "intake.plan.rebuildConfirm":
     "Повторне створення перегляду відкидає всі виправлення груп.",
@@ -17370,8 +17378,7 @@ const uk: LocaleDictionary = {
     "Файл уже перебуває в цільовому розташуванні, указаному в каталозі.",
   "intake.refusal.planEvidenceConflict":
     "Наявні відомості про файл суперечать одне одному.",
-  "intake.refusal.planVersion":
-    "Попередній перегляд змінився. Оновіть сторінку перед повторним запуском.",
+  "intake.refusal.planVersion": "Попередній перегляд змінився.",
   "intake.refusal.planKindRequired":
     "Виберіть категорію медіа для нової назви.",
   "intake.refusal.scanFailed":

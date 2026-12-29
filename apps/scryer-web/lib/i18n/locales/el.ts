@@ -17697,7 +17697,16 @@ const el: LocaleDictionary = {
   "intake.plan.decision": "Απόφαση",
   "intake.plan.correct": "Διόρθωση ομάδας",
   "intake.plan.leave": "Παραμονή στον φάκελο εισόδου",
-  "intake.plan.catalogTitle": "Τίτλος βιβλιοθήκης",
+  "intake.plan.catalogTitle": "Τίτλος στη βιβλιοθήκη",
+  "intake.plan.keepCurrent": "Διατήρηση τρέχουσας τιμής",
+  "intake.plan.chooseTitleKind": "Επιλέξτε τύπο για αναζήτηση τίτλου",
+  "intake.plan.comparedWith": "Σύγκριση με",
+  "intake.plan.chooseLibrary": "Επιλέξτε βιβλιοθήκη",
+  "intake.plan.chooseRoot": "Επιλέξτε ριζικό φάκελο",
+  "intake.plan.invalidSeason":
+    "Εισαγάγετε ακέραιο αριθμό σεζόν από 0 έως {{max}}.",
+  "intake.plan.correctionRequired":
+    "Επιλέξτε τύπο, εισαγάγετε σεζόν ή αφήστε την ομάδα στον φάκελο εισόδου.",
   "intake.plan.rebuild": "Νέα προεπισκόπηση",
   "intake.plan.rebuildConfirm":
     "Η νέα προεπισκόπηση απορρίπτει όλες τις διορθώσεις ομάδων.",
@@ -17732,8 +17741,7 @@ const el: LocaleDictionary = {
     "Το αρχείο βρίσκεται ήδη στον προορισμό που έχει καταγραφεί στον κατάλογο.",
   "intake.refusal.planEvidenceConflict":
     "Τα διαθέσιμα στοιχεία για το αρχείο είναι αντιφατικά.",
-  "intake.refusal.planVersion":
-    "Η προεπισκόπηση άλλαξε. Ανανεώστε τη σελίδα πριν ξεκινήσετε ξανά.",
+  "intake.refusal.planVersion": "Η προεπισκόπηση άλλαξε.",
   "intake.refusal.planKindRequired":
     "Επιλέξτε κατηγορία πολυμέσων για τον νέο τίτλο.",
   "intake.refusal.scanFailed":

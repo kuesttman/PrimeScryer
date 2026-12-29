@@ -17339,7 +17339,16 @@ const hu: LocaleDictionary = {
   "intake.plan.decision": "Döntés",
   "intake.plan.correct": "Csoport javítása",
   "intake.plan.leave": "Maradjon a bejövő mappában",
-  "intake.plan.catalogTitle": "Cím a könyvtárból",
+  "intake.plan.catalogTitle": "Cím a könyvtárban",
+  "intake.plan.keepCurrent": "Jelenlegi érték megtartása",
+  "intake.plan.chooseTitleKind": "Válassz típust a cím kereséséhez",
+  "intake.plan.comparedWith": "Összehasonlítva ezzel",
+  "intake.plan.chooseLibrary": "Válassz könyvtárat",
+  "intake.plan.chooseRoot": "Válassz gyökérmappát",
+  "intake.plan.invalidSeason":
+    "Adj meg egy egész évadszámot 0 és {{max}} között.",
+  "intake.plan.correctionRequired":
+    "Válassz típust, adj meg évadot, vagy hagyd a csoportot a bejövő mappában.",
   "intake.plan.rebuild": "Előnézet újrakészítése",
   "intake.plan.rebuildConfirm":
     "Az előnézet újrakészítése elveti az összes csoportjavítást.",
@@ -17375,8 +17384,7 @@ const hu: LocaleDictionary = {
     "A fájl már a katalógusban rögzített célhelyen van.",
   "intake.refusal.planEvidenceConflict":
     "A fájlról elérhető adatok ellentmondásosak.",
-  "intake.refusal.planVersion":
-    "Az előnézet megváltozott. Az újraindítás előtt frissítsd az oldalt.",
+  "intake.refusal.planVersion": "Az előnézet megváltozott.",
   "intake.refusal.planKindRequired": "Válassz médiakategóriát az új címhez.",
   "intake.refusal.scanFailed": "A beérkező fájlok beolvasása nem folytatható.",
   "intake.refusal.globInvalid":

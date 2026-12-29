@@ -17261,7 +17261,16 @@ const fi: LocaleDictionary = {
   "intake.plan.decision": "Päätös",
   "intake.plan.correct": "Korjaa ryhmä",
   "intake.plan.leave": "Jätä saapuvien kansioon",
-  "intake.plan.catalogTitle": "Kirjaston nimike",
+  "intake.plan.catalogTitle": "Nimike kirjastossa",
+  "intake.plan.keepCurrent": "Säilytä nykyinen",
+  "intake.plan.chooseTitleKind": "Valitse tyyppi, jotta voit hakea nimikettä",
+  "intake.plan.comparedWith": "Vertailtu tiedostoon",
+  "intake.plan.chooseLibrary": "Valitse kirjasto",
+  "intake.plan.chooseRoot": "Valitse juurikansio",
+  "intake.plan.invalidSeason":
+    "Anna kauden numeroksi kokonaisluku väliltä 0–{{max}}.",
+  "intake.plan.correctionRequired":
+    "Valitse tyyppi, syötä kausi tai jätä ryhmä saapuvien kansioon.",
   "intake.plan.rebuild": "Luo esikatselu uudelleen",
   "intake.plan.rebuildConfirm":
     "Esikatselun luominen uudelleen hylkää kaikki ryhmäkorjaukset.",
@@ -17296,8 +17305,7 @@ const fi: LocaleDictionary = {
     "Tiedosto on jo luetteloon merkityssä kohteessa.",
   "intake.refusal.planEvidenceConflict":
     "Tiedostosta saatavilla olevat tiedot ovat ristiriitaisia.",
-  "intake.refusal.planVersion":
-    "Esikatselu muuttui. Päivitä sivu ennen uutta käynnistystä.",
+  "intake.refusal.planVersion": "Esikatselu muuttui.",
   "intake.refusal.planKindRequired": "Valitse uudelle nimikkeelle medialuokka.",
   "intake.refusal.scanFailed":
     "Saapuvien tiedostojen tarkistus ei voinut jatkua.",
