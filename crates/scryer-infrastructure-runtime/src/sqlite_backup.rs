@@ -284,6 +284,19 @@ async fn restore_bundle_parts_into_sqlite_pool(
             }
         }
 
+        // Check the bundle's row counts before adding the system definition to pre-0015 bundles.
+        if row_counts.contains_key("ps_file_tag_definitions") {
+            sqlx::raw_sql(
+                scryer_infrastructure_datastore::ps_migrations::EPISODE_SEGMENTS_TAG_MIGRATION
+                    .sqlite,
+            )
+            .execute(&mut *conn)
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!("failed to restore episode segments tag: {error}"))
+            })?;
+        }
+
         crate::queries::title_search::rebuild_title_search_projection_on_connection(&mut conn)
             .await?;
         scryer_application::check_restore_deadline()?;

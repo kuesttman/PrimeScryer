@@ -53,6 +53,8 @@ const sv: LocaleDictionary = {
     "Filer eller mappars ägarskap har ändrats. Uppdatera förhandsgranskningen innan du verkställer.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bekräfta de listade permanenta raderingarna innan du fortsätter.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Beräknade filtaggar och deras definitioner kan inte ändras.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "De identiska filerna har motstridiga avsnittskopplingar eller segmentposter. Båda filerna behölls.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

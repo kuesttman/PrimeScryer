@@ -51,6 +51,8 @@ const en: LocaleDictionary = {
     "Files or folder ownership changed. Refresh the preview before applying.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirm the listed permanent deletions before continuing.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Computed file tags and their definitions cannot be changed.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "The identical files have conflicting episode links or segment records. Both files were kept.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

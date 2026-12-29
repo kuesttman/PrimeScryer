@@ -55,6 +55,8 @@ const el: LocaleDictionary = {
     "Τα αρχεία ή η κυριότητα των φακέλων άλλαξαν. Ανανεώστε την προεπισκόπηση πριν από την εφαρμογή.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Επιβεβαιώστε τις οριστικές διαγραφές της λίστας πριν συνεχίσετε.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Οι υπολογιζόμενες ετικέτες αρχείων και οι ορισμοί τους δεν μπορούν να τροποποιηθούν.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Τα πανομοιότυπα αρχεία έχουν ασύμβατες συνδέσεις με επεισόδια ή εγγραφές τμημάτων. Διατηρήθηκαν και τα δύο αρχεία.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

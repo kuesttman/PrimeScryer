@@ -1886,7 +1886,7 @@ impl TitleMediaFilePayload {
             .map(Into::into))
     }
 
-    /// Tag assignments, including independent manual and rule sources.
+    /// Tags from independent manual, rule and computed sources.
     async fn tags(
         &self,
         ctx: &Context<'_>,

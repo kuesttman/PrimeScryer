@@ -957,15 +957,19 @@ async fn file_tags_have_independent_sources(datastore: StoreDatastore) {
     let case = Case::new(&datastore, "file-tags", Serves::Film).await;
     let store = &case.store;
     let definitions = store.list_definitions("", 20).await.unwrap();
-    assert_eq!(definitions.len(), 5);
+    assert_eq!(definitions.len(), 6);
     assert!(
         definitions
             .iter()
             .all(|tag| tag.name.is_none() && tag.created_by.is_none())
     );
+    let system_tag = definitions
+        .iter()
+        .find(|tag| tag.code == "LOW_QUALITY")
+        .unwrap();
     assert_eq!(
         store
-            .delete_definition(&definitions[0].id)
+            .delete_definition(&system_tag.id)
             .await
             .unwrap_err()
             .validation_reason(),

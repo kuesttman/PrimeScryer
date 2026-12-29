@@ -488,6 +488,23 @@ VALUES ('source-b', 'ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 pub(crate) const MERGE_HISTORY_TABLES: [&str; 2] =
     ["ps_episode_merges", "ps_episode_merge_kept_apart"];
 
+pub(crate) const FILE_TAG_TABLES: [&str; 2] =
+    ["ps_file_tag_definitions", "ps_file_tag_assignments"];
+pub(crate) const CUSTOM_SEGMENTS_TAG_ROWS: &str = "
+INSERT INTO ps_file_tag_definitions (id, code, name, color, symbol, created_by)
+VALUES ('tag-a', 'EPISODE_SEGMENTS', 'My segments', 'blue', 'tag', 'user-a');
+INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
+VALUES ('file-a', 'tag-a', '', '2026-01-01T00:00:00.000Z');";
+
+pub(crate) const ACTIVE_SEGMENT_ROWS: &str = "
+INSERT INTO ps_episode_file_segment_batches
+    (id, requested_by, request_id, request_fingerprint, result_rows, created_at)
+VALUES ('batch-a', 'user-a', 'request-a', 'fingerprint-a', '[]', '2026-01-01T00:00:00.000Z');
+INSERT INTO ps_episode_file_segments
+    (id, batch_id, row_number, title_id, library_id, file_id, file_path, profile_slot, created_at)
+VALUES ('segment-a', 'batch-a', 0, 'title-a', 'library-a', 'file-a',
+        '/synthetic/file-a.mkv', 'default', '2026-01-01T00:00:00.000Z');";
+
 pub(crate) const MERGE_HISTORY_ROWS: &str = r#"
 INSERT INTO ps_episode_merges (
     id, run_id, title_id, pair_order, run_size, group_size, from_episode_id,
@@ -644,6 +661,100 @@ pub(crate) fn remove_offer_acquisition_columns(staging: &BackupBundleStaging) {
     }
     assert!(!legacy.is_empty());
     std::fs::write(path, legacy).unwrap();
+}
+
+#[tokio::test]
+async fn sqlite_restore_from_before_episode_segments_tag_seeds_definition() {
+    let temp = tempfile::tempdir().unwrap();
+    let pool = migrated_pool(&temp).await;
+    for custom in [false, true] {
+        sqlx::query("DELETE FROM ps_file_tag_definitions WHERE id = 'system:episode_segments'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        if custom {
+            sqlx::raw_sql(CUSTOM_SEGMENTS_TAG_ROWS)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let staging = BackupBundleStaging::new().unwrap();
+        let counts = export_parts(&pool, BACKUP_TABLE_CATALOG, &[], &staging).await;
+        let assignments = table_rows(&pool, ["ps_file_tag_assignments"]).await;
+        sqlx::query("DELETE FROM ps_file_tag_definitions WHERE id = 'tag-a'")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        restore_parts(&pool, &counts, &staging)
+            .await
+            .expect("a backup before the computed tag restores its definitions");
+
+        let id: String = sqlx::query_scalar(
+            "SELECT id FROM ps_file_tag_definitions WHERE code = 'EPISODE_SEGMENTS'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(id, "system:episode_segments");
+        if custom {
+            let (id, name): (String, String) = sqlx::query_as(
+                "SELECT id, name FROM ps_file_tag_definitions WHERE code = 'EPISODE_SEGMENTS_TAG_A'",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            assert_eq!(id, "tag-a");
+            assert_eq!(name, "My segments");
+        }
+        assert_eq!(
+            table_rows(&pool, ["ps_file_tag_assignments"]).await,
+            assignments
+        );
+    }
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn sqlite_episode_segments_round_trip_through_a_backup() {
+    let temp = tempfile::tempdir().unwrap();
+    let pool = migrated_pool(&temp).await;
+    sqlx::raw_sql(ACTIVE_SEGMENT_ROWS)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let tables = ["ps_file_tag_definitions", "ps_episode_file_segments"];
+    let expected = table_rows(&pool, tables).await;
+    assert!(
+        ids(&pool, "ps_file_tag_definitions")
+            .await
+            .iter()
+            .any(|id| id == "system:episode_segments")
+    );
+
+    for skip in [&[][..], &FILE_TAG_TABLES[..]] {
+        let staging = BackupBundleStaging::new().unwrap();
+        let counts = export_parts(&pool, BACKUP_TABLE_CATALOG, skip, &staging).await;
+        sqlx::query("DELETE FROM ps_episode_file_segments WHERE id = 'segment-a'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        if skip.is_empty() {
+            sqlx::query("DELETE FROM ps_file_tag_definitions WHERE id = 'system:episode_segments'")
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+
+        restore_parts(&pool, &counts, &staging).await.unwrap();
+
+        assert_eq!(
+            table_rows(&pool, tables).await,
+            expected,
+            "omitted {skip:?}"
+        );
+    }
+    pool.close().await;
 }
 
 #[tokio::test]

@@ -52,6 +52,8 @@ const da: LocaleDictionary = {
     "Filer eller ejerskab af mapper er ændret. Opdater forhåndsvisningen, før du anvender.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bekræft de viste permanente sletninger, før du fortsætter.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Beregnede filmærker og deres definitioner kan ikke ændres.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "De identiske filer har modstridende episodetilknytninger eller segmentregistreringer. Begge filer blev bevaret.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

@@ -640,6 +640,104 @@ async fn postgres_catalog_tables_round_trip_through_a_backup() {
 }
 
 #[tokio::test]
+async fn postgres_restore_from_before_episode_segments_tag_seeds_definition() {
+    let Some(scratch) =
+        Scratch::create("postgres_restore_from_before_episode_segments_tag_seeds_definition").await
+    else {
+        return;
+    };
+    let pool = scratch.pool();
+    for custom in [false, true] {
+        sqlx::query("DELETE FROM ps_file_tag_definitions WHERE id = 'system:episode_segments'")
+            .execute(pool)
+            .await
+            .unwrap();
+        if custom {
+            sqlx::raw_sql(sqlite_side::CUSTOM_SEGMENTS_TAG_ROWS)
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+        let staging = BackupBundleStaging::new().unwrap();
+        let counts = export_parts(pool, BACKUP_TABLE_CATALOG, &[], &staging).await;
+        let assignments = table_rows(pool, ["ps_file_tag_assignments"]).await;
+        sqlx::query("DELETE FROM ps_file_tag_definitions WHERE id = 'tag-a'")
+            .execute(pool)
+            .await
+            .unwrap();
+
+        restore_parts(pool, &counts, &staging)
+            .await
+            .expect("a backup before the computed tag restores its definitions");
+
+        let id: String = sqlx::query_scalar(
+            "SELECT id FROM ps_file_tag_definitions WHERE code = 'EPISODE_SEGMENTS'",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(id, "system:episode_segments");
+        if custom {
+            let (id, name): (String, String) = sqlx::query_as(
+                "SELECT id, name FROM ps_file_tag_definitions WHERE code = 'EPISODE_SEGMENTS_TAG_A'",
+            )
+            .fetch_one(pool)
+            .await
+            .unwrap();
+            assert_eq!(id, "tag-a");
+            assert_eq!(name, "My segments");
+        }
+        assert_eq!(
+            table_rows(pool, ["ps_file_tag_assignments"]).await,
+            assignments
+        );
+    }
+    scratch.finish().await;
+}
+
+#[tokio::test]
+async fn postgres_episode_segments_round_trip_through_a_backup() {
+    let Some(scratch) =
+        Scratch::create("postgres_episode_segments_round_trip_through_a_backup").await
+    else {
+        return;
+    };
+    let pool = scratch.pool();
+    sqlx::raw_sql(sqlite_side::ACTIVE_SEGMENT_ROWS)
+        .execute(pool)
+        .await
+        .unwrap();
+    let tables = ["ps_file_tag_definitions", "ps_episode_file_segments"];
+    let expected = table_rows(pool, tables).await;
+    assert!(
+        ids(pool, "ps_file_tag_definitions")
+            .await
+            .iter()
+            .any(|id| id == "system:episode_segments")
+    );
+
+    for skip in [&[][..], &sqlite_side::FILE_TAG_TABLES[..]] {
+        let staging = BackupBundleStaging::new().unwrap();
+        let counts = export_parts(pool, BACKUP_TABLE_CATALOG, skip, &staging).await;
+        sqlx::query("DELETE FROM ps_episode_file_segments WHERE id = 'segment-a'")
+            .execute(pool)
+            .await
+            .unwrap();
+        if skip.is_empty() {
+            sqlx::query("DELETE FROM ps_file_tag_definitions WHERE id = 'system:episode_segments'")
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+
+        restore_parts(pool, &counts, &staging).await.unwrap();
+
+        assert_eq!(table_rows(pool, tables).await, expected, "omitted {skip:?}");
+    }
+    scratch.finish().await;
+}
+
+#[tokio::test]
 async fn postgres_restore_from_before_offer_downloads_clears_local_links() {
     let Some(scratch) = Scratch::create("postgres_restore_from_before_offer_downloads").await
     else {
