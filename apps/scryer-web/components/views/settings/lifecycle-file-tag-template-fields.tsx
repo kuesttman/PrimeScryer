@@ -6,6 +6,7 @@ import { VIDEO_CODEC_CHOICES } from "@/lib/constants/quality-profiles";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   FILE_TAG_RESOLUTION_CHOICES,
+  LOW_QUALITY_RESOLUTION_CHOICES,
   type FileTagTemplateParameters,
 } from "@/lib/utils/lifecycle-file-tag-templates";
 
@@ -58,7 +59,7 @@ export function LifecycleFileTagTemplateFields({
             ? FILE_TAG_RESOLUTION_CHOICES
             : [
                 { value: "none", label: t("label.none") },
-                ...FILE_TAG_RESOLUTION_CHOICES,
+                ...LOW_QUALITY_RESOLUTION_CHOICES,
               ]
         }
         value={parameters.minResolution || "none"}

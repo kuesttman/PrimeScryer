@@ -222,14 +222,16 @@ test("incomplete or reversed file tag parameters cannot generate a rule", () => 
     }).regoSource,
     "",
   );
-  assert.equal(
-    applyLifecycleFileTagTemplate(draft, {
-      kind: "LOW_QUALITY",
-      minResolution: "800",
-      minMbps: "3",
-    }).regoSource,
-    "",
-  );
+  for (const minResolution of ["800", "480"]) {
+    assert.equal(
+      applyLifecycleFileTagTemplate(draft, {
+        kind: "LOW_QUALITY",
+        minResolution,
+        minMbps: "3",
+      }).regoSource,
+      "",
+    );
+  }
   for (const [minResolution, maxResolution, minMbps, maxMbps] of [
     ["800", "1080", "3", "5"],
     ["720", "1000", "3", "5"],

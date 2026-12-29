@@ -179,7 +179,7 @@ export function RuleEditorSurface({
           type="button"
           size="sm"
           variant="outline"
-          disabled={!available}
+          disabled={!available || !generatedSource}
           onClick={() => setConfirming(true)}
         >
           {t("settings.ruleBuilderEditAsRego")}

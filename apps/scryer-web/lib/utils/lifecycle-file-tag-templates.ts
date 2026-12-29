@@ -25,6 +25,10 @@ export const FILE_TAG_RESOLUTION_CHOICES = [
   { value: "4320", label: "8K (4320)" },
 ];
 
+/// Nothing measures below the lowest class, so a minimum there marks no file.
+export const LOW_QUALITY_RESOLUTION_CHOICES =
+  FILE_TAG_RESOLUTION_CHOICES.slice(1);
+
 function resolution(value: string) {
   return FILE_TAG_RESOLUTION_CHOICES.some((choice) => choice.value === value)
     ? value
@@ -61,6 +65,7 @@ function fileTagChecks(parameters: FileTagTemplateParameters): FileTagCheck[] {
   }
   if (parameters.kind === "LOW_QUALITY") {
     const checks: FileTagCheck[] = [];
+    if (minResolution === FILE_TAG_RESOLUTION_CHOICES[0].value) return [];
     if (minResolution)
       checks.push({ measure: "video_resolution", threshold: minResolution });
     if (minRate)
