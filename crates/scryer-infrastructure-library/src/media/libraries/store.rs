@@ -1,5 +1,8 @@
 use async_trait::async_trait;
 use chrono::Utc;
+use scryer_application::missing_inventory::{
+    DetailQuery, MissingEpisode, MissingSeason, MissingTitle, SeasonKey, TitleQuery, Totals,
+};
 use scryer_application::{AppError, AppResult, LibraryRepository, LibraryRootDraft};
 use scryer_domain::{
     AppPermissionMask, Library, LibraryGrant, LibraryPermissionMask, LibraryRoot, MediaFacet,
@@ -116,6 +119,29 @@ async fn release_delay_profile_library_tx(tx: &mut SqlTx<'_>, library_id: &str) 
 
 #[async_trait]
 impl LibraryRepository for LibraryStore {
+    async fn missing_inventory_titles(
+        &self,
+        query: &TitleQuery<'_>,
+    ) -> AppResult<(Vec<MissingTitle>, Option<Totals>)> {
+        crate::media::search::missing_inventory::titles(&self.datastore, query).await
+    }
+
+    async fn missing_inventory_seasons(
+        &self,
+        query: &DetailQuery<'_, SeasonKey>,
+    ) -> AppResult<Vec<MissingSeason>> {
+        crate::media::search::missing_inventory::seasons(&self.datastore, query).await
+    }
+
+    async fn missing_inventory_episodes(
+        &self,
+        query: &DetailQuery<'_, String>,
+        collection_id: &str,
+    ) -> AppResult<Option<Vec<MissingEpisode>>> {
+        crate::media::search::missing_inventory::episodes(&self.datastore, query, collection_id)
+            .await
+    }
+
     async fn list(&self, facet: Option<MediaFacet>) -> AppResult<Vec<Library>> {
         list_libraries(self.datastore.read_exec(), facet).await
     }

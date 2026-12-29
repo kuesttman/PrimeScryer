@@ -1,0 +1,379 @@
+//! Editorial inventory from the library catalog.
+
+use std::collections::HashSet;
+
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use chrono::{NaiveDate, Utc};
+use scryer_domain::{CollectionType, EpisodeType, MediaFacet, User};
+use serde::{Deserialize, Serialize};
+
+use crate::authorization::privileged_library_access;
+use crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED;
+use crate::{AppError, AppResult, AppUseCase};
+
+pub mod refusal {
+    /// The cursor is malformed or belongs to a different inventory scope.
+    pub const CURSOR_INVALID: &str = "MISSING_INVENTORY_CURSOR_INVALID";
+    /// The title or collection does not exist in the requested scope.
+    pub const SCOPE_NOT_FOUND: &str = "MISSING_INVENTORY_SCOPE_NOT_FOUND";
+
+    pub const ALL: &[&str] = &[CURSOR_INVALID, SCOPE_NOT_FOUND];
+
+    #[test]
+    fn codes_are_unique_and_area_prefixed() {
+        let mut codes = std::collections::HashSet::new();
+        for &code in ALL {
+            assert!(codes.insert(code));
+            assert!(code.starts_with("MISSING_INVENTORY_"));
+            assert!(code.bytes().all(|b| b.is_ascii_uppercase() || b == b'_'));
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default, Serialize)]
+pub enum Gap {
+    #[default]
+    AnyGap,
+    WholeSeasonMissing,
+    ExactlyOneEpisodeMissing,
+}
+
+#[derive(Default, Serialize)]
+pub struct Filter {
+    pub facet: Option<MediaFacet>,
+    pub library_ids: Vec<String>,
+    pub gap: Gap,
+}
+
+#[derive(Default)]
+pub struct Counts {
+    pub movies: i64,
+    pub episodes: i64,
+    pub whole_seasons: i64,
+}
+
+#[derive(Default)]
+pub struct Totals {
+    pub titles: i64,
+    pub counts: Counts,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct TitleKey {
+    pub library_id: String,
+    pub sort_key: String,
+    pub tie_key: String,
+    pub year: Option<i32>,
+    pub id: String,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct SeasonKey {
+    pub collection_type: String,
+    pub id: String,
+}
+
+pub struct MissingLibrary {
+    pub id: String,
+    pub name: String,
+    pub facet: MediaFacet,
+}
+
+pub struct TitlePage {
+    pub page: Page<MissingTitle>,
+    pub totals: Option<Totals>,
+    pub libraries: Vec<MissingLibrary>,
+}
+
+pub struct MissingTitle {
+    pub key: TitleKey,
+    pub name: String,
+    pub facet: MediaFacet,
+    pub counts: Counts,
+}
+
+pub struct MissingSeason {
+    pub key: SeasonKey,
+    pub collection_type: CollectionType,
+    pub number: String,
+    pub label: Option<String>,
+    pub eligible_episodes: i64,
+    pub missing_episodes: i64,
+}
+
+pub struct MissingEpisode {
+    pub id: String,
+    pub number: Option<String>,
+    pub absolute_number: Option<String>,
+    pub label: Option<String>,
+    pub name: Option<String>,
+    pub episode_type: EpisodeType,
+}
+
+pub struct Page<T> {
+    pub items: Vec<T>,
+    pub end_cursor: Option<String>,
+    pub has_next_page: bool,
+}
+
+#[derive(Default)]
+pub struct Paging {
+    pub first: Option<i32>,
+    pub after: Option<String>,
+}
+
+#[derive(Default)]
+pub struct TitleSelection {
+    pub page: bool,
+    pub counts: bool,
+    pub totals: bool,
+    pub libraries: bool,
+}
+
+pub struct TitleQuery<'a> {
+    pub library_ids: &'a [String],
+    pub filter: &'a Filter,
+    pub window: &'a Window<TitleKey>,
+    pub selection: TitleSelection,
+}
+
+pub struct DetailQuery<'a, K> {
+    pub library_id: &'a str,
+    pub title_id: &'a str,
+    pub filter: &'a Filter,
+    pub window: &'a Window<K>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Cursor<K> {
+    scope: String,
+    day: NaiveDate,
+    key: K,
+}
+
+pub struct Window<K> {
+    scope: String,
+    pub day: NaiveDate,
+    pub after: Option<K>,
+    pub limit: i64,
+}
+
+fn serialization_error(error: serde_json::Error) -> AppError {
+    AppError::Repository(error.to_string())
+}
+
+impl<K: Serialize + for<'de> Deserialize<'de>> Window<K> {
+    fn new(scope: impl Serialize, paging: Paging) -> AppResult<Self> {
+        let encoded_scope = serde_json::to_vec(&scope).map_err(serialization_error)?;
+        let scope = blake3::hash(&encoded_scope).to_hex().to_string();
+        let today = Utc::now().date_naive();
+        let mut window = Self {
+            scope,
+            day: today,
+            after: None,
+            limit: i64::from(paging.first.unwrap_or(50).clamp(1, 100)) + 1,
+        };
+        if let Some(after) = paging.after {
+            let invalid = || {
+                AppError::validation_refused(
+                    refusal::CURSOR_INVALID,
+                    "Invalid missing inventory cursor",
+                )
+            };
+            if after.len() > 32_768 {
+                return Err(invalid());
+            }
+            let bytes = URL_SAFE_NO_PAD.decode(after).map_err(|_| invalid())?;
+            let cursor: Cursor<K> = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
+            if cursor.scope != window.scope || cursor.day > today {
+                return Err(invalid());
+            }
+            window.day = cursor.day;
+            window.after = Some(cursor.key);
+        }
+        Ok(window)
+    }
+
+    fn page<T>(self, mut items: Vec<T>, key: impl Fn(&T) -> K) -> AppResult<Page<T>> {
+        let has_next_page = items.len() as i64 == self.limit;
+        if has_next_page {
+            items.pop();
+        }
+        let end_cursor = if let Some(item) = items.last() {
+            let bytes = serde_json::to_vec(&Cursor {
+                scope: self.scope,
+                day: self.day,
+                key: key(item),
+            })
+            .map_err(serialization_error)?;
+            Some(URL_SAFE_NO_PAD.encode(bytes))
+        } else {
+            None
+        };
+        Ok(Page {
+            items,
+            end_cursor,
+            has_next_page,
+        })
+    }
+}
+
+fn scope_not_found() -> AppError {
+    AppError::not_found_reason(
+        refusal::SCOPE_NOT_FOUND,
+        "Missing inventory scope not found",
+    )
+}
+
+impl Filter {
+    fn normalize(&mut self) {
+        self.library_ids.sort_unstable();
+        self.library_ids.dedup();
+    }
+}
+
+impl AppUseCase {
+    pub async fn missing_library_titles(
+        &self,
+        actor: &User,
+        mut filter: Filter,
+        paging: Paging,
+        selection: TitleSelection,
+    ) -> AppResult<TitlePage> {
+        filter.normalize();
+        let requested: HashSet<&str> = filter.library_ids.iter().map(String::as_str).collect();
+        let repository = &self.services.catalog.libraries;
+        let authorization = self.authorization_for_actor(actor).await?;
+        let allowed: Vec<_> = repository
+            .list(None)
+            .await?
+            .into_iter()
+            .filter(|library| privileged_library_access(&authorization, &library.id))
+            .collect();
+        if allowed.is_empty() {
+            return Err(AppError::unauthorized_reason(
+                LIBRARY_ACCESS_DENIED,
+                "You do not have access to this library".to_string(),
+            ));
+        }
+        let mut library_ids: Vec<String> = allowed
+            .iter()
+            .filter(|library| requested.is_empty() || requested.contains(library.id.as_str()))
+            .map(|library| library.id.clone())
+            .collect();
+        library_ids.sort_unstable();
+        let window = Window::new(
+            ("missing-inventory-v1-titles", &filter, &library_ids),
+            paging,
+        )?;
+        let libraries = if selection.libraries {
+            allowed
+                .into_iter()
+                .map(|library| MissingLibrary {
+                    id: library.id,
+                    name: library.name,
+                    facet: library.facet,
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let (items, totals) = if selection.page || selection.totals {
+            repository
+                .missing_inventory_titles(&TitleQuery {
+                    library_ids: &library_ids,
+                    filter: &filter,
+                    window: &window,
+                    selection,
+                })
+                .await?
+        } else {
+            (Vec::new(), None)
+        };
+        Ok(TitlePage {
+            page: window.page(items, |item| item.key.clone())?,
+            totals,
+            libraries,
+        })
+    }
+
+    async fn missing_inventory_library(&self, actor: &User, title_id: &str) -> AppResult<String> {
+        let library_id = self
+            .services
+            .catalog
+            .libraries
+            .title_library_id(title_id)
+            .await?
+            .ok_or_else(scope_not_found)?;
+        self.require_privileged_library_access(actor, &library_id)
+            .await?;
+        Ok(library_id)
+    }
+
+    pub async fn missing_library_seasons(
+        &self,
+        actor: &User,
+        title_id: &str,
+        mut filter: Filter,
+        paging: Paging,
+    ) -> AppResult<Page<MissingSeason>> {
+        filter.normalize();
+        let library_id = self.missing_inventory_library(actor, title_id).await?;
+        let window = Window::new(
+            (
+                "missing-inventory-v1-seasons",
+                &library_id,
+                title_id,
+                &filter,
+            ),
+            paging,
+        )?;
+        let query = DetailQuery {
+            library_id: &library_id,
+            title_id,
+            filter: &filter,
+            window: &window,
+        };
+        let items = self
+            .services
+            .catalog
+            .libraries
+            .missing_inventory_seasons(&query)
+            .await?;
+        window.page(items, |item| item.key.clone())
+    }
+
+    pub async fn missing_library_episodes(
+        &self,
+        actor: &User,
+        title_id: &str,
+        collection_id: &str,
+        paging: Paging,
+    ) -> AppResult<Page<MissingEpisode>> {
+        let library_id = self.missing_inventory_library(actor, title_id).await?;
+        let window = Window::new(
+            (
+                "missing-inventory-v1-episodes",
+                &library_id,
+                title_id,
+                collection_id,
+            ),
+            paging,
+        )?;
+        let filter = Filter::default();
+        let query = DetailQuery {
+            library_id: &library_id,
+            title_id,
+            filter: &filter,
+            window: &window,
+        };
+        let items = self
+            .services
+            .catalog
+            .libraries
+            .missing_inventory_episodes(&query, collection_id)
+            .await?
+            .ok_or_else(scope_not_found)?;
+        window.page(items, |item| item.id.clone())
+    }
+}

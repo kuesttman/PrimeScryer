@@ -262,6 +262,8 @@ pub trait AppUseCaseTestExt {
     fn wait_for_acquisition_search_admission(&self)
     -> impl std::future::Future<Output = ()> + Send;
 
+    fn acquisition_wake_for_test(&self) -> &tokio::sync::Notify;
+
     fn notification_wake_receiver(&self) -> tokio::sync::broadcast::Receiver<i64>;
 
     /// The lease a library scan holds while it walks an episodic title.
@@ -291,6 +293,10 @@ impl AppUseCaseTestExt for AppUseCase {
             .location_ownership
             .admit_title_mutation(title_id)
             .expect("the title is free")
+    }
+
+    fn acquisition_wake_for_test(&self) -> &tokio::sync::Notify {
+        &self.runtime.acquisition.acquisition_wake
     }
 
     fn notification_wake_receiver(&self) -> tokio::sync::broadcast::Receiver<i64> {

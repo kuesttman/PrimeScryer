@@ -4042,6 +4042,37 @@ fn normalize_catalog_status(value: &str) -> String {
 
 #[async_trait]
 pub trait LibraryRepository: Send + Sync {
+    async fn missing_inventory_titles(
+        &self,
+        _query: &crate::missing_inventory::TitleQuery<'_>,
+    ) -> AppResult<(
+        Vec<crate::missing_inventory::MissingTitle>,
+        Option<crate::missing_inventory::Totals>,
+    )> {
+        Err(AppError::Repository(
+            "missing inventory is unavailable".into(),
+        ))
+    }
+
+    async fn missing_inventory_seasons(
+        &self,
+        _query: &crate::missing_inventory::DetailQuery<'_, crate::missing_inventory::SeasonKey>,
+    ) -> AppResult<Vec<crate::missing_inventory::MissingSeason>> {
+        Err(AppError::Repository(
+            "missing inventory is unavailable".into(),
+        ))
+    }
+
+    async fn missing_inventory_episodes(
+        &self,
+        _query: &crate::missing_inventory::DetailQuery<'_, String>,
+        _collection_id: &str,
+    ) -> AppResult<Option<Vec<crate::missing_inventory::MissingEpisode>>> {
+        Err(AppError::Repository(
+            "missing inventory is unavailable".into(),
+        ))
+    }
+
     async fn list(&self, facet: Option<MediaFacet>) -> AppResult<Vec<Library>>;
     async fn get_by_id(&self, id: &str) -> AppResult<Option<Library>>;
     async fn default_for_facet(&self, facet: MediaFacet) -> AppResult<Option<Library>>;

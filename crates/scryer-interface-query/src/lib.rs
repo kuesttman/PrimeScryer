@@ -24,6 +24,7 @@ mod catalog_sources;
 mod drive_connections;
 mod duration;
 mod lists;
+mod missing_inventory;
 mod overlays;
 
 use scryer_interface_core as context;
@@ -1080,6 +1081,7 @@ pub struct QueryRoot(
     drive_connections::DriveConnectionQueries,
     overlays::OverlayQueries,
     duration::DurationSuspectQueries,
+    missing_inventory::MissingInventoryQueries,
 );
 
 fn indexer_error_operation_value(

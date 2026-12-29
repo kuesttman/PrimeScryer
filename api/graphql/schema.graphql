@@ -24279,6 +24279,126 @@ type MetadataSeriesPayload {
 	genresAndThemes: [String!]!
 }
 
+type MissingLibraryCounts {
+	movies: Int!
+	episodes: Int!
+	wholeSeasons: Int!
+}
+
+type MissingLibraryEpisode {
+	id: ID!
+	number: String
+	absoluteNumber: String
+	label: String
+	name: String
+	episodeType: EpisodeTypeValue!
+}
+
+type MissingLibraryEpisodePage {
+	items: [MissingLibraryEpisode!]!
+	pageInfo: MissingLibraryPageInfo!
+}
+
+"""
+Filters for the missing library inventory.
+"""
+input MissingLibraryFilter {
+	"""
+	Media facet to include.
+	"""
+	facet: MediaFacetValue
+	"""
+	Library IDs to intersect with permitted libraries. Empty includes all permitted libraries.
+	"""
+	libraryIds: [ID!]
+	"""
+	Gap to include.
+	"""
+	gap: MissingLibraryGap! = ANY_GAP
+}
+
+"""
+Which gaps to keep in the inventory.
+"""
+enum MissingLibraryGap {
+	"""
+	Include absent movies and any collection with missing episodes.
+	"""
+	ANY_GAP
+	"""
+	Include seasons whose eligible episodes are all missing.
+	"""
+	WHOLE_SEASON_MISSING
+	"""
+	Include collections with exactly one missing episode.
+	"""
+	EXACTLY_ONE_EPISODE_MISSING
+}
+
+type MissingLibraryOption {
+	id: ID!
+	name: String!
+	facet: MediaFacetValue!
+}
+
+type MissingLibraryPageInfo {
+	"""
+	Cursor of the last item, or null on an empty page.
+	"""
+	endCursor: String
+	"""
+	Whether another page is available.
+	"""
+	hasNextPage: Boolean!
+}
+
+type MissingLibrarySeason {
+	id: ID!
+	collectionType: CollectionTypeValue!
+	number: String!
+	label: String
+	eligibleEpisodes: Int!
+	missingEpisodes: Int!
+	wholeSeasonMissing: Boolean!
+}
+
+type MissingLibrarySeasonPage {
+	items: [MissingLibrarySeason!]!
+	pageInfo: MissingLibraryPageInfo!
+}
+
+type MissingLibraryTitle {
+	id: ID!
+	libraryId: ID!
+	name: String!
+	year: Int
+	facet: MediaFacetValue!
+	"""
+	Gaps in this title that match the inventory filter.
+	"""
+	counts: MissingLibraryCounts!
+}
+
+type MissingLibraryTitlePage {
+	items: [MissingLibraryTitle!]!
+	pageInfo: MissingLibraryPageInfo!
+	"""
+	Counts across every matching title, independent of the page.
+	"""
+	totals: MissingLibraryTotals
+	"""
+	Libraries the caller may include, independent of the inventory filter.
+	"""
+	libraries: [MissingLibraryOption!]!
+}
+
+type MissingLibraryTotals {
+	titles: Int!
+	movies: Int!
+	episodes: Int!
+	wholeSeasons: Int!
+}
+
 """
 Seasons and canon series movies chosen under the `ADVANCED` monitor type.
 """
@@ -35324,6 +35444,50 @@ type QueryRoot {
 		"""
 		after: String
 	): DurationSuspectPagePayload!
+	"""
+	List catalog titles with absent movies or aired episodes in catalog order.
+	"""
+	missingLibraryTitles(
+		filter: MissingLibraryFilter,
+		"""
+		Page size; defaults to 50 and is clamped to 1 through 100.
+		"""
+		first: Int = 50,
+		"""
+		Cursor from the preceding page.
+		"""
+		after: String
+	): MissingLibraryTitlePage!
+	"""
+	List seasons and other episode collections with gaps for an authorized title.
+	"""
+	missingLibrarySeasons(
+		titleId: ID!,
+		filter: MissingLibraryFilter,
+		"""
+		Page size; defaults to 50 and is clamped to 1 through 100.
+		"""
+		first: Int = 50,
+		"""
+		Cursor from the preceding page.
+		"""
+		after: String
+	): MissingLibrarySeasonPage!
+	"""
+	List aired episodes without a live file in an authorized title's collection.
+	"""
+	missingLibraryEpisodes(
+		titleId: ID!,
+		collectionId: ID!,
+		"""
+		Page size; defaults to 50 and is clamped to 1 through 100.
+		"""
+		first: Int = 50,
+		"""
+		Cursor from the preceding page.
+		"""
+		after: String
+	): MissingLibraryEpisodePage!
 }
 
 """
