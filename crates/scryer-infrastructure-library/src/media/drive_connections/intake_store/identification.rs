@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use scryer_application::intake::identification::*;
 use scryer_application::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
@@ -116,14 +116,58 @@ impl IdentificationRepository for IntakeStore {
         )
         .await?;
         row.map(|row| {
+            let state = plan_state(&row.text("state")?)?;
+            let reason = row.opt_text("reason")?;
+            let routes = match deserialize(&row, "routes") {
+                Err(_)
+                    if state == PlanState::Failed
+                        && reason.as_deref() == Some(refusal::PLAN_ROUTE) =>
+                {
+                    Vec::new()
+                }
+                result => result?,
+            };
             Ok(PlanStatus {
-                state: plan_state(&row.text("state")?)?,
-                routes: deserialize(&row, "routes")?,
-                reason: row.opt_text("reason")?,
+                state,
+                routes,
+                reason,
                 version: row.i64("version")?,
             })
         })
         .transpose()
+    }
+
+    async fn resume(&self, owner: &str, batch: &str, version: i64) -> AppResult<()> {
+        let (owner, batch) = (owner.to_owned(), batch.to_owned());
+        SqlRuntime::run_in_transaction(&self.datastore, "resume_intake_identification", move |tx| {
+            let (owner, batch) = (owner.clone(), batch.clone());
+            Box::pin(async move {
+                lock(tx).await?;
+                let now = Utc::now();
+                let inventory = owned_batch(SqlExec::Tx(tx), &owner, &batch, tx_time(tx, now), "state").await?;
+                if inventory.text("state")? != "READY" {
+                    return Err(refusal(refusal::BATCH_STATE));
+                }
+                let plan = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT state, version, reason FROM ps_intake_plans WHERE batch_id = {}",
+                    &[text(&batch)],
+                ).await?.ok_or_else(|| refusal(refusal::PLAN_STATE))?;
+                if plan.i64("version")? != version {
+                    return Err(refusal(refusal::PLAN_VERSION));
+                }
+                if plan.text("state")? != "FAILED" || plan.opt_text("reason")?.as_deref() != Some(refusal::PLAN_FAILED) {
+                    return Err(refusal(refusal::PLAN_STATE));
+                }
+                // The plan version identifies the affected rows of an ongoing replay.
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE ps_intake_plans SET state = 'RESOLVING', reason = NULL WHERE batch_id = {}",
+                    &[text(&batch)],
+                ).await?;
+                extend(tx, &batch, now).await
+            })
+        }).await
     }
 
     async fn resolve(
@@ -199,36 +243,40 @@ impl IdentificationRepository for IntakeStore {
             args.push(serialize(&deferred)?);
         }
         sql.push_str(" ORDER BY p.batch_id LIMIT 1");
-        SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &args)
-            .await?
-            .map(|row| {
-                let snapshot: InventorySnapshot = deserialize(&row, "snapshot")?;
-                Ok(PlanWork {
-                    batch_id: row.text("batch_id")?,
-                    owner_id: row.text("owner_id")?,
-                    cursor: row.i64("cursor")?,
-                    version: row.i64("plan_version")?,
-                    phase: match row.text("phase")?.as_str() {
-                        "CLASSIFY" => PlanPhase::Classify,
-                        "RESET" => PlanPhase::Reset,
-                        "DISCOVER" => PlanPhase::Discover,
-                        "REPLAY" => PlanPhase::Replay,
-                        _ => return Err(AppError::Repository("invalid intake plan phase".into())),
-                    },
-                    source: snapshot.source,
-                    routes: deserialize(&row, "routes")?,
-                    group: row
-                        .opt_text("group_id")?
-                        .map(|_| plan_group(&row))
-                        .transpose()?,
-                    resolution: if row.opt_text("resolution")?.is_some() {
-                        deserialize(&row, "resolution")?
-                    } else {
-                        GroupResolution::default()
-                    },
+        loop {
+            args[0] = self.time(Utc::now());
+            let Some(row) =
+                SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &args).await?
+            else {
+                return Ok(None);
+            };
+            let batch = row.text("batch_id")?;
+            let cursor = row.i64("cursor")?;
+            let version = row.i64("plan_version")?;
+            let phase = row.text("phase")?;
+            let reason = match deserialize(&row, "routes") {
+                Ok(routes) => match plan_work(&row, &batch, cursor, version, &phase, routes) {
+                    Ok(work) => return Ok(Some(work)),
+                    Err(_) => refusal::PLAN_FAILED,
+                },
+                Err(_) => refusal::PLAN_ROUTE,
+            };
+            SqlRuntime::run_in_transaction(&self.datastore, "fail_unreadable_intake_plan", move |tx| {
+                let (batch, phase) = (batch.clone(), phase.clone());
+                Box::pin(async move {
+                    lock(tx).await?;
+                    let at = tx_time(tx, Utc::now());
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE ps_intake_plans SET state = 'FAILED', reason = {}
+                         WHERE batch_id = {} AND state = 'RESOLVING' AND version = {} AND phase = {} AND cursor = {}
+                           AND EXISTS (SELECT 1 FROM ps_intake_batches b WHERE b.id = ps_intake_plans.batch_id AND b.expires_at > {})",
+                        &[text(reason), text(batch), SqlArg::I64(version), text(phase), SqlArg::I64(cursor), at],
+                    ).await?;
+                    Ok(())
                 })
-            })
-            .transpose()
+            }).await?;
+        }
     }
 
     async fn reset_page(&self, work: &PlanWork) -> AppResult<()> {
@@ -320,12 +368,13 @@ impl IdentificationRepository for IntakeStore {
                     return Ok(());
                 }
                 let items = affected_page(tx, &work).await?;
-                if let Some((cursor, _)) = items.last() {
-                    let cursor = *cursor;
+                if let Some(last) = items.last() {
+                    let cursor = last.position;
                     let items = items
                         .into_iter()
-                        .map(|(position, item)| {
-                            let disabled_route = item
+                        .map(|mut entry| {
+                            let disabled_route = entry
+                                .item
                                 .details
                                 .destination
                                 .as_ref()
@@ -333,12 +382,10 @@ impl IdentificationRepository for IntakeStore {
                                 .is_some_and(|route| {
                                     disabled.contains(&route.selection.kind.facet())
                                 });
-                            let item = if disabled_route {
-                                item.keep(refusal::PLAN_FACET_DISABLED)
-                            } else {
-                                item
-                            };
-                            (position, item)
+                            if disabled_route {
+                                entry.item = entry.item.keep(refusal::PLAN_FACET_DISABLED);
+                            }
+                            entry
                         })
                         .collect();
                     save_page(tx, &work, items).await?;
@@ -442,7 +489,11 @@ impl IdentificationRepository for IntakeStore {
                         stage_correction(tx, &work, items).await?;
                     } else {
                         save_page(tx, &work, items.into_iter()
-                            .map(|item| (position(&work, item.file.sequence), item))
+                            .map(|item| PageItem {
+                                position: position(&work, item.file.sequence),
+                                had_coverage: false,
+                                item,
+                            })
                             .collect()).await?;
                     }
                     save_cursor(tx, &work.batch_id, cursor).await?;
@@ -535,6 +586,41 @@ impl IdentificationRepository for IntakeStore {
                 catalog_pair: None,
             })).collect()
     }
+}
+
+fn plan_work(
+    row: &SqlRow,
+    batch: &str,
+    cursor: i64,
+    version: i64,
+    phase: &str,
+    routes: Vec<PlanRoute>,
+) -> AppResult<PlanWork> {
+    let snapshot: InventorySnapshot = deserialize(row, "snapshot")?;
+    Ok(PlanWork {
+        batch_id: batch.to_owned(),
+        owner_id: row.text("owner_id")?,
+        cursor,
+        version,
+        phase: match phase {
+            "CLASSIFY" => PlanPhase::Classify,
+            "RESET" => PlanPhase::Reset,
+            "DISCOVER" => PlanPhase::Discover,
+            "REPLAY" => PlanPhase::Replay,
+            _ => return Err(AppError::Repository("invalid intake plan phase".into())),
+        },
+        source: snapshot.source,
+        routes,
+        group: row
+            .opt_text("group_id")?
+            .map(|_| plan_group(row))
+            .transpose()?,
+        resolution: if row.opt_text("resolution")?.is_some() {
+            deserialize(row, "resolution")?
+        } else {
+            GroupResolution::default()
+        },
+    })
 }
 
 fn merge_resolution(
@@ -690,8 +776,8 @@ fn observed_catalog_path(work: &PlanWork, item: &PlannedItem) -> Option<String> 
     Some(path?.join("/"))
 }
 
-// The stable position puts each newly corrected group behind the existing
-// candidates. An earlier inventory sequence cannot displace an established pair.
+// Positions in the current version go after positions from earlier versions.
+// A group correction uses that range so it cannot displace an established pair.
 fn position(work: &PlanWork, sequence: i64) -> i64 {
     work.version * (scryer_application::intake::INVENTORY_LIMIT + 1) + sequence
 }
@@ -855,9 +941,6 @@ fn add_replay_keys(
     }
 }
 
-const REPLAY_SEEDS: i64 = 16;
-const REPLAY_HITS_PER_SEED: i64 = BLOCK / REPLAY_SEEDS;
-
 fn replay_key_row(batch: &str, kind: i64, key: String, after_position: i64) -> Vec<SqlArg> {
     vec![
         text(batch),
@@ -884,21 +967,26 @@ fn replay_hits_sql(kind: i64, postgres: bool) -> AppResult<String> {
         "json_group_array(position)"
     };
     Ok(format!(
-        "SELECT k.key, (
+        "WITH keys AS (
+             SELECT batch_id, key, after_position FROM ps_intake_replay_keys
+             WHERE batch_id = {{}} AND kind = {{}} ORDER BY key LIMIT {BLOCK}
+         ), budget AS (
+             SELECT {BLOCK} / NULLIF(COUNT(*), 0) AS hit_limit FROM keys
+         )
+         SELECT k.key, budget.hit_limit, (
              SELECT {aggregate} FROM (
                  SELECT d.position FROM ps_intake_plan_items d
                  WHERE d.batch_id = k.batch_id AND d.{column} = k.key
                    AND d.position > k.after_position
-                 ORDER BY d.position LIMIT {REPLAY_HITS_PER_SEED}
+                 ORDER BY d.position LIMIT (SELECT hit_limit FROM budget)
              ) AS hits
          ) AS positions
-         FROM ps_intake_replay_keys k WHERE k.batch_id = {{}} AND k.kind = {{}}
-         ORDER BY k.key LIMIT {REPLAY_SEEDS}"
+         FROM keys k CROSS JOIN budget"
     ))
 }
 
-// Checkpoint each old/new key's position range. A single key can match thousands
-// of rows, so limit the indexed seek independently for each key in the batch.
+// The selected keys share one hit budget. Each key keeps its own checkpoint
+// because a single key can match thousands of rows.
 async fn mark_affected_page(tx: &mut SqlTx<'_>, work: &PlanWork) -> AppResult<bool> {
     let Some(first) = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
@@ -923,7 +1011,7 @@ async fn mark_affected_page(tx: &mut SqlTx<'_>, work: &PlanWork) -> AppResult<bo
     for row in rows {
         let hits: Vec<i64> = deserialize(&row, "positions")?;
         let key = row.text("key")?;
-        if hits.len() < REPLAY_HITS_PER_SEED as usize {
+        if hits.len() < row.i64("hit_limit")? as usize {
             exhausted.push(text(key));
         } else if let Some(last) = hits.iter().max() {
             cursors.push(replay_key_row(&work.batch_id, kind, key, *last));
@@ -1015,17 +1103,24 @@ fn affected_page_sql(postgres: bool) -> String {
     };
     format!(
         "WITH affected AS (
-             SELECT batch_id, sequence, group_id, position, candidate FROM ps_intake_plan_items
+             SELECT batch_id, sequence, group_id, position, candidate, coverage_key FROM ps_intake_plan_items
              WHERE batch_id = {{}} AND replay_version = {{}} AND replay_version > 0
                AND position > {{}} ORDER BY position LIMIT {BLOCK}
          )
-         SELECT {FILE}, {GROUP}, a.position, a.candidate FROM affected a
+         SELECT {FILE}, {GROUP}, a.position, a.candidate, a.coverage_key IS NOT NULL AS had_coverage
+         FROM affected a
          {joins}
          ORDER BY a.position"
     )
 }
 
-async fn affected_page(tx: &mut SqlTx<'_>, work: &PlanWork) -> AppResult<Vec<(i64, PlannedItem)>> {
+struct PageItem {
+    position: i64,
+    had_coverage: bool,
+    item: PlannedItem,
+}
+
+async fn affected_page(tx: &mut SqlTx<'_>, work: &PlanWork) -> AppResult<Vec<PageItem>> {
     let sql = affected_page_sql(matches!(tx, SqlTx::Postgres(_)));
     SqlRuntime::fetch_all(
         SqlExec::Tx(tx),
@@ -1040,23 +1135,20 @@ async fn affected_page(tx: &mut SqlTx<'_>, work: &PlanWork) -> AppResult<Vec<(i6
     .iter()
     .map(|row| {
         let candidate: Candidate = deserialize(row, "candidate")?;
-        Ok((
-            row.i64("position")?,
-            candidate.into_item(observed_file(row)?, plan_group(row)?),
-        ))
+        Ok(PageItem {
+            position: row.i64("position")?,
+            had_coverage: row.bool("had_coverage")?,
+            item: candidate.into_item(observed_file(row)?, plan_group(row)?),
+        })
     })
     .collect()
 }
 
-async fn save_page(
-    tx: &mut SqlTx<'_>,
-    work: &PlanWork,
-    items: Vec<(i64, PlannedItem)>,
-) -> AppResult<()> {
-    let first_position = items[0].0;
+async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PageItem>) -> AppResult<()> {
+    let first_position = items[0].position;
     let destinations: Vec<_> = items
         .iter()
-        .flat_map(|(_, item)| {
+        .flat_map(|PageItem { item, .. }| {
             item.details
                 .destination
                 .iter()
@@ -1064,15 +1156,22 @@ async fn save_page(
         })
         .collect();
     let mut taken = occupied_destinations(tx, work, first_position, &destinations).await?;
-    let observations = catalog_observations(tx, work, items.iter().map(|(_, item)| item)).await?;
+    let observations =
+        catalog_observations(tx, work, items.iter().map(|entry| &entry.item)).await?;
     let mut earlier = earlier_coverage(tx, work, first_position, &items, false).await?;
     let mut identical_hash = earlier_coverage(tx, work, first_position, &items, true).await?;
 
     let mut groups = Vec::new();
     let mut visited = HashSet::new();
     let mut rows = Vec::with_capacity(items.len());
-    for (position, mut item) in items {
-        let base = candidate_columns(position, &item)?;
+    for PageItem {
+        position: at,
+        had_coverage,
+        mut item,
+    } in items
+    {
+        let mut base = candidate_columns(at, &item)?;
+        let mut reserved_at = at;
         if item.details.destination.is_some() {
             if let Some(pair) = &item.catalog_pair {
                 let proof =
@@ -1089,11 +1188,17 @@ async fn save_page(
                 };
                 let size = pair.size;
                 item = item.compare_existing(existing, md5, size, same_source);
-            } else if let Some(prior) = item.coverage_key.as_ref().and_then(|key| {
-                identical_hash
-                    .get(&(key.clone(), item.file.md5.clone()))
-                    .or_else(|| earlier.get(&(key.clone(), None)))
-            }) {
+            } else if let Some((prior_position, prior)) =
+                item.coverage_key.as_ref().and_then(|key| {
+                    let visible = |(prior_position, _): &&(i64, ObservedFile)| {
+                        !had_coverage || *prior_position < at
+                    };
+                    identical_hash
+                        .get(&(key.clone(), item.file.md5.clone()))
+                        .filter(visible)
+                        .or_else(|| earlier.get(&(key.clone(), None)).filter(visible))
+                })
+            {
                 item = item.compare_existing(
                     ExistingPair {
                         media_file_id: None,
@@ -1104,6 +1209,11 @@ async fn save_page(
                     prior.size,
                     false,
                 );
+                if item.decision == PlanDecision::AdditionalVersion && *prior_position > at {
+                    // Persist a newly admitted version behind its reference so
+                    // subsequent replays see the pair in the same order.
+                    reserved_at = position(work, item.file.sequence);
+                }
             }
         }
 
@@ -1125,14 +1235,21 @@ async fn save_page(
         }
         let md5 = item.coverage_key.as_ref().and(item.file.md5.clone());
         if let Some(coverage) = &item.coverage_key {
-            earlier
-                .entry((coverage.clone(), None))
-                .or_insert_with(|| item.file.clone());
+            remember_coverage(
+                &mut earlier,
+                (coverage.clone(), None),
+                reserved_at,
+                &item.file,
+            );
             if md5.is_some() {
-                identical_hash
-                    .entry((coverage.clone(), md5.clone()))
-                    .or_insert_with(|| item.file.clone());
+                remember_coverage(
+                    &mut identical_hash,
+                    (coverage.clone(), md5.clone()),
+                    reserved_at,
+                    &item.file,
+                );
             }
+            base[0] = SqlArg::I64(reserved_at);
         }
         if visited.insert(item.group.id.clone()) && work.phase == PlanPhase::Classify {
             groups.push(vec![
@@ -1190,7 +1307,8 @@ async fn save_page(
         "ON CONFLICT (batch_id, sequence) DO UPDATE SET decision = excluded.decision,
             reason = excluded.reason, details = excluded.details,
             coverage_key = excluded.coverage_key, content_md5 = excluded.content_md5,
-            destination_key = excluded.destination_key",
+            destination_key = excluded.destination_key, position = excluded.position,
+            replay_version = excluded.replay_version",
     )
     .await?;
     Ok(())
@@ -1268,68 +1386,95 @@ async fn occupied_destinations(
 }
 
 type Coverage = (String, Option<String>);
+type CoverageMatches = HashMap<Coverage, (i64, ObservedFile)>;
+
+fn remember_coverage(
+    matches: &mut CoverageMatches,
+    key: Coverage,
+    position: i64,
+    file: &ObservedFile,
+) {
+    let known = matches
+        .entry(key)
+        .or_insert_with(|| (position, file.clone()));
+    if position < known.0 {
+        *known = (position, file.clone());
+    }
+}
 
 async fn earlier_coverage(
     tx: &mut SqlTx<'_>,
     work: &PlanWork,
     first_position: i64,
-    items: &[(i64, PlannedItem)],
+    items: &[PageItem],
     same_md5: bool,
-) -> AppResult<HashMap<Coverage, ObservedFile>> {
-    let keys: BTreeSet<Coverage> = items
-        .iter()
-        .filter_map(|(_, item)| {
-            let key = item.coverage_key.clone()?;
-            let md5 = if same_md5 {
-                Some(item.file.md5.clone()?)
-            } else {
-                None
+) -> AppResult<CoverageMatches> {
+    let mut keys = BTreeMap::<Coverage, i64>::new();
+    for entry in items {
+        let Some(key) = &entry.item.coverage_key else {
+            continue;
+        };
+        if entry.item.catalog_pair.is_some() {
+            continue;
+        }
+        let md5 = if same_md5 {
+            let Some(md5) = &entry.item.file.md5 else {
+                continue;
             };
-            Some((key, md5))
-        })
-        .collect();
+            Some(md5.clone())
+        } else {
+            None
+        };
+        let before = match work.phase {
+            PlanPhase::Replay if !entry.had_coverage => i64::MAX,
+            PlanPhase::Replay => entry.position,
+            _ => first_position,
+        };
+        // Fetch the earliest match once per key, then enforce each item's own
+        // position bound when it uses the result.
+        let widest = keys.entry((key.clone(), md5)).or_insert(before);
+        *widest = (*widest).max(before);
+    }
     if keys.is_empty() {
         return Ok(HashMap::new());
     }
-    let values = vec!["(CAST({} AS TEXT), CAST({} AS TEXT))"; keys.len()].join(", ");
+    let values =
+        vec!["(CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS BIGINT))"; keys.len()].join(", ");
     let fingerprint = if same_md5 {
         "AND d.content_md5 = w.md5"
     } else {
         ""
     };
     let visible = if work.phase == PlanPhase::Replay {
-        // Unaffected items keep their reservations, even at later positions.
-        "(d.position < {} OR d.replay_version <> {})"
+        "AND (d.position < {} OR d.replay_version <> {})"
     } else {
-        "d.position < {}"
+        ""
     };
     let sql = format!(
-        "WITH wanted(key, md5) AS (VALUES {values})
-         SELECT {FILE}, w.key AS coverage_key, w.md5 AS wanted_md5 FROM wanted w JOIN ps_intake_items i
-           ON i.batch_id = {{}} AND i.sequence = (
-               SELECT d.sequence FROM ps_intake_plan_items d
-               WHERE d.batch_id = {{}} AND d.coverage_key = w.key {fingerprint} AND {visible}
+        "WITH wanted(key, md5, before_position) AS (VALUES {values})
+         SELECT {FILE}, prior.position, w.key AS coverage_key, w.md5 AS wanted_md5 FROM wanted w
+         JOIN ps_intake_plan_items prior ON prior.batch_id = {{}} AND prior.position = (
+               SELECT d.position FROM ps_intake_plan_items d
+               WHERE d.batch_id = {{}} AND d.coverage_key = w.key {fingerprint}
+                 AND d.position < w.before_position {visible}
                ORDER BY d.position LIMIT 1
-           )"
+           )
+         JOIN ps_intake_items i ON i.batch_id = prior.batch_id AND i.sequence = prior.sequence"
     );
     let mut args: Vec<_> = keys
         .into_iter()
-        .flat_map(|(key, md5)| [text(key), SqlArg::OptText(md5)])
+        .flat_map(|((key, md5), before)| [text(key), SqlArg::OptText(md5), SqlArg::I64(before)])
         .collect();
-    args.extend([
-        text(&work.batch_id),
-        text(&work.batch_id),
-        SqlArg::I64(first_position),
-    ]);
+    args.extend([text(&work.batch_id), text(&work.batch_id)]);
     if work.phase == PlanPhase::Replay {
-        args.push(SqlArg::I64(work.version));
+        args.extend([SqlArg::I64(first_position), SqlArg::I64(work.version)]);
     }
     SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
         .await?
         .iter()
         .map(|row| {
             let key = (row.text("coverage_key")?, row.opt_text("wanted_md5")?);
-            Ok((key, observed_file(row)?))
+            Ok((key, (row.i64("position")?, observed_file(row)?)))
         })
         .collect()
 }

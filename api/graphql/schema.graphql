@@ -13734,7 +13734,7 @@ enum IntakePlanState {
 	"""
 	READY
 	"""
-	A definitive refusal stopped identification. The preview can be rebuilt.
+	Identification stopped. A failed checkpoint can be resumed after INTAKE_PLAN_FAILED.
 	"""
 	FAILED
 }
@@ -13748,7 +13748,7 @@ type IntakePlanStatusPayload {
 	"""
 	state: IntakePlanState!
 	"""
-	Current plan version for requesting a rebuild.
+	Current plan version for requesting a rebuild or resuming identification.
 	"""
 	version: Long!
 	"""
@@ -29755,6 +29755,20 @@ type MutationRoot {
 		The inventory revision, expected plan version for a rebuild, and destination routes.
 		"""
 		input: StartIntakeIdentificationInput!
+	): Boolean!
+	"""
+	Resumes the caller's identification after INTAKE_PLAN_FAILED, from its saved checkpoint.
+	Keeps all manual group corrections.
+	"""
+	resumeIntakeIdentification(
+		"""
+		The intake batch ID.
+		"""
+		batchId: ID!,
+		"""
+		The plan version most recently read by the caller.
+		"""
+		expectedPlanVersion: Long!
 	): Boolean!
 	"""
 	Queues a versioned group correction and recalculates affected decisions.

@@ -294,6 +294,30 @@ impl DriveConnectionMutations {
         Ok(true)
     }
 
+    /// Resumes the caller's identification after INTAKE_PLAN_FAILED, from its saved checkpoint.
+    /// Keeps all manual group corrections.
+    async fn resume_intake_identification(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The intake batch ID.")] batch_id: ID,
+        #[graphql(desc = "The plan version most recently read by the caller.")]
+        expected_plan_version: Long,
+    ) -> GqlResult<bool> {
+        let (drive, actor) = intake(ctx).await?;
+        drive
+            .intake_identification()
+            .map_err(to_gql_error)?
+            .resume(
+                &app_from_ctx(ctx)?,
+                &actor,
+                &batch_id,
+                expected_plan_version.0,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
+    }
+
     /// Queues a versioned group correction and recalculates affected decisions.
     async fn resolve_intake_group(
         &self,

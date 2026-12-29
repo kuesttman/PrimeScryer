@@ -463,7 +463,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         {
           __schema {
             queryType { fields { name } }
-            mutationType { fields { name } }
+            mutationType {
+              fields { name args { name type { kind ofType { name } } } }
+            }
             subscriptionType { fields { name } }
             types { name kind }
           }
@@ -1405,11 +1407,27 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(mutation_field_names.contains(&name), "missing {name}");
     }
-    for name in ["startIntakeIdentification", "resolveIntakeGroup"] {
+    for name in [
+        "startIntakeIdentification",
+        "resumeIntakeIdentification",
+        "resolveIntakeGroup",
+    ] {
         assert!(
             mutation_field_names.contains(&name),
             "missing mutation {name}"
         );
+    }
+    let resume_identification = mutation_fields
+        .iter()
+        .find(|field| field["name"] == "resumeIntakeIdentification")
+        .unwrap();
+    let arguments = resume_identification["args"].as_array().unwrap();
+    assert_eq!(arguments.len(), 2);
+    for (name, kind) in [("batchId", "ID"), ("expectedPlanVersion", "Long")] {
+        let arg = arguments.iter().find(|arg| arg["name"] == name).unwrap();
+        assert_eq!(arg["name"], name);
+        assert_eq!(arg["type"]["kind"], "NON_NULL");
+        assert_eq!(arg["type"]["ofType"]["name"], kind);
     }
     for (alias, name, kind) in [
         ("startIntake", "expectedPlanVersion", "Long"),
@@ -1432,9 +1450,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
                 && field["type"]["kind"] == "NON_NULL"
                 && field["type"]["ofType"]["name"] == "Long")
     );
-    // Intake inventory adds six mutations and identification adds two: 407->415.
+    // Intake inventory adds six mutations and identification adds three: 407->416.
     assert_eq!(
-        mutation_field_count, 415,
+        mutation_field_count, 416,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title

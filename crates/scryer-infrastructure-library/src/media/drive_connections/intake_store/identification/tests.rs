@@ -672,6 +672,19 @@ async fn replay_destination_conflict(harness: &Harness, same_bytes: bool) {
         explain_replay(&harness.datastore, id, correction.version).await;
     }
     store.discover_page(&pending).await.unwrap();
+    if extra_affected > 0 {
+        let marked = SqlRuntime::fetch_optional(
+            harness.datastore.read_exec(),
+            "SELECT COUNT(*) AS marked FROM ps_intake_plan_items
+             WHERE batch_id = {} AND replay_version = {} AND replay_version > 0",
+            &[text(id), SqlArg::I64(correction.version)],
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        // One staged correction and at most one full block of discovered hits.
+        assert_eq!(marked.i64("marked").unwrap(), BLOCK + 1);
+    }
 
     // Restart while the discovery cursor is persisted, including a key that spans many blocks.
     let resumed = IntakeStore::new(harness.datastore.clone());
@@ -715,6 +728,53 @@ async fn replay_destination_conflict(harness: &Harness, same_bytes: bool) {
         .unwrap()
         .unwrap();
     assert_eq!(checkpoint.cursor, after_page.cursor);
+    resumed
+        .fail(&checkpoint, refusal::PLAN_FAILED)
+        .await
+        .unwrap();
+    for (owner, version, reason) in [
+        (
+            "another-operator",
+            checkpoint.version,
+            refusal::BATCH_NOT_FOUND,
+        ),
+        ("owner", checkpoint.version - 1, refusal::PLAN_VERSION),
+    ] {
+        assert_eq!(
+            resumed
+                .resume(owner, id, version)
+                .await
+                .unwrap_err()
+                .validation_reason(),
+            Some(reason)
+        );
+    }
+    resumed
+        .resume("owner", id, checkpoint.version)
+        .await
+        .unwrap();
+    assert_eq!(
+        resumed.status("owner", id).await.unwrap().unwrap().reason,
+        None
+    );
+    assert_eq!(
+        resumed
+            .resume("owner", id, checkpoint.version)
+            .await
+            .unwrap_err()
+            .validation_reason(),
+        Some(refusal::PLAN_STATE)
+    );
+    let continued = IdentificationRepository::work(&resumed, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (continued.phase, continued.cursor, continued.version),
+        (checkpoint.phase, checkpoint.cursor, checkpoint.version)
+    );
+    assert_eq!(continued.group.unwrap().id, by_name.id);
+    assert!(continued.resolution.keep);
     finish_replay(&resumed).await;
     let items = IdentificationRepository::items(&resumed, id, &by_tmdb.id, 0, 2)
         .await
@@ -752,6 +812,456 @@ async fn replay_destination_conflict(harness: &Harness, same_bytes: bool) {
             .map(|row| row.i64("sequence").unwrap())
             .collect::<Vec<_>>(),
         affected_groups
+    );
+}
+
+async fn identification_fixture(store: &IntakeStore, request: &str, hashes: &[&str]) -> String {
+    let now = Utc::now();
+    let batch = InventoryRepository::start(
+        store,
+        "owner",
+        request,
+        InventorySnapshot {
+            source: InventorySource {
+                drive_id: "drive".into(),
+                root_id: "drive-root".into(),
+                folder_id: "entry".into(),
+                folder_name: None,
+            },
+            account_id: "catalogue-account".into(),
+            credential_revision: 1,
+            rules: vec![],
+        },
+        now,
+    )
+    .await
+    .unwrap();
+    let active = InventoryRepository::work(store, now)
+        .await
+        .unwrap()
+        .unwrap();
+    if !hashes.is_empty() {
+        let folder = store.next_folder(&active, now).await.unwrap().unwrap();
+        let items = hashes
+            .iter()
+            .enumerate()
+            .map(|(index, md5)| {
+                let n = index + 1;
+                let name = format!("Fixture {n}.mkv");
+                InventoryObservation {
+                    id: format!("file-{n}"),
+                    name: name.clone(),
+                    path: Some(name),
+                    decision: InventoryDecision::Included,
+                    target: FilterTarget::File,
+                    rule_index: None,
+                    reason: None,
+                    size_bytes: Some(10),
+                    md5: Some((*md5).into()),
+                }
+            })
+            .collect();
+        store
+            .accept(
+                &active,
+                &folder,
+                InventoryPage {
+                    observed: hashes.len(),
+                    skipped_ids: vec![],
+                    items,
+                    next_token: None,
+                },
+                now,
+            )
+            .await
+            .unwrap();
+    }
+    store
+        .finish(&active, InventoryState::Ready, None, now)
+        .await
+        .unwrap();
+    let batch = store.batch("owner", &batch.id, now).await.unwrap();
+    IdentificationRepository::start(
+        store,
+        "owner",
+        &batch.id,
+        batch.revision,
+        None,
+        vec![route_fixture()],
+    )
+    .await
+    .unwrap();
+    batch.id
+}
+
+async fn correct_as_kept(store: &IntakeStore, batch: &str, group: &PlanGroup) {
+    store
+        .resolve(
+            "owner",
+            batch,
+            &group.id,
+            group.version,
+            GroupResolution {
+                keep: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let work = IdentificationRepository::work(store, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    let rows = store
+        .observed(&work)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|file| candidate(file, group.clone()).keep(refusal::GROUP_KEPT))
+        .collect();
+    store.save(&work, rows).await.unwrap();
+    let work = IdentificationRepository::work(store, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    store.save(&work, vec![]).await.unwrap();
+}
+
+async fn replay_reference_fixture(
+    harness: &Harness,
+    request: &str,
+    conflict_first: bool,
+    hashes: &[&str],
+) -> Vec<PlannedItem> {
+    let store = IntakeStore::new(harness.datastore.clone());
+    let batch = identification_fixture(&store, request, hashes).await;
+    let (conflict_seq, reference_seq) = if conflict_first { (1, 2) } else { (2, 1) };
+    let show = PlanGroup {
+        id: "show-reference".into(),
+        sequence: reference_seq,
+        label: "Show".into(),
+        title_id: None,
+        version: 1,
+    };
+    let conflict = PlanGroup {
+        id: "conflict".into(),
+        sequence: conflict_seq,
+        ..show.clone()
+    };
+    let work = IdentificationRepository::work(&store, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    let rows = store
+        .observed(&work)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|file| {
+            let group = if file.sequence == conflict_seq {
+                &conflict
+            } else {
+                &show
+            };
+            let mut item = candidate(file, group.clone());
+            item.decision = PlanDecision::NewTitle;
+            item.reason = refusal::PLAN_NEW_TITLE.into();
+            if item.file.sequence > 2 {
+                item.details.destination.as_mut().unwrap().name =
+                    format!("Episode {}.mkv", item.file.sequence);
+            }
+            item
+        })
+        .collect();
+    store.save(&work, rows).await.unwrap();
+    let work = IdentificationRepository::work(&store, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    store.save(&work, vec![]).await.unwrap();
+
+    let initial = IdentificationRepository::items(&store, &batch, &show.id, 0, 10)
+        .await
+        .unwrap();
+    if !conflict_first && hashes[2] != hashes[0] {
+        assert_eq!(initial[0].decision, PlanDecision::NewTitle);
+        assert_eq!(initial[1].decision, PlanDecision::AdditionalVersion);
+        assert_eq!(
+            initial[1]
+                .details
+                .pair
+                .as_ref()
+                .unwrap()
+                .drive_file_id
+                .as_deref(),
+            Some("file-1")
+        );
+    }
+    correct_as_kept(&store, &batch, &conflict).await;
+    finish_replay(&store).await;
+
+    IdentificationRepository::items(&store, &batch, &show.id, 0, 10)
+        .await
+        .unwrap()
+}
+
+async fn replay_destination_conflict_cannot_make_a_circular_pair(harness: &Harness) {
+    let items =
+        replay_reference_fixture(harness, "circular-pair", false, &[MD5_A, MD5_A, MD5_B]).await;
+    assert_eq!(items[0].decision, PlanDecision::NewTitle);
+    assert!(items[0].details.pair.is_none());
+    assert_eq!(items[1].decision, PlanDecision::AdditionalVersion);
+    assert_eq!(
+        items[1]
+            .details
+            .pair
+            .as_ref()
+            .unwrap()
+            .drive_file_id
+            .as_deref(),
+        Some("file-1")
+    );
+}
+
+fn assert_one_episode_reference(items: &[PlannedItem], reference: usize, request: &str) {
+    let new_items = items
+        .iter()
+        .filter(|item| {
+            matches!(
+                item.decision,
+                PlanDecision::NewTitle | PlanDecision::NewSeason | PlanDecision::NewEpisode
+            )
+        })
+        .count();
+    assert_eq!(new_items, 1, "reference count for {request}");
+    assert_eq!(items[reference].decision, PlanDecision::NewTitle);
+    assert!(items[reference].details.pair.is_none());
+    let by_id: HashMap<_, _> = items
+        .iter()
+        .map(|item| (item.file.drive_file_id.as_str(), item))
+        .collect();
+    for item in items {
+        let mut visited = HashSet::new();
+        let mut current = item;
+        while let Some(pair) = &current.details.pair {
+            assert!(
+                visited.insert(current.file.drive_file_id.as_str()),
+                "circular pair for {request}"
+            );
+            current = by_id[pair.drive_file_id.as_deref().unwrap()];
+            assert!(!matches!(
+                current.decision,
+                PlanDecision::Keep | PlanDecision::Identical
+            ));
+        }
+        assert_eq!(
+            current.file.drive_file_id,
+            items[reference].file.drive_file_id
+        );
+    }
+}
+
+async fn replay_episode_reference_invariants(harness: &Harness) {
+    for conflict_first in [false, true] {
+        for (index, hashes) in [
+            &[MD5_A, MD5_A, MD5_B][..],
+            &[MD5_A, MD5_A, MD5_A][..],
+            &[MD5_A, MD5_A, MD5_A, MD5_B][..],
+            &[MD5_A, MD5_B, MD5_A, MD5_A][..],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let request = format!("reference-{conflict_first}-{index}");
+            let items = replay_reference_fixture(harness, &request, conflict_first, hashes).await;
+            let reference = if conflict_first { 1 } else { 0 };
+            assert_one_episode_reference(&items, reference, &request);
+        }
+    }
+}
+
+async fn replay_keeps_the_reference_across_successive_corrections(harness: &Harness) {
+    let store = IntakeStore::new(harness.datastore.clone());
+    let batch = identification_fixture(
+        &store,
+        "successive-corrections",
+        &[MD5_A, MD5_A, MD5_B, MD5_A],
+    )
+    .await;
+    let first = PlanGroup {
+        id: "first-conflict".into(),
+        sequence: 1,
+        label: "Show".into(),
+        title_id: None,
+        version: 1,
+    };
+    let show = PlanGroup {
+        id: "show".into(),
+        sequence: 2,
+        ..first.clone()
+    };
+    let second = PlanGroup {
+        id: "second-conflict".into(),
+        sequence: 4,
+        ..first.clone()
+    };
+    let work = IdentificationRepository::work(&store, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    let rows = store
+        .observed(&work)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|file| {
+            let group = match file.sequence {
+                1 => &first,
+                4 => &second,
+                _ => &show,
+            };
+            let mut item = candidate(file, group.clone());
+            if item.file.sequence == 3 {
+                item.details.destination.as_mut().unwrap().name = "Other version.mkv".into();
+            }
+            item
+        })
+        .collect();
+    store.save(&work, rows).await.unwrap();
+    let work = IdentificationRepository::work(&store, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    store.save(&work, vec![]).await.unwrap();
+
+    correct_as_kept(&store, &batch, &first).await;
+    finish_replay(&store).await;
+    let second = store.groups(&batch, 3, 1).await.unwrap().remove(0);
+    for round in 0..2 {
+        if round == 1 {
+            correct_as_kept(&store, &batch, &second).await;
+            finish_replay(&store).await;
+        }
+        let items = IdentificationRepository::items(&store, &batch, &show.id, 0, 2)
+            .await
+            .unwrap();
+        assert_eq!(items[0].decision, PlanDecision::AdditionalVersion);
+        assert_eq!(
+            items[0]
+                .details
+                .pair
+                .as_ref()
+                .unwrap()
+                .drive_file_id
+                .as_deref(),
+            Some("file-3")
+        );
+        assert_eq!(items[1].decision, PlanDecision::NewEpisode);
+        assert!(items[1].details.pair.is_none());
+    }
+}
+
+async fn discovers_up_to_two_hundred_keys_in_one_page(harness: &Harness) {
+    let store = IntakeStore::new(harness.datastore.clone());
+    let batch = identification_fixture(&store, "wide-discovery", &[]).await;
+    let id = batch.clone();
+    SqlRuntime::run_in_transaction(&harness.datastore, "seed_wide_discovery", move |tx| {
+        let id = id.clone();
+        Box::pin(async move {
+            SqlRuntime::execute(
+                SqlExec::Tx(tx),
+                "UPDATE ps_intake_plans SET phase = 'DISCOVER' WHERE batch_id = {}",
+                &[text(&id)],
+            )
+            .await?;
+            let keys = (0..=BLOCK)
+                .map(|n| replay_key_row(&id, 0, format!("key-{n:03}"), 0))
+                .collect();
+            SqlRuntime::execute_batch_insert(tx, INSERT_REPLAY_KEYS, 4, keys, "").await?;
+            Ok(())
+        })
+    })
+    .await
+    .unwrap();
+    let work = IdentificationRepository::work(&store, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    store.discover_page(&work).await.unwrap();
+    let remaining = SqlRuntime::fetch_all(
+        harness.datastore.read_exec(),
+        "SELECT key FROM ps_intake_replay_keys WHERE batch_id = {} ORDER BY key LIMIT 2",
+        &[text(batch)],
+    )
+    .await
+    .unwrap();
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].text("key").unwrap(), "key-200");
+    finish_replay(&store).await;
+}
+
+async fn unreadable_plans_do_not_block_the_queue(harness: &Harness) {
+    let store = IntakeStore::new(harness.datastore.clone());
+    let mut batches = [
+        identification_fixture(&store, "queue-a", &[]).await,
+        identification_fixture(&store, "queue-b", &[]).await,
+        identification_fixture(&store, "queue-c", &[]).await,
+    ];
+    batches.sort();
+    let [routes, snapshot, healthy] = batches;
+    SqlRuntime::execute_write(
+        &harness.datastore,
+        "corrupt_routes_fixture",
+        "UPDATE ps_intake_plans SET routes = 'null' WHERE batch_id = {}",
+        vec![text(&routes)],
+    )
+    .await
+    .unwrap();
+    SqlRuntime::execute_write(
+        &harness.datastore,
+        "corrupt_snapshot_fixture",
+        "UPDATE ps_intake_batches SET snapshot = '[' WHERE id = {}",
+        vec![text(&snapshot)],
+    )
+    .await
+    .unwrap();
+
+    let work = IdentificationRepository::work(&store, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(work.batch_id, healthy);
+    store.save(&work, vec![]).await.unwrap();
+    for (batch, reason) in [
+        (&routes, refusal::PLAN_ROUTE),
+        (&snapshot, refusal::PLAN_FAILED),
+    ] {
+        let status = store.status("owner", batch).await.unwrap().unwrap();
+        assert_eq!(status.state, PlanState::Failed);
+        assert_eq!(status.reason.as_deref(), Some(reason));
+    }
+    assert_eq!(
+        store
+            .resume("owner", &routes, 1)
+            .await
+            .unwrap_err()
+            .validation_reason(),
+        Some(refusal::PLAN_STATE)
+    );
+    assert_eq!(
+        store
+            .status("owner", &healthy)
+            .await
+            .unwrap()
+            .unwrap()
+            .state,
+        PlanState::Ready
+    );
+    assert!(
+        IdentificationRepository::work(&store, &[])
+            .await
+            .unwrap()
+            .is_none()
     );
 }
 
@@ -949,6 +1459,11 @@ async fn sqlite_intake_identification_checkpoints_and_catalog_plans() {
         durable_identification(&harness).await;
         replay_destination_conflict(&harness, true).await;
         replay_destination_conflict(&harness, false).await;
+        replay_destination_conflict_cannot_make_a_circular_pair(&harness).await;
+        replay_episode_reference_invariants(&harness).await;
+        replay_keeps_the_reference_across_successive_corrections(&harness).await;
+        discovers_up_to_two_hundred_keys_in_one_page(&harness).await;
+        unreadable_plans_do_not_block_the_queue(&harness).await;
         explain_catalog(&harness.datastore).await;
     })
     .await
@@ -964,6 +1479,11 @@ async fn postgres_intake_identification_checkpoints_and_catalog_plans() {
         durable_identification(&harness).await;
         replay_destination_conflict(&harness, true).await;
         replay_destination_conflict(&harness, false).await;
+        replay_destination_conflict_cannot_make_a_circular_pair(&harness).await;
+        replay_episode_reference_invariants(&harness).await;
+        replay_keeps_the_reference_across_successive_corrections(&harness).await;
+        discovers_up_to_two_hundred_keys_in_one_page(&harness).await;
+        unreadable_plans_do_not_block_the_queue(&harness).await;
         explain_catalog(&harness.datastore).await;
         harness.finish().await;
     })

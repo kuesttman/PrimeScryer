@@ -284,6 +284,7 @@ pub trait IdentificationRepository: Send + Sync {
         routes: Vec<PlanRoute>,
     ) -> AppResult<()>;
     async fn status(&self, owner: &str, batch: &str) -> AppResult<Option<PlanStatus>>;
+    async fn resume(&self, owner: &str, batch: &str, version: i64) -> AppResult<()>;
     async fn resolve(
         &self,
         owner: &str,
@@ -403,6 +404,23 @@ impl Identification {
             check_library_access(app, actor, &status.routes).await?;
         }
         Ok(status)
+    }
+
+    pub async fn resume(
+        &self,
+        app: &AppUseCase,
+        actor: &User,
+        batch: &str,
+        expected_version: i64,
+    ) -> AppResult<()> {
+        self.status(app, actor, batch)
+            .await?
+            .ok_or_else(|| refused(refusal::PLAN_STATE))?;
+        self.store
+            .resume(&actor.id, batch, expected_version)
+            .await?;
+        self.wake.notify_one();
+        Ok(())
     }
 
     pub async fn resolve(

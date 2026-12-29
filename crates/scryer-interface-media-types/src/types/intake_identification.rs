@@ -85,7 +85,7 @@ pub enum IntakePlanState {
     Resolving,
     /// The groups and decisions are ready to read.
     Ready,
-    /// A definitive refusal stopped identification. The preview can be rebuilt.
+    /// Identification stopped. A failed checkpoint can be resumed after INTAKE_PLAN_FAILED.
     Failed,
 }
 
@@ -129,7 +129,7 @@ pub struct IntakePlanRoutePayload {
 pub struct IntakePlanStatusPayload {
     /// Current worker state.
     state: IntakePlanState,
-    /// Current plan version for requesting a rebuild.
+    /// Current plan version for requesting a rebuild or resuming identification.
     version: Long,
     /// Stable failure reason when the worker stopped.
     reason: Option<String>,
