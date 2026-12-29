@@ -50,6 +50,13 @@ An unobserved measure is indeterminate. Computed tags such as
 `contains` rules and return up to 500 checks per subject. Preview omits
 checks from excluded subjects.
 
+Each `fileTags` group identifies the file with `fileId`, `titleId`,
+`fileName` (base name) and `subjectIds` (included evaluated items, such as
+episodes sharing the file). A tag's `evidence` lists its distinct checks
+with `measure`, `measuredValue` and `threshold`. Its final status is
+`MARKED` if any check marks it, otherwise `INDETERMINATE` if any check
+has an unknown value, and `CLEAR` if all checks are clear.
+
 A transcode head always names its choice: a bare `transcode` head is refused
 (`RULE_TRANSCODE_CHOICE_REQUIRED`). A file the profile already made at its
 current revision, or one with an open transcode job of that profile, is not

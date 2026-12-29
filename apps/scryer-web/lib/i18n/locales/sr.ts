@@ -15331,6 +15331,8 @@ const sr: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Транскодирај епизоду, уз задржавање оригинала",
   "ruleOutput.lifecycle.mark_file_tags": "Провера ознака датотека",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Провера ознака датотека епизоде",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Транскодирај епизоду, уз замену оригинала",
   "ruleSubject.lifecycle.title": "Наслов",

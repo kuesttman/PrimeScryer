@@ -15344,6 +15344,8 @@ const fr: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Transcoder l'épisode en conservant l’original",
   "ruleOutput.lifecycle.mark_file_tags": "Vérifier les étiquettes de fichier",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Vérifier les étiquettes de fichier de l'épisode",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Transcoder l'épisode en remplaçant l’original",
   "ruleSubject.lifecycle.title": "Titre",

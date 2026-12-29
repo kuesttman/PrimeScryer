@@ -15365,6 +15365,8 @@ const sv: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Koda om avsnittet och behåll originalet",
   "ruleOutput.lifecycle.mark_file_tags": "Kontrollera filtaggar",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Kontrollera avsnittets filtaggar",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Koda om avsnittet och ersätt originalet",
   "ruleSubject.lifecycle.title": "Titel",

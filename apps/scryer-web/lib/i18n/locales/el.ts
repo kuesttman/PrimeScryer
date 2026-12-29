@@ -15653,6 +15653,8 @@ const el: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Διακωδικοποίηση επεισοδίου με διατήρηση του πρωτοτύπου",
   "ruleOutput.lifecycle.mark_file_tags": "Έλεγχοι ετικετών αρχείων",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Έλεγχοι ετικετών αρχείων του επεισοδίου",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Διακωδικοποίηση επεισοδίου με αντικατάσταση του πρωτοτύπου",
   "ruleSubject.lifecycle.title": "Τίτλος",

@@ -359,6 +359,8 @@ fn actions_in_execution_order(actions: &LifecycleActions) -> Vec<OrderedAction> 
             Head::DeleteTitle,
             Some(Step::DeleteTitleAndFiles),
         ),
+        // Preview-only: report the head without creating an execution step.
+        (!actions.mark_file_tags.is_empty(), Head::MarkFileTags, None),
         (actions.notify.is_some(), Head::Notify, None),
     ]
     .into_iter()

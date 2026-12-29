@@ -14773,6 +14773,8 @@ const cs: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Překódovat epizodu a ponechat původní",
   "ruleOutput.lifecycle.mark_file_tags": "Kontroly štítků souborů",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Kontroly štítků souborů epizody",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Překódovat epizodu a nahradit původní",
   "ruleSubject.lifecycle.title": "Titul",

@@ -15136,6 +15136,8 @@ const ru: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Перекодировать эпизод с сохранением исходного",
   "ruleOutput.lifecycle.mark_file_tags": "Проверка меток файлов",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Проверка меток файлов эпизода",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Перекодировать эпизод с заменой исходного",
   "ruleSubject.lifecycle.title": "Тайтл",

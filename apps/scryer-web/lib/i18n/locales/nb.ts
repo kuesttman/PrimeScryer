@@ -15340,6 +15340,8 @@ const nb: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Omkod episode og behold originalen",
   "ruleOutput.lifecycle.mark_file_tags": "Kontroll av filtagger",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Kontroll av filtagger for episoden",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Omkod episode og erstatt originalen",
   "ruleSubject.lifecycle.title": "Tittel",

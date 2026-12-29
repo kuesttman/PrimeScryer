@@ -2366,8 +2366,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Intake filter preview adds three objects, two inputs and three enums: 1435->1443.
         // Missing library inventory adds ten objects, one input and one enum: 1443->1455.
         // The intake inventory adds seven objects, one input and two enums: 1455->1465.
-        // File tag preview adds two objects and one enum: 1465->1468.
-        1468,
+        // File tag preview adds three objects and one enum: 1465->1469.
+        1469,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2551,7 +2551,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Intake filter preview adds three payloads: 760->763.
     // Missing library inventory adds ten payloads: 763->773.
     // The intake inventory adds seven payloads: 773->780.
-    assert_eq!(kind_count("OBJECT"), 782);
+    // File tag preview adds three payloads: 780->783.
+    assert_eq!(kind_count("OBJECT"), 783);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

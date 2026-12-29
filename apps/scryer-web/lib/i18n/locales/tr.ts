@@ -15059,6 +15059,8 @@ const tr: LocaleDictionary = {
     "Sezonu dönüştür, özgünün yerine koy",
   "ruleOutput.lifecycle.transcode_episode_keep": "Bölümü dönüştür, özgünü koru",
   "ruleOutput.lifecycle.mark_file_tags": "Dosya etiketi denetimleri",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Bölüm dosyası etiketi denetimleri",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Bölümü dönüştür, özgünün yerine koy",
   "ruleSubject.lifecycle.title": "Yapım",

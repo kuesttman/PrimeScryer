@@ -15180,6 +15180,8 @@ const pt_BR: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Transcodificar o episódio mantendo o original",
   "ruleOutput.lifecycle.mark_file_tags": "Verificar etiquetas de arquivos",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Verificar etiquetas de arquivos do episódio",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Transcodificar o episódio substituindo o original",
   "ruleSubject.lifecycle.title": "Título",

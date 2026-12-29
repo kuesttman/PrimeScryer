@@ -15262,6 +15262,8 @@ const fi: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Transkoodaa jakso ja säilytä alkuperäinen",
   "ruleOutput.lifecycle.mark_file_tags": "Tiedostotunnisteiden tarkistukset",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Jakson tiedostotunnisteiden tarkistukset",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Transkoodaa jakso ja korvaa alkuperäinen",
   "ruleSubject.lifecycle.title": "Nimike",

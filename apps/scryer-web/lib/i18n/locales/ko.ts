@@ -14643,6 +14643,7 @@ const ko: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "에피소드를 트랜스코딩하고 원본 유지",
   "ruleOutput.lifecycle.mark_file_tags": "파일 태그 확인",
+  "ruleOutput.lifecycle.mark_file_tags_episode": "에피소드 파일 태그 확인",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "에피소드를 트랜스코딩하고 원본 교체",
   "ruleSubject.lifecycle.title": "타이틀",

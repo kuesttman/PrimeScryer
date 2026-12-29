@@ -15309,6 +15309,8 @@ const da: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Transkod afsnit, behold originalen",
   "ruleOutput.lifecycle.mark_file_tags": "Kontrol af filtags",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Kontrol af afsnittets filtags",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Transkod afsnit, erstat originalen",
   "ruleSubject.lifecycle.title": "Titel",

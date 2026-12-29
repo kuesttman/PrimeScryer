@@ -16473,19 +16473,29 @@ type LifecyclePreviewFileTag {
 	"""
 	definition: FileTagDefinitionPayload!
 	"""
-	Whether the evidence would mark the file.
+	Final result across checks: marked wins over indeterminate, then clear.
 	"""
 	status: LifecyclePreviewFileTagStatus!
 	"""
-	Measure used by the check: video_height, video_bitrate_kbps or video_codec.
+	Distinct evidence from the checks for this tag and file.
+	"""
+	evidence: [LifecyclePreviewFileTagEvidence!]!
+}
+
+"""
+Evidence from one check for a file tag.
+"""
+type LifecyclePreviewFileTagEvidence {
+	"""
+	Measure used by the check.
 	"""
 	measure: String!
 	"""
-	Value from file analysis, or null when it is indeterminate.
+	Observed value, in the measure's format, or null when indeterminate.
 	"""
 	measuredValue: String
 	"""
-	Minimum height or bitrate, or the expected canonical video codec.
+	Threshold used for the measure.
 	"""
 	threshold: String!
 }
@@ -16503,7 +16513,7 @@ enum LifecyclePreviewFileTagStatus {
 	"""
 	CLEAR
 	"""
-	File analysis does not establish the measured value.
+	The available facts do not establish the measured value.
 	"""
 	INDETERMINATE
 }
@@ -16517,7 +16527,19 @@ type LifecyclePreviewFileTags {
 	"""
 	fileId: ID!
 	"""
-	One result per tag definition. Across subjects, marked wins over indeterminate and clear.
+	ID of the title that owns the file.
+	"""
+	titleId: ID!
+	"""
+	Base name of the file.
+	"""
+	fileName: String!
+	"""
+	IDs of included subjects evaluated with this file, such as episode IDs.
+	"""
+	subjectIds: [ID!]!
+	"""
+	One result per tag definition.
 	"""
 	tags: [LifecyclePreviewFileTag!]!
 }

@@ -7,7 +7,7 @@
 //!
 //! [`preview_lifecycle_rule`]: AppUseCase::preview_lifecycle_rule
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use chrono::Utc;
 use scryer_domain::{
@@ -1060,6 +1060,7 @@ impl AppUseCase {
         let mut titles = self.select_preview_titles(&request.selection).await?;
         titles.retain(|title| library_ids.is_empty() || library_ids.contains(&title.library_id));
         let mut file_tags = FileTagPreviews::new();
+        let mut file_subjects: HashMap<String, BTreeSet<String>> = HashMap::new();
         let previews_file_tags = declared.marks_file_tags();
         let definitions = if previews_file_tags {
             let disabled = self.disabled_facets().await?;
@@ -1433,7 +1434,7 @@ impl AppUseCase {
                             &definitions,
                         ) {
                             Ok(checks) => {
-                                let status = checks.iter().map(|(_, check)| check.status).max();
+                                let status = checks.iter().map(|check| check.status).max();
                                 if !excluded {
                                     merge_preview(&mut file_tags, checks);
                                 }
@@ -1461,6 +1462,20 @@ impl AppUseCase {
                                 outcome = None;
                                 actions = None;
                             }
+                        }
+                    }
+                    // A shared file can belong to an evaluated episode even
+                    // when that episode emitted no check for it.
+                    if previews_file_tags && !excluded && outcome.is_some() {
+                        for file in subject
+                            .files
+                            .iter()
+                            .filter(|file| file.title_id == title.id)
+                        {
+                            file_subjects
+                                .entry(file.id.clone())
+                                .or_default()
+                                .insert(subject.id.clone());
                         }
                     }
                     let (error_code, error) = error.unzip();
@@ -1582,6 +1597,9 @@ impl AppUseCase {
                 crate::error_reasons::lifecycle::PREVIEW_SUBJECT_OUTSIDE_LIBRARIES,
                 "preview subject is missing, outside the rule libraries, or does not belong to the selected titles and scope",
             ));
+        }
+        for (file_id, file) in &mut file_tags {
+            file.subject_ids = file_subjects.remove(file_id).unwrap_or_default();
         }
         Ok(LifecyclePreviewResult {
             rule_set_id,

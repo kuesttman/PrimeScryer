@@ -15018,6 +15018,8 @@ const nl: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Aflevering transcoderen, origineel behouden",
   "ruleOutput.lifecycle.mark_file_tags": "Bestandstags controleren",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Bestandstags van aflevering controleren",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Aflevering transcoderen, origineel vervangen",
   "ruleSubject.lifecycle.title": "Titel",

@@ -13457,6 +13457,7 @@ const zh_HK: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_season_replace": "轉碼整季並取代原始檔案",
   "ruleOutput.lifecycle.transcode_episode_keep": "轉碼單集並保留原始檔案",
   "ruleOutput.lifecycle.mark_file_tags": "檢查檔案標籤",
+  "ruleOutput.lifecycle.mark_file_tags_episode": "檢查單集檔案標籤",
   "ruleOutput.lifecycle.transcode_episode_replace": "轉碼單集並取代原始檔案",
   "ruleSubject.lifecycle.title": "作品",
   "ruleSubject.lifecycle.season": "季",

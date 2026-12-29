@@ -470,7 +470,13 @@ pub struct LifecyclePreviewPayload {
 pub struct LifecyclePreviewFileTags {
     /// Stable ID of the media file evaluated by the rule.
     pub file_id: ID,
-    /// One result per tag definition. Across subjects, marked wins over indeterminate and clear.
+    /// ID of the title that owns the file.
+    pub title_id: ID,
+    /// Base name of the file.
+    pub file_name: String,
+    /// IDs of included subjects evaluated with this file, such as episode IDs.
+    pub subject_ids: Vec<ID>,
+    /// One result per tag definition.
     pub tags: Vec<LifecyclePreviewFileTag>,
 }
 
@@ -479,13 +485,20 @@ pub struct LifecyclePreviewFileTags {
 pub struct LifecyclePreviewFileTag {
     /// Definition of the file tag under consideration.
     pub definition: FileTagDefinitionPayload,
-    /// Whether the evidence would mark the file.
+    /// Final result across checks: marked wins over indeterminate, then clear.
     pub status: LifecyclePreviewFileTagStatus,
-    /// Measure used by the check: video_height, video_bitrate_kbps or video_codec.
+    /// Distinct evidence from the checks for this tag and file.
+    pub evidence: Vec<LifecyclePreviewFileTagEvidence>,
+}
+
+/// Evidence from one check for a file tag.
+#[derive(SimpleObject, Clone)]
+pub struct LifecyclePreviewFileTagEvidence {
+    /// Measure used by the check.
     pub measure: String,
-    /// Value from file analysis, or null when it is indeterminate.
+    /// Observed value, in the measure's format, or null when indeterminate.
     pub measured_value: Option<String>,
-    /// Minimum height or bitrate, or the expected canonical video codec.
+    /// Threshold used for the measure.
     pub threshold: String,
 }
 
@@ -496,7 +509,7 @@ pub enum LifecyclePreviewFileTagStatus {
     Marked,
     /// The observed value does not meet the rule's tagging condition.
     Clear,
-    /// File analysis does not establish the measured value.
+    /// The available facts do not establish the measured value.
     Indeterminate,
 }
 

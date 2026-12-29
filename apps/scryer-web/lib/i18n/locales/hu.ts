@@ -15325,6 +15325,8 @@ const hu: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Epizód átkódolása, az eredeti megtartásával",
   "ruleOutput.lifecycle.mark_file_tags": "Fájlcímkék ellenőrzése",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Az epizód fájlcímkéinek ellenőrzése",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Epizód átkódolása, az eredeti cseréjével",
   "ruleSubject.lifecycle.title": "Cím",

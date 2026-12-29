@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use scryer_rules::lifecycle_actions::{
     FileTagThreshold, LifecycleActionLiteral, LifecycleFileTagCheck,
@@ -21,13 +21,33 @@ pub enum FileTagPreviewStatus {
 #[derive(Debug, Clone)]
 pub struct FileTagPreview {
     pub definition: FileTagDefinition,
+    pub status: FileTagPreviewStatus,
+    pub evidence: BTreeSet<FileTagPreviewEvidence>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct FileTagPreviewEvidence {
     pub measure: &'static str,
     pub measured_value: Option<String>,
     pub threshold: String,
-    pub status: FileTagPreviewStatus,
 }
 
-pub type FileTagPreviews = BTreeMap<String, BTreeMap<String, FileTagPreview>>;
+#[derive(Debug, Clone)]
+pub struct FileTagFilePreview {
+    pub title_id: String,
+    pub file_name: String,
+    pub subject_ids: BTreeSet<String>,
+    pub tags: BTreeMap<String, FileTagPreview>,
+}
+
+pub type FileTagPreviews = BTreeMap<String, FileTagFilePreview>;
+
+pub(super) struct EvaluatedFileTagCheck<'a> {
+    file: &'a TitleMediaFile,
+    definition: &'a FileTagDefinition,
+    evidence: FileTagPreviewEvidence,
+    pub status: FileTagPreviewStatus,
+}
 
 pub(super) fn preview_only() -> AppError {
     super::service::stored_actions_refused(FILE_TAG_PREVIEW_ONLY)
@@ -99,11 +119,11 @@ impl AppUseCase {
 }
 
 pub(super) fn preview_checks<'a>(
-    checks: &'a [LifecycleFileTagCheck],
-    files: &[TitleMediaFile],
+    checks: &[LifecycleFileTagCheck],
+    files: &'a [TitleMediaFile],
     title_id: &str,
-    definitions: &HashMap<String, FileTagDefinition>,
-) -> AppResult<Vec<(&'a str, FileTagPreview)>> {
+    definitions: &'a HashMap<String, FileTagDefinition>,
+) -> AppResult<Vec<EvaluatedFileTagCheck<'a>>> {
     if checks.is_empty() {
         return Ok(Vec::new());
     }
@@ -115,7 +135,7 @@ pub(super) fn preview_checks<'a>(
     checks
         .iter()
         .map(|check| {
-            let file = files.get(check.file_id.as_str()).ok_or_else(|| {
+            let file = files.get(check.file_id.as_str()).copied().ok_or_else(|| {
                 AppError::validation_refused(
                     FILE_TAG_FILE_OUTSIDE_SUBJECT,
                     "A file tag check named a file outside the live subject inventory.",
@@ -124,17 +144,13 @@ pub(super) fn preview_checks<'a>(
             let definition = definitions.get(&check.tag_code).ok_or_else(|| {
                 AppError::validation_refused(DEFINITION_NOT_FOUND, "The file tag does not exist.")
             })?;
-            let (measure, measured_value, threshold, status) = evidence(file, &check.threshold);
-            Ok((
-                check.file_id.as_str(),
-                FileTagPreview {
-                    definition: definition.clone(),
-                    measure,
-                    measured_value,
-                    threshold,
-                    status,
-                },
-            ))
+            let (evidence, status) = evidence(file, &check.threshold);
+            Ok(EvaluatedFileTagCheck {
+                file,
+                definition,
+                evidence,
+                status,
+            })
         })
         .collect()
 }
@@ -142,7 +158,7 @@ pub(super) fn preview_checks<'a>(
 fn evidence(
     file: &TitleMediaFile,
     threshold: &FileTagThreshold,
-) -> (&'static str, Option<String>, String, FileTagPreviewStatus) {
+) -> (FileTagPreviewEvidence, FileTagPreviewStatus) {
     let numeric = |value: Option<i32>, threshold: i32| {
         value
             .filter(|value| *value > 0)
@@ -171,20 +187,41 @@ fn evidence(
         Some((value, false)) => (Some(value), FileTagPreviewStatus::Clear),
         None => (None, FileTagPreviewStatus::Indeterminate),
     };
-    (measure, measured_value, threshold, status)
+    (
+        FileTagPreviewEvidence {
+            measure,
+            measured_value,
+            threshold,
+        },
+        status,
+    )
 }
 
-pub(super) fn merge_preview(previews: &mut FileTagPreviews, checks: Vec<(&str, FileTagPreview)>) {
-    for (file, check) in checks {
-        previews
-            .entry(file.to_string())
-            .or_default()
+pub(super) fn merge_preview(
+    previews: &mut FileTagPreviews,
+    checks: Vec<EvaluatedFileTagCheck<'_>>,
+) {
+    for check in checks {
+        let file = previews.entry(check.file.id.clone()).or_insert_with(|| {
+            let path = crate::stored_paths::stored_path_to_path_buf(&check.file.file_path);
+            FileTagFilePreview {
+                title_id: check.file.title_id.clone(),
+                file_name: path
+                    .file_name()
+                    .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
+                subject_ids: BTreeSet::new(),
+                tags: BTreeMap::new(),
+            }
+        });
+        let tag = file
+            .tags
             .entry(check.definition.id.clone())
-            .and_modify(|previous| {
-                if check.status > previous.status {
-                    *previous = check.clone();
-                }
-            })
-            .or_insert(check);
+            .or_insert_with(|| FileTagPreview {
+                definition: check.definition.clone(),
+                status: check.status,
+                evidence: BTreeSet::new(),
+            });
+        tag.status = tag.status.max(check.status);
+        tag.evidence.insert(check.evidence);
     }
 }

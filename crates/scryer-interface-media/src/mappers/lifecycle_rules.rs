@@ -429,9 +429,13 @@ pub fn from_lifecycle_preview_result(result: AppPreviewResult) -> LifecyclePrevi
         file_tags: result
             .file_tags
             .into_iter()
-            .map(|(file_id, tags)| LifecyclePreviewFileTags {
+            .map(|(file_id, file)| LifecyclePreviewFileTags {
                 file_id: ID::from(file_id),
-                tags: tags
+                title_id: ID::from(file.title_id),
+                file_name: file.file_name,
+                subject_ids: file.subject_ids.into_iter().map(ID::from).collect(),
+                tags: file
+                    .tags
                     .into_values()
                     .map(|tag| LifecyclePreviewFileTag {
                         definition: tag.definition.into(),
@@ -440,9 +444,15 @@ pub fn from_lifecycle_preview_result(result: AppPreviewResult) -> LifecyclePrevi
                             Status::Indeterminate => LifecyclePreviewFileTagStatus::Indeterminate,
                             Status::Clear => LifecyclePreviewFileTagStatus::Clear,
                         },
-                        measure: tag.measure.to_string(),
-                        measured_value: tag.measured_value,
-                        threshold: tag.threshold,
+                        evidence: tag
+                            .evidence
+                            .into_iter()
+                            .map(|evidence| LifecyclePreviewFileTagEvidence {
+                                measure: evidence.measure.to_string(),
+                                measured_value: evidence.measured_value,
+                                threshold: evidence.threshold,
+                            })
+                            .collect(),
                     })
                     .collect(),
             })

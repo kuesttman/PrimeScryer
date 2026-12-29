@@ -15020,6 +15020,8 @@ const ja: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "エピソードをトランスコードして元のファイルを残す",
   "ruleOutput.lifecycle.mark_file_tags": "ファイルタグの確認",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "エピソードのファイルタグの確認",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "エピソードをトランスコードして元のファイルを置き換える",
   "ruleSubject.lifecycle.title": "タイトル",

@@ -224,14 +224,7 @@ fn lifecycle_output(head: LifecycleActionHead) -> RuleBuilderOutputDescriptor {
     RuleBuilderOutputDescriptor {
         id: lifecycle_output_id(head),
         head: head.rule_name(),
-        label_key: format!(
-            "ruleOutput.lifecycle.{}",
-            if head.marks_file_tags() {
-                head.base().rule_name()
-            } else {
-                head.rule_name()
-            }
-        ),
+        label_key: format!("ruleOutput.lifecycle.{}", head.rule_name()),
         action_label_key: (head.base() != head)
             .then(|| format!("ruleOutput.lifecycle.{}", head.base().rule_name())),
         help_key: None,

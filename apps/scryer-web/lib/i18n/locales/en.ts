@@ -15014,6 +15014,7 @@ const en: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Transcode episode, keeping the original",
   "ruleOutput.lifecycle.mark_file_tags": "File tag checks",
+  "ruleOutput.lifecycle.mark_file_tags_episode": "Episode file tag checks",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Transcode episode, replacing the original",
   "ruleSubject.lifecycle.title": "Title",

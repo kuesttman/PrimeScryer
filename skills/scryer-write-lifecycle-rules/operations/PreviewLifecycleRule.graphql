@@ -5,12 +5,13 @@ mutation PreviewLifecycleRule($input: PreviewLifecycleRuleInput!) {
   previewLifecycleRule(input: $input) {
     fileTags {
       fileId
+      titleId
+      fileName
+      subjectIds
       tags {
         definition { id code name }
         status
-        measure
-        measuredValue
-        threshold
+        evidence { measure measuredValue threshold }
       }
     }
     titles {

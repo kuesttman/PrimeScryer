@@ -15345,6 +15345,8 @@ const uk: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Перекодувати епізод, зберігши оригінал",
   "ruleOutput.lifecycle.mark_file_tags": "Перевірка міток файлів",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Перевірка міток файлів епізоду",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Перекодувати епізод, замінивши оригінал",
   "ruleSubject.lifecycle.title": "Тайтл",

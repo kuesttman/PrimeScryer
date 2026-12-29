@@ -111,7 +111,7 @@
     {
       "id": "MARK_FILE_TAGS_EPISODE",
       "head": "mark_file_tags_episode",
-      "labelKey": "ruleOutput.lifecycle.mark_file_tags",
+      "labelKey": "ruleOutput.lifecycle.mark_file_tags_episode",
       "actionLabelKey": "ruleOutput.lifecycle.mark_file_tags",
       "helpKey": null,
       "valueKind": "FILE_TAG_CHECKS",

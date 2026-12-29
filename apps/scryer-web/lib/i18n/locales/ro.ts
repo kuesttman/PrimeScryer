@@ -15616,6 +15616,8 @@ const ro: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Transcodează episodul, păstrând originalul",
   "ruleOutput.lifecycle.mark_file_tags": "Verificarea etichetelor de fișiere",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Verificarea etichetelor de fișiere ale episodului",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Transcodează episodul, înlocuind originalul",
   "ruleSubject.lifecycle.title": "Titlu",

@@ -1336,6 +1336,20 @@ async fn listing_filters_by_decided_action_and_rule_set_before_the_limit() {
         ),
         // Text that is not JSON decides nothing and does not fail the read.
         decided_candidate("unreadable", "rule-a", "title", 9, Some("not json".into())),
+        decided_candidate(
+            "checks-title-file-tag",
+            "rule-a",
+            "title",
+            10,
+            Some(r#"{"mark_file_tags":[{"file_id":"fixture-file","tag_code":"LOW_QUALITY","threshold":{"VideoHeight":720}}]}"#.into()),
+        ),
+        decided_candidate(
+            "checks-episode-file-tag",
+            "rule-a",
+            "episode",
+            11,
+            Some(r#"{"mark_file_tags":[{"file_id":"fixture-episode-file","tag_code":"LOW_QUALITY","threshold":{"VideoHeight":720}}]}"#.into()),
+        ),
     ];
     for row in &seeded {
         store.create_candidate(row).await.expect("create");
@@ -1373,6 +1387,23 @@ async fn listing_filters_by_decided_action_and_rule_set_before_the_limit() {
         .await);
         assert_eq!(found, expected, "{head:?}");
     }
+
+    assert_eq!(
+        ids(list(LifecycleCandidateQuery {
+            action_heads: vec![DecidedActionHead::MarkFileTags],
+            ..Default::default()
+        })
+        .await),
+        vec!["checks-title-file-tag", "checks-episode-file-tag"]
+    );
+    assert_eq!(
+        ids(list(LifecycleCandidateQuery {
+            action_heads: vec![DecidedActionHead::MarkFileTagsEpisode],
+            ..Default::default()
+        })
+        .await),
+        vec!["checks-episode-file-tag"]
+    );
 
     assert_eq!(
         ids(list(LifecycleCandidateQuery {
