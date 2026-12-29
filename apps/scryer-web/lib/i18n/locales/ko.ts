@@ -3513,6 +3513,8 @@ const ko: LocaleDictionary = {
     "파일 또는 폴더 소유가 변경되었습니다. 적용하기 전에 미리보기를 새로고침하세요.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "계속하기 전에 표시된 영구 삭제를 확인하세요.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "자동으로 계산된 파일 태그와 해당 정의는 변경할 수 없습니다.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "동일한 파일의 에피소드 연결 또는 세그먼트 기록이 서로 충돌합니다. 두 파일을 모두 보존했습니다.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9283,6 +9285,23 @@ const ko: LocaleDictionary = {
     "점수를 새로 고칠 수 없습니다. 선택 항목과 권한을 확인하세요.",
   "mediaFile.primary": "기본",
   "mediaFile.additional": "추가",
+  "fileTags.missingMedium": "중간 해상도 없음",
+  "fileTags.missingMediumDetail":
+    "예상한 중간 해상도 범위에 해당하는 버전이 없습니다.",
+  "fileTags.lowQuality": "낮은 품질",
+  "fileTags.lowQualityDetail": "이 파일의 품질이 예상 수준보다 낮습니다.",
+  "fileTags.nonstandardCodec": "비표준 코덱",
+  "fileTags.nonstandardCodecDetail":
+    "이 파일은 예상 범위를 벗어난 코덱을 사용합니다.",
+  "fileTags.subtitledOnly": "자막판만 있음",
+  "fileTags.subtitledOnlyDetail":
+    "이 파일에는 포르투갈어 자막만 있고 포르투갈어 음성은 없습니다.",
+  "fileTags.unknownLanguage": "언어 미확인",
+  "fileTags.unknownLanguageDetail": "이 파일의 언어가 확인되지 않았습니다.",
+  "fileTags.episodeSegments": "연속되지 않는 에피소드",
+  "fileTags.episodeSegmentsDetail":
+    "이 파일에 연속되지 않는 에피소드가 포함된 것으로 확인되었습니다.",
+  "fileTags.readOnly": "읽기 전용",
   "mediaFile.makePrimary": "기본으로 설정",
   "mediaFile.audioCount": "{{count}}개 오디오",
   "mediaFile.commentary": "코멘터리",
@@ -10019,6 +10038,17 @@ const ko: LocaleDictionary = {
   "wanted.decSize": "크기",
   "wanted.decDate": "날짜",
   "wanted.scoreBreakdown": "점수 세부 내역",
+  "missingInventory.title": "누락된 콘텐츠",
+  "missingInventory.anyGap": "모든 누락",
+  "missingInventory.wholeSeasons": "시즌 전체 누락",
+  "missingInventory.singleGap": "정확히 한 에피소드 누락",
+  "missingInventory.empty": "누락된 항목이 없습니다.",
+  "missingInventory.firstPage": "첫 페이지",
+  "missingInventory.titles": "작품",
+  "missingInventory.arc": "스토리 아크 {{number}}",
+  "missingInventory.cursorInvalid":
+    "페이지가 더 이상 유효하지 않습니다. 첫 페이지로 돌아가세요.",
+  "missingInventory.scopeNotFound": "작품 또는 컬렉션을 찾을 수 없습니다.",
   "wanted.tabWanted": "찾는 항목",
   "wanted.tabCutoff": "컷오프 미충족",
   "wanted.tabWaiting": "공개 대기",
@@ -16788,6 +16818,18 @@ const ko: LocaleDictionary = {
   "drive.picker.loadMore": "더 불러오기",
   "drive.picker.choose": "“{{folder}}” 사용",
   "drive.picker.chooseNone": "먼저 드라이브를 여세요",
+  "intake.refusal.globInvalid":
+    "glob 패턴이 잘못되었거나 지원하지 않는 구문을 사용합니다.",
+  "intake.refusal.regexInvalid": "정규 표현식이 올바르지 않습니다.",
+  "intake.refusal.regexTooLarge": "컴파일된 정규 표현식이 너무 큽니다.",
+  "intake.refusal.limit": "입력 필터 미리보기가 제한을 초과했습니다.",
+  "intake.refusal.busy":
+    "입력 필터 미리보기가 이미 실행 중입니다. 다시 시도하세요.",
+  "intake.refusal.cursorInvalid":
+    "페이지 커서가 올바르지 않습니다. 새 미리보기를 시작하세요.",
+  "intake.refusal.outsideRoot": "설정된 Drive 루트 안의 폴더를 선택하세요.",
+  "intake.refusal.pathInvalid":
+    "Drive에 있는 이름을 입력 경로에 사용할 수 없습니다.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "이 키 파일은 사용할 수 없습니다. 서비스 계정의 JSON 키를 보내세요.",
   "error.reason.DRIVE_AUTH_FAILED":

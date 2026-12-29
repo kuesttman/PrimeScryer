@@ -54,6 +54,8 @@ const ro: LocaleDictionary = {
     "Fișierele sau proprietatea folderelor s-au schimbat. Reîmprospătați previzualizarea înainte de aplicare.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirmați ștergerile definitive listate înainte de a continua.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Etichetele calculate ale fișierelor și definițiile lor nu pot fi modificate.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Fișierele identice au legături cu episoadele sau înregistrări de segmente incompatibile. Ambele fișiere au fost păstrate.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9725,6 +9727,25 @@ const ro: LocaleDictionary = {
     "Punctajele nu au putut fi reîmprospătate. Verificați selecția și permisiunile.",
   "mediaFile.primary": "Principal",
   "mediaFile.additional": "Suplimentar",
+  "fileTags.missingMedium": "Lipsește versiunea medie",
+  "fileTags.missingMediumDetail":
+    "Nu există nicio versiune în intervalul mediu de rezoluție așteptat.",
+  "fileTags.lowQuality": "Calitate scăzută",
+  "fileTags.lowQualityDetail":
+    "Calitatea acestui fișier este sub nivelul așteptat.",
+  "fileTags.nonstandardCodec": "Codec atipic",
+  "fileTags.nonstandardCodecDetail":
+    "Acest fișier folosește un codec din afara listei așteptate.",
+  "fileTags.subtitledOnly": "Doar cu subtitrări",
+  "fileTags.subtitledOnlyDetail":
+    "Fișierul are subtitrări în portugheză, dar nu are pistă audio în această limbă.",
+  "fileTags.unknownLanguage": "Limbă necunoscută",
+  "fileTags.unknownLanguageDetail":
+    "Limba acestui fișier nu a fost identificată.",
+  "fileTags.episodeSegments": "Episoade neconsecutive",
+  "fileTags.episodeSegmentsDetail":
+    "S-a confirmat că acest fișier conține episoade neconsecutive.",
+  "fileTags.readOnly": "Doar în citire",
   "mediaFile.makePrimary": "Fă principal",
   "mediaFile.audioCount": "Audio: {{count}}",
   "mediaFile.commentary": "Comentariu",
@@ -10563,6 +10584,17 @@ const ro: LocaleDictionary = {
   "wanted.decSize": "Dimensiune",
   "wanted.decDate": "Dată",
   "wanted.scoreBreakdown": "Detalierea punctajului",
+  "missingInventory.title": "Conținut lipsă",
+  "missingInventory.anyGap": "Orice lipsă",
+  "missingInventory.wholeSeasons": "Sezoane întregi lipsă",
+  "missingInventory.singleGap": "Lipsește exact un episod",
+  "missingInventory.empty": "Nu s-a găsit conținut lipsă.",
+  "missingInventory.firstPage": "Prima pagină",
+  "missingInventory.titles": "Titluri",
+  "missingInventory.arc": "Arc narativ {{number}}",
+  "missingInventory.cursorInvalid":
+    "Pagina nu mai este validă. Revino la prima pagină.",
+  "missingInventory.scopeNotFound": "Titlul sau colecția nu a fost găsită.",
   "wanted.tabWanted": "Elemente dorite",
   "wanted.tabCutoff": "Prag neatins",
   "wanted.tabWaiting": "În așteptare",
@@ -17532,6 +17564,20 @@ const ro: LocaleDictionary = {
   "drive.picker.loadMore": "Încărcați mai multe",
   "drive.picker.choose": "Folosiți „{{folder}}”",
   "drive.picker.chooseNone": "Deschideți mai întâi o unitate",
+  "intake.refusal.globInvalid":
+    "Modelul glob nu este valid sau folosește o sintaxă neacceptată.",
+  "intake.refusal.regexInvalid": "Expresia regulată nu este validă.",
+  "intake.refusal.regexTooLarge": "Expresia regulată compilată este prea mare.",
+  "intake.refusal.limit":
+    "Previzualizarea filtrelor de intrare depășește o limită.",
+  "intake.refusal.busy":
+    "O previzualizare a filtrelor de intrare este deja în curs. Încearcă din nou.",
+  "intake.refusal.cursorInvalid":
+    "Cursorul paginii nu este valid. Pornește o previzualizare nouă.",
+  "intake.refusal.outsideRoot":
+    "Alege un dosar din rădăcina configurată în Drive.",
+  "intake.refusal.pathInvalid":
+    "Un nume din Drive nu poate fi reprezentat într-o cale de intrare.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Acest fișier cheie nu poate fi folosit. Trimiteți cheia JSON a unui cont de serviciu.",
   "error.reason.DRIVE_AUTH_FAILED":

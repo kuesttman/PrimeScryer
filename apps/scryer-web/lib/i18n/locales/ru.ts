@@ -3593,6 +3593,23 @@ const ru: LocaleDictionary = {
   "mediaFile.scanFailed": "Ошибка сканирования",
   "mediaFile.primary": "Основной",
   "mediaFile.additional": "Дополнительный",
+  "fileTags.missingMedium": "Нет средней версии",
+  "fileTags.missingMediumDetail":
+    "Нет версии в ожидаемом среднем диапазоне разрешений.",
+  "fileTags.lowQuality": "Низкое качество",
+  "fileTags.lowQualityDetail": "Качество этого файла ниже ожидаемого.",
+  "fileTags.nonstandardCodec": "Нестандартный кодек",
+  "fileTags.nonstandardCodecDetail":
+    "Файл использует кодек, которого нет в ожидаемом наборе.",
+  "fileTags.subtitledOnly": "Только с субтитрами",
+  "fileTags.subtitledOnlyDetail":
+    "В этом файле есть субтитры на португальском, но нет звуковой дорожки на этом языке.",
+  "fileTags.unknownLanguage": "Неизвестный язык",
+  "fileTags.unknownLanguageDetail": "Язык этого файла не определён.",
+  "fileTags.episodeSegments": "Несмежные эпизоды",
+  "fileTags.episodeSegmentsDetail":
+    "Подтверждено, что этот файл содержит эпизоды, которые не идут подряд.",
+  "fileTags.readOnly": "Только чтение",
   "mediaFile.makePrimary": "Сделать основным",
   "mediaFile.audioCount": "{{count}} аудиодорожек",
   "mediaFile.subtitleCount": "{{count}} субтитров",
@@ -4210,6 +4227,17 @@ const ru: LocaleDictionary = {
   "wanted.decSize": "Размер",
   "wanted.decDate": "Дата",
   "wanted.scoreBreakdown": "Подробности оценки",
+  "missingInventory.title": "Отсутствующие материалы",
+  "missingInventory.anyGap": "Все пропуски",
+  "missingInventory.wholeSeasons": "Отсутствуют целые сезоны",
+  "missingInventory.singleGap": "Отсутствует ровно один эпизод",
+  "missingInventory.empty": "Отсутствующие материалы не найдены.",
+  "missingInventory.firstPage": "Первая страница",
+  "missingInventory.titles": "Названия",
+  "missingInventory.arc": "Сюжетная арка {{number}}",
+  "missingInventory.cursorInvalid":
+    "Страница больше недействительна. Вернитесь на первую страницу.",
+  "missingInventory.scopeNotFound": "Название или коллекция не найдены.",
   "wanted.tabWanted": "Разыскиваемые элементы",
   "wanted.tabCutoff": "Порог качества не достигнут",
   "wanted.tabWaiting": "Ожидают доступности",
@@ -14725,6 +14753,8 @@ const ru: LocaleDictionary = {
     "Файлы или принадлежность папок изменились. Обновите предпросмотр перед применением.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Подтвердите перечисленные безвозвратные удаления, чтобы продолжить.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Вычисляемые теги файлов и их определения нельзя изменять.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "У одинаковых файлов несовместимые связи с эпизодами или записи сегментов. Оба файла сохранены.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -17366,6 +17396,21 @@ const ru: LocaleDictionary = {
   "drive.picker.loadMore": "Загрузить ещё",
   "drive.picker.choose": "Использовать «{{folder}}»",
   "drive.picker.chooseNone": "Сначала откройте диск",
+  "intake.refusal.globInvalid":
+    "Шаблон glob недопустим или использует неподдерживаемый синтаксис.",
+  "intake.refusal.regexInvalid": "Регулярное выражение недопустимо.",
+  "intake.refusal.regexTooLarge":
+    "Скомпилированное регулярное выражение слишком велико.",
+  "intake.refusal.limit":
+    "Предпросмотр фильтров входной папки превышает допустимый предел.",
+  "intake.refusal.busy":
+    "Предпросмотр фильтров входной папки уже выполняется. Повторите попытку.",
+  "intake.refusal.cursorInvalid":
+    "Курсор страницы недействителен. Запустите новый предпросмотр.",
+  "intake.refusal.outsideRoot":
+    "Выберите папку внутри настроенной корневой папки Диска.",
+  "intake.refusal.pathInvalid":
+    "Имя на Диске невозможно представить в пути входной папки.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Этот файл ключа нельзя использовать. Отправьте ключ JSON сервисного аккаунта.",
   "error.reason.DRIVE_AUTH_FAILED":

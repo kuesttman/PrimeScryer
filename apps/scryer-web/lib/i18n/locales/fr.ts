@@ -3446,6 +3446,8 @@ const fr: LocaleDictionary = {
     "Des fichiers ou la propriété d'un dossier ont changé. Actualisez l'aperçu avant d'appliquer.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirmez les suppressions définitives listées avant de continuer.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Les étiquettes calculées des fichiers et leurs définitions ne peuvent pas être modifiées.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Les fichiers identiques ont des liens vers des épisodes ou des enregistrements de segments incompatibles. Les deux fichiers ont été conservés.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9666,6 +9668,25 @@ const fr: LocaleDictionary = {
     "Impossible d'actualiser les scores. Vérifiez votre sélection et vos permissions.",
   "mediaFile.primary": "Principal",
   "mediaFile.additional": "Supplémentaire",
+  "fileTags.missingMedium": "Version moyenne manquante",
+  "fileTags.missingMediumDetail":
+    "Aucune version n’est disponible dans la plage de résolution moyenne attendue.",
+  "fileTags.lowQuality": "Qualité faible",
+  "fileTags.lowQualityDetail":
+    "Ce fichier est en dessous du niveau de qualité attendu.",
+  "fileTags.nonstandardCodec": "Codec atypique",
+  "fileTags.nonstandardCodecDetail":
+    "Ce fichier utilise un codec en dehors de la liste attendue.",
+  "fileTags.subtitledOnly": "Sous-titré uniquement",
+  "fileTags.subtitledOnlyDetail":
+    "Ce fichier contient des sous-titres en portugais, mais aucune piste audio dans cette langue.",
+  "fileTags.unknownLanguage": "Langue inconnue",
+  "fileTags.unknownLanguageDetail":
+    "La langue de ce fichier n’a pas été identifiée.",
+  "fileTags.episodeSegments": "Épisodes non consécutifs",
+  "fileTags.episodeSegmentsDetail":
+    "Il a été confirmé que ce fichier contient des épisodes non consécutifs.",
+  "fileTags.readOnly": "Lecture seule",
   "mediaFile.makePrimary": "Définir comme principal",
   "mediaFile.audioCount": "{{count}} audio",
   "mediaFile.commentary": "Commentaire",
@@ -10443,6 +10464,18 @@ const fr: LocaleDictionary = {
   "wanted.decSize": "Taille",
   "wanted.decDate": "Date",
   "wanted.scoreBreakdown": "Détail du score",
+  "missingInventory.title": "Contenus manquants",
+  "missingInventory.anyGap": "Tous les manques",
+  "missingInventory.wholeSeasons": "Saisons entières manquantes",
+  "missingInventory.singleGap": "Exactement un épisode manquant",
+  "missingInventory.empty": "Aucun contenu manquant trouvé.",
+  "missingInventory.firstPage": "Première page",
+  "missingInventory.titles": "Titres",
+  "missingInventory.arc": "Arc {{number}}",
+  "missingInventory.cursorInvalid":
+    "La page n’est plus valide. Revenez à la première page.",
+  "missingInventory.scopeNotFound":
+    "Le titre ou la collection est introuvable.",
   "wanted.tabWanted": "Éléments recherchés",
   "wanted.tabCutoff": "Cutoff non atteint",
   "wanted.tabWaiting": "En attente de disponibilité",
@@ -17561,6 +17594,21 @@ const fr: LocaleDictionary = {
   "drive.picker.loadMore": "Charger plus",
   "drive.picker.choose": "Utiliser « {{folder}} »",
   "drive.picker.chooseNone": "Ouvrez d'abord un Drive",
+  "intake.refusal.globInvalid":
+    "Le motif glob est invalide ou utilise une syntaxe non prise en charge.",
+  "intake.refusal.regexInvalid": "L’expression régulière est invalide.",
+  "intake.refusal.regexTooLarge":
+    "L’expression régulière compilée est trop volumineuse.",
+  "intake.refusal.limit":
+    "L’aperçu des filtres du dossier d’entrée dépasse une limite.",
+  "intake.refusal.busy":
+    "Un aperçu des filtres du dossier d’entrée est déjà en cours. Réessayez.",
+  "intake.refusal.cursorInvalid":
+    "Le curseur de page est invalide. Lancez un nouvel aperçu.",
+  "intake.refusal.outsideRoot":
+    "Choisissez un dossier dans la racine Drive configurée.",
+  "intake.refusal.pathInvalid":
+    "Un nom dans Drive ne peut pas être représenté dans un chemin d’entrée.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Ce fichier de clé est inutilisable. Envoyez la clé JSON d'un compte de service.",
   "error.reason.DRIVE_AUTH_FAILED":

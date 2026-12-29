@@ -55,6 +55,8 @@ const el: LocaleDictionary = {
     "Τα αρχεία ή η κυριότητα των φακέλων άλλαξαν. Ανανεώστε την προεπισκόπηση πριν από την εφαρμογή.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Επιβεβαιώστε τις οριστικές διαγραφές της λίστας πριν συνεχίσετε.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Οι υπολογιζόμενες ετικέτες αρχείων και οι ορισμοί τους δεν μπορούν να τροποποιηθούν.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Τα πανομοιότυπα αρχεία έχουν ασύμβατες συνδέσεις με επεισόδια ή εγγραφές τμημάτων. Διατηρήθηκαν και τα δύο αρχεία.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9752,6 +9754,25 @@ const el: LocaleDictionary = {
     "Δεν ήταν δυνατή η ανανέωση των βαθμολογιών. Ελέγξτε την επιλογή και τα δικαιώματά σας.",
   "mediaFile.primary": "Κύριο",
   "mediaFile.additional": "Πρόσθετο",
+  "fileTags.missingMedium": "Λείπει μεσαία έκδοση",
+  "fileTags.missingMediumDetail":
+    "Δεν υπάρχει έκδοση στο αναμενόμενο μεσαίο εύρος ανάλυσης.",
+  "fileTags.lowQuality": "Χαμηλή ποιότητα",
+  "fileTags.lowQualityDetail":
+    "Η ποιότητα αυτού του αρχείου είναι χαμηλότερη από την αναμενόμενη.",
+  "fileTags.nonstandardCodec": "Μη τυπικός κωδικοποιητής",
+  "fileTags.nonstandardCodecDetail":
+    "Το αρχείο χρησιμοποιεί κωδικοποιητή εκτός του αναμενόμενου συνόλου.",
+  "fileTags.subtitledOnly": "Μόνο με υπότιτλους",
+  "fileTags.subtitledOnlyDetail":
+    "Αυτό το αρχείο έχει πορτογαλικούς υπότιτλους, αλλά όχι πορτογαλικό ήχο.",
+  "fileTags.unknownLanguage": "Άγνωστη γλώσσα",
+  "fileTags.unknownLanguageDetail":
+    "Η γλώσσα αυτού του αρχείου δεν έχει αναγνωριστεί.",
+  "fileTags.episodeSegments": "Μη διαδοχικά επεισόδια",
+  "fileTags.episodeSegmentsDetail":
+    "Έχει επιβεβαιωθεί ότι αυτό το αρχείο περιέχει επεισόδια που δεν είναι διαδοχικά.",
+  "fileTags.readOnly": "Μόνο για ανάγνωση",
   "mediaFile.makePrimary": "Ορισμός ως κύριο",
   "mediaFile.audioCount": "Ήχος: {{count}}",
   "mediaFile.commentary": "Σχολιασμός",
@@ -10589,6 +10610,17 @@ const el: LocaleDictionary = {
   "wanted.decSize": "Μέγεθος",
   "wanted.decDate": "Ημερομηνία",
   "wanted.scoreBreakdown": "Ανάλυση βαθμολογίας",
+  "missingInventory.title": "Περιεχόμενο που λείπει",
+  "missingInventory.anyGap": "Οποιαδήποτε έλλειψη",
+  "missingInventory.wholeSeasons": "Λείπουν ολόκληρες σεζόν",
+  "missingInventory.singleGap": "Λείπει ακριβώς ένα επεισόδιο",
+  "missingInventory.empty": "Δεν βρέθηκαν στοιχεία που να λείπουν.",
+  "missingInventory.firstPage": "Πρώτη σελίδα",
+  "missingInventory.titles": "Τίτλοι",
+  "missingInventory.arc": "Κύκλος ιστορίας {{number}}",
+  "missingInventory.cursorInvalid":
+    "Η σελίδα δεν ισχύει πλέον. Επιστρέψτε στην πρώτη σελίδα.",
+  "missingInventory.scopeNotFound": "Δεν βρέθηκε ο τίτλος ή η συλλογή.",
   "wanted.tabWanted": "Ζητούμενα στοιχεία",
   "wanted.tabCutoff": "Κάτω από το όριο αναβάθμισης",
   "wanted.tabWaiting": "Σε αναμονή",
@@ -17596,6 +17628,21 @@ const el: LocaleDictionary = {
   "drive.picker.loadMore": "Φόρτωση περισσότερων",
   "drive.picker.choose": "Χρήση του «{{folder}}»",
   "drive.picker.chooseNone": "Ανοίξτε πρώτα έναν δίσκο",
+  "intake.refusal.globInvalid":
+    "Το μοτίβο glob είναι άκυρο ή χρησιμοποιεί μη υποστηριζόμενη σύνταξη.",
+  "intake.refusal.regexInvalid": "Η κανονική έκφραση δεν είναι έγκυρη.",
+  "intake.refusal.regexTooLarge":
+    "Η μεταγλωττισμένη κανονική έκφραση είναι πολύ μεγάλη.",
+  "intake.refusal.limit":
+    "Η προεπισκόπηση των φίλτρων εισόδου υπερβαίνει ένα όριο.",
+  "intake.refusal.busy":
+    "Εκτελείται ήδη προεπισκόπηση φίλτρων εισόδου. Δοκιμάστε ξανά.",
+  "intake.refusal.cursorInvalid":
+    "Ο δείκτης σελίδας δεν είναι έγκυρος. Ξεκινήστε νέα προεπισκόπηση.",
+  "intake.refusal.outsideRoot":
+    "Επιλέξτε φάκελο μέσα στη ρυθμισμένη ρίζα του Drive.",
+  "intake.refusal.pathInvalid":
+    "Ένα όνομα στο Drive δεν μπορεί να χρησιμοποιηθεί σε διαδρομή εισόδου.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Αυτό το αρχείο κλειδιού δεν μπορεί να χρησιμοποιηθεί. Στείλτε το κλειδί JSON ενός λογαριασμού υπηρεσίας.",
   "error.reason.DRIVE_AUTH_FAILED":

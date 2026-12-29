@@ -3554,6 +3554,8 @@ const it: LocaleDictionary = {
     "I file o la proprietà delle cartelle sono cambiati. Aggiorna l'anteprima prima di applicare.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Conferma le eliminazioni definitive elencate prima di continuare.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Le etichette calcolate dei file e le loro definizioni non possono essere modificate.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "I file identici hanno collegamenti agli episodi o registrazioni dei segmenti incompatibili. Entrambi i file sono stati conservati.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9607,6 +9609,25 @@ const it: LocaleDictionary = {
     "Impossibile aggiornare i punteggi. Controlla la selezione e i permessi.",
   "mediaFile.primary": "Principale",
   "mediaFile.additional": "Aggiuntivo",
+  "fileTags.missingMedium": "Manca versione media",
+  "fileTags.missingMediumDetail":
+    "Nessuna versione è disponibile nell’intervallo di risoluzione intermedio previsto.",
+  "fileTags.lowQuality": "Bassa qualità",
+  "fileTags.lowQualityDetail":
+    "La qualità di questo file è inferiore a quella prevista.",
+  "fileTags.nonstandardCodec": "Codec atipico",
+  "fileTags.nonstandardCodecDetail":
+    "Questo file usa un codec che non rientra tra quelli previsti.",
+  "fileTags.subtitledOnly": "Solo con sottotitoli",
+  "fileTags.subtitledOnlyDetail":
+    "Questo file contiene sottotitoli in portoghese, ma nessuna traccia audio in quella lingua.",
+  "fileTags.unknownLanguage": "Lingua sconosciuta",
+  "fileTags.unknownLanguageDetail":
+    "La lingua di questo file non è stata identificata.",
+  "fileTags.episodeSegments": "Episodi non consecutivi",
+  "fileTags.episodeSegmentsDetail":
+    "È stato confermato che questo file contiene episodi non consecutivi.",
+  "fileTags.readOnly": "Sola lettura",
   "mediaFile.makePrimary": "Rendi principale",
   "mediaFile.audioCount": "{{count}} audio",
   "mediaFile.commentary": "Commento",
@@ -10369,6 +10390,18 @@ const it: LocaleDictionary = {
   "wanted.decSize": "Dimensione",
   "wanted.decDate": "Data",
   "wanted.scoreBreakdown": "Dettaglio del punteggio",
+  "missingInventory.title": "Contenuti mancanti",
+  "missingInventory.anyGap": "Qualsiasi assenza",
+  "missingInventory.wholeSeasons": "Intere stagioni mancanti",
+  "missingInventory.singleGap": "Manca esattamente un episodio",
+  "missingInventory.empty": "Non è stato trovato alcun contenuto mancante.",
+  "missingInventory.firstPage": "Prima pagina",
+  "missingInventory.titles": "Titoli",
+  "missingInventory.arc": "Arco narrativo {{number}}",
+  "missingInventory.cursorInvalid":
+    "La pagina non è più valida. Torna alla prima pagina.",
+  "missingInventory.scopeNotFound":
+    "Il titolo o la raccolta non è stato trovato.",
   "wanted.tabWanted": "Elementi ricercati",
   "wanted.tabCutoff": "Soglia non raggiunta",
   "wanted.tabWaiting": "In attesa di disponibilità",
@@ -17440,6 +17473,21 @@ const it: LocaleDictionary = {
   "drive.picker.loadMore": "Carica altri",
   "drive.picker.choose": "Usa “{{folder}}”",
   "drive.picker.chooseNone": "Apri prima un Drive",
+  "intake.refusal.globInvalid":
+    "Il pattern glob non è valido o usa una sintassi non supportata.",
+  "intake.refusal.regexInvalid": "L’espressione regolare non è valida.",
+  "intake.refusal.regexTooLarge":
+    "L’espressione regolare compilata è troppo grande.",
+  "intake.refusal.limit":
+    "L’anteprima dei filtri di ingresso supera un limite.",
+  "intake.refusal.busy":
+    "Un’anteprima dei filtri di ingresso è già in corso. Riprova.",
+  "intake.refusal.cursorInvalid":
+    "Il cursore della pagina non è valido. Avvia una nuova anteprima.",
+  "intake.refusal.outsideRoot":
+    "Scegli una cartella all’interno della radice di Drive configurata.",
+  "intake.refusal.pathInvalid":
+    "Un nome di Drive non può essere rappresentato in un percorso di ingresso.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Questo file di chiave non è utilizzabile. Invia la chiave JSON di un account di servizio.",
   "error.reason.DRIVE_AUTH_FAILED":

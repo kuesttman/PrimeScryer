@@ -3570,6 +3570,8 @@ const es: LocaleDictionary = {
     "Los archivos o la propiedad de las carpetas han cambiado. Actualiza la vista previa antes de aplicar.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirma las eliminaciones permanentes indicadas antes de continuar.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Las etiquetas calculadas de archivos y sus definiciones no se pueden modificar.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Los archivos idénticos tienen vínculos de episodios o registros de segmentos incompatibles. Se conservaron ambos archivos.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9638,6 +9640,24 @@ const es: LocaleDictionary = {
     "No se pudieron actualizar las puntuaciones. Revisa tu selección y tus permisos.",
   "mediaFile.primary": "Principal",
   "mediaFile.additional": "Adicional",
+  "fileTags.missingMedium": "Falta versión media",
+  "fileTags.missingMediumDetail":
+    "No hay ninguna versión en el intervalo intermedio de resolución esperado.",
+  "fileTags.lowQuality": "Baja calidad",
+  "fileTags.lowQualityDetail": "Este archivo no alcanza la calidad esperada.",
+  "fileTags.nonstandardCodec": "Códec atípico",
+  "fileTags.nonstandardCodecDetail":
+    "Este archivo usa un códec fuera del conjunto esperado.",
+  "fileTags.subtitledOnly": "Solo con subtítulos",
+  "fileTags.subtitledOnlyDetail":
+    "Este archivo solo tiene subtítulos en portugués, sin audio en ese idioma.",
+  "fileTags.unknownLanguage": "Idioma desconocido",
+  "fileTags.unknownLanguageDetail":
+    "No se ha identificado el idioma de este archivo.",
+  "fileTags.episodeSegments": "Episodios no consecutivos",
+  "fileTags.episodeSegmentsDetail":
+    "Se ha confirmado que este archivo contiene episodios no consecutivos.",
+  "fileTags.readOnly": "Solo lectura",
   "mediaFile.makePrimary": "Hacer principal",
   "mediaFile.audioCount": "{{count}} audio",
   "mediaFile.commentary": "Comentarios",
@@ -10408,6 +10428,17 @@ const es: LocaleDictionary = {
   "wanted.decSize": "Tamaño",
   "wanted.decDate": "Fecha",
   "wanted.scoreBreakdown": "Desglose de la puntuación",
+  "missingInventory.title": "Contenido faltante",
+  "missingInventory.anyGap": "Cualquier ausencia",
+  "missingInventory.wholeSeasons": "Temporadas completas faltantes",
+  "missingInventory.singleGap": "Falta exactamente un episodio",
+  "missingInventory.empty": "No se encontró contenido faltante.",
+  "missingInventory.firstPage": "Primera página",
+  "missingInventory.titles": "Títulos",
+  "missingInventory.arc": "Arco {{number}}",
+  "missingInventory.cursorInvalid":
+    "La página ya no es válida. Vuelve a la primera página.",
+  "missingInventory.scopeNotFound": "No se encontró el título o la colección.",
   "wanted.tabWanted": "Elementos buscados",
   "wanted.tabCutoff": "Límite no alcanzado",
   "wanted.tabWaiting": "En espera de disponibilidad",
@@ -17497,6 +17528,21 @@ const es: LocaleDictionary = {
   "drive.picker.loadMore": "Cargar más",
   "drive.picker.choose": "Usar “{{folder}}”",
   "drive.picker.chooseNone": "Abre primero una unidad",
+  "intake.refusal.globInvalid":
+    "El patrón glob no es válido o usa una sintaxis incompatible.",
+  "intake.refusal.regexInvalid": "La expresión regular no es válida.",
+  "intake.refusal.regexTooLarge":
+    "La expresión regular compilada es demasiado grande.",
+  "intake.refusal.limit":
+    "La vista previa de los filtros de entrada supera un límite.",
+  "intake.refusal.busy":
+    "Ya hay una vista previa de los filtros de entrada en curso. Inténtalo de nuevo.",
+  "intake.refusal.cursorInvalid":
+    "El cursor de página no es válido. Inicia una nueva vista previa.",
+  "intake.refusal.outsideRoot":
+    "Elige una carpeta dentro de la raíz configurada de Drive.",
+  "intake.refusal.pathInvalid":
+    "Un nombre de Drive no se puede representar en una ruta de entrada.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Este archivo de clave no se puede usar. Envía la clave JSON de una cuenta de servicio.",
   "error.reason.DRIVE_AUTH_FAILED":

@@ -10828,25 +10828,25 @@ type FileTagAssignmentPayload {
 	"""
 	definition: FileTagDefinitionPayload!
 	"""
-	Whether an operator or a rule assigned the tag.
+	Whether the tag was assigned by an operator or a rule, or computed by Scryer.
 	"""
 	origin: FileTagOrigin!
 	"""
-	ID of the rule that assigned the tag, or null for a manual assignment.
+	ID of the rule that assigned the tag, or null for manual and computed tags.
 	"""
 	ruleId: ID
 	"""
-	Evidence recorded by the rule, or null for a manual assignment.
+	Evidence recorded by the rule, or null for manual and computed tags.
 	"""
 	reason: FileTagReasonPayload
 	"""
-	Timestamp when this assignment was recorded.
+	Timestamp when the assignment or the underlying episode segment decision was recorded.
 	"""
 	assignedAt: DateTime!
 }
 
 """
-A label that can be assigned to media files.
+A label that can appear on media files.
 """
 type FileTagDefinitionPayload {
 	"""
@@ -10873,6 +10873,10 @@ type FileTagDefinitionPayload {
 	Whether the tag is built into Scryer.
 	"""
 	system: Boolean!
+	"""
+	Whether Scryer computes the tag and refuses changes to its definition and assignments.
+	"""
+	readOnly: Boolean!
 }
 
 """
@@ -10887,6 +10891,10 @@ enum FileTagOrigin {
 	A rule assigned the tag.
 	"""
 	RULE
+	"""
+	Scryer derived the tag from an active episode segment record.
+	"""
+	COMPUTED
 }
 
 """
@@ -13154,6 +13162,171 @@ type IntConfigValuePayload {
 	Signed integer value.
 	"""
 	value: Int!
+}
+
+"""
+What an intake filter rule does with the items it matches.
+"""
+enum IntakeFilterAction {
+	"""
+	Admit the file or directory.
+	"""
+	INCLUDE
+	"""
+	Exclude the file or prune the directory.
+	"""
+	EXCLUDE
+}
+
+"""
+The folder, rules and page to test.
+"""
+input IntakeFilterPageInput {
+	"""
+	The folder ID of a configured Drive root.
+	"""
+	rootId: ID!
+	"""
+	The intake folder ID, at or under the configured root.
+	"""
+	folderId: ID!
+	"""
+	Rules in evaluation order, up to 32.
+	"""
+	rules: [IntakeFilterRuleInput!]!
+	"""
+	Page size from 1 through 100. Defaults to 50.
+	"""
+	first: Int
+	"""
+	Opaque continuation from the previous page of this same query.
+	"""
+	after: String
+}
+
+"""
+What the intake filters admit on one page of a Drive folder.
+"""
+type IntakeFilterPagePayload {
+	"""
+	Admitted direct children. A pruned directory is omitted.
+	"""
+	items: [IntakeItemPayload!]!
+	"""
+	Children skipped because their paths are invalid or too long. They contribute to no counts or bytes.
+	"""
+	unusableItems: [IntakeUnusableItemPayload!]!
+	"""
+	Matches per rule in input order, indexed from zero.
+	"""
+	ruleMatches: [Int!]!
+	"""
+	Files admitted by default because no rule matched.
+	"""
+	defaultMatches: Int!
+	"""
+	Directories pruned by rules. Their descendants are not counted.
+	"""
+	prunedDirectories: Int!
+	"""
+	Total known bytes of admitted files in this page.
+	"""
+	admittedBytes: Long!
+	"""
+	Continue whenever this is present, even if this page has no items.
+	"""
+	nextCursor: String
+}
+
+"""
+One ordered intake filter rule. The first applicable rule decides.
+"""
+input IntakeFilterRuleInput {
+	"""
+	Decision when this is the first applicable rule.
+	"""
+	action: IntakeFilterAction!
+	"""
+	Kind of item the rule applies to.
+	"""
+	target: IntakeFilterTarget!
+	"""
+	Pattern syntax.
+	"""
+	syntax: IntakeFilterSyntax!
+	"""
+	Pattern. A leading slash anchors it at the intake folder.
+	Directory patterns can match with or without a final slash. A match must consume part of the path before that slash.
+	"""
+	pattern: String!
+}
+
+"""
+How an intake filter pattern is written.
+"""
+enum IntakeFilterSyntax {
+	"""
+	A glob with *, ?, ** and character classes.
+	"""
+	GLOB
+	"""
+	A Rust regular expression with bounded compilation.
+	"""
+	REGEX
+}
+
+"""
+Kind of Drive item an intake filter rule applies to.
+"""
+enum IntakeFilterTarget {
+	"""
+	A file other than a shortcut.
+	"""
+	FILE
+	"""
+	A real directory.
+	"""
+	DIRECTORY
+}
+
+"""
+A direct child of the tested folder that the filters admit.
+"""
+type IntakeItemPayload {
+	"""
+	Drive ID of the admitted item.
+	"""
+	id: ID!
+	"""
+	Name as returned by Drive.
+	"""
+	name: String!
+	"""
+	Kind of admitted item.
+	"""
+	target: IntakeFilterTarget!
+	"""
+	Size when Drive reports it.
+	"""
+	sizeBytes: Long
+}
+
+"""
+A direct child of the tested folder that cannot be used.
+"""
+type IntakeUnusableItemPayload {
+	"""
+	Drive ID of the skipped item.
+	"""
+	id: ID!
+	"""
+	Name as returned by Drive.
+	"""
+	name: String!
+	"""
+	Stable reason code for skipping this item.
+	"""
+	code: String!
 }
 
 """
@@ -24350,6 +24523,258 @@ type MetadataSeriesPayload {
 }
 
 """
+Gaps found in one title.
+"""
+type MissingLibraryCounts {
+	"""
+	Movies without a live file.
+	"""
+	movies: Int!
+	"""
+	Aired episodes without a live file.
+	"""
+	episodes: Int!
+	"""
+	Seasons whose aired episodes are all missing.
+	"""
+	wholeSeasons: Int!
+}
+
+"""
+An aired episode without a live file.
+"""
+type MissingLibraryEpisode {
+	"""
+	Episode ID.
+	"""
+	id: ID!
+	"""
+	Episode number within its season.
+	"""
+	number: String
+	"""
+	Absolute episode number, when known.
+	"""
+	absoluteNumber: String
+	"""
+	Episode label, when it has one.
+	"""
+	label: String
+	"""
+	Episode name, when known.
+	"""
+	name: String
+	"""
+	Kind of episode.
+	"""
+	episodeType: EpisodeTypeValue!
+}
+
+"""
+One page of missing episodes.
+"""
+type MissingLibraryEpisodePage {
+	"""
+	Episodes in catalog order.
+	"""
+	items: [MissingLibraryEpisode!]!
+	"""
+	Where this page ends.
+	"""
+	pageInfo: MissingLibraryPageInfo!
+}
+
+"""
+Filters for the missing library inventory.
+"""
+input MissingLibraryFilter {
+	"""
+	Media facets to include. Empty or omitted includes all enabled facets.
+	"""
+	facets: [MediaFacetValue!]
+	"""
+	Library IDs to intersect with permitted libraries. Empty includes all permitted libraries.
+	"""
+	libraryIds: [ID!]
+	"""
+	Gap to include.
+	"""
+	gap: MissingLibraryGap! = ANY_GAP
+}
+
+"""
+Which gaps to keep in the inventory.
+"""
+enum MissingLibraryGap {
+	"""
+	Include absent movies and any collection with missing episodes.
+	"""
+	ANY_GAP
+	"""
+	Include seasons whose eligible episodes are all missing.
+	"""
+	WHOLE_SEASON_MISSING
+	"""
+	Include collections with exactly one missing episode.
+	"""
+	EXACTLY_ONE_EPISODE_MISSING
+}
+
+"""
+A library the caller may include in the inventory.
+"""
+type MissingLibraryOption {
+	"""
+	Library ID.
+	"""
+	id: ID!
+	"""
+	Library name.
+	"""
+	name: String!
+	"""
+	Media facet of the library.
+	"""
+	facet: MediaFacetValue!
+}
+
+"""
+Where a missing inventory page ends.
+"""
+type MissingLibraryPageInfo {
+	"""
+	Cursor of the last item, or null on an empty page.
+	"""
+	endCursor: String
+	"""
+	Whether another page is available.
+	"""
+	hasNextPage: Boolean!
+}
+
+"""
+A season or other episode collection with missing episodes.
+"""
+type MissingLibrarySeason {
+	"""
+	Collection ID.
+	"""
+	id: ID!
+	"""
+	Kind of episode collection.
+	"""
+	collectionType: CollectionTypeValue!
+	"""
+	Season or collection number as cataloged.
+	"""
+	number: String!
+	"""
+	Collection label, when it has one.
+	"""
+	label: String
+	"""
+	Aired episodes in the collection.
+	"""
+	eligibleEpisodes: Int!
+	"""
+	Aired episodes without a live file.
+	"""
+	missingEpisodes: Int!
+	"""
+	Whether every aired episode of a season is missing. Always false for other collections.
+	"""
+	wholeSeasonMissing: Boolean!
+}
+
+"""
+One page of collections with gaps.
+"""
+type MissingLibrarySeasonPage {
+	"""
+	Collections in catalog order.
+	"""
+	items: [MissingLibrarySeason!]!
+	"""
+	Where this page ends.
+	"""
+	pageInfo: MissingLibraryPageInfo!
+}
+
+"""
+A catalog title with something missing.
+"""
+type MissingLibraryTitle {
+	"""
+	Title ID.
+	"""
+	id: ID!
+	"""
+	Library that holds the title.
+	"""
+	libraryId: ID!
+	"""
+	Title name.
+	"""
+	name: String!
+	"""
+	Release year, when known.
+	"""
+	year: Int
+	"""
+	Media facet of the title.
+	"""
+	facet: MediaFacetValue!
+	"""
+	Gaps in this title that match the inventory filter.
+	"""
+	counts: MissingLibraryCounts!
+}
+
+"""
+One page of titles with gaps.
+"""
+type MissingLibraryTitlePage {
+	"""
+	Titles in catalog order.
+	"""
+	items: [MissingLibraryTitle!]!
+	"""
+	Where this page ends.
+	"""
+	pageInfo: MissingLibraryPageInfo!
+	"""
+	Counts across every matching title, independent of the page.
+	"""
+	totals: MissingLibraryTotals
+	"""
+	Libraries the caller may include, independent of the inventory filter.
+	"""
+	libraries: [MissingLibraryOption!]!
+}
+
+"""
+Gaps found across every matching title.
+"""
+type MissingLibraryTotals {
+	"""
+	Titles with at least one matching gap.
+	"""
+	titles: Int!
+	"""
+	Movies without a live file.
+	"""
+	movies: Int!
+	"""
+	Aired episodes without a live file.
+	"""
+	episodes: Int!
+	"""
+	Seasons whose aired episodes are all missing.
+	"""
+	wholeSeasons: Int!
+}
+
+"""
 Seasons and canon series movies chosen under the `ADVANCED` monitor type.
 """
 input MonitorSelectionInput {
@@ -35280,6 +35705,16 @@ type QueryRoot {
 		pageToken: String
 	): DriveFolderPagePayload!
 	"""
+	Tests ordered intake filters on one page of a Drive folder. Requires system settings permission.
+	Paths are relative to the selected folder. Counts describe this page only.
+	"""
+	previewIntakeFilterPage(
+		"""
+		The folder, rules and page to test.
+		"""
+		input: IntakeFilterPageInput!
+	): IntakeFilterPagePayload!
+	"""
 	Overlay settings, libraries, templates and progress. Only the parts
 	selected are read. Requires catalog or library settings access.
 	"""
@@ -35411,6 +35846,71 @@ type QueryRoot {
 		"""
 		after: String
 	): DurationSuspectPagePayload!
+	"""
+	List catalog titles with absent movies or aired episodes in catalog order.
+	Episodes without a collection are excluded.
+	"""
+	missingLibraryTitles(
+		"""
+		Which gaps to include. Omitted includes every gap in permitted libraries.
+		"""
+		filter: MissingLibraryFilter,
+		"""
+		Page size; defaults to 50 and is clamped to 1 through 100.
+		"""
+		first: Int = 50,
+		"""
+		Cursor from the preceding page.
+		"""
+		after: String
+	): MissingLibraryTitlePage!
+	"""
+	List seasons and other episode collections with gaps for an authorized title.
+	"""
+	missingLibrarySeasons(
+		"""
+		Title to inspect.
+		"""
+		titleId: ID!,
+		"""
+		Which gaps to include. Omitted includes every gap in permitted libraries.
+		"""
+		filter: MissingLibraryFilter,
+		"""
+		Page size; defaults to 50 and is clamped to 1 through 100.
+		"""
+		first: Int = 50,
+		"""
+		Cursor from the preceding page.
+		"""
+		after: String
+	): MissingLibrarySeasonPage!
+	"""
+	List aired episodes without a live file in an authorized title's collection.
+	Episodes without a collection are excluded.
+	"""
+	missingLibraryEpisodes(
+		"""
+		Title to inspect.
+		"""
+		titleId: ID!,
+		"""
+		Collection to inspect.
+		"""
+		collectionId: ID!,
+		"""
+		Media facets to include. Empty or omitted includes all enabled facets.
+		"""
+		facets: [MediaFacetValue!],
+		"""
+		Page size; defaults to 50 and is clamped to 1 through 100.
+		"""
+		first: Int = 50,
+		"""
+		Cursor from the preceding page.
+		"""
+		after: String
+	): MissingLibraryEpisodePage!
 }
 
 """
@@ -43224,7 +43724,7 @@ type TitleMediaFilePayload {
 	"""
 	currentScoreEvaluation: FileScoreEvaluationPayload
 	"""
-	Tag assignments, including independent manual and rule sources.
+	Tags from independent manual, rule and computed sources.
 	"""
 	tags: [FileTagAssignmentPayload!]!
 	"""

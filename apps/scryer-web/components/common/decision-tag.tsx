@@ -16,7 +16,7 @@ import {
   Zap,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { IconBadge } from "@/components/common/icon-badge";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   decisionTagForCode,
@@ -53,17 +53,19 @@ export function DecisionTag({
   tone?: DecisionTagTone;
   count?: number;
 }) {
-  const Icon = SYMBOLS[symbol];
   return (
-    <Badge tone={tone} className="max-w-full whitespace-normal text-start">
-      <Icon className="shrink-0" aria-hidden />
-      <span className="min-w-0 wrap-anywhere">{label}</span>
-      {count === undefined ? null : (
-        <span className="border-s border-current/30 ps-1 tabular-nums">
-          {count.toLocaleString()}
-        </span>
-      )}
-    </Badge>
+    <IconBadge
+      icon={SYMBOLS[symbol]}
+      label={label}
+      tone={tone}
+      trailing={
+        count === undefined ? null : (
+          <span className="border-s border-current/30 ps-1 tabular-nums">
+            {count.toLocaleString()}
+          </span>
+        )
+      }
+    />
   );
 }
 

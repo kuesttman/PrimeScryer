@@ -1056,6 +1056,8 @@ const cs: LocaleDictionary = {
     "Soubory nebo vlastnictví složky se změnily. Před použitím obnovte náhled.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Před pokračováním potvrďte uvedená trvalá smazání.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Odvozené štítky souborů ani jejich definice nelze měnit.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Totožné soubory mají neslučitelné vazby na epizody nebo záznamy segmentů. Oba soubory byly zachovány.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -6374,6 +6376,23 @@ const cs: LocaleDictionary = {
     "Skóre se nepodařilo obnovit. Zkontrolujte výběr a oprávnění.",
   "mediaFile.primary": "Primární",
   "mediaFile.additional": "Doplňkové",
+  "fileTags.missingMedium": "Chybí střední verze",
+  "fileTags.missingMediumDetail":
+    "V očekávaném středním rozsahu rozlišení není žádná verze.",
+  "fileTags.lowQuality": "Nízká kvalita",
+  "fileTags.lowQualityDetail": "Tento soubor nedosahuje očekávané kvality.",
+  "fileTags.nonstandardCodec": "Nestandardní kodek",
+  "fileTags.nonstandardCodecDetail":
+    "Tento soubor používá kodek mimo očekávanou sadu.",
+  "fileTags.subtitledOnly": "Pouze s titulky",
+  "fileTags.subtitledOnlyDetail":
+    "Tento soubor má v portugalštině pouze titulky, žádnou zvukovou stopu.",
+  "fileTags.unknownLanguage": "Neznámý jazyk",
+  "fileTags.unknownLanguageDetail": "Jazyk tohoto souboru nebyl rozpoznán.",
+  "fileTags.episodeSegments": "Nenavazující epizody",
+  "fileTags.episodeSegmentsDetail":
+    "Bylo potvrzeno, že tento soubor obsahuje epizody, které po sobě nenásledují.",
+  "fileTags.readOnly": "Pouze ke čtení",
   "mediaFile.makePrimary": "Nastavit jako primární",
   "mediaFile.audioCount": "Zvuk: {{count}}",
   "mediaFile.commentary": "Komentář",
@@ -7367,6 +7386,17 @@ const cs: LocaleDictionary = {
   "wanted.decSize": "Velikost",
   "wanted.decDate": "Datum",
   "wanted.scoreBreakdown": "Rozpis hodnocení",
+  "missingInventory.title": "Chybějící obsah",
+  "missingInventory.anyGap": "Jakákoli mezera",
+  "missingInventory.wholeSeasons": "Chybějící celé řady",
+  "missingInventory.singleGap": "Chybí právě jedna epizoda",
+  "missingInventory.empty": "Nebyl nalezen žádný chybějící obsah.",
+  "missingInventory.firstPage": "První stránka",
+  "missingInventory.titles": "Tituly",
+  "missingInventory.arc": "Dějový oblouk {{number}}",
+  "missingInventory.cursorInvalid":
+    "Stránka již není platná. Vraťte se na první stránku.",
+  "missingInventory.scopeNotFound": "Titul nebo kolekce nebyly nalezeny.",
   "wanted.tabWanted": "Požadované položky",
   "wanted.tabCutoff": "Nesplněný cutoff",
   "wanted.tabWaiting": "Čeká na dostupnost",
@@ -16986,6 +17016,19 @@ const cs: LocaleDictionary = {
   "drive.picker.loadMore": "Načíst další",
   "drive.picker.choose": "Použít „{{folder}}“",
   "drive.picker.chooseNone": "Nejprve otevřete disk",
+  "intake.refusal.globInvalid":
+    "Vzor glob je neplatný nebo používá nepodporovanou syntaxi.",
+  "intake.refusal.regexInvalid": "Regulární výraz je neplatný.",
+  "intake.refusal.regexTooLarge":
+    "Zkompilovaný regulární výraz je příliš velký.",
+  "intake.refusal.limit": "Náhled filtrů vstupní složky překročil limit.",
+  "intake.refusal.busy":
+    "Náhled filtrů vstupní složky už probíhá. Zkuste to znovu.",
+  "intake.refusal.cursorInvalid":
+    "Kurzor stránky je neplatný. Spusťte nový náhled.",
+  "intake.refusal.outsideRoot": "Vyberte složku v nastaveném kořeni Disku.",
+  "intake.refusal.pathInvalid":
+    "Název na Disku nelze použít v cestě vstupní složky.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Tento soubor s klíčem nelze použít. Odešlete klíč JSON servisního účtu.",
   "error.reason.DRIVE_AUTH_FAILED":

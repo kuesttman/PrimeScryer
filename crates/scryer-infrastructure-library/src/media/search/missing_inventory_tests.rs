@@ -1,0 +1,226 @@
+use super::*;
+use scryer_application::missing_inventory::{Paging, TitleSelection, Window};
+use scryer_infrastructure_datastore::{MigrationMode, SqliteServices, postgres, ps_migrations};
+use serde_json::Value;
+use sqlx::Row;
+
+// Enough series and files for the planner to choose between starting from
+// titles and aggregating the episodes in one pass.
+const CATALOG: &str = "
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 8000)
+    INSERT INTO titles (id, name, catalog_sort_key, catalog_name_tie_key, facet, library_id,
+                        root_folder_id, monitored, status, created_at)
+    SELECT 'series-' || i, 'Series ' || i, 'series ' || i, 'Series ' || i,
+           CASE WHEN i % 2 = 0 THEN 'series' ELSE 'anime' END,
+           CASE WHEN i % 2 = 0 THEN 'series_default_library' ELSE 'anime_default_library' END,
+           CASE WHEN i % 2 = 0 THEN 'canonical_root_for_series_default_library'
+                ELSE 'canonical_root_for_anime_default_library' END,
+           FALSE, 'active', '2020-01-01'
+    FROM n;
+    INSERT INTO collections (id, title_id, collection_type, collection_index, monitored, created_at)
+    SELECT 'season-' || id, id, 'season', '1', FALSE, '2020-01-01' FROM titles;
+    INSERT INTO episodes (id, title_id, collection_id, episode_type, episode_number,
+                          air_date, monitored, created_at)
+    SELECT c.id || '-' || n.i, c.title_id, c.id, 'standard', CAST(n.i AS TEXT),
+           '2020-01-01', FALSE, '2020-01-01'
+    FROM collections c CROSS JOIN (
+        SELECT 1 AS i UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+        UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8
+    ) n;
+    INSERT INTO media_files (id, title_id, file_path, size_bytes, role, scan_status, created_at)
+    SELECT 'file-' || e.id, e.title_id, '/synthetic/' || e.id || '.mkv', 1,
+           'primary', 'imported', '2020-01-01'
+    FROM episodes e WHERE e.episode_number IN ('1', '2', '3', '4');
+    INSERT INTO file_episode_map (file_id, episode_id)
+    SELECT m.id, substr(m.id, 6) FROM media_files m;
+    ANALYZE titles;
+    ANALYZE collections;
+    ANALYZE episodes;
+    ANALYZE media_files;
+    ANALYZE file_episode_map;";
+
+async fn plans(datastore: &StoreDatastore, explain: &str) -> (Vec<SqlRow>, Vec<SqlRow>) {
+    let filter = Filter {
+        facets: vec![MediaFacet::Series],
+        ..Filter::default()
+    };
+    let window = Window::new(
+        (),
+        Paging {
+            first: Some(1),
+            after: None,
+        },
+    )
+    .unwrap();
+    let query = TitleQuery {
+        library_ids: &["series_default_library".into()],
+        filter: &filter,
+        window: &window,
+        selection: TitleSelection {
+            page: true,
+            counts: true,
+            ..Default::default()
+        },
+    };
+    let predicates = InventorySql::new(datastore);
+    let (page, args) = title_page_sql(datastore, &query, &predicates);
+    let page = SqlRuntime::fetch_all(datastore.read_exec(), &format!("{explain} {page}"), &args)
+        .await
+        .unwrap();
+
+    let totals_filter = Filter {
+        facets: vec![MediaFacet::Anime, MediaFacet::Series],
+        ..Filter::default()
+    };
+    let totals_query = TitleQuery {
+        library_ids: &[
+            "anime_default_library".into(),
+            "series_default_library".into(),
+        ],
+        filter: &totals_filter,
+        ..query
+    };
+    let (totals, args) = totals_sql(datastore, &totals_query, &predicates);
+    let totals =
+        SqlRuntime::fetch_all(datastore.read_exec(), &format!("{explain} {totals}"), &args)
+            .await
+            .unwrap();
+    (page, totals)
+}
+
+#[tokio::test]
+async fn missing_inventory_sqlite_query_plans() {
+    let services = SqliteServices::new(":memory:").await.unwrap();
+    sqlx::raw_sql(CATALOG)
+        .execute(services.pool())
+        .await
+        .unwrap();
+    let (page, totals) = plans(&services.datastore(), "EXPLAIN QUERY PLAN").await;
+    let details = |rows: &[SqlRow]| {
+        rows.iter()
+            .map(|row| row.text("detail").unwrap())
+            .collect::<Vec<_>>()
+    };
+    let page = details(&page);
+    let totals = details(&totals);
+    assert!(
+        page.iter()
+            .any(|line| line.contains("idx_titles_library_catalog_order_asc")),
+        "{page:?}"
+    );
+    assert!(
+        totals
+            .iter()
+            .any(|line| line == "MATERIALIZE season_counts"),
+        "{totals:?}"
+    );
+    assert_eq!(
+        totals
+            .iter()
+            .filter(|line| {
+                line.as_str() == "SCAN e"
+                    || line.starts_with("SCAN e ")
+                    || line.starts_with("SEARCH e ")
+            })
+            .count(),
+        1,
+        "{totals:?}"
+    );
+    assert!(
+        totals
+            .iter()
+            .any(|line| line.starts_with("SEARCH covered ") && line.contains("LEFT-JOIN")),
+        "{totals:?}"
+    );
+    assert!(
+        !totals.iter().any(|line| line.starts_with("SCAN covered")),
+        "{totals:?}"
+    );
+}
+
+fn postgres_nodes(plan: &Value) -> Vec<&Value> {
+    let mut nodes = vec![plan];
+    if let Some(children) = plan["Plans"].as_array() {
+        nodes.extend(children.iter().flat_map(postgres_nodes));
+    }
+    nodes
+}
+
+fn postgres_plan(rows: &[SqlRow]) -> Value {
+    let SqlRow::Postgres(row) = &rows[0] else {
+        panic!("expected PostgreSQL plan");
+    };
+    let result: Value = row.try_get("QUERY PLAN").unwrap();
+    result[0]["Plan"].clone()
+}
+
+#[tokio::test]
+async fn missing_inventory_postgres_query_plans() {
+    let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
+        eprintln!("skipped: SCRYER_TEST_POSTGRES_URL must name an isolated test database");
+        return;
+    };
+    let admin = sqlx::PgPool::connect(&url).await.unwrap();
+    let namespace = format!(
+        "ps_missing_inventory_plan_{}",
+        uuid::Uuid::new_v4().simple()
+    );
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {namespace}")))
+        .execute(&admin)
+        .await
+        .unwrap();
+    let options: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .connect_with(options.options([
+            ("search_path", namespace.as_str()),
+            ("statement_timeout", "120000"),
+        ]))
+        .await
+        .unwrap();
+    postgres::replay_source_catalog_for_fresh_install(&pool, None)
+        .await
+        .unwrap();
+    ps_migrations::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
+        .await
+        .unwrap();
+    sqlx::raw_sql(CATALOG).execute(&pool).await.unwrap();
+    let datastore = StoreDatastore::Postgres { pool: pool.clone() };
+    let (page, totals) = plans(&datastore, "EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF)").await;
+    pool.close().await;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "DROP SCHEMA {namespace} CASCADE"
+    )))
+    .execute(&admin)
+    .await
+    .unwrap();
+
+    let page = postgres_plan(&page);
+    assert!(
+        postgres_nodes(&page)
+            .iter()
+            .any(|node| { node["Index Name"] == "idx_titles_library_catalog_order_asc" }),
+        "{page}"
+    );
+    let totals = postgres_plan(&totals);
+    let nodes = postgres_nodes(&totals);
+    assert!(
+        nodes
+            .iter()
+            .any(|node| node["Subplan Name"] == "CTE season_counts"),
+        "{totals}"
+    );
+    // PK probes and one-time scans are fine. Repeated scans of episodes
+    // or an inner full scan on a growing relation are the regression.
+    for node in nodes {
+        let relation = node["Relation Name"].as_str();
+        if relation == Some("episodes")
+            || (matches!(
+                relation,
+                Some("file_episode_map" | "media_files" | "collections" | "titles")
+            ) && node["Node Type"] == "Seq Scan")
+            || node["CTE Name"] == "season_counts"
+        {
+            assert!(node["Actual Loops"].as_u64().unwrap() <= 1, "{totals}");
+        }
+    }
+}

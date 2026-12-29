@@ -3,6 +3,7 @@ import {
   DRIVE_REFUSAL_KEYS,
 } from "../utils/drive-refusal-keys.ts";
 import { FILM_LINK_REFUSAL_KEYS } from "../utils/film-link-error-message.ts";
+import { INTAKE_REFUSAL_KEYS } from "../utils/intake-refusal-keys.ts";
 import { MEDIA_REFUSAL_KEYS } from "../utils/media-error-message.ts";
 import { QUALITY_PROFILE_REFUSAL_KEYS } from "../utils/quality-profile-refusal-keys.ts";
 import { TORBOX_REFUSAL_CODES } from "../utils/torbox-error-message.ts";
@@ -14,11 +15,20 @@ const GROUPS: readonly {
 }[] = [
   {
     codes: ["VALIDATION_ERROR"],
+    reasons: ["MISSING_INVENTORY_CURSOR_INVALID"],
+  },
+  {
+    codes: ["NOT_FOUND"],
+    reasons: ["MISSING_INVENTORY_SCOPE_NOT_FOUND"],
+  },
+  {
+    codes: ["VALIDATION_ERROR"],
     reasons: Object.keys(DRIVE_REFUSAL_KEYS).filter(
       (reason) => !DRIVE_NOT_FOUND_REASONS.includes(reason),
     ),
   },
   { codes: ["NOT_FOUND"], reasons: DRIVE_NOT_FOUND_REASONS },
+  { codes: ["VALIDATION_ERROR"], reasons: Object.keys(INTAKE_REFUSAL_KEYS) },
   {
     codes: ["VALIDATION_ERROR"],
     reasons: [
@@ -93,6 +103,7 @@ const GROUPS: readonly {
     ],
   },
   { codes: ["VALIDATION_ERROR"], reasons: Object.keys(MEDIA_REFUSAL_KEYS) },
+  { codes: ["VALIDATION_ERROR"], reasons: ["FILE_TAG_COMPUTED_IMMUTABLE"] },
   { codes: ["VALIDATION_ERROR"], reasons: Object.keys(FILM_LINK_REFUSAL_KEYS) },
   {
     codes: ["VALIDATION_ERROR"],

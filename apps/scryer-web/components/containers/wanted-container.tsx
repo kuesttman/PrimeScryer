@@ -12,6 +12,7 @@ import type {
 } from "@/components/root/types";
 import { useClient, useMutation } from "urql";
 import { useGrab } from "@/lib/hooks/use-grab";
+import { MissingInventoryView } from "@/components/views/missing-inventory-view";
 import { WantedView } from "@/components/views/wanted-view";
 import type { CutoffUnmetItem } from "@/components/views/cutoff-unmet-view";
 import {
@@ -130,7 +131,16 @@ function cutoffQueueScope(item: CutoffUnmetItem) {
     : { title: true };
 }
 
-export const WantedContainer = memo(function WantedContainer({
+export const WantedContainer = memo(function WantedContainer(
+  props: WantedContainerProps,
+) {
+  if (props.wantedSection === "missing") {
+    return <MissingInventoryView key={props.authorizationSignature} />;
+  }
+  return <AcquisitionWantedContainer {...props} />;
+});
+
+const AcquisitionWantedContainer = memo(function AcquisitionWantedContainer({
   authorizationSignature,
   wantedSection,
   onOpenOverview,

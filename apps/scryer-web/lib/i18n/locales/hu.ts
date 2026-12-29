@@ -53,6 +53,8 @@ const hu: LocaleDictionary = {
     "A fájlok vagy a mappák tulajdonviszonya megváltozott. Alkalmazás előtt frissítse az előnézetet.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "A folytatás előtt erősítse meg a felsorolt végleges törléseket.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "A számított fájlcímkék és a definícióik nem módosíthatók.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Az azonos fájlok epizódkapcsolatai vagy szegmensrekordjai ütköznek. Mindkét fájl megmaradt.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9582,6 +9584,23 @@ const hu: LocaleDictionary = {
     "Nem sikerült frissíteni a pontszámokat. Ellenőrizze a kijelölést és a jogosultságait.",
   "mediaFile.primary": "Elsődleges",
   "mediaFile.additional": "További",
+  "fileTags.missingMedium": "Hiányzó közepes verzió",
+  "fileTags.missingMediumDetail":
+    "A várt közepes felbontási tartományban nincs elérhető verzió.",
+  "fileTags.lowQuality": "Gyenge minőség",
+  "fileTags.lowQualityDetail": "A fájl minősége a várt szint alatt van.",
+  "fileTags.nonstandardCodec": "Szokatlan kodek",
+  "fileTags.nonstandardCodecDetail":
+    "A fájl a várt készleten kívüli kodeket használ.",
+  "fileTags.subtitledOnly": "Csak felirattal",
+  "fileTags.subtitledOnlyDetail":
+    "A fájlban van portugál felirat, de portugál hangsáv nincs.",
+  "fileTags.unknownLanguage": "Ismeretlen nyelv",
+  "fileTags.unknownLanguageDetail": "A fájl nyelve nincs azonosítva.",
+  "fileTags.episodeSegments": "Nem egymást követő epizódok",
+  "fileTags.episodeSegmentsDetail":
+    "Megerősítették, hogy ez a fájl nem egymást követő epizódokat tartalmaz.",
+  "fileTags.readOnly": "Csak olvasható",
   "mediaFile.makePrimary": "Elsődlegessé tétel",
   "mediaFile.audioCount": "{{count}} hangsáv",
   "mediaFile.commentary": "Kommentár",
@@ -10397,6 +10416,17 @@ const hu: LocaleDictionary = {
   "wanted.decSize": "Méret",
   "wanted.decDate": "Dátum",
   "wanted.scoreBreakdown": "Pontozás részletezése",
+  "missingInventory.title": "Hiányzó tartalmak",
+  "missingInventory.anyGap": "Minden hiány",
+  "missingInventory.wholeSeasons": "Teljes évadok hiányoznak",
+  "missingInventory.singleGap": "Pontosan egy epizód hiányzik",
+  "missingInventory.empty": "Nincs hiányzó tartalom.",
+  "missingInventory.firstPage": "Első oldal",
+  "missingInventory.titles": "Címek",
+  "missingInventory.arc": "{{number}}. történetszál",
+  "missingInventory.cursorInvalid":
+    "Az oldal már nem érvényes. Térj vissza az első oldalra.",
+  "missingInventory.scopeNotFound": "A cím vagy a gyűjtemény nem található.",
   "wanted.tabWanted": "Keresett elemek",
   "wanted.tabCutoff": "Küszöb alatt",
   "wanted.tabWaiting": "Várakozik",
@@ -17239,6 +17269,18 @@ const hu: LocaleDictionary = {
   "drive.picker.loadMore": "Továbbiak betöltése",
   "drive.picker.choose": "„{{folder}}” használata",
   "drive.picker.chooseNone": "Előbb nyisson meg egy meghajtót",
+  "intake.refusal.globInvalid":
+    "A glob minta érvénytelen, vagy nem támogatott szintaxist használ.",
+  "intake.refusal.regexInvalid": "A reguláris kifejezés érvénytelen.",
+  "intake.refusal.regexTooLarge": "A lefordított reguláris kifejezés túl nagy.",
+  "intake.refusal.limit": "A bemeneti szűrők előnézete túllép egy korlátot.",
+  "intake.refusal.busy": "A bemeneti szűrők előnézete már fut. Próbáld újra.",
+  "intake.refusal.cursorInvalid":
+    "Az oldal kurzora érvénytelen. Indíts új előnézetet.",
+  "intake.refusal.outsideRoot":
+    "Válassz egy mappát a beállított Drive-gyökérmappán belül.",
+  "intake.refusal.pathInvalid":
+    "Egy Drive-név nem használható a bemeneti útvonalban.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Ez a kulcsfájl nem használható. Egy szolgáltatásfiók JSON-kulcsát küldje el.",
   "error.reason.DRIVE_AUTH_FAILED":

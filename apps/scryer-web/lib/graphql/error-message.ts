@@ -19,6 +19,8 @@ const INTERNAL_ERROR_CODE = "INTERNAL_ERROR";
 /** Public reasons name conditions; their sentences never determine behavior. */
 export const ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
   ...PUBLIC_ERROR_REASON_KEYS,
+  MISSING_INVENTORY_CURSOR_INVALID: "missingInventory.cursorInvalid",
+  MISSING_INVENTORY_SCOPE_NOT_FOUND: "missingInventory.scopeNotFound",
   MOVIE_PLACEMENT_INVALID_CONFIG: "settings.keepMovieCategoryUnsupported",
   MOVIE_PLACEMENT_INVALID_LIBRARY_IDS: "settings.keepMovieCategoryUnsupported",
   MOVIE_PLACEMENT_UNSUPPORTED_MODE: "settings.keepMovieCategoryUnsupported",

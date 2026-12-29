@@ -62,6 +62,8 @@ mod media_rename;
 mod metadata_search;
 #[path = "integration_graphql/misc_smoke.rs"]
 mod misc_smoke;
+#[path = "integration_graphql/missing_inventory.rs"]
+mod missing_inventory;
 #[path = "integration_graphql/private_list_accounts.rs"]
 mod private_list_accounts;
 #[path = "integration_graphql/quality_profiles.rs"]

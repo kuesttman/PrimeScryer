@@ -52,6 +52,8 @@ const da: LocaleDictionary = {
     "Filer eller ejerskab af mapper er ændret. Opdater forhåndsvisningen, før du anvender.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bekræft de viste permanente sletninger, før du fortsætter.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Beregnede filmærker og deres definitioner kan ikke ændres.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "De identiske filer har modstridende episodetilknytninger eller segmentregistreringer. Begge filer blev bevaret.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9550,6 +9552,24 @@ const da: LocaleDictionary = {
     "Kunne ikke opdatere point. Kontrollér dit valg og dine tilladelser.",
   "mediaFile.primary": "Primær",
   "mediaFile.additional": "Ekstra",
+  "fileTags.missingMedium": "Mangler mellemversion",
+  "fileTags.missingMediumDetail":
+    "Der er ingen version i det forventede mellemområde for opløsning.",
+  "fileTags.lowQuality": "Lav kvalitet",
+  "fileTags.lowQualityDetail": "Denne fil har lavere kvalitet end forventet.",
+  "fileTags.nonstandardCodec": "Atypisk codec",
+  "fileTags.nonstandardCodecDetail":
+    "Denne fil bruger et codec uden for det forventede udvalg.",
+  "fileTags.subtitledOnly": "Kun med undertekster",
+  "fileTags.subtitledOnlyDetail":
+    "Filen har kun portugisiske undertekster, ingen portugisisk lyd.",
+  "fileTags.unknownLanguage": "Ukendt sprog",
+  "fileTags.unknownLanguageDetail":
+    "Sproget i denne fil er ikke identificeret.",
+  "fileTags.episodeSegments": "Ikke-fortløbende afsnit",
+  "fileTags.episodeSegmentsDetail":
+    "Det er bekræftet, at filen indeholder afsnit, der ikke følger efter hinanden.",
+  "fileTags.readOnly": "Skrivebeskyttet",
   "mediaFile.makePrimary": "Gør primær",
   "mediaFile.audioCount": "{{count}} lyd",
   "mediaFile.commentary": "Kommentarspor",
@@ -10382,6 +10402,17 @@ const da: LocaleDictionary = {
   "wanted.decSize": "Størrelse",
   "wanted.decDate": "Dato",
   "wanted.scoreBreakdown": "Pointfordeling",
+  "missingInventory.title": "Manglende indhold",
+  "missingInventory.anyGap": "Alle mangler",
+  "missingInventory.wholeSeasons": "Hele sæsoner mangler",
+  "missingInventory.singleGap": "Præcis én episode mangler",
+  "missingInventory.empty": "Der blev ikke fundet noget manglende indhold.",
+  "missingInventory.firstPage": "Første side",
+  "missingInventory.titles": "Titler",
+  "missingInventory.arc": "Historiebue {{number}}",
+  "missingInventory.cursorInvalid":
+    "Siden er ikke længere gyldig. Gå tilbage til første side.",
+  "missingInventory.scopeNotFound": "Titlen eller samlingen blev ikke fundet.",
   "wanted.tabWanted": "Ønskede elementer",
   "wanted.tabCutoff": "Kvalitetsgrænse ikke nået",
   "wanted.tabWaiting": "Venter",
@@ -17192,6 +17223,21 @@ const da: LocaleDictionary = {
   "drive.picker.loadMore": "Indlæs flere",
   "drive.picker.choose": "Brug “{{folder}}”",
   "drive.picker.chooseNone": "Åbn først et drev",
+  "intake.refusal.globInvalid":
+    "Globmønstret er ugyldigt eller bruger syntaks, der ikke understøttes.",
+  "intake.refusal.regexInvalid": "Det regulære udtryk er ugyldigt.",
+  "intake.refusal.regexTooLarge":
+    "Det kompilerede regulære udtryk er for stort.",
+  "intake.refusal.limit":
+    "Forhåndsvisningen af filtre for indgangsmappen overskrider en grænse.",
+  "intake.refusal.busy":
+    "En forhåndsvisning af indgangsfiltrene kører allerede. Prøv igen.",
+  "intake.refusal.cursorInvalid":
+    "Sidens markør er ugyldig. Start en ny forhåndsvisning.",
+  "intake.refusal.outsideRoot":
+    "Vælg en mappe under det konfigurerede Drive-rodkatalog.",
+  "intake.refusal.pathInvalid":
+    "Et navn på Drive kan ikke bruges i en sti i indgangsmappen.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Nøglefilen kan ikke bruges. Send JSON-nøglen til en tjenestekonto.",
   "error.reason.DRIVE_AUTH_FAILED":

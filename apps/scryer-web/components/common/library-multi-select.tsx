@@ -18,8 +18,10 @@ import {
 const FACET_ORDER: LibraryRecord["facet"][] = ["MOVIE", "SERIES", "ANIME"];
 const MAX_INLINE_LIBRARY_LABELS = 2;
 
+type LibraryOption = Pick<LibraryRecord, "id" | "facet" | "name">;
+
 type LibraryMultiSelectProps = {
-  libraries: LibraryRecord[];
+  libraries: LibraryOption[];
   selectedLibraryIds: string[];
   onSelectedLibraryIdsChange: (libraryIds: string[]) => void;
   disabled?: boolean;
@@ -36,7 +38,7 @@ type LibraryMultiSelectProps = {
   allowUncheckAll?: boolean;
 };
 
-function groupLibrariesByFacet(libraries: LibraryRecord[]) {
+function groupLibrariesByFacet(libraries: LibraryOption[]) {
   return FACET_ORDER.map((facet) => ({
     facet,
     libraries: libraries.filter((library) => library.facet === facet),
@@ -83,7 +85,7 @@ export function LibraryMultiSelect({
     () =>
       normalizedSelectedLibraryIds
         .map((libraryId) => libraryById.get(libraryId) ?? null)
-        .filter((library): library is LibraryRecord => library !== null),
+        .filter((library): library is LibraryOption => library !== null),
     [libraryById, normalizedSelectedLibraryIds],
   );
   const triggerLabel = React.useMemo(() => {

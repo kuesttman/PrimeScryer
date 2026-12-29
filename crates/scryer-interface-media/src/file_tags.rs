@@ -1,8 +1,10 @@
 use async_graphql::{Enum, ID, SimpleObject};
 use chrono::{DateTime, Utc};
-use scryer_application::file_tags::{FileTagAssignment, FileTagDefinition, FileTagSource};
+use scryer_application::file_tags::{
+    FileTagAssignment, FileTagDefinition, FileTagSource, is_file_tag_read_only,
+};
 
-/// A label that can be assigned to media files.
+/// A label that can appear on media files.
 #[derive(SimpleObject, Clone)]
 pub struct FileTagDefinitionPayload {
     /// Unique ID of the file tag definition.
@@ -17,10 +19,13 @@ pub struct FileTagDefinitionPayload {
     pub symbol: String,
     /// Whether the tag is built into Scryer.
     pub system: bool,
+    /// Whether Scryer computes the tag and refuses changes to its definition and assignments.
+    pub read_only: bool,
 }
 
 impl From<FileTagDefinition> for FileTagDefinitionPayload {
     fn from(tag: FileTagDefinition) -> Self {
+        let read_only = is_file_tag_read_only(&tag.id);
         Self {
             id: ID::from(tag.id),
             code: tag.code,
@@ -28,6 +33,7 @@ impl From<FileTagDefinition> for FileTagDefinitionPayload {
             color: tag.color,
             symbol: tag.symbol,
             system: tag.created_by.is_none(),
+            read_only,
         }
     }
 }
@@ -39,6 +45,8 @@ pub enum FileTagOrigin {
     Manual,
     /// A rule assigned the tag.
     Rule,
+    /// Scryer derived the tag from an active episode segment record.
+    Computed,
 }
 
 /// The evidence recorded when a rule assigns a tag.
@@ -57,13 +65,13 @@ pub struct FileTagReasonPayload {
 pub struct FileTagAssignmentPayload {
     /// The tag definition shared by all assignments of this tag.
     pub definition: FileTagDefinitionPayload,
-    /// Whether an operator or a rule assigned the tag.
+    /// Whether the tag was assigned by an operator or a rule, or computed by Scryer.
     pub origin: FileTagOrigin,
-    /// ID of the rule that assigned the tag, or null for a manual assignment.
+    /// ID of the rule that assigned the tag, or null for manual and computed tags.
     pub rule_id: Option<ID>,
-    /// Evidence recorded by the rule, or null for a manual assignment.
+    /// Evidence recorded by the rule, or null for manual and computed tags.
     pub reason: Option<FileTagReasonPayload>,
-    /// Timestamp when this assignment was recorded.
+    /// Timestamp when the assignment or the underlying episode segment decision was recorded.
     pub assigned_at: DateTime<Utc>,
 }
 
@@ -71,6 +79,7 @@ impl From<FileTagAssignment> for FileTagAssignmentPayload {
     fn from(assignment: FileTagAssignment) -> Self {
         let (origin, rule_id, reason) = match assignment.source {
             FileTagSource::Manual => (FileTagOrigin::Manual, None, None),
+            FileTagSource::Computed => (FileTagOrigin::Computed, None, None),
             FileTagSource::Rule {
                 rule_id,
                 measure,

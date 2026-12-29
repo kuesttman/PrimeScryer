@@ -1,5 +1,6 @@
 import { DRIVE_REFUSAL_KEYS } from "../utils/drive-refusal-keys.ts";
 import { FILM_LINK_REFUSAL_KEYS } from "../utils/film-link-error-message.ts";
+import { INTAKE_REFUSAL_KEYS } from "../utils/intake-refusal-keys.ts";
 import { MEDIA_REFUSAL_KEYS } from "../utils/media-error-message.ts";
 import { QUALITY_PROFILE_REFUSAL_KEYS } from "../utils/quality-profile-refusal-keys.ts";
 import { TORBOX_REFUSAL_KEYS } from "../utils/torbox-error-message.ts";
@@ -7,12 +8,14 @@ import { TORBOX_REFUSAL_KEYS } from "../utils/torbox-error-message.ts";
 /** Stable public reasons and their localization keys. Unknown future reasons use server copy. */
 export const PUBLIC_ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
   ...DRIVE_REFUSAL_KEYS,
+  ...INTAKE_REFUSAL_KEYS,
   ...MEDIA_REFUSAL_KEYS,
   ...TORBOX_REFUSAL_KEYS,
   ...FILM_LINK_REFUSAL_KEYS,
   ...QUALITY_PROFILE_REFUSAL_KEYS,
   EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT:
     "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT",
+  FILE_TAG_COMPUTED_IMMUTABLE: "error.reason.FILE_TAG_COMPUTED_IMMUTABLE",
   JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED:
     "error.reason.JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED",
   METADATA_GATEWAY_CLOCK_SKEW: "error.reason.METADATA_GATEWAY_CLOCK_SKEW",

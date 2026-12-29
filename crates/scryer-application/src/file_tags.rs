@@ -22,6 +22,8 @@ pub const CODE_TAKEN: &str = "FILE_TAG_CODE_TAKEN";
 pub const DEFINITION_NOT_FOUND: &str = "FILE_TAG_DEFINITION_NOT_FOUND";
 /// A system definition cannot be deleted or given a custom name.
 pub const SYSTEM_IMMUTABLE: &str = "FILE_TAG_SYSTEM_IMMUTABLE";
+/// Computed tags and their definitions cannot be changed by operators or rules.
+pub const COMPUTED_IMMUTABLE: &str = "FILE_TAG_COMPUTED_IMMUTABLE";
 /// An assignment request has no files or exceeds the batch limit.
 pub const BATCH_SIZE: &str = "FILE_TAG_BATCH_SIZE";
 /// A file is no longer in the live catalog.
@@ -34,11 +36,28 @@ pub const ALL: &[&str] = &[
     CODE_TAKEN,
     DEFINITION_NOT_FOUND,
     SYSTEM_IMMUTABLE,
+    COMPUTED_IMMUTABLE,
     BATCH_SIZE,
     FILE_NOT_FOUND,
 ];
 
 pub const MAX_FILE_TAG_BATCH: usize = 5000;
+/// Stable definition id for the tag derived from active episode segments.
+pub const EPISODE_SEGMENTS_TAG_ID: &str = "system:episode_segments";
+
+/// Whether a file tag's definition and assignments are managed by Scryer.
+pub fn is_file_tag_read_only(id: &str) -> bool {
+    id == EPISODE_SEGMENTS_TAG_ID
+}
+
+/// Refusal shared by definition and assignment writes for computed tags.
+pub fn computed_tag_immutable() -> AppError {
+    AppError::validation_refused(
+        COMPUTED_IMMUTABLE,
+        "Computed file tags and their definitions cannot be changed",
+    )
+}
+
 const COLORS: &[&str] = &["gray", "red", "orange", "yellow", "green", "blue", "purple"];
 const SYMBOLS: &[&str] = &[
     "tag",
@@ -201,6 +220,9 @@ impl AppUseCase {
     ) -> AppResult<FileTagDefinition> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;
+        if is_file_tag_read_only(id) {
+            return Err(computed_tag_immutable());
+        }
         validate_style(color, symbol)?;
         let name = name.map(normalize_name).transpose()?;
         let updated = self

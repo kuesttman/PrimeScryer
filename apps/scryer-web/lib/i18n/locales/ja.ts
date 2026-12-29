@@ -3569,6 +3569,8 @@ const ja: LocaleDictionary = {
     "ファイルまたはフォルダーの所有権が変更されました。適用する前にプレビューを更新してください。",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "続行する前に、一覧にある完全削除を確認してください。",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "算出されたファイルタグとその定義は変更できません。",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "同一のファイル間で、エピソードの関連付けまたはセグメントの記録が競合しています。両方のファイルを保持しました。",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9510,6 +9512,23 @@ const ja: LocaleDictionary = {
     "スコアを更新できませんでした。選択内容と権限を確認してください。",
   "mediaFile.primary": "プライマリ",
   "mediaFile.additional": "追加",
+  "fileTags.missingMedium": "中解像度版なし",
+  "fileTags.missingMediumDetail":
+    "想定される中解像度の範囲に該当するバージョンがありません。",
+  "fileTags.lowQuality": "低品質",
+  "fileTags.lowQualityDetail": "このファイルは想定される品質を下回っています。",
+  "fileTags.nonstandardCodec": "規格外コーデック",
+  "fileTags.nonstandardCodecDetail":
+    "このファイルは想定外のコーデックを使用しています。",
+  "fileTags.subtitledOnly": "字幕版のみ",
+  "fileTags.subtitledOnlyDetail":
+    "このファイルにはポルトガル語の字幕はありますが、ポルトガル語の音声はありません。",
+  "fileTags.unknownLanguage": "言語不明",
+  "fileTags.unknownLanguageDetail": "このファイルの言語は特定されていません。",
+  "fileTags.episodeSegments": "連続しないエピソード",
+  "fileTags.episodeSegmentsDetail":
+    "このファイルに連続しないエピソードが含まれていることが確認されました。",
+  "fileTags.readOnly": "読み取り専用",
   "mediaFile.makePrimary": "プライマリにする",
   "mediaFile.audioCount": "{{count}}音声",
   "mediaFile.commentary": "コメンタリー",
@@ -10268,6 +10287,18 @@ const ja: LocaleDictionary = {
   "wanted.decSize": "サイズ",
   "wanted.decDate": "日付",
   "wanted.scoreBreakdown": "スコアの内訳",
+  "missingInventory.title": "不足コンテンツ",
+  "missingInventory.anyGap": "すべての不足",
+  "missingInventory.wholeSeasons": "シーズン全体が不足",
+  "missingInventory.singleGap": "不足はちょうど1話",
+  "missingInventory.empty": "不足している項目はありません。",
+  "missingInventory.firstPage": "最初のページ",
+  "missingInventory.titles": "タイトル",
+  "missingInventory.arc": "第{{number}}編",
+  "missingInventory.cursorInvalid":
+    "このページは無効になりました。最初のページに戻ってください。",
+  "missingInventory.scopeNotFound":
+    "タイトルまたはコレクションが見つかりませんでした。",
   "wanted.tabWanted": "ウォンテッド項目",
   "wanted.tabCutoff": "カットオフ未達",
   "wanted.tabWaiting": "公開待ち",
@@ -17203,6 +17234,20 @@ const ja: LocaleDictionary = {
   "drive.picker.loadMore": "さらに読み込む",
   "drive.picker.choose": "「{{folder}}」を使う",
   "drive.picker.chooseNone": "先にドライブを開いてください",
+  "intake.refusal.globInvalid":
+    "glob パターンが無効か、サポートされていない構文が使われています。",
+  "intake.refusal.regexInvalid": "正規表現が無効です。",
+  "intake.refusal.regexTooLarge": "コンパイル済みの正規表現が大きすぎます。",
+  "intake.refusal.limit":
+    "取り込みフィルターのプレビューが上限を超えています。",
+  "intake.refusal.busy":
+    "取り込みフィルターのプレビューを実行中です。もう一度お試しください。",
+  "intake.refusal.cursorInvalid":
+    "ページカーソルが無効です。プレビューをやり直してください。",
+  "intake.refusal.outsideRoot":
+    "設定済みの Drive ルート内にあるフォルダーを選択してください。",
+  "intake.refusal.pathInvalid":
+    "Drive 上の名前を取り込みパスで表現できません。",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "このキーファイルは使えません。サービスアカウントの JSON キーを送信してください。",
   "error.reason.DRIVE_AUTH_FAILED":

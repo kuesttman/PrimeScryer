@@ -1,4 +1,11 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  type ComponentProps,
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { StandbyDownloadButton } from "@/components/common/standby-download-button";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
@@ -591,50 +598,60 @@ export function WantedView({
         : { run: wantedState.refreshItems, busy: wantedState.loading };
 
   return (
+    <WantedPage
+      title={activeWantedNavItem.label}
+      icon={ActiveWantedIcon}
+      actions={
+        section === "cutoff" ? (
+          <CutoffUnmetHeaderActions state={cutoffState} />
+        ) : activeRefresh ? (
+          <Button
+            className="h-10 shrink-0 rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
+            size="sm"
+            variant="secondary"
+            onClick={() => void activeRefresh.run()}
+            disabled={activeRefresh.busy}
+          >
+            <RefreshCw className="mr-1 h-3 w-3" />
+            {activeRefresh.busy ? t("wanted.refreshing") : t("label.refresh")}
+          </Button>
+        ) : null
+      }
+    >
+      {section === "cutoff" ? (
+        <CutoffUnmetView state={cutoffState} />
+      ) : section === "pending" ? (
+        <PendingReleasesCard state={pendingState} />
+      ) : (
+        <WantedItemsCard
+          state={wantedState}
+          emptyMessage={
+            section === "waiting" ? t("waiting.noItems") : t("wanted.noItems")
+          }
+          onOpenOverview={onOpenOverview}
+        />
+      )}
+    </WantedPage>
+  );
+}
+
+export function WantedPage({
+  children,
+  ...header
+}: Pick<ComponentProps<typeof PageHeader>, "title" | "icon" | "actions"> & {
+  children: ReactNode;
+}) {
+  const t = useTranslate();
+  return (
     <div className="md:flex md:h-full md:min-h-0 md:flex-row">
       <main className="min-w-0 flex-1 overflow-y-auto bg-transparent">
         <div className="mx-auto flex min-h-full w-full max-w-none flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
           <PageHeader
             className="mb-3"
             trail={[t("nav.group.automation")]}
-            icon={ActiveWantedIcon}
-            title={activeWantedNavItem.label}
-            actions={
-              section === "cutoff" ? (
-                <CutoffUnmetHeaderActions state={cutoffState} />
-              ) : activeRefresh ? (
-                <Button
-                  className="h-10 shrink-0 rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => void activeRefresh.run()}
-                  disabled={activeRefresh.busy}
-                >
-                  <RefreshCw className="mr-1 h-3 w-3" />
-                  {activeRefresh.busy
-                    ? t("wanted.refreshing")
-                    : t("label.refresh")}
-                </Button>
-              ) : null
-            }
+            {...header}
           />
-          <div className="min-h-0 flex-1">
-            {section === "cutoff" ? (
-              <CutoffUnmetView state={cutoffState} />
-            ) : section === "pending" ? (
-              <PendingReleasesCard state={pendingState} />
-            ) : (
-              <WantedItemsCard
-                state={wantedState}
-                emptyMessage={
-                  section === "waiting"
-                    ? t("waiting.noItems")
-                    : t("wanted.noItems")
-                }
-                onOpenOverview={onOpenOverview}
-              />
-            )}
-          </div>
+          <div className="min-h-0 flex-1">{children}</div>
         </div>
       </main>
     </div>

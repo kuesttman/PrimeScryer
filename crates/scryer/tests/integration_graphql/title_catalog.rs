@@ -6642,21 +6642,20 @@ async fn file_tags_match_title_tag_permissions_and_batch_atomically() {
     };
     let vocabulary = schema_exec(
         &ctx,
-        "{ fileTagDefinitions { code name system } }",
+        "{ fileTagDefinitions { code name system readOnly } }",
         Some(viewer.clone()),
     )
     .await;
     assert_no_errors(&vocabulary);
-    assert_eq!(
-        vocabulary["data"]["fileTagDefinitions"]
-            .as_array()
-            .unwrap()
-            .len(),
-        5
-    );
+    let definitions = vocabulary["data"]["fileTagDefinitions"].as_array().unwrap();
+    assert_eq!(definitions.len(), 6);
+    assert!(definitions.iter().all(|definition| {
+        definition["system"] == true
+            && definition["readOnly"] == (definition["code"] == "EPISODE_SEGMENTS")
+    }));
 
     let create = r#"mutation {
-        createFileTagDefinition(code: "CHECK_ME", name: "Check me", color: "blue", symbol: "tag") { id }
+        createFileTagDefinition(code: "CHECK_ME", name: "Check me", color: "blue", symbol: "tag") { id system readOnly }
     }"#;
     let refused = schema_exec(&ctx, create, Some(manager.clone())).await;
     assert_eq!(
@@ -6665,6 +6664,11 @@ async fn file_tags_match_title_tag_permissions_and_batch_atomically() {
     );
     let created = gql(&ctx, create, json!({})).await;
     assert_no_errors(&created);
+    assert_eq!(created["data"]["createFileTagDefinition"]["system"], false);
+    assert_eq!(
+        created["data"]["createFileTagDefinition"]["readOnly"],
+        false
+    );
     let tag = created["data"]["createFileTagDefinition"]["id"]
         .as_str()
         .unwrap();

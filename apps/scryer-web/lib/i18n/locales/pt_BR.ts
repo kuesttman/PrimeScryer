@@ -3566,6 +3566,8 @@ const pt_BR: LocaleDictionary = {
     "Os arquivos ou a titularidade da pasta mudaram. Atualize a prévia antes de aplicar.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirme as exclusões permanentes listadas antes de continuar.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "As etiquetas calculadas de arquivos e suas definições não podem ser alteradas.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Os arquivos idênticos têm vínculos de episódios ou registros de segmentos incompatíveis. Ambos foram preservados.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9595,6 +9597,25 @@ const pt_BR: LocaleDictionary = {
     "Não foi possível atualizar as pontuações. Verifique sua seleção e suas permissões.",
   "mediaFile.primary": "Principal",
   "mediaFile.additional": "Adicional",
+  "fileTags.missingMedium": "Falta versão média",
+  "fileTags.missingMediumDetail":
+    "Nenhuma versão está na faixa de resolução intermediária esperada.",
+  "fileTags.lowQuality": "Baixa qualidade",
+  "fileTags.lowQualityDetail":
+    "Este arquivo está abaixo da qualidade esperada.",
+  "fileTags.nonstandardCodec": "Codec atípico",
+  "fileTags.nonstandardCodecDetail":
+    "Este arquivo usa um codec fora do padrão esperado.",
+  "fileTags.subtitledOnly": "Só legendado",
+  "fileTags.subtitledOnlyDetail":
+    "Este arquivo tem apenas legendas em português, sem áudio em português.",
+  "fileTags.unknownLanguage": "Idioma desconhecido",
+  "fileTags.unknownLanguageDetail":
+    "O idioma deste arquivo ainda não foi identificado.",
+  "fileTags.episodeSegments": "Episódios não seguidos",
+  "fileTags.episodeSegmentsDetail":
+    "Foi confirmado que este arquivo contém episódios que não são seguidos.",
+  "fileTags.readOnly": "Somente leitura",
   "mediaFile.makePrimary": "Tornar principal",
   "mediaFile.audioCount": "{{count}} Áudio",
   "mediaFile.commentary": "Comentários",
@@ -10342,6 +10363,17 @@ const pt_BR: LocaleDictionary = {
   "wanted.decSize": "Tamanho",
   "wanted.decDate": "Data",
   "wanted.scoreBreakdown": "Detalhamento da pontuação",
+  "missingInventory.title": "Faltantes",
+  "missingInventory.anyGap": "Qualquer falta",
+  "missingInventory.wholeSeasons": "Temporadas inteiras faltantes",
+  "missingInventory.singleGap": "Falta exatamente um episódio",
+  "missingInventory.empty": "Nenhum faltante encontrado.",
+  "missingInventory.firstPage": "Primeira página",
+  "missingInventory.titles": "Títulos",
+  "missingInventory.arc": "Arco {{number}}",
+  "missingInventory.cursorInvalid":
+    "A página perdeu a validade. Volte à primeira página.",
+  "missingInventory.scopeNotFound": "O título ou a coleção não foi encontrado.",
   "wanted.tabWanted": "Itens procurados",
   "wanted.tabCutoff": "Corte não atingido",
   "wanted.tabWaiting": "Aguardando disponibilidade",
@@ -17379,6 +17411,20 @@ const pt_BR: LocaleDictionary = {
   "drive.picker.loadMore": "Carregar mais",
   "drive.picker.choose": "Usar “{{folder}}”",
   "drive.picker.chooseNone": "Abra um drive primeiro",
+  "intake.refusal.globInvalid":
+    "O padrão glob é inválido ou usa sintaxe incompatível.",
+  "intake.refusal.regexInvalid": "A expressão regular é inválida.",
+  "intake.refusal.regexTooLarge":
+    "A expressão regular compilada é grande demais.",
+  "intake.refusal.limit": "A prévia dos filtros de entrada excede um limite.",
+  "intake.refusal.busy":
+    "Já há uma prévia de filtros de entrada em andamento. Tente novamente.",
+  "intake.refusal.cursorInvalid":
+    "O cursor da página é inválido. Inicie uma nova prévia.",
+  "intake.refusal.outsideRoot":
+    "Escolha uma pasta dentro da raiz configurada no Drive.",
+  "intake.refusal.pathInvalid":
+    "Um nome do Drive não pode ser representado em um caminho de entrada.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Este arquivo de chave não pode ser usado. Envie a chave JSON de uma conta de serviço.",
   "error.reason.DRIVE_AUTH_FAILED":

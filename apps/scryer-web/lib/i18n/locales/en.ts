@@ -51,6 +51,8 @@ const en: LocaleDictionary = {
     "Files or folder ownership changed. Refresh the preview before applying.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirm the listed permanent deletions before continuing.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Computed file tags and their definitions cannot be changed.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "The identical files have conflicting episode links or segment records. Both files were kept.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9372,6 +9374,24 @@ const en: LocaleDictionary = {
     "Could not refresh scores. Check your selection and permissions.",
   "mediaFile.primary": "Primary",
   "mediaFile.additional": "Additional",
+  "fileTags.missingMedium": "Missing medium version",
+  "fileTags.missingMediumDetail":
+    "No version is available in the expected middle resolution range.",
+  "fileTags.lowQuality": "Low quality",
+  "fileTags.lowQualityDetail": "This file is below the expected quality.",
+  "fileTags.nonstandardCodec": "Nonstandard codec",
+  "fileTags.nonstandardCodecDetail":
+    "This file uses a codec outside the expected set.",
+  "fileTags.subtitledOnly": "Subtitled only",
+  "fileTags.subtitledOnlyDetail":
+    "This file has Portuguese subtitles but no Portuguese audio.",
+  "fileTags.unknownLanguage": "Unknown language",
+  "fileTags.unknownLanguageDetail":
+    "The language of this file has not been identified.",
+  "fileTags.episodeSegments": "Non-consecutive episodes",
+  "fileTags.episodeSegmentsDetail":
+    "This file was confirmed to contain non-consecutive episodes.",
+  "fileTags.readOnly": "Read only",
   "mediaFile.makePrimary": "Make primary",
   "mediaFile.audioCount": "{{count}} Audio",
   "mediaFile.commentary": "Commentary",
@@ -10168,6 +10188,18 @@ const en: LocaleDictionary = {
   "wanted.decSize": "Size",
   "wanted.decDate": "Date",
   "wanted.scoreBreakdown": "Scoring breakdown",
+  "missingInventory.title": "Missing Inventory",
+  "missingInventory.anyGap": "Any gap",
+  "missingInventory.wholeSeasons": "Entire seasons missing",
+  "missingInventory.singleGap": "Exactly one episode missing",
+  "missingInventory.empty": "No missing items found.",
+  "missingInventory.firstPage": "First page",
+  "missingInventory.titles": "Titles",
+  "missingInventory.arc": "Arc {{number}}",
+  "missingInventory.cursorInvalid":
+    "The page is no longer valid. Return to the first page.",
+  "missingInventory.scopeNotFound":
+    "The title or collection could not be found.",
   "wanted.tabWanted": "Wanted Items",
   "wanted.tabCutoff": "Cutoff Unmet",
   "wanted.tabWaiting": "Waiting",
@@ -16882,6 +16914,20 @@ const en: LocaleDictionary = {
   "drive.picker.loadMore": "Load more",
   "drive.picker.choose": "Use “{{folder}}”",
   "drive.picker.chooseNone": "Open a drive first",
+  "intake.refusal.globInvalid":
+    "The glob pattern is invalid or uses unsupported syntax.",
+  "intake.refusal.regexInvalid": "The regular expression is invalid.",
+  "intake.refusal.regexTooLarge":
+    "The compiled regular expression is too large.",
+  "intake.refusal.limit": "The intake filter preview exceeds a limit.",
+  "intake.refusal.busy":
+    "An intake filter preview is already running. Try again.",
+  "intake.refusal.cursorInvalid":
+    "The page cursor is invalid. Start a new preview.",
+  "intake.refusal.outsideRoot":
+    "Choose a folder within the configured Drive root.",
+  "intake.refusal.pathInvalid":
+    "A Drive name cannot be represented in an intake path.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "This key file cannot be used. Send the JSON key of a service account.",
   "error.reason.DRIVE_AUTH_FAILED":

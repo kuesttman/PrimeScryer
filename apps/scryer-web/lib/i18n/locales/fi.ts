@@ -51,6 +51,8 @@ const fi: LocaleDictionary = {
     "Tiedostot tai kansion omistajuus muuttuivat. Päivitä esikatselu ennen käyttöönottoa.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Vahvista luetellut pysyvät poistot ennen jatkamista.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Laskettuja tiedostotunnisteita tai niiden määritelmiä ei voi muuttaa.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Identtisillä tiedostoilla on ristiriitaiset jaksokytkennät tai segmenttitietueet. Molemmat tiedostot säilytettiin.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9521,6 +9523,24 @@ const fi: LocaleDictionary = {
     "Pisteitä ei voitu päivittää. Tarkista valintasi ja oikeutesi.",
   "mediaFile.primary": "Ensisijainen",
   "mediaFile.additional": "Lisätiedosto",
+  "fileTags.missingMedium": "Keskitasoinen versio puuttuu",
+  "fileTags.missingMediumDetail":
+    "Odotetulla keskitasoisella tarkkuusalueella ei ole saatavilla versiota.",
+  "fileTags.lowQuality": "Heikko laatu",
+  "fileTags.lowQualityDetail": "Tämän tiedoston laatu alittaa odotetun tason.",
+  "fileTags.nonstandardCodec": "Poikkeava koodekki",
+  "fileTags.nonstandardCodecDetail":
+    "Tiedosto käyttää koodekkia, joka ei kuulu odotettuun joukkoon.",
+  "fileTags.subtitledOnly": "Vain tekstitettynä",
+  "fileTags.subtitledOnlyDetail":
+    "Tiedostossa on portugalinkielinen tekstitys mutta ei portugalinkielistä ääniraitaa.",
+  "fileTags.unknownLanguage": "Tuntematon kieli",
+  "fileTags.unknownLanguageDetail":
+    "Tämän tiedoston kieltä ei ole tunnistettu.",
+  "fileTags.episodeSegments": "Ei-peräkkäiset jaksot",
+  "fileTags.episodeSegmentsDetail":
+    "On vahvistettu, että tiedosto sisältää jaksoja, jotka eivät seuraa toisiaan.",
+  "fileTags.readOnly": "Vain luku",
   "mediaFile.makePrimary": "Tee ensisijaiseksi",
   "mediaFile.audioCount": "{{count}} ääniraitaa",
   "mediaFile.audioCount.one": "{{count}} ääniraita",
@@ -10336,6 +10356,17 @@ const fi: LocaleDictionary = {
   "wanted.decSize": "Koko",
   "wanted.decDate": "Päivämäärä",
   "wanted.scoreBreakdown": "Pisteiden erittely",
+  "missingInventory.title": "Puuttuva sisältö",
+  "missingInventory.anyGap": "Kaikki puutteet",
+  "missingInventory.wholeSeasons": "Kokonaisia kausia puuttuu",
+  "missingInventory.singleGap": "Täsmälleen yksi jakso puuttuu",
+  "missingInventory.empty": "Puuttuvaa sisältöä ei löytynyt.",
+  "missingInventory.firstPage": "Ensimmäinen sivu",
+  "missingInventory.titles": "Nimikkeet",
+  "missingInventory.arc": "Tarinakaari {{number}}",
+  "missingInventory.cursorInvalid":
+    "Sivu ei ole enää kelvollinen. Palaa ensimmäiselle sivulle.",
+  "missingInventory.scopeNotFound": "Nimikettä tai kokoelmaa ei löytynyt.",
   "wanted.tabWanted": "Halutut kohteet",
   "wanted.tabCutoff": "Raja-arvo saavuttamatta",
   "wanted.tabWaiting": "Odottaa",
@@ -17159,6 +17190,21 @@ const fi: LocaleDictionary = {
   "drive.picker.loadMore": "Lataa lisää",
   "drive.picker.choose": "Käytä kansiota ”{{folder}}”",
   "drive.picker.chooseNone": "Avaa ensin Drive",
+  "intake.refusal.globInvalid":
+    "Glob-kuvio on virheellinen tai käyttää syntaksia, jota ei tueta.",
+  "intake.refusal.regexInvalid": "Säännöllinen lauseke on virheellinen.",
+  "intake.refusal.regexTooLarge":
+    "Käännetty säännöllinen lauseke on liian suuri.",
+  "intake.refusal.limit":
+    "Saapuvien tiedostojen suodattimien esikatselu ylittää rajan.",
+  "intake.refusal.busy":
+    "Saapuvien tiedostojen suodattimien esikatselu on jo käynnissä. Yritä uudelleen.",
+  "intake.refusal.cursorInvalid":
+    "Sivun kohdistin ei kelpaa. Aloita uusi esikatselu.",
+  "intake.refusal.outsideRoot":
+    "Valitse kansio määritetystä Driven juurikansiosta.",
+  "intake.refusal.pathInvalid":
+    "Driven nimeä ei voi esittää saapuvien tiedostojen polussa.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Avaintiedostoa ei voi käyttää. Lähetä palvelutilin JSON-avain.",
   "error.reason.DRIVE_AUTH_FAILED":

@@ -53,6 +53,8 @@ const sr: LocaleDictionary = {
     "Датотеке или власништво над фасциклом су се променили. Освежите преглед пре примене.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Потврдите наведена трајна брисања пре наставка.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Израчунате ознаке датотека и њихове дефиниције не могу да се мењају.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Идентичне датотеке имају неусклађене везе са епизодама или записе о сегментима. Обе датотеке су сачуване.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9538,6 +9540,23 @@ const sr: LocaleDictionary = {
     "Бодови нису могли да се освеже. Проверите избор и дозволе.",
   "mediaFile.primary": "Главна",
   "mediaFile.additional": "Додатна",
+  "fileTags.missingMedium": "Nedostaje srednja verzija",
+  "fileTags.missingMediumDetail":
+    "Nema dostupne verzije u očekivanom srednjem opsegu rezolucije.",
+  "fileTags.lowQuality": "Nizak kvalitet",
+  "fileTags.lowQualityDetail": "Kvalitet ove datoteke je ispod očekivanog.",
+  "fileTags.nonstandardCodec": "Nestandardni kodek",
+  "fileTags.nonstandardCodecDetail":
+    "Ova datoteka koristi kodek izvan očekivanog skupa.",
+  "fileTags.subtitledOnly": "Samo sa titlovima",
+  "fileTags.subtitledOnlyDetail":
+    "Ova datoteka ima titlove na portugalskom, ali nema zvučni zapis na tom jeziku.",
+  "fileTags.unknownLanguage": "Nepoznat jezik",
+  "fileTags.unknownLanguageDetail": "Jezik ove datoteke nije identifikovan.",
+  "fileTags.episodeSegments": "Epizode van niza",
+  "fileTags.episodeSegmentsDetail":
+    "Potvrđeno je da ova datoteka sadrži epizode koje ne idu jedna za drugom.",
+  "fileTags.readOnly": "Samo za čitanje",
   "mediaFile.makePrimary": "Постави као главну",
   "mediaFile.audioCount": "Аудио: {{count}}",
   "mediaFile.commentary": "Коментар",
@@ -10346,6 +10365,17 @@ const sr: LocaleDictionary = {
   "wanted.decSize": "Величина",
   "wanted.decDate": "Датум",
   "wanted.scoreBreakdown": "Расподела бодова",
+  "missingInventory.title": "Sadržaj koji nedostaje",
+  "missingInventory.anyGap": "Svi nedostaci",
+  "missingInventory.wholeSeasons": "Nedostaju cele sezone",
+  "missingInventory.singleGap": "Nedostaje tačno jedna epizoda",
+  "missingInventory.empty": "Nema sadržaja koji nedostaje.",
+  "missingInventory.firstPage": "Prva stranica",
+  "missingInventory.titles": "Naslovi",
+  "missingInventory.arc": "Narativni luk {{number}}",
+  "missingInventory.cursorInvalid":
+    "Stranica više nije važeća. Vratite se na prvu stranicu.",
+  "missingInventory.scopeNotFound": "Naslov ili kolekcija nisu pronađeni.",
   "wanted.tabWanted": "Тражене ставке",
   "wanted.tabCutoff": "Граница није достигнута",
   "wanted.tabWaiting": "Чека",
@@ -17210,6 +17240,20 @@ const sr: LocaleDictionary = {
   "drive.picker.loadMore": "Учитај још",
   "drive.picker.choose": "Користи „{{folder}}“",
   "drive.picker.chooseNone": "Прво отворите диск",
+  "intake.refusal.globInvalid":
+    "Glob obrazac je nevažeći ili koristi nepodržanu sintaksu.",
+  "intake.refusal.regexInvalid": "Regularni izraz je nevažeći.",
+  "intake.refusal.regexTooLarge": "Kompajlirani regularni izraz je prevelik.",
+  "intake.refusal.limit":
+    "Pregled filtera ulazne fascikle premašuje ograničenje.",
+  "intake.refusal.busy":
+    "Pregled filtera ulazne fascikle je već u toku. Pokušajte ponovo.",
+  "intake.refusal.cursorInvalid":
+    "Kursor stranice je nevažeći. Pokrenite novi pregled.",
+  "intake.refusal.outsideRoot":
+    "Izaberite fasciklu unutar podešenog korena na Disku.",
+  "intake.refusal.pathInvalid":
+    "Naziv na Disku ne može se predstaviti u ulaznoj putanji.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Ова датотека кључа не може да се користи. Пошаљите JSON кључ сервисног налога.",
   "error.reason.DRIVE_AUTH_FAILED":

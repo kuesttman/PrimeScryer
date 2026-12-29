@@ -3532,6 +3532,8 @@ const nl: LocaleDictionary = {
     "Bestanden of het eigendom van mappen zijn gewijzigd. Vernieuw het voorbeeld voordat je het toepast.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bevestig de vermelde definitieve verwijderingen voordat je doorgaat.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Berekende bestandstags en hun definities kunnen niet worden gewijzigd.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "De identieke bestanden hebben conflicterende afleveringskoppelingen of segmentregistraties. Beide bestanden zijn behouden.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9510,6 +9512,25 @@ const nl: LocaleDictionary = {
     "Kan scores niet vernieuwen. Controleer je selectie en rechten.",
   "mediaFile.primary": "Primair",
   "mediaFile.additional": "Extra",
+  "fileTags.missingMedium": "Middenversie ontbreekt",
+  "fileTags.missingMediumDetail":
+    "Er is geen versie binnen het verwachte middelste resolutiebereik beschikbaar.",
+  "fileTags.lowQuality": "Lage kwaliteit",
+  "fileTags.lowQualityDetail":
+    "Dit bestand heeft een lagere kwaliteit dan verwacht.",
+  "fileTags.nonstandardCodec": "Afwijkende codec",
+  "fileTags.nonstandardCodecDetail":
+    "Dit bestand gebruikt een codec die buiten de verwachte selectie valt.",
+  "fileTags.subtitledOnly": "Alleen met ondertitels",
+  "fileTags.subtitledOnlyDetail":
+    "Dit bestand heeft Portugese ondertitels, maar geen Portugees geluidsspoor.",
+  "fileTags.unknownLanguage": "Onbekende taal",
+  "fileTags.unknownLanguageDetail":
+    "De taal van dit bestand is niet vastgesteld.",
+  "fileTags.episodeSegments": "Niet-opeenvolgende afleveringen",
+  "fileTags.episodeSegmentsDetail":
+    "Er is bevestigd dat dit bestand afleveringen bevat die niet op elkaar volgen.",
+  "fileTags.readOnly": "Alleen-lezen",
   "mediaFile.makePrimary": "Primair maken",
   "mediaFile.audioCount": "{{count}} audio",
   "mediaFile.commentary": "Commentaar",
@@ -10313,6 +10334,17 @@ const nl: LocaleDictionary = {
   "wanted.decSize": "Grootte",
   "wanted.decDate": "Datum",
   "wanted.scoreBreakdown": "Score-overzicht",
+  "missingInventory.title": "Ontbrekende inhoud",
+  "missingInventory.anyGap": "Alle ontbrekende inhoud",
+  "missingInventory.wholeSeasons": "Volledige seizoenen ontbreken",
+  "missingInventory.singleGap": "Precies één aflevering ontbreekt",
+  "missingInventory.empty": "Er is geen ontbrekende inhoud gevonden.",
+  "missingInventory.firstPage": "Eerste pagina",
+  "missingInventory.titles": "Titels",
+  "missingInventory.arc": "Verhaallijn {{number}}",
+  "missingInventory.cursorInvalid":
+    "Deze pagina is niet meer geldig. Ga terug naar de eerste pagina.",
+  "missingInventory.scopeNotFound": "De titel of verzameling is niet gevonden.",
   "wanted.tabWanted": "Gewenste items",
   "wanted.tabCutoff": "Cutoff niet bereikt",
   "wanted.tabWaiting": "Wacht op beschikbaarheid",
@@ -17286,6 +17318,21 @@ const nl: LocaleDictionary = {
   "drive.picker.loadMore": "Meer laden",
   "drive.picker.choose": "“{{folder}}” gebruiken",
   "drive.picker.chooseNone": "Open eerst een drive",
+  "intake.refusal.globInvalid":
+    "Het globpatroon is ongeldig of gebruikt niet-ondersteunde syntaxis.",
+  "intake.refusal.regexInvalid": "De reguliere expressie is ongeldig.",
+  "intake.refusal.regexTooLarge":
+    "De gecompileerde reguliere expressie is te groot.",
+  "intake.refusal.limit":
+    "Het voorbeeld van de invoerfilters overschrijdt een limiet.",
+  "intake.refusal.busy":
+    "Er wordt al een voorbeeld van de invoerfilters gemaakt. Probeer het opnieuw.",
+  "intake.refusal.cursorInvalid":
+    "De paginacursor is ongeldig. Start een nieuw voorbeeld.",
+  "intake.refusal.outsideRoot":
+    "Kies een map binnen de ingestelde hoofdmap van Drive.",
+  "intake.refusal.pathInvalid":
+    "Een naam in Drive kan niet worden weergegeven in een invoerpad.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Dit sleutelbestand is niet bruikbaar. Verstuur de JSON-sleutel van een serviceaccount.",
   "error.reason.DRIVE_AUTH_FAILED":

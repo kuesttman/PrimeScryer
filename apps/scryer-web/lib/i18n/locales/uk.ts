@@ -54,6 +54,8 @@ const uk: LocaleDictionary = {
     "Файли або власник папки змінилися. Оновіть попередній перегляд перед застосуванням.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Підтвердьте перелічені остаточні видалення, перш ніж продовжити.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Обчислювані мітки файлів та їхні визначення не можна змінювати.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Однакові файли мають несумісні зв’язки з епізодами або записи сегментів. Обидва файли збережено.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9548,6 +9550,23 @@ const uk: LocaleDictionary = {
     "Не вдалося оновити оцінки. Перевірте вибір і дозволи.",
   "mediaFile.primary": "Основний",
   "mediaFile.additional": "Додатковий",
+  "fileTags.missingMedium": "Немає середньої версії",
+  "fileTags.missingMediumDetail":
+    "Немає версії в очікуваному середньому діапазоні роздільності.",
+  "fileTags.lowQuality": "Низька якість",
+  "fileTags.lowQualityDetail": "Якість цього файлу нижча за очікувану.",
+  "fileTags.nonstandardCodec": "Нестандартний кодек",
+  "fileTags.nonstandardCodecDetail":
+    "Цей файл використовує кодек поза очікуваним набором.",
+  "fileTags.subtitledOnly": "Лише із субтитрами",
+  "fileTags.subtitledOnlyDetail":
+    "У цьому файлі є португальські субтитри, але немає звукової доріжки португальською.",
+  "fileTags.unknownLanguage": "Невідома мова",
+  "fileTags.unknownLanguageDetail": "Мову цього файлу не визначено.",
+  "fileTags.episodeSegments": "Епізоди не підряд",
+  "fileTags.episodeSegmentsDetail":
+    "Підтверджено, що цей файл містить епізоди, які не йдуть підряд.",
+  "fileTags.readOnly": "Лише читання",
   "mediaFile.makePrimary": "Зробити основним",
   "mediaFile.audioCount": "Аудіо: {{count}}",
   "mediaFile.commentary": "Коментар",
@@ -10368,6 +10387,17 @@ const uk: LocaleDictionary = {
   "wanted.decSize": "Розмір",
   "wanted.decDate": "Дата",
   "wanted.scoreBreakdown": "Розбивка оцінки",
+  "missingInventory.title": "Відсутній вміст",
+  "missingInventory.anyGap": "Усі пропуски",
+  "missingInventory.wholeSeasons": "Відсутні цілі сезони",
+  "missingInventory.singleGap": "Відсутній рівно один епізод",
+  "missingInventory.empty": "Відсутнього вмісту не знайдено.",
+  "missingInventory.firstPage": "Перша сторінка",
+  "missingInventory.titles": "Назви",
+  "missingInventory.arc": "Сюжетна арка {{number}}",
+  "missingInventory.cursorInvalid":
+    "Сторінка більше не дійсна. Поверніться на першу сторінку.",
+  "missingInventory.scopeNotFound": "Назву або колекцію не знайдено.",
   "wanted.tabWanted": "Бажані елементи",
   "wanted.tabCutoff": "Цільовий рівень не досягнуто",
   "wanted.tabWaiting": "Очікування",
@@ -17234,6 +17264,19 @@ const uk: LocaleDictionary = {
   "drive.picker.loadMore": "Завантажити ще",
   "drive.picker.choose": "Використати «{{folder}}»",
   "drive.picker.chooseNone": "Спочатку відкрийте диск",
+  "intake.refusal.globInvalid":
+    "Шаблон glob недійсний або використовує непідтримуваний синтаксис.",
+  "intake.refusal.regexInvalid": "Регулярний вираз недійсний.",
+  "intake.refusal.regexTooLarge": "Скомпільований регулярний вираз завеликий.",
+  "intake.refusal.limit":
+    "Попередній перегляд вхідних фільтрів перевищує обмеження.",
+  "intake.refusal.busy":
+    "Попередній перегляд вхідних фільтрів уже триває. Спробуйте ще раз.",
+  "intake.refusal.cursorInvalid":
+    "Курсор сторінки недійсний. Почніть новий попередній перегляд.",
+  "intake.refusal.outsideRoot": "Виберіть папку в налаштованому корені Диска.",
+  "intake.refusal.pathInvalid":
+    "Назву на Диску неможливо подати у вхідному шляху.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Цей файл ключа не можна використати. Надішліть ключ JSON сервісного облікового запису.",
   "error.reason.DRIVE_AUTH_FAILED":

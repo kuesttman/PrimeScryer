@@ -16,6 +16,7 @@ pub mod delete_refusal;
 pub mod diagnostics;
 pub mod drive_connections;
 pub mod identify;
+pub mod intake;
 /// Read a media file's analysis with the probe Scryer analyses files with.
 #[cfg(feature = "runtime-media-analysis")]
 pub use mediaprobe::probe as probe_media_file;
@@ -42,6 +43,7 @@ pub mod indexer_clients;
 pub mod initial_auth;
 pub mod local_trust;
 pub mod login_challenge_refusal;
+pub mod missing_inventory;
 pub mod network_bind;
 pub mod public_url;
 pub mod rate_limit_proxy_policy;

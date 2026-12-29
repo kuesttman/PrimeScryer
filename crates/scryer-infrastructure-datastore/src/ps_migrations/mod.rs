@@ -85,6 +85,16 @@ impl PsMigration {
     }
 }
 
+/// Seeds the computed tag definition, including after restoring a pre-0015 bundle.
+pub const EPISODE_SEGMENTS_TAG_MIGRATION: PsMigration = PsMigration {
+    version: 15,
+    description: "episode_segments_tag",
+    sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0015_episode_segments_tag.sql"),
+    postgres: include_str!(
+        "../../../scryer/src/db/primescryer/postgres/0015_episode_segments_tag.sql"
+    ),
+};
+
 /// The migrations of this track, in version order. Append only.
 pub const PS_MIGRATIONS: &[PsMigration] = &[
     PsMigration {
@@ -215,6 +225,7 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0014_episode_segment_recatalog.sql"
         ),
     },
+    EPISODE_SEGMENTS_TAG_MIGRATION,
 ];
 
 /// One row of `ps_schema_migrations`.

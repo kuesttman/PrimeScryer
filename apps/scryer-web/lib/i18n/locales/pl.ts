@@ -53,6 +53,8 @@ const pl: LocaleDictionary = {
     "Zmieniły się pliki lub właściciel folderu. Przed zastosowaniem odśwież podgląd.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Przed kontynuowaniem potwierdź wymienione trwałe usunięcia.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Nie można zmieniać wyliczanych etykiet plików ani ich definicji.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Identyczne pliki mają sprzeczne powiązania z odcinkami lub zapisy segmentów. Oba pliki zachowano.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9642,6 +9644,23 @@ const pl: LocaleDictionary = {
     "Nie udało się odświeżyć wyników. Sprawdź zaznaczenie i uprawnienia.",
   "mediaFile.primary": "Główny",
   "mediaFile.additional": "Dodatkowy",
+  "fileTags.missingMedium": "Brak średniej wersji",
+  "fileTags.missingMediumDetail":
+    "Nie ma wersji w oczekiwanym średnim zakresie rozdzielczości.",
+  "fileTags.lowQuality": "Niska jakość",
+  "fileTags.lowQualityDetail": "Jakość tego pliku jest niższa od oczekiwanej.",
+  "fileTags.nonstandardCodec": "Nietypowy kodek",
+  "fileTags.nonstandardCodecDetail":
+    "Ten plik używa kodeka spoza oczekiwanego zestawu.",
+  "fileTags.subtitledOnly": "Tylko z napisami",
+  "fileTags.subtitledOnlyDetail":
+    "Ten plik zawiera portugalskie napisy, ale nie ma portugalskiej ścieżki dźwiękowej.",
+  "fileTags.unknownLanguage": "Nieznany język",
+  "fileTags.unknownLanguageDetail": "Nie rozpoznano języka tego pliku.",
+  "fileTags.episodeSegments": "Nieciągłe odcinki",
+  "fileTags.episodeSegmentsDetail":
+    "Potwierdzono, że ten plik zawiera odcinki, które nie następują bezpośrednio po sobie.",
+  "fileTags.readOnly": "Tylko do odczytu",
   "mediaFile.makePrimary": "Ustaw jako główny",
   "mediaFile.audioCount": "Audio: {{count}}",
   "mediaFile.commentary": "Komentarz",
@@ -10462,6 +10481,17 @@ const pl: LocaleDictionary = {
   "wanted.decSize": "Rozmiar",
   "wanted.decDate": "Data",
   "wanted.scoreBreakdown": "Rozbicie punktacji",
+  "missingInventory.title": "Brakujące pozycje",
+  "missingInventory.anyGap": "Wszystkie braki",
+  "missingInventory.wholeSeasons": "Brakuje całych sezonów",
+  "missingInventory.singleGap": "Brakuje dokładnie jednego odcinka",
+  "missingInventory.empty": "Nie znaleziono brakujących pozycji.",
+  "missingInventory.firstPage": "Pierwsza strona",
+  "missingInventory.titles": "Tytuły",
+  "missingInventory.arc": "Wątek {{number}}",
+  "missingInventory.cursorInvalid":
+    "Strona straciła ważność. Wróć do pierwszej strony.",
+  "missingInventory.scopeNotFound": "Nie znaleziono tytułu lub kolekcji.",
   "wanted.tabWanted": "Poszukiwane elementy",
   "wanted.tabCutoff": "Poniżej poziomu docelowego",
   "wanted.tabWaiting": "Oczekujące",
@@ -17342,6 +17372,21 @@ const pl: LocaleDictionary = {
   "drive.picker.loadMore": "Wczytaj więcej",
   "drive.picker.choose": "Użyj „{{folder}}”",
   "drive.picker.chooseNone": "Najpierw otwórz dysk",
+  "intake.refusal.globInvalid":
+    "Wzorzec glob jest nieprawidłowy lub używa nieobsługiwanej składni.",
+  "intake.refusal.regexInvalid": "Wyrażenie regularne jest nieprawidłowe.",
+  "intake.refusal.regexTooLarge":
+    "Skompilowane wyrażenie regularne jest za duże.",
+  "intake.refusal.limit":
+    "Podgląd filtrów folderu wejściowego przekracza limit.",
+  "intake.refusal.busy":
+    "Podgląd filtrów folderu wejściowego jest już w toku. Spróbuj ponownie.",
+  "intake.refusal.cursorInvalid":
+    "Kursor strony jest nieprawidłowy. Uruchom nowy podgląd.",
+  "intake.refusal.outsideRoot":
+    "Wybierz folder w skonfigurowanym folderze głównym Dysku.",
+  "intake.refusal.pathInvalid":
+    "Nie można zapisać nazwy z Dysku w ścieżce wejściowej.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Nie można użyć tego pliku klucza. Wyślij klucz JSON konta usługi.",
   "error.reason.DRIVE_AUTH_FAILED":

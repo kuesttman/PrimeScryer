@@ -52,6 +52,8 @@ const tr: LocaleDictionary = {
     "Dosyalar veya klasör sahipliği değişti. Uygulamadan önce önizlemeyi yenileyin.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Devam etmeden önce listelenen kalıcı silmeleri onaylayın.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Hesaplanan dosya etiketleri ve tanımları değiştirilemez.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Özdeş dosyaların bölüm bağlantıları veya parça kayıtları çakışıyor. Her iki dosya da korundu.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
@@ -9386,6 +9388,23 @@ const tr: LocaleDictionary = {
     "Puanlar yenilenemedi. Seçiminizi ve izinlerinizi denetleyin.",
   "mediaFile.primary": "Birincil",
   "mediaFile.additional": "Ek",
+  "fileTags.missingMedium": "Orta sürüm eksik",
+  "fileTags.missingMediumDetail":
+    "Beklenen orta çözünürlük aralığında bir sürüm yok.",
+  "fileTags.lowQuality": "Düşük kalite",
+  "fileTags.lowQualityDetail": "Bu dosyanın kalitesi beklenen düzeyin altında.",
+  "fileTags.nonstandardCodec": "Standart dışı kodek",
+  "fileTags.nonstandardCodecDetail":
+    "Bu dosya, beklenen kümenin dışında bir kodek kullanıyor.",
+  "fileTags.subtitledOnly": "Yalnızca altyazılı",
+  "fileTags.subtitledOnlyDetail":
+    "Bu dosyada Portekizce altyazı var ancak Portekizce ses yok.",
+  "fileTags.unknownLanguage": "Bilinmeyen dil",
+  "fileTags.unknownLanguageDetail": "Bu dosyanın dili belirlenemedi.",
+  "fileTags.episodeSegments": "Ardışık olmayan bölümler",
+  "fileTags.episodeSegmentsDetail":
+    "Bu dosyanın ardışık olmayan bölümler içerdiği doğrulandı.",
+  "fileTags.readOnly": "Salt okunur",
   "mediaFile.makePrimary": "Birincil yap",
   "mediaFile.audioCount": "{{count}} ses",
   "mediaFile.commentary": "Yorum",
@@ -10192,6 +10211,17 @@ const tr: LocaleDictionary = {
   "wanted.decSize": "Boyut",
   "wanted.decDate": "Tarih",
   "wanted.scoreBreakdown": "Puanlama dökümü",
+  "missingInventory.title": "Eksik içerikler",
+  "missingInventory.anyGap": "Tüm eksikler",
+  "missingInventory.wholeSeasons": "Sezonun tamamı eksik",
+  "missingInventory.singleGap": "Tam olarak bir bölüm eksik",
+  "missingInventory.empty": "Eksik içerik bulunamadı.",
+  "missingInventory.firstPage": "İlk sayfa",
+  "missingInventory.titles": "Başlıklar",
+  "missingInventory.arc": "{{number}}. hikâye bölümü",
+  "missingInventory.cursorInvalid":
+    "Sayfa artık geçerli değil. İlk sayfaya dönün.",
+  "missingInventory.scopeNotFound": "Başlık veya koleksiyon bulunamadı.",
   "wanted.tabWanted": "Aranan öğeler",
   "wanted.tabCutoff": "Kalite sınırına ulaşılmadı",
   "wanted.tabWaiting": "Bekleyen",
@@ -16930,6 +16960,19 @@ const tr: LocaleDictionary = {
   "drive.picker.loadMore": "Daha fazla yükle",
   "drive.picker.choose": "“{{folder}}” klasörünü kullan",
   "drive.picker.chooseNone": "Önce bir drive açın",
+  "intake.refusal.globInvalid":
+    "Glob deseni geçersiz veya desteklenmeyen bir sözdizimi kullanıyor.",
+  "intake.refusal.regexInvalid": "Düzenli ifade geçersiz.",
+  "intake.refusal.regexTooLarge": "Derlenmiş düzenli ifade çok büyük.",
+  "intake.refusal.limit": "Giriş filtreleri önizlemesi bir sınırı aşıyor.",
+  "intake.refusal.busy":
+    "Giriş filtreleri önizlemesi zaten çalışıyor. Tekrar deneyin.",
+  "intake.refusal.cursorInvalid":
+    "Sayfa imleci geçersiz. Yeni bir önizleme başlatın.",
+  "intake.refusal.outsideRoot":
+    "Drive’da yapılandırılmış kök klasörün içinden bir klasör seçin.",
+  "intake.refusal.pathInvalid":
+    "Drive’daki bir ad giriş yolunda gösterilemiyor.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Bu anahtar dosyası kullanılamaz. Bir hizmet hesabının JSON anahtarını gönderin.",
   "error.reason.DRIVE_AUTH_FAILED":
