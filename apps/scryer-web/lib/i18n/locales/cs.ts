@@ -6469,6 +6469,26 @@ const cs: LocaleDictionary = {
   "fileTags.episodeSegments": "Nenavazující epizody",
   "fileTags.episodeSegmentsDetail":
     "Bylo potvrzeno, že tento soubor obsahuje epizody, které po sobě nenásledují.",
+  "fileTags.minimumResolution": "Minimální rozlišení",
+  "fileTags.maximumResolution": "Maximální rozlišení",
+  "fileTags.minimumVideoBitrate": "Minimální datový tok videa (Mbps)",
+  "fileTags.maximumVideoBitrate": "Maximální datový tok videa (Mbps)",
+  "fileTags.allowedCodecs": "Povolené kodeky",
+  "fileTags.lowQualityTemplateHelp":
+    "Nastavte minimální rozlišení, minimální datový tok nebo obojí.",
+  "fileTags.mediumTemplateHelp":
+    "Chcete-li kontrolovat pouze rozlišení, ponechte obě meze datového toku prázdné.",
+  "fileTags.lowQualityRuleDescription":
+    "Označuje soubory s nižším rozlišením nebo datovým tokem videa, než je nastaveno.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Označuje soubory s kodekem videa mimo seznam povolených kodeků.",
+  "fileTags.missingMediumRuleDescription":
+    "Označuje existující verze, pokud film nebo epizoda nemá žádnou verzi v nastaveném rozsahu.",
+  "fileTags.invalidTemplateParameters": "Zkontrolujte parametry šablony.",
+  "fileTags.saveDraft": "Uložit jako koncept",
+  "fileTags.previewMarked": "Přidala by se značka",
+  "fileTags.previewClear": "Bez značky",
+  "fileTags.insufficientData": "Nedostatek údajů",
   "fileTags.readOnly": "Pouze ke čtení",
   "mediaFile.makePrimary": "Nastavit jako primární",
   "mediaFile.audioCount": "Zvuk: {{count}}",

@@ -412,13 +412,58 @@ pub struct LifecycleFileTagCheck {
     pub threshold: FileTagThreshold,
 }
 
-/// Numeric measures match strictly below the threshold. A codec matches when
-/// it differs from the expected codec.
+/// A comparison to perform against the live file or its subject's versions.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FileTagThreshold {
     VideoHeight(i32),
+    VideoResolution(i32),
     VideoBitrateKbps(i32),
     VideoCodec(VideoCodec),
+    VideoCodecAllowlist(Vec<VideoCodec>),
+    MissingMedium(MediumVersionRange),
+}
+
+/// Inclusive limits on video resolution classes and bitrate in kbps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct MediumVersionRange {
+    #[serde(alias = "height")]
+    pub resolution: (i32, i32),
+    pub bitrate_kbps: Option<(i32, i32)>,
+}
+
+impl MediumVersionRange {
+    fn parse(threshold: &str) -> Option<Self> {
+        fn bounds(raw: &str) -> Option<(i32, i32)> {
+            let (min, max) = raw.split_once(':')?;
+            let min = min.parse::<i32>().ok()?;
+            let max = max.parse::<i32>().ok()?;
+            (min > 0 && max >= min).then_some((min, max))
+        }
+
+        let (resolution, bitrate_kbps) = match threshold.split_once(',') {
+            Some((resolution, bitrate)) => (resolution, Some(bounds(bitrate)?)),
+            None => (threshold, None),
+        };
+        let (min, max) = bounds(resolution)?;
+        Some(Self {
+            resolution: (known_resolution_class(min)?, known_resolution_class(max)?),
+            bitrate_kbps,
+        })
+    }
+}
+
+impl std::fmt::Display for MediumVersionRange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}:{}", self.resolution.0, self.resolution.1)?;
+        if let Some((min, max)) = self.bitrate_kbps {
+            write!(f, ",{min}:{max}")?;
+        }
+        Ok(())
+    }
+}
+
+fn known_resolution_class(value: i32) -> Option<i32> {
+    matches!(value, 480 | 576 | 720 | 1080 | 1440 | 2160 | 4320).then_some(value)
 }
 
 impl FileTagThreshold {
@@ -426,8 +471,23 @@ impl FileTagThreshold {
         let positive = || threshold.parse::<i32>().ok().filter(|value| *value > 0);
         match measure {
             "video_height" => positive().map(Self::VideoHeight),
+            "video_resolution" => positive()
+                .and_then(known_resolution_class)
+                .map(Self::VideoResolution),
             "video_bitrate_kbps" => positive().map(Self::VideoBitrateKbps),
             "video_codec" => VideoCodec::parse(threshold).map(Self::VideoCodec),
+            "video_codec_allowlist" => {
+                let mut codecs = Vec::new();
+                for value in threshold.split(',') {
+                    let codec = VideoCodec::parse(value)?;
+                    if codecs.contains(&codec) {
+                        return None;
+                    }
+                    codecs.push(codec);
+                }
+                Some(Self::VideoCodecAllowlist(codecs))
+            }
+            "missing_medium" => MediumVersionRange::parse(threshold).map(Self::MissingMedium),
             _ => None,
         }
     }

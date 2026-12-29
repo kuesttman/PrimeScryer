@@ -28479,7 +28479,7 @@ type MutationRoot {
 	"""
 	previewLifecycleRule(
 		"""
-		Either a stored rule set or an unsaved matcher, plus either the titles or the library to evaluate.
+		A stored rule set or an unsaved matcher, plus either the titles or the library to evaluate. Supply both source fields to preview unsaved edits with the stored rule's exclusions.
 		"""
 		input: PreviewLifecycleRuleInput!
 	): LifecyclePreviewPayload!
@@ -33165,10 +33165,10 @@ input PreviewExternalImportInput {
 """
 Runs one matcher against a bounded title selection without saving anything.
 
-Supply either `ruleSetId` to preview a stored rule set, or `regoSource` to
-preview an unsaved draft, never both. A draft's source declares its own
-actions. Select titles with either `titleIds` or
-`libraryId`, never both.
+Supply `ruleSetId` to preview a stored rule set or `regoSource` to preview
+a draft. Supply both to run the draft with the stored rule's exclusions.
+A draft's source declares its own actions. Select titles with exactly
+one of `titleIds` and `libraryId`.
 """
 input PreviewLifecycleRuleInput {
 	"""
@@ -33176,7 +33176,7 @@ input PreviewLifecycleRuleInput {
 	"""
 	libraryIds: [String!]
 	"""
-	Stored rule set to preview at its current revision.
+	Stored rule to preview, or whose exclusions apply to the supplied matcher.
 	"""
 	ruleSetId: ID
 	"""

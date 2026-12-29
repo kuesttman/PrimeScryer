@@ -3,6 +3,7 @@ import test from "node:test";
 
 import lifecycleInputContract from "../contracts/lifecycle-input-contract.json" with { type: "json" };
 import en from "../i18n/locales/en.ts";
+import { LIFECYCLE_RULE_TEMPLATES } from "../constants/lifecycle-rule-templates.ts";
 import type {
   LifecycleActionStepProgress,
   LifecycleCandidateState,
@@ -16,6 +17,7 @@ import {
   LIFECYCLE_PREVIEW_LIMIT_MAX,
   LIFECYCLE_STARTER_SOURCE,
   actionKindLabelKey,
+  applyLifecycleFileTagTemplate,
   candidateStateBadgeTone,
   candidateStateLabelKey,
   clampLifecyclePreviewLimit,
@@ -120,6 +122,136 @@ const detail: LifecycleRuleSetDetail = {
 };
 
 const ACTION_FIELDS = ["action", "actionSequence", "actionSpec"];
+
+test("file tag templates generate checks for movies and episodes and reopen with their parameters", () => {
+  const templates = LIFECYCLE_RULE_TEMPLATES.map((entry) => entry.name);
+  for (const code of ["LOW_QUALITY", "NONSTANDARD_CODEC", "MISSING_MEDIUM"]) {
+    assert.ok(templates.includes(code), `Missing template ${code}`);
+  }
+  const cases = [
+    [
+      { kind: "LOW_QUALITY", minResolution: "720", minMbps: "2.499" },
+      [
+        ["video_resolution", "720"],
+        ["video_bitrate_kbps", "2499"],
+      ],
+    ],
+    [
+      { kind: "NONSTANDARD_CODEC", codecs: ["H.264", "AV1"] },
+      [["video_codec_allowlist", "H.264,AV1"]],
+    ],
+    [
+      {
+        kind: "MISSING_MEDIUM",
+        minResolution: "720",
+        maxResolution: "1080",
+        minMbps: "3",
+        maxMbps: "5.125",
+      },
+      [["missing_medium", "720:1080,3000:5125"]],
+    ],
+    [
+      {
+        kind: "MISSING_MEDIUM",
+        minResolution: "1080",
+        maxResolution: "1080",
+        minMbps: "",
+        maxMbps: "",
+      },
+      [["missing_medium", "1080:1080"]],
+    ],
+  ] as const;
+  for (const [parameters, checks] of cases) {
+    const template = LIFECYCLE_RULE_TEMPLATES.find(
+      (entry) => entry.name === parameters.kind,
+    );
+    assert.ok(template, parameters.kind);
+    const draft = applyLifecycleFileTagTemplate(
+      initialLifecycleRuleDraft(),
+      parameters,
+    );
+    const input = createLifecycleRuleSetInput(draft, lifecycle);
+    assert.match(input.regoSource, /mark_file_tags contains/);
+    assert.match(input.regoSource, /input\.subject\.facet == "movie"/);
+    assert.match(input.regoSource, /mark_file_tags_episode contains/);
+    assert.match(input.regoSource, /some file in input\.episode\.facts\.files/);
+    for (const [measure, threshold] of checks) {
+      assert.ok(input.regoSource.includes(`"measure": "${measure}"`));
+      assert.ok(input.regoSource.includes(`"threshold": "${threshold}"`));
+    }
+    const reopened = lifecycleRuleDraftFromDetail(
+      {
+        ...detail,
+        revision: { ...detail.revision, regoSource: input.regoSource.trim() },
+      },
+      lifecycle,
+    );
+    assert.deepEqual(reopened.fileTagTemplate, parameters);
+    assert.equal(
+      lifecyclePreviewInput({ draft, libraryId: "lib-movies" }).regoSource,
+      input.regoSource,
+    );
+    const edited = lifecycleRuleDraftFromDetail(
+      {
+        ...detail,
+        revision: {
+          ...detail.revision,
+          regoSource: `${input.regoSource}\nunmonitor if input.facts.has_file`,
+        },
+      },
+      lifecycle,
+    );
+    assert.equal(edited.fileTagTemplate, undefined);
+  }
+});
+
+test("incomplete or reversed file tag parameters cannot generate a rule", () => {
+  const draft = initialLifecycleRuleDraft();
+  assert.equal(
+    applyLifecycleFileTagTemplate(draft, {
+      kind: "LOW_QUALITY",
+      minResolution: "",
+      minMbps: "",
+    }).regoSource,
+    "",
+  );
+  assert.equal(
+    applyLifecycleFileTagTemplate(draft, {
+      kind: "NONSTANDARD_CODEC",
+      codecs: [],
+    }).regoSource,
+    "",
+  );
+  for (const minResolution of ["800", "480"]) {
+    assert.equal(
+      applyLifecycleFileTagTemplate(draft, {
+        kind: "LOW_QUALITY",
+        minResolution,
+        minMbps: "3",
+      }).regoSource,
+      "",
+    );
+  }
+  for (const [minResolution, maxResolution, minMbps, maxMbps] of [
+    ["800", "1080", "3", "5"],
+    ["720", "1000", "3", "5"],
+    ["1080", "720", "3", "5"],
+    ["1080", "1080", "3", ""],
+    ["1080", "1080", "5", "3"],
+    ["1080", "1080", "0.0001", "5"],
+  ]) {
+    assert.equal(
+      applyLifecycleFileTagTemplate(draft, {
+        kind: "MISSING_MEDIUM",
+        minResolution,
+        maxResolution,
+        minMbps,
+        maxMbps,
+      }).regoSource,
+      "",
+    );
+  }
+});
 
 function assertNoActionFields(input: object) {
   for (const field of ACTION_FIELDS)
@@ -398,10 +530,9 @@ test("the preview limit stays inside the API's cap", () => {
   assert.equal(clampLifecyclePreviewLimit(20), 20);
 });
 
-test("preview sends either a stored rule or an inline draft, never both", () => {
+test("preview can send a saved rule's identity alongside its edited matcher", () => {
   const stored = lifecyclePreviewInput({
     ruleSetId: "rule-1",
-    draft: lifecycleRuleDraftFromDetail(detail, lifecycle),
     libraryId: "lib-movies",
     limit: 10,
   });
@@ -420,6 +551,27 @@ test("preview sends either a stored rule or an inline draft, never both", () => 
   assert.equal(inline.regoSource, detail.revision.regoSource);
   assert.equal(inline.limit, LIFECYCLE_PREVIEW_LIMIT_MAX);
   assertNoActionFields(inline);
+
+  const draft = {
+    ...lifecycleRuleDraftFromDetail(detail, lifecycle),
+    regoSource: "unmonitor if input.facts.has_file\n",
+    libraryIds: ["lib-series"],
+    graceDays: 3,
+  };
+  assert.deepEqual(
+    lifecyclePreviewInput({
+      ruleSetId: "rule-1",
+      draft,
+      titleIds: ["title-1"],
+    }),
+    {
+      ruleSetId: "rule-1",
+      regoSource: draft.regoSource,
+      libraryIds: ["lib-series"],
+      graceDays: 3,
+      titleIds: ["title-1"],
+    },
+  );
 });
 
 test("explicit title ids replace the library-and-limit subject selection", () => {
