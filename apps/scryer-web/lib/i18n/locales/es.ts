@@ -1,6 +1,43 @@
 import type { LocaleDictionary } from "../types";
 
 const es: LocaleDictionary = {
+  "settings.sources": "Fuentes",
+  "acquisitionSources.eligibility":
+    "Al habilitar una fuente, queda disponible para futuras adquisiciones. No se inicia ninguna búsqueda.",
+  "acquisitionSources.create": "Crear fuente",
+  "acquisitionSources.link": "Vincular indexador",
+  "acquisitionSources.empty": "No hay fuentes configuradas.",
+  "acquisitionSources.noLinkable":
+    "No hay indexadores disponibles para vincular.",
+  "acquisitionSources.loadError":
+    "No se pudo cargar la configuración de las fuentes.",
+  "acquisitionSources.saveError": "No se pudo guardar el cambio.",
+  "acquisitionSources.createPermission":
+    "Para crear fuentes necesitas permiso para gestionar la configuración del catálogo.",
+  "acquisitionSources.limits": "Límites de la fuente",
+  "acquisitionSources.requestLimit": "Límite de solicitudes",
+  "acquisitionSources.window": "Ventana (segundos)",
+  "acquisitionSources.maxInFlight": "Solicitudes simultáneas",
+  "acquisitionSources.budget": "{{count}} cada {{seconds}} s",
+  "acquisitionSources.concurrent": "{{count}} a la vez",
+  "acquisitionSources.lastTest": "Última prueba",
+  "acquisitionSources.untested": "No hay pruebas registradas",
+  "acquisitionSources.problem": "Problema",
+  "acquisitionSources.baseUrlStored": "URL base guardada",
+  "acquisitionSources.serverChange":
+    "Cambiar de servidor borra la clave de API y los parámetros adicionales guardados.",
+  "acquisitionSources.editConflict":
+    "Esta fuente cambió en otra sesión. Cierra y vuelve a abrir el editor para intentarlo de nuevo.",
+  "acquisitionSources.pagination": "Paginación de la lista de fuentes",
+  "acquisitionSources.saved": "Fuente guardada.",
+  "acquisitionSources.linked": "Indexador vinculado.",
+  "acquisitionSources.unlinked": "Fuente desvinculada.",
+  "acquisitionSources.enabled": "Se habilitó {{name}}.",
+  "acquisitionSources.disabled": "Se deshabilitó {{name}}.",
+  "acquisitionSources.conflict": "El orden cambió en otra sesión.",
+  "acquisitionSources.unlink": "Desvincular",
+  "acquisitionSources.unlinkConfirm": "El indexador seguirá configurado.",
+  "acquisitionSources.moved": "{{name}} se movió a la posición {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "No se encontró la fuente de adquisición.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

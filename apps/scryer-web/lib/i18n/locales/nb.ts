@@ -1,6 +1,42 @@
 import type { LocaleDictionary } from "../types";
 
 const nb: LocaleDictionary = {
+  "settings.sources": "Kilder",
+  "acquisitionSources.eligibility":
+    "Aktiver en kilde for å gjøre den tilgjengelig for senere anskaffelse. Ingen søk startes.",
+  "acquisitionSources.create": "Opprett kilde",
+  "acquisitionSources.link": "Koble til indekser",
+  "acquisitionSources.empty": "Ingen kilder er konfigurert.",
+  "acquisitionSources.noLinkable":
+    "Ingen indeksere er tilgjengelige for tilkobling.",
+  "acquisitionSources.loadError": "Kunne ikke laste kildeinnstillingene.",
+  "acquisitionSources.saveError": "Kunne ikke lagre endringen.",
+  "acquisitionSources.createPermission":
+    "Du må ha tillatelse til å administrere kataloginnstillinger for å opprette en kilde.",
+  "acquisitionSources.limits": "Kildegrenser",
+  "acquisitionSources.requestLimit": "Grense for forespørsler",
+  "acquisitionSources.window": "Tidsvindu (sekunder)",
+  "acquisitionSources.maxInFlight": "Samtidige forespørsler",
+  "acquisitionSources.budget": "{{count}} per {{seconds}} s",
+  "acquisitionSources.concurrent": "{{count}} om gangen",
+  "acquisitionSources.lastTest": "Siste test",
+  "acquisitionSources.untested": "Ingen test registrert",
+  "acquisitionSources.problem": "Problem",
+  "acquisitionSources.baseUrlStored": "Basis-URL lagret",
+  "acquisitionSources.serverChange":
+    "Bytte av server sletter den lagrede API-nøkkelen og de ekstra parameterne.",
+  "acquisitionSources.editConflict":
+    "Denne kilden ble endret i en annen økt. Lukk og åpne redigeringsvinduet igjen, og prøv på nytt.",
+  "acquisitionSources.pagination": "Sidenavigasjon for kildelisten",
+  "acquisitionSources.saved": "Kilden er lagret.",
+  "acquisitionSources.linked": "Indekseren er koblet til.",
+  "acquisitionSources.unlinked": "Kilden er koblet fra.",
+  "acquisitionSources.enabled": "{{name}} er aktivert.",
+  "acquisitionSources.disabled": "{{name}} er deaktivert.",
+  "acquisitionSources.conflict": "Rekkefølgen ble endret i en annen økt.",
+  "acquisitionSources.unlink": "Koble fra",
+  "acquisitionSources.unlinkConfirm": "Indekseren forblir konfigurert.",
+  "acquisitionSources.moved": "{{name}} ble flyttet til plass {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Innhentingskilden ble ikke funnet.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

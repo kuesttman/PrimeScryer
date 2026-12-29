@@ -1,6 +1,41 @@
 import type { LocaleDictionary } from "../types";
 
 const pl: LocaleDictionary = {
+  "settings.sources": "Źródła",
+  "acquisitionSources.eligibility":
+    "Włączenie źródła pozwala użyć go przy przyszłym pobieraniu. Wyszukiwanie się nie rozpocznie.",
+  "acquisitionSources.create": "Utwórz źródło",
+  "acquisitionSources.link": "Powiąż indekser",
+  "acquisitionSources.empty": "Nie skonfigurowano żadnych źródeł.",
+  "acquisitionSources.noLinkable": "Brak indekserów dostępnych do powiązania.",
+  "acquisitionSources.loadError": "Nie udało się wczytać ustawień źródeł.",
+  "acquisitionSources.saveError": "Nie udało się zapisać zmiany.",
+  "acquisitionSources.createPermission":
+    "Do utworzenia źródła potrzebujesz uprawnienia do zarządzania ustawieniami katalogu.",
+  "acquisitionSources.limits": "Limity źródła",
+  "acquisitionSources.requestLimit": "Limit żądań",
+  "acquisitionSources.window": "Okno czasowe (sekundy)",
+  "acquisitionSources.maxInFlight": "Jednoczesne żądania",
+  "acquisitionSources.budget": "{{count}} na {{seconds}} s",
+  "acquisitionSources.concurrent": "{{count}} jednocześnie",
+  "acquisitionSources.lastTest": "Ostatni test",
+  "acquisitionSources.untested": "Brak zapisanego testu",
+  "acquisitionSources.problem": "Problem",
+  "acquisitionSources.baseUrlStored": "Bazowy adres URL zapisany",
+  "acquisitionSources.serverChange":
+    "Zmiana serwera usuwa zapisany klucz API i dodatkowe parametry.",
+  "acquisitionSources.editConflict":
+    "To źródło zmieniło się w innej sesji. Zamknij i otwórz ponownie edytor, a następnie spróbuj jeszcze raz.",
+  "acquisitionSources.pagination": "Nawigacja po stronach listy źródeł",
+  "acquisitionSources.saved": "Zapisano źródło.",
+  "acquisitionSources.linked": "Powiązano indekser.",
+  "acquisitionSources.unlinked": "Odłączono źródło.",
+  "acquisitionSources.enabled": "Włączono źródło {{name}}.",
+  "acquisitionSources.disabled": "Wyłączono źródło {{name}}.",
+  "acquisitionSources.conflict": "Kolejność zmieniła się w innej sesji.",
+  "acquisitionSources.unlink": "Usuń powiązanie",
+  "acquisitionSources.unlinkConfirm": "Indeksator pozostanie skonfigurowany.",
+  "acquisitionSources.moved": "Przeniesiono {{name}} na pozycję {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Nie znaleziono źródła pozyskiwania.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

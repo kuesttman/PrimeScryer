@@ -645,20 +645,23 @@ function MainContent({
     return <ViewLoadingFallback />;
   }
   if (view === "settings") {
-    const resolvedSettingsSection = canAccessSettingsSection(
-      settingsSection,
-      canManageUserAccounts,
-      canManageUsers,
-      canManageSystemSettings,
-      canManageCatalogSettings,
-    )
-      ? settingsSection
-      : defaultSettingsSection(
-          canManageSystemSettings,
-          canManageCatalogSettings,
-          canManageUserAccounts,
-          canManageUsers,
-        );
+    // This page displays its own permission state for direct links.
+    const resolvedSettingsSection =
+      settingsSection === "acquisitionSources" ||
+      canAccessSettingsSection(
+        settingsSection,
+        canManageUserAccounts,
+        canManageUsers,
+        canManageSystemSettings,
+        canManageCatalogSettings,
+      )
+        ? settingsSection
+        : defaultSettingsSection(
+            canManageSystemSettings,
+            canManageCatalogSettings,
+            canManageUserAccounts,
+            canManageUsers,
+          );
     return (
       <SettingsContainer
         key="settings"
@@ -1810,7 +1813,11 @@ function AuthenticatedHomePage({
   ]);
 
   useEffect(() => {
-    if (!routeIsCanonical || view !== "settings") {
+    if (
+      !routeIsCanonical ||
+      view !== "settings" ||
+      settingsSection === "acquisitionSources"
+    ) {
       return;
     }
 

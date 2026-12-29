@@ -1,6 +1,46 @@
 import type { LocaleDictionary } from "../types";
 
 const de: LocaleDictionary = {
+  "settings.sources": "Quellen",
+  "acquisitionSources.eligibility":
+    "Eine aktivierte Quelle steht für die spätere Beschaffung bereit. Es werden keine Suchen gestartet.",
+  "acquisitionSources.create": "Quelle erstellen",
+  "acquisitionSources.link": "Indexer verknüpfen",
+  "acquisitionSources.empty": "Keine Quellen eingerichtet.",
+  "acquisitionSources.noLinkable":
+    "Es sind keine Indexer zum Verknüpfen verfügbar.",
+  "acquisitionSources.loadError":
+    "Die Quelleneinstellungen konnten nicht geladen werden.",
+  "acquisitionSources.saveError":
+    "Die Änderung konnte nicht gespeichert werden.",
+  "acquisitionSources.createPermission":
+    "Zum Erstellen einer Quelle ist die Berechtigung zur Verwaltung der Katalogeinstellungen erforderlich.",
+  "acquisitionSources.limits": "Quellenlimits",
+  "acquisitionSources.requestLimit": "Anfragelimit",
+  "acquisitionSources.window": "Zeitfenster (Sekunden)",
+  "acquisitionSources.maxInFlight": "Gleichzeitige Anfragen",
+  "acquisitionSources.budget": "{{count}} pro {{seconds}} s",
+  "acquisitionSources.concurrent": "{{count}} gleichzeitig",
+  "acquisitionSources.lastTest": "Letzter Test",
+  "acquisitionSources.untested": "Kein Test erfasst",
+  "acquisitionSources.problem": "Problem",
+  "acquisitionSources.baseUrlStored": "Basis-URL gespeichert",
+  "acquisitionSources.serverChange":
+    "Beim Wechsel des Servers werden der gespeicherte API-Schlüssel und die zusätzlichen Parameter gelöscht.",
+  "acquisitionSources.editConflict":
+    "Diese Quelle wurde in einer anderen Sitzung geändert. Schließen und öffnen Sie den Editor erneut und versuchen Sie es noch einmal.",
+  "acquisitionSources.pagination": "Seitennavigation der Quellenliste",
+  "acquisitionSources.saved": "Quelle gespeichert.",
+  "acquisitionSources.linked": "Indexer verknüpft.",
+  "acquisitionSources.unlinked": "Quellenverknüpfung aufgehoben.",
+  "acquisitionSources.enabled": "{{name}} aktiviert.",
+  "acquisitionSources.disabled": "{{name}} deaktiviert.",
+  "acquisitionSources.conflict":
+    "Die Reihenfolge wurde in einer anderen Sitzung geändert.",
+  "acquisitionSources.unlink": "Verknüpfung lösen",
+  "acquisitionSources.unlinkConfirm": "Der Indexer bleibt eingerichtet.",
+  "acquisitionSources.moved":
+    "{{name}} wurde auf Position {{position}} verschoben.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Die Bezugsquelle wurde nicht gefunden.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

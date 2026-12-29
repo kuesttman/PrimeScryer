@@ -1,6 +1,41 @@
 import type { LocaleDictionary } from "../types";
 
 const fi: LocaleDictionary = {
+  "settings.sources": "Lähteet",
+  "acquisitionSources.eligibility":
+    "Lähteen käyttöönotto mahdollistaa sen käytön myöhemmissä hankinnoissa. Hakuja ei käynnistetä.",
+  "acquisitionSources.create": "Luo lähde",
+  "acquisitionSources.link": "Liitä hakupalvelu",
+  "acquisitionSources.empty": "Lähteitä ei ole määritetty.",
+  "acquisitionSources.noLinkable": "Liitettäviä hakupalveluja ei ole.",
+  "acquisitionSources.loadError": "Lähdeasetuksia ei voitu ladata.",
+  "acquisitionSources.saveError": "Muutosta ei voitu tallentaa.",
+  "acquisitionSources.createPermission":
+    "Lähteen luominen edellyttää oikeutta hallita luettelon asetuksia.",
+  "acquisitionSources.limits": "Lähteen rajoitukset",
+  "acquisitionSources.requestLimit": "Pyyntöjen enimmäismäärä",
+  "acquisitionSources.window": "Aikaväli (sekuntia)",
+  "acquisitionSources.maxInFlight": "Samanaikaiset pyynnöt",
+  "acquisitionSources.budget": "{{count}} / {{seconds}} s",
+  "acquisitionSources.concurrent": "{{count}} kerralla",
+  "acquisitionSources.lastTest": "Viimeisin testi",
+  "acquisitionSources.untested": "Testiä ei ole kirjattu",
+  "acquisitionSources.problem": "Ongelma",
+  "acquisitionSources.baseUrlStored": "Perus-URL tallennettu",
+  "acquisitionSources.serverChange":
+    "Palvelimen vaihtaminen poistaa tallennetun API-avaimen ja lisäparametrit.",
+  "acquisitionSources.editConflict":
+    "Tätä lähdettä muutettiin toisessa istunnossa. Sulje muokkausikkuna, avaa se uudelleen ja yritä uudelleen.",
+  "acquisitionSources.pagination": "Lähdeluettelon sivunavigointi",
+  "acquisitionSources.saved": "Lähde tallennettu.",
+  "acquisitionSources.linked": "Hakupalvelu liitetty.",
+  "acquisitionSources.unlinked": "Lähteen linkitys poistettu.",
+  "acquisitionSources.enabled": "{{name}} otettiin käyttöön.",
+  "acquisitionSources.disabled": "{{name}} poistettiin käytöstä.",
+  "acquisitionSources.conflict": "Järjestys muuttui toisessa istunnossa.",
+  "acquisitionSources.unlink": "Poista liitos",
+  "acquisitionSources.unlinkConfirm": "Indeksoijan asetukset säilyvät.",
+  "acquisitionSources.moved": "{{name}} siirrettiin sijalle {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Hankintalähdettä ei löytynyt.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Linkitetty indeksoija ei ole käytettävissä.",

@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::Poll;
 use std::time::{Duration, Instant};
 
-use reqwest::{Client, StatusCode, Url};
+use reqwest::{Client, StatusCode, Url, header};
 use scryer_outbound_http::{BoundedBodyError, no_redirect_reqwest_client, read_body_bounded};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -24,6 +24,9 @@ use crate::runtime::{Clock, Jitter, RandomJitter, SystemClock};
 
 pub(crate) const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 pub(crate) const API_BASE_URL: &str = "https://www.googleapis.com/drive/v3";
+
+#[path = "write.rs"]
+pub(crate) mod write;
 
 pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// A page of 1000 items with the fields above stays well below this.
@@ -80,6 +83,7 @@ impl Default for DriveClientConfig {
 }
 
 /// Where requests go and how time passes. Only tests change these.
+#[derive(Clone)]
 pub(crate) struct Environment {
     pub(crate) http: Client,
     pub(crate) token_url: String,
@@ -164,10 +168,13 @@ pub(crate) enum Attempt {
     Answered {
         status: u16,
         reason: Option<String>,
+        retry_after: Option<Duration>,
     },
     BadBody,
     /// The client was retired; nothing more is sent.
     Retired,
+    /// The client was retired after dispatch; the remote effect is unknown.
+    RetiredInFlight,
 }
 
 enum Credential {
@@ -292,10 +299,19 @@ impl DriveClient {
         item_id: &str,
         deadline: Option<Instant>,
     ) -> Result<DriveItem, DriveError> {
+        self.item_with_fields(item_id, ITEM_FIELDS, deadline).await
+    }
+
+    async fn item_with_fields(
+        &self,
+        item_id: &str,
+        fields: &str,
+        deadline: Option<Instant>,
+    ) -> Result<DriveItem, DriveError> {
         checked_id(item_id)?;
         let url = self.url(
             &format!("files/{item_id}"),
-            &[("fields", ITEM_FIELDS), ("supportsAllDrives", "true")],
+            &[("fields", fields), ("supportsAllDrives", "true")],
         )?;
         self.get_json_until(url, deadline).await
     }
@@ -342,6 +358,7 @@ impl DriveClient {
             page_token,
             page_size,
             Some("name_natural"),
+            ITEM_FIELDS,
         )
         .await
     }
@@ -369,7 +386,7 @@ impl DriveClient {
         page_token: Option<&str>,
         page_size: u32,
     ) -> Result<FolderPage, DriveError> {
-        self.search_page_ordered(query, drive_id, page_token, page_size, None)
+        self.search_page_ordered(query, drive_id, page_token, page_size, None, ITEM_FIELDS)
             .await
     }
 
@@ -380,8 +397,9 @@ impl DriveClient {
         page_token: Option<&str>,
         page_size: u32,
         order_by: Option<&str>,
+        item_fields: &str,
     ) -> Result<FolderPage, DriveError> {
-        let fields = format!("nextPageToken,incompleteSearch,files({ITEM_FIELDS})");
+        let fields = format!("nextPageToken,incompleteSearch,files({item_fields})");
         let page_size = page_size.clamp(1, MAX_PAGE_SIZE).to_string();
         let mut parameters = vec![
             ("q", query),
@@ -477,7 +495,7 @@ impl DriveClient {
             }
             attempts += 1;
             let request = self.environment.http.get(url.clone()).bearer_auth(token);
-            let failed = match self.send(request, timeout).await {
+            let failed = match self.send(request, timeout, source).await {
                 Ok(answer) => return Ok(answer),
                 Err(failed) => failed,
             };
@@ -605,13 +623,17 @@ impl DriveClient {
                             "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion={assertion}"
                         ));
                     (
-                        self.send::<TokenAnswer>(request, timeout).await,
+                        self.send::<TokenAnswer>(request, timeout, Source::Token)
+                            .await,
                         Source::Token,
                     )
                 }
                 Credential::OAuth(credential) => {
                     let request = credential.refresh_request(&self.environment);
-                    let answer = match self.send::<OAuthAnswer>(request, timeout).await {
+                    let answer = match self
+                        .send::<OAuthAnswer>(request, timeout, Source::OAuthToken)
+                        .await
+                    {
                         Ok(answer) => {
                             answer.validate(false)?;
                             // Google's refresh flow reuses the stored refresh token.
@@ -637,6 +659,7 @@ impl DriveClient {
         &self,
         request: reqwest::RequestBuilder,
         timeout: Duration,
+        source: Source,
     ) -> Result<T, Attempt> {
         #[cfg(test)]
         if let Some(pause) = &self.environment.before_dispatch
@@ -645,9 +668,18 @@ impl DriveClient {
             pause.reached.notify_one();
             pause.release.notified().await;
         }
-        self.while_in_use(self.environment.exchange(request, timeout))
-            .await
-            .unwrap_or(Err(Attempt::Retired))
+        let mut dispatched = false;
+        let answer = self
+            .while_in_use(async {
+                dispatched = true;
+                self.environment.exchange(request, timeout, source).await
+            })
+            .await;
+        answer.unwrap_or(Err(if dispatched {
+            Attempt::RetiredInFlight
+        } else {
+            Attempt::Retired
+        }))
     }
 
     /// Runs a call only while the client is in use. Each step of the call holds
@@ -678,8 +710,10 @@ impl DriveClient {
         match failed {
             Attempt::Network => Failure::Transient,
             Attempt::BadBody => Failure::Final(DriveError::ResponseInvalid),
-            Attempt::Retired => Failure::Final(DriveError::CredentialInvalid),
-            Attempt::Answered { status, reason } => {
+            Attempt::Retired | Attempt::RetiredInFlight => {
+                Failure::Final(DriveError::CredentialInvalid)
+            }
+            Attempt::Answered { status, reason, .. } => {
                 tracing::debug!(status, ?source, "Google Drive refused a request");
                 classify(source, status, reason.as_deref())
             }
@@ -700,8 +734,7 @@ impl DriveClient {
             Failure::TokenRefused => return Err(DriveError::AuthFailed),
             Failure::Final(error) => return Err(error),
         };
-        let step = Duration::from_secs(1 << (attempts - 1)) + self.environment.jitter.jitter();
-        let step = step.min(MAX_BACKOFF);
+        let step = self.environment.backoff(attempts);
         let too_late =
             deadline.is_some_and(|deadline| self.environment.clock.now() + step >= deadline);
         if attempts >= MAX_ATTEMPTS || too_late {
@@ -718,10 +751,16 @@ impl DriveClient {
 }
 
 impl Environment {
+    fn backoff(&self, attempts: u32) -> Duration {
+        let step = Duration::from_secs(1 << (attempts.min(MAX_ATTEMPTS) - 1));
+        (step + self.jitter.jitter()).min(MAX_BACKOFF)
+    }
+
     pub(crate) async fn exchange<T: DeserializeOwned>(
         &self,
         request: reqwest::RequestBuilder,
         timeout: Duration,
+        source: Source,
     ) -> Result<T, Attempt> {
         // Transport errors carry the URL, and with it file names: drop them.
         let response = request
@@ -730,6 +769,11 @@ impl Environment {
             .await
             .map_err(|_| Attempt::Network)?;
         let status = response.status();
+        let retry_after = response
+            .headers()
+            .get(header::RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| self.retry_after(value));
         let body = match read_body_bounded(response, MAX_BODY_BYTES).await {
             Ok(body) => body,
             // Asking again would get the same oversized answer.
@@ -738,7 +782,7 @@ impl Environment {
             // treated like a connection that failed.
             Err(BoundedBodyError::Read(_)) => return Err(Attempt::Network),
         };
-        if status == StatusCode::OK {
+        if status == StatusCode::OK || (source == Source::Mutation && status.is_success()) {
             return serde_json::from_slice(&body).map_err(|_| Attempt::BadBody);
         }
         let reason = serde_json::from_slice::<ErrorAnswer>(&body)
@@ -757,7 +801,21 @@ impl Environment {
         Err(Attempt::Answered {
             status: status.as_u16(),
             reason,
+            retry_after,
         })
+    }
+
+    fn retry_after(&self, value: &str) -> Option<Duration> {
+        if let Ok(seconds) = value.parse() {
+            return Some(Duration::from_secs(seconds));
+        }
+        let date = httpdate::parse_http_date(value).ok()?;
+        let remaining = date
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()?
+            .as_secs()
+            .saturating_sub(self.clock.unix_seconds());
+        Some(Duration::from_secs(remaining))
     }
 }
 

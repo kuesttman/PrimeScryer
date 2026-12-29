@@ -1,6 +1,43 @@
 import type { LocaleDictionary } from "../types";
 
 const fr: LocaleDictionary = {
+  "settings.sources": "Sources",
+  "acquisitionSources.eligibility":
+    "Activer une source la rend disponible pour les acquisitions futures. Aucune recherche ne démarre.",
+  "acquisitionSources.create": "Créer une source",
+  "acquisitionSources.link": "Associer un indexeur",
+  "acquisitionSources.empty": "Aucune source configurée.",
+  "acquisitionSources.noLinkable": "Aucun indexeur disponible à associer.",
+  "acquisitionSources.loadError":
+    "Impossible de charger les paramètres des sources.",
+  "acquisitionSources.saveError": "Impossible d’enregistrer la modification.",
+  "acquisitionSources.createPermission":
+    "La création d’une source nécessite le droit de gérer les paramètres du catalogue.",
+  "acquisitionSources.limits": "Limites de la source",
+  "acquisitionSources.requestLimit": "Limite de requêtes",
+  "acquisitionSources.window": "Fenêtre (secondes)",
+  "acquisitionSources.maxInFlight": "Requêtes simultanées",
+  "acquisitionSources.budget": "{{count}} toutes les {{seconds}} s",
+  "acquisitionSources.concurrent": "{{count}} simultanément",
+  "acquisitionSources.lastTest": "Dernier test",
+  "acquisitionSources.untested": "Aucun test enregistré",
+  "acquisitionSources.problem": "Problème",
+  "acquisitionSources.baseUrlStored": "URL de base enregistrée",
+  "acquisitionSources.serverChange":
+    "Changer de serveur efface la clé API et les paramètres supplémentaires enregistrés.",
+  "acquisitionSources.editConflict":
+    "Cette source a changé dans une autre session. Fermez et rouvrez la fenêtre de modification, puis réessayez.",
+  "acquisitionSources.pagination": "Pagination de la liste des sources",
+  "acquisitionSources.saved": "Source enregistrée.",
+  "acquisitionSources.linked": "Indexeur associé.",
+  "acquisitionSources.unlinked": "Source dissociée.",
+  "acquisitionSources.enabled": "{{name}} a été activée.",
+  "acquisitionSources.disabled": "{{name}} a été désactivée.",
+  "acquisitionSources.conflict": "L’ordre a changé dans une autre session.",
+  "acquisitionSources.unlink": "Dissocier",
+  "acquisitionSources.unlinkConfirm": "L’indexeur restera configuré.",
+  "acquisitionSources.moved":
+    "{{name}} a été déplacé vers la position {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "La source d’acquisition est introuvable.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

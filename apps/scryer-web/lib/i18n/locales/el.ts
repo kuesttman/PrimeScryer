@@ -1,6 +1,45 @@
 import type { LocaleDictionary } from "../types";
 
 const el: LocaleDictionary = {
+  "settings.sources": "Πηγές",
+  "acquisitionSources.eligibility":
+    "Μια ενεργή πηγή μπορεί να χρησιμοποιηθεί για μελλοντική απόκτηση. Δεν ξεκινά αναζήτηση.",
+  "acquisitionSources.create": "Δημιουργία πηγής",
+  "acquisitionSources.link": "Σύνδεση ευρετηρίου",
+  "acquisitionSources.empty": "Δεν έχουν ρυθμιστεί πηγές.",
+  "acquisitionSources.noLinkable":
+    "Δεν υπάρχουν διαθέσιμα ευρετήρια για σύνδεση.",
+  "acquisitionSources.loadError":
+    "Δεν ήταν δυνατή η φόρτωση των ρυθμίσεων πηγών.",
+  "acquisitionSources.saveError": "Δεν ήταν δυνατή η αποθήκευση της αλλαγής.",
+  "acquisitionSources.createPermission":
+    "Για να δημιουργήσετε πηγή, χρειάζεστε δικαίωμα διαχείρισης των ρυθμίσεων καταλόγου.",
+  "acquisitionSources.limits": "Όρια πηγής",
+  "acquisitionSources.requestLimit": "Όριο αιτημάτων",
+  "acquisitionSources.window": "Χρονικό παράθυρο (δευτερόλεπτα)",
+  "acquisitionSources.maxInFlight": "Ταυτόχρονα αιτήματα",
+  "acquisitionSources.budget": "{{count}} ανά {{seconds}} δευτ.",
+  "acquisitionSources.concurrent": "{{count}} ταυτόχρονα",
+  "acquisitionSources.lastTest": "Τελευταία δοκιμή",
+  "acquisitionSources.untested": "Δεν έχει καταγραφεί δοκιμή",
+  "acquisitionSources.problem": "Πρόβλημα",
+  "acquisitionSources.baseUrlStored": "Η βασική διεύθυνση URL αποθηκεύτηκε",
+  "acquisitionSources.serverChange":
+    "Η αλλαγή διακομιστή διαγράφει το αποθηκευμένο κλειδί API και τις πρόσθετες παραμέτρους.",
+  "acquisitionSources.editConflict":
+    "Αυτή η πηγή άλλαξε σε άλλη συνεδρία. Κλείστε και ανοίξτε ξανά την επεξεργασία και δοκιμάστε πάλι.",
+  "acquisitionSources.pagination": "Σελιδοποίηση λίστας πηγών",
+  "acquisitionSources.saved": "Η πηγή αποθηκεύτηκε.",
+  "acquisitionSources.linked": "Το ευρετήριο συνδέθηκε.",
+  "acquisitionSources.unlinked": "Η πηγή αποσυνδέθηκε.",
+  "acquisitionSources.enabled": "Η πηγή {{name}} ενεργοποιήθηκε.",
+  "acquisitionSources.disabled": "Η πηγή {{name}} απενεργοποιήθηκε.",
+  "acquisitionSources.conflict": "Η σειρά άλλαξε σε άλλη συνεδρία.",
+  "acquisitionSources.unlink": "Αποσύνδεση",
+  "acquisitionSources.unlinkConfirm":
+    "Το ευρετήριο θα παραμείνει καταχωρισμένο.",
+  "acquisitionSources.moved":
+    "Το στοιχείο {{name}} μετακινήθηκε στη θέση {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Η πηγή απόκτησης δεν βρέθηκε.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Ο συνδεδεμένος ευρετηριαστής δεν είναι διαθέσιμος.",

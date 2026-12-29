@@ -1,6 +1,42 @@
 import type { LocaleDictionary } from "../types";
 
 const cs: LocaleDictionary = {
+  "settings.sources": "Zdroje",
+  "acquisitionSources.eligibility":
+    "Zapnutím zdroje jej zpřístupníte pro budoucí získávání. Vyhledávání se nespustí.",
+  "acquisitionSources.create": "Vytvořit zdroj",
+  "acquisitionSources.link": "Připojit indexer",
+  "acquisitionSources.empty": "Nejsou nastaveny žádné zdroje.",
+  "acquisitionSources.noLinkable": "K připojení není dostupný žádný indexer.",
+  "acquisitionSources.loadError": "Nastavení zdrojů se nepodařilo načíst.",
+  "acquisitionSources.saveError": "Změnu se nepodařilo uložit.",
+  "acquisitionSources.createPermission":
+    "K vytvoření zdroje potřebujete oprávnění ke správě nastavení katalogu.",
+  "acquisitionSources.limits": "Limity zdroje",
+  "acquisitionSources.requestLimit": "Limit požadavků",
+  "acquisitionSources.window": "Interval (sekundy)",
+  "acquisitionSources.maxInFlight": "Souběžné požadavky",
+  "acquisitionSources.budget": "{{count}} za {{seconds}} s",
+  "acquisitionSources.concurrent": "{{count}} najednou",
+  "acquisitionSources.lastTest": "Poslední test",
+  "acquisitionSources.untested": "Bez záznamu o testu",
+  "acquisitionSources.problem": "Problém",
+  "acquisitionSources.baseUrlStored": "Základní URL je uložena",
+  "acquisitionSources.serverChange":
+    "Změna serveru smaže uložený klíč API a dodatečné parametry.",
+  "acquisitionSources.editConflict":
+    "Tento zdroj se změnil v jiné relaci. Zavřete a znovu otevřete editor a zkuste to znovu.",
+  "acquisitionSources.pagination": "Stránkování seznamu zdrojů",
+  "acquisitionSources.saved": "Zdroj byl uložen.",
+  "acquisitionSources.linked": "Indexer byl připojen.",
+  "acquisitionSources.unlinked": "Zdroj byl odpojen.",
+  "acquisitionSources.enabled": "Zdroj {{name}} byl zapnut.",
+  "acquisitionSources.disabled": "Zdroj {{name}} byl vypnut.",
+  "acquisitionSources.conflict": "Pořadí se změnilo v jiné relaci.",
+  "acquisitionSources.unlink": "Odpojit",
+  "acquisitionSources.unlinkConfirm": "Indexer zůstane nastavený.",
+  "acquisitionSources.moved":
+    "Položka {{name}} byla přesunuta na pozici {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Zdroj pro získávání nebyl nalezen.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

@@ -1,6 +1,43 @@
 import type { LocaleDictionary } from "../types";
 
 const it: LocaleDictionary = {
+  "settings.sources": "Fonti",
+  "acquisitionSources.eligibility":
+    "Abilitare una fonte la rende disponibile per le acquisizioni future. Non avvia ricerche.",
+  "acquisitionSources.create": "Crea fonte",
+  "acquisitionSources.link": "Collega indicizzatore",
+  "acquisitionSources.empty": "Nessuna fonte configurata.",
+  "acquisitionSources.noLinkable": "Non ci sono indicizzatori da collegare.",
+  "acquisitionSources.loadError":
+    "Impossibile caricare le impostazioni delle fonti.",
+  "acquisitionSources.saveError": "Impossibile salvare la modifica.",
+  "acquisitionSources.createPermission":
+    "Per creare una fonte serve il permesso di gestire le impostazioni del catalogo.",
+  "acquisitionSources.limits": "Limiti della fonte",
+  "acquisitionSources.requestLimit": "Limite di richieste",
+  "acquisitionSources.window": "Intervallo (secondi)",
+  "acquisitionSources.maxInFlight": "Richieste simultanee",
+  "acquisitionSources.budget": "{{count}} ogni {{seconds}} s",
+  "acquisitionSources.concurrent": "{{count}} alla volta",
+  "acquisitionSources.lastTest": "Ultimo test",
+  "acquisitionSources.untested": "Nessun test registrato",
+  "acquisitionSources.problem": "Problema",
+  "acquisitionSources.baseUrlStored": "URL base salvato",
+  "acquisitionSources.serverChange":
+    "Cambiare server cancella la chiave API e i parametri aggiuntivi salvati.",
+  "acquisitionSources.editConflict":
+    "Questa fonte è cambiata in un’altra sessione. Chiudi e riapri la finestra di modifica per riprovare.",
+  "acquisitionSources.pagination": "Paginazione dell’elenco delle fonti",
+  "acquisitionSources.saved": "Fonte salvata.",
+  "acquisitionSources.linked": "Indicizzatore collegato.",
+  "acquisitionSources.unlinked": "Fonte scollegata.",
+  "acquisitionSources.enabled": "Fonte {{name}} abilitata.",
+  "acquisitionSources.disabled": "Fonte {{name}} disabilitata.",
+  "acquisitionSources.conflict": "L’ordine è cambiato in un’altra sessione.",
+  "acquisitionSources.unlink": "Scollega",
+  "acquisitionSources.unlinkConfirm": "L’indicizzatore resterà configurato.",
+  "acquisitionSources.moved":
+    "{{name}} è stato spostato alla posizione {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Fonte di acquisizione non trovata.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

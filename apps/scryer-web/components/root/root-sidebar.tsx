@@ -55,6 +55,7 @@ import {
   Inbox,
   LayoutGrid,
   Link2,
+  ListOrdered,
   ListChecks,
   Layers,
   MessagesSquare,
@@ -457,6 +458,12 @@ const settingsEntries: Array<{
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
   {
+    id: "acquisitionSources",
+    label: (t) => t("settings.sources"),
+    icon: ListOrdered,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageSystemSettings],
+  },
+  {
     id: "catalogSources",
     label: (t) => t("settings.catalogSources"),
     icon: Link2,
@@ -573,6 +580,7 @@ const SETTINGS_NAV_GROUPS: Array<{
       "profile",
       "general",
       "acquisition",
+      "acquisitionSources",
       "qualityProfiles",
       "delayProfiles",
       "titleTags",

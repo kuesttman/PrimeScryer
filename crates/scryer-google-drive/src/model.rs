@@ -7,7 +7,7 @@ capabilities(canRename,canMoveItemWithinDrive,canTrash,canDelete,canAddChildren,
 pub(crate) const DRIVE_FIELDS: &str = "id,name,\
 capabilities(canListChildren,canAddChildren,canRename,canTrashChildren,canDeleteChildren)";
 
-const FOLDER_MIME_TYPE: &str = "application/vnd.google-apps.folder";
+pub(crate) const FOLDER_MIME_TYPE: &str = "application/vnd.google-apps.folder";
 const SHORTCUT_MIME_TYPE: &str = "application/vnd.google-apps.shortcut";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,6 +22,7 @@ pub enum DriveItemKind {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ItemCapabilities {
+    pub can_copy: bool,
     pub can_rename: bool,
     pub can_move_item_within_drive: bool,
     pub can_trash: bool,
@@ -42,6 +43,9 @@ pub struct DriveItem {
     pub size: Option<u64>,
     #[serde(default, rename = "md5Checksum")]
     pub md5: Option<String>,
+    /// The server's monotonically increasing item version.
+    #[serde(default, deserialize_with = "size_from_string")]
+    pub version: Option<u64>,
     #[serde(default)]
     pub parents: Vec<String>,
     #[serde(default)]

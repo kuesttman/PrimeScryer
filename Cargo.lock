@@ -6039,6 +6039,7 @@ dependencies = [
  "async-trait",
  "aws-lc-rs",
  "base64 0.23.1",
+ "httpdate",
  "reqwest 0.13.5",
  "scryer-outbound-http",
  "serde",

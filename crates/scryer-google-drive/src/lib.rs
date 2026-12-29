@@ -1,7 +1,4 @@
-//! Read-only Google Drive v3 client for service and Google accounts.
-//!
-//! Every call here reads. There is deliberately no method that creates, moves,
-//! renames, trashes or deletes anything.
+//! Google Drive v3 metadata client and a separate, root-scoped writer.
 
 mod access;
 mod client;
@@ -16,9 +13,13 @@ mod runtime;
 mod tests;
 
 pub use access::{AccessReport, AccessWarning};
+pub use client::write::{
+    DriveWrite, DriveWriteDestination, DriveWriteOutcome, DriveWriteParent, DriveWriteRoot,
+    DriveWriteSnapshot, DriveWriter,
+};
 pub use client::{DriveClient, DriveClientConfig, DriveScope};
 pub use credential::{SecretKeyFile, ServiceAccountCredential};
-pub use error::{DriveError, codes};
+pub use error::{DriveError, codes, write_codes};
 pub use model::{
     DriveCapabilities, DriveItem, DriveItemKind, FolderPage, ItemCapabilities, SharedDrive,
     SharedDrivePage,

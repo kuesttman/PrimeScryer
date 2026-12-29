@@ -1,6 +1,40 @@
 import type { LocaleDictionary } from "../types";
 
 const zh_HK: LocaleDictionary = {
+  "settings.sources": "來源",
+  "acquisitionSources.eligibility":
+    "啓用來源後，日後可以用來擷取內容。此操作不會啟動搜尋。",
+  "acquisitionSources.create": "建立來源",
+  "acquisitionSources.link": "連結索引器",
+  "acquisitionSources.empty": "尚未設定來源。",
+  "acquisitionSources.noLinkable": "沒有可連結的索引器。",
+  "acquisitionSources.loadError": "未能載入來源設定。",
+  "acquisitionSources.saveError": "未能儲存變更。",
+  "acquisitionSources.createPermission": "建立來源需要管理目錄設定的權限。",
+  "acquisitionSources.limits": "來源限制",
+  "acquisitionSources.requestLimit": "請求次數上限",
+  "acquisitionSources.window": "時間範圍（秒）",
+  "acquisitionSources.maxInFlight": "同時發出的請求",
+  "acquisitionSources.budget": "每 {{seconds}} 秒 {{count}} 次",
+  "acquisitionSources.concurrent": "同時 {{count}} 次",
+  "acquisitionSources.lastTest": "上次測試",
+  "acquisitionSources.untested": "沒有測試紀錄",
+  "acquisitionSources.problem": "問題",
+  "acquisitionSources.baseUrlStored": "已儲存基礎 URL",
+  "acquisitionSources.serverChange":
+    "更換伺服器會清除已儲存的 API 金鑰及額外參數。",
+  "acquisitionSources.editConflict":
+    "此來源已在其他工作階段變更。請關閉並重新開啟編輯視窗再試。",
+  "acquisitionSources.pagination": "來源清單分頁",
+  "acquisitionSources.saved": "已儲存來源。",
+  "acquisitionSources.linked": "已連結索引器。",
+  "acquisitionSources.unlinked": "已取消連結來源。",
+  "acquisitionSources.enabled": "已啓用 {{name}}。",
+  "acquisitionSources.disabled": "已禁用 {{name}}。",
+  "acquisitionSources.conflict": "次序已在其他工作階段變更。",
+  "acquisitionSources.unlink": "解除連結",
+  "acquisitionSources.unlinkConfirm": "索引器會繼續保留在設定內。",
+  "acquisitionSources.moved": "已將 {{name}} 移至第 {{position}} 位。",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "找不到擷取來源。",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING": "已連結的索引器無法使用。",
   "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":

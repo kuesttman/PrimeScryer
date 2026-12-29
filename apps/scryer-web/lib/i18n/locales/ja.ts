@@ -1,6 +1,41 @@
 import type { LocaleDictionary } from "../types";
 
 const ja: LocaleDictionary = {
+  "settings.sources": "取得元",
+  "acquisitionSources.eligibility":
+    "取得元を有効にすると、今後の取得に使えるようになります。検索は開始されません。",
+  "acquisitionSources.create": "取得元を作成",
+  "acquisitionSources.link": "インデクサーを関連付け",
+  "acquisitionSources.empty": "取得元は登録されていません。",
+  "acquisitionSources.noLinkable": "関連付け可能なインデクサーがありません。",
+  "acquisitionSources.loadError": "取得元の設定を読み込めませんでした。",
+  "acquisitionSources.saveError": "変更を保存できませんでした。",
+  "acquisitionSources.createPermission":
+    "取得元の作成には、カタログ設定の管理権限が必要です。",
+  "acquisitionSources.limits": "取得元の上限",
+  "acquisitionSources.requestLimit": "リクエスト数の上限",
+  "acquisitionSources.window": "時間枠（秒）",
+  "acquisitionSources.maxInFlight": "同時リクエスト数",
+  "acquisitionSources.budget": "{{seconds}} 秒あたり {{count}} 件",
+  "acquisitionSources.concurrent": "同時に {{count}} 件",
+  "acquisitionSources.lastTest": "前回のテスト",
+  "acquisitionSources.untested": "テスト記録なし",
+  "acquisitionSources.problem": "問題",
+  "acquisitionSources.baseUrlStored": "ベースURLは保存済み",
+  "acquisitionSources.serverChange":
+    "サーバーを変更すると、保存済みのAPIキーと追加パラメーターが消去されます。",
+  "acquisitionSources.editConflict":
+    "この取得元は別のセッションで変更されました。編集画面を閉じて開き直し、再試行してください。",
+  "acquisitionSources.pagination": "取得元一覧のページ移動",
+  "acquisitionSources.saved": "取得元を保存しました。",
+  "acquisitionSources.linked": "インデクサーを関連付けました。",
+  "acquisitionSources.unlinked": "取得元のリンクを解除しました。",
+  "acquisitionSources.enabled": "{{name}}を有効にしました。",
+  "acquisitionSources.disabled": "{{name}}を無効にしました。",
+  "acquisitionSources.conflict": "並び順が別のセッションで変更されました。",
+  "acquisitionSources.unlink": "関連付けを解除",
+  "acquisitionSources.unlinkConfirm": "インデクサーの登録は残ります。",
+  "acquisitionSources.moved": "{{name}} を {{position}} 番目に移動しました。",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "取得元が見つかりません。",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "リンクされたインデクサーは利用できません。",

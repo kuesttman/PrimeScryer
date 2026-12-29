@@ -1,6 +1,41 @@
 import type { LocaleDictionary } from "../types";
 
 const tr: LocaleDictionary = {
+  "settings.sources": "Kaynaklar",
+  "acquisitionSources.eligibility":
+    "Bir kaynağı etkinleştirmek, gelecekteki edinimler için kullanılabilir kılar. Arama başlatılmaz.",
+  "acquisitionSources.create": "Kaynak oluştur",
+  "acquisitionSources.link": "İndeksleyiciyi bağla",
+  "acquisitionSources.empty": "Yapılandırılmış kaynak yok.",
+  "acquisitionSources.noLinkable": "Bağlanabilecek indeksleyici yok.",
+  "acquisitionSources.loadError": "Kaynak ayarları yüklenemedi.",
+  "acquisitionSources.saveError": "Değişiklik kaydedilemedi.",
+  "acquisitionSources.createPermission":
+    "Kaynak oluşturmak için katalog ayarlarını yönetme izni gerekir.",
+  "acquisitionSources.limits": "Kaynak sınırları",
+  "acquisitionSources.requestLimit": "İstek sınırı",
+  "acquisitionSources.window": "Zaman aralığı (saniye)",
+  "acquisitionSources.maxInFlight": "Eş zamanlı istekler",
+  "acquisitionSources.budget": "{{seconds}} saniyede {{count}}",
+  "acquisitionSources.concurrent": "Aynı anda {{count}}",
+  "acquisitionSources.lastTest": "Son test",
+  "acquisitionSources.untested": "Kayıtlı test yok",
+  "acquisitionSources.problem": "Sorun",
+  "acquisitionSources.baseUrlStored": "Temel URL kaydedildi",
+  "acquisitionSources.serverChange":
+    "Sunucuyu değiştirmek kayıtlı API anahtarını ve ek parametreleri siler.",
+  "acquisitionSources.editConflict":
+    "Bu kaynak başka bir oturumda değişti. Düzenleyiciyi kapatıp yeniden açın ve tekrar deneyin.",
+  "acquisitionSources.pagination": "Kaynak listesi sayfa gezinmesi",
+  "acquisitionSources.saved": "Kaynak kaydedildi.",
+  "acquisitionSources.linked": "Dizinleyici bağlandı.",
+  "acquisitionSources.unlinked": "Kaynağın bağlantısı kaldırıldı.",
+  "acquisitionSources.enabled": "{{name}} etkinleştirildi.",
+  "acquisitionSources.disabled": "{{name}} devre dışı bırakıldı.",
+  "acquisitionSources.conflict": "Sıra başka bir oturumda değişti.",
+  "acquisitionSources.unlink": "Bağlantıyı kaldır",
+  "acquisitionSources.unlinkConfirm": "İndeksleyici kayıtlı kalır.",
+  "acquisitionSources.moved": "{{name}}, {{position}}. sıraya taşındı.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Edinme kaynağı bulunamadı.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Bağlı dizin oluşturucu kullanılamıyor.",
