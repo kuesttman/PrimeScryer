@@ -238,15 +238,21 @@ fn titles_sql(
 ) -> (String, Vec<SqlArg>) {
     // A single library can use its more selective catalog index.
     let one_library = query.library_ids.len() == 1;
-    let (mut sql, args) = ordered_title_page_sql(datastore, query, predicates, one_library);
-    if csv && matches!(query.filter.gap, Gap::AnyGap) {
+    // Only movies are written straight from this page, and only this gap has any.
+    let metadata = csv && matches!(query.filter.gap, Gap::AnyGap);
+    let columns = if metadata {
+        ", t.external_ids, t.imdb_id, t.first_aired AS air_date"
+    } else {
+        ""
+    };
+    let (mut sql, args) =
+        ordered_title_page_sql(datastore, query, predicates, one_library, columns);
+    if metadata {
         let order = title_order(predicates, one_library);
         sql = format!(
             "WITH page AS MATERIALIZED ({sql})
-             SELECT t.*, COALESCE(l.name, m.library_id) AS library_name,
-                    m.external_ids, m.imdb_id, m.first_aired AS air_date
-             FROM page t LEFT JOIN titles m ON m.id = t.id AND t.facet = 'movie'
-             LEFT JOIN libraries l ON l.id = m.library_id ORDER BY {order}"
+             SELECT t.*, COALESCE(l.name, t.library_id) AS library_name
+             FROM page t LEFT JOIN libraries l ON l.id = t.library_id ORDER BY {order}"
         );
     }
     (sql, args)

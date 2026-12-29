@@ -23,20 +23,19 @@ const ACTIVE: &str = "t.status = 'active' AND t.deleted_at IS NULL";
 const YEAR_NULL: &str = "(CASE WHEN t.year IS NULL THEN 1 ELSE 0 END)";
 
 struct InventorySql {
-    movie_missing: String,
+    movie_file: String,
     episode_missing: String,
     aired: String,
     collation: &'static str,
     episodes: &'static str,
+    per_title: &'static str,
 }
 
 impl InventorySql {
     fn new(datastore: &StoreDatastore) -> Self {
         let live = live_media_file_predicate_for(datastore, "mf");
         Self {
-            movie_missing: format!(
-                "NOT EXISTS (SELECT 1 FROM media_files mf WHERE mf.title_id = t.id AND {live})"
-            ),
+            movie_file: format!("mf.title_id = t.id AND {live}"),
             episode_missing: format!(
                 "NOT EXISTS (SELECT 1 FROM file_episode_map m JOIN media_files mf ON mf.id = m.file_id
                     WHERE m.episode_id = e.id AND {live})"
@@ -47,6 +46,13 @@ impl InventorySql {
             episodes: match datastore {
                 StoreDatastore::Sqlite { .. } => "episodes e INDEXED BY idx_episodes_collection",
                 StoreDatastore::Postgres { .. } => "episodes e",
+            },
+            // PostgreSQL can otherwise answer a page's existence check by
+            // hashing every episode and file of the catalog, once per page.
+            // An OFFSET keeps the check a probe of the title at hand.
+            per_title: match datastore {
+                StoreDatastore::Sqlite { .. } => "",
+                StoreDatastore::Postgres { .. } => "OFFSET 0",
             },
             collation: match datastore {
                 StoreDatastore::Sqlite { .. } => "BINARY",
@@ -62,10 +68,11 @@ impl InventorySql {
 
     fn title_matches(&self, gap: Gap) -> String {
         let Self {
-            movie_missing,
+            movie_file,
             episode_missing,
             aired,
             episodes,
+            per_title,
             ..
         } = self;
         let episodic = match gap {
@@ -79,10 +86,13 @@ impl InventorySql {
             "t.facet IN ('series', 'anime') AND EXISTS (
                 SELECT 1 FROM collections c
                 CROSS JOIN {episodes}
-                WHERE c.title_id = t.id AND e.collection_id = c.id AND e.title_id = c.title_id AND {aired} {episodic})"
+                WHERE c.title_id = t.id AND e.collection_id = c.id AND e.title_id = c.title_id AND {aired} {episodic} {per_title})"
         );
         match gap {
-            Gap::AnyGap => format!("((t.facet = 'movie' AND {movie_missing}) OR ({series}))"),
+            Gap::AnyGap => format!(
+                "((t.facet = 'movie' AND NOT EXISTS (
+                    SELECT 1 FROM media_files mf WHERE {movie_file} {per_title})) OR ({series}))"
+            ),
             _ => series,
         }
     }
@@ -179,7 +189,7 @@ fn title_page_sql(
     query: &TitleQuery<'_>,
     predicates: &InventorySql,
 ) -> (String, Vec<SqlArg>) {
-    ordered_title_page_sql(datastore, query, predicates, true)
+    ordered_title_page_sql(datastore, query, predicates, true, "")
 }
 
 fn ordered_title_page_sql(
@@ -187,6 +197,7 @@ fn ordered_title_page_sql(
     query: &TitleQuery<'_>,
     predicates: &InventorySql,
     group_by_library: bool,
+    extra_columns: &str,
 ) -> (String, Vec<SqlArg>) {
     let (mut scope, mut args) = titles_scope(datastore, query);
     let InventorySql { collation, .. } = predicates;
@@ -233,7 +244,7 @@ fn ordered_title_page_sql(
         _ => "titles t",
     };
     let page = format!(
-        "SELECT t.id, t.library_id, t.catalog_sort_key, t.catalog_name_tie_key, t.year, t.facet, t.name
+        "SELECT t.id, t.library_id, t.catalog_sort_key, t.catalog_name_tie_key, t.year, t.facet, t.name{extra_columns}
          FROM {titles} WHERE {scope} AND ({matches}) ORDER BY {order} LIMIT {{}}"
     );
     if !query.selection.counts {
@@ -338,7 +349,10 @@ fn totals_sql(
     let live = live_media_file_predicate_for(datastore, "mf");
     let matches = gap_matches(query.filter.gap, "s.missing", "s.eligible");
     let movie_filter = match query.filter.gap {
-        Gap::AnyGap => format!("t.facet = 'movie' AND {}", predicates.movie_missing),
+        Gap::AnyGap => format!(
+            "t.facet = 'movie' AND NOT EXISTS (SELECT 1 FROM media_files mf WHERE {})",
+            predicates.movie_file
+        ),
         _ => "FALSE".into(),
     };
     // Aggregate the episodes before joining the catalog. A title/collection
