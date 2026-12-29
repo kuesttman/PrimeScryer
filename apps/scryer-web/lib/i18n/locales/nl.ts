@@ -17390,15 +17390,50 @@ const nl: LocaleDictionary = {
     "Er is onvoldoende informatie om de titel of aflevering te identificeren.",
   "intake.refusal.evidenceMissing":
     "De inventaris of catalogus bevat onvoldoende gegevens over het bestand.",
+  "intake.plan.identify": "Identificeren",
+  "intake.plan.destinations": "Bestemmingen",
+  "intake.plan.cartoons": "Tekenfilms",
+  "intake.plan.noDestination": "Geen bestemming",
+  "intake.plan.chooseDestination": "Kiezen…",
+  "intake.plan.sharedDrive": "Gedeelde Drive",
+  "intake.plan.resolving": "Bestanden identificeren…",
+  "intake.plan.restoreAccess":
+    "Herstel de toegang tot de bestemming voordat je hervat.",
+  "intake.plan.groups": "Titelgroepen",
+  "intake.plan.linked": "Gekoppeld",
+  "intake.plan.unlinked": "Niet gekoppeld",
+  "intake.plan.decision": "Beslissing",
+  "intake.plan.correct": "Groep corrigeren",
+  "intake.plan.leave": "In de invoermap laten",
+  "intake.plan.catalogTitle": "Titel in de bibliotheek",
+  "intake.plan.keepCurrent": "Huidige waarde behouden",
+  "intake.plan.chooseTitleKind": "Kies het type om de titel te zoeken",
+  "intake.plan.comparedWith": "Vergeleken met",
+  "intake.plan.chooseLibrary": "Kies een bibliotheek",
+  "intake.plan.chooseRoot": "Kies een hoofdmap",
+  "intake.plan.invalidSeason":
+    "Voer een geheel seizoensnummer in van 0 tot en met {{max}}.",
+  "intake.plan.correctionRequired":
+    "Kies een type, voer een seizoen in of laat de groep in de invoermap staan.",
+  "intake.plan.rebuild": "Voorbeeld opnieuw maken",
+  "intake.plan.rebuildConfirm":
+    "Een nieuw voorbeeld verwijdert alle groepscorrecties.",
+  "intake.decision.newTitle": "Nieuwe titel",
+  "intake.decision.newSeason": "Nieuw seizoen",
+  "intake.decision.newEpisode": "Nieuw bestand",
+  "intake.decision.additionalVersion": "Extra versie",
+  "intake.decision.identical": "Identieke kopie",
+  "intake.decision.alreadyPresent": "Al aanwezig",
+  "intake.decision.keep": "In invoermap bewaren",
   "intake.refusal.planRoute":
     "Een bestemmingsroute ontbreekt, is ongeldig of is niet toegankelijk.",
   "intake.refusal.planState":
     "Het identificatieplan is nog niet klaar voor deze bewerking.",
   "intake.refusal.planFailed":
-    "De identificatie is gestopt. Vernieuw de pagina voordat je een nieuw voorbeeld start.",
+    "De identificatie is gestopt. Kies Hervatten om door te gaan.",
   "intake.refusal.groupResolution": "De groepscorrectie is ongeldig.",
   "intake.refusal.groupVersion":
-    "De groep is gewijzigd. Vernieuw de pagina voordat je de groep opnieuw bewerkt.",
+    "De groep is gewijzigd terwijl je die bewerkte.",
   "intake.refusal.groupNotFound": "De identificatiegroep is niet gevonden.",
   "intake.refusal.planDestinationConflict":
     "De bestemming conflicteert met een ander bestand of de naam kan niet worden bepaald.",
@@ -17416,8 +17451,7 @@ const nl: LocaleDictionary = {
     "Het bestand staat al op de bestemming die in de catalogus is vastgelegd.",
   "intake.refusal.planEvidenceConflict":
     "De beschikbare bestandsgegevens spreken elkaar tegen.",
-  "intake.refusal.planVersion":
-    "Het voorbeeld is gewijzigd. Vernieuw de pagina voordat je opnieuw begint.",
+  "intake.refusal.planVersion": "Het voorbeeld is gewijzigd.",
   "intake.refusal.planKindRequired":
     "Kies een mediacategorie voor de nieuwe titel.",
   "intake.refusal.scanFailed": "De invoerscan kon niet doorgaan.",

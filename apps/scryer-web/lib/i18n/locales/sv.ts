@@ -17352,15 +17352,49 @@ const sv: LocaleDictionary = {
     "Det finns inte tillräckliga uppgifter för att identifiera titeln eller avsnittet.",
   "intake.refusal.evidenceMissing":
     "Inventeringen eller katalogen innehåller för lite information om filen.",
+  "intake.plan.identify": "Identifiera",
+  "intake.plan.destinations": "Mål",
+  "intake.plan.cartoons": "Tecknat",
+  "intake.plan.noDestination": "Inget mål",
+  "intake.plan.chooseDestination": "Välj…",
+  "intake.plan.sharedDrive": "Delad enhet",
+  "intake.plan.resolving": "Identifierar filer…",
+  "intake.plan.restoreAccess":
+    "Återställ åtkomsten till målet innan du fortsätter.",
+  "intake.plan.groups": "Titelgrupper",
+  "intake.plan.linked": "Kopplad",
+  "intake.plan.unlinked": "Okopplad",
+  "intake.plan.decision": "Beslut",
+  "intake.plan.correct": "Korrigera grupp",
+  "intake.plan.leave": "Lämna i inkorgen",
+  "intake.plan.catalogTitle": "Titel i biblioteket",
+  "intake.plan.keepCurrent": "Behåll nuvarande värde",
+  "intake.plan.chooseTitleKind": "Välj en typ för att söka efter titeln",
+  "intake.plan.comparedWith": "Jämfört med",
+  "intake.plan.chooseLibrary": "Välj ett bibliotek",
+  "intake.plan.chooseRoot": "Välj en rotmapp",
+  "intake.plan.invalidSeason":
+    "Ange ett helt säsongsnummer mellan 0 och {{max}}.",
+  "intake.plan.correctionRequired":
+    "Välj en typ, ange en säsong eller lämna gruppen i intagsmappen.",
+  "intake.plan.rebuild": "Skapa om förhandsvisning",
+  "intake.plan.rebuildConfirm":
+    "När förhandsvisningen skapas om försvinner alla gruppkorrigeringar.",
+  "intake.decision.newTitle": "Ny titel",
+  "intake.decision.newSeason": "Ny säsong",
+  "intake.decision.newEpisode": "Ny fil",
+  "intake.decision.additionalVersion": "Ytterligare version",
+  "intake.decision.identical": "Identisk kopia",
+  "intake.decision.alreadyPresent": "Finns redan",
+  "intake.decision.keep": "Behåll i inkorgen",
   "intake.refusal.planRoute":
     "En destinationsrutt saknas, är ogiltig eller är inte tillgänglig.",
   "intake.refusal.planState":
     "Identifieringsplanen är ännu inte redo för den här åtgärden.",
   "intake.refusal.planFailed":
-    "Identifieringen stoppades. Uppdatera sidan innan du startar en ny förhandsvisning.",
+    "Identifieringen stoppades. Välj Återuppta för att fortsätta.",
   "intake.refusal.groupResolution": "Gruppkorrigeringen är ogiltig.",
-  "intake.refusal.groupVersion":
-    "Gruppen har ändrats. Uppdatera sidan innan du redigerar den igen.",
+  "intake.refusal.groupVersion": "Gruppen ändrades medan du redigerade den.",
   "intake.refusal.groupNotFound": "Identifieringsgruppen hittades inte.",
   "intake.refusal.planDestinationConflict":
     "Destinationen står i konflikt med en annan fil eller så går namnet inte att fastställa.",
@@ -17378,8 +17412,7 @@ const sv: LocaleDictionary = {
     "Filen finns redan på destinationen som är registrerad i katalogen.",
   "intake.refusal.planEvidenceConflict":
     "De tillgängliga uppgifterna om filen är motstridiga.",
-  "intake.refusal.planVersion":
-    "Förhandsvisningen har ändrats. Uppdatera sidan innan du startar om.",
+  "intake.refusal.planVersion": "Förhandsvisningen har ändrats.",
   "intake.refusal.planKindRequired":
     "Välj en mediekategori för den nya titeln.",
   "intake.refusal.scanFailed":

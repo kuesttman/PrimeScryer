@@ -41,3 +41,9 @@ export const INTAKE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   SETTINGS_FACET_DISABLED: "error.reason.SETTINGS_FACET_DISABLED",
   INTAKE_SCAN_FAILED: "intake.refusal.scanFailed",
 };
+
+export function intakeReasonKey(reason: string): string | undefined {
+  return Object.hasOwn(INTAKE_REFUSAL_KEYS, reason)
+    ? INTAKE_REFUSAL_KEYS[reason]
+    : undefined;
+}

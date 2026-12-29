@@ -46,3 +46,11 @@ test("loading more profiles appends new rows and advances the cursor", () => {
     nextCursor: "second",
   });
 });
+
+test("a repeated row within a cursor page appears only once", () => {
+  const repeated = { items: [{ id: "a" }, { id: "a" }], nextCursor: "next" };
+  assert.deepEqual(mergeIntakePage(null, repeated), {
+    items: [{ id: "a" }],
+    nextCursor: "next",
+  });
+});

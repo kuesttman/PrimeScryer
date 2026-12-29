@@ -810,6 +810,16 @@ async fn replay_destination_conflict(harness: &Harness, same_bytes: bool) {
 }
 
 async fn identification_fixture(store: &IntakeStore, request: &str, hashes: &[&str]) -> String {
+    let evidence: Vec<_> = hashes.iter().map(|&md5| (Some(md5), Some(10))).collect();
+    identification_fixture_with_evidence(store, request, &evidence, route_fixture()).await
+}
+
+async fn identification_fixture_with_evidence(
+    store: &IntakeStore,
+    request: &str,
+    evidence: &[(Option<&str>, Option<i64>)],
+    route: PlanRoute,
+) -> String {
     let now = Utc::now();
     let batch = InventoryRepository::start(
         store,
@@ -834,12 +844,12 @@ async fn identification_fixture(store: &IntakeStore, request: &str, hashes: &[&s
         .await
         .unwrap()
         .unwrap();
-    if !hashes.is_empty() {
+    if !evidence.is_empty() {
         let folder = store.next_folder(&active, now).await.unwrap().unwrap();
-        let items = hashes
+        let items = evidence
             .iter()
             .enumerate()
-            .map(|(index, md5)| {
+            .map(|(index, &(md5, size_bytes))| {
                 let n = index + 1;
                 let name = format!("Fixture {n}.mkv");
                 InventoryObservation {
@@ -850,8 +860,8 @@ async fn identification_fixture(store: &IntakeStore, request: &str, hashes: &[&s
                     target: FilterTarget::File,
                     rule_index: None,
                     reason: None,
-                    size_bytes: Some(10),
-                    md5: Some((*md5).into()),
+                    size_bytes,
+                    md5: md5.map(str::to_owned),
                 }
             })
             .collect();
@@ -860,7 +870,7 @@ async fn identification_fixture(store: &IntakeStore, request: &str, hashes: &[&s
                 &active,
                 &folder,
                 InventoryPage {
-                    observed: hashes.len(),
+                    observed: evidence.len(),
                     skipped_ids: vec![],
                     items,
                     next_token: None,
@@ -875,16 +885,9 @@ async fn identification_fixture(store: &IntakeStore, request: &str, hashes: &[&s
         .await
         .unwrap();
     let batch = store.batch("owner", &batch.id, now).await.unwrap();
-    IdentificationRepository::start(
-        store,
-        "owner",
-        &batch.id,
-        batch.revision,
-        None,
-        vec![route_fixture()],
-    )
-    .await
-    .unwrap();
+    IdentificationRepository::start(store, "owner", &batch.id, batch.revision, None, vec![route])
+        .await
+        .unwrap();
     batch.id
 }
 
@@ -1006,6 +1009,20 @@ async fn replay_destination_conflict_cannot_make_a_circular_pair(harness: &Harne
     assert_eq!(items[1].decision, PlanDecision::AdditionalVersion);
 }
 
+async fn identical_points_to_the_retained_version_with_the_same_bytes(harness: &Harness) {
+    let request = "identical-points-to-matching-version";
+    let items =
+        replay_reference_fixture(harness, request, false, &[MD5_A, MD5_A, MD5_B, MD5_B]).await;
+    assert_eq!(items.len(), 3);
+    assert_eq!(items[0].decision, PlanDecision::NewTitle);
+    assert_eq!(items[1].decision, PlanDecision::AdditionalVersion);
+    assert_eq!(pair_file(&items[1]), Some("file-1"));
+    assert_eq!(items[2].decision, PlanDecision::Identical);
+    assert_eq!(items[2].reason, refusal::PLAN_EQUAL_BYTES);
+    assert_eq!(pair_file(&items[2]), Some("file-3"));
+    assert_plan_invariants(&items, request);
+}
+
 fn is_principal(decision: PlanDecision) -> bool {
     matches!(
         decision,
@@ -1013,7 +1030,7 @@ fn is_principal(decision: PlanDecision) -> bool {
     )
 }
 
-fn episode_identity(item: &PlannedItem) -> (Option<&str>, Option<&str>, Option<u32>, Option<u32>) {
+fn target_identity(item: &PlannedItem) -> (Option<&str>, Option<&str>, Option<u32>, Option<u32>) {
     let title = item.details.title_id.as_deref();
     (
         title,
@@ -1023,7 +1040,7 @@ fn episode_identity(item: &PlannedItem) -> (Option<&str>, Option<&str>, Option<u
     )
 }
 
-fn assert_episode_invariants(items: &[PlannedItem], request: &str) {
+fn assert_plan_invariants(items: &[PlannedItem], request: &str) {
     let by_id: HashMap<_, _> = items
         .iter()
         .map(|item| (item.file.drive_file_id.as_str(), item))
@@ -1031,10 +1048,10 @@ fn assert_episode_invariants(items: &[PlannedItem], request: &str) {
     let mut principals = HashSet::new();
     let mut fingerprints = HashSet::new();
     for item in items {
-        let episode = episode_identity(item);
+        let target = target_identity(item);
         if is_principal(item.decision) {
             assert!(
-                principals.insert(episode),
+                principals.insert(target),
                 "multiple principals for {request}"
             );
             assert!(
@@ -1046,7 +1063,7 @@ fn assert_episode_invariants(items: &[PlannedItem], request: &str) {
             && let (Some(md5), Some(size)) = (item.file.md5.as_deref(), item.file.size)
         {
             assert!(
-                fingerprints.insert((episode, md5.to_ascii_lowercase(), size)),
+                fingerprints.insert((target, md5.to_ascii_lowercase(), size)),
                 "duplicate retained bytes for {request}"
             );
         }
@@ -1056,11 +1073,9 @@ fn assert_episode_invariants(items: &[PlannedItem], request: &str) {
         ) {
             assert!(item.details.pair.is_some(), "missing pair for {request}");
         }
-        if let Some(pair) = &item.details.pair {
-            assert!(
-                pair.media_file_id.is_none(),
-                "fixture has a catalog pair for {request}"
-            );
+        if let Some(pair) = &item.details.pair
+            && pair.media_file_id.is_none()
+        {
             let id = pair_file(item).expect("plan pair names an intake file");
             assert_ne!(
                 id,
@@ -1069,21 +1084,38 @@ fn assert_episode_invariants(items: &[PlannedItem], request: &str) {
             );
             let reference = by_id[id];
             assert_eq!(
-                episode_identity(reference),
-                episode,
-                "wrong episode for {request}"
+                target_identity(reference),
+                target,
+                "wrong target for {request}"
             );
-            // An edge can only end at a principal, which has no outgoing edge.
-            assert!(
-                is_principal(reference.decision),
-                "pair must end at a principal for {request}"
-            );
+            if item.decision == PlanDecision::Identical {
+                assert!(
+                    is_principal(reference.decision)
+                        || reference.decision == PlanDecision::AdditionalVersion,
+                    "identical pair must point to a retained file for {request}"
+                );
+                assert_eq!(
+                    compare_bytes(
+                        item.file.md5.as_deref(),
+                        item.file.size,
+                        reference.file.md5.as_deref(),
+                        reference.file.size,
+                    ),
+                    ByteComparison::Identical,
+                    "the retained version must have the same bytes for {request}"
+                );
+            } else if item.decision == PlanDecision::AdditionalVersion {
+                assert!(
+                    is_principal(reference.decision),
+                    "additional version must point to a principal or the catalog for {request}"
+                );
+            }
         }
     }
 }
 
 fn assert_one_episode_reference(items: &[PlannedItem], reference: usize, request: &str) {
-    assert_episode_invariants(items, request);
+    assert_plan_invariants(items, request);
     assert_eq!(
         items
             .iter()
@@ -1094,15 +1126,469 @@ fn assert_one_episode_reference(items: &[PlannedItem], reference: usize, request
     );
     assert_eq!(items[reference].decision, PlanDecision::NewTitle);
     let id = items[reference].file.drive_file_id.as_str();
-    for (index, item) in items.iter().enumerate() {
-        if index != reference {
-            assert_eq!(pair_file(item), Some(id), "reference for {request}");
-        }
+    for item in items
+        .iter()
+        .filter(|item| item.decision == PlanDecision::AdditionalVersion)
+    {
+        assert_eq!(pair_file(item), Some(id), "reference for {request}");
     }
 }
 
 fn pair_file(item: &PlannedItem) -> Option<&str> {
     item.details.pair.as_ref()?.drive_file_id.as_deref()
+}
+
+async fn catalog_versions_deduplicate_retained_bytes(harness: &Harness, facet: MediaFacet) {
+    let movie = facet == MediaFacet::Movie;
+    let title = if movie { "owned-movie" } else { "owned-series" };
+    let library = scryer_domain::default_library_id_for_facet(&facet);
+    harness
+        .exec(
+            "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+             SELECT {}, library_id, id, {}, {}, '2026-01-01T00:00:00Z' FROM library_roots
+             WHERE library_id = {} ORDER BY id LIMIT 1",
+            vec![
+                text(title),
+                text(title),
+                text(facet.as_str()),
+                text(library),
+            ],
+        )
+        .await;
+    for season in if movie { 1..=1 } else { 1..=2 } {
+        let id = format!("{title}-{season}");
+        harness.exec(
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, scan_status, created_at)
+             VALUES ({}, {}, {}, 100, 'scanned', '2026-01-01T00:00:00Z')",
+            vec![text(&id), text(title), text(format!("/synthetic/{id}.mkv"))],
+        ).await;
+        if !movie {
+            harness.exec(
+                "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, created_at)
+                 VALUES ({}, {}, 'standard', {}, '1', '2026-01-01T00:00:00Z')",
+                vec![text(&id), text(title), text(season.to_string())],
+            ).await;
+            harness
+                .exec(
+                    "INSERT INTO file_episode_map (file_id, episode_id) VALUES ({}, {})",
+                    vec![text(&id), text(&id)],
+                )
+                .await;
+        }
+    }
+    let store = IntakeStore::new(harness.datastore.clone());
+    let mut route = route_fixture();
+    if movie {
+        route.selection.kind = IntakeKind::Movie;
+    }
+    let batch = identification_fixture_with_evidence(
+        &store,
+        title,
+        &[
+            (Some(MD5_A), Some(10)),
+            (Some(MD5_A), Some(10)),
+            (Some(MD5_A), Some(10)),
+            (Some(MD5_A), Some(10)),
+            (None, Some(100)),
+            (Some(MD5_A), None),
+            (Some(MD5_A), Some(11)),
+            (Some(MD5_A), Some(11)),
+        ],
+        route.clone(),
+    )
+    .await;
+    let work = IdentificationRepository::work(&store, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    let files = store.observed(&work).await.unwrap();
+    let targets: Vec<_> = files
+        .iter()
+        .map(|file| {
+            let season = if file.sequence == 4 { 2 } else { 1 };
+            CatalogTarget {
+                sequence: file.sequence,
+                title_id: title.into(),
+                season: (!movie).then_some(season),
+                episode_id: (!movie).then(|| format!("{title}-{season}")),
+            }
+        })
+        .collect();
+    let facts: HashMap<_, _> = store
+        .catalog_targets(&targets)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|fact| (fact.sequence, fact))
+        .collect();
+    let group = |id, sequence| PlanGroup {
+        title_id: Some(title.into()),
+        ..collision_group(id, sequence)
+    };
+    let (first, rest) = (group("first", 1), group("rest", 2));
+    let rows: Vec<_> = files
+        .into_iter()
+        .zip(targets)
+        .map(|(file, target)| {
+            let group = if file.sequence == 1 { &first } else { &rest };
+            let mut item = candidate(file, group.clone());
+            item.details.title_id = Some(target.title_id);
+            item.details.season = target.season;
+            item.details.episode = (!movie).then_some(1);
+            item.details.episode_id = target.episode_id;
+            item.details.destination.as_mut().unwrap().name = item.file.name.clone();
+            item.coverage_key = Some(format!("{title}/{:?}", item.details.season));
+            item.catalog_pair = Some(facts[&item.file.sequence].pair.clone().unwrap());
+            item
+        })
+        .collect();
+
+    store.save(&work, rows[..1].to_vec()).await.unwrap();
+    let next = IdentificationRepository::work(&store, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(next.cursor, 1);
+    store.fail(&next, refusal::PLAN_FAILED).await.unwrap();
+    let restarted = IntakeStore::new(harness.datastore.clone());
+    restarted
+        .resume("owner", &batch, next.version)
+        .await
+        .unwrap();
+    restarted.save(&next, rows[1..].to_vec()).await.unwrap();
+    let end = IdentificationRepository::work(&restarted, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    restarted.save(&end, vec![]).await.unwrap();
+
+    let read = |first_group| {
+        let group = if first_group { &first.id } else { &rest.id };
+        IdentificationRepository::items(&restarted, &batch, group, 0, 8)
+    };
+    let mut items = read(true).await.unwrap();
+    items.extend(read(false).await.unwrap());
+    assert_eq!(items.len(), rows.len());
+    assert_eq!(items[0].decision, PlanDecision::AdditionalVersion);
+    assert_eq!(
+        items[0]
+            .details
+            .pair
+            .as_ref()
+            .unwrap()
+            .media_file_id
+            .as_deref(),
+        rows[0].catalog_pair.as_ref().map(|pair| pair.id.as_str())
+    );
+    for copy in &items[1..=2] {
+        assert_eq!(copy.decision, PlanDecision::Identical);
+        assert_eq!(pair_file(copy), Some("file-1"));
+        assert_eq!(copy.reason, refusal::PLAN_EQUAL_BYTES);
+        assert!(copy.details.destination.is_none());
+    }
+    assert_eq!(
+        items[3].decision,
+        if movie {
+            PlanDecision::Identical
+        } else {
+            PlanDecision::AdditionalVersion
+        }
+    );
+    // Without a checksum or a size nothing proves these are another version.
+    for unproven in &items[4..=5] {
+        assert_eq!(unproven.decision, PlanDecision::Keep);
+        assert_eq!(unproven.reason, refusal::EVIDENCE_MISSING);
+    }
+    assert_eq!(items[6].decision, PlanDecision::AdditionalVersion);
+    assert_eq!(items[7].decision, PlanDecision::Identical);
+    assert_eq!(pair_file(&items[7]), Some("file-7"));
+    assert_plan_invariants(&items, title);
+
+    if movie {
+        correct_as_kept(&restarted, &batch, &first).await;
+    } else {
+        restarted
+            .resolve(
+                "owner",
+                &batch,
+                &first.id,
+                first.version,
+                GroupResolution {
+                    season: Some(2),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let work = IdentificationRepository::work(&restarted, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        let mut moved = rows[0].clone();
+        moved.details.season = rows[3].details.season;
+        moved.details.episode_id = rows[3].details.episode_id.clone();
+        moved.coverage_key = rows[3].coverage_key.clone();
+        moved.catalog_pair = rows[3].catalog_pair.clone();
+        restarted.save(&work, vec![moved]).await.unwrap();
+        let end = IdentificationRepository::work(&restarted, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        restarted.save(&end, vec![]).await.unwrap();
+    }
+    finish_replay(&restarted).await;
+    let mut replayed = read(true).await.unwrap();
+    replayed.extend(read(false).await.unwrap());
+    if movie {
+        assert_eq!(replayed[0].decision, PlanDecision::Keep);
+    } else {
+        assert_eq!(replayed[0].decision, PlanDecision::Identical);
+        assert_eq!(pair_file(&replayed[0]), Some("file-4"));
+    }
+    assert_eq!(replayed[1].decision, PlanDecision::AdditionalVersion);
+    assert_eq!(replayed[2].decision, PlanDecision::Identical);
+    assert_eq!(pair_file(&replayed[2]), Some("file-2"));
+    assert_plan_invariants(&replayed, title);
+
+    let status = restarted.status("owner", &batch).await.unwrap().unwrap();
+    let inventory = restarted.batch("owner", &batch, Utc::now()).await.unwrap();
+    IdentificationRepository::start(
+        &restarted,
+        "owner",
+        &batch,
+        inventory.revision,
+        Some(status.version),
+        vec![route],
+    )
+    .await
+    .unwrap();
+    let mut reset = false;
+    while let Some(work) = IdentificationRepository::work(&restarted, &[])
+        .await
+        .unwrap()
+    {
+        if work.phase == PlanPhase::Reset {
+            reset = true;
+            restarted.reset_page(&work).await.unwrap();
+        } else {
+            assert_eq!(work.phase, PlanPhase::Classify);
+            let page = if work.cursor == 0 {
+                rows.clone()
+            } else {
+                vec![]
+            };
+            restarted.save(&work, page).await.unwrap();
+        }
+    }
+    assert!(reset);
+    let mut rebuilt = read(true).await.unwrap();
+    rebuilt.extend(read(false).await.unwrap());
+    assert_eq!(rebuilt.len(), items.len());
+    for (before, after) in items.iter().zip(&rebuilt) {
+        assert_eq!(after.decision, before.decision);
+        assert_eq!(pair_file(after), pair_file(before));
+    }
+    assert_plan_invariants(&rebuilt, title);
+}
+
+async fn correction_deduplicates_after_catalog_pair_changes(harness: &Harness, remove_pair: bool) {
+    let request = if remove_pair {
+        "pair-removed"
+    } else {
+        "pair-added"
+    };
+    let library = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    harness
+        .exec(
+            "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+             SELECT {}, library_id, id, {}, 'series', '2026-01-01T00:00:00Z' FROM library_roots
+             WHERE library_id = {} ORDER BY id LIMIT 1",
+            vec![text(request), text(request), text(library)],
+        )
+        .await;
+    harness
+        .exec(
+            "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, created_at)
+             VALUES ({}, {}, 'standard', '1', '1', '2026-01-01T00:00:00Z')",
+            vec![text(request), text(request)],
+        )
+        .await;
+    let catalog_file = format!("{request}-catalog");
+    harness
+        .exec(
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, scan_status, created_at)
+             VALUES ({}, {}, {}, 100, 'scanned', '2026-01-01T00:00:00Z')",
+            vec![
+                text(&catalog_file),
+                text(request),
+                text(format!("/synthetic/{catalog_file}.mkv")),
+            ],
+        )
+        .await;
+    let attach = || {
+        harness.exec(
+            "INSERT INTO file_episode_map (file_id, episode_id) VALUES ({}, {})",
+            vec![text(&catalog_file), text(request)],
+        )
+    };
+    if remove_pair {
+        assert_eq!(attach().await, 1);
+    }
+
+    // Fill one replay page with the established group. The corrected copies
+    // then look up the retained version from the preceding page.
+    let mut evidence = vec![(Some(MD5_A), Some(10)); BLOCK as usize + 1];
+    if remove_pair {
+        evidence[0].0 = Some(MD5_B);
+        evidence.push((Some("1123456789abcdef0123456789abcdef"), Some(10)));
+    } else {
+        // The legacy MD5-only key must not match a file with a different size.
+        evidence.push((Some(MD5_A), Some(11)));
+    }
+    let store = IntakeStore::new(harness.datastore.clone());
+    let batch =
+        identification_fixture_with_evidence(&store, request, &evidence, route_fixture()).await;
+    let next_work = || async {
+        IdentificationRepository::work(&store, &[])
+            .await
+            .unwrap()
+            .unwrap()
+    };
+    let established = PlanGroup {
+        title_id: Some(request.into()),
+        ..collision_group("established", 1)
+    };
+    let corrected = collision_group("corrected", BLOCK + 1);
+    let make_item = |file: ObservedFile, group: &PlanGroup| {
+        let mut item = candidate(file, group.clone());
+        item.details.destination.as_mut().unwrap().name = item.file.name.clone();
+        item
+    };
+    let target = CatalogTarget {
+        sequence: 1,
+        title_id: request.into(),
+        season: Some(1),
+        episode_id: Some(request.into()),
+    };
+    let assign_target = |mut item: PlannedItem, pair: Option<CatalogPair>| {
+        item.details.title_id = Some(target.title_id.clone());
+        item.details.episode_id = target.episode_id.clone();
+        item.coverage_key = Some(request.into());
+        item.catalog_pair = pair;
+        item
+    };
+
+    let before = store
+        .catalog_targets(std::slice::from_ref(&target))
+        .await
+        .unwrap()
+        .remove(0);
+    assert_eq!(before.pair.is_some(), remove_pair);
+    for group in [&established, &corrected] {
+        let work = next_work().await;
+        let rows = store
+            .observed(&work)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|file| {
+                let item = make_item(file, group);
+                if group.id == established.id {
+                    assign_target(item, before.pair.clone())
+                } else {
+                    item
+                }
+            })
+            .collect();
+        store.save(&work, rows).await.unwrap();
+    }
+    store.save(&next_work().await, vec![]).await.unwrap();
+
+    if remove_pair {
+        assert_eq!(
+            harness
+                .exec(
+                    "DELETE FROM file_episode_map WHERE file_id = {} AND episode_id = {}",
+                    vec![text(&catalog_file), text(request)],
+                )
+                .await,
+            1
+        );
+    } else {
+        assert_eq!(attach().await, 1);
+    }
+    let after = store
+        .catalog_targets(std::slice::from_ref(&target))
+        .await
+        .unwrap()
+        .remove(0);
+    assert_eq!(after.pair.is_some(), !remove_pair);
+    store
+        .resolve(
+            "owner",
+            &batch,
+            &corrected.id,
+            corrected.version,
+            GroupResolution {
+                title_id: Some(request.into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let work = next_work().await;
+    let rows = store
+        .observed(&work)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|file| assign_target(make_item(file, &corrected), after.pair.clone()))
+        .collect();
+    store.save(&work, rows).await.unwrap();
+    store.save(&next_work().await, vec![]).await.unwrap();
+    finish_replay(&store).await;
+
+    let mut retained = IdentificationRepository::items(&store, &batch, &established.id, 0, 2)
+        .await
+        .unwrap();
+    let changed = IdentificationRepository::items(&store, &batch, &corrected.id, 0, 2)
+        .await
+        .unwrap();
+    assert_eq!(changed.len(), 2);
+    assert_eq!(changed[0].decision, PlanDecision::Identical, "{request}");
+    assert_eq!(changed[0].reason, refusal::PLAN_EQUAL_BYTES);
+    assert!(
+        changed[0]
+            .details
+            .pair
+            .as_ref()
+            .unwrap()
+            .media_file_id
+            .is_none()
+    );
+    assert_eq!(
+        pair_file(&changed[0]),
+        Some(if remove_pair { "file-2" } else { "file-1" })
+    );
+    if remove_pair {
+        assert_eq!(retained[0].decision, PlanDecision::AdditionalVersion);
+        assert_eq!(retained[1].decision, PlanDecision::AdditionalVersion);
+    } else {
+        assert_eq!(retained[0].decision, PlanDecision::NewEpisode);
+    }
+    assert_eq!(changed[1].decision, PlanDecision::AdditionalVersion);
+    assert_eq!(
+        changed[1]
+            .details
+            .pair
+            .as_ref()
+            .unwrap()
+            .media_file_id
+            .as_deref(),
+        Some(catalog_file.as_str())
+    );
+    retained.extend(changed);
+    assert_plan_invariants(&retained, request);
 }
 
 async fn classify_destination_fixture(
@@ -1184,7 +1670,7 @@ async fn destination_replay_deduplicates_kept_bytes(harness: &Harness) {
     let after = IdentificationRepository::items(&store, &batch, &d.id, 0, 3)
         .await
         .unwrap();
-    assert_episode_invariants(&after, request);
+    assert_plan_invariants(&after, request);
     assert_eq!(after[0].decision, PlanDecision::NewEpisode);
     assert_eq!(after[1].decision, PlanDecision::AdditionalVersion);
     assert_eq!(after[2].decision, PlanDecision::Identical);
@@ -1230,7 +1716,7 @@ async fn destination_replay_repoints_identical_items_off_both_destinations(harne
     let after = IdentificationRepository::items(&store, &batch, &d.id, 0, 3)
         .await
         .unwrap();
-    assert_episode_invariants(&after, request);
+    assert_plan_invariants(&after, request);
     assert_eq!(after[0].decision, PlanDecision::NewEpisode);
     assert_eq!(after[1].decision, PlanDecision::Identical);
     assert_eq!(after[2].decision, PlanDecision::Identical);
@@ -1290,7 +1776,7 @@ async fn destination_replay_small_combinations(harness: &Harness) {
                         );
                     }
                     assert_eq!(items.len(), 5);
-                    assert_episode_invariants(&items, &format!("{request}, correction {round}"));
+                    assert_plan_invariants(&items, &format!("{request}, correction {round}"));
                 }
             }
         }
@@ -1380,7 +1866,7 @@ async fn replay_keeps_the_reference_across_successive_corrections(harness: &Harn
         let items = IdentificationRepository::items(&store, &batch, &show.id, 0, 2)
             .await
             .unwrap();
-        assert_episode_invariants(&items, "successive corrections");
+        assert_plan_invariants(&items, "successive corrections");
         assert_eq!(items[0].decision, PlanDecision::NewEpisode);
         assert_eq!(items[1].decision, PlanDecision::AdditionalVersion);
         assert_eq!(pair_file(&items[1]), Some("file-2"));
@@ -1694,30 +2180,33 @@ async fn explain_replay(datastore: &StoreDatastore, batch: &str, version: i64) {
             .unwrap();
     }
     let page = BLOCK as usize;
-    let keys = |md5: Option<&str>| {
-        let mut args: Vec<_> = (0..page)
-            .flat_map(|key| {
-                [
-                    text(format!("key-{key}")),
-                    SqlArg::OptText(md5.map(str::to_owned)),
-                ]
-            })
-            .collect();
-        args.extend([text(batch), text(batch), SqlArg::I64(1)]);
-        args
-    };
+    let mut coverage_keys: Vec<_> = (0..page)
+        .flat_map(|key| [text(format!("key-{key}")), SqlArg::OptText(None)])
+        .collect();
+    coverage_keys.extend([text(batch), text(batch), text(batch), SqlArg::I64(1)]);
+    let mut fingerprint_keys: Vec<_> = (0..page)
+        .flat_map(|key| {
+            [
+                text(format!("key-{key}")),
+                text(MD5_A),
+                text(format!("key-{key}")),
+                text(format!("{MD5_A}:10")),
+            ]
+        })
+        .collect();
+    fingerprint_keys.extend([text(batch), text(batch), SqlArg::I64(1)]);
     let mut paths: Vec<_> = (0..page).map(|path| text(format!("path-{path}"))).collect();
     paths.extend([text(batch), text(batch), text(batch)]);
     for (index, sql, args) in [
         (
             "ps_intake_plan_items_coverage",
             earlier_coverage_sql(postgres, page, false),
-            keys(None),
+            coverage_keys,
         ),
         (
             "ps_intake_plan_items_fingerprint",
-            earlier_coverage_sql(postgres, page, true),
-            keys(Some(MD5_A)),
+            earlier_coverage_sql(postgres, page * 2, true),
+            fingerprint_keys,
         ),
         (
             "ps_intake_items_plan_path",
@@ -1773,6 +2262,11 @@ async fn sqlite_intake_identification_checkpoints_and_catalog_plans() {
         replay_destination_conflict(&harness, false).await;
         replay_destination_conflict_cannot_make_a_circular_pair(&harness).await;
         replay_episode_reference_invariants(&harness).await;
+        identical_points_to_the_retained_version_with_the_same_bytes(&harness).await;
+        correction_deduplicates_after_catalog_pair_changes(&harness, true).await;
+        correction_deduplicates_after_catalog_pair_changes(&harness, false).await;
+        catalog_versions_deduplicate_retained_bytes(&harness, MediaFacet::Series).await;
+        catalog_versions_deduplicate_retained_bytes(&harness, MediaFacet::Movie).await;
         replay_keeps_the_reference_across_successive_corrections(&harness).await;
         destination_replay_deduplicates_kept_bytes(&harness).await;
         destination_replay_repoints_identical_items_off_both_destinations(&harness).await;
@@ -1796,6 +2290,11 @@ async fn postgres_intake_identification_checkpoints_and_catalog_plans() {
         replay_destination_conflict(&harness, false).await;
         replay_destination_conflict_cannot_make_a_circular_pair(&harness).await;
         replay_episode_reference_invariants(&harness).await;
+        identical_points_to_the_retained_version_with_the_same_bytes(&harness).await;
+        correction_deduplicates_after_catalog_pair_changes(&harness, true).await;
+        correction_deduplicates_after_catalog_pair_changes(&harness, false).await;
+        catalog_versions_deduplicate_retained_bytes(&harness, MediaFacet::Series).await;
+        catalog_versions_deduplicate_retained_bytes(&harness, MediaFacet::Movie).await;
         replay_keeps_the_reference_across_successive_corrections(&harness).await;
         destination_replay_deduplicates_kept_bytes(&harness).await;
         destination_replay_repoints_identical_items_off_both_destinations(&harness).await;
