@@ -15,7 +15,7 @@ const LOOPBACK: &str = "http://localhost";
 const MAX_CLIENT_BYTES: usize = 64 * 1024;
 const MAX_RESPONSE_BYTES: usize = 16 * 1024;
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 struct Client {
     client_id: String,
     client_secret: String,
