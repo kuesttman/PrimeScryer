@@ -486,6 +486,17 @@ impl DriveGateway for PausedGateway {
         unreachable!("not part of saving a folder")
     }
 
+    async fn intake_page(
+        &self,
+        _credential: &DriveCredential,
+        _root: &DriveRoot,
+        _folder_id: &str,
+        _first: u32,
+        _page_token: Option<&str>,
+    ) -> DriveResult<scryer_application::intake::IntakeChildren> {
+        unreachable!("not part of saving a folder")
+    }
+
     async fn folders(
         &self,
         _credential: &DriveCredential,
@@ -774,11 +785,30 @@ async fn fake_drive(held: bool) -> FakeDrive {
                     .and_then(|(_, rest)| rest.split_once('?'))
                     .map(|(id, _)| id.to_owned());
                 let (status, body) = match folder {
+                    None if head.starts_with("GET /drive/v3/files?") => {
+                        let list = if head.contains("intake-entry") {
+                            "list intake-entry"
+                        } else {
+                            "list unexpected folder"
+                        };
+                        seen.lock().unwrap().push(list.into());
+                        let body = if head.contains("pageToken=incomplete") {
+                            serde_json::json!({"incompleteSearch": true})
+                        } else {
+                            serde_json::json!({"files": [{
+                                "id": "intake-pruned", "name": "skip",
+                                "mimeType": "application/vnd.google-apps.folder",
+                                "driveId": "intake-drive", "parents": ["intake-entry"],
+                            }]})
+                        };
+                        ("200 OK", body)
+                    }
                     None => (
                         "200 OK",
                         serde_json::json!({"access_token": "t", "expires_in": 3600}),
                     ),
                     Some(id) => {
+                        assert!(head.starts_with("GET "));
                         seen.lock().unwrap().push(id.clone());
                         let _ = arrival.send(());
                         if released.wait_for(|open| *open).await.is_err() {
@@ -814,6 +844,17 @@ fn fake_folder(id: &str) -> (&'static str, serde_json::Value) {
         )
     };
     match id {
+        "intake-outside" | "intake-entry" | "intake-root" => (
+            "200 OK",
+            serde_json::json!({
+                "id": id,
+                "name": id,
+                "mimeType": "application/vnd.google-apps.folder",
+                "driveId": "intake-drive",
+                "parents": if id == "intake-entry" { vec!["intake-root"] } else { vec![] },
+                "capabilities": {"canListChildren": true},
+            }),
+        ),
         "gone" => refused("404 Not Found", "notFound"),
         "spent" => refused("403 Forbidden", "dailyLimitExceeded"),
         _ => (
@@ -835,6 +876,50 @@ impl FakeDrive {
         gateway.endpoints = Some((self.token_url.clone(), self.api_base_url.clone()));
         gateway
     }
+}
+
+#[tokio::test]
+async fn intake_filter_page_checks_the_chain_before_listing_and_refuses_incomplete_search() {
+    let drive = fake_drive(false).await;
+    let gateway = drive.gateway();
+    let key = DriveCredential {
+        account_id: "intake".into(),
+        kind: DriveAccountKind::ServiceAccount,
+        revision: 1,
+        key: SecretText::new(key_file()),
+    };
+    let root = DriveRoot {
+        drive_id: "intake-drive".into(),
+        drive_name: "Intake".into(),
+        folder_id: "intake-root".into(),
+        folder_name: "Root".into(),
+    };
+    for (folder, expected) in [
+        ("intake-outside", "INTAKE_FOLDER_OUTSIDE_ROOT"),
+        ("intake-entry", "DRIVE_LISTING_INCOMPLETE"),
+    ] {
+        let error = within(gateway.intake_page(&key, &root, folder, 2, Some("incomplete")))
+            .await
+            .unwrap_err();
+        assert_eq!(error, expected);
+    }
+    let children = within(gateway.intake_page(&key, &root, "intake-entry", 2, None))
+        .await
+        .unwrap();
+    assert_eq!(children.items.len(), 1);
+    assert_eq!(children.items[0].id, "intake-pruned");
+    assert_eq!(
+        *drive.asked.lock().unwrap(),
+        [
+            "intake-outside",
+            "intake-entry",
+            "intake-root",
+            "list intake-entry",
+            "intake-entry",
+            "intake-root",
+            "list intake-entry",
+        ]
+    );
 }
 
 #[tokio::test]

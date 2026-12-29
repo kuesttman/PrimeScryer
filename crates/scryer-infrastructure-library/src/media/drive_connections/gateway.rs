@@ -1,6 +1,6 @@
 //! The read-only Drive client behind the application's port.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -13,6 +13,9 @@ use scryer_application::drive_connections::ports::{
 use scryer_application::drive_connections::{
     DriveAbilities, DriveAccountKind, DriveCredential, DriveFolder, DriveFolders, DriveRoot,
     SecretText, SharedDriveSummary, SharedDrives, refusal,
+};
+use scryer_application::intake::{
+    FilterTarget, IntakeChildren, IntakeItem, MAX_DEPTH, refusal as intake,
 };
 use scryer_google_drive::{
     DriveCapabilities, DriveClient, DriveClientConfig, DriveError, DriveItem, DriveItemKind,
@@ -411,6 +414,92 @@ impl DriveGateway for GoogleDriveGateway {
             .await
             .map_err(|error| failed(&client, code(error)))?;
         folder_of(item)
+    }
+
+    async fn intake_page(
+        &self,
+        credential: &DriveCredential,
+        root: &DriveRoot,
+        folder_id: &str,
+        first: u32,
+        page_token: Option<&str>,
+    ) -> DriveResult<IntakeChildren> {
+        let client = self.client(credential)?;
+        let deadline = Instant::now() + ROOT_CHECKS_TIME;
+        let folder = client
+            .get_item_within(folder_id, ROOT_CHECKS_TIME)
+            .await
+            .map_err(|error| failed(&client, code(error)))?;
+        let mut ancestor = folder.clone();
+        let mut expected = folder_id.to_owned();
+        let mut visited = HashSet::new();
+        for depth in 0..=MAX_DEPTH {
+            if ancestor.id != expected
+                || ancestor.trashed
+                || ancestor.kind() != DriveItemKind::Folder
+                || ancestor.drive_id.as_deref() != Some(root.drive_id.as_str())
+                || !visited.insert(ancestor.id)
+            {
+                return Err(intake::FOLDER_OUTSIDE_ROOT);
+            }
+            if expected == root.folder_id {
+                break;
+            }
+            let [parent] = ancestor.parents.as_slice() else {
+                return Err(intake::FOLDER_OUTSIDE_ROOT);
+            };
+            if depth == MAX_DEPTH {
+                return Err(intake::FILTER_LIMIT);
+            }
+            expected.clone_from(parent);
+            ancestor = client
+                .get_item_within(
+                    &expected,
+                    deadline.saturating_duration_since(Instant::now()),
+                )
+                .await
+                .map_err(|error| failed(&client, code(error)))?;
+        }
+        let page = tokio::time::timeout_at(
+            deadline,
+            client.list_folder_page(&folder, page_token, first),
+        )
+        .await
+        .map_err(|_| failed(&client, refusal::UNAVAILABLE))?
+        .map_err(|error| failed(&client, code(error)))?;
+        if page.items.len() > first as usize {
+            return Err(refusal::LISTING_INCOMPLETE);
+        }
+        let mut items = Vec::new();
+        for item in page.items {
+            if item.trashed
+                || item.drive_id != folder.drive_id
+                || item.parents.len() != 1
+                || item.parents[0] != folder_id
+            {
+                return Err(refusal::LISTING_INCOMPLETE);
+            }
+            let target = match item.kind() {
+                DriveItemKind::File => FilterTarget::File,
+                DriveItemKind::Folder => FilterTarget::Directory,
+                DriveItemKind::Shortcut => continue,
+            };
+            let size_bytes = item
+                .size
+                .map(i64::try_from)
+                .transpose()
+                .map_err(|_| refusal::LISTING_INCOMPLETE)?;
+            items.push(IntakeItem {
+                id: item.id,
+                name: item.name,
+                target,
+                size_bytes,
+            });
+        }
+        Ok(IntakeChildren {
+            items,
+            next_page_token: page.next_page_token,
+        })
     }
 
     async fn check_key(&self, key: &SecretText) -> DriveResult<()> {

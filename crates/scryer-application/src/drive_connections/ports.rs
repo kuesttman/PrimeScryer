@@ -156,6 +156,15 @@ pub trait DriveGateway: Send + Sync {
         credential: &DriveCredential,
         folder_id: &str,
     ) -> DriveResult<DriveFolder>;
+    /// Lists one page after proving the selected folder is inside the root.
+    async fn intake_page(
+        &self,
+        credential: &DriveCredential,
+        root: &DriveRoot,
+        folder_id: &str,
+        first: u32,
+        page_token: Option<&str>,
+    ) -> DriveResult<crate::intake::IntakeChildren>;
     /// Fails unless Google issues a token to this key, which may not be
     /// stored yet: nothing of it is kept.
     async fn check_key(&self, key: &SecretText) -> DriveResult<()>;

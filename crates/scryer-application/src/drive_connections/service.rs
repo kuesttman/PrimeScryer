@@ -283,6 +283,51 @@ impl DriveConnections {
         self.used(&credential, result).await
     }
 
+    /// Tests a draft against the direct children of the selected intake folder.
+    pub async fn preview_intake_filter_page(
+        &self,
+        root_id: &str,
+        folder_id: &str,
+        rules: Vec<crate::intake::FilterRule>,
+        first: u32,
+        after: Option<String>,
+    ) -> AppResult<crate::intake::IntakeFilterPage> {
+        use crate::intake::{MAX_DEPTH, Preview, refusal as intake};
+        checked_id(root_id)?;
+        checked_id(folder_id)?;
+        let preview = Preview::prepare(rules, first).await?;
+        let root = self
+            .roots()
+            .await?
+            .into_iter()
+            .find(|root| root.folder_id == root_id)
+            .ok_or_else(|| intake::refused(intake::FOLDER_OUTSIDE_ROOT, None, None))?;
+        let credential = self.primary_credential().await?;
+        let cursor = preview.cursor(&root, folder_id, &credential, first)?;
+        let token = after
+            .as_deref()
+            .map(|after| cursor.decode(after))
+            .transpose()?;
+        let result = self
+            .gateway
+            .intake_page(&credential, &root, folder_id, first, token.as_deref())
+            .await;
+        let children = match result {
+            Err(intake::FILTER_LIMIT) => {
+                return Err(intake::refused(
+                    intake::FILTER_LIMIT,
+                    None,
+                    Some(("depth", MAX_DEPTH)),
+                ));
+            }
+            Err(intake::FOLDER_OUTSIDE_ROOT) => {
+                return Err(intake::refused(intake::FOLDER_OUTSIDE_ROOT, None, None));
+            }
+            result => self.used(&credential, result).await?,
+        };
+        preview.finish(children, cursor).await
+    }
+
     /// Chooses the folder to work in for one shared drive, after checking
     /// that the folder is there.
     pub async fn save_root(&self, drive_id: &str, folder_id: &str) -> AppResult<DriveRoot> {

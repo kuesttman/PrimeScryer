@@ -193,6 +193,7 @@ impl DriveSecretCipher for Cipher {
 #[derive(Default)]
 struct Gateway {
     calls: Mutex<u32>,
+    intake_calls: Mutex<Vec<String>>,
     fresh_tokens: Mutex<u32>,
     failure: Mutex<Option<&'static str>>,
     /// Folder checks refuse keys holding this text.
@@ -321,6 +322,52 @@ impl DriveGateway for Gateway {
                 ..DriveAbilities::default()
             },
         })
+    }
+
+    async fn intake_page(
+        &self,
+        _credential: &DriveCredential,
+        root: &DriveRoot,
+        folder_id: &str,
+        first: u32,
+        page_token: Option<&str>,
+    ) -> DriveResult<crate::intake::IntakeChildren> {
+        use crate::intake::{FilterTarget, IntakeChildren, IntakeItem};
+        assert_eq!(
+            (root.folder_id.as_str(), folder_id, first),
+            ("root", "entry", 2)
+        );
+        let mut calls = self.intake_calls.lock().unwrap();
+        match page_token {
+            None => {
+                calls.push(format!("list {folder_id}"));
+                Ok(IntakeChildren {
+                    items: vec![],
+                    next_page_token: Some("more".into()),
+                })
+            }
+            Some("more") => {
+                calls.push(format!("list {folder_id} more"));
+                Ok(IntakeChildren {
+                    items: vec![
+                        IntakeItem {
+                            id: "skip-id".into(),
+                            name: "skip".into(),
+                            target: FilterTarget::Directory,
+                            size_bytes: None,
+                        },
+                        IntakeItem {
+                            id: "movie".into(),
+                            name: "movie.mkv".into(),
+                            target: FilterTarget::File,
+                            size_bytes: Some(42),
+                        },
+                    ],
+                    next_page_token: None,
+                })
+            }
+            Some(_) => unreachable!("unscripted page token"),
+        }
     }
 
     async fn check_key(&self, key: &SecretText) -> DriveResult<()> {
@@ -673,6 +720,76 @@ fn codes_are_distinct_screaming_snake_and_prefixed() {
         assert!(code.bytes().all(|b| b.is_ascii_uppercase() || b == b'_'));
         assert!(!sentence.is_empty());
     }
+}
+
+#[tokio::test]
+async fn intake_filter_rejects_invalid_input_and_only_lists_the_selected_folder() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        use crate::intake::{FilterAction::*, FilterRule, FilterSyntax::*, FilterTarget::*};
+
+        let fixture = fixture_with(true);
+        let service = &fixture.service;
+        service
+            .add_service_accounts(files(&["a@x k1"]), None)
+            .await
+            .unwrap();
+        service.save_root("d1", "root").await.unwrap();
+        let calls = &fixture.gateway.intake_calls;
+        let prior_calls = *fixture.gateway.calls.lock().unwrap();
+        let rule = |action, target, syntax, pattern: &str| FilterRule {
+            action,
+            target,
+            syntax,
+            pattern: pattern.into(),
+        };
+        for (pattern, expected) in [
+            ("[", "INTAKE_REGEX_INVALID"),
+            ("(?:[a-z][0-9]){100000}", "INTAKE_REGEX_TOO_LARGE"),
+        ] {
+            let err = service
+                .preview_intake_filter_page(
+                    "root",
+                    "entry",
+                    vec![rule(Include, File, Regex, pattern)],
+                    2,
+                    None,
+                )
+                .await
+                .unwrap_err();
+            assert_eq!(err.validation_reason(), Some(expected));
+        }
+        assert!(calls.lock().unwrap().is_empty());
+        assert_eq!(*fixture.gateway.calls.lock().unwrap(), prior_calls);
+        let rules = vec![
+            rule(Exclude, Directory, Glob, "/skip/"),
+            rule(Include, File, Glob, "/skip/**/wanted.mkv"),
+        ];
+        let page = service
+            .preview_intake_filter_page("root", "entry", rules.clone(), 2, None)
+            .await
+            .unwrap();
+        assert!(page.items.is_empty());
+        let cursor = page.next_cursor.unwrap();
+        let err = service
+            .preview_intake_filter_page("root", "other", rules.clone(), 2, Some(cursor.clone()))
+            .await
+            .unwrap_err();
+        assert_eq!(err.validation_reason(), Some("INTAKE_CURSOR_INVALID"));
+        let page = service
+            .preview_intake_filter_page("root", "entry", rules, 2, Some(cursor))
+            .await
+            .unwrap();
+        assert_eq!(page.items.len(), 1);
+        assert_eq!(page.items[0].id, "movie");
+        assert_eq!(page.rule_matches, [1, 0]);
+        assert_eq!(page.default_matches, 1);
+        assert_eq!(page.pruned_directories, 1);
+        assert_eq!(page.admitted_bytes, 42);
+        assert_eq!(*calls.lock().unwrap(), ["list entry", "list entry more"]);
+        assert_eq!(*fixture.gateway.calls.lock().unwrap(), prior_calls);
+    })
+    .await
+    .expect("intake preview test completes");
 }
 
 #[tokio::test]
