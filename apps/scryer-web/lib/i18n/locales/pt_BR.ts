@@ -17373,13 +17373,18 @@ const pt_BR: LocaleDictionary = {
   "drive.picker.loadMore": "Carregar mais",
   "drive.picker.choose": "Usar “{{folder}}”",
   "drive.picker.chooseNone": "Abra um drive primeiro",
-  "intake.refusal.globInvalid": "O padrão glob é inválido ou usa sintaxe incompatível.",
+  "intake.refusal.globInvalid":
+    "O padrão glob é inválido ou usa sintaxe incompatível.",
   "intake.refusal.regexInvalid": "A expressão regular é inválida.",
-  "intake.refusal.regexTooLarge": "A expressão regular compilada é grande demais.",
+  "intake.refusal.regexTooLarge":
+    "A expressão regular compilada é grande demais.",
   "intake.refusal.limit": "A prévia dos filtros de entrada excede um limite.",
-  "intake.refusal.busy": "Já há uma prévia de filtros de entrada em andamento. Tente novamente.",
-  "intake.refusal.cursorInvalid": "O cursor da página é inválido. Inicie uma nova prévia.",
-  "intake.refusal.outsideRoot": "Escolha uma pasta dentro da raiz configurada no Drive.",
+  "intake.refusal.busy":
+    "Já há uma prévia de filtros de entrada em andamento. Tente novamente.",
+  "intake.refusal.cursorInvalid":
+    "O cursor da página é inválido. Inicie uma nova prévia.",
+  "intake.refusal.outsideRoot":
+    "Escolha uma pasta dentro da raiz configurada no Drive.",
   "intake.refusal.pathInvalid":
     "Um nome do Drive não pode ser representado em um caminho de entrada.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":

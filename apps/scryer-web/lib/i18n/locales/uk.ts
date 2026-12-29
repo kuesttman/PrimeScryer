@@ -17228,14 +17228,19 @@ const uk: LocaleDictionary = {
   "drive.picker.loadMore": "Завантажити ще",
   "drive.picker.choose": "Використати «{{folder}}»",
   "drive.picker.chooseNone": "Спочатку відкрийте диск",
-  "intake.refusal.globInvalid": "Шаблон glob недійсний або використовує непідтримуваний синтаксис.",
+  "intake.refusal.globInvalid":
+    "Шаблон glob недійсний або використовує непідтримуваний синтаксис.",
   "intake.refusal.regexInvalid": "Регулярний вираз недійсний.",
   "intake.refusal.regexTooLarge": "Скомпільований регулярний вираз завеликий.",
-  "intake.refusal.limit": "Попередній перегляд вхідних фільтрів перевищує обмеження.",
-  "intake.refusal.busy": "Попередній перегляд вхідних фільтрів уже триває. Спробуйте ще раз.",
-  "intake.refusal.cursorInvalid": "Курсор сторінки недійсний. Почніть новий попередній перегляд.",
+  "intake.refusal.limit":
+    "Попередній перегляд вхідних фільтрів перевищує обмеження.",
+  "intake.refusal.busy":
+    "Попередній перегляд вхідних фільтрів уже триває. Спробуйте ще раз.",
+  "intake.refusal.cursorInvalid":
+    "Курсор сторінки недійсний. Почніть новий попередній перегляд.",
   "intake.refusal.outsideRoot": "Виберіть папку в налаштованому корені Диска.",
-  "intake.refusal.pathInvalid": "Назву на Диску неможливо подати у вхідному шляху.",
+  "intake.refusal.pathInvalid":
+    "Назву на Диску неможливо подати у вхідному шляху.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Цей файл ключа не можна використати. Надішліть ключ JSON сервісного облікового запису.",
   "error.reason.DRIVE_AUTH_FAILED":

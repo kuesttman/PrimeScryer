@@ -17434,11 +17434,15 @@ const it: LocaleDictionary = {
   "drive.picker.loadMore": "Carica altri",
   "drive.picker.choose": "Usa “{{folder}}”",
   "drive.picker.chooseNone": "Apri prima un Drive",
-  "intake.refusal.globInvalid": "Il pattern glob non è valido o usa una sintassi non supportata.",
+  "intake.refusal.globInvalid":
+    "Il pattern glob non è valido o usa una sintassi non supportata.",
   "intake.refusal.regexInvalid": "L’espressione regolare non è valida.",
-  "intake.refusal.regexTooLarge": "L’espressione regolare compilata è troppo grande.",
-  "intake.refusal.limit": "L’anteprima dei filtri di ingresso supera un limite.",
-  "intake.refusal.busy": "Un’anteprima dei filtri di ingresso è già in corso. Riprova.",
+  "intake.refusal.regexTooLarge":
+    "L’espressione regolare compilata è troppo grande.",
+  "intake.refusal.limit":
+    "L’anteprima dei filtri di ingresso supera un limite.",
+  "intake.refusal.busy":
+    "Un’anteprima dei filtri di ingresso è già in corso. Riprova.",
   "intake.refusal.cursorInvalid":
     "Il cursore della pagina non è valido. Avvia una nuova anteprima.",
   "intake.refusal.outsideRoot":

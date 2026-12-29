@@ -17242,14 +17242,21 @@ const sv: LocaleDictionary = {
   "drive.picker.loadMore": "Läs in fler",
   "drive.picker.choose": "Använd ”{{folder}}”",
   "drive.picker.chooseNone": "Öppna en enhet först",
-  "intake.refusal.globInvalid": "Globmönstret är ogiltigt eller använder syntax som inte stöds.",
+  "intake.refusal.globInvalid":
+    "Globmönstret är ogiltigt eller använder syntax som inte stöds.",
   "intake.refusal.regexInvalid": "Det reguljära uttrycket är ogiltigt.",
-  "intake.refusal.regexTooLarge": "Det kompilerade reguljära uttrycket är för stort.",
-  "intake.refusal.limit": "Förhandsgranskningen av inmatningsfiltren överskrider en gräns.",
-  "intake.refusal.busy": "En förhandsgranskning av inmatningsfiltren pågår redan. Försök igen.",
-  "intake.refusal.cursorInvalid": "Sidmarkören är ogiltig. Starta en ny förhandsgranskning.",
-  "intake.refusal.outsideRoot": "Välj en mapp inom den konfigurerade rotmappen på Drive.",
-  "intake.refusal.pathInvalid": "Ett namn på Drive kan inte representeras i en inmatningssökväg.",
+  "intake.refusal.regexTooLarge":
+    "Det kompilerade reguljära uttrycket är för stort.",
+  "intake.refusal.limit":
+    "Förhandsgranskningen av inmatningsfiltren överskrider en gräns.",
+  "intake.refusal.busy":
+    "En förhandsgranskning av inmatningsfiltren pågår redan. Försök igen.",
+  "intake.refusal.cursorInvalid":
+    "Sidmarkören är ogiltig. Starta en ny förhandsgranskning.",
+  "intake.refusal.outsideRoot":
+    "Välj en mapp inom den konfigurerade rotmappen på Drive.",
+  "intake.refusal.pathInvalid":
+    "Ett namn på Drive kan inte representeras i en inmatningssökväg.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Nyckelfilen kan inte användas. Skicka JSON-nyckeln för ett tjänstkonto.",
   "error.reason.DRIVE_AUTH_FAILED":

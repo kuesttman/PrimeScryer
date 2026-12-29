@@ -17153,15 +17153,21 @@ const fi: LocaleDictionary = {
   "drive.picker.loadMore": "Lataa lisää",
   "drive.picker.choose": "Käytä kansiota ”{{folder}}”",
   "drive.picker.chooseNone": "Avaa ensin Drive",
-  "intake.refusal.globInvalid": "Glob-kuvio on virheellinen tai käyttää syntaksia, jota ei tueta.",
+  "intake.refusal.globInvalid":
+    "Glob-kuvio on virheellinen tai käyttää syntaksia, jota ei tueta.",
   "intake.refusal.regexInvalid": "Säännöllinen lauseke on virheellinen.",
-  "intake.refusal.regexTooLarge": "Käännetty säännöllinen lauseke on liian suuri.",
-  "intake.refusal.limit": "Saapuvien tiedostojen suodattimien esikatselu ylittää rajan.",
+  "intake.refusal.regexTooLarge":
+    "Käännetty säännöllinen lauseke on liian suuri.",
+  "intake.refusal.limit":
+    "Saapuvien tiedostojen suodattimien esikatselu ylittää rajan.",
   "intake.refusal.busy":
     "Saapuvien tiedostojen suodattimien esikatselu on jo käynnissä. Yritä uudelleen.",
-  "intake.refusal.cursorInvalid": "Sivun kohdistin ei kelpaa. Aloita uusi esikatselu.",
-  "intake.refusal.outsideRoot": "Valitse kansio määritetystä Driven juurikansiosta.",
-  "intake.refusal.pathInvalid": "Driven nimeä ei voi esittää saapuvien tiedostojen polussa.",
+  "intake.refusal.cursorInvalid":
+    "Sivun kohdistin ei kelpaa. Aloita uusi esikatselu.",
+  "intake.refusal.outsideRoot":
+    "Valitse kansio määritetystä Driven juurikansiosta.",
+  "intake.refusal.pathInvalid":
+    "Driven nimeä ei voi esittää saapuvien tiedostojen polussa.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Avaintiedostoa ei voi käyttää. Lähetä palvelutilin JSON-avain.",
   "error.reason.DRIVE_AUTH_FAILED":

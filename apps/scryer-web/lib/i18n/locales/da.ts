@@ -17189,12 +17189,18 @@ const da: LocaleDictionary = {
   "intake.refusal.globInvalid":
     "Globmønstret er ugyldigt eller bruger syntaks, der ikke understøttes.",
   "intake.refusal.regexInvalid": "Det regulære udtryk er ugyldigt.",
-  "intake.refusal.regexTooLarge": "Det kompilerede regulære udtryk er for stort.",
-  "intake.refusal.limit": "Forhåndsvisningen af filtre for indgangsmappen overskrider en grænse.",
-  "intake.refusal.busy": "En forhåndsvisning af indgangsfiltrene kører allerede. Prøv igen.",
-  "intake.refusal.cursorInvalid": "Sidens markør er ugyldig. Start en ny forhåndsvisning.",
-  "intake.refusal.outsideRoot": "Vælg en mappe under det konfigurerede Drive-rodkatalog.",
-  "intake.refusal.pathInvalid": "Et navn på Drive kan ikke bruges i en sti i indgangsmappen.",
+  "intake.refusal.regexTooLarge":
+    "Det kompilerede regulære udtryk er for stort.",
+  "intake.refusal.limit":
+    "Forhåndsvisningen af filtre for indgangsmappen overskrider en grænse.",
+  "intake.refusal.busy":
+    "En forhåndsvisning af indgangsfiltrene kører allerede. Prøv igen.",
+  "intake.refusal.cursorInvalid":
+    "Sidens markør er ugyldig. Start en ny forhåndsvisning.",
+  "intake.refusal.outsideRoot":
+    "Vælg en mappe under det konfigurerede Drive-rodkatalog.",
+  "intake.refusal.pathInvalid":
+    "Et navn på Drive kan ikke bruges i en sti i indgangsmappen.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Nøglefilen kan ikke bruges. Send JSON-nøglen til en tjenestekonto.",
   "error.reason.DRIVE_AUTH_FAILED":

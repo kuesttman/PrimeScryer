@@ -17593,12 +17593,16 @@ const el: LocaleDictionary = {
   "intake.refusal.globInvalid":
     "Το μοτίβο glob είναι άκυρο ή χρησιμοποιεί μη υποστηριζόμενη σύνταξη.",
   "intake.refusal.regexInvalid": "Η κανονική έκφραση δεν είναι έγκυρη.",
-  "intake.refusal.regexTooLarge": "Η μεταγλωττισμένη κανονική έκφραση είναι πολύ μεγάλη.",
-  "intake.refusal.limit": "Η προεπισκόπηση των φίλτρων εισόδου υπερβαίνει ένα όριο.",
-  "intake.refusal.busy": "Εκτελείται ήδη προεπισκόπηση φίλτρων εισόδου. Δοκιμάστε ξανά.",
+  "intake.refusal.regexTooLarge":
+    "Η μεταγλωττισμένη κανονική έκφραση είναι πολύ μεγάλη.",
+  "intake.refusal.limit":
+    "Η προεπισκόπηση των φίλτρων εισόδου υπερβαίνει ένα όριο.",
+  "intake.refusal.busy":
+    "Εκτελείται ήδη προεπισκόπηση φίλτρων εισόδου. Δοκιμάστε ξανά.",
   "intake.refusal.cursorInvalid":
     "Ο δείκτης σελίδας δεν είναι έγκυρος. Ξεκινήστε νέα προεπισκόπηση.",
-  "intake.refusal.outsideRoot": "Επιλέξτε φάκελο μέσα στη ρυθμισμένη ρίζα του Drive.",
+  "intake.refusal.outsideRoot":
+    "Επιλέξτε φάκελο μέσα στη ρυθμισμένη ρίζα του Drive.",
   "intake.refusal.pathInvalid":
     "Ένα όνομα στο Drive δεν μπορεί να χρησιμοποιηθεί σε διαδρομή εισόδου.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":

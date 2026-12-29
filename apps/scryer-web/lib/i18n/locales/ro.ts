@@ -17526,15 +17526,20 @@ const ro: LocaleDictionary = {
   "drive.picker.loadMore": "Încărcați mai multe",
   "drive.picker.choose": "Folosiți „{{folder}}”",
   "drive.picker.chooseNone": "Deschideți mai întâi o unitate",
-  "intake.refusal.globInvalid": "Modelul glob nu este valid sau folosește o sintaxă neacceptată.",
+  "intake.refusal.globInvalid":
+    "Modelul glob nu este valid sau folosește o sintaxă neacceptată.",
   "intake.refusal.regexInvalid": "Expresia regulată nu este validă.",
   "intake.refusal.regexTooLarge": "Expresia regulată compilată este prea mare.",
-  "intake.refusal.limit": "Previzualizarea filtrelor de intrare depășește o limită.",
+  "intake.refusal.limit":
+    "Previzualizarea filtrelor de intrare depășește o limită.",
   "intake.refusal.busy":
     "O previzualizare a filtrelor de intrare este deja în curs. Încearcă din nou.",
-  "intake.refusal.cursorInvalid": "Cursorul paginii nu este valid. Pornește o previzualizare nouă.",
-  "intake.refusal.outsideRoot": "Alege un dosar din rădăcina configurată în Drive.",
-  "intake.refusal.pathInvalid": "Un nume din Drive nu poate fi reprezentat într-o cale de intrare.",
+  "intake.refusal.cursorInvalid":
+    "Cursorul paginii nu este valid. Pornește o previzualizare nouă.",
+  "intake.refusal.outsideRoot":
+    "Alege un dosar din rădăcina configurată în Drive.",
+  "intake.refusal.pathInvalid":
+    "Un nume din Drive nu poate fi reprezentat într-o cale de intrare.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Acest fișier cheie nu poate fi folosit. Trimiteți cheia JSON a unui cont de serviciu.",
   "error.reason.DRIVE_AUTH_FAILED":
