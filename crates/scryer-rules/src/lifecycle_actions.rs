@@ -20,6 +20,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use regorus::Value;
 use regorus::unstable::{Expr, Literal, Module, Query, Rule, RuleHead};
+use scryer_release_parser::VideoCodec;
 use serde::{Deserialize, Serialize};
 
 use crate::RulesError;
@@ -68,6 +69,8 @@ pub enum LifecycleActionHead {
     TranscodeSeasonReplace,
     TranscodeEpisodeKeep,
     TranscodeEpisodeReplace,
+    MarkFileTags,
+    MarkFileTagsEpisode,
 }
 
 /// The rule names a transcode head would have without its `_keep` or
@@ -80,7 +83,7 @@ pub const MAX_NOTIFY_LEN: usize = 500;
 
 impl LifecycleActionHead {
     /// Every action head, in the order the wrapper projects them.
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 30] = [
         Self::Unmonitor,
         Self::DeleteFiles,
         Self::DeleteTitle,
@@ -109,14 +112,18 @@ impl LifecycleActionHead {
         Self::TranscodeSeasonReplace,
         Self::TranscodeEpisodeKeep,
         Self::TranscodeEpisodeReplace,
+        Self::MarkFileTags,
+        Self::MarkFileTagsEpisode,
     ];
 
     /// Every action head, in the order the host applies them. A season or
     /// episode head follows the title head it narrows. The builder offers
     /// them in this order too.
-    pub const EXECUTION_ORDER: [Self; 28] = [
+    pub const EXECUTION_ORDER: [Self; 30] = [
         Self::AddTags,
         Self::RemoveTags,
+        Self::MarkFileTags,
+        Self::MarkFileTagsEpisode,
         Self::SetQualityProfile,
         Self::Monitor,
         Self::MonitorSeason,
@@ -176,6 +183,8 @@ impl LifecycleActionHead {
             Self::TranscodeSeasonReplace => "transcode_season_replace",
             Self::TranscodeEpisodeKeep => "transcode_episode_keep",
             Self::TranscodeEpisodeReplace => "transcode_episode_replace",
+            Self::MarkFileTags => "mark_file_tags",
+            Self::MarkFileTagsEpisode => "mark_file_tags_episode",
         }
     }
 
@@ -193,7 +202,8 @@ impl LifecycleActionHead {
             | Self::NotifySeason
             | Self::TranscodeSeasonKeep
             | Self::TranscodeSeasonReplace => LifecycleSubjectKind::Season,
-            Self::MonitorEpisode
+            Self::MarkFileTagsEpisode
+            | Self::MonitorEpisode
             | Self::UnmonitorEpisode
             | Self::DeleteEpisodeFiles
             | Self::FetchEpisodeSubtitles
@@ -209,6 +219,7 @@ impl LifecycleActionHead {
     /// season or episode.
     pub const fn base(self) -> Self {
         match self {
+            Self::MarkFileTagsEpisode => Self::MarkFileTags,
             Self::MonitorSeason | Self::MonitorEpisode => Self::Monitor,
             Self::UnmonitorSeason | Self::UnmonitorEpisode => Self::Unmonitor,
             Self::DeleteSeasonFiles | Self::DeleteEpisodeFiles => Self::DeleteFiles,
@@ -230,7 +241,9 @@ impl LifecycleActionHead {
 
     /// Whether the head carries a value rather than a plain yes.
     pub const fn carries_value(self) -> bool {
-        self.carries_string() || matches!(self, Self::AddTags | Self::RemoveTags)
+        self.carries_string()
+            || self.marks_file_tags()
+            || matches!(self, Self::AddTags | Self::RemoveTags)
     }
 
     /// Whether the head's value is one string rather than a list.
@@ -250,6 +263,11 @@ impl LifecycleActionHead {
                 | Self::TranscodeEpisodeKeep
                 | Self::TranscodeEpisodeReplace
         )
+    }
+
+    /// Whether the head proposes file tags in an on-demand preview.
+    pub const fn marks_file_tags(self) -> bool {
+        matches!(self.base(), Self::MarkFileTags)
     }
 
     /// Whether the head is a transcode head, of either choice, at any level.
@@ -338,7 +356,7 @@ impl LifecycleActionHead {
 
     /// The Rego literal the wrapper uses when the head is undefined.
     pub(crate) const fn wrapper_default(self) -> &'static str {
-        if self.carries_string() {
+        if self.carries_string() || self.marks_file_tags() {
             "null"
         } else if matches!(self, Self::AddTags | Self::RemoveTags) {
             "[]"
@@ -383,6 +401,69 @@ const CONTRACT_RULE_NAMES: [&str; 2] = ["unknown", "reasons"];
 
 // ── Decoded actions ─────────────────────────────────────────────────────────
 
+/// Maximum checks returned by a file tag head for one subject.
+pub const MAX_FILE_TAG_CHECKS: usize = 500;
+
+/// A file tag check before the host resolves the file and tag definition.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LifecycleFileTagCheck {
+    pub file_id: String,
+    pub tag_code: String,
+    pub threshold: FileTagThreshold,
+}
+
+/// Numeric measures match strictly below the threshold. A codec matches when
+/// it differs from the expected codec.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FileTagThreshold {
+    VideoHeight(i32),
+    VideoBitrateKbps(i32),
+    VideoCodec(VideoCodec),
+}
+
+impl FileTagThreshold {
+    fn parse(measure: &str, threshold: &str) -> Option<Self> {
+        let positive = || threshold.parse::<i32>().ok().filter(|value| *value > 0);
+        match measure {
+            "video_height" => positive().map(Self::VideoHeight),
+            "video_bitrate_kbps" => positive().map(Self::VideoBitrateKbps),
+            "video_codec" => VideoCodec::parse(threshold).map(Self::VideoCodec),
+            _ => None,
+        }
+    }
+}
+
+fn file_tag_checks(value: &Value) -> Result<Vec<LifecycleFileTagCheck>, String> {
+    if *value == Value::Null {
+        return Ok(Vec::new());
+    }
+    let checks = value
+        .as_set()
+        .map_err(|_| "file tag checks must be a set")?;
+    if checks.len() > MAX_FILE_TAG_CHECKS {
+        return Err(format!(
+            "at most {MAX_FILE_TAG_CHECKS} file tag checks are allowed"
+        ));
+    }
+    checks
+        .iter()
+        .map(|check| {
+            let field = |name: &str| {
+                check[name]
+                    .as_string()
+                    .map(|value| value.to_string())
+                    .map_err(|_| format!("file tag check requires a string '{name}'"))
+            };
+            Ok(LifecycleFileTagCheck {
+                file_id: field("file_id")?,
+                tag_code: field("tag_code")?,
+                threshold: FileTagThreshold::parse(&field("measure")?, &field("threshold")?)
+                    .ok_or_else(|| "invalid file tag measure or threshold".to_string())?,
+            })
+        })
+        .collect()
+}
+
 /// The actions one rule decided for one subject.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -414,6 +495,9 @@ pub struct LifecycleActions {
     /// each original once its transcode is placed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transcode_replace: Option<String>,
+    /// File tag checks requested by the title or episode head.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub mark_file_tags: Vec<LifecycleFileTagCheck>,
 }
 
 impl LifecycleActions {
@@ -487,6 +571,7 @@ impl LifecycleActions {
                 LifecycleActionHead::SetQualityProfile => self.set_quality_profile.is_some(),
                 LifecycleActionHead::AddTags => !self.add_tags.is_empty(),
                 LifecycleActionHead::RemoveTags => !self.remove_tags.is_empty(),
+                LifecycleActionHead::MarkFileTags => !self.mark_file_tags.is_empty(),
                 LifecycleActionHead::Monitor => self.monitor,
                 LifecycleActionHead::FetchSubtitles => self.fetch_subtitles,
                 LifecycleActionHead::MoveToLibrary => self.move_to_library.is_some(),
@@ -585,6 +670,10 @@ pub(crate) fn decode_actions(
         notify: string(LifecycleActionHead::Notify)?,
         transcode_keep: string(LifecycleActionHead::TranscodeKeep)?,
         transcode_replace: string(LifecycleActionHead::TranscodeReplace)?,
+        mark_file_tags: at(LifecycleActionHead::MarkFileTags)
+            .map(|head| file_tag_checks(&value[head.rule_name()]))
+            .transpose()?
+            .unwrap_or_default(),
     };
     actions.drop_superseded_transcode();
     Ok(actions)
@@ -702,6 +791,8 @@ pub struct LifecycleActionScan {
     /// Every transcode profile name written for a transcode head, at any
     /// level and of either choice, in source order.
     pub transcode_profiles: Vec<LifecycleActionLiteral>,
+    /// File tag definition codes, read from the literal in each check.
+    pub file_tag_codes: Vec<LifecycleActionLiteral>,
     /// Conditions that refuse the rule.
     pub errors: Vec<LifecycleActionScanIssue>,
     /// Conditions worth telling the author about that do not refuse the rule.
@@ -963,6 +1054,63 @@ fn not_literal(head: LifecycleActionHead, at: (usize, usize)) -> LifecycleAction
     )
 }
 
+fn scan_file_tag_check(
+    scan: &mut LifecycleActionScan,
+    head: LifecycleActionHead,
+    rule: &Rule,
+    at: (usize, usize),
+) {
+    let literal = (|| {
+        let Rule::Spec {
+            head:
+                RuleHead::Set {
+                    refr,
+                    key: Some(key),
+                    ..
+                },
+            ..
+        } = rule
+        else {
+            return None;
+        };
+        let Expr::Object { fields, .. } = key.as_ref() else {
+            return None;
+        };
+        if !matches!(refr.as_ref(), Expr::Var { .. }) || fields.len() != 4 {
+            return None;
+        }
+        let fields: BTreeMap<_, _> = fields
+            .iter()
+            .filter_map(|(_, key, value)| Some((string_literal(key)?, value.as_ref())))
+            .collect();
+        fields.get("file_id")?;
+        let tag = fields.get("tag_code")?;
+        let code = string_literal(tag)?;
+        FileTagThreshold::parse(
+            &string_literal(fields.get("measure")?)?,
+            &string_literal(fields.get("threshold")?)?,
+        )?;
+        if code.is_empty() || code.len() > 64 || scan.file_tag_codes.len() >= MAX_TAGS {
+            return None;
+        }
+        let (line, column) = source_position(tag);
+        Some(LifecycleActionLiteral {
+            value: code,
+            line,
+            column,
+        })
+    })();
+    match literal {
+        Some(literal) => scan.file_tag_codes.push(literal),
+        None => scan.errors.push(issue(
+            diagnostic_codes::RULE_ACTION_VALUE_INVALID,
+            head.rule_name(),
+            format!("'{}' must use 'contains' with file_id and literal tag_code, measure and threshold; at most {MAX_TAGS} declarations are allowed", head.rule_name()),
+            at,
+        )),
+    }
+}
+
 pub(crate) fn scan_module(module: &Module) -> LifecycleActionScan {
     let mut scan = LifecycleActionScan::default();
     // Every rule name the module defines, with where it is first defined.
@@ -1018,7 +1166,9 @@ pub(crate) fn scan_module(module: &Module) -> LifecycleActionScan {
         }
         scan.defined_heads.insert(head);
         scan.head_positions.entry(head).or_insert(at);
-        if head.carries_value() {
+        if head.marks_file_tags() {
+            scan_file_tag_check(&mut scan, head, rule, at);
+        } else if head.carries_value() {
             scan_value_rule(&mut scan, head, rule, refr);
         }
     }

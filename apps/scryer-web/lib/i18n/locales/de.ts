@@ -3572,6 +3572,8 @@ const de: LocaleDictionary = {
     "Dateien oder Ordnerzuordnung haben sich geändert. Aktualisiere die Vorschau vor dem Anwenden.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bestätige die aufgeführten endgültigen Löschungen, bevor du fortfährst.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND":
+    "Der Datei-Tag ist nicht vorhanden.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Berechnete Datei-Tags und ihre Definitionen können nicht geändert werden.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -13423,6 +13425,7 @@ const de: LocaleDictionary = {
     "Erkannte Qualität der Datei (zum Beispiel 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Video-Codec der Datei (zum Beispiel H.265, H.264)",
+  "settings.refLifecycleFileId": "Stabile ID der Mediendatei.",
   "settings.refLifecycleFileIs3d":
     "True, wenn die Medienmetadaten 3D-Video angeben. False bedeutet nicht erkannt, auch bei noch nicht analysierten Dateien.",
   "settings.refLifecycleFileVideoWidth": "Videobreite in Pixeln",
@@ -14392,6 +14395,10 @@ const de: LocaleDictionary = {
     "Die Bibliothek, die diese Verschiebung nennt, existiert nicht.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Der Stammordner, den diese Verschiebung nennt, ist kein konfigurierter Bibliotheks-Stammordner.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "Aktionen für Datei-Tags sind nur in der Vorschau verfügbar.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "Die Datei gehört nicht zu den aktuellen Dateien des geprüften Eintrags.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "Die Regel hat diesem Element weder eine Entscheidung noch einen Fehler gegeben.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15228,6 +15235,8 @@ const de: LocaleDictionary = {
     "Staffel transkodieren, Original ersetzen",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Folge transkodieren, Original behalten",
+  "ruleOutput.lifecycle.mark_file_tags": "Datei-Tags prüfen",
+  "ruleOutput.lifecycle.mark_file_tags_episode": "Datei-Tags der Folge prüfen",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Folge transkodieren, Original ersetzen",
   "ruleSubject.lifecycle.title": "Titel",
