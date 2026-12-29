@@ -17407,8 +17407,28 @@ const pt_BR: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Candidatos não oferecidos aqui (tipo de mídia oculto ou título indisponível): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Só leitura",
+  "drive.write.enabled": "Pode organizar arquivos",
+  "drive.write.enable": "Permitir organização de arquivos",
+  "drive.write.disable": "Desativar organização de arquivos",
+  "drive.write.confirm":
+    "Permitir que {{email}} crie pastas, copie, mova e renomeie itens nas pastas raiz configuradas. O Scryer nunca apaga itens no Drive.",
+  "drive.diagnostics.title": "Diagnóstico das pastas raiz",
+  "drive.diagnostics.account": "Verificar as pastas raiz para {{email}}",
+  "drive.diagnostics.addChildren": "Adicionar arquivos e pastas",
+  "drive.diagnostics.moveWithin":
+    "Mover itens de dentro da pasta no mesmo drive compartilhado",
+  "drive.diagnostics.moveOut":
+    "Mover itens de dentro da pasta para fora do drive compartilhado",
+  "drive.diagnostics.rename": "Renomear esta pasta",
+  "drive.diagnostics.copy": "Copiar esta pasta",
+  "drive.diagnostics.delete": "Apagar permanentemente",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "A autorização de escrita no Drive mudou. Atualize a conta e tente novamente.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "A escrita está desativada para esta credencial do Drive.",
   "drive.intro":
-    "Conecte contas do Google e escolha as pastas em que o Scryer pode trabalhar. O Scryer só lê o Drive.",
+    "Conecte contas Google, escolha pastas raiz e gerencie o acesso de cada conta.",
   "drive.loadError": "Não foi possível carregar as conexões do Google Drive.",
   "drive.actionFailed": "Não foi possível concluir a ação.",
   "drive.denied":
@@ -17638,7 +17658,7 @@ const pt_BR: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Esta autorização é inválida ou expirou. Comece de novo.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "O Google deve conceder exatamente a permissão de leitura do Drive.",
+    "O Google não concedeu exatamente o acesso ao Drive solicitado.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "O Google não concluiu a autorização. Comece de novo e dê o consentimento.",
   "error.reason.DRIVE_OAUTH_REVOKED":

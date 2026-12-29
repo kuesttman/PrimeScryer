@@ -1,4 +1,4 @@
-//! The read-only Drive client behind the application's port.
+//! Drive metadata reads and preparation of a restricted writer.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::future::Future;
@@ -8,11 +8,11 @@ use std::time::Duration;
 use async_trait::async_trait;
 use scryer_application::drive_connections::domain::{MAX_ACCOUNTS, ParsedKey};
 use scryer_application::drive_connections::ports::{
-    DriveGateway, DriveResult, PendingAuthorization,
+    AuthorizedDriveWrite, DriveGateway, DriveResult, PendingAuthorization,
 };
 use scryer_application::drive_connections::{
     DriveAbilities, DriveAccountKind, DriveCredential, DriveFolder, DriveFolders, DriveRoot,
-    SecretText, SharedDriveSummary, SharedDrives, refusal,
+    DriveRootCapabilities, SecretText, SharedDriveSummary, SharedDrives, refusal,
 };
 use scryer_application::intake::{
     FilterTarget, IntakeAncestor, IntakeChildren, IntakeItem, IntakePath, IntakeScope, MAX_DEPTH,
@@ -20,7 +20,8 @@ use scryer_application::intake::{
 };
 use scryer_google_drive::{
     DriveCapabilities, DriveClient, DriveClientConfig, DriveError, DriveItem, DriveItemKind,
-    DriveScope, ItemCapabilities, OAuthAuthorization, OAuthClient, ServiceAccountCredential,
+    DriveScope, DriveWriteRoot, DriveWriter, ItemCapabilities, OAuthAuthorization, OAuthClient,
+    OAuthScope, ServiceAccountCredential,
 };
 use tokio::time::Instant;
 use unicode_normalization::UnicodeNormalization;
@@ -472,13 +473,16 @@ impl DriveGateway for GoogleDriveGateway {
         stored: Option<&SecretText>,
         state: &str,
         login_hint: Option<&str>,
+        scope: OAuthScope,
     ) -> DriveResult<PendingAuthorization> {
-        let (url, authorization) = if let Some(input) = input {
-            OAuthAuthorization::begin(input.expose(), state, login_hint)
-        } else if let Some(stored) = stored {
-            OAuthAuthorization::resume(stored.expose(), state, login_hint)
-        } else {
-            return Err(refusal::OAUTH_CLIENT_INVALID);
+        let (url, authorization) = match (scope, input, stored) {
+            (OAuthScope::Readonly, Some(input), _) => {
+                OAuthAuthorization::begin(input.expose(), state, login_hint)
+            }
+            (_, None, Some(stored)) => {
+                OAuthAuthorization::resume_with_scope(stored.expose(), state, login_hint, scope)
+            }
+            _ => return Err(refusal::OAUTH_CLIENT_INVALID),
         }
         .map_err(code)?;
         let continuation = SecretText::new(authorization.for_sealing().map_err(code)?);
@@ -509,6 +513,66 @@ impl DriveGateway for GoogleDriveGateway {
             key_id,
             project_id: None,
             secret: SecretText::new(secret),
+        })
+    }
+
+    fn build_writer(&self, approval: AuthorizedDriveWrite) -> DriveResult<DriveWriter> {
+        let (credential, roots) = approval.into_parts();
+        let roots = roots
+            .into_iter()
+            .map(|root| DriveWriteRoot {
+                drive_id: root.drive_id,
+                folder_id: root.folder_id,
+            })
+            .collect();
+        let secret = credential.key.expose();
+        match credential.kind {
+            DriveAccountKind::ServiceAccount => {
+                let key = ServiceAccountCredential::from_json(secret).map_err(code)?;
+                DriveWriter::for_service_account(key, roots)
+            }
+            DriveAccountKind::OauthUser => {
+                let key = OAuthClient::from_stored(secret).map_err(code)?;
+                DriveWriter::for_oauth(key, roots)
+            }
+        }
+        .map_err(code)
+    }
+
+    async fn diagnose_root(
+        &self,
+        credential: &DriveCredential,
+        root: &DriveRoot,
+        deadline: Instant,
+    ) -> DriveResult<DriveRootCapabilities> {
+        let client = self.client(credential)?;
+        let report = client
+            .diagnose_root(&root.folder_id, &root.drive_id, deadline.into_std())
+            .await
+            .map_err(|error| failed(&client, code(error)))?;
+        if report.root.drive_id.as_deref() != Some(root.drive_id.as_str()) {
+            return Err(refusal::ROOT_NOT_IN_DRIVE);
+        }
+        let caps = report.root.capabilities;
+        let warnings: Vec<_> = report
+            .warnings
+            .iter()
+            .map(|warning| warning.code())
+            .collect();
+        Ok(DriveRootCapabilities {
+            can_add_children: caps.can_add_children,
+            can_move_children_within_drive: caps.can_move_children_within_drive,
+            can_move_children_out_of_drive: caps.can_move_children_out_of_drive,
+            can_rename: caps.can_rename,
+            can_copy: caps.can_copy,
+            can_delete: if warnings.contains(&refusal::ACCOUNT_CAN_DELETE) {
+                Some(true)
+            } else if warnings.contains(&refusal::DETAILS_UNAVAILABLE) {
+                None
+            } else {
+                Some(false)
+            },
+            warnings,
         })
     }
 

@@ -4,6 +4,10 @@ use crate::client::DriveClient;
 use crate::error::{DriveError, codes};
 use crate::model::{DriveItem, DriveItemKind, SharedDrive};
 
+const ROOT_DIAGNOSTIC_FIELDS: &str = "id,name,mimeType,trashed,driveId,capabilities(\
+canAddChildren,canMoveChildrenWithinDrive,canMoveChildrenOutOfDrive,\
+canRename,canCopy,canDelete,canDeleteChildren)";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AccessWarning {
     /// The account can delete permanently. The recommended role, Content
@@ -35,19 +39,45 @@ impl DriveClient {
     /// Reads the root folder and its shared drive.
     pub async fn check_access(&self, root_id: &str) -> Result<AccessReport, DriveError> {
         let root = self.get_item(root_id).await?;
+        self.access_report(root, None).await
+    }
+
+    /// Reads the selected folder with the capabilities used by the settings diagnostic.
+    pub async fn diagnose_root(
+        &self,
+        root_id: &str,
+        drive_id: &str,
+        deadline: std::time::Instant,
+    ) -> Result<AccessReport, DriveError> {
+        let root = self
+            .item_with_fields(root_id, ROOT_DIAGNOSTIC_FIELDS, Some(deadline))
+            .await?;
+        self.access_report(root, Some((drive_id, deadline))).await
+    }
+
+    async fn access_report(
+        &self,
+        root: DriveItem,
+        expected: Option<(&str, std::time::Instant)>,
+    ) -> Result<AccessReport, DriveError> {
         if root.trashed {
             return Err(DriveError::ItemNotFound);
         }
         if root.kind() != DriveItemKind::Folder {
             return Err(DriveError::RootNotFolder);
         }
-        if !root.capabilities.can_list_children {
+        if expected.is_none() && !root.capabilities.can_list_children {
             return Err(DriveError::FolderNotListable);
         }
         let mut warnings = Vec::new();
         let mut drive = None;
-        if let Some(drive_id) = &root.drive_id {
-            match self.get_shared_drive(drive_id).await {
+        if let Some(drive_id) = &root.drive_id
+            && expected.is_none_or(|(expected_id, _)| expected_id == drive_id)
+        {
+            match self
+                .shared_drive_before(drive_id, expected.map(|(_, deadline)| deadline))
+                .await
+            {
                 Ok(found) => drive = Some(found),
                 Err(DriveError::PermissionDenied | DriveError::ItemNotFound) => {
                     warnings.push(AccessWarning::DriveDetailsUnavailable);

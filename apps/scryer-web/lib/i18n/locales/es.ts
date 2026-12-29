@@ -17523,8 +17523,28 @@ const es: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Candidatos no ofrecidos aquí (tipo de medio oculto o título no disponible): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Solo lectura",
+  "drive.write.enabled": "Puede organizar archivos",
+  "drive.write.enable": "Permitir la organización de archivos",
+  "drive.write.disable": "Desactivar la organización de archivos",
+  "drive.write.confirm":
+    "Permite que {{email}} cree carpetas y copie, mueva y cambie el nombre de elementos en las carpetas raíz configuradas. Scryer nunca elimina elementos de Drive.",
+  "drive.diagnostics.title": "Diagnóstico de carpetas raíz",
+  "drive.diagnostics.account": "Comprobar las carpetas raíz para {{email}}",
+  "drive.diagnostics.addChildren": "Añadir archivos y carpetas",
+  "drive.diagnostics.moveWithin":
+    "Mover el contenido dentro de la unidad compartida",
+  "drive.diagnostics.moveOut":
+    "Mover el contenido fuera de la unidad compartida",
+  "drive.diagnostics.rename": "Cambiar el nombre de esta carpeta",
+  "drive.diagnostics.copy": "Copiar esta carpeta",
+  "drive.diagnostics.delete": "Eliminar permanentemente",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "El acceso de escritura a Drive cambió. Actualiza la cuenta y vuelve a intentarlo.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "La escritura está desactivada para esta credencial de Drive.",
   "drive.intro":
-    "Conecta cuentas de Google y elige las carpetas en las que Scryer puede trabajar. Scryer solo lee Drive.",
+    "Conecta cuentas de Google, elige carpetas raíz y administra el acceso de cada cuenta.",
   "drive.loadError": "No se pudieron cargar las conexiones de Google Drive.",
   "drive.actionFailed": "No se pudo completar la acción.",
   "drive.denied":
@@ -17758,7 +17778,7 @@ const es: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Esta autorización no es válida o ha caducado. Empieza de nuevo.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google debe conceder exactamente el permiso de solo lectura de Drive.",
+    "Google no concedió el acceso exacto solicitado a Drive.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google no completó la autorización. Empieza de nuevo y concede el permiso.",
   "error.reason.DRIVE_OAUTH_REVOKED":

@@ -1,4 +1,4 @@
-//! User authorization for the same read-only scope as the Drive connections.
+//! User authorization for a requested Drive scope.
 
 use aws_lc_rs::{digest, rand};
 use base64::Engine as _;
@@ -91,11 +91,30 @@ fn loopback(value: &str) -> Option<Url> {
     .then_some(url)
 }
 
+/// The Drive grant explicitly requested by the application.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum OAuthScope {
+    #[default]
+    Readonly,
+    Write,
+}
+
+impl OAuthScope {
+    fn url(self) -> &'static str {
+        match self {
+            Self::Readonly => DriveScope::Readonly.url(),
+            Self::Write => DriveScope::Full.url(),
+        }
+    }
+}
+
 /// Pending authorization, kept in the application's encrypted envelope.
 #[derive(Deserialize, Serialize)]
 pub struct Authorization {
     client: Client,
     verifier: String,
+    scope: OAuthScope,
 }
 
 impl Authorization {
@@ -104,7 +123,12 @@ impl Authorization {
         state: &str,
         login_hint: Option<&str>,
     ) -> Result<(String, Self), DriveError> {
-        Self::for_client(Client::from_input(input)?, state, login_hint)
+        Self::for_client(
+            Client::from_input(input)?,
+            state,
+            login_hint,
+            OAuthScope::Readonly,
+        )
     }
 
     pub fn resume(
@@ -112,7 +136,21 @@ impl Authorization {
         state: &str,
         login_hint: Option<&str>,
     ) -> Result<(String, Self), DriveError> {
-        Self::for_client(OAuthClient::from_stored(stored)?.client, state, login_hint)
+        Self::resume_with_scope(stored, state, login_hint, OAuthScope::Readonly)
+    }
+
+    pub fn resume_with_scope(
+        stored: &str,
+        state: &str,
+        login_hint: Option<&str>,
+        scope: OAuthScope,
+    ) -> Result<(String, Self), DriveError> {
+        Self::for_client(
+            OAuthClient::from_stored(stored)?.client,
+            state,
+            login_hint,
+            scope,
+        )
     }
 
     // RFC 7636 fixes SHA-256 for the PKCE S256 challenge.
@@ -121,6 +159,7 @@ impl Authorization {
         client: Client,
         state: &str,
         login_hint: Option<&str>,
+        scope: OAuthScope,
     ) -> Result<(String, Self), DriveError> {
         let mut random = [0; 32];
         rand::fill(&mut random).map_err(|_| DriveError::Unavailable { attempts: 0 })?;
@@ -133,7 +172,7 @@ impl Authorization {
                 ("client_id", client.client_id.as_str()),
                 ("redirect_uri", client.redirect_uri.as_str()),
                 ("response_type", "code"),
-                ("scope", DriveScope::Readonly.url()),
+                ("scope", scope.url()),
                 ("state", state),
                 ("code_challenge", &challenge),
                 ("code_challenge_method", "S256"),
@@ -145,7 +184,14 @@ impl Authorization {
         if let Some(email) = login_hint {
             url.query_pairs_mut().append_pair("login_hint", email);
         }
-        Ok((url.to_string(), Self { client, verifier }))
+        Ok((
+            url.to_string(),
+            Self {
+                client,
+                verifier,
+                scope,
+            },
+        ))
     }
 
     pub fn from_sealed_text(text: &str) -> Result<Self, DriveError> {
@@ -189,7 +235,7 @@ impl Authorization {
                 return Err(DriveError::OAuthExchangeFailed);
             }
             if let Some(scope) = get_one("scope")? {
-                check_scope(Some(scope), true)?;
+                check_scope(Some(scope), self.scope, true)?;
             }
             get_one("code")?.ok_or(invalid)?.to_owned()
         } else {
@@ -264,6 +310,7 @@ impl Authorization {
         let credential = OAuthClient {
             client: self.client,
             refresh_token,
+            scope: self.scope,
         };
         let stored = serde_json::to_string(&credential).map_err(|_| DriveError::ResponseInvalid)?;
         Ok(ConnectedAccount {
@@ -298,7 +345,7 @@ impl Authorization {
                 }
                 other => other,
             })?;
-        answer.validate(true)?;
+        answer.validate(self.scope, true)?;
         Ok(answer)
     }
 }
@@ -352,15 +399,21 @@ struct GoogleUser {
 }
 
 /// The stored credential has no access token and implements neither Debug nor Display.
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct OAuthClient {
     client: Client,
     refresh_token: String,
+    #[serde(default)]
+    scope: OAuthScope,
 }
 
 impl OAuthClient {
     pub fn from_stored(text: &str) -> Result<Self, DriveError> {
         serde_json::from_str(text).map_err(|_| DriveError::OAuthClientInvalid)
+    }
+
+    pub(crate) fn scope(&self) -> OAuthScope {
+        self.scope
     }
 
     pub(crate) fn refresh_request(&self, environment: &Environment) -> RequestBuilder {
@@ -384,8 +437,12 @@ pub(crate) struct OAuthAnswer {
 }
 
 impl OAuthAnswer {
-    pub(crate) fn validate(&self, require_scope: bool) -> Result<(), DriveError> {
-        check_scope(self.scope.as_deref(), require_scope)?;
+    pub(crate) fn validate(
+        &self,
+        scope: OAuthScope,
+        require_scope: bool,
+    ) -> Result<(), DriveError> {
+        check_scope(self.scope.as_deref(), scope, require_scope)?;
         if !self.token_type.eq_ignore_ascii_case("Bearer")
             || !valid_field(&self.token.access_token, MAX_RESPONSE_BYTES)
             || renew_at(std::time::Instant::now(), self.token.expires_in).is_none()
@@ -396,15 +453,13 @@ impl OAuthAnswer {
     }
 }
 
-fn check_scope(scope: Option<&str>, required: bool) -> Result<(), DriveError> {
+fn check_scope(
+    scope: Option<&str>,
+    expected: OAuthScope,
+    required: bool,
+) -> Result<(), DriveError> {
     match scope {
-        Some(scope)
-            if scope
-                .split_ascii_whitespace()
-                .eq([DriveScope::Readonly.url()]) =>
-        {
-            Ok(())
-        }
+        Some(scope) if scope.split_ascii_whitespace().eq([expected.url()]) => Ok(()),
         None if !required => Ok(()),
         _ => Err(DriveError::OAuthScopeMismatch),
     }

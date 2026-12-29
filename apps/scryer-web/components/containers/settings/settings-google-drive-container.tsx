@@ -29,14 +29,20 @@ import {
   replaceDriveAccountKeyMutation,
   saveDriveRootMutation,
   setPrimaryDriveAccountMutation,
+  setDriveAccountWriteAccessMutation,
   testDriveAccountMutation,
 } from "@/lib/graphql/drive";
-import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
+import {
+  hasGraphQlErrorReason,
+  userFacingGraphQlErrorMessage,
+} from "@/lib/graphql/error-message";
+import { selectorId } from "@/lib/utils/dom-ids";
 import {
   DRIVE_MAX_KEY_FILE_BYTES,
   type DriveAccount,
   type DriveAccountTest,
   type DriveLoad,
+  type DriveOAuthStart,
   type DriveRoot,
   type DriveUploadPayload,
   type DriveUploadRow,
@@ -71,9 +77,15 @@ export function SettingsGoogleDriveContainer() {
     error: null,
     denied: false,
   });
-  const [oauth, setOAuth] = React.useState<{ account?: DriveAccount } | null>(
+  const [oauth, setOAuth] = React.useState<{
+    account?: DriveAccount;
+    writeConsent?: DriveOAuthStart;
+  } | null>(null);
+  const [writeApproval, setWriteApproval] = React.useState<DriveAccount | null>(
     null,
   );
+  const [writeError, setWriteError] = React.useState<string | null>(null);
+  const movingToConsent = React.useRef(false);
   const [uploading, setUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [results, setResults] = React.useState<DriveUploadRow[] | null>(null);
@@ -202,6 +214,42 @@ export function SettingsGoogleDriveContainer() {
     setNotice(account.id, { kind: "error", message: text });
     return false;
   };
+
+  const handleWriteAccess = (account: DriveAccount, enabled: boolean) =>
+    onAccount(account, async () => {
+      setWriteError(null);
+      const result = await client
+        .mutation<{ setDriveAccountWriteAccess: DriveOAuthStart | null }>(
+          setDriveAccountWriteAccessMutation,
+          {
+            accountId: account.id,
+            expectedRevision: account.writeRevision,
+            enabled,
+          },
+        )
+        .toPromise()
+        .then(
+          ({ data, error }) => ({ data, error: error as unknown }),
+          (error: unknown) => ({ data: undefined, error }),
+        );
+      if (result.error || !result.data) {
+        if (enabled) setWriteError(message(result.error));
+        else fail(account, message(result.error));
+        return hasGraphQlErrorReason(
+          result.error,
+          "DRIVE_WRITE_REVISION_CONFLICT",
+          "VALIDATION_ERROR",
+        );
+      }
+      const consent = result.data.setDriveAccountWriteAccess;
+      setWriteApproval(null);
+      if (consent) {
+        movingToConsent.current = true;
+        setOAuth({ account, writeConsent: consent });
+        return false;
+      }
+      return true;
+    });
 
   const handleTest = (account: DriveAccount) =>
     onAccount(account, async () => {
@@ -417,6 +465,13 @@ export function SettingsGoogleDriveContainer() {
           }}
           onGoogleConnect={(account) => setOAuth({ account })}
           onRemove={(account) => askRemoval({ kind: "account", account })}
+          onWriteAccess={(account) => {
+            if (account.writeEnabled) void handleWriteAccess(account, false);
+            else {
+              setWriteError(null);
+              setWriteApproval(account);
+            }
+          }}
         />
       ) : null}
       {data.roots.length > 0 ? (
@@ -443,6 +498,20 @@ export function SettingsGoogleDriveContainer() {
       {oauth ? (
         <DriveOAuthDialog
           account={oauth.account}
+          writeConsent={oauth.writeConsent}
+          onCloseAutoFocus={(event) => {
+            if (oauth.writeConsent && oauth.account) {
+              event.preventDefault();
+              document
+                .getElementById(
+                  selectorId(
+                    "settings-drive-account-write-access",
+                    oauth.account.id,
+                  ),
+                )
+                ?.focus();
+            }
+          }}
           onClose={() => setOAuth(null)}
           onConnected={() => {
             if (oauth.account) setNotice(oauth.account.id, null);
@@ -474,6 +543,33 @@ export function SettingsGoogleDriveContainer() {
           onRevoked={reload}
           onClose={() => setPicker(null)}
         />
+      ) : null}
+      {writeApproval ? (
+        <ConfirmDialog
+          open
+          title={t("drive.write.enable")}
+          description={t("drive.write.confirm", { email: writeApproval.email })}
+          confirmLabel={t(busyId ? "label.loading" : "drive.write.enable")}
+          cancelLabel={t("label.cancel")}
+          confirmButtonVariant="default"
+          isBusy={busyId !== null}
+          onConfirm={() => handleWriteAccess(writeApproval, true)}
+          onCancel={() => {
+            if (!busyId) setWriteApproval(null);
+          }}
+          onCloseAutoFocus={(event) => {
+            if (movingToConsent.current) {
+              movingToConsent.current = false;
+              event.preventDefault();
+            }
+          }}
+        >
+          {writeError ? (
+            <p role="alert" className="text-xs text-[var(--scry-danger-text)]">
+              {writeError}
+            </p>
+          ) : null}
+        </ConfirmDialog>
       ) : null}
       <ConfirmDialog
         open={removal !== null}

@@ -17258,8 +17258,26 @@ const uk: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Кандидати, яких тут не пропонують (прихований тип медіа або недоступний тайтл): {{count}}",
   "settings.googleDrive": "Google Диск",
+  "drive.write.readOnly": "Лише читання",
+  "drive.write.enabled": "Може впорядковувати файли",
+  "drive.write.enable": "Дозволити впорядкування файлів",
+  "drive.write.disable": "Вимкнути впорядкування файлів",
+  "drive.write.confirm":
+    "Дозволити обліковому запису {{email}} створювати папки, копіювати, переміщувати та перейменовувати об’єкти в налаштованих кореневих папках. Scryer ніколи не видаляє об’єкти з Диска.",
+  "drive.diagnostics.title": "Діагностика кореневих папок",
+  "drive.diagnostics.account": "Перевірити кореневі папки для {{email}}",
+  "drive.diagnostics.addChildren": "Додавати файли й папки",
+  "drive.diagnostics.moveWithin": "Переміщувати вміст у межах спільного диска",
+  "drive.diagnostics.moveOut": "Переміщувати вміст за межі спільного диска",
+  "drive.diagnostics.rename": "Перейменовувати цю папку",
+  "drive.diagnostics.copy": "Копіювати цю папку",
+  "drive.diagnostics.delete": "Видаляти назавжди",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Дозвіл на запис на Диск змінився. Оновіть відомості про обліковий запис і повторіть спробу.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Запис вимкнено для цих облікових даних Диска.",
   "drive.intro":
-    "Під’єднайте облікові записи Google і виберіть теки, у яких може працювати Scryer. Scryer лише читає Диск.",
+    "Підключайте облікові записи Google, вибирайте кореневі папки й керуйте доступом для кожного облікового запису.",
   "drive.loadError": "Не вдалося завантажити підключення Google Диска.",
   "drive.actionFailed": "Не вдалося виконати дію.",
   "drive.denied": "У вас немає дозволу керувати підключеннями Google Диска.",
@@ -17489,7 +17507,7 @@ const uk: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Авторизація недійсна або прострочена. Почніть знову.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google має надати лише дозвіл на читання Диска.",
+    "Google не надав саме той доступ до Диска, який було запитано.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google не завершив авторизацію. Почніть знову й надайте згоду.",
   "error.reason.DRIVE_OAUTH_REVOKED":

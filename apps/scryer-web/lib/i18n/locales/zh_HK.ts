@@ -15519,8 +15519,24 @@ const zh_HK: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "此處不提供的候選（媒體類型已隱藏或作品無法使用）：{{count}}",
   "settings.googleDrive": "Google 雲端硬碟",
-  "drive.intro":
-    "連接 Google 帳戶並選擇 Scryer 可使用的資料夾。Scryer 只會讀取雲端硬碟。",
+  "drive.write.readOnly": "唯讀",
+  "drive.write.enabled": "可以整理檔案",
+  "drive.write.enable": "允許整理檔案",
+  "drive.write.disable": "關閉檔案整理",
+  "drive.write.confirm":
+    "允許 {{email}} 在已設定的根資料夾建立資料夾，以及複製、移動和重新命名項目。Scryer 不會刪除 Google 雲端硬碟的項目。",
+  "drive.diagnostics.title": "根資料夾診斷",
+  "drive.diagnostics.account": "檢查 {{email}} 的根資料夾",
+  "drive.diagnostics.addChildren": "新增檔案和資料夾",
+  "drive.diagnostics.moveWithin": "在共用雲端硬碟內移動子項目",
+  "drive.diagnostics.moveOut": "將子項目移出共用雲端硬碟",
+  "drive.diagnostics.rename": "重新命名此資料夾",
+  "drive.diagnostics.copy": "複製此資料夾",
+  "drive.diagnostics.delete": "永久刪除",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Google 雲端硬碟的寫入權限已變更。請重新整理帳戶資料再試。",
+  "error.reason.DRIVE_WRITE_DISABLED": "此雲端硬碟憑證的寫入功能已關閉。",
+  "drive.intro": "連接 Google 帳戶、選擇根資料夾，並管理各帳戶的存取權限。",
   "drive.loadError": "無法載入 Google 雲端硬碟連接。",
   "drive.actionFailed": "無法完成此操作。",
   "drive.denied": "您沒有管理 Google 雲端硬碟連接的權限。",
@@ -15722,7 +15738,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "這項授權無效或已過期，請重新開始。",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google 必須只授予雲端硬碟的唯讀權限。",
+    "Google 未有授予所要求的確切雲端硬碟存取權限。",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google 未完成授權，請重新開始並同意授權。",
   "error.reason.DRIVE_OAUTH_REVOKED": "Google 拒絕了已儲存的授權，請重新連接。",

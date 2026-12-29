@@ -17468,8 +17468,27 @@ const it: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Candidati non proposti qui (tipo di media nascosto o titolo non disponibile): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Sola lettura",
+  "drive.write.enabled": "Può organizzare i file",
+  "drive.write.enable": "Consenti l’organizzazione dei file",
+  "drive.write.disable": "Disattiva l’organizzazione dei file",
+  "drive.write.confirm":
+    "Consenti a {{email}} di creare cartelle e copiare, spostare e rinominare elementi nelle cartelle radice configurate. Scryer non elimina mai elementi da Drive.",
+  "drive.diagnostics.title": "Diagnostica delle cartelle radice",
+  "drive.diagnostics.account": "Controlla le cartelle radice per {{email}}",
+  "drive.diagnostics.addChildren": "Aggiungi file e cartelle",
+  "drive.diagnostics.moveWithin":
+    "Sposta il contenuto all’interno del Drive condiviso",
+  "drive.diagnostics.moveOut": "Sposta il contenuto fuori dal Drive condiviso",
+  "drive.diagnostics.rename": "Rinomina questa cartella",
+  "drive.diagnostics.copy": "Copia questa cartella",
+  "drive.diagnostics.delete": "Elimina definitivamente",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "L’accesso in scrittura a Drive è cambiato. Aggiorna l’account e riprova.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "La scrittura è disattivata per questa credenziale di Drive.",
   "drive.intro":
-    "Collega account Google e scegli le cartelle in cui Scryer può lavorare. Scryer legge soltanto Drive.",
+    "Collega account Google, scegli le cartelle radice e gestisci l’accesso di ogni account.",
   "drive.loadError": "Impossibile caricare le connessioni Google Drive.",
   "drive.actionFailed": "Impossibile completare l'azione.",
   "drive.denied":
@@ -17708,7 +17727,7 @@ const it: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Questa autorizzazione non è valida o è scaduta. Ricomincia.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google deve concedere esattamente l’autorizzazione di sola lettura di Drive.",
+    "Google non ha concesso esattamente l’accesso a Drive richiesto.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google non ha completato l’autorizzazione. Ricomincia e concedi il consenso.",
   "error.reason.DRIVE_OAUTH_REVOKED":

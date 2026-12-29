@@ -17182,8 +17182,26 @@ const fi: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Ehdokkaat, joita ei tarjota tässä (piilotettu mediatyyppi tai nimike ei saatavilla): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Vain luku",
+  "drive.write.enabled": "Voi järjestää tiedostoja",
+  "drive.write.enable": "Salli tiedostojen järjestäminen",
+  "drive.write.disable": "Poista tiedostojen järjestäminen käytöstä",
+  "drive.write.confirm":
+    "Salli tilin {{email}} luoda kansioita sekä kopioida, siirtää ja nimetä kohteita uudelleen määritetyissä juurikansioissa. Scryer ei koskaan poista kohteita Drivesta.",
+  "drive.diagnostics.title": "Juurikansioiden tarkistus",
+  "drive.diagnostics.account": "Tarkista tilin {{email}} juurikansiot",
+  "drive.diagnostics.addChildren": "Lisää tiedostoja ja kansioita",
+  "drive.diagnostics.moveWithin": "Siirrä sisältöä jaetun Driven sisällä",
+  "drive.diagnostics.moveOut": "Siirrä sisältöä jaetun Driven ulkopuolelle",
+  "drive.diagnostics.rename": "Nimeä tämä kansio uudelleen",
+  "drive.diagnostics.copy": "Kopioi tämä kansio",
+  "drive.diagnostics.delete": "Poista pysyvästi",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Driven kirjoitusoikeus on muuttunut. Päivitä tilin tiedot ja yritä uudelleen.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Kirjoittaminen on poistettu käytöstä tältä Drive-tunnukselta.",
   "drive.intro":
-    "Yhdistä Google-tilejä ja valitse kansiot, joissa Scryer saa työskennellä. Scryer vain lukee Drivea.",
+    "Yhdistä Google-tilejä, valitse juurikansiot ja hallitse kunkin tilin käyttöoikeuksia.",
   "drive.loadError": "Google Drive -yhteyksiä ei voitu ladata.",
   "drive.actionFailed": "Toimintoa ei voitu suorittaa.",
   "drive.denied": "Sinulla ei ole oikeutta hallita Google Drive -yhteyksiä.",
@@ -17414,7 +17432,7 @@ const fi: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Valtuutus on virheellinen tai vanhentunut. Aloita uudelleen.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Googlen on myönnettävä täsmälleen Driven lukuoikeus.",
+    "Google ei myöntänyt täsmälleen pyydettyä Drive-käyttöoikeutta.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google ei viimeistellyt valtuutusta. Aloita uudelleen ja anna lupa.",
   "error.reason.DRIVE_OAUTH_REVOKED":

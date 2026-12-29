@@ -17558,8 +17558,26 @@ const ro: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Candidați neoferiți aici (tip media ascuns sau titlu indisponibil): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Doar citire",
+  "drive.write.enabled": "Poate organiza fișiere",
+  "drive.write.enable": "Permite organizarea fișierelor",
+  "drive.write.disable": "Dezactivează organizarea fișierelor",
+  "drive.write.confirm":
+    "Permite contului {{email}} să creeze dosare și să copieze, să mute sau să redenumească elemente în dosarele rădăcină configurate. Scryer nu șterge niciodată elemente din Drive.",
+  "drive.diagnostics.title": "Diagnosticarea dosarelor rădăcină",
+  "drive.diagnostics.account": "Verifică dosarele rădăcină pentru {{email}}",
+  "drive.diagnostics.addChildren": "Adaugă fișiere și dosare",
+  "drive.diagnostics.moveWithin": "Mută conținutul în cadrul drive-ului comun",
+  "drive.diagnostics.moveOut": "Mută conținutul în afara drive-ului comun",
+  "drive.diagnostics.rename": "Redenumește acest dosar",
+  "drive.diagnostics.copy": "Copiază acest dosar",
+  "drive.diagnostics.delete": "Șterge definitiv",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Accesul la scriere în Drive s-a schimbat. Reîncarcă datele contului și încearcă din nou.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Scrierea este dezactivată pentru aceste date de autentificare Drive.",
   "drive.intro":
-    "Conectați conturi Google și alegeți folderele în care Scryer poate lucra. Scryer doar citește din Drive.",
+    "Conectează conturi Google, alege dosarele rădăcină și gestionează accesul pentru fiecare cont.",
   "drive.loadError": "Conexiunile Google Drive nu au putut fi încărcate.",
   "drive.actionFailed": "Acțiunea nu a putut fi finalizată.",
   "drive.denied":
@@ -17793,7 +17811,7 @@ const ro: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Această autorizare este nevalidă sau a expirat. Reîncepe.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google trebuie să acorde exact permisiunea de citire din Drive.",
+    "Google nu a acordat exact accesul solicitat la Drive.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google nu a finalizat autorizarea. Reîncepe și acordă permisiunea.",
   "error.reason.DRIVE_OAUTH_REVOKED":

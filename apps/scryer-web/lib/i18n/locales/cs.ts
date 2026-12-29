@@ -17011,8 +17011,26 @@ const cs: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Kandidáti, kteří zde nejsou nabízeni (skrytý typ média nebo nedostupný titul): {{count}}",
   "settings.googleDrive": "Disk Google",
+  "drive.write.readOnly": "Pouze čtení",
+  "drive.write.enabled": "Může organizovat soubory",
+  "drive.write.enable": "Povolit organizaci souborů",
+  "drive.write.disable": "Vypnout organizaci souborů",
+  "drive.write.confirm":
+    "Povolte účtu {{email}} vytvářet složky, kopírovat, přesouvat a přejmenovávat položky v nastavených kořenových složkách. Scryer nikdy nemaže položky na Disku.",
+  "drive.diagnostics.title": "Diagnostika kořenových složek",
+  "drive.diagnostics.account": "Zkontrolovat kořenové složky pro {{email}}",
+  "drive.diagnostics.addChildren": "Přidávat soubory a složky",
+  "drive.diagnostics.moveWithin": "Přesouvat obsah v rámci sdíleného disku",
+  "drive.diagnostics.moveOut": "Přesouvat obsah mimo sdílený disk",
+  "drive.diagnostics.rename": "Přejmenovat tuto složku",
+  "drive.diagnostics.copy": "Kopírovat tuto složku",
+  "drive.diagnostics.delete": "Trvale smazat",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Oprávnění k zápisu na Disk se změnilo. Obnovte účet a zkuste to znovu.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Zápis je pro tyto přihlašovací údaje Disku vypnutý.",
   "drive.intro":
-    "Připojte účty Google a vyberte složky, ve kterých smí Scryer pracovat. Scryer z Disku jen čte.",
+    "Připojte účty Google, vyberte kořenové složky a spravujte přístup pro každý účet.",
   "drive.loadError": "Připojení k Disku Google se nepodařilo načíst.",
   "drive.actionFailed": "Akci se nepodařilo dokončit.",
   "drive.denied": "Nemáte oprávnění spravovat připojení k Disku Google.",
@@ -17237,7 +17255,7 @@ const cs: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Tato autorizace je neplatná nebo vypršela. Začněte znovu.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google musí udělit přesně oprávnění k Disku pouze pro čtení.",
+    "Google neudělil přesně požadovaný přístup k Disku.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google autorizaci nedokončil. Začněte znovu a udělte souhlas.",
   "error.reason.DRIVE_OAUTH_REVOKED":

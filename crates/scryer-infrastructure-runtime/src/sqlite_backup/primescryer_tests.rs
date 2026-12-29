@@ -1344,3 +1344,44 @@ async fn sqlite_restore_keeps_uncertain_cost_without_restoring_live_reservations
     assert_eq!(reservations, 0);
     pool.close().await;
 }
+
+pub(crate) const DRIVE_ACCOUNT_FIXTURE: &str = "
+    INSERT INTO ps_drive_accounts
+        (id, kind, email, key_id, secret_encrypted, sort_order, created_at, updated_at)
+    VALUES
+        ('backup-drive', 'service_account', 'fixture@example.invalid', 'fixture-key',
+         'synthetic-sealed-key', 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+    INSERT INTO ps_drive_write_access
+        (account_id, revision, credential_revision, enabled_by, enabled_at)
+    VALUES ('backup-drive', 2, 1, 'fixture-operator', '2026-01-01T00:00:00Z');
+";
+
+#[tokio::test]
+async fn sqlite_restore_keeps_drive_credentials_but_resets_write_access() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let temp = tempfile::tempdir().unwrap();
+        let pool = migrated_pool(&temp).await;
+        sqlx::raw_sql(DRIVE_ACCOUNT_FIXTURE)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let staging = BackupBundleStaging::new().unwrap();
+        let counts = export_parts(&pool, BACKUP_TABLE_CATALOG, &[], &staging).await;
+        assert_eq!(counts.get("ps_drive_accounts"), Some(&1));
+        assert!(!counts.contains_key("ps_drive_write_access"));
+
+        restore_parts(&pool, &counts, &staging).await.unwrap();
+        let connection: (String, Option<i64>) = sqlx::query_as(
+            "SELECT a.secret_encrypted, w.credential_revision
+             FROM ps_drive_accounts a LEFT JOIN ps_drive_write_access w ON w.account_id = a.id
+             WHERE a.id = 'backup-drive'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(connection, ("synthetic-sealed-key".into(), None));
+        pool.close().await;
+    })
+    .await
+    .expect("SQLite Drive backup and restore complete");
+}

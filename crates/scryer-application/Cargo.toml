@@ -39,6 +39,7 @@ application-updater = { git = "https://github.com/scryer-media/application-updat
 artifact-trust = { git = "https://github.com/scryer-media/artifact-trust.git", tag = "v0.1.4", default-features = false }
 scryer-media-types = { path = "../scryer-media-types" }
 scryer-domain = { path = "../scryer-domain" }
+scryer-google-drive = { path = "../scryer-google-drive" }
 scryer-disk = { path = "../scryer-disk" }
 # Checks a joined file's copied tracks against the source bytes served.
 scryer-matroska-join = { path = "../scryer-matroska-join" }

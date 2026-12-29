@@ -1060,6 +1060,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The local rename journal adds `fileOperations`: 265.
     assert!(query_field_names.contains(&"fileOperations"));
     // Drive connections add four queries: 269.
+    assert!(query_field_names.contains(&"driveRootDiagnostics"));
     // File tags add three queries: 269->272.
     // The episode merge adds its preview, episodeMergePreview: 272->273.
     assert!(query_field_names.contains(&"episodeMergePreview"));
@@ -1096,7 +1097,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"taggedMediaFiles"));
     assert!(query_field_names.contains(&"acquisitionSources"));
     assert_eq!(
-        query_field_count, 290,
+        query_field_count, 291,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1413,7 +1414,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Drive connections add seven mutations: 388->395.
     // Google sign-in for Drive adds beginDriveOAuth and finishDriveOAuth:
     // 397->399.
-    for name in ["beginDriveOAuth", "finishDriveOAuth"] {
+    for name in [
+        "beginDriveOAuth",
+        "finishDriveOAuth",
+        "setDriveAccountWriteAccess",
+    ] {
         assert!(
             mutation_field_names.contains(&name),
             "missing mutation {name}"
@@ -1494,7 +1499,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     assert_eq!(
-        mutation_field_count, 422,
+        mutation_field_count, 423,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2474,7 +2479,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Intake identification adds nine objects, three inputs and three enums: 1473->1488.
         // File tag preview adds three objects and one enum: 1488->1492.
         // Acquisition sources add two objects, four inputs, an enum and a scalar.
-        1500,
+        // Drive diagnostics add two payload objects.
+        1502,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2661,7 +2667,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Tagged media files add seven payloads: 780->787.
     // Intake identification: 787->796.
     // File tag preview adds three payloads: 796->799.
-    assert_eq!(kind_count("OBJECT"), 801);
+    assert_eq!(kind_count("OBJECT"), 803);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

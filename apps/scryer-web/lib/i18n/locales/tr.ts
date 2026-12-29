@@ -16954,8 +16954,26 @@ const tr: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Burada sunulmayan adaylar (gizli medya türü veya kullanılamayan başlık): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Salt okunur",
+  "drive.write.enabled": "Dosyaları düzenleyebilir",
+  "drive.write.enable": "Dosyaları düzenlemeye izin ver",
+  "drive.write.disable": "Dosya düzenlemeyi kapat",
+  "drive.write.confirm":
+    "{{email}} hesabının yapılandırılan kök klasörlerde klasör oluşturmasına, öğeleri kopyalamasına, taşımasına ve yeniden adlandırmasına izin ver. Scryer, Drive’daki öğeleri hiçbir zaman silmez.",
+  "drive.diagnostics.title": "Kök klasör tanılaması",
+  "drive.diagnostics.account": "{{email}} hesabının kök klasörlerini denetle",
+  "drive.diagnostics.addChildren": "Dosya ve klasör ekle",
+  "drive.diagnostics.moveWithin": "Alt öğeleri ortak Drive içinde taşı",
+  "drive.diagnostics.moveOut": "Alt öğeleri ortak Drive dışına taşı",
+  "drive.diagnostics.rename": "Bu klasörü yeniden adlandır",
+  "drive.diagnostics.copy": "Bu klasörü kopyala",
+  "drive.diagnostics.delete": "Kalıcı olarak sil",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Drive yazma izni değişti. Hesap bilgilerini yenileyip tekrar deneyin.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Bu Drive kimlik bilgileri için yazma kapalı.",
   "drive.intro":
-    "Google hesaplarını bağlayın ve Scryer'ın çalışabileceği klasörleri seçin. Scryer Drive'ı yalnızca okur.",
+    "Google hesaplarını bağlayın, kök klasörleri seçin ve her hesabın erişimini yönetin.",
   "drive.loadError": "Google Drive bağlantıları yüklenemedi.",
   "drive.actionFailed": "İşlem tamamlanamadı.",
   "drive.denied": "Google Drive bağlantılarını yönetme izniniz yok.",
@@ -17180,7 +17198,7 @@ const tr: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Bu yetkilendirme geçersiz veya süresi dolmuş. Baştan başlayın.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google yalnızca Drive okuma iznini vermelidir.",
+    "Google, istenen Drive erişimini tam olarak vermedi.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google yetkilendirmeyi tamamlamadı. Baştan başlayıp onay verin.",
   "error.reason.DRIVE_OAUTH_REVOKED":

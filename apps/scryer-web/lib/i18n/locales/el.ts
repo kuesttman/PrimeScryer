@@ -17624,8 +17624,28 @@ const el: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Υποψήφιοι που δεν προσφέρονται εδώ (κρυφός τύπος πολυμέσων ή μη διαθέσιμος τίτλος): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Μόνο ανάγνωση",
+  "drive.write.enabled": "Μπορεί να οργανώνει αρχεία",
+  "drive.write.enable": "Να επιτρέπεται η οργάνωση αρχείων",
+  "drive.write.disable": "Απενεργοποίηση οργάνωσης αρχείων",
+  "drive.write.confirm":
+    "Επιτρέψτε στο {{email}} να δημιουργεί φακέλους, να αντιγράφει, να μετακινεί και να μετονομάζει στοιχεία στους ρυθμισμένους ριζικούς φακέλους. Το Scryer δεν διαγράφει ποτέ στοιχεία στο Drive.",
+  "drive.diagnostics.title": "Διαγνωστικός έλεγχος ριζικών φακέλων",
+  "drive.diagnostics.account": "Έλεγχος ριζικών φακέλων για {{email}}",
+  "drive.diagnostics.addChildren": "Προσθήκη αρχείων και φακέλων",
+  "drive.diagnostics.moveWithin":
+    "Μετακίνηση περιεχομένων εντός του κοινόχρηστου Drive",
+  "drive.diagnostics.moveOut":
+    "Μετακίνηση περιεχομένων εκτός του κοινόχρηστου Drive",
+  "drive.diagnostics.rename": "Μετονομασία αυτού του φακέλου",
+  "drive.diagnostics.copy": "Αντιγραφή αυτού του φακέλου",
+  "drive.diagnostics.delete": "Οριστική διαγραφή",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Η πρόσβαση εγγραφής στο Drive άλλαξε. Ανανεώστε τον λογαριασμό και δοκιμάστε ξανά.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Η εγγραφή είναι απενεργοποιημένη για αυτά τα διαπιστευτήρια Drive.",
   "drive.intro":
-    "Συνδέστε λογαριασμούς Google και επιλέξτε τους φακέλους στους οποίους μπορεί να εργάζεται το Scryer. Το Scryer μόνο διαβάζει από το Drive.",
+    "Συνδέστε λογαριασμούς Google, επιλέξτε ριζικούς φακέλους και διαχειριστείτε την πρόσβαση για κάθε λογαριασμό.",
   "drive.loadError": "Δεν ήταν δυνατή η φόρτωση των συνδέσεων Google Drive.",
   "drive.actionFailed": "Η ενέργεια δεν ήταν δυνατό να ολοκληρωθεί.",
   "drive.denied": "Δεν έχετε δικαίωμα διαχείρισης των συνδέσεων Google Drive.",
@@ -17858,7 +17878,7 @@ const el: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Η εξουσιοδότηση δεν είναι έγκυρη ή έχει λήξει. Ξεκινήστε ξανά.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Η Google πρέπει να εκχωρήσει ακριβώς το δικαίωμα μόνο ανάγνωσης στο Drive.",
+    "Η Google δεν παραχώρησε ακριβώς την πρόσβαση στο Drive που ζητήθηκε.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Η Google δεν ολοκλήρωσε την εξουσιοδότηση. Ξεκινήστε ξανά και δώστε τη συγκατάθεσή σας.",
   "error.reason.DRIVE_OAUTH_REVOKED":

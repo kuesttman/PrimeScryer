@@ -17478,8 +17478,28 @@ const de: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Hier nicht angebotene Kandidaten (Medientyp ausgeblendet oder Titel nicht verfügbar): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Nur lesen",
+  "drive.write.enabled": "Kann Dateien organisieren",
+  "drive.write.enable": "Dateiorganisation erlauben",
+  "drive.write.disable": "Dateiorganisation ausschalten",
+  "drive.write.confirm":
+    "Erlaubt {{email}}, in den konfigurierten Stammordnern Ordner zu erstellen und Elemente zu kopieren, zu verschieben und umzubenennen. Scryer löscht niemals Elemente in Drive.",
+  "drive.diagnostics.title": "Stammordner prüfen",
+  "drive.diagnostics.account": "Stammordner für {{email}} prüfen",
+  "drive.diagnostics.addChildren": "Dateien und Ordner hinzufügen",
+  "drive.diagnostics.moveWithin":
+    "Ordnerinhalt innerhalb der geteilten Ablage verschieben",
+  "drive.diagnostics.moveOut":
+    "Ordnerinhalt aus der geteilten Ablage verschieben",
+  "drive.diagnostics.rename": "Diesen Ordner umbenennen",
+  "drive.diagnostics.copy": "Diesen Ordner kopieren",
+  "drive.diagnostics.delete": "Endgültig löschen",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Der Schreibzugriff auf Drive wurde geändert. Aktualisiere das Konto und versuche es erneut.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Für diese Drive-Anmeldedaten ist der Schreibzugriff deaktiviert.",
   "drive.intro":
-    "Verbinden Sie Google-Konten und wählen Sie die Ordner, in denen Scryer arbeiten darf. Scryer liest Drive nur.",
+    "Verbinde Google-Konten, wähle Stammordner und verwalte den Zugriff für jedes Konto.",
   "drive.loadError":
     "Die Google-Drive-Verbindungen konnten nicht geladen werden.",
   "drive.actionFailed": "Die Aktion konnte nicht ausgeführt werden.",
@@ -17717,7 +17737,7 @@ const de: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Diese Autorisierung ist ungültig oder abgelaufen. Starte erneut.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google muss genau den Lesezugriff auf Drive gewähren.",
+    "Google hat nicht genau den angeforderten Drive-Zugriff gewährt.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google hat die Autorisierung nicht abgeschlossen. Starte erneut und erteile die Freigabe.",
   "error.reason.DRIVE_OAUTH_REVOKED":

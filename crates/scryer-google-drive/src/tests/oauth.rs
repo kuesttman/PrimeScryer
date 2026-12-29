@@ -8,7 +8,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use crate::client::Environment;
 use crate::oauth::{Authorization, OAuthClient};
-use crate::{DriveClient, DriveError, DriveScope};
+use crate::{DriveClient, DriveError, DriveScope, OAuthScope};
 
 const STATE: &str = "test-state";
 
@@ -259,4 +259,56 @@ async fn a_web_client_exchanges_the_pkce_code_and_returns_only_the_sealable_cred
         URL_SAFE_NO_PAD.encode(digest(&SHA256, sent["code_verifier"].as_bytes())),
         params["code_challenge"].as_ref(),
     );
+}
+
+#[tokio::test]
+async fn write_consent_requires_the_exact_write_scope_in_the_token_answer() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let server = MockServer::start().await;
+        let environment = Environment {
+            token_url: format!("{}/token", server.uri()),
+            ..Environment::official()
+        };
+        let stored = r#"{"client":{"client_id":"test-app","client_secret":"synthetic-secret","redirect_uri":"http://localhost"},"refresh_token":"synthetic-refresh"}"#;
+        let (url, pending) =
+            Authorization::resume_with_scope(stored, STATE, None, OAuthScope::Write).unwrap();
+        assert_eq!(
+            Url::parse(&url).unwrap().query_pairs().find(|(key, _)| key == "scope").unwrap().1,
+            DriveScope::Full.url(),
+        );
+        let sealed = pending.for_sealing().unwrap();
+        let pending = Authorization::from_sealed_text(&sealed).unwrap();
+        let full = DriveScope::Full.url();
+        let readonly = DriveScope::Readonly.url();
+        let extra = format!("{full} {readonly}");
+        let repeated = format!("{full} {full}");
+        for (scope, accepted) in [
+            (Some(readonly), false),
+            (Some(extra.as_str()), false),
+            (Some(repeated.as_str()), false),
+            (None, false),
+            (Some(full), true),
+        ] {
+            let mock = Mock::given(method("POST"))
+                .and(path("/token"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                    "access_token": "synthetic-access",
+                    "expires_in": 3600,
+                    "scope": scope,
+                    "token_type": "Bearer",
+                })))
+                .expect(1)
+                .mount_as_scoped(&server)
+                .await;
+            let result = pending.exchange(&environment, STATE, "synthetic-code").await;
+            if accepted {
+                assert!(result.is_ok());
+            } else {
+                assert!(matches!(result, Err(DriveError::OAuthScopeMismatch)));
+            }
+            drop(mock);
+        }
+    })
+    .await
+    .expect("write consent scope checks complete");
 }

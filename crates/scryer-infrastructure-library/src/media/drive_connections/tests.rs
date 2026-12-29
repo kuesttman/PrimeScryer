@@ -11,8 +11,9 @@ use base64::engine::general_purpose::STANDARD;
 use chrono::{DateTime, TimeZone, Utc};
 use scryer_application::drive_connections::domain::ParsedKey;
 use scryer_application::drive_connections::ports::{
-    AccountWrite, DriveGateway, DriveRepository, DriveResult, DriveSecretCipher, KeyReplacement,
-    NewDriveAccount, PendingAuthorization, SystemDriveClock,
+    AccountWrite, AuthorizedDriveWrite, DriveGateway, DriveRepository, DriveResult,
+    DriveSecretCipher, KeyReplacement, NewDriveAccount, PendingAuthorization, SystemDriveClock,
+    WriteAccessChange,
 };
 use scryer_application::drive_connections::{
     DriveAbilities, DriveAccount, DriveAccountKind, DriveConnections, DriveCredential, DriveFolder,
@@ -40,6 +41,7 @@ fn new_account(id: &str, email: &str, key_id: &str) -> NewDriveAccount {
             project_id: Some("proj".into()),
             key_id: key_id.into(),
             credential_revision: 1,
+            write_access: Default::default(),
             is_primary: false,
             last_tested_at: None,
             last_test_reason: None,
@@ -104,9 +106,10 @@ async fn accounts_and_roots(harness: &Harness) {
         secret: SealedSecret::new("sealed-new"),
         checked_roots: Vec::new(),
         at: now,
+        write_access: None,
     };
     assert_eq!(
-        store.replace_key(replacement.clone()).await.unwrap(),
+        store.replace_key(replacement.clone()).await.unwrap().0,
         AccountWrite::Done
     );
     let (replaced, secret) = store.account_secret("a").await.unwrap().unwrap();
@@ -118,7 +121,7 @@ async fn accounts_and_roots(harness: &Harness) {
     assert_eq!(replaced.last_tested_at, None);
     // What was checked against the replaced revision no longer counts.
     assert_eq!(
-        store.replace_key(replacement).await.unwrap(),
+        store.replace_key(replacement).await.unwrap().0,
         AccountWrite::Changed
     );
     assert_eq!(
@@ -224,18 +227,19 @@ async fn oauth_replacement_preserves_roots_and_updates_identity(harness: &Harnes
         secret: SealedSecret::new("sealed-replacement"),
         checked_roots: Vec::new(),
         at: now,
+        write_access: None,
     };
     assert_eq!(
-        store.replace_key(replacement.clone()).await.unwrap(),
+        store.replace_key(replacement.clone()).await.unwrap().0,
         AccountWrite::Changed
     );
     replacement.checked_roots.push(root.clone());
     assert_eq!(
-        store.replace_key(replacement.clone()).await.unwrap(),
+        store.replace_key(replacement.clone()).await.unwrap().0,
         AccountWrite::Done
     );
     assert_eq!(
-        store.replace_key(replacement).await.unwrap(),
+        store.replace_key(replacement).await.unwrap().0,
         AccountWrite::Changed
     );
     let (account, secret) = store.primary_secret().await.unwrap().unwrap();
@@ -425,6 +429,7 @@ impl DriveGateway for PausedGateway {
         _stored: Option<&SecretText>,
         _state: &str,
         _login_hint: Option<&str>,
+        _scope: scryer_google_drive::OAuthScope,
     ) -> DriveResult<PendingAuthorization> {
         unreachable!("not part of saving a folder")
     }
@@ -436,6 +441,22 @@ impl DriveGateway for PausedGateway {
         _response: &SecretText,
     ) -> DriveResult<ParsedKey> {
         unreachable!("not part of saving a folder")
+    }
+
+    fn build_writer(
+        &self,
+        approval: AuthorizedDriveWrite,
+    ) -> DriveResult<scryer_google_drive::DriveWriter> {
+        self.inner.build_writer(approval)
+    }
+
+    async fn diagnose_root(
+        &self,
+        credential: &DriveCredential,
+        root: &DriveRoot,
+        deadline: tokio::time::Instant,
+    ) -> DriveResult<scryer_application::drive_connections::DriveRootCapabilities> {
+        self.inner.diagnose_root(credential, root, deadline).await
     }
 
     async fn folder(
@@ -661,7 +682,13 @@ async fn oauth_gateway_connects_renews_and_reconnects_with_the_saved_client() {
         let input =
             SecretText::new(r#"{"client_id":"test-client","client_secret":"synthetic-secret"}"#);
         let first = gateway
-            .begin_oauth(Some(&input), None, "first-state", None)
+            .begin_oauth(
+                Some(&input),
+                None,
+                "first-state",
+                None,
+                scryer_google_drive::OAuthScope::Readonly,
+            )
             .unwrap();
         let connected = gateway
             .finish_oauth(
@@ -694,6 +721,7 @@ async fn oauth_gateway_connects_renews_and_reconnects_with_the_saved_client() {
                 Some(&credential.key),
                 "second-state",
                 Some(&connected.email),
+                scryer_google_drive::OAuthScope::Readonly,
             )
             .unwrap();
         let url = url::Url::parse(&next.url).unwrap();
@@ -852,6 +880,17 @@ async fn fake_drive(held: bool) -> FakeDrive {
                         let scenario = *scripted.lock().unwrap();
                         fake_inventory_response(scenario, folder, &head)
                     }
+                    None if head.starts_with("GET /drive/v3/drives/diagnostic-drive?") => {
+                        seen.lock().unwrap().push("diagnostic-drive".to_owned());
+                        (
+                            "200 OK",
+                            serde_json::json!({
+                                "id": "diagnostic-drive",
+                                "name": "Diagnostic Drive",
+                                "capabilities": {"canDeleteChildren": true},
+                            }),
+                        )
+                    }
                     None => {
                         assert!(
                             head.starts_with("POST /token "),
@@ -928,6 +967,23 @@ fn fake_folder(id: &str) -> (&'static str, serde_json::Value) {
     };
     match id {
         id if id.starts_with("intake-") => ("200 OK", fake_intake_folder(id)),
+        "diagnostic-folder" => (
+            "200 OK",
+            serde_json::json!({
+                "id": id,
+                "name": "Diagnostic folder",
+                "mimeType": "application/vnd.google-apps.folder",
+                "driveId": "diagnostic-drive",
+                "capabilities": {
+                    "canListChildren": true,
+                    "canAddChildren": true,
+                    "canMoveChildrenWithinDrive": true,
+                    "canMoveChildrenOutOfDrive": false,
+                    "canRename": false,
+                    "canCopy": true,
+                },
+            }),
+        ),
         "gone" => refused("404 Not Found", "notFound"),
         "spent" => refused("403 Forbidden", "dailyLimitExceeded"),
         _ => (
@@ -1306,9 +1362,20 @@ impl DriveRepository for SlowAnswer {
         self.inner.insert_accounts(accounts).await
     }
 
-    async fn replace_key(&self, replacement: KeyReplacement) -> AppResult<AccountWrite> {
+    async fn replace_key(
+        &self,
+        replacement: KeyReplacement,
+    ) -> AppResult<(AccountWrite, Option<scryer_domain::DomainEvent>)> {
         let written = self.inner.replace_key(replacement).await;
         self.hold(written).await
+    }
+
+    async fn set_write_access(
+        &self,
+        id: &str,
+        change: WriteAccessChange,
+    ) -> AppResult<(AccountWrite, Option<scryer_domain::DomainEvent>)> {
+        self.inner.set_write_access(id, change).await
     }
 
     async fn set_primary(
@@ -2708,4 +2775,173 @@ async fn inventory_reuses_ancestors_until_expiry_and_checks_a_moved_target() {
     .unwrap_err();
     assert_eq!(error, intake::FOLDER_OUTSIDE_ROOT);
     assert_eq!(*fake.asked.lock().unwrap(), ["intake-nested"]);
+}
+
+async fn drive_writer_is_bound_to_approval_and_credential(harness: &Harness) {
+    let store = Arc::new(DriveConnectionStore::new(harness.datastore.clone()));
+    let cipher = Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+        EncryptionKey::generate(),
+    )))));
+    let mut account = new_account("writer", "fixture@example.invalid", "key");
+    account.secret = cipher
+        .seal("writer", 1, &SecretText::new(key_file()))
+        .unwrap();
+    store.insert_accounts(vec![account]).await.unwrap();
+    store
+        .save_root(root(1), ("writer", 1), Utc::now())
+        .await
+        .unwrap();
+    let drive = DriveConnections::new(
+        store.clone(),
+        cipher,
+        Arc::new(GoogleDriveGateway::new()),
+        Arc::new(SystemDriveClock),
+    );
+    assert!(matches!(drive.write_client("writer", 1).await, Err(error)
+        if error.validation_reason() == Some(refusal::WRITE_DISABLED)));
+    let (pending, event) = drive
+        .set_write_access("operator", "writer", 0, true)
+        .await
+        .unwrap();
+    assert!(pending.is_none());
+    let event = event.unwrap();
+    assert_eq!(event.actor_user_id.as_deref(), Some("operator"));
+    assert!(matches!(
+        event.payload,
+        scryer_domain::DomainEventPayload::ConfigurationChanged(ref data)
+            if data.resource_id.as_deref() == Some("writer")
+                && data.resource_type == "drive_account_write_access"
+                && data.action == scryer_domain::ConfigurationChangeAction::Saved
+    ));
+    let writer = drive.write_client("writer", 1).await.unwrap();
+    assert!(Arc::ptr_eq(
+        &writer,
+        &drive.write_client("writer", 1).await.unwrap()
+    ));
+    assert!(
+        matches!(drive.set_write_access("operator", "writer", 0, false).await,
+        Err(error) if error.validation_reason() == Some(refusal::WRITE_REVISION_CONFLICT))
+    );
+
+    let (_, disable) = drive
+        .set_write_access("operator", "writer", 1, false)
+        .await
+        .unwrap();
+    assert!(matches!(
+        disable.unwrap().payload,
+        scryer_domain::DomainEventPayload::ConfigurationChanged(ref data)
+            if data.action == scryer_domain::ConfigurationChangeAction::Deleted
+    ));
+    assert!(matches!(drive.write_client("writer", 1).await, Err(error)
+        if error.validation_reason() == Some(refusal::WRITE_DISABLED)));
+    drive
+        .set_write_access("operator", "writer", 2, true)
+        .await
+        .unwrap();
+    assert!(!Arc::ptr_eq(
+        &writer,
+        &drive.write_client("writer", 1).await.unwrap(),
+    ));
+
+    store
+        .replace_key(KeyReplacement {
+            account_id: "writer".into(),
+            expected_revision: 1,
+            email: "fixture@example.invalid".into(),
+            key_id: "second".into(),
+            project_id: None,
+            secret: SealedSecret::new("unused second key"),
+            checked_roots: vec![root(1)],
+            at: Utc::now(),
+            write_access: None,
+        })
+        .await
+        .unwrap();
+    assert!(matches!(drive.write_client("writer", 1).await, Err(error)
+        if error.validation_reason() == Some(refusal::CREDENTIAL_CHANGED)));
+    assert!(matches!(drive.write_client("writer", 2).await, Err(error)
+        if error.validation_reason() == Some(refusal::WRITE_DISABLED)));
+    let current = store.list_accounts().await.unwrap().pop().unwrap();
+    assert_eq!(current.write_access.revision, 4);
+    assert!(current.write_access.grant.is_none());
+}
+
+#[tokio::test]
+async fn sqlite_drive_writer_is_bound_to_approval_and_credential() {
+    within(async {
+        let harness = Harness::sqlite_with_catalog().await;
+        drive_writer_is_bound_to_approval_and_credential(&harness).await;
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn postgres_drive_writer_is_bound_to_approval_and_credential() {
+    within(async {
+        let Some(harness) = Harness::postgres_with_catalog("drive_write_access").await else {
+            return;
+        };
+        drive_writer_is_bound_to_approval_and_credential(&harness).await;
+        harness.finish().await;
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn root_diagnostics_use_only_drive_gets_once_per_resource() {
+    within(async {
+        let harness = Harness::sqlite_with_catalog().await;
+        let remote = fake_drive(false).await;
+        let store = Arc::new(DriveConnectionStore::new(harness.datastore));
+        let cipher = Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+            EncryptionKey::generate(),
+        )))));
+        let mut account = new_account("diagnostic", "fixture@example.invalid", "key");
+        account.secret = cipher
+            .seal("diagnostic", 1, &SecretText::new(key_file()))
+            .unwrap();
+        store.insert_accounts(vec![account]).await.unwrap();
+        let drive = DriveConnections::new(
+            store.clone(),
+            cipher,
+            Arc::new(remote.gateway()),
+            Arc::new(SystemDriveClock),
+        );
+        assert!(drive.diagnose_roots("diagnostic").await.unwrap().is_empty());
+        assert!(remote.asked.lock().unwrap().is_empty());
+        let now = Utc::now();
+        let valid = DriveRoot {
+            drive_id: "diagnostic-drive".into(),
+            drive_name: "Accessible".into(),
+            folder_id: "diagnostic-folder".into(),
+            folder_name: "Test folder".into(),
+        };
+        let absent = DriveRoot {
+            drive_id: "absent-drive".into(),
+            drive_name: "Unavailable".into(),
+            folder_id: "gone".into(),
+            folder_name: "Missing folder".into(),
+        };
+        for root in [valid, absent] {
+            store.save_root(root, ("diagnostic", 1), now).await.unwrap();
+        }
+
+        let checks = drive.diagnose_roots("diagnostic").await.unwrap();
+        assert_eq!(checks.len(), 2);
+        assert_eq!(checks[0].drive_id, "diagnostic-drive");
+        let caps = checks[0].access.as_ref().unwrap();
+        assert!(caps.can_add_children);
+        assert!(caps.can_move_children_within_drive);
+        assert!(!caps.can_move_children_out_of_drive);
+        assert!(!caps.can_rename);
+        assert!(caps.can_copy);
+        assert_eq!(caps.can_delete, Some(true));
+        assert_eq!(caps.warnings, [refusal::ACCOUNT_CAN_DELETE]);
+        assert_eq!(checks[1].access, Err(refusal::ITEM_NOT_FOUND));
+        let mut asked = remote.asked.lock().unwrap().clone();
+        asked.sort();
+        assert_eq!(asked, ["diagnostic-drive", "diagnostic-folder", "gone"]);
+        assert_eq!(*remote.drive_methods.lock().unwrap(), ["GET", "GET", "GET"]);
+    })
+    .await;
 }

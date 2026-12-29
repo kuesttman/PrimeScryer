@@ -17235,8 +17235,26 @@ const sr: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Кандидати који се овде не нуде (скривени тип медија или недоступан наслов): {{count}}",
   "settings.googleDrive": "Google диск",
+  "drive.write.readOnly": "Само за читање",
+  "drive.write.enabled": "Може да организује датотеке",
+  "drive.write.enable": "Дозволи организовање датотека",
+  "drive.write.disable": "Искључи организовање датотека",
+  "drive.write.confirm":
+    "Дозволите налогу {{email}} да прави фасцикле, копира, премешта и преименује ставке у подешеним коренским фасциклама. Scryer никада не брише ставке са Диска.",
+  "drive.diagnostics.title": "Дијагностика коренских фасцикли",
+  "drive.diagnostics.account": "Провери коренске фасцикле за {{email}}",
+  "drive.diagnostics.addChildren": "Додавање датотека и фасцикли",
+  "drive.diagnostics.moveWithin": "Премештање садржаја унутар дељеног диска",
+  "drive.diagnostics.moveOut": "Премештање садржаја ван дељеног диска",
+  "drive.diagnostics.rename": "Преименовање ове фасцикле",
+  "drive.diagnostics.copy": "Копирање ове фасцикле",
+  "drive.diagnostics.delete": "Трајно брисање",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Дозвола за писање на Диск је промењена. Освежите налог и покушајте поново.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Писање је искључено за ове акредитиве за Диск.",
   "drive.intro":
-    "Повежите Google налоге и изаберите фасцикле у којима Scryer сме да ради. Scryer само чита са диска.",
+    "Повежите Google налоге, изаберите коренске фасцикле и управљајте приступом за сваки налог.",
   "drive.loadError": "Везе са Google диском нису могле да се учитају.",
   "drive.actionFailed": "Радња није могла да се изврши.",
   "drive.denied": "Немате дозволу да управљате везама са Google диском.",
@@ -17462,7 +17480,7 @@ const sr: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Ово овлашћење је неважеће или је истекло. Почните поново.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google мора да одобри само читање Диска.",
+    "Google није одобрио тачно онај приступ Диску који је затражен.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google није завршио ауторизацију. Почните поново и дајте сагласност.",
   "error.reason.DRIVE_OAUTH_REVOKED":

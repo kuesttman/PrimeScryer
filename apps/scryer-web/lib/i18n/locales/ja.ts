@@ -17227,8 +17227,26 @@ const ja: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "ここでは選択できない候補（非表示のメディアタイプ、または利用できないタイトル）: {{count}}",
   "settings.googleDrive": "Google ドライブ",
+  "drive.write.readOnly": "読み取り専用",
+  "drive.write.enabled": "ファイルを整理可能",
+  "drive.write.enable": "ファイル整理を許可",
+  "drive.write.disable": "ファイル整理を無効化",
+  "drive.write.confirm":
+    "{{email}} に、設定済みのルートフォルダーでのフォルダー作成、項目のコピー、移動、名前の変更を許可します。Scryer が Drive 内の項目を削除することはありません。",
+  "drive.diagnostics.title": "ルートフォルダーの診断",
+  "drive.diagnostics.account": "{{email}} のルートフォルダーを確認",
+  "drive.diagnostics.addChildren": "ファイルとフォルダーを追加",
+  "drive.diagnostics.moveWithin": "子項目を共有ドライブ内で移動",
+  "drive.diagnostics.moveOut": "子項目を共有ドライブの外へ移動",
+  "drive.diagnostics.rename": "このフォルダーの名前を変更",
+  "drive.diagnostics.copy": "このフォルダーをコピー",
+  "drive.diagnostics.delete": "完全に削除",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Drive の書き込み権限が変更されました。アカウント情報を更新してからやり直してください。",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "この Drive 認証情報では書き込みが無効です。",
   "drive.intro":
-    "Google アカウントを接続し、Scryer が作業できるフォルダを選びます。Scryer はドライブを読み取るだけです。",
+    "Google アカウントを接続し、ルートフォルダーを選び、アカウントごとにアクセス権限を管理します。",
   "drive.loadError": "Google ドライブの接続を読み込めませんでした。",
   "drive.actionFailed": "操作を完了できませんでした。",
   "drive.denied": "Google ドライブの接続を管理する権限がありません。",
@@ -17462,7 +17480,7 @@ const ja: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "この認可は無効か期限切れです。最初からやり直してください。",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google ドライブの読み取り専用権限だけを許可してください。",
+    "Google は要求されたとおりの Drive アクセス権限を付与しませんでした。",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google で認可が完了しませんでした。最初からやり直してアクセスを許可してください。",
   "error.reason.DRIVE_OAUTH_REVOKED":

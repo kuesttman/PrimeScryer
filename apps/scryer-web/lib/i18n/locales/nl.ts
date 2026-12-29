@@ -17316,8 +17316,26 @@ const nl: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Kandidaten die hier niet worden aangeboden (verborgen mediatype of titel niet beschikbaar): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Alleen-lezen",
+  "drive.write.enabled": "Kan bestanden ordenen",
+  "drive.write.enable": "Bestanden ordenen toestaan",
+  "drive.write.disable": "Bestanden ordenen uitschakelen",
+  "drive.write.confirm":
+    "Sta {{email}} toe mappen te maken en items te kopiëren, verplaatsen en hernoemen in de ingestelde hoofdmappen. Scryer verwijdert nooit items uit Drive.",
+  "drive.diagnostics.title": "Diagnose van hoofdmappen",
+  "drive.diagnostics.account": "Controleer de hoofdmappen voor {{email}}",
+  "drive.diagnostics.addChildren": "Bestanden en mappen toevoegen",
+  "drive.diagnostics.moveWithin": "Inhoud binnen de gedeelde Drive verplaatsen",
+  "drive.diagnostics.moveOut": "Inhoud buiten de gedeelde Drive verplaatsen",
+  "drive.diagnostics.rename": "Deze map hernoemen",
+  "drive.diagnostics.copy": "Deze map kopiëren",
+  "drive.diagnostics.delete": "Definitief verwijderen",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "De schrijftoegang tot Drive is gewijzigd. Vernieuw het account en probeer het opnieuw.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Schrijven is uitgeschakeld voor deze Drive-inloggegevens.",
   "drive.intro":
-    "Koppel Google-accounts en kies de mappen waarin Scryer mag werken. Scryer leest alleen uit Drive.",
+    "Koppel Google-accounts, kies hoofdmappen en beheer de toegang per account.",
   "drive.loadError": "De Google Drive-koppelingen konden niet worden geladen.",
   "drive.actionFailed": "De actie kon niet worden voltooid.",
   "drive.denied":
@@ -17550,7 +17568,7 @@ const nl: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Deze autorisatie is ongeldig of verlopen. Begin opnieuw.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google moet precies alleen-lezen toegang tot Drive geven.",
+    "Google heeft niet precies de gevraagde Drive-toegang verleend.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google heeft de autorisatie niet voltooid. Begin opnieuw en geef toestemming.",
   "error.reason.DRIVE_OAUTH_REVOKED":

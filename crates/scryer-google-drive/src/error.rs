@@ -48,7 +48,7 @@ pub mod codes {
     pub const DRIVE_OAUTH_CLIENT_INVALID: &str = "DRIVE_OAUTH_CLIENT_INVALID";
     /// The OAuth return does not match the pending authorization.
     pub const DRIVE_OAUTH_STATE_INVALID: &str = "DRIVE_OAUTH_STATE_INVALID";
-    /// Google did not grant exactly the Drive read-only scope.
+    /// Google did not grant exactly the requested Drive scope.
     pub const DRIVE_OAUTH_SCOPE_MISMATCH: &str = "DRIVE_OAUTH_SCOPE_MISMATCH";
     /// Google did not accept the authorization or return a refresh token.
     pub const DRIVE_OAUTH_EXCHANGE_FAILED: &str = "DRIVE_OAUTH_EXCHANGE_FAILED";
@@ -155,7 +155,7 @@ pub enum DriveError {
     OAuthClientInvalid,
     #[error("The OAuth return does not match the pending authorization.")]
     OAuthStateInvalid,
-    #[error("Google did not grant exactly the Drive read-only scope.")]
+    #[error("Google did not grant exactly the requested Drive scope.")]
     OAuthScopeMismatch,
     #[error("Google did not accept the authorization or return a refresh token.")]
     OAuthExchangeFailed,

@@ -17218,8 +17218,26 @@ const da: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Kandidater, der ikke tilbydes her (skjult medietype eller titel ikke tilgængelig): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Kun læsning",
+  "drive.write.enabled": "Kan organisere filer",
+  "drive.write.enable": "Tillad organisering af filer",
+  "drive.write.disable": "Slå organisering af filer fra",
+  "drive.write.confirm":
+    "Giv {{email}} tilladelse til at oprette mapper, kopiere, flytte og omdøbe elementer i de valgte rodmapper. Scryer sletter aldrig elementer på Drev.",
+  "drive.diagnostics.title": "Diagnostik for rodmapper",
+  "drive.diagnostics.account": "Kontrollér rodmapperne for {{email}}",
+  "drive.diagnostics.addChildren": "Tilføj filer og mapper",
+  "drive.diagnostics.moveWithin": "Flyt indhold inden for fællesdrevet",
+  "drive.diagnostics.moveOut": "Flyt indhold ud af fællesdrevet",
+  "drive.diagnostics.rename": "Omdøb denne mappe",
+  "drive.diagnostics.copy": "Kopiér denne mappe",
+  "drive.diagnostics.delete": "Slet permanent",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Skriveadgangen til Drev er ændret. Opdater kontoen, og prøv igen.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Skrivning er slået fra for disse Drev-legitimationsoplysninger.",
   "drive.intro":
-    "Forbind Google-konti, og vælg de mapper, Scryer må arbejde i. Scryer læser kun fra Drive.",
+    "Tilslut Google-konti, vælg rodmapper, og administrer adgangen for hver konto.",
   "drive.loadError": "Google Drive-forbindelserne kunne ikke indlæses.",
   "drive.actionFailed": "Handlingen kunne ikke gennemføres.",
   "drive.denied":
@@ -17447,7 +17465,7 @@ const da: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Denne autorisation er ugyldig eller udløbet. Start forfra.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google skal give præcis læseadgang til Drev.",
+    "Google gav ikke præcis den ønskede adgang til Drev.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google fuldførte ikke autorisationen. Start forfra, og giv samtykke.",
   "error.reason.DRIVE_OAUTH_REVOKED":

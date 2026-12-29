@@ -17365,8 +17365,28 @@ const pl: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Kandydaci niedostępni tutaj (ukryty typ multimediów lub niedostępny tytuł): {{count}}",
   "settings.googleDrive": "Dysk Google",
+  "drive.write.readOnly": "Tylko do odczytu",
+  "drive.write.enabled": "Może porządkować pliki",
+  "drive.write.enable": "Zezwól na porządkowanie plików",
+  "drive.write.disable": "Wyłącz porządkowanie plików",
+  "drive.write.confirm":
+    "Zezwól kontu {{email}} tworzyć foldery oraz kopiować, przenosić i zmieniać nazwy elementów w skonfigurowanych folderach głównych. Scryer nigdy nie usuwa elementów z Dysku.",
+  "drive.diagnostics.title": "Diagnostyka folderów głównych",
+  "drive.diagnostics.account": "Sprawdź foldery główne dla {{email}}",
+  "drive.diagnostics.addChildren": "Dodawanie plików i folderów",
+  "drive.diagnostics.moveWithin":
+    "Przenoszenie zawartości w obrębie dysku współdzielonego",
+  "drive.diagnostics.moveOut":
+    "Przenoszenie zawartości poza dysk współdzielony",
+  "drive.diagnostics.rename": "Zmiana nazwy tego folderu",
+  "drive.diagnostics.copy": "Kopiowanie tego folderu",
+  "drive.diagnostics.delete": "Trwałe usuwanie",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Uprawnienie do zapisu na Dysku uległo zmianie. Odśwież dane konta i spróbuj ponownie.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Zapis dla tych danych logowania do Dysku jest wyłączony.",
   "drive.intro":
-    "Połącz konta Google i wybierz foldery, w których Scryer może pracować. Scryer tylko odczytuje Dysk.",
+    "Połącz konta Google, wybierz foldery główne i zarządzaj dostępem każdego konta.",
   "drive.loadError": "Nie udało się wczytać połączeń z Dyskiem Google.",
   "drive.actionFailed": "Nie udało się wykonać działania.",
   "drive.denied":
@@ -17596,7 +17616,7 @@ const pl: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Ta autoryzacja jest nieprawidłowa lub wygasła. Zacznij od nowa.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google musi przyznać dokładnie uprawnienie do odczytu Dysku.",
+    "Google nie udzielił dokładnie żądanego dostępu do Dysku.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google nie ukończył autoryzacji. Zacznij od nowa i wyraź zgodę.",
   "error.reason.DRIVE_OAUTH_REVOKED":
