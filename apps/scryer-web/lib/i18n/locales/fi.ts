@@ -17508,6 +17508,46 @@ const fi: LocaleDictionary = {
     "Google Drive ei ole vielä vahvistanut tätä muutosta.",
   "intake.refusal.execEffectDiverged":
     "Google Driven tiedosto muuttui tämän suorituksen ulkopuolella.",
+  "intake.refusal.execVersionChanged":
+    "Suoritus muuttui. Päivitä näkymä ja yritä uudelleen.",
+  "intake.refusal.execState":
+    "Toiminto ei ole käytettävissä suorituksen nykyisessä tilassa.",
+  "intake.refusal.execReceiptExpired":
+    "Tämän yrityksen Drive-kirjoitusvaltuutus on vanhentunut.",
+  "intake.refusal.execWriteGrantChanged": "Driven kirjoitusoikeus muuttui.",
+  "intake.refusal.execPermissionChanged":
+    "Käyttäjällä ei enää ole tarvittavaa käyttöoikeutta.",
+  "intake.refusal.execItemBusy":
+    "Odottava toiminto varaa tiedoston, säilytettävän kopion tai kohteen.",
+  "intake.refusal.execSourceChanged":
+    "Lähdetiedosto ei enää vastaa hyväksyttyjä todisteita.",
+  "intake.refusal.execSurvivorUnproved":
+    "Hyväksyttyä säilytettävää kopiota ei voitu varmentaa.",
+  "intake.refusal.execSourcePublished":
+    "Lähdetiedosto on julkaistussa kirjastossa.",
+  "intake.refusal.execRetryReady":
+    "Lähde vastaa yhä todisteita. Vahvista, jos haluat yrittää toimintoa uudelleen.",
+  "intake.refusal.execRestored":
+    "Tämä suoritus palautettiin. Aloita uusi tarkistus.",
+  "intake.refusal.execPauseRequested":
+    "Keskeytys odottaa mahdollisen Drive-kirjoituksen varmistamista.",
+  "intake.refusal.execCancelRequested":
+    "Peruutus odottaa mahdollisen Drive-kirjoituksen varmistamista.",
+  "intake.refusal.undoNotAvailable":
+    "Kumottavia vahvistettuja siirtoja ei ole.",
+  "intake.refusal.undoEffectChanged":
+    "Tiedosto ei enää vastaa siirron jälkeen tallennettuja todisteita.",
+  "intake.refusal.undoOriginMissing":
+    "Alkuperäistä kansiota ei voitu varmentaa hyväksytyllä vastaanottoalueella.",
+  "intake.refusal.undoOriginOccupied":
+    "Nimi on jo käytössä alkuperäisessä kansiossa.",
+  "intake.refusal.undoGroupUncertain":
+    "Ryhmän mahdollinen Drive-kirjoitus on vielä varmistettava.",
+  "intake.refusal.undoAlreadyPending":
+    "Tälle suoritukselle on jo avoin kumoaminen.",
+  "intake.refusal.undoAlreadyDone": "Tämä siirto on jo kumottu.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Drive-kirjoitus vahvistettiin, mutta toisella kohteella on sama nimi.",
   "intake.refusal.scanFailed":
     "Saapuvien tiedostojen tarkistus ei voinut jatkua.",
   "intake.refusal.globInvalid":

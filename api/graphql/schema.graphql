@@ -13665,7 +13665,11 @@ type IntakeExecutionEffectPayload {
 	"""
 	state: IntakeExecutionEffectState!
 	"""
-	The archived file's evidence before execution.
+	Whether this effect creates an approved missing folder.
+	"""
+	createsFolder: Boolean!
+	"""
+	The file's prior evidence or the folder's planned identity and path.
 	"""
 	before: IntakeExecutionEvidence!
 	"""
@@ -13677,13 +13681,21 @@ type IntakeExecutionEffectPayload {
 	"""
 	survivor: IntakeExecutionEvidence
 	"""
-	The exact archive path shown at approval.
+	The approved destination path for this effect.
 	"""
 	destinationPath: String
 	"""
 	Stable reason code, if any.
 	"""
 	reason: String
+	"""
+	Original effect sequence for an inverse move.
+	"""
+	originalSequence: Long
+	"""
+	The inverse execution that proved this effect was undone.
+	"""
+	undoneByExecutionId: ID
 }
 
 """
@@ -13902,6 +13914,10 @@ type IntakeExecutionPayload {
 	The sealed review, when this execution was based on a review.
 	"""
 	reviewId: ID
+	"""
+	The original execution, when this execution is an undo.
+	"""
+	originalExecutionId: ID
 	"""
 	Current execution state.
 	"""
@@ -14752,6 +14768,54 @@ enum IntakeRouteKind {
 	Cartoons in a series library.
 	"""
 	CARTOON
+}
+
+"""
+One move in a review of an inverse execution.
+"""
+type IntakeUndoEffectPayload {
+	"""
+	Sequence in the original execution.
+	"""
+	sequence: Long!
+	"""
+	The original review group ID.
+	"""
+	groupId: ID!
+	"""
+	The original evidence, including the path the file would return to.
+	"""
+	origin: IntakeExecutionEvidence!
+	"""
+	The proof recorded after archiving, if confirmed.
+	"""
+	archived: IntakeExecutionEvidence
+	"""
+	Stable reason code for a conflict or unavailable move.
+	"""
+	reason: String
+	"""
+	The inverse execution that already proved the file was returned.
+	"""
+	undoneByExecutionId: ID
+}
+
+"""
+A page of the versioned review for an undo.
+"""
+type IntakeUndoPreviewPayload {
+	"""
+	The original execution version required to confirm this scope.
+	"""
+	version: Long!
+	"""
+	Original moves in reverse execution order.
+	"""
+	items: [IntakeUndoEffectPayload!]!
+	"""
+	Cursor for the next page of this version and scope.
+	"""
+	nextCursor: String
 }
 
 """
@@ -31022,6 +31086,27 @@ type MutationRoot {
 		expectedVersion: Long!
 	): IntakeExecutionPayload!
 	"""
+	Queues the reviewed inverse moves under their own execution.
+	"""
+	confirmIntakeUndo(
+		"""
+		The original execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The reviewed group ID, or omit for the reviewed entire execution.
+		"""
+		groupId: ID,
+		"""
+		The original execution version from the undo review.
+		"""
+		expectedVersion: Long!,
+		"""
+		The caller's idempotency key for this undo.
+		"""
+		requestId: String!
+	): IntakeExecutionPayload!
+	"""
 	Saves the source and rules of the caller's completed scan as a named profile.
 	"""
 	saveIntakeProfile(
@@ -37960,6 +38045,27 @@ type QueryRoot {
 		"""
 		first: Int! = 50
 	): IntakeExecutionEffectsPayload!
+	"""
+	Reviews an undo of a group or of the original archival execution.
+	"""
+	previewIntakeUndo(
+		"""
+		The original execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The original group ID, or omit to review the entire execution.
+		"""
+		groupId: ID,
+		"""
+		The cursor from the previous page of this review.
+		"""
+		after: String,
+		"""
+		Page size from 1 through 100.
+		"""
+		first: Int! = 50
+	): IntakeUndoPreviewPayload!
 	"""
 	The caller's saved intake profiles. Defaults to 50 and allows at most 100.
 	"""

@@ -169,6 +169,21 @@ pub const EXEC_PAUSE_REQUESTED: &str = "INTAKE_EXEC_PAUSE_REQUESTED";
 /// Cancellation awaits proof of a possible Drive effect.
 pub const EXEC_CANCEL_REQUESTED: &str = "INTAKE_EXEC_CANCEL_REQUESTED";
 
+/// No confirmed and reversible move is available for this selection.
+pub const UNDO_NOT_AVAILABLE: &str = "INTAKE_UNDO_NOT_AVAILABLE";
+/// The file no longer matches the proof recorded after the forward move.
+pub const UNDO_EFFECT_CHANGED: &str = "INTAKE_UNDO_EFFECT_CHANGED";
+/// The original parent cannot be verified in the approved intake scope.
+pub const UNDO_ORIGIN_MISSING: &str = "INTAKE_UNDO_ORIGIN_MISSING";
+/// The original name is already in use in the original parent.
+pub const UNDO_ORIGIN_OCCUPIED: &str = "INTAKE_UNDO_ORIGIN_OCCUPIED";
+/// A possible Drive write still needs proof in the original group.
+pub const UNDO_GROUP_UNCERTAIN: &str = "INTAKE_UNDO_GROUP_UNCERTAIN";
+/// An inverse execution is still open for the same original execution.
+pub const UNDO_ALREADY_PENDING: &str = "INTAKE_UNDO_ALREADY_PENDING";
+/// The original effect already has a confirmed inverse.
+pub const UNDO_ALREADY_DONE: &str = "INTAKE_UNDO_ALREADY_DONE";
+
 pub const ALL: &[(&str, &str)] = &[
     (
         EXEC_DISCARD_PATH_INVALID,
@@ -247,6 +262,31 @@ pub const ALL: &[(&str, &str)] = &[
         EXEC_CANCEL_REQUESTED,
         "Cancellation awaits proof of a possible Drive effect.",
     ),
+    (
+        UNDO_NOT_AVAILABLE,
+        "No confirmed move is available to undo.",
+    ),
+    (
+        UNDO_EFFECT_CHANGED,
+        "The file no longer matches the proof recorded after moving it.",
+    ),
+    (
+        UNDO_ORIGIN_MISSING,
+        "The original folder could not be verified in the approved intake area.",
+    ),
+    (
+        UNDO_ORIGIN_OCCUPIED,
+        "The original name is already in use in that folder.",
+    ),
+    (
+        UNDO_GROUP_UNCERTAIN,
+        "A possible Drive write still needs to be verified in this group.",
+    ),
+    (
+        UNDO_ALREADY_PENDING,
+        "An undo for this execution is already open.",
+    ),
+    (UNDO_ALREADY_DONE, "The move has already been undone."),
     (
         EXEC_ALREADY_APPROVED,
         "This review already has an approval.",

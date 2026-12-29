@@ -17332,6 +17332,45 @@ const cs: LocaleDictionary = {
     "Google Drive tuto změnu zatím nepotvrdil.",
   "intake.refusal.execEffectDiverged":
     "Soubor na Google Drive se změnil mimo toto provedení.",
+  "intake.refusal.execVersionChanged":
+    "Provádění se změnilo. Obnovte zobrazení a zkuste to znovu.",
+  "intake.refusal.execState": "Akce není v aktuálním stavu provádění dostupná.",
+  "intake.refusal.execReceiptExpired":
+    "Oprávnění k zápisu na Disk pro tento pokus vypršelo.",
+  "intake.refusal.execWriteGrantChanged":
+    "Oprávnění k zápisu na Disk se změnilo.",
+  "intake.refusal.execPermissionChanged": "Obsluha už nemá potřebný přístup.",
+  "intake.refusal.execItemBusy":
+    "Čekající operace si vyhradila soubor, zachovanou kopii nebo cíl.",
+  "intake.refusal.execSourceChanged":
+    "Zdrojový soubor už neodpovídá schváleným dokladům.",
+  "intake.refusal.execSurvivorUnproved":
+    "Schválenou zachovanou kopii se nepodařilo ověřit.",
+  "intake.refusal.execSourcePublished":
+    "Zdrojový soubor je v publikované knihovně.",
+  "intake.refusal.execRetryReady":
+    "Zdroj stále odpovídá dokladům. Potvrďte opakování operace.",
+  "intake.refusal.execRestored":
+    "Toto provádění bylo obnoveno. Zahajte novou kontrolu.",
+  "intake.refusal.execPauseRequested":
+    "Pozastavení čeká na ověření možného zápisu na Disk.",
+  "intake.refusal.execCancelRequested":
+    "Zrušení čeká na ověření možného zápisu na Disk.",
+  "intake.refusal.undoNotAvailable":
+    "Žádný potvrzený přesun nelze vrátit zpět.",
+  "intake.refusal.undoEffectChanged":
+    "Soubor už neodpovídá dokladům zaznamenaným po přesunu.",
+  "intake.refusal.undoOriginMissing":
+    "Původní složku ve schválené oblasti příjmu se nepodařilo ověřit.",
+  "intake.refusal.undoOriginOccupied":
+    "Tento název se už v původní složce používá.",
+  "intake.refusal.undoGroupUncertain":
+    "V této skupině je ještě třeba ověřit možný zápis na Disk.",
+  "intake.refusal.undoAlreadyPending":
+    "Pro toto provádění už probíhá vracení změn.",
+  "intake.refusal.undoAlreadyDone": "Tento přesun už byl vrácen zpět.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Zápis na Disk byl potvrzen, ale jiná položka má stejný název.",
   "intake.refusal.scanFailed": "Prohledávání vstupu nemohlo pokračovat.",
   "intake.refusal.globInvalid":
     "Vzor glob je neplatný nebo používá nepodporovanou syntaxi.",

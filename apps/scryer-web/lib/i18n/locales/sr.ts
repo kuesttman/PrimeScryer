@@ -17557,6 +17557,47 @@ const sr: LocaleDictionary = {
     "Google disk još nije potvrdio ovu promenu.",
   "intake.refusal.execEffectDiverged":
     "Datoteka na Google disku je promenjena mimo ovog izvršavanja.",
+  "intake.refusal.execVersionChanged":
+    "Izvršavanje je promenjeno. Osvežite i pokušajte ponovo.",
+  "intake.refusal.execState":
+    "Radnja nije dostupna u trenutnom stanju izvršavanja.",
+  "intake.refusal.execReceiptExpired":
+    "Odobrenje za upis na Drive isteklo je za ovaj pokušaj.",
+  "intake.refusal.execWriteGrantChanged":
+    "Dozvola za upis na Drive je promenjena.",
+  "intake.refusal.execPermissionChanged":
+    "Operater više nema potreban pristup.",
+  "intake.refusal.execItemBusy":
+    "Radnja na čekanju rezerviše datoteku, kopiju koja se čuva ili odredište.",
+  "intake.refusal.execSourceChanged":
+    "Izvorna datoteka više ne odgovara odobrenim dokazima.",
+  "intake.refusal.execSurvivorUnproved":
+    "Odobrena kopija za čuvanje nije mogla da se proveri.",
+  "intake.refusal.execSourcePublished":
+    "Izvorna datoteka je u objavljenoj biblioteci.",
+  "intake.refusal.execRetryReady":
+    "Izvor i dalje odgovara dokazima. Potvrdite da ponovite radnju.",
+  "intake.refusal.execRestored":
+    "Ovo izvršavanje je vraćeno iz rezervne kopije. Pokrenite novi pregled.",
+  "intake.refusal.execPauseRequested":
+    "Pauziranje čeka proveru mogućeg upisa na Drive.",
+  "intake.refusal.execCancelRequested":
+    "Otkazivanje čeka proveru mogućeg upisa na Drive.",
+  "intake.refusal.undoNotAvailable":
+    "Nema potvrđenih premeštanja koja se mogu poništiti.",
+  "intake.refusal.undoEffectChanged":
+    "Datoteka više ne odgovara dokazima zabeleženim posle premeštanja.",
+  "intake.refusal.undoOriginMissing":
+    "Prvobitna fascikla nije mogla da se proveri u odobrenoj oblasti za prijem.",
+  "intake.refusal.undoOriginOccupied":
+    "To ime je već zauzeto u prvobitnoj fascikli.",
+  "intake.refusal.undoGroupUncertain":
+    "Mogući upis na Drive u ovoj grupi još treba proveriti.",
+  "intake.refusal.undoAlreadyPending":
+    "Za ovo izvršavanje već postoji otvoreno poništavanje.",
+  "intake.refusal.undoAlreadyDone": "Ovo premeštanje je već poništeno.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Upis na Drive je potvrđen, ali druga stavka ima isto ime.",
   "intake.refusal.scanFailed":
     "Скенирање улазних датотека није могло да се настави.",
   "intake.refusal.globInvalid":

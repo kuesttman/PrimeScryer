@@ -3,6 +3,7 @@
 //! call Google.
 
 use async_graphql::{Context, ID, InputObject, Object, Result as GqlResult, SimpleObject};
+use scryer_application::intake::execution::undo::UndoScope;
 use scryer_domain::AppPermission;
 use scryer_interface_core::{app_from_ctx, require_app_permission, to_gql_error};
 use scryer_interface_media::types::{
@@ -13,7 +14,8 @@ use scryer_interface_media::types::{
     IntakeExecutionPayload, IntakeExecutionPreviewPayload, IntakeFilterRuleInput,
     IntakeFilterTarget, IntakeInventoryDecision, IntakeInventoryItemsPayload,
     IntakeLibraryDriveBindingsPayload, IntakePlanCountPayload, IntakePlanGroupsPayload,
-    IntakePlanItemsPayload, IntakePlanStatusPayload, IntakeProfilesPayload, Long,
+    IntakePlanItemsPayload, IntakePlanStatusPayload, IntakeProfilesPayload,
+    IntakeUndoPreviewPayload, Long,
 };
 
 /// Google Drive connections.
@@ -506,6 +508,39 @@ impl DriveConnectionQueries {
                 group_id.as_ref().map(|id| id.0.as_str()),
                 after.as_deref(),
                 u32::try_from(first).unwrap_or(0),
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Reviews an undo of a group or of the original archival execution.
+    async fn preview_intake_undo(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The original execution ID.")] execution_id: ID,
+        #[graphql(desc = "The original group ID, or omit to review the entire execution.")]
+        group_id: Option<ID>,
+        #[graphql(desc = "The cursor from the previous page of this review.")] after: Option<
+            String,
+        >,
+        #[graphql(desc = "Page size from 1 through 100.", default = 50)] first: i32,
+    ) -> GqlResult<IntakeUndoPreviewPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        app.drive_connections()
+            .and_then(|drive| drive.intake_execution())
+            .map_err(to_gql_error)?
+            .preview_undo(
+                &app,
+                &actor,
+                UndoScope {
+                    run_id: execution_id.0,
+                    group_id: group_id.map(|id| id.0),
+                },
+                after.as_deref(),
+                u32::try_from(first).unwrap_or(0),
+                ctx.look_ahead().field("items").field("reason").exists(),
             )
             .await
             .map(Into::into)

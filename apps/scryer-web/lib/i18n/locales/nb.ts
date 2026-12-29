@@ -17582,6 +17582,47 @@ const nb: LocaleDictionary = {
     "Google Drive har ikke bekreftet endringen ennå.",
   "intake.refusal.execEffectDiverged":
     "Filen på Google Drive ble endret utenfor denne kjøringen.",
+  "intake.refusal.execVersionChanged":
+    "Kjøringen er endret. Oppdater og prøv på nytt.",
+  "intake.refusal.execState":
+    "Handlingen er ikke tilgjengelig i kjøringens nåværende tilstand.",
+  "intake.refusal.execReceiptExpired":
+    "Skrivetillatelsen til Drive for dette forsøket har utløpt.",
+  "intake.refusal.execWriteGrantChanged":
+    "Skrivetillatelsen til Drive er endret.",
+  "intake.refusal.execPermissionChanged":
+    "Operatøren har ikke lenger nødvendig tilgang.",
+  "intake.refusal.execItemBusy":
+    "En ventende handling reserverer filen, kopien som skal beholdes, eller målet.",
+  "intake.refusal.execSourceChanged":
+    "Kildefilen samsvarer ikke lenger med den godkjente dokumentasjonen.",
+  "intake.refusal.execSurvivorUnproved":
+    "Den godkjente kopien som skulle beholdes, kunne ikke verifiseres.",
+  "intake.refusal.execSourcePublished":
+    "Kildefilen ligger i et publisert bibliotek.",
+  "intake.refusal.execRetryReady":
+    "Kilden samsvarer fortsatt med dokumentasjonen. Bekreft for å prøve handlingen på nytt.",
+  "intake.refusal.execRestored":
+    "Kjøringen er gjenopprettet. Start en ny gjennomgang.",
+  "intake.refusal.execPauseRequested":
+    "Pausen venter på bekreftelse av en mulig skriving til Drive.",
+  "intake.refusal.execCancelRequested":
+    "Avbrytelsen venter på bekreftelse av en mulig skriving til Drive.",
+  "intake.refusal.undoNotAvailable":
+    "Det finnes ingen bekreftede flyttinger å angre.",
+  "intake.refusal.undoEffectChanged":
+    "Filen samsvarer ikke lenger med dokumentasjonen fra etter flyttingen.",
+  "intake.refusal.undoOriginMissing":
+    "Den opprinnelige mappen kunne ikke verifiseres i det godkjente inntaksområdet.",
+  "intake.refusal.undoOriginOccupied":
+    "Navnet er allerede i bruk i den opprinnelige mappen.",
+  "intake.refusal.undoGroupUncertain":
+    "En mulig skriving til Drive i denne gruppen må fortsatt verifiseres.",
+  "intake.refusal.undoAlreadyPending":
+    "Det ligger allerede en åpen angreoperasjon for denne kjøringen.",
+  "intake.refusal.undoAlreadyDone": "Denne flyttingen er allerede angret.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Skrivingen til Drive ble bekreftet, men et annet element har samme navn.",
   "intake.refusal.scanFailed": "Skanningen av inngangen kunne ikke fortsette.",
   "intake.refusal.globInvalid":
     "Globmønsteret er ugyldig eller bruker syntaks som ikke støttes.",

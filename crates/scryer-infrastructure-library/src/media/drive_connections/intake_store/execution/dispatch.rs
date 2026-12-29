@@ -7,20 +7,34 @@ use unicode_normalization::UnicodeNormalization;
 use super::*;
 
 const DISPATCH_PAGE: i64 = 8;
-const EFFECT: &str = "sequence, group_id, state, intent, proof, reason_code";
 
 pub(super) async fn next(store: &IntakeStore, now: DateTime<Utc>) -> AppResult<Option<Work>> {
     // Read at most one head per state using the queue index, then pick the
     // oldest head. APPROVED never participates, including after an upgrade.
     let mut head: Option<(SqlRow, DateTime<Utc>, String)> = None;
-    for state in [RunState::Queued, RunState::Running, RunState::Reconciling] {
+    for state in [
+        RunState::Copying,
+        RunState::Queued,
+        RunState::Running,
+        RunState::Reconciling,
+    ] {
         let row = SqlRuntime::fetch_optional(
             store.datastore.read_exec(),
-            "SELECT id, owner_id, version, state, reason_code, library_ids, binding,
-                    cursor, attempts, next_run_at
-             FROM ps_intake_exec_runs WHERE state = {} AND next_run_at IS NOT NULL
-             ORDER BY next_run_at, id LIMIT 1",
-            &[text(state.token())],
+            &format!(
+                "SELECT id, owner_id, version, state, reason_code, library_ids, binding,
+                    cursor, attempts, next_run_at FROM ps_intake_exec_runs WHERE {}
+                    AND next_run_at IS NOT NULL ORDER BY next_run_at, id LIMIT 1",
+                if state == RunState::Copying {
+                    "state = 'COPYING' AND parent_run_id IS NOT NULL"
+                } else {
+                    "state = {}"
+                }
+            ),
+            &if state == RunState::Copying {
+                vec![]
+            } else {
+                vec![text(state.token())]
+            },
         )
         .await?;
         if let Some(row) = row {
@@ -38,7 +52,15 @@ pub(super) async fn next(store: &IntakeStore, now: DateTime<Utc>) -> AppResult<O
         return Ok(None);
     };
     let cursor = row.i64("cursor")?;
-    let effects = if due <= now {
+    let state = match row.text("state")?.as_str() {
+        "COPYING" => RunState::Copying,
+        "QUEUED" => RunState::Queued,
+        "RUNNING" => RunState::Running,
+        "RECONCILING" => RunState::Reconciling,
+        _ => return Err(refusal(refusal::EXEC_STATE)),
+    };
+    let binding: Binding = deserialize(&row, "binding")?;
+    let mut effects = if due <= now && state != RunState::Copying {
         SqlRuntime::fetch_all(
             store.datastore.read_exec(),
             &format!(
@@ -54,19 +76,16 @@ pub(super) async fn next(store: &IntakeStore, now: DateTime<Utc>) -> AppResult<O
     } else {
         vec![]
     };
+    super::folders::resolve_page(store, &id, &binding.source.drive_id, cursor, &mut effects)
+        .await?;
     Ok(Some(Work {
         id,
         owner: row.text("owner_id")?,
         version: row.i64("version")?,
-        state: match row.text("state")?.as_str() {
-            "QUEUED" => RunState::Queued,
-            "RUNNING" => RunState::Running,
-            "RECONCILING" => RunState::Reconciling,
-            _ => return Err(refusal(refusal::EXEC_STATE)),
-        },
+        state,
         reason: row.opt_text("reason_code")?,
         libraries: deserialize(&row, "library_ids")?,
-        binding: deserialize(&row, "binding")?,
+        binding,
         due,
         cursor,
         attempts: row.i64("attempts")?,
@@ -108,6 +127,13 @@ pub(super) async fn control(
                 return Err(refusal(refusal::EXEC_VERSION_CHANGED));
             }
             let cursor = row.i64("cursor")?;
+            let parent = row.opt_text("parent_run_id")?;
+            if parent.is_none()
+                && matches!(request.command, Command::Resume | Command::Cancel)
+                && super::undo::active(SqlExec::Tx(tx), &run.id).await?
+            {
+                return Err(refusal(refusal::UNDO_ALREADY_PENDING));
+            }
             let mut reason = None;
             let new_state = match (&request.command, run.state) {
                 (Command::Start { request_id }, RunState::Approved) if !binding.restored => {
@@ -139,6 +165,7 @@ pub(super) async fn control(
                         RunState::Queued
                     }
                 }
+                (Command::Cancel, RunState::Copying) if parent.is_some() => RunState::Cancelled,
                 (Command::Cancel, RunState::Approved | RunState::Queued | RunState::Running
                     | RunState::Paused | RunState::Reconciling) =>
                 {
@@ -172,6 +199,9 @@ pub(super) async fn control(
             run.version += 1;
             run.state = new_state;
             run.reason = reason.map(str::to_owned);
+            if let Some(parent) = parent.filter(|_| new_state.is_closed()) {
+                super::undo::bump_original(tx, &parent).await?;
+            }
             Ok(run)
         })
     }).await
@@ -225,6 +255,7 @@ struct Step {
     reservations: Vec<(String, String, String)>,
     drive: String,
     survivor: Option<String>,
+    original_sequence: Option<i64>,
 }
 
 pub(super) async fn checkpoint(
@@ -251,6 +282,7 @@ pub(super) async fn checkpoint(
         },
         drive: drive.clone(),
         survivor,
+        original_sequence: effect.and_then(|effect| effect.original_sequence),
     };
     SqlRuntime::run_in_transaction(&store.datastore, "checkpoint_intake_dispatch", move |tx| {
         let (step, change) = (step.clone(), change.clone());
@@ -267,16 +299,33 @@ fn reservation_keys(effect: &Effect, drive: &str) -> Vec<(String, String, String
     {
         keys.push(("FILE".into(), drive.into(), survivor.id.clone()));
     }
-    if let Some(parent) = snapshot
-        .folders
-        .last()
-        .and_then(|segment| segment.id.as_ref())
-    {
+    let destination = match &effect.intent.undo_destination {
+        Some(origin) => origin
+            .parent_id
+            .as_ref()
+            .map(|parent| (parent, &origin.name)),
+        None => snapshot
+            .folders
+            .last()
+            .and_then(|segment| segment.id.as_ref())
+            .map(|parent| (parent, &snapshot.before.name)),
+    };
+    if let Some((parent, name)) = destination {
         keys.push((
             "NAME".into(),
             format!("{drive}/{parent}"),
-            snapshot.before.name.nfc().collect(),
+            name.nfc().collect(),
         ));
+    }
+    if let Some(parent) = &snapshot.before.parent_id {
+        let origin = (
+            "NAME".into(),
+            format!("{drive}/{parent}"),
+            snapshot.before.name.nfc().collect(),
+        );
+        if !keys.contains(&origin) {
+            keys.push(origin);
+        }
     }
     keys
 }
@@ -285,7 +334,7 @@ async fn apply_checkpoint(tx: &mut SqlTx<'_>, step: &Step, change: Change) -> Ap
     lock(tx).await?;
     let Some(row) = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        "SELECT state FROM ps_intake_exec_runs WHERE id = {} AND version = {}
+        "SELECT state, parent_run_id FROM ps_intake_exec_runs WHERE id = {} AND version = {}
             AND state IN ('QUEUED', 'RUNNING', 'RECONCILING')",
         &[text(&step.id), SqlArg::I64(step.version)],
     )
@@ -294,11 +343,15 @@ async fn apply_checkpoint(tx: &mut SqlTx<'_>, step: &Step, change: Change) -> Ap
         return Ok(false);
     };
     let run_state = row.text("state")?;
+    let parent = row.opt_text("parent_run_id")?;
     let Some((sequence, previous, prior_receipt)) = &step.effect else {
         if let Change::Close(now) = change
             && run_state != "RECONCILING"
         {
             update_run(tx, step, RunState::Done, None, None, Some(now)).await?;
+            if let Some(parent) = parent {
+                super::undo::bump_original(tx, &parent).await?;
+            }
             return Ok(true);
         }
         return Err(refusal(refusal::EXEC_STATE));
@@ -320,7 +373,14 @@ async fn apply_checkpoint(tx: &mut SqlTx<'_>, step: &Step, change: Change) -> Ap
                 .await?;
                 return Ok(false);
             }
-            write_effect(tx, &key, EffectState::Prepared, None, None).await?;
+            write_effect(
+                tx,
+                &key,
+                EffectState::Prepared,
+                None,
+                prior_receipt.as_ref(),
+            )
+            .await?;
             update_run(tx, step, RunState::Running, None, Some(step.due), None).await?;
         }
         Change::Arm(receipt)
@@ -331,6 +391,18 @@ async fn apply_checkpoint(tx: &mut SqlTx<'_>, step: &Step, change: Change) -> Ap
                         receipt.armed_at >= prior.armed_at + TimeDelta::minutes(10)
                     })) =>
         {
+            if let (Some(parent), Some(sequence)) = (&parent, step.original_sequence) {
+                let proven = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT 1 FROM ps_intake_exec_effects WHERE run_id = {} AND sequence = {}
+                     AND state = 'DRIVE_CONFIRMED' AND undone_by_run_id IS NULL",
+                    &[text(parent), SqlArg::I64(sequence)],
+                )
+                .await?;
+                if proven.is_none() {
+                    return Err(refusal(refusal::UNDO_ALREADY_DONE));
+                }
+            }
             let count = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                 "SELECT resource_key FROM ps_intake_exec_claims WHERE run_id = {} AND sequence = {} LIMIT 1",
                 &key,
@@ -356,6 +428,11 @@ async fn apply_checkpoint(tx: &mut SqlTx<'_>, step: &Step, change: Change) -> Ap
             next,
         } => {
             write_effect(tx, &key, state, reason, receipt.as_ref()).await?;
+            if state == EffectState::DriveConfirmed
+                && let (Some(parent), Some(sequence)) = (&parent, step.original_sequence)
+            {
+                mark_undone(tx, parent, sequence, &step.id).await?;
+            }
             if !state.unresolved() {
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
@@ -385,10 +462,36 @@ async fn apply_checkpoint(tx: &mut SqlTx<'_>, step: &Step, change: Change) -> Ap
                 updated.cursor = *sequence;
             }
             update_run(tx, &updated, state, reason, due, closed).await?;
+            if let Some(parent) = parent.filter(|_| state.is_closed()) {
+                super::undo::bump_original(tx, &parent).await?;
+            }
         }
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn mark_undone(tx: &mut SqlTx<'_>, parent: &str, sequence: i64, undo: &str) -> AppResult<()> {
+    let original = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT undone_by_run_id FROM ps_intake_exec_effects WHERE run_id = {} AND sequence = {}
+         AND state = 'DRIVE_CONFIRMED'",
+        &[text(parent), SqlArg::I64(sequence)],
+    )
+    .await?
+    .ok_or_else(|| refusal(refusal::UNDO_EFFECT_CHANGED))?;
+    if let Some(previous) = original.opt_text("undone_by_run_id")? {
+        return if previous == undo {
+            Ok(())
+        } else {
+            Err(refusal(refusal::UNDO_ALREADY_DONE))
+        };
+    }
+    SqlRuntime::execute(SqlExec::Tx(tx),
+        "UPDATE ps_intake_exec_effects SET undone_by_run_id = {} WHERE run_id = {} AND sequence = {}",
+        &[text(undo), text(parent), SqlArg::I64(sequence)],
+    ).await?;
+    super::undo::bump_original(tx, parent).await
 }
 
 async fn reserve(tx: &mut SqlTx<'_>, step: &Step, sequence: i64) -> AppResult<bool> {

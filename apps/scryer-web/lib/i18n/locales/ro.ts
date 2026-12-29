@@ -17891,6 +17891,47 @@ const ro: LocaleDictionary = {
     "Google Drive nu a confirmat încă această modificare.",
   "intake.refusal.execEffectDiverged":
     "Fișierul din Google Drive s-a modificat în afara acestei execuții.",
+  "intake.refusal.execVersionChanged":
+    "Execuția s-a schimbat. Reîmprospătează și încearcă din nou.",
+  "intake.refusal.execState":
+    "Acțiunea nu este disponibilă în starea actuală a execuției.",
+  "intake.refusal.execReceiptExpired":
+    "Autorizarea de scriere în Drive a expirat pentru această încercare.",
+  "intake.refusal.execWriteGrantChanged":
+    "Permisiunea de scriere în Drive s-a schimbat.",
+  "intake.refusal.execPermissionChanged":
+    "Operatorul nu mai are accesul necesar.",
+  "intake.refusal.execItemBusy":
+    "O operațiune în așteptare rezervă fișierul, copia păstrată sau destinația.",
+  "intake.refusal.execSourceChanged":
+    "Fișierul sursă nu mai corespunde dovezilor aprobate.",
+  "intake.refusal.execSurvivorUnproved":
+    "Copia aprobată pentru păstrare nu a putut fi verificată.",
+  "intake.refusal.execSourcePublished":
+    "Fișierul sursă se află într-o bibliotecă publicată.",
+  "intake.refusal.execRetryReady":
+    "Sursa corespunde în continuare dovezilor. Confirmă pentru a reîncerca operațiunea.",
+  "intake.refusal.execRestored":
+    "Această execuție a fost restaurată. Începe o nouă verificare.",
+  "intake.refusal.execPauseRequested":
+    "Pauza așteaptă verificarea unei posibile scrieri în Drive.",
+  "intake.refusal.execCancelRequested":
+    "Anularea așteaptă verificarea unei posibile scrieri în Drive.",
+  "intake.refusal.undoNotAvailable":
+    "Nu există mutări confirmate care pot fi inversate.",
+  "intake.refusal.undoEffectChanged":
+    "Fișierul nu mai corespunde dovezilor înregistrate după mutare.",
+  "intake.refusal.undoOriginMissing":
+    "Dosarul original nu a putut fi verificat în zona de intrare aprobată.",
+  "intake.refusal.undoOriginOccupied":
+    "Acest nume este deja folosit în dosarul original.",
+  "intake.refusal.undoGroupUncertain":
+    "O posibilă scriere în Drive trebuie încă verificată în acest grup.",
+  "intake.refusal.undoAlreadyPending":
+    "Există deja o operațiune de revenire deschisă pentru această execuție.",
+  "intake.refusal.undoAlreadyDone": "Această mutare a fost deja inversată.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Scrierea în Drive a fost confirmată, dar alt element are același nume.",
   "intake.refusal.scanFailed":
     "Scanarea folderului de intrare nu a putut continua.",
   "intake.refusal.globInvalid":

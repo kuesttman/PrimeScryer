@@ -17807,6 +17807,47 @@ const it: LocaleDictionary = {
     "Google Drive non ha ancora confermato questa modifica.",
   "intake.refusal.execEffectDiverged":
     "Il file su Google Drive è cambiato al di fuori di questa esecuzione.",
+  "intake.refusal.execVersionChanged":
+    "L’esecuzione è cambiata. Aggiorna e riprova.",
+  "intake.refusal.execState":
+    "L’azione non è disponibile nello stato attuale dell’esecuzione.",
+  "intake.refusal.execReceiptExpired":
+    "L’autorizzazione di scrittura su Drive per questo tentativo è scaduta.",
+  "intake.refusal.execWriteGrantChanged":
+    "Il permesso di scrittura su Drive è cambiato.",
+  "intake.refusal.execPermissionChanged":
+    "L’operatore non dispone più dell’accesso richiesto.",
+  "intake.refusal.execItemBusy":
+    "Un’operazione in sospeso riserva il file, la copia conservata o la destinazione.",
+  "intake.refusal.execSourceChanged":
+    "Il file di origine non corrisponde più ai riscontri approvati.",
+  "intake.refusal.execSurvivorUnproved":
+    "Non è stato possibile verificare la copia approvata da conservare.",
+  "intake.refusal.execSourcePublished":
+    "Il file di origine si trova in una libreria pubblicata.",
+  "intake.refusal.execRetryReady":
+    "L’origine corrisponde ancora ai riscontri. Conferma per ritentare l’operazione.",
+  "intake.refusal.execRestored":
+    "L’esecuzione è stata ripristinata. Avvia una nuova revisione.",
+  "intake.refusal.execPauseRequested":
+    "La pausa attende la verifica di una possibile scrittura su Drive.",
+  "intake.refusal.execCancelRequested":
+    "L’annullamento attende la verifica di una possibile scrittura su Drive.",
+  "intake.refusal.undoNotAvailable":
+    "Non ci sono spostamenti confermati da annullare.",
+  "intake.refusal.undoEffectChanged":
+    "Il file non corrisponde più ai riscontri registrati dopo lo spostamento.",
+  "intake.refusal.undoOriginMissing":
+    "Non è stato possibile verificare la cartella originale nell’area di ingresso approvata.",
+  "intake.refusal.undoOriginOccupied":
+    "Il nome è già in uso nella cartella originale.",
+  "intake.refusal.undoGroupUncertain":
+    "Occorre ancora verificare una possibile scrittura su Drive in questo gruppo.",
+  "intake.refusal.undoAlreadyPending":
+    "È già aperta un’operazione inversa per questa esecuzione.",
+  "intake.refusal.undoAlreadyDone": "Questo spostamento è già stato annullato.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "La scrittura su Drive è stata confermata, ma un altro elemento ha lo stesso nome.",
   "intake.refusal.scanFailed":
     "La scansione della cartella in arrivo non può proseguire.",
   "intake.refusal.globInvalid":

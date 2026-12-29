@@ -1,4 +1,6 @@
 mod dispatch;
+mod folders;
+mod undo;
 
 use chrono::{SubsecRound, TimeDelta};
 use scryer_application::intake::execution::worker::{Binding, Change, Work};
@@ -12,12 +14,14 @@ use super::execution_review::{check_binding, get_row, retry_delay_seconds};
 use super::*;
 use crate::workflow::stores::append_domain_event_tx;
 
-const RUN: &str = "r.id, r.batch_id, r.review_id, r.library_ids, r.effect_count, r.reason_code,
-    r.created_at, r.version, CASE WHEN r.state = 'COPYING' AND NOT EXISTS (
+const RUN: &str = "r.id, r.batch_id, r.review_id, r.parent_run_id, r.library_ids, r.effect_count, r.reason_code,
+    r.created_at, r.version, CASE WHEN r.state = 'COPYING' AND r.parent_run_id IS NULL AND NOT EXISTS (
         SELECT 1 FROM ps_intake_exec_reviews v WHERE v.id = r.review_id AND v.state = 'SEALED'
     ) THEN 'INTERRUPTED' ELSE r.state END AS status";
 const FROM_RUN: &str = "FROM ps_intake_exec_runs r";
 const COPY_ROW: &str = "r.owner_id, r.cursor, r.binding, r.request_body";
+const EFFECT: &str =
+    "sequence, group_id, state, intent, proof, reason_code, original_sequence, undone_by_run_id";
 const ARCHIVE: &str = "i.action = 'ARCHIVE_IDENTICAL' AND i.reason_code IS NULL";
 const PAGE: i64 = INVENTORY_PAGE as i64;
 const REQUEST_GRACE: TimeDelta = TimeDelta::seconds(30);
@@ -51,6 +55,22 @@ fn decode_copy<T: serde::de::DeserializeOwned>(row: &SqlRow, column: &str) -> Ap
     deserialize(row, column).map_err(|_| refusal(refusal::EXEC_REVIEW_FAILED))
 }
 
+async fn write_revision(
+    tx: &mut SqlTx<'_>,
+    account: &str,
+    credential_revision: i64,
+) -> AppResult<Option<i64>> {
+    SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT revision FROM ps_drive_write_access
+         WHERE account_id = {} AND credential_revision = {}",
+        &[text(account), SqlArg::I64(credential_revision)],
+    )
+    .await?
+    .map(|row| row.i64("revision"))
+    .transpose()
+}
+
 fn run(row: &SqlRow) -> AppResult<Run> {
     let state = match row.text("status")?.as_str() {
         "COPYING" => RunState::Copying,
@@ -75,6 +95,7 @@ fn run(row: &SqlRow) -> AppResult<Run> {
         id: row.text("id")?,
         batch_id: row.text("batch_id")?,
         review_id: row.opt_text("review_id")?,
+        parent_run_id: row.opt_text("parent_run_id")?,
         state,
         version: row.i64("version")?,
         effect_count: row.i64("effect_count")?,
@@ -135,7 +156,7 @@ async fn materialize_page(
             SqlArg::I64(previous), SqlArg::I64(PAGE)],
     ).await?;
     let mut cursor = previous;
-    let mut values = Vec::with_capacity(rows.len());
+    let mut chosen = Vec::with_capacity(rows.len());
     for item in &rows {
         cursor = item.i64("sequence")?;
         let Some(group) = item.opt_text("chosen_group")? else {
@@ -145,17 +166,12 @@ async fn materialize_page(
             group_version: item.i64("source_version")?,
             snapshot: decode_copy(item, "snapshot")?,
             destination_key: item.opt_text("destination_key")?,
+            create_folder: false,
+            undo_destination: None,
         };
-        values.push(vec![
-            text(&run.id),
-            SqlArg::I64(cursor),
-            text(group),
-            text(&binding.source.drive_id),
-            text(&intent.snapshot.before.id),
-            text("PENDING"),
-            serialize(&intent)?,
-        ]);
+        chosen.push((group, intent));
     }
+    let values = folders::prepare_page(tx, &run, &binding.source.drive_id, chosen).await?;
     run.effect_count += values.len() as i64;
     run.version += 1;
     SqlRuntime::execute_batch_insert(
@@ -192,6 +208,9 @@ async fn copy_checkpoint(
     run: Run,
     schedule: CopySchedule,
 ) -> AppResult<Run> {
+    if let Some(original) = row.opt_text("parent_run_id")? {
+        return undo::copy_page(tx, row, run, &original, schedule.now).await;
+    }
     let binding: Binding = decode_copy(row, "binding")?;
     let approval: Approval = decode_copy(row, "request_body")?;
     let owner = row.text("owner_id")?;
@@ -211,7 +230,7 @@ impl IntakeStore {
     pub(super) async fn next_copy(&self, now: DateTime<Utc>) -> AppResult<Option<CopyWork>> {
         let Some(mut row) = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            "SELECT id, version, attempts, next_run_at FROM ps_intake_exec_runs WHERE state = 'COPYING'
+            "SELECT id, version, attempts, next_run_at FROM ps_intake_exec_runs WHERE state = 'COPYING' AND parent_run_id IS NULL
              ORDER BY next_run_at NULLS LAST, id LIMIT 1",
             &[],
         )
@@ -225,7 +244,7 @@ impl IntakeStore {
             && let Some(legacy) = SqlRuntime::fetch_optional(
                 self.datastore.read_exec(),
                 "SELECT id, version, attempts FROM ps_intake_exec_runs
-                 WHERE state = 'COPYING' AND next_run_at IS NULL
+                 WHERE state = 'COPYING' AND parent_run_id IS NULL AND next_run_at IS NULL
                  ORDER BY next_run_at NULLS LAST, id LIMIT 1",
                 &[],
             )
@@ -387,7 +406,8 @@ impl Repository for IntakeStore {
                 ).await? {
                     let run = run(&row)?;
                     check_access(&libraries, &run.library_ids)?;
-                    if decode_copy::<Approval>(&row, "request_body")? != approval {
+                    if row.opt_text("parent_run_id")?.is_some()
+                        || decode_copy::<Approval>(&row, "request_body")? != approval {
                         return Err(refusal(refusal::REQUEST_REUSED));
                     }
                     if run.state == RunState::Copying {
@@ -442,12 +462,9 @@ impl Repository for IntakeStore {
                 check_access(&libraries, &library_ids)?;
                 check_nonempty(tx, &approval).await?;
 
-                let write_revision = SqlRuntime::fetch_optional(
-                    SqlExec::Tx(tx),
-                    "SELECT revision FROM ps_drive_write_access
-                     WHERE account_id = {} AND credential_revision = {}",
-                    &[text(&context.inventory.account_id), SqlArg::I64(context.inventory.credential_revision)],
-                ).await?.map(|row| row.i64("revision")).transpose()?;
+                let write_revision = write_revision(
+                    tx, &context.inventory.account_id, context.inventory.credential_revision,
+                ).await?;
                 let binding = Binding {
                     account_id: context.inventory.account_id.clone(),
                     credential_revision: context.inventory.credential_revision,
@@ -478,6 +495,7 @@ impl Repository for IntakeStore {
                     id,
                     batch_id: review.batch,
                     review_id: Some(review.id),
+                    parent_run_id: None,
                     state: RunState::Copying,
                     version: 1,
                     effect_count: 0,
@@ -575,9 +593,9 @@ impl Repository for IntakeStore {
         after: i64,
         limit: u32,
     ) -> AppResult<Vec<Effect>> {
-        let mut sql = String::from(
-            "SELECT sequence, group_id, state, intent, proof, reason_code FROM ps_intake_exec_effects
-                                    WHERE run_id = {} AND sequence > {}",
+        let mut sql = format!(
+            "SELECT {EFFECT} FROM ps_intake_exec_effects
+                                    WHERE run_id = {{}} AND sequence > {{}}",
         );
         let mut args = vec![text(id), SqlArg::I64(after)];
         if let Some(group) = group {
@@ -591,6 +609,26 @@ impl Repository for IntakeStore {
             .iter()
             .map(effect)
             .collect()
+    }
+
+    async fn undo_page(
+        &self,
+        owner: &str,
+        scope: &undo::UndoScope,
+        before: i64,
+        limit: u32,
+    ) -> AppResult<undo::UndoPage> {
+        undo::preview(self, owner, scope, before, limit).await
+    }
+
+    async fn confirm_undo(
+        &self,
+        owner: &str,
+        libraries: &[String],
+        request: &undo::UndoRequest,
+        now: DateTime<Utc>,
+    ) -> AppResult<Run> {
+        undo::confirm(self, owner, libraries, request, now).await
     }
 }
 
@@ -607,5 +645,8 @@ fn effect(row: &SqlRow) -> AppResult<Effect> {
         intent: deserialize(row, "intent")?,
         reason: row.opt_text("reason_code")?,
         receipt,
+        created_parents: vec![],
+        original_sequence: row.opt_i64("original_sequence")?,
+        undone_by_run_id: row.opt_text("undone_by_run_id")?,
     })
 }

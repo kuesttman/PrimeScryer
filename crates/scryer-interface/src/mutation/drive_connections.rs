@@ -7,6 +7,7 @@ use scryer_application::drive_connections::{DriveConnections, SecretText};
 use scryer_application::intake::{
     InventoryState,
     archive_scope::SetLibraryDriveBinding,
+    execution::undo::{UndoRequest, UndoScope},
     execution::{Approval, Command, Control},
     execution_review::{Request, Selection},
     identification::GroupResolution,
@@ -614,6 +615,37 @@ impl DriveConnectionMutations {
         #[graphql(desc = "The execution version the caller last read.")] expected_version: Long,
     ) -> GqlResult<IntakeExecutionPayload> {
         control_execution(ctx, execution_id, expected_version, Command::Cancel).await
+    }
+
+    /// Queues the reviewed inverse moves under their own execution.
+    async fn confirm_intake_undo(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The original execution ID.")] execution_id: ID,
+        #[graphql(desc = "The reviewed group ID, or omit for the reviewed entire execution.")]
+        group_id: Option<ID>,
+        #[graphql(desc = "The original execution version from the undo review.")] expected_version: Long,
+        #[graphql(desc = "The caller's idempotency key for this undo.")] request_id: String,
+    ) -> GqlResult<IntakeExecutionPayload> {
+        let (drive, actor) = intake(ctx).await?;
+        drive
+            .intake_execution()
+            .map_err(to_gql_error)?
+            .confirm_undo(
+                &app_from_ctx(ctx)?,
+                &actor,
+                UndoRequest {
+                    scope: UndoScope {
+                        run_id: execution_id.0,
+                        group_id: group_id.map(|id| id.0),
+                    },
+                    expected_version: expected_version.0,
+                    request_id,
+                },
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
     }
 
     /// Saves the source and rules of the caller's completed scan as a named profile.

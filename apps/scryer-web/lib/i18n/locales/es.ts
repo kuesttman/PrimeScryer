@@ -17860,6 +17860,47 @@ const es: LocaleDictionary = {
     "Google Drive aún no ha confirmado este cambio.",
   "intake.refusal.execEffectDiverged":
     "El archivo de Google Drive cambió fuera de esta ejecución.",
+  "intake.refusal.execVersionChanged":
+    "La ejecución cambió. Actualiza e inténtalo de nuevo.",
+  "intake.refusal.execState":
+    "La acción no está disponible en el estado actual de la ejecución.",
+  "intake.refusal.execReceiptExpired":
+    "La autorización de escritura en Drive para este intento ha caducado.",
+  "intake.refusal.execWriteGrantChanged":
+    "El permiso de escritura en Drive cambió.",
+  "intake.refusal.execPermissionChanged":
+    "El operador ya no tiene el acceso necesario.",
+  "intake.refusal.execItemBusy":
+    "Una acción pendiente reserva el archivo, la copia conservada o el destino.",
+  "intake.refusal.execSourceChanged":
+    "El archivo de origen ya no coincide con la evidencia aprobada.",
+  "intake.refusal.execSurvivorUnproved":
+    "No se pudo verificar la copia aprobada que debía conservarse.",
+  "intake.refusal.execSourcePublished":
+    "El archivo de origen está en una biblioteca publicada.",
+  "intake.refusal.execRetryReady":
+    "El origen sigue coincidiendo con la evidencia. Confirma para reintentar la acción.",
+  "intake.refusal.execRestored":
+    "Esta ejecución se restauró. Inicia una nueva revisión.",
+  "intake.refusal.execPauseRequested":
+    "La pausa está a la espera de verificar una posible escritura en Drive.",
+  "intake.refusal.execCancelRequested":
+    "La cancelación está a la espera de verificar una posible escritura en Drive.",
+  "intake.refusal.undoNotAvailable":
+    "No hay movimientos confirmados que se puedan deshacer.",
+  "intake.refusal.undoEffectChanged":
+    "El archivo ya no coincide con la evidencia registrada tras el movimiento.",
+  "intake.refusal.undoOriginMissing":
+    "No se pudo verificar la carpeta original en la zona de entrada aprobada.",
+  "intake.refusal.undoOriginOccupied":
+    "Ese nombre ya está en uso en la carpeta original.",
+  "intake.refusal.undoGroupUncertain":
+    "Aún hay que verificar una posible escritura en Drive en este grupo.",
+  "intake.refusal.undoAlreadyPending":
+    "Ya hay una reversión pendiente para esta ejecución.",
+  "intake.refusal.undoAlreadyDone": "Este movimiento ya se ha deshecho.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Se confirmó la escritura en Drive, pero otro elemento tiene el mismo nombre.",
   "intake.refusal.scanFailed": "El escaneo de entrada no pudo continuar.",
   "intake.refusal.globInvalid":
     "El patrón glob no es válido o usa una sintaxis incompatible.",

@@ -17958,6 +17958,46 @@ const el: LocaleDictionary = {
     "Το Google Drive δεν έχει επιβεβαιώσει ακόμη αυτή την αλλαγή.",
   "intake.refusal.execEffectDiverged":
     "Το αρχείο στο Google Drive άλλαξε εκτός αυτής της εκτέλεσης.",
+  "intake.refusal.execVersionChanged":
+    "Η εκτέλεση άλλαξε. Ανανεώστε και δοκιμάστε ξανά.",
+  "intake.refusal.execState":
+    "Η ενέργεια δεν είναι διαθέσιμη στην τρέχουσα κατάσταση εκτέλεσης.",
+  "intake.refusal.execReceiptExpired":
+    "Η άδεια εγγραφής στο Drive για αυτή την προσπάθεια έληξε.",
+  "intake.refusal.execWriteGrantChanged": "Η άδεια εγγραφής στο Drive άλλαξε.",
+  "intake.refusal.execPermissionChanged":
+    "Ο χειριστής δεν έχει πλέον την απαιτούμενη πρόσβαση.",
+  "intake.refusal.execItemBusy":
+    "Μια εκκρεμής ενέργεια δεσμεύει το αρχείο, το αντίγραφο που διατηρείται ή τον προορισμό.",
+  "intake.refusal.execSourceChanged":
+    "Το αρχείο προέλευσης δεν συμφωνεί πλέον με τα εγκεκριμένα στοιχεία.",
+  "intake.refusal.execSurvivorUnproved":
+    "Δεν ήταν δυνατή η επαλήθευση του εγκεκριμένου αντιγράφου που διατηρείται.",
+  "intake.refusal.execSourcePublished":
+    "Το αρχείο προέλευσης βρίσκεται σε δημοσιευμένη βιβλιοθήκη.",
+  "intake.refusal.execRetryReady":
+    "Η προέλευση εξακολουθεί να συμφωνεί με τα στοιχεία. Επιβεβαιώστε για νέα προσπάθεια.",
+  "intake.refusal.execRestored":
+    "Αυτή η εκτέλεση επαναφέρθηκε. Ξεκινήστε νέο έλεγχο.",
+  "intake.refusal.execPauseRequested":
+    "Η παύση περιμένει επιβεβαίωση πιθανής εγγραφής στο Drive.",
+  "intake.refusal.execCancelRequested":
+    "Η ακύρωση περιμένει επιβεβαίωση πιθανής εγγραφής στο Drive.",
+  "intake.refusal.undoNotAvailable":
+    "Δεν υπάρχουν επιβεβαιωμένες μετακινήσεις προς αναίρεση.",
+  "intake.refusal.undoEffectChanged":
+    "Το αρχείο δεν συμφωνεί πλέον με τα στοιχεία που καταγράφηκαν μετά τη μετακίνηση.",
+  "intake.refusal.undoOriginMissing":
+    "Δεν ήταν δυνατή η επαλήθευση του αρχικού φακέλου στην εγκεκριμένη περιοχή εισαγωγής.",
+  "intake.refusal.undoOriginOccupied":
+    "Αυτό το όνομα χρησιμοποιείται ήδη στον αρχικό φάκελο.",
+  "intake.refusal.undoGroupUncertain":
+    "Εκκρεμεί η επαλήθευση πιθανής εγγραφής στο Drive για αυτή την ομάδα.",
+  "intake.refusal.undoAlreadyPending":
+    "Υπάρχει ήδη εκκρεμής αναίρεση για αυτή την εκτέλεση.",
+  "intake.refusal.undoAlreadyDone": "Αυτή η μετακίνηση έχει ήδη αναιρεθεί.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Η εγγραφή στο Drive επιβεβαιώθηκε, αλλά άλλο στοιχείο έχει το ίδιο όνομα.",
   "intake.refusal.scanFailed":
     "Η σάρωση εισερχομένων δεν μπόρεσε να συνεχιστεί.",
   "intake.refusal.globInvalid":

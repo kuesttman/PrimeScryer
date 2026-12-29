@@ -17585,6 +17585,45 @@ const uk: LocaleDictionary = {
     "Google Диск ще не підтвердив цю зміну.",
   "intake.refusal.execEffectDiverged":
     "Файл на Google Диску змінився поза цим виконанням.",
+  "intake.refusal.execVersionChanged":
+    "Виконання змінилося. Оновіть дані й повторіть спробу.",
+  "intake.refusal.execState": "Ця дія недоступна в поточному стані виконання.",
+  "intake.refusal.execReceiptExpired":
+    "Дозвіл на запис на Диск для цієї спроби сплив.",
+  "intake.refusal.execWriteGrantChanged": "Дозвіл на запис на Диск змінився.",
+  "intake.refusal.execPermissionChanged":
+    "Оператор більше не має потрібного доступу.",
+  "intake.refusal.execItemBusy":
+    "Операція в очікуванні резервує файл, збережену копію або місце призначення.",
+  "intake.refusal.execSourceChanged":
+    "Вихідний файл більше не відповідає затвердженим доказам.",
+  "intake.refusal.execSurvivorUnproved":
+    "Не вдалося перевірити затверджену копію, яку треба зберегти.",
+  "intake.refusal.execSourcePublished":
+    "Вихідний файл міститься в опублікованій бібліотеці.",
+  "intake.refusal.execRetryReady":
+    "Джерело досі відповідає доказам. Підтвердьте повтор операції.",
+  "intake.refusal.execRestored":
+    "Це виконання відновлено. Почніть нову перевірку.",
+  "intake.refusal.execPauseRequested":
+    "Призупинення очікує перевірки можливого запису на Диск.",
+  "intake.refusal.execCancelRequested":
+    "Скасування очікує перевірки можливого запису на Диск.",
+  "intake.refusal.undoNotAvailable":
+    "Немає підтверджених переміщень для скасування.",
+  "intake.refusal.undoEffectChanged":
+    "Файл більше не відповідає доказам, збереженим після переміщення.",
+  "intake.refusal.undoOriginMissing":
+    "Не вдалося перевірити початкову папку в затвердженій області приймання.",
+  "intake.refusal.undoOriginOccupied":
+    "Ця назва вже використовується в початковій папці.",
+  "intake.refusal.undoGroupUncertain":
+    "У цій групі ще потрібно перевірити можливий запис на Диск.",
+  "intake.refusal.undoAlreadyPending":
+    "Для цього виконання вже відкрито операцію повернення.",
+  "intake.refusal.undoAlreadyDone": "Це переміщення вже скасовано.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Запис на Диск підтверджено, але інший елемент має таку саму назву.",
   "intake.refusal.scanFailed":
     "Не вдалося продовжити сканування вхідної папки.",
   "intake.refusal.globInvalid":

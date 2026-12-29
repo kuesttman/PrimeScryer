@@ -137,7 +137,7 @@ pub struct Proof {
 }
 
 impl Proof {
-    fn from_item(item: &DriveItem, path: String) -> Self {
+    pub(super) fn from_item(item: &DriveItem, path: String) -> Self {
         Self {
             id: item.id.clone(),
             name: item.name.clone(),
@@ -808,6 +808,23 @@ impl<'a> Reads<'a> {
         Err(Block(refusal::EXEC_DRIVE_READ))
     }
 
+    async fn ensure_name_available(
+        &self,
+        parent: &DriveItem,
+        name: &str,
+        permitted_id: &str,
+    ) -> Result<(), &'static str> {
+        let names = self.list(parent).await.map_err(|block| block.0)?;
+        let normal: String = name.nfc().collect();
+        if names
+            .get(&normal)
+            .is_some_and(|items| items.iter().any(|item| item.id != permitted_id))
+        {
+            return Err(scryer_google_drive::write_codes::DRIVE_WRITE_APPLIED_NAME_DUPLICATE);
+        }
+        Ok(())
+    }
+
     pub(super) async fn child(
         &mut self,
         parent: &DriveItem,
@@ -1084,6 +1101,7 @@ pub(super) async fn archive_preflight(
     context: &ReviewContext,
     snapshot: &Snapshot,
     protected: &[String],
+    created_parents: &[String],
 ) -> Result<
     (
         scryer_google_drive::DriveWriteSnapshot,
@@ -1091,7 +1109,7 @@ pub(super) async fn archive_preflight(
     ),
     &'static str,
 > {
-    use scryer_google_drive::{DriveWriteDestination, DriveWriteParent, DriveWriteSnapshot};
+    use scryer_google_drive::{DriveWriteDestination, DriveWriteSnapshot};
 
     let source = &context.inventory.source;
     let base = discard_segments(context).map_err(|block| block.0)?;
@@ -1208,11 +1226,80 @@ pub(super) async fn archive_preflight(
         return Err(refusal::EXEC_SURVIVOR_UNPROVED);
     }
 
+    let destination =
+        archive_parent(&mut reads, context, snapshot, protected, created_parents).await?;
+    if chain.iter().any(|folder| folder.id == destination.id) {
+        return Err(refusal::EXEC_AREA_OVERLAP);
+    }
+    Ok((
+        DriveWriteSnapshot {
+            id: before.id.clone(),
+            parent_id: before.parent_id.clone(),
+            name: before.name.clone(),
+            drive_id: source.drive_id.clone(),
+            mime_type: item.mime_type,
+            size: item.size,
+            md5: item.md5,
+            version: item.version.ok_or(refusal::EXEC_SOURCE_CHANGED)?,
+        },
+        DriveWriteDestination {
+            name: before.name.clone(),
+            parent: destination,
+        },
+    ))
+}
+
+pub(super) async fn folder_preflight(
+    drive: &dyn ReviewDrive,
+    context: &ReviewContext,
+    snapshot: &Snapshot,
+    protected: &[String],
+    created_parents: &[String],
+) -> Result<scryer_google_drive::DriveWriteDestination, &'static str> {
+    let source = &context.inventory.source;
+    let base = discard_segments(context).map_err(|block| block.0)?;
+    let name = &snapshot.before.name;
+    let depth = snapshot.folders.len();
+    if snapshot.format != 1
+        || snapshot.destination_anchor_id.as_ref() != Some(&source.drive_id)
+        || depth >= base.len() + 2
+        || name.trim().is_empty()
+        || matches!(name.as_str(), "." | "..")
+        || name.contains(['/', '\0'])
+        || name.eq_ignore_ascii_case(crate::library::recycle_bin::RECYCLE_DIR_NAME)
+        || snapshot
+            .folders
+            .iter()
+            .zip(&base)
+            .any(|(segment, expected)| segment.name != *expected)
+        || base.get(depth).is_some_and(|expected| name != expected)
+    {
+        return Err(refusal::EXEC_DESTINATION_MISSING);
+    }
+    let mut reads = Reads::new(drive, &source.drive_id);
+    let parent = archive_parent(&mut reads, context, snapshot, protected, created_parents).await?;
+    Ok(scryer_google_drive::DriveWriteDestination {
+        name: name.clone(),
+        parent,
+    })
+}
+
+async fn archive_parent(
+    reads: &mut Reads<'_>,
+    context: &ReviewContext,
+    snapshot: &Snapshot,
+    protected: &[String],
+    created_parents: &[String],
+) -> Result<scryer_google_drive::DriveWriteParent, &'static str> {
+    let source = &context.inventory.source;
     let mut destination = reads
         .folder(&source.drive_id)
         .await
         .map_err(|block| block.0)?;
     let mut inside_root = destination.id == source.root_id;
+    if destination.id == source.folder_id || protected.contains(&destination.id) {
+        return Err(refusal::EXEC_AREA_OVERLAP);
+    }
     for segment in &snapshot.folders {
         let id = segment
             .id
@@ -1230,34 +1317,23 @@ pub(super) async fn archive_preflight(
         if folder.id == source.folder_id || protected.contains(&folder.id) {
             return Err(refusal::EXEC_AREA_OVERLAP);
         }
+        if created_parents.iter().any(|created| created == id) {
+            reads
+                .ensure_name_available(&destination, &folder.name, id)
+                .await?;
+        }
         inside_root |= folder.id == source.root_id;
         destination = folder;
     }
-    if !inside_root || chain.iter().any(|folder| folder.id == destination.id) {
+    if !inside_root {
         return Err(refusal::EXEC_AREA_OVERLAP);
     }
-    let parent_id = single_parent(&destination).map(str::to_owned);
-    Ok((
-        DriveWriteSnapshot {
-            id: before.id.clone(),
-            parent_id: before.parent_id.clone(),
-            name: before.name.clone(),
-            drive_id: source.drive_id.clone(),
-            mime_type: item.mime_type,
-            size: item.size,
-            md5: item.md5,
-            version: item.version.ok_or(refusal::EXEC_SOURCE_CHANGED)?,
-        },
-        DriveWriteDestination {
-            name: before.name.clone(),
-            parent: DriveWriteParent {
-                id: destination.id,
-                parent_id,
-                name: destination.name,
-                drive_id: source.drive_id.clone(),
-            },
-        },
-    ))
+    Ok(scryer_google_drive::DriveWriteParent {
+        parent_id: single_parent(&destination).map(str::to_owned),
+        id: destination.id,
+        name: destination.name,
+        drive_id: source.drive_id.clone(),
+    })
 }
 
 /// A failure to list names after proving the file does not discard the proof.
@@ -1281,15 +1357,9 @@ pub(super) async fn archive_collision(
     if parent.name != parent_name || single_parent(&parent) != parent_parent_id {
         return Err(refusal::EXEC_AREA_OVERLAP);
     }
-    let names = reads.list(&parent).await.map_err(|block| block.0)?;
-    let normal: String = after.name.nfc().collect();
-    if names
-        .get(&normal)
-        .is_some_and(|items| items.iter().any(|item| item.id != after.id))
-    {
-        return Err(scryer_google_drive::write_codes::DRIVE_WRITE_APPLIED_NAME_DUPLICATE);
-    }
-    Ok(())
+    reads
+        .ensure_name_available(&parent, &after.name, &after.id)
+        .await
 }
 
 async fn materialize(

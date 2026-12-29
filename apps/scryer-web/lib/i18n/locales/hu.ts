@@ -17597,6 +17597,46 @@ const hu: LocaleDictionary = {
     "A Google Drive még nem erősítette meg ezt a módosítást.",
   "intake.refusal.execEffectDiverged":
     "A Google Drive-on lévő fájl ezen a végrehajtáson kívül módosult.",
+  "intake.refusal.execVersionChanged":
+    "A végrehajtás megváltozott. Frissíts, és próbáld újra.",
+  "intake.refusal.execState":
+    "Ez a művelet a végrehajtás jelenlegi állapotában nem érhető el.",
+  "intake.refusal.execReceiptExpired":
+    "A Drive-írási engedély lejárt ehhez a kísérlethez.",
+  "intake.refusal.execWriteGrantChanged":
+    "A Drive írási jogosultsága megváltozott.",
+  "intake.refusal.execPermissionChanged":
+    "A kezelőnek már nincs meg a szükséges hozzáférése.",
+  "intake.refusal.execItemBusy":
+    "Egy függőben lévő művelet lefoglalja a fájlt, a megőrzött példányt vagy a célhelyet.",
+  "intake.refusal.execSourceChanged":
+    "A forrásfájl már nem egyezik a jóváhagyott bizonyítékkal.",
+  "intake.refusal.execSurvivorUnproved":
+    "A jóváhagyott megőrzendő példányt nem sikerült ellenőrizni.",
+  "intake.refusal.execSourcePublished":
+    "A forrásfájl egy közzétett médiatárban található.",
+  "intake.refusal.execRetryReady":
+    "A forrás továbbra is egyezik a bizonyítékkal. Erősítsd meg a művelet újrapróbálását.",
+  "intake.refusal.execRestored":
+    "Ez a végrehajtás visszaállításból származik. Indíts új felülvizsgálatot.",
+  "intake.refusal.execPauseRequested":
+    "A szüneteltetés egy lehetséges Drive-írás ellenőrzésére vár.",
+  "intake.refusal.execCancelRequested":
+    "A megszakítás egy lehetséges Drive-írás ellenőrzésére vár.",
+  "intake.refusal.undoNotAvailable": "Nincs visszavonható, igazolt áthelyezés.",
+  "intake.refusal.undoEffectChanged":
+    "A fájl már nem egyezik az áthelyezés után rögzített bizonyítékkal.",
+  "intake.refusal.undoOriginMissing":
+    "Az eredeti mappát nem sikerült ellenőrizni a jóváhagyott beérkezési területen.",
+  "intake.refusal.undoOriginOccupied":
+    "Ez a név már használatban van az eredeti mappában.",
+  "intake.refusal.undoGroupUncertain":
+    "Ebben a csoportban még ellenőrizni kell egy lehetséges Drive-írást.",
+  "intake.refusal.undoAlreadyPending":
+    "Ehhez a végrehajtáshoz már tartozik nyitott visszavonás.",
+  "intake.refusal.undoAlreadyDone": "Ezt az áthelyezést már visszavonták.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "A Drive-írás igazolt, de egy másik elem neve megegyezik.",
   "intake.refusal.scanFailed": "A beérkező fájlok beolvasása nem folytatható.",
   "intake.refusal.globInvalid":
     "A glob minta érvénytelen, vagy nem támogatott szintaxist használ.",

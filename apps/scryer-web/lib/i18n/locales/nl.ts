@@ -17651,6 +17651,47 @@ const nl: LocaleDictionary = {
     "Google Drive heeft deze wijziging nog niet bevestigd.",
   "intake.refusal.execEffectDiverged":
     "Het bestand op Google Drive is buiten deze uitvoering gewijzigd.",
+  "intake.refusal.execVersionChanged":
+    "De uitvoering is gewijzigd. Vernieuw en probeer het opnieuw.",
+  "intake.refusal.execState":
+    "Deze actie is niet beschikbaar in de huidige uitvoeringsstatus.",
+  "intake.refusal.execReceiptExpired":
+    "De schrijftoestemming voor deze poging op Drive is verlopen.",
+  "intake.refusal.execWriteGrantChanged":
+    "De schrijfrechten op Drive zijn gewijzigd.",
+  "intake.refusal.execPermissionChanged":
+    "De beheerder heeft niet langer de vereiste toegang.",
+  "intake.refusal.execItemBusy":
+    "Een openstaande bewerking reserveert het bestand, de te behouden kopie of de bestemming.",
+  "intake.refusal.execSourceChanged":
+    "Het bronbestand komt niet meer overeen met het goedgekeurde bewijs.",
+  "intake.refusal.execSurvivorUnproved":
+    "De goedgekeurde te behouden kopie kon niet worden geverifieerd.",
+  "intake.refusal.execSourcePublished":
+    "Het bronbestand staat in een gepubliceerde bibliotheek.",
+  "intake.refusal.execRetryReady":
+    "De bron komt nog overeen met het bewijs. Bevestig om de bewerking opnieuw te proberen.",
+  "intake.refusal.execRestored":
+    "Deze uitvoering is hersteld. Start een nieuwe beoordeling.",
+  "intake.refusal.execPauseRequested":
+    "Pauzeren wacht op verificatie van een mogelijke schrijfbewerking op Drive.",
+  "intake.refusal.execCancelRequested":
+    "Annuleren wacht op verificatie van een mogelijke schrijfbewerking op Drive.",
+  "intake.refusal.undoNotAvailable":
+    "Er zijn geen bevestigde verplaatsingen om ongedaan te maken.",
+  "intake.refusal.undoEffectChanged":
+    "Het bestand komt niet meer overeen met het bewijs van na de verplaatsing.",
+  "intake.refusal.undoOriginMissing":
+    "De oorspronkelijke map kon niet worden geverifieerd in het goedgekeurde invoergebied.",
+  "intake.refusal.undoOriginOccupied":
+    "Die naam is al in gebruik in de oorspronkelijke map.",
+  "intake.refusal.undoGroupUncertain":
+    "Een mogelijke schrijfbewerking op Drive in deze groep moet nog worden geverifieerd.",
+  "intake.refusal.undoAlreadyPending":
+    "Voor deze uitvoering staat al een terugdraaiing open.",
+  "intake.refusal.undoAlreadyDone": "Deze verplaatsing is al ongedaan gemaakt.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "De schrijfbewerking op Drive is bevestigd, maar een ander item heeft dezelfde naam.",
   "intake.refusal.scanFailed": "De invoerscan kon niet doorgaan.",
   "intake.refusal.globInvalid":
     "Het globpatroon is ongeldig of gebruikt niet-ondersteunde syntaxis.",

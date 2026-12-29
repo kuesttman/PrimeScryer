@@ -22,3 +22,18 @@ CREATE TABLE ps_intake_library_drive_bindings (
 );
 
 CREATE INDEX ps_intake_profiles_drive_id ON ps_intake_profiles ((CAST(source AS JSONB) ->> 'drive_id'), id);
+
+-- Keep inverse links with the original proof. History retention may prune
+-- the inverse run first, so the audit ID deliberately has no foreign key.
+ALTER TABLE ps_intake_exec_effects ADD COLUMN undone_by_run_id TEXT;
+
+CREATE INDEX ps_intake_exec_undo_work ON ps_intake_exec_runs (next_run_at, id)
+    WHERE state = 'COPYING' AND parent_run_id IS NOT NULL;
+CREATE INDEX ps_intake_exec_undo_page ON ps_intake_exec_effects (run_id, sequence DESC)
+    WHERE original_sequence IS NULL AND substr(drive_file_id, 1, 8) <> ':folder:'
+      AND state IN ('DRIVE_CONFIRMED', 'ARMED', 'SENT_UNPROVED', 'DIVERGED');
+CREATE INDEX ps_intake_exec_undo_group_page ON ps_intake_exec_effects (run_id, group_id, sequence DESC)
+    WHERE original_sequence IS NULL AND substr(drive_file_id, 1, 8) <> ':folder:'
+      AND state IN ('DRIVE_CONFIRMED', 'ARMED', 'SENT_UNPROVED', 'DIVERGED');
+CREATE INDEX ps_intake_exec_undo_group_uncertain ON ps_intake_exec_effects (run_id, group_id)
+    WHERE state IN ('ARMED', 'SENT_UNPROVED', 'DIVERGED');

@@ -17737,6 +17737,47 @@ const pt_BR: LocaleDictionary = {
     "O Google Drive ainda não confirmou esta mudança.",
   "intake.refusal.execEffectDiverged":
     "O arquivo no Google Drive mudou fora desta execução.",
+  "intake.refusal.execVersionChanged":
+    "A execução mudou. Atualize e tente de novo.",
+  "intake.refusal.execState":
+    "Essa ação está indisponível no estado atual da execução.",
+  "intake.refusal.execReceiptExpired":
+    "A autorização de escrita no Drive para esta tentativa expirou.",
+  "intake.refusal.execWriteGrantChanged":
+    "A permissão de escrita no Drive mudou.",
+  "intake.refusal.execPermissionChanged":
+    "O operador perdeu o acesso necessário.",
+  "intake.refusal.execItemBusy":
+    "Um efeito pendente reserva o arquivo, a cópia sobrevivente ou o destino.",
+  "intake.refusal.execSourceChanged":
+    "O arquivo de origem já não confere com a prova aprovada.",
+  "intake.refusal.execSurvivorUnproved":
+    "Não foi possível comprovar a cópia sobrevivente aprovada.",
+  "intake.refusal.execSourcePublished":
+    "O arquivo de origem está em uma biblioteca publicada.",
+  "intake.refusal.execRetryReady":
+    "A origem ainda confere com a prova. Confirme para tentar o efeito de novo.",
+  "intake.refusal.execRestored":
+    "Esta execução foi restaurada. Inicie uma nova revisão.",
+  "intake.refusal.execPauseRequested":
+    "A pausa aguarda a comprovação de uma possível escrita no Drive.",
+  "intake.refusal.execCancelRequested":
+    "O cancelamento aguarda a comprovação de uma possível escrita no Drive.",
+  "intake.refusal.undoNotAvailable":
+    "Não há movimentos confirmados para desfazer.",
+  "intake.refusal.undoEffectChanged":
+    "O arquivo já não confere com a prova gravada após o movimento.",
+  "intake.refusal.undoOriginMissing":
+    "Não foi possível comprovar a pasta original na área de entrada aprovada.",
+  "intake.refusal.undoOriginOccupied":
+    "Esse nome já está em uso na pasta original.",
+  "intake.refusal.undoGroupUncertain":
+    "Ainda é preciso apurar uma possível escrita no Drive neste grupo.",
+  "intake.refusal.undoAlreadyPending":
+    "Já existe um desfazer em aberto para esta execução.",
+  "intake.refusal.undoAlreadyDone": "Este movimento já foi desfeito.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "A escrita no Drive foi confirmada, mas outro item tem o mesmo nome.",
   "intake.refusal.scanFailed": "A varredura da entrada não pôde continuar.",
   "intake.refusal.globInvalid":
     "O padrão glob é inválido ou usa sintaxe incompatível.",

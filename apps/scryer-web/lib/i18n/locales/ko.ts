@@ -17127,6 +17127,44 @@ const ko: LocaleDictionary = {
     "Google Drive에서 아직 이 변경을 확인하지 않았습니다.",
   "intake.refusal.execEffectDiverged":
     "Google Drive의 파일이 이 실행과 별개로 변경되었습니다.",
+  "intake.refusal.execVersionChanged":
+    "실행이 변경되었습니다. 새로 고친 후 다시 시도하세요.",
+  "intake.refusal.execState": "현재 실행 상태에서는 이 작업을 할 수 없습니다.",
+  "intake.refusal.execReceiptExpired":
+    "이번 시도의 Drive 쓰기 승인이 만료되었습니다.",
+  "intake.refusal.execWriteGrantChanged": "Drive 쓰기 권한이 변경되었습니다.",
+  "intake.refusal.execPermissionChanged":
+    "운영자에게 필요한 접근 권한이 더 이상 없습니다.",
+  "intake.refusal.execItemBusy":
+    "대기 중인 작업이 파일, 보존할 사본 또는 대상을 예약하고 있습니다.",
+  "intake.refusal.execSourceChanged":
+    "원본 파일이 승인된 증거와 더 이상 일치하지 않습니다.",
+  "intake.refusal.execSurvivorUnproved":
+    "보존하기로 승인된 사본을 확인하지 못했습니다.",
+  "intake.refusal.execSourcePublished":
+    "원본 파일이 게시된 라이브러리에 있습니다.",
+  "intake.refusal.execRetryReady":
+    "원본이 여전히 증거와 일치합니다. 작업을 다시 시도하려면 확인하세요.",
+  "intake.refusal.execRestored":
+    "이 실행은 복원되었습니다. 새 검토를 시작하세요.",
+  "intake.refusal.execPauseRequested":
+    "일시 중지하려면 Drive 쓰기가 있었는지 먼저 확인해야 합니다.",
+  "intake.refusal.execCancelRequested":
+    "취소하려면 Drive 쓰기가 있었는지 먼저 확인해야 합니다.",
+  "intake.refusal.undoNotAvailable": "되돌릴 수 있는 확인된 이동이 없습니다.",
+  "intake.refusal.undoEffectChanged":
+    "파일이 이동 후 기록된 증거와 더 이상 일치하지 않습니다.",
+  "intake.refusal.undoOriginMissing":
+    "승인된 수집 영역에서 원래 폴더를 확인하지 못했습니다.",
+  "intake.refusal.undoOriginOccupied":
+    "원래 폴더에서 해당 이름을 이미 사용 중입니다.",
+  "intake.refusal.undoGroupUncertain":
+    "이 그룹에 Drive 쓰기가 있었는지 아직 확인해야 합니다.",
+  "intake.refusal.undoAlreadyPending":
+    "이 실행에 대한 되돌리기가 이미 진행 중입니다.",
+  "intake.refusal.undoAlreadyDone": "이 이동은 이미 되돌렸습니다.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Drive 쓰기를 확인했지만 같은 이름의 다른 항목이 있습니다.",
   "intake.refusal.scanFailed": "수신 폴더 스캔을 계속할 수 없습니다.",
   "intake.refusal.globInvalid":
     "glob 패턴이 잘못되었거나 지원하지 않는 구문을 사용합니다.",

@@ -17225,6 +17225,46 @@ const en: LocaleDictionary = {
     "Google Drive has not confirmed this change yet.",
   "intake.refusal.execEffectDiverged":
     "The file on Google Drive changed outside this execution.",
+  "intake.refusal.execVersionChanged":
+    "The execution changed. Refresh and try again.",
+  "intake.refusal.execState":
+    "This action is unavailable in the current execution state.",
+  "intake.refusal.execReceiptExpired":
+    "The Drive write authorization for this attempt expired.",
+  "intake.refusal.execWriteGrantChanged": "The Drive write grant changed.",
+  "intake.refusal.execPermissionChanged":
+    "The operator no longer has the required access.",
+  "intake.refusal.execItemBusy":
+    "A pending effect reserves the file, surviving copy, or destination.",
+  "intake.refusal.execSourceChanged":
+    "The source file no longer matches the approved evidence.",
+  "intake.refusal.execSurvivorUnproved":
+    "The approved surviving copy could not be verified.",
+  "intake.refusal.execSourcePublished":
+    "The source file is in a published library.",
+  "intake.refusal.execRetryReady":
+    "The source still matches the evidence. Confirm to retry this effect.",
+  "intake.refusal.execRestored":
+    "This execution was restored. Start a new review.",
+  "intake.refusal.execPauseRequested":
+    "Pause is waiting for proof of a possible Drive write.",
+  "intake.refusal.execCancelRequested":
+    "Cancellation is waiting for proof of a possible Drive write.",
+  "intake.refusal.undoNotAvailable":
+    "There are no confirmed moves available to undo.",
+  "intake.refusal.undoEffectChanged":
+    "The file no longer matches the evidence recorded after the move.",
+  "intake.refusal.undoOriginMissing":
+    "The original folder could not be verified in the approved intake area.",
+  "intake.refusal.undoOriginOccupied":
+    "That name is already in use in the original folder.",
+  "intake.refusal.undoGroupUncertain":
+    "A possible Drive write in this group still needs to be verified.",
+  "intake.refusal.undoAlreadyPending":
+    "An undo for this execution is already open.",
+  "intake.refusal.undoAlreadyDone": "This move has already been undone.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "The Drive write was confirmed, but another item has the same name.",
   "intake.refusal.scanFailed": "The intake scan could not continue.",
   "intake.refusal.globInvalid":
     "The glob pattern is invalid or uses unsupported syntax.",

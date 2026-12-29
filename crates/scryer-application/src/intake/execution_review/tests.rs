@@ -236,6 +236,131 @@ impl ReviewDrive for FakeDrive {
 }
 
 #[tokio::test]
+async fn undo_preflight_verifies_original_parent_name_and_the_complete_after_proof() {
+    use super::super::archive_scope::{ArchiveScope, DiscardPath};
+    use super::super::execution::undo::preflight;
+
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let mut drive = FakeDrive {
+            files: vec![
+                item("drive", "", "Shared", true),
+                item("downloads", "drive", "Downloads", true),
+                item("entry", "downloads", "Incoming", true),
+                item("archive", "downloads", "Descartados", true),
+                item("show", "archive", "Show", true),
+                item("season", "show", "Temporada 1", true),
+                item("source", "season", "A.mkv", false),
+                item("survivor", "entry", "B.mkv", false),
+                item("neighbor", "entry", "C.mkv", false),
+                item("outside", "drive", "outside.mkv", false),
+            ],
+            calls: Default::default(),
+            item_error: None,
+            list_error: None,
+            long_listing: false,
+        };
+        let context = ReviewContext {
+            format: 1,
+            inventory: InventorySnapshot {
+                source: super::super::InventorySource {
+                    drive_id: "drive".into(),
+                    root_id: "downloads".into(),
+                    folder_id: "entry".into(),
+                    folder_name: None,
+                },
+                account_id: "account".into(),
+                credential_revision: 1,
+                rules: vec![],
+            },
+            routes: vec![],
+            archive_scope: Some(ArchiveScope {
+                fingerprint: "fixture".into(),
+                complete: true,
+                protected_folders: Default::default(),
+                discard: DiscardPath::default(),
+            }),
+        };
+        let origin = Proof::from_item(&item("source", "entry", "A.mkv", false), "A.mkv".into());
+        drive.files[6].version = Some(8);
+        let archived = Proof::from_item(
+            &drive.files[6],
+            "Downloads/Descartados/Show/Temporada 1/A.mkv".into(),
+        );
+        let intact = drive.files[7..].to_vec();
+        let (from, to) = preflight(
+            &mut Reads::new(&drive, "drive"),
+            &context,
+            &archived,
+            &origin,
+            &[],
+            true,
+        )
+        .await
+        .unwrap();
+        assert_eq!(from.version, 8);
+        assert_eq!(from.parent_id.as_deref(), Some("season"));
+        assert_eq!(to.parent.id, "entry");
+
+        let occupant = item("occupant", "entry", "A.mkv", false);
+        drive.files.push(occupant.clone());
+        assert_eq!(
+            preflight(
+                &mut Reads::new(&drive, "drive"),
+                &context,
+                &archived,
+                &origin,
+                &[],
+                true
+            )
+            .await
+            .err(),
+            Some(refusal::UNDO_ORIGIN_OCCUPIED)
+        );
+        drive.files[6].version = Some(9);
+        assert_eq!(
+            preflight(
+                &mut Reads::new(&drive, "drive"),
+                &context,
+                &archived,
+                &origin,
+                &[],
+                true
+            )
+            .await
+            .err(),
+            Some(refusal::UNDO_EFFECT_CHANGED)
+        );
+        drive.files[6].version = Some(8);
+        drive.files[2].trashed = true;
+        assert_eq!(
+            preflight(
+                &mut Reads::new(&drive, "drive"),
+                &context,
+                &archived,
+                &origin,
+                &[],
+                true
+            )
+            .await
+            .err(),
+            Some(refusal::UNDO_ORIGIN_MISSING)
+        );
+        assert_eq!(drive.files[7..10], intact);
+        assert_eq!(drive.files[10], occupant);
+        assert!(
+            drive
+                .calls
+                .lock()
+                .unwrap()
+                .iter()
+                .all(|(verb, _)| matches!(*verb, "GET" | "LIST"))
+        );
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
 async fn archival_preflight_refuses_changed_evidence_and_name_collisions() {
     tokio::time::timeout(std::time::Duration::from_secs(10), async {
         let mut drive = FakeDrive {
@@ -296,7 +421,7 @@ async fn archival_preflight_refuses_changed_evidence_and_name_collisions() {
             proposed_survivor: None,
         };
         let intact = drive.files[7..].to_vec();
-        let (_, destination) = archive_preflight(&drive, &context, &snapshot, &[])
+        let (_, destination) = archive_preflight(&drive, &context, &snapshot, &[], &[])
             .await
             .ok()
             .unwrap();
@@ -304,7 +429,7 @@ async fn archival_preflight_refuses_changed_evidence_and_name_collisions() {
 
         drive.files[7].version = Some(8);
         assert_eq!(
-            archive_preflight(&drive, &context, &snapshot, &[])
+            archive_preflight(&drive, &context, &snapshot, &[], &[])
                 .await
                 .err(),
             Some(refusal::EXEC_SURVIVOR_UNPROVED)
@@ -312,14 +437,14 @@ async fn archival_preflight_refuses_changed_evidence_and_name_collisions() {
         drive.files[7].version = Some(7);
         drive.files[6].version = Some(8);
         assert_eq!(
-            archive_preflight(&drive, &context, &snapshot, &[])
+            archive_preflight(&drive, &context, &snapshot, &[], &[])
                 .await
                 .err(),
             Some(refusal::EXEC_SOURCE_CHANGED)
         );
         drive.files[6].version = Some(7);
         assert_eq!(
-            archive_preflight(&drive, &context, &snapshot, &["entry".into()])
+            archive_preflight(&drive, &context, &snapshot, &["entry".into()], &[])
                 .await
                 .err(),
             Some(refusal::EXEC_SOURCE_PUBLISHED)
@@ -328,7 +453,7 @@ async fn archival_preflight_refuses_changed_evidence_and_name_collisions() {
         let mut missing = snapshot.clone();
         missing.folders[3].id = None;
         assert_eq!(
-            archive_preflight(&drive, &context, &missing, &[])
+            archive_preflight(&drive, &context, &missing, &[], &[])
                 .await
                 .err(),
             Some(refusal::EXEC_DESTINATION_MISSING)

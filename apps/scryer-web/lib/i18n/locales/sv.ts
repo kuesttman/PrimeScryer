@@ -17603,6 +17603,47 @@ const sv: LocaleDictionary = {
     "Google Drive har inte bekräftat ändringen ännu.",
   "intake.refusal.execEffectDiverged":
     "Filen på Google Drive ändrades utanför den här körningen.",
+  "intake.refusal.execVersionChanged":
+    "Körningen har ändrats. Uppdatera och försök igen.",
+  "intake.refusal.execState":
+    "Åtgärden är inte tillgänglig i körningens nuvarande tillstånd.",
+  "intake.refusal.execReceiptExpired":
+    "Skrivbehörigheten till Drive för detta försök har löpt ut.",
+  "intake.refusal.execWriteGrantChanged":
+    "Skrivbehörigheten till Drive har ändrats.",
+  "intake.refusal.execPermissionChanged":
+    "Operatören har inte längre den åtkomst som krävs.",
+  "intake.refusal.execItemBusy":
+    "En väntande åtgärd reserverar filen, kopian som ska sparas eller målet.",
+  "intake.refusal.execSourceChanged":
+    "Källfilen stämmer inte längre överens med det godkända underlaget.",
+  "intake.refusal.execSurvivorUnproved":
+    "Den godkända kopian som skulle sparas kunde inte verifieras.",
+  "intake.refusal.execSourcePublished":
+    "Källfilen ligger i ett publicerat bibliotek.",
+  "intake.refusal.execRetryReady":
+    "Källan stämmer fortfarande med underlaget. Bekräfta för att försöka igen.",
+  "intake.refusal.execRestored":
+    "Körningen har återställts. Starta en ny granskning.",
+  "intake.refusal.execPauseRequested":
+    "Pausen väntar på verifiering av en möjlig skrivning till Drive.",
+  "intake.refusal.execCancelRequested":
+    "Avbrottet väntar på verifiering av en möjlig skrivning till Drive.",
+  "intake.refusal.undoNotAvailable":
+    "Det finns inga bekräftade flyttar att ångra.",
+  "intake.refusal.undoEffectChanged":
+    "Filen stämmer inte längre med underlaget som sparades efter flytten.",
+  "intake.refusal.undoOriginMissing":
+    "Den ursprungliga mappen kunde inte verifieras i det godkända mottagningsområdet.",
+  "intake.refusal.undoOriginOccupied":
+    "Namnet används redan i den ursprungliga mappen.",
+  "intake.refusal.undoGroupUncertain":
+    "En möjlig skrivning till Drive i gruppen måste fortfarande verifieras.",
+  "intake.refusal.undoAlreadyPending":
+    "Det finns redan en öppen ångraåtgärd för den här körningen.",
+  "intake.refusal.undoAlreadyDone": "Den här flytten har redan ångrats.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Skrivningen till Drive bekräftades, men ett annat objekt har samma namn.",
   "intake.refusal.scanFailed":
     "Skanningen av inkommande filer kunde inte fortsätta.",
   "intake.refusal.globInvalid":

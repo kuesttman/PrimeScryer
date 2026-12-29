@@ -17820,6 +17820,48 @@ const de: LocaleDictionary = {
     "Google Drive hat diese Änderung noch nicht bestätigt.",
   "intake.refusal.execEffectDiverged":
     "Die Datei auf Google Drive wurde außerhalb dieser Ausführung geändert.",
+  "intake.refusal.execVersionChanged":
+    "Die Ausführung wurde geändert. Aktualisiere die Ansicht und versuche es erneut.",
+  "intake.refusal.execState":
+    "Diese Aktion ist im aktuellen Ausführungsstatus nicht verfügbar.",
+  "intake.refusal.execReceiptExpired":
+    "Die Drive-Schreibfreigabe für diesen Versuch ist abgelaufen.",
+  "intake.refusal.execWriteGrantChanged":
+    "Die Schreibfreigabe für Drive wurde geändert.",
+  "intake.refusal.execPermissionChanged":
+    "Die ausführende Person hat den erforderlichen Zugriff verloren.",
+  "intake.refusal.execItemBusy":
+    "Ein ausstehender Vorgang reserviert die Datei, die verbleibende Kopie oder das Ziel.",
+  "intake.refusal.execSourceChanged":
+    "Die Quelldatei stimmt nicht mehr mit dem genehmigten Nachweis überein.",
+  "intake.refusal.execSurvivorUnproved":
+    "Die genehmigte verbleibende Kopie konnte nicht verifiziert werden.",
+  "intake.refusal.execSourcePublished":
+    "Die Quelldatei liegt in einer veröffentlichten Bibliothek.",
+  "intake.refusal.execRetryReady":
+    "Die Quelle entspricht weiterhin dem Nachweis. Bestätige, um den Vorgang erneut zu versuchen.",
+  "intake.refusal.execRestored":
+    "Diese Ausführung wurde wiederhergestellt. Starte eine neue Prüfung.",
+  "intake.refusal.execPauseRequested":
+    "Das Pausieren wartet auf die Klärung eines möglichen Schreibvorgangs in Drive.",
+  "intake.refusal.execCancelRequested":
+    "Der Abbruch wartet auf die Klärung eines möglichen Schreibvorgangs in Drive.",
+  "intake.refusal.undoNotAvailable":
+    "Es gibt keine bestätigten Verschiebungen zum Rückgängigmachen.",
+  "intake.refusal.undoEffectChanged":
+    "Die Datei stimmt nicht mehr mit dem nach der Verschiebung erfassten Nachweis überein.",
+  "intake.refusal.undoOriginMissing":
+    "Der ursprüngliche Ordner konnte im genehmigten Eingangsbereich nicht verifiziert werden.",
+  "intake.refusal.undoOriginOccupied":
+    "Der Name wird im ursprünglichen Ordner bereits verwendet.",
+  "intake.refusal.undoGroupUncertain":
+    "Ein möglicher Schreibvorgang in Drive muss für diese Gruppe noch geprüft werden.",
+  "intake.refusal.undoAlreadyPending":
+    "Für diese Ausführung läuft bereits eine Rücknahme.",
+  "intake.refusal.undoAlreadyDone":
+    "Diese Verschiebung wurde bereits rückgängig gemacht.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Der Drive-Schreibvorgang wurde bestätigt, aber ein anderer Eintrag hat denselben Namen.",
   "intake.refusal.scanFailed":
     "Der Eingangsscan konnte nicht fortgesetzt werden.",
   "intake.refusal.globInvalid":

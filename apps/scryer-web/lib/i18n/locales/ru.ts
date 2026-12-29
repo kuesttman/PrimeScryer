@@ -17718,6 +17718,46 @@ const ru: LocaleDictionary = {
     "Google Диск ещё не подтвердил это изменение.",
   "intake.refusal.execEffectDiverged":
     "Файл на Google Диске изменился вне этого выполнения.",
+  "intake.refusal.execVersionChanged":
+    "Выполнение изменилось. Обновите данные и повторите попытку.",
+  "intake.refusal.execState":
+    "Действие недоступно в текущем состоянии выполнения.",
+  "intake.refusal.execReceiptExpired":
+    "Разрешение на запись на Диск для этой попытки истекло.",
+  "intake.refusal.execWriteGrantChanged":
+    "Разрешение на запись на Диск изменилось.",
+  "intake.refusal.execPermissionChanged":
+    "У оператора больше нет необходимого доступа.",
+  "intake.refusal.execItemBusy":
+    "Ожидающая операция резервирует файл, сохраняемую копию или место назначения.",
+  "intake.refusal.execSourceChanged":
+    "Исходный файл больше не соответствует утверждённым данным проверки.",
+  "intake.refusal.execSurvivorUnproved":
+    "Не удалось проверить утверждённую сохраняемую копию.",
+  "intake.refusal.execSourcePublished":
+    "Исходный файл находится в опубликованной библиотеке.",
+  "intake.refusal.execRetryReady":
+    "Источник по-прежнему соответствует данным проверки. Подтвердите повтор операции.",
+  "intake.refusal.execRestored":
+    "Выполнение восстановлено. Начните новую проверку.",
+  "intake.refusal.execPauseRequested":
+    "Для приостановки нужно проверить возможную запись на Диск.",
+  "intake.refusal.execCancelRequested":
+    "Для отмены нужно проверить возможную запись на Диск.",
+  "intake.refusal.undoNotAvailable":
+    "Нет подтверждённых перемещений, которые можно отменить.",
+  "intake.refusal.undoEffectChanged":
+    "Файл больше не соответствует данным, записанным после перемещения.",
+  "intake.refusal.undoOriginMissing":
+    "Не удалось проверить исходную папку в утверждённой области приёма.",
+  "intake.refusal.undoOriginOccupied": "Это имя уже занято в исходной папке.",
+  "intake.refusal.undoGroupUncertain":
+    "В этой группе ещё нужно проверить возможную запись на Диск.",
+  "intake.refusal.undoAlreadyPending":
+    "Для этого выполнения уже открыта операция возврата.",
+  "intake.refusal.undoAlreadyDone": "Это перемещение уже отменено.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Запись на Диск подтверждена, но у другого элемента такое же имя.",
   "intake.refusal.scanFailed":
     "Не удалось продолжить сканирование входящей папки.",
   "intake.refusal.globInvalid":

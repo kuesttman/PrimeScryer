@@ -17274,6 +17274,46 @@ const tr: LocaleDictionary = {
     "Google Drive bu değişikliği henüz doğrulamadı.",
   "intake.refusal.execEffectDiverged":
     "Google Drive’daki dosya bu yürütmenin dışında değişti.",
+  "intake.refusal.execVersionChanged":
+    "Yürütme değişti. Yenileyip tekrar deneyin.",
+  "intake.refusal.execState":
+    "Bu işlem yürütmenin mevcut durumunda kullanılamıyor.",
+  "intake.refusal.execReceiptExpired":
+    "Bu deneme için Drive yazma yetkisinin süresi doldu.",
+  "intake.refusal.execWriteGrantChanged": "Drive yazma izni değişti.",
+  "intake.refusal.execPermissionChanged":
+    "Operatör artık gerekli erişime sahip değil.",
+  "intake.refusal.execItemBusy":
+    "Bekleyen bir işlem dosyayı, korunan kopyayı veya hedefi ayırmış durumda.",
+  "intake.refusal.execSourceChanged":
+    "Kaynak dosya artık onaylanan kanıtla eşleşmiyor.",
+  "intake.refusal.execSurvivorUnproved":
+    "Korunması onaylanan kopya doğrulanamadı.",
+  "intake.refusal.execSourcePublished":
+    "Kaynak dosya yayımlanmış bir kitaplıkta.",
+  "intake.refusal.execRetryReady":
+    "Kaynak hâlâ kanıtla eşleşiyor. İşlemi yeniden denemek için onaylayın.",
+  "intake.refusal.execRestored":
+    "Bu yürütme geri yüklendi. Yeni bir inceleme başlatın.",
+  "intake.refusal.execPauseRequested":
+    "Duraklatma, olası bir Drive yazma işleminin doğrulanmasını bekliyor.",
+  "intake.refusal.execCancelRequested":
+    "İptal, olası bir Drive yazma işleminin doğrulanmasını bekliyor.",
+  "intake.refusal.undoNotAvailable":
+    "Geri alınabilecek doğrulanmış taşıma yok.",
+  "intake.refusal.undoEffectChanged":
+    "Dosya artık taşıma sonrasında kaydedilen kanıtla eşleşmiyor.",
+  "intake.refusal.undoOriginMissing":
+    "Özgün klasör onaylanan giriş alanında doğrulanamadı.",
+  "intake.refusal.undoOriginOccupied":
+    "Bu ad özgün klasörde zaten kullanılıyor.",
+  "intake.refusal.undoGroupUncertain":
+    "Bu gruptaki olası bir Drive yazma işlemi henüz doğrulanmadı.",
+  "intake.refusal.undoAlreadyPending":
+    "Bu yürütme için zaten açık bir geri alma işlemi var.",
+  "intake.refusal.undoAlreadyDone": "Bu taşıma zaten geri alındı.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Drive yazma işlemi doğrulandı, ancak başka bir öğe aynı adı taşıyor.",
   "intake.refusal.scanFailed": "Gelen dosya taraması devam edemedi.",
   "intake.refusal.globInvalid":
     "Glob deseni geçersiz veya desteklenmeyen bir sözdizimi kullanıyor.",

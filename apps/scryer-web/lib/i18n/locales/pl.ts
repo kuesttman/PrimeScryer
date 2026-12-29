@@ -17694,6 +17694,47 @@ const pl: LocaleDictionary = {
     "Dysk Google jeszcze nie potwierdził tej zmiany.",
   "intake.refusal.execEffectDiverged":
     "Plik na Dysku Google zmienił się poza tym wykonaniem.",
+  "intake.refusal.execVersionChanged":
+    "Wykonanie się zmieniło. Odśwież widok i spróbuj ponownie.",
+  "intake.refusal.execState":
+    "Ta czynność jest niedostępna w bieżącym stanie wykonania.",
+  "intake.refusal.execReceiptExpired":
+    "Zgoda na zapis na Dysku wygasła dla tej próby.",
+  "intake.refusal.execWriteGrantChanged":
+    "Uprawnienie do zapisu na Dysku uległo zmianie.",
+  "intake.refusal.execPermissionChanged":
+    "Operator nie ma już wymaganego dostępu.",
+  "intake.refusal.execItemBusy":
+    "Oczekująca operacja rezerwuje plik, zachowaną kopię lub miejsce docelowe.",
+  "intake.refusal.execSourceChanged":
+    "Plik źródłowy nie jest już zgodny z zatwierdzonymi dowodami.",
+  "intake.refusal.execSurvivorUnproved":
+    "Nie udało się zweryfikować zatwierdzonej kopii do zachowania.",
+  "intake.refusal.execSourcePublished":
+    "Plik źródłowy znajduje się w opublikowanej bibliotece.",
+  "intake.refusal.execRetryReady":
+    "Źródło nadal jest zgodne z dowodami. Potwierdź, aby powtórzyć operację.",
+  "intake.refusal.execRestored":
+    "To wykonanie przywrócono. Rozpocznij nowy przegląd.",
+  "intake.refusal.execPauseRequested":
+    "Wstrzymanie czeka na weryfikację możliwego zapisu na Dysku.",
+  "intake.refusal.execCancelRequested":
+    "Anulowanie czeka na weryfikację możliwego zapisu na Dysku.",
+  "intake.refusal.undoNotAvailable":
+    "Brak potwierdzonych przeniesień do cofnięcia.",
+  "intake.refusal.undoEffectChanged":
+    "Plik nie jest już zgodny z dowodami zapisanymi po przeniesieniu.",
+  "intake.refusal.undoOriginMissing":
+    "Nie udało się zweryfikować pierwotnego folderu w zatwierdzonym obszarze przyjmowania.",
+  "intake.refusal.undoOriginOccupied":
+    "Ta nazwa jest już używana w pierwotnym folderze.",
+  "intake.refusal.undoGroupUncertain":
+    "W tej grupie trzeba jeszcze zweryfikować możliwy zapis na Dysku.",
+  "intake.refusal.undoAlreadyPending":
+    "Cofanie tego wykonania jest już otwarte.",
+  "intake.refusal.undoAlreadyDone": "To przeniesienie zostało już cofnięte.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Zapis na Dysku potwierdzono, ale inny element ma tę samą nazwę.",
   "intake.refusal.scanFailed":
     "Nie udało się kontynuować skanowania folderu wejściowego.",
   "intake.refusal.globInvalid":

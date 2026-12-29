@@ -1,4 +1,4 @@
-//! One dispatcher. A committed ARMED checkpoint is the only path to a PATCH.
+//! One dispatcher. Every Drive mutation follows a committed ARMED checkpoint.
 
 use chrono::{DateTime, TimeDelta, Utc};
 use scryer_google_drive::{DriveMoveDispatch, DriveWriteOutcome};
@@ -7,8 +7,10 @@ use tokio_util::sync::CancellationToken;
 
 use super::{Effect, EffectState, Execution, RunState, check_access};
 use crate::drive_connections::DriveConnections;
+use crate::drive_connections::refusal as drive_refusal;
 use crate::intake::execution_review::{
-    Proof, ReviewContext, ReviewDrive, Snapshot, archive_collision, archive_preflight,
+    Proof, Reads, ReviewContext, ReviewDrive, Snapshot, archive_collision, archive_preflight,
+    folder_preflight, single_parent,
 };
 use crate::intake::{InventorySource, refusal};
 use crate::{AppError, AppResult, AppUseCase};
@@ -56,6 +58,9 @@ pub struct Receipt {
     pub parent_parent_id: Option<String>,
     pub earlier_uncertain: bool,
     pub after: Option<Proof>,
+    /// The Drive-generated ID journaled before a folder POST can be sent.
+    #[serde(default)]
+    pub folder_id: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -128,6 +133,10 @@ impl Execution {
         };
         if work.due > now {
             return Ok(Some((work.due - now).to_std().unwrap_or_default()));
+        }
+        if work.state == RunState::Copying {
+            self.store.copy_page(&work.owner, &work.id, now).await?;
+            return Ok(Some(std::time::Duration::ZERO));
         }
         if work.effects.is_empty() {
             self.store.checkpoint(&work, Change::Close(now)).await?;
@@ -255,15 +264,69 @@ impl Execution {
                 )
                 .await?;
             }
-            let (source, destination) =
-                archive_preflight(&reader, context, snapshot, &access.protected)
-                    .await
-                    .map_err(refused)?;
-            let prepared = access
-                .writer
-                .prepare_move(&source, &destination)
+            let (prepared, destination, folder_id) = if effect.intent.create_folder {
+                let destination = folder_preflight(
+                    &reader,
+                    context,
+                    snapshot,
+                    &access.protected,
+                    &effect.created_parents,
+                )
                 .await
-                .map_err(before_dispatch)?;
+                .map_err(refused)?;
+                let id = match effect
+                    .receipt
+                    .as_ref()
+                    .and_then(|receipt| receipt.folder_id.clone())
+                {
+                    Some(id) => id,
+                    None => access
+                        .writer
+                        .generate_folder_id()
+                        .await
+                        .map_err(|_| refused(refusal::EXEC_DRIVE_READ))?,
+                };
+                let prepared = access
+                    .writer
+                    .prepare_create_folder(&id, &destination)
+                    .await
+                    .map_err(before_dispatch)?;
+                (prepared, destination, Some(id))
+            } else if let Some(origin) = &effect.intent.undo_destination {
+                let mut reads = Reads::new(&reader, &context.inventory.source.drive_id);
+                let (source, destination) = super::undo::preflight(
+                    &mut reads,
+                    context,
+                    &snapshot.before,
+                    origin,
+                    &access.protected,
+                    false,
+                )
+                .await
+                .map_err(refused)?;
+                let prepared = access
+                    .writer
+                    .prepare_move(&source, &destination)
+                    .await
+                    .map_err(before_undo_dispatch)?;
+                (prepared, destination, None)
+            } else {
+                let (source, destination) = archive_preflight(
+                    &reader,
+                    context,
+                    snapshot,
+                    &access.protected,
+                    &effect.created_parents,
+                )
+                .await
+                .map_err(refused)?;
+                let prepared = access
+                    .writer
+                    .prepare_move(&source, &destination)
+                    .await
+                    .map_err(before_dispatch)?;
+                (prepared, destination, None)
+            };
 
             // A permission change retires this page before the next dispatch.
             // Root and account changes retire receipt holders at the transport.
@@ -289,6 +352,7 @@ impl Execution {
                 parent_parent_id: destination.parent.parent_id,
                 earlier_uncertain: allow_retry,
                 after: None,
+                folder_id,
             };
             if !self
                 .store
@@ -318,15 +382,15 @@ impl Execution {
         work.effects[0].receipt = Some(receipt.clone());
         let change = match disposition {
             DriveMoveDispatch::Expired if !receipt.earlier_uncertain => {
-                paused_as_not_applied(refusal::EXEC_RECEIPT_EXPIRED)
+                paused_as_not_applied(refusal::EXEC_RECEIPT_EXPIRED, receipt)
             }
             DriveMoveDispatch::NotSent if !receipt.earlier_uncertain => {
-                paused_as_not_applied(refusal::EXEC_WRITE_GRANT_CHANGED)
+                paused_as_not_applied(refusal::EXEC_WRITE_GRANT_CHANGED, receipt)
             }
             DriveMoveDispatch::Rejected(DriveWriteOutcome::Refused { code, .. })
                 if !receipt.earlier_uncertain =>
             {
-                paused_as_not_applied(code)
+                paused_as_not_applied(code, receipt)
             }
             DriveMoveDispatch::Accepted => reconcile(drive, work, &work.effects[0]).await,
             _ => Change::Record {
@@ -372,11 +436,11 @@ fn paused(effect: &Effect, reason: &'static str) -> Change {
     }
 }
 
-fn paused_as_not_applied(reason: &'static str) -> Change {
+fn paused_as_not_applied(reason: &'static str, receipt: Receipt) -> Change {
     Change::Record {
         state: EffectState::NotApplied,
         reason: Some(reason),
-        receipt: None,
+        receipt: receipt.folder_id.is_some().then_some(receipt),
         next: Next::Pause,
     }
 }
@@ -391,6 +455,17 @@ fn before_dispatch(outcome: DriveWriteOutcome) -> AppError {
         _ => refusal::EXEC_SOURCE_CHANGED,
     };
     refused(code)
+}
+
+fn before_undo_dispatch(outcome: DriveWriteOutcome) -> AppError {
+    match outcome {
+        DriveWriteOutcome::Refused {
+            code: scryer_google_drive::write_codes::DRIVE_WRITE_NAME_OCCUPIED,
+            ..
+        } => refused(refusal::UNDO_ORIGIN_OCCUPIED),
+        DriveWriteOutcome::Diverged { .. } => refused(refusal::UNDO_EFFECT_CHANGED),
+        other => before_dispatch(other),
+    }
 }
 
 struct PageAuthority {
@@ -471,11 +546,37 @@ async fn reconcile(drive: &DriveConnections, work: &Work, effect: &Effect) -> Ch
         return paused(effect, refusal::EXEC_REVIEW_STALE);
     };
     let outcome = match drive.review_reader(&context.inventory).await {
-        Ok(reader) => inspect(&reader, context, &effect.intent.snapshot, receipt).await,
+        Ok(reader) if effect.intent.create_folder => {
+            inspect_folder(&reader, context, &effect.intent.snapshot, receipt).await
+        }
+        Ok(reader) => {
+            inspect(
+                &reader,
+                context,
+                &effect.intent.snapshot,
+                receipt,
+                effect
+                    .intent
+                    .undo_destination
+                    .as_ref()
+                    .map(|origin| origin.name.as_str()),
+            )
+            .await
+        }
         Err(error) => Err(error
             .validation_reason()
             .unwrap_or(refusal::EXEC_DRIVE_READ)),
     };
+    reconciled(work, effect.state, receipt, outcome, now)
+}
+
+fn reconciled(
+    work: &Work,
+    previous: EffectState,
+    receipt: &Receipt,
+    outcome: Result<Inspection, &'static str>,
+    now: DateTime<Utc>,
+) -> Change {
     let cancelling = work.reason.as_deref() == Some(refusal::EXEC_CANCEL_REQUESTED);
     let pausing = work.reason.as_deref() == Some(refusal::EXEC_PAUSE_REQUESTED);
     let (state, reason, receipt, next) = match outcome {
@@ -497,7 +598,7 @@ async fn reconcile(drive: &DriveConnections, work: &Work, effect: &Effect) -> Ch
             receipt.clone(),
             Next::Pause,
         ),
-        Ok(Inspection::Before) if effect.state == EffectState::Diverged => (
+        Ok(Inspection::Before) if previous == EffectState::Diverged => (
             EffectState::Diverged,
             Some(refusal::EXEC_EFFECT_DIVERGED),
             receipt.clone(),
@@ -546,11 +647,51 @@ enum Inspection {
     Diverged,
 }
 
+async fn inspect_folder(
+    reader: &dyn ReviewDrive,
+    context: &ReviewContext,
+    snapshot: &Snapshot,
+    receipt: &Receipt,
+) -> Result<Inspection, &'static str> {
+    let id = receipt
+        .folder_id
+        .as_deref()
+        .ok_or(refusal::EXEC_EFFECT_UNCERTAIN)?;
+    let live = match reader.item(id).await {
+        Err(drive_refusal::ITEM_NOT_FOUND) => return Ok(Inspection::Before),
+        result => result?,
+    };
+    if live.id != id
+        || live.drive_id.as_ref() != Some(&context.inventory.source.drive_id)
+        || live.trashed
+        || live.kind() != scryer_google_drive::DriveItemKind::Folder
+        || live.name != snapshot.before.name
+        || single_parent(&live) != Some(receipt.parent_id.as_str())
+        || live.size.is_some()
+        || live.md5.is_some()
+        || !live.version.is_some_and(|version| version > 0)
+    {
+        return Ok(Inspection::Diverged);
+    }
+    let after = Proof::from_item(&live, snapshot.before.path.clone());
+    let collision = archive_collision(
+        reader,
+        context,
+        &after,
+        &receipt.parent_name,
+        receipt.parent_parent_id.as_deref(),
+    )
+    .await
+    .err();
+    Ok(Inspection::After(after, collision))
+}
+
 async fn inspect(
     reader: &dyn ReviewDrive,
     context: &ReviewContext,
     snapshot: &Snapshot,
     receipt: &Receipt,
+    destination_name: Option<&str>,
 ) -> Result<Inspection, &'static str> {
     let live = reader.item(&snapshot.before.id).await?;
     let drive_id = &context.inventory.source.drive_id;
@@ -561,6 +702,9 @@ async fn inspect(
         return Ok(Inspection::Before);
     }
     let mut after = snapshot.before.clone();
+    if let Some(name) = destination_name {
+        after.name = name.to_owned();
+    }
     after.parent_id = Some(receipt.parent_id.clone());
     after.path = snapshot
         .destination_path
@@ -670,7 +814,7 @@ mod tests {
             let receipt = Receipt {
                 armed_at: DateTime::from_timestamp(0, 0).unwrap(), parent_id: "archive".into(),
                 parent_name: "Archive".into(), parent_parent_id: Some("d".into()),
-                earlier_uncertain: false, after: None,
+                earlier_uncertain: false, after: None, folder_id: None,
             };
             let mut drive = FakeDrive {
                 target: file("source", "entry", 7),
@@ -678,19 +822,81 @@ mod tests {
                 reads: Default::default(),
             };
             let neighbor = drive.neighbor.clone();
-            assert!(matches!(inspect(&drive, &context, &snapshot, &receipt).await, Ok(Inspection::Before)));
+            let work = Work {
+                id: "run".into(), owner: "actor".into(), version: 1,
+                state: RunState::Reconciling, reason: None, libraries: vec![],
+                binding: Binding {
+                    account_id: "account".into(), credential_revision: 1,
+                    source: context.inventory.source.clone(), context: Some(context.clone()),
+                    write_revision: Some(1), start: None, restored: false,
+                },
+                due: receipt.armed_at, cursor: 0, attempts: 1, effects: vec![],
+            };
+            let before = inspect(&drive, &context, &snapshot, &receipt, None).await;
+            assert!(matches!(reconciled(&work, EffectState::Armed, &receipt, before,
+                    receipt.armed_at + TimeDelta::seconds(599)),
+                Change::Record { state: EffectState::SentUnproved, next: Next::Reconcile(_), .. }));
+            assert!(matches!(reconciled(&work, EffectState::SentUnproved, &receipt, Ok(Inspection::Before),
+                    receipt.armed_at + TimeDelta::minutes(10)),
+                Change::Record { state: EffectState::SentUnproved, reason: Some(refusal::EXEC_RETRY_READY), next: Next::Pause, .. }));
             drive.target = file("source", "archive", 8);
             assert!(matches!(
-                inspect(&drive, &context, &snapshot, &receipt).await,
-                Ok(Inspection::After(proof, Some(scryer_google_drive::write_codes::DRIVE_WRITE_APPLIED_NAME_DUPLICATE)))
+                reconciled(&work, EffectState::SentUnproved, &receipt,
+                    inspect(&drive, &context, &snapshot, &receipt, None).await,
+                    receipt.armed_at + TimeDelta::minutes(10)),
+                Change::Record { state: EffectState::DriveConfirmed, next: Next::Pause,
+                    receipt: Some(Receipt { after: Some(proof), .. }),
+                    reason: Some(scryer_google_drive::write_codes::DRIVE_WRITE_APPLIED_NAME_DUPLICATE) }
                     if proof.version.as_deref() == Some("8") && proof.parent_id.as_deref() == Some("archive")
             ));
             drive.target = file("source", "archive", 9);
-            assert!(matches!(inspect(&drive, &context, &snapshot, &receipt).await, Ok(Inspection::Diverged)));
+            assert!(matches!(inspect(&drive, &context, &snapshot, &receipt, None).await, Ok(Inspection::Diverged)));
             assert_eq!(drive.neighbor, neighbor);
             assert_eq!(*drive.reads.lock().unwrap(), [
                 "GET source", "GET source", "GET archive", "LIST archive", "GET source",
             ]);
         }).await.expect("move inspection fixture finishes");
+    }
+
+    #[tokio::test]
+    async fn folder_proof_checks_the_journaled_id_and_pauses_on_a_late_homonym() {
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            let mut target = file("generated", "archive", 1);
+            let mut drive = FakeDrive {
+                target: target.clone(), neighbor: file("neighbor", "archive", 23),
+                reads: Default::default(),
+            };
+            let neighbor = drive.neighbor.clone();
+            let snapshot = Snapshot {
+                format: 1, before: Proof::from_item(&target, "Archive/Copy.mkv".into()),
+                destination_path: Some("Archive/Copy.mkv".into()), proposed: None,
+                destination_anchor_id: Some("d".into()), folders: vec![],
+                survivor: None, proposed_survivor: None,
+            };
+            let context = ReviewContext {
+                format: 1, routes: vec![], archive_scope: None,
+                inventory: InventorySnapshot {
+                    account_id: "account".into(), credential_revision: 1, rules: vec![],
+                    source: InventorySource { drive_id: "d".into(), root_id: "d".into(),
+                        folder_id: "entry".into(), folder_name: None },
+                },
+            };
+            let receipt = Receipt {
+                armed_at: DateTime::from_timestamp(0, 0).unwrap(), parent_id: "archive".into(),
+                parent_name: "Archive".into(), parent_parent_id: Some("d".into()),
+                earlier_uncertain: false, after: None, folder_id: Some("generated".into()),
+            };
+            assert!(matches!(inspect_folder(&drive, &context, &snapshot, &receipt).await,
+                Ok(Inspection::Diverged)));
+            target.mime_type = "application/vnd.google-apps.folder".into();
+            target.md5 = None;
+            target.size = None;
+            drive.target = target;
+            assert!(matches!(inspect_folder(&drive, &context, &snapshot, &receipt).await,
+                Ok(Inspection::After(proof, Some(scryer_google_drive::write_codes::DRIVE_WRITE_APPLIED_NAME_DUPLICATE)))
+                    if proof.id == "generated"));
+            assert_eq!(drive.neighbor, neighbor);
+            assert_eq!(*drive.reads.lock().unwrap(), ["GET generated", "GET generated", "GET archive", "LIST archive"]);
+        }).await.expect("folder inspection fixture finishes");
     }
 }

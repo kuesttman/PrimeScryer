@@ -1,5 +1,6 @@
 use async_graphql::{Enum, ID, SimpleObject};
 use scryer_application::intake::InventoryList;
+use scryer_application::intake::execution::undo::{UndoItem, UndoPreview};
 use scryer_application::intake::execution::{Effect, EffectState, Mode, Run, RunState};
 use scryer_application::intake::execution_review::Proof;
 
@@ -52,6 +53,8 @@ pub struct IntakeExecutionPayload {
     batch_id: ID,
     /// The sealed review, when this execution was based on a review.
     review_id: Option<ID>,
+    /// The original execution, when this execution is an undo.
+    original_execution_id: Option<ID>,
     /// Current execution state.
     state: IntakeExecutionRunState,
     /// Version required to change the execution.
@@ -70,6 +73,7 @@ impl From<Run> for IntakeExecutionPayload {
             id: ID(run.id),
             batch_id: ID(run.batch_id),
             review_id: run.review_id.map(ID),
+            original_execution_id: run.parent_run_id.map(ID),
             state: run.state.into(),
             version: Long(run.version),
             effect_count: Long(run.effect_count),
@@ -135,16 +139,22 @@ pub struct IntakeExecutionEffectPayload {
     group_id: ID,
     /// Current effect state.
     state: IntakeExecutionEffectState,
-    /// The archived file's evidence before execution.
+    /// Whether this effect creates an approved missing folder.
+    creates_folder: bool,
+    /// The file's prior evidence or the folder's planned identity and path.
     before: IntakeExecutionEvidence,
     /// Drive metadata recorded after proving the exact effect.
     after: Option<IntakeExecutionEvidence>,
     /// The retained equal file's evidence.
     survivor: Option<IntakeExecutionEvidence>,
-    /// The exact archive path shown at approval.
+    /// The approved destination path for this effect.
     destination_path: Option<String>,
     /// Stable reason code, if any.
     reason: Option<String>,
+    /// Original effect sequence for an inverse move.
+    original_sequence: Option<Long>,
+    /// The inverse execution that proved this effect was undone.
+    undone_by_execution_id: Option<ID>,
 }
 
 impl From<Effect> for IntakeExecutionEffectPayload {
@@ -154,6 +164,7 @@ impl From<Effect> for IntakeExecutionEffectPayload {
             sequence: Long(effect.sequence),
             group_id: ID(effect.group_id),
             state: effect.state.into(),
+            creates_folder: effect.intent.create_folder,
             before: snapshot.before.into(),
             after: effect
                 .receipt
@@ -162,6 +173,59 @@ impl From<Effect> for IntakeExecutionEffectPayload {
             survivor: snapshot.survivor.map(Into::into),
             destination_path: snapshot.destination_path,
             reason: effect.reason,
+            original_sequence: effect.original_sequence.map(Long),
+            undone_by_execution_id: effect.undone_by_run_id.map(ID),
+        }
+    }
+}
+
+/// One move in a review of an inverse execution.
+#[derive(SimpleObject)]
+pub struct IntakeUndoEffectPayload {
+    /// Sequence in the original execution.
+    sequence: Long,
+    /// The original review group ID.
+    group_id: ID,
+    /// The original evidence, including the path the file would return to.
+    origin: IntakeExecutionEvidence,
+    /// The proof recorded after archiving, if confirmed.
+    archived: Option<IntakeExecutionEvidence>,
+    /// Stable reason code for a conflict or unavailable move.
+    reason: Option<String>,
+    /// The inverse execution that already proved the file was returned.
+    undone_by_execution_id: Option<ID>,
+}
+
+impl From<UndoItem> for IntakeUndoEffectPayload {
+    fn from(item: UndoItem) -> Self {
+        Self {
+            sequence: Long(item.sequence),
+            group_id: ID(item.group_id),
+            origin: item.origin.into(),
+            archived: item.archived.map(Into::into),
+            reason: item.reason,
+            undone_by_execution_id: item.undone_by_run_id.map(ID),
+        }
+    }
+}
+
+/// A page of the versioned review for an undo.
+#[derive(SimpleObject)]
+pub struct IntakeUndoPreviewPayload {
+    /// The original execution version required to confirm this scope.
+    version: Long,
+    /// Original moves in reverse execution order.
+    items: Vec<IntakeUndoEffectPayload>,
+    /// Cursor for the next page of this version and scope.
+    next_cursor: Option<String>,
+}
+
+impl From<UndoPreview> for IntakeUndoPreviewPayload {
+    fn from(preview: UndoPreview) -> Self {
+        Self {
+            version: Long(preview.version),
+            items: preview.effects.items.into_iter().map(Into::into).collect(),
+            next_cursor: preview.effects.next_cursor,
         }
     }
 }

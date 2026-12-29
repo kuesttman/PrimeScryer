@@ -17928,6 +17928,47 @@ const fr: LocaleDictionary = {
     "Google Drive n’a pas encore confirmé cette modification.",
   "intake.refusal.execEffectDiverged":
     "Le fichier sur Google Drive a changé en dehors de cette exécution.",
+  "intake.refusal.execVersionChanged":
+    "L’exécution a changé. Actualisez et réessayez.",
+  "intake.refusal.execState":
+    "Cette action est indisponible dans l’état actuel de l’exécution.",
+  "intake.refusal.execReceiptExpired":
+    "L’autorisation d’écriture sur Drive pour cette tentative a expiré.",
+  "intake.refusal.execWriteGrantChanged":
+    "Le droit d’écriture sur Drive a changé.",
+  "intake.refusal.execPermissionChanged":
+    "L’opérateur ne dispose plus de l’accès requis.",
+  "intake.refusal.execItemBusy":
+    "Une opération en attente réserve le fichier, la copie conservée ou la destination.",
+  "intake.refusal.execSourceChanged":
+    "Le fichier source ne correspond plus aux éléments de preuve approuvés.",
+  "intake.refusal.execSurvivorUnproved":
+    "La copie approuvée à conserver n’a pas pu être vérifiée.",
+  "intake.refusal.execSourcePublished":
+    "Le fichier source se trouve dans une bibliothèque publiée.",
+  "intake.refusal.execRetryReady":
+    "La source correspond toujours aux éléments de preuve. Confirmez pour réessayer l’opération.",
+  "intake.refusal.execRestored":
+    "Cette exécution a été restaurée. Lancez une nouvelle vérification.",
+  "intake.refusal.execPauseRequested":
+    "La mise en pause attend la vérification d’une éventuelle écriture sur Drive.",
+  "intake.refusal.execCancelRequested":
+    "L’annulation attend la vérification d’une éventuelle écriture sur Drive.",
+  "intake.refusal.undoNotAvailable":
+    "Aucun déplacement confirmé ne peut être annulé.",
+  "intake.refusal.undoEffectChanged":
+    "Le fichier ne correspond plus aux éléments de preuve enregistrés après le déplacement.",
+  "intake.refusal.undoOriginMissing":
+    "Le dossier d’origine n’a pas pu être vérifié dans la zone d’entrée approuvée.",
+  "intake.refusal.undoOriginOccupied":
+    "Ce nom est déjà utilisé dans le dossier d’origine.",
+  "intake.refusal.undoGroupUncertain":
+    "Une éventuelle écriture sur Drive reste à vérifier dans ce groupe.",
+  "intake.refusal.undoAlreadyPending":
+    "Une opération d’annulation est déjà ouverte pour cette exécution.",
+  "intake.refusal.undoAlreadyDone": "Ce déplacement a déjà été annulé.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "L’écriture sur Drive a été confirmée, mais un autre élément porte le même nom.",
   "intake.refusal.scanFailed":
     "L’analyse des fichiers entrants a été interrompue.",
   "intake.refusal.globInvalid":

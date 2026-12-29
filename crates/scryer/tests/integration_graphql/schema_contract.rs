@@ -1102,11 +1102,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "intakeExecution",
         "intakeExecutionHistory",
         "intakeExecutionEffects",
+        "previewIntakeUndo",
     ] {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
     assert_eq!(
-        query_field_count, 301,
+        query_field_count, 302,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1522,13 +1523,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(mutation_field_names.contains(&"pauseIntakeExecution"));
     assert!(mutation_field_names.contains(&"resumeIntakeExecution"));
     assert!(mutation_field_names.contains(&"cancelIntakeExecution"));
+    assert!(mutation_field_names.contains(&"confirmIntakeUndo"));
     assert!(mutation_field_names.contains(&"approveIntakeExecution"));
     assert!(mutation_field_names.contains(&"setIntakeLibraryDriveBinding"));
     assert!(mutation_field_names.contains(&"setIntakeDiscardPath"));
     assert!(query_field_names.contains(&"intakeLibraryDriveBindings"));
     assert!(query_field_names.contains(&"intakeDiscardPath"));
     assert_eq!(
-        mutation_field_count, 435,
+        mutation_field_count, 436,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2505,6 +2507,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Google sign-in for Drive adds its start payload and its sensitive
     // scalar: 1404->1406.
     // File tags add three payloads and FileTagOrigin: 1406->1410.
+    assert!(public_type_names.contains(&"IntakeUndoPreviewPayload"));
+    assert!(public_type_names.contains(&"IntakeUndoEffectPayload"));
     assert_eq!(
         public_types.len(),
         // The episode merge adds seven objects and two inputs: 1410->1419.
@@ -2527,7 +2531,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // The approval journal adds five objects and three enums: 1519->1527.
         // Intake library bindings add two objects and one enum: 1527->1530.
         // The versioned archive path adds one object: 1530->1531.
-        1531,
+        // The undo preview and its effects add two objects: 1531->1533.
+        1533,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2718,7 +2723,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The connection test payload adds one: 803->804.
     // Drive diagnostics add two payloads: 804->806.
     // The execution review adds seven payloads: 806->813.
-    assert_eq!(kind_count("OBJECT"), 821);
+    assert_eq!(kind_count("OBJECT"), 823);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

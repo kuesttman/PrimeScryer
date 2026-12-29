@@ -293,12 +293,14 @@ async fn restore_bundle_parts_into_postgres_pool(
             sqlx::query(
                 "UPDATE ps_intake_exec_runs SET binding = jsonb_set(CAST(binding AS jsonb), '{restored}', 'true'::jsonb)::text,
                     version = version + 1, attempts = 0, reason_code = 'INTAKE_EXEC_RESTORED',
-                    state = CASE WHEN EXISTS (
+                    state = CASE WHEN state = 'COPYING' THEN 'INTERRUPTED' WHEN EXISTS (
                         SELECT 1 FROM ps_intake_exec_effects e WHERE e.run_id = ps_intake_exec_runs.id
                             AND e.state IN ('ARMED', 'SENT_UNPROVED', 'DIVERGED')
                     ) THEN 'RECONCILING' ELSE 'PAUSED' END,
-                    next_run_at = created_at
-                 WHERE state IN ('APPROVED', 'QUEUED', 'RUNNING', 'PAUSED', 'RECONCILING')",
+                    next_run_at = CASE WHEN state = 'COPYING' THEN NULL ELSE created_at END,
+                    closed_at = CASE WHEN state = 'COPYING' THEN created_at ELSE closed_at END
+                 WHERE state IN ('APPROVED', 'QUEUED', 'RUNNING', 'PAUSED', 'RECONCILING')
+                    OR (state = 'COPYING' AND parent_run_id IS NOT NULL)",
             ).execute(&mut *tx).await.map_err(|error| {
                 AppError::Repository(format!("failed to suspend restored intake executions: {error}"))
             })?;

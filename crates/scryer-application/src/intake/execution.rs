@@ -10,8 +10,8 @@ use scryer_domain::{
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, Notify};
 
-use super::execution_review::Snapshot;
-use super::identification::{check_group_id, page, page_after};
+use super::execution_review::{Proof, Snapshot};
+use super::identification::{check_group_id, page};
 use super::inventory::{check_first, check_id};
 use super::{InventoryList, refusal};
 use crate::{
@@ -94,6 +94,7 @@ pub struct Run {
     pub id: String,
     pub batch_id: String,
     pub review_id: Option<String>,
+    pub parent_run_id: Option<String>,
     pub state: RunState,
     pub version: i64,
     pub effect_count: i64,
@@ -107,7 +108,15 @@ pub struct Intent {
     pub group_version: i64,
     pub snapshot: Snapshot,
     pub destination_key: Option<String>,
+    #[serde(default)]
+    pub create_folder: bool,
+    /// The original proof supplying the destination of an inverse move.
+    #[serde(default)]
+    pub undo_destination: Option<Proof>,
 }
+
+/// A journal key for an approved missing folder. It cannot be a Drive ID.
+pub const FOLDER_KEY_PREFIX: &str = ":folder:";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EffectState {
@@ -159,8 +168,13 @@ pub struct Effect {
     pub intent: Intent,
     pub reason: Option<String>,
     pub receipt: Option<worker::Receipt>,
+    /// Confirmed folder dependencies, resolved for this dispatch page only.
+    pub created_parents: Vec<String>,
+    pub original_sequence: Option<i64>,
+    pub undone_by_run_id: Option<String>,
 }
 
+pub mod undo;
 pub mod worker;
 
 #[async_trait]
@@ -202,6 +216,22 @@ pub trait Repository: Send + Sync {
         after: i64,
         limit: u32,
     ) -> AppResult<Vec<Effect>>;
+
+    async fn undo_page(
+        &self,
+        owner: &str,
+        scope: &undo::UndoScope,
+        before: i64,
+        limit: u32,
+    ) -> AppResult<undo::UndoPage>;
+
+    async fn confirm_undo(
+        &self,
+        owner: &str,
+        libraries: &[String],
+        request: &undo::UndoRequest,
+        now: DateTime<Utc>,
+    ) -> AppResult<Run>;
 }
 
 pub struct Execution {
@@ -325,7 +355,7 @@ impl Execution {
             check_group_id(group)?;
         }
         let scope = format!("{id}:effects:{}:", group.unwrap_or_default());
-        let after = page_after(&scope, after, first)?;
+        let after = journal_cursor(&scope, after, first)?.unwrap_or_default();
         let run = self.get(app, actor, id).await?;
         let rows = if !matches!(run.state, RunState::Copying | RunState::Interrupted) {
             self.store.effects(id, group, after, first + 1).await?
@@ -334,6 +364,19 @@ impl Execution {
         };
         Ok(page(rows, first, &scope, |effect| effect.sequence))
     }
+}
+
+fn journal_cursor(scope: &str, cursor: Option<&str>, first: u32) -> AppResult<Option<i64>> {
+    check_first(first)?;
+    cursor
+        .map(|cursor| {
+            cursor
+                .strip_prefix(scope)
+                .and_then(|value| value.parse::<i64>().ok())
+                .filter(|value| *value > 0)
+                .ok_or_else(|| refusal::execution_boundary(refusal::CURSOR_INVALID))
+        })
+        .transpose()
 }
 
 fn check_request_id(request_id: &str) -> AppResult<()> {
