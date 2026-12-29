@@ -17386,7 +17386,9 @@ const pl: LocaleDictionary = {
   "drive.write.enable": "Zezwól na porządkowanie plików",
   "drive.write.disable": "Wyłącz porządkowanie plików",
   "drive.write.confirm":
-    "Zezwól kontu {{email}} tworzyć foldery oraz kopiować, przenosić i zmieniać nazwy elementów w skonfigurowanych folderach głównych. Scryer nigdy nie usuwa elementów z Dysku.",
+    "Zezwól kontu {{email}} tworzyć foldery oraz kopiować, przenosić i zmieniać nazwy elementów w skonfigurowanych folderach głównych. Scryer nigdy nie usuwa elementów z Dysku. Trwające skanowanie tego konta może zostać przerwane i uruchomi się ponownie po zakończeniu operacji.",
+  "drive.write.confirmDisableOAuth":
+    "Uprawnienie przyznane w Google pozostaje ważne i możesz je cofnąć na swoim koncie Google.",
   "drive.diagnostics.title": "Diagnostyka folderów głównych",
   "drive.diagnostics.account": "Sprawdź foldery główne dla {{email}}",
   "drive.diagnostics.addChildren": "Dodawanie plików i folderów",

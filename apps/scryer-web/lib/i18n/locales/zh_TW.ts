@@ -15554,7 +15554,9 @@ const zh_TW: LocaleDictionary = {
   "drive.write.enable": "允許整理檔案",
   "drive.write.disable": "關閉檔案整理",
   "drive.write.confirm":
-    "允許 {{email}} 在已設定的根資料夾中建立資料夾，以及複製、移動和重新命名項目。Scryer 絕不會刪除 Google 雲端硬碟中的項目。",
+    "允許 {{email}} 在已設定的根資料夾中建立資料夾，以及複製、移動和重新命名項目。Scryer 絕不會刪除 Google 雲端硬碟中的項目。這個帳戶正在進行的掃描可能會中斷，之後會重新開始。",
+  "drive.write.confirmDisableOAuth":
+    "您在 Google 授予的權限仍然有效，可在 Google 帳戶中撤銷。",
   "drive.diagnostics.title": "根資料夾診斷",
   "drive.diagnostics.account": "檢查 {{email}} 的根資料夾",
   "drive.diagnostics.addChildren": "新增檔案及資料夾",

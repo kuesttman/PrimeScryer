@@ -81,9 +81,10 @@ export function SettingsGoogleDriveContainer() {
     account?: DriveAccount;
     writeConsent?: DriveOAuthStart;
   } | null>(null);
-  const [writeApproval, setWriteApproval] = React.useState<DriveAccount | null>(
-    null,
-  );
+  const [writeConfirmation, setWriteConfirmation] = React.useState<{
+    account: DriveAccount;
+    enabled: boolean;
+  } | null>(null);
   const [writeError, setWriteError] = React.useState<string | null>(null);
   const movingToConsent = React.useRef(false);
   const [uploading, setUploading] = React.useState(false);
@@ -233,7 +234,8 @@ export function SettingsGoogleDriveContainer() {
           (error: unknown) => ({ data: undefined, error }),
         );
       if (result.error || !result.data) {
-        if (enabled) setWriteError(message(result.error));
+        if (enabled || account.kind === "OAUTH_USER")
+          setWriteError(message(result.error));
         else fail(account, message(result.error));
         return hasGraphQlErrorReason(
           result.error,
@@ -242,7 +244,7 @@ export function SettingsGoogleDriveContainer() {
         );
       }
       const consent = result.data.setDriveAccountWriteAccess;
-      setWriteApproval(null);
+      setWriteConfirmation(null);
       if (consent) {
         movingToConsent.current = true;
         setOAuth({ account, writeConsent: consent });
@@ -397,6 +399,9 @@ export function SettingsGoogleDriveContainer() {
     );
 
   const { data } = load;
+  const writeAction = writeConfirmation?.enabled
+    ? "drive.write.enable"
+    : "drive.write.disable";
   const loadError = load.failed
     ? userFacingGraphQlErrorMessage(load.error, t("drive.loadError"), t)
     : null;
@@ -466,10 +471,11 @@ export function SettingsGoogleDriveContainer() {
           onGoogleConnect={(account) => setOAuth({ account })}
           onRemove={(account) => askRemoval({ kind: "account", account })}
           onWriteAccess={(account) => {
-            if (account.writeEnabled) void handleWriteAccess(account, false);
-            else {
+            if (account.writeEnabled && account.kind === "SERVICE_ACCOUNT") {
+              void handleWriteAccess(account, false);
+            } else {
               setWriteError(null);
-              setWriteApproval(account);
+              setWriteConfirmation({ account, enabled: !account.writeEnabled });
             }
           }}
         />
@@ -544,18 +550,29 @@ export function SettingsGoogleDriveContainer() {
           onClose={() => setPicker(null)}
         />
       ) : null}
-      {writeApproval ? (
+      {writeConfirmation ? (
         <ConfirmDialog
           open
-          title={t("drive.write.enable")}
-          description={t("drive.write.confirm", { email: writeApproval.email })}
-          confirmLabel={t(busyId ? "label.loading" : "drive.write.enable")}
+          title={t(writeAction)}
+          description={
+            writeConfirmation.enabled
+              ? t("drive.write.confirm", {
+                  email: writeConfirmation.account.email,
+                })
+              : t("drive.write.confirmDisableOAuth")
+          }
+          confirmLabel={t(busyId ? "label.loading" : writeAction)}
           cancelLabel={t("label.cancel")}
           confirmButtonVariant="default"
           isBusy={busyId !== null}
-          onConfirm={() => handleWriteAccess(writeApproval, true)}
+          onConfirm={() =>
+            handleWriteAccess(
+              writeConfirmation.account,
+              writeConfirmation.enabled,
+            )
+          }
           onCancel={() => {
-            if (!busyId) setWriteApproval(null);
+            if (!busyId) setWriteConfirmation(null);
           }}
           onCloseAutoFocus={(event) => {
             if (movingToConsent.current) {

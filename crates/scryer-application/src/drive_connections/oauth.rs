@@ -184,7 +184,9 @@ impl DriveConnections {
             let change = flow
                 .write_revision
                 .map(|revision| self.write_access_change(actor_id, &account.id, revision, true));
-            return self.replace_credential(account, key, change).await;
+            return self
+                .replace_credential(actor_id, account, key, change)
+                .await;
         }
 
         let now = self.clock.now();

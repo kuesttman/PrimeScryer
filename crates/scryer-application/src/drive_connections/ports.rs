@@ -44,6 +44,7 @@ pub enum AccountWrite {
 #[derive(Clone, Debug)]
 pub struct KeyReplacement {
     pub account_id: String,
+    pub actor_id: String,
     /// The revision being replaced; the new one is the next.
     pub expected_revision: i64,
     pub email: String,
@@ -79,7 +80,7 @@ pub trait DriveRepository: Send + Sync {
     async fn insert_accounts(&self, accounts: Vec<NewDriveAccount>)
     -> AppResult<Vec<AccountWrite>>;
     /// For the primary account, every chosen folder must be among the checked
-    /// ones.
+    /// ones. Returns the stored audit event for a change in write access.
     async fn replace_key(
         &self,
         replacement: KeyReplacement,
@@ -102,7 +103,13 @@ pub trait DriveRepository: Send + Sync {
     ) -> AppResult<AccountWrite>;
     /// Removes the stored credential. Removing the primary account promotes
     /// the first one left, and is refused while folders are chosen.
-    async fn remove_account(&self, id: &str) -> AppResult<AccountWrite>;
+    /// Returns the stored audit event if removal ends an active grant.
+    async fn remove_account(
+        &self,
+        id: &str,
+        actor_id: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<(AccountWrite, Option<DomainEvent>)>;
     /// Recorded only if `revision` is still the stored one.
     async fn record_test(
         &self,

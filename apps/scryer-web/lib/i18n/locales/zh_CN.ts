@@ -15513,7 +15513,9 @@ const zh_CN: LocaleDictionary = {
   "drive.write.enable": "允许整理文件",
   "drive.write.disable": "关闭文件整理",
   "drive.write.confirm":
-    "允许 {{email}} 在已配置的根文件夹中创建文件夹，以及复制、移动和重命名项目。Scryer 不会删除 Google 云端硬盘中的项目。",
+    "允许 {{email}} 在已配置的根文件夹中创建文件夹，以及复制、移动和重命名项目。Scryer 不会删除 Google 云端硬盘中的项目。此账号正在进行的扫描可能会中断，之后会重新开始。",
+  "drive.write.confirmDisableOAuth":
+    "您在 Google 授予的权限仍然有效，可以在 Google 账号中撤销。",
   "drive.diagnostics.title": "根文件夹诊断",
   "drive.diagnostics.account": "检查 {{email}} 的根文件夹",
   "drive.diagnostics.addChildren": "添加文件和文件夹",

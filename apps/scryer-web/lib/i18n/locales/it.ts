@@ -17487,7 +17487,9 @@ const it: LocaleDictionary = {
   "drive.write.enable": "Consenti l’organizzazione dei file",
   "drive.write.disable": "Disattiva l’organizzazione dei file",
   "drive.write.confirm":
-    "Consenti a {{email}} di creare cartelle e copiare, spostare e rinominare elementi nelle cartelle radice configurate. Scryer non elimina mai elementi da Drive.",
+    "Consenti a {{email}} di creare cartelle e copiare, spostare e rinominare elementi nelle cartelle radice configurate. Scryer non elimina mai elementi da Drive. Una scansione in corso per questo account potrebbe interrompersi e ripartirà in seguito.",
+  "drive.write.confirmDisableOAuth":
+    "L’autorizzazione concessa su Google rimane valida e puoi revocarla nel tuo Account Google.",
   "drive.diagnostics.title": "Diagnostica delle cartelle radice",
   "drive.diagnostics.account": "Controlla le cartelle radice per {{email}}",
   "drive.diagnostics.addChildren": "Aggiungi file e cartelle",

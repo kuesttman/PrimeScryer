@@ -17276,7 +17276,9 @@ const nb: LocaleDictionary = {
   "drive.write.enable": "Tillat organisering av filer",
   "drive.write.disable": "Slå av organisering av filer",
   "drive.write.confirm":
-    "Gi {{email}} tillatelse til å opprette mapper og kopiere, flytte og gi nytt navn til elementer i de valgte rotmappene. Scryer sletter aldri elementer i Disk.",
+    "Gi {{email}} tillatelse til å opprette mapper og kopiere, flytte og gi nytt navn til elementer i de valgte rotmappene. Scryer sletter aldri elementer i Disk. En pågående skanning for denne kontoen kan bli avbrutt og starter deretter på nytt.",
+  "drive.write.confirmDisableOAuth":
+    "Tillatelsen du ga hos Google, gjelder fortsatt og kan trekkes tilbake i Google-kontoen din.",
   "drive.diagnostics.title": "Diagnostikk for rotmapper",
   "drive.diagnostics.account": "Sjekk rotmappene for {{email}}",
   "drive.diagnostics.addChildren": "Legg til filer og mapper",

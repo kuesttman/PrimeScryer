@@ -17,3 +17,4 @@ pub use domain::{
     SecretText, SharedDriveSummary, SharedDrives,
 };
 pub use service::DriveConnections;
+pub use write_access::write_access_event;

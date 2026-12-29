@@ -142,9 +142,14 @@ impl DriveRepository for Store {
         Ok(AccountWrite::Done)
     }
 
-    async fn remove_account(&self, id: &str) -> AppResult<AccountWrite> {
+    async fn remove_account(
+        &self,
+        id: &str,
+        _actor_id: &str,
+        _now: DateTime<Utc>,
+    ) -> AppResult<(AccountWrite, Option<DomainEvent>)> {
         self.accounts.lock().unwrap().retain(|a| a.0.id != id);
-        Ok(AccountWrite::Done)
+        Ok((AccountWrite::Done, None))
     }
 
     async fn record_test(
@@ -656,14 +661,14 @@ async fn a_new_key_must_belong_to_the_same_account() {
 
     let error = fixture
         .service
-        .replace_key(&id, SecretText::new("b@x k9"))
+        .replace_key("operator", &id, SecretText::new("b@x k9"))
         .await
         .unwrap_err();
     assert_eq!(reason(error), refusal::KEY_ACCOUNT_MISMATCH);
 
     fixture
         .service
-        .replace_key(&id, SecretText::new("a@x k2"))
+        .replace_key("operator", &id, SecretText::new("a@x k2"))
         .await
         .unwrap();
     assert_eq!(fixture.service.accounts().await.unwrap()[0].key_id, "k2");
@@ -711,7 +716,7 @@ async fn a_new_credential_must_open_every_chosen_folder() {
     *fixture.gateway.locked_out.lock().unwrap() = Some("k9");
     let refused = fixture
         .service
-        .replace_key(&main, SecretText::new("a@x k9"))
+        .replace_key("operator", &main, SecretText::new("a@x k9"))
         .await
         .unwrap_err();
     assert_eq!(reason(refused), refusal::ROOT_NOT_ACCESSIBLE);
@@ -722,7 +727,7 @@ async fn a_new_credential_must_open_every_chosen_folder() {
     // An account that is not the main one needs no access to replace its key.
     fixture
         .service
-        .replace_key(&other, SecretText::new("b@x k9"))
+        .replace_key("operator", &other, SecretText::new("b@x k9"))
         .await
         .unwrap();
     assert_eq!(*fixture.gateway.retired.lock().unwrap(), [(other, 1)]);
@@ -767,7 +772,7 @@ async fn a_key_google_does_not_accept_for_the_account_replaces_nothing() {
         let file = SecretText::new(format!("{} foreign", account.email));
         let refused = fixture
             .service
-            .replace_key(&account.id, file)
+            .replace_key("operator", &account.id, file)
             .await
             .unwrap_err();
         assert_eq!(reason(refused), refusal::AUTH_FAILED);
@@ -898,7 +903,7 @@ async fn intake_filter_rejects_invalid_input_and_only_lists_the_selected_folder(
 
         let id = service.accounts().await.unwrap()[0].id.clone();
         service
-            .replace_key(&id, SecretText::new("a@x k2"))
+            .replace_key("operator", &id, SecretText::new("a@x k2"))
             .await
             .unwrap();
         let err = service

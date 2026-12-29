@@ -14,7 +14,7 @@ use scryer_application::drive_connections::ports::{
 };
 use scryer_application::drive_connections::{
     DriveAccount, DriveAccountKind, DriveRoot, DriveWriteAccess, DriveWriteGrant, SealedSecret,
-    refusal,
+    refusal, write_access_event,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::DomainEvent;
@@ -166,6 +166,20 @@ async fn revision_of(tx: &mut SqlTx<'_>, id: &str) -> AppResult<Option<i64>> {
     .transpose()
 }
 
+async fn has_current_write_grant(tx: &mut SqlTx<'_>, id: &str) -> AppResult<bool> {
+    let row = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT EXISTS(
+            SELECT 1 FROM ps_drive_write_access AS w
+             JOIN ps_drive_accounts AS a ON a.id = w.account_id
+             WHERE w.account_id = {} AND w.credential_revision = a.credential_revision
+         ) AS granted",
+        &[SqlArg::Text(id.to_owned())],
+    )
+    .await?;
+    row.map_or(Ok(false), |row| row.bool("granted"))
+}
+
 /// One insert of every account that is new and fits. Repeated keys are set
 /// apart before the limit, so they take no room.
 async fn insert_in_tx(
@@ -275,6 +289,8 @@ async fn replace_in_tx(
     if held.is_some() {
         return Ok((AccountWrite::Duplicate, None));
     }
+    let disables_write =
+        new.write_access.is_none() && has_current_write_grant(tx, &new.account_id).await?;
     let at = time_arg(is_postgres_tx(tx), new.at);
     tx.execute(
         "UPDATE ps_drive_accounts SET email = {}, key_id = {}, project_id = {},
@@ -292,8 +308,17 @@ async fn replace_in_tx(
         ],
     )
     .await?;
-    let event =
+    let mut event =
         save_write_access(tx, &new.account_id, revision + 1, new.write_access.as_ref()).await?;
+    if disables_write {
+        event = Some(
+            append_domain_event_tx(
+                tx,
+                write_access_event(&new.actor_id, &new.account_id, false, new.at),
+            )
+            .await?,
+        );
+    }
     Ok((AccountWrite::Done, event))
 }
 
@@ -478,25 +503,32 @@ impl DriveRepository for DriveConnectionStore {
         .await
     }
 
-    async fn remove_account(&self, id: &str) -> AppResult<AccountWrite> {
+    async fn remove_account(
+        &self,
+        id: &str,
+        actor_id: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<(AccountWrite, Option<DomainEvent>)> {
         let id = id.to_owned();
+        let actor_id = actor_id.to_owned();
         SqlRuntime::run_in_transaction(&self.datastore, "remove_drive_account", move |tx| {
-            let id = id.clone();
+            let (id, actor_id) = (id.clone(), actor_id.clone());
             Box::pin(async move {
                 lock(tx).await?;
                 if primary_in_tx(tx).await?.is_some_and(|(held, _)| held == id)
                     && !roots_in_tx(tx).await?.is_empty()
                 {
-                    return Ok(AccountWrite::InUse);
+                    return Ok((AccountWrite::InUse, None));
                 }
+                let disables_write = has_current_write_grant(tx, &id).await?;
                 let removed = tx
                     .execute(
                         "DELETE FROM ps_drive_accounts WHERE id = {}",
-                        &[SqlArg::Text(id)],
+                        &[SqlArg::Text(id.clone())],
                     )
                     .await?;
                 if removed == 0 {
-                    return Ok(AccountWrite::NotFound);
+                    return Ok((AccountWrite::NotFound, None));
                 }
                 tx.execute(
                     "UPDATE ps_drive_accounts SET is_primary = 1
@@ -505,7 +537,15 @@ impl DriveRepository for DriveConnectionStore {
                     &[],
                 )
                 .await?;
-                Ok(AccountWrite::Done)
+                let event = if disables_write {
+                    Some(
+                        append_domain_event_tx(tx, write_access_event(&actor_id, &id, false, now))
+                            .await?,
+                    )
+                } else {
+                    None
+                };
+                Ok((AccountWrite::Done, event))
             })
         })
         .await

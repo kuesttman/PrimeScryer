@@ -17499,7 +17499,9 @@ const de: LocaleDictionary = {
   "drive.write.enable": "Dateiorganisation erlauben",
   "drive.write.disable": "Dateiorganisation ausschalten",
   "drive.write.confirm":
-    "Erlaubt {{email}}, in den konfigurierten Stammordnern Ordner zu erstellen und Elemente zu kopieren, zu verschieben und umzubenennen. Scryer löscht niemals Elemente in Drive.",
+    "Erlaubt {{email}}, in den konfigurierten Stammordnern Ordner zu erstellen und Elemente zu kopieren, zu verschieben und umzubenennen. Scryer löscht niemals Elemente in Drive. Ein laufender Scan für dieses Konto kann unterbrochen werden und startet anschließend neu.",
+  "drive.write.confirmDisableOAuth":
+    "Die bei Google erteilte Berechtigung bleibt gültig und kann in Ihrem Google-Konto widerrufen werden.",
   "drive.diagnostics.title": "Stammordner prüfen",
   "drive.diagnostics.account": "Stammordner für {{email}} prüfen",
   "drive.diagnostics.addChildren": "Dateien und Ordner hinzufügen",

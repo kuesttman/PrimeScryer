@@ -152,7 +152,12 @@ impl DriveConnections {
     /// Google has issued a token to it: the email in a file proves nothing
     /// about its key. For the primary account the new key must also open
     /// every chosen folder.
-    pub async fn replace_key(&self, account_id: &str, key_file: SecretText) -> AppResult<()> {
+    pub async fn replace_key(
+        &self,
+        actor_id: &str,
+        account_id: &str,
+        key_file: SecretText,
+    ) -> AppResult<Option<DomainEvent>> {
         let (account, _) = self.stored(account_id).await?;
         if account.kind != DriveAccountKind::ServiceAccount {
             return Err(refused(refusal::KEY_ACCOUNT_MISMATCH));
@@ -162,13 +167,12 @@ impl DriveConnections {
             return Err(refused(refusal::KEY_ACCOUNT_MISMATCH));
         }
         self.gateway.check_key(&key.secret).await.map_err(refused)?;
-        self.replace_credential(account, key, None)
-            .await
-            .map(|_| ())
+        self.replace_credential(actor_id, account, key, None).await
     }
 
     pub(super) async fn replace_credential(
         &self,
+        actor_id: &str,
         account: DriveAccount,
         key: ParsedKey,
         write_access: Option<super::ports::WriteAccessChange>,
@@ -184,6 +188,7 @@ impl DriveConnections {
             .map_err(refused)?;
         let replacement = KeyReplacement {
             account_id: account.id,
+            actor_id: actor_id.to_owned(),
             expected_revision: account.credential_revision,
             email: key.email,
             key_id: key.key_id,
@@ -199,9 +204,12 @@ impl DriveConnections {
             let mut clients = write_clients.lock().await;
             let id = replacement.account_id.clone();
             let revision = replacement.expected_revision;
-            let (outcome, event) = store.replace_key(replacement).await?;
+            let result = store.replace_key(replacement).await;
+            if matches!(&result, Ok((AccountWrite::Done, _)) | Err(_)) {
+                clients.retire(&id);
+            }
+            let (outcome, event) = result?;
             written(outcome)?;
-            clients.retire(&id);
             gateway.retire(&id, revision);
             Ok(event)
         })
@@ -237,17 +245,27 @@ impl DriveConnections {
     }
 
     /// Removes the stored credential. Nothing in Drive changes.
-    pub async fn remove_account(&self, account_id: &str) -> AppResult<()> {
+    pub async fn remove_account(
+        &self,
+        actor_id: &str,
+        account_id: &str,
+    ) -> AppResult<Option<DomainEvent>> {
         checked_id(account_id)?;
         let (store, gateway) = (self.store.clone(), self.gateway.clone());
         let id = account_id.to_owned();
+        let actor_id = actor_id.to_owned();
+        let now = self.clock.now();
         let write_clients = self.write_clients.clone();
         self.to_the_end(async move {
             let mut clients = write_clients.lock().await;
-            written(store.remove_account(&id).await?)?;
-            clients.retire(&id);
+            let result = store.remove_account(&id, &actor_id, now).await;
+            if matches!(&result, Ok((AccountWrite::Done, _)) | Err(_)) {
+                clients.retire(&id);
+            }
+            let (outcome, event) = result?;
+            written(outcome)?;
             gateway.retire(&id, i64::MAX);
-            Ok(())
+            Ok(event)
         })
         .await
     }
@@ -580,8 +598,11 @@ impl DriveConnections {
         self.to_the_end(async move {
             let mut clients = write_clients.lock().await;
             let checked_with = (credential.account_id.as_str(), credential.revision);
-            written(store.save_root(root.clone(), checked_with, now).await?)?;
-            clients.retire_all();
+            let result = store.save_root(root.clone(), checked_with, now).await;
+            if matches!(&result, Ok(AccountWrite::Done) | Err(_)) {
+                clients.retire_all();
+            }
+            written(result?)?;
             Ok(root)
         })
         .await
@@ -594,9 +615,9 @@ impl DriveConnections {
         let drive_id = drive_id.to_owned();
         self.to_the_end(async move {
             let mut clients = write_clients.lock().await;
-            store.remove_root(&drive_id).await?;
+            let result = store.remove_root(&drive_id).await;
             clients.retire_all();
-            Ok(())
+            result
         })
         .await
     }
@@ -669,18 +690,22 @@ impl DriveConnections {
 
     async fn used<T>(&self, credential: &DriveCredential, result: DriveResult<T>) -> AppResult<T> {
         if matches!(&result, Err(refusal::OAUTH_REVOKED)) {
-            written(
-                self.store
-                    .record_test(
-                        &credential.account_id,
-                        credential.revision,
-                        self.clock.now(),
-                        Some(refusal::OAUTH_REVOKED),
-                    )
-                    .await?,
-            )?;
+            self.record_revoked(credential).await?;
         }
         result.map_err(refused)
+    }
+
+    pub(super) async fn record_revoked(&self, credential: &DriveCredential) -> AppResult<()> {
+        written(
+            self.store
+                .record_test(
+                    &credential.account_id,
+                    credential.revision,
+                    self.clock.now(),
+                    Some(refusal::OAUTH_REVOKED),
+                )
+                .await?,
+        )
     }
 
     /// The chosen folders, once the key is shown to open all of them.

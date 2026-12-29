@@ -16974,7 +16974,9 @@ const tr: LocaleDictionary = {
   "drive.write.enable": "Dosyaları düzenlemeye izin ver",
   "drive.write.disable": "Dosya düzenlemeyi kapat",
   "drive.write.confirm":
-    "{{email}} hesabının yapılandırılan kök klasörlerde klasör oluşturmasına, öğeleri kopyalamasına, taşımasına ve yeniden adlandırmasına izin ver. Scryer, Drive’daki öğeleri hiçbir zaman silmez.",
+    "{{email}} hesabının yapılandırılan kök klasörlerde klasör oluşturmasına, öğeleri kopyalamasına, taşımasına ve yeniden adlandırmasına izin ver. Scryer, Drive’daki öğeleri hiçbir zaman silmez. Bu hesapta devam eden bir tarama kesintiye uğrayabilir ve ardından yeniden başlar.",
+  "drive.write.confirmDisableOAuth":
+    "Google’da verdiğiniz izin geçerliliğini korur ve Google Hesabınızdan geri çekilebilir.",
   "drive.diagnostics.title": "Kök klasör tanılaması",
   "drive.diagnostics.account": "{{email}} hesabının kök klasörlerini denetle",
   "drive.diagnostics.addChildren": "Dosya ve klasör ekle",

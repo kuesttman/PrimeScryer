@@ -16927,7 +16927,9 @@ const en: LocaleDictionary = {
   "drive.write.enable": "Allow file organization",
   "drive.write.disable": "Turn off file organization",
   "drive.write.confirm":
-    "Allow {{email}} to create folders, copy, move and rename items in the configured root folders. Scryer will never delete items in Drive.",
+    "Allow {{email}} to create folders, copy, move and rename items in the configured root folders. Scryer will never delete items in Drive. A scan in progress for this account may be interrupted and will restart afterward.",
+  "drive.write.confirmDisableOAuth":
+    "The permission you granted in Google remains in effect and can be revoked in your Google Account.",
   "drive.diagnostics.title": "Root folder diagnostics",
   "drive.diagnostics.account": "Check the root folders for {{email}}",
   "drive.diagnostics.addChildren": "Add files and folders",

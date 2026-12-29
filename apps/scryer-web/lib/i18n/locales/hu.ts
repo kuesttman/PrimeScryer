@@ -17285,7 +17285,9 @@ const hu: LocaleDictionary = {
   "drive.write.enable": "Fájlok rendszerezésének engedélyezése",
   "drive.write.disable": "Fájlok rendszerezésének kikapcsolása",
   "drive.write.confirm":
-    "A(z) {{email}} fiók mappákat hozhat létre, elemeket másolhat, áthelyezhet és átnevezhet a beállított gyökérmappákban. A Scryer soha nem töröl elemeket a Drive-ról.",
+    "A(z) {{email}} fiók mappákat hozhat létre, elemeket másolhat, áthelyezhet és átnevezhet a beállított gyökérmappákban. A Scryer soha nem töröl elemeket a Drive-ról. A fiók folyamatban lévő vizsgálata megszakadhat, és utána újraindul.",
+  "drive.write.confirmDisableOAuth":
+    "A Google-nál megadott engedély érvényben marad, és a Google-fiókjában vonhatja vissza.",
   "drive.diagnostics.title": "Gyökérmappák diagnosztikája",
   "drive.diagnostics.account":
     "A(z) {{email}} fiók gyökérmappáinak ellenőrzése",

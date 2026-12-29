@@ -4,9 +4,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use chrono::{DateTime, Utc};
 use futures_util::{StreamExt, stream};
 use scryer_domain::{
     ConfigurationChangeAction, ConfigurationChangedEventData, DomainEvent, DomainEventPayload,
+    NewDomainEvent,
 };
 use scryer_google_drive::DriveWriter;
 use tokio::{sync::Mutex, time::Instant};
@@ -22,6 +24,7 @@ const DIAGNOSTIC_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Coordinates issuance with commits that invalidate a held writer. At most
 /// one writer per stored account, with its pacing shared across callers.
+/// A repository error can arrive after commit, so it invalidates them too.
 pub(super) type WriteClients = Arc<Mutex<HeldWriters>>;
 
 #[derive(Default)]
@@ -41,6 +44,29 @@ impl HeldWriters {
     }
 }
 
+/// The same audit event for explicit and indirect changes to write access.
+pub fn write_access_event(
+    actor_id: &str,
+    account_id: &str,
+    enabled: bool,
+    at: DateTime<Utc>,
+) -> NewDomainEvent {
+    let mut event = new_global_domain_event(
+        DomainEventActor::user_id(actor_id.to_owned()),
+        DomainEventPayload::ConfigurationChanged(ConfigurationChangedEventData {
+            resource_type: "drive_account_write_access".to_owned(),
+            resource_id: Some(account_id.to_owned()),
+            action: if enabled {
+                ConfigurationChangeAction::Saved
+            } else {
+                ConfigurationChangeAction::Deleted
+            },
+        }),
+    );
+    event.occurred_at = at;
+    event
+}
+
 impl DriveConnections {
     /// Applies a local change or starts the write consent of the same Google user.
     pub async fn set_write_access(
@@ -58,11 +84,11 @@ impl DriveConnections {
         let (outcome, event) = self
             .to_the_end(async move {
                 let mut clients = write_clients.lock().await;
-                let result = store.set_write_access(&id, change).await?;
-                if result.0 == AccountWrite::Done {
+                let result = store.set_write_access(&id, change).await;
+                if matches!(&result, Ok((AccountWrite::Done, _)) | Err(_)) {
                     clients.retire(&id);
                 }
-                Ok(result)
+                result
             })
             .await?;
 
@@ -89,24 +115,11 @@ impl DriveConnections {
         expected_revision: i64,
         enabled: bool,
     ) -> WriteAccessChange {
-        let mut event = new_global_domain_event(
-            DomainEventActor::user_id(actor_id.to_owned()),
-            DomainEventPayload::ConfigurationChanged(ConfigurationChangedEventData {
-                resource_type: "drive_account_write_access".to_owned(),
-                resource_id: Some(account_id.to_owned()),
-                action: if enabled {
-                    ConfigurationChangeAction::Saved
-                } else {
-                    ConfigurationChangeAction::Deleted
-                },
-            }),
-        );
-        event.occurred_at = self.clock.now();
         WriteAccessChange {
             expected_revision,
             actor_id: actor_id.to_owned(),
             enabled,
-            event,
+            event: write_access_event(actor_id, account_id, enabled, self.clock.now()),
         }
     }
 
@@ -150,7 +163,7 @@ impl DriveConnections {
         }
         let credential = self.credential(&account, &sealed)?;
         let deadline = Instant::now() + DIAGNOSTIC_TIMEOUT;
-        Ok(stream::iter(roots.into_iter().take(MAX_ROOTS).map(|root| {
+        let diagnostics = stream::iter(roots.into_iter().take(MAX_ROOTS).map(|root| {
             let credential = &credential;
             async move {
                 let access = tokio::time::timeout_at(
@@ -168,7 +181,14 @@ impl DriveConnections {
             }
         }))
         .buffered(DIAGNOSTIC_CONCURRENCY)
-        .collect()
-        .await)
+        .collect::<Vec<_>>()
+        .await;
+        if diagnostics
+            .iter()
+            .any(|check| matches!(check.access, Err(refusal::OAUTH_REVOKED)))
+        {
+            self.record_revoked(&credential).await?;
+        }
+        Ok(diagnostics)
     }
 }

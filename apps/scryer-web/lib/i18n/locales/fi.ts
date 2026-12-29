@@ -17201,7 +17201,9 @@ const fi: LocaleDictionary = {
   "drive.write.enable": "Salli tiedostojen järjestäminen",
   "drive.write.disable": "Poista tiedostojen järjestäminen käytöstä",
   "drive.write.confirm":
-    "Salli tilin {{email}} luoda kansioita sekä kopioida, siirtää ja nimetä kohteita uudelleen määritetyissä juurikansioissa. Scryer ei koskaan poista kohteita Drivesta.",
+    "Salli tilin {{email}} luoda kansioita sekä kopioida, siirtää ja nimetä kohteita uudelleen määritetyissä juurikansioissa. Scryer ei koskaan poista kohteita Drivesta. Tämän tilin käynnissä oleva tarkistus voi keskeytyä, ja se käynnistyy sen jälkeen uudelleen.",
+  "drive.write.confirmDisableOAuth":
+    "Googlessa myöntämäsi käyttöoikeus pysyy voimassa, ja voit peruuttaa sen Google-tililläsi.",
   "drive.diagnostics.title": "Juurikansioiden tarkistus",
   "drive.diagnostics.account": "Tarkista tilin {{email}} juurikansiot",
   "drive.diagnostics.addChildren": "Lisää tiedostoja ja kansioita",

@@ -17293,7 +17293,9 @@ const sv: LocaleDictionary = {
   "drive.write.enable": "Tillåt att filer ordnas",
   "drive.write.disable": "Stäng av möjligheten att ordna filer",
   "drive.write.confirm":
-    "Tillåt att {{email}} skapar mappar, kopierar, flyttar och byter namn på objekt i de valda rotmapparna. Scryer raderar aldrig objekt i Drive.",
+    "Tillåt att {{email}} skapar mappar, kopierar, flyttar och byter namn på objekt i de valda rotmapparna. Scryer raderar aldrig objekt i Drive. En pågående genomsökning för det här kontot kan avbrytas och startar sedan om.",
+  "drive.write.confirmDisableOAuth":
+    "Behörigheten du gav hos Google fortsätter att gälla och kan återkallas i ditt Google-konto.",
   "drive.diagnostics.title": "Diagnostik för rotmappar",
   "drive.diagnostics.account": "Kontrollera rotmappar för {{email}}",
   "drive.diagnostics.addChildren": "Lägg till filer och mappar",

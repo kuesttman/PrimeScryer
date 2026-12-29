@@ -17610,7 +17610,9 @@ const fr: LocaleDictionary = {
   "drive.write.enable": "Autoriser l’organisation des fichiers",
   "drive.write.disable": "Désactiver l’organisation des fichiers",
   "drive.write.confirm":
-    "Autorisez {{email}} à créer des dossiers, copier, déplacer et renommer des éléments dans les dossiers racines configurés. Scryer ne supprime jamais d’éléments dans Drive.",
+    "Autorisez {{email}} à créer des dossiers, copier, déplacer et renommer des éléments dans les dossiers racines configurés. Scryer ne supprime jamais d’éléments dans Drive. Une analyse en cours pour ce compte peut être interrompue et reprendra ensuite depuis le début.",
+  "drive.write.confirmDisableOAuth":
+    "L’autorisation accordée dans Google reste valide et peut être révoquée dans votre compte Google.",
   "drive.diagnostics.title": "Diagnostic des dossiers racines",
   "drive.diagnostics.account": "Vérifier les dossiers racines pour {{email}}",
   "drive.diagnostics.addChildren": "Ajouter des fichiers et dossiers",

@@ -17030,7 +17030,9 @@ const cs: LocaleDictionary = {
   "drive.write.enable": "Povolit organizaci souborů",
   "drive.write.disable": "Vypnout organizaci souborů",
   "drive.write.confirm":
-    "Povolte účtu {{email}} vytvářet složky, kopírovat, přesouvat a přejmenovávat položky v nastavených kořenových složkách. Scryer nikdy nemaže položky na Disku.",
+    "Povolte účtu {{email}} vytvářet složky, kopírovat, přesouvat a přejmenovávat položky v nastavených kořenových složkách. Scryer nikdy nemaže položky na Disku. Probíhající skenování tohoto účtu může být přerušeno a poté se spustí znovu.",
+  "drive.write.confirmDisableOAuth":
+    "Oprávnění udělené v Googlu zůstává v platnosti a můžete ho odvolat ve svém účtu Google.",
   "drive.diagnostics.title": "Diagnostika kořenových složek",
   "drive.diagnostics.account": "Zkontrolovat kořenové složky pro {{email}}",
   "drive.diagnostics.addChildren": "Přidávat soubory a složky",

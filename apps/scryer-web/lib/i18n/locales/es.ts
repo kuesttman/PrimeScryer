@@ -17543,7 +17543,9 @@ const es: LocaleDictionary = {
   "drive.write.enable": "Permitir la organización de archivos",
   "drive.write.disable": "Desactivar la organización de archivos",
   "drive.write.confirm":
-    "Permite que {{email}} cree carpetas y copie, mueva y cambie el nombre de elementos en las carpetas raíz configuradas. Scryer nunca elimina elementos de Drive.",
+    "Permite que {{email}} cree carpetas y copie, mueva y cambie el nombre de elementos en las carpetas raíz configuradas. Scryer nunca elimina elementos de Drive. Si hay un escaneo en curso para esta cuenta, puede interrumpirse y se reiniciará después.",
+  "drive.write.confirmDisableOAuth":
+    "El permiso que concediste en Google sigue vigente y puedes revocarlo en tu cuenta de Google.",
   "drive.diagnostics.title": "Diagnóstico de carpetas raíz",
   "drive.diagnostics.account": "Comprobar las carpetas raíz para {{email}}",
   "drive.diagnostics.addChildren": "Añadir archivos y carpetas",

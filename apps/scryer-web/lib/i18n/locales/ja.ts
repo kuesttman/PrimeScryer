@@ -17246,7 +17246,9 @@ const ja: LocaleDictionary = {
   "drive.write.enable": "ファイル整理を許可",
   "drive.write.disable": "ファイル整理を無効化",
   "drive.write.confirm":
-    "{{email}} に、設定済みのルートフォルダーでのフォルダー作成、項目のコピー、移動、名前の変更を許可します。Scryer が Drive 内の項目を削除することはありません。",
+    "{{email}} に、設定済みのルートフォルダーでのフォルダー作成、項目のコピー、移動、名前の変更を許可します。Scryer が Drive 内の項目を削除することはありません。このアカウントで実行中のスキャンは中断されることがあり、その後、最初からやり直されます。",
+  "drive.write.confirmDisableOAuth":
+    "Google で付与した権限は引き続き有効で、Google アカウントから取り消すことができます。",
   "drive.diagnostics.title": "ルートフォルダーの診断",
   "drive.diagnostics.account": "{{email}} のルートフォルダーを確認",
   "drive.diagnostics.addChildren": "ファイルとフォルダーを追加",

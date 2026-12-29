@@ -89,11 +89,18 @@ impl DriveConnectionMutations {
         #[graphql(secret, desc = "The text of the new JSON key file. Never returned.")]
         key_file: DriveKeyFile,
     ) -> GqlResult<bool> {
-        let (connections, _) = connections(ctx).await?;
-        connections
-            .replace_key(&account_id, SecretText::new(key_file.into_text()))
+        let (connections, actor) = connections(ctx).await?;
+        if let Some(event) = connections
+            .replace_key(
+                &actor.id,
+                &account_id,
+                SecretText::new(key_file.into_text()),
+            )
             .await
-            .map_err(to_gql_error)?;
+            .map_err(to_gql_error)?
+        {
+            app_from_ctx(ctx)?.publish_stored_domain_event(&event).await;
+        }
         Ok(true)
     }
 
@@ -191,11 +198,14 @@ impl DriveConnectionMutations {
         ctx: &Context<'_>,
         #[graphql(desc = "The connected account.")] account_id: ID,
     ) -> GqlResult<bool> {
-        let (connections, _) = connections(ctx).await?;
-        connections
-            .remove_account(&account_id)
+        let (connections, actor) = connections(ctx).await?;
+        if let Some(event) = connections
+            .remove_account(&actor.id, &account_id)
             .await
-            .map_err(to_gql_error)?;
+            .map_err(to_gql_error)?
+        {
+            app_from_ctx(ctx)?.publish_stored_domain_event(&event).await;
+        }
         Ok(true)
     }
 

@@ -17578,7 +17578,9 @@ const ro: LocaleDictionary = {
   "drive.write.enable": "Permite organizarea fișierelor",
   "drive.write.disable": "Dezactivează organizarea fișierelor",
   "drive.write.confirm":
-    "Permite contului {{email}} să creeze dosare și să copieze, să mute sau să redenumească elemente în dosarele rădăcină configurate. Scryer nu șterge niciodată elemente din Drive.",
+    "Permite contului {{email}} să creeze dosare și să copieze, să mute sau să redenumească elemente în dosarele rădăcină configurate. Scryer nu șterge niciodată elemente din Drive. O scanare în curs pentru acest cont poate fi întreruptă și va reporni ulterior.",
+  "drive.write.confirmDisableOAuth":
+    "Permisiunea acordată în Google rămâne valabilă și o poți revoca din Contul Google.",
   "drive.diagnostics.title": "Diagnosticarea dosarelor rădăcină",
   "drive.diagnostics.account": "Verifică dosarele rădăcină pentru {{email}}",
   "drive.diagnostics.addChildren": "Adaugă fișiere și dosare",

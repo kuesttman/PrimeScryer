@@ -17239,7 +17239,9 @@ const da: LocaleDictionary = {
   "drive.write.enable": "Tillad organisering af filer",
   "drive.write.disable": "Slå organisering af filer fra",
   "drive.write.confirm":
-    "Giv {{email}} tilladelse til at oprette mapper, kopiere, flytte og omdøbe elementer i de valgte rodmapper. Scryer sletter aldrig elementer på Drev.",
+    "Giv {{email}} tilladelse til at oprette mapper, kopiere, flytte og omdøbe elementer i de valgte rodmapper. Scryer sletter aldrig elementer på Drev. En igangværende scanning for denne konto kan blive afbrudt og starter derefter forfra.",
+  "drive.write.confirmDisableOAuth":
+    "Den tilladelse, du gav hos Google, gælder stadig og kan tilbagekaldes på din Google-konto.",
   "drive.diagnostics.title": "Diagnostik for rodmapper",
   "drive.diagnostics.account": "Kontrollér rodmapperne for {{email}}",
   "drive.diagnostics.addChildren": "Tilføj filer og mapper",

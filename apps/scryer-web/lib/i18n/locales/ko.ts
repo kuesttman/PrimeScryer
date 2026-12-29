@@ -16830,7 +16830,9 @@ const ko: LocaleDictionary = {
   "drive.write.enable": "파일 정리 허용",
   "drive.write.disable": "파일 정리 끄기",
   "drive.write.confirm":
-    "{{email}} 계정이 설정된 루트 폴더에서 폴더를 만들고 항목을 복사, 이동하거나 이름을 바꿀 수 있도록 허용합니다. Scryer는 Drive 항목을 삭제하지 않습니다.",
+    "{{email}} 계정이 설정된 루트 폴더에서 폴더를 만들고 항목을 복사, 이동하거나 이름을 바꿀 수 있도록 허용합니다. Scryer는 Drive 항목을 삭제하지 않습니다. 이 계정에서 진행 중인 스캔이 중단될 수 있으며, 이후 다시 시작됩니다.",
+  "drive.write.confirmDisableOAuth":
+    "Google에서 부여한 권한은 계속 유효하며, Google 계정에서 취소할 수 있습니다.",
   "drive.diagnostics.title": "루트 폴더 진단",
   "drive.diagnostics.account": "{{email}} 계정의 루트 폴더 확인",
   "drive.diagnostics.addChildren": "파일 및 폴더 추가",

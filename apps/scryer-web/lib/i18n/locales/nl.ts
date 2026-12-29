@@ -17336,7 +17336,9 @@ const nl: LocaleDictionary = {
   "drive.write.enable": "Bestanden ordenen toestaan",
   "drive.write.disable": "Bestanden ordenen uitschakelen",
   "drive.write.confirm":
-    "Sta {{email}} toe mappen te maken en items te kopiëren, verplaatsen en hernoemen in de ingestelde hoofdmappen. Scryer verwijdert nooit items uit Drive.",
+    "Sta {{email}} toe mappen te maken en items te kopiëren, verplaatsen en hernoemen in de ingestelde hoofdmappen. Scryer verwijdert nooit items uit Drive. Een lopende scan voor dit account kan worden onderbroken en begint daarna opnieuw.",
+  "drive.write.confirmDisableOAuth":
+    "De toestemming die je bij Google hebt gegeven, blijft geldig en je kunt die intrekken in je Google-account.",
   "drive.diagnostics.title": "Diagnose van hoofdmappen",
   "drive.diagnostics.account": "Controleer de hoofdmappen voor {{email}}",
   "drive.diagnostics.addChildren": "Bestanden en mappen toevoegen",

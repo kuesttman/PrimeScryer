@@ -17427,7 +17427,9 @@ const pt_BR: LocaleDictionary = {
   "drive.write.enable": "Permitir organização de arquivos",
   "drive.write.disable": "Desativar organização de arquivos",
   "drive.write.confirm":
-    "Permitir que {{email}} crie pastas, copie, mova e renomeie itens nas pastas raiz configuradas. O Scryer nunca apaga itens no Drive.",
+    "Permitir que {{email}} crie pastas, copie, mova e renomeie itens nas pastas raiz configuradas. O Scryer nunca apaga itens no Drive. Uma varredura em curso nessa conta pode ser interrompida e recomeçará depois.",
+  "drive.write.confirmDisableOAuth":
+    "A permissão que você concedeu no Google continua valendo e pode ser revogada na sua Conta do Google.",
   "drive.diagnostics.title": "Diagnóstico das pastas raiz",
   "drive.diagnostics.account": "Verificar as pastas raiz para {{email}}",
   "drive.diagnostics.addChildren": "Adicionar arquivos e pastas",

@@ -1,6 +1,6 @@
 //! The store on both engines, and the mapping of the gateway. No network.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 use async_trait::async_trait;
@@ -21,6 +21,7 @@ use scryer_application::drive_connections::{
 };
 use scryer_application::intake::{IntakeScope, MAX_DEPTH, refusal as intake};
 use scryer_application::{AppError, AppResult};
+use scryer_google_drive::{DriveWrite, DriveWriteDestination, DriveWriteOutcome, DriveWriteParent};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot, watch};
 
@@ -28,7 +29,7 @@ use super::gateway::{ROOT_CHECKS_TIME, check_all, gravest, root_refusal};
 use super::{DriveConnectionStore, GoogleDriveGateway, KeyedDriveSecretCipher};
 use crate::encryption::EncryptionKey;
 use crate::media::catalog_sources::tests::Harness;
-use crate::queries::sql_runtime::StoreDatastore;
+use crate::queries::sql_runtime::{SqlArg, StoreDatastore};
 use scryer_application::drive_connections::domain::{MAX_ACCOUNTS, MAX_ROOTS};
 
 fn new_account(id: &str, email: &str, key_id: &str) -> NewDriveAccount {
@@ -98,6 +99,7 @@ async fn accounts_and_roots(harness: &Harness) {
     );
 
     let replacement = KeyReplacement {
+        actor_id: "operator".into(),
         account_id: "a".into(),
         expected_revision: 1,
         email: "b@x".into(),
@@ -129,12 +131,15 @@ async fn accounts_and_roots(harness: &Harness) {
         AccountWrite::Changed
     );
 
-    assert_eq!(store.remove_account("a").await.unwrap(), AccountWrite::Done);
+    assert_eq!(
+        store.remove_account("a", "operator", now).await.unwrap().0,
+        AccountWrite::Done
+    );
     let left = store.list_accounts().await.unwrap();
     assert_eq!(left.len(), 1);
     assert!(left[0].is_primary, "the oldest one left is promoted");
     assert_eq!(
-        store.remove_account("a").await.unwrap(),
+        store.remove_account("a", "operator", now).await.unwrap().0,
         AccountWrite::NotFound
     );
 
@@ -162,7 +167,11 @@ async fn accounts_and_roots(harness: &Harness) {
     // With folders chosen, the main account stays, and the mark only moves to
     // an account checked against every one of them.
     assert_eq!(
-        store.remove_account(main.0).await.unwrap(),
+        store
+            .remove_account(main.0, "operator", now)
+            .await
+            .unwrap()
+            .0,
         AccountWrite::InUse
     );
     store
@@ -219,6 +228,7 @@ async fn oauth_replacement_preserves_roots_and_updates_identity(harness: &Harnes
         .unwrap();
 
     let mut replacement = KeyReplacement {
+        actor_id: "operator".into(),
         account_id: "oauth".into(),
         expected_revision: 1,
         email: "after@example.invalid".into(),
@@ -278,10 +288,13 @@ async fn invalid_ids_are_refused(harness: &Harness) {
     for id in ["a\u{0}b", "", "a b"] {
         let refusals = [
             service.remove_root(id).await.err(),
-            service.remove_account(id).await.err(),
+            service.remove_account("operator", id).await.err(),
             service.set_primary(id).await.err(),
             service.test_account(id).await.err(),
-            service.replace_key(id, SecretText::new("{}")).await.err(),
+            service
+                .replace_key("operator", id, SecretText::new("{}"))
+                .await
+                .err(),
             service.save_root(id, "f1").await.err(),
         ];
         for error in refusals {
@@ -771,7 +784,9 @@ async fn a_request_in_flight_cannot_bring_a_removed_key_back() {
     let saving = service.clone();
     let save = tokio::spawn(async move { saving.save_root("d1", "f1").await });
     within(was_reached).await.unwrap();
-    within(service.remove_account(&id)).await.unwrap();
+    within(service.remove_account("operator", &id))
+        .await
+        .unwrap();
     release.send(()).unwrap();
 
     let error = within(save).await.unwrap().unwrap_err();
@@ -819,6 +834,9 @@ enum IntakeScenario {
     SiblingFolders,
     DriveAccessLost,
     EntryTrashed,
+    OAuthReadonly,
+    OAuthWrite,
+    OAuthRevoked,
 }
 
 async fn fake_drive(held: bool) -> FakeDrive {
@@ -861,6 +879,12 @@ async fn fake_drive(held: bool) -> FakeDrive {
                     .and_then(|(_, rest)| rest.split_once('?'))
                     .map(|(id, _)| id.to_owned());
                 let (status, body) = match folder {
+                    None if head.starts_with("GET /drive/v3/about?") => (
+                        "200 OK",
+                        serde_json::json!({"user": {
+                            "emailAddress": "oauth@example.invalid", "permissionId": "drive-user"
+                        }}),
+                    ),
                     None if head.starts_with("GET /drive/v3/files?") => {
                         let folder = [
                             "intake-entry",
@@ -896,10 +920,31 @@ async fn fake_drive(held: bool) -> FakeDrive {
                             head.starts_with("POST /token "),
                             "unscripted Drive method or path"
                         );
-                        (
-                            "200 OK",
-                            serde_json::json!({"access_token": "t", "expires_in": 3600}),
-                        )
+                        let scenario = *scripted.lock().unwrap();
+                        match scenario {
+                            IntakeScenario::OAuthRevoked => (
+                                "400 Bad Request",
+                                serde_json::json!({"error": "invalid_grant"}),
+                            ),
+                            IntakeScenario::OAuthReadonly | IntakeScenario::OAuthWrite => {
+                                let scope = if matches!(scenario, IntakeScenario::OAuthWrite) {
+                                    "https://www.googleapis.com/auth/drive"
+                                } else {
+                                    "https://www.googleapis.com/auth/drive.readonly"
+                                };
+                                (
+                                    "200 OK",
+                                    serde_json::json!({
+                                        "access_token": "t", "refresh_token": "refresh",
+                                        "expires_in": 3600, "scope": scope, "token_type": "Bearer"
+                                    }),
+                                )
+                            }
+                            _ => (
+                                "200 OK",
+                                serde_json::json!({"access_token": "t", "expires_in": 3600}),
+                            ),
+                        }
                     }
                     Some(id) => {
                         assert!(head.starts_with("GET "));
@@ -967,7 +1012,7 @@ fn fake_folder(id: &str) -> (&'static str, serde_json::Value) {
     };
     match id {
         id if id.starts_with("intake-") => ("200 OK", fake_intake_folder(id)),
-        "diagnostic-folder" => (
+        "diagnostic-folder" | "diagnostic-other-folder" => (
             "200 OK",
             serde_json::json!({
                 "id": id,
@@ -1308,7 +1353,9 @@ async fn removing_an_account_being_promoted_stops_its_folder_checks() {
     for _ in 0..4 {
         within(drive.arrived.recv()).await.unwrap();
     }
-    within(service.remove_account(&other)).await.unwrap();
+    within(service.remove_account("operator", &other))
+        .await
+        .unwrap();
     drive.release.send(true).unwrap();
 
     let error = within(promotion).await.unwrap().unwrap_err();
@@ -1331,13 +1378,25 @@ struct SlowAnswer {
     inner: DriveConnectionStore,
     committed: mpsc::UnboundedSender<()>,
     release: watch::Receiver<bool>,
+    lose_reply: AtomicBool,
 }
 
 impl SlowAnswer {
-    async fn hold<T>(&self, answer: T) -> T {
+    async fn hold<T>(&self, answer: AppResult<T>) -> AppResult<T> {
+        if self.lose_reply.load(Ordering::SeqCst) {
+            return self.after_commit(answer);
+        }
         let _ = self.committed.send(());
         let _ = self.release.clone().wait_for(|open| *open).await;
         answer
+    }
+
+    fn after_commit<T>(&self, answer: AppResult<T>) -> AppResult<T> {
+        let answer = answer?;
+        if self.lose_reply.load(Ordering::SeqCst) {
+            return Err(AppError::Repository("fixture lost the commit reply".into()));
+        }
+        Ok(answer)
     }
 }
 
@@ -1375,7 +1434,7 @@ impl DriveRepository for SlowAnswer {
         id: &str,
         change: WriteAccessChange,
     ) -> AppResult<(AccountWrite, Option<scryer_domain::DomainEvent>)> {
-        self.inner.set_write_access(id, change).await
+        self.after_commit(self.inner.set_write_access(id, change).await)
     }
 
     async fn set_primary(
@@ -1390,8 +1449,13 @@ impl DriveRepository for SlowAnswer {
             .await
     }
 
-    async fn remove_account(&self, id: &str) -> AppResult<AccountWrite> {
-        let written = self.inner.remove_account(id).await;
+    async fn remove_account(
+        &self,
+        id: &str,
+        actor_id: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<(AccountWrite, Option<scryer_domain::DomainEvent>)> {
+        let written = self.inner.remove_account(id, actor_id, now).await;
         self.hold(written).await
     }
 
@@ -1415,11 +1479,11 @@ impl DriveRepository for SlowAnswer {
         checked_with: (&str, i64),
         now: DateTime<Utc>,
     ) -> AppResult<AccountWrite> {
-        self.inner.save_root(root, checked_with, now).await
+        self.after_commit(self.inner.save_root(root, checked_with, now).await)
     }
 
     async fn remove_root(&self, drive_id: &str) -> AppResult<()> {
-        self.inner.remove_root(drive_id).await
+        self.after_commit(self.inner.remove_root(drive_id).await)
     }
 }
 
@@ -1436,6 +1500,7 @@ async fn a_request_dropped_after_the_commit_still_retires_the_key() {
                 inner: DriveConnectionStore::new(harness.datastore.clone()),
                 committed,
                 release: released,
+                lose_reply: AtomicBool::new(false),
             }),
             Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
                 EncryptionKey::generate(),
@@ -1461,9 +1526,11 @@ async fn a_request_dropped_after_the_commit_still_retires_the_key() {
 
         let request = async {
             if replacing {
-                service.replace_key(&id, SecretText::new(key_file())).await
+                service
+                    .replace_key("operator", &id, SecretText::new(key_file()))
+                    .await
             } else {
-                service.remove_account(&id).await
+                service.remove_account("operator", &id).await
             }
         };
         // The request is dropped as soon as the commit is done.
@@ -1792,7 +1859,8 @@ async fn postgres_promoting_an_account_being_removed_keeps_a_primary_one() {
     )
     .await;
     let removing = store.clone();
-    let remove = tokio::spawn(async move { removing.remove_account("b").await.unwrap() });
+    let remove =
+        tokio::spawn(async move { removing.remove_account("b", "operator", now).await.unwrap() });
     gate.wait_for(1).await;
     let promoting = store.clone();
     let promote =
@@ -1800,7 +1868,7 @@ async fn postgres_promoting_an_account_being_removed_keeps_a_primary_one() {
     gate.wait_for(2).await;
     gate.open().await;
 
-    assert_eq!(remove.await.unwrap(), AccountWrite::Done);
+    assert_eq!(remove.await.unwrap(), (AccountWrite::Done, None));
     assert_eq!(promote.await.unwrap(), AccountWrite::NotFound);
     let (primary, _) = store.primary_secret().await.unwrap().expect("a primary");
     assert_eq!(primary.id, "a");
@@ -2527,7 +2595,7 @@ async fn inventory_regressions(harness: &Harness) {
                 drive.set_primary(&secondary.id).await.unwrap();
             } else {
                 drive
-                    .replace_key(&primary.id, SecretText::new(key_file()))
+                    .replace_key("operator", &primary.id, SecretText::new(key_file()))
                     .await
                     .unwrap();
             }
@@ -2842,28 +2910,359 @@ async fn drive_writer_is_bound_to_approval_and_credential(harness: &Harness) {
         &writer,
         &drive.write_client("writer", 1).await.unwrap(),
     ));
+}
 
-    store
-        .replace_key(KeyReplacement {
-            account_id: "writer".into(),
-            expected_revision: 1,
-            email: "fixture@example.invalid".into(),
-            key_id: "second".into(),
-            project_id: None,
-            secret: SealedSecret::new("unused second key"),
-            checked_roots: vec![root(1)],
-            at: Utc::now(),
-            write_access: None,
-        })
+async fn probe_writer(writer: &scryer_google_drive::DriveWriter) -> DriveWriteOutcome {
+    // An invalid generated ID keeps the probe local even if retirement fails.
+    writer
+        .create_folder(
+            "",
+            &DriveWriteDestination {
+                parent: DriveWriteParent {
+                    id: "diagnostic-folder".into(),
+                    parent_id: None,
+                    name: "Root".into(),
+                    drive_id: "diagnostic-drive".into(),
+                },
+                name: "Fixture".into(),
+            },
+        )
+        .await
+}
+
+#[tokio::test]
+async fn held_writer_refuses_after_service_changes_even_if_the_commit_reply_is_lost() {
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Change {
+        Disable,
+        ReplaceKey,
+        RemoveAccount,
+        SaveRoot,
+        RemoveRoot,
+    }
+    within(async {
+        let key = key_file();
+        let replacement_key = key_file();
+        let other_key = key_file_for("other@example.invalid");
+        for change in [
+            Change::Disable,
+            Change::ReplaceKey,
+            Change::RemoveAccount,
+            Change::SaveRoot,
+            Change::RemoveRoot,
+        ] {
+            for lose_reply in [false, true] {
+                let harness = Harness::sqlite_with_catalog().await;
+                let remote = fake_drive(false).await;
+                let (committed, _) = mpsc::unbounded_channel();
+                let (_release, released) = watch::channel(true);
+                let store = Arc::new(SlowAnswer {
+                    inner: DriveConnectionStore::new(harness.datastore),
+                    committed,
+                    release: released,
+                    lose_reply: AtomicBool::new(false),
+                });
+                let drive = DriveConnections::new(
+                    store.clone(),
+                    Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+                        EncryptionKey::generate(),
+                    ))))),
+                    Arc::new(remote.gateway()),
+                    Arc::new(SystemDriveClock),
+                );
+                drive
+                    .add_service_accounts(vec![SecretText::new(key.clone())], None)
+                    .await
+                    .unwrap();
+                drive
+                    .save_root("diagnostic-drive", "diagnostic-folder")
+                    .await
+                    .unwrap();
+                if change == Change::RemoveAccount {
+                    drive
+                        .add_service_accounts(vec![SecretText::new(other_key.clone())], None)
+                        .await
+                        .unwrap();
+                }
+                let id = drive.accounts().await.unwrap().pop().unwrap().id;
+                drive
+                    .set_write_access("operator", &id, 0, true)
+                    .await
+                    .unwrap();
+                let writer = drive.write_client(&id, 1).await.unwrap();
+                let conflict = drive.set_write_access("operator", &id, 0, false).await;
+                assert!(matches!(conflict, Err(error)
+                    if error.validation_reason() == Some(refusal::WRITE_REVISION_CONFLICT)));
+                assert_eq!(
+                    probe_writer(&writer).await,
+                    DriveWriteOutcome::Refused {
+                        code: refusal::REQUEST_INVALID,
+                        retry_after: None,
+                    }
+                );
+
+                store.lose_reply.store(lose_reply, Ordering::SeqCst);
+                let result = match change {
+                    Change::Disable => drive
+                        .set_write_access("operator", &id, 1, false)
+                        .await
+                        .map(drop),
+                    Change::ReplaceKey => drive
+                        .replace_key("operator", &id, SecretText::new(replacement_key.clone()))
+                        .await
+                        .map(drop),
+                    Change::RemoveAccount => drive.remove_account("operator", &id).await.map(drop),
+                    Change::SaveRoot => drive
+                        .save_root("diagnostic-drive", "diagnostic-other-folder")
+                        .await
+                        .map(drop),
+                    Change::RemoveRoot => drive.remove_root("diagnostic-drive").await,
+                };
+                if lose_reply {
+                    assert!(
+                        matches!(result, Err(AppError::Repository(_))),
+                        "{change:?}: {result:?}"
+                    );
+                } else {
+                    result.unwrap();
+                }
+                assert_eq!(
+                    probe_writer(&writer).await,
+                    DriveWriteOutcome::Refused {
+                        code: refusal::CREDENTIAL_INVALID,
+                        retry_after: None,
+                    },
+                    "{change:?}, lost reply: {lose_reply}"
+                );
+                let (revision, reason) = match change {
+                    Change::SaveRoot => {
+                        assert_eq!(
+                            drive.roots().await.unwrap()[0].folder_id,
+                            "diagnostic-other-folder"
+                        );
+                        let current = drive.write_client(&id, 1).await.unwrap();
+                        assert!(!Arc::ptr_eq(&current, &writer));
+                        continue;
+                    }
+                    Change::RemoveRoot => {
+                        assert!(drive.roots().await.unwrap().is_empty());
+                        (1, refusal::REQUEST_INVALID)
+                    }
+                    Change::ReplaceKey => {
+                        assert!(matches!(drive.write_client(&id, 1).await, Err(error)
+                            if error.validation_reason() == Some(refusal::CREDENTIAL_CHANGED)));
+                        (2, refusal::WRITE_DISABLED)
+                    }
+                    Change::Disable => (1, refusal::WRITE_DISABLED),
+                    Change::RemoveAccount => (1, refusal::ACCOUNT_NOT_FOUND),
+                };
+                assert!(matches!(drive.write_client(&id, revision).await, Err(error)
+                    if error.validation_reason() == Some(reason)));
+            }
+        }
+    })
+    .await;
+}
+
+async fn indirect_drive_write_revocations_are_audited(harness: &Harness) {
+    let store = Arc::new(DriveConnectionStore::new(harness.datastore.clone()));
+    let remote = fake_drive(false).await;
+    let drive = DriveConnections::new(
+        store,
+        Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+            EncryptionKey::generate(),
+        ))))),
+        Arc::new(remote.gateway()),
+        Arc::new(SystemDriveClock),
+    );
+    let key = key_file();
+    drive
+        .add_service_accounts(vec![SecretText::new(key.clone())], None)
         .await
         .unwrap();
-    assert!(matches!(drive.write_client("writer", 1).await, Err(error)
-        if error.validation_reason() == Some(refusal::CREDENTIAL_CHANGED)));
-    assert!(matches!(drive.write_client("writer", 2).await, Err(error)
-        if error.validation_reason() == Some(refusal::WRITE_DISABLED)));
-    let current = store.list_accounts().await.unwrap().pop().unwrap();
-    assert_eq!(current.write_access.revision, 4);
-    assert!(current.write_access.grant.is_none());
+    let id = drive.accounts().await.unwrap()[0].id.clone();
+
+    let before = count_rows(harness, "domain_events").await;
+    let event = drive
+        .replace_key("operator", &id, SecretText::new(key))
+        .await
+        .unwrap();
+    assert!(event.is_none());
+    assert_eq!(count_rows(harness, "domain_events").await, before);
+
+    drive
+        .set_write_access("granting-operator", &id, 1, true)
+        .await
+        .unwrap();
+    let event = drive
+        .replace_key("rotating-operator", &id, SecretText::new(key_file()))
+        .await
+        .unwrap();
+    assert_stored_drive_revocation(harness, event, &id, "rotating-operator").await;
+    let current = drive.accounts().await.unwrap().pop().unwrap();
+    assert_eq!(current.write_access.revision, 3);
+    assert!(current.current_write_grant().is_none());
+    assert_eq!(count_rows(harness, "domain_events").await, before + 2);
+
+    drive
+        .set_write_access("granting-operator", &id, 3, true)
+        .await
+        .unwrap();
+    let event = drive
+        .remove_account("removing-operator", &id)
+        .await
+        .unwrap();
+    assert_stored_drive_revocation(harness, event, &id, "removing-operator").await;
+    assert_eq!(count_rows(harness, "domain_events").await, before + 4);
+
+    drive
+        .add_service_accounts(vec![SecretText::new(key_file())], None)
+        .await
+        .unwrap();
+    let read_only = drive.accounts().await.unwrap()[0].id.clone();
+    let event = drive.remove_account("operator", &read_only).await.unwrap();
+    assert!(event.is_none());
+    assert_eq!(count_rows(harness, "domain_events").await, before + 4);
+
+    let id = connect_fixture_google_account(&drive, &remote).await;
+    let flow = drive
+        .begin_oauth("operator", Some(&id), None, false)
+        .await
+        .unwrap();
+    let event = drive
+        .finish_oauth("operator", &flow.flow_id, SecretText::new("reconnect"))
+        .await
+        .unwrap();
+    assert!(event.is_none());
+    assert_eq!(count_rows(harness, "domain_events").await, before + 4);
+
+    *remote.scenario.lock().unwrap() = IntakeScenario::OAuthWrite;
+    let (flow, _) = drive
+        .set_write_access("granting-operator", &id, 1, true)
+        .await
+        .unwrap();
+    drive
+        .finish_oauth(
+            "granting-operator",
+            &flow.unwrap().flow_id,
+            SecretText::new("grant"),
+        )
+        .await
+        .unwrap();
+
+    *remote.scenario.lock().unwrap() = IntakeScenario::OAuthReadonly;
+    let flow = drive
+        .begin_oauth("reconnecting-operator", Some(&id), None, false)
+        .await
+        .unwrap();
+    let event = drive
+        .finish_oauth(
+            "reconnecting-operator",
+            &flow.flow_id,
+            SecretText::new("reconnect"),
+        )
+        .await
+        .unwrap();
+    assert_stored_drive_revocation(harness, event, &id, "reconnecting-operator").await;
+    assert!(
+        drive.accounts().await.unwrap()[0]
+            .current_write_grant()
+            .is_none()
+    );
+    assert_eq!(count_rows(harness, "domain_events").await, before + 6);
+}
+
+async fn connect_fixture_google_account(drive: &DriveConnections, remote: &FakeDrive) -> String {
+    *remote.scenario.lock().unwrap() = IntakeScenario::OAuthReadonly;
+    let client = SecretText::new(r#"{"client_id":"fixture","client_secret":"synthetic-secret"}"#);
+    let flow = drive
+        .begin_oauth("operator", None, Some(client), false)
+        .await
+        .unwrap();
+    drive
+        .finish_oauth("operator", &flow.flow_id, SecretText::new("connect"))
+        .await
+        .unwrap();
+    drive.accounts().await.unwrap().pop().unwrap().id
+}
+
+async fn assert_stored_drive_revocation(
+    harness: &Harness,
+    event: Option<scryer_domain::DomainEvent>,
+    account_id: &str,
+    actor_id: &str,
+) {
+    let event = event.expect("the committed revocation is returned for publication");
+    assert_eq!(event.actor_user_id.as_deref(), Some(actor_id));
+    assert!(matches!(
+        event.payload,
+        scryer_domain::DomainEventPayload::ConfigurationChanged(ref data)
+            if data.resource_type == "drive_account_write_access"
+                && data.resource_id.as_deref() == Some(account_id)
+                && data.action == scryer_domain::ConfigurationChangeAction::Deleted
+    ));
+    assert_eq!(
+        harness
+            .count(
+                "SELECT COUNT(*) AS n FROM domain_events WHERE event_id = {} AND actor_user_id = {}",
+                &[SqlArg::Text(event.event_id), SqlArg::Text(actor_id.to_owned())],
+            )
+            .await,
+        1
+    );
+}
+
+#[tokio::test]
+async fn sqlite_indirect_drive_write_revocations_are_audited() {
+    within(async {
+        let harness = Harness::sqlite_with_catalog().await;
+        indirect_drive_write_revocations_are_audited(&harness).await;
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn postgres_indirect_drive_write_revocations_are_audited() {
+    within(async {
+        let Some(harness) = Harness::postgres_with_catalog("drive_write_revocations").await else {
+            return;
+        };
+        indirect_drive_write_revocations_are_audited(&harness).await;
+        harness.finish().await;
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn root_diagnostics_record_a_revoked_google_account() {
+    within(async {
+        let harness = Harness::sqlite_with_catalog().await;
+        let remote = fake_drive(false).await;
+        let store = Arc::new(DriveConnectionStore::new(harness.datastore));
+        let drive = DriveConnections::new(
+            store.clone(),
+            Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+                EncryptionKey::generate(),
+            ))))),
+            Arc::new(remote.gateway()),
+            Arc::new(SystemDriveClock),
+        );
+        let id = connect_fixture_google_account(&drive, &remote).await;
+        store
+            .save_root(root(1), (&id, 1), Utc::now())
+            .await
+            .unwrap();
+        *remote.scenario.lock().unwrap() = IntakeScenario::OAuthRevoked;
+
+        let checks = drive.diagnose_roots(&id).await.unwrap();
+        assert_eq!(checks[0].access, Err(refusal::OAUTH_REVOKED));
+        let current = drive.accounts().await.unwrap().pop().unwrap();
+        assert_eq!(
+            current.last_test_reason.as_deref(),
+            Some(refusal::OAUTH_REVOKED)
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
