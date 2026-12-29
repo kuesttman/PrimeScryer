@@ -17105,6 +17105,14 @@ const ko: LocaleDictionary = {
   "intake.refusal.execReviewFailed": "실행 검토를 준비하지 못했습니다.",
   "intake.refusal.execReviewRetry":
     "일시적인 오류가 발생하여 준비를 다시 시도합니다.",
+  "intake.refusal.execAlreadyApproved": "이 검토는 이미 승인되었습니다.",
+  "intake.refusal.execEmptySelection":
+    "선택 항목 중 보관할 수 있는 항목이 없습니다.",
+  "intake.refusal.execNotFound": "실행을 찾을 수 없습니다.",
+  "intake.refusal.execEffectUncertain":
+    "Google Drive에서 아직 이 변경을 확인하지 않았습니다.",
+  "intake.refusal.execEffectDiverged":
+    "Google Drive의 파일이 이 실행과 별개로 변경되었습니다.",
   "intake.refusal.scanFailed": "수신 폴더 스캔을 계속할 수 없습니다.",
   "intake.refusal.globInvalid":
     "glob 패턴이 잘못되었거나 지원하지 않는 구문을 사용합니다.",

@@ -17535,6 +17535,14 @@ const sr: LocaleDictionary = {
     "Priprema pregleda za izvršavanje nije uspela.",
   "intake.refusal.execReviewRetry":
     "Priprema će se ponoviti posle privremene greške.",
+  "intake.refusal.execAlreadyApproved": "Ovaj pregled je već odobren.",
+  "intake.refusal.execEmptySelection":
+    "Ništa iz izbora ne može da se arhivira.",
+  "intake.refusal.execNotFound": "Izvršavanje nije pronađeno.",
+  "intake.refusal.execEffectUncertain":
+    "Google disk još nije potvrdio ovu promenu.",
+  "intake.refusal.execEffectDiverged":
+    "Datoteka na Google disku je promenjena mimo ovog izvršavanja.",
   "intake.refusal.scanFailed":
     "Скенирање улазних датотека није могло да се настави.",
   "intake.refusal.globInvalid":

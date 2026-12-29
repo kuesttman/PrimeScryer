@@ -17797,6 +17797,15 @@ const de: LocaleDictionary = {
     "Die Ausführungsprüfung konnte nicht vorbereitet werden.",
   "intake.refusal.execReviewRetry":
     "Nach einem vorübergehenden Fehler wird die Vorbereitung erneut versucht.",
+  "intake.refusal.execAlreadyApproved":
+    "Diese Prüfung wurde bereits genehmigt.",
+  "intake.refusal.execEmptySelection":
+    "Nichts in der Auswahl kann archiviert werden.",
+  "intake.refusal.execNotFound": "Ausführung nicht gefunden.",
+  "intake.refusal.execEffectUncertain":
+    "Google Drive hat diese Änderung noch nicht bestätigt.",
+  "intake.refusal.execEffectDiverged":
+    "Die Datei auf Google Drive wurde außerhalb dieser Ausführung geändert.",
   "intake.refusal.scanFailed":
     "Der Eingangsscan konnte nicht fortgesetzt werden.",
   "intake.refusal.globInvalid":

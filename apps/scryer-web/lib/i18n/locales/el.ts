@@ -17936,6 +17936,14 @@ const el: LocaleDictionary = {
     "Η προετοιμασία της ανασκόπησης εκτέλεσης απέτυχε.",
   "intake.refusal.execReviewRetry":
     "Η προετοιμασία θα επαναληφθεί μετά από προσωρινή αποτυχία.",
+  "intake.refusal.execAlreadyApproved": "Αυτός ο έλεγχος έχει ήδη εγκριθεί.",
+  "intake.refusal.execEmptySelection":
+    "Τίποτα από την επιλογή δεν μπορεί να αρχειοθετηθεί.",
+  "intake.refusal.execNotFound": "Η εκτέλεση δεν βρέθηκε.",
+  "intake.refusal.execEffectUncertain":
+    "Το Google Drive δεν έχει επιβεβαιώσει ακόμη αυτή την αλλαγή.",
+  "intake.refusal.execEffectDiverged":
+    "Το αρχείο στο Google Drive άλλαξε εκτός αυτής της εκτέλεσης.",
   "intake.refusal.scanFailed":
     "Η σάρωση εισερχομένων δεν μπόρεσε να συνεχιστεί.",
   "intake.refusal.globInvalid":
