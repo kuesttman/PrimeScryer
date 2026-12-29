@@ -2,6 +2,8 @@ use super::*;
 use crate::library::linked_adoption::{
     LinkedFolder, ResolvedRoots, adopt_pending, adopting, convert_adopted,
 };
+use crate::library_discovery::{PendingProbeSignature, RefreshInventory};
+use crate::library_scan_helpers::{library_scan_root_unavailable, read_library_scan_root};
 use crate::stored_paths::path_to_stored_string;
 
 async fn title_ready_for_background_refresh(app: &AppUseCase, title: &Title) -> AppResult<bool> {
@@ -70,10 +72,69 @@ fn movie_refresh_entry_contains_path(entry: &MovieTopLevelEntry, path: &str) -> 
     }
 }
 
+async fn scan_refresh_folder(
+    app: &AppUseCase,
+    folder: &Path,
+) -> Option<LibraryDirectoryScanResult> {
+    match app
+        .services
+        .library
+        .library_scanner
+        .scan_directory_for_refresh(&path_to_stored_string(folder))
+        .await
+    {
+        Ok(scan) => Some(scan),
+        Err(error) => {
+            warn!(path = %folder.display(), %error, "could not list the title inventory");
+            None
+        }
+    }
+}
+
+/// An incomplete title may be the first sign that the mount disappeared.
+/// The root already listed entries in this pass, so an empty reread is also
+/// a loss of access for this run.
+async fn recheck_refresh_root(root: &Path) -> AppResult<()> {
+    match read_library_scan_root(root).await {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(library_scan_root_unavailable(root, None)),
+        Err(error) => Err(library_scan_root_unavailable(root, Some(error))),
+    }
+}
+
+async fn settle_refresh_probe<T>(
+    outcome: BackgroundRefreshProbeOutcome<T>,
+    root: &Path,
+    title_path: &Path,
+    summary: &mut LibraryScanSummary,
+) -> AppResult<Option<(T, Option<PendingProbeSignature>, bool)>> {
+    match outcome {
+        BackgroundRefreshProbeOutcome::Unchanged => {
+            summary.skipped += 1;
+            Ok(None)
+        }
+        BackgroundRefreshProbeOutcome::Changed {
+            payload,
+            signature,
+            reconcile,
+        } => Ok(Some((payload, Some(signature), reconcile))),
+        BackgroundRefreshProbeOutcome::Incomplete(payload) => {
+            recheck_refresh_root(root).await?;
+            warn!(path = %title_path.display(), "background refresh found an incomplete title inventory");
+            summary.incomplete_inventory = true;
+            if payload.is_none() {
+                summary.skipped += 1;
+            }
+            Ok(payload.map(|payload| (payload, None, false)))
+        }
+    }
+}
+
 pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
     app: &AppUseCase,
     title: &mut Title,
     folder_path: &Path,
+    root: &Path,
     session_id: &str,
     executor: &mut dyn LibraryScanTitleWorkQueue,
     summary: &mut LibraryScanSummary,
@@ -83,85 +144,89 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
         return Ok(());
     }
 
-    let probe_outcome =
-        run_background_refresh_probe_with_delta(app, &title.id, folder_path, async {
-            let file_scan = app
-                .services
-                .library
-                .library_scanner
-                .scan_directory_for_progress_with_metrics(
-                    path_to_stored_string(folder_path).as_str(),
-                )
-                .await?;
+    let title = &*title;
+    let probe_outcome = run_background_refresh_probe_with_delta(
+        app,
+        &title.id,
+        folder_path,
+        |catalogued_paths| async move {
+            let Some(file_scan) = scan_refresh_folder(app, folder_path).await else {
+                return Ok(None);
+            };
             // The files keep their paths when a linked folder they are in
             // becomes a real folder of links.
-            super::scan_title_scan::adopt_title_folder_links(
-                app,
-                title,
-                folder_path,
-                file_scan.linked_folders.clone(),
-                super::scan_title_scan::TitleFolderLinks::background(Some(session_id)),
-            )
-            .await?;
+            if file_scan.inventory_complete {
+                super::scan_title_scan::adopt_title_folder_links(
+                    app,
+                    title,
+                    folder_path,
+                    file_scan.linked_folders,
+                    super::scan_title_scan::TitleFolderLinks::background(Some(session_id)),
+                )
+                .await?;
+            }
             let discovered_paths = file_scan
                 .files
                 .iter()
                 .map(|file| file.path.clone())
-                .collect::<HashSet<_>>();
-            let existing_paths = app
-                .services
-                .library
-                .media_files
-                .list_media_files_for_title(&title.id)
-                .await?
-                .into_iter()
-                .map(|file| file.file_path)
-                .collect::<HashSet<_>>();
-            let complete = file_scan.inventory_complete;
-            Ok((file_scan, discovered_paths, existing_paths, complete))
-        })
-        .await
-        .map_err(|error| {
-            AppError::Repository(format!(
-                "background series refresh: failed to probe existing title {} at {}: {error}",
-                title.id,
-                folder_path.display()
-            ))
-        })?;
-
-    match probe_outcome {
-        BackgroundRefreshProbeOutcome::Unchanged => {
-            summary.skipped += 1;
-        }
-        BackgroundRefreshProbeOutcome::Changed(file_scan, probe) => {
-            let scope = if probe.is_some() {
-                LibraryScanTitleWorkScope::CompleteEpisodicInventory {
-                    folder: folder_path.to_path_buf(),
-                    files: file_scan.files,
-                }
-            } else {
-                LibraryScanTitleWorkScope::ScopedFiles(file_scan.files)
+                .collect();
+            let existing_paths = match catalogued_paths {
+                Some(paths) => paths,
+                None => app
+                    .services
+                    .library
+                    .media_files
+                    .list_media_file_paths_for_title(&title.id)
+                    .await?
+                    .into_iter()
+                    .collect(),
             };
-            let mut work = super::scan_candidates::episodic_title_work(
-                title.clone(),
-                scope,
-                LibraryScanTitleWalkMode::Additive,
-                false,
-            );
-            work.pending_probe_signature = probe;
-            executor.enqueue(work);
-            summary.matched += 1;
-        }
+            Ok(Some(RefreshInventory {
+                payload: file_scan.files,
+                discovered_paths,
+                existing_paths,
+                complete: file_scan.inventory_complete,
+                listing: file_scan.refresh_listing,
+            }))
+        },
+    )
+    .await?;
+
+    if let Some((files, signature, reconcile)) =
+        settle_refresh_probe(probe_outcome, root, folder_path, summary).await?
+    {
+        let scope = if reconcile {
+            LibraryScanTitleWorkScope::CompleteEpisodicInventory {
+                folder: folder_path.to_path_buf(),
+                files,
+            }
+        } else {
+            LibraryScanTitleWorkScope::ScopedFiles(files)
+        };
+        let mut work = super::scan_candidates::episodic_title_work(
+            title.clone(),
+            scope,
+            LibraryScanTitleWalkMode::Additive,
+            false,
+        );
+        work.pending_probe_signature = signature;
+        executor.enqueue(work);
+        summary.matched += 1;
     }
 
     Ok(())
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "refresh carries the root and its title work queue"
+)]
 async fn maybe_probe_existing_movie_title_for_background_refresh(
     app: &AppUseCase,
     title: &Title,
     collections: &[Collection],
     entry: &MovieTopLevelEntry,
+    root: &Path,
     session_id: &str,
     executor: &mut dyn LibraryScanTitleWorkQueue,
     summary: &mut LibraryScanSummary,
@@ -172,81 +237,75 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
     }
 
     let probe_outcome =
-        run_background_refresh_probe_with_delta(app, &title.id, &entry.path, async {
-            let (discovered_files, complete) = if entry.is_dir {
-                let scan = app
-                    .services
-                    .library
-                    .library_scanner
-                    .scan_directory_for_progress_with_metrics(
-                        path_to_stored_string(&entry.path).as_str(),
+        run_background_refresh_probe_with_delta(app, &title.id, &entry.path, |_| async {
+            let (discovered_files, complete, listing) = if entry.is_dir {
+                let Some(scan) = scan_refresh_folder(app, &entry.path).await else {
+                    return Ok(None);
+                };
+                if scan.inventory_complete {
+                    super::scan_title_scan::adopt_title_folder_links(
+                        app,
+                        title,
+                        &entry.path,
+                        scan.linked_folders,
+                        super::scan_title_scan::TitleFolderLinks::background(Some(session_id)),
                     )
                     .await?;
-                super::scan_title_scan::adopt_title_folder_links(
-                    app,
-                    title,
-                    &entry.path,
-                    scan.linked_folders,
-                    super::scan_title_scan::TitleFolderLinks::background(Some(session_id)),
-                )
-                .await?;
+                }
                 (
                     without_dead_links(&entry.path, scan.files).await,
                     scan.inventory_complete,
+                    scan.refresh_listing,
                 )
             } else {
-                (vec![movie_refresh_entry_to_library_file(entry)], true)
+                (vec![movie_refresh_entry_to_library_file(entry)], true, None)
             };
 
             let discovered_paths = discovered_files
                 .iter()
                 .map(|file| file.path.clone())
-                .collect::<HashSet<_>>();
+                .collect();
             let existing_paths = collections
                 .iter()
                 .filter_map(|collection| collection.ordered_path.clone())
                 .filter(|path| movie_refresh_entry_contains_path(entry, path))
-                .collect::<HashSet<_>>();
+                .collect();
 
-            Ok((discovered_files, discovered_paths, existing_paths, complete))
+            Ok(Some(RefreshInventory {
+                payload: discovered_files,
+                discovered_paths,
+                existing_paths,
+                complete,
+                listing,
+            }))
         })
-        .await
-        .map_err(|error| {
-            AppError::Repository(format!(
-                "background movie refresh: failed to probe existing title {} at {}: {error}",
-                title.id,
-                entry.path.display()
-            ))
-        })?;
+        .await?;
 
-    match probe_outcome {
-        BackgroundRefreshProbeOutcome::Unchanged => {
-            summary.skipped += 1;
-        }
-        BackgroundRefreshProbeOutcome::Changed(discovered_files, probe) => {
-            let scan_folder_path = Some(path_to_stored_string(&entry.path));
-            let cleanup = LibraryScanMovieCleanupContext {
-                canonical_folder_path: title
-                    .folder_path
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|path| !path.is_empty())
-                    .map(ToString::to_string)
-                    .or_else(|| scan_folder_path.clone()),
-                scan_folder_path,
-                folder_partly_unread: probe.is_none(),
-            };
-            let mut work = super::scan_candidates::movie_title_work(
-                title.clone(),
-                discovered_files,
-                LibraryScanTitleWalkMode::Additive,
-                cleanup,
-                false,
-            );
-            work.pending_probe_signature = probe;
-            executor.enqueue(work);
-            summary.matched += 1;
-        }
+    if let Some((discovered_files, signature, reconcile)) =
+        settle_refresh_probe(probe_outcome, root, &entry.path, summary).await?
+    {
+        let scan_folder_path = Some(path_to_stored_string(&entry.path));
+        let cleanup = LibraryScanMovieCleanupContext {
+            canonical_folder_path: title
+                .folder_path
+                .as_deref()
+                .map(str::trim)
+                .filter(|path| !path.is_empty())
+                .map(ToString::to_string)
+                .or_else(|| scan_folder_path.clone()),
+            scan_folder_path,
+            folder_partly_unread: !reconcile,
+        };
+        let mut work = super::scan_candidates::movie_title_work(
+            title.clone(),
+            discovered_files,
+            LibraryScanTitleWalkMode::Additive,
+            cleanup,
+            false,
+        );
+        work.pending_probe_signature = signature;
+        executor.enqueue(work);
+        summary.matched += 1;
     }
 
     Ok(())
@@ -293,7 +352,7 @@ async fn refresh_title_boundaries(
     root: &Path,
     session_id: &str,
     cancel_token: Option<tokio_util::sync::CancellationToken>,
-) -> AppResult<(Vec<PathBuf>, LinkedFolders, usize, usize)> {
+) -> AppResult<(Vec<PathBuf>, LinkedFolders, LibraryScanSummary)> {
     let policy =
         crate::library_discovery::TitleFolderBoundaryPolicy::load(app, facet, library_id, root)
             .await?;
@@ -305,14 +364,25 @@ async fn refresh_title_boundaries(
     );
     let mut accepted = Vec::new();
     let mut linked = LinkedFolders::new();
-    let mut rejected = 0;
+    let mut summary = LibraryScanSummary::default();
     // The root's rejected boundaries are recorded together once the walk
     // ends; a refresh that finds the same rejections as the last one writes
     // nothing.
     let mut rejected_items = Vec::new();
     let library_path = path_to_stored_string(root);
     while let Some(batch) = receiver.recv().await {
-        let batch = batch?;
+        let batch = match batch {
+            Ok(batch) => batch,
+            // The boundary stream has already emitted the readable folders.
+            // Repository errors here are its terminal report of unreadable branches.
+            Err(AppError::Repository(error)) => {
+                recheck_refresh_root(root).await?;
+                warn!(path = %root.display(), %error, "background refresh left unreadable boundaries");
+                summary.incomplete_inventory = true;
+                break;
+            }
+            Err(error) => return Err(error),
+        };
         if *facet != MediaFacet::Movie {
             crate::library_scan_unmatched::retire_recovered_series_boundary_rows(
                 app, facet, library_id, &batch,
@@ -347,7 +417,7 @@ async fn refresh_title_boundaries(
                         },
                     ),
                 );
-                rejected += 1;
+                summary.unmatched += 1;
             } else {
                 if !boundary.linked.is_empty() {
                     linked.insert(boundary.path.clone(), boundary.linked);
@@ -368,14 +438,12 @@ async fn refresh_title_boundaries(
         accepted.retain(|path| !refused.contains(path));
         linked.retain(|path, _| !refused.contains(path));
     }
+    summary.skipped = refused.len();
+    let settled = summary.unmatched + summary.skipped;
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
-    coordinator
-        .register_discovery_batch(rejected + refused.len(), false)
-        .await;
-    coordinator
-        .mark_title_match_completed(rejected + refused.len())
-        .await;
-    Ok((accepted, linked, rejected, refused.len()))
+    coordinator.register_discovery_batch(settled, false).await;
+    coordinator.mark_title_match_completed(settled).await;
+    Ok((accepted, linked, summary))
 }
 
 /// The boundaries among `linked` whose linked folder conversion a scan
@@ -667,7 +735,7 @@ pub(super) async fn background_refresh_series(
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
     let root = Path::new(library_path);
 
-    let (folders, linked_folders, boundary_rejections, refused_before) = refresh_title_boundaries(
+    let (folders, linked_folders, mut summary) = refresh_title_boundaries(
         app,
         facet,
         library_id,
@@ -688,11 +756,6 @@ pub(super) async fn background_refresh_series(
         .await;
     coordinator.publish_progress().await;
 
-    let mut summary = LibraryScanSummary {
-        unmatched: boundary_rejections,
-        skipped: refused_before,
-        ..Default::default()
-    };
     let mut metadata_lookup_stats = MetadataLookupBatchStats::default();
     let pool_policy =
         LibraryScanMediaAnalysisPolicy::background_refresh(app, session_id, cancel_token).await;
@@ -750,6 +813,7 @@ pub(super) async fn background_refresh_series(
                 app,
                 title,
                 &folder,
+                root,
                 session_id,
                 &mut executor,
                 &mut summary,
@@ -907,7 +971,7 @@ pub(super) async fn background_refresh_movies(
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
     let root = Path::new(library_path);
 
-    let (folders, linked_folders, boundary_rejections, refused_before) = refresh_title_boundaries(
+    let (folders, linked_folders, mut summary) = refresh_title_boundaries(
         app,
         &MediaFacet::Movie,
         library_id,
@@ -932,11 +996,6 @@ pub(super) async fn background_refresh_movies(
         .await;
     coordinator.publish_progress().await;
 
-    let mut summary = LibraryScanSummary {
-        unmatched: boundary_rejections,
-        skipped: refused_before,
-        ..Default::default()
-    };
     let mut metadata_lookup_stats = MetadataLookupBatchStats::default();
     let pool_policy =
         LibraryScanMediaAnalysisPolicy::background_refresh(app, session_id, cancel_token).await;
@@ -1013,6 +1072,7 @@ pub(super) async fn background_refresh_movies(
                 title,
                 &collections,
                 &entry,
+                root,
                 session_id,
                 &mut executor,
                 &mut summary,

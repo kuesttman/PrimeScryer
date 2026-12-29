@@ -686,6 +686,21 @@ test("an unavailable library root shows the localized outcome and its path", () 
   );
 });
 
+test("skipped library roots show a localized warning and their paths", () => {
+  assert.equal(
+    jobRunOutcomeText(
+      {
+        outcomeReason: "LIBRARY_SCAN_ROOT_SKIPPED",
+        outcomeFacts: [
+          { key: "paths", values: ["/mnt/movies-a", "/mnt/movies-b"] },
+        ],
+      },
+      tp,
+    ),
+    "Missing library roots were skipped (/mnt/movies-a, /mnt/movies-b)",
+  );
+});
+
 test("retry is offered on an ended transcode run that still names its job", () => {
   const failed = run({
     jobKey: "TRANSCODE",

@@ -354,17 +354,23 @@ delay to the next slot:
 From `HealthChecks.graphql`: `summaryJson.checks[] = {source, status, message, reason?, facts?}`.
 For `ArchiveWorkspaces`, read `reason` and the counts in `facts`. For
 `RootFolder`, `LIBRARY_SCAN_ROOT_UNAVAILABLE` means the root cannot be read as
-a directory, or it is missing or empty while titles of the library are assigned
-to it. A missing unused root still has a `RootFolder` error without a reason.
+a directory, or it is missing or empty and a title assigned to it has at least
+one catalogued media file. Read the path from `facts.path`. A missing unused
+root still has a `RootFolder` error without a reason.
 An empty, readable, unused root is healthy.
 Branch on `source` and `status` for checks without a reason.
 
 For a library scan or background refresh, `JobRuns.graphql` reports the same
 code in `outcomeReason`. Read the affected root from the `path` fact's `value`
 or multiple roots from the `paths` fact's `values`. A run with usable roots can
-finish with a warning after skipping the unavailable ones.
+finish with a warning after skipping the unavailable ones. A run that can
+proceed after skipping missing roots without catalogued media reports
+`LIBRARY_SCAN_ROOT_SKIPPED`, with the same `path` or `paths` facts.
 An empty, readable, unused root contributes zero items. If the only root
 is missing and unused, scheduled runs skip it and manual runs refuse it.
+A background refresh warns when it could read only part of a title's inventory.
+That title can still get new files. Existing file records are kept and the
+refresh tries the inventory again on its next run.
 `LIBRARY_ROOTS_NOT_CONFIGURED` is reserved for a library with no configured root.
 
 | source | status | condition |

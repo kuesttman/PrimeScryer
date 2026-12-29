@@ -471,7 +471,7 @@ struct HealthCheckSummaryItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     reason: Option<&'static str>,
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    facts: std::collections::BTreeMap<&'static str, u64>,
+    facts: std::collections::BTreeMap<&'static str, serde_json::Value>,
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
@@ -680,13 +680,24 @@ impl JobExecutionOutcome {
         if let Some(path) = &summary.sole_missing_root {
             outcome.summary_text = Some(format!("Skipped: library folder {path} does not exist"));
         }
-        if summary.skipped_missing_root {
+        if summary.incomplete_inventory {
             outcome.status_override = Some(JobRunStatus::Warning);
         }
-        if !summary.unavailable_roots.is_empty() {
+        let (reason, paths) = if !summary.unavailable_roots.is_empty() {
+            (
+                crate::error_reasons::library::SCAN_ROOT_UNAVAILABLE,
+                &summary.unavailable_roots,
+            )
+        } else {
+            (
+                crate::error_reasons::library::SCAN_ROOT_SKIPPED,
+                &summary.skipped_missing_roots,
+            )
+        };
+        if !paths.is_empty() {
             outcome.status_override = Some(JobRunStatus::Warning);
-            outcome.outcome_reason = Some(crate::error_reasons::library::SCAN_ROOT_UNAVAILABLE);
-            outcome.outcome_facts = vec![match summary.unavailable_roots.as_slice() {
+            outcome.outcome_reason = Some(reason);
+            outcome.outcome_facts = vec![match paths.as_slice() {
                 [path] => crate::RefusalFact::new("path", path.as_str()),
                 paths => crate::RefusalFact::list("paths", paths.to_vec()),
             }];
@@ -2529,7 +2540,7 @@ impl AppUseCase {
                                 status: result.status.as_str().to_string(),
                                 message: result.message.clone(),
                                 reason: result.reason,
-                                facts: result.facts.iter().copied().collect(),
+                                facts: result.facts.iter().cloned().collect(),
                             })
                             .collect(),
                     })

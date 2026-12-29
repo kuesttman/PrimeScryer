@@ -400,36 +400,38 @@ impl LibraryRepository for LibraryStore {
     }
 
     async fn catalogued_scan_roots(&self, roots: &[(&str, &str)]) -> AppResult<Vec<usize>> {
-        // Every title names its root, so one existence check per configured
-        // root answers this from the title's root index.
-        let rows = SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            "SELECT r.library_id, r.path
+        // The normalized path index selects only the roots the caller could
+        // not read. The root and media title/path indexes serve the EXISTS.
+        let paths: Vec<_> = roots
+            .iter()
+            .map(|(_, path)| normalize_library_root_path(path))
+            .collect();
+        let rows = fetch_rows_for_user_ids(
+            &self.datastore,
+            &paths,
+            "SELECT r.library_id, r.normalized_path
                FROM library_roots r
-              WHERE EXISTS (
+              WHERE r.normalized_path IN ({user_ids})
+                AND EXISTS (
                     SELECT 1 FROM titles t
                      WHERE t.root_folder_id = r.id
                        AND (t.library_id IS NULL OR t.library_id = r.library_id)
+                       AND EXISTS (SELECT 1 FROM media_files f WHERE f.title_id = t.id)
               )",
-            &[],
         )
         .await?;
-        let mut occupied = HashSet::with_capacity(rows.len());
-        for row in rows {
-            let path = row.text("path")?;
-            occupied.insert((
-                row.text("library_id")?,
-                scryer_domain::trim_library_root_path(&path),
-            ));
-        }
+        let occupied = rows
+            .iter()
+            .map(|row| Ok((row.text("normalized_path")?, row.text("library_id")?)))
+            .collect::<AppResult<HashMap<_, _>>>()?;
         Ok(roots
             .iter()
+            .zip(paths)
             .enumerate()
-            .filter(|(_, (library_id, path))| {
-                occupied.contains(&(
-                    (*library_id).to_string(),
-                    scryer_domain::trim_library_root_path(path),
-                ))
+            .filter(|(_, ((library_id, _), path))| {
+                occupied
+                    .get(path)
+                    .is_some_and(|id| id.as_str() == *library_id)
             })
             .map(|(index, _)| index)
             .collect())
@@ -1460,7 +1462,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn catalogued_scan_roots_hold_a_title_of_their_own_library() {
+    async fn catalogued_scan_roots_require_a_file_on_a_title_of_their_own_library() {
         let store = test_store().await;
         let pool = store_pool(&store);
         for id in ["scan-roots", "other-scan-roots", "unused-scan-roots"] {
@@ -1481,6 +1483,27 @@ mod tests {
             .bind(id)
             .bind(library_id)
             .bind(root_folder_id)
+            .bind(&now)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let roots = [("scan-roots", "/mnt/scan-roots")];
+        assert!(
+            store
+                .catalogued_scan_roots(&roots)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+
+        for title in ["own", "mismatched"] {
+            sqlx::query(
+                "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+                 VALUES (?1, ?1, ?2, 1, ?3)",
+            )
+            .bind(title)
+            .bind(format!("/old-path/{title}.mkv"))
             .bind(&now)
             .execute(&pool)
             .await

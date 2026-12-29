@@ -2257,6 +2257,8 @@ const el: LocaleDictionary = {
     "Η συνεδρία σάρωσης βιβλιοθήκης δεν μπορεί να ακυρωθεί.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Ο φάκελος δεν είναι έγκυρος φάκελος τίτλου για σάρωση.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Οι ριζικοί φάκελοι της βιβλιοθήκης που λείπουν παραλείφθηκαν",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
     "Ο ριζικός φάκελος της βιβλιοθήκης δεν είναι διαθέσιμος",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":

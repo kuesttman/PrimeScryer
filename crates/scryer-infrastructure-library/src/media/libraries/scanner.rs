@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use async_trait::async_trait;
 use scryer_application::disk::{Disk, EntryKind};
 use scryer_application::file_source_signature::file_source_signature_from_metadata;
-use scryer_application::filesystem_walk::{FilesystemWalker, LinkedSubdirs, WalkedDirectory};
+use scryer_application::filesystem_walk::{
+    FilesystemWalker, LinkedSubdirs, RefreshListing, WalkedDirectory,
+};
 use scryer_application::{
     AppError, AppResult, LibraryDirectoryScanResult, LibraryFile, LibraryFileBatchReceiver,
     LibraryScanner, stored_paths::path_to_stored_string,
@@ -133,6 +135,7 @@ impl FileSystemLibraryScanner {
         &self,
         root: &str,
         include_source_snapshot: bool,
+        refresh: bool,
     ) -> AppResult<LibraryDirectoryScanResult> {
         let root_path = Self::validate_root(root).await?;
         let allowed_extensions = self.allowed_extensions.clone();
@@ -142,6 +145,7 @@ impl FileSystemLibraryScanner {
                 allowed_extensions,
                 root_path,
                 include_source_snapshot,
+                refresh,
             )
         })
         .await
@@ -316,28 +320,37 @@ fn scan_directory_with_metrics_blocking(
     allowed_extensions: HashSet<String>,
     root_path: PathBuf,
     include_source_snapshot: bool,
+    refresh: bool,
 ) -> AppResult<LibraryDirectoryScanResult> {
     let started_at = Instant::now();
     let mut stat_elapsed = Duration::ZERO;
     let mut files = Vec::new();
     let mut linked = LinkedSubdirs::default();
 
-    let inventory_complete = FilesystemWalker::new()
-        .skip_episodic_scan_junk_and_trailers()
-        .supported_video_files_only()
-        .max_depth(scryer_application::LIBRARY_SCAN_MAX_RECURSIVE_DEPTH)
-        .decide_files_by_name()
-        .walk_with_completeness(&root_path, |walked_dir| {
-            linked.note(&walked_dir);
-            collect_directory_files_with_source_snapshot(
-                &allowed_extensions,
-                walked_dir,
-                include_source_snapshot,
-                &mut files,
-                &mut stat_elapsed,
-            )?;
-            Ok(true)
-        })?;
+    let mut refresh_listing = refresh.then(RefreshListing::default);
+    let walker = if refresh {
+        FilesystemWalker::for_library_probe()
+    } else {
+        FilesystemWalker::new()
+            .skip_episodic_scan_junk_and_trailers()
+            .supported_video_files_only()
+            .max_depth(scryer_application::LIBRARY_SCAN_MAX_RECURSIVE_DEPTH)
+            .decide_files_by_name()
+    };
+    let inventory_complete = walker.walk_with_completeness(&root_path, |walked_dir| {
+        if let Some(listing) = &mut refresh_listing {
+            listing.note(&walked_dir);
+        }
+        linked.note(&walked_dir);
+        collect_directory_files_with_source_snapshot(
+            &allowed_extensions,
+            walked_dir,
+            include_source_snapshot,
+            &mut files,
+            &mut stat_elapsed,
+        )?;
+        Ok(true)
+    })?;
 
     let elapsed = started_at.elapsed();
     let walk_elapsed = elapsed.saturating_sub(stat_elapsed);
@@ -345,6 +358,7 @@ fn scan_directory_with_metrics_blocking(
     Ok(LibraryDirectoryScanResult {
         files,
         inventory_complete,
+        refresh_listing,
         walk_ms: u64::try_from(walk_elapsed.as_millis()).unwrap_or(u64::MAX),
         stat_ms: u64::try_from(stat_elapsed.as_millis()).unwrap_or(u64::MAX),
         elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
@@ -383,6 +397,7 @@ fn scan_library_with_metrics_blocking(
     let scan = LibraryDirectoryScanResult {
         files,
         inventory_complete: false,
+        refresh_listing: None,
         walk_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
         stat_ms: 0,
         elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
@@ -488,7 +503,7 @@ impl LibraryScanner for FileSystemLibraryScanner {
 
     async fn scan_directory(&self, root: &str) -> AppResult<Vec<LibraryFile>> {
         Ok(self
-            .scan_directory_with_metrics_internal(root, false)
+            .scan_directory_with_metrics_internal(root, false, false)
             .await?
             .files)
     }
@@ -565,14 +580,24 @@ impl LibraryScanner for FileSystemLibraryScanner {
         &self,
         root: &str,
     ) -> AppResult<LibraryDirectoryScanResult> {
-        self.scan_directory_with_metrics_internal(root, true).await
+        self.scan_directory_with_metrics_internal(root, true, false)
+            .await
+    }
+
+    async fn scan_directory_for_refresh(
+        &self,
+        root: &str,
+    ) -> AppResult<LibraryDirectoryScanResult> {
+        self.scan_directory_with_metrics_internal(root, false, true)
+            .await
     }
 
     async fn scan_directory_for_progress_with_metrics(
         &self,
         root: &str,
     ) -> AppResult<LibraryDirectoryScanResult> {
-        self.scan_directory_with_metrics_internal(root, false).await
+        self.scan_directory_with_metrics_internal(root, false, false)
+            .await
     }
 }
 

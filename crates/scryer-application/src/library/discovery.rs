@@ -5,7 +5,7 @@ use std::time::{Instant, UNIX_EPOCH};
 
 use super::*;
 use crate::disk::{Disk, DiskError, EntryKind, PathReading, Visited};
-use crate::filesystem_walk::FilesystemWalker;
+use crate::filesystem_walk::{FilesystemWalker, RefreshListing};
 use crate::library::linked_adoption::{self, LinkedFolder};
 #[cfg(test)]
 use crate::library_filename_parser::library_title_walk;
@@ -17,7 +17,9 @@ pub(crate) use crate::library_filename_parser::{
     LibraryTitleWalk, normalize_folder_name, strip_year_suffix,
 };
 use crate::library_scan_helpers::library_scan_root_unavailable;
-use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
+use crate::stored_paths::{
+    folder_path_identity_key, path_to_stored_string, stored_path_to_path_buf,
+};
 use scryer_domain::is_standalone_video_file as is_video_file;
 use unicode_normalization::UnicodeNormalization;
 
@@ -2828,16 +2830,44 @@ pub(crate) fn derive_movie_probe_path(
     Some(first)
 }
 
-async fn compute_library_probe_signature(path: &Path) -> AppResult<Option<(&'static str, String)>> {
+async fn compute_library_probe_signature(path: &Path) -> AppResult<Option<LibraryProbeReading>> {
     let path = path.to_path_buf();
-    tokio::task::spawn_blocking(move || compute_library_probe_signature_blocking(path))
-        .await
-        .map_err(|error| AppError::Repository(error.to_string()))?
+    tokio::task::spawn_blocking(
+        move || match compute_library_probe_signature_blocking(&path) {
+            Ok(reading) => reading,
+            Err(error) => {
+                warn!(path = %path.display(), %error, "could not read the title probe");
+                None
+            }
+        },
+    )
+    .await
+    .map_err(|error| AppError::Repository(error.to_string()))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct LibraryProbeReading {
+    signature: (&'static str, String),
+    listing: Option<RefreshListing>,
+    reconciliation_limited: bool,
+}
+
+pub(crate) struct RefreshInventory<T> {
+    pub(crate) payload: T,
+    pub(crate) discovered_paths: HashSet<String>,
+    pub(crate) existing_paths: HashSet<String>,
+    pub(crate) complete: bool,
+    pub(crate) listing: Option<RefreshListing>,
 }
 
 pub(crate) enum BackgroundRefreshProbeOutcome<T> {
     Unchanged,
-    Changed(T, Option<PendingProbeSignature>),
+    Changed {
+        payload: T,
+        signature: PendingProbeSignature,
+        reconcile: bool,
+    },
+    Incomplete(Option<T>),
 }
 
 /// A folder signature a walk has still to record, and the row it was taken
@@ -2927,34 +2957,95 @@ pub(crate) async fn run_background_refresh_probe_with_delta<T, Fut>(
     app: &AppUseCase,
     title_id: &str,
     path: &Path,
-    scan_and_diff: Fut,
+    scan_and_diff: impl FnOnce(Option<HashSet<String>>) -> Fut,
 ) -> AppResult<BackgroundRefreshProbeOutcome<T>>
 where
-    Fut: std::future::Future<Output = AppResult<(T, HashSet<String>, HashSet<String>, bool)>>,
+    Fut: std::future::Future<Output = AppResult<Option<RefreshInventory<T>>>>,
 {
-    let pending = match compute_library_probe_signature(path).await? {
-        Some(signature) => {
+    use BackgroundRefreshProbeOutcome::{Changed, Incomplete, Unchanged};
+
+    let reading = compute_library_probe_signature(path).await?;
+    // Only an apparent empty directory needs this extra read for movies.
+    // Series reuse it as the path baseline if they go on to scan.
+    let mut catalogued_paths = None;
+    let mut catalogued_in_empty_directory = false;
+    if let Some(listing) = reading
+        .as_ref()
+        .and_then(|reading| reading.listing.as_ref())
+        && !listing.empty_directories.is_empty()
+    {
+        let paths: HashSet<_> = app
+            .services
+            .library
+            .media_files
+            .list_media_file_paths_for_title(title_id)
+            .await?
+            .into_iter()
+            .collect();
+        let empty_directories: HashSet<_> = listing
+            .empty_directories
+            .iter()
+            .filter_map(|path| folder_path_identity_key(&path_to_stored_string(path)))
+            .map(|key| stored_path_to_path_buf(&key))
+            .collect();
+        catalogued_in_empty_directory = paths
+            .iter()
+            .filter_map(|path| folder_path_identity_key(path))
+            .map(|key| stored_path_to_path_buf(&key))
+            .any(|path| {
+                path.ancestors()
+                    .skip(1)
+                    .any(|ancestor| empty_directories.contains(ancestor))
+            });
+        catalogued_paths = Some(paths);
+    }
+
+    let pending = match reading.as_ref().filter(|_| !catalogued_in_empty_directory) {
+        Some(reading) => {
             let Some(pending) =
-                begin_background_refresh_probe(app, title_id, path, signature).await?
+                begin_background_refresh_probe(app, title_id, path, reading.signature.clone())
+                    .await?
             else {
-                return Ok(BackgroundRefreshProbeOutcome::Unchanged);
+                return Ok(Unchanged);
             };
             Some(pending)
         }
         None => None,
     };
 
-    let (payload, discovered_paths, existing_paths, inventory_complete) = scan_and_diff.await?;
-    let Some((mut probe, unsigned)) = pending.filter(|_| inventory_complete) else {
+    let Some(inventory) = scan_and_diff(catalogued_paths).await? else {
+        return Ok(Incomplete(None));
+    };
+    let RefreshInventory {
+        payload,
+        discovered_paths,
+        existing_paths,
+        complete,
+        listing,
+    } = inventory;
+    let agrees = reading
+        .as_ref()
+        .is_some_and(|reading| match (&reading.listing, &listing) {
+            (Some(first), Some(second)) => first == second,
+            (None, None) => {
+                discovered_paths.len() == 1
+                    && discovered_paths.contains(&path_to_stored_string(path))
+            }
+            _ => false,
+        });
+    let Some((mut probe, unsigned)) = pending.filter(|_| complete && agrees) else {
         // An incomplete read can reveal new paths but cannot prove any
         // disappeared. Leave the stored signature for the next refresh.
-        return Ok(if discovered_paths.is_subset(&existing_paths) {
-            BackgroundRefreshProbeOutcome::Unchanged
-        } else {
-            BackgroundRefreshProbeOutcome::Changed(payload, None)
-        });
+        return Ok(Incomplete(
+            (!discovered_paths.is_subset(&existing_paths)).then_some(payload),
+        ));
     };
-    let paths_changed = discovered_paths != existing_paths;
+
+    let reconcile = reading
+        .as_ref()
+        .is_some_and(|reading| !reading.reconciliation_limited);
+    let has_additions = !discovered_paths.is_subset(&existing_paths);
+    let paths_changed = has_additions || (reconcile && discovered_paths != existing_paths);
     if paths_changed {
         probe.next.last_changed_at = probe.next.last_probed_at;
     }
@@ -2970,18 +3061,20 @@ where
                 .title_has_pending_episode_lookup(title_id)
                 .await?)
     {
-        Ok(BackgroundRefreshProbeOutcome::Changed(payload, Some(probe)))
+        Ok(Changed {
+            payload,
+            signature: probe,
+            reconcile,
+        })
     } else {
         probe.record(app).await?;
-        Ok(BackgroundRefreshProbeOutcome::Unchanged)
+        Ok(Unchanged)
     }
 }
 
-fn compute_library_probe_signature_blocking(
-    path: PathBuf,
-) -> AppResult<Option<(&'static str, String)>> {
+fn compute_library_probe_signature_blocking(path: &Path) -> AppResult<Option<LibraryProbeReading>> {
     let disk = Disk::process();
-    let reading = disk.follow_blocking(&path);
+    let reading = disk.follow_blocking(path);
     if reading.exists() != Some(true) {
         return Err(AppError::Repository(format!(
             "failed to inspect {}: {}",
@@ -2991,16 +3084,23 @@ fn compute_library_probe_signature_blocking(
     }
 
     if !reading.is(EntryKind::Directory) {
-        return Ok(Some((
-            LIBRARY_PROBE_SIGNATURE_FILE_SCHEME,
-            blake3_identity_hex(HashDomain::LibraryProbe, probe_marker(reading)),
-        )));
+        return Ok(Some(LibraryProbeReading {
+            signature: (
+                LIBRARY_PROBE_SIGNATURE_FILE_SCHEME,
+                blake3_identity_hex(HashDomain::LibraryProbe, probe_marker(reading)),
+            ),
+            listing: None,
+            reconciliation_limited: false,
+        }));
     }
 
     let mut markers = Vec::new();
+    let mut listing_evidence = RefreshListing::default();
     let mut top_complete = true;
+    let mut top_entry_missing = false;
     let complete =
-        FilesystemWalker::for_library_probe().walk_with_completeness(&path, |listing| {
+        FilesystemWalker::for_library_probe().walk_with_completeness(path, |listing| {
+            listing_evidence.note(&listing);
             let top_level = listing.path == path;
             let dirs = listing.subdirs.iter().map(|child| {
                 let kind = if listing.is_linked_subdir(child) {
@@ -3011,10 +3111,11 @@ fn compute_library_probe_signature_blocking(
                 (child, kind)
             });
             let files = listing.files.iter().map(|child| (child, b'F'));
-            for (child, kind) in dirs.chain(files) {
-                // Preserve the existing metadata signal for direct children.
-                // Descendants use listing names and kinds only.
-                let metadata = if top_level {
+            let dead_links = listing.dead_links().iter().map(|child| (child, b'M'));
+            for (child, kind) in dirs.chain(files).chain(dead_links) {
+                // Preserve metadata for direct children. Descendants use only
+                // names and kinds, and a dead link is a stable name of its own.
+                let metadata = if top_level && kind != b'M' {
                     let reading = listing
                         .followed_link(child)
                         .unwrap_or_else(|| disk.follow_blocking(child));
@@ -3023,7 +3124,10 @@ fn compute_library_probe_signature_blocking(
                     } else {
                         EntryKind::Directory
                     };
-                    if !reading.is(expected) {
+                    if kind == b'F' && reading.exists() == Some(false) {
+                        // Some shares list a dead link as a regular file.
+                        top_entry_missing = true;
+                    } else if !reading.is(expected) {
                         top_complete = false;
                     }
                     Some(probe_marker(reading))
@@ -3031,7 +3135,7 @@ fn compute_library_probe_signature_blocking(
                     None
                 };
                 let relative = child
-                    .strip_prefix(&path)
+                    .strip_prefix(path)
                     .expect("listed child is within the walk");
                 markers.push((relative.to_path_buf(), kind, metadata));
             }
@@ -3051,10 +3155,14 @@ fn compute_library_probe_signature_blocking(
         }
         payload.push(0);
     }
-    Ok(Some((
-        LIBRARY_PROBE_SIGNATURE_DIRECTORY_SCHEME,
-        blake3_identity_hex_of_bytes(HashDomain::LibraryProbe, payload),
-    )))
+    Ok(Some(LibraryProbeReading {
+        signature: (
+            LIBRARY_PROBE_SIGNATURE_DIRECTORY_SCHEME,
+            blake3_identity_hex_of_bytes(HashDomain::LibraryProbe, payload),
+        ),
+        reconciliation_limited: listing_evidence.reconciliation_limited || top_entry_missing,
+        listing: Some(listing_evidence),
+    }))
 }
 
 /// `modified|len` from a reading that found the path, else `unknown`.
@@ -5827,14 +5935,52 @@ mod tests {
     }
 
     #[test]
+    fn a_probe_can_sign_an_empty_title_and_a_title_at_the_walk_depth_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let empty = compute_library_probe_signature_blocking(dir.path())
+            .unwrap()
+            .map(|reading| reading.signature);
+        assert!(empty.is_some());
+
+        let deep = (0..=LIBRARY_SCAN_MAX_RECURSIVE_DEPTH)
+            .fold(dir.path().to_path_buf(), |path, _| path.join("subfolder"));
+        std::fs::create_dir_all(deep).unwrap();
+        let limited = compute_library_probe_signature_blocking(dir.path())
+            .unwrap()
+            .map(|reading| reading.signature);
+        assert!(limited.is_some());
+        assert_ne!(empty, limited);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_dead_link_name_is_part_of_the_probe_signature() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("movie.mkv"), b"synthetic").unwrap();
+        let before = compute_library_probe_signature_blocking(dir.path())
+            .unwrap()
+            .map(|reading| reading.signature);
+        std::os::unix::fs::symlink(dir.path().join("missing"), dir.path().join("dead")).unwrap();
+        let with_link = compute_library_probe_signature_blocking(dir.path())
+            .unwrap()
+            .map(|reading| reading.signature);
+        assert!(with_link.is_some());
+        assert_ne!(before, with_link);
+    }
+
+    #[test]
     fn a_probe_signature_notes_a_folder_holding_a_pass_workspace_and_stays_the_same() {
         let (_dir, root, title) = movie_library_with_hidden(None);
-        let without = compute_library_probe_signature_blocking(title.clone()).unwrap();
+        let without = compute_library_probe_signature_blocking(&title)
+            .unwrap()
+            .map(|reading| reading.signature);
         assert!(without.is_some());
         assert!(noted_under(&root).is_empty());
         std::fs::create_dir(title.join(PASS_WORKSPACE_NAME)).unwrap();
 
-        let with = compute_library_probe_signature_blocking(title.clone()).unwrap();
+        let with = compute_library_probe_signature_blocking(&title)
+            .unwrap()
+            .map(|reading| reading.signature);
 
         assert_eq!(with, without, "the workspace leaves the signature alone");
         #[cfg(feature = "runtime-archives")]
@@ -5869,13 +6015,17 @@ mod tests {
             )],
         );
         let reads = crate::disk::test_support::list_links_as_files(&disk, fixture.path()).unwrap();
-        let before = compute_library_probe_signature_blocking(title.clone()).unwrap();
+        let before = compute_library_probe_signature_blocking(&title)
+            .unwrap()
+            .map(|reading| reading.signature);
         assert!(before.is_some());
         assert_eq!(reads.followed_reads(), 2, "only the title and season");
         assert_eq!(reads.own_kind_reads(), 0);
 
         std::fs::rename(video, fixture.path().join("moved.mkv")).unwrap();
-        let after = compute_library_probe_signature_blocking(title).unwrap();
+        let after = compute_library_probe_signature_blocking(&title)
+            .unwrap()
+            .map(|reading| reading.signature);
         assert!(after.is_some());
         assert_ne!(before, after);
     }

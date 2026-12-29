@@ -8,7 +8,7 @@ use scryer_domain::is_standalone_video_file as is_video_file;
 
 /// How many times a directory that reads back with zero entries is re-read
 /// before the empty listing is accepted as the truth.
-const EMPTY_DIRECTORY_READ_ATTEMPTS: usize = 3;
+pub(crate) const EMPTY_DIRECTORY_READ_ATTEMPTS: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum WalkFilterPolicy {
@@ -41,6 +41,9 @@ pub struct WalkedDirectory {
     symlinked_subdirs: HashSet<PathBuf>,
     followed_links: HashMap<PathBuf, PathReading>,
     unresolved_entries: bool,
+    listed_empty: bool,
+    depth_limited: bool,
+    dead_links: Vec<PathBuf>,
 }
 
 impl WalkedDirectory {
@@ -48,8 +51,60 @@ impl WalkedDirectory {
         self.symlinked_subdirs.contains(path)
     }
 
+    pub(crate) fn dead_links(&self) -> &[PathBuf] {
+        &self.dead_links
+    }
+
     pub(crate) fn followed_link(&self, path: &Path) -> Option<PathReading> {
         self.followed_links.get(path).copied()
+    }
+}
+
+/// Names and kinds seen by a refresh walk, before catalog or file analysis.
+#[derive(Clone, Debug, Default)]
+pub struct RefreshListing {
+    names: blake3::Hasher,
+    pub(crate) empty_directories: HashSet<PathBuf>,
+    pub(crate) reconciliation_limited: bool,
+}
+
+impl PartialEq for RefreshListing {
+    fn eq(&self, other: &Self) -> bool {
+        self.names.finalize() == other.names.finalize()
+    }
+}
+
+impl Eq for RefreshListing {}
+
+impl RefreshListing {
+    pub fn note(&mut self, listing: &WalkedDirectory) {
+        let dirs = listing.subdirs.iter().map(|path| {
+            let kind = if listing.is_linked_subdir(path) {
+                b'L'
+            } else {
+                b'D'
+            };
+            (kind, path)
+        });
+        let files = listing.files.iter().map(|path| (b'F', path));
+        let dead_links = listing.dead_links.iter().map(|path| (b'M', path));
+        let directory = (
+            if listing.listed_empty { b'E' } else { b'R' },
+            &listing.path,
+        );
+        for (kind, path) in std::iter::once(directory)
+            .chain(dirs)
+            .chain(files)
+            .chain(dead_links)
+        {
+            self.names.update(&[kind]);
+            self.names.update(path.as_os_str().as_encoded_bytes());
+            self.names.update(&[0]);
+        }
+        if listing.listed_empty {
+            self.empty_directories.insert(listing.path.clone());
+        }
+        self.reconciliation_limited |= listing.depth_limited || !listing.dead_links.is_empty();
     }
 }
 
@@ -119,8 +174,9 @@ impl FilesystemWalker {
         self
     }
 
-    pub(crate) fn for_library_probe() -> Self {
+    pub fn for_library_probe() -> Self {
         Self {
+            read_behavior: WalkReadBehavior::SkipUnreadableSubdirectories,
             filter_policy: WalkFilterPolicy::LibraryProbe,
             files_by_name: true,
             max_depth: Some(crate::library_discovery::LIBRARY_SCAN_MAX_RECURSIVE_DEPTH),
@@ -251,7 +307,7 @@ impl FilesystemWalker {
 
             let keep_link_readings =
                 depth == 0 && self.filter_policy == WalkFilterPolicy::LibraryProbe;
-            let (mut listing, entry_count) = match self.read_directory(&dir, keep_link_readings) {
+            let (mut listing, _) = match self.read_directory(&dir, keep_link_readings) {
                 Ok(listing) => listing,
                 Err(error)
                     if has_visited_root
@@ -269,10 +325,10 @@ impl FilesystemWalker {
             };
 
             has_visited_root = true;
-            // A subdirectory still empty after retries counts as complete.
-            // Rename reuse checks the old path directly, so a false empty read
-            // cannot move a live file's record.
-            complete &= !listing.unresolved_entries && (depth != 0 || entry_count != 0);
+            let refresh = self.filter_policy == WalkFilterPolicy::LibraryProbe;
+            complete &= !listing.unresolved_entries
+                && (refresh
+                    || (listing.dead_links.is_empty() && (depth != 0 || !listing.listed_empty)));
             self.apply_walk_filter(root, &mut listing);
             if self.max_depth.is_none_or(|max_depth| depth < max_depth) {
                 stack.extend(
@@ -304,7 +360,8 @@ impl FilesystemWalker {
                         }),
                 );
             } else if !listing.subdirs.is_empty() {
-                complete = false;
+                listing.depth_limited = true;
+                complete &= refresh;
             }
             if !visitor(listing)? {
                 return Ok((skipped, false));
@@ -415,6 +472,7 @@ impl FilesystemWalker {
         let mut followed_links = HashMap::new();
         let entry_count = entries.len();
         let mut unresolved_entries = false;
+        let mut dead_links = Vec::new();
 
         for (path, kind) in entries {
             let via_symlink = kind == EntryKind::Symlink;
@@ -439,12 +497,16 @@ impl FilesystemWalker {
                     files.push(path);
                 }
                 Some(_) => {}
+                None if followed.is_some_and(|reading| reading.exists() == Some(false)) => {
+                    dead_links.push(path);
+                }
                 None => unresolved_entries = true,
             }
         }
 
         subdirs.sort();
         files.sort();
+        dead_links.sort();
 
         Ok((
             WalkedDirectory {
@@ -455,6 +517,9 @@ impl FilesystemWalker {
                 symlinked_subdirs,
                 followed_links,
                 unresolved_entries,
+                listed_empty: entry_count == 0,
+                depth_limited: false,
+                dead_links,
             },
             entry_count,
         ))
@@ -473,6 +538,11 @@ impl FilesystemWalker {
                     subdir,
                 );
             }
+        }
+        if self.filter_policy == WalkFilterPolicy::LibraryProbe {
+            listing.dead_links.retain(|path| {
+                !crate::library_discovery::should_skip_episodic_library_subpath(root, path, false)
+            });
         }
         match self.filter_policy {
             WalkFilterPolicy::None => {}

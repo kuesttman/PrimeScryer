@@ -1943,7 +1943,8 @@ impl AppUseCase {
                 Ok(match projected_session.summary {
                     Some(projected) => LibraryScanSummary {
                         unavailable_roots: summary.unavailable_roots,
-                        skipped_missing_root: summary.skipped_missing_root,
+                        skipped_missing_roots: summary.skipped_missing_roots,
+                        incomplete_inventory: summary.incomplete_inventory,
                         ..projected
                     },
                     None => summary,
@@ -2143,7 +2144,7 @@ impl AppUseCase {
             }
 
             summary.skipped = skipped_roots;
-            summary.skipped_missing_root = !missing_roots.is_empty();
+            summary.skipped_missing_roots = missing_roots.into_iter().map(str::to_string).collect();
             coordinator.add_metadata_total(skipped_roots).await;
             coordinator.mark_metadata_failed(skipped_roots).await;
             coordinator.publish_progress().await;
@@ -2167,6 +2168,8 @@ impl AppUseCase {
         };
         let valid_root_count = valid_roots.len();
         let ownership_context = crate::folder_ownership::ScanOwnershipContext::new();
+        let mut first_unavailable = None;
+        let mut found_usable_root = empty_root;
 
         for (root_index, library_path) in valid_roots.into_iter().enumerate() {
             if library_scan_cancel_requested(cancel_token.as_ref()) {
@@ -2239,13 +2242,41 @@ impl AppUseCase {
                     })
                 },
             )
-            .await?;
-            summary.absorb(&root_summary);
+            .await;
+            match root_summary {
+                Ok(root_summary) => {
+                    found_usable_root = true;
+                    summary.absorb(&root_summary);
+                }
+                Err(error)
+                    if error.validation_reason()
+                        == Some(crate::error_reasons::library::SCAN_ROOT_UNAVAILABLE) =>
+                {
+                    warn!(session_id, library_path, %error, "library root became unavailable");
+                    summary.unavailable_roots.push(library_path.to_string());
+                    summary.skipped += 1;
+                    coordinator.mark_unavailable_root().await;
+                    first_unavailable.get_or_insert(error);
+                }
+                Err(error) => return Err(error),
+            }
         }
 
-        if mode == LibraryScanMode::Additive || library_scan_cancel_requested(cancel_token.as_ref())
+        let canceled = library_scan_cancel_requested(cancel_token.as_ref());
+        if !found_usable_root
+            && !canceled
+            && let Some(error) = first_unavailable
         {
-            coordinator.mark_discovery_complete(false).await;
+            return Err(error);
+        }
+        if summary.incomplete_inventory {
+            coordinator.add_metadata_total(1).await;
+            coordinator.mark_metadata_failed(1).await;
+        }
+        if mode == LibraryScanMode::Additive || canceled || !summary.unavailable_roots.is_empty() {
+            coordinator
+                .mark_discovery_complete(mode == LibraryScanMode::Full && !canceled)
+                .await;
             coordinator.publish_progress().await;
         }
 
@@ -2464,4 +2495,73 @@ fn configured_library_scan_paths(library: &scryer_domain::Library) -> AppResult<
         ));
     }
     Ok(library_paths)
+}
+
+#[cfg(test)]
+mod scan_root_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_root_that_empties_after_preflight_does_not_stop_the_next_root() {
+        let fixture = tempfile::tempdir().unwrap();
+        let interrupted = fixture.path().join("interrupted");
+        let healthy = fixture.path().join("healthy");
+        std::fs::create_dir(&interrupted).unwrap();
+        std::fs::create_dir(&healthy).unwrap();
+        let initial_entry = interrupted.join("initial-entry");
+        std::fs::create_dir(&initial_entry).unwrap();
+        let healthy_title = healthy.join("Healthy Film (2020)");
+        std::fs::create_dir(&healthy_title).unwrap();
+        std::fs::write(healthy_title.join("Healthy.Film.2020.mkv"), b"synthetic").unwrap();
+
+        let (app, user) = crate::lib_tests::bootstrap();
+        let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+        let paths = [interrupted, healthy].map(|path| path.to_string_lossy().into_owned());
+        let roots = app
+            .read_scan_roots(&library_id, &paths, None)
+            .await
+            .unwrap();
+        assert!(
+            roots
+                .iter()
+                .all(|(_, state)| matches!(state, LibraryScanRootState::Ready))
+        );
+        std::fs::remove_dir(initial_entry).unwrap();
+
+        let work = async {
+            let (_, session) = LibraryScanCoordinator::start_for_library(
+                app.clone(),
+                MediaFacet::Movie,
+                Some(library_id.clone()),
+                LibraryScanMode::Additive,
+                None,
+            )
+            .await
+            .unwrap();
+            let summary = app
+                .execute_started_library_scan_session(
+                    &user,
+                    &MediaFacet::Movie,
+                    &library_id,
+                    roots,
+                    &session.session_id,
+                    LibraryScanMode::Additive,
+                    None,
+                    None,
+                )
+                .await
+                .unwrap();
+            app.finalize_started_library_scan_session(&session.session_id, &summary)
+                .await;
+            let projected = wait_for_projected_library_scan_session(&app, &session.session_id)
+                .await
+                .unwrap();
+            assert_eq!(projected.status, LibraryScanStatus::Warning);
+            assert_eq!(summary.scanned, 1);
+            assert_eq!(summary.unavailable_roots, [paths[0].clone()]);
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(30), work)
+            .await
+            .expect("the second root is walked and the run completes");
+    }
 }

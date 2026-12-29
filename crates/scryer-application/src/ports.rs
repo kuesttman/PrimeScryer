@@ -4109,8 +4109,8 @@ pub trait LibraryRepository: Send + Sync {
     /// title counts toward a root of its own library only. Roots with no
     /// titles are absent.
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>>;
-    /// Indexes in `roots` (library id, path) whose configured root holds at
-    /// least one title of that library.
+    /// Indexes in `roots` (library id, path) with a title assigned to that
+    /// configured root and at least one media file registered for that title.
     async fn catalogued_scan_roots(&self, roots: &[(&str, &str)]) -> AppResult<Vec<usize>> {
         let _ = roots;
         Err(AppError::Repository(
@@ -12088,6 +12088,16 @@ pub trait MediaFileRepository: Send + Sync {
     ) -> AppResult<()>;
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>>;
+
+    /// The paths of live media for an inventory comparison, without analysis or episode data.
+    async fn list_media_file_paths_for_title(&self, title_id: &str) -> AppResult<Vec<String>> {
+        Ok(self
+            .list_media_files_for_title(title_id)
+            .await?
+            .into_iter()
+            .map(|file| file.file_path)
+            .collect())
+    }
 
     /// The links of a title's files to `episode_ids`, live or not, and nothing
     /// else about the files: no analysis is read.

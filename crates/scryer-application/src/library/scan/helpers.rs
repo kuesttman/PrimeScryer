@@ -72,11 +72,15 @@ pub(crate) enum LibraryScanRootState {
     Unavailable(Option<std::io::Error>),
 }
 
+/// Whether the root lists anything. A share can list a full folder as empty
+/// once, so an empty reading is repeated before it counts.
 pub(crate) async fn read_library_scan_root(root: &Path) -> std::io::Result<bool> {
-    crate::disk::Disk::process()
-        .has_entries(root)
-        .await
-        .map_err(Into::into)
+    for _ in 0..crate::filesystem_walk::EMPTY_DIRECTORY_READ_ATTEMPTS {
+        if crate::disk::Disk::process().has_entries(root).await? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 pub(crate) async fn library_scan_roots_with_catalog<'a>(

@@ -138,7 +138,10 @@ fn archive_workspace_health_results(
                 scratch.workspaces, scratch.bytes
             ),
             reason: Some(reasons::SCRATCH_IN_USE),
-            facts: vec![("workspaces", scratch.workspaces), ("bytes", scratch.bytes)],
+            facts: vec![
+                ("workspaces", scratch.workspaces.into()),
+                ("bytes", scratch.bytes.into()),
+            ],
         });
     }
     if scratch.blocked > 0 {
@@ -150,7 +153,7 @@ fn archive_workspace_health_results(
                 scratch.blocked
             ),
             reason: Some(reasons::EXTRACTIONS_BLOCKED),
-            facts: vec![("blocked", scratch.blocked)],
+            facts: vec![("blocked", scratch.blocked.into())],
         });
     }
     if let Some(unmarked) = last_sweep
@@ -164,7 +167,7 @@ fn archive_workspace_health_results(
                 "{unmarked} entr(ies) in library roots' .scry-ex folders were not made by Scryer and are left in place"
             ),
             reason: Some(reasons::UNMARKED_ENTRIES),
-            facts: vec![("unmarked", unmarked)],
+            facts: vec![("unmarked", unmarked.into())],
         });
     }
     results
@@ -555,7 +558,7 @@ impl AppUseCase {
                         status: HealthCheckStatus::Error,
                         message: format!("{label} root folder is unavailable ({})", root.path),
                         reason: Some(crate::error_reasons::library::SCAN_ROOT_UNAVAILABLE),
-                        facts: Vec::new(),
+                        facts: vec![("path", root.path.into())],
                     });
                 }
                 LibraryScanRootState::Missing => results.push(HealthCheckResult {
@@ -563,7 +566,7 @@ impl AppUseCase {
                     status: HealthCheckStatus::Error,
                     message: format!("{label} root folder does not exist: {}", root.path),
                     reason: None,
-                    facts: Vec::new(),
+                    facts: vec![("path", root.path.into())],
                 }),
                 LibraryScanRootState::Ready if read_only => {
                     results.push(HealthCheckResult {
@@ -991,19 +994,22 @@ mod tests {
                     "ArchiveWorkspaces",
                     "ok",
                     Some(reasons::SCRATCH_IN_USE),
-                    vec![("workspaces", 3), ("bytes", 4_096)]
+                    vec![
+                        ("workspaces", serde_json::json!(3)),
+                        ("bytes", serde_json::json!(4_096))
+                    ]
                 ),
                 (
                     "ArchiveWorkspaces",
                     "warning",
                     Some(reasons::EXTRACTIONS_BLOCKED),
-                    vec![("blocked", 1)]
+                    vec![("blocked", serde_json::json!(1))]
                 ),
                 (
                     "ArchiveWorkspaces",
                     "warning",
                     Some(reasons::UNMARKED_ENTRIES),
-                    vec![("unmarked", 5)]
+                    vec![("unmarked", serde_json::json!(5))]
                 ),
             ]
         );

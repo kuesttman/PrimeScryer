@@ -2245,6 +2245,8 @@ const pl: LocaleDictionary = {
     "Sesji skanowania biblioteki nie można anulować.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Folder nie jest prawidłową granicą tytułu do skanowania.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Pominięto brakujące foldery główne biblioteki",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
     "Folder główny biblioteki jest niedostępny",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":

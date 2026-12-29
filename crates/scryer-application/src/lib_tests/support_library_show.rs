@@ -310,37 +310,43 @@ impl LibraryRepository for MockLibraryRepo {
     }
 
     async fn catalogued_scan_roots(&self, roots: &[(&str, &str)]) -> AppResult<Vec<usize>> {
-        use crate::catalog_workflow::library_path_is_under_root;
-
-        let Some(titles) = &self.scan_root_titles else {
+        let (Some(titles), Some(files)) = (&self.scan_root_titles, &self.scan_root_files) else {
             return Ok(Vec::new());
         };
+        let filed_titles: HashSet<_> = files
+            .lock()
+            .await
+            .iter()
+            .map(|file| file.title_id.clone())
+            .collect();
         let titles = titles.lock().await;
-        let files = match &self.scan_root_files {
-            Some(files) => Some(files.lock().await),
-            None => None,
-        };
+        let occupied: HashSet<_> = titles
+            .iter()
+            .filter(|title| filed_titles.contains(&title.id))
+            .map(|title| (title.library_id.as_str(), title.root_folder_id.as_str()))
+            .collect();
+        let libraries = self.libraries.lock().await;
+        let paths: HashSet<_> = libraries
+            .iter()
+            .flat_map(|library| library.roots.iter())
+            .filter(|root| occupied.contains(&(root.library_id.as_str(), root.id.as_str())))
+            .map(|root| {
+                (
+                    root.library_id.as_str(),
+                    scryer_domain::normalize_library_root_path(&root.path),
+                )
+            })
+            .collect();
         Ok(roots
             .iter()
             .enumerate()
-            .filter_map(|(index, (library_id, path))| {
-                titles
-                    .iter()
-                    .filter(|title| title.library_id == *library_id)
-                    .any(|title| {
-                        title
-                            .folder_path
-                            .as_deref()
-                            .is_some_and(|folder| library_path_is_under_root(folder, path))
-                            || files.as_ref().is_some_and(|files| {
-                                files.iter().any(|file| {
-                                    file.title_id == title.id
-                                        && library_path_is_under_root(&file.file_path, path)
-                                })
-                            })
-                    })
-                    .then_some(index)
+            .filter(|(_, (library_id, path))| {
+                paths.contains(&(
+                    *library_id,
+                    scryer_domain::normalize_library_root_path(path),
+                ))
             })
+            .map(|(index, _)| index)
             .collect())
     }
 }

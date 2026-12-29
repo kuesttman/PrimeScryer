@@ -26,6 +26,8 @@ pub struct LibraryDirectoryScanResult {
     pub files: Vec<LibraryFile>,
     /// Whether the scanner verified the entire inventory within its filters.
     pub inventory_complete: bool,
+    /// Listing evidence for the comparison with the first refresh walk.
+    pub refresh_listing: Option<crate::filesystem_walk::RefreshListing>,
     pub walk_ms: u64,
     pub stat_ms: u64,
     pub elapsed_ms: u64,
@@ -49,8 +51,10 @@ pub struct LibraryScanSummary {
     pub arr_files_conflicted: usize,
     /// Unavailable roots the run skipped. The jobs layer stores the paths as outcome facts.
     pub(crate) unavailable_roots: Vec<String>,
-    /// A multi-root run skipped an unused missing root.
-    pub(crate) skipped_missing_root: bool,
+    /// Missing roots without catalogued media that a multi-root run skipped.
+    pub(crate) skipped_missing_roots: Vec<String>,
+    /// The refresh encountered incomplete title inventories.
+    pub(crate) incomplete_inventory: bool,
     /// A scheduled job skipped its only unused missing root before opening a session.
     pub(crate) sole_missing_root: Option<String>,
 }
@@ -72,6 +76,9 @@ impl LibraryScanSummary {
             .saturating_add(delta.arr_files_conflicted);
         self.unavailable_roots
             .extend_from_slice(&delta.unavailable_roots);
+        self.skipped_missing_roots
+            .extend_from_slice(&delta.skipped_missing_roots);
+        self.incomplete_inventory |= delta.incomplete_inventory;
     }
 }
 
@@ -1376,6 +1383,13 @@ pub trait LibraryScanner: Send + Sync {
         root: &str,
     ) -> AppResult<(LibraryDirectoryScanResult, bool)> {
         Ok((self.scan_library_with_metrics(root).await?, false))
+    }
+
+    async fn scan_directory_for_refresh(
+        &self,
+        root: &str,
+    ) -> AppResult<LibraryDirectoryScanResult> {
+        self.scan_directory_for_progress_with_metrics(root).await
     }
 
     async fn scan_directory_for_progress_with_metrics(

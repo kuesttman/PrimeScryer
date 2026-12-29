@@ -2197,6 +2197,8 @@ const en: LocaleDictionary = {
     "Library scan session is not cancelable.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "The folder is not a valid title boundary for scanning.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Missing library roots were skipped",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
     "The library root is unavailable",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":

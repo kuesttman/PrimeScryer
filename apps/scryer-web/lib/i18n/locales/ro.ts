@@ -2250,6 +2250,8 @@ const ro: LocaleDictionary = {
     "Sesiunea de scanare a bibliotecii nu poate fi anulată.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Folderul nu este o limită de titlu validă pentru scanare.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Folderele rădăcină lipsă ale bibliotecii au fost omise",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
     "Dosarul rădăcină al bibliotecii nu este disponibil",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":

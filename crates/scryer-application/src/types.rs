@@ -5789,8 +5789,8 @@ pub struct HealthCheckResult {
     pub message: String,
     /// The condition, as a stable code, for a check that reports one.
     pub reason: Option<&'static str>,
-    /// Counts the reason names, beside the sentence.
-    pub facts: Vec<(&'static str, u64)>,
+    /// Values the reason names, such as a count or a path.
+    pub facts: Vec<(&'static str, serde_json::Value)>,
 }
 
 #[derive(Clone, Debug)]

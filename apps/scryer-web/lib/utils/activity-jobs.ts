@@ -578,6 +578,7 @@ function graphQlErrorFacts(
 export const JOB_RUN_OUTCOME_KEYS: Readonly<Record<string, string>> = {
   JOB_RUN_CANCELLED: "activity.jobs.outcome.cancelled",
   JOB_RUN_ABANDONED: "activity.jobs.outcome.abandoned",
+  LIBRARY_SCAN_ROOT_SKIPPED: "error.reason.LIBRARY_SCAN_ROOT_SKIPPED",
   LIBRARY_SCAN_ROOT_UNAVAILABLE: "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE",
 };
 
@@ -790,7 +791,10 @@ export function jobRunOutcomeText(
   const key = jobRunOutcomeKey(reason);
   if (key === null || reason === null) return null;
   const facts = run.outcomeFacts ?? [];
-  if (reason === "LIBRARY_SCAN_ROOT_UNAVAILABLE") {
+  if (
+    reason === "LIBRARY_SCAN_ROOT_UNAVAILABLE" ||
+    reason === "LIBRARY_SCAN_ROOT_SKIPPED"
+  ) {
     const path = facts.find((fact) => fact.key === "path")?.value;
     const paths = facts.find((fact) => fact.key === "paths")?.values ?? [];
     const roots = path || paths.join(", ");

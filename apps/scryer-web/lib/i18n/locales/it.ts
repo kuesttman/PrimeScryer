@@ -1704,6 +1704,8 @@ const it: LocaleDictionary = {
     "La sessione di scansione della libreria non può essere annullata.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "La cartella non è un confine di titolo valido per la scansione.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Le cartelle radice mancanti della libreria sono state ignorate",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
     "La cartella radice della libreria non è disponibile",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
