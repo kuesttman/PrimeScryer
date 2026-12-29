@@ -640,6 +640,45 @@ async fn postgres_catalog_tables_round_trip_through_a_backup() {
 }
 
 #[tokio::test]
+async fn postgres_restore_without_file_tags_queues_only_orphan_rules() {
+    let Some(scratch) =
+        Scratch::create("postgres_restore_without_file_tags_queues_only_orphan_rules").await
+    else {
+        return;
+    };
+    let pool = scratch.pool();
+    sqlx::raw_sql(sqlite_side::RESTORE_FILE_TAGS_CATALOG)
+        .execute(pool)
+        .await
+        .unwrap();
+    let staging = BackupBundleStaging::new().unwrap();
+    let counts = export_parts(
+        pool,
+        BACKUP_TABLE_CATALOG,
+        sqlite_side::LEGACY_FILE_TAG_TABLES,
+        &staging,
+    )
+    .await;
+    sqlx::raw_sql(sqlite_side::RESTORE_LOCAL_FILE_TAGS)
+        .execute(pool)
+        .await
+        .unwrap();
+
+    restore_parts(pool, &counts, &staging).await.unwrap();
+    let work: Vec<(String, String, String)> = sqlx::query_as(sqlite_side::RESTORED_FILE_TAG_WORK)
+        .fetch_all(pool)
+        .await
+        .unwrap();
+    assert_eq!(work, sqlite_side::orphan_file_tag_work());
+    let marks: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ps_file_tag_assignments")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert_eq!(marks, 4, "restore leaves withdrawal to the queued worker");
+    scratch.finish().await;
+}
+
+#[tokio::test]
 async fn postgres_restore_from_before_episode_segments_tag_seeds_definition() {
     let Some(scratch) =
         Scratch::create("postgres_restore_from_before_episode_segments_tag_seeds_definition").await

@@ -1741,14 +1741,14 @@ impl AppUseCase {
         };
         let checkpoint_tags =
             tag_repo.is_some() && matches!(scope, LifecycleEvaluationScope::Library);
-        // A thaw or an exclusion change can change which subjects the old
-        // pages would have reached. Invalidate their checkpoint and staged
-        // absences together.
+        // The revision, frozen facets and exclusions determine which
+        // subjects the saved pages could have reached.
         let mut exclusion_ids: Vec<_> = excluded.iter().map(|entry| entry.id.as_str()).collect();
         exclusion_ids.sort_unstable();
         let exclusions_hash = blake3::hash(exclusion_ids.join(",").as_bytes());
         let checkpoint_prefix = format!(
-            "{}:{exclusions_hash}|",
+            "{}:{}:{exclusions_hash}|",
+            rule_set.current_revision_number,
             disabled_facets
                 .iter()
                 .map(|facet| facet.as_str())
@@ -1759,7 +1759,10 @@ impl AppUseCase {
         );
         let resume_tags_after = if let (true, Some(repo)) = (checkpoint_tags, tag_repo) {
             match repo.rule_file_tag_cursor(&rule_set.id).await? {
-                Some(cursor) => match cursor.strip_prefix(&checkpoint_prefix) {
+                Some(cursor) => match cursor
+                    .strip_prefix(&checkpoint_prefix)
+                    .filter(|after| !after.is_empty())
+                {
                     Some(after) => Some(after.to_owned()),
                     None => {
                         if !repo
@@ -1771,11 +1774,14 @@ impl AppUseCase {
                         None
                     }
                 },
+                // Staged absences reference the checkpoint row and are
+                // deleted with it, so there is nothing to clear here.
                 None => None,
             }
         } else {
             None
         };
+        let fresh_tag_walk = checkpoint_tags && resume_tags_after.is_none();
         // Mixed rules still walk every title for their candidate membership.
         let tag_only = tag_definitions.is_some()
             && detail
@@ -2321,7 +2327,7 @@ impl AppUseCase {
                 }
                 if tag_repo.is_some() && tag_definitions.is_some() {
                     let inventory = files_by_title.get(&title.id).map_or(&[][..], Vec::as_slice);
-                    tag_page.extend(tag_title.into_files(title, inventory, checkpoint_tags));
+                    tag_page.extend(tag_title.into_files(title, inventory, fresh_tag_walk));
                 }
             }
             for (title_index, decision_index) in self
@@ -2422,23 +2428,26 @@ impl AppUseCase {
             .await?;
         }
 
-        if let (true, Some(repo)) = (
-            checkpoint_tags && tag_walk_clean && counts.errors == 0,
-            tag_repo,
-        ) {
-            let mut after = String::new();
-            loop {
-                if shutdown.is_cancelled() {
-                    return Ok(());
+        if let (true, Some(repo)) = (checkpoint_tags, tag_repo) {
+            // Only a clean walk that began here can retire an unreached
+            // mark. An earlier page may have changed while a walk was paused.
+            if fresh_tag_walk && tag_walk_clean && counts.errors == 0 {
+                let mut after = String::new();
+                loop {
+                    if shutdown.is_cancelled() {
+                        return Ok(());
+                    }
+                    let Some(cursor) = repo
+                        .sweep_unreached_rule_file_tags(rule_set, &disabled_facets, &after)
+                        .await?
+                    else {
+                        break;
+                    };
+                    after = cursor;
                 }
-                let Some(cursor) = repo
-                    .sweep_unreached_rule_file_tags(rule_set, &disabled_facets, &after)
-                    .await?
-                else {
-                    break;
-                };
-                after = cursor;
             }
+            // A completed walk always starts over next time, even if some
+            // subjects failed. Early returns keep the interruption checkpoint.
             repo.reconcile_rule_file_tags(rule_set, &[], Some(""), evaluation_time)
                 .await?;
         }

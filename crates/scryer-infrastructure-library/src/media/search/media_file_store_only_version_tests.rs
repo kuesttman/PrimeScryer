@@ -1527,8 +1527,8 @@ async fn rule_file_tag_reconciliation(datastore: StoreDatastore) {
         .await
         .unwrap();
 
-    // Repeating the same decisions with another timestamp must leave both
-    // the assignments and the checkpoint untouched.
+    // Repeating the same decisions with another timestamp and clearing an
+    // already empty checkpoint must leave the tables untouched.
     let assigned_at = || async {
         SqlRuntime::fetch_all(
             datastore.read_exec(),
@@ -1577,6 +1577,12 @@ async fn rule_file_tag_reconciliation(datastore: StoreDatastore) {
                 Some(&case.name),
                 now + chrono::Duration::hours(1),
             )
+            .await
+            .unwrap()
+    );
+    assert!(
+        store
+            .reconcile_rule_file_tags(&rule, &[], Some(""), now)
             .await
             .unwrap()
     );

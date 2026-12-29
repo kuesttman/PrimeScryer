@@ -135,6 +135,7 @@ pub struct TestContext {
     pub schema: ApiSchema,
     pub auth_runtime: AuthRuntimeStateHandle,
     pub app: AppUseCase,
+    pub lifecycle_scheduler: scryer_application::scripts::scheduler::CustomJobScheduler,
     pub plugin_install_orchestrator: scryer_application::PluginInstallOrchestrator,
     /// The download queue the app serves, so tests can stage client items.
     pub download_queue_snapshot: scryer_application::DownloadQueueSnapshotCache,
@@ -1460,6 +1461,7 @@ impl TestContext {
         let plugin_install_orchestrator =
             services.runtime.plugins.plugin_install_orchestrator.clone();
         let download_queue_snapshot = services.runtime.acquisition.download_queue_snapshot.clone();
+        let lifecycle_scheduler = services.runtime.jobs.custom_job_scheduler.clone();
 
         // Facet registry with all built-in facets
         let mut registry = FacetRegistry::new();
@@ -1508,6 +1510,7 @@ impl TestContext {
             schema,
             auth_runtime,
             app,
+            lifecycle_scheduler,
             plugin_install_orchestrator,
             download_queue_snapshot,
             titles: title_store,

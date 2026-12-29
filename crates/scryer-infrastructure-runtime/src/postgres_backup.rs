@@ -15,8 +15,8 @@ use scryer_application::{
 };
 
 use crate::backup_import_normalization::{
-    ImportColumnKind, ImportColumnRule, InsertStatements, RestoreRowReader,
-    validate_restore_manifest_table_set_in,
+    ImportColumnKind, ImportColumnRule, InsertStatements, QUEUE_RESTORED_ORPHAN_FILE_TAGS,
+    RestoreRowReader, validate_restore_manifest_table_set_in,
 };
 use crate::postgres::PostgresServices;
 use crate::queries::title_search::rebuild_title_search_projection_pg_on_connection;
@@ -283,6 +283,17 @@ async fn restore_bundle_parts_into_postgres_pool(
             .map_err(|error| {
                 AppError::Repository(format!("failed to restore episode segments tag: {error}"))
             })?;
+        }
+
+        if table_set.preserves("ps_file_tag_assignments") {
+            sqlx::query(QUEUE_RESTORED_ORPHAN_FILE_TAGS)
+                .execute(&mut *tx)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!(
+                        "failed to queue retirement of restored file tags: {error}"
+                    ))
+                })?;
         }
 
         scryer_application::check_restore_deadline()?;

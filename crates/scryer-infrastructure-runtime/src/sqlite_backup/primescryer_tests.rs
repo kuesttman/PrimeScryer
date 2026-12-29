@@ -664,6 +664,75 @@ pub(crate) fn remove_offer_acquisition_columns(staging: &BackupBundleStaging) {
 }
 
 #[tokio::test]
+async fn sqlite_restore_without_file_tags_queues_only_orphan_rules() {
+    let temp = tempfile::tempdir().unwrap();
+    let pool = migrated_pool(&temp).await;
+    sqlx::raw_sql(RESTORE_FILE_TAGS_CATALOG)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let staging = BackupBundleStaging::new().unwrap();
+    let counts = export_parts(
+        &pool,
+        BACKUP_TABLE_CATALOG,
+        LEGACY_FILE_TAG_TABLES,
+        &staging,
+    )
+    .await;
+    sqlx::raw_sql(RESTORE_LOCAL_FILE_TAGS)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    restore_parts(&pool, &counts, &staging).await.unwrap();
+    let work: Vec<(String, String, String)> = sqlx::query_as(RESTORED_FILE_TAG_WORK)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(work, orphan_file_tag_work());
+    let marks: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ps_file_tag_assignments")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(marks, 4, "restore leaves withdrawal to the queued worker");
+    pool.close().await;
+}
+
+pub(crate) const LEGACY_FILE_TAG_TABLES: &[&str] = &[
+    "ps_file_tag_definitions",
+    "ps_file_tag_assignments",
+    "ps_file_tag_rule_work",
+    "ps_file_tag_rule_unreached",
+];
+pub(crate) const RESTORE_FILE_TAGS_CATALOG: &str = "
+    INSERT INTO lifecycle_rule_sets (id, name, state, created_at, updated_at)
+    VALUES ('restored-rule', 'Restored rule', 'enabled',
+            '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+    INSERT INTO titles (id, name, facet, created_at)
+    VALUES ('file-tag-title', 'Synthetic Movie', 'movie', '2026-01-01T00:00:00.000Z');
+    INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+    VALUES ('f1', 'file-tag-title', '/synthetic/f1.mkv', 1, '2026-01-01T00:00:00.000Z'),
+           ('f2', 'file-tag-title', '/synthetic/f2.mkv', 1, '2026-01-01T00:00:00.000Z');";
+pub(crate) const RESTORE_LOCAL_FILE_TAGS: &str = "
+    INSERT INTO lifecycle_rule_sets (id, name, state, created_at, updated_at)
+    VALUES ('local-rule', 'Local rule', 'enabled', '2026-01-01', '2026-01-01');
+    INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, measure, assigned_at)
+    VALUES ('f1', 'system:low_quality', 'local-rule', 'video_height', '2026-01-01T00:00:00.000Z'),
+           ('f2', 'system:low_quality', 'local-rule', 'video_height', '2026-01-01T00:00:00.000Z'),
+           ('f1', 'system:low_quality', 'restored-rule', 'video_height', '2026-01-01T00:00:00.000Z'),
+           ('f1', 'system:low_quality', '', NULL, '2026-01-01T00:00:00.000Z');
+    INSERT INTO ps_file_tag_rule_work (rule_id, facet, cursor)
+    VALUES ('local-rule', 'movie', 'old-cursor'), ('restored-rule', 'evaluation', 'old-cursor');";
+pub(crate) const RESTORED_FILE_TAG_WORK: &str =
+    "SELECT rule_id, facet, cursor FROM ps_file_tag_rule_work ORDER BY rule_id, facet";
+
+pub(crate) fn orphan_file_tag_work() -> Vec<(String, String, String)> {
+    ["anime", "movie", "series"]
+        .map(|facet| ("local-rule".into(), facet.into(), String::new()))
+        .into()
+}
+
+#[tokio::test]
 async fn sqlite_restore_from_before_episode_segments_tag_seeds_definition() {
     let temp = tempfile::tempdir().unwrap();
     let pool = migrated_pool(&temp).await;

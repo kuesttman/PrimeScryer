@@ -16,8 +16,8 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use sqlx::{Column, Row, TypeInfo, ValueRef};
 
 use crate::backup_import_normalization::{
-    ImportColumnKind, ImportColumnRule, InsertStatements, RestoreRowReader,
-    strip_nonportable_backup_fields, validate_restore_manifest_table_set_in,
+    ImportColumnKind, ImportColumnRule, InsertStatements, QUEUE_RESTORED_ORPHAN_FILE_TAGS,
+    RestoreRowReader, strip_nonportable_backup_fields, validate_restore_manifest_table_set_in,
 };
 
 #[derive(Clone, Debug)]
@@ -295,6 +295,17 @@ async fn restore_bundle_parts_into_sqlite_pool(
             .map_err(|error| {
                 AppError::Repository(format!("failed to restore episode segments tag: {error}"))
             })?;
+        }
+
+        if table_set.preserves("ps_file_tag_assignments") {
+            sqlx::query(QUEUE_RESTORED_ORPHAN_FILE_TAGS)
+                .execute(&mut *conn)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!(
+                        "failed to queue retirement of restored file tags: {error}"
+                    ))
+                })?;
         }
 
         crate::queries::title_search::rebuild_title_search_projection_on_connection(&mut conn)
