@@ -833,6 +833,7 @@ async fn acquisition_source_connection_tests_only_caps_and_redacts_the_result() 
     tokio::time::timeout(std::time::Duration::from_secs(60), async {
         let ctx = TestContext::new().await;
         seed_source_routing(&ctx).await;
+        seed_typed_settings_definitions(&ctx).await;
         let app = ctx.app.with_test_overrides(|builder| {
             builder.with_indexer_caps_refresher(Arc::new(
                 scryer_infrastructure_acquisition::indexers::caps::DirectNabCapsSnapshotRefresher::new(),
