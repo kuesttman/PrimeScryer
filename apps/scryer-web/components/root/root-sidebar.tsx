@@ -41,6 +41,7 @@ import {
   Captions,
   Code2,
   ChevronDown,
+  ClipboardList,
   Clock,
   Repeat2,
   Database,
@@ -620,6 +621,7 @@ const WANTED_SUB_PAGES: Array<{
   labelKey: string;
   icon: LucideIcon;
 }> = [
+  { id: "missing", labelKey: "missingInventory.title", icon: ClipboardList },
   { id: "wanted", labelKey: "wanted.tabWanted", icon: ListChecks },
   { id: "waiting", labelKey: "wanted.tabWaiting", icon: CalendarClock },
   { id: "cutoff", labelKey: "wanted.tabCutoff", icon: Gauge },

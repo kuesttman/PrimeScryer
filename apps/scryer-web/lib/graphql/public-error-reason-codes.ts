@@ -14,6 +14,14 @@ const GROUPS: readonly {
 }[] = [
   {
     codes: ["VALIDATION_ERROR"],
+    reasons: ["MISSING_INVENTORY_CURSOR_INVALID"],
+  },
+  {
+    codes: ["NOT_FOUND"],
+    reasons: ["MISSING_INVENTORY_SCOPE_NOT_FOUND"],
+  },
+  {
+    codes: ["VALIDATION_ERROR"],
     reasons: Object.keys(DRIVE_REFUSAL_KEYS).filter(
       (reason) => !DRIVE_NOT_FOUND_REASONS.includes(reason),
     ),

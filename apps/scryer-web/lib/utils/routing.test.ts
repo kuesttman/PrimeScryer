@@ -8,6 +8,7 @@ import {
   discoverySectionIdFromPath,
   buildOverviewDetailPath,
   buildRulesPath,
+  buildViewPath,
   buildTranscodingPath,
   indexerSettingsTabFromPath,
   transcodingSectionFromPath,
@@ -563,4 +564,13 @@ test("discovery section grids round-trip their section id", () => {
   ]) {
     assert.deepEqual(resolveAppRoute(path), { kind: "not-found" }, path);
   }
+});
+
+test("the catalog gaps inventory is a distinct Wanted section", () => {
+  const path = "/automation/wanted/missing";
+  assert.equal(canonical(path).wantedSection, "missing");
+  assert.equal(
+    buildViewPath("wanted", undefined, undefined, undefined, "missing"),
+    path,
+  );
 });

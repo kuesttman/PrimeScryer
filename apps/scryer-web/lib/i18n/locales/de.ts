@@ -10349,6 +10349,18 @@ const de: LocaleDictionary = {
   "wanted.decSize": "Größe",
   "wanted.decDate": "Datum",
   "wanted.scoreBreakdown": "Aufschlüsselung der Bewertung",
+  "missingInventory.title": "Fehlende Inhalte",
+  "missingInventory.anyGap": "Alle Lücken",
+  "missingInventory.wholeSeasons": "Ganze Staffeln fehlen",
+  "missingInventory.singleGap": "Genau eine Folge fehlt",
+  "missingInventory.empty": "Es wurden keine fehlenden Inhalte gefunden.",
+  "missingInventory.firstPage": "Erste Seite",
+  "missingInventory.titles": "Titel",
+  "missingInventory.arc": "Handlungsbogen {{number}}",
+  "missingInventory.cursorInvalid":
+    "Die Seite ist nicht mehr gültig. Kehre zur ersten Seite zurück.",
+  "missingInventory.scopeNotFound":
+    "Der Titel oder die Sammlung wurde nicht gefunden.",
   "wanted.tabWanted": "Gesuchte Elemente",
   "wanted.tabCutoff": "Schwelle nicht erreicht",
   "wanted.tabWaiting": "Wartet auf Verfügbarkeit",
