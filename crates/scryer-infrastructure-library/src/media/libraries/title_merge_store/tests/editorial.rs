@@ -155,11 +155,11 @@ async fn episode_priorities_follow_the_merge(store: &TitleMergeStore, datastore:
 
     let plan = plan_for(store).await;
     assert!(
-        plan.require_identity_map()
+        !plan
+            .require_identity_map()
             .unwrap()
             .episodes
-            .get("s-e3")
-            .is_none()
+            .contains_key("s-e3")
     );
     store.execute_title_merge(&plan).await.unwrap();
     let rows = SqlRuntime::fetch_all(datastore.read_exec(),
