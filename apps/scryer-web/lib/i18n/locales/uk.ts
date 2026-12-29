@@ -9551,6 +9551,16 @@ const uk: LocaleDictionary = {
     "Не вдалося оновити оцінки. Перевірте вибір і дозволи.",
   "mediaFile.primary": "Основний",
   "mediaFile.additional": "Додатковий",
+  "fileTags.title": "Мітки файлів",
+  "fileTags.allTags": "Усі мітки",
+  "fileTags.tagUnavailable": "Мітка недоступна",
+  "fileTags.libraryUnavailable": "Бібліотека недоступна",
+  "fileTags.noTaggedFiles": "Немає файлів із мітками",
+  "fileTags.noMatchingFiles": "Жоден файл не відповідає цим фільтрам",
+  "fileTags.moreEpisodes": "Більше епізодів на сторінці назви",
+  "fileTags.clearFilters": "Очистити фільтри",
+  "fileTags.invalidCursor":
+    "Посилання на сторінку недійсне для цих фільтрів. Поверніться на першу сторінку.",
   "fileTags.missingMedium": "Немає середньої версії",
   "fileTags.missingMediumDetail":
     "Немає версії в очікуваному середньому діапазоні роздільності.",

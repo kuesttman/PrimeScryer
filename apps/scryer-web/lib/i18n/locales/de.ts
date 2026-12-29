@@ -9596,6 +9596,16 @@ const de: LocaleDictionary = {
     "Punktzahlen konnten nicht aktualisiert werden. Prüfe deine Auswahl und Berechtigungen.",
   "mediaFile.primary": "Primär",
   "mediaFile.additional": "Zusätzlich",
+  "fileTags.title": "Datei-Tags",
+  "fileTags.allTags": "Alle Tags",
+  "fileTags.tagUnavailable": "Tag nicht verfügbar",
+  "fileTags.libraryUnavailable": "Bibliothek nicht verfügbar",
+  "fileTags.noTaggedFiles": "Keine markierten Dateien",
+  "fileTags.noMatchingFiles": "Keine Dateien entsprechen diesen Filtern",
+  "fileTags.moreEpisodes": "Weitere Folgen auf der Titelseite",
+  "fileTags.clearFilters": "Filter zurücksetzen",
+  "fileTags.invalidCursor":
+    "Dieser Seitenlink ist für diese Filter ungültig. Kehre zur ersten Seite zurück.",
   "fileTags.missingMedium": "Mittlere Version fehlt",
   "fileTags.missingMediumDetail":
     "Im erwarteten mittleren Auflösungsbereich ist keine Version verfügbar.",

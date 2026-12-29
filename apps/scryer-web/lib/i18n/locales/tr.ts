@@ -9389,6 +9389,16 @@ const tr: LocaleDictionary = {
     "Puanlar yenilenemedi. Seçiminizi ve izinlerinizi denetleyin.",
   "mediaFile.primary": "Birincil",
   "mediaFile.additional": "Ek",
+  "fileTags.title": "Dosya etiketleri",
+  "fileTags.allTags": "Tüm etiketler",
+  "fileTags.tagUnavailable": "Etiket kullanılamıyor",
+  "fileTags.libraryUnavailable": "Kitaplık kullanılamıyor",
+  "fileTags.noTaggedFiles": "Etiketli dosya yok",
+  "fileTags.noMatchingFiles": "Bu filtrelerle eşleşen dosya yok",
+  "fileTags.moreEpisodes": "Daha fazla bölüm yapım sayfasında",
+  "fileTags.clearFilters": "Filtreleri temizle",
+  "fileTags.invalidCursor":
+    "Bu sayfa bağlantısı mevcut filtreler için geçersiz. İlk sayfaya dönün.",
   "fileTags.missingMedium": "Orta sürüm eksik",
   "fileTags.missingMediumDetail":
     "Beklenen orta çözünürlük aralığında bir sürüm yok.",

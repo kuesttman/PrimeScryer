@@ -9585,6 +9585,16 @@ const hu: LocaleDictionary = {
     "Nem sikerült frissíteni a pontszámokat. Ellenőrizze a kijelölést és a jogosultságait.",
   "mediaFile.primary": "Elsődleges",
   "mediaFile.additional": "További",
+  "fileTags.title": "Fájlcímkék",
+  "fileTags.allTags": "Minden címke",
+  "fileTags.tagUnavailable": "A címke nem érhető el",
+  "fileTags.libraryUnavailable": "A könyvtár nem érhető el",
+  "fileTags.noTaggedFiles": "Nincsenek címkézett fájlok",
+  "fileTags.noMatchingFiles": "Egyetlen fájl sem felel meg ezeknek a szűrőknek",
+  "fileTags.moreEpisodes": "További epizódok a cím oldalán",
+  "fileTags.clearFilters": "Szűrők törlése",
+  "fileTags.invalidCursor":
+    "Az oldal hivatkozása érvénytelen ezekkel a szűrőkkel. Térjen vissza az első oldalra.",
   "fileTags.missingMedium": "Hiányzó közepes verzió",
   "fileTags.missingMediumDetail":
     "A várt közepes felbontási tartományban nincs elérhető verzió.",

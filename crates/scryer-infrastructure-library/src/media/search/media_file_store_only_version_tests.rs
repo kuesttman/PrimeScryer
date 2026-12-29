@@ -5,6 +5,7 @@
 use super::*;
 
 use scryer_application::error_reasons::import::REPLACED_FILE_HAS_KEPT_VERSIONS;
+use scryer_application::file_tags::TaggedMediaFileSelection;
 use scryer_infrastructure_datastore::{MigrationMode, SqliteServices, postgres::PostgresServices};
 
 const DEFINITION: &str = "synthetic-keep-replaced-files";
@@ -949,6 +950,230 @@ async fn grouped_paths_reach_their_own_rows_on_postgres() {
     database.finish().await;
 }
 
+async fn file_tag_query_plan(datastore: &StoreDatastore, sql: &str, args: &[SqlArg]) -> String {
+    let (explain, column) = if matches!(datastore, StoreDatastore::Postgres { .. }) {
+        ("EXPLAIN (ANALYZE, BUFFERS, TIMING OFF)", "QUERY PLAN")
+    } else {
+        ("EXPLAIN QUERY PLAN", "detail")
+    };
+    SqlRuntime::fetch_all(datastore.read_exec(), &format!("{explain} {sql}"), args)
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| row.text(column).unwrap())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+async fn assert_file_tag_page_plans(datastore: &StoreDatastore, library: &str) {
+    use scryer_application::file_tags::{EPISODE_SEGMENTS_TAG_ID, TaggedMediaFileFilter};
+    use scryer_domain::MediaFacet;
+
+    // Give the planner a growing catalog even when every tagged file is in
+    // one small library, plus a large reverted segment history.
+    run(
+        datastore,
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000)
+         INSERT INTO titles (id, name, facet, library_id, root_folder_id, created_at)
+         SELECT 'tag-plan-title-' || i, 'Synthetic title ' || i, 'series',
+                'series_default_library', 'root-synthetic', '2026-01-01'
+         FROM n",
+        vec![],
+    )
+    .await;
+    for table in [
+        "media_files",
+        "titles",
+        "ps_file_tag_assignments",
+        "ps_episode_file_segments",
+    ] {
+        run(datastore, &format!("ANALYZE {table}"), vec![]).await;
+    }
+    let postgres = matches!(datastore, StoreDatastore::Postgres { .. });
+    let assignment_pk = if postgres {
+        "ps_file_tag_assignments_pkey"
+    } else {
+        "sqlite_autoindex_ps_file_tag_assignments_1"
+    };
+    let segment_index = "ps_idx_episode_file_segments_active";
+    for (tag, indexes) in [
+        (
+            Some("synthetic-tag"),
+            vec!["ps_idx_file_tag_assignments_tag_file"],
+        ),
+        (
+            Some("system:low_quality"),
+            vec!["ps_idx_file_tag_assignments_tag_file"],
+        ),
+        (Some(EPISODE_SEGMENTS_TAG_ID), vec![segment_index]),
+        (None, vec![assignment_pk, segment_index]),
+    ] {
+        for after in ["", "file-tag-bulk-4998"] {
+            let filter = TaggedMediaFileFilter {
+                tag_id: tag.map(str::to_owned),
+                facets: Some(vec![MediaFacet::Series]),
+                ..Default::default()
+            };
+            let (sql, args) = super::file_tags::tagged_media_files_sql(
+                datastore,
+                &filter,
+                &[library.into()],
+                after,
+                2,
+                TaggedMediaFileSelection {
+                    video: true,
+                    library_slug: true,
+                    ..Default::default()
+                },
+            );
+            let plan = file_tag_query_plan(datastore, &sql, &args).await;
+            for index in &indexes {
+                assert!(plan.contains(index), "{tag:?}, {after:?}: {plan}");
+            }
+            if postgres {
+                assert!(!plan.contains("Seq Scan on media_files"), "{plan}");
+                assert!(!plan.contains("Seq Scan on titles"), "{plan}");
+                // Both indexes lead with the file ID and probe one row, so the
+                // planner may take either.
+                assert!(
+                    plan.contains("media_files_pkey")
+                        || plan.contains("idx_media_files_id_role_path"),
+                    "{plan}"
+                );
+                assert!(plan.contains("titles_pkey"), "{plan}");
+            } else {
+                assert!(
+                    plan.contains("SEARCH mf USING") && plan.contains("SEARCH t USING"),
+                    "{plan}"
+                );
+                assert!(
+                    !plan.contains("SCAN mf") && !plan.contains("SCAN t"),
+                    "{plan}"
+                );
+            }
+        }
+    }
+}
+
+async fn exercise_file_tag_episode_previews(
+    datastore: &StoreDatastore,
+    store: &MediaFileStore,
+    title_id: &str,
+) {
+    use scryer_application::file_tags::FileTagRepository;
+
+    run(
+        datastore,
+        "INSERT INTO episodes (id, title_id, episode_type, episode_number, created_at)
+         SELECT 'ep-' || id, title_id, 'standard', '1', '2026-01-01'
+         FROM media_files WHERE id LIKE 'file-tag-bulk-%'",
+        vec![],
+    )
+    .await;
+    run(
+        datastore,
+        "INSERT INTO file_episode_map (file_id, episode_id)
+         SELECT id, 'ep-' || id FROM media_files WHERE id LIKE 'file-tag-bulk-%'",
+        vec![],
+    )
+    .await;
+    run(
+        datastore,
+        "INSERT INTO file_episode_map (file_id, episode_id)
+         SELECT 'file-tag-bulk-0', id FROM episodes
+         WHERE id IN ('ep-file-tag-bulk-1', 'ep-file-tag-bulk-2',
+                      'ep-file-tag-bulk-3', 'ep-file-tag-bulk-4')",
+        vec![],
+    )
+    .await;
+    run(
+        datastore,
+        "UPDATE episodes
+         SET season_number = CASE WHEN id = 'ep-file-tag-bulk-4' THEN '2' ELSE '1' END,
+             episode_number = CASE id
+                 WHEN 'ep-file-tag-bulk-0' THEN '10'
+                 WHEN 'ep-file-tag-bulk-1' THEN '2'
+                 WHEN 'ep-file-tag-bulk-2' THEN '3'
+                 WHEN 'ep-file-tag-bulk-3' THEN '11'
+                 ELSE '1'
+             END
+         WHERE id IN ('ep-file-tag-bulk-0', 'ep-file-tag-bulk-1', 'ep-file-tag-bulk-2',
+                      'ep-file-tag-bulk-3', 'ep-file-tag-bulk-4')",
+        vec![],
+    )
+    .await;
+    run(
+        datastore,
+        "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, created_at)
+         SELECT 'ep-foreign-' || n, 'tag-plan-title-1', 'standard', '1', '1', '2026-01-01'
+         FROM (SELECT 1 AS n UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4) stale",
+        vec![],
+    )
+    .await;
+    run(
+        datastore,
+        "INSERT INTO file_episode_map (file_id, episode_id)
+         SELECT 'file-tag-bulk-0', id FROM episodes WHERE id LIKE 'ep-foreign-%'",
+        vec![],
+    )
+    .await;
+    for table in ["file_episode_map", "episodes"] {
+        run(datastore, &format!("ANALYZE {table}"), vec![]).await;
+    }
+
+    let files = [("file-tag-bulk-0", title_id), ("file-tag-bulk-1", title_id)];
+    let plan = file_tag_query_plan(
+        datastore,
+        &super::file_tags::tagged_file_episodes_sql(datastore),
+        &[SqlArg::Json(serde_json::json!(&files))],
+    )
+    .await;
+    if matches!(datastore, StoreDatastore::Postgres { .. }) {
+        assert!(
+            plan.contains("file_episode_map_pkey") && plan.contains("episodes_pkey"),
+            "{plan}"
+        );
+        assert!(!plan.contains("Seq Scan on file_episode_map"), "{plan}");
+        assert!(!plan.contains("Seq Scan on episodes"), "{plan}");
+    } else {
+        assert!(
+            plan.contains("SEARCH m USING")
+                && plan.contains("SEARCH linked USING")
+                && plan.contains("SEARCH e USING"),
+            "{plan}"
+        );
+        assert!(
+            !plan.contains("SCAN m") && !plan.contains("SCAN e"),
+            "{plan}"
+        );
+    }
+    let previews = store.tagged_file_episode_previews(&files).await.unwrap();
+    let first = &previews["file-tag-bulk-0"];
+    let second = &previews["file-tag-bulk-1"];
+    assert_eq!(
+        first
+            .episodes
+            .iter()
+            .map(|episode| episode.id.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "ep-file-tag-bulk-1",
+            "ep-file-tag-bulk-2",
+            "ep-file-tag-bulk-0"
+        ]
+    );
+    assert!(first.has_more);
+    assert_eq!(second.episodes.len(), 1);
+    assert!(!second.has_more);
+    assert!(
+        store
+            .tagged_file_episode_previews(&[("file-tag-bulk-0", "different-title")])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
 async fn file_tags_have_independent_sources(datastore: StoreDatastore) {
     use scryer_application::file_tags::{
         FileTagChange, FileTagDefinition, FileTagRepository, FileTagSource,
@@ -1042,6 +1267,80 @@ async fn file_tags_have_independent_sources(datastore: StoreDatastore) {
     .await;
     change.file_ids = bulk;
     assert_eq!(store.change_assignments(&change).await.unwrap(), 5000);
+    run(
+        &datastore,
+        "INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
+         VALUES ({}, 'system:low_quality', '', '2026-01-01T00:00:00.000Z')",
+        vec![text(&change.file_ids[0])],
+    )
+    .await;
+    run(
+        &datastore,
+        "INSERT INTO ps_episode_file_segment_batches
+             (id, requested_by, request_id, request_fingerprint, result_rows, created_at)
+         VALUES ('synthetic-batch', 'synthetic', 'synthetic', 'synthetic', '[]', '2026-01-01')",
+        vec![],
+    )
+    .await;
+    run(
+        &datastore,
+        "INSERT INTO ps_episode_file_segments
+             (id, batch_id, row_number, title_id, library_id, file_id, file_path, profile_slot,
+              created_at)
+         SELECT 'segment-' || id, 'synthetic-batch', 1, title_id, {}, id, file_path, 'main',
+                '2026-01-01'
+         FROM media_files WHERE title_id = {}",
+        vec![text(&allowed[0]), text(&case.name)],
+    )
+    .await;
+    run(
+        &datastore,
+        "UPDATE ps_episode_file_segments SET reverted_at = '2026-01-02'
+         WHERE file_id <> 'file-tag-bulk-0'",
+        vec![],
+    )
+    .await;
+    assert_file_tag_page_plans(&datastore, &allowed[0]).await;
+    exercise_file_tag_episode_previews(&datastore, store, &case.name).await;
+    run(
+        &datastore,
+        "UPDATE media_files SET file_path = '/synthetic/.scryer-recycle/tagged.mkv'
+         WHERE id = 'file-tag-bulk-0'",
+        vec![],
+    )
+    .await;
+    let visible = store
+        .tagged_media_files(
+            &scryer_application::file_tags::TaggedMediaFileFilter::default(),
+            &allowed,
+            "file-tag-bulk-00",
+            1,
+            TaggedMediaFileSelection::default(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(visible[0].file_id, "file-tag-bulk-1");
+    let recycled = store
+        .tagged_media_files(
+            &scryer_application::file_tags::TaggedMediaFileFilter {
+                tag_id: Some("system:low_quality".into()),
+                ..Default::default()
+            },
+            &allowed,
+            "",
+            1,
+            TaggedMediaFileSelection::default(),
+        )
+        .await
+        .unwrap();
+    assert!(recycled.is_empty());
+    run(
+        &datastore,
+        "UPDATE media_files SET file_path = '/synthetic/file-tag-bulk/file-tag-bulk-0'
+         WHERE id = 'file-tag-bulk-0'",
+        vec![],
+    )
+    .await;
     change.apply = false;
     assert_eq!(store.change_assignments(&change).await.unwrap(), 5000);
     change.apply = true;

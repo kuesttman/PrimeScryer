@@ -9599,6 +9599,16 @@ const pt_BR: LocaleDictionary = {
     "Não foi possível atualizar as pontuações. Verifique sua seleção e suas permissões.",
   "mediaFile.primary": "Principal",
   "mediaFile.additional": "Adicional",
+  "fileTags.title": "Etiquetas de arquivo",
+  "fileTags.allTags": "Todas as etiquetas",
+  "fileTags.tagUnavailable": "Etiqueta indisponível",
+  "fileTags.libraryUnavailable": "Biblioteca indisponível",
+  "fileTags.noTaggedFiles": "Nenhum arquivo etiquetado",
+  "fileTags.noMatchingFiles": "Nenhum arquivo corresponde aos filtros",
+  "fileTags.moreEpisodes": "Mais episódios no título",
+  "fileTags.clearFilters": "Limpar filtros",
+  "fileTags.invalidCursor":
+    "O link desta página é inválido para estes filtros. Volte à primeira página.",
   "fileTags.missingMedium": "Falta versão média",
   "fileTags.missingMediumDetail":
     "Nenhuma versão está na faixa de resolução intermediária esperada.",

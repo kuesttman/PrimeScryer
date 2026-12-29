@@ -9645,6 +9645,16 @@ const pl: LocaleDictionary = {
     "Nie udało się odświeżyć wyników. Sprawdź zaznaczenie i uprawnienia.",
   "mediaFile.primary": "Główny",
   "mediaFile.additional": "Dodatkowy",
+  "fileTags.title": "Etykiety plików",
+  "fileTags.allTags": "Wszystkie etykiety",
+  "fileTags.tagUnavailable": "Etykieta niedostępna",
+  "fileTags.libraryUnavailable": "Biblioteka niedostępna",
+  "fileTags.noTaggedFiles": "Brak oznaczonych plików",
+  "fileTags.noMatchingFiles": "Żaden plik nie pasuje do tych filtrów",
+  "fileTags.moreEpisodes": "Więcej odcinków na stronie tytułu",
+  "fileTags.clearFilters": "Wyczyść filtry",
+  "fileTags.invalidCursor":
+    "Link do strony jest nieprawidłowy dla tych filtrów. Wróć do pierwszej strony.",
   "fileTags.missingMedium": "Brak średniej wersji",
   "fileTags.missingMediumDetail":
     "Nie ma wersji w oczekiwanym średnim zakresie rozdzielczości.",

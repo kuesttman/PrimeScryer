@@ -15,7 +15,7 @@ const GROUPS: readonly {
 }[] = [
   {
     codes: ["VALIDATION_ERROR"],
-    reasons: ["MISSING_INVENTORY_CURSOR_INVALID"],
+    reasons: ["MISSING_INVENTORY_CURSOR_INVALID", "FILE_TAG_INVALID_CURSOR"],
   },
   {
     codes: ["NOT_FOUND"],
