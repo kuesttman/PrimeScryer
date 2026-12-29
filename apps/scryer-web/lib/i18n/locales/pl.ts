@@ -17336,6 +17336,15 @@ const pl: LocaleDictionary = {
   "drive.picker.loadMore": "Wczytaj więcej",
   "drive.picker.choose": "Użyj „{{folder}}”",
   "drive.picker.chooseNone": "Najpierw otwórz dysk",
+  "intake.refusal.globInvalid":
+    "Wzorzec glob jest nieprawidłowy lub używa nieobsługiwanej składni.",
+  "intake.refusal.regexInvalid": "Wyrażenie regularne jest nieprawidłowe.",
+  "intake.refusal.regexTooLarge": "Skompilowane wyrażenie regularne jest za duże.",
+  "intake.refusal.limit": "Podgląd filtrów folderu wejściowego przekracza limit.",
+  "intake.refusal.busy": "Podgląd filtrów folderu wejściowego jest już w toku. Spróbuj ponownie.",
+  "intake.refusal.cursorInvalid": "Kursor strony jest nieprawidłowy. Uruchom nowy podgląd.",
+  "intake.refusal.outsideRoot": "Wybierz folder w skonfigurowanym folderze głównym Dysku.",
+  "intake.refusal.pathInvalid": "Nie można zapisać nazwy z Dysku w ścieżce wejściowej.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Nie można użyć tego pliku klucza. Wyślij klucz JSON konta usługi.",
   "error.reason.DRIVE_AUTH_FAILED":

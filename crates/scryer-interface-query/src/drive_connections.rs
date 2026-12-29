@@ -2,11 +2,13 @@
 //! account and root lists read the database alone; the drive and folder pages
 //! call Google.
 
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
+use scryer_application::intake::{FilterAction, FilterRule, FilterSyntax, FilterTarget};
 use scryer_domain::AppPermission;
 use scryer_interface_core::{app_from_ctx, require_app_permission, to_gql_error};
 use scryer_interface_media::types::{
     DriveAccountPayload, DriveFolderPagePayload, DriveRootPayload, DriveSharedDrivePagePayload,
+    Long,
 };
 
 /// Google Drive connections.
@@ -80,4 +82,133 @@ impl DriveConnectionQueries {
             .map_err(to_gql_error)?;
         Ok(page.into())
     }
+
+    /// Tests ordered intake filters on one page of a Drive folder. Requires system settings permission.
+    /// Paths are relative to the selected folder. Counts describe this page only.
+    async fn preview_intake_filter_page(
+        &self,
+        ctx: &Context<'_>,
+        input: IntakeFilterPageInput,
+    ) -> GqlResult<IntakeFilterPagePayload> {
+        require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let page = app_from_ctx(ctx)?
+            .drive_connections()
+            .map_err(to_gql_error)?
+            .preview_intake_filter_page(
+                &input.root_id,
+                &input.folder_id,
+                input
+                    .rules
+                    .into_iter()
+                    .map(|rule| FilterRule {
+                        action: rule.action.into(),
+                        target: rule.target.into(),
+                        syntax: rule.syntax.into(),
+                        pattern: rule.pattern,
+                    })
+                    .collect(),
+                u32::try_from(input.first.unwrap_or(50)).unwrap_or(0),
+                input.after,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(IntakeFilterPagePayload {
+            items: page
+                .items
+                .into_iter()
+                .map(|item| IntakeItemPayload {
+                    id: ID(item.id),
+                    name: item.name,
+                    target: item.target.into(),
+                    size_bytes: item.size_bytes.map(Long::from),
+                })
+                .collect(),
+            rule_matches: page.rule_matches,
+            default_matches: page.default_matches,
+            pruned_directories: page.pruned_directories,
+            admitted_bytes: Long::from(page.admitted_bytes),
+            next_cursor: page.next_cursor,
+        })
+    }
+}
+
+#[derive(Enum, Clone, Copy, Eq, PartialEq)]
+#[graphql(remote = "FilterAction")]
+enum IntakeFilterAction {
+    /// Admit the file or directory.
+    Include,
+    /// Exclude the file or prune the directory.
+    Exclude,
+}
+
+#[derive(Enum, Clone, Copy, Eq, PartialEq)]
+#[graphql(remote = "FilterSyntax")]
+enum IntakeFilterSyntax {
+    /// A glob with *, ?, ** and character classes.
+    Glob,
+    /// A Rust regular expression with bounded compilation.
+    Regex,
+}
+
+#[derive(Enum, Clone, Copy, Eq, PartialEq)]
+#[graphql(remote = "FilterTarget")]
+enum IntakeFilterTarget {
+    /// A file other than a shortcut.
+    File,
+    /// A real directory.
+    Directory,
+}
+
+#[derive(InputObject)]
+struct IntakeFilterRuleInput {
+    /// Decision when this is the first applicable rule.
+    action: IntakeFilterAction,
+    /// Kind of item the rule applies to.
+    target: IntakeFilterTarget,
+    /// Pattern syntax.
+    syntax: IntakeFilterSyntax,
+    /// Pattern. A leading slash anchors it at the intake folder.
+    pattern: String,
+}
+
+#[derive(InputObject)]
+struct IntakeFilterPageInput {
+    /// The folder ID of a configured Drive root.
+    root_id: ID,
+    /// The intake folder ID, at or under the configured root.
+    folder_id: ID,
+    /// Rules in evaluation order, up to 32.
+    rules: Vec<IntakeFilterRuleInput>,
+    /// Page size from 1 through 100. Defaults to 50.
+    first: Option<i32>,
+    /// Opaque continuation from the previous page of this same query.
+    after: Option<String>,
+}
+
+#[derive(SimpleObject)]
+struct IntakeFilterPagePayload {
+    /// Admitted direct children. A pruned directory is omitted.
+    items: Vec<IntakeItemPayload>,
+    /// Matches per rule in input order, indexed from zero.
+    rule_matches: Vec<u32>,
+    /// Files admitted by default because no rule matched.
+    default_matches: u32,
+    /// Directories pruned by rules. Their descendants are not counted.
+    pruned_directories: u32,
+    /// Total known bytes of admitted files in this page.
+    admitted_bytes: Long,
+    /// Continue whenever this is present, even if this page has no items.
+    next_cursor: Option<String>,
+}
+
+#[derive(SimpleObject)]
+struct IntakeItemPayload {
+    /// Drive ID of the admitted item.
+    id: ID,
+    /// Name as returned by Drive.
+    name: String,
+    /// Kind of admitted item.
+    target: IntakeFilterTarget,
+    /// Size when Drive reports it.
+    size_bytes: Option<Long>,
 }

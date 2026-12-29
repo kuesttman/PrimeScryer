@@ -17360,6 +17360,14 @@ const ru: LocaleDictionary = {
   "drive.picker.loadMore": "Загрузить ещё",
   "drive.picker.choose": "Использовать «{{folder}}»",
   "drive.picker.chooseNone": "Сначала откройте диск",
+  "intake.refusal.globInvalid": "Шаблон glob недопустим или использует неподдерживаемый синтаксис.",
+  "intake.refusal.regexInvalid": "Регулярное выражение недопустимо.",
+  "intake.refusal.regexTooLarge": "Скомпилированное регулярное выражение слишком велико.",
+  "intake.refusal.limit": "Предпросмотр фильтров входной папки превышает допустимый предел.",
+  "intake.refusal.busy": "Предпросмотр фильтров входной папки уже выполняется. Повторите попытку.",
+  "intake.refusal.cursorInvalid": "Курсор страницы недействителен. Запустите новый предпросмотр.",
+  "intake.refusal.outsideRoot": "Выберите папку внутри настроенной корневой папки Диска.",
+  "intake.refusal.pathInvalid": "Имя на Диске невозможно представить в пути входной папки.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Этот файл ключа нельзя использовать. Отправьте ключ JSON сервисного аккаунта.",
   "error.reason.DRIVE_AUTH_FAILED":
