@@ -612,6 +612,8 @@ async fn replay_destination_conflict(harness: &Harness, same_bytes: bool) {
                 }
                 if (4..4 + extra_affected).contains(&item.file.sequence) {
                     item.coverage_key = Some(by_name.id.clone());
+                    item.details.destination.as_mut().unwrap().relative_path =
+                        by_name.label.clone();
                 }
                 if item.file.sequence == 3 {
                     item.details.destination.as_mut().unwrap().name = "Alternate source.mkv".into();
@@ -728,10 +730,12 @@ async fn replay_destination_conflict(harness: &Harness, same_bytes: bool) {
         .unwrap()
         .unwrap();
     assert_eq!(checkpoint.cursor, after_page.cursor);
-    resumed
-        .fail(&checkpoint, refusal::PLAN_FAILED)
-        .await
-        .unwrap();
+    let failure = if same_bytes {
+        refusal::PLAN_FAILED
+    } else {
+        refusal::PLAN_ROUTE
+    };
+    resumed.fail(&checkpoint, failure).await.unwrap();
     for (owner, version, reason) in [
         (
             "another-operator",
@@ -784,19 +788,8 @@ async fn replay_destination_conflict(harness: &Harness, same_bytes: bool) {
     } else {
         PlanDecision::AdditionalVersion
     };
-    assert_eq!(items[0].decision, expected);
-    assert_eq!(
-        items[0]
-            .details
-            .pair
-            .as_ref()
-            .unwrap()
-            .drive_file_id
-            .as_deref(),
-        Some("file-3")
-    );
-    assert_eq!(items[1].decision, PlanDecision::NewTitle);
-    assert!(items[1].details.pair.is_none());
+    assert_eq!(items[1].decision, expected);
+    assert_one_episode_reference(&items, 0, "paged destination conflict");
 
     let replayed = SqlRuntime::fetch_all(
         harness.datastore.read_exec(),
@@ -1008,56 +1001,298 @@ async fn replay_reference_fixture(
 async fn replay_destination_conflict_cannot_make_a_circular_pair(harness: &Harness) {
     let items =
         replay_reference_fixture(harness, "circular-pair", false, &[MD5_A, MD5_A, MD5_B]).await;
-    assert_eq!(items[0].decision, PlanDecision::NewTitle);
-    assert!(items[0].details.pair.is_none());
+    assert_one_episode_reference(&items, 0, "circular-pair");
     assert_eq!(items[1].decision, PlanDecision::AdditionalVersion);
-    assert_eq!(
-        items[1]
-            .details
-            .pair
-            .as_ref()
-            .unwrap()
-            .drive_file_id
-            .as_deref(),
-        Some("file-1")
-    );
 }
 
-fn assert_one_episode_reference(items: &[PlannedItem], reference: usize, request: &str) {
-    let new_items = items
-        .iter()
-        .filter(|item| {
-            matches!(
-                item.decision,
-                PlanDecision::NewTitle | PlanDecision::NewSeason | PlanDecision::NewEpisode
-            )
-        })
-        .count();
-    assert_eq!(new_items, 1, "reference count for {request}");
-    assert_eq!(items[reference].decision, PlanDecision::NewTitle);
-    assert!(items[reference].details.pair.is_none());
+fn is_principal(decision: PlanDecision) -> bool {
+    matches!(
+        decision,
+        PlanDecision::NewTitle | PlanDecision::NewSeason | PlanDecision::NewEpisode
+    )
+}
+
+fn episode_identity(item: &PlannedItem) -> (Option<&str>, Option<&str>, Option<u32>, Option<u32>) {
+    let title = item.details.title_id.as_deref();
+    (
+        title,
+        title.is_none().then_some(item.group.id.as_str()),
+        item.details.season,
+        item.details.episode,
+    )
+}
+
+fn assert_episode_invariants(items: &[PlannedItem], request: &str) {
     let by_id: HashMap<_, _> = items
         .iter()
         .map(|item| (item.file.drive_file_id.as_str(), item))
         .collect();
+    let mut principals = HashSet::new();
+    let mut fingerprints = HashSet::new();
     for item in items {
-        let mut visited = HashSet::new();
-        let mut current = item;
-        while let Some(pair) = &current.details.pair {
+        let episode = episode_identity(item);
+        if is_principal(item.decision) {
             assert!(
-                visited.insert(current.file.drive_file_id.as_str()),
-                "circular pair for {request}"
+                principals.insert(episode),
+                "multiple principals for {request}"
             );
-            current = by_id[pair.drive_file_id.as_deref().unwrap()];
-            assert!(!matches!(
-                current.decision,
-                PlanDecision::Keep | PlanDecision::Identical
-            ));
+            assert!(
+                item.details.pair.is_none(),
+                "principal has a pair for {request}"
+            );
         }
-        assert_eq!(
-            current.file.drive_file_id,
-            items[reference].file.drive_file_id
-        );
+        if (is_principal(item.decision) || item.decision == PlanDecision::AdditionalVersion)
+            && let (Some(md5), Some(size)) = (item.file.md5.as_deref(), item.file.size)
+        {
+            assert!(
+                fingerprints.insert((episode, md5.to_ascii_lowercase(), size)),
+                "duplicate retained bytes for {request}"
+            );
+        }
+        if matches!(
+            item.decision,
+            PlanDecision::AdditionalVersion | PlanDecision::Identical
+        ) {
+            assert!(item.details.pair.is_some(), "missing pair for {request}");
+        }
+        if let Some(pair) = &item.details.pair {
+            assert!(
+                pair.media_file_id.is_none(),
+                "fixture has a catalog pair for {request}"
+            );
+            let id = pair_file(item).expect("plan pair names an intake file");
+            assert_ne!(
+                id,
+                item.file.drive_file_id.as_str(),
+                "self-reference for {request}"
+            );
+            let reference = by_id[id];
+            assert_eq!(
+                episode_identity(reference),
+                episode,
+                "wrong episode for {request}"
+            );
+            // An edge can only end at a principal, which has no outgoing edge.
+            assert!(
+                is_principal(reference.decision),
+                "pair must end at a principal for {request}"
+            );
+        }
+    }
+}
+
+fn assert_one_episode_reference(items: &[PlannedItem], reference: usize, request: &str) {
+    assert_episode_invariants(items, request);
+    assert_eq!(
+        items
+            .iter()
+            .filter(|item| is_principal(item.decision))
+            .count(),
+        1,
+        "reference count for {request}"
+    );
+    assert_eq!(items[reference].decision, PlanDecision::NewTitle);
+    let id = items[reference].file.drive_file_id.as_str();
+    for (index, item) in items.iter().enumerate() {
+        if index != reference {
+            assert_eq!(pair_file(item), Some(id), "reference for {request}");
+        }
+    }
+}
+
+fn pair_file(item: &PlannedItem) -> Option<&str> {
+    item.details.pair.as_ref()?.drive_file_id.as_deref()
+}
+
+async fn classify_destination_fixture(
+    store: &IntakeStore,
+    batch: &str,
+    files: &[(&PlanGroup, &str, Option<&str>)],
+) {
+    let work = IdentificationRepository::work(store, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(work.batch_id, batch);
+    let observed = store.observed(&work).await.unwrap();
+    assert_eq!(observed.len(), files.len());
+    let rows = observed
+        .into_iter()
+        .zip(files)
+        .map(|(file, &(group, destination, alternative))| {
+            let mut item = candidate(file, group.clone());
+            let dest = item.details.destination.as_mut().unwrap();
+            dest.name = destination.into();
+            item.alternative = alternative.map(|name| PlanDestination {
+                name: name.into(),
+                ..dest.clone()
+            });
+            item
+        })
+        .collect();
+    store.save(&work, rows).await.unwrap();
+    let last = IdentificationRepository::work(store, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    store.save(&last, vec![]).await.unwrap();
+}
+
+fn collision_group(id: &str, sequence: i64) -> PlanGroup {
+    PlanGroup {
+        id: id.into(),
+        sequence,
+        label: "Shared folder".into(),
+        title_id: None,
+        version: 1,
+    }
+}
+
+async fn destination_replay_deduplicates_kept_bytes(harness: &Harness) {
+    let store = IntakeStore::new(harness.datastore.clone());
+    let request = "destination-duplicate";
+    let batch = identification_fixture(&store, request, &[MD5_A, MD5_A, MD5_B, MD5_A]).await;
+    let c = collision_group("c", 1);
+    let d = collision_group("d", 2);
+    classify_destination_fixture(
+        &store,
+        &batch,
+        &[
+            (&c, "P.mkv", None),
+            (&d, "P.mkv", None),
+            (&d, "Q.mkv", None),
+            (&d, "P.mkv", Some("D4.mkv")),
+        ],
+    )
+    .await;
+    let before = IdentificationRepository::items(&store, &batch, &d.id, 0, 3)
+        .await
+        .unwrap();
+    assert_eq!(before[0].decision, PlanDecision::Keep);
+    assert_eq!(before[0].reason, refusal::PLAN_DESTINATION_CONFLICT);
+    assert_eq!(before[1].decision, PlanDecision::NewEpisode);
+    assert_eq!(before[2].decision, PlanDecision::AdditionalVersion);
+    assert_eq!(pair_file(&before[2]), Some("file-3"));
+    assert_eq!(
+        before[2].details.destination.as_ref().unwrap().name,
+        "D4.mkv"
+    );
+
+    correct_as_kept(&store, &batch, &c).await;
+    finish_replay(&store).await;
+    let after = IdentificationRepository::items(&store, &batch, &d.id, 0, 3)
+        .await
+        .unwrap();
+    assert_episode_invariants(&after, request);
+    assert_eq!(after[0].decision, PlanDecision::NewEpisode);
+    assert_eq!(after[1].decision, PlanDecision::AdditionalVersion);
+    assert_eq!(after[2].decision, PlanDecision::Identical);
+    assert_eq!(pair_file(&after[2]), Some("file-2"));
+}
+
+async fn destination_replay_repoints_identical_items_off_both_destinations(harness: &Harness) {
+    let store = IntakeStore::new(harness.datastore.clone());
+    let request = "destination-indirect-pair";
+    let batch = identification_fixture(&store, request, &[MD5_A, MD5_A, MD5_A, MD5_A, MD5_B]).await;
+    let c = collision_group("c", 1);
+    let d = collision_group("d", 2);
+    classify_destination_fixture(
+        &store,
+        &batch,
+        &[
+            (&c, "P.mkv", None),
+            (&d, "P.mkv", None),
+            (&d, "Q.mkv", None),
+            (&d, "R.mkv", None),
+            (&c, "Q.mkv", None),
+        ],
+    )
+    .await;
+    let before = IdentificationRepository::items(&store, &batch, &d.id, 0, 3)
+        .await
+        .unwrap();
+    assert_eq!(before[0].decision, PlanDecision::Keep);
+    assert_eq!(before[0].reason, refusal::PLAN_DESTINATION_CONFLICT);
+    assert_eq!(before[1].decision, PlanDecision::NewEpisode);
+    assert_eq!(before[2].decision, PlanDecision::Identical);
+    assert_eq!(pair_file(&before[2]), Some("file-3"));
+    assert_eq!(
+        IdentificationRepository::items(&store, &batch, &c.id, 1, 1)
+            .await
+            .unwrap()[0]
+            .reason,
+        refusal::PLAN_DESTINATION_CONFLICT
+    );
+
+    correct_as_kept(&store, &batch, &c).await;
+    finish_replay(&store).await;
+    let after = IdentificationRepository::items(&store, &batch, &d.id, 0, 3)
+        .await
+        .unwrap();
+    assert_episode_invariants(&after, request);
+    assert_eq!(after[0].decision, PlanDecision::NewEpisode);
+    assert_eq!(after[1].decision, PlanDecision::Identical);
+    assert_eq!(after[2].decision, PlanDecision::Identical);
+    assert_eq!(pair_file(&after[2]), Some("file-2"));
+}
+
+async fn destination_replay_small_combinations(harness: &Harness) {
+    let store = IntakeStore::new(harness.datastore.clone());
+    let c = collision_group("c", 1);
+    let d = collision_group("d", 2);
+    let e = collision_group("e", 5);
+    // 64 plans: four destination layouts, eight hash patterns for D, and two
+    // correction orders. Each plan is checked twice, once per correction.
+    for (layout, destinations) in [
+        ["P.mkv", "P.mkv", "Q.mkv", "P.mkv", "Q.mkv"],
+        ["P.mkv", "P.mkv", "P.mkv", "P.mkv", "Q.mkv"],
+        ["P.mkv", "Q.mkv", "R.mkv", "P.mkv", "R.mkv"],
+        ["P.mkv", "Q.mkv", "P.mkv", "R.mkv", "R.mkv"],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        for mask in 0..8 {
+            let hash = |bit| if mask & (1 << bit) == 0 { MD5_A } else { MD5_B };
+            let hashes = [MD5_A, hash(0), hash(1), hash(2), MD5_B];
+            for (order, corrections) in [[&c, &e], [&e, &c]].into_iter().enumerate() {
+                let request = format!("destinations-{layout}-{mask}-{order}");
+                let batch = identification_fixture(&store, &request, &hashes).await;
+                let [p1, p2, p3, p4, p5] = destinations;
+                classify_destination_fixture(
+                    &store,
+                    &batch,
+                    &[
+                        (&c, p1, None),
+                        (&d, p2, Some("Alternate 2.mkv")),
+                        (&d, p3, Some("Alternate 3.mkv")),
+                        (&d, p4, Some("Alternate 4.mkv")),
+                        (&e, p5, None),
+                    ],
+                )
+                .await;
+                for (round, group) in corrections.into_iter().enumerate() {
+                    let current = store
+                        .groups(&batch, group.sequence - 1, 1)
+                        .await
+                        .unwrap()
+                        .remove(0);
+                    assert_eq!(current.id, group.id);
+                    correct_as_kept(&store, &batch, &current).await;
+                    finish_replay(&store).await;
+                    let mut items = Vec::new();
+                    for group in [&c, &d, &e] {
+                        items.extend(
+                            IdentificationRepository::items(&store, &batch, &group.id, 0, 3)
+                                .await
+                                .unwrap(),
+                        );
+                    }
+                    assert_eq!(items.len(), 5);
+                    assert_episode_invariants(&items, &format!("{request}, correction {round}"));
+                }
+            }
+        }
     }
 }
 
@@ -1074,8 +1309,7 @@ async fn replay_episode_reference_invariants(harness: &Harness) {
         {
             let request = format!("reference-{conflict_first}-{index}");
             let items = replay_reference_fixture(harness, &request, conflict_first, hashes).await;
-            let reference = if conflict_first { 1 } else { 0 };
-            assert_one_episode_reference(&items, reference, &request);
+            assert_one_episode_reference(&items, 0, &request);
         }
     }
 }
@@ -1145,19 +1379,10 @@ async fn replay_keeps_the_reference_across_successive_corrections(harness: &Harn
         let items = IdentificationRepository::items(&store, &batch, &show.id, 0, 2)
             .await
             .unwrap();
-        assert_eq!(items[0].decision, PlanDecision::AdditionalVersion);
-        assert_eq!(
-            items[0]
-                .details
-                .pair
-                .as_ref()
-                .unwrap()
-                .drive_file_id
-                .as_deref(),
-            Some("file-3")
-        );
-        assert_eq!(items[1].decision, PlanDecision::NewEpisode);
-        assert!(items[1].details.pair.is_none());
+        assert_episode_invariants(&items, "successive corrections");
+        assert_eq!(items[0].decision, PlanDecision::NewEpisode);
+        assert_eq!(items[1].decision, PlanDecision::AdditionalVersion);
+        assert_eq!(pair_file(&items[1]), Some("file-2"));
     }
 }
 
@@ -1462,6 +1687,9 @@ async fn sqlite_intake_identification_checkpoints_and_catalog_plans() {
         replay_destination_conflict_cannot_make_a_circular_pair(&harness).await;
         replay_episode_reference_invariants(&harness).await;
         replay_keeps_the_reference_across_successive_corrections(&harness).await;
+        destination_replay_deduplicates_kept_bytes(&harness).await;
+        destination_replay_repoints_identical_items_off_both_destinations(&harness).await;
+        destination_replay_small_combinations(&harness).await;
         discovers_up_to_two_hundred_keys_in_one_page(&harness).await;
         unreadable_plans_do_not_block_the_queue(&harness).await;
         explain_catalog(&harness.datastore).await;
@@ -1482,6 +1710,8 @@ async fn postgres_intake_identification_checkpoints_and_catalog_plans() {
         replay_destination_conflict_cannot_make_a_circular_pair(&harness).await;
         replay_episode_reference_invariants(&harness).await;
         replay_keeps_the_reference_across_successive_corrections(&harness).await;
+        destination_replay_deduplicates_kept_bytes(&harness).await;
+        destination_replay_repoints_identical_items_off_both_destinations(&harness).await;
         discovers_up_to_two_hundred_keys_in_one_page(&harness).await;
         unreadable_plans_do_not_block_the_queue(&harness).await;
         explain_catalog(&harness.datastore).await;

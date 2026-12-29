@@ -109,7 +109,7 @@ pub const ALL: &[(&str, &str)] = &[
     ),
     (
         PLAN_FAILED,
-        "Identification stopped. Refresh before starting a new preview.",
+        "Identification stopped. Resume this preview or start a new one.",
     ),
     (
         GROUP_RESOLUTION,

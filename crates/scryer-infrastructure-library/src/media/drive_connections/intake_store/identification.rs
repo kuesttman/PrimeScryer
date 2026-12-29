@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap};
 
 use scryer_application::intake::identification::*;
 use scryer_application::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
@@ -150,14 +150,23 @@ impl IdentificationRepository for IntakeStore {
                 }
                 let plan = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
-                    "SELECT state, version, reason FROM ps_intake_plans WHERE batch_id = {}",
+                    "SELECT state, version, reason, routes FROM ps_intake_plans WHERE batch_id = {}",
                     &[text(&batch)],
                 ).await?.ok_or_else(|| refusal(refusal::PLAN_STATE))?;
                 if plan.i64("version")? != version {
                     return Err(refusal(refusal::PLAN_VERSION));
                 }
-                if plan.text("state")? != "FAILED" || plan.opt_text("reason")?.as_deref() != Some(refusal::PLAN_FAILED) {
+                if plan.text("state")? != "FAILED" {
                     return Err(refusal(refusal::PLAN_STATE));
+                }
+                match plan.opt_text("reason")?.as_deref() {
+                    Some(refusal::PLAN_FAILED) => {}
+                    Some(refusal::PLAN_ROUTE) => {
+                        // Unreadable routes also produce PLAN_ROUTE and cannot be retried.
+                        let _: Vec<PlanRoute> = deserialize(&plan, "routes")
+                            .map_err(|_| refusal(refusal::PLAN_STATE))?;
+                    }
+                    _ => return Err(refusal(refusal::PLAN_STATE)),
                 }
                 // The plan version identifies the affected rows of an ongoing replay.
                 SqlRuntime::execute(
@@ -491,7 +500,6 @@ impl IdentificationRepository for IntakeStore {
                         save_page(tx, &work, items.into_iter()
                             .map(|item| PageItem {
                                 position: position(&work, item.file.sequence),
-                                had_coverage: false,
                                 item,
                             })
                             .collect()).await?;
@@ -988,16 +996,24 @@ fn replay_hits_sql(kind: i64, postgres: bool) -> AppResult<String> {
 // The selected keys share one hit budget. Each key keeps its own checkpoint
 // because a single key can match thousands of rows.
 async fn mark_affected_page(tx: &mut SqlTx<'_>, work: &PlanWork) -> AppResult<bool> {
+    // Drain both destination kinds first so each episode is paged only once.
     let Some(first) = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        "SELECT kind FROM ps_intake_replay_keys WHERE batch_id = {} ORDER BY kind, key LIMIT 1",
-        &[text(&work.batch_id)],
+        "SELECT COALESCE(
+             (SELECT kind FROM ps_intake_replay_keys
+              WHERE batch_id = {} AND kind > 0 ORDER BY kind, key LIMIT 1),
+             (SELECT kind FROM ps_intake_replay_keys
+              WHERE batch_id = {} AND kind = 0 LIMIT 1)
+         ) AS kind",
+        &[text(&work.batch_id), text(&work.batch_id)],
     )
     .await?
     else {
         return Ok(false);
     };
-    let kind = first.i64("kind")?;
+    let Some(kind) = first.opt_i64("kind")? else {
+        return Ok(false);
+    };
     let sql = replay_hits_sql(kind, matches!(tx, SqlTx::Postgres(_)))?;
     let rows = SqlRuntime::fetch_all(
         SqlExec::Tx(tx),
@@ -1019,18 +1035,34 @@ async fn mark_affected_page(tx: &mut SqlTx<'_>, work: &PlanWork) -> AppResult<bo
         positions.extend(hits);
     }
     if !positions.is_empty() {
-        let mut args = vec![
-            SqlArg::I64(work.version),
-            text(&work.batch_id),
-            SqlArg::I64(work.version),
-        ];
         let values = filter_values(positions.len());
+        let mut args = vec![text(&work.batch_id)];
         args.extend(positions.into_iter().map(SqlArg::I64));
+        if kind != 0 {
+            // Limit the position probes before filtering coverage so SQLite
+            // uses the position index instead of walking the coverage index.
+            SqlRuntime::execute(
+                SqlExec::Tx(tx),
+                &format!(
+                    "{INSERT_REPLAY_KEYS}
+                     SELECT DISTINCT batch_id, 0, base_coverage, 0 FROM (
+                         SELECT batch_id, base_coverage FROM ps_intake_plan_items
+                         WHERE batch_id = {{}} AND position IN ({values}) LIMIT {BLOCK}
+                     ) AS hits
+                     WHERE base_coverage IS NOT NULL
+                     ON CONFLICT (batch_id, kind, key) DO NOTHING"
+                ),
+                &args,
+            )
+            .await?;
+        }
+        args.insert(0, SqlArg::I64(work.version));
+        args.push(SqlArg::I64(work.version));
         SqlRuntime::execute(
             SqlExec::Tx(tx),
             &format!(
                 "UPDATE ps_intake_plan_items SET replay_version = {{}} WHERE batch_id = {{}}
-                 AND replay_version <> {{}} AND position IN ({values})"
+                 AND position IN ({values}) AND replay_version <> {{}}"
             ),
             &args,
         )
@@ -1103,11 +1135,11 @@ fn affected_page_sql(postgres: bool) -> String {
     };
     format!(
         "WITH affected AS (
-             SELECT batch_id, sequence, group_id, position, candidate, coverage_key FROM ps_intake_plan_items
+             SELECT batch_id, sequence, group_id, position, candidate FROM ps_intake_plan_items
              WHERE batch_id = {{}} AND replay_version = {{}} AND replay_version > 0
                AND position > {{}} ORDER BY position LIMIT {BLOCK}
          )
-         SELECT {FILE}, {GROUP}, a.position, a.candidate, a.coverage_key IS NOT NULL AS had_coverage
+         SELECT {FILE}, {GROUP}, a.position, a.candidate
          FROM affected a
          {joins}
          ORDER BY a.position"
@@ -1116,7 +1148,6 @@ fn affected_page_sql(postgres: bool) -> String {
 
 struct PageItem {
     position: i64,
-    had_coverage: bool,
     item: PlannedItem,
 }
 
@@ -1137,7 +1168,6 @@ async fn affected_page(tx: &mut SqlTx<'_>, work: &PlanWork) -> AppResult<Vec<Pag
         let candidate: Candidate = deserialize(row, "candidate")?;
         Ok(PageItem {
             position: row.i64("position")?,
-            had_coverage: row.bool("had_coverage")?,
             item: candidate.into_item(observed_file(row)?, plan_group(row)?),
         })
     })
@@ -1158,20 +1188,21 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PageItem>) ->
     let mut taken = occupied_destinations(tx, work, first_position, &destinations).await?;
     let observations =
         catalog_observations(tx, work, items.iter().map(|entry| &entry.item)).await?;
-    let mut earlier = earlier_coverage(tx, work, first_position, &items, false).await?;
-    let mut identical_hash = earlier_coverage(tx, work, first_position, &items, true).await?;
+    // DISCOVER schedules the whole episode. Its earlier items have already
+    // been replayed, and this page adds matches in position order.
+    let mut earlier = earlier_coverage(tx, &work.batch_id, first_position, &items, false).await?;
+    let mut identical_hash =
+        earlier_coverage(tx, &work.batch_id, first_position, &items, true).await?;
 
     let mut groups = Vec::new();
     let mut visited = HashSet::new();
     let mut rows = Vec::with_capacity(items.len());
     for PageItem {
         position: at,
-        had_coverage,
         mut item,
     } in items
     {
-        let mut base = candidate_columns(at, &item)?;
-        let mut reserved_at = at;
+        let base = candidate_columns(at, &item)?;
         if item.details.destination.is_some() {
             if let Some(pair) = &item.catalog_pair {
                 let proof =
@@ -1188,32 +1219,24 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PageItem>) ->
                 };
                 let size = pair.size;
                 item = item.compare_existing(existing, md5, size, same_source);
-            } else if let Some((prior_position, prior)) =
-                item.coverage_key.as_ref().and_then(|key| {
-                    let visible = |(prior_position, _): &&(i64, ObservedFile)| {
-                        !had_coverage || *prior_position < at
-                    };
-                    identical_hash
-                        .get(&(key.clone(), item.file.md5.clone()))
-                        .filter(visible)
-                        .or_else(|| earlier.get(&(key.clone(), None)).filter(visible))
-                })
+            } else if let Some(coverage) = &item.coverage_key
+                && let Some(principal) = earlier.get(&(coverage.clone(), None))
             {
+                // A retained version can prove byte equality. The episode pair
+                // still points directly to the principal.
+                let proof = identical_hash
+                    .get(&(coverage.clone(), item.file.md5.clone()))
+                    .unwrap_or(principal);
                 item = item.compare_existing(
                     ExistingPair {
                         media_file_id: None,
-                        drive_file_id: Some(prior.drive_file_id.clone()),
-                        path: prior.path.clone(),
+                        drive_file_id: Some(principal.drive_file_id.clone()),
+                        path: principal.path.clone(),
                     },
-                    prior.md5.as_deref(),
-                    prior.size,
+                    proof.md5.as_deref(),
+                    proof.size,
                     false,
                 );
-                if item.decision == PlanDecision::AdditionalVersion && *prior_position > at {
-                    // Persist a newly admitted version behind its reference so
-                    // subsequent replays see the pair in the same order.
-                    reserved_at = position(work, item.file.sequence);
-                }
             }
         }
 
@@ -1235,21 +1258,14 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PageItem>) ->
         }
         let md5 = item.coverage_key.as_ref().and(item.file.md5.clone());
         if let Some(coverage) = &item.coverage_key {
-            remember_coverage(
-                &mut earlier,
-                (coverage.clone(), None),
-                reserved_at,
-                &item.file,
-            );
+            earlier
+                .entry((coverage.clone(), None))
+                .or_insert_with(|| item.file.clone());
             if md5.is_some() {
-                remember_coverage(
-                    &mut identical_hash,
-                    (coverage.clone(), md5.clone()),
-                    reserved_at,
-                    &item.file,
-                );
+                identical_hash
+                    .entry((coverage.clone(), md5.clone()))
+                    .or_insert_with(|| item.file.clone());
             }
-            base[0] = SqlArg::I64(reserved_at);
         }
         if visited.insert(item.group.id.clone()) && work.phase == PlanPhase::Classify {
             groups.push(vec![
@@ -1386,30 +1402,16 @@ async fn occupied_destinations(
 }
 
 type Coverage = (String, Option<String>);
-type CoverageMatches = HashMap<Coverage, (i64, ObservedFile)>;
-
-fn remember_coverage(
-    matches: &mut CoverageMatches,
-    key: Coverage,
-    position: i64,
-    file: &ObservedFile,
-) {
-    let known = matches
-        .entry(key)
-        .or_insert_with(|| (position, file.clone()));
-    if position < known.0 {
-        *known = (position, file.clone());
-    }
-}
+type CoverageMatches = HashMap<Coverage, ObservedFile>;
 
 async fn earlier_coverage(
     tx: &mut SqlTx<'_>,
-    work: &PlanWork,
+    batch: &str,
     first_position: i64,
     items: &[PageItem],
     same_md5: bool,
 ) -> AppResult<CoverageMatches> {
-    let mut keys = BTreeMap::<Coverage, i64>::new();
+    let mut keys = BTreeSet::new();
     for entry in items {
         let Some(key) = &entry.item.coverage_key else {
             continue;
@@ -1425,56 +1427,39 @@ async fn earlier_coverage(
         } else {
             None
         };
-        let before = match work.phase {
-            PlanPhase::Replay if !entry.had_coverage => i64::MAX,
-            PlanPhase::Replay => entry.position,
-            _ => first_position,
-        };
-        // Fetch the earliest match once per key, then enforce each item's own
-        // position bound when it uses the result.
-        let widest = keys.entry((key.clone(), md5)).or_insert(before);
-        *widest = (*widest).max(before);
+        keys.insert((key.clone(), md5));
     }
     if keys.is_empty() {
         return Ok(HashMap::new());
     }
-    let values =
-        vec!["(CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS BIGINT))"; keys.len()].join(", ");
+    let values = vec!["(CAST({} AS TEXT), CAST({} AS TEXT))"; keys.len()].join(", ");
     let fingerprint = if same_md5 {
         "AND d.content_md5 = w.md5"
     } else {
         ""
     };
-    let visible = if work.phase == PlanPhase::Replay {
-        "AND (d.position < {} OR d.replay_version <> {})"
-    } else {
-        ""
-    };
     let sql = format!(
-        "WITH wanted(key, md5, before_position) AS (VALUES {values})
-         SELECT {FILE}, prior.position, w.key AS coverage_key, w.md5 AS wanted_md5 FROM wanted w
+        "WITH wanted(key, md5) AS (VALUES {values})
+         SELECT {FILE}, w.key AS coverage_key, w.md5 AS wanted_md5 FROM wanted w
          JOIN ps_intake_plan_items prior ON prior.batch_id = {{}} AND prior.position = (
                SELECT d.position FROM ps_intake_plan_items d
                WHERE d.batch_id = {{}} AND d.coverage_key = w.key {fingerprint}
-                 AND d.position < w.before_position {visible}
+                 AND d.position < {{}}
                ORDER BY d.position LIMIT 1
            )
          JOIN ps_intake_items i ON i.batch_id = prior.batch_id AND i.sequence = prior.sequence"
     );
     let mut args: Vec<_> = keys
         .into_iter()
-        .flat_map(|((key, md5), before)| [text(key), SqlArg::OptText(md5), SqlArg::I64(before)])
+        .flat_map(|(key, md5)| [text(key), SqlArg::OptText(md5)])
         .collect();
-    args.extend([text(&work.batch_id), text(&work.batch_id)]);
-    if work.phase == PlanPhase::Replay {
-        args.extend([SqlArg::I64(first_position), SqlArg::I64(work.version)]);
-    }
+    args.extend([text(batch), text(batch), SqlArg::I64(first_position)]);
     SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
         .await?
         .iter()
         .map(|row| {
             let key = (row.text("coverage_key")?, row.opt_text("wanted_md5")?);
-            Ok((key, (row.i64("position")?, observed_file(row)?)))
+            Ok((key, observed_file(row)?))
         })
         .collect()
 }

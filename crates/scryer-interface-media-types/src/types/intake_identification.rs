@@ -85,7 +85,8 @@ pub enum IntakePlanState {
     Resolving,
     /// The groups and decisions are ready to read.
     Ready,
-    /// Identification stopped. A failed checkpoint can be resumed after INTAKE_PLAN_FAILED.
+    /// Identification stopped. The checkpoint can be resumed after INTAKE_PLAN_FAILED
+    /// or after access to the routes is restored following INTAKE_PLAN_ROUTE.
     Failed,
 }
 

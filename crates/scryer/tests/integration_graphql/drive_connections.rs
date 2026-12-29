@@ -152,6 +152,126 @@ async fn intake_identification_requires_settings_access_and_hides_other_owners()
 }
 
 #[tokio::test]
+async fn intake_identification_resumes_a_failed_route_when_permission_returns() {
+    use scryer_application::intake::identification::{
+        IdentificationRepository, IntakeKind, IntakeNaming, PlanRoute, PlanState, RouteSelection,
+    };
+    use scryer_application::intake::{
+        InventoryRepository, InventorySnapshot, InventorySource, InventoryState, refusal,
+    };
+    use scryer_domain::LibraryPermissionMask;
+
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let harness = Harness::new().await;
+        let store = IntakeStore::new(harness.ctx.db.datastore());
+        let actor = &harness.actor;
+        let now = chrono::Utc::now();
+        let batch = InventoryRepository::start(
+            &store,
+            &actor.id,
+            "resume-route",
+            InventorySnapshot {
+                source: InventorySource {
+                    drive_id: "drive".into(),
+                    root_id: "root".into(),
+                    folder_id: "entry".into(),
+                    folder_name: None,
+                },
+                account_id: "synthetic-account".into(),
+                credential_revision: 1,
+                rules: vec![],
+            },
+            now,
+        )
+        .await
+        .unwrap();
+        let inventory = InventoryRepository::work(&store, now)
+            .await
+            .unwrap()
+            .unwrap();
+        store
+            .finish(&inventory, InventoryState::Ready, None, now)
+            .await
+            .unwrap();
+        let batch = store.batch(&actor.id, &batch.id, now).await.unwrap();
+        let library_id = "series_default_library";
+        IdentificationRepository::start(
+            &store,
+            &actor.id,
+            &batch.id,
+            batch.revision,
+            None,
+            vec![PlanRoute {
+                selection: RouteSelection {
+                    kind: IntakeKind::Series,
+                    library_id: library_id.into(),
+                    root_id: format!("canonical_root_for_{library_id}"),
+                    drive_id: "drive".into(),
+                },
+                root_path: "/synthetic/library".into(),
+                drive_folder_id: "destination".into(),
+                naming: serde_json::from_value::<IntakeNaming>(json!({
+                    "template": "{title} {episode_code}", "folder_template": "{title}",
+                    "season_template": "Season {season}", "specials_template": "Specials",
+                    "colon_replacement": "remove", "missing_metadata": "skip"
+                }))
+                .unwrap(),
+            }],
+        )
+        .await
+        .unwrap();
+        let checkpoint = IdentificationRepository::work(&store, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        store.fail(&checkpoint, refusal::PLAN_ROUTE).await.unwrap();
+
+        let mutation = "mutation($batch: ID!, $version: Long!) {
+            resumeIntakeIdentification(batchId: $batch, expectedPlanVersion: $version)
+        }";
+        let vars = json!({"batch": batch.id, "version": checkpoint.version});
+        let mut operator = actor.clone();
+        operator.authorization.app = AppPermissionMask::NONE;
+        operator.authorization.default_library = LibraryPermissionMask::NONE;
+        operator.authorization.libraries.clear();
+        let denied = harness
+            .execute_as(operator.clone(), mutation, vars.clone())
+            .await;
+        assert_eq!(denied["errors"][0]["extensions"]["code"], "UNAUTHORIZED");
+
+        operator.authorization.app = AppPermissionMask::MANAGE_SYSTEM_SETTINGS;
+        let denied = harness
+            .execute_as(operator.clone(), mutation, vars.clone())
+            .await;
+        assert_eq!(
+            denied["errors"][0]["extensions"]["reason"],
+            refusal::PLAN_ROUTE
+        );
+        let failed = store.status(&actor.id, &batch.id).await.unwrap().unwrap();
+        assert_eq!(failed.state, PlanState::Failed);
+        assert_eq!(failed.reason.as_deref(), Some(refusal::PLAN_ROUTE));
+
+        operator
+            .authorization
+            .libraries
+            .insert(library_id.into(), LibraryPermissionMask::MANAGE_LIBRARY);
+        let resumed = harness.execute_as(operator, mutation, vars).await;
+        assert!(resumed.get("errors").is_none(), "{resumed}");
+        assert_eq!(resumed["data"]["resumeIntakeIdentification"], true);
+        let work = IdentificationRepository::work(&store, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (work.phase, work.cursor, work.version),
+            (checkpoint.phase, checkpoint.cursor, checkpoint.version)
+        );
+    })
+    .await
+    .expect("identification route resume test completes");
+}
+
+#[tokio::test]
 async fn intake_identification_classifies_routes_and_refuses_a_disabled_facet() {
     use scryer_application::LibraryRepository;
     use scryer_application::intake::identification::{

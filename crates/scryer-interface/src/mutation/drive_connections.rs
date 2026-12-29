@@ -294,7 +294,8 @@ impl DriveConnectionMutations {
         Ok(true)
     }
 
-    /// Resumes the caller's identification after INTAKE_PLAN_FAILED, from its saved checkpoint.
+    /// Resumes the caller's identification from its saved checkpoint after INTAKE_PLAN_FAILED
+    /// or after access to the routes is restored following INTAKE_PLAN_ROUTE.
     /// Keeps all manual group corrections.
     async fn resume_intake_identification(
         &self,
