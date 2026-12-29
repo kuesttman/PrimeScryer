@@ -1080,6 +1080,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "missingLibrarySeasons",
         "missingLibraryEpisodes",
         "missingLibraryMovieFileReviews",
+        "missingLibraryImprovements",
+        "missingLibraryMediumProfile",
     ] {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
@@ -1094,11 +1096,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The missing library lists add three queries (277->280) and the intake
     // inventory adds four: 280->284. Tagged media files add one: 284->285.
     // Identification adds four: 285->289. Movie file reviews add one: 289->290.
-    // Acquisition sources add one: 290->291.
+    // Acquisition sources add one: 290->291. Improvements add two: 291->293.
     assert!(query_field_names.contains(&"taggedMediaFiles"));
     assert!(query_field_names.contains(&"acquisitionSources"));
     assert_eq!(
-        query_field_count, 291,
+        query_field_count, 293,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1496,6 +1498,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "testAcquisitionSource",
         "reorderAcquisitionSources",
         "unlinkAcquisitionSource",
+        "setMissingLibraryMediumProfile",
     ] {
         assert!(
             mutation_field_names.contains(&field),
@@ -1503,8 +1506,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     // Missing inventory decisions add two and acquisition sources seven: 416->425.
+    // Choosing a medium profile adds one: 425->426.
     assert_eq!(
-        mutation_field_count, 425,
+        mutation_field_count, 426,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2498,7 +2502,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Editorial decisions add two objects, one input and two enums: 1492->1497.
         // Acquisition sources add two objects, four inputs, an enum and a scalar: 1497->1505.
         // Connection tests add a payload and two enums: 1505->1508.
-        1508,
+        // Improvements add two objects and one enum: 1508->1511.
+        1511,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2687,7 +2692,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // File tag preview adds three payloads: 796->799.
     // Editorial decisions and acquisition sources add two payloads each: 799->803.
     // The connection test payload adds one: 803->804.
-    assert_eq!(kind_count("OBJECT"), 804);
+    assert_eq!(kind_count("OBJECT"), 806);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2837,7 +2842,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Intake identification: 343->346.
     // File tag preview adds one enum: 346->347.
     // Editorial decisions and connection tests add two enums each: 348->352.
-    assert_eq!(kind_count("ENUM"), 352);
+    assert_eq!(kind_count("ENUM"), 353);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:

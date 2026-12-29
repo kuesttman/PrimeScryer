@@ -1,7 +1,8 @@
 use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
 use scryer_application::missing_inventory::{
-    Counts, Filter, Gap, MissingEpisode, MissingLibrary, MissingSeason, MissingTitle,
-    MovieFileReview, Page, Paging, TitleSelection, Totals,
+    Counts, Filter, Gap, Improvement, ImprovementReason, ImprovementSelection, MissingEpisode,
+    MissingLibrary, MissingSeason, MissingTitle, MovieFileReview, Page, Paging, TitleSelection,
+    Totals,
 };
 use scryer_domain::CollectionType;
 use scryer_interface_core::missing_inventory::{
@@ -304,6 +305,98 @@ fn payload<T, U: From<T>>(page: Page<T>) -> (Vec<U>, MissingLibraryPageInfo) {
     )
 }
 
+/// Why an existing title or episode has a version to improve.
+#[derive(Clone, Copy, Eq, PartialEq, Enum)]
+enum MissingLibraryImprovementReason {
+    /// An ordinary live copy has the low-quality tag.
+    LowQuality,
+    /// The chosen medium profile lacks a valid copy, or the file tag applies.
+    MissingMedium,
+    /// The operator confirmed a live movie copy is cut.
+    CutConfirmed,
+}
+
+impl From<MissingLibraryImprovementReason> for ImprovementReason {
+    fn from(reason: MissingLibraryImprovementReason) -> Self {
+        match reason {
+            MissingLibraryImprovementReason::LowQuality => Self::LowQuality,
+            MissingLibraryImprovementReason::MissingMedium => Self::MissingMedium,
+            MissingLibraryImprovementReason::CutConfirmed => Self::CutConfirmed,
+        }
+    }
+}
+
+impl From<ImprovementReason> for MissingLibraryImprovementReason {
+    fn from(reason: ImprovementReason) -> Self {
+        match reason {
+            ImprovementReason::LowQuality => Self::LowQuality,
+            ImprovementReason::MissingMedium => Self::MissingMedium,
+            ImprovementReason::CutConfirmed => Self::CutConfirmed,
+        }
+    }
+}
+
+/// An existing movie or episode with one or more reasons to improve.
+#[derive(SimpleObject)]
+struct MissingLibraryImprovement {
+    /// Movie or episode ID.
+    id: ID,
+    /// Title that owns the copies.
+    title_id: ID,
+    /// Library that holds the title.
+    library_id: ID,
+    /// Title name.
+    name: String,
+    /// Title release year, when known.
+    year: Option<i32>,
+    /// Media facet of the title.
+    facet: MediaFacetValue,
+    /// Season number, when known.
+    season_number: Option<String>,
+    /// Episode number, when known.
+    episode_number: Option<String>,
+    /// Episode name or catalog label, when known.
+    episode_name: Option<String>,
+    /// Every applicable reason, including reasons outside the active filter.
+    reasons: Vec<MissingLibraryImprovementReason>,
+    /// Whether the chosen medium profile has a valid copy. Null when no medium profile applies.
+    medium_present: Option<bool>,
+}
+
+impl From<Improvement> for MissingLibraryImprovement {
+    fn from(item: Improvement) -> Self {
+        let title = item.key.title;
+        Self {
+            id: if item.key.episode_id.is_empty() {
+                title.id.clone().into()
+            } else {
+                item.key.episode_id.into()
+            },
+            title_id: title.id.into(),
+            library_id: title.library_id.into(),
+            name: item.name,
+            year: title.year,
+            facet: MediaFacetValue::from_domain(item.facet),
+            season_number: item.season_number,
+            episode_number: item.episode_number,
+            episode_name: item.episode_name,
+            reasons: item.reasons.into_iter().map(Into::into).collect(),
+            medium_present: item.medium_present,
+        }
+    }
+}
+
+/// A page of movies and episodes with versions to improve.
+#[derive(SimpleObject)]
+struct MissingLibraryImprovementPage {
+    /// Movies and episodes in library and catalog order.
+    items: Vec<MissingLibraryImprovement>,
+    /// Where this page ends.
+    page_info: MissingLibraryPageInfo,
+    /// Number of matching movies and episodes, independent of this page.
+    total: Option<i64>,
+}
+
 #[derive(Default)]
 pub(crate) struct MissingInventoryQueries;
 
@@ -439,5 +532,73 @@ impl MissingInventoryQueries {
             .map_err(to_gql_error)?;
         let (items, page_info) = payload(page);
         Ok(MissingMovieFileReviewPage { items, page_info })
+    }
+
+    /// List existing versions to improve in permitted libraries. This is a catalog read.
+    async fn missing_library_improvements(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Media facets to include. Empty or omitted includes all enabled facets.")]
+        facets: Option<Vec<MediaFacetValue>>,
+        #[graphql(desc = "Library IDs to intersect with permitted libraries.")] library_ids: Option<
+            Vec<ID>,
+        >,
+        #[graphql(desc = "Return subjects with this reason. Omit to include every reason.")]
+        reason: Option<MissingLibraryImprovementReason>,
+        #[graphql(desc = "Page size, clamped to 1 through 100.", default = 50)] first: i32,
+        #[graphql(desc = "Cursor of the previous page.")] after: Option<String>,
+    ) -> GqlResult<MissingLibraryImprovementPage> {
+        let filter = Filter {
+            facets: facets
+                .unwrap_or_default()
+                .into_iter()
+                .map(MediaFacetValue::into_domain)
+                .collect(),
+            library_ids: library_ids
+                .unwrap_or_default()
+                .into_iter()
+                .map(|id| id.0)
+                .collect(),
+            ..Filter::default()
+        };
+        let fields = ctx.look_ahead();
+        let items = fields.field("items");
+        let (page, total) = app_from_ctx(ctx)?
+            .missing_library_improvements(
+                &actor_from_ctx(ctx)?,
+                filter,
+                reason.map(Into::into),
+                Paging {
+                    first: Some(first),
+                    after,
+                },
+                ImprovementSelection {
+                    page: items.exists() || fields.field("pageInfo").exists(),
+                    total: fields.field("total").exists(),
+                    reasons: items.field("reasons").exists(),
+                    medium_present: items.field("mediumPresent").exists(),
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        let (items, page_info) = payload(page);
+        Ok(MissingLibraryImprovementPage {
+            items,
+            page_info,
+            total,
+        })
+    }
+
+    /// Opaque key of the library's chosen medium profile, if it still exists.
+    async fn missing_library_medium_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Library whose medium profile is selected.")] library_id: ID,
+    ) -> GqlResult<Option<String>> {
+        app_from_ctx(ctx)?
+            .missing_library_medium_profile(&actor_from_ctx(ctx)?, &library_id.0)
+            .await
+            .map(|slot| slot.map(|key| key.as_str().to_owned()))
+            .map_err(to_gql_error)
     }
 }

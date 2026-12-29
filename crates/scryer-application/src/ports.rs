@@ -4089,6 +4089,15 @@ pub trait LibraryRepository: Send + Sync {
         ))
     }
 
+    async fn missing_inventory_improvements(
+        &self,
+        _query: &crate::missing_inventory::ImprovementQuery<'_>,
+    ) -> AppResult<(Vec<crate::missing_inventory::Improvement>, Option<i64>)> {
+        Err(AppError::Repository(
+            "library improvements are unavailable".into(),
+        ))
+    }
+
     async fn missing_inventory_titles(
         &self,
         _query: &crate::missing_inventory::TitleQuery<'_>,

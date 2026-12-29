@@ -10534,6 +10534,12 @@ const es: LocaleDictionary = {
   "missingInventory.wholeSeasons": "Temporadas completas faltantes",
   "missingInventory.singleGap": "Falta exactamente un episodio",
   "missingInventory.empty": "No se encontró contenido faltante.",
+  "missingInventory.improvements": "Versiones para mejorar",
+  "missingInventory.improvementsEmpty":
+    "No se encontraron versiones para mejorar.",
+  "missingInventory.mediumProfile": "Perfil de calidad media",
+  "missingInventory.cutConfirmed": "Versión recortada confirmada",
+  "missingInventory.mediumPresent": "Copia de calidad media disponible",
   "missingInventory.firstPage": "Primera página",
   "missingInventory.titles": "Títulos",
   "missingInventory.arc": "Arco {{number}}",

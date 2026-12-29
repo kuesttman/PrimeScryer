@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ClipboardList, Download, Loader2, RefreshCw } from "lucide-react";
-import { useQuery, type CombinedError } from "urql";
+import {
+  ClipboardList,
+  Download,
+  Loader2,
+  RefreshCw,
+  TriangleAlert,
+} from "lucide-react";
+import { useMutation, useQuery, type CombinedError } from "urql";
 
+import { FileTagBadge } from "@/components/common/file-tag-badge";
+import { IconBadge } from "@/components/common/icon-badge";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WantedPage } from "@/components/views/wanted-view";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useFacets } from "@/lib/facets/use-facets";
@@ -17,12 +26,24 @@ import {
   missingInventorySeasonsQuery,
   missingInventoryEpisodesQuery,
   missingInventoryLibrariesQuery,
+  missingLibraryImprovementsQuery,
+  missingLibraryMediumProfileQuery,
+  setMissingLibraryMediumProfileMutation,
 } from "@/lib/graphql/missing-inventory";
 import { scryerFetch } from "@/lib/graphql/urql-client";
-import { getAuthToken } from "@/lib/hooks/use-auth";
+import { getAuthToken, useSessionUser } from "@/lib/hooks/use-auth";
 import { buildAppUrl } from "@/lib/runtime-config";
 import type { Facet, LibraryRecord } from "@/lib/types/titles";
+import {
+  qualityProfileDisplayName,
+  type LibraryQualityProfile,
+} from "@/lib/types/title-quality-profiles";
 import { missingInventoryExportErrorMessage } from "@/lib/utils/missing-inventory-export-error";
+import {
+  canManageCatalogSettingsPages,
+  hasLibraryPermission,
+  LIBRARY_PERMISSIONS,
+} from "@/lib/utils/permissions";
 import { saveDownloadFromRequest } from "@/lib/utils/save-download-response";
 
 const GAP_OPTIONS = {
@@ -30,6 +51,14 @@ const GAP_OPTIONS = {
   WHOLE_SEASON_MISSING: "missingInventory.wholeSeasons",
   EXACTLY_ONE_EPISODE_MISSING: "missingInventory.singleGap",
 } as const;
+const REASON_LABELS = {
+  LOW_QUALITY: "fileTags.lowQuality",
+  MISSING_MEDIUM: "fileTags.missingMedium",
+  CUT_CONFIRMED: "missingInventory.cutConfirmed",
+} as const;
+type ImprovementReason = keyof typeof REASON_LABELS;
+const FILTER_SELECT =
+  "h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm";
 
 type InventoryFilter = {
   facets: Facet[];
@@ -65,6 +94,7 @@ type InventoryLibrary = Pick<LibraryRecord, "id" | "name" | "facet">;
 type InventoryPage<T> = {
   items: T[];
   pageInfo: { endCursor: string | null; hasNextPage: boolean };
+  total?: number;
 };
 
 function InventoryError({ error }: { error: CombinedError }) {
@@ -83,11 +113,13 @@ function InventoryRows<T extends { id: string }>({
   variables,
   render,
   onPageLoaded,
+  emptyKey = "missingInventory.empty",
 }: {
   query: string;
   variables: Record<string, unknown>;
   render: (item: T) => ReactNode;
   onPageLoaded?: (loaded: true) => void;
+  emptyKey?: string;
 }) {
   const t = useTranslate();
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
@@ -125,6 +157,11 @@ function InventoryRows<T extends { id: string }>({
   const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
   return (
     <>
+      {page.total !== undefined && (
+        <p className="text-sm text-muted-foreground">
+          {t("wanted.totalCount", { count: page.total })}
+        </p>
+      )}
       {page.items.length ? (
         <ul className="divide-y divide-border">
           {page.items.map((item) => (
@@ -134,9 +171,7 @@ function InventoryRows<T extends { id: string }>({
           ))}
         </ul>
       ) : (
-        <p className="py-6 text-center text-muted-foreground">
-          {t("missingInventory.empty")}
-        </p>
+        <p className="py-6 text-center text-muted-foreground">{t(emptyKey)}</p>
       )}
       {(cursors.length > 1 || next) && (
         <div className="mt-2 flex gap-2">
@@ -159,6 +194,161 @@ function InventoryRows<T extends { id: string }>({
         </div>
       )}
     </>
+  );
+}
+
+type Improvement = Pick<
+  InventoryTitle,
+  "id" | "name" | "year" | "libraryId"
+> & {
+  seasonNumber: string | null;
+  episodeNumber: string | null;
+  episodeName: string | null;
+  reasons: ImprovementReason[];
+  mediumPresent: boolean | null;
+};
+
+function ImprovementCard({
+  item,
+  libraryName,
+}: {
+  item: Improvement;
+  libraryName?: string;
+}) {
+  const t = useTranslate();
+  const episode = [
+    item.seasonNumber && t("title.seasonNumber", { number: item.seasonNumber }),
+    item.episodeNumber &&
+      t("pendingImports.episodeNumberLabel", { number: item.episodeNumber }),
+    item.episodeName,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <article className="min-w-0 space-y-2 rounded-lg border border-border px-3 py-2">
+      <div className="wrap-anywhere">
+        <p className="font-medium">
+          {item.name}
+          {item.year && ` (${item.year})`}
+        </p>
+        {(episode || libraryName) && (
+          <p className="text-sm text-muted-foreground">
+            {[episode, libraryName].filter(Boolean).join(" · ")}
+          </p>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {item.reasons.map((code) =>
+          code === "CUT_CONFIRMED" ? (
+            <IconBadge
+              key={code}
+              icon={TriangleAlert}
+              tone="warning"
+              label={t(REASON_LABELS[code])}
+            />
+          ) : (
+            <FileTagBadge
+              key={code}
+              tag={{
+                definition: {
+                  id: code,
+                  code,
+                  name: null,
+                  color: code === "LOW_QUALITY" ? "red" : "orange",
+                  symbol: code === "LOW_QUALITY" ? "quality" : "warning",
+                  readOnly: false,
+                },
+              }}
+            />
+          ),
+        )}
+        {item.mediumPresent && (
+          <span className="text-sm text-muted-foreground">
+            {t("missingInventory.mediumPresent")}
+          </span>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function MediumProfileEditor({
+  libraryId,
+  onSaved,
+}: {
+  libraryId: string;
+  onSaved: () => void;
+}) {
+  const t = useTranslate();
+  const [draft, setDraft] = useState<string>();
+  const [saved, setSaved] = useState<string>();
+  const [result, retry] = useQuery<{
+    libraryAddedQualityProfiles: Pick<
+      LibraryQualityProfile,
+      "key" | "qualityProfileName"
+    >[];
+    missingLibraryMediumProfile: string | null;
+  }>({
+    query: missingLibraryMediumProfileQuery,
+    variables: { libraryId },
+    requestPolicy: "network-only",
+  });
+  const [mutation, setMediumProfile] = useMutation(
+    setMissingLibraryMediumProfileMutation,
+  );
+  if (result.fetching) return <p role="status">{t("label.loading")}</p>;
+  if (result.error) {
+    return (
+      <div className="space-y-2">
+        <InventoryError error={result.error} />
+        <Button variant="secondary" size="sm" onClick={() => retry()}>
+          {t("label.refresh")}
+        </Button>
+      </div>
+    );
+  }
+  if (!result.data) return null;
+  const current = saved ?? result.data.missingLibraryMediumProfile ?? "";
+  const value = draft ?? current;
+  return (
+    <form
+      className="flex min-w-0 flex-wrap items-center gap-2"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (mutation.fetching || value === current) return;
+        const response = await setMediumProfile({
+          libraryId,
+          profileSlot: value || null,
+        });
+        if (!response.error && response.data?.setMissingLibraryMediumProfile) {
+          setSaved(value);
+          onSaved();
+        }
+      }}
+    >
+      <select
+        className={FILTER_SELECT}
+        aria-label={t("missingInventory.mediumProfile")}
+        value={value}
+        disabled={mutation.fetching}
+        onChange={(event) => setDraft(event.target.value)}
+      >
+        <option value="">{t("label.none")}</option>
+        {result.data.libraryAddedQualityProfiles.map((profile) => (
+          <option key={profile.key} value={profile.key}>
+            {qualityProfileDisplayName({ ...profile, isMain: false }, t)}
+          </option>
+        ))}
+      </select>
+      <Button
+        type="submit"
+        size="sm"
+        disabled={mutation.fetching || value === current}
+      >
+        {t(mutation.fetching ? "label.saving" : "label.save")}
+      </Button>
+      {mutation.error && <InventoryError error={mutation.error} />}
+    </form>
   );
 }
 
@@ -460,10 +650,15 @@ function InventoryExport({ filter }: { filter: InventoryFilter }) {
 export function MissingInventoryView() {
   const t = useTranslate();
   const { facets, ids, isVisible } = useFacets();
+  const user = useSessionUser();
+  const [tab, setTab] = useState("missing");
   const [facet, setFacet] = useState<Facet | null>(null);
   const [libraryIds, setLibraryIds] = useState<string[]>([]);
   const [gap, setGap] = useState<InventoryFilter["gap"]>("ANY_GAP");
+  const [reason, setReason] = useState<ImprovementReason | null>(null);
+  const [profileLibrary, setProfileLibrary] = useState("");
   const [revision, setRevision] = useState(0);
+  const [profileRevision, setProfileRevision] = useState(0);
   const [libraryResult, refreshLibraries] = useQuery<{
     missingLibraryTitles: { libraries: InventoryLibrary[] };
   }>({
@@ -475,11 +670,22 @@ export function MissingInventoryView() {
     libraries.map((library) => [library.id, library.name]),
   );
   const selectedFacet = isVisible(facet) ? facet : null;
-  const filter = {
+  const scope = {
     facets: selectedFacet ? [selectedFacet] : ids,
     libraryIds,
-    gap,
   };
+  const filter = { ...scope, gap };
+  const configurationLibraries = libraries.filter(
+    ({ id, facet }) =>
+      isVisible(facet) &&
+      (canManageCatalogSettingsPages(user) ||
+        hasLibraryPermission(user, id, LIBRARY_PERMISSIONS.manageLibrary)),
+  );
+  const selectedProfileLibrary = configurationLibraries.some(
+    ({ id }) => id === profileLibrary,
+  )
+    ? profileLibrary
+    : (configurationLibraries[0]?.id ?? "");
   return (
     <WantedPage
       title={t("missingInventory.title")}
@@ -498,54 +704,128 @@ export function MissingInventoryView() {
         </Button>
       }
     >
-      <section className="space-y-3 rounded-xl border border-border bg-card p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <select
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-            aria-label={t("label.type")}
-            value={selectedFacet ?? ""}
-            onChange={(event) =>
-              setFacet(
-                facets.find(({ id }) => id === event.target.value)?.id ?? null,
-              )
-            }
-          >
-            <option value="">{t("label.all")}</option>
-            {facets.map((option) => (
-              <option key={option.id} value={option.id}>
-                {t(option.navLabelKey)}
-              </option>
-            ))}
-          </select>
-          <LibraryMultiSelect
-            libraries={libraries}
-            selectedLibraryIds={libraryIds}
-            onSelectedLibraryIdsChange={setLibraryIds}
-            disabled={libraryResult.fetching && !libraryResult.data}
-          />
-          <select
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-            aria-label={t("missingInventory.title")}
-            value={gap}
-            onChange={(event) =>
-              setGap(event.target.value as InventoryFilter["gap"])
-            }
-          >
-            {Object.entries(GAP_OPTIONS).map(([value, key]) => (
-              <option key={value} value={value}>
-                {t(key)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <InventoryExport filter={filter} />
-        {libraryResult.error && <InventoryError error={libraryResult.error} />}
-        <InventoryResults
-          key={JSON.stringify([filter, revision])}
-          filter={filter}
-          libraryNames={libraryNames}
-        />
-      </section>
+      <Tabs value={tab} onValueChange={setTab} className="min-w-0">
+        <TabsList className="max-w-full flex-wrap">
+          <TabsTrigger value="missing">
+            {t("missingInventory.title")}
+          </TabsTrigger>
+          <TabsTrigger value="improvements">
+            {t("missingInventory.improvements")}
+          </TabsTrigger>
+        </TabsList>
+        <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <select
+              className={FILTER_SELECT}
+              aria-label={t("label.type")}
+              value={selectedFacet ?? ""}
+              onChange={(event) =>
+                setFacet(
+                  facets.find(({ id }) => id === event.target.value)?.id ??
+                    null,
+                )
+              }
+            >
+              <option value="">{t("label.all")}</option>
+              {facets.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {t(option.navLabelKey)}
+                </option>
+              ))}
+            </select>
+            <LibraryMultiSelect
+              libraries={libraries}
+              selectedLibraryIds={libraryIds}
+              onSelectedLibraryIdsChange={setLibraryIds}
+              disabled={libraryResult.fetching && !libraryResult.data}
+              triggerClassName="min-w-0 max-w-full"
+            />
+            {tab === "missing" ? (
+              <select
+                className={FILTER_SELECT}
+                aria-label={t("missingInventory.title")}
+                value={gap}
+                onChange={(event) =>
+                  setGap(event.target.value as InventoryFilter["gap"])
+                }
+              >
+                {Object.entries(GAP_OPTIONS).map(([value, key]) => (
+                  <option key={value} value={value}>
+                    {t(key)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <select
+                className={FILTER_SELECT}
+                aria-label={t("mediaIssue.reasonLabel")}
+                value={reason ?? ""}
+                onChange={(event) =>
+                  setReason(
+                    (event.target.value || null) as ImprovementReason | null,
+                  )
+                }
+              >
+                <option value="">{t("label.all")}</option>
+                {Object.entries(REASON_LABELS).map(([value, key]) => (
+                  <option key={value} value={value}>
+                    {t(key)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          {libraryResult.error && (
+            <InventoryError error={libraryResult.error} />
+          )}
+          <TabsContent value="missing" className="space-y-3">
+            <InventoryExport filter={filter} />
+            <InventoryResults
+              key={JSON.stringify([filter, revision])}
+              filter={filter}
+              libraryNames={libraryNames}
+            />
+          </TabsContent>
+          <TabsContent value="improvements" className="min-w-0 space-y-3">
+            {selectedProfileLibrary && (
+              <fieldset className="min-w-0 space-y-2 rounded-lg border border-border px-3 pb-3">
+                <legend className="px-1 text-sm font-medium">
+                  {t("missingInventory.mediumProfile")}
+                </legend>
+                <select
+                  className={FILTER_SELECT}
+                  aria-label={t("intake.plan.chooseLibrary")}
+                  value={selectedProfileLibrary}
+                  onChange={(event) => setProfileLibrary(event.target.value)}
+                >
+                  {configurationLibraries.map((library) => (
+                    <option key={library.id} value={library.id}>
+                      {library.name}
+                    </option>
+                  ))}
+                </select>
+                <MediumProfileEditor
+                  key={JSON.stringify([selectedProfileLibrary, revision])}
+                  libraryId={selectedProfileLibrary}
+                  onSaved={() => setProfileRevision((previous) => previous + 1)}
+                />
+              </fieldset>
+            )}
+            <InventoryRows<Improvement>
+              key={JSON.stringify([scope, reason, revision, profileRevision])}
+              query={missingLibraryImprovementsQuery}
+              variables={{ ...scope, reason }}
+              emptyKey="missingInventory.improvementsEmpty"
+              render={(item) => (
+                <ImprovementCard
+                  item={item}
+                  libraryName={libraryNames.get(item.libraryId)}
+                />
+              )}
+            />
+          </TabsContent>
+        </section>
+      </Tabs>
     </WantedPage>
   );
 }

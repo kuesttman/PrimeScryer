@@ -13,6 +13,7 @@ use scryer_application::{AppUseCase, LibraryFile, LibraryFileBatchReceiver, Libr
 use scryer_infrastructure_library::drive_connections::{
     DriveConnectionStore, KeyedDriveSecretCipher,
 };
+use scryer_infrastructure_library::media::libraries::profile_slot_store::QualityProfileSlotStore;
 use scryer_infrastructure_sql::runtime::{SqlRuntime, StoreDatastore};
 use std::{
     future::{Future, poll_fn},
@@ -229,6 +230,209 @@ async fn inventory_query(
     serde_json::to_value(response).unwrap()
 }
 
+const IMPROVEMENT_CATALOG: &str = "
+    INSERT INTO library_quality_profile_slots
+        (library_id, profile_slot, quality_profile_id, position, created_at, updated_at)
+    VALUES
+        ('movie_default_library', 'q0000000000000001', 'medium', 0, '2020-01-01', '2020-01-01'),
+        ('series_default_library', 'q0000000000000002', 'medium', 0, '2020-01-01', '2020-01-01');
+    INSERT INTO media_files
+        (id, title_id, file_path, size_bytes, role, profile_slot, edition, created_at)
+    VALUES
+        ('improve-film', 'present', '/synthetic/quality.mkv', 10, 'additional', '', NULL, '2020-01-01'),
+        ('improve-trash', 'present', '/synthetic/.scryer-recycle/quality.mkv', 10,
+         'additional', 'q0000000000000001', NULL, '2020-01-01'),
+        ('improve-medium', 'show', '/synthetic/medium.mkv', 10,
+         'additional', 'q0000000000000002', NULL, '2020-01-01'),
+        ('improve-tv-low', 'show', '/synthetic/low.mkv', 10, 'additional', '', NULL, '2020-01-01'),
+        ('improve-extended', 'show', '/synthetic/extended.mkv', 10, 'additional', '', 'Extended', '2020-01-01'),
+        ('improve-uncut', 'show', '/synthetic/uncut.mkv', 10, 'additional', '', 'Uncut', '2020-01-01'),
+        ('improve-uncensored', 'show', '/synthetic/episode.Uncensored.mkv', 10, 'additional', '', NULL, '2020-01-01'),
+        ('improve-directors', 'show', '/synthetic/directors.mkv', 10, 'additional', '', 'Director''s Cut', '2020-01-01'),
+        ('improve-remaster', 'show', '/synthetic/remaster.mkv', 10, 'additional', '', 'Remastered', '2020-01-01');
+    INSERT INTO file_episode_map (file_id, episode_id, profile_slot) VALUES
+        ('improve-medium', 'e1', 'q0000000000000002'), ('improve-tv-low', 'e1', ''),
+        ('improve-extended', 'e2', ''), ('improve-uncut', 'e2', ''),
+        ('improve-uncensored', 'e2', ''), ('improve-directors', 'e2', ''),
+        ('improve-remaster', 'e2', '');
+    INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at) VALUES
+        ('improve-film', 'system:low_quality', '', '2020-01-01T00:00:00.000Z'),
+        ('improve-tv-low', 'system:low_quality', '', '2020-01-01T00:00:00.000Z'),
+        ('segment', 'system:missing_medium', '', '2020-01-01T00:00:00.000Z'),
+        ('improve-extended', 'system:low_quality', '', '2020-01-01T00:00:00.000Z'),
+        ('improve-uncut', 'system:low_quality', '', '2020-01-01T00:00:00.000Z'),
+        ('improve-uncensored', 'system:low_quality', '', '2020-01-01T00:00:00.000Z'),
+        ('improve-directors', 'system:low_quality', '', '2020-01-01T00:00:00.000Z'),
+        ('improve-remaster', 'system:low_quality', '', '2020-01-01T00:00:00.000Z'),
+        ('trash', 'system:low_quality', '', '2020-01-01T00:00:00.000Z');
+    INSERT INTO ps_missing_movie_file_reviews
+        (title_id, file_id, size_bytes, reason, recorded_by, recorded_at)
+    VALUES ('present', 'improve-film', 10, 'CUT_CONFIRMED', 'operator', '2020-01-01');";
+
+async fn assert_improvement_pages(schema: &scryer_interface::ApiSchema, actor: &User) {
+    let query = "
+        query ($after: String) {
+          missingLibraryImprovements(first: 1, after: $after) {
+            items { id titleId reasons mediumPresent }
+            pageInfo { endCursor hasNextPage }
+            total
+          }
+        }";
+    let mut after = Value::Null;
+    for (id, title, reasons) in [
+        (
+            "present",
+            "present",
+            json!(["LOW_QUALITY", "CUT_CONFIRMED"]),
+        ),
+        ("e1", "show", json!(["LOW_QUALITY", "MISSING_MEDIUM"])),
+        ("e3", "show", json!(["MISSING_MEDIUM"])),
+    ] {
+        let body = inventory_query(schema, actor, query, json!({"after": after})).await;
+        assert_no_errors(&body);
+        let page = &body["data"]["missingLibraryImprovements"];
+        assert_eq!(
+            page["items"],
+            json!([{
+                "id": id, "titleId": title, "reasons": reasons, "mediumPresent": null
+            }])
+        );
+        assert_eq!(page["total"], 3);
+        assert_eq!(page["pageInfo"]["hasNextPage"], id != "e3");
+        after = page["pageInfo"]["endCursor"].clone();
+    }
+}
+
+async fn seed_improvement_settings(ctx: &TestContext) {
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "media".into(),
+            scope: "system".into(),
+            key_name: scryer_application::missing_inventory::MEDIUM_PROFILE_KEY.into(),
+            data_type: "string".into(),
+            default_value_json: "null".into(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .unwrap();
+}
+
+async fn assert_improvement_medium_profile(schema: &scryer_interface::ApiSchema, actor: &User) {
+    for (library, slot) in [
+        ("series_default_library", "q0000000000000002"),
+        ("movie_default_library", "q0000000000000001"),
+    ] {
+        let response = inventory_query(
+            schema,
+            actor,
+            "mutation($id: ID!, $key: String) {
+                setMissingLibraryMediumProfile(libraryId: $id, profileSlot: $key)
+            }",
+            json!({"id": library, "key": slot}),
+        )
+        .await;
+        assert_no_errors(&response);
+        let body = inventory_query(
+            schema,
+            actor,
+            "query($id: ID!) { missingLibraryMediumProfile(libraryId: $id) }",
+            json!({"id": library}),
+        )
+        .await;
+        assert_no_errors(&body);
+        assert_eq!(body["data"]["missingLibraryMediumProfile"], slot);
+    }
+    let response = inventory_query(
+        schema,
+        actor,
+        r#"{
+            missing: missingLibraryImprovements(facets: [SERIES], reason: MISSING_MEDIUM) {
+                items { id mediumPresent } total
+            }
+            low: missingLibraryImprovements(facets: [SERIES], reason: LOW_QUALITY) {
+                items { id reasons mediumPresent } total
+            }
+            missingLibraryTitles(filter: {facets: [MOVIE]}) { items { id } }
+        }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&response);
+    assert_eq!(
+        response["data"]["missing"],
+        json!({
+            "items": [{"id": "e2", "mediumPresent": false}, {"id": "e3", "mediumPresent": false}],
+            "total": 2,
+        })
+    );
+    assert_eq!(
+        response["data"]["low"],
+        json!({
+            "items": [{"id": "e1", "reasons": ["LOW_QUALITY"], "mediumPresent": true}],
+            "total": 1,
+        })
+    );
+    assert!(
+        response["data"]["missingLibraryTitles"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|item| item["id"] != "present")
+    );
+    let movie = inventory_query(
+        schema,
+        actor,
+        "{ missingLibraryImprovements(facets: [MOVIE], reason: MISSING_MEDIUM) {
+          items { id reasons mediumPresent } } }",
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&movie);
+    assert_eq!(
+        movie["data"]["missingLibraryImprovements"]["items"],
+        json!([{
+            "id": "present", "reasons": ["LOW_QUALITY", "MISSING_MEDIUM", "CUT_CONFIRMED"],
+            "mediumPresent": false,
+        }])
+    );
+    let invalid = inventory_query(
+        schema,
+        actor,
+        r#"mutation {
+          setMissingLibraryMediumProfile(libraryId: "movie_default_library", profileSlot: "q0000000000000002")
+        }"#,
+        json!({}),
+    )
+    .await;
+    assert_eq!(
+        invalid["errors"][0]["extensions"]["reason"],
+        "PROFILE_SLOTS_UNKNOWN_KEY"
+    );
+    let cleared = inventory_query(
+        schema,
+        actor,
+        r#"mutation { setMissingLibraryMediumProfile(libraryId: "series_default_library") }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&cleared);
+    let fallback = inventory_query(
+        schema,
+        actor,
+        "{ missingLibraryImprovements(facets: [SERIES], reason: MISSING_MEDIUM) {
+            items { id mediumPresent }
+        } }",
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&fallback);
+    assert_eq!(
+        fallback["data"]["missingLibraryImprovements"]["items"],
+        json!([{"id": "e1", "mediumPresent": null}, {"id": "e3", "mediumPresent": null}])
+    );
+}
+
 #[tokio::test]
 async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() {
     let mut ctx = TestContext::new().await;
@@ -239,10 +443,12 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
         io.clone(),
         Arc::new(SystemDriveClock),
     ));
+    let slots = Arc::new(QualityProfileSlotStore::new(ctx.db.datastore()));
     ctx.app = ctx.app.with_test_overrides(|builder| {
         builder
             .with_library_scanner(io.clone())
             .with_drive_connections(connections)
+            .with_quality_profile_slot_store(slots)
     });
     ctx.schema = scryer_interface::build_schema(ctx.app.clone(), ctx.auth_runtime.clone());
     let admin = ctx.app.find_or_create_default_user().await.unwrap();
@@ -488,6 +694,58 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
     .await
     .unwrap();
     assert_eq!(review_audit, 5);
+    sqlx::raw_sql(IMPROVEMENT_CATALOG)
+        .execute(db)
+        .await
+        .unwrap();
+    assert_improvement_pages(&ctx.schema, &admin).await;
+    seed_improvement_settings(&ctx).await;
+    assert_improvement_medium_profile(&ctx.schema, &admin).await;
+    let excluded = inventory_query(
+        &ctx.schema,
+        &restricted,
+        r#"{ missingLibraryImprovements(libraryIds: ["series_default_library"]) {
+            items { id } total
+        } }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&excluded);
+    assert_eq!(
+        excluded["data"]["missingLibraryImprovements"],
+        json!({"items": [], "total": 0})
+    );
+    let denied = inventory_query(
+        &ctx.schema,
+        &restricted,
+        r#"mutation { setMissingLibraryMediumProfile(libraryId: "movie_default_library") }"#,
+        json!({}),
+    )
+    .await;
+    assert_eq!(
+        denied["errors"][0]["extensions"]["reason"],
+        "AUTHORIZATION_ACTION_PERMISSION_DENIED"
+    );
+    let mut export = ctx
+        .app
+        .missing_inventory_export(
+            &admin,
+            Filter {
+                facets: vec![MediaFacet::Movie],
+                ..Filter::default()
+            },
+            ExportFormat::M3u,
+        )
+        .await
+        .unwrap();
+    let exported = export.next_page().await.unwrap();
+    assert_eq!(
+        exported
+            .iter()
+            .map(|item| item.id.as_str())
+            .collect::<Vec<_>>(),
+        ["film"]
+    );
     let created: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM wanted_items")
         .fetch_one(db)
         .await
@@ -1497,6 +1755,16 @@ async fn missing_inventory_sqlite_paginates_catalog() {
         body["data"]["updateGeneralSettings"]["disabledFacets"],
         json!(["ANIME"])
     );
+    sqlx::raw_sql(
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+         VALUES ('disabled-copy', 'anime', '/synthetic/disabled.mkv', 1, '2020-01-01');
+         INSERT INTO file_episode_map (file_id, episode_id) VALUES ('disabled-copy', 'ae1');
+         INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
+         VALUES ('disabled-copy', 'system:low_quality', '', '2020-01-01T00:00:00.000Z');",
+    )
+    .execute(ctx.db.pool())
+    .await
+    .unwrap();
     let body = inventory_query(
         &ctx.schema,
         &actor,
@@ -1507,6 +1775,7 @@ async fn missing_inventory_sqlite_paginates_catalog() {
             }
             missingLibrarySeasons(titleId: "anime") { items { id } }
             missingLibraryEpisodes(titleId: "anime", collectionId: "a1") { items { id } }
+            missingLibraryImprovements(facets: [ANIME]) { items { id } total }
         }"#,
         json!({}),
     )
@@ -1525,6 +1794,10 @@ async fn missing_inventory_sqlite_paginates_catalog() {
     );
     assert_eq!(body["data"]["missingLibrarySeasons"]["items"], json!([]));
     assert_eq!(body["data"]["missingLibraryEpisodes"]["items"], json!([]));
+    assert_eq!(
+        body["data"]["missingLibraryImprovements"],
+        json!({"items": [], "total": 0})
+    );
 }
 
 #[tokio::test]
@@ -1561,9 +1834,13 @@ async fn missing_inventory_postgres_matches_catalog_semantics() {
     let actor = ctx.app.attach_user_authorization(actor).await.unwrap();
     let datastore = StoreDatastore::Postgres { pool: pool.clone() };
     let libraries = Arc::new(LibraryStore::new(datastore.clone()));
-    let app = ctx
-        .app
-        .with_test_overrides(|builder| builder.with_libraries(libraries));
+    let app = ctx.app.with_test_overrides(|builder| {
+        builder
+            .with_libraries(libraries)
+            .with_quality_profile_slot_store(Arc::new(QualityProfileSlotStore::new(
+                datastore.clone(),
+            )))
+    });
     assert_export_pagination(&app, &actor).await;
     let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
     let query = format!(
@@ -1624,6 +1901,13 @@ async fn missing_inventory_postgres_matches_catalog_semantics() {
         .await
         .unwrap();
     assert_priority_cursor_crosses_bands(&schema, &actor).await;
+    sqlx::raw_sql(IMPROVEMENT_CATALOG)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_improvement_pages(&schema, &actor).await;
+    seed_improvement_settings(&ctx).await;
+    assert_improvement_medium_profile(&schema, &actor).await;
 
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(

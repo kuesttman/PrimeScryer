@@ -1,9 +1,9 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::missing_inventory::{
-    DetailQuery, EpisodeKey, ExportFormat, ExportReader, Filter, MissingEpisode, MissingSeason,
-    MissingTitle, MovieFileReview, MovieFileReviewKey, MovieFileReviewReason, PriorityTarget,
-    SeasonKey, TitleQuery, Totals, Window,
+    DetailQuery, EpisodeKey, ExportFormat, ExportReader, Filter, Improvement, ImprovementQuery,
+    MissingEpisode, MissingSeason, MissingTitle, MovieFileReview, MovieFileReviewKey,
+    MovieFileReviewReason, PriorityTarget, SeasonKey, TitleQuery, Totals, Window,
 };
 use scryer_application::{AppError, AppResult, LibraryRepository, LibraryRootDraft};
 use scryer_domain::{
@@ -185,6 +185,13 @@ impl LibraryRepository for LibraryStore {
             format,
         )
         .await
+    }
+
+    async fn missing_inventory_improvements(
+        &self,
+        query: &ImprovementQuery<'_>,
+    ) -> AppResult<(Vec<Improvement>, Option<i64>)> {
+        crate::media::search::missing_inventory::improvements::list(&self.datastore, query).await
     }
 
     async fn missing_inventory_titles(

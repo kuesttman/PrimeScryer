@@ -4,12 +4,16 @@ use std::collections::HashSet;
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, NaiveDate, Utc};
-use scryer_domain::{CollectionType, EpisodeType, Library, LibraryPermission, MediaFacet, User};
+use scryer_domain::{
+    CollectionType, EpisodeType, Library, LibraryPermission, MediaFacet, ProfileSlot, User,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::authorization::privileged_library_access;
 use crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED;
-use crate::{AppError, AppResult, AppUseCase};
+use crate::{AppError, AppResult, AppUseCase, SETTINGS_SCOPE_SYSTEM};
+
+pub const MEDIUM_PROFILE_KEY: &str = "catalog.missing_inventory_medium_profile";
 
 pub mod refusal {
     /// The cursor is malformed or belongs to a different inventory scope.
@@ -248,6 +252,46 @@ pub struct TitleQuery<'a> {
     pub selection: TitleSelection,
 }
 
+#[derive(Clone, Copy, Serialize)]
+pub enum ImprovementReason {
+    LowQuality,
+    MissingMedium,
+    CutConfirmed,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct ImprovementKey {
+    pub title: TitleKey,
+    pub episode_id: String,
+}
+
+pub struct Improvement {
+    pub key: ImprovementKey,
+    pub name: String,
+    pub facet: MediaFacet,
+    pub season_number: Option<String>,
+    pub episode_number: Option<String>,
+    pub episode_name: Option<String>,
+    pub reasons: Vec<ImprovementReason>,
+    pub medium_present: Option<bool>,
+}
+
+pub struct ImprovementSelection {
+    pub page: bool,
+    pub total: bool,
+    pub reasons: bool,
+    pub medium_present: bool,
+}
+
+pub struct ImprovementQuery<'a> {
+    pub library_ids: &'a [String],
+    pub filter: &'a Filter,
+    pub window: &'a Window<ImprovementKey>,
+    pub medium_profiles: &'a [(String, ProfileSlot)],
+    pub reason: Option<ImprovementReason>,
+    pub selection: ImprovementSelection,
+}
+
 pub struct DetailQuery<'a, K> {
     pub library_id: &'a str,
     pub title_id: &'a str,
@@ -358,6 +402,124 @@ impl Filter {
 }
 
 impl AppUseCase {
+    pub async fn missing_library_improvements(
+        &self,
+        actor: &User,
+        mut filter: Filter,
+        reason: Option<ImprovementReason>,
+        paging: Paging,
+        selection: ImprovementSelection,
+    ) -> AppResult<(Page<Improvement>, Option<i64>)> {
+        let allowed = self.missing_inventory_libraries(actor).await?;
+        filter.normalize(&self.disabled_facets().await?);
+        let library_ids = permitted_library_ids(&allowed, &filter);
+        let medium_profiles = if (selection.page || selection.total) && !filter.facets.is_empty() {
+            self.services
+                .config
+                .settings
+                .list_setting_json_explicit_for_scope_ids(
+                    SETTINGS_SCOPE_SYSTEM,
+                    MEDIUM_PROFILE_KEY,
+                    &library_ids,
+                )
+                .await?
+                .into_iter()
+                .map(|(id, value)| {
+                    serde_json::from_str::<ProfileSlot>(&value)
+                        .map(|slot| (id, slot))
+                        .map_err(serialization_error)
+                })
+                .collect::<AppResult<Vec<_>>>()?
+        } else {
+            Vec::new()
+        };
+        let window = Window::new(
+            ("library-improvements", &filter, &library_ids, reason),
+            paging,
+        )?;
+        let (items, total) = if selection.page || selection.total {
+            self.services
+                .catalog
+                .libraries
+                .missing_inventory_improvements(&ImprovementQuery {
+                    library_ids: &library_ids,
+                    filter: &filter,
+                    window: &window,
+                    medium_profiles: &medium_profiles,
+                    reason,
+                    selection,
+                })
+                .await?
+        } else {
+            (Vec::new(), None)
+        };
+        Ok((window.page(items, |item| item.key.clone())?, total))
+    }
+
+    pub async fn missing_library_medium_profile(
+        &self,
+        actor: &User,
+        library_id: &str,
+    ) -> AppResult<Option<ProfileSlot>> {
+        let slots = self.list_library_profile_slots(actor, library_id).await?;
+        let value = self
+            .services
+            .config
+            .settings
+            .get_setting_json_explicit(
+                SETTINGS_SCOPE_SYSTEM,
+                MEDIUM_PROFILE_KEY,
+                Some(library_id.to_string()),
+            )
+            .await?;
+        value
+            .map(|json| serde_json::from_str::<ProfileSlot>(&json))
+            .transpose()
+            .map(|key| key.filter(|key| slots.iter().any(|slot| &slot.profile_slot == key)))
+            .map_err(serialization_error)
+    }
+
+    pub async fn set_missing_library_medium_profile(
+        &self,
+        actor: &User,
+        library_id: &str,
+        profile_slot: Option<&str>,
+    ) -> AppResult<bool> {
+        let library = self.profile_slot_library(library_id).await?;
+        self.require_library_management_permission(actor, library_id)
+            .await?;
+        self.ensure_facet_enabled(&library.facet, "select a medium quality profile")
+            .await?;
+        if let Some(key) = profile_slot {
+            let slots = self
+                .services
+                .library
+                .quality_profile_slots
+                .list_library_profile_slots(library_id)
+                .await?;
+            let slot = slots
+                .iter()
+                .find(|slot| slot.profile_slot.as_str() == key)
+                .ok_or_else(|| {
+                    AppError::validation_refused(
+                        crate::error_reasons::profile_slots::UNKNOWN_KEY,
+                        "The library does not add a quality profile under that key.",
+                    )
+                })?;
+            self.upsert_scoped_system_setting_json(
+                MEDIUM_PROFILE_KEY,
+                library_id,
+                &slot.profile_slot,
+                Some(actor.id.clone()),
+            )
+            .await?;
+        } else {
+            self.delete_scoped_system_setting(MEDIUM_PROFILE_KEY, library_id)
+                .await?;
+        }
+        Ok(true)
+    }
+
     pub async fn missing_library_titles(
         &self,
         actor: &User,

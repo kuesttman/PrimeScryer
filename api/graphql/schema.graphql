@@ -25577,6 +25577,92 @@ enum MissingLibraryGap {
 }
 
 """
+An existing movie or episode with one or more reasons to improve.
+"""
+type MissingLibraryImprovement {
+	"""
+	Movie or episode ID.
+	"""
+	id: ID!
+	"""
+	Title that owns the copies.
+	"""
+	titleId: ID!
+	"""
+	Library that holds the title.
+	"""
+	libraryId: ID!
+	"""
+	Title name.
+	"""
+	name: String!
+	"""
+	Title release year, when known.
+	"""
+	year: Int
+	"""
+	Media facet of the title.
+	"""
+	facet: MediaFacetValue!
+	"""
+	Season number, when known.
+	"""
+	seasonNumber: String
+	"""
+	Episode number, when known.
+	"""
+	episodeNumber: String
+	"""
+	Episode name or catalog label, when known.
+	"""
+	episodeName: String
+	"""
+	Every applicable reason, including reasons outside the active filter.
+	"""
+	reasons: [MissingLibraryImprovementReason!]!
+	"""
+	Whether the chosen medium profile has a valid copy. Null when no medium profile applies.
+	"""
+	mediumPresent: Boolean
+}
+
+"""
+A page of movies and episodes with versions to improve.
+"""
+type MissingLibraryImprovementPage {
+	"""
+	Movies and episodes in library and catalog order.
+	"""
+	items: [MissingLibraryImprovement!]!
+	"""
+	Where this page ends.
+	"""
+	pageInfo: MissingLibraryPageInfo!
+	"""
+	Number of matching movies and episodes, independent of this page.
+	"""
+	total: Int
+}
+
+"""
+Why an existing title or episode has a version to improve.
+"""
+enum MissingLibraryImprovementReason {
+	"""
+	An ordinary live copy has the low-quality tag.
+	"""
+	LOW_QUALITY
+	"""
+	The chosen medium profile lacks a valid copy, or the file tag applies.
+	"""
+	MISSING_MEDIUM
+	"""
+	The operator confirmed a live movie copy is cut.
+	"""
+	CUT_CONFIRMED
+}
+
+"""
 A library the caller may include in the inventory.
 """
 type MissingLibraryOption {
@@ -30526,6 +30612,19 @@ type MutationRoot {
 		Decision to save. Null clears the decision, even after catalog removal.
 		"""
 		reason: MissingMovieFileReviewReason
+	): Boolean!
+	"""
+	Set the library's medium profile for the improvement inventory.
+	"""
+	setMissingLibraryMediumProfile(
+		"""
+		Library whose medium profile is selected.
+		"""
+		libraryId: ID!,
+		"""
+		Key of an added profile in this library. Null clears the selection.
+		"""
+		profileSlot: String
 	): Boolean!
 	"""
 	Create a source and an inactive native indexer.
@@ -37254,6 +37353,40 @@ type QueryRoot {
 		"""
 		after: String
 	): MissingMovieFileReviewPage!
+	"""
+	List existing versions to improve in permitted libraries. This is a catalog read.
+	"""
+	missingLibraryImprovements(
+		"""
+		Media facets to include. Empty or omitted includes all enabled facets.
+		"""
+		facets: [MediaFacetValue!],
+		"""
+		Library IDs to intersect with permitted libraries.
+		"""
+		libraryIds: [ID!],
+		"""
+		Return subjects with this reason. Omit to include every reason.
+		"""
+		reason: MissingLibraryImprovementReason,
+		"""
+		Page size, clamped to 1 through 100.
+		"""
+		first: Int! = 50,
+		"""
+		Cursor of the previous page.
+		"""
+		after: String
+	): MissingLibraryImprovementPage!
+	"""
+	Opaque key of the library's chosen medium profile, if it still exists.
+	"""
+	missingLibraryMediumProfile(
+		"""
+		Library whose medium profile is selected.
+		"""
+		libraryId: ID!
+	): String
 	"""
 	List acquisition sources in preference order.
 	"""

@@ -7488,6 +7488,12 @@ const cs: LocaleDictionary = {
   "missingInventory.wholeSeasons": "Chybějící celé řady",
   "missingInventory.singleGap": "Chybí právě jedna epizoda",
   "missingInventory.empty": "Nebyl nalezen žádný chybějící obsah.",
+  "missingInventory.improvements": "Verze ke zlepšení",
+  "missingInventory.improvementsEmpty":
+    "Nebyly nalezeny žádné verze ke zlepšení.",
+  "missingInventory.mediumProfile": "Profil střední kvality",
+  "missingInventory.cutConfirmed": "Potvrzená zkrácená verze",
+  "missingInventory.mediumPresent": "Kopie ve střední kvalitě je k dispozici",
   "missingInventory.firstPage": "První stránka",
   "missingInventory.titles": "Tituly",
   "missingInventory.arc": "Dějový oblouk {{number}}",
