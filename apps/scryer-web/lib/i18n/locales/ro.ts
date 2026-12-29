@@ -1,6 +1,42 @@
 import type { LocaleDictionary } from "../types";
 
 const ro: LocaleDictionary = {
+  "settings.sources": "Surse",
+  "acquisitionSources.eligibility":
+    "Activarea unei surse o face disponibilă pentru achiziții viitoare. Nu pornește nicio căutare.",
+  "acquisitionSources.create": "Creează o sursă",
+  "acquisitionSources.link": "Asociază un indexator",
+  "acquisitionSources.empty": "Nicio sursă configurată.",
+  "acquisitionSources.noLinkable":
+    "Nu există indexatoare disponibile pentru asociere.",
+  "acquisitionSources.loadError": "Setările surselor nu au putut fi încărcate.",
+  "acquisitionSources.saveError": "Modificarea nu a putut fi salvată.",
+  "acquisitionSources.createPermission":
+    "Crearea unei surse necesită permisiunea de a administra setările catalogului.",
+  "acquisitionSources.limits": "Limitele sursei",
+  "acquisitionSources.requestLimit": "Limită de cereri",
+  "acquisitionSources.window": "Fereastră (secunde)",
+  "acquisitionSources.maxInFlight": "Cereri simultane",
+  "acquisitionSources.budget": "{{count}} la fiecare {{seconds}} s",
+  "acquisitionSources.concurrent": "{{count}} simultan",
+  "acquisitionSources.lastTest": "Ultimul test",
+  "acquisitionSources.untested": "Niciun test înregistrat",
+  "acquisitionSources.problem": "Problemă",
+  "acquisitionSources.baseUrlStored": "URL de bază salvat",
+  "acquisitionSources.serverChange":
+    "Schimbarea serverului șterge cheia API și parametrii suplimentari salvați.",
+  "acquisitionSources.editConflict":
+    "Această sursă s-a schimbat în altă sesiune. Închide și redeschide editorul pentru a încerca din nou.",
+  "acquisitionSources.pagination": "Paginarea listei de surse",
+  "acquisitionSources.saved": "Sursa a fost salvată.",
+  "acquisitionSources.linked": "Indexatorul a fost asociat.",
+  "acquisitionSources.unlinked": "Sursa a fost disociată.",
+  "acquisitionSources.enabled": "Sursa {{name}} a fost activată.",
+  "acquisitionSources.disabled": "Sursa {{name}} a fost dezactivată.",
+  "acquisitionSources.conflict": "Ordinea s-a schimbat în altă sesiune.",
+  "acquisitionSources.unlink": "Elimină asocierea",
+  "acquisitionSources.unlinkConfirm": "Indexatorul va rămâne configurat.",
+  "acquisitionSources.moved": "{{name}} a fost mutat la poziția {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Sursa de achiziție nu a fost găsită.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

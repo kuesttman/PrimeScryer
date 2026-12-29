@@ -1,6 +1,41 @@
 import type { LocaleDictionary } from "../types";
 
 const ko: LocaleDictionary = {
+  "settings.sources": "소스",
+  "acquisitionSources.eligibility":
+    "소스를 활성화하면 앞으로 콘텐츠를 가져올 때 사용할 수 있습니다. 검색은 시작되지 않습니다.",
+  "acquisitionSources.create": "소스 만들기",
+  "acquisitionSources.link": "인덱서 연결",
+  "acquisitionSources.empty": "등록된 소스가 없습니다.",
+  "acquisitionSources.noLinkable": "연결할 수 있는 인덱서가 없습니다.",
+  "acquisitionSources.loadError": "소스 설정을 불러올 수 없습니다.",
+  "acquisitionSources.saveError": "변경 사항을 저장할 수 없습니다.",
+  "acquisitionSources.createPermission":
+    "소스를 만들려면 카탈로그 설정 관리 권한이 필요합니다.",
+  "acquisitionSources.limits": "소스 사용 한도",
+  "acquisitionSources.requestLimit": "요청 한도",
+  "acquisitionSources.window": "시간 구간(초)",
+  "acquisitionSources.maxInFlight": "동시 요청 수",
+  "acquisitionSources.budget": "{{seconds}}초당 {{count}}개",
+  "acquisitionSources.concurrent": "한 번에 {{count}}개",
+  "acquisitionSources.lastTest": "마지막 테스트",
+  "acquisitionSources.untested": "테스트 기록 없음",
+  "acquisitionSources.problem": "문제",
+  "acquisitionSources.baseUrlStored": "기본 URL 저장됨",
+  "acquisitionSources.serverChange":
+    "서버를 변경하면 저장된 API 키와 추가 매개변수가 삭제됩니다.",
+  "acquisitionSources.editConflict":
+    "다른 세션에서 이 소스를 변경했습니다. 편집 창을 닫았다가 다시 열고 시도하세요.",
+  "acquisitionSources.pagination": "소스 목록 페이지 이동",
+  "acquisitionSources.saved": "소스를 저장했습니다.",
+  "acquisitionSources.linked": "인덱서를 연결했습니다.",
+  "acquisitionSources.unlinked": "소스 연결을 해제했습니다.",
+  "acquisitionSources.enabled": "{{name}}을(를) 활성화했습니다.",
+  "acquisitionSources.disabled": "{{name}}을(를) 비활성화했습니다.",
+  "acquisitionSources.conflict": "다른 세션에서 순서가 변경되었습니다.",
+  "acquisitionSources.unlink": "연결 해제",
+  "acquisitionSources.unlinkConfirm": "인덱서는 등록된 상태로 유지됩니다.",
+  "acquisitionSources.moved": "{{name}} 항목을 {{position}}번째로 옮겼습니다.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "획득 소스를 찾을 수 없습니다.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "연결된 인덱서를 사용할 수 없습니다.",

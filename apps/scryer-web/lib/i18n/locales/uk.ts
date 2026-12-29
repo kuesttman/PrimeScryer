@@ -1,6 +1,43 @@
 import type { LocaleDictionary } from "../types";
 
 const uk: LocaleDictionary = {
+  "settings.sources": "Джерела",
+  "acquisitionSources.eligibility":
+    "Увімкнене джерело можна використовувати для отримання матеріалів у майбутньому. Пошук не запускається.",
+  "acquisitionSources.create": "Створити джерело",
+  "acquisitionSources.link": "Прив’язати індексатор",
+  "acquisitionSources.empty": "Жодного джерела не налаштовано.",
+  "acquisitionSources.noLinkable":
+    "Немає індексаторів, доступних для прив’язки.",
+  "acquisitionSources.loadError": "Не вдалося завантажити налаштування джерел.",
+  "acquisitionSources.saveError": "Не вдалося зберегти зміну.",
+  "acquisitionSources.createPermission":
+    "Щоб створити джерело, потрібен дозвіл на керування налаштуваннями каталогу.",
+  "acquisitionSources.limits": "Обмеження джерела",
+  "acquisitionSources.requestLimit": "Ліміт запитів",
+  "acquisitionSources.window": "Вікно (секунди)",
+  "acquisitionSources.maxInFlight": "Одночасні запити",
+  "acquisitionSources.budget": "{{count}} за {{seconds}} с",
+  "acquisitionSources.concurrent": "{{count}} одночасно",
+  "acquisitionSources.lastTest": "Остання перевірка",
+  "acquisitionSources.untested": "Немає запису про перевірку",
+  "acquisitionSources.problem": "Проблема",
+  "acquisitionSources.baseUrlStored": "Базову URL-адресу збережено",
+  "acquisitionSources.serverChange":
+    "Зміна сервера видаляє збережений ключ API та додаткові параметри.",
+  "acquisitionSources.editConflict":
+    "Це джерело змінено в іншому сеансі. Закрийте й знову відкрийте вікно редагування, а потім повторіть спробу.",
+  "acquisitionSources.pagination": "Навігація сторінками списку джерел",
+  "acquisitionSources.saved": "Джерело збережено.",
+  "acquisitionSources.linked": "Індексатор прив’язано.",
+  "acquisitionSources.unlinked": "Джерело відв’язано.",
+  "acquisitionSources.enabled": "Джерело {{name}} увімкнено.",
+  "acquisitionSources.disabled": "Джерело {{name}} вимкнено.",
+  "acquisitionSources.conflict": "Порядок змінено в іншому сеансі.",
+  "acquisitionSources.unlink": "Відв’язати",
+  "acquisitionSources.unlinkConfirm": "Індексатор залишиться в налаштуваннях.",
+  "acquisitionSources.moved":
+    "Джерело «{{name}}» переміщено на позицію {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Джерело отримання не знайдено.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Пов’язаний індексатор недоступний.",

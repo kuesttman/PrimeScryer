@@ -1,6 +1,43 @@
 import type { LocaleDictionary } from "../types";
 
 const hu: LocaleDictionary = {
+  "settings.sources": "Források",
+  "acquisitionSources.eligibility":
+    "Az engedélyezett forrás később használható beszerzésre. Keresés nem indul.",
+  "acquisitionSources.create": "Forrás létrehozása",
+  "acquisitionSources.link": "Indexelő társítása",
+  "acquisitionSources.empty": "Nincs beállított forrás.",
+  "acquisitionSources.noLinkable": "Nincs társítható indexelő.",
+  "acquisitionSources.loadError":
+    "Nem sikerült betölteni a forrásbeállításokat.",
+  "acquisitionSources.saveError": "Nem sikerült menteni a módosítást.",
+  "acquisitionSources.createPermission":
+    "Forrás létrehozásához jogosultság kell a katalógusbeállítások kezeléséhez.",
+  "acquisitionSources.limits": "Forráskorlátok",
+  "acquisitionSources.requestLimit": "Kérések felső határa",
+  "acquisitionSources.window": "Időablak (másodperc)",
+  "acquisitionSources.maxInFlight": "Egyidejű kérések",
+  "acquisitionSources.budget": "{{count}} kérés {{seconds}} másodpercenként",
+  "acquisitionSources.concurrent": "Egyszerre {{count}}",
+  "acquisitionSources.lastTest": "Utolsó teszt",
+  "acquisitionSources.untested": "Nincs rögzített teszt",
+  "acquisitionSources.problem": "Probléma",
+  "acquisitionSources.baseUrlStored": "Az alap-URL mentve",
+  "acquisitionSources.serverChange":
+    "A kiszolgáló módosítása törli a mentett API-kulcsot és a további paramétereket.",
+  "acquisitionSources.editConflict":
+    "Ez a forrás egy másik munkamenetben megváltozott. Zárja be, majd nyissa meg újra a szerkesztőt, és próbálja újra.",
+  "acquisitionSources.pagination": "A forráslista lapozása",
+  "acquisitionSources.saved": "A forrás mentve.",
+  "acquisitionSources.linked": "Az indexelő összekapcsolva.",
+  "acquisitionSources.unlinked": "A forrás leválasztva.",
+  "acquisitionSources.enabled": "{{name}} engedélyezve.",
+  "acquisitionSources.disabled": "{{name}} letiltva.",
+  "acquisitionSources.conflict":
+    "A sorrend egy másik munkamenetben megváltozott.",
+  "acquisitionSources.unlink": "Társítás megszüntetése",
+  "acquisitionSources.unlinkConfirm": "Az indexelő beállítása megmarad.",
+  "acquisitionSources.moved": "A(z) {{name}} új helye: {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "A beszerzési forrás nem található.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

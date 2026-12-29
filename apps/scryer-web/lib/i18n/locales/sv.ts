@@ -1,6 +1,41 @@
 import type { LocaleDictionary } from "../types";
 
 const sv: LocaleDictionary = {
+  "settings.sources": "Källor",
+  "acquisitionSources.eligibility":
+    "När en källa aktiveras kan den användas för framtida hämtningar. Inga sökningar startas.",
+  "acquisitionSources.create": "Skapa källa",
+  "acquisitionSources.link": "Koppla indexerare",
+  "acquisitionSources.empty": "Inga källor har konfigurerats.",
+  "acquisitionSources.noLinkable": "Det finns inga indexerare att koppla.",
+  "acquisitionSources.loadError": "Källinställningarna kunde inte läsas in.",
+  "acquisitionSources.saveError": "Ändringen kunde inte sparas.",
+  "acquisitionSources.createPermission":
+    "Du behöver behörighet att hantera kataloginställningar för att skapa en källa.",
+  "acquisitionSources.limits": "Källans gränser",
+  "acquisitionSources.requestLimit": "Gräns för förfrågningar",
+  "acquisitionSources.window": "Tidsfönster (sekunder)",
+  "acquisitionSources.maxInFlight": "Samtidiga förfrågningar",
+  "acquisitionSources.budget": "{{count}} per {{seconds}} s",
+  "acquisitionSources.concurrent": "{{count}} åt gången",
+  "acquisitionSources.lastTest": "Senaste test",
+  "acquisitionSources.untested": "Inget test registrerat",
+  "acquisitionSources.problem": "Problem",
+  "acquisitionSources.baseUrlStored": "Bas-URL sparad",
+  "acquisitionSources.serverChange":
+    "Om du byter server raderas den sparade API-nyckeln och de extra parametrarna.",
+  "acquisitionSources.editConflict":
+    "Den här källan ändrades i en annan session. Stäng och öppna redigeringsfönstret igen och försök på nytt.",
+  "acquisitionSources.pagination": "Sidnavigering för källistan",
+  "acquisitionSources.saved": "Källan sparades.",
+  "acquisitionSources.linked": "Indexeraren länkades.",
+  "acquisitionSources.unlinked": "Källan kopplades bort.",
+  "acquisitionSources.enabled": "{{name}} har aktiverats.",
+  "acquisitionSources.disabled": "{{name}} har inaktiverats.",
+  "acquisitionSources.conflict": "Ordningen ändrades i en annan session.",
+  "acquisitionSources.unlink": "Koppla bort",
+  "acquisitionSources.unlinkConfirm": "Indexeraren förblir konfigurerad.",
+  "acquisitionSources.moved": "{{name}} flyttades till plats {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Anskaffningskällan hittades inte.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

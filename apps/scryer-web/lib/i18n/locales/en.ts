@@ -1,6 +1,41 @@
 import type { LocaleDictionary } from "../types";
 
 const en: LocaleDictionary = {
+  "settings.sources": "Sources",
+  "acquisitionSources.eligibility":
+    "Enable a source to make it eligible for future acquisition without starting a search.",
+  "acquisitionSources.create": "Create source",
+  "acquisitionSources.link": "Link indexer",
+  "acquisitionSources.empty": "No sources configured.",
+  "acquisitionSources.noLinkable": "No indexers available to link.",
+  "acquisitionSources.loadError": "Could not load source settings.",
+  "acquisitionSources.saveError": "Could not save the change.",
+  "acquisitionSources.createPermission":
+    "Creating a source requires permission to manage catalog settings.",
+  "acquisitionSources.limits": "Source limits",
+  "acquisitionSources.requestLimit": "Request limit",
+  "acquisitionSources.window": "Window (seconds)",
+  "acquisitionSources.maxInFlight": "Concurrent requests",
+  "acquisitionSources.budget": "{{count}} per {{seconds}} s",
+  "acquisitionSources.concurrent": "{{count}} at once",
+  "acquisitionSources.lastTest": "Last test",
+  "acquisitionSources.untested": "No test recorded",
+  "acquisitionSources.problem": "Problem",
+  "acquisitionSources.baseUrlStored": "Base URL saved",
+  "acquisitionSources.serverChange":
+    "Changing the server clears the saved API key and extra parameters.",
+  "acquisitionSources.editConflict":
+    "This source changed elsewhere. Close and reopen the editor to try again.",
+  "acquisitionSources.pagination": "Source list pagination",
+  "acquisitionSources.saved": "Source saved.",
+  "acquisitionSources.linked": "Indexer linked.",
+  "acquisitionSources.unlinked": "Source unlinked.",
+  "acquisitionSources.enabled": "{{name}} enabled.",
+  "acquisitionSources.disabled": "{{name}} disabled.",
+  "acquisitionSources.conflict": "The order changed elsewhere.",
+  "acquisitionSources.unlink": "Unlink",
+  "acquisitionSources.unlinkConfirm": "The indexer will remain configured.",
+  "acquisitionSources.moved": "{{name}} moved to position {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Acquisition source was not found.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

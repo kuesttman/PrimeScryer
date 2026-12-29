@@ -1,6 +1,45 @@
 import type { LocaleDictionary } from "../types";
 
 const nl: LocaleDictionary = {
+  "settings.sources": "Bronnen",
+  "acquisitionSources.eligibility":
+    "Als je een bron inschakelt, kan die later worden gebruikt voor acquisitie. Er wordt niets gezocht.",
+  "acquisitionSources.create": "Bron maken",
+  "acquisitionSources.link": "Indexer koppelen",
+  "acquisitionSources.empty": "Geen bronnen ingesteld.",
+  "acquisitionSources.noLinkable":
+    "Er zijn geen indexers beschikbaar om te koppelen.",
+  "acquisitionSources.loadError":
+    "De broninstellingen konden niet worden geladen.",
+  "acquisitionSources.saveError": "De wijziging kon niet worden opgeslagen.",
+  "acquisitionSources.createPermission":
+    "Je hebt toestemming nodig om catalogusinstellingen te beheren voordat je een bron kunt maken.",
+  "acquisitionSources.limits": "Bronlimieten",
+  "acquisitionSources.requestLimit": "Aanvraaglimiet",
+  "acquisitionSources.window": "Tijdvenster (seconden)",
+  "acquisitionSources.maxInFlight": "Gelijktijdige aanvragen",
+  "acquisitionSources.budget": "{{count}} per {{seconds}} s",
+  "acquisitionSources.concurrent": "{{count}} tegelijk",
+  "acquisitionSources.lastTest": "Laatste test",
+  "acquisitionSources.untested": "Geen test vastgelegd",
+  "acquisitionSources.problem": "Probleem",
+  "acquisitionSources.baseUrlStored": "Basis-URL opgeslagen",
+  "acquisitionSources.serverChange":
+    "Door van server te wisselen worden de opgeslagen API-sleutel en extra parameters gewist.",
+  "acquisitionSources.editConflict":
+    "Deze bron is in een andere sessie gewijzigd. Sluit en heropen het bewerkingsvenster en probeer het opnieuw.",
+  "acquisitionSources.pagination": "Paginering van de bronnenlijst",
+  "acquisitionSources.saved": "Bron opgeslagen.",
+  "acquisitionSources.linked": "Indexer gekoppeld.",
+  "acquisitionSources.unlinked": "Bron ontkoppeld.",
+  "acquisitionSources.enabled": "{{name}} is ingeschakeld.",
+  "acquisitionSources.disabled": "{{name}} is uitgeschakeld.",
+  "acquisitionSources.conflict":
+    "De volgorde is in een andere sessie gewijzigd.",
+  "acquisitionSources.unlink": "Ontkoppelen",
+  "acquisitionSources.unlinkConfirm": "De indexer blijft ingesteld.",
+  "acquisitionSources.moved":
+    "{{name}} is verplaatst naar positie {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "De verwervingsbron is niet gevonden.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
