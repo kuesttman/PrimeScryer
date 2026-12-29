@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const en: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "Acquisition source was not found.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "The linked indexer is unavailable.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Select a Torznab or Newznab indexer.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Edit the active or managed indexer in its native settings.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "The indexer is already linked.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Source settings changed. Reload and try again.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Use positive limits and set the request limit and window together.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Supply 2 to 100 distinct sources.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Check the indexer name, endpoint, credentials and download client.",
   "settings.defaultMonitorType": "Default monitoring for new titles",
   "settings.defaultMonitorTypeHelp":
     "Initial selection when adding or requesting a title. Existing titles and list subscriptions are unchanged.",
@@ -14287,8 +14305,6 @@ const en: LocaleDictionary = {
     "The library this move names does not exist.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "The root folder this move names is not a configured library root.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "File tag actions are only available in preview.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "The file is outside the live files of the evaluated subject.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

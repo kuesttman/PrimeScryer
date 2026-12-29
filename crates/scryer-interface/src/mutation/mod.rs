@@ -70,4 +70,5 @@ pub struct MutationRoot(
     quality_profiles::QualityProfileMutations,
     toast_history::ToastHistoryMutations,
     missing_inventory::MissingInventoryMutations,
+    scryer_interface_settings::AcquisitionSourceMutations,
 );

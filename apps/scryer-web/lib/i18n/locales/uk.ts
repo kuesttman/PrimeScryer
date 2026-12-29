@@ -1,6 +1,23 @@
 import type { LocaleDictionary } from "../types";
 
 const uk: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Джерело отримання не знайдено.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Пов’язаний індексатор недоступний.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Виберіть індексатор Torznab або Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Змініть активний або керований індексатор у його власних налаштуваннях.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Індексатор уже пов’язаний із джерелом.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Налаштування джерел змінилися. Оновіть сторінку й повторіть спробу.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Використовуйте додатні значення та вказуйте ліміт запитів разом із часовим вікном.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Укажіть від 2 до 100 різних джерел.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Перевірте назву, адресу, облікові дані й клієнт завантаження індексатора.",
   "settings.defaultMonitorType": "Типове відстеження для нових тайтлів",
   "settings.defaultMonitorTypeHelp":
     "Початковий вибір під час додавання або запиту тайтлу. Наявні тайтли й підписки на списки не змінюються.",
@@ -14601,8 +14618,6 @@ const uk: LocaleDictionary = {
     "Бібліотеки, яку називає це переміщення, не існує.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Коренева папка, яку називає це переміщення, не є налаштованою кореневою папкою бібліотеки.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Дії з мітками файлів доступні лише в попередньому перегляді.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Файл не належить до активних файлів оцінюваного елемента.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

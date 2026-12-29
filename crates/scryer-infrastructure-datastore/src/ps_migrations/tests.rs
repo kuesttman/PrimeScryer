@@ -24,6 +24,7 @@ use crate::error_reasons::{
 };
 use crate::sqlite::SqliteServices;
 
+mod acquisition_sources;
 mod catalog_sources;
 mod file_journal;
 mod identify;
@@ -144,7 +145,15 @@ const RELEASED_CHECKSUMS: &[(i64, &str)] = &[
     ),
     (
         18,
-        "97318a0ec0a16bfd1bffa5d16b6e5ca18802ec3f367b74e21bc8b844de99eea7",
+        "ad45297977cdcb5a95a1e8beb4c0c684061c4756d4aff5ff16824e03aee107c2",
+    ),
+    (
+        19,
+        "424fa8ecc62f332d0e89cee7b3305f3364f87f976b9f2b3f7b0bdbd4f2a7271d",
+    ),
+    (
+        20,
+        "3492f73e0198659b0de6e7d040e93d8d37bdc6dff40d3c602c864902c80a3c38",
     ),
 ];
 

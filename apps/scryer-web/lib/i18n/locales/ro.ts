@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const ro: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "Sursa de achiziție nu a fost găsită.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Indexatorul asociat nu este disponibil.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Selectați un indexator Torznab sau Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Editați indexatorul activ sau gestionat în propriile sale setări.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Indexatorul este deja asociat.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Setările surselor s-au schimbat. Reîncărcați pagina și încercați din nou.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Folosiți limite pozitive și setați împreună limita de cereri și intervalul de timp.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Indicați între 2 și 100 de surse distincte.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Verificați numele, adresa, datele de autentificare și clientul de descărcare ale indexatorului.",
   "settings.defaultMonitorType": "Monitorizare implicită pentru titlurile noi",
   "settings.defaultMonitorTypeHelp":
     "Selecția inițială la adăugarea sau solicitarea unui titlu. Titlurile existente și abonamentele la liste nu se schimbă.",
@@ -14868,8 +14886,6 @@ const ro: LocaleDictionary = {
     "Biblioteca numită de această mutare nu există.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Folderul rădăcină numit de această mutare nu este o rădăcină de bibliotecă configurată.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Acțiunile pentru etichetele de fișiere sunt disponibile doar în previzualizare.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Fișierul nu face parte dintre fișierele active ale elementului evaluat.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

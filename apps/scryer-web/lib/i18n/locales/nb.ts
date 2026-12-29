@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const nb: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "Innhentingskilden ble ikke funnet.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Den tilknyttede indeksereren er utilgjengelig.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Velg en Torznab- eller Newznab-indekserer.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Rediger den aktive eller administrerte indeksereren i dens egne innstillinger.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Indeksereren er allerede tilknyttet.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Kildeinnstillingene er endret. Last inn siden på nytt og prøv igjen.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Bruk positive grenser, og angi forespørselsgrensen og tidsvinduet sammen.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Oppgi 2 til 100 ulike kilder.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Kontroller navn, adresse, legitimasjon og nedlastingsklient for indeksereren.",
   "settings.defaultMonitorType": "Standard overvåking for nye titler",
   "settings.defaultMonitorTypeHelp":
     "Første valg når du legger til eller ber om en tittel. Eksisterende titler og listeabonnementer endres ikke.",
@@ -14598,8 +14616,6 @@ const nb: LocaleDictionary = {
     "Biblioteket denne flyttingen angir, finnes ikke.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Rotmappen denne flyttingen angir, er ikke en konfigurert bibliotekrot.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Handlinger for filtagger er bare tilgjengelige i forhåndsvisningen.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Filen er ikke blant de gjeldende filene for elementet som evalueres.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

@@ -2626,7 +2626,7 @@ impl AppUseCase {
             }
             JobKey::LifecycleRuleEvaluation if run.trigger_source != JobTriggerSource::Manual => {
                 // Each rule evaluates on its own schedule; the instance-wide
-                // tick keeps only the lease clock.
+                // tick advances the lease clock and pending tag withdrawals.
                 let report = self.run_lifecycle_lease_reconciliation_job().await;
                 Ok(JobExecutionOutcome::new(
                     Some(format!(

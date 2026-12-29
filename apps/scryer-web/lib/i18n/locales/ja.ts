@@ -1,6 +1,23 @@
 import type { LocaleDictionary } from "../types";
 
 const ja: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "取得元が見つかりません。",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "リンクされたインデクサーは利用できません。",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Torznab または Newznab のインデクサーを選択してください。",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "有効なインデクサーや管理対象のインデクサーは、インデクサーの設定画面で変更してください。",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "このインデクサーは既にリンクされています。",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "取得元の設定が変わりました。再読み込みしてもう一度お試しください。",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "正の値を使用し、リクエスト上限と対象期間を一緒に設定してください。",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "重複しない取得元を 2 件から 100 件まで指定してください。",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "インデクサーの名前、アドレス、認証情報、ダウンロードクライアントを確認してください。",
   "settings.defaultMonitorType": "新しいタイトルのデフォルトのモニタリング",
   "settings.defaultMonitorTypeHelp":
     "タイトルを追加またはリクエストするときの初期選択です。既存のタイトルとリストの購読は変わりません。",
@@ -14213,8 +14230,6 @@ const ja: LocaleDictionary = {
     "この移動が指定するライブラリは存在しません。",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "この移動が指定するルートフォルダーは、設定済みのライブラリのルートではありません。",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "ファイルタグのアクションはプレビューでのみ利用できます。",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "このファイルは評価対象の有効なファイルに含まれていません。",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

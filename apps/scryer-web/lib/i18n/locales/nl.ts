@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const nl: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "De verwervingsbron is niet gevonden.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "De gekoppelde indexer is niet beschikbaar.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Selecteer een Torznab- of Newznab-indexer.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Bewerk de actieve of beheerde indexer in de eigen instellingen.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "De indexer is al gekoppeld.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "De broninstellingen zijn gewijzigd. Herlaad de pagina en probeer het opnieuw.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Gebruik positieve limieten en stel de aanvraaglimiet en het tijdvenster samen in.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Geef 2 tot 100 verschillende bronnen op.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Controleer de naam, het adres, de inloggegevens en de downloadclient van de indexer.",
   "settings.defaultMonitorType": "Standaard monitoring voor nieuwe titels",
   "settings.defaultMonitorTypeHelp":
     "Beginselectie bij het toevoegen of aanvragen van een titel. Bestaande titels en lijstabonnementen blijven ongewijzigd.",
@@ -14233,8 +14251,6 @@ const nl: LocaleDictionary = {
     "De bibliotheek die deze verplaatsing noemt, bestaat niet.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "De hoofdmap die deze verplaatsing noemt, is geen ingestelde bibliotheekhoofdmap.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Acties voor bestandstags zijn alleen beschikbaar in het voorbeeld.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Het bestand hoort niet bij de actieve bestanden van het beoordeelde item.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

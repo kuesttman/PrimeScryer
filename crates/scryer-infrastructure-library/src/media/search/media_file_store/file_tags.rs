@@ -1,20 +1,31 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use scryer_application::file_tags::{
     CODE_TAKEN, DEFINITION_NOT_FOUND, EPISODE_SEGMENTS_TAG_ID, FILE_NOT_FOUND, FileTagAssignment,
     FileTagChange, FileTagDefinition, FileTagRepository, FileTagRow, FileTagSource,
-    SYSTEM_IMMUTABLE, TaggedFileEpisode, TaggedFileEpisodePreview, TaggedMediaFile,
-    TaggedMediaFileFilter, TaggedMediaFileSelection, computed_tag_immutable, is_file_tag_read_only,
+    RuleFileTagEvidence, RuleFileTagFile, RuleFileTagRetirement, SYSTEM_IMMUTABLE,
+    TaggedFileEpisode, TaggedFileEpisodePreview, TaggedMediaFile, TaggedMediaFileFilter,
+    TaggedMediaFileSelection, computed_tag_immutable, is_file_tag_read_only,
 };
 use scryer_application::{AppError, AppResult, MediaFileAnalysis};
-use scryer_domain::MediaFacet;
+use scryer_domain::{LifecycleRuleSet, MediaFacet};
 
 use super::{MediaFileStore, live_media_file_predicate_for, release::lock_titles_of_files_tx};
 use crate::media::catalog_sources::time_arg;
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
 
 const DEFINITION_COLUMNS: &str = "id, code, name, color, symbol, created_by";
+const TAG_WORK_CURSOR: &str =
+    "SELECT cursor FROM ps_file_tag_rule_work WHERE rule_id = {} AND facet = {}";
+const TAG_WORK_SAVE: &str = "INSERT INTO ps_file_tag_rule_work (rule_id, facet, cursor)
+    VALUES ({}, {}, {}) ON CONFLICT (facet, rule_id) DO UPDATE SET cursor = excluded.cursor";
+const TAG_WORK_DONE: &str = "DELETE FROM ps_file_tag_rule_work WHERE rule_id = {} AND facet = {}";
+const TAG_WALK: &str = "evaluation";
+pub(super) const TAG_RETIREMENT_PAGE: &str =
+    "SELECT file_id FROM ps_file_tag_assignments WHERE rule_id = {} AND file_id > {}
+     GROUP BY file_id ORDER BY file_id LIMIT {}";
 const LIBRARY_ID: &str = "COALESCE(t.library_id, t.facet || '_default_library')";
 
 pub(super) fn json_values(postgres: bool) -> &'static str {
@@ -246,6 +257,243 @@ impl FileTagRepository for MediaFileStore {
             let change = change.clone();
             let live = live.clone();
             Box::pin(async move { change_assignments(tx, change, &live).await })
+        })
+        .await
+    }
+
+    async fn reconcile_rule_file_tags(
+        &self,
+        rule: &LifecycleRuleSet,
+        files: &[RuleFileTagFile],
+        checkpoint: Option<&str>,
+        assigned_at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        if rule.id.is_empty() {
+            return Ok(false);
+        }
+        let reset = checkpoint == Some("");
+        let stage_absences = checkpoint.is_some() && !reset;
+        let postgres = matches!(&self.datastore, StoreDatastore::Postgres { .. });
+        let live = live_media_file_predicate_for(&self.datastore, "mf");
+        // Recompute after taking the locks only when this read found work.
+        // An unchanged page never takes SQLite's writer gate.
+        let has_changes = if reset {
+            self.rule_file_tag_cursor(&rule.id).await?.is_some()
+        } else {
+            !plan_rule_tag_changes(
+                self.datastore.read_exec(),
+                postgres,
+                "",
+                rule,
+                files,
+                stage_absences,
+                &live,
+            )
+            .await?
+            .is_empty()
+        };
+        if !has_changes {
+            return Ok(true);
+        }
+        let rule = rule.clone();
+        let files = Arc::<[RuleFileTagFile]>::from(files);
+        let checkpoint = checkpoint.map(str::to_owned);
+        SqlRuntime::run_in_transaction(&self.datastore, "reconcile_rule_file_tags", move |tx| {
+            let (rule, files, checkpoint, live) = (
+                rule.clone(),
+                files.clone(),
+                checkpoint.clone(),
+                live.clone(),
+            );
+            Box::pin(async move {
+                if !tag_rule_still_applies(tx, &rule).await? {
+                    return Ok(false);
+                }
+                let key = [SqlArg::Text(rule.id.clone()), SqlArg::Text(TAG_WALK.into())];
+                if reset {
+                    tx.execute(TAG_WORK_DONE, &key).await?;
+                    return Ok(true);
+                }
+                let file_ids: Vec<_> = files.iter().map(|file| file.file_id.clone()).collect();
+                lock_titles_of_files_tx(tx, &file_ids).await?;
+                let lock = if postgres {
+                    " FOR NO KEY UPDATE OF mf"
+                } else {
+                    ""
+                };
+                let changes = plan_rule_tag_changes(
+                    SqlExec::Tx(tx),
+                    postgres,
+                    lock,
+                    &rule,
+                    &files,
+                    stage_absences,
+                    &live,
+                )
+                .await?;
+                if changes.is_empty() {
+                    return Ok(true);
+                }
+                if let Some(cursor) = checkpoint {
+                    tx.execute(
+                        TAG_WORK_SAVE,
+                        &[key[0].clone(), key[1].clone(), SqlArg::Text(cursor)],
+                    )
+                    .await?;
+                }
+                write_rule_tag_changes(tx, &rule.id, changes, assigned_at).await?;
+                Ok(true)
+            })
+        })
+        .await
+    }
+
+    async fn rule_file_tag_cursor(&self, rule_id: &str) -> AppResult<Option<String>> {
+        SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            TAG_WORK_CURSOR,
+            &[
+                SqlArg::Text(rule_id.to_owned()),
+                SqlArg::Text(TAG_WALK.into()),
+            ],
+        )
+        .await?
+        .map(|row| row.text("cursor"))
+        .transpose()
+    }
+
+    async fn sweep_unreached_rule_file_tags(
+        &self,
+        rule: &LifecycleRuleSet,
+        disabled: &[MediaFacet],
+        after: &str,
+    ) -> AppResult<Option<String>> {
+        let page = if rule.library_ids.is_empty() {
+            "SELECT file_id FROM ps_file_tag_rule_unreached WHERE rule_id = {} AND file_id > {}
+             ORDER BY file_id LIMIT {}"
+        } else {
+            TAG_RETIREMENT_PAGE
+        };
+        let files = file_tag_page(self.datastore.read_exec(), page, &rule.id, after, 1000).await?;
+        let Some(last) = files.last().cloned() else {
+            return Ok(None);
+        };
+        let postgres = matches!(&self.datastore, StoreDatastore::Postgres { .. });
+        let live = live_media_file_predicate_for(&self.datastore, "mf");
+        let candidates = unreached_file_ids(
+            self.datastore.read_exec(),
+            postgres,
+            &live,
+            rule,
+            disabled,
+            &files,
+        )
+        .await?;
+        if candidates.is_empty() {
+            return Ok(Some(last));
+        }
+
+        let rule = rule.clone();
+        let disabled = disabled.to_vec();
+        let applied = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "sweep_unreached_file_tags",
+            move |tx| {
+                let (rule, disabled, candidates, live) = (
+                    rule.clone(),
+                    disabled.clone(),
+                    candidates.clone(),
+                    live.clone(),
+                );
+                Box::pin(async move {
+                    if !tag_rule_still_applies(tx, &rule).await? {
+                        return Ok(false);
+                    }
+                    lock_titles_of_files_tx(tx, &candidates).await?;
+                    let files = unreached_file_ids(
+                        SqlExec::Tx(tx),
+                        postgres,
+                        &live,
+                        &rule,
+                        &disabled,
+                        &candidates,
+                    )
+                    .await?;
+                    if !files.is_empty() {
+                        tx.execute(
+                            &retirement_delete_sql(postgres, false, false),
+                            &retirement_delete_args(&rule.id, &files),
+                        )
+                        .await?;
+                        clear_unreached_files(tx, &rule.id, &files).await?;
+                    }
+                    Ok(true)
+                })
+            },
+        )
+        .await?;
+        Ok(applied.then_some(last))
+    }
+
+    async fn list_rule_file_tag_retirements(
+        &self,
+        disabled: &[MediaFacet],
+        limit: i64,
+    ) -> AppResult<Vec<RuleFileTagRetirement>> {
+        let disabled_sql = retirement_facets_sql(&self.datastore);
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT w.rule_id, w.facet, r.current_revision_number, r.state, v.rego_source
+                 FROM ps_file_tag_rule_work w
+                 LEFT JOIN lifecycle_rule_sets r ON r.id = w.rule_id
+                 LEFT JOIN lifecycle_rule_revisions v
+                   ON v.rule_set_id = r.id AND v.revision_number = r.current_revision_number
+                      AND r.state <> 'disabled'
+                 WHERE {disabled_sql}
+                 ORDER BY w.facet, w.rule_id LIMIT {{}}"
+            ),
+            &[
+                SqlArg::Json(serde_json::json!(disabled)),
+                SqlArg::I64(limit),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(RuleFileTagRetirement {
+                rule_id: row.text("rule_id")?,
+                facet: row.text("facet")?,
+                revision: row.opt_i64("current_revision_number")?,
+                state: row.opt_text("state")?,
+                rego_source: row.opt_text("rego_source")?,
+            })
+        })
+        .collect()
+    }
+
+    async fn has_rule_file_tag_retirement(&self, disabled: &[MediaFacet]) -> AppResult<bool> {
+        let disabled_sql = retirement_facets_sql(&self.datastore);
+        Ok(SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            &format!("SELECT 1 FROM ps_file_tag_rule_work w WHERE {disabled_sql} LIMIT 1"),
+            &[SqlArg::Json(serde_json::json!(disabled))],
+        )
+        .await?
+        .is_some())
+    }
+
+    async fn retire_rule_file_tags(
+        &self,
+        work: &RuleFileTagRetirement,
+        retained_codes: Option<&[String]>,
+        limit: i64,
+    ) -> AppResult<bool> {
+        let work = work.clone();
+        let codes = retained_codes.map(|codes| SqlArg::Json(serde_json::json!(codes)));
+        SqlRuntime::run_in_transaction(&self.datastore, "retire_rule_file_tags", move |tx| {
+            let (work, codes) = (work.clone(), codes.clone());
+            Box::pin(async move { retire_tag_page(tx, &work, codes, limit).await })
         })
         .await
     }
@@ -759,4 +1007,449 @@ async fn change_assignments(
             OR ps_file_tag_assignments.measured_value IS DISTINCT FROM excluded.measured_value
             OR ps_file_tag_assignments.threshold IS DISTINCT FROM excluded.threshold",
     ).await
+}
+
+async fn lock_tag_rule(tx: &mut SqlTx<'_>, rule_id: &str) -> AppResult<Option<(i64, String)>> {
+    let lock = write_lock(tx);
+    SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &format!(
+            "SELECT current_revision_number, state FROM lifecycle_rule_sets WHERE id = {{}}{lock}"
+        ),
+        &[SqlArg::Text(rule_id.to_owned())],
+    )
+    .await?
+    .map(|row| Ok((row.i64("current_revision_number")?, row.text("state")?)))
+    .transpose()
+}
+
+async fn current_scope(tx: &mut SqlTx<'_>, rule_id: &str) -> AppResult<Vec<String>> {
+    SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        "SELECT library_id FROM lifecycle_rule_set_libraries WHERE rule_set_id = {} ORDER BY position",
+        &[SqlArg::Text(rule_id.to_owned())],
+    )
+    .await?
+    .iter()
+    .map(|row| row.text("library_id"))
+    .collect()
+}
+
+async fn tag_rule_still_applies(tx: &mut SqlTx<'_>, rule: &LifecycleRuleSet) -> AppResult<bool> {
+    Ok(lock_tag_rule(tx, &rule.id).await?
+        == Some((rule.current_revision_number, "enabled".to_owned()))
+        && current_scope(tx, &rule.id).await? == rule.library_ids)
+}
+
+#[derive(Default)]
+struct RuleTagChanges {
+    remove: Vec<[String; 2]>,
+    upsert: Vec<(String, String, RuleFileTagEvidence)>,
+    stage: Vec<(String, String)>,
+    unstage: Vec<String>,
+}
+
+impl RuleTagChanges {
+    fn is_empty(&self) -> bool {
+        self.remove.is_empty()
+            && self.upsert.is_empty()
+            && self.stage.is_empty()
+            && self.unstage.is_empty()
+    }
+}
+
+async fn plan_rule_tag_changes(
+    exec: SqlExec<'_, '_>,
+    postgres: bool,
+    lock: &str,
+    rule: &LifecycleRuleSet,
+    files: &[RuleFileTagFile],
+    stage_absences: bool,
+    live: &str,
+) -> AppResult<RuleTagChanges> {
+    let mut changes = RuleTagChanges::default();
+    let by_id: HashMap<_, _> = files
+        .iter()
+        .filter(|file| stage_absences || file.verdict.is_some())
+        .map(|file| (file.file_id.as_str(), file))
+        .collect();
+    if by_id.is_empty() {
+        return Ok(changes);
+    }
+    let ids = json_values(postgres);
+    let rule_id = SqlArg::Text(rule.id.clone());
+    let targets = SqlRuntime::fetch_all(
+        exec,
+        &format!(
+            "SELECT mf.id, mf.title_id, {LIBRARY_ID} AS library_id, t.facet,
+                    a.tag_id, a.measure, a.measured_value, a.threshold, u.title_id AS staged_title
+             FROM media_files mf JOIN titles t ON t.id = mf.title_id
+             LEFT JOIN ps_file_tag_assignments a ON a.file_id = mf.id AND a.rule_id = {{}}
+             LEFT JOIN ps_file_tag_rule_unreached u ON u.file_id = mf.id AND u.rule_id = {{}}
+             WHERE mf.id IN ({ids}) AND {live} ORDER BY mf.id{lock}"
+        ),
+        &[
+            rule_id.clone(),
+            rule_id,
+            SqlArg::Json(serde_json::json!(by_id.keys().collect::<Vec<_>>())),
+        ],
+    )
+    .await?;
+    let libraries: HashSet<_> = rule.library_ids.iter().map(String::as_str).collect();
+    let mut eligible = HashMap::new();
+    let mut old = HashMap::new();
+    let mut stage = HashMap::new();
+    let mut unstage = HashSet::new();
+    for row in targets {
+        let id = row.text("id")?;
+        let file = by_id[id.as_str()];
+        if (!libraries.is_empty() && !libraries.contains(file.library_id.as_str()))
+            || file.title_id != row.text("title_id")?
+            || file.library_id != row.text("library_id")?
+            || file.facet.as_str() != row.text("facet")?
+        {
+            continue;
+        }
+        let tag = row
+            .opt_text("tag_id")?
+            .filter(|tag| !is_file_tag_read_only(tag));
+        let staged_title = row.opt_text("staged_title")?;
+        let Some(verdict) = &file.verdict else {
+            if tag.is_some() && staged_title.as_deref() != Some(file.title_id.as_str()) {
+                stage.insert(id, file.title_id.clone());
+            }
+            continue;
+        };
+        if staged_title.is_some() {
+            unstage.insert(id.clone());
+        }
+        if let Some(tag) = tag {
+            if verdict.complete && !verdict.tags.contains_key(&tag) {
+                changes.remove.push([id.clone(), tag]);
+            } else {
+                old.insert(
+                    (id.clone(), tag),
+                    (
+                        row.text("measure")?,
+                        row.opt_text("measured_value")?,
+                        row.opt_text("threshold")?,
+                    ),
+                );
+            }
+        }
+        eligible.insert(id, verdict);
+    }
+    changes.stage = stage.into_iter().collect();
+    changes.unstage = unstage.into_iter().collect();
+    for (id, verdict) in eligible {
+        for (tag, mark) in &verdict.tags {
+            let Some(mark) = mark else {
+                continue;
+            };
+            if is_file_tag_read_only(tag) {
+                continue;
+            }
+            let existing = old.get(&(id.clone(), tag.clone()));
+            if existing.is_some_and(|(measure, value, threshold)| {
+                measure == mark.measure
+                    && value == &mark.measured_value
+                    && threshold.as_ref() == Some(&mark.threshold)
+            }) {
+                continue;
+            }
+            changes.upsert.push((id.clone(), tag.clone(), mark.clone()));
+        }
+    }
+    Ok(changes)
+}
+
+async fn write_rule_tag_changes(
+    tx: &mut SqlTx<'_>,
+    rule: &str,
+    changes: RuleTagChanges,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<()> {
+    let postgres = matches!(tx, SqlTx::Postgres(_));
+    let ids = json_values(postgres);
+    let rule_id = SqlArg::Text(rule.to_owned());
+    if !changes.remove.is_empty() {
+        let pairs = if postgres {
+            "jsonb_array_elements({})"
+        } else {
+            "json_each({})"
+        };
+        tx.execute(
+            &format!(
+                "DELETE FROM ps_file_tag_assignments WHERE rule_id = {{}}
+                 AND (file_id, tag_id) IN (SELECT value->>0, value->>1 FROM {pairs})"
+            ),
+            &[
+                rule_id.clone(),
+                SqlArg::Json(serde_json::json!(changes.remove)),
+            ],
+        )
+        .await?;
+    }
+    clear_unreached_files(tx, rule, &changes.unstage).await?;
+    let stage = changes
+        .stage
+        .into_iter()
+        .map(|(file, title)| vec![rule_id.clone(), SqlArg::Text(file), SqlArg::Text(title)])
+        .collect();
+    SqlRuntime::execute_batch_insert(
+        tx,
+        "INSERT INTO ps_file_tag_rule_unreached (rule_id, file_id, title_id)",
+        3,
+        stage,
+        "ON CONFLICT (rule_id, file_id) DO UPDATE SET title_id = excluded.title_id",
+    )
+    .await?;
+    if changes.upsert.is_empty() {
+        return Ok(());
+    }
+
+    let definitions: HashSet<_> = changes.upsert.iter().map(|(_, tag, _)| tag).collect();
+    let lock = if postgres { " FOR KEY SHARE" } else { "" };
+    let valid = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        &format!("SELECT id FROM ps_file_tag_definitions WHERE id IN ({ids}) ORDER BY id{lock}"),
+        &[SqlArg::Json(serde_json::json!(definitions))],
+    )
+    .await?
+    .iter()
+    .map(|row| row.text("id"))
+    .collect::<AppResult<HashSet<_>>>()?;
+    let rows = changes
+        .upsert
+        .into_iter()
+        .filter(|(_, tag, _)| valid.contains(tag))
+        .map(|(id, tag, evidence)| {
+            vec![
+                SqlArg::Text(id),
+                SqlArg::Text(tag),
+                rule_id.clone(),
+                SqlArg::Text(evidence.measure.to_owned()),
+                SqlArg::OptText(evidence.measured_value),
+                SqlArg::Text(evidence.threshold),
+                time_arg(postgres, at),
+            ]
+        })
+        .collect();
+    SqlRuntime::execute_batch_insert(
+        tx,
+        "INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, measure, measured_value, threshold, assigned_at)",
+        7, rows,
+        "ON CONFLICT (file_id, tag_id, rule_id) DO UPDATE SET measure = excluded.measure,
+         measured_value = excluded.measured_value, threshold = excluded.threshold, assigned_at = excluded.assigned_at",
+    ).await?;
+    Ok(())
+}
+
+async fn clear_unreached_files(
+    tx: &mut SqlTx<'_>,
+    rule_id: &str,
+    files: &[String],
+) -> AppResult<()> {
+    if !files.is_empty() {
+        let ids = json_values(matches!(tx, SqlTx::Postgres(_)));
+        tx.execute(
+            &format!(
+                "DELETE FROM ps_file_tag_rule_unreached WHERE rule_id = {{}} AND file_id IN ({ids})"
+            ),
+            &[
+                SqlArg::Text(rule_id.into()),
+                SqlArg::Json(serde_json::json!(files)),
+            ],
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+async fn file_tag_page(
+    exec: SqlExec<'_, '_>,
+    sql: &str,
+    rule_id: &str,
+    after: &str,
+    limit: i64,
+) -> AppResult<Vec<String>> {
+    SqlRuntime::fetch_all(
+        exec,
+        sql,
+        &[
+            SqlArg::Text(rule_id.into()),
+            SqlArg::Text(after.into()),
+            SqlArg::I64(limit),
+        ],
+    )
+    .await?
+    .iter()
+    .map(|row| row.text("file_id"))
+    .collect()
+}
+
+async fn unreached_file_ids(
+    exec: SqlExec<'_, '_>,
+    postgres: bool,
+    live: &str,
+    rule: &LifecycleRuleSet,
+    disabled: &[MediaFacet],
+    files: &[String],
+) -> AppResult<Vec<String>> {
+    let ids = json_values(postgres);
+    let outside_scope = if rule.library_ids.is_empty() {
+        String::new()
+    } else {
+        format!("OR {LIBRARY_ID} NOT IN ({ids})")
+    };
+    let mut args = vec![
+        SqlArg::Text(rule.id.clone()),
+        SqlArg::Text(EPISODE_SEGMENTS_TAG_ID.into()),
+        SqlArg::Text(rule.id.clone()),
+        SqlArg::Json(serde_json::json!(files)),
+        SqlArg::Json(serde_json::json!(disabled)),
+    ];
+    if !rule.library_ids.is_empty() {
+        args.push(SqlArg::Json(serde_json::json!(rule.library_ids)));
+    }
+    // For scoped walks this read also sees files whose title was skipped by
+    // the library filter. A file on a frozen facet never enters the sweep.
+    SqlRuntime::fetch_all(
+        exec,
+        &format!(
+            "SELECT DISTINCT mf.id FROM media_files mf JOIN titles t ON t.id = mf.title_id
+             JOIN ps_file_tag_assignments a ON a.file_id = mf.id AND a.rule_id = {{}} AND a.tag_id <> {{}}
+             LEFT JOIN ps_file_tag_rule_unreached u
+               ON u.rule_id = {{}} AND u.file_id = mf.id AND u.title_id = mf.title_id
+             WHERE mf.id IN ({ids}) AND {live} AND t.facet NOT IN ({ids})
+               AND (u.file_id IS NOT NULL {outside_scope})"
+        ),
+        &args,
+    ).await?.iter().map(|row| row.text("id")).collect()
+}
+
+fn retirement_facets_sql(datastore: &StoreDatastore) -> String {
+    let ids = json_values(matches!(datastore, StoreDatastore::Postgres { .. }));
+    format!("w.facet IN ('anime', 'movie', 'series') AND w.facet NOT IN ({ids})")
+}
+
+fn retirement_delete_args(rule: &str, files: &[String]) -> Vec<SqlArg> {
+    vec![
+        SqlArg::Text(rule.into()),
+        SqlArg::Text(EPISODE_SEGMENTS_TAG_ID.into()),
+        SqlArg::Json(serde_json::json!(files)),
+    ]
+}
+
+pub(super) fn retirement_delete_sql(postgres: bool, scoped: bool, edited: bool) -> String {
+    let ids = json_values(postgres);
+    // Keep the page on the DELETE so the rule/file index bounds the write
+    // before the independent test of retained tag definitions.
+    let mut sql = format!(
+        "DELETE FROM ps_file_tag_assignments WHERE rule_id = {{}} AND tag_id <> {{}}
+         AND file_id IN ({ids})"
+    );
+    if scoped && edited {
+        sql.push_str(&format!(
+            " AND (file_id IN ({ids}) OR tag_id NOT IN (
+                SELECT id FROM ps_file_tag_definitions WHERE code IN ({ids})))"
+        ));
+    } else if edited {
+        sql.push_str(&format!(
+            " AND tag_id NOT IN (SELECT id FROM ps_file_tag_definitions WHERE code IN ({ids}))"
+        ));
+    }
+    sql
+}
+
+async fn retire_tag_page(
+    tx: &mut SqlTx<'_>,
+    work: &RuleFileTagRetirement,
+    codes: Option<SqlArg>,
+    limit: i64,
+) -> AppResult<bool> {
+    let rule = lock_tag_rule(tx, &work.rule_id).await?;
+    if rule.as_ref().map(|(revision, _)| *revision) != work.revision
+        || rule.as_ref().map(|(_, state)| state.as_str()) != work.state.as_deref()
+    {
+        return Ok(false);
+    }
+    let lock = write_lock(tx);
+    let key = [
+        SqlArg::Text(work.rule_id.clone()),
+        SqlArg::Text(work.facet.clone()),
+    ];
+    let Some(cursor) =
+        SqlRuntime::fetch_optional(SqlExec::Tx(tx), &format!("{TAG_WORK_CURSOR}{lock}"), &key)
+            .await?
+    else {
+        return Ok(false);
+    };
+    let files = file_tag_page(
+        SqlExec::Tx(tx),
+        TAG_RETIREMENT_PAGE,
+        &work.rule_id,
+        &cursor.text("cursor")?,
+        limit,
+    )
+    .await?;
+    let Some(last) = files.last() else {
+        tx.execute(TAG_WORK_DONE, &key).await?;
+        return Ok(false);
+    };
+    lock_titles_of_files_tx(tx, &files).await?;
+    let postgres = matches!(tx, SqlTx::Postgres(_));
+    let ids = json_values(postgres);
+    let retire_all = rule.as_ref().is_none_or(|(_, state)| state == "disabled");
+    let scope: HashSet<_> = if retire_all {
+        HashSet::new()
+    } else {
+        current_scope(tx, &work.rule_id)
+            .await?
+            .into_iter()
+            .collect()
+    };
+    let mut facet_files = Vec::new();
+    let mut outside = Vec::new();
+    for row in SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        &format!(
+            "SELECT mf.id, {LIBRARY_ID} AS library_id FROM media_files mf JOIN titles t ON t.id = mf.title_id
+             WHERE mf.id IN ({ids}) AND t.facet = {{}}"
+        ),
+        &[SqlArg::Json(serde_json::json!(files)), key[1].clone()],
+    ).await? {
+        let id = row.text("id")?;
+        if !scope.is_empty() && !scope.contains(&row.text("library_id")?) {
+            outside.push(id.clone());
+        }
+        facet_files.push(id);
+    }
+    let codes = codes.filter(|_| !retire_all);
+    let targets = if retire_all || codes.is_some() {
+        &facet_files
+    } else {
+        &outside
+    };
+    if !targets.is_empty() {
+        let scoped = codes.is_some() && !outside.is_empty();
+        let mut args = retirement_delete_args(&work.rule_id, targets);
+        if scoped {
+            args.push(SqlArg::Json(serde_json::json!(outside)));
+        }
+        let edited = codes.is_some();
+        args.extend(codes);
+        tx.execute(&retirement_delete_sql(postgres, scoped, edited), &args)
+            .await?;
+    }
+    if files.len() < limit as usize {
+        tx.execute(TAG_WORK_DONE, &key).await?;
+        return Ok(false);
+    }
+    tx.execute(
+        TAG_WORK_SAVE,
+        &[key[0].clone(), key[1].clone(), SqlArg::Text(last.clone())],
+    )
+    .await?;
+    Ok(true)
 }

@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const hu: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "A beszerzési forrás nem található.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "A kapcsolt indexelő nem érhető el.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Válasszon Torznab vagy Newznab indexelőt.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Az aktív vagy kezelt indexelőt a saját beállításaiban módosítsa.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Az indexelő már hozzá van kapcsolva.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "A források beállításai megváltoztak. Töltse újra az oldalt, és próbálja újra.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Használjon pozitív korlátokat, és együtt adja meg a kéréskorlátot és az időablakot.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Adjon meg 2–100 különböző forrást.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Ellenőrizze az indexelő nevét, címét, hitelesítő adatait és letöltőkliensét.",
   "settings.defaultMonitorType": "Alapértelmezett figyelés új címeknél",
   "settings.defaultMonitorTypeHelp":
     "Kezdeti kijelölés cím hozzáadásakor vagy kérésekor. A meglévő címek és listafeliratkozások nem változnak.",
@@ -14583,8 +14601,6 @@ const hu: LocaleDictionary = {
     "Az áthelyezés által megnevezett könyvtár nem létezik.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Az áthelyezés által megnevezett gyökérmappa nem beállított könyvtárgyökér.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "A fájlcímkézési műveletek csak az előnézetben érhetők el.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "A fájl nem tartozik az értékelt elem aktuális fájljai közé.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

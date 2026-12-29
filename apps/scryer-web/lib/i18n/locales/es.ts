@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const es: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "No se encontró la fuente de adquisición.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "El indexador vinculado no está disponible.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Selecciona un indexador Torznab o Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Edita el indexador activo o gestionado en sus propios ajustes.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "El indexador ya está vinculado.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Los ajustes de las fuentes han cambiado. Vuelve a cargar la página e inténtalo de nuevo.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Usa límites positivos y define juntos el límite de solicitudes y el intervalo.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Indica entre 2 y 100 fuentes distintas.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Comprueba el nombre, la dirección, las credenciales y el cliente de descargas del indexador.",
   "settings.defaultMonitorType":
     "Monitorización predeterminada para títulos nuevos",
   "settings.defaultMonitorTypeHelp":
@@ -14456,8 +14474,6 @@ const es: LocaleDictionary = {
     "La biblioteca que indica este movimiento no existe.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "La carpeta raíz que indica este movimiento no es una raíz de biblioteca configurada.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Las acciones de etiquetas de archivos solo están disponibles en la vista previa.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "El archivo no pertenece a los archivos vigentes del elemento evaluado.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

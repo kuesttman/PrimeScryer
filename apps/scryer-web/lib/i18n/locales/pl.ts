@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const pl: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "Nie znaleziono źródła pozyskiwania.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Powiązany indeksator jest niedostępny.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Wybierz indeksator Torznab lub Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Edytuj aktywny lub zarządzany indeksator w jego ustawieniach.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Indeksator jest już powiązany.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Ustawienia źródeł się zmieniły. Odśwież stronę i spróbuj ponownie.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Używaj dodatnich limitów i ustaw limit żądań razem z oknem czasowym.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Podaj od 2 do 100 różnych źródeł.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Sprawdź nazwę, adres, dane uwierzytelniające i klienta pobierania indeksatora.",
   "settings.defaultMonitorType": "Domyślne monitorowanie nowych tytułów",
   "settings.defaultMonitorTypeHelp":
     "Początkowy wybór przy dodawaniu tytułu lub prośbie o niego. Istniejące tytuły i subskrypcje list pozostają bez zmian.",
@@ -14702,8 +14720,6 @@ const pl: LocaleDictionary = {
     "Biblioteka wskazana przez to przeniesienie nie istnieje.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Folder główny wskazany przez to przeniesienie nie jest skonfigurowanym folderem głównym biblioteki.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Akcje dotyczące tagów plików są dostępne tylko w podglądzie.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Plik nie należy do aktualnych plików ocenianego elementu.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

@@ -1,6 +1,21 @@
 import type { LocaleDictionary } from "../types";
 
 const zh_HK: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "找不到擷取來源。",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING": "已連結的索引器無法使用。",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "請選擇 Torznab 或 Newznab 索引器。",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "請在索引器本身的設定中修改已啟用或受管理的索引器。",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED": "此索引器已連結。",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "來源設定已變更。請重新載入頁面再試。",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "請使用正數，並一併設定請求上限及時段。",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "請指定 2 至 100 個不同的來源。",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "請檢查索引器的名稱、網址、認證資料和下載客戶端。",
   "settings.defaultMonitorType": "新作品的預設監控方式",
   "settings.defaultMonitorTypeHelp":
     "新增或請求作品時的初始選項。現有作品與清單訂閱不受影響。",
@@ -13095,8 +13110,6 @@ const zh_HK: LocaleDictionary = {
   "error.reason.LIFECYCLE_MOVE_LIBRARY_NOT_FOUND": "此移動指定的媒體庫不存在。",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "此移動指定的根資料夾不是已設定的媒體庫根目錄。",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "檔案標籤操作只可在預覽中使用。",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "此檔案不屬於受評估項目的有效檔案。",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

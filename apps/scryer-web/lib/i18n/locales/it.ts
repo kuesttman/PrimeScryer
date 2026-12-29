@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const it: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "Fonte di acquisizione non trovata.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "L’indicizzatore collegato non è disponibile.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Seleziona un indicizzatore Torznab o Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Modifica l’indicizzatore attivo o gestito nelle sue impostazioni.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "L’indicizzatore è già collegato.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Le impostazioni delle fonti sono cambiate. Ricarica la pagina e riprova.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Usa limiti positivi e imposta insieme il limite di richieste e la finestra temporale.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Indica da 2 a 100 fonti distinte.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Controlla il nome, l’indirizzo, le credenziali e il client di download dell’indicizzatore.",
   "settings.defaultMonitorType": "Monitoraggio predefinito per i nuovi titoli",
   "settings.defaultMonitorTypeHelp":
     "Selezione iniziale quando aggiungi o richiedi un titolo. I titoli esistenti e le sottoscrizioni alle liste non cambiano.",
@@ -14401,8 +14419,6 @@ const it: LocaleDictionary = {
     "La libreria indicata da questo spostamento non esiste.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "La cartella radice indicata da questo spostamento non è una radice di libreria configurata.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Le azioni sulle etichette dei file sono disponibili solo in anteprima.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Il file non appartiene ai file attivi dell’elemento valutato.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

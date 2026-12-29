@@ -1095,6 +1095,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // inventory adds four: 280->284. Tagged media files add one: 284->285.
     // Identification adds four: 285->289. Movie file reviews add one: 289->290.
     assert!(query_field_names.contains(&"taggedMediaFiles"));
+    assert!(query_field_names.contains(&"acquisitionSources"));
     assert_eq!(
         query_field_count, 290,
         "query fields: {query_field_names:?}"
@@ -1485,9 +1486,23 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
-    // Intake inventory and identification: 407->416. Missing inventory decisions: 416->418.
+    // Intake inventory adds six mutations and identification adds three: 407->416.
+    for field in [
+        "createAcquisitionSource",
+        "linkAcquisitionSource",
+        "updateAcquisitionSource",
+        "setAcquisitionSourceEnabled",
+        "reorderAcquisitionSources",
+        "unlinkAcquisitionSource",
+    ] {
+        assert!(
+            mutation_field_names.contains(&field),
+            "missing mutation {field}"
+        );
+    }
+    // Missing inventory decisions add two and acquisition sources six: 416->424.
     assert_eq!(
-        mutation_field_count, 418,
+        mutation_field_count, 424,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2476,7 +2491,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Intake identification adds nine objects, three inputs and three enums: 1473->1488.
         // File tag preview adds three objects and one enum: 1488->1492.
         // Editorial decisions add two objects, one input and two enums: 1492->1497.
-        1497,
+        // Acquisition sources add two objects, four inputs, an enum and a scalar: 1497->1505.
+        1505,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2663,7 +2679,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Tagged media files add seven payloads: 780->787.
     // Intake identification: 787->796.
     // File tag preview adds three payloads: 796->799.
-    assert_eq!(kind_count("OBJECT"), 801);
+    // Editorial decisions and acquisition sources add two payloads each: 799->803.
+    assert_eq!(kind_count("OBJECT"), 803);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2717,7 +2734,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The intake inventory adds one input: 326->327.
     // Tagged media files add one input: 327->328.
     // Intake identification: 328->331.
-    assert_eq!(kind_count("INPUT_OBJECT"), 332);
+    assert_eq!(kind_count("INPUT_OBJECT"), 336);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2812,14 +2829,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The intake inventory adds two enums: 341->343.
     // Intake identification: 343->346.
     // File tag preview adds one enum: 346->347.
-    assert_eq!(kind_count("ENUM"), 349);
+    assert_eq!(kind_count("ENUM"), 350);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:
     // SCALAR 11->12.
     // The Google client and return carry their own sensitive scalar:
     // SCALAR 12->13.
-    assert_eq!(kind_count("SCALAR"), 13);
+    assert_eq!(kind_count("SCALAR"), 14);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
     assert!(mutation_field_names.contains(&"diagnoseMediaFile"));

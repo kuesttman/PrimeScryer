@@ -1,6 +1,23 @@
 import type { LocaleDictionary } from "../types";
 
 const cs: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "Zdroj pro získávání nebyl nalezen.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Propojený indexer není dostupný.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Vyberte indexer Torznab nebo Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Aktivní nebo spravovaný indexer upravte v jeho vlastním nastavení.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED": "Indexer je již propojen.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Nastavení zdrojů se změnilo. Načtěte stránku znovu a opakujte pokus.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Použijte kladné limity a nastavte společně limit požadavků a časové okno.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Zadejte 2 až 100 různých zdrojů.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Zkontrolujte název, adresu, přihlašovací údaje a klienta stahování indexeru.",
   "settings.defaultMonitorType": "Výchozí sledování nových titulů",
   "settings.defaultMonitorTypeHelp":
     "Počáteční volba při přidávání nebo vyžádání titulu. Existující tituly a odběry seznamů se nemění.",
@@ -14390,8 +14407,6 @@ const cs: LocaleDictionary = {
     "Knihovna, kterou tento přesun uvádí, neexistuje.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Kořenová složka, kterou tento přesun uvádí, není nastaveným kořenem knihovny.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Akce se štítky souborů jsou dostupné pouze v náhledu.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Soubor nepatří mezi aktuální soubory vyhodnocované položky.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

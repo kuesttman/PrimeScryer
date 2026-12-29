@@ -1,6 +1,23 @@
 import type { LocaleDictionary } from "../types";
 
 const ru: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Источник получения не найден.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Связанный индексатор недоступен.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Выберите индексатор Torznab или Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Измените активный или управляемый индексатор в его собственных настройках.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Индексатор уже связан с источником.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Настройки источников изменились. Обновите страницу и повторите попытку.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Используйте положительные значения и задавайте лимит запросов вместе с интервалом.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Укажите от 2 до 100 разных источников.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Проверьте имя, адрес, учётные данные и клиент загрузки индексатора.",
   "settings.defaultMonitorType": "Отслеживание новых тайтлов по умолчанию",
   "settings.defaultMonitorTypeHelp":
     "Начальный выбор при добавлении или запросе тайтла. Существующие тайтлы и подписки на списки не меняются.",
@@ -7525,8 +7542,6 @@ const ru: LocaleDictionary = {
     "Библиотека, указанная для перемещения, не существует.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Корневая папка, указанная для перемещения, не является настроенным корнем библиотеки.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Действия с метками файлов доступны только в предварительном просмотре.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Файл не входит в список активных файлов проверяемого элемента.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

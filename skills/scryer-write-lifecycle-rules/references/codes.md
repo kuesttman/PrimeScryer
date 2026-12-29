@@ -54,7 +54,6 @@ State changes:
 | --- | --- |
 | `LIFECYCLE_ARM_CONFIRMATION_STALE`, `LIFECYCLE_ARM_COUNT_MISMATCH` (extension `currentCount`), `LIFECYCLE_RULE_CHANGED_WHILE_CONFIRMING` | Arming a deleting rule needs a fresh confirmation; the operator re-reviews in the web UI. |
 | `LIFECYCLE_RULE_HAS_NO_EFFECT` | The rule's actions never change anything; it can only run as a dry run. |
-| `LIFECYCLE_FILE_TAG_PREVIEW_ONLY` | Keep file tag rules disabled and run on-demand previews. |
 | `LIFECYCLE_RULE_ACTIONS_UNREADABLE` | Saved before rules declared actions; save the source again. |
 | `LIFECYCLE_ACTION_RUN_RULE_REQUIRED` | Acting now needs a rule; this skill never acts now. |
 
