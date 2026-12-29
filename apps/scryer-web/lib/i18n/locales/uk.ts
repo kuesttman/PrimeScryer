@@ -10395,6 +10395,11 @@ const uk: LocaleDictionary = {
   "missingInventory.firstPage": "Перша сторінка",
   "missingInventory.titles": "Назви",
   "missingInventory.arc": "Сюжетна арка {{number}}",
+  "missingInventory.export": "Експортувати",
+  "missingInventory.exporting": "Триває експорт…",
+  "missingInventory.exportFormat": "Формат експорту",
+  "missingInventory.exportFailed": "Не вдалося завершити експорт.",
+  "missingInventory.exportInvalid": "Неприпустимий формат експорту або фільтр.",
   "missingInventory.cursorInvalid":
     "Сторінка більше не дійсна. Поверніться на першу сторінку.",
   "missingInventory.scopeNotFound": "Назву або колекцію не знайдено.",

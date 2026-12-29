@@ -10373,6 +10373,11 @@ const sr: LocaleDictionary = {
   "missingInventory.firstPage": "Prva stranica",
   "missingInventory.titles": "Naslovi",
   "missingInventory.arc": "Narativni luk {{number}}",
+  "missingInventory.export": "Извези",
+  "missingInventory.exporting": "Извоз је у току…",
+  "missingInventory.exportFormat": "Формат извоза",
+  "missingInventory.exportFailed": "Извоз није могао да се заврши.",
+  "missingInventory.exportInvalid": "Формат извоза или филтер није важећи.",
   "missingInventory.cursorInvalid":
     "Stranica više nije važeća. Vratite se na prvu stranicu.",
   "missingInventory.scopeNotFound": "Naslov ili kolekcija nisu pronađeni.",

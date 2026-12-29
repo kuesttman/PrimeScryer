@@ -10295,6 +10295,12 @@ const ja: LocaleDictionary = {
   "missingInventory.firstPage": "最初のページ",
   "missingInventory.titles": "タイトル",
   "missingInventory.arc": "第{{number}}編",
+  "missingInventory.export": "エクスポート",
+  "missingInventory.exporting": "エクスポート中…",
+  "missingInventory.exportFormat": "エクスポート形式",
+  "missingInventory.exportFailed": "エクスポートを完了できませんでした。",
+  "missingInventory.exportInvalid":
+    "エクスポート形式またはフィルターが無効です。",
   "missingInventory.cursorInvalid":
     "このページは無効になりました。最初のページに戻ってください。",
   "missingInventory.scopeNotFound":

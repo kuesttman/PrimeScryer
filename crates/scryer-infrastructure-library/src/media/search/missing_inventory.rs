@@ -11,6 +11,10 @@ use super::media_file_store::live_media_file_predicate_for;
 use crate::media::episode_air::episode_aired_by_sql;
 use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore};
 
+#[path = "missing_inventory_export.rs"]
+mod export;
+pub(crate) use export::export;
+
 #[cfg(test)]
 #[path = "missing_inventory_tests.rs"]
 mod tests;
@@ -122,26 +126,25 @@ fn gap_matches(gap: Gap, missing: &str, eligible: &str) -> String {
 }
 
 fn titles_scope(datastore: &StoreDatastore, query: &TitleQuery<'_>) -> (String, Vec<SqlArg>) {
-    let (predicate, arg) = if let [library_id] = query.library_ids {
-        ("t.library_id = {}", SqlArg::Text(library_id.clone()))
-    } else {
-        // The authorized set occupies one bind on either engine. PostgreSQL
-        // can apply a scalar array comparison directly to the catalog index.
-        let predicate = match datastore {
-            StoreDatastore::Sqlite { .. } => "t.library_id IN (SELECT value FROM json_each({}))",
-            StoreDatastore::Postgres { .. } => {
-                "t.library_id = ANY (ARRAY(SELECT jsonb_array_elements_text({})))"
-            }
-        };
-        (
-            predicate,
-            SqlArg::Json(serde_json::json!(query.library_ids)),
-        )
-    };
+    let (predicate, arg) = id_scope(datastore, "t.library_id", query.library_ids);
     let mut scope = format!("{ACTIVE} AND {predicate}");
     let mut args = vec![arg];
     add_facet(&mut scope, &mut args, query.filter, datastore);
     (scope, args)
+}
+
+fn id_scope(datastore: &StoreDatastore, column: &str, ids: &[String]) -> (String, SqlArg) {
+    if let [id] = ids {
+        return (format!("{column} = {{}}"), SqlArg::Text(id.clone()));
+    }
+    // The set occupies one bind on either engine.
+    let predicate = match datastore {
+        StoreDatastore::Sqlite { .. } => format!("{column} IN (SELECT value FROM json_each({{}}))"),
+        StoreDatastore::Postgres { .. } => {
+            format!("{column} = ANY (ARRAY(SELECT jsonb_array_elements_text({{}})))")
+        }
+    };
+    (predicate, SqlArg::Json(serde_json::json!(ids)))
 }
 
 fn add_facet(
@@ -181,7 +184,7 @@ fn title_page_sql(
     let sort = format!("t.catalog_sort_key COLLATE {collation}");
     let tie = format!("t.catalog_name_tie_key COLLATE {collation}");
     let id = format!("t.id COLLATE {collation}");
-    let order = format!("t.library_id, {sort}, {tie}, {YEAR_NULL}, t.year, {id}");
+    let order = title_order(predicates);
     if let Some(after) = &query.window.after {
         scope.push_str(&format!(
             " AND (t.library_id, {sort}) >= ({{}}, {{}}) AND (
@@ -222,6 +225,23 @@ fn title_page_sql(
     (sql, args)
 }
 
+fn title_order(predicates: &InventorySql) -> String {
+    let collation = predicates.collation;
+    format!(
+        "t.library_id, t.catalog_sort_key COLLATE {collation}, t.catalog_name_tie_key COLLATE {collation}, {YEAR_NULL}, t.year, t.id COLLATE {collation}"
+    )
+}
+
+fn title_key(row: &SqlRow) -> AppResult<TitleKey> {
+    Ok(TitleKey {
+        id: row.text("id")?,
+        library_id: row.text("library_id")?,
+        sort_key: row.text("catalog_sort_key")?,
+        tie_key: row.text("catalog_name_tie_key")?,
+        year: row.opt_i32("year")?,
+    })
+}
+
 fn decode_counts(row: &SqlRow) -> AppResult<Counts> {
     Ok(Counts {
         movies: row.i64("movies")?,
@@ -245,13 +265,7 @@ pub(crate) async fn titles(
             .iter()
             .map(|row| {
                 Ok(MissingTitle {
-                    key: TitleKey {
-                        id: row.text("id")?,
-                        library_id: row.text("library_id")?,
-                        sort_key: row.text("catalog_sort_key")?,
-                        tie_key: row.text("catalog_name_tie_key")?,
-                        year: row.opt_i32("year")?,
-                    },
+                    key: title_key(row)?,
                     name: row.text("name")?,
                     facet: MediaFacet::parse(&row.text("facet")?)
                         .ok_or_else(|| AppError::Repository("invalid inventory facet".into()))?,

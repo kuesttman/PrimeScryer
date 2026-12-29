@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { ClipboardList, RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ClipboardList, Download, Loader2, RefreshCw } from "lucide-react";
 import { useQuery, type CombinedError } from "urql";
 
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
@@ -18,7 +18,15 @@ import {
   missingInventoryEpisodesQuery,
   missingInventoryLibrariesQuery,
 } from "@/lib/graphql/missing-inventory";
+import { scryerFetch } from "@/lib/graphql/urql-client";
+import { getAuthToken } from "@/lib/hooks/use-auth";
+import { buildAppUrl } from "@/lib/runtime-config";
 import type { Facet, LibraryRecord } from "@/lib/types/titles";
+import { missingInventoryExportErrorMessage } from "@/lib/utils/missing-inventory-export-error";
+import {
+  filenameFromContentDisposition,
+  saveDownloadResponse,
+} from "@/lib/utils/save-download-response";
 
 const GAP_OPTIONS = {
   ANY_GAP: "missingInventory.anyGap",
@@ -353,6 +361,102 @@ function InventoryResults({
   );
 }
 
+function InventoryExport({ filter }: { filter: InventoryFilter }) {
+  const t = useTranslate();
+  const [format, setFormat] = useState<"m3u" | "csv">("m3u");
+  const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const active = useRef<AbortController | null>(null);
+
+  useEffect(() => () => active.current?.abort(), []);
+
+  async function exportInventory() {
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setExporting(true);
+    setError(null);
+    try {
+      const token = getAuthToken();
+      const response = await scryerFetch(
+        buildAppUrl("/api/missing-inventory/export"),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            format,
+            filter: {
+              ...filter,
+              facets: filter.facets.map((facet) => facet.toLowerCase()),
+            },
+          }),
+          signal: controller.signal,
+        },
+      );
+      if (!response.ok) {
+        const message = await missingInventoryExportErrorMessage(response, t);
+        if (!controller.signal.aborted) setError(message);
+        return;
+      }
+      await saveDownloadResponse(
+        response,
+        filenameFromContentDisposition(
+          response.headers.get("content-disposition"),
+          `primescryer-missing.${format}`,
+        ),
+      );
+    } catch {
+      if (!controller.signal.aborted)
+        setError(t("missingInventory.exportFailed"));
+    } finally {
+      if (!controller.signal.aborted) setExporting(false);
+      // Also drops an unread response if the operator dismissed the save picker.
+      controller.abort();
+      active.current = null;
+    }
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+          aria-label={t("missingInventory.exportFormat")}
+          value={format}
+          disabled={exporting}
+          onChange={(event) =>
+            setFormat(event.target.value === "csv" ? "csv" : "m3u")
+          }
+        >
+          <option value="m3u">M3U</option>
+          <option value="csv">CSV</option>
+        </select>
+        <Button
+          variant="secondary"
+          disabled={exporting}
+          aria-busy={exporting}
+          onClick={() => void exportInventory()}
+        >
+          {exporting ? <Loader2 className="animate-spin" /> : <Download />}
+          <span role="status">
+            {exporting
+              ? t("missingInventory.exporting")
+              : t("missingInventory.export")}
+          </span>
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function MissingInventoryView() {
   const t = useTranslate();
   const { facets, ids, isVisible } = useFacets();
@@ -434,6 +538,7 @@ export function MissingInventoryView() {
             ))}
           </select>
         </div>
+        <InventoryExport filter={filter} />
         {libraryResult.error && <InventoryError error={libraryResult.error} />}
         <InventoryResults
           key={JSON.stringify([filter, revision])}

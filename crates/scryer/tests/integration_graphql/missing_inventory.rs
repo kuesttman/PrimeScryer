@@ -8,11 +8,13 @@ use scryer_application::drive_connections::{
     },
     ports::{DriveGateway, DriveResult, PendingAuthorization, SystemDriveClock},
 };
-use scryer_application::{LibraryFile, LibraryFileBatchReceiver, LibraryScanner};
+use scryer_application::missing_inventory::{ExportFormat, Filter, Gap};
+use scryer_application::{AppUseCase, LibraryFile, LibraryFileBatchReceiver, LibraryScanner};
 use scryer_infrastructure_library::drive_connections::{
     DriveConnectionStore, KeyedDriveSecretCipher,
 };
 use std::{
+    collections::HashSet,
     future::{Future, poll_fn},
     sync::{
         Arc,
@@ -65,7 +67,13 @@ const CATALOG: &str = "INSERT INTO titles (id, name, facet, library_id, monitore
          INSERT INTO ps_episode_file_segments
             (id, batch_id, row_number, title_id, library_id, file_id, file_path, profile_slot, created_at)
          VALUES ('receipt', 'batch', 1, 'show', 'series_default_library', 'segment',
-                 '/synthetic/segment.mkv', 'primary', '2020-01-01');";
+                 '/synthetic/segment.mkv', 'primary', '2020-01-01');
+         UPDATE titles SET name = '=Film\r\n#EXTM3U\t', imdb_id = 'tt1234567', first_aired = '2020-01-01'
+             WHERE id = 'film';
+         UPDATE episodes SET title = '@Episode\r\nTitle', tmdb_id = '42' WHERE id = 'e2';
+         INSERT INTO episode_external_ids (id, episode_id, title_id, source, external_id,
+                                          provenance, created_at, updated_at)
+         VALUES ('e2-ext', 'e2', 'show', 'tvdb', '123', 'metadata', '2020-01-01', '2020-01-01');";
 
 #[derive(Default)]
 struct UnexpectedIo(AtomicUsize);
@@ -264,6 +272,22 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
     for server in watched {
         requests_before.push(server.received_requests().await.unwrap().len());
     }
+    sqlx::raw_sql(
+        "INSERT INTO ps_catalog_sources (id, name, adapter, origin, enabled, created_at, updated_at)
+         VALUES ('export-test-source', 'Export test source', 'm3u', 'url', TRUE, '2020-01-01', '2020-01-01');
+         CREATE TRIGGER reject_download_insert BEFORE INSERT ON download_submissions
+         BEGIN SELECT RAISE(ABORT, 'export must not create download submissions'); END;
+         CREATE TRIGGER reject_sync_insert BEFORE INSERT ON discovery_sync_runs
+         BEGIN SELECT RAISE(ABORT, 'export must not create sync runs'); END;
+         CREATE TRIGGER reject_source_snapshot BEFORE INSERT ON ps_catalog_source_snapshots
+         BEGIN SELECT RAISE(ABORT, 'export must not sync catalog sources'); END;
+         CREATE TRIGGER reject_source_schedule BEFORE UPDATE ON ps_catalog_sources
+         BEGIN SELECT RAISE(ABORT, 'export must not schedule catalog sources'); END;",
+    )
+    .execute(db)
+    .await
+    .unwrap();
+    assert_export_pagination(&ctx.app, &admin).await;
 
     let query = format!(
         "query($after: String, $filter: MissingLibraryFilter) {{
@@ -359,6 +383,19 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
     );
     let mut unprivileged = restricted.clone();
     unprivileged.authorization.libraries.clear();
+    let mut excluded = ctx
+        .app
+        .missing_inventory_export(
+            &restricted,
+            Filter {
+                library_ids: vec!["series_default_library".into()],
+                ..Filter::default()
+            },
+            ExportFormat::M3u,
+        )
+        .await
+        .unwrap();
+    assert!(excluded.next_page().await.unwrap().is_empty());
     let details = [
         "missingLibrarySeasons(titleId: $title) { items { id } }",
         r#"missingLibraryEpisodes(titleId: $title, collectionId: "s1") { items { id } }"#,
@@ -416,6 +453,165 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
     for (server, before) in watched.into_iter().zip(requests_before) {
         assert_eq!(server.received_requests().await.unwrap().len(), before);
     }
+}
+
+async fn assert_export_pagination(app: &AppUseCase, actor: &scryer_domain::User) {
+    let mut viewer = actor.clone();
+    viewer.authorization = UserAuthorization {
+        app: AppPermissionMask::NONE,
+        libraries: HashMap::from([(
+            "movie_default_library".to_string(),
+            LibraryPermissionMask::from_permission(LibraryPermission::View),
+        )]),
+        loaded: true,
+        ..Default::default()
+    };
+    assert!(matches!(
+        app.missing_inventory_export(&viewer, Filter::default(), ExportFormat::M3u)
+            .await,
+        Err(AppError::UnauthorizedReason {
+            reason: "AUTHORIZATION_LIBRARY_ACCESS_DENIED",
+            ..
+        })
+    ));
+    let cases = [
+        (Gap::AnyGap, vec!["ae1", "ae2", "e2", "e4", "extra", "film"]),
+        (Gap::WholeSeasonMissing, vec!["ae1", "ae2", "e4"]),
+        (Gap::ExactlyOneEpisodeMissing, vec!["e2", "e4", "extra"]),
+    ];
+    for (gap, expected) in cases {
+        let mut reader = app
+            .missing_inventory_export(
+                actor,
+                Filter {
+                    gap,
+                    ..Filter::default()
+                },
+                ExportFormat::Csv,
+            )
+            .await
+            .unwrap();
+        let mut ids = Vec::new();
+        let mut ended = false;
+        for _ in 0..10 {
+            let page = tokio::time::timeout(Duration::from_secs(30), reader.next_page())
+                .await
+                .unwrap()
+                .unwrap();
+            if page.is_empty() {
+                ended = true;
+                break;
+            }
+            for item in page {
+                if item.id == "film" {
+                    assert_eq!(item.title, "=Film\r\n#EXTM3U\t");
+                    assert_eq!(item.date.as_deref(), Some("2020-01-01"));
+                    assert_eq!(item.external_ids.unwrap()["title"][0]["value"], "tt1234567");
+                } else if item.id == "e2" {
+                    assert_eq!(
+                        item.episode.unwrap().title.as_deref(),
+                        Some("@Episode\r\nTitle")
+                    );
+                    assert_eq!(item.date.as_deref(), Some("2020-01-02"));
+                    let external_ids = item.external_ids.unwrap();
+                    assert_eq!(external_ids["episode"][0]["value"], "42");
+                    assert_eq!(external_ids["episode"][1]["value"], "123");
+                }
+                ids.push(item.id);
+            }
+        }
+        assert!(ended, "export did not finish");
+        ids.sort_unstable();
+        assert_eq!(ids, expected);
+    }
+}
+
+const EXPORT_CURSOR_CATALOG: &str = "
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 105)
+    INSERT INTO titles (id, name, facet, library_id, root_folder_id, monitored, status, created_at)
+    SELECT 'export-film-' || CAST(i AS TEXT), 'Same name', 'movie', 'movie_default_library',
+           'canonical_root_for_movie_default_library', FALSE, 'active', '2020-01-01' FROM n;
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 105)
+    INSERT INTO collections (id, title_id, collection_type, collection_index, monitored, created_at)
+    SELECT 'export-season-' || CAST(i AS TEXT), 'show', 'season', CAST(i + 10 AS TEXT),
+           FALSE, '2020-01-01' FROM n;
+    INSERT INTO collections (id, title_id, collection_type, collection_index, monitored, created_at)
+    VALUES ('export-season-big', 'show', 'season', '999', FALSE, '2020-01-01');
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 105)
+    INSERT INTO episodes (id, title_id, collection_id, episode_type, episode_number,
+                          air_date, monitored, created_at)
+    SELECT 'export-episode-' || CAST(i AS TEXT), 'show', 'export-season-' || CAST(i AS TEXT),
+           'standard', '1', '2020-01-01', FALSE, '2020-01-01' FROM n
+    UNION ALL
+    SELECT 'export-big-' || CAST(i AS TEXT), 'show', 'export-season-big', 'standard',
+           CAST(i AS TEXT), '2020-01-02', FALSE, '2020-01-01' FROM n;";
+
+async fn assert_export_cursor(app: &AppUseCase, actor: &scryer_domain::User) {
+    for (gap, prefixes) in [
+        (
+            Gap::AnyGap,
+            vec!["export-film-", "export-episode-", "export-big-"],
+        ),
+        (
+            Gap::WholeSeasonMissing,
+            vec!["export-episode-", "export-big-"],
+        ),
+        (Gap::ExactlyOneEpisodeMissing, vec!["export-episode-"]),
+    ] {
+        let mut reader = app
+            .missing_inventory_export(
+                actor,
+                Filter {
+                    gap,
+                    ..Filter::default()
+                },
+                ExportFormat::M3u,
+            )
+            .await
+            .unwrap();
+        let mut expected: HashSet<_> = prefixes
+            .into_iter()
+            .flat_map(|prefix| (1..=105).map(move |number| format!("{prefix}{number}")))
+            .collect();
+        // The fixture has fewer than ten pages even with separate film and episode batches.
+        let mut ended = false;
+        for _ in 0..10 {
+            let page = tokio::time::timeout(Duration::from_secs(30), reader.next_page())
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(page.len() <= 100);
+            if page.is_empty() {
+                assert!(expected.is_empty(), "missing export rows: {expected:?}");
+                ended = true;
+                break;
+            }
+            for item in page
+                .into_iter()
+                .filter(|item| item.id.starts_with("export-"))
+            {
+                assert!(
+                    expected.remove(&item.id),
+                    "duplicate or extra export row: {}",
+                    item.id
+                );
+            }
+        }
+        assert!(ended, "export did not finish after all cursor pages");
+    }
+}
+
+#[tokio::test]
+async fn missing_inventory_export_sqlite_crosses_title_collection_and_episode_cursors() {
+    let ctx = TestContext::new().await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let pool = ctx.db.pool();
+    sqlx::raw_sql(CATALOG).execute(pool).await.unwrap();
+    sqlx::raw_sql(EXPORT_CURSOR_CATALOG)
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_export_cursor(&ctx.app, &actor).await;
 }
 
 // Equal names and years, a null year, reverse-ordered IDs, decimal and null
@@ -672,7 +868,8 @@ async fn missing_inventory_postgres_matches_catalog_semantics() {
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_libraries(libraries));
-    let schema = scryer_interface::build_schema(app, ctx.auth_runtime.clone());
+    assert_export_pagination(&app, &actor).await;
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
     let query = format!(
         r#"{{
             missingLibraryTitles(filter: {{gap: WHOLE_SEASON_MISSING}}, first: 1) {{ {SELECT} }}
@@ -688,6 +885,11 @@ async fn missing_inventory_postgres_matches_catalog_semantics() {
         .await
         .unwrap();
     assert_inventory_pagination(&schema, &actor).await;
+    sqlx::raw_sql(EXPORT_CURSOR_CATALOG)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_export_cursor(&app, &actor).await;
 
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(

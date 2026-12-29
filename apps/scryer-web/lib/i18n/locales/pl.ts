@@ -10489,6 +10489,12 @@ const pl: LocaleDictionary = {
   "missingInventory.firstPage": "Pierwsza strona",
   "missingInventory.titles": "Tytuły",
   "missingInventory.arc": "Wątek {{number}}",
+  "missingInventory.export": "Eksportuj",
+  "missingInventory.exporting": "Eksportowanie…",
+  "missingInventory.exportFormat": "Format eksportu",
+  "missingInventory.exportFailed": "Nie udało się ukończyć eksportu.",
+  "missingInventory.exportInvalid":
+    "Format eksportu lub filtr jest nieprawidłowy.",
   "missingInventory.cursorInvalid":
     "Strona straciła ważność. Wróć do pierwszej strony.",
   "missingInventory.scopeNotFound": "Nie znaleziono tytułu lub kolekcji.",

@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::missing_inventory::{
-    DetailQuery, EpisodeKey, MissingEpisode, MissingSeason, MissingTitle, SeasonKey, TitleQuery,
-    Totals,
+    DetailQuery, EpisodeKey, ExportFormat, ExportReader, Filter, MissingEpisode, MissingSeason,
+    MissingTitle, SeasonKey, TitleQuery, Totals,
 };
 use scryer_application::{AppError, AppResult, LibraryRepository, LibraryRootDraft};
 use scryer_domain::{
@@ -120,6 +120,21 @@ async fn release_delay_profile_library_tx(tx: &mut SqlTx<'_>, library_id: &str) 
 
 #[async_trait]
 impl LibraryRepository for LibraryStore {
+    async fn missing_inventory_export(
+        &self,
+        library_ids: Vec<String>,
+        filter: Filter,
+        format: ExportFormat,
+    ) -> AppResult<Box<dyn ExportReader>> {
+        crate::media::search::missing_inventory::export(
+            &self.datastore,
+            library_ids,
+            filter,
+            format,
+        )
+        .await
+    }
+
     async fn missing_inventory_titles(
         &self,
         query: &TitleQuery<'_>,

@@ -10410,6 +10410,12 @@ const da: LocaleDictionary = {
   "missingInventory.firstPage": "Første side",
   "missingInventory.titles": "Titler",
   "missingInventory.arc": "Historiebue {{number}}",
+  "missingInventory.export": "Eksportér",
+  "missingInventory.exporting": "Eksporterer…",
+  "missingInventory.exportFormat": "Eksportformat",
+  "missingInventory.exportFailed": "Eksporten kunne ikke fuldføres.",
+  "missingInventory.exportInvalid":
+    "Eksportformatet eller filteret er ugyldigt.",
   "missingInventory.cursorInvalid":
     "Siden er ikke længere gyldig. Gå tilbage til første side.",
   "missingInventory.scopeNotFound": "Titlen eller samlingen blev ikke fundet.",

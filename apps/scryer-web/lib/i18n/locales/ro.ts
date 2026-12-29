@@ -10592,6 +10592,12 @@ const ro: LocaleDictionary = {
   "missingInventory.firstPage": "Prima pagină",
   "missingInventory.titles": "Titluri",
   "missingInventory.arc": "Arc narativ {{number}}",
+  "missingInventory.export": "Exportă",
+  "missingInventory.exporting": "Se exportă…",
+  "missingInventory.exportFormat": "Format de export",
+  "missingInventory.exportFailed": "Exportul nu a putut fi finalizat.",
+  "missingInventory.exportInvalid":
+    "Formatul de export sau filtrul nu este valid.",
   "missingInventory.cursorInvalid":
     "Pagina nu mai este validă. Revino la prima pagină.",
   "missingInventory.scopeNotFound": "Titlul sau colecția nu a fost găsită.",

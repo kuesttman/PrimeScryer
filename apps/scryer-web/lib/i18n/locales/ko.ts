@@ -10046,6 +10046,12 @@ const ko: LocaleDictionary = {
   "missingInventory.firstPage": "첫 페이지",
   "missingInventory.titles": "작품",
   "missingInventory.arc": "스토리 아크 {{number}}",
+  "missingInventory.export": "내보내기",
+  "missingInventory.exporting": "내보내는 중…",
+  "missingInventory.exportFormat": "내보내기 형식",
+  "missingInventory.exportFailed": "내보내기를 완료하지 못했습니다.",
+  "missingInventory.exportInvalid":
+    "내보내기 형식 또는 필터가 올바르지 않습니다.",
   "missingInventory.cursorInvalid":
     "페이지가 더 이상 유효하지 않습니다. 첫 페이지로 돌아가세요.",
   "missingInventory.scopeNotFound": "작품 또는 컬렉션을 찾을 수 없습니다.",

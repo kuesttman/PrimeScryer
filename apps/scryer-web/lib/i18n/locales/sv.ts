@@ -10428,6 +10428,11 @@ const sv: LocaleDictionary = {
   "missingInventory.firstPage": "Första sidan",
   "missingInventory.titles": "Titlar",
   "missingInventory.arc": "Berättelsebåge {{number}}",
+  "missingInventory.export": "Exportera",
+  "missingInventory.exporting": "Exporterar…",
+  "missingInventory.exportFormat": "Exportformat",
+  "missingInventory.exportFailed": "Exporten kunde inte slutföras.",
+  "missingInventory.exportInvalid": "Exportformatet eller filtret är ogiltigt.",
   "missingInventory.cursorInvalid":
     "Sidan är inte längre giltig. Gå tillbaka till första sidan.",
   "missingInventory.scopeNotFound": "Titeln eller samlingen hittades inte.",

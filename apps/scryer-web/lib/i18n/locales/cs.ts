@@ -7394,6 +7394,11 @@ const cs: LocaleDictionary = {
   "missingInventory.firstPage": "První stránka",
   "missingInventory.titles": "Tituly",
   "missingInventory.arc": "Dějový oblouk {{number}}",
+  "missingInventory.export": "Exportovat",
+  "missingInventory.exporting": "Probíhá export…",
+  "missingInventory.exportFormat": "Formát exportu",
+  "missingInventory.exportFailed": "Export se nepodařilo dokončit.",
+  "missingInventory.exportInvalid": "Formát exportu nebo filtr není platný.",
   "missingInventory.cursorInvalid":
     "Stránka již není platná. Vraťte se na první stránku.",
   "missingInventory.scopeNotFound": "Titul nebo kolekce nebyly nalezeny.",

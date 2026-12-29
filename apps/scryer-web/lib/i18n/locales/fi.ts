@@ -10364,6 +10364,11 @@ const fi: LocaleDictionary = {
   "missingInventory.firstPage": "Ensimmäinen sivu",
   "missingInventory.titles": "Nimikkeet",
   "missingInventory.arc": "Tarinakaari {{number}}",
+  "missingInventory.export": "Vie",
+  "missingInventory.exporting": "Viedään…",
+  "missingInventory.exportFormat": "Vientimuoto",
+  "missingInventory.exportFailed": "Vientiä ei voitu viimeistellä.",
+  "missingInventory.exportInvalid": "Vientimuoto tai suodatin ei kelpaa.",
   "missingInventory.cursorInvalid":
     "Sivu ei ole enää kelvollinen. Palaa ensimmäiselle sivulle.",
   "missingInventory.scopeNotFound": "Nimikettä tai kokoelmaa ei löytynyt.",
