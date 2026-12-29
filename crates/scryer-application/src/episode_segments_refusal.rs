@@ -21,6 +21,9 @@ pub const REPLACEMENT_LINKS_CHANGED: &str = "EPISODE_SEGMENTS_REPLACEMENT_LINKS_
 /// A byte-identical copy cannot inherit the source's confirmed segment record.
 pub const IDENTICAL_COPY_CONFLICT: &str = "EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT";
 
+/// The record has no uniquely identified catalog file.
+pub const ORPHANED: &str = "EPISODE_SEGMENTS_ORPHANED";
+
 pub(crate) const IDENTICAL_COPY_CONFLICT_MESSAGE: &str = "The identical copies have conflicting episode links or segment records. Both files were preserved.";
 
 /// Whether the refusal requires an automatic destructive action to hold.
@@ -40,6 +43,7 @@ pub const ALL: &[&str] = &[
     LOOKUP_FAILED,
     REPLACEMENT_LINKS_CHANGED,
     IDENTICAL_COPY_CONFLICT,
+    ORPHANED,
 ];
 
 #[test]

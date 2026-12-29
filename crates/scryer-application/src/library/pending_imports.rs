@@ -1623,7 +1623,7 @@ impl AppUseCase {
                 original_file_path: Some(item.item_path.clone()),
             },
             analysis_outcome,
-            LibraryScanMode::Full,
+            false,
             &mut episode_links,
             &mut summary,
             &mut db_elapsed,

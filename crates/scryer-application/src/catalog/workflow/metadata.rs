@@ -1296,6 +1296,23 @@ impl AppUseCase {
             .ok_or_else(|| AppError::validation_refused(crate::error_reasons::catalog::TITLE_FACET_UNSUPPORTED, "unsupported title facet"))?;
         let has_episodes = handler.has_episodes();
 
+        // A rematch discards the episode IDs before rehydrating the title.
+        // Keeping the confirmed record requires those IDs to survive.
+        let segment_guard = if has_episodes {
+            let guard = self.episode_segment_write_guard(&existing_title.id).await;
+            if self
+                .services
+                .library
+                .media_files
+                .title_has_active_episode_segments(&existing_title.id)
+                .await?
+            {
+                return Err(crate::episode_file_segments::protected_error());
+            }
+            Some(guard)
+        } else {
+            None
+        };
         if has_episodes {
             self.services
                 .workflow
@@ -1319,6 +1336,7 @@ impl AppUseCase {
                 .delete_collections_for_title(&existing_title.id)
                 .await?;
         }
+        drop(segment_guard);
 
         let replacement_external_ids = build_rematched_external_ids(
             &existing_title,

@@ -1818,11 +1818,14 @@ async fn detach_title_media_in_folder_inner(
         if protected.contains(media_file_id) {
             continue;
         }
-        app.services
-            .library
-            .media_files
-            .delete_media_file(media_file_id)
-            .await?;
+        let files = &app.services.library.media_files;
+        if automatic {
+            files.delete_media_file(media_file_id).await?;
+        } else {
+            files
+                .detach_media_file_from_title_folder(media_file_id, &folder_path)
+                .await?;
+        }
         deleted += 1;
     }
     tracing::info!(

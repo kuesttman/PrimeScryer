@@ -311,6 +311,16 @@ impl crate::AppUseCase {
         file_id: &str,
         expected_path: &str,
     ) -> crate::AppResult<bool> {
+        self.delete_missing_media_file_with_segment_guard(file_id, expected_path, None)
+            .await
+    }
+
+    pub(crate) async fn delete_missing_media_file_with_segment_guard(
+        &self,
+        file_id: &str,
+        expected_path: &str,
+        guarded_title_id: Option<&str>,
+    ) -> crate::AppResult<bool> {
         let media_files = &self.services.library.media_files;
         if media_files.supports_file_journal() {
             let _admission = self.runtime.library.rename_holds.admission.lock().await;
@@ -323,7 +333,11 @@ impl crate::AppUseCase {
             let Some(file) = media_files.get_media_file_by_id(file_id).await? else {
                 return Ok(false);
             };
-            let _segments = self.episode_segment_write_guard(&file.title_id).await;
+            let _segments = match guarded_title_id {
+                Some(title_id) if title_id == file.title_id.as_str() => None,
+                Some(_) => return Ok(false),
+                None => Some(self.episode_segment_write_guard(&file.title_id).await),
+            };
             self.ensure_unprotected_episode_files(&[file.id]).await?;
             self.delete_media_file_record_with_dependents(file_id)
                 .await

@@ -215,6 +215,7 @@ impl ScannedEpisodeCompletions {
 
 struct PersistedScannedMediaFile {
     file_id: String,
+    confirmed_episode_ids: Vec<String>,
     inserted_role: Option<crate::MediaFileRole>,
     should_analyze: bool,
     title_updated: bool,
@@ -369,6 +370,7 @@ async fn persist_or_reuse_scanned_media_file(
 
         return Ok(Some(PersistedScannedMediaFile {
             file_id: existing.file_id.to_string(),
+            confirmed_episode_ids: Vec::new(),
             inserted_role: None,
             should_analyze: !existing.should_skip_analysis,
             title_updated: false,
@@ -437,7 +439,7 @@ async fn persist_or_reuse_scanned_media_file(
     let db_elapsed = db_started.elapsed();
 
     match insert_result {
-        Ok(Some(file_id)) => {
+        Ok(Some(file)) => {
             summary.imported += 1;
             match arr_history_enriched {
                 Some(true) => summary.arr_files_from_history += 1,
@@ -445,7 +447,8 @@ async fn persist_or_reuse_scanned_media_file(
                 None => {}
             }
             Ok(Some(PersistedScannedMediaFile {
-                file_id,
+                file_id: file.id,
+                confirmed_episode_ids: file.confirmed_episode_ids,
                 inserted_role: Some(media_file_input.role),
                 should_analyze: true,
                 title_updated: true,
@@ -464,6 +467,7 @@ async fn persist_or_reuse_scanned_media_file(
                     {
                         return Ok(Some(PersistedScannedMediaFile {
                             file_id: record.id.clone(),
+                            confirmed_episode_ids: Vec::new(),
                             inserted_role: None,
                             should_analyze: false,
                             title_updated: false,
@@ -744,7 +748,7 @@ pub(crate) async fn finalize_title_scan_file(
     title: &Title,
     plan: PlannedTitleScanFile,
     analysis_outcome: Option<crate::media::discs::CataloguedMediaAnalysis>,
-    _scan_mode: LibraryScanMode,
+    destination_reserved: bool,
     episode_links: &mut ScannedEpisodeLinks,
     summary: &mut LibraryScanSummary,
     db_elapsed: &mut Duration,
@@ -792,12 +796,17 @@ pub(crate) async fn finalize_title_scan_file(
 
     let destination_path = stored_path_to_path_buf(&file.path);
     let is_disc_image = scryer_domain::is_disc_image(&destination_path);
-    let destination_permit = app
-        .runtime
-        .imports
-        .execution_coordinator
-        .acquire_destination(&destination_path)
-        .await;
+    let destination_permit = if destination_reserved {
+        None
+    } else {
+        Some(
+            app.runtime
+                .imports
+                .execution_coordinator
+                .acquire_destination(&destination_path)
+                .await,
+        )
+    };
 
     // Ordinary episode files always start Primary; only a series movie's
     // file is judged by its edition.
@@ -849,7 +858,8 @@ pub(crate) async fn finalize_title_scan_file(
     } else {
         target_episodes
     };
-    let series_movie_link_id = if is_disc_image {
+    let series_movie_link_id = if is_disc_image || !persisted_file.confirmed_episode_ids.is_empty()
+    {
         None
     } else {
         series_movie_link_id
@@ -872,6 +882,18 @@ pub(crate) async fn finalize_title_scan_file(
     // When the replacement fails or is skipped the stored links stay as they
     // were, so the file keeps describing the episodes it is still linked to.
     let mut kept_episode_ids = None;
+    if !persisted_file.confirmed_episode_ids.is_empty() {
+        for id in &persisted_file.confirmed_episode_ids {
+            episode_links
+                .links
+                .insert((persisted_file.file_id.clone(), id.clone()));
+            episode_completions.push(id, &file_profile_slot);
+        }
+        episode_links
+            .previously_linked_file_ids
+            .insert(persisted_file.file_id.clone());
+        kept_episode_ids = Some(persisted_file.confirmed_episode_ids.clone());
+    }
     if let Some(old_episode_ids) = replaced_episode_ids
         && !target_episodes.is_empty()
     {
@@ -964,7 +986,7 @@ pub(crate) async fn finalize_title_scan_file(
                 let link_result = if first_election {
                     repo.link_first_scan_file_to_episode(&link.0, &link.1).await
                 } else {
-                    repo.link_file_to_episode(&link.0, &link.1)
+                    repo.link_scanned_file_to_episode(&link.0, &link.1)
                         .await
                         .map(|()| false)
                 };

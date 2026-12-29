@@ -205,6 +205,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0013_episode_file_segments.sql"
         ),
     },
+    PsMigration {
+        version: 14,
+        description: "episode_segment_recatalog",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0014_episode_segment_recatalog.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0014_episode_segment_recatalog.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

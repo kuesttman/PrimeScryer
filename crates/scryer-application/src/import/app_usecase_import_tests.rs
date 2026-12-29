@@ -1646,6 +1646,7 @@ fn episode_import_dest_path_uses_rescored_parsed_quality_without_override() {
         None,
         None,
         "",
+        false,
     );
 
     assert_eq!(
@@ -1684,6 +1685,7 @@ fn episode_import_replaces_colons_in_the_season_folder_and_filename() {
             None,
             Some("Arc: Return"),
             "",
+            false,
         )
     };
     assert_eq!(
@@ -1723,6 +1725,7 @@ fn episode_import_dest_path_preserves_source_filename_when_renamer_disabled() {
         None,
         None,
         "",
+        false,
     );
 
     assert_eq!(
@@ -1760,6 +1763,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         None,
         None,
         "",
+        false,
     );
     assert_eq!(
         regular,
@@ -1787,6 +1791,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         None,
         None,
         "",
+        false,
     );
     assert_eq!(
         specials,
@@ -1815,6 +1820,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         None,
         None,
         "",
+        false,
     );
     assert_eq!(
         flat,
@@ -1900,6 +1906,7 @@ fn episode_import_renders_probed_audio_tokens_and_padded_absolute_episode() {
             None,
             None,
             "",
+            false,
         );
 
         assert_eq!(
@@ -3986,6 +3993,7 @@ fn episode_import_adds_the_extension_a_template_leaves_out() {
         None,
         None,
         "",
+        false,
     );
     assert_eq!(
         path,
