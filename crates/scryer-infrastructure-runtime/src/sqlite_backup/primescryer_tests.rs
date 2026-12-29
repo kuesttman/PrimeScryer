@@ -781,8 +781,9 @@ pub(crate) const RESTORE_FILE_TAGS_CATALOG: &str = "
     INSERT INTO lifecycle_rule_sets (id, name, state, created_at, updated_at)
     VALUES ('restored-rule', 'Restored rule', 'enabled',
             '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
-    INSERT INTO titles (id, name, facet, created_at)
-    VALUES ('file-tag-title', 'Synthetic Movie', 'movie', '2026-01-01T00:00:00.000Z');
+    INSERT INTO titles (id, name, facet, library_id, root_folder_id, created_at)
+    VALUES ('file-tag-title', 'Synthetic Movie', 'movie', 'library-movie', 'root-fixture',
+            '2026-01-01T00:00:00.000Z');
     INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
     VALUES ('f1', 'file-tag-title', '/synthetic/f1.mkv', 1, '2026-01-01T00:00:00.000Z'),
            ('f2', 'file-tag-title', '/synthetic/f2.mkv', 1, '2026-01-01T00:00:00.000Z');";
