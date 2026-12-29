@@ -17,6 +17,14 @@ const zh_CN: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "并发请求数",
   "acquisitionSources.budget": "每 {{seconds}} 秒 {{count}} 次",
   "acquisitionSources.concurrent": "同时 {{count}} 次",
+  "acquisitionSources.test": "测试",
+  "acquisitionSources.testReachable": "连接成功",
+  "acquisitionSources.testCredentialRejected": "凭据被拒绝",
+  "acquisitionSources.testUnreachable": "无响应",
+  "acquisitionSources.testInvalidResponse": "响应无效",
+  "acquisitionSources.testRateLimited": "已达上限",
+  "acquisitionSources.testAnnouncement": "{{name}} 的连接测试。{{result}}",
+  "acquisitionSources.testError": "无法测试连接。",
   "acquisitionSources.lastTest": "上次测试",
   "acquisitionSources.untested": "无测试记录",
   "acquisitionSources.problem": "问题",
@@ -47,6 +55,10 @@ const zh_CN: LocaleDictionary = {
     "请使用正数，并同时设置请求上限和时间窗口。",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "请指定 2 到 100 个不同的来源。",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "此来源的连接测试正在进行。",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "连接测试未能在规定时间内完成。",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "请检查索引器的名称、地址、凭据和下载客户端。",
   "settings.defaultMonitorType": "新作品的默认监控方式",

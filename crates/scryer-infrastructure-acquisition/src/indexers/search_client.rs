@@ -4298,6 +4298,21 @@ impl IndexerPacing {
         } else {
             configured.max(settings.background_spacing)
         };
+        let max_wait = match intent {
+            SchedulerIntent::InteractiveSearch => Some(settings.interactive_max_wait),
+            SchedulerIntent::BackgroundRss => {
+                Some(crate::upstream_scheduler::rss_target_interval() / 2)
+            }
+            _ => None,
+        };
+        Self::with_limits(config, interval, max_wait)
+    }
+
+    fn with_limits(
+        config: &IndexerConfig,
+        interval: std::time::Duration,
+        max_wait: Option<std::time::Duration>,
+    ) -> Self {
         Self {
             domain_key: config.rate_limit_domain_key(),
             interval,
@@ -4306,13 +4321,7 @@ impl IndexerPacing {
                 .max_queries_per_minute
                 .filter(|budget| *budget >= 1)
                 .map(|budget| u32::try_from(budget).unwrap_or(u32::MAX)),
-            max_wait: match intent {
-                SchedulerIntent::InteractiveSearch => Some(settings.interactive_max_wait),
-                SchedulerIntent::BackgroundRss => {
-                    Some(crate::upstream_scheduler::rss_target_interval() / 2)
-                }
-                _ => None,
-            },
+            max_wait,
         }
     }
 }
@@ -4460,7 +4469,7 @@ impl Drop for PacingReservation {
 /// declared interval, its query budget, and the background trickle floor —
 /// and slows a domain to half pace while it recovers from a rate limit.
 #[derive(Clone)]
-struct IndexerRateLimiter {
+pub(super) struct IndexerRateLimiter {
     state: Arc<std::sync::Mutex<IndexerRateLimiterState>>,
     registry: RateLimitRegistry,
     // One RSS request can reserve and wait before taking feed/lane capacity.
@@ -4469,7 +4478,7 @@ struct IndexerRateLimiter {
 }
 
 impl IndexerRateLimiter {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::with_registry(RateLimitRegistry::indexers())
     }
 
@@ -4479,6 +4488,20 @@ impl IndexerRateLimiter {
             registry,
             initial_slot: None,
         }
+    }
+
+    /// An explicit caps probe uses the same pacing slots as searches.
+    pub(super) async fn admit_connection_test(&self, config: &IndexerConfig) -> bool {
+        let interval = std::time::Duration::from_secs(
+            config.rate_limit_seconds.unwrap_or_default().max(0) as u64,
+        );
+        self.acquire(&IndexerPacing::with_limits(
+            config,
+            interval,
+            Some(std::time::Duration::ZERO),
+        ))
+        .await
+        .is_ok()
     }
 
     async fn prepare_rss(
@@ -4920,6 +4943,14 @@ impl MultiIndexerSearchClient {
             rss_hand_off: Arc::new(Semaphore::new(*RSS_INDEXER_POLL_CONCURRENCY)),
             rss_poll_page_budget: *RSS_POLL_PAGE_BUDGET,
         }
+    }
+
+    pub fn with_native_caps_pacing(
+        mut self,
+        refresher: &super::caps::DirectNabCapsSnapshotRefresher,
+    ) -> Self {
+        self.rate_limiter = refresher.rate_limiter.clone();
+        self
     }
 
     pub fn with_indexer_settings(

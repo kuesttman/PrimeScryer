@@ -74,8 +74,7 @@ function setup(t: TestContext) {
     windowSeconds: null,
     maxInFlight: null,
     downloadClientId: null,
-    testedAt: null,
-    testReason: null,
+    lastTest: null,
     reason: null,
   }));
   const list = {
@@ -311,4 +310,110 @@ test("unlink waits for the dialog to close before moving focus and announcing su
         node.props.children === "acquisitionSources.unlinked",
     ),
   );
+});
+
+test("testing a disabled source is per row and announces the typed result", async (t) => {
+  const screen = setup(t);
+  screen.rows[0].enabled = false;
+  screen.view().onTest(screen.rows[0]);
+  screen.view().onTest(screen.rows[0]);
+  assert.equal(screen.mutate.mock.callCount(), 1);
+  assert.deepEqual(screen.mutate.mock.calls[0]?.arguments, [
+    documents.testAcquisitionSourceMutation,
+    { id: "a" },
+  ]);
+  assert.deepEqual([...screen.view().testing], ["a"]);
+  screen.mutation.resolve({
+    data: {
+      testAcquisitionSource: {
+        status: "REACHABLE",
+      },
+    },
+  });
+  await setImmediate();
+  assert.equal(screen.view().testing.size, 0);
+  assert.equal(screen.reload.mock.callCount(), 1);
+  assert.ok(
+    find(
+      screen.render(),
+      (node) =>
+        node.props.role === "status" &&
+        node.props.children === "acquisitionSources.testAnnouncement",
+    ),
+  );
+});
+
+test("a source row shows its last test with text, a symbol and a timestamp", (t) => {
+  const screen = setup(t);
+  const testedAt = "2026-01-01T10:20:30Z";
+  const ordered = [
+    {
+      ...screen.rows[0],
+      enabled: false,
+      lastTest: { status: "RATE_LIMITED" as const, testedAt },
+    },
+    screen.rows[1],
+  ];
+  const overrides: Record<string, unknown> = {
+    "@/components/common/decision-tag": { DecisionTag: "decision-tag" },
+    "@/components/common/pointer-reorder-handle": {
+      PointerReorderHandle: "reorder-handle",
+    },
+    "@/components/ui/button": { Button: "button" },
+    "@/lib/context/translate-context": {
+      useTranslate: () => (key: string) => key,
+    },
+    "@/lib/context/ui-settings-context": { useUiDateTimeFormat: () => ({}) },
+    "@/lib/utils/acquisition-source-error-message": sourceErrors,
+    "@/lib/utils/acquisition-sources": sources,
+    "@/lib/utils/date-format": { formatUiDateTime: (value: string) => value },
+  };
+  const file = new URL(
+    "../../components/views/settings/acquisition-sources-list.tsx",
+    import.meta.url,
+  );
+  const code = ts.transpileModule(readFileSync(file, "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+  }).outputText;
+  const module = {
+    exports: {} as { AcquisitionSourcesList: typeof AcquisitionSourcesList },
+  };
+  new Function("require", "module", "exports", code)(
+    (id: string) => overrides[id] ?? require(id),
+    module,
+    module.exports,
+  );
+
+  const view = module.exports.AcquisitionSourcesList({
+    ...screen.view(),
+    ordered,
+    testing: new Set(["b"]),
+  });
+  const tag = find(
+    view,
+    (node) =>
+      node.type === "decision-tag" &&
+      node.props.label === "acquisitionSources.testRateLimited",
+  );
+  assert.equal(tag?.props.symbol, "dash");
+  assert.equal(
+    find(view, (node) => node.type === "time")?.props.dateTime,
+    testedAt,
+  );
+  assert.equal(
+    find(
+      view,
+      (node) => node.props["aria-label"] === "acquisitionSources.test · a",
+    )?.props["aria-disabled"],
+    false,
+  );
+  const running = find(
+    view,
+    (node) => node.props["aria-label"] === "setup.testing · b",
+  );
+  assert.equal(running?.props["aria-disabled"], true);
+  assert.equal(running?.props["aria-busy"], true);
 });

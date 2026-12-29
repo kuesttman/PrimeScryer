@@ -7157,6 +7157,16 @@ pub trait ProxyConfigRepository: Send + Sync {
 /// one, so no implementation can silently ignore it.
 #[async_trait]
 pub trait IndexerCapsSnapshotRefresher: Send + Sync {
+    /// Explicit, uncached capabilities read of a saved native indexer.
+    async fn test_saved_connection(
+        &self,
+        _config: &IndexerConfig,
+        _proxy: Option<&scryer_domain::ProxyConfig>,
+        _accounting: Option<&IndexerAccountingContext>,
+    ) -> Result<IndexerCapsSnapshot, crate::acquisition_sources::SourceTestStatus> {
+        Err(crate::acquisition_sources::SourceTestStatus::Unreachable)
+    }
+
     async fn fetch_for_config(
         &self,
         config: &IndexerConfig,

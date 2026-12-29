@@ -18,6 +18,15 @@ const en: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Concurrent requests",
   "acquisitionSources.budget": "{{count}} per {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} at once",
+  "acquisitionSources.test": "Test",
+  "acquisitionSources.testReachable": "Connected",
+  "acquisitionSources.testCredentialRejected": "Credential rejected",
+  "acquisitionSources.testUnreachable": "No response",
+  "acquisitionSources.testInvalidResponse": "Invalid response",
+  "acquisitionSources.testRateLimited": "Limit reached",
+  "acquisitionSources.testAnnouncement":
+    "Connection test for {{name}}. {{result}}",
+  "acquisitionSources.testError": "Could not test the connection.",
   "acquisitionSources.lastTest": "Last test",
   "acquisitionSources.untested": "No test recorded",
   "acquisitionSources.problem": "Problem",
@@ -52,6 +61,10 @@ const en: LocaleDictionary = {
     "Use positive limits and set the request limit and window together.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Supply 2 to 100 distinct sources.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "A connection test is already running for this source.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "The connection test could not finish in time.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Check the indexer name, endpoint, credentials and download client.",
   "settings.defaultMonitorType": "Default monitoring for new titles",

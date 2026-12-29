@@ -19,6 +19,15 @@ const it: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Richieste simultanee",
   "acquisitionSources.budget": "{{count}} ogni {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} alla volta",
+  "acquisitionSources.test": "Verifica",
+  "acquisitionSources.testReachable": "Connesso",
+  "acquisitionSources.testCredentialRejected": "Credenziale rifiutata",
+  "acquisitionSources.testUnreachable": "Nessuna risposta",
+  "acquisitionSources.testInvalidResponse": "Risposta non valida",
+  "acquisitionSources.testRateLimited": "Limite raggiunto",
+  "acquisitionSources.testAnnouncement":
+    "Verifica della connessione per {{name}}. {{result}}",
+  "acquisitionSources.testError": "Impossibile verificare la connessione.",
   "acquisitionSources.lastTest": "Ultimo test",
   "acquisitionSources.untested": "Nessun test registrato",
   "acquisitionSources.problem": "Problema",
@@ -54,6 +63,10 @@ const it: LocaleDictionary = {
     "Usa limiti positivi e imposta insieme il limite di richieste e la finestra temporale.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Indica da 2 a 100 fonti distinte.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "È già in corso una verifica della connessione per questa fonte.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "La verifica della connessione non è terminata in tempo.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Controlla il nome, l’indirizzo, le credenziali e il client di download dell’indicizzatore.",
   "settings.defaultMonitorType": "Monitoraggio predefinito per i nuovi titoli",

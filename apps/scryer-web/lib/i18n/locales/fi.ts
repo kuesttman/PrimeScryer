@@ -18,6 +18,15 @@ const fi: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Samanaikaiset pyynnöt",
   "acquisitionSources.budget": "{{count}} / {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} kerralla",
+  "acquisitionSources.test": "Testaa",
+  "acquisitionSources.testReachable": "Yhdistetty",
+  "acquisitionSources.testCredentialRejected": "Tunniste hylätty",
+  "acquisitionSources.testUnreachable": "Ei vastausta",
+  "acquisitionSources.testInvalidResponse": "Virheellinen vastaus",
+  "acquisitionSources.testRateLimited": "Raja saavutettu",
+  "acquisitionSources.testAnnouncement":
+    "Lähteen {{name}} yhteystesti. {{result}}",
+  "acquisitionSources.testError": "Yhteyttä ei voitu testata.",
   "acquisitionSources.lastTest": "Viimeisin testi",
   "acquisitionSources.untested": "Testiä ei ole kirjattu",
   "acquisitionSources.problem": "Ongelma",
@@ -50,6 +59,10 @@ const fi: LocaleDictionary = {
   "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
     "Käytä positiivisia rajoja ja määritä pyyntökatto sekä aikaikkuna yhdessä.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER": "Anna 2–100 eri lähdettä.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Tämän lähteen yhteystesti on jo käynnissä.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Yhteystesti ei valmistunut määräajassa.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Tarkista indeksoijan nimi, osoite, tunnistetiedot ja latausohjelma.",
   "settings.defaultMonitorType": "Uusien nimikkeiden oletusvalvonta",

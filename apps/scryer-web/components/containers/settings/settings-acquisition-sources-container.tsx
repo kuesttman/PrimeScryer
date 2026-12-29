@@ -17,13 +17,16 @@ import {
   linkAcquisitionSourceMutation,
   reorderAcquisitionSourcesMutation,
   setAcquisitionSourceEnabledMutation,
+  testAcquisitionSourceMutation,
   unlinkAcquisitionSourceMutation,
   updateAcquisitionSourceMutation,
   type AcquisitionSourceRow,
+  type AcquisitionSourceTestStatus,
   type DownloadClientOption,
 } from "@/lib/graphql/acquisition-sources";
 import { hasGraphQlErrorCode } from "@/lib/graphql/error-message";
 import {
+  ACQUISITION_SOURCE_TEST_TAGS,
   acquisitionSourceErrorMessage,
   isSourceRevisionConflict,
 } from "@/lib/utils/acquisition-source-error-message";
@@ -59,6 +62,8 @@ export function SettingsAcquisitionSourcesContainer({
     null,
   );
   const mutating = useRef(false);
+  const activeTests = useRef(new Set<string>());
+  const [testing, setTesting] = useState<ReadonlySet<string>>(new Set());
   const listFocus = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -249,6 +254,51 @@ export function SettingsAcquisitionSourcesContainer({
     );
   }
 
+  async function testSource(source: AcquisitionSourceRow) {
+    const active = activeTests.current;
+    if (
+      mutating.current ||
+      loading ||
+      documentHidden() ||
+      active.has(source.id)
+    )
+      return;
+    active.add(source.id);
+    setTesting(new Set(active));
+    setActionError(null);
+    setAnnouncement(null);
+    const fallback = t("acquisitionSources.testError");
+    try {
+      const { error, data } = await client
+        .mutation<{
+          testAcquisitionSource: { status: AcquisitionSourceTestStatus };
+        }>(testAcquisitionSourceMutation, { id: source.id })
+        .toPromise();
+      if (error) throw error;
+      if (!data?.testAcquisitionSource) {
+        setActionError(fallback);
+        return;
+      }
+      setAnnouncement({
+        message: t("acquisitionSources.testAnnouncement", {
+          name: source.name ?? t("label.unknown"),
+          result: t(
+            ACQUISITION_SOURCE_TEST_TAGS[data.testAcquisitionSource.status].key,
+          ),
+        }),
+      });
+      if (!documentHidden()) reloadList({ requestPolicy: "network-only" });
+    } catch (error) {
+      setActionError(acquisitionSourceErrorMessage(error, fallback, t));
+      if (isSourceRevisionConflict(error) && !documentHidden()) {
+        reloadList({ requestPolicy: "network-only" });
+      }
+    } finally {
+      active.delete(source.id);
+      setTesting(new Set(active));
+    }
+  }
+
   const disabled = busy || loading || !!listError;
 
   return (
@@ -349,6 +399,8 @@ export function SettingsAcquisitionSourcesContainer({
                 pageSize={PAGE_SIZE}
                 clients={clientNames}
                 busy={disabled}
+                testing={testing}
+                onTest={(source) => void testSource(source)}
                 onMove={move}
                 onEdit={(source) => openDialog({ kind: "edit", source })}
                 onToggle={toggle}

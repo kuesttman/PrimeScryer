@@ -254,6 +254,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0018_acquisition_sources.sql"
         ),
     },
+    PsMigration {
+        version: 22,
+        description: "acquisition_source_tests",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0022_acquisition_source_tests.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0022_acquisition_source_tests.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

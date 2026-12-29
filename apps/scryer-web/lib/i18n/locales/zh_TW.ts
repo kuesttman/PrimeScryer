@@ -17,6 +17,14 @@ const zh_TW: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "同時請求數",
   "acquisitionSources.budget": "每 {{seconds}} 秒 {{count}} 次",
   "acquisitionSources.concurrent": "同時 {{count}} 次",
+  "acquisitionSources.test": "測試",
+  "acquisitionSources.testReachable": "連線成功",
+  "acquisitionSources.testCredentialRejected": "認證資訊遭拒",
+  "acquisitionSources.testUnreachable": "沒有回應",
+  "acquisitionSources.testInvalidResponse": "回應無效",
+  "acquisitionSources.testRateLimited": "已達上限",
+  "acquisitionSources.testAnnouncement": "{{name}} 的連線測試。{{result}}",
+  "acquisitionSources.testError": "無法測試連線。",
   "acquisitionSources.lastTest": "上次測試",
   "acquisitionSources.untested": "沒有測試記錄",
   "acquisitionSources.problem": "問題",
@@ -48,6 +56,9 @@ const zh_TW: LocaleDictionary = {
     "請使用正數，並一併設定請求上限和時間區間。",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "請指定 2 至 100 個不同的來源。",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "此來源已在進行連線測試。",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE": "連線測試未在期限內完成。",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "請確認索引器的名稱、網址、憑證及下載用戶端。",
   "settings.defaultMonitorType": "新作品的預設監控方式",

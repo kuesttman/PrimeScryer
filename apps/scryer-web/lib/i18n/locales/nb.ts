@@ -19,6 +19,15 @@ const nb: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Samtidige forespørsler",
   "acquisitionSources.budget": "{{count}} per {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} om gangen",
+  "acquisitionSources.test": "Test",
+  "acquisitionSources.testReachable": "Tilkoblet",
+  "acquisitionSources.testCredentialRejected": "Påloggingsopplysninger avvist",
+  "acquisitionSources.testUnreachable": "Ingen respons",
+  "acquisitionSources.testInvalidResponse": "Ugyldig svar",
+  "acquisitionSources.testRateLimited": "Grensen er nådd",
+  "acquisitionSources.testAnnouncement":
+    "Tilkoblingstest for {{name}}. {{result}}",
+  "acquisitionSources.testError": "Kunne ikke teste tilkoblingen.",
   "acquisitionSources.lastTest": "Siste test",
   "acquisitionSources.untested": "Ingen test registrert",
   "acquisitionSources.problem": "Problem",
@@ -53,6 +62,10 @@ const nb: LocaleDictionary = {
     "Bruk positive grenser, og angi forespørselsgrensen og tidsvinduet sammen.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Oppgi 2 til 100 ulike kilder.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "En tilkoblingstest kjører allerede for denne kilden.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Tilkoblingstesten ble ikke ferdig i tide.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Kontroller navn, adresse, legitimasjon og nedlastingsklient for indeksereren.",
   "settings.defaultMonitorType": "Standard overvåking for nye titler",

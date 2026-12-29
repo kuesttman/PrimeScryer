@@ -20,6 +20,15 @@ const nl: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Gelijktijdige aanvragen",
   "acquisitionSources.budget": "{{count}} per {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} tegelijk",
+  "acquisitionSources.test": "Testen",
+  "acquisitionSources.testReachable": "Verbonden",
+  "acquisitionSources.testCredentialRejected": "Inloggegevens geweigerd",
+  "acquisitionSources.testUnreachable": "Geen antwoord",
+  "acquisitionSources.testInvalidResponse": "Ongeldig antwoord",
+  "acquisitionSources.testRateLimited": "Limiet bereikt",
+  "acquisitionSources.testAnnouncement":
+    "Verbindingstest voor {{name}}. {{result}}",
+  "acquisitionSources.testError": "De verbinding kon niet worden getest.",
   "acquisitionSources.lastTest": "Laatste test",
   "acquisitionSources.untested": "Geen test vastgelegd",
   "acquisitionSources.problem": "Probleem",
@@ -56,6 +65,10 @@ const nl: LocaleDictionary = {
     "Gebruik positieve limieten en stel de aanvraaglimiet en het tijdvenster samen in.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Geef 2 tot 100 verschillende bronnen op.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Voor deze bron loopt al een verbindingstest.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "De verbindingstest was niet op tijd klaar.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Controleer de naam, het adres, de inloggegevens en de downloadclient van de indexer.",
   "settings.defaultMonitorType": "Standaard monitoring voor nieuwe titels",

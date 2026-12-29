@@ -1485,6 +1485,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "linkAcquisitionSource",
         "updateAcquisitionSource",
         "setAcquisitionSourceEnabled",
+        "testAcquisitionSource",
         "reorderAcquisitionSources",
         "unlinkAcquisitionSource",
     ] {
@@ -1494,7 +1495,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     assert_eq!(
-        mutation_field_count, 422,
+        mutation_field_count, 423,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2454,6 +2455,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    for name in [
+        "AcquisitionSourceSearchType",
+        "AcquisitionSourceTestPayload",
+        "AcquisitionSourceTestStatus",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     // Drive connections add eleven types and the key file scalar: 1388->1400.
     // PrimeScryer: MediaFileReleasePayload and its two enums: 1401->1404.
     // Google sign-in for Drive adds its start payload and its sensitive
@@ -2474,7 +2482,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Intake identification adds nine objects, three inputs and three enums: 1473->1488.
         // File tag preview adds three objects and one enum: 1488->1492.
         // Acquisition sources add two objects, four inputs, an enum and a scalar.
-        1500,
+        // Connection tests add a payload and two enums.
+        1503,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2661,7 +2670,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Tagged media files add seven payloads: 780->787.
     // Intake identification: 787->796.
     // File tag preview adds three payloads: 796->799.
-    assert_eq!(kind_count("OBJECT"), 801);
+    assert_eq!(kind_count("OBJECT"), 802);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2810,7 +2819,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The intake inventory adds two enums: 341->343.
     // Intake identification: 343->346.
     // File tag preview adds one enum: 346->347.
-    assert_eq!(kind_count("ENUM"), 348);
+    assert_eq!(kind_count("ENUM"), 350);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:
@@ -8322,4 +8331,41 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(general_input_names.contains(&"personalizedDiscoveryEnabled"));
     assert!(general_input_names.contains(&"srrdbFilenameRecoveryEnabled"));
     assert!(general_input_names.contains(&"thediscdbLookupEnabled"));
+}
+
+#[test]
+fn acquisition_source_connection_contract_describes_the_mutation_and_outcomes() {
+    let sdl = scryer_interface::export_schema_sdl();
+    for description in [
+        "Test the linked indexer with a capabilities request, even when acquisition is disabled.",
+        "ID of the source to test.",
+        "Redacted result of an explicit capabilities request.",
+        "Numeric category IDs when the provider advertises them.",
+        "Available search modes when the provider advertises them.",
+        "Last explicit connection test for the current native indexer settings.",
+    ] {
+        assert!(
+            sdl.contains(description),
+            "missing description {description}"
+        );
+    }
+    let status = sdl
+        .split_once("enum AcquisitionSourceTestStatus {")
+        .unwrap()
+        .1
+        .split_once('}')
+        .unwrap()
+        .0;
+    for value in [
+        "REACHABLE",
+        "CREDENTIAL_REJECTED",
+        "UNREACHABLE",
+        "INVALID_RESPONSE",
+        "RATE_LIMITED",
+    ] {
+        assert!(
+            status.lines().any(|line| line.trim() == value),
+            "missing status {value}"
+        );
+    }
 }

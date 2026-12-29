@@ -18,6 +18,16 @@ const pl: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Jednoczesne żądania",
   "acquisitionSources.budget": "{{count}} na {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} jednocześnie",
+  "acquisitionSources.test": "Testuj",
+  "acquisitionSources.testReachable": "Połączono",
+  "acquisitionSources.testCredentialRejected":
+    "Dane uwierzytelniające odrzucone",
+  "acquisitionSources.testUnreachable": "Brak odpowiedzi",
+  "acquisitionSources.testInvalidResponse": "Nieprawidłowa odpowiedź",
+  "acquisitionSources.testRateLimited": "Osiągnięto limit",
+  "acquisitionSources.testAnnouncement":
+    "Test połączenia dla źródła {{name}}. {{result}}",
+  "acquisitionSources.testError": "Nie udało się przetestować połączenia.",
   "acquisitionSources.lastTest": "Ostatni test",
   "acquisitionSources.untested": "Brak zapisanego testu",
   "acquisitionSources.problem": "Problem",
@@ -52,6 +62,10 @@ const pl: LocaleDictionary = {
     "Używaj dodatnich limitów i ustaw limit żądań razem z oknem czasowym.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Podaj od 2 do 100 różnych źródeł.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Test połączenia dla tego źródła już trwa.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Test połączenia nie zakończył się w wyznaczonym czasie.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Sprawdź nazwę, adres, dane uwierzytelniające i klienta pobierania indeksatora.",
   "settings.defaultMonitorType": "Domyślne monitorowanie nowych tytułów",

@@ -18,6 +18,14 @@ const sr: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Истовремени захтеви",
   "acquisitionSources.budget": "{{count}} на {{seconds}} с",
   "acquisitionSources.concurrent": "{{count}} истовремено",
+  "acquisitionSources.test": "Тестирај",
+  "acquisitionSources.testReachable": "Повезано",
+  "acquisitionSources.testCredentialRejected": "Подаци за пријаву су одбијени",
+  "acquisitionSources.testUnreachable": "Нема одговора",
+  "acquisitionSources.testInvalidResponse": "Неисправан одговор",
+  "acquisitionSources.testRateLimited": "Достигнуто је ограничење",
+  "acquisitionSources.testAnnouncement": "Тест везе за {{name}}. {{result}}",
+  "acquisitionSources.testError": "Није могуће тестирати везу.",
   "acquisitionSources.lastTest": "Последња провера",
   "acquisitionSources.untested": "Нема забележене провере",
   "acquisitionSources.problem": "Проблем",
@@ -52,6 +60,10 @@ const sr: LocaleDictionary = {
     "Користите позитивна ограничења и заједно подесите број захтева и временски интервал.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Наведите од 2 до 100 различитих извора.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Тест везе за овај извор је већ у току.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Тест везе није завршен на време.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Проверите назив, адресу, приступне податке и клијент за преузимање индексера.",
   "settings.defaultMonitorType": "Подразумевано праћење нових наслова",

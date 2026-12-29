@@ -19,6 +19,15 @@ const uk: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Одночасні запити",
   "acquisitionSources.budget": "{{count}} за {{seconds}} с",
   "acquisitionSources.concurrent": "{{count}} одночасно",
+  "acquisitionSources.test": "Перевірити",
+  "acquisitionSources.testReachable": "З’єднання встановлено",
+  "acquisitionSources.testCredentialRejected": "Облікові дані відхилено",
+  "acquisitionSources.testUnreachable": "Немає відповіді",
+  "acquisitionSources.testInvalidResponse": "Неприпустима відповідь",
+  "acquisitionSources.testRateLimited": "Ліміт вичерпано",
+  "acquisitionSources.testAnnouncement":
+    "Перевірка з’єднання з джерелом {{name}}. {{result}}",
+  "acquisitionSources.testError": "Не вдалося перевірити з’єднання.",
   "acquisitionSources.lastTest": "Остання перевірка",
   "acquisitionSources.untested": "Немає запису про перевірку",
   "acquisitionSources.problem": "Проблема",
@@ -53,6 +62,10 @@ const uk: LocaleDictionary = {
     "Використовуйте додатні значення та вказуйте ліміт запитів разом із часовим вікном.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Укажіть від 2 до 100 різних джерел.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Для цього джерела вже триває перевірка з’єднання.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Перевірка з’єднання не завершилася вчасно.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Перевірте назву, адресу, облікові дані й клієнт завантаження індексатора.",
   "settings.defaultMonitorType": "Типове відстеження для нових тайтлів",

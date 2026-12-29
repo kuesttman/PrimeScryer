@@ -335,6 +335,10 @@ type AcquisitionSourcePayload {
 	"""
 	testReason: String
 	"""
+	Last explicit connection test for the current native indexer settings.
+	"""
+	lastTest: AcquisitionSourceTestPayload
+	"""
 	Stable code explaining why the native indexer is unavailable.
 	"""
 	reason: String
@@ -352,6 +356,88 @@ input AcquisitionSourceRevisionInput {
 	Revision from the latest list.
 	"""
 	revision: Long!
+}
+
+"""
+Search mode advertised as available by the provider.
+"""
+enum AcquisitionSourceSearchType {
+	"""
+	General search.
+	"""
+	GENERAL
+	"""
+	TV search.
+	"""
+	TV
+	"""
+	Movie search.
+	"""
+	MOVIE
+	"""
+	Music search.
+	"""
+	MUSIC
+	"""
+	Audio search.
+	"""
+	AUDIO
+	"""
+	Book search.
+	"""
+	BOOK
+}
+
+"""
+Redacted result of an explicit capabilities request.
+"""
+type AcquisitionSourceTestPayload {
+	"""
+	Outcome of the probe.
+	"""
+	status: AcquisitionSourceTestStatus!
+	"""
+	Elapsed probe time in milliseconds.
+	"""
+	durationMs: Int!
+	"""
+	When the outcome was obtained.
+	"""
+	testedAt: DateTime!
+	"""
+	Numeric category IDs when the provider advertises them.
+	"""
+	categoryIds: [Int!]
+	"""
+	Available search modes when the provider advertises them.
+	"""
+	searchTypes: [AcquisitionSourceSearchType!]
+}
+
+"""
+Outcome of the last capabilities request.
+"""
+enum AcquisitionSourceTestStatus {
+	"""
+	The provider returned a valid capabilities document.
+	"""
+	REACHABLE
+	"""
+	The provider rejected the credential.
+	"""
+	CREDENTIAL_REJECTED
+	"""
+	The endpoint did not respond successfully within the probe budget.
+	"""
+	UNREACHABLE
+	"""
+	The response did not contain valid capabilities.
+	"""
+	INVALID_RESPONSE
+	"""
+	A local indexer limit or the provider refused the request.
+	"""
+	RATE_LIMITED
 }
 
 """
@@ -30367,6 +30453,15 @@ type MutationRoot {
 		"""
 		enabled: Boolean!
 	): AcquisitionSourcePayload!
+	"""
+	Test the linked indexer with a capabilities request, even when acquisition is disabled.
+	"""
+	testAcquisitionSource(
+		"""
+		ID of the source to test.
+		"""
+		id: ID!
+	): AcquisitionSourceTestPayload!
 	"""
 	Permute the selected preference positions using the observed source revisions.
 	"""

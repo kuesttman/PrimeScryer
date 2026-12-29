@@ -20,6 +20,15 @@ const el: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Ταυτόχρονα αιτήματα",
   "acquisitionSources.budget": "{{count}} ανά {{seconds}} δευτ.",
   "acquisitionSources.concurrent": "{{count}} ταυτόχρονα",
+  "acquisitionSources.test": "Δοκιμή",
+  "acquisitionSources.testReachable": "Συνδέθηκε",
+  "acquisitionSources.testCredentialRejected": "Τα διαπιστευτήρια απορρίφθηκαν",
+  "acquisitionSources.testUnreachable": "Καμία απόκριση",
+  "acquisitionSources.testInvalidResponse": "Μη έγκυρη απόκριση",
+  "acquisitionSources.testRateLimited": "Το όριο εξαντλήθηκε",
+  "acquisitionSources.testAnnouncement":
+    "Δοκιμή σύνδεσης για {{name}}. {{result}}",
+  "acquisitionSources.testError": "Δεν ήταν δυνατή η δοκιμή της σύνδεσης.",
   "acquisitionSources.lastTest": "Τελευταία δοκιμή",
   "acquisitionSources.untested": "Δεν έχει καταγραφεί δοκιμή",
   "acquisitionSources.problem": "Πρόβλημα",
@@ -55,6 +64,10 @@ const el: LocaleDictionary = {
     "Χρησιμοποιήστε θετικά όρια και ορίστε μαζί το όριο αιτημάτων και το χρονικό παράθυρο.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Ορίστε 2 έως 100 διαφορετικές πηγές.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Εκτελείται ήδη δοκιμή σύνδεσης για αυτή την πηγή.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Η δοκιμή σύνδεσης δεν ολοκληρώθηκε εγκαίρως.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Ελέγξτε το όνομα, τη διεύθυνση, τα διαπιστευτήρια και τον πελάτη λήψης του ευρετηριαστή.",
   "settings.defaultMonitorType":

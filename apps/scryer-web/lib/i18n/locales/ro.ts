@@ -19,6 +19,15 @@ const ro: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Cereri simultane",
   "acquisitionSources.budget": "{{count}} la fiecare {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} simultan",
+  "acquisitionSources.test": "Testează",
+  "acquisitionSources.testReachable": "Conectat",
+  "acquisitionSources.testCredentialRejected": "Date de autentificare respinse",
+  "acquisitionSources.testUnreachable": "Fără răspuns",
+  "acquisitionSources.testInvalidResponse": "Răspuns nevalid",
+  "acquisitionSources.testRateLimited": "Limită atinsă",
+  "acquisitionSources.testAnnouncement":
+    "Test de conectare pentru {{name}}. {{result}}",
+  "acquisitionSources.testError": "Conexiunea nu a putut fi testată.",
   "acquisitionSources.lastTest": "Ultimul test",
   "acquisitionSources.untested": "Niciun test înregistrat",
   "acquisitionSources.problem": "Problemă",
@@ -53,6 +62,10 @@ const ro: LocaleDictionary = {
     "Folosiți limite pozitive și setați împreună limita de cereri și intervalul de timp.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Indicați între 2 și 100 de surse distincte.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Pentru această sursă se execută deja un test de conectare.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Testul de conectare nu s-a încheiat la timp.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Verificați numele, adresa, datele de autentificare și clientul de descărcare ale indexatorului.",
   "settings.defaultMonitorType": "Monitorizare implicită pentru titlurile noi",

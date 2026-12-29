@@ -405,9 +405,8 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     },
     // PrimeScryer: begin. Every table of the fork's migration track sits in
     // this one block and is listed again with
-    // its foreign keys in `PRIMESCRYER_BACKUP_TABLES`. A restore leaves a fork
-    // table the bundle does not carry as it is: neither cleared nor imported.
-    // The ledger is ignored like `_sqlx_migrations`, because the restore
+    // its foreign keys in `PRIMESCRYER_BACKUP_TABLES`. The ledger is ignored
+    // like `_sqlx_migrations`, because the restore
     // target is migrated by the same build before the import.
     BackupTableCatalogEntry {
         table: "ps_schema_migrations",
@@ -416,6 +415,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     BackupTableCatalogEntry {
         table: "ps_acquisition_sources",
         classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_acquisition_source_tests",
+        classification: BackupTableClassification::ResetOnRestore,
     },
     BackupTableCatalogEntry {
         table: "ps_catalog_sources",
@@ -2200,6 +2203,11 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_acquisition_sources",
         references: &[],
         instants: &["tested_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_acquisition_source_tests",
+        references: &["ps_acquisition_sources"],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_sources",
@@ -4496,6 +4504,7 @@ mod tests {
                         | "title_image_blobs"
                         | "indexer_search_candidates"
                         | "indexer_search_runs"
+                        | "ps_acquisition_source_tests"
                 )
         }) {
             assert_eq!(
