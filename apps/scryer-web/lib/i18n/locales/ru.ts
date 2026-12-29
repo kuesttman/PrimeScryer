@@ -17445,6 +17445,38 @@ const ru: LocaleDictionary = {
   "intake.refusal.requestReused": "Запрос относится к другому сканированию.",
   "intake.refusal.profileName": "Введите имя профиля длиной до 128 байт.",
   "intake.refusal.profileNotFound": "Профиль не найден.",
+  "intake.refusal.notVideo":
+    "Имя этой записи не распознано как имя видеофайла.",
+  "intake.refusal.identityUncertain":
+    "Недостаточно сведений для идентификации названия или эпизода.",
+  "intake.refusal.evidenceMissing":
+    "В описи или каталоге недостаточно сведений о файле.",
+  "intake.refusal.planRoute":
+    "Один из маршрутов назначения отсутствует, недействителен или недоступен.",
+  "intake.refusal.planState":
+    "План идентификации ещё не готов к этой операции.",
+  "intake.refusal.planFailed":
+    "Идентификация остановлена. Обновите страницу перед созданием нового предпросмотра.",
+  "intake.refusal.groupResolution": "Исправление группы недействительно.",
+  "intake.refusal.groupVersion":
+    "Группа изменилась. Обновите страницу перед повторным редактированием.",
+  "intake.refusal.groupNotFound": "Группа идентификации не найдена.",
+  "intake.refusal.planDestinationConflict":
+    "Место назначения конфликтует с другим файлом или его имя не удалось определить.",
+  "intake.refusal.groupKept":
+    "Оператор решил оставить эту группу в текущем расположении.",
+  "intake.refusal.planNewTitle": "Название отсутствует в каталоге.",
+  "intake.refusal.planNewSeason": "Сезон отсутствует в каталоге.",
+  "intake.refusal.planNewEpisode":
+    "В каталоге нет файла, связанного с этим фильмом или эпизодом.",
+  "intake.refusal.planDifferentBytes":
+    "Существующий файл отличается размером или контрольной суммой.",
+  "intake.refusal.planEqualBytes":
+    "У существующего файла совпадают размер и контрольная сумма MD5.",
+  "intake.refusal.planCatalogPath":
+    "Файл уже находится в месте назначения, указанном в каталоге.",
+  "intake.refusal.planEvidenceConflict":
+    "Доступные сведения о файле противоречат друг другу.",
   "intake.refusal.planVersion":
     "Предпросмотр изменился. Обновите страницу перед повторным запуском.",
   "intake.refusal.planKindRequired":

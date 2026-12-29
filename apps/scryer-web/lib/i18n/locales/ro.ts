@@ -17614,6 +17614,38 @@ const ro: LocaleDictionary = {
   "intake.refusal.profileName":
     "Introdu un nume de profil de cel mult 128 de octeți.",
   "intake.refusal.profileNotFound": "Profilul nu a fost găsit.",
+  "intake.refusal.notVideo":
+    "Numele acestei intrări nu este recunoscut ca nume de fișier video.",
+  "intake.refusal.identityUncertain":
+    "Nu există suficiente indicii pentru a identifica titlul sau episodul.",
+  "intake.refusal.evidenceMissing":
+    "Inventarul sau catalogul nu conține suficiente informații despre fișier.",
+  "intake.refusal.planRoute":
+    "O rută de destinație lipsește, este nevalidă sau inaccesibilă.",
+  "intake.refusal.planState":
+    "Planul de identificare nu este încă pregătit pentru această operațiune.",
+  "intake.refusal.planFailed":
+    "Identificarea s-a oprit. Reîncarcă pagina înainte de a porni o nouă previzualizare.",
+  "intake.refusal.groupResolution": "Corecția grupului nu este validă.",
+  "intake.refusal.groupVersion":
+    "Grupul s-a schimbat. Reîncarcă pagina înainte de a-l edita din nou.",
+  "intake.refusal.groupNotFound": "Grupul de identificare nu a fost găsit.",
+  "intake.refusal.planDestinationConflict":
+    "Destinația intră în conflict cu alt fișier sau numele ei nu poate fi determinat.",
+  "intake.refusal.groupKept":
+    "Operatorul a ales să păstreze grupul în locația curentă.",
+  "intake.refusal.planNewTitle": "Titlul lipsește din catalog.",
+  "intake.refusal.planNewSeason": "Sezonul lipsește din catalog.",
+  "intake.refusal.planNewEpisode":
+    "În catalog nu este asociat niciun fișier acestui film sau episod.",
+  "intake.refusal.planDifferentBytes":
+    "Fișierul existent diferă ca dimensiune sau sumă de control.",
+  "intake.refusal.planEqualBytes":
+    "Fișierul existent are aceeași dimensiune și aceeași sumă de control MD5.",
+  "intake.refusal.planCatalogPath":
+    "Fișierul se află deja la destinația înregistrată în catalog.",
+  "intake.refusal.planEvidenceConflict":
+    "Informațiile disponibile despre fișier sunt contradictorii.",
   "intake.refusal.planVersion":
     "Previzualizarea s-a schimbat. Reîmprospătează pagina înainte de a o porni din nou.",
   "intake.refusal.planKindRequired":

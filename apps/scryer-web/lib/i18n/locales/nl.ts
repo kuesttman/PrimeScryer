@@ -17367,6 +17367,38 @@ const nl: LocaleDictionary = {
   "intake.refusal.profileName":
     "Voer een profielnaam van maximaal 128 bytes in.",
   "intake.refusal.profileNotFound": "Het profiel is niet gevonden.",
+  "intake.refusal.notVideo":
+    "De naam van dit item wordt niet herkend als videobestandsnaam.",
+  "intake.refusal.identityUncertain":
+    "Er is onvoldoende informatie om de titel of aflevering te identificeren.",
+  "intake.refusal.evidenceMissing":
+    "De inventaris of catalogus bevat onvoldoende gegevens over het bestand.",
+  "intake.refusal.planRoute":
+    "Een bestemmingsroute ontbreekt, is ongeldig of is niet toegankelijk.",
+  "intake.refusal.planState":
+    "Het identificatieplan is nog niet klaar voor deze bewerking.",
+  "intake.refusal.planFailed":
+    "De identificatie is gestopt. Vernieuw de pagina voordat je een nieuw voorbeeld start.",
+  "intake.refusal.groupResolution": "De groepscorrectie is ongeldig.",
+  "intake.refusal.groupVersion":
+    "De groep is gewijzigd. Vernieuw de pagina voordat je de groep opnieuw bewerkt.",
+  "intake.refusal.groupNotFound": "De identificatiegroep is niet gevonden.",
+  "intake.refusal.planDestinationConflict":
+    "De bestemming conflicteert met een ander bestand of de naam kan niet worden bepaald.",
+  "intake.refusal.groupKept":
+    "De beheerder heeft ervoor gekozen deze groep op de huidige locatie te laten staan.",
+  "intake.refusal.planNewTitle": "De titel ontbreekt in de catalogus.",
+  "intake.refusal.planNewSeason": "Het seizoen ontbreekt in de catalogus.",
+  "intake.refusal.planNewEpisode":
+    "De catalogus heeft geen bestand gekoppeld aan deze film of aflevering.",
+  "intake.refusal.planDifferentBytes":
+    "Het bestaande bestand wijkt af in grootte of controlesom.",
+  "intake.refusal.planEqualBytes":
+    "Het bestaande bestand heeft dezelfde grootte en dezelfde MD5-controlesom.",
+  "intake.refusal.planCatalogPath":
+    "Het bestand staat al op de bestemming die in de catalogus is vastgelegd.",
+  "intake.refusal.planEvidenceConflict":
+    "De beschikbare bestandsgegevens spreken elkaar tegen.",
   "intake.refusal.planVersion":
     "Het voorbeeld is gewijzigd. Vernieuw de pagina voordat je opnieuw begint.",
   "intake.refusal.planKindRequired":

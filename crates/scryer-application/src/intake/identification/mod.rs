@@ -1,6 +1,7 @@
 //! Identifies an observed Drive inventory using the local catalog. This workflow
 //! persists proposals only. Its worker has no Drive gateway or disk service.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -9,6 +10,7 @@ use chrono::{DateTime, Utc};
 use scryer_domain::{AppPermission, LibraryPermission, MediaFacet, User};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use crate::catalog_sources::LocalFactsCollector;
@@ -135,6 +137,7 @@ pub struct PlanGroup {
 pub enum PlanPhase {
     Classify,
     Reset,
+    Discover,
     Replay,
 }
 
@@ -289,8 +292,9 @@ pub trait IdentificationRepository: Send + Sync {
         version: i64,
         resolution: GroupResolution,
     ) -> AppResult<()>;
-    async fn work(&self) -> AppResult<Option<PlanWork>>;
+    async fn work(&self, deferred: &[String]) -> AppResult<Option<PlanWork>>;
     async fn reset_page(&self, work: &PlanWork) -> AppResult<()>;
+    async fn discover_page(&self, work: &PlanWork) -> AppResult<()>;
     async fn replay_page(&self, work: &PlanWork, disabled: &[MediaFacet]) -> AppResult<()>;
     async fn observed(&self, work: &PlanWork) -> AppResult<Vec<ObservedFile>>;
     async fn catalog_targets(&self, targets: &[CatalogTarget]) -> AppResult<Vec<TargetFacts>>;
@@ -521,21 +525,14 @@ impl Identification {
     }
 
     pub async fn run(&self, app: &AppUseCase, shutdown: CancellationToken) {
-        run_worker(&self.wake, shutdown, || self.step(app)).await;
-    }
-
-    async fn step(&self, app: &AppUseCase) -> AppResult<bool> {
-        let Some(work) = self.store.work().await? else {
-            return Ok(false);
-        };
-        if let Err(error) = self.process(app, &work).await {
-            let Some(reason) = definitive_refusal(&error) else {
-                return Err(error);
-            };
-            tracing::warn!(reason, "intake identification stopped");
-            self.store.fail(&work, reason).await?;
-        }
-        Ok(true)
+        run_worker(
+            &self.wake,
+            shutdown,
+            async |deferred: &[String]| self.store.work(deferred).await,
+            async |work: &PlanWork| self.process(app, work).await,
+            async |work: &PlanWork, reason: &'static str| self.store.fail(work, reason).await,
+        )
+        .await;
     }
 
     async fn process(&self, app: &AppUseCase, work: &PlanWork) -> AppResult<()> {
@@ -555,6 +552,7 @@ impl Identification {
         check_library_access(app, &actor, &work.routes).await?;
         match work.phase {
             PlanPhase::Reset => self.store.reset_page(work).await,
+            PlanPhase::Discover => self.store.discover_page(work).await,
             PlanPhase::Replay => {
                 let disabled = app.disabled_facets().await?;
                 self.store.replay_page(work, &disabled).await
@@ -569,38 +567,116 @@ impl Identification {
     }
 }
 
-async fn run_worker<F: std::future::Future<Output = AppResult<bool>>>(
+const MAX_CHECKPOINT_FAILURES: u8 = 8;
+
+async fn run_worker(
     wake: &Notify,
     shutdown: CancellationToken,
-    mut step: impl FnMut() -> F,
+    next_work: impl AsyncFn(&[String]) -> AppResult<Option<PlanWork>>,
+    process: impl AsyncFn(&PlanWork) -> AppResult<()>,
+    fail: impl AsyncFn(&PlanWork, &'static str) -> AppResult<()>,
 ) {
-    let mut retry = RetryDelay::default();
+    let mut retrying: HashMap<String, CheckpointRetry> = HashMap::new();
+    let mut queue_retry = RetryDelay::default();
     loop {
+        let now = Instant::now();
+        let deferred: Vec<_> = retrying
+            .iter()
+            .filter(|(_, retry)| retry.at > now)
+            .map(|(batch, _)| batch.clone())
+            .collect();
         let result = tokio::select! {
             _ = shutdown.cancelled() => return,
-            result = step() => result,
+            result = next_work(&deferred) => result,
         };
-        match result {
-            Ok(progress) => {
-                retry = RetryDelay::default();
-                if !progress {
-                    tokio::select! {
-                        _ = shutdown.cancelled() => return,
-                        _ = wake.notified() => {},
-                    }
-                }
+        let work = match result {
+            Ok(work) => {
+                queue_retry = RetryDelay::default();
+                work
             }
             Err(_) => {
-                let delay = retry.next();
+                let delay = queue_retry.next();
                 tracing::warn!(
                     ?delay,
-                    "intake identification will retry its current checkpoint"
+                    "intake identification could not read the pending queue"
                 );
                 tokio::select! {
                     _ = shutdown.cancelled() => return,
                     _ = tokio::time::sleep(delay) => {},
                 }
+                continue;
             }
+        };
+        let Some(work) = work else {
+            // A due checkpoint with no eligible plan has disappeared or expired.
+            retrying.retain(|_, retry| retry.at > now);
+            let next_retry = retrying.values().map(|retry| retry.at).min();
+            tokio::select! {
+                _ = shutdown.cancelled() => return,
+                _ = wake.notified() => {},
+                _ = async {
+                    match next_retry {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending::<()>().await,
+                    }
+                } => {},
+            }
+            continue;
+        };
+        let checkpoint = (work.version, work.phase, work.cursor);
+        let mut retry = retrying
+            .remove(&work.batch_id)
+            .filter(|retry| retry.checkpoint == checkpoint)
+            .unwrap_or_else(|| CheckpointRetry::new(checkpoint));
+        if retry.terminal.is_none() {
+            let result = tokio::select! {
+                _ = shutdown.cancelled() => return,
+                result = process(&work) => result,
+            };
+            let Err(error) = result else {
+                continue;
+            };
+            retry.failures += 1;
+            retry.terminal = definitive_refusal(&error).or_else(|| {
+                (retry.failures >= MAX_CHECKPOINT_FAILURES).then_some(refusal::PLAN_FAILED)
+            });
+        }
+        if let Some(reason) = retry.terminal {
+            let result = tokio::select! {
+                _ = shutdown.cancelled() => return,
+                result = fail(&work, reason) => result,
+            };
+            if result.is_ok() {
+                tracing::warn!(reason, batch = %work.batch_id, "intake identification stopped");
+                continue;
+            }
+        }
+        let delay = retry.delay.next();
+        retry.at = Instant::now() + delay;
+        tracing::warn!(
+            ?delay, batch = %work.batch_id, failures = retry.failures,
+            "intake identification will retry its current checkpoint"
+        );
+        retrying.insert(work.batch_id, retry);
+    }
+}
+
+struct CheckpointRetry {
+    checkpoint: (i64, PlanPhase, i64),
+    failures: u8,
+    terminal: Option<&'static str>,
+    delay: RetryDelay,
+    at: Instant,
+}
+
+impl CheckpointRetry {
+    fn new(checkpoint: (i64, PlanPhase, i64)) -> Self {
+        Self {
+            checkpoint,
+            failures: 0,
+            terminal: None,
+            delay: RetryDelay::default(),
+            at: Instant::now(),
         }
     }
 }

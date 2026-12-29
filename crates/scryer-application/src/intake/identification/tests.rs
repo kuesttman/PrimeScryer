@@ -53,32 +53,99 @@ fn intake_identification_does_not_guess_an_episode_from_a_folder_or_an_absolute(
 }
 
 #[tokio::test(start_paused = true)]
-async fn intake_identification_backoff_grows_caps_and_resets() {
+async fn intake_identification_isolates_retries_and_stops_after_eight_failures() {
+    use std::cell::{Cell, RefCell};
+
     let wake = Notify::new();
     let shutdown = CancellationToken::new();
     let start = tokio::time::Instant::now();
-    let mut attempts = Vec::new();
-    let mut outcomes = [
-        false, false, false, false, false, false, false, true, false, true,
-    ]
-    .into_iter();
+    let attempts = RefCell::new(Vec::new());
+    let failed = RefCell::new(Vec::new());
+    let completed = Cell::new(false);
+    let transient_attempts = Cell::new(0);
+    let next = |batch: &str, cursor| PlanWork {
+        batch_id: batch.into(),
+        owner_id: "owner".into(),
+        cursor,
+        version: 1,
+        phase: PlanPhase::Classify,
+        source: InventorySource {
+            drive_id: "drive".into(),
+            root_id: "root".into(),
+            folder_id: "entry".into(),
+            folder_name: None,
+        },
+        routes: vec![],
+        group: None,
+        resolution: GroupResolution::default(),
+    };
     tokio::time::timeout(
         Duration::from_secs(200),
-        run_worker(&wake, shutdown.clone(), || {
-            attempts.push(start.elapsed().as_secs());
-            std::future::ready(match outcomes.next() {
-                Some(true) => Ok(true),
-                Some(false) => Err(AppError::Repository("offline".into())),
-                None => {
-                    shutdown.cancel();
-                    Ok(false)
+        run_worker(
+            &wake,
+            shutdown.clone(),
+            async |deferred: &[String]| {
+                if failed.borrow().is_empty() && !deferred.iter().any(|id| id == "first") {
+                    return Ok(Some(next("first", 0)));
                 }
-            })
-        }),
+                if !completed.get() && !deferred.iter().any(|id| id == "second") {
+                    let cursor = i64::from(transient_attempts.get() >= 2);
+                    return Ok(Some(next("second", cursor)));
+                }
+                if !failed.borrow().is_empty() && completed.get() {
+                    shutdown.cancel();
+                }
+                Ok(None)
+            },
+            async |work: &PlanWork| {
+                attempts.borrow_mut().push((
+                    work.batch_id.clone(),
+                    work.cursor,
+                    start.elapsed().as_secs(),
+                ));
+                if work.batch_id == "second" {
+                    let count = transient_attempts.get() + 1;
+                    transient_attempts.set(count);
+                    if count == 2 || count == 4 {
+                        completed.set(count == 4);
+                        return Ok(());
+                    }
+                }
+                Err(AppError::Repository("fixture failure".into()))
+            },
+            async |work: &PlanWork, reason: &'static str| {
+                failed.borrow_mut().push((
+                    work.batch_id.clone(),
+                    reason,
+                    start.elapsed().as_secs(),
+                ));
+                Ok(())
+            },
+        ),
     )
     .await
     .unwrap();
-    assert_eq!(attempts, [0, 1, 3, 7, 15, 31, 61, 91, 91, 92, 92]);
+    let attempts = attempts.into_inner();
+    assert_eq!(
+        attempts
+            .iter()
+            .filter(|(id, _, _)| id == "first")
+            .map(|(_, _, time)| *time)
+            .collect::<Vec<_>>(),
+        [0, 1, 3, 7, 15, 31, 61, 91]
+    );
+    assert_eq!(
+        attempts
+            .iter()
+            .filter(|(id, _, _)| id == "second")
+            .map(|(_, cursor, time)| (*cursor, *time))
+            .collect::<Vec<_>>(),
+        [(0, 0), (0, 1), (1, 1), (1, 2)]
+    );
+    assert_eq!(
+        failed.into_inner(),
+        [("first".to_owned(), refusal::PLAN_FAILED, 91)]
+    );
     assert_eq!(
         definitive_refusal(&AppError::Repository("offline".into())),
         None

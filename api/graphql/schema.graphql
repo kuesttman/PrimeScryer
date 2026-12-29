@@ -29748,6 +29748,7 @@ type MutationRoot {
 	): IntakeBatchPayload!
 	"""
 	Queues identification of a completed inventory or rebuilds a preview using its current version.
+	Rebuilding discards all manual group corrections.
 	"""
 	startIntakeIdentification(
 		"""

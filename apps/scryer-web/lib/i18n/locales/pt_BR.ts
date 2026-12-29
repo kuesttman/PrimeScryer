@@ -17459,6 +17459,39 @@ const pt_BR: LocaleDictionary = {
     "Esta solicitação pertence a outra varredura.",
   "intake.refusal.profileName": "Informe um nome de perfil de até 128 bytes.",
   "intake.refusal.profileNotFound": "O perfil não foi encontrado.",
+  "intake.refusal.notVideo":
+    "O nome deste item não é reconhecido como nome de arquivo de vídeo.",
+  "intake.refusal.identityUncertain":
+    "Não há evidências suficientes para identificar o título ou episódio.",
+  "intake.refusal.evidenceMissing":
+    "Não há dados suficientes sobre o arquivo no inventário ou no catálogo.",
+  "intake.refusal.planRoute":
+    "Uma rota de destino está ausente, é inválida ou está inacessível.",
+  "intake.refusal.planState":
+    "O plano de identificação ainda não está pronto para esta operação.",
+  "intake.refusal.planFailed":
+    "A identificação foi interrompida. Atualize a página antes de iniciar uma nova prévia.",
+  "intake.refusal.groupResolution": "A correção do grupo é inválida.",
+  "intake.refusal.groupVersion":
+    "O grupo mudou. Atualize a página antes de editá-lo novamente.",
+  "intake.refusal.groupNotFound":
+    "O grupo de identificação não foi encontrado.",
+  "intake.refusal.planDestinationConflict":
+    "O destino conflita com outro arquivo ou não foi possível determinar seu nome.",
+  "intake.refusal.groupKept":
+    "O operador escolheu manter este grupo no local atual.",
+  "intake.refusal.planNewTitle": "O título não está no catálogo.",
+  "intake.refusal.planNewSeason": "A temporada não está no catálogo.",
+  "intake.refusal.planNewEpisode":
+    "O catálogo não tem nenhum arquivo vinculado a este filme ou episódio.",
+  "intake.refusal.planDifferentBytes":
+    "O arquivo existente difere no tamanho ou na soma de verificação.",
+  "intake.refusal.planEqualBytes":
+    "O arquivo existente tem o mesmo tamanho e a mesma soma MD5.",
+  "intake.refusal.planCatalogPath":
+    "O arquivo já está no destino registrado no catálogo.",
+  "intake.refusal.planEvidenceConflict":
+    "Os dados disponíveis sobre o arquivo são contraditórios.",
   "intake.refusal.planVersion":
     "A prévia mudou. Atualize a página antes de iniciá-la novamente.",
   "intake.refusal.planKindRequired": "Escolha o tipo de mídia do novo título.",

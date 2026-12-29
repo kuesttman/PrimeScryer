@@ -17577,6 +17577,38 @@ const es: LocaleDictionary = {
   "intake.refusal.profileName":
     "Introduce un nombre de perfil de hasta 128 bytes.",
   "intake.refusal.profileNotFound": "No se encontró el perfil.",
+  "intake.refusal.notVideo":
+    "El nombre de este elemento no se reconoce como nombre de archivo de vídeo.",
+  "intake.refusal.identityUncertain":
+    "No hay indicios suficientes para identificar el título o episodio.",
+  "intake.refusal.evidenceMissing":
+    "No hay datos suficientes sobre el archivo en el inventario o el catálogo.",
+  "intake.refusal.planRoute":
+    "Falta una ruta de destino, no es válida o no es accesible.",
+  "intake.refusal.planState":
+    "El plan de identificación aún no está listo para esta operación.",
+  "intake.refusal.planFailed":
+    "Se detuvo la identificación. Actualiza la página antes de iniciar otra vista previa.",
+  "intake.refusal.groupResolution": "La corrección del grupo no es válida.",
+  "intake.refusal.groupVersion":
+    "El grupo ha cambiado. Actualiza la página antes de volver a editarlo.",
+  "intake.refusal.groupNotFound": "No se encontró el grupo de identificación.",
+  "intake.refusal.planDestinationConflict":
+    "El destino entra en conflicto con otro archivo o no se puede determinar su nombre.",
+  "intake.refusal.groupKept":
+    "El operador decidió mantener este grupo en su ubicación actual.",
+  "intake.refusal.planNewTitle": "El título no está en el catálogo.",
+  "intake.refusal.planNewSeason": "La temporada no está en el catálogo.",
+  "intake.refusal.planNewEpisode":
+    "El catálogo no tiene ningún archivo vinculado a esta película o episodio.",
+  "intake.refusal.planDifferentBytes":
+    "El archivo existente difiere en tamaño o suma de comprobación.",
+  "intake.refusal.planEqualBytes":
+    "El archivo existente tiene el mismo tamaño y la misma suma MD5.",
+  "intake.refusal.planCatalogPath":
+    "El archivo ya está en el destino registrado en el catálogo.",
+  "intake.refusal.planEvidenceConflict":
+    "Los datos disponibles sobre el archivo son contradictorios.",
   "intake.refusal.planVersion":
     "La vista previa cambió. Actualiza la página antes de iniciarla de nuevo.",
   "intake.refusal.planKindRequired":

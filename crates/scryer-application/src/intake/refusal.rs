@@ -50,7 +50,7 @@ pub const PLAN_STATE: &str = "INTAKE_PLAN_STATE";
 pub const PLAN_VERSION: &str = "INTAKE_PLAN_VERSION";
 /// More than one route fits a title without a catalog match.
 pub const PLAN_KIND_REQUIRED: &str = "INTAKE_PLAN_KIND_REQUIRED";
-/// A definitive refusal stopped identification.
+/// Repeated failures at one checkpoint stopped identification.
 pub const PLAN_FAILED: &str = "INTAKE_PLAN_FAILED";
 /// The requested group correction is invalid.
 pub const GROUP_RESOLUTION: &str = "INTAKE_GROUP_RESOLUTION";

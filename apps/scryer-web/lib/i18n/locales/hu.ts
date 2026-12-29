@@ -17318,6 +17318,38 @@ const hu: LocaleDictionary = {
   "intake.refusal.requestReused": "A kérelem egy másik beolvasáshoz tartozik.",
   "intake.refusal.profileName": "Adjon meg legfeljebb 128 bájtos profilnevet.",
   "intake.refusal.profileNotFound": "A profil nem található.",
+  "intake.refusal.notVideo":
+    "A bejegyzés neve nem ismerhető fel videófájlnévként.",
+  "intake.refusal.identityUncertain":
+    "Nincs elég adat a cím vagy az epizód azonosításához.",
+  "intake.refusal.evidenceMissing":
+    "A leltárban vagy a katalógusban nincs elegendő információ a fájlról.",
+  "intake.refusal.planRoute":
+    "Egy célútvonal hiányzik, érvénytelen vagy nem érhető el.",
+  "intake.refusal.planState":
+    "Az azonosítási terv még nem áll készen erre a műveletre.",
+  "intake.refusal.planFailed":
+    "Az azonosítás leállt. Frissítsd az oldalt új előnézet indítása előtt.",
+  "intake.refusal.groupResolution": "A csoport javítása érvénytelen.",
+  "intake.refusal.groupVersion":
+    "A csoport megváltozott. Újabb szerkesztés előtt frissítsd az oldalt.",
+  "intake.refusal.groupNotFound": "Az azonosítási csoport nem található.",
+  "intake.refusal.planDestinationConflict":
+    "A cél ütközik egy másik fájllal, vagy a neve nem állapítható meg.",
+  "intake.refusal.groupKept":
+    "A kezelő úgy döntött, hogy a csoport a jelenlegi helyén marad.",
+  "intake.refusal.planNewTitle": "A cím nem szerepel a katalógusban.",
+  "intake.refusal.planNewSeason": "Az évad nem szerepel a katalógusban.",
+  "intake.refusal.planNewEpisode":
+    "A katalógusban nincs fájl ehhez a filmhez vagy epizódhoz társítva.",
+  "intake.refusal.planDifferentBytes":
+    "A meglévő fájl mérete vagy ellenőrzőösszege eltér.",
+  "intake.refusal.planEqualBytes":
+    "A meglévő fájl mérete és MD5-ellenőrzőösszege megegyezik.",
+  "intake.refusal.planCatalogPath":
+    "A fájl már a katalógusban rögzített célhelyen van.",
+  "intake.refusal.planEvidenceConflict":
+    "A fájlról elérhető adatok ellentmondásosak.",
   "intake.refusal.planVersion":
     "Az előnézet megváltozott. Az újraindítás előtt frissítsd az oldalt.",
   "intake.refusal.planKindRequired": "Válassz médiakategóriát az új címhez.",

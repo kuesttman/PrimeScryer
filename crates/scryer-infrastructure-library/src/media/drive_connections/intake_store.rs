@@ -660,6 +660,9 @@ impl InventoryRepository for IntakeStore {
                         return Ok(true);
                     }
                 }
+                if identification::prune_replay_keys(tx, &id, PRUNE_LIMIT).await? {
+                    return Ok(true);
+                }
                 SqlRuntime::execute(
                     SqlExec::Tx(tx), "DELETE FROM ps_intake_batches WHERE id = {}", &[text(&id)],
                 ).await?;

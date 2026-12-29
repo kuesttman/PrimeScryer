@@ -268,6 +268,7 @@ impl DriveConnectionMutations {
     }
 
     /// Queues identification of a completed inventory or rebuilds a preview using its current version.
+    /// Rebuilding discards all manual group corrections.
     async fn start_intake_identification(
         &self,
         ctx: &Context<'_>,

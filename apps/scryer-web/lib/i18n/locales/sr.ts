@@ -17287,6 +17287,38 @@ const sr: LocaleDictionary = {
   "intake.refusal.requestReused": "Захтев припада другом скенирању.",
   "intake.refusal.profileName": "Унесите назив профила до 128 бајтова.",
   "intake.refusal.profileNotFound": "Профил није пронађен.",
+  "intake.refusal.notVideo":
+    "Naziv ove stavke nije prepoznat kao naziv video-datoteke.",
+  "intake.refusal.identityUncertain":
+    "Nema dovoljno podataka za identifikaciju naslova ili epizode.",
+  "intake.refusal.evidenceMissing":
+    "U inventaru ili katalogu nema dovoljno podataka o datoteci.",
+  "intake.refusal.planRoute":
+    "Odredišna ruta nedostaje, nije važeća ili joj se ne može pristupiti.",
+  "intake.refusal.planState":
+    "Plan identifikacije još nije spreman za ovu radnju.",
+  "intake.refusal.planFailed":
+    "Identifikacija je zaustavljena. Osvežite stranicu pre pokretanja novog pregleda.",
+  "intake.refusal.groupResolution": "Ispravka grupe nije važeća.",
+  "intake.refusal.groupVersion":
+    "Grupa je promenjena. Osvežite stranicu pre ponovnog uređivanja.",
+  "intake.refusal.groupNotFound": "Grupa za identifikaciju nije pronađena.",
+  "intake.refusal.planDestinationConflict":
+    "Odredište je u sukobu s drugom datotekom ili se naziv ne može odrediti.",
+  "intake.refusal.groupKept":
+    "Operater je odlučio da ostavi grupu na trenutnoj lokaciji.",
+  "intake.refusal.planNewTitle": "Naslov nedostaje u katalogu.",
+  "intake.refusal.planNewSeason": "Sezona nedostaje u katalogu.",
+  "intake.refusal.planNewEpisode":
+    "U katalogu nema datoteke povezane s ovim filmom ili epizodom.",
+  "intake.refusal.planDifferentBytes":
+    "Postojeća datoteka ima drugu veličinu ili kontrolni zbir.",
+  "intake.refusal.planEqualBytes":
+    "Postojeća datoteka ima istu veličinu i MD5 kontrolni zbir.",
+  "intake.refusal.planCatalogPath":
+    "Datoteka je već na odredištu upisanom u katalog.",
+  "intake.refusal.planEvidenceConflict":
+    "Dostupni podaci o datoteci su protivrečni.",
   "intake.refusal.planVersion":
     "Pregled je promenjen. Osvežite stranicu pre ponovnog pokretanja.",
   "intake.refusal.planKindRequired":

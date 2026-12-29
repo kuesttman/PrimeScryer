@@ -17284,6 +17284,38 @@ const ja: LocaleDictionary = {
   "intake.refusal.profileName":
     "プロファイル名を128バイト以内で入力してください。",
   "intake.refusal.profileNotFound": "プロファイルが見つかりません。",
+  "intake.refusal.notVideo":
+    "この項目の名前は動画ファイル名として認識できません。",
+  "intake.refusal.identityUncertain":
+    "タイトルやエピソードを識別するための情報が不足しています。",
+  "intake.refusal.evidenceMissing":
+    "インベントリやカタログ内のファイル情報が不足しています。",
+  "intake.refusal.planRoute":
+    "保存先ルートが未設定、無効、またはアクセスできません。",
+  "intake.refusal.planState":
+    "識別プランはまだこの操作を実行できる状態ではありません。",
+  "intake.refusal.planFailed":
+    "識別が停止しました。ページを更新してから新しいプレビューを開始してください。",
+  "intake.refusal.groupResolution": "グループの修正内容が無効です。",
+  "intake.refusal.groupVersion":
+    "グループが変更されました。ページを更新してから編集し直してください。",
+  "intake.refusal.groupNotFound": "識別グループが見つかりませんでした。",
+  "intake.refusal.planDestinationConflict":
+    "保存先が別のファイルと競合しているか、名前を確定できません。",
+  "intake.refusal.groupKept":
+    "操作者はこのグループを現在の場所に残すことを選択しました。",
+  "intake.refusal.planNewTitle": "このタイトルはカタログにありません。",
+  "intake.refusal.planNewSeason": "このシーズンはカタログにありません。",
+  "intake.refusal.planNewEpisode":
+    "カタログ内で、この映画またはエピソードに関連付けられたファイルがありません。",
+  "intake.refusal.planDifferentBytes":
+    "既存ファイルのサイズまたはチェックサムが異なります。",
+  "intake.refusal.planEqualBytes":
+    "既存ファイルのサイズと MD5 チェックサムが一致します。",
+  "intake.refusal.planCatalogPath":
+    "ファイルはすでにカタログに登録された保存先にあります。",
+  "intake.refusal.planEvidenceConflict":
+    "ファイルに関する情報に矛盾があります。",
   "intake.refusal.planVersion":
     "プレビューが変更されました。再開する前にページを更新してください。",
   "intake.refusal.planKindRequired":

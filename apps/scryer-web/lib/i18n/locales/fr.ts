@@ -17644,6 +17644,38 @@ const fr: LocaleDictionary = {
   "intake.refusal.profileName":
     "Saisissez un nom de profil de 128 octets maximum.",
   "intake.refusal.profileNotFound": "Profil introuvable.",
+  "intake.refusal.notVideo":
+    "Le nom de cette entrée n’est pas reconnu comme un nom de fichier vidéo.",
+  "intake.refusal.identityUncertain":
+    "Les éléments disponibles ne suffisent pas à identifier le titre ou l’épisode.",
+  "intake.refusal.evidenceMissing":
+    "L’inventaire ou le catalogue ne fournit pas assez d’informations sur le fichier.",
+  "intake.refusal.planRoute":
+    "Un chemin de destination est manquant, non valide ou inaccessible.",
+  "intake.refusal.planState":
+    "Le plan d’identification n’est pas prêt pour cette opération.",
+  "intake.refusal.planFailed":
+    "L’identification s’est arrêtée. Actualisez la page avant de lancer un nouvel aperçu.",
+  "intake.refusal.groupResolution": "La correction du groupe n’est pas valide.",
+  "intake.refusal.groupVersion":
+    "Le groupe a changé. Actualisez la page avant de le modifier à nouveau.",
+  "intake.refusal.groupNotFound": "Le groupe d’identification est introuvable.",
+  "intake.refusal.planDestinationConflict":
+    "La destination entre en conflit avec un autre fichier ou son nom ne peut pas être déterminé.",
+  "intake.refusal.groupKept":
+    "L’opérateur a choisi de laisser ce groupe à son emplacement actuel.",
+  "intake.refusal.planNewTitle": "Le titre ne figure pas dans le catalogue.",
+  "intake.refusal.planNewSeason": "La saison ne figure pas dans le catalogue.",
+  "intake.refusal.planNewEpisode":
+    "Aucun fichier du catalogue n’est associé à ce film ou à cet épisode.",
+  "intake.refusal.planDifferentBytes":
+    "La taille ou la somme de contrôle du fichier existant diffère.",
+  "intake.refusal.planEqualBytes":
+    "Le fichier existant a la même taille et la même somme de contrôle MD5.",
+  "intake.refusal.planCatalogPath":
+    "Le fichier se trouve déjà à la destination enregistrée dans le catalogue.",
+  "intake.refusal.planEvidenceConflict":
+    "Les informations disponibles sur le fichier se contredisent.",
   "intake.refusal.planVersion":
     "L’aperçu a changé. Actualisez la page avant de le relancer.",
   "intake.refusal.planKindRequired":

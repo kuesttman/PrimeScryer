@@ -17329,6 +17329,38 @@ const sv: LocaleDictionary = {
   "intake.refusal.requestReused": "Den här begäran hör till en annan skanning.",
   "intake.refusal.profileName": "Ange ett profilnamn på högst 128 byte.",
   "intake.refusal.profileNotFound": "Profilen hittades inte.",
+  "intake.refusal.notVideo":
+    "Postens namn känns inte igen som ett videofilnamn.",
+  "intake.refusal.identityUncertain":
+    "Det finns inte tillräckliga uppgifter för att identifiera titeln eller avsnittet.",
+  "intake.refusal.evidenceMissing":
+    "Inventeringen eller katalogen innehåller för lite information om filen.",
+  "intake.refusal.planRoute":
+    "En destinationsrutt saknas, är ogiltig eller är inte tillgänglig.",
+  "intake.refusal.planState":
+    "Identifieringsplanen är ännu inte redo för den här åtgärden.",
+  "intake.refusal.planFailed":
+    "Identifieringen stoppades. Uppdatera sidan innan du startar en ny förhandsvisning.",
+  "intake.refusal.groupResolution": "Gruppkorrigeringen är ogiltig.",
+  "intake.refusal.groupVersion":
+    "Gruppen har ändrats. Uppdatera sidan innan du redigerar den igen.",
+  "intake.refusal.groupNotFound": "Identifieringsgruppen hittades inte.",
+  "intake.refusal.planDestinationConflict":
+    "Destinationen står i konflikt med en annan fil eller så går namnet inte att fastställa.",
+  "intake.refusal.groupKept":
+    "Operatören valde att behålla gruppen på den nuvarande platsen.",
+  "intake.refusal.planNewTitle": "Titeln saknas i katalogen.",
+  "intake.refusal.planNewSeason": "Säsongen saknas i katalogen.",
+  "intake.refusal.planNewEpisode":
+    "Katalogen har ingen fil kopplad till den här filmen eller det här avsnittet.",
+  "intake.refusal.planDifferentBytes":
+    "Den befintliga filen har en annan storlek eller kontrollsumma.",
+  "intake.refusal.planEqualBytes":
+    "Den befintliga filen har samma storlek och MD5-kontrollsumma.",
+  "intake.refusal.planCatalogPath":
+    "Filen finns redan på destinationen som är registrerad i katalogen.",
+  "intake.refusal.planEvidenceConflict":
+    "De tillgängliga uppgifterna om filen är motstridiga.",
   "intake.refusal.planVersion":
     "Förhandsvisningen har ändrats. Uppdatera sidan innan du startar om.",
   "intake.refusal.planKindRequired":
