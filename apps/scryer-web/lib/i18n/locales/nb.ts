@@ -17351,15 +17351,48 @@ const nb: LocaleDictionary = {
     "Det finnes ikke nok opplysninger til å identifisere tittelen eller episoden.",
   "intake.refusal.evidenceMissing":
     "Inventaret eller katalogen inneholder ikke nok opplysninger om filen.",
+  "intake.plan.identify": "Identifiser",
+  "intake.plan.destinations": "Mål",
+  "intake.plan.cartoons": "Tegnefilmer",
+  "intake.plan.noDestination": "Ingen målmappe",
+  "intake.plan.chooseDestination": "Velg…",
+  "intake.plan.sharedDrive": "Delt disk",
+  "intake.plan.resolving": "Identifiserer filer…",
+  "intake.plan.restoreAccess":
+    "Gjenopprett tilgangen til målet før du fortsetter.",
+  "intake.plan.groups": "Tittelgrupper",
+  "intake.plan.linked": "Koblet",
+  "intake.plan.unlinked": "Ikke koblet",
+  "intake.plan.decision": "Beslutning",
+  "intake.plan.correct": "Korriger gruppe",
+  "intake.plan.leave": "La ligge i inntaksmappen",
+  "intake.plan.catalogTitle": "Tittel i biblioteket",
+  "intake.plan.keepCurrent": "Behold gjeldende verdi",
+  "intake.plan.chooseTitleKind": "Velg en type for å søke etter tittelen",
+  "intake.plan.comparedWith": "Sammenlignet med",
+  "intake.plan.chooseLibrary": "Velg et bibliotek",
+  "intake.plan.chooseRoot": "Velg en rotmappe",
+  "intake.plan.invalidSeason": "Angi et helt sesongnummer fra 0 til {{max}}.",
+  "intake.plan.correctionRequired":
+    "Velg en type, oppgi en sesong, eller la gruppen bli i inntaksmappen.",
+  "intake.plan.rebuild": "Bygg forhåndsvisningen på nytt",
+  "intake.plan.rebuildConfirm":
+    "En ny forhåndsvisning forkaster alle gruppekorrigeringer.",
+  "intake.decision.newTitle": "Ny tittel",
+  "intake.decision.newSeason": "Ny sesong",
+  "intake.decision.newEpisode": "Ny fil",
+  "intake.decision.additionalVersion": "Ekstra versjon",
+  "intake.decision.identical": "Identisk kopi",
+  "intake.decision.alreadyPresent": "Finnes allerede",
+  "intake.decision.keep": "Behold i inntaket",
   "intake.refusal.planRoute":
     "En målrute mangler, er ugyldig eller er utilgjengelig.",
   "intake.refusal.planState":
     "Identifiseringsplanen er ennå ikke klar for denne handlingen.",
   "intake.refusal.planFailed":
-    "Identifiseringen stoppet. Oppdater siden før du starter en ny forhåndsvisning.",
+    "Identifiseringen stoppet. Velg Fortsett for å fortsette.",
   "intake.refusal.groupResolution": "Gruppekorrigeringen er ugyldig.",
-  "intake.refusal.groupVersion":
-    "Gruppen er endret. Oppdater siden før du redigerer den på nytt.",
+  "intake.refusal.groupVersion": "Gruppen ble endret mens du redigerte den.",
   "intake.refusal.groupNotFound": "Fant ikke identifiseringsgruppen.",
   "intake.refusal.planDestinationConflict":
     "Målet er i konflikt med en annen fil, eller navnet kan ikke bestemmes.",
@@ -17377,8 +17410,7 @@ const nb: LocaleDictionary = {
     "Filen er allerede på målet som er registrert i katalogen.",
   "intake.refusal.planEvidenceConflict":
     "De tilgjengelige opplysningene om filen er motstridende.",
-  "intake.refusal.planVersion":
-    "Forhåndsvisningen er endret. Oppdater siden før du starter på nytt.",
+  "intake.refusal.planVersion": "Forhåndsvisningen er endret.",
   "intake.refusal.planKindRequired":
     "Velg en mediekategori for den nye tittelen.",
   "intake.refusal.scanFailed": "Skanningen av inngangen kunne ikke fortsette.",

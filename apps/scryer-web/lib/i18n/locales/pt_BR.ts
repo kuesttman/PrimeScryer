@@ -17503,15 +17503,48 @@ const pt_BR: LocaleDictionary = {
     "Não há evidências suficientes para identificar o título ou episódio.",
   "intake.refusal.evidenceMissing":
     "Não há dados suficientes sobre o arquivo no inventário ou no catálogo.",
+  "intake.plan.identify": "Identificar",
+  "intake.plan.destinations": "Destinos",
+  "intake.plan.cartoons": "Desenhos",
+  "intake.plan.noDestination": "Sem destino",
+  "intake.plan.chooseDestination": "Escolher…",
+  "intake.plan.sharedDrive": "Drive compartilhado",
+  "intake.plan.resolving": "Identificando arquivos…",
+  "intake.plan.restoreAccess": "Recupere o acesso ao destino antes de retomar.",
+  "intake.plan.groups": "Grupos de títulos",
+  "intake.plan.linked": "Vinculado",
+  "intake.plan.unlinked": "Sem vínculo",
+  "intake.plan.decision": "Decisão",
+  "intake.plan.correct": "Corrigir grupo",
+  "intake.plan.leave": "Deixar na entrada",
+  "intake.plan.catalogTitle": "Título na biblioteca",
+  "intake.plan.keepCurrent": "Manter o atual",
+  "intake.plan.chooseTitleKind": "Escolha o tipo para buscar o título",
+  "intake.plan.comparedWith": "Comparado com",
+  "intake.plan.chooseLibrary": "Escolha uma biblioteca",
+  "intake.plan.chooseRoot": "Escolha uma pasta raiz",
+  "intake.plan.invalidSeason":
+    "Informe um número inteiro de temporada entre 0 e {{max}}.",
+  "intake.plan.correctionRequired":
+    "Escolha um tipo, informe a temporada ou deixe o grupo na entrada.",
+  "intake.plan.rebuild": "Refazer a prévia",
+  "intake.plan.rebuildConfirm":
+    "Refazer a prévia descarta todas as correções dos grupos.",
+  "intake.decision.newTitle": "Novo título",
+  "intake.decision.newSeason": "Nova temporada",
+  "intake.decision.newEpisode": "Novo arquivo",
+  "intake.decision.additionalVersion": "Versão adicional",
+  "intake.decision.identical": "Cópia idêntica",
+  "intake.decision.alreadyPresent": "Já presente",
+  "intake.decision.keep": "Manter na entrada",
   "intake.refusal.planRoute":
     "Uma rota de destino está ausente, é inválida ou está inacessível.",
   "intake.refusal.planState":
     "O plano de identificação ainda não está pronto para esta operação.",
   "intake.refusal.planFailed":
-    "A identificação foi interrompida. Atualize a página antes de iniciar uma nova prévia.",
+    "A identificação foi interrompida. Selecione Retomar para continuar.",
   "intake.refusal.groupResolution": "A correção do grupo é inválida.",
-  "intake.refusal.groupVersion":
-    "O grupo mudou. Atualize a página antes de editá-lo novamente.",
+  "intake.refusal.groupVersion": "O grupo mudou enquanto você editava.",
   "intake.refusal.groupNotFound":
     "O grupo de identificação não foi encontrado.",
   "intake.refusal.planDestinationConflict":
@@ -17530,8 +17563,7 @@ const pt_BR: LocaleDictionary = {
     "O arquivo já está no destino registrado no catálogo.",
   "intake.refusal.planEvidenceConflict":
     "Os dados disponíveis sobre o arquivo são contraditórios.",
-  "intake.refusal.planVersion":
-    "A prévia mudou. Atualize a página antes de iniciá-la novamente.",
+  "intake.refusal.planVersion": "A prévia mudou.",
   "intake.refusal.planKindRequired": "Escolha o tipo de mídia do novo título.",
   "intake.refusal.scanFailed": "A varredura da entrada não pôde continuar.",
   "intake.refusal.globInvalid":

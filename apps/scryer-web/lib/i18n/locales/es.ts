@@ -17621,15 +17621,49 @@ const es: LocaleDictionary = {
     "No hay indicios suficientes para identificar el título o episodio.",
   "intake.refusal.evidenceMissing":
     "No hay datos suficientes sobre el archivo en el inventario o el catálogo.",
+  "intake.plan.identify": "Identificar",
+  "intake.plan.destinations": "Destinos",
+  "intake.plan.cartoons": "Dibujos animados",
+  "intake.plan.noDestination": "Sin destino",
+  "intake.plan.chooseDestination": "Elegir…",
+  "intake.plan.sharedDrive": "Unidad compartida",
+  "intake.plan.resolving": "Identificando archivos…",
+  "intake.plan.restoreAccess":
+    "Recupera el acceso al destino antes de reanudar.",
+  "intake.plan.groups": "Grupos de títulos",
+  "intake.plan.linked": "Vinculado",
+  "intake.plan.unlinked": "Sin vincular",
+  "intake.plan.decision": "Decisión",
+  "intake.plan.correct": "Corregir grupo",
+  "intake.plan.leave": "Dejar en la carpeta de entrada",
+  "intake.plan.catalogTitle": "Título en la biblioteca",
+  "intake.plan.keepCurrent": "Mantener el actual",
+  "intake.plan.chooseTitleKind": "Elige el tipo para buscar el título",
+  "intake.plan.comparedWith": "Comparado con",
+  "intake.plan.chooseLibrary": "Elige una biblioteca",
+  "intake.plan.chooseRoot": "Elige una carpeta raíz",
+  "intake.plan.invalidSeason":
+    "Introduce un número de temporada entero entre 0 y {{max}}.",
+  "intake.plan.correctionRequired":
+    "Elige un tipo, indica una temporada o deja el grupo en la carpeta de entrada.",
+  "intake.plan.rebuild": "Rehacer la vista previa",
+  "intake.plan.rebuildConfirm":
+    "Al rehacer la vista previa se descartan todas las correcciones de los grupos.",
+  "intake.decision.newTitle": "Nuevo título",
+  "intake.decision.newSeason": "Nueva temporada",
+  "intake.decision.newEpisode": "Nuevo archivo",
+  "intake.decision.additionalVersion": "Versión adicional",
+  "intake.decision.identical": "Copia idéntica",
+  "intake.decision.alreadyPresent": "Ya existe",
+  "intake.decision.keep": "Mantener en la entrada",
   "intake.refusal.planRoute":
     "Falta una ruta de destino, no es válida o no es accesible.",
   "intake.refusal.planState":
     "El plan de identificación aún no está listo para esta operación.",
   "intake.refusal.planFailed":
-    "Se detuvo la identificación. Actualiza la página antes de iniciar otra vista previa.",
+    "La identificación se detuvo. Selecciona Reanudar para continuar.",
   "intake.refusal.groupResolution": "La corrección del grupo no es válida.",
-  "intake.refusal.groupVersion":
-    "El grupo ha cambiado. Actualiza la página antes de volver a editarlo.",
+  "intake.refusal.groupVersion": "El grupo cambió mientras lo editabas.",
   "intake.refusal.groupNotFound": "No se encontró el grupo de identificación.",
   "intake.refusal.planDestinationConflict":
     "El destino entra en conflicto con otro archivo o no se puede determinar su nombre.",
@@ -17647,8 +17681,7 @@ const es: LocaleDictionary = {
     "El archivo ya está en el destino registrado en el catálogo.",
   "intake.refusal.planEvidenceConflict":
     "Los datos disponibles sobre el archivo son contradictorios.",
-  "intake.refusal.planVersion":
-    "La vista previa cambió. Actualiza la página antes de iniciarla de nuevo.",
+  "intake.refusal.planVersion": "La vista previa cambió.",
   "intake.refusal.planKindRequired":
     "Elige una categoría multimedia para el nuevo título.",
   "intake.refusal.scanFailed": "El escaneo de entrada no pudo continuar.",

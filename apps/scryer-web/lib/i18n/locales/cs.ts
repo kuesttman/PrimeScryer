@@ -17107,15 +17107,47 @@ const cs: LocaleDictionary = {
     "Pro identifikaci titulu nebo epizody není dostatek podkladů.",
   "intake.refusal.evidenceMissing":
     "V inventáři nebo katalogu není o souboru dost informací.",
+  "intake.plan.identify": "Identifikovat",
+  "intake.plan.destinations": "Cílová umístění",
+  "intake.plan.cartoons": "Kreslené pořady",
+  "intake.plan.noDestination": "Bez cíle",
+  "intake.plan.chooseDestination": "Vybrat…",
+  "intake.plan.sharedDrive": "Sdílený disk",
+  "intake.plan.resolving": "Probíhá identifikace souborů…",
+  "intake.plan.restoreAccess":
+    "Před pokračováním obnovte přístup k cílovému umístění.",
+  "intake.plan.groups": "Skupiny titulů",
+  "intake.plan.linked": "Propojeno",
+  "intake.plan.unlinked": "Bez propojení",
+  "intake.plan.decision": "Rozhodnutí",
+  "intake.plan.correct": "Opravit skupinu",
+  "intake.plan.leave": "Ponechat ve vstupní složce",
+  "intake.plan.catalogTitle": "Titul v knihovně",
+  "intake.plan.keepCurrent": "Ponechat aktuální",
+  "intake.plan.chooseTitleKind": "Vyberte typ, abyste mohli vyhledat titul",
+  "intake.plan.comparedWith": "Porovnáno s",
+  "intake.plan.chooseLibrary": "Vyberte knihovnu",
+  "intake.plan.chooseRoot": "Vyberte kořenovou složku",
+  "intake.plan.invalidSeason": "Zadejte celé číslo řady od 0 do {{max}}.",
+  "intake.plan.correctionRequired":
+    "Vyberte typ, zadejte řadu nebo ponechte skupinu ve vstupní složce.",
+  "intake.plan.rebuild": "Vytvořit náhled znovu",
+  "intake.plan.rebuildConfirm":
+    "Opětovné vytvoření náhledu zahodí všechny opravy skupin.",
+  "intake.decision.newTitle": "Nový titul",
+  "intake.decision.newSeason": "Nová řada",
+  "intake.decision.newEpisode": "Nový soubor",
+  "intake.decision.additionalVersion": "Další verze",
+  "intake.decision.identical": "Totožná kopie",
+  "intake.decision.alreadyPresent": "Již existuje",
+  "intake.decision.keep": "Zůstane ve vstupu",
   "intake.refusal.planRoute":
     "Cílová trasa chybí, je neplatná nebo není přístupná.",
   "intake.refusal.planState":
     "Plán identifikace ještě není připraven na tuto operaci.",
-  "intake.refusal.planFailed":
-    "Identifikace se zastavila. Před spuštěním nového náhledu obnovte stránku.",
+  "intake.refusal.planFailed": "Identifikace se zastavila. Vyberte Pokračovat.",
   "intake.refusal.groupResolution": "Oprava skupiny je neplatná.",
-  "intake.refusal.groupVersion":
-    "Skupina se změnila. Před další úpravou obnovte stránku.",
+  "intake.refusal.groupVersion": "Skupina se během úprav změnila.",
   "intake.refusal.groupNotFound": "Skupina identifikace nebyla nalezena.",
   "intake.refusal.planDestinationConflict":
     "Cíl je v konfliktu s jiným souborem nebo nelze určit jeho název.",
@@ -17133,8 +17165,7 @@ const cs: LocaleDictionary = {
     "Soubor je již v cílovém umístění zaznamenaném v katalogu.",
   "intake.refusal.planEvidenceConflict":
     "Dostupné údaje o souboru si odporují.",
-  "intake.refusal.planVersion":
-    "Náhled se změnil. Před novým spuštěním obnovte stránku.",
+  "intake.refusal.planVersion": "Náhled se změnil.",
   "intake.refusal.planKindRequired": "Vyberte kategorii médií pro nový titul.",
   "intake.refusal.scanFailed": "Prohledávání vstupu nemohlo pokračovat.",
   "intake.refusal.globInvalid":

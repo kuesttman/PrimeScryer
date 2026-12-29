@@ -31,6 +31,37 @@ type DecisionTagDefinition = {
 };
 
 const DECISION_TAGS: Readonly<Record<string, DecisionTagDefinition>> = {
+  NEW_TITLE: {
+    key: "intake.decision.newTitle",
+    tone: "positive",
+    symbol: "film",
+  },
+  NEW_SEASON: {
+    key: "intake.decision.newSeason",
+    tone: "positive",
+    symbol: "folder",
+  },
+  NEW_EPISODE: {
+    key: "intake.decision.newEpisode",
+    tone: "positive",
+    symbol: "screen",
+  },
+  ADDITIONAL_VERSION: {
+    key: "intake.decision.additionalVersion",
+    tone: "info",
+    symbol: "file",
+  },
+  IDENTICAL: {
+    key: "intake.decision.identical",
+    tone: "warning",
+    symbol: "link",
+  },
+  ALREADY_PRESENT: {
+    key: "intake.decision.alreadyPresent",
+    tone: "neutral",
+    symbol: "dash",
+  },
+  KEEP: { key: "intake.decision.keep", tone: "neutral", symbol: "block" },
   COLLISION: { key: "rename.tag.collision", tone: "warning", symbol: "alert" },
   BLOCKED: { key: "rename.tag.blocked", tone: "negative", symbol: "block" },
   RENAME_ONLY: { key: "rename.tag.rename", tone: "info", symbol: "pencil" },

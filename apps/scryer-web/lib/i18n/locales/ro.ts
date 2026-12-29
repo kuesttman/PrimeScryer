@@ -17657,15 +17657,49 @@ const ro: LocaleDictionary = {
     "Nu există suficiente indicii pentru a identifica titlul sau episodul.",
   "intake.refusal.evidenceMissing":
     "Inventarul sau catalogul nu conține suficiente informații despre fișier.",
+  "intake.plan.identify": "Identifică",
+  "intake.plan.destinations": "Destinații",
+  "intake.plan.cartoons": "Desene animate",
+  "intake.plan.noDestination": "Fără destinație",
+  "intake.plan.chooseDestination": "Alege…",
+  "intake.plan.sharedDrive": "Drive partajat",
+  "intake.plan.resolving": "Se identifică fișierele…",
+  "intake.plan.restoreAccess":
+    "Restabilește accesul la destinație înainte de a relua.",
+  "intake.plan.groups": "Grupuri de titluri",
+  "intake.plan.linked": "Asociat",
+  "intake.plan.unlinked": "Neasociat",
+  "intake.plan.decision": "Decizie",
+  "intake.plan.correct": "Corectează grupul",
+  "intake.plan.leave": "Lasă în folderul de intrare",
+  "intake.plan.catalogTitle": "Titlu în bibliotecă",
+  "intake.plan.keepCurrent": "Păstrează valoarea actuală",
+  "intake.plan.chooseTitleKind": "Alege tipul pentru a căuta titlul",
+  "intake.plan.comparedWith": "Comparat cu",
+  "intake.plan.chooseLibrary": "Alege o bibliotecă",
+  "intake.plan.chooseRoot": "Alege un dosar rădăcină",
+  "intake.plan.invalidSeason":
+    "Introdu un număr întreg de sezon între 0 și {{max}}.",
+  "intake.plan.correctionRequired":
+    "Alege un tip, introdu un sezon sau lasă grupul în dosarul de intrare.",
+  "intake.plan.rebuild": "Refă previzualizarea",
+  "intake.plan.rebuildConfirm":
+    "Refacerea previzualizării elimină toate corecturile grupurilor.",
+  "intake.decision.newTitle": "Titlu nou",
+  "intake.decision.newSeason": "Sezon nou",
+  "intake.decision.newEpisode": "Fișier nou",
+  "intake.decision.additionalVersion": "Versiune suplimentară",
+  "intake.decision.identical": "Copie identică",
+  "intake.decision.alreadyPresent": "Există deja",
+  "intake.decision.keep": "Păstrează la intrare",
   "intake.refusal.planRoute":
     "O rută de destinație lipsește, este nevalidă sau inaccesibilă.",
   "intake.refusal.planState":
     "Planul de identificare nu este încă pregătit pentru această operațiune.",
   "intake.refusal.planFailed":
-    "Identificarea s-a oprit. Reîncarcă pagina înainte de a porni o nouă previzualizare.",
+    "Identificarea s-a oprit. Selectează Reia pentru a continua.",
   "intake.refusal.groupResolution": "Corecția grupului nu este validă.",
-  "intake.refusal.groupVersion":
-    "Grupul s-a schimbat. Reîncarcă pagina înainte de a-l edita din nou.",
+  "intake.refusal.groupVersion": "Grupul s-a schimbat în timp ce îl editai.",
   "intake.refusal.groupNotFound": "Grupul de identificare nu a fost găsit.",
   "intake.refusal.planDestinationConflict":
     "Destinația intră în conflict cu alt fișier sau numele ei nu poate fi determinat.",
@@ -17683,8 +17717,7 @@ const ro: LocaleDictionary = {
     "Fișierul se află deja la destinația înregistrată în catalog.",
   "intake.refusal.planEvidenceConflict":
     "Informațiile disponibile despre fișier sunt contradictorii.",
-  "intake.refusal.planVersion":
-    "Previzualizarea s-a schimbat. Reîmprospătează pagina înainte de a o porni din nou.",
+  "intake.refusal.planVersion": "Previzualizarea s-a schimbat.",
   "intake.refusal.planKindRequired":
     "Alege o categorie media pentru noul titlu.",
   "intake.refusal.scanFailed":

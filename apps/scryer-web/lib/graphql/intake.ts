@@ -81,3 +81,57 @@ export const intakeProfilesQuery = `query IntakeProfiles($after: String) {
 export const deleteIntakeProfileMutation = `mutation DeleteIntakeProfile($id: ID!) {
   deleteIntakeProfile(id: $id)
 }`;
+
+export const intakePlanQuery = `query IntakePlan($batchId: ID!) {
+  intakePlan(batchId: $batchId) {
+    state version reason
+    routes { kind libraryId rootId driveId }
+  }
+}`;
+
+export const intakePlanCountsQuery = `query IntakePlanCounts($batchId: ID!) {
+  intakePlanCounts(batchId: $batchId) { decision count }
+}`;
+
+export const intakePlanGroupsQuery = `query IntakePlanGroups($batchId: ID!, $after: String) {
+  page: intakePlanGroups(batchId: $batchId, after: $after, first: 50) {
+    items: groups { id label titleId version }
+    nextCursor
+  }
+}`;
+
+export const intakePlanItemsQuery = `query IntakePlanItems($batchId: ID!, $groupId: ID!, $after: String) {
+  page: intakePlanItems(batchId: $batchId, groupId: $groupId, after: $after, first: 50) {
+    items {
+      id: driveFileId
+      sourceName sourcePath decision reason
+      pair { mediaFileId path }
+      destination { driveFolderId relativePath name }
+    }
+    nextCursor
+  }
+}`;
+
+export const startIntakeIdentificationMutation = `mutation StartIntakeIdentification($input: StartIntakeIdentificationInput!) {
+  startIntakeIdentification(input: $input)
+}`;
+
+export const resumeIntakeIdentificationMutation = `mutation ResumeIntakeIdentification($batchId: ID!, $expectedPlanVersion: Long!) {
+  resumeIntakeIdentification(batchId: $batchId, expectedPlanVersion: $expectedPlanVersion)
+}`;
+
+export const resolveIntakeGroupMutation = `mutation ResolveIntakeGroup($input: ResolveIntakeGroupInput!) {
+  resolveIntakeGroup(input: $input)
+}`;
+
+export const intakeDestinationLibrariesQuery = `query IntakeDestinationLibraries {
+  libraries(permission: MANAGE_LIBRARY) { id name facet roots { id path } }
+}`;
+
+export const intakeCorrectionTitlesQuery = `query IntakeCorrectionTitles(
+  $facet: MediaFacetValue!, $libraryId: ID!, $rootId: ID!, $query: String!
+) {
+  titles(facet: $facet, libraryIds: [$libraryId], filter: { rootFolderIds: [$rootId] }, query: $query, limit: 25) {
+    items { id name year }
+  }
+}`;
