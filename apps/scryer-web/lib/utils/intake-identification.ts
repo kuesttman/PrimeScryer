@@ -30,7 +30,7 @@ export type IntakePlanFile = {
   sourcePath: string;
   decision: string;
   reason: string;
-  pair: { path: string } | null;
+  pair: { mediaFileId: string | null; path: string } | null;
   destination: {
     driveFolderId: string;
     relativePath: string;
@@ -124,6 +124,8 @@ export function compareIntakeFile(
     file.decision === "ALREADY_PRESENT"
       ? file.pair?.path
       : undefined;
+  // A pair without a catalog ID is another file of this intake folder.
+  const comparedRoot = file.pair?.mediaFileId ? "" : sourceFolder;
   const separator = comparedPath?.lastIndexOf("/") ?? -1;
   return {
     before: {
@@ -142,7 +144,9 @@ export function compareIntakeFile(
           folder:
             separator === 0
               ? "/"
-              : comparedPath.slice(0, Math.max(separator, 0)),
+              : [comparedRoot, comparedPath.slice(0, Math.max(separator, 0))]
+                  .filter(Boolean)
+                  .join("/"),
         }
       : null,
   };

@@ -326,7 +326,16 @@ function GroupRow({
   const [visited, setVisited] = React.useState(restore);
   const summary = React.useRef<HTMLElement>(null);
   React.useEffect(() => {
-    if (restore) summary.current?.focus();
+    if (!restore) return;
+    // Someone already working elsewhere on the page keeps their place.
+    const active = document.activeElement;
+    if (
+      !active ||
+      active === document.body ||
+      active.hasAttribute("data-plan-heading")
+    ) {
+      summary.current?.focus();
+    }
   }, [restore]);
   return (
     <li className="min-w-0 rounded-md border">

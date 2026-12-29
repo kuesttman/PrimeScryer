@@ -43,7 +43,7 @@ test("the decision row shows the file it was compared with and reads out a missi
       destination: null,
       decision: "IDENTICAL",
       reason: "INTAKE_PLAN_EQUAL_BYTES",
-      pair: { path: "/library/Example/Existing.mkv" },
+      pair: { mediaFileId: "file-1", path: "/library/Example/Existing.mkv" },
     };
     const html = render(file);
     assert.match(

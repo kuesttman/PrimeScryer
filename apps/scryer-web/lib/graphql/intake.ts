@@ -105,7 +105,7 @@ export const intakePlanItemsQuery = `query IntakePlanItems($batchId: ID!, $group
     items {
       id: driveFileId
       sourceName sourcePath decision reason
-      pair { path }
+      pair { mediaFileId path }
       destination { driveFolderId relativePath name }
     }
     nextCursor

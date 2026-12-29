@@ -10,7 +10,11 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import {
+  Input,
+  integerInputProps,
+  sanitizeDigits,
+} from "@/components/ui/input";
 import { SingleSelectField } from "@/components/ui/select";
 import { useTranslate } from "@/lib/context/translate-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
@@ -130,7 +134,6 @@ export function IntakeGroupCorrectionDialog({
     routes.length === 1 ? options[0]?.kind : undefined,
   );
   const [season, setSeason] = React.useState("");
-  const [badSeasonInput, setBadSeasonInput] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [search, setSearch] = React.useState("");
   const [titleId, setTitleId] = React.useState("");
@@ -140,12 +143,7 @@ export function IntakeGroupCorrectionDialog({
   const episodic = route?.kind !== "MOVIE";
   const seasonNumber = episodic && season !== "" ? Number(season) : undefined;
   const invalidSeason =
-    episodic &&
-    (badSeasonInput ||
-      (seasonNumber !== undefined &&
-        (!Number.isInteger(seasonNumber) ||
-          seasonNumber < 0 ||
-          seasonNumber > maxSeason)));
+    episodic && seasonNumber !== undefined && seasonNumber > maxSeason;
   const requiredCorrection = !keep && !route && seasonNumber === undefined;
   const submitHint = busy
     ? t("label.saving")
@@ -200,7 +198,6 @@ export function IntakeGroupCorrectionDialog({
               onValueChange={(value) => {
                 setKind(options.find((option) => option.kind === value)?.kind);
                 setSeason("");
-                setBadSeasonInput(false);
                 setSearch("");
                 setTitleId("");
               }}
@@ -209,21 +206,17 @@ export function IntakeGroupCorrectionDialog({
               <div className="space-y-1">
                 <label htmlFor={`${id}-season`}>{t("grabDialog.season")}</label>
                 <Input
-                  type="number"
+                  {...integerInputProps}
                   id={`${id}-season`}
                   value={season}
                   placeholder={t("intake.plan.keepCurrent")}
-                  min={0}
-                  max={maxSeason}
-                  step={1}
                   aria-invalid={invalidSeason}
                   aria-describedby={
                     invalidSeason ? `${id}-save-hint` : undefined
                   }
-                  onChange={(event) => {
-                    setSeason(event.currentTarget.value);
-                    setBadSeasonInput(event.currentTarget.validity.badInput);
-                  }}
+                  onChange={(event) =>
+                    setSeason(sanitizeDigits(event.currentTarget.value))
+                  }
                 />
               </div>
             ) : null}

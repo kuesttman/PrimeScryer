@@ -199,7 +199,7 @@ test("a rejected correction that can be edited keeps its dialog", () => {
 });
 
 test("comparison decisions request the existing path and display its name and folder separately", () => {
-  assert.match(intakePlanItemsQuery, /\bpair\s*\{\s*path\s*\}/);
+  assert.match(intakePlanItemsQuery, /\bpair\s*\{\s*mediaFileId\s+path\s*\}/);
   for (const decision of [
     "IDENTICAL",
     "ADDITIONAL_VERSION",
@@ -210,13 +210,21 @@ test("comparison decisions request the existing path and display its name and fo
       sourcePath: "Incoming.mkv",
       destination: null,
       decision,
-      pair: { path: "/library/Example/Existing.mkv" },
+      pair: { mediaFileId: "file-1", path: "/library/Example/Existing.mkv" },
     };
     const compared = compareIntakeFile(file, "Inbox").compared;
     assert.deepEqual(compared, {
       name: "Existing.mkv",
       folder: "/library/Example",
     });
+    // Without a catalog ID the pair is another file of the same intake folder.
+    assert.deepEqual(
+      compareIntakeFile(
+        { ...file, pair: { mediaFileId: null, path: "ep01.mkv" } },
+        "Inbox",
+      ).compared,
+      { name: "ep01.mkv", folder: "Inbox" },
+    );
     assert.equal(
       compareIntakeFile({ ...file, pair: null }, "Inbox").compared,
       null,

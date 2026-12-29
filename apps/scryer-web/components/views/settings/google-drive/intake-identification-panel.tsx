@@ -258,6 +258,7 @@ export function IntakeIdentificationPanel({
     >
       <h4
         ref={heading}
+        data-plan-heading
         tabIndex={-1}
         id={`intake-identification-${batchId}`}
         className="font-semibold"
