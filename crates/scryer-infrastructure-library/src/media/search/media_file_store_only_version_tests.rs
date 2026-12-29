@@ -1033,10 +1033,14 @@ async fn assert_file_tag_page_plans(datastore: &StoreDatastore, library: &str) {
             if postgres {
                 assert!(!plan.contains("Seq Scan on media_files"), "{plan}");
                 assert!(!plan.contains("Seq Scan on titles"), "{plan}");
+                // Both indexes lead with the file ID and probe one row, so the
+                // planner may take either.
                 assert!(
-                    plan.contains("media_files_pkey") && plan.contains("titles_pkey"),
+                    plan.contains("media_files_pkey")
+                        || plan.contains("idx_media_files_id_role_path"),
                     "{plan}"
                 );
+                assert!(plan.contains("titles_pkey"), "{plan}");
             } else {
                 assert!(
                     plan.contains("SEARCH mf USING") && plan.contains("SEARCH t USING"),
