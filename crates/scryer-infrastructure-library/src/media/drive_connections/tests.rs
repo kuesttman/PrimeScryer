@@ -2930,8 +2930,7 @@ async fn probe_writer(writer: &scryer_google_drive::DriveWriter) -> DriveWriteOu
         .await
 }
 
-#[tokio::test]
-async fn held_writer_refuses_after_service_changes_even_if_the_commit_reply_is_lost() {
+async fn held_writer_refuses_after_service_changes(lose_reply: bool) {
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     enum Change {
         Disable,
@@ -2940,138 +2939,147 @@ async fn held_writer_refuses_after_service_changes_even_if_the_commit_reply_is_l
         SaveRoot,
         RemoveRoot,
     }
-    within(async {
-        let key = key_file();
-        let replacement_key = key_file();
-        let other_key = key_file_for("other@example.invalid");
-        for change in [
-            Change::Disable,
-            Change::ReplaceKey,
-            Change::RemoveAccount,
-            Change::SaveRoot,
-            Change::RemoveRoot,
-        ] {
-            for lose_reply in [false, true] {
-                let harness = Harness::sqlite_with_catalog().await;
-                let remote = fake_drive(false).await;
-                let (committed, _) = mpsc::unbounded_channel();
-                let (_release, released) = watch::channel(true);
-                let store = Arc::new(SlowAnswer {
-                    inner: DriveConnectionStore::new(harness.datastore),
-                    committed,
-                    release: released,
-                    lose_reply: AtomicBool::new(false),
-                });
-                let drive = DriveConnections::new(
-                    store.clone(),
-                    Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
-                        EncryptionKey::generate(),
-                    ))))),
-                    Arc::new(remote.gateway()),
-                    Arc::new(SystemDriveClock),
-                );
+    let key = key_file();
+    let replacement_key = key_file();
+    let other_key = key_file_for("other@example.invalid");
+    for change in [
+        Change::Disable,
+        Change::ReplaceKey,
+        Change::RemoveAccount,
+        Change::SaveRoot,
+        Change::RemoveRoot,
+    ] {
+        // Each change starts from its own migrated catalog, so the bound is per change.
+        within(async {
+            let harness = Harness::sqlite_with_catalog().await;
+            let remote = fake_drive(false).await;
+            let (committed, _) = mpsc::unbounded_channel();
+            let (_release, released) = watch::channel(true);
+            let store = Arc::new(SlowAnswer {
+                inner: DriveConnectionStore::new(harness.datastore),
+                committed,
+                release: released,
+                lose_reply: AtomicBool::new(false),
+            });
+            let drive = DriveConnections::new(
+                store.clone(),
+                Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+                    EncryptionKey::generate(),
+                ))))),
+                Arc::new(remote.gateway()),
+                Arc::new(SystemDriveClock),
+            );
+            drive
+                .add_service_accounts(vec![SecretText::new(key.clone())], None)
+                .await
+                .unwrap();
+            drive
+                .save_root("diagnostic-drive", "diagnostic-folder")
+                .await
+                .unwrap();
+            if change == Change::RemoveAccount {
                 drive
-                    .add_service_accounts(vec![SecretText::new(key.clone())], None)
+                    .add_service_accounts(vec![SecretText::new(other_key.clone())], None)
                     .await
                     .unwrap();
-                drive
-                    .save_root("diagnostic-drive", "diagnostic-folder")
-                    .await
-                    .unwrap();
-                if change == Change::RemoveAccount {
-                    drive
-                        .add_service_accounts(vec![SecretText::new(other_key.clone())], None)
-                        .await
-                        .unwrap();
-                }
-                let id = drive.accounts().await.unwrap().pop().unwrap().id;
-                drive
-                    .set_write_access("operator", &id, 0, true)
-                    .await
-                    .unwrap();
-                let writer = drive.write_client(&id, 1).await.unwrap();
-                let conflict = drive.set_write_access("operator", &id, 0, false).await;
-                assert!(matches!(conflict, Err(error)
-                    if error.validation_reason() == Some(refusal::WRITE_REVISION_CONFLICT)));
-                assert_eq!(
-                    probe_writer(&writer).await,
-                    DriveWriteOutcome::Refused {
-                        code: refusal::REQUEST_INVALID,
-                        retry_after: None,
-                    }
-                );
-
-                store.lose_reply.store(lose_reply, Ordering::SeqCst);
-                let result = match change {
-                    Change::Disable => drive
-                        .set_write_access("operator", &id, 1, false)
-                        .await
-                        .map(drop),
-                    Change::ReplaceKey => drive
-                        .replace_key("operator", &id, SecretText::new(replacement_key.clone()))
-                        .await
-                        .map(drop),
-                    Change::RemoveAccount => drive.remove_account("operator", &id).await.map(drop),
-                    Change::SaveRoot => drive
-                        .save_root("diagnostic-drive", "diagnostic-other-folder")
-                        .await
-                        .map(drop),
-                    Change::RemoveRoot => drive.remove_root("diagnostic-drive").await,
-                };
-                if lose_reply {
-                    assert!(
-                        matches!(result, Err(AppError::Repository(_))),
-                        "{change:?}: {result:?}"
-                    );
-                } else {
-                    result.unwrap();
-                }
-                assert_eq!(
-                    probe_writer(&writer).await,
-                    DriveWriteOutcome::Refused {
-                        code: refusal::CREDENTIAL_INVALID,
-                        retry_after: None,
-                    },
-                    "{change:?}, lost reply: {lose_reply}"
-                );
-                let (revision, reason) = match change {
-                    Change::SaveRoot => {
-                        assert_eq!(
-                            drive.roots().await.unwrap()[0].folder_id,
-                            "diagnostic-other-folder"
-                        );
-                        let current = drive.write_client(&id, 1).await.unwrap();
-                        assert!(!Arc::ptr_eq(&current, &writer));
-                        continue;
-                    }
-                    Change::RemoveRoot => {
-                        assert!(drive.roots().await.unwrap().is_empty());
-                        (1, refusal::REQUEST_INVALID)
-                    }
-                    Change::ReplaceKey => {
-                        assert!(matches!(drive.write_client(&id, 1).await, Err(error)
-                            if error.validation_reason() == Some(refusal::CREDENTIAL_CHANGED)));
-                        (2, refusal::WRITE_DISABLED)
-                    }
-                    Change::Disable => (1, refusal::WRITE_DISABLED),
-                    Change::RemoveAccount => (1, refusal::ACCOUNT_NOT_FOUND),
-                };
-                let refusal = match drive.write_client(&id, revision).await {
-                    Err(
-                        AppError::ValidationRefused { reason, .. }
-                        | AppError::NotFoundReason { reason, .. },
-                    ) => Some(reason),
-                    _ => None,
-                };
-                assert_eq!(
-                    refusal,
-                    Some(reason),
-                    "{change:?}, lost reply: {lose_reply}"
-                );
             }
-        }
-    })
-    .await;
+            let id = drive.accounts().await.unwrap().pop().unwrap().id;
+            drive
+                .set_write_access("operator", &id, 0, true)
+                .await
+                .unwrap();
+            let writer = drive.write_client(&id, 1).await.unwrap();
+            let conflict = drive.set_write_access("operator", &id, 0, false).await;
+            assert!(matches!(conflict, Err(error)
+                    if error.validation_reason() == Some(refusal::WRITE_REVISION_CONFLICT)));
+            assert_eq!(
+                probe_writer(&writer).await,
+                DriveWriteOutcome::Refused {
+                    code: refusal::REQUEST_INVALID,
+                    retry_after: None,
+                }
+            );
+
+            store.lose_reply.store(lose_reply, Ordering::SeqCst);
+            let result = match change {
+                Change::Disable => drive
+                    .set_write_access("operator", &id, 1, false)
+                    .await
+                    .map(drop),
+                Change::ReplaceKey => drive
+                    .replace_key("operator", &id, SecretText::new(replacement_key.clone()))
+                    .await
+                    .map(drop),
+                Change::RemoveAccount => drive.remove_account("operator", &id).await.map(drop),
+                Change::SaveRoot => drive
+                    .save_root("diagnostic-drive", "diagnostic-other-folder")
+                    .await
+                    .map(drop),
+                Change::RemoveRoot => drive.remove_root("diagnostic-drive").await,
+            };
+            if lose_reply {
+                assert!(
+                    matches!(result, Err(AppError::Repository(_))),
+                    "{change:?}: {result:?}"
+                );
+            } else {
+                result.unwrap();
+            }
+            assert_eq!(
+                probe_writer(&writer).await,
+                DriveWriteOutcome::Refused {
+                    code: refusal::CREDENTIAL_INVALID,
+                    retry_after: None,
+                },
+                "{change:?}, lost reply: {lose_reply}"
+            );
+            let (revision, reason) = match change {
+                Change::SaveRoot => {
+                    assert_eq!(
+                        drive.roots().await.unwrap()[0].folder_id,
+                        "diagnostic-other-folder"
+                    );
+                    let current = drive.write_client(&id, 1).await.unwrap();
+                    assert!(!Arc::ptr_eq(&current, &writer));
+                    return;
+                }
+                Change::RemoveRoot => {
+                    assert!(drive.roots().await.unwrap().is_empty());
+                    (1, refusal::REQUEST_INVALID)
+                }
+                Change::ReplaceKey => {
+                    assert!(matches!(drive.write_client(&id, 1).await, Err(error)
+                            if error.validation_reason() == Some(refusal::CREDENTIAL_CHANGED)));
+                    (2, refusal::WRITE_DISABLED)
+                }
+                Change::Disable => (1, refusal::WRITE_DISABLED),
+                Change::RemoveAccount => (1, refusal::ACCOUNT_NOT_FOUND),
+            };
+            let refusal = match drive.write_client(&id, revision).await {
+                Err(
+                    AppError::ValidationRefused { reason, .. }
+                    | AppError::NotFoundReason { reason, .. },
+                ) => Some(reason),
+                _ => None,
+            };
+            assert_eq!(
+                refusal,
+                Some(reason),
+                "{change:?}, lost reply: {lose_reply}"
+            );
+        })
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn held_writer_refuses_after_service_changes_commit() {
+    held_writer_refuses_after_service_changes(false).await;
+}
+
+#[tokio::test]
+async fn held_writer_refuses_after_service_changes_even_if_the_commit_reply_is_lost() {
+    held_writer_refuses_after_service_changes(true).await;
 }
 
 async fn indirect_drive_write_revocations_are_audited(harness: &Harness) {
