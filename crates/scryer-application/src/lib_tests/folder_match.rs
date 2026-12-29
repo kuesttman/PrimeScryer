@@ -2858,7 +2858,9 @@ async fn assignment_of_a_renamed_folder_refuses_a_busy_destination() {
 
 #[tokio::test]
 async fn folder_assignment_does_not_wait_for_an_import_at_a_recatalog_destination() {
-    let seeded = RenamedTitleFolderFixture::seed().await;
+    let mut seeded = RenamedTitleFolderFixture::seed().await;
+    seeded.original[0].source_signature_scheme = None;
+    seeded.original[0].source_signature_value = None;
     let file = &seeded.original[0];
     for row in &seeded.original {
         let dest = seeded.destination(row);
