@@ -2,7 +2,7 @@
 
 A rule says what to do only through these rule names; anything else is your
 own helper. A rule must define at least one head (`RULE_ACTION_REQUIRED`).
-Valued heads take a plain literal: `add_tags := ["stale"] if {…}`.
+Valued heads such as `add_tags := ["stale"] if {…}` take plain literals.
 
 ## Heads
 
@@ -25,6 +25,30 @@ included), `_episode` heads once per episode.
 | `move_to_root` | | | root folder path | Move the title to another root folder of its library. |
 | `transcode_keep` | `transcode_season_keep` | `transcode_episode_keep` | transcode profile name | Queue a transcode of the subject's files; the original stays. |
 | `transcode_replace` | `transcode_season_replace` | `transcode_episode_replace` | transcode profile name | Queue a transcode of the subject's files; the original goes to the recycle bin once the transcode is placed. **Deletes.** |
+| `mark_file_tags` | | `mark_file_tags_episode` | set of file checks | Check tags in an on-demand preview. Save the rule disabled. |
+
+File tag heads use `contains`. Each check names a live file of the evaluated
+subject. Use a literal `tag_code`, `measure`, and string `threshold`:
+
+```rego
+mark_file_tags contains {
+  "file_id": file.id,
+  "tag_code": "LOW_QUALITY",
+  "measure": "video_bitrate_kbps",
+  "threshold": "2500",
+} if {
+  some file in input.facts.files
+}
+```
+
+For episodes use `mark_file_tags_episode` and `input.episode.facts.files`.
+`video_height` (pixels) and `video_bitrate_kbps` match strictly below a
+positive threshold. `video_codec` matches when the analyzed codec differs
+from the expected codec, using canonical names for comparison and evidence.
+An unobserved measure is indeterminate. Computed tags such as
+`EPISODE_SEGMENTS` are refused. A source can declare up to 16 file tag
+`contains` rules and return up to 500 checks per subject. Preview omits
+checks from excluded subjects.
 
 A transcode head always names its choice: a bare `transcode` head is refused
 (`RULE_TRANSCODE_CHOICE_REQUIRED`). A file the profile already made at its

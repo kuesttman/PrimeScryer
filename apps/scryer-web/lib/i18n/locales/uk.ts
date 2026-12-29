@@ -54,6 +54,7 @@ const uk: LocaleDictionary = {
     "Файли або власник папки змінилися. Оновіть попередній перегляд перед застосуванням.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Підтвердьте перелічені остаточні видалення, перш ніж продовжити.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "Мітка файлу не існує.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Обчислювані мітки файлів та їхні визначення не можна змінювати.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -11855,6 +11856,7 @@ const uk: LocaleDictionary = {
     "Визначена якість файлу (наприклад, 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Відеокодек файлу (наприклад, H.265, H.264)",
+  "settings.refLifecycleFileId": "Сталий ідентифікатор медіафайлу.",
   "settings.refLifecycleFileIs3d":
     "true, коли метадані медіа оголошують 3D-відео. false означає «не виявлено», зокрема для ще не проаналізованих файлів.",
   "settings.refLifecycleFileVideoWidth": "Ширина відео в пікселях",
@@ -14578,6 +14580,10 @@ const uk: LocaleDictionary = {
     "Бібліотеки, яку називає це переміщення, не існує.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Коренева папка, яку називає це переміщення, не є налаштованою кореневою папкою бібліотеки.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "Дії з мітками файлів доступні лише в попередньому перегляді.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "Файл не належить до активних файлів оцінюваного елемента.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "Правило не дало цьому об'єкту ні рішення, ні помилки.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15338,6 +15344,7 @@ const uk: LocaleDictionary = {
     "Перекодувати сезон, замінивши оригінал",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Перекодувати епізод, зберігши оригінал",
+  "ruleOutput.lifecycle.mark_file_tags": "Перевірка міток файлів",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Перекодувати епізод, замінивши оригінал",
   "ruleSubject.lifecycle.title": "Тайтл",

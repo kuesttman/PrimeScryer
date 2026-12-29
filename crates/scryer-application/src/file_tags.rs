@@ -88,6 +88,7 @@ pub struct FileTagChange {
 #[async_trait]
 pub trait FileTagRepository: Send + Sync {
     async fn list_definitions(&self, after: &str, limit: i64) -> AppResult<Vec<FileTagDefinition>>;
+    async fn definitions_by_code(&self, codes: &[String]) -> AppResult<Vec<FileTagDefinition>>;
     async fn create_definition(
         &self,
         definition: &FileTagDefinition,
@@ -161,7 +162,7 @@ fn validate_batch(ids: &[String]) -> AppResult<()> {
 }
 
 impl AppUseCase {
-    fn file_tag_repository(&self) -> AppResult<&dyn FileTagRepository> {
+    pub(crate) fn file_tag_repository(&self) -> AppResult<&dyn FileTagRepository> {
         self.services.library.media_files.file_tags()
     }
 

@@ -15629,6 +15629,14 @@ enum LifecycleActionHead {
 	`transcode_episode_replace`: encode one episode's files and replace the originals.
 	"""
 	TRANSCODE_EPISODE_REPLACE
+	"""
+	`mark_file_tags`: preview checks for files of a title.
+	"""
+	MARK_FILE_TAGS
+	"""
+	`mark_file_tags_episode`: preview checks for files of an episode.
+	"""
+	MARK_FILE_TAGS_EPISODE
 }
 
 """
@@ -16457,6 +16465,64 @@ enum LifecycleOutcome {
 }
 
 """
+Result and evidence from checking a file for one tag.
+"""
+type LifecyclePreviewFileTag {
+	"""
+	Definition of the file tag under consideration.
+	"""
+	definition: FileTagDefinitionPayload!
+	"""
+	Whether the evidence would mark the file.
+	"""
+	status: LifecyclePreviewFileTagStatus!
+	"""
+	Measure used by the check: video_height, video_bitrate_kbps or video_codec.
+	"""
+	measure: String!
+	"""
+	Value from file analysis, or null when it is indeterminate.
+	"""
+	measuredValue: String
+	"""
+	Minimum height or bitrate, or the expected canonical video codec.
+	"""
+	threshold: String!
+}
+
+"""
+Whether preview evidence supports a file tag.
+"""
+enum LifecyclePreviewFileTagStatus {
+	"""
+	The observed value meets the rule's tagging condition.
+	"""
+	MARKED
+	"""
+	The observed value does not meet the rule's tagging condition.
+	"""
+	CLEAR
+	"""
+	File analysis does not establish the measured value.
+	"""
+	INDETERMINATE
+}
+
+"""
+File tag checks for one live file in the preview.
+"""
+type LifecyclePreviewFileTags {
+	"""
+	Stable ID of the media file evaluated by the rule.
+	"""
+	fileId: ID!
+	"""
+	One result per tag definition. Across subjects, marked wins over indeterminate and clear.
+	"""
+	tags: [LifecyclePreviewFileTag!]!
+}
+
+"""
 Outcome of running one matcher against a bounded subject selection. Preview
 persists nothing.
 """
@@ -16478,6 +16544,10 @@ type LifecyclePreviewPayload {
 	One entry per evaluated subject, including its owning title.
 	"""
 	titles: [LifecyclePreviewTitle!]!
+	"""
+	File tag checks, grouped once per live file across the evaluated subjects.
+	"""
+	fileTags: [LifecyclePreviewFileTags!]!
 }
 
 """
@@ -38724,6 +38794,10 @@ enum RuleBuilderValueKind {
 	A list of whole numbers.
 	"""
 	NUMBER_LIST
+	"""
+	Structured file tag checks authored as Rego until the form supports them.
+	"""
+	FILE_TAG_CHECKS
 }
 
 """

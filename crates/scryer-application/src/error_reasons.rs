@@ -2123,6 +2123,10 @@ pub mod lifecycle {
     pub const RULE_REVISION_CONFLICT: &str = "LIFECYCLE_RULE_REVISION_CONFLICT";
     /// A previewed subject got neither a decision nor an error from the rule.
     pub const PREVIEW_NO_DECISION: &str = "LIFECYCLE_PREVIEW_NO_DECISION";
+    /// A file tag check named a file outside the live subject inventory.
+    pub const FILE_TAG_FILE_OUTSIDE_SUBJECT: &str = "LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT";
+    /// File tag actions are available only in on-demand preview.
+    pub const FILE_TAG_PREVIEW_ONLY: &str = "LIFECYCLE_FILE_TAG_PREVIEW_ONLY";
     /// A required field is empty.
     pub const FIELD_REQUIRED: &str = "LIFECYCLE_FIELD_REQUIRED";
     /// Movie titles do not have an episode inventory.
@@ -2208,6 +2212,8 @@ pub mod lifecycle {
         RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN,
         RULE_REVISION_CONFLICT,
         PREVIEW_NO_DECISION,
+        FILE_TAG_FILE_OUTSIDE_SUBJECT,
+        FILE_TAG_PREVIEW_ONLY,
         FIELD_REQUIRED,
         MOVIE_HAS_NO_EPISODES,
         SUBJECT_KIND_INVALID,

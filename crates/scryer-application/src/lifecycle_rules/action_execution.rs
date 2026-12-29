@@ -708,8 +708,17 @@ impl AppUseCase {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
 
+        let mutation = self
+            .services
+            .customization
+            .lifecycle_rule_mutation_lock
+            .lock()
+            .await;
         let rule_set = self.require_lifecycle_rule_set(rule_set_id).await?;
         let mut detail = self.load_lifecycle_rule_detail(rule_set).await?;
+        if state != LifecycleRuleState::Disabled && detail.declared_actions.marks_file_tags() {
+            return Err(super::file_tags::preview_only());
+        }
         let enabling = state == LifecycleRuleState::Enabled;
         // Enabling a rule whose actions can delete is the confirmed step.
         let destructive = enabling && detail.declared_actions.destructive;
@@ -768,6 +777,7 @@ impl AppUseCase {
                 "the rule changed while confirming; review it again before arming deletion",
             ));
         }
+        drop(mutation);
 
         // A rule is scheduled while it is not disabled, so only crossing that
         // line changes what the scheduler holds.

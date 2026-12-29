@@ -1605,6 +1605,7 @@ fn file_doc(file: &TitleMediaFile) -> LifecycleFileDoc {
     let transcoded =
         encoded.is_some_and(|source| source.kind == crate::MediaFileSourceKind::Transcode);
     LifecycleFileDoc {
+        id: file.id.clone(),
         is_3d: file.analysis_details.is_3d(),
         size_bytes: Some(file.size_bytes),
         quality: file.quality_label.clone(),

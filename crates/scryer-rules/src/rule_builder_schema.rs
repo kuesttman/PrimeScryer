@@ -10,7 +10,7 @@
 use serde::Serialize;
 
 use crate::lifecycle::LifecycleSubjectKind;
-use crate::lifecycle_actions::{LifecycleActionHead, MAX_NOTIFY_LEN};
+use crate::lifecycle_actions::{LifecycleActionHead, MAX_FILE_TAG_CHECKS, MAX_NOTIFY_LEN};
 use crate::policy::decode::{MAX_TAG_LEN, MAX_TAGS};
 
 /// The family name of lifecycle rules.
@@ -43,6 +43,8 @@ pub enum RuleBuilderValueKind {
     TextList,
     /// A list of whole numbers.
     NumberList,
+    /// Structured file tag checks authored as Rego until the form supports them.
+    FileTagChecks,
 }
 
 /// One output the rule builder offers, as a client reads it.
@@ -201,6 +203,8 @@ pub fn lifecycle_output_id(head: LifecycleActionHead) -> &'static str {
         LifecycleActionHead::TranscodeSeasonReplace => "TRANSCODE_SEASON_REPLACE",
         LifecycleActionHead::TranscodeEpisodeKeep => "TRANSCODE_EPISODE_KEEP",
         LifecycleActionHead::TranscodeEpisodeReplace => "TRANSCODE_EPISODE_REPLACE",
+        LifecycleActionHead::MarkFileTags => "MARK_FILE_TAGS",
+        LifecycleActionHead::MarkFileTagsEpisode => "MARK_FILE_TAGS_EPISODE",
     }
 }
 
@@ -213,13 +217,21 @@ fn lifecycle_output(head: LifecycleActionHead) -> RuleBuilderOutputDescriptor {
         H::MoveToRoot => (RuleBuilderValueKind::Choice, Some("roots")),
         head if head.is_transcode() => (RuleBuilderValueKind::Choice, Some("transcodeProfiles")),
         H::Notify | H::NotifySeason | H::NotifyEpisode => (RuleBuilderValueKind::Text, None),
+        head if head.marks_file_tags() => (RuleBuilderValueKind::FileTagChecks, None),
         _ => (RuleBuilderValueKind::Flag, None),
     };
     let tags = value_kind == RuleBuilderValueKind::TextList;
     RuleBuilderOutputDescriptor {
         id: lifecycle_output_id(head),
         head: head.rule_name(),
-        label_key: format!("ruleOutput.lifecycle.{}", head.rule_name()),
+        label_key: format!(
+            "ruleOutput.lifecycle.{}",
+            if head.marks_file_tags() {
+                head.base().rule_name()
+            } else {
+                head.rule_name()
+            }
+        ),
         action_label_key: (head.base() != head)
             .then(|| format!("ruleOutput.lifecycle.{}", head.base().rule_name())),
         help_key: None,
@@ -227,7 +239,11 @@ fn lifecycle_output(head: LifecycleActionHead) -> RuleBuilderOutputDescriptor {
         options,
         min: None,
         max: None,
-        max_items: tags.then_some(MAX_TAGS),
+        max_items: if head.marks_file_tags() {
+            Some(MAX_FILE_TAG_CHECKS)
+        } else {
+            tags.then_some(MAX_TAGS)
+        },
         max_bytes: if tags {
             Some(MAX_TAG_LEN)
         } else if head.base() == H::Notify {
@@ -239,6 +255,7 @@ fn lifecycle_output(head: LifecycleActionHead) -> RuleBuilderOutputDescriptor {
         template: match value_kind {
             RuleBuilderValueKind::Flag => "{head} if {helper}",
             RuleBuilderValueKind::TextList => "{head} := [{items}] if {helper}",
+            RuleBuilderValueKind::FileTagChecks => "{head} contains {value} if {helper}",
             _ => "{head} := {value} if {helper}",
         },
         per_item: false,

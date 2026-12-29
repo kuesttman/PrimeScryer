@@ -2366,7 +2366,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Intake filter preview adds three objects, two inputs and three enums: 1435->1443.
         // Missing library inventory adds ten objects, one input and one enum: 1443->1455.
         // The intake inventory adds seven objects, one input and two enums: 1455->1465.
-        1465,
+        // File tag preview adds two objects and one enum: 1465->1468.
+        1468,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2550,7 +2551,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Intake filter preview adds three payloads: 760->763.
     // Missing library inventory adds ten payloads: 763->773.
     // The intake inventory adds seven payloads: 773->780.
-    assert_eq!(kind_count("OBJECT"), 780);
+    assert_eq!(kind_count("OBJECT"), 782);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2695,7 +2696,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Intake filter preview adds three enums: 337->340.
     // Missing library inventory adds its gap: 340->341.
     // The intake inventory adds two enums: 341->343.
-    assert_eq!(kind_count("ENUM"), 343);
+    assert_eq!(kind_count("ENUM"), 344);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:

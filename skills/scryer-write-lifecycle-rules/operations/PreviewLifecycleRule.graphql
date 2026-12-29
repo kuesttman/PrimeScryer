@@ -3,6 +3,16 @@
 #   "graceDays": 30, "titleIds": ["<id>"] | "libraryId": "<id>", "limit": 20}}
 mutation PreviewLifecycleRule($input: PreviewLifecycleRuleInput!) {
   previewLifecycleRule(input: $input) {
+    fileTags {
+      fileId
+      tags {
+        definition { id code name }
+        status
+        measure
+        measuredValue
+        threshold
+      }
+    }
     titles {
       titleId
       titleName

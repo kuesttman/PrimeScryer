@@ -799,6 +799,11 @@
       "path": "input.facts.files[]",
       "fields": [
         {
+          "field": "id",
+          "type": "string",
+          "descKey": "settings.refLifecycleFileId"
+        },
+        {
           "field": "is_3d",
           "type": "bool",
           "descKey": "settings.refLifecycleFileIs3d"
@@ -4304,6 +4309,11 @@
       "titleKey": "settings.refLifecycleSectionObsFiles",
       "path": "input.observations.files.value[]",
       "fields": [
+        {
+          "field": "id",
+          "type": "string",
+          "descKey": "settings.refLifecycleFileId"
+        },
         {
           "field": "is_3d",
           "type": "bool",

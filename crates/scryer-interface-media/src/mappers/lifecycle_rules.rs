@@ -303,6 +303,8 @@ pub fn lifecycle_action_head_value(head: AppActionHead) -> LifecycleActionHead {
         AppActionHead::TranscodeSeasonReplace => LifecycleActionHead::TranscodeSeasonReplace,
         AppActionHead::TranscodeEpisodeKeep => LifecycleActionHead::TranscodeEpisodeKeep,
         AppActionHead::TranscodeEpisodeReplace => LifecycleActionHead::TranscodeEpisodeReplace,
+        AppActionHead::MarkFileTags => LifecycleActionHead::MarkFileTags,
+        AppActionHead::MarkFileTagsEpisode => LifecycleActionHead::MarkFileTagsEpisode,
     }
 }
 
@@ -336,6 +338,8 @@ pub fn lifecycle_action_head_into_application(head: LifecycleActionHead) -> AppA
         LifecycleActionHead::TranscodeSeasonReplace => AppActionHead::TranscodeSeasonReplace,
         LifecycleActionHead::TranscodeEpisodeKeep => AppActionHead::TranscodeEpisodeKeep,
         LifecycleActionHead::TranscodeEpisodeReplace => AppActionHead::TranscodeEpisodeReplace,
+        LifecycleActionHead::MarkFileTags => AppActionHead::MarkFileTags,
+        LifecycleActionHead::MarkFileTagsEpisode => AppActionHead::MarkFileTagsEpisode,
     }
 }
 
@@ -393,6 +397,7 @@ pub fn from_lifecycle_rule_set_detail(
 }
 
 pub fn from_lifecycle_preview_result(result: AppPreviewResult) -> LifecyclePreviewPayload {
+    use scryer_application::lifecycle_rules::file_tags::FileTagPreviewStatus as Status;
     LifecyclePreviewPayload {
         rule_set_id: result.rule_set_id,
         source_content_hash: result.source_content_hash,
@@ -419,6 +424,27 @@ pub fn from_lifecycle_preview_result(result: AppPreviewResult) -> LifecyclePrevi
                 error_code: title.error_code.map(str::to_string),
                 actions: title.actions.as_ref().map(from_lifecycle_decided_actions),
                 facts: title.facts.map(async_graphql::Json),
+            })
+            .collect(),
+        file_tags: result
+            .file_tags
+            .into_iter()
+            .map(|(file_id, tags)| LifecyclePreviewFileTags {
+                file_id: ID::from(file_id),
+                tags: tags
+                    .into_values()
+                    .map(|tag| LifecyclePreviewFileTag {
+                        definition: tag.definition.into(),
+                        status: match tag.status {
+                            Status::Marked => LifecyclePreviewFileTagStatus::Marked,
+                            Status::Indeterminate => LifecyclePreviewFileTagStatus::Indeterminate,
+                            Status::Clear => LifecyclePreviewFileTagStatus::Clear,
+                        },
+                        measure: tag.measure.to_string(),
+                        measured_value: tag.measured_value,
+                        threshold: tag.threshold,
+                    })
+                    .collect(),
             })
             .collect(),
     }

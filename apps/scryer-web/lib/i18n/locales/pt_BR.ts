@@ -3566,6 +3566,8 @@ const pt_BR: LocaleDictionary = {
     "Os arquivos ou a titularidade da pasta mudaram. Atualize a prévia antes de aplicar.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirme as exclusões permanentes listadas antes de continuar.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND":
+    "A etiqueta de arquivo não existe.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "As etiquetas calculadas de arquivos e suas definições não podem ser alteradas.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -13365,6 +13367,7 @@ const pt_BR: LocaleDictionary = {
     "Qualidade detectada do arquivo (por exemplo, 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Codec de vídeo do arquivo (por exemplo, H.265, H.264)",
+  "settings.refLifecycleFileId": "ID estável do arquivo de mídia.",
   "settings.refLifecycleFileIs3d":
     "True quando os metadados de mídia declaram vídeo 3D. False significa não detectado, incluindo arquivos ainda não analisados.",
   "settings.refLifecycleFileVideoWidth": "Largura do vídeo em pixels",
@@ -14339,6 +14342,10 @@ const pt_BR: LocaleDictionary = {
     "A biblioteca indicada nesta movimentação não existe.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "A pasta raiz indicada nesta movimentação não é uma raiz de biblioteca configurada.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "As ações de etiqueta por arquivo só estão disponíveis na prévia.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "O arquivo não está entre os arquivos ativos do item avaliado.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "A regra não deu a este sujeito nem uma decisão nem um erro.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15172,6 +15179,7 @@ const pt_BR: LocaleDictionary = {
     "Transcodificar a temporada substituindo o original",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Transcodificar o episódio mantendo o original",
+  "ruleOutput.lifecycle.mark_file_tags": "Verificar etiquetas de arquivos",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Transcodificar o episódio substituindo o original",
   "ruleSubject.lifecycle.title": "Título",

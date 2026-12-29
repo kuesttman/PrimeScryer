@@ -53,6 +53,7 @@ const sr: LocaleDictionary = {
     "Датотеке или власништво над фасциклом су се променили. Освежите преглед пре примене.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Потврдите наведена трајна брисања пре наставка.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "Ознака датотеке не постоји.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Израчунате ознаке датотека и њихове дефиниције не могу да се мењају.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -11825,6 +11826,7 @@ const sr: LocaleDictionary = {
     "Препознати квалитет датотеке (на пример 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Видео кодек датотеке (на пример H.265, H.264)",
+  "settings.refLifecycleFileId": "Стални ID медијске датотеке.",
   "settings.refLifecycleFileIs3d":
     "true када медијски метаподаци наводе 3D видео. false значи да није препознато, укључујући датотеке које још нису анализиране.",
   "settings.refLifecycleFileVideoWidth": "Ширина видеа у пикселима",
@@ -14571,6 +14573,10 @@ const sr: LocaleDictionary = {
     "Библиотека коју ово премештање наводи не постоји.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Коренска фасцикла коју ово премештање наводи није подешена коренска фасцикла библиотеке.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "Радње са ознакама датотека доступне су само у прегледу.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "Датотека није међу активним датотекама ставке која се оцењује.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "Правило овом субјекту није дало ни одлуку ни грешку.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15324,6 +15330,7 @@ const sr: LocaleDictionary = {
     "Транскодирај сезону, уз замену оригинала",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Транскодирај епизоду, уз задржавање оригинала",
+  "ruleOutput.lifecycle.mark_file_tags": "Провера ознака датотека",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Транскодирај епизоду, уз замену оригинала",
   "ruleSubject.lifecycle.title": "Наслов",

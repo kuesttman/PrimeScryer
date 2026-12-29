@@ -129,7 +129,11 @@ test("the builder lists an unseen output where the server puts it and skips an u
   assert.equal(ids[0], "ARCHIVE");
   assert.equal(ids.at(-1), "SET_LABELS");
   assert.equal(ids.includes("HOLD_FOR"), false);
-  assert.deepEqual(skipped, ["HOLD_FOR"]);
+  assert.deepEqual(skipped, [
+    "MARK_FILE_TAGS",
+    "MARK_FILE_TAGS_EPISODE",
+    "HOLD_FOR",
+  ]);
   assert.deepEqual(
     outputs.find((output) => output.id === "SET_LABELS")?.value,
     {

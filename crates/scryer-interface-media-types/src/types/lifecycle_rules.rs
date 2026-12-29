@@ -1,7 +1,7 @@
 use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
 
-use super::{ScriptScheduleInput, ScriptSchedulePayload};
+use super::{FileTagDefinitionPayload, ScriptScheduleInput, ScriptSchedulePayload};
 
 // ── Enums ──────────────────────────────────────────────────────────────────
 
@@ -134,6 +134,10 @@ pub enum LifecycleActionHead {
     TranscodeEpisodeKeep,
     /// `transcode_episode_replace`: encode one episode's files and replace the originals.
     TranscodeEpisodeReplace,
+    /// `mark_file_tags`: preview checks for files of a title.
+    MarkFileTags,
+    /// `mark_file_tags_episode`: preview checks for files of an episode.
+    MarkFileTagsEpisode,
 }
 
 /// What a matcher decided for one subject.
@@ -457,6 +461,43 @@ pub struct LifecyclePreviewPayload {
     pub evaluated_at: DateTime<Utc>,
     /// One entry per evaluated subject, including its owning title.
     pub titles: Vec<LifecyclePreviewTitle>,
+    /// File tag checks, grouped once per live file across the evaluated subjects.
+    pub file_tags: Vec<LifecyclePreviewFileTags>,
+}
+
+/// File tag checks for one live file in the preview.
+#[derive(SimpleObject, Clone)]
+pub struct LifecyclePreviewFileTags {
+    /// Stable ID of the media file evaluated by the rule.
+    pub file_id: ID,
+    /// One result per tag definition. Across subjects, marked wins over indeterminate and clear.
+    pub tags: Vec<LifecyclePreviewFileTag>,
+}
+
+/// Result and evidence from checking a file for one tag.
+#[derive(SimpleObject, Clone)]
+pub struct LifecyclePreviewFileTag {
+    /// Definition of the file tag under consideration.
+    pub definition: FileTagDefinitionPayload,
+    /// Whether the evidence would mark the file.
+    pub status: LifecyclePreviewFileTagStatus,
+    /// Measure used by the check: video_height, video_bitrate_kbps or video_codec.
+    pub measure: String,
+    /// Value from file analysis, or null when it is indeterminate.
+    pub measured_value: Option<String>,
+    /// Minimum height or bitrate, or the expected canonical video codec.
+    pub threshold: String,
+}
+
+/// Whether preview evidence supports a file tag.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+pub enum LifecyclePreviewFileTagStatus {
+    /// The observed value meets the rule's tagging condition.
+    Marked,
+    /// The observed value does not meet the rule's tagging condition.
+    Clear,
+    /// File analysis does not establish the measured value.
+    Indeterminate,
 }
 
 /// A conflicting action one rule decided for a title and a season or episode

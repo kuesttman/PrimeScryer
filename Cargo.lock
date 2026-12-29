@@ -6718,6 +6718,7 @@ dependencies = [
  "blake3",
  "chrono",
  "regorus",
+ "scryer-release-parser",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

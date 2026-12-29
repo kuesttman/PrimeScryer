@@ -53,6 +53,7 @@ const pl: LocaleDictionary = {
     "Zmieniły się pliki lub właściciel folderu. Przed zastosowaniem odśwież podgląd.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Przed kontynuowaniem potwierdź wymienione trwałe usunięcia.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "Tag pliku nie istnieje.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Nie można zmieniać wyliczanych etykiet plików ani ich definicji.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -11951,6 +11952,7 @@ const pl: LocaleDictionary = {
     "Wykryta jakość pliku (na przykład 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Kodek wideo pliku (na przykład H.265, H.264)",
+  "settings.refLifecycleFileId": "Stały identyfikator pliku multimedialnego.",
   "settings.refLifecycleFileIs3d":
     "True, gdy metadane mediów deklarują wideo 3D. False oznacza niewykryte, łącznie z jeszcze nieprzeanalizowanymi plikami.",
   "settings.refLifecycleFileVideoWidth": "Szerokość wideo w pikselach",
@@ -14678,6 +14680,10 @@ const pl: LocaleDictionary = {
     "Biblioteka wskazana przez to przeniesienie nie istnieje.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Folder główny wskazany przez to przeniesienie nie jest skonfigurowanym folderem głównym biblioteki.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "Akcje dotyczące tagów plików są dostępne tylko w podglądzie.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "Plik nie należy do aktualnych plików ocenianego elementu.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "Reguła nie dała temu obiektowi ani decyzji, ani błędu.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15435,6 +15441,7 @@ const pl: LocaleDictionary = {
     "Transkoduj sezon, zastępując oryginał",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Transkoduj odcinek, zachowując oryginał",
+  "ruleOutput.lifecycle.mark_file_tags": "Sprawdzanie tagów plików",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Transkoduj odcinek, zastępując oryginał",
   "ruleSubject.lifecycle.title": "Tytuł",
