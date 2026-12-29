@@ -91,6 +91,12 @@ pub mod write_codes {
     pub const DRIVE_WRITE_CAPABILITY_MISSING: &str = "DRIVE_WRITE_CAPABILITY_MISSING";
     /// A different item already has the destination name.
     pub const DRIVE_WRITE_NAME_OCCUPIED: &str = "DRIVE_WRITE_NAME_OCCUPIED";
+    /// The intended item is in place, and a different item shares its name.
+    pub const DRIVE_WRITE_APPLIED_NAME_DUPLICATE: &str = "DRIVE_WRITE_APPLIED_NAME_DUPLICATE";
+    /// The write was sent, but its effect is still not visible.
+    pub const DRIVE_WRITE_NOT_YET_CONFIRMED: &str = "DRIVE_WRITE_NOT_YET_CONFIRMED";
+    /// The deadline elapsed before the post-write proof completed.
+    pub const DRIVE_WRITE_CONFIRMATION_TIMEOUT: &str = "DRIVE_WRITE_CONFIRMATION_TIMEOUT";
     /// The destination has exhausted its storage quota.
     pub const DRIVE_WRITE_STORAGE_QUOTA: &str = "DRIVE_WRITE_STORAGE_QUOTA";
 
@@ -99,6 +105,9 @@ pub mod write_codes {
         DRIVE_WRITE_OUTSIDE_ROOT,
         DRIVE_WRITE_CAPABILITY_MISSING,
         DRIVE_WRITE_NAME_OCCUPIED,
+        DRIVE_WRITE_APPLIED_NAME_DUPLICATE,
+        DRIVE_WRITE_NOT_YET_CONFIRMED,
+        DRIVE_WRITE_CONFIRMATION_TIMEOUT,
         DRIVE_WRITE_STORAGE_QUOTA,
     ];
 }

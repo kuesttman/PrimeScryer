@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::Poll;
 use std::time::{Duration, Instant};
 
-use reqwest::{Client, Url, header};
+use reqwest::{Client, StatusCode, Url, header};
 use scryer_outbound_http::{BoundedBodyError, no_redirect_reqwest_client, read_body_bounded};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -495,7 +495,7 @@ impl DriveClient {
             }
             attempts += 1;
             let request = self.environment.http.get(url.clone()).bearer_auth(token);
-            let failed = match self.send(request, timeout).await {
+            let failed = match self.send(request, timeout, source).await {
                 Ok(answer) => return Ok(answer),
                 Err(failed) => failed,
             };
@@ -623,13 +623,17 @@ impl DriveClient {
                             "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion={assertion}"
                         ));
                     (
-                        self.send::<TokenAnswer>(request, timeout).await,
+                        self.send::<TokenAnswer>(request, timeout, Source::Token)
+                            .await,
                         Source::Token,
                     )
                 }
                 Credential::OAuth(credential) => {
                     let request = credential.refresh_request(&self.environment);
-                    let answer = match self.send::<OAuthAnswer>(request, timeout).await {
+                    let answer = match self
+                        .send::<OAuthAnswer>(request, timeout, Source::OAuthToken)
+                        .await
+                    {
                         Ok(answer) => {
                             answer.validate(false)?;
                             // Google's refresh flow reuses the stored refresh token.
@@ -655,6 +659,7 @@ impl DriveClient {
         &self,
         request: reqwest::RequestBuilder,
         timeout: Duration,
+        source: Source,
     ) -> Result<T, Attempt> {
         #[cfg(test)]
         if let Some(pause) = &self.environment.before_dispatch
@@ -667,7 +672,7 @@ impl DriveClient {
         let answer = self
             .while_in_use(async {
                 dispatched = true;
-                self.environment.exchange(request, timeout).await
+                self.environment.exchange(request, timeout, source).await
             })
             .await;
         answer.unwrap_or(Err(if dispatched {
@@ -755,6 +760,7 @@ impl Environment {
         &self,
         request: reqwest::RequestBuilder,
         timeout: Duration,
+        source: Source,
     ) -> Result<T, Attempt> {
         // Transport errors carry the URL, and with it file names: drop them.
         let response = request
@@ -776,7 +782,7 @@ impl Environment {
             // treated like a connection that failed.
             Err(BoundedBodyError::Read(_)) => return Err(Attempt::Network),
         };
-        if status.is_success() {
+        if status == StatusCode::OK || (source == Source::Mutation && status.is_success()) {
             return serde_json::from_slice(&body).map_err(|_| Attempt::BadBody);
         }
         let reason = serde_json::from_slice::<ErrorAnswer>(&body)

@@ -23,4 +23,5 @@ tracing = { workspace = true }
 unicode-normalization = "0.1"
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 wiremock = { workspace = true }

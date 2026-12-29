@@ -61,12 +61,20 @@ pub struct DriveWriteDestination {
 pub enum DriveWriteOutcome {
     AppliedAndConfirmed,
     AlreadyInDesiredState,
-    /// The same intent, including its IDs, can be retried.
-    PreviousStateIntact,
+    /// The effect was proved. Pause because another item shares the name.
+    AppliedWithDuplicateName {
+        code: &'static str,
+    },
+    /// The request was sent and its effect is unproved. Keep the intent pending.
+    AwaitingConfirmation {
+        code: &'static str,
+    },
     /// The caller must pause. A side effect may have happened.
     Diverged {
         reason: Option<&'static str>,
     },
+    /// This call did not dispatch a mutation or Drive definitively rejected it.
+    /// This call left the previous state intact.
     Refused {
         code: &'static str,
         retry_after: Option<Duration>,
@@ -78,6 +86,16 @@ impl DriveWriteOutcome {
         Self::Refused {
             code,
             retry_after: None,
+        }
+    }
+
+    fn confirmed(occupied: bool, success: Self) -> Self {
+        if occupied {
+            Self::AppliedWithDuplicateName {
+                code: write_codes::DRIVE_WRITE_APPLIED_NAME_DUPLICATE,
+            }
+        } else {
+            success
         }
     }
 }
@@ -100,6 +118,9 @@ const DIVERGED: Outcome = Outcome::Diverged { reason: None };
 
 /// The journal caller supplies already generated IDs and the last verified
 /// metadata. A new intent must be persisted before calling this port.
+/// `AwaitingConfirmation` permits only replaying the same intent with the same
+/// IDs. Keep it pending: cancellation and replanning require a resolved effect.
+/// A refusal on a later call leaves any earlier unproved dispatch pending.
 /// Drive v3 has no atomic precondition between the last source read and dispatch,
 /// so the post-write proof reports detectable source changes as `Diverged`.
 #[async_trait::async_trait]
@@ -148,6 +169,8 @@ impl<'a> Change<'a> {
         self.desired_state(item, destination)
             && item.version.is_some_and(|version| match self {
                 Self::Move(source) => source.version.checked_add(1) == Some(version),
+                // Drive can advance a new copy's version from 1 to 2 or 3.
+                // Its generated ID and metadata prove it across those revisions.
                 _ => version > 0,
             })
     }
@@ -207,6 +230,7 @@ impl DriveWriteParent {
 
 /// Holds distinct read and write tokens for the same account. Only the
 /// mutating request uses the write token.
+/// Pacing and serialization are per instance. Use one writer per account.
 pub struct DriveWriter {
     reader: DriveClient,
     writer: DriveClient,
@@ -225,7 +249,11 @@ enum Reply {
     Confirm,
     ExistingId,
     Uncertain,
-    Refused(Outcome),
+}
+
+enum Prepared {
+    Request(reqwest::RequestBuilder),
+    Complete(Outcome),
 }
 
 impl DriveWriter {
@@ -298,57 +326,64 @@ impl DriveWriter {
             return Err(DriveError::RequestInvalid.into());
         }
         let clock = &self.writer.environment.clock;
-        let mut pace = self
-            .pace
-            .try_lock()
-            .map_err(|_| limited(MIN_WRITE_INTERVAL))?;
+        // Queueing and cooldown share the request timeout. The holder keeps
+        // its turn through confirmation so the next intent reads settled proof.
+        let deadline = tokio::time::Instant::now() + REQUEST_TIMEOUT;
+        let queue_expired = Outcome::refused(codes::DRIVE_RATE_LIMITED);
+        let waiting = self.writer.while_in_use(self.pace.lock());
+        let mut pace = tokio::time::timeout_at(deadline, waiting)
+            .await
+            .map_err(|_| queue_expired)?
+            .ok_or(DriveError::CredentialInvalid)?;
         if let Some(last) = pace.last {
             let remaining = pace.delay.saturating_sub(clock.now() - last);
-            if remaining > REQUEST_TIMEOUT {
+            if remaining > deadline.saturating_duration_since(tokio::time::Instant::now()) {
                 return Err(limited(remaining));
             }
             if !remaining.is_zero() {
-                self.writer
-                    .while_in_use(clock.sleep(remaining))
+                let cooldown = self.writer.while_in_use(clock.sleep(remaining));
+                tokio::time::timeout_at(deadline, cooldown)
                     .await
+                    .map_err(|_| queue_expired)?
                     .ok_or(DriveError::CredentialInvalid)?;
             }
         }
 
         let request = match tokio::time::timeout(PROOF_BUDGET, self.prepare(change, to)).await {
             Ok(result) => match result? {
-                Some(request) => request,
-                None => return Ok(Outcome::AlreadyInDesiredState),
+                Prepared::Request(request) => request,
+                Prepared::Complete(outcome) => return Ok(outcome),
             },
             Err(_) => return Err(DriveError::Unavailable { attempts: 0 }.into()),
         };
         let attempt = self
             .writer
-            .send::<serde::de::IgnoredAny>(request, REQUEST_TIMEOUT)
+            .send::<serde::de::IgnoredAny>(request, REQUEST_TIMEOUT, Source::Mutation)
             .await;
         if matches!(attempt, Err(Attempt::Answered { status: 401, .. })) {
             self.writer.token.lock().await.current = None;
         }
         pace.last = Some(clock.now());
-        let reply = self.interpret(attempt, &mut pace);
+        let reply = self.interpret(attempt, &mut pace)?;
         match tokio::time::timeout(PROOF_BUDGET, self.confirm(change, to, reply)).await {
             Ok(result) => Ok(result),
-            Err(_) => Ok(DIVERGED),
+            Err(_) => Ok(Outcome::AwaitingConfirmation {
+                code: write_codes::DRIVE_WRITE_CONFIRMATION_TIMEOUT,
+            }),
         }
     }
 
-    async fn prepare(
-        &self,
-        change: Change<'_>,
-        to: &DriveWriteDestination,
-    ) -> Proof<Option<reqwest::RequestBuilder>> {
+    async fn prepare(&self, change: Change<'_>, to: &DriveWriteDestination) -> Proof<Prepared> {
         let (parent, destination_ancestors) = self.destination(change, to).await?;
         if !matches!(change, Change::Move(_)) {
             let target = self.read(change.id(), PROOF_FIELDS).await?;
             if target.as_ref().is_some_and(|item| change.desired(item, to)) {
-                self.check_name(&parent, &to.name, change.id()).await?;
+                let occupied = self.name_occupied(&parent, &to.name, change.id()).await?;
                 self.check_copy_source(change).await?;
-                return Ok(None);
+                return Ok(Prepared::Complete(Outcome::confirmed(
+                    occupied,
+                    Outcome::AlreadyInDesiredState,
+                )));
             }
             if !change.previous(target.as_ref()) {
                 return Err(DIVERGED);
@@ -363,15 +398,34 @@ impl DriveWriter {
             }
             None => Ok(()),
         };
-        self.check_name(&parent, &to.name, change.id()).await?;
-        let token = self.writer.access_token(None).await;
+        let occupied = self.name_occupied(&parent, &to.name, change.id()).await?;
+        let name_refused = Outcome::refused(write_codes::DRIVE_WRITE_NAME_OCCUPIED);
+        let token = if occupied {
+            if !matches!(change, Change::Move(_)) {
+                return Err(name_refused);
+            }
+            // A replay can prove that the move already took effect. Read its
+            // target without getting a write token for an occupied name.
+            Err(name_refused)
+        } else {
+            self.writer.access_token(None).await.map_err(Outcome::from)
+        };
         if let Some(source) = change.source() {
             let item = self.read(&source.id, PROOF_FIELDS).await?.ok_or(DIVERGED)?;
+            if matches!(change, Change::Move(_)) && change.desired(&item, to) {
+                return Ok(Prepared::Complete(Outcome::confirmed(
+                    occupied,
+                    Outcome::AlreadyInDesiredState,
+                )));
+            }
+            if occupied {
+                return Err(name_refused);
+            }
             if matches!(change, Change::Move(_))
-                && (change.desired(&item, to)
-                    || (source.matches(&item) && change.desired_state(&item, to)))
+                && source.matches(&item)
+                && change.desired_state(&item, to)
             {
-                return Ok(None);
+                return Ok(Prepared::Complete(Outcome::AlreadyInDesiredState));
             }
             self.check_source(change, source, &item, to)?;
             source_parent?;
@@ -383,7 +437,7 @@ impl DriveWriter {
                 write_codes::DRIVE_WRITE_CAPABILITY_MISSING,
             ));
         }
-        Ok(Some(self.request(change, to, token?.0)?))
+        Ok(Prepared::Request(self.request(change, to, token?.0)?))
     }
 
     async fn destination(
@@ -525,7 +579,7 @@ impl DriveWriter {
         }
     }
 
-    async fn check_name(&self, parent: &DriveItem, name: &str, id: &str) -> Proof<()> {
+    async fn name_occupied(&self, parent: &DriveItem, name: &str, id: &str) -> Proof<bool> {
         if !parent.capabilities.can_list_children {
             return Err(DriveError::FolderNotListable.into());
         }
@@ -549,11 +603,11 @@ impl DriveWriter {
             if page.items.iter().any(|other| {
                 other.id != id && !other.trashed && other.name.nfc().eq(composed.chars())
             }) {
-                return Err(Outcome::refused(write_codes::DRIVE_WRITE_NAME_OCCUPIED));
+                return Ok(true);
             }
             token = page.next_page_token;
             if token.is_none() {
-                return Ok(());
+                return Ok(false);
             }
         }
         Err(DriveError::ListingIncomplete.into())
@@ -603,18 +657,27 @@ impl DriveWriter {
             .body(body.to_string()))
     }
 
-    fn interpret(&self, attempt: Result<serde::de::IgnoredAny, Attempt>, pace: &mut Pace) -> Reply {
+    fn interpret(
+        &self,
+        attempt: Result<serde::de::IgnoredAny, Attempt>,
+        pace: &mut Pace,
+    ) -> Proof<Reply> {
         let retry_after = match &attempt {
             Err(Attempt::Answered { retry_after, .. }) => *retry_after,
             _ => None,
         };
         let failure = match attempt {
-            Ok(_) => return reset_pace(pace, Reply::Confirm),
+            Ok(_) => return reset_pace(pace, Ok(Reply::Confirm)),
             Err(Attempt::Answered { status: 409, .. }) => {
-                return reset_pace(pace, Reply::ExistingId);
+                return reset_pace(pace, Ok(Reply::ExistingId));
             }
-            Err(Attempt::BadBody | Attempt::RetiredInFlight) => Failure::Transient,
-            Err(attempt) => self.writer.judge(Source::Mutation, attempt),
+            Err(
+                attempt @ (Attempt::Answered {
+                    status: 400..=499, ..
+                }
+                | Attempt::Retired),
+            ) => self.writer.judge(Source::Mutation, attempt),
+            Err(_) => Failure::Transient,
         };
         match failure {
             Failure::Quota | Failure::Transient | Failure::Final(DriveError::ResponseInvalid) => {
@@ -625,20 +688,20 @@ impl DriveWriter {
                     .backoff(pace.failures)
                     .max(retry_after.unwrap_or_default());
                 if matches!(failure, Failure::Quota) {
-                    Reply::Refused(limited(pace.delay))
+                    Err(limited(pace.delay))
                 } else {
-                    Reply::Uncertain
+                    Ok(Reply::Uncertain)
                 }
             }
-            Failure::TokenRefused => {
-                reset_pace(pace, Reply::Refused(DriveError::AuthFailed.into()))
-            }
-            Failure::Final(error) => reset_pace(pace, Reply::Refused(error.into())),
+            Failure::TokenRefused => reset_pace(pace, Err(DriveError::AuthFailed.into())),
+            Failure::Final(error) => reset_pace(pace, Err(error.into())),
         }
     }
 
     async fn check_copy_source(&self, change: Change<'_>) -> Proof<()> {
         if let Change::Copy(source, _) = change {
+            // files.copy leaves the source version unchanged. A retry with
+            // the same generated copy ID returns 409 and is proved by reading it.
             let item = self.read(&source.id, PROOF_FIELDS).await?.ok_or(DIVERGED)?;
             if !source.matches(&item) {
                 return Err(DIVERGED);
@@ -657,18 +720,16 @@ impl DriveWriter {
         let proof = async {
             let target = self.read(change.id(), PROOF_FIELDS).await?;
             let (parent, _) = self.destination(change, to).await?;
-            // A conflict can indicate a pre-existing ID, so reconcile its name
-            // as we do after a lost mutation response.
-            if matches!(reply, Reply::Uncertain | Reply::ExistingId) {
-                self.check_name(&parent, &to.name, change.id()).await?;
-            }
+            // Drive permits a homonym to appear between the preflight listing
+            // and a successful write. Reconcile the name for every reply here.
+            let occupied = self.name_occupied(&parent, &to.name, change.id()).await?;
             self.check_copy_source(change).await?;
             if target.as_ref().is_some_and(|item| change.desired(item, to)) {
-                return Ok(match reply {
+                let success = match reply {
                     Reply::ExistingId => Outcome::AlreadyInDesiredState,
                     Reply::Confirm | Reply::Uncertain => Outcome::AppliedAndConfirmed,
-                    _ => DIVERGED,
-                });
+                };
+                return Ok(Outcome::confirmed(occupied, success));
             }
             if !change.previous(target.as_ref()) {
                 return Ok(DIVERGED);
@@ -676,10 +737,8 @@ impl DriveWriter {
             if let Some(item) = target {
                 self.check_root(item, &to.parent.drive_id, None).await?;
             }
-            Ok(match reply {
-                Reply::Confirm | Reply::Uncertain => Outcome::PreviousStateIntact,
-                Reply::Refused(outcome) => outcome,
-                Reply::ExistingId => DIVERGED,
+            Ok(Outcome::AwaitingConfirmation {
+                code: write_codes::DRIVE_WRITE_NOT_YET_CONFIRMED,
             })
         };
         proof.await.unwrap_or_else(|error| Outcome::Diverged {
@@ -735,7 +794,7 @@ fn limited(delay: Duration) -> Outcome {
     }
 }
 
-fn reset_pace(pace: &mut Pace, reply: Reply) -> Reply {
+fn reset_pace(pace: &mut Pace, reply: Proof<Reply>) -> Proof<Reply> {
     pace.delay = MIN_WRITE_INTERVAL;
     pace.failures = 0;
     reply

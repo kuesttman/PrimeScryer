@@ -58,6 +58,25 @@ async fn get_item_reads_only_the_fields_in_use() {
     assert!(url.contains("md5Checksum") && !url.contains("webViewLink"));
 }
 
+#[tokio::test]
+async fn a_read_requires_http_200_even_with_a_valid_response_body() {
+    let fake = Fake::start().await;
+    fake.tokens(1).await;
+    let body = item("f1", "file.mkv", "file");
+    mount_get(
+        &fake,
+        "f1",
+        ResponseTemplate::new(201).set_body_json(body),
+        1,
+    )
+    .await;
+
+    assert_eq!(
+        fake.client().get_item("f1").await.unwrap_err(),
+        DriveError::ResponseInvalid,
+    );
+}
+
 fn folder(id: &str) -> DriveItem {
     serde_json::from_value(item(id, id, "folder")).unwrap()
 }

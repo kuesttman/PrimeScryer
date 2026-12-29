@@ -255,7 +255,7 @@ impl Authorization {
             ))
             .bearer_auth(answer.token.access_token);
         let About { user } = environment
-            .exchange::<About>(request, REQUEST_TIMEOUT)
+            .exchange::<About>(request, REQUEST_TIMEOUT, Source::Api)
             .await
             .map_err(|failed| oauth_failure(failed, Source::Api))?;
         if !valid_field(&user.email_address, 320) || !valid_field(&user.permission_id, 128) {
@@ -290,7 +290,7 @@ impl Authorization {
             ],
         );
         let answer = environment
-            .exchange::<OAuthAnswer>(request, REQUEST_TIMEOUT)
+            .exchange::<OAuthAnswer>(request, REQUEST_TIMEOUT, Source::OAuthToken)
             .await
             .map_err(|failed| match oauth_failure(failed, Source::OAuthToken) {
                 DriveError::AuthFailed | DriveError::OAuthRevoked => {

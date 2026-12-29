@@ -1,11 +1,16 @@
 use std::collections::HashMap;
+use std::future::{Future, pending, poll_fn};
+use std::pin::pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::task::Poll;
 use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::{Value, json};
+use tokio::sync::Notify;
+use wiremock::matchers::{method, path};
 use wiremock::{Mock, Request, Respond, ResponseTemplate};
 
 use super::{Fake, google_error, key_file, raw_api, raw_reply};
@@ -123,8 +128,9 @@ fn resource(proof: DriveWriteSnapshot) -> Value {
 enum Case {
     Applied(u16),
     Rejected(u16, &'static str),
+    RateLimitedUntil(&'static str),
     CollisionBefore,
-    CollisionAfter,
+    CollisionAfter(u16),
     Outside,
     Shortcut,
     SourceChanged,
@@ -137,6 +143,7 @@ struct Script {
     case: Case,
     writes: AtomicUsize,
     source_version: AtomicU64,
+    copy_version: AtomicU64,
     applied: AtomicBool,
 }
 
@@ -147,6 +154,7 @@ impl Script {
             case,
             writes: AtomicUsize::new(0),
             source_version: AtomicU64::new(7),
+            copy_version: AtomicU64::new(1),
             applied: AtomicBool::new(false),
         }
     }
@@ -159,7 +167,7 @@ impl Script {
                     self.source_version.store(8, Ordering::SeqCst);
                 }
                 let occupied = matches!(self.case, Case::CollisionBefore)
-                    || applied && matches!(self.case, Case::CollisionAfter);
+                    || applied && matches!(self.case, Case::CollisionAfter(_));
                 let files = if occupied {
                     vec![resource(snapshot(
                         "other",
@@ -220,6 +228,13 @@ impl Script {
                 Op::Copy,
                 self.source_version.load(Ordering::SeqCst),
             ),
+            "/generated" if applied && matches!(self.op, Op::Copy) => snapshot(
+                "generated",
+                Some("destination"),
+                "Café",
+                Op::Copy,
+                self.copy_version.load(Ordering::SeqCst),
+            ),
             "/generated" if applied => {
                 snapshot("generated", Some("destination"), "Café", self.op, 1)
             }
@@ -249,13 +264,16 @@ impl Respond for Responder {
                 }
                 response
             }
+            Case::RateLimitedUntil(date) => {
+                google_error(429, "rateLimitExceeded").insert_header("Retry-After", date)
+            }
             Case::Applied(status) => {
                 self.0.applied.store(true, Ordering::SeqCst);
                 ResponseTemplate::new(status).set_body_json(json!({}))
             }
-            Case::CollisionAfter => {
+            Case::CollisionAfter(status) => {
                 self.0.applied.store(true, Ordering::SeqCst);
-                google_error(503, "backendError")
+                ResponseTemplate::new(status).set_body_json(json!({}))
             }
             Case::DeepDestination | Case::AncestorChanged => {
                 self.0.applied.store(true, Ordering::SeqCst);
@@ -406,7 +424,7 @@ async fn concurrent_source_edit_after_the_final_read_is_divergence() {
 }
 
 #[tokio::test]
-async fn successful_move_three_levels_below_root_uses_twelve_drive_calls() {
+async fn successful_move_three_levels_below_root_uses_thirteen_drive_calls() {
     let fake = Fake::start().await;
     fake.tokens(2).await;
     mount_script(&fake, Op::Move, Case::DeepDestination).await;
@@ -422,7 +440,7 @@ async fn successful_move_three_levels_below_root_uses_twelve_drive_calls() {
         DriveWriteOutcome::AppliedAndConfirmed,
     );
     let calls = fake.server.received_requests().await.unwrap();
-    assert_eq!(calls.len(), 14);
+    assert_eq!(calls.len(), 15);
     for folder in ["destination", "level-2", "level-1", "root"] {
         let path = format!("/drive/v3/files/{folder}");
         assert_eq!(
@@ -442,7 +460,7 @@ async fn successful_move_three_levels_below_root_uses_twelve_drive_calls() {
             .iter()
             .filter(|call| call.url.path() == "/drive/v3/files")
             .count(),
-        1
+        2
     );
 }
 
@@ -587,13 +605,6 @@ async fn preconditions_and_collisions_block_or_pause_writes() {
             0,
         ),
         (
-            Case::CollisionAfter,
-            DriveWriteOutcome::Diverged {
-                reason: Some(write_codes::DRIVE_WRITE_NAME_OCCUPIED),
-            },
-            1,
-        ),
-        (
             Case::Outside,
             DriveWriteOutcome::refused(write_codes::DRIVE_WRITE_OUTSIDE_ROOT),
             0,
@@ -616,6 +627,124 @@ async fn preconditions_and_collisions_block_or_pause_writes() {
         assert_eq!(Op::Move.run(&writer(fake.environment())).await, outcome);
         assert_eq!(script.writes.load(Ordering::SeqCst), writes);
     }
+}
+
+#[tokio::test]
+async fn an_applied_write_with_a_new_homonym_pauses_the_caller() {
+    for status in [200, 201, 409, 503] {
+        for op in [Op::Copy, Op::Move] {
+            let fake = Fake::start().await;
+            fake.tokens(2).await;
+            let script = mount_script(&fake, op, Case::CollisionAfter(status)).await;
+            let writer = writer(fake.environment());
+            let duplicate = DriveWriteOutcome::AppliedWithDuplicateName {
+                code: write_codes::DRIVE_WRITE_APPLIED_NAME_DUPLICATE,
+            };
+            assert_eq!(op.run(&writer).await, duplicate, "mutation status {status}");
+            assert_eq!(
+                op.run(&writer).await,
+                duplicate,
+                "reconciling status {status}"
+            );
+            assert_eq!(script.writes.load(Ordering::SeqCst), 1);
+        }
+    }
+}
+
+#[tokio::test]
+async fn invalid_sources_never_dispatch_a_write() {
+    let outside = DriveWriteOutcome::refused(write_codes::DRIVE_WRITE_OUTSIDE_ROOT);
+    for (case, op, expected) in [
+        ("outside", Op::Move, outside),
+        ("unconfigured drive", Op::Copy, outside),
+        ("configured root", Op::Move, outside),
+        ("folder inside itself", Op::Move, outside),
+        (
+            "multiple parents",
+            Op::Move,
+            DriveWriteOutcome::Diverged { reason: None },
+        ),
+        (
+            "trashed",
+            Op::Move,
+            DriveWriteOutcome::Diverged { reason: None },
+        ),
+        (
+            "shortcut",
+            Op::Move,
+            DriveWriteOutcome::refused(codes::DRIVE_SHORTCUT_NOT_FOLLOWED),
+        ),
+        (
+            "missing capability",
+            Op::Move,
+            DriveWriteOutcome::refused(write_codes::DRIVE_WRITE_CAPABILITY_MISSING),
+        ),
+    ] {
+        let fake = Fake::start().await;
+        fake.tokens(if case == "folder inside itself" { 1 } else { 2 })
+            .await;
+        let mut source = snapshot("source", Some("root"), "before.mkv", Op::Move, 7);
+        let mut destination = DriveWriteDestination {
+            parent: destination_parent("root", "destination"),
+            name: "Café".into(),
+        };
+        match case {
+            "outside" => source.parent_id = Some("outside".into()),
+            "unconfigured drive" => {
+                source.drive_id = "other-drive".into();
+                source.parent_id = Some("other-root".into());
+                let mut parent = snapshot("other-root", None, "other-root", Op::Create, 7);
+                parent.drive_id.clone_from(&source.drive_id);
+                mount_item(&fake, resource(parent)).await;
+            }
+            "configured root" => source = snapshot("root", None, "root", Op::Create, 7),
+            "folder inside itself" => {
+                source = snapshot("source", Some("root"), "folder", Op::Create, 7);
+                destination.parent.parent_id = Some("source".into());
+                mount_item(
+                    &fake,
+                    resource(snapshot(
+                        "destination",
+                        Some("source"),
+                        "destination",
+                        Op::Create,
+                        7,
+                    )),
+                )
+                .await;
+            }
+            "shortcut" => source.mime_type = "application/vnd.google-apps.shortcut".into(),
+            _ => {}
+        }
+        let mut item = json!({
+            "id": source.id, "name": source.name, "mimeType": source.mime_type,
+            "parents": source.parent_id.iter().collect::<Vec<_>>(), "driveId": source.drive_id,
+            "version": source.version.to_string(), "size": source.size.map(|size| size.to_string()),
+            "md5Checksum": source.md5, "trashed": case == "trashed",
+            "capabilities": {"canRename": true, "canMoveItemWithinDrive": case != "missing capability", "canCopy": true}
+        });
+        if case == "multiple parents" {
+            item["parents"] = json!(["root", "other"]);
+        }
+        mount_item(&fake, item).await;
+        let script = mount_script(&fake, op, Case::Applied(200)).await;
+        assert_eq!(
+            op.run_to(&writer(fake.environment()), &source, &destination)
+                .await,
+            expected,
+            "{case}",
+        );
+        assert_eq!(script.writes.load(Ordering::SeqCst), 0, "{case}");
+    }
+}
+
+async fn mount_item(fake: &Fake, item: Value) {
+    let id = item["id"].as_str().unwrap();
+    Mock::given(method("GET"))
+        .and(path(format!("/drive/v3/files/{id}")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(item))
+        .mount(&fake.server)
+        .await;
 }
 
 #[tokio::test]
@@ -654,7 +783,9 @@ async fn quota_and_unavailability_set_backoff_without_replaying_the_mutation() {
         (
             503,
             "backendError",
-            DriveWriteOutcome::PreviousStateIntact,
+            DriveWriteOutcome::AwaitingConfirmation {
+                code: write_codes::DRIVE_WRITE_NOT_YET_CONFIRMED,
+            },
             1250,
         ),
     ] {
@@ -671,6 +802,196 @@ async fn quota_and_unavailability_set_backoff_without_replaying_the_mutation() {
                 &[Duration::from_millis(wait)]
             );
         }
+    }
+}
+
+#[tokio::test]
+async fn retry_after_http_date_sets_the_write_cooldown() {
+    let fake = Fake::start().await;
+    fake.tokens(2).await;
+    let script = mount_script(
+        &fake,
+        Op::Move,
+        Case::RateLimitedUntil("Tue, 14 Nov 2023 22:13:37 GMT"),
+    )
+    .await;
+    let writer = writer(fake.environment());
+    assert_eq!(
+        Op::Move.run(&writer).await,
+        DriveWriteOutcome::Refused {
+            code: codes::DRIVE_RATE_LIMITED,
+            retry_after: Some(Duration::from_secs(17)),
+        },
+    );
+    assert_eq!(script.writes.load(Ordering::SeqCst), 1);
+    Op::Move.run(&writer).await;
+    assert_eq!(script.writes.load(Ordering::SeqCst), 2);
+    assert_eq!(
+        fake.clock.sleeps.lock().unwrap().as_slice(),
+        &[Duration::from_secs(17)]
+    );
+}
+
+#[tokio::test]
+async fn a_success_reply_without_a_visible_effect_requires_the_same_intent() {
+    let fake = Fake::start().await;
+    fake.tokens(2).await;
+    let script = mount_script(&fake, Op::Move, Case::Rejected(200, "")).await;
+    let writer = writer(fake.environment());
+    assert_eq!(
+        Op::Move.run(&writer).await,
+        DriveWriteOutcome::AwaitingConfirmation {
+            code: write_codes::DRIVE_WRITE_NOT_YET_CONFIRMED,
+        },
+    );
+    script.applied.store(true, Ordering::SeqCst);
+    assert_eq!(
+        Op::Move.run(&writer).await,
+        DriveWriteOutcome::AlreadyInDesiredState
+    );
+    assert_eq!(script.writes.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn write_401_refuses_without_replay_and_renews_on_the_next_intent() {
+    let fake = Fake::start().await;
+    fake.tokens(3).await;
+    let script = mount_script(&fake, Op::Move, Case::Rejected(401, "authError")).await;
+    let writer = writer(fake.environment());
+    let refused = DriveWriteOutcome::refused(codes::DRIVE_AUTH_FAILED);
+    assert_eq!(Op::Move.run(&writer).await, refused);
+    assert_eq!(script.writes.load(Ordering::SeqCst), 1);
+    assert_eq!(fake.requests_to("/token").await.len(), 2);
+    assert_eq!(Op::Move.run(&writer).await, refused);
+
+    let requests = fake.requests_to("/drive/v3/files/source").await;
+    let tokens: Vec<_> = requests
+        .iter()
+        .filter(|request| request.method.as_str() == "PATCH")
+        .map(|request| request.headers["authorization"].to_str().unwrap())
+        .collect();
+    assert_eq!(tokens, ["Bearer tok-2", "Bearer tok-3"]);
+}
+
+#[tokio::test]
+async fn copy_accepts_a_409_and_a_copy_version_that_advances_independently() {
+    let fake = Fake::start().await;
+    fake.tokens(2).await;
+    let script = mount_script(&fake, Op::Copy, Case::Applied(409)).await;
+    let writer = writer(fake.environment());
+    script.copy_version.store(2, Ordering::SeqCst);
+    assert_eq!(
+        Op::Copy.run(&writer).await,
+        DriveWriteOutcome::AlreadyInDesiredState
+    );
+    script.copy_version.store(3, Ordering::SeqCst);
+    assert_eq!(
+        Op::Copy.run(&writer).await,
+        DriveWriteOutcome::AlreadyInDesiredState
+    );
+    assert_eq!(script.source_version.load(Ordering::SeqCst), 7);
+    assert_eq!(script.writes.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_contending_write_waits_and_reconciles_the_same_intent() {
+    let fake = Fake::start().await;
+    fake.tokens(2).await;
+    let script = mount_script(&fake, Op::Move, Case::Applied(200)).await;
+    let pause = Arc::new(Pause::default());
+    let mut environment = fake.environment();
+    environment.before_dispatch = Some(pause.clone());
+    let writer = writer(environment);
+    writer.authenticate_for_test().await.unwrap();
+    pause.armed.store(true, Ordering::SeqCst);
+
+    let contender = async {
+        tokio::time::timeout(Duration::from_secs(10), pause.reached.notified())
+            .await
+            .unwrap();
+        let mut waiting = pin!(Op::Move.run(&writer));
+        let waits = poll_fn(|cx| Poll::Ready(waiting.as_mut().poll(cx).is_pending())).await;
+        assert!(
+            waits,
+            "the contender returned while the first write held the lock"
+        );
+        pause.armed.store(false, Ordering::SeqCst);
+        pause.release.notify_one();
+        waiting.await
+    };
+    let (first, second) = tokio::join!(Op::Move.run(&writer), contender);
+    assert_eq!(first, DriveWriteOutcome::AppliedAndConfirmed);
+    assert_eq!(second, DriveWriteOutcome::AlreadyInDesiredState);
+    assert_eq!(script.writes.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn confirmation_timeout_leaves_the_intent_pending_with_a_code() {
+    let fake = Fake::start().await;
+    fake.tokens(2).await;
+    let script = Arc::new(Script::new(Op::Move, Case::Applied(200)));
+    let reached = Arc::new(Notify::new());
+    let mut environment = fake.environment();
+    let server = script.clone();
+    let proof_read = reached.clone();
+    environment.api_base_url = raw_api(move |head| {
+        let server = server.clone();
+        let proof_read = proof_read.clone();
+        async move {
+            let (method, path) = request_line(&head);
+            if method == "PATCH" {
+                server.writes.fetch_add(1, Ordering::SeqCst);
+                server.applied.store(true, Ordering::SeqCst);
+                return raw_reply("200 OK", "{}");
+            }
+            if path == "/drive/v3/files/source" && server.applied.load(Ordering::SeqCst) {
+                proof_read.notify_one();
+                return pending().await;
+            }
+            scripted_read(&server, path)
+        }
+    })
+    .await;
+    let writer = writer(environment);
+    let source = snapshot("source", Some("root"), "before.mkv", Op::Move, 7);
+    let destination = DriveWriteDestination {
+        parent: destination_parent("root", "destination"),
+        name: "Café".into(),
+    };
+    let expire_proof = async {
+        tokio::time::timeout(Duration::from_secs(10), reached.notified())
+            .await
+            .unwrap();
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(61)).await;
+    };
+    let (outcome, ()) = tokio::join!(
+        tokio::time::timeout(
+            Duration::from_secs(120),
+            writer.move_and_rename(&source, &destination)
+        ),
+        expire_proof,
+    );
+    assert_eq!(
+        outcome.unwrap(),
+        DriveWriteOutcome::AwaitingConfirmation {
+            code: write_codes::DRIVE_WRITE_CONFIRMATION_TIMEOUT,
+        },
+    );
+    assert_eq!(script.writes.load(Ordering::SeqCst), 1);
+}
+
+fn request_line(head: &str) -> (&str, &str) {
+    let mut line = head.lines().next().unwrap().split_whitespace();
+    let method = line.next().unwrap();
+    let path = line.next().unwrap().split('?').next().unwrap();
+    (method, path)
+}
+
+fn scripted_read(script: &Script, path: &str) -> String {
+    match script.read(path) {
+        Some(value) => raw_reply("200 OK", &value.to_string()),
+        None => raw_reply("404 Not Found", "{}"),
     }
 }
 
@@ -699,4 +1020,53 @@ async fn retiring_the_writer_while_dispatch_is_paused_blocks_the_mutation() {
         DriveWriteOutcome::refused(codes::DRIVE_CREDENTIAL_INVALID)
     );
     assert_eq!(script.writes.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn retiring_after_dispatch_keeps_read_only_confirmation_available() {
+    for applied in [false, true] {
+        let fake = Fake::start().await;
+        fake.tokens(2).await;
+        let script = Arc::new(Script::new(Op::Move, Case::Applied(200)));
+        let reached = Arc::new(Notify::new());
+        let mut environment = fake.environment();
+        let server = script.clone();
+        let mutation = reached.clone();
+        environment.api_base_url = raw_api(move |head| {
+            let server = server.clone();
+            let mutation = mutation.clone();
+            async move {
+                let (method, path) = request_line(&head);
+                if method == "PATCH" {
+                    server.writes.fetch_add(1, Ordering::SeqCst);
+                    server.applied.store(applied, Ordering::SeqCst);
+                    mutation.notify_one();
+                    return pending().await;
+                }
+                scripted_read(&server, path)
+            }
+        })
+        .await;
+        let writer = writer(environment);
+        let retire = async {
+            tokio::time::timeout(Duration::from_secs(10), reached.notified())
+                .await
+                .unwrap();
+            writer.retire();
+        };
+        let (outcome, ()) = tokio::join!(Op::Move.run(&writer), retire);
+        let expected = if applied {
+            DriveWriteOutcome::AppliedAndConfirmed
+        } else {
+            DriveWriteOutcome::AwaitingConfirmation {
+                code: write_codes::DRIVE_WRITE_NOT_YET_CONFIRMED,
+            }
+        };
+        assert_eq!(outcome, expected);
+        assert_eq!(
+            Op::Move.run(&writer).await,
+            DriveWriteOutcome::refused(codes::DRIVE_CREDENTIAL_INVALID),
+        );
+        assert_eq!(script.writes.load(Ordering::SeqCst), 1);
+    }
 }
