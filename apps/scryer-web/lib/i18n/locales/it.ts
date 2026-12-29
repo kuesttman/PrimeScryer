@@ -14390,8 +14390,6 @@ const it: LocaleDictionary = {
     "La libreria indicata da questo spostamento non esiste.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "La cartella radice indicata da questo spostamento non è una radice di libreria configurata.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Le azioni sulle etichette dei file sono disponibili solo in anteprima.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Il file non appartiene ai file attivi dell’elemento valutato.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

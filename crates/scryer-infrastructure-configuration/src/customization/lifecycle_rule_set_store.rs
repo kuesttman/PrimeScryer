@@ -180,7 +180,8 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
                     return Err(revision_conflict());
                 }
                 SqlRuntime::execute(SqlExec::Tx(tx), INSERT_REVISION_SQL, &revision_args).await?;
-                require_stored_maximum(tx, &rule_set_id).await
+                require_stored_maximum(tx, &rule_set_id).await?;
+                schedule_file_tag_retirement(tx, &rule_set_id).await
             })
         })
         .await
@@ -257,7 +258,8 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
                     }
                     SqlRuntime::execute(SqlExec::Tx(tx), INSERT_REVISION_SQL, &revision_args)
                         .await?;
-                    require_stored_maximum(tx, &rule_set_id).await
+                    require_stored_maximum(tx, &rule_set_id).await?;
+                    schedule_file_tag_retirement(tx, &rule_set_id).await
                 })
             },
         )
@@ -388,7 +390,16 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
                 Box::pin(async move {
                     SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
                     require_stored_maximum(tx, &id).await?;
-                    replace_library_scope(tx, &id, &library_ids).await
+                    let previous = SqlRuntime::fetch_all(
+                        SqlExec::Tx(tx),
+                        "SELECT library_id FROM lifecycle_rule_set_libraries WHERE rule_set_id = {} ORDER BY position",
+                        &[SqlArg::Text(id.clone())],
+                    ).await?.iter().map(|row| row.text("library_id")).collect::<AppResult<Vec<_>>>()?;
+                    replace_library_scope(tx, &id, &library_ids).await?;
+                    if previous != library_ids || disarm {
+                        schedule_file_tag_retirement(tx, &id).await?;
+                    }
+                    Ok(())
                 })
             },
         )
@@ -415,12 +426,11 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
     }
 
     async fn delete_rule_set(&self, id: &str) -> AppResult<()> {
-        execute_write(
-            &self.datastore,
-            "delete_lifecycle_rule_set",
-            "DELETE FROM lifecycle_rule_sets WHERE id = {}",
-            vec![SqlArg::Text(id.to_string())],
-        )
+        let id = id.to_owned();
+        SqlRuntime::run_in_transaction(&self.datastore, "delete_lifecycle_rule_set", move |tx| {
+            let id = id.clone();
+            Box::pin(async move { delete_rule_and_schedule_tag_retirement(tx, &id).await })
+        })
         .await
     }
 
@@ -429,7 +439,7 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
         SqlRuntime::run_in_transaction(&self.datastore, "delete_unused_lifecycle_rule", move |tx| {
             let id = id.clone();
             Box::pin(async move {
-                let args = [SqlArg::Text(id)];
+                let args = [SqlArg::Text(id.clone())];
                 // Take a parent-row write lock before the reads. PostgreSQL
                 // child FK inserts take a conflicting key-share lock; SQLite
                 // serializes the transaction's writers. Either insertion wins
@@ -443,8 +453,7 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
                 if used {
                     return Err(scryer_application::AppError::validation_refused(crate::error_reasons::CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY, "This lifecycle rule has live candidates or action history; disable it instead."));
                 }
-                SqlRuntime::execute(SqlExec::Tx(tx), "DELETE FROM lifecycle_rule_sets WHERE id = {}", &args).await?;
-                Ok(())
+                delete_rule_and_schedule_tag_retirement(tx, &id).await
             })
         }).await
     }
@@ -500,7 +509,7 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
                             &format!(
                                 "{RULE_SET_SELECT} WHERE id = {{}} ORDER BY scope.position ASC"
                             ),
-                            &[SqlArg::Text(id)],
+                            &[SqlArg::Text(id.clone())],
                         )
                         .await?;
                         let rules = rows_to_rule_sets(&rows)?;
@@ -512,12 +521,50 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
                             return Ok(false);
                         }
                     }
-                    Ok(SqlRuntime::execute(SqlExec::Tx(tx), sql, &args).await? == 1)
+                    let updated = tx.execute(sql, &args).await? == 1;
+                    if updated && state == LifecycleRuleState::Disabled {
+                        schedule_file_tag_retirement(tx, &id).await?;
+                    }
+                    Ok(updated)
                 })
             },
         )
         .await
     }
+}
+
+// This queue deliberately outlives the rule row. The same transaction that
+// changes the rule resets its cursors, so an interruption cannot lose work.
+async fn schedule_file_tag_retirement(tx: &mut SqlTx<'_>, id: &str) -> AppResult<()> {
+    let id = SqlArg::Text(id.to_owned());
+    tx.execute(
+        "DELETE FROM ps_file_tag_rule_work WHERE rule_id = {} AND facet = 'evaluation'",
+        std::slice::from_ref(&id),
+    )
+    .await?;
+    tx.execute(
+        "INSERT INTO ps_file_tag_rule_work (rule_id, facet, cursor)
+         SELECT {}, facets.facet, '' FROM (
+             SELECT 'anime' AS facet UNION ALL SELECT 'movie' UNION ALL SELECT 'series'
+         ) facets WHERE EXISTS (SELECT 1 FROM ps_file_tag_assignments WHERE rule_id = {})
+         ON CONFLICT (facet, rule_id) DO UPDATE SET cursor = excluded.cursor",
+        &[id.clone(), id],
+    )
+    .await?;
+    Ok(())
+}
+
+async fn delete_rule_and_schedule_tag_retirement(tx: &mut SqlTx<'_>, id: &str) -> AppResult<()> {
+    let deleted = tx
+        .execute(
+            "DELETE FROM lifecycle_rule_sets WHERE id = {}",
+            &[SqlArg::Text(id.to_owned())],
+        )
+        .await?;
+    if deleted > 0 {
+        schedule_file_tag_retirement(tx, id).await?;
+    }
+    Ok(())
 }
 
 // Drops an enabled rule to dry run after an edit, flagging it for review, and

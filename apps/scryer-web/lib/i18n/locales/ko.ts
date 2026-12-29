@@ -13840,8 +13840,6 @@ const ko: LocaleDictionary = {
     "이 이동이 지정한 라이브러리가 없습니다.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "이 이동이 지정한 루트 폴더는 구성된 라이브러리 루트가 아닙니다.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "파일 태그 작업은 미리 보기에서만 사용할 수 있습니다.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "이 파일은 평가 대상의 현재 파일에 포함되지 않습니다.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

@@ -1035,49 +1035,34 @@ async fn lifecycle_file_tag_preview_keeps_all_evidence_and_refuses_non_live_or_f
 }
 
 #[tokio::test]
-async fn lifecycle_file_tag_rules_refuse_scheduling_and_edits_to_active_rules() {
+async fn lifecycle_file_tag_rules_allow_scheduling_but_refuse_computed_tags() {
     let ctx = TestContext::new().await;
     let tags_rule = create_rule(&ctx, "File tags", FILE_TAG_SOURCE).await;
     let tag_id = tags_rule["ruleSet"]["id"].as_str().unwrap();
     let other_rule = create_rule(&ctx, "Scheduled unmonitor", MONITORED_UNMONITOR).await;
     let other_id = other_rule["ruleSet"]["id"].as_str().unwrap();
     for state in ["DRY_RUN", "ENABLED"] {
-        let refused = gql(
-            &ctx,
-            SET_STATE_MUTATION,
-            json!({"ruleSetId": tag_id, "state": state}),
-        )
-        .await;
-        assert_eq!(
-            error_reason(&refused),
-            "LIFECYCLE_FILE_TAG_PREVIEW_ONLY",
-            "{state}"
-        );
+        set_rule_state(&ctx, tag_id, state, Value::Null).await;
         let tagged = gql(&ctx, &get_query(), json!({"id": tag_id})).await;
         assert_no_errors(&tagged);
         assert_eq!(
             tagged["data"]["lifecycleRuleSet"]["ruleSet"]["state"],
-            "DISABLED"
+            state
         );
-
-        set_rule_state(&ctx, other_id, state, Value::Null).await;
-        let refused = gql(
-            &ctx,
-            &update_source_mutation(),
-            json!({"input": {"id": other_id, "regoSource": FILE_TAG_SOURCE}}),
-        )
-        .await;
-        assert_eq!(
-            error_reason(&refused),
-            "LIFECYCLE_FILE_TAG_PREVIEW_ONLY",
-            "{state}"
-        );
-        let fetched = gql(&ctx, &get_query(), json!({"id": other_id})).await;
-        assert_no_errors(&fetched);
-        let unchanged = &fetched["data"]["lifecycleRuleSet"];
-        assert_eq!(unchanged["ruleSet"]["state"], state);
-        assert_eq!(unchanged["ruleSet"]["currentRevisionNumber"], 1);
     }
+    set_rule_state(&ctx, other_id, "ENABLED", Value::Null).await;
+    let updated = gql(
+        &ctx,
+        &update_source_mutation(),
+        json!({"input": {"id": other_id, "regoSource": FILE_TAG_SOURCE}}),
+    )
+    .await;
+    assert_no_errors(&updated);
+    let fetched = gql(&ctx, &get_query(), json!({"id": other_id})).await;
+    assert_no_errors(&fetched);
+    let changed = &fetched["data"]["lifecycleRuleSet"];
+    assert_eq!(changed["ruleSet"]["state"], "ENABLED");
+    assert_eq!(changed["ruleSet"]["currentRevisionNumber"], 2);
 
     let computed = FILE_TAG_SOURCE.replace("LOW_QUALITY", "EPISODE_SEGMENTS");
     let validation = gql(
@@ -1169,12 +1154,77 @@ async fn lifecycle_episode_tag_checks_group_a_shared_file_once() {
             "errorCode": "LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT"}])
     );
     assert_eq!(preview["fileTags"], json!([]));
+
+    let created = create_rule(&ctx, "Shared file tag", rego).await;
+    let rule_id = created["ruleSet"]["id"].as_str().unwrap();
+    observe_rule_with_gates(&ctx, rule_id).await;
+    set_rule_state(&ctx, rule_id, "ENABLED", Value::Null).await;
+    let result = gql(&ctx, RUN_HANDLER_MUTATION, json!({"ruleSetId": rule_id})).await;
+    assert_no_errors(&result);
+    assert_eq!(
+        result["data"]["runLifecycleActionHandlerNow"]["started"],
+        true
+    );
+    let assigned = tokio::time::timeout(common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let assignment: Option<String> = sqlx::query_scalar(
+                "SELECT measured_value FROM ps_file_tag_assignments
+                 WHERE rule_id = ? AND file_id = 'tag-shared' AND tag_id = 'system:low_quality'",
+            )
+            .bind(rule_id)
+            .fetch_optional(&ctx.db.pool)
+            .await
+            .unwrap();
+            if let Some(assignment) = assignment {
+                break assignment;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the acting fire marked the shared file");
+    assert_eq!(assigned, "2499");
+
+    set_rule_state(&ctx, rule_id, "DISABLED", Value::Null).await;
+    store_disabled_facets(&ctx, r#"["series"]"#).await;
+    let tick = || {
+        ctx.app.run_scheduled_job_now(
+            scryer_application::JobKey::LifecycleRuleEvaluation,
+            scryer_application::JobTriggerSource::ScheduledInterval,
+        )
+    };
+    tick().await.unwrap();
+    let rule_rows = || {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM ps_file_tag_assignments WHERE rule_id = ?",
+        )
+        .bind(rule_id)
+        .fetch_one(&ctx.db.pool)
+    };
+    assert_eq!(
+        rule_rows().await.unwrap(),
+        1,
+        "frozen withdrawals preserve the mark"
+    );
+
+    let deleted = gql(
+        &ctx,
+        "mutation($id: ID!) { deleteLifecycleRuleSet(id: $id) { id } }",
+        json!({"id": rule_id}),
+    )
+    .await;
+    assert_no_errors(&deleted);
+    store_disabled_facets(&ctx, "[]").await;
+    tick().await.unwrap();
+    assert_eq!(
+        rule_rows().await.unwrap(),
+        0,
+        "withdrawal survives deletion and resumes after thaw"
+    );
 }
 
 #[tokio::test]
 async fn lifecycle_file_tag_preview_respects_rule_exclusions_and_disabled_facets() {
-    use scryer_infrastructure_sql::types::SettingDefinitionSeed;
-
     let ctx = TestContext::new().await;
     seed_title(&ctx, "tag-title", "Synthetic Title", true).await;
     sqlx::query(
@@ -1205,16 +1255,25 @@ async fn lifecycle_file_tag_preview_respects_rule_exclusions_and_disabled_facets
     // The rule-scoped exclusion does not apply to this draft.
     let before = preview_file_tags(&ctx, draft.clone()).await;
     assert_eq!(before["fileTags"][0]["tags"][0]["status"], "MARKED");
+    store_disabled_facets(&ctx, r#"["movie"]"#).await;
+    let preview = preview_file_tags(&ctx, draft).await;
+    assert_eq!(preview["titles"], json!([]));
+    assert_eq!(preview["fileTags"], json!([]));
+}
+
+async fn store_disabled_facets(ctx: &TestContext, facets: &str) {
     ctx.settings_store
-        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
-            category: "general".into(),
-            scope: "system".into(),
-            key_name: "ui.disabled_facets".into(),
-            data_type: "json".into(),
-            default_value_json: "[]".into(),
-            is_sensitive: false,
-            validation_json: None,
-        }])
+        .batch_ensure_setting_definitions(vec![
+            scryer_infrastructure_sql::types::SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
+                key_name: "ui.disabled_facets".into(),
+                data_type: "json".into(),
+                default_value_json: "[]".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+        ])
         .await
         .unwrap();
     ctx.settings_store
@@ -1222,15 +1281,12 @@ async fn lifecycle_file_tag_preview_respects_rule_exclusions_and_disabled_facets
             "system",
             "ui.disabled_facets",
             None,
-            r#"["movie"]"#.to_string(),
+            facets.to_owned(),
             "test",
             None,
         )
         .await
         .unwrap();
-    let preview = preview_file_tags(&ctx, draft).await;
-    assert_eq!(preview["titles"], json!([]));
-    assert_eq!(preview["fileTags"], json!([]));
 }
 
 #[tokio::test]

@@ -14571,8 +14571,6 @@ const hu: LocaleDictionary = {
     "Az áthelyezés által megnevezett könyvtár nem létezik.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Az áthelyezés által megnevezett gyökérmappa nem beállított könyvtárgyökér.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "A fájlcímkézési műveletek csak az előnézetben érhetők el.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "A fájl nem tartozik az értékelt elem aktuális fájljai közé.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

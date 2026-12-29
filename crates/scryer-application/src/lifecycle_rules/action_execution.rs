@@ -716,9 +716,6 @@ impl AppUseCase {
             .await;
         let rule_set = self.require_lifecycle_rule_set(rule_set_id).await?;
         let mut detail = self.load_lifecycle_rule_detail(rule_set).await?;
-        if state != LifecycleRuleState::Disabled && detail.declared_actions.marks_file_tags() {
-            return Err(super::file_tags::preview_only());
-        }
         let enabling = state == LifecycleRuleState::Enabled;
         // Enabling a rule whose actions can delete is the confirmed step.
         let destructive = enabling && detail.declared_actions.destructive;
@@ -730,6 +727,10 @@ impl AppUseCase {
                 crate::error_reasons::lifecycle::RULE_HAS_NO_EFFECT,
                 "this rule's action never changes anything, so it can only run as a dry run",
             ));
+        }
+
+        if enabling && detail.declared_actions.marks_file_tags() {
+            self.rule_file_tag_definitions(&detail).await?;
         }
 
         if destructive {

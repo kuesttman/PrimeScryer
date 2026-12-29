@@ -14561,8 +14561,6 @@ const da: LocaleDictionary = {
     "Det bibliotek, denne flytning angiver, findes ikke.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Den rodmappe, denne flytning angiver, er ikke en konfigureret biblioteksrod.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Handlinger med filtags er kun tilgængelige i forhåndsvisningen.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Filen er ikke blandt de aktuelle filer for det element, der evalueres.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

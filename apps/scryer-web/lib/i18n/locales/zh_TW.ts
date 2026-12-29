@@ -13102,8 +13102,6 @@ const zh_TW: LocaleDictionary = {
   "error.reason.LIFECYCLE_MOVE_LIBRARY_NOT_FOUND": "此移動指定的媒體庫不存在。",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "此移動指定的根資料夾不是已設定的媒體庫根目錄。",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "檔案標籤動作僅能在預覽中使用。",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "這個檔案不在受評估項目的有效檔案中。",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

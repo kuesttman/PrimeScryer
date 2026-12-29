@@ -14395,8 +14395,6 @@ const de: LocaleDictionary = {
     "Die Bibliothek, die diese Verschiebung nennt, existiert nicht.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Der Stammordner, den diese Verschiebung nennt, ist kein konfigurierter Bibliotheks-Stammordner.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Aktionen für Datei-Tags sind nur in der Vorschau verfügbar.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Die Datei gehört nicht zu den aktuellen Dateien des geprüften Eintrags.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

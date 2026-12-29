@@ -14318,8 +14318,6 @@ const tr: LocaleDictionary = {
     "Bu taşımanın adlandırdığı kitaplık yok.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Bu taşımanın adlandırdığı kök klasör yapılandırılmış bir kitaplık kökü değil.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Dosya etiketi işlemleri yalnızca önizlemede kullanılabilir.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Dosya, değerlendirilen öğenin etkin dosyaları arasında değil.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

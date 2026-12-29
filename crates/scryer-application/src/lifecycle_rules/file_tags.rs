@@ -1,13 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use scryer_rules::lifecycle_actions::scan_lifecycle_action_heads;
 use scryer_rules::lifecycle_actions::{
     FileTagThreshold, LifecycleActionLiteral, LifecycleFileTagCheck,
 };
 use scryer_rules::validation::ValidationDiagnostic;
 
-use crate::error_reasons::lifecycle::{FILE_TAG_FILE_OUTSIDE_SUBJECT, FILE_TAG_PREVIEW_ONLY};
+use crate::error_reasons::lifecycle::FILE_TAG_FILE_OUTSIDE_SUBJECT;
 use crate::file_tags::{
-    COMPUTED_IMMUTABLE, DEFINITION_NOT_FOUND, FileTagDefinition, is_file_tag_read_only,
+    COMPUTED_IMMUTABLE, DEFINITION_NOT_FOUND, FileTagDefinition, RuleFileTagFile,
+    RuleFileTagRetirement, RuleFileTagVerdict, is_file_tag_read_only,
 };
 use crate::{AppError, AppResult, AppUseCase, TitleMediaFile};
 
@@ -25,12 +27,7 @@ pub struct FileTagPreview {
     pub evidence: BTreeSet<FileTagPreviewEvidence>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct FileTagPreviewEvidence {
-    pub measure: &'static str,
-    pub measured_value: Option<String>,
-    pub threshold: String,
-}
+pub use crate::file_tags::RuleFileTagEvidence as FileTagPreviewEvidence;
 
 #[derive(Debug, Clone)]
 pub struct FileTagFilePreview {
@@ -49,11 +46,139 @@ pub(super) struct EvaluatedFileTagCheck<'a> {
     pub status: FileTagPreviewStatus,
 }
 
-pub(super) fn preview_only() -> AppError {
-    super::service::stored_actions_refused(FILE_TAG_PREVIEW_ONLY)
+impl RuleFileTagVerdict {
+    fn record(&mut self, tag_id: &str, mark: Option<FileTagPreviewEvidence>) {
+        let stored = self.tags.entry(tag_id.to_owned()).or_default();
+        // A positive check wins over both unknown and clear checks, and the
+        // evidence chosen for persistence is stable across evaluation orders.
+        if mark.is_some() && mark.as_ref() > stored.as_ref() {
+            *stored = mark;
+        }
+    }
+}
+
+#[derive(Default)]
+pub(super) struct RuleFileTagTitle {
+    files: HashMap<String, RuleFileTagVerdict>,
+}
+
+impl RuleFileTagTitle {
+    pub(super) fn record_subject(
+        &mut self,
+        title: &scryer_domain::Title,
+        files: &[TitleMediaFile],
+        checks: Option<&[LifecycleFileTagCheck]>,
+        definitions: &HashMap<String, FileTagDefinition>,
+    ) -> AppResult<Option<FileTagPreviewStatus>> {
+        let evaluated = checks.map(|checks| preview_checks(checks, files, &title.id, definitions));
+        let complete = matches!(&evaluated, Some(Ok(_)));
+        for file in files.iter().filter(|file| file.title_id == title.id) {
+            self.files.entry(file.id.clone()).or_default().complete &= complete;
+        }
+        let mut status = None;
+        for check in evaluated.transpose()?.into_iter().flatten() {
+            status = status.max(Some(check.status));
+            match check.status {
+                FileTagPreviewStatus::Clear => {}
+                FileTagPreviewStatus::Indeterminate => self
+                    .files
+                    .entry(check.file.id.clone())
+                    .or_default()
+                    .record(&check.definition.id, None),
+                FileTagPreviewStatus::Marked => self
+                    .files
+                    .entry(check.file.id.clone())
+                    .or_default()
+                    .record(&check.definition.id, Some(check.evidence)),
+            }
+        }
+        Ok(status)
+    }
+
+    pub(super) fn into_files(
+        self,
+        title: &scryer_domain::Title,
+    ) -> impl Iterator<Item = RuleFileTagFile> + '_ {
+        self.files
+            .into_iter()
+            .map(|(file_id, verdict)| RuleFileTagFile {
+                file_id,
+                title_id: title.id.clone(),
+                library_id: title.library_id.clone(),
+                facet: title.facet.clone(),
+                verdict,
+            })
+    }
 }
 
 impl AppUseCase {
+    pub(super) async fn next_file_tag_retirement(
+        &self,
+    ) -> AppResult<Option<RuleFileTagRetirement>> {
+        let Ok(repo) = self.file_tag_repository() else {
+            return Ok(None);
+        };
+        repo.next_rule_file_tag_retirement(&self.disabled_facets().await?)
+            .await
+    }
+
+    pub(super) async fn run_file_tag_retirements(&self) -> AppResult<()> {
+        let Ok(repo) = self.file_tag_repository() else {
+            return Ok(());
+        };
+        let disabled = self.disabled_facets().await?;
+        // Bound the work of one maintenance tick, with a transaction and
+        // cancellation point at each page.
+        for _ in 0..128 {
+            if self.restore_coordinator().shutdown_workers.is_cancelled() {
+                break;
+            }
+            let Some(work) = repo.next_rule_file_tag_retirement(&disabled).await? else {
+                break;
+            };
+            self.retire_file_tag_page(&work).await?;
+        }
+        Ok(())
+    }
+
+    pub(super) async fn retire_file_tag_page(&self, work: &RuleFileTagRetirement) -> AppResult<()> {
+        let rules = &self.services.customization.lifecycle_rule_sets;
+        let rule = rules.get_rule_set(&work.rule_id).await?;
+        let revision = rule.as_ref().map(|rule| rule.current_revision_number);
+        let mut retained_codes = None;
+        if let Some(rule) = rule
+            && let Some(revision) = rules
+                .get_revision(&rule.id, rule.current_revision_number)
+                .await?
+            && let Ok(scan) = scan_lifecycle_action_heads(&revision.rego_source, &rule.id)
+        {
+            retained_codes = Some(
+                scan.file_tag_codes
+                    .into_iter()
+                    .map(|literal| literal.value)
+                    .collect::<Vec<_>>(),
+            );
+        }
+        self.file_tag_repository()?
+            .retire_rule_file_tags(work, revision, retained_codes.as_deref(), 1000)
+            .await
+    }
+
+    pub(super) async fn rule_file_tag_definitions(
+        &self,
+        detail: &super::service::LifecycleRuleSetDetail,
+    ) -> AppResult<HashMap<String, FileTagDefinition>> {
+        let scan = scan_lifecycle_action_heads(&detail.revision.rego_source, &detail.rule_set.id)
+            .map_err(|error| {
+            AppError::validation_refused(
+                crate::error_reasons::lifecycle::RULE_COMPILE_FAILED,
+                error.to_string(),
+            )
+        })?;
+        self.require_file_tag_check_definitions(&scan.file_tag_codes)
+            .await
+    }
+
     pub(super) async fn file_tag_check_definitions(
         &self,
         literals: &[LifecycleActionLiteral],
@@ -224,4 +349,41 @@ pub(super) fn merge_preview(
         tag.status = tag.status.max(check.status);
         tag.evidence.insert(check.evidence);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn shared_file_keeps_a_match_and_requires_every_subject_to_clear() {
+    let mark = || FileTagPreviewEvidence {
+        measure: "video_height",
+        measured_value: Some("719".into()),
+        threshold: "720".into(),
+    };
+    for (known, check, expected_complete, expected_mark) in [
+        (true, None, true, true),
+        (false, None, false, true),
+        (true, Some(None), true, true),
+    ] {
+        let mut file = RuleFileTagVerdict::default();
+        file.record("tag", Some(mark()));
+        if let Some(check) = check {
+            file.record("tag", check);
+        }
+        file.complete &= known;
+        assert_eq!(file.complete, expected_complete);
+        assert_eq!(file.tags["tag"], expected_mark.then(mark));
+    }
+
+    let mut file = RuleFileTagVerdict::default();
+    file.record("tag", None);
+    assert_eq!(
+        file.tags["tag"], None,
+        "unknown holds an existing assignment"
+    );
+    assert!(file.complete, "another tag can still clear");
+    file.complete = false;
+    assert!(
+        !file.complete,
+        "a missing decision holds all tags for this file"
+    );
 }

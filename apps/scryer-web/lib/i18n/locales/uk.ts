@@ -14590,8 +14590,6 @@ const uk: LocaleDictionary = {
     "Бібліотеки, яку називає це переміщення, не існує.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Коренева папка, яку називає це переміщення, не є налаштованою кореневою папкою бібліотеки.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Дії з мітками файлів доступні лише в попередньому перегляді.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Файл не належить до активних файлів оцінюваного елемента.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

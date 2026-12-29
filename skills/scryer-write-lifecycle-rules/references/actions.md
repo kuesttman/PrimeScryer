@@ -25,7 +25,7 @@ included), `_episode` heads once per episode.
 | `move_to_root` | | | root folder path | Move the title to another root folder of its library. |
 | `transcode_keep` | `transcode_season_keep` | `transcode_episode_keep` | transcode profile name | Queue a transcode of the subject's files; the original stays. |
 | `transcode_replace` | `transcode_season_replace` | `transcode_episode_replace` | transcode profile name | Queue a transcode of the subject's files; the original goes to the recycle bin once the transcode is placed. **Deletes.** |
-| `mark_file_tags` | | `mark_file_tags_episode` | set of file checks | Check tags in an on-demand preview. Save the rule disabled. |
+| `mark_file_tags` | | `mark_file_tags_episode` | set of file checks | Reconcile file tags owned by this rule. |
 
 File tag heads use `contains`. Each check names a live file of the evaluated
 subject. Use a literal `tag_code`, `measure`, and string `threshold`:
@@ -56,6 +56,13 @@ episodes sharing the file). A tag's `evidence` lists its distinct checks
 with `measure`, `measuredValue` and `threshold`. Its final status is
 `MARKED` if any check marks it, otherwise `INDETERMINATE` if any check
 has an unknown value, and `CLEAR` if all checks are clear.
+
+An enabled rule applies its tags when it fires with reversible actions
+unpaused. Any matching episode keeps the tag on a shared file. An unknown
+or failed decision preserves the existing tag unless another decision
+marks it. Disabling or deleting the rule or reducing its library scope
+queues withdrawal of its own tags. An instance-disabled facet pauses
+application and withdrawal until it is enabled again.
 
 A transcode head always names its choice: a bare `transcode` head is refused
 (`RULE_TRANSCODE_CHOICE_REQUIRED`). A file the profile already made at its

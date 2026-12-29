@@ -14586,8 +14586,6 @@ const nb: LocaleDictionary = {
     "Biblioteket denne flyttingen angir, finnes ikke.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Rotmappen denne flyttingen angir, er ikke en konfigurert bibliotekrot.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Handlinger for filtagger er bare tilgjengelige i forhåndsvisningen.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Filen er ikke blant de gjeldende filene for elementet som evalueres.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

@@ -14444,8 +14444,6 @@ const es: LocaleDictionary = {
     "La biblioteca que indica este movimiento no existe.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "La carpeta raíz que indica este movimiento no es una raíz de biblioteca configurada.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Las acciones de etiquetas de archivos solo están disponibles en la vista previa.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "El archivo no pertenece a los archivos vigentes del elemento evaluado.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

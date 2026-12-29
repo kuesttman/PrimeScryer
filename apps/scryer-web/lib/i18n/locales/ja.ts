@@ -14201,8 +14201,6 @@ const ja: LocaleDictionary = {
     "この移動が指定するライブラリは存在しません。",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "この移動が指定するルートフォルダーは、設定済みのライブラリのルートではありません。",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "ファイルタグのアクションはプレビューでのみ利用できます。",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "このファイルは評価対象の有効なファイルに含まれていません。",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
