@@ -3056,8 +3056,18 @@ async fn held_writer_refuses_after_service_changes_even_if_the_commit_reply_is_l
                     Change::Disable => (1, refusal::WRITE_DISABLED),
                     Change::RemoveAccount => (1, refusal::ACCOUNT_NOT_FOUND),
                 };
-                assert!(matches!(drive.write_client(&id, revision).await, Err(error)
-                    if error.validation_reason() == Some(reason)));
+                let refusal = match drive.write_client(&id, revision).await {
+                    Err(
+                        AppError::ValidationRefused { reason, .. }
+                        | AppError::NotFoundReason { reason, .. },
+                    ) => Some(reason),
+                    _ => None,
+                };
+                assert_eq!(
+                    refusal,
+                    Some(reason),
+                    "{change:?}, lost reply: {lose_reply}"
+                );
             }
         }
     })
