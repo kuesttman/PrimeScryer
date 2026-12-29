@@ -1082,6 +1082,7 @@ pub struct QueryRoot(
     overlays::OverlayQueries,
     duration::DurationSuspectQueries,
     missing_inventory::MissingInventoryQueries,
+    scryer_interface_settings::AcquisitionSourceQueries,
 );
 
 fn indexer_error_operation_value(

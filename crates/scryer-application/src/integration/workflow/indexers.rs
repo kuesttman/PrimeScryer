@@ -821,6 +821,28 @@ impl AppUseCase {
         actor: &User,
         input: NewIndexerConfig,
     ) -> AppResult<IndexerConfig> {
+        self.prepare_native_indexer_config(actor, input, true).await
+    }
+
+    /// Validate an acquisition source's native draft using local descriptor fields.
+    pub(crate) async fn prepare_inert_source_indexer(
+        &self,
+        actor: &User,
+        mut input: NewIndexerConfig,
+    ) -> AppResult<IndexerConfig> {
+        input.is_enabled = false;
+        input.enable_interactive_search = false;
+        input.enable_auto_search = false;
+        self.prepare_native_indexer_config(actor, input, false)
+            .await
+    }
+
+    async fn prepare_native_indexer_config(
+        &self,
+        actor: &User,
+        input: NewIndexerConfig,
+        allow_probe: bool,
+    ) -> AppResult<IndexerConfig> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;
 
@@ -840,9 +862,12 @@ impl AppUseCase {
             ));
         }
 
-        let fields = self
-            .effective_indexer_config_fields(&provider_type, &[input.config_json.as_deref()])
-            .await?;
+        let fields = if allow_probe {
+            self.effective_indexer_config_fields(&provider_type, &[input.config_json.as_deref()])
+                .await?
+        } else {
+            self.indexer_config_fields_for_provider_type(&provider_type)?
+        };
         let management_capabilities =
             self.indexer_management_capabilities_for_provider_type(&provider_type);
         let max_queries_per_minute = validate_max_queries_per_minute(
@@ -874,7 +899,7 @@ impl AppUseCase {
             .available()
             .ok_or_else(|| AppError::Repository("indexer provider not available".into()))?
             .validate_config_for_provider(&provider_type, &normalized_config_json)?;
-        let caps_snapshot_json = if input.is_enabled {
+        let caps_snapshot_json = if allow_probe && input.is_enabled {
             self.probe_indexer_connection(
                 actor,
                 &provider_type,
@@ -2229,22 +2254,20 @@ impl AppUseCase {
             self.indexer_download_mapping_families(provider_type)
         };
         let indexer_http = self.indexer_http_capabilities(provider_type);
-        let compatible_client_ids = families
-            .as_ref()
-            .map_or_default(|required_families| {
-                clients
-                    .iter()
-                    .filter(|client| {
-                        download_client_supports_protocol_families(
-                            &client.client_type,
-                            plugin_provider,
-                            required_families,
-                            indexer_http.as_ref(),
-                        )
-                    })
-                    .map(|client| client.id.clone())
-                    .collect()
-            });
+        let compatible_client_ids = families.as_ref().map_or_default(|required_families| {
+            clients
+                .iter()
+                .filter(|client| {
+                    download_client_supports_protocol_families(
+                        &client.client_type,
+                        plugin_provider,
+                        required_families,
+                        indexer_http.as_ref(),
+                    )
+                })
+                .map(|client| client.id.clone())
+                .collect()
+        });
         IndexerDownloadClientProviderCompatibility {
             provider_type: provider_type.to_string(),
             protocol_families: families
@@ -2439,6 +2462,71 @@ impl AppUseCase {
             clients: client_payloads,
             indexers: indexer_payloads,
             provider_compatibility,
+        })
+    }
+}
+
+impl AppUseCase {
+    pub(crate) fn prepare_acquisition_source_indexer_edit(
+        &self,
+        mut current: IndexerConfig,
+        edit: crate::acquisition_sources::IndexerSourceEdit,
+    ) -> AppResult<crate::acquisition_sources::PreparedIndexerEdit> {
+        use crate::acquisition_sources::{PreparedIndexerEdit, endpoint, refusal};
+
+        if current.is_enabled || current.managed_parent_config_id.is_some() {
+            return Err(AppError::validation_refused(
+                refusal::INDEXER_EDIT_BLOCKED,
+                "Edit the active or managed indexer in its native settings",
+            ));
+        }
+        if let Some(name) = edit.name {
+            current.name = name.trim().to_string();
+            if current.name.is_empty() {
+                return Err(refusal::invalid_configuration());
+            }
+        }
+        if edit.base_url.is_none() && edit.api_key.is_none() {
+            return Ok(PreparedIndexerEdit {
+                indexer: current,
+                connection_changed: false,
+            });
+        }
+        let mut values = parse_indexer_config_json(current.config_json.as_deref())
+            .map_err(|_| refusal::invalid_configuration())?;
+        if let Some(url) = edit.base_url {
+            let url = endpoint(&url)?;
+            if url != current.base_url && edit.api_key.is_none() {
+                values.remove("api_key");
+            }
+            values.insert("base_url".into(), url.into());
+        }
+        if let Some(key) = edit.api_key {
+            values.insert("api_key".into(), key.into());
+        }
+        let raw = serde_json::Value::Object(values).to_string();
+        let fields = self
+            .indexer_config_fields_for_provider_type(&current.provider_type)
+            .map_err(|_| refusal::invalid_configuration())?;
+        let config = normalize_indexer_config_json(&fields, Some(&raw), None)
+            .map_err(|_| refusal::invalid_configuration())?;
+        self.services
+            .integrations
+            .plugin_provider
+            .available()
+            .ok_or_else(refusal::invalid_configuration)?
+            .validate_config_for_provider(&current.provider_type, &config)
+            .map_err(|_| refusal::invalid_configuration())?;
+        let base_url = derive_indexer_base_url_from_config_fields(&fields, Some(&config))
+            .map_err(|_| refusal::invalid_configuration())?;
+        let connection_changed = current.base_url != base_url
+            || current.config_json.as_deref() != Some(config.as_str())
+            || current.api_key_encrypted.is_some();
+        current.base_url = base_url;
+        current.config_json = Some(config);
+        Ok(PreparedIndexerEdit {
+            indexer: current,
+            connection_changed,
         })
     }
 }

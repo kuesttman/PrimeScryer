@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const fi: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "Hankintalähdettä ei löytynyt.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Linkitetty indeksoija ei ole käytettävissä.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Valitse Torznab- tai Newznab-indeksoija.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Muokkaa aktiivista tai hallittua indeksoijaa sen omissa asetuksissa.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Indeksoija on jo linkitetty.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Lähteiden asetukset muuttuivat. Lataa sivu uudelleen ja yritä uudestaan.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Käytä positiivisia rajoja ja määritä pyyntökatto sekä aikaikkuna yhdessä.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Anna 2–100 eri lähdettä.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Tarkista indeksoijan nimi, osoite, tunnistetiedot ja latausohjelma.",
   "settings.defaultMonitorType": "Uusien nimikkeiden oletusvalvonta",
   "settings.defaultMonitorTypeHelp":
     "Alkuvalinta nimikettä lisättäessä tai pyydettäessä. Olemassa olevat nimikkeet ja listatilaukset eivät muutu.",

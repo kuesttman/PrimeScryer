@@ -414,6 +414,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Ignore,
     },
     BackupTableCatalogEntry {
+        table: "ps_acquisition_sources",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "ps_catalog_sources",
         classification: BackupTableClassification::Export,
     },
@@ -2191,6 +2195,11 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         references: &[],
         // The ledger is ignored by the backup, so no restore writes it.
         instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_acquisition_sources",
+        references: &[],
+        instants: &["tested_at"],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_sources",

@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const sv: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "Anskaffningskällan hittades inte.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Den länkade indexeraren är inte tillgänglig.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Välj en Torznab- eller Newznab-indexerare.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Redigera den aktiva eller hanterade indexeraren i dess egna inställningar.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Indexeraren är redan länkad.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Källinställningarna har ändrats. Läs in sidan igen och försök på nytt.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Använd positiva gränsvärden och ange gränsen för förfrågningar och tidsfönstret tillsammans.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Ange 2 till 100 olika källor.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Kontrollera indexerarens namn, adress, inloggningsuppgifter och nedladdningsklient.",
   "settings.defaultMonitorType": "Standardbevakning för nya titlar",
   "settings.defaultMonitorTypeHelp":
     "Förvalt alternativ när en titel läggs till eller begärs. Befintliga titlar och listprenumerationer ändras inte.",

@@ -35,6 +35,7 @@ pub use discovery::{
 pub(crate) use discovery::{
     LIBRARY_GRAPH_AXIS, LIBRARY_GRAPH_MIN_COSINE, LIBRARY_GRAPH_NEIGHBORS_PER_NODE,
 };
+pub mod acquisition_sources;
 mod download_client_config;
 mod download_client_path_mappings;
 mod download_identity;

@@ -6959,6 +6959,13 @@ pub trait DownloadClientStatusRepository: Send + Sync {
 
 #[async_trait]
 pub trait IndexerConfigRepository: Send + Sync {
+    /// Source management shares the transaction boundary of native indexer persistence.
+    fn acquisition_sources(
+        &self,
+    ) -> Option<&dyn crate::acquisition_sources::AcquisitionSourceRepository> {
+        None
+    }
+
     async fn list(&self, provider_type: Option<String>) -> AppResult<Vec<IndexerConfig>>;
     /// Whether any indexer is configured; stores answer without decrypting.
     async fn any_configured(&self) -> AppResult<bool> {

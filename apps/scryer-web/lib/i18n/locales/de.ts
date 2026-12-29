@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const de: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "Die Bezugsquelle wurde nicht gefunden.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Der verknüpfte Indexer ist nicht verfügbar.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Wähle einen Torznab- oder Newznab-Indexer aus.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Bearbeite den aktiven oder verwalteten Indexer in seinen eigenen Einstellungen.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Der Indexer ist bereits verknüpft.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Die Quelleneinstellungen wurden geändert. Lade die Seite neu und versuche es erneut.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Verwende positive Grenzwerte und gib das Anfragelimit und das Zeitfenster gemeinsam an.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Gib 2 bis 100 unterschiedliche Quellen an.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Prüfe Name, Adresse, Zugangsdaten und Download-Client des Indexers.",
   "settings.defaultMonitorType": "Standardüberwachung für neue Titel",
   "settings.defaultMonitorTypeHelp":
     "Anfangsauswahl beim Hinzufügen oder Anfragen eines Titels. Vorhandene Titel und Listenabonnements bleiben unverändert.",
