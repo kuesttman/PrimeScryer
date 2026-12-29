@@ -940,9 +940,10 @@ async fn seed_file_tag_walk_pages(ctx: &TestContext) {
     seed_title(ctx, "zz-last", "Synthetic Last", true).await;
     sqlx::query(
         "WITH RECURSIVE fixtures(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM fixtures WHERE n < 200)
-         INSERT INTO titles (id, name, facet, created_at)
-         SELECT printf('page-fixture-%03d', n), 'Synthetic Page', 'movie', '2026-01-01T00:00:00Z'
-         FROM fixtures",
+         INSERT INTO titles (id, name, facet, library_id, root_folder_id, created_at)
+         SELECT printf('page-fixture-%03d', n), 'Synthetic Page', facet, library_id,
+                root_folder_id, created_at
+         FROM fixtures CROSS JOIN titles WHERE titles.id = 'aa-first'",
     )
     .execute(&ctx.db.pool)
     .await
@@ -1434,7 +1435,7 @@ async fn lifecycle_file_tag_retirement_wake_runs_the_queue_without_a_tick() {
     }
     set_rule_state(&ctx, startup_id, "DISABLED", Value::Null).await;
 
-    // This seed gives the lifecycle timer a nonzero startup offset.
+    // This seed gives the lifecycle timer a 930-second startup offset.
     ctx.settings_store
         .batch_ensure_setting_definitions(vec![
             scryer_infrastructure_sql::types::SettingDefinitionSeed {
@@ -1463,35 +1464,29 @@ async fn lifecycle_file_tag_retirement_wake_runs_the_queue_without_a_tick() {
 
     let token = tokio_util::sync::CancellationToken::new();
     let _cancel_poller = token.clone().drop_guard();
-    let (finished, watchdog) = std::sync::mpsc::channel::<()>();
-    tokio::time::pause();
-    // A blocking receiver prevents Tokio from auto-advancing while SQLite
-    // works on its own thread. The wall clock only bounds the test's wait.
-    let mut deadline =
-        tokio::task::spawn_blocking(move || watchdog.recv_timeout(common::WAIT_UNTIL_TIMEOUT));
     let poller = tokio::spawn(scryer_application::start_background_acquisition_poller(
         ctx.app.clone(),
         token.clone(),
     ));
-    tokio::select! {
-        () = async {
-            while !rule_file_tags(&ctx, startup_id).await.is_empty() {
-                tokio::task::yield_now().await;
-            }
-            // Startup has consumed its permit and read its batch. This
-            // retirement can only enter the next batch via the new signal.
-            assert_eq!(rule_file_tags(&ctx, signaled_id).await.len(), 1);
-            set_rule_state(&ctx, signaled_id, "DISABLED", Value::Null).await;
-            while !rule_file_tags(&ctx, signaled_id).await.is_empty() {
-                tokio::task::yield_now().await;
-            }
-            token.cancel();
-            poller.await.unwrap();
-        } => {}
-        _ = &mut deadline => panic!("file tag retirement did not finish on notification"),
-    }
-    finished.send(()).unwrap();
-    deadline.await.unwrap().unwrap();
+    // The fixture seed puts the first scheduled tick 930 seconds out, far past
+    // the bound of these waits, so only the wake signal can satisfy them.
+    common::wait_until("the startup withdrawal", || async {
+        rule_file_tags(&ctx, startup_id).await.is_empty()
+    })
+    .await;
+    // Startup has consumed its permit and read its batch. This
+    // retirement can only enter the next batch via the new signal.
+    assert_eq!(rule_file_tags(&ctx, signaled_id).await.len(), 1);
+    set_rule_state(&ctx, signaled_id, "DISABLED", Value::Null).await;
+    common::wait_until("the signaled withdrawal", || async {
+        rule_file_tags(&ctx, signaled_id).await.is_empty()
+    })
+    .await;
+    token.cancel();
+    tokio::time::timeout(common::WAIT_UNTIL_TIMEOUT, poller)
+        .await
+        .expect("the poller stops after cancellation")
+        .unwrap();
 }
 
 #[tokio::test]

@@ -1670,7 +1670,7 @@ async fn rule_file_tag_reconciliation(datastore: StoreDatastore) {
     run(
         &datastore,
         "INSERT INTO lifecycle_rule_set_libraries (rule_set_id, library_id, position)
-        VALUES ({}, 'unrelated-library', 0)",
+        VALUES ({}, 'series_default_library', 0)",
         vec![text(&rule.id)],
     )
     .await;
