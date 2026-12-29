@@ -10502,6 +10502,14 @@ const fr: LocaleDictionary = {
   "missingInventory.firstPage": "Première page",
   "missingInventory.titles": "Titres",
   "missingInventory.arc": "Arc {{number}}",
+  "missingInventory.export": "Exporter",
+  "missingInventory.exporting": "Exportation en cours…",
+  "missingInventory.exportFormat": "Format d’exportation",
+  "missingInventory.exportBusy":
+    "Deux exportations sont déjà en cours. Réessayez dans un instant.",
+  "missingInventory.exportFailed": "L’exportation n’a pas pu aboutir.",
+  "missingInventory.exportInvalid":
+    "Le format d’exportation ou le filtre est invalide.",
   "missingInventory.cursorInvalid":
     "La page n’est plus valide. Revenez à la première page.",
   "missingInventory.scopeNotFound":

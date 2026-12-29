@@ -1191,10 +1191,10 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PageItem>) ->
     let mut taken = occupied_destinations(tx, work, first_position, &destinations).await?;
     let observations =
         catalog_observations(tx, work, items.iter().map(|entry| &entry.item)).await?;
-    // DISCOVER schedules the whole episode. Its earlier items have already
+    // DISCOVER schedules the whole coverage group. Its earlier items have already
     // been replayed, and this page adds matches in position order.
     let mut earlier = earlier_coverage(tx, &work.batch_id, first_position, &items, false).await?;
-    let mut identical_hash =
+    let mut earlier_fingerprints =
         earlier_coverage(tx, &work.batch_id, first_position, &items, true).await?;
 
     let mut groups = Vec::new();
@@ -1206,6 +1206,17 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PageItem>) ->
     } in items
     {
         let base = candidate_columns(at, &item)?;
+        let fingerprints = coverage_fingerprints(&item.file);
+        let (exact, legacy) = item
+            .coverage_key
+            .as_ref()
+            .zip(fingerprints.as_ref())
+            .map_or((None, None), |(coverage, (exact, md5))| {
+                (
+                    earlier_fingerprints.get(&(coverage.clone(), Some(exact.clone()))),
+                    earlier_fingerprints.get(&(coverage.clone(), Some(md5.clone()))),
+                )
+            });
         if item.details.destination.is_some() {
             if let Some(pair) = &item.catalog_pair {
                 let proof =
@@ -1222,24 +1233,37 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PageItem>) ->
                 };
                 let size = pair.size;
                 item = item.compare_existing(existing, md5, size, same_source);
-            } else if let Some(coverage) = &item.coverage_key
-                && let Some(principal) = earlier.get(&(coverage.clone(), None))
-            {
-                // A retained version can prove byte equality. The episode pair
-                // still points directly to the principal.
-                let proof = identical_hash
-                    .get(&(coverage.clone(), item.file.md5.clone()))
-                    .unwrap_or(principal);
-                item = item.compare_existing(
-                    ExistingPair {
-                        media_file_id: None,
-                        drive_file_id: Some(principal.drive_file_id.clone()),
-                        path: principal.path.clone(),
-                    },
-                    proof.md5.as_deref(),
-                    proof.size,
-                    false,
-                );
+            }
+            if item.catalog_pair.is_none() || item.decision == PlanDecision::AdditionalVersion {
+                let identical =
+                    exact.or(legacy.filter(|retained| retained.file.size == item.file.size));
+                if let Some(retained) = identical {
+                    // The pair names the retained file that proves byte equality.
+                    item = item.compare_existing(
+                        retained.intake_pair(),
+                        retained.file.md5.as_deref(),
+                        retained.file.size,
+                        false,
+                    );
+                } else if item.catalog_pair.is_none()
+                    && let Some(coverage) = &item.coverage_key
+                    && let Some(first) = earlier.get(&(coverage.clone(), None))
+                {
+                    // A raw MD5 match with a different size is still an evidence
+                    // conflict here. Additional versions refer to the principal
+                    // or to the catalog pair carried by the replayed first item.
+                    let proof = legacy.unwrap_or(first);
+                    let pair = first
+                        .catalog_pair
+                        .clone()
+                        .unwrap_or_else(|| first.intake_pair());
+                    item = item.compare_existing(
+                        pair,
+                        proof.file.md5.as_deref(),
+                        proof.file.size,
+                        false,
+                    );
+                }
             }
         }
 
@@ -1259,15 +1283,34 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PageItem>) ->
         if key.is_none() && item.details.destination.is_some() {
             item = item.keep(refusal::PLAN_DESTINATION_CONFLICT);
         }
-        let md5 = item.coverage_key.as_ref().and(item.file.md5.clone());
+        let mut fingerprint = None;
         if let Some(coverage) = &item.coverage_key {
             earlier
                 .entry((coverage.clone(), None))
-                .or_insert_with(|| item.file.clone());
-            if md5.is_some() {
-                identical_hash
-                    .entry((coverage.clone(), md5.clone()))
-                    .or_insert_with(|| item.file.clone());
+                .or_insert_with(|| RetainedFile {
+                    file: item.file.clone(),
+                    catalog_pair: item
+                        .details
+                        .pair
+                        .as_ref()
+                        .filter(|pair| pair.media_file_id.is_some())
+                        .cloned(),
+                });
+            if let Some((exact, md5)) = fingerprints {
+                // With a catalog pair the index seeks directly to the size.
+                // Without one the raw MD5 also preserves size conflicts.
+                let stored = if item.catalog_pair.is_some() {
+                    exact
+                } else {
+                    md5
+                };
+                earlier_fingerprints
+                    .entry((coverage.clone(), Some(stored.clone())))
+                    .or_insert_with(|| RetainedFile {
+                        file: item.file.clone(),
+                        catalog_pair: None,
+                    });
+                fingerprint = Some(stored);
             }
         }
         if visited.insert(item.group.id.clone()) && work.phase == PlanPhase::Classify {
@@ -1288,7 +1331,7 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PageItem>) ->
             text(item.reason),
             serialize(&item.details)?,
             SqlArg::OptText(item.coverage_key),
-            SqlArg::OptText(md5),
+            SqlArg::OptText(fingerprint),
             SqlArg::OptText(key),
         ];
         row.extend(base);
@@ -1405,7 +1448,30 @@ async fn occupied_destinations(
 }
 
 type Coverage = (String, Option<String>);
-type CoverageMatches = HashMap<Coverage, ObservedFile>;
+type CoverageMatches = HashMap<Coverage, RetainedFile>;
+
+struct RetainedFile {
+    file: ObservedFile,
+    catalog_pair: Option<ExistingPair>,
+}
+
+impl RetainedFile {
+    fn intake_pair(&self) -> ExistingPair {
+        ExistingPair {
+            media_file_id: None,
+            drive_file_id: Some(self.file.drive_file_id.clone()),
+            path: self.file.path.clone(),
+        }
+    }
+}
+
+fn coverage_fingerprints(file: &ObservedFile) -> Option<(String, String)> {
+    let (md5, size) = file.fingerprint()?;
+    Some((
+        format!("{}:{size}", md5.to_ascii_lowercase()),
+        md5.to_owned(),
+    ))
+}
 
 /// Reads the inventory file whose sequence `sequence` selects for each
 /// `wanted` key. SQLite's CROSS JOIN and Postgres's limited lateral keep the
@@ -1428,12 +1494,28 @@ fn wanted_files(postgres: bool, sequence: &str) -> String {
     }
 }
 
-fn earlier_coverage_sql(postgres: bool, keys: usize, same_md5: bool) -> String {
+fn earlier_coverage_sql(postgres: bool, keys: usize, by_fingerprint: bool) -> String {
     let values = vec!["(CAST({} AS TEXT), CAST({} AS TEXT))"; keys].join(", ");
-    let fingerprint = if same_md5 {
-        "AND d.content_md5 = w.md5"
+    let fingerprint = if by_fingerprint {
+        "AND d.content_md5 = w.fingerprint"
     } else {
         ""
+    };
+    // Only the first coverage reference can supply the catalog pair. Fetch
+    // just the pair by primary key after selecting that file from the page.
+    let catalog_pair = if by_fingerprint {
+        "CAST(NULL AS TEXT)".to_owned()
+    } else {
+        let pair = if postgres {
+            "CAST(d.details AS JSON) ->> 'pair'"
+        } else {
+            "json_extract(d.details, '$.pair')"
+        };
+        format!(
+            "(SELECT {pair} FROM ps_intake_plan_items d
+              WHERE d.batch_id = {{}} AND d.sequence = i.sequence
+                AND d.decision = 'ADDITIONAL_VERSION')"
+        )
     };
     let files = wanted_files(
         postgres,
@@ -1445,8 +1527,9 @@ fn earlier_coverage_sql(postgres: bool, keys: usize, same_md5: bool) -> String {
         ),
     );
     format!(
-        "WITH wanted(key, md5) AS (VALUES {values})
-         SELECT {FILE}, w.key AS coverage_key, w.md5 AS wanted_md5 {files}"
+        "WITH wanted(key, fingerprint) AS (VALUES {values})
+         SELECT {FILE}, w.key AS coverage_key, w.fingerprint AS wanted_fingerprint,
+                {catalog_pair} AS catalog_pair {files}"
     )
 }
 
@@ -1475,41 +1558,56 @@ async fn earlier_coverage(
     batch: &str,
     first_position: i64,
     items: &[PageItem],
-    same_md5: bool,
+    by_fingerprint: bool,
 ) -> AppResult<CoverageMatches> {
     let mut keys = BTreeSet::new();
     for entry in items {
         let Some(key) = &entry.item.coverage_key else {
             continue;
         };
-        if entry.item.catalog_pair.is_some() {
-            continue;
+        if by_fingerprint {
+            // A correction can change which key form the catalog facts imply.
+            // Seek both forms in the same bounded page query.
+            if let Some((exact, md5)) = coverage_fingerprints(&entry.item.file) {
+                keys.insert((key.clone(), Some(exact)));
+                keys.insert((key.clone(), Some(md5)));
+            }
+        } else if entry.item.catalog_pair.is_none() {
+            keys.insert((key.clone(), None));
         }
-        let md5 = if same_md5 {
-            let Some(md5) = &entry.item.file.md5 else {
-                continue;
-            };
-            Some(md5.clone())
-        } else {
-            None
-        };
-        keys.insert((key.clone(), md5));
     }
     if keys.is_empty() {
         return Ok(HashMap::new());
     }
-    let sql = earlier_coverage_sql(matches!(tx, SqlTx::Postgres(_)), keys.len(), same_md5);
+    let sql = earlier_coverage_sql(matches!(tx, SqlTx::Postgres(_)), keys.len(), by_fingerprint);
     let mut args: Vec<_> = keys
         .into_iter()
-        .flat_map(|(key, md5)| [text(key), SqlArg::OptText(md5)])
+        .flat_map(|(key, fingerprint)| [text(key), SqlArg::OptText(fingerprint)])
         .collect();
+    if !by_fingerprint {
+        args.push(text(batch));
+    }
     args.extend([text(batch), text(batch), SqlArg::I64(first_position)]);
     SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
         .await?
         .iter()
         .map(|row| {
-            let key = (row.text("coverage_key")?, row.opt_text("wanted_md5")?);
-            Ok((key, observed_file(row)?))
+            let key = (
+                row.text("coverage_key")?,
+                row.opt_text("wanted_fingerprint")?,
+            );
+            let catalog_pair = if row.opt_text("catalog_pair")?.is_some() {
+                deserialize(row, "catalog_pair")?
+            } else {
+                None
+            };
+            Ok((
+                key,
+                RetainedFile {
+                    file: observed_file(row)?,
+                    catalog_pair,
+                },
+            ))
         })
         .collect()
 }

@@ -4262,6 +4262,13 @@ const ru: LocaleDictionary = {
   "missingInventory.firstPage": "Первая страница",
   "missingInventory.titles": "Названия",
   "missingInventory.arc": "Сюжетная арка {{number}}",
+  "missingInventory.export": "Экспортировать",
+  "missingInventory.exporting": "Выполняется экспорт…",
+  "missingInventory.exportFormat": "Формат экспорта",
+  "missingInventory.exportBusy":
+    "Уже выполняются два экспорта. Повторите попытку чуть позже.",
+  "missingInventory.exportFailed": "Не удалось завершить экспорт.",
+  "missingInventory.exportInvalid": "Недопустимый формат экспорта или фильтр.",
   "missingInventory.cursorInvalid":
     "Страница больше недействительна. Вернитесь на первую страницу.",
   "missingInventory.scopeNotFound": "Название или коллекция не найдены.",

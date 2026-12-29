@@ -10444,6 +10444,14 @@ const nb: LocaleDictionary = {
   "missingInventory.firstPage": "Første side",
   "missingInventory.titles": "Titler",
   "missingInventory.arc": "Historiebue {{number}}",
+  "missingInventory.export": "Eksporter",
+  "missingInventory.exporting": "Eksporterer…",
+  "missingInventory.exportFormat": "Eksportformat",
+  "missingInventory.exportBusy":
+    "To eksporter pågår allerede. Prøv igjen om litt.",
+  "missingInventory.exportFailed": "Eksporten kunne ikke fullføres.",
+  "missingInventory.exportInvalid":
+    "Eksportformatet eller filteret er ugyldig.",
   "missingInventory.cursorInvalid":
     "Siden er ikke lenger gyldig. Gå tilbake til første side.",
   "missingInventory.scopeNotFound": "Fant ikke tittelen eller samlingen.",

@@ -79,6 +79,7 @@ mod mcp;
 mod metadata_gateway_url;
 mod metrics_setup;
 mod middleware;
+mod missing_inventory_export;
 mod nab_api;
 mod oauth_routes;
 mod rate_limit;
@@ -3022,6 +3023,11 @@ async fn bootstrap_application(
             diagnostics_routes::DIAGNOSTICS_BUNDLE_PATH,
             get(diagnostics_routes::download_diagnostics_bundle_handler)
                 .with_state(diagnostics_route_state),
+        )
+        .route(
+            missing_inventory_export::PATH,
+            post(missing_inventory_export::handler)
+                .with_state((auth_state.clone(), missing_inventory_export::export_slots())),
         )
         .route(
             "/images/titles/{title_id}/{kind}/{variant}",
