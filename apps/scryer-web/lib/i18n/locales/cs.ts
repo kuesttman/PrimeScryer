@@ -17311,6 +17311,13 @@ const cs: LocaleDictionary = {
   "intake.refusal.execReviewFailed":
     "Příprava kontroly provedení se nezdařila.",
   "intake.refusal.execReviewRetry": "Po dočasné chybě se příprava zkusí znovu.",
+  "intake.refusal.execAlreadyApproved": "Tato kontrola již byla schválena.",
+  "intake.refusal.execEmptySelection": "Z výběru nelze nic archivovat.",
+  "intake.refusal.execNotFound": "Provedení nebylo nalezeno.",
+  "intake.refusal.execEffectUncertain":
+    "Google Drive tuto změnu zatím nepotvrdil.",
+  "intake.refusal.execEffectDiverged":
+    "Soubor na Google Drive se změnil mimo toto provedení.",
   "intake.refusal.scanFailed": "Prohledávání vstupu nemohlo pokračovat.",
   "intake.refusal.globInvalid":
     "Vzor glob je neplatný nebo používá nepodporovanou syntaxi.",

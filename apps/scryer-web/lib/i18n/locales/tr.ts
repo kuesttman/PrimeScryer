@@ -17253,6 +17253,13 @@ const tr: LocaleDictionary = {
   "intake.refusal.execReviewFailed": "Yürütme incelemesi hazırlanamadı.",
   "intake.refusal.execReviewRetry":
     "Geçici hatanın ardından hazırlık yeniden denenecek.",
+  "intake.refusal.execAlreadyApproved": "Bu inceleme zaten onaylandı.",
+  "intake.refusal.execEmptySelection": "Seçimde arşivlenebilecek bir şey yok.",
+  "intake.refusal.execNotFound": "Yürütme bulunamadı.",
+  "intake.refusal.execEffectUncertain":
+    "Google Drive bu değişikliği henüz doğrulamadı.",
+  "intake.refusal.execEffectDiverged":
+    "Google Drive’daki dosya bu yürütmenin dışında değişti.",
   "intake.refusal.scanFailed": "Gelen dosya taraması devam edemedi.",
   "intake.refusal.globInvalid":
     "Glob deseni geçersiz veya desteklenmeyen bir sözdizimi kullanıyor.",

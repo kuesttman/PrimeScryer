@@ -15,7 +15,13 @@ const REVIEW: &str = "r.id, r.batch_id, r.inventory_revision, r.plan_version,
 const SOURCES: &str = "FROM ps_intake_exec_reviews r
     LEFT JOIN ps_intake_batches b ON b.id = r.batch_id
     LEFT JOIN ps_intake_plans p ON p.batch_id = r.batch_id";
+const COPYING: &str = "EXISTS (SELECT 1 FROM ps_intake_exec_runs x
+    WHERE x.review_id = r.id AND x.state = 'COPYING')";
 const BLOCKED: &str = "blocked = 0 AND has_action = 1";
+
+pub(super) fn retry_delay_seconds(attempts: i64) -> i64 {
+    (5_i64 << (attempts.clamp(1, 7) - 1)).min(300)
+}
 
 fn work(row: &SqlRow) -> AppResult<Work> {
     let context: Option<ReviewContext> = deserialize(row, "context")
@@ -25,6 +31,7 @@ fn work(row: &SqlRow) -> AppResult<Work> {
         _ if context.is_none() => State::Failed,
         "BUILDING" if row.i64("is_current")? == 1 => State::Building,
         "READY" if row.i64("is_current")? == 1 => State::Ready,
+        "SEALED" => State::Sealed,
         "BUILDING" | "READY" | "STALE" => State::Stale,
         "FAILED" => State::Failed,
         _ => return Err(refusal(refusal::EXEC_REVIEW_FAILED)),
@@ -72,7 +79,7 @@ async fn binding_current(exec: SqlExec<'_, '_>, context: &ReviewContext) -> AppR
     .is_some())
 }
 
-async fn check_binding(exec: SqlExec<'_, '_>, work: &mut Work) -> AppResult<()> {
+pub(super) async fn check_binding(exec: SqlExec<'_, '_>, work: &mut Work) -> AppResult<()> {
     if matches!(work.review.state, State::Building | State::Ready)
         && let Some(context) = &work.context
         && !binding_current(exec, context).await?
@@ -83,9 +90,14 @@ async fn check_binding(exec: SqlExec<'_, '_>, work: &mut Work) -> AppResult<()> 
     Ok(())
 }
 
-async fn get_row(exec: SqlExec<'_, '_>, id: &str, owner: &str, at: SqlArg) -> AppResult<Work> {
+pub(super) async fn get_row(
+    exec: SqlExec<'_, '_>,
+    id: &str,
+    owner: &str,
+    at: SqlArg,
+) -> AppResult<Work> {
     let row = SqlRuntime::fetch_optional(exec,
-        &format!("SELECT {REVIEW} {SOURCES} WHERE r.id = {{}} AND r.owner_id = {{}} AND r.expires_at > {{}}"),
+        &format!("SELECT {REVIEW} {SOURCES} WHERE r.id = {{}} AND r.owner_id = {{}} AND (r.expires_at > {{}} OR (r.state = 'SEALED' AND {COPYING}))"),
         &[at.clone(), text(id), text(owner), at],
     ).await?.ok_or_else(|| refusal(refusal::EXEC_REVIEW_NOT_FOUND))?;
     work(&row)
@@ -114,7 +126,9 @@ impl ReviewRepository for IntakeStore {
                         || review.plan_version != request.plan_version {
                         return Err(refusal(refusal::REQUEST_REUSED));
                     }
-                    if review.expires_at <= now { return Err(refusal(refusal::EXEC_REVIEW_NOT_FOUND)); }
+                    if review.expires_at <= now {
+                        return Ok(get_row(SqlExec::Tx(tx), &review.id, &request.owner, at).await?.review);
+                    }
                     return Ok(review);
                 }
                 let batch = owned_batch(SqlExec::Tx(tx), &request.owner, &request.batch, at.clone(),
@@ -196,8 +210,12 @@ impl ReviewRepository for IntakeStore {
         binding_current(self.datastore.read_exec(), context).await
     }
 
+    async fn resume_approval(&self, now: DateTime<Utc>) -> AppResult<bool> {
+        self.resume_copy(now).await
+    }
+
     async fn next_due(&self, now: DateTime<Utc>) -> AppResult<Option<DateTime<Utc>>> {
-        SqlRuntime::fetch_optional(
+        let review = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
             "SELECT available_at FROM ps_intake_exec_reviews
              WHERE state = 'BUILDING' AND expires_at > {} AND available_at < expires_at
@@ -206,7 +224,9 @@ impl ReviewRepository for IntakeStore {
         )
         .await?
         .map(|row| row.timestamp("available_at"))
-        .transpose()
+        .transpose()?;
+        let approval = self.next_copy(now).await?.map(|work| work.due);
+        Ok(review.into_iter().chain(approval).min())
     }
 
     async fn candidates(&self, work: &Work) -> AppResult<Vec<Candidate>> {
@@ -387,7 +407,7 @@ impl ReviewRepository for IntakeStore {
                                         drive_refusal::DAILY_LIMIT_EXCEEDED => 300,
                                         // Failed storage repeats the page's Drive reads.
                                         refusal::EXEC_REVIEW_RETRY => 60,
-                                        _ => (5_i64 << (attempts.clamp(1, 7) - 1)).min(300),
+                                        _ => retry_delay_seconds(attempts),
                                     };
                                     (attempts, now + chrono::Duration::seconds(delay))
                                 } else {
@@ -615,10 +635,18 @@ async fn save_items(
 }
 
 async fn prune(store: &IntakeStore, now: DateTime<Utc>) -> AppResult<bool> {
-    let Some(row) = SqlRuntime::fetch_optional(store.datastore.read_exec(),
-        "SELECT id FROM ps_intake_exec_reviews WHERE expires_at <= {} ORDER BY expires_at, id LIMIT 1",
+    let Some(row) = SqlRuntime::fetch_optional(
+        store.datastore.read_exec(),
+        &format!(
+            "SELECT r.id FROM ps_intake_exec_reviews r WHERE r.expires_at <= {{}}
+            AND NOT {COPYING} ORDER BY r.expires_at, r.id LIMIT 1"
+        ),
         &[store.time(now)],
-    ).await? else { return Ok(false); };
+    )
+    .await?
+    else {
+        return Ok(false);
+    };
     let id = row.text("id")?;
     SqlRuntime::run_in_transaction(
         &store.datastore,
@@ -630,7 +658,10 @@ async fn prune(store: &IntakeStore, now: DateTime<Utc>) -> AppResult<bool> {
                 let at = tx_time(tx, now);
                 if SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
-                    "SELECT id FROM ps_intake_exec_reviews WHERE id = {} AND expires_at <= {}",
+                    &format!(
+                        "SELECT r.id FROM ps_intake_exec_reviews r WHERE r.id = {{}}
+                        AND r.expires_at <= {{}} AND NOT {COPYING}"
+                    ),
                     &[text(&id), at],
                 )
                 .await?

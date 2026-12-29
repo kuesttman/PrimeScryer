@@ -3,6 +3,7 @@
 //! Nothing here writes to Drive. Listing accounts and roots reads the
 //! database alone.
 
+use crate::intake::execution::Execution;
 use crate::intake::execution_review::{ExecutionReview, ReviewDrive};
 use scryer_google_drive::{DriveItem, FolderPage};
 
@@ -40,6 +41,7 @@ pub struct DriveConnections {
     inventory: Option<crate::intake::Inventory>,
     identification: Option<crate::intake::identification::Identification>,
     execution_review: Option<ExecutionReview>,
+    execution: Option<Execution>,
     intake_calls: tokio::sync::Semaphore,
 }
 
@@ -60,6 +62,7 @@ impl DriveConnections {
             inventory: None,
             identification: None,
             execution_review: None,
+            execution: None,
             intake_calls: tokio::sync::Semaphore::new(2),
             pending_oauth: PendingOAuthFlows::default(),
         }
@@ -403,6 +406,17 @@ impl DriveConnections {
     pub fn intake_execution_review(&self) -> AppResult<&ExecutionReview> {
         self.execution_review.as_ref().ok_or_else(|| {
             crate::intake::refusal::refused(crate::intake::refusal::EXEC_REVIEW_STATE, None, None)
+        })
+    }
+
+    pub fn with_intake_execution(mut self, execution: Execution) -> Self {
+        self.execution = Some(execution);
+        self
+    }
+
+    pub fn intake_execution(&self) -> AppResult<&Execution> {
+        self.execution.as_ref().ok_or_else(|| {
+            crate::intake::refusal::refused(crate::intake::refusal::EXEC_NOT_FOUND, None, None)
         })
     }
 

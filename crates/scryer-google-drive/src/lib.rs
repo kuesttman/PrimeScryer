@@ -14,8 +14,8 @@ mod tests;
 
 pub use access::{AccessReport, AccessWarning};
 pub use client::write::{
-    DriveWrite, DriveWriteDestination, DriveWriteOutcome, DriveWriteParent, DriveWriteRoot,
-    DriveWriteSnapshot, DriveWriter,
+    DriveMoveDispatch, DriveMoveInspection, DriveWrite, DriveWriteDestination, DriveWriteOutcome,
+    DriveWriteParent, DriveWriteRoot, DriveWriteSnapshot, DriveWriter, PreparedDriveMove,
 };
 pub use client::{DriveClient, DriveClientConfig, DriveScope};
 pub use credential::{SecretKeyFile, ServiceAccountCredential};

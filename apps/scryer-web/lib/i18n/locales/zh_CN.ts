@@ -15764,6 +15764,12 @@ const zh_CN: LocaleDictionary = {
     "目录中的副本没有已验证的云端硬盘文件 ID。",
   "intake.refusal.execReviewFailed": "无法准备执行审核。",
   "intake.refusal.execReviewRetry": "发生临时故障，系统将重试准备工作。",
+  "intake.refusal.execAlreadyApproved": "此审查已获批准。",
+  "intake.refusal.execEmptySelection": "所选内容中没有可归档的项目。",
+  "intake.refusal.execNotFound": "找不到该执行。",
+  "intake.refusal.execEffectUncertain": "Google 云端硬盘尚未确认此更改。",
+  "intake.refusal.execEffectDiverged":
+    "Google 云端硬盘中的文件在本次执行之外发生了更改。",
   "intake.refusal.scanFailed": "无法继续扫描待入库文件。",
   "intake.refusal.globInvalid": "Glob 模式无效或使用了不受支持的语法。",
   "intake.refusal.regexInvalid": "正则表达式无效。",

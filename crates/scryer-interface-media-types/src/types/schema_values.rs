@@ -816,6 +816,8 @@ pub enum DomainEventTypeValue {
     TitleDeleted,
     /// Configuration changed.
     ConfigurationChanged,
+    /// An exact intake approval was recorded in the Drive journal.
+    IntakeExecutionApproved,
     /// A discovery search completed.
     DiscoverySearchCompleted,
     /// Metadata hydration changed.
@@ -970,6 +972,7 @@ impl DomainEventTypeValue {
             DomainEventType::TitleMoved => Self::TitleMoved,
             DomainEventType::TitleDeleted => Self::TitleDeleted,
             DomainEventType::ConfigurationChanged => Self::ConfigurationChanged,
+            DomainEventType::IntakeExecutionApproved => Self::IntakeExecutionApproved,
             DomainEventType::DiscoverySearchCompleted => Self::DiscoverySearchCompleted,
             DomainEventType::MetadataHydrationUpdated => Self::MetadataHydrationUpdated,
             DomainEventType::ReleaseGrabbed => Self::ReleaseGrabbed,
@@ -1056,6 +1059,7 @@ impl DomainEventTypeValue {
             Self::TitleMoved => DomainEventType::TitleMoved,
             Self::TitleDeleted => DomainEventType::TitleDeleted,
             Self::ConfigurationChanged => DomainEventType::ConfigurationChanged,
+            Self::IntakeExecutionApproved => DomainEventType::IntakeExecutionApproved,
             Self::DiscoverySearchCompleted => DomainEventType::DiscoverySearchCompleted,
             Self::MetadataHydrationUpdated => DomainEventType::MetadataHydrationUpdated,
             Self::ReleaseGrabbed => DomainEventType::ReleaseGrabbed,

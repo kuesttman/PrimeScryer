@@ -1,0 +1,570 @@
+use chrono::{SubsecRound, TimeDelta};
+use scryer_application::intake::execution::{
+    Approval, Effect, EffectState, Intent, Mode, Repository, Run, RunState, approval_event,
+    check_access,
+};
+use scryer_application::intake::execution_review::State;
+use serde::{Deserialize, Serialize};
+
+use super::execution_review::{check_binding, get_row, retry_delay_seconds};
+use super::*;
+use crate::workflow::stores::append_domain_event_tx;
+
+const RUN: &str = "r.id, r.batch_id, r.review_id, r.library_ids, r.effect_count, r.reason_code,
+    r.created_at, CASE WHEN r.state = 'COPYING' AND NOT EXISTS (
+        SELECT 1 FROM ps_intake_exec_reviews v WHERE v.id = r.review_id AND v.state = 'SEALED'
+    ) THEN 'INTERRUPTED' ELSE r.state END AS status";
+const FROM_RUN: &str = "FROM ps_intake_exec_runs r";
+const COPY_ROW: &str = "r.owner_id, r.cursor, r.binding, r.request_body";
+const ARCHIVE: &str = "i.action = 'ARCHIVE_IDENTICAL' AND i.reason_code IS NULL";
+const PAGE: i64 = INVENTORY_PAGE as i64;
+const REQUEST_GRACE: TimeDelta = TimeDelta::seconds(30);
+const INTERRUPT_COPY: &str =
+    "UPDATE ps_intake_exec_runs SET state = 'INTERRUPTED', reason_code = {},
+    closed_at = {}, next_run_at = NULL, version = version + 1
+    WHERE id = {} AND version = {} AND state = 'COPYING'";
+
+pub(super) struct CopyWork {
+    id: String,
+    version: i64,
+    attempts: i64,
+    pub(super) due: DateTime<Utc>,
+}
+
+struct CopySchedule {
+    now: DateTime<Utc>,
+    next_run_at: DateTime<Utc>,
+}
+
+impl CopySchedule {
+    fn for_request(now: DateTime<Utc>) -> Self {
+        Self {
+            now,
+            next_run_at: now + REQUEST_GRACE,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct Binding {
+    account_id: String,
+    credential_revision: i64,
+    source: scryer_application::intake::InventorySource,
+}
+
+fn decode_copy<T: serde::de::DeserializeOwned>(row: &SqlRow, column: &str) -> AppResult<T> {
+    deserialize(row, column).map_err(|_| refusal(refusal::EXEC_REVIEW_FAILED))
+}
+
+fn run(row: &SqlRow) -> AppResult<Run> {
+    let state = match row.text("status")?.as_str() {
+        "COPYING" => RunState::Copying,
+        "APPROVED" => RunState::Approved,
+        // Restores keep the journal, while the temporary review is reset.
+        "INTERRUPTED" => RunState::Interrupted,
+        _ => {
+            return Err(AppError::Repository(
+                "invalid intake execution state".into(),
+            ));
+        }
+    };
+    Ok(Run {
+        id: row.text("id")?,
+        batch_id: row.text("batch_id")?,
+        review_id: row.opt_text("review_id")?,
+        state,
+        effect_count: row.i64("effect_count")?,
+        reason: row.opt_text("reason_code")?.or_else(|| {
+            (state == RunState::Interrupted).then(|| refusal::EXEC_REVIEW_NOT_FOUND.into())
+        }),
+        created_at: row.timestamp("created_at")?,
+        library_ids: deserialize(row, "library_ids")?,
+    })
+}
+
+async fn check_nonempty(tx: &mut SqlTx<'_>, approval: &Approval) -> AppResult<()> {
+    let selection = if approval.mode == Mode::Selected {
+        "AND g.selected = 1"
+    } else {
+        ""
+    };
+    let found = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &format!(
+            "SELECT 1 FROM ps_intake_exec_groups g
+                  WHERE g.review_id = {{}} AND g.blocked = 0 AND g.has_action = 1 {selection}
+                  AND EXISTS (SELECT 1 FROM ps_intake_exec_items i
+                      WHERE i.review_id = g.review_id AND i.group_id = g.group_id AND {ARCHIVE})
+                  LIMIT 1"
+        ),
+        &[text(&approval.preview_id)],
+    )
+    .await?;
+    if found.is_none() {
+        return Err(refusal(refusal::EXEC_EMPTY_SELECTION));
+    }
+    Ok(())
+}
+
+async fn materialize_page(
+    tx: &mut SqlTx<'_>,
+    mut run: Run,
+    binding: &Binding,
+    approval: &Approval,
+    previous: i64,
+    owner: &str,
+    schedule: CopySchedule,
+) -> AppResult<Run> {
+    let rows = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        &format!("SELECT i.sequence,
+                  CASE WHEN g.blocked = 0 AND g.has_action = 1 AND ({{}} = 0 OR g.selected = 1)
+                       THEN g.group_id ELSE NULL END AS chosen_group,
+                  g.source_version, i.snapshot, i.destination_key
+                  FROM (
+                      SELECT review_id, sequence, group_id, snapshot, destination_key
+                      FROM ps_intake_exec_items i WHERE review_id = {{}} AND sequence > {{}} AND {ARCHIVE}
+                      ORDER BY sequence LIMIT {{}}
+                  ) i JOIN ps_intake_exec_groups g
+                    ON g.review_id = i.review_id AND g.group_id = i.group_id ORDER BY i.sequence"),
+        &[SqlArg::I64(i64::from(approval.mode == Mode::Selected)), text(&approval.preview_id),
+            SqlArg::I64(previous), SqlArg::I64(PAGE)],
+    ).await?;
+    let mut cursor = previous;
+    let mut values = Vec::with_capacity(rows.len());
+    for item in &rows {
+        cursor = item.i64("sequence")?;
+        let Some(group) = item.opt_text("chosen_group")? else {
+            continue;
+        };
+        let intent = Intent {
+            group_version: item.i64("source_version")?,
+            snapshot: decode_copy(item, "snapshot")?,
+            destination_key: item.opt_text("destination_key")?,
+        };
+        values.push(vec![
+            text(&run.id),
+            SqlArg::I64(cursor),
+            text(group),
+            text(&binding.source.drive_id),
+            text(&intent.snapshot.before.id),
+            text("PENDING"),
+            serialize(&intent)?,
+        ]);
+    }
+    run.effect_count += values.len() as i64;
+    SqlRuntime::execute_batch_insert(
+        tx,
+        "INSERT INTO ps_intake_exec_effects (run_id, sequence, group_id, drive_id, drive_file_id, state, intent)",
+        7, values, "",
+    ).await?;
+    let (state, next_run_at) = if rows.len() < PAGE as usize {
+        run.state = RunState::Approved;
+        append_domain_event_tx(tx, approval_event(owner, &run, schedule.now)?).await?;
+        ("APPROVED", SqlArg::OptTimestamp(None))
+    } else {
+        ("COPYING", tx_time(tx, schedule.next_run_at))
+    };
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        "UPDATE ps_intake_exec_runs SET state = {}, cursor = {}, effect_count = {}, next_run_at = {},
+            attempts = 0, version = version + 1 WHERE id = {}",
+        &[
+            text(state),
+            SqlArg::I64(cursor),
+            SqlArg::I64(run.effect_count),
+            next_run_at,
+            text(&run.id),
+        ],
+    )
+    .await?;
+    Ok(run)
+}
+
+async fn copy_checkpoint(
+    tx: &mut SqlTx<'_>,
+    row: &SqlRow,
+    run: Run,
+    schedule: CopySchedule,
+) -> AppResult<Run> {
+    let binding: Binding = decode_copy(row, "binding")?;
+    let approval: Approval = decode_copy(row, "request_body")?;
+    let owner = row.text("owner_id")?;
+    materialize_page(
+        tx,
+        run,
+        &binding,
+        &approval,
+        row.i64("cursor")?,
+        &owner,
+        schedule,
+    )
+    .await
+}
+
+impl IntakeStore {
+    pub(super) async fn next_copy(&self, now: DateTime<Utc>) -> AppResult<Option<CopyWork>> {
+        let Some(mut row) = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT id, version, attempts, next_run_at FROM ps_intake_exec_runs WHERE state = 'COPYING'
+             ORDER BY next_run_at NULLS LAST, id LIMIT 1",
+            &[],
+        )
+        .await?
+        else {
+            return Ok(None);
+        };
+        let mut due = row.opt_timestamp("next_run_at")?.unwrap_or(now);
+        // Runs committed before scheduling was introduced have no deadline.
+        if due > now
+            && let Some(legacy) = SqlRuntime::fetch_optional(
+                self.datastore.read_exec(),
+                "SELECT id, version, attempts FROM ps_intake_exec_runs
+                 WHERE state = 'COPYING' AND next_run_at IS NULL
+                 ORDER BY next_run_at NULLS LAST, id LIMIT 1",
+                &[],
+            )
+            .await?
+        {
+            row = legacy;
+            due = now;
+        }
+        Ok(Some(CopyWork {
+            id: row.text("id")?,
+            version: row.i64("version")?,
+            attempts: row.i64("attempts")?,
+            due,
+        }))
+    }
+
+    pub(super) async fn resume_copy(&self, now: DateTime<Utc>) -> AppResult<bool> {
+        let Some(work) = self.next_copy(now).await? else {
+            return Ok(false);
+        };
+        if work.due > now {
+            return Ok(false);
+        }
+        let args = [text(&work.id), SqlArg::I64(work.version)];
+        let result =
+            SqlRuntime::run_in_transaction(&self.datastore, "resume_intake_approval", |tx| {
+                let args = args.clone();
+                Box::pin(async move {
+                    lock(tx).await?;
+                    // The request may have advanced or finished the run since the due read.
+                    let Some(row) = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        &format!(
+                            "SELECT {RUN}, {COPY_ROW} {FROM_RUN}
+                             WHERE r.id = {{}} AND r.version = {{}} AND r.state = 'COPYING'"
+                        ),
+                        &args,
+                    )
+                    .await?
+                    else {
+                        return Ok(false);
+                    };
+                    let run = run(&row)?;
+                    if run.state == RunState::Interrupted {
+                        let closed = tx_time(tx, now);
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            INTERRUPT_COPY,
+                            &[
+                                text(refusal::EXEC_REVIEW_NOT_FOUND),
+                                closed,
+                                args[0].clone(),
+                                args[1].clone(),
+                            ],
+                        )
+                        .await?;
+                    } else {
+                        let schedule = CopySchedule {
+                            now,
+                            next_run_at: now,
+                        };
+                        copy_checkpoint(tx, &row, run, schedule).await?;
+                    }
+                    Ok(true)
+                })
+            })
+            .await;
+        match result {
+            Ok(progressed) => Ok(progressed),
+            // The page rolled back. Close that version in a separate transaction.
+            Err(AppError::ValidationRefused {
+                reason: refusal::EXEC_REVIEW_FAILED,
+                ..
+            }) => {
+                let updated = SqlRuntime::execute_write(
+                    &self.datastore,
+                    "interrupt_intake_approval",
+                    INTERRUPT_COPY,
+                    vec![
+                        text(refusal::EXEC_REVIEW_FAILED),
+                        self.time(now),
+                        text(work.id),
+                        SqlArg::I64(work.version),
+                    ],
+                )
+                .await?;
+                Ok(updated > 0)
+            }
+            Err(error) => {
+                tracing::warn!(execution_id = %work.id, %error, "intake approval checkpoint deferred");
+                // A failed page rolls back. Delay that version only, in case the
+                // request advanced it or the commit succeeded despite the error.
+                let attempts = work.attempts.saturating_add(1);
+                let delay = TimeDelta::seconds(retry_delay_seconds(attempts));
+                let updated = SqlRuntime::execute_write(
+                    &self.datastore,
+                    "defer_intake_approval",
+                    "UPDATE ps_intake_exec_runs SET next_run_at = {}, attempts = {}, version = version + 1
+                        WHERE id = {} AND version = {} AND state = 'COPYING'",
+                    vec![
+                        self.time(now + delay),
+                        SqlArg::I64(attempts),
+                        text(work.id),
+                        SqlArg::I64(work.version),
+                    ],
+                )
+                .await?;
+                Ok(updated > 0)
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Repository for IntakeStore {
+    async fn seal(
+        &self,
+        owner: &str,
+        approval: &Approval,
+        allowed_libraries: &[String],
+        now: DateTime<Utc>,
+    ) -> AppResult<Run> {
+        let (owner, approval, libraries) = (
+            owner.to_owned(),
+            approval.clone(),
+            allowed_libraries.to_vec(),
+        );
+        SqlRuntime::run_in_transaction(&self.datastore, "seal_intake_execution", move |tx| {
+            let (owner, approval, libraries) = (owner.clone(), approval.clone(), libraries.clone());
+            Box::pin(async move {
+                // The intake lock also serializes correction, selection, expiry and restart.
+                lock(tx).await?;
+                if let Some(row) = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    &format!("SELECT {RUN}, r.request_body {FROM_RUN} WHERE r.owner_id = {{}} AND r.request_id = {{}}"),
+                    &[text(&owner), text(&approval.request_id)],
+                ).await? {
+                    let run = run(&row)?;
+                    check_access(&libraries, &run.library_ids)?;
+                    if decode_copy::<Approval>(&row, "request_body")? != approval {
+                        return Err(refusal(refusal::REQUEST_REUSED));
+                    }
+                    if run.state == RunState::Copying {
+                        let due = tx_time(tx, now + REQUEST_GRACE);
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            "UPDATE ps_intake_exec_runs SET next_run_at = {}, version = version + 1
+                                WHERE id = {} AND (next_run_at IS NULL OR next_run_at < {})",
+                            &[due.clone(), text(&run.id), due],
+                        ).await?;
+                    }
+                    return Ok(run);
+                }
+                if let Some(row) = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT id, library_ids, state, reason_code FROM ps_intake_exec_runs
+                     WHERE review_id = {} AND owner_id = {}",
+                    &[text(&approval.preview_id), text(&owner)],
+                ).await? {
+                    check_access(&libraries, &deserialize::<Vec<String>>(&row, "library_ids")?)?;
+                    if row.text("state")? == "INTERRUPTED" {
+                        let reason = match row.opt_text("reason_code")?.as_deref() {
+                            Some(refusal::EXEC_REVIEW_FAILED) => refusal::EXEC_REVIEW_FAILED,
+                            _ => refusal::EXEC_REVIEW_NOT_FOUND,
+                        };
+                        return Err(refusal(reason));
+                    }
+                    return Err(refusal::execution_already_approved(row.text("id")?));
+                }
+
+                super::super::store::lock(tx).await?;
+                let at = tx_time(tx, now);
+                let mut work = get_row(SqlExec::Tx(tx), &approval.preview_id, &owner, at).await?;
+                check_binding(SqlExec::Tx(tx), &mut work).await?;
+                let (review, context) = (work.review, work.context);
+                match review.state {
+                    State::Ready => {}
+                    State::Stale => return Err(refusal(refusal::EXEC_REVIEW_STALE)),
+                    _ => return Err(refusal(refusal::EXEC_REVIEW_STATE)),
+                }
+                if review.plan_version != approval.expected_plan_version {
+                    return Err(refusal(refusal::PLAN_VERSION));
+                }
+                if review.selection_version != approval.expected_selection_version {
+                    return Err(refusal(refusal::EXEC_SELECTION_STALE));
+                }
+                let context = context.ok_or_else(|| refusal(refusal::EXEC_REVIEW_FAILED))?;
+                let mut library_ids: Vec<_> = context.routes.into_iter()
+                    .map(|route| route.selection.library_id).collect();
+                library_ids.sort_unstable();
+                library_ids.dedup();
+                check_access(&libraries, &library_ids)?;
+                check_nonempty(tx, &approval).await?;
+
+                let binding = Binding {
+                    account_id: context.inventory.account_id,
+                    credential_revision: context.inventory.credential_revision,
+                    source: context.inventory.source,
+                };
+                let id = uuid::Uuid::new_v4().to_string();
+                let created_at = now.trunc_subsecs(3);
+                let created = tx_time(tx, created_at);
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE ps_intake_exec_reviews SET state = 'SEALED' WHERE id = {}",
+                    &[text(&review.id)],
+                ).await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "INSERT INTO ps_intake_exec_runs (id, owner_id, batch_id, review_id, request_id,
+                        request_body, library_ids, binding, state, created_at)
+                     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, 'COPYING', {})",
+                    &[text(&id), text(&owner), text(&review.batch), text(&review.id),
+                        text(&approval.request_id), serialize(&approval)?, serialize(&library_ids)?,
+                        serialize(&binding)?, created],
+                ).await?;
+                let run = Run {
+                    id,
+                    batch_id: review.batch,
+                    review_id: Some(review.id),
+                    state: RunState::Copying,
+                    effect_count: 0,
+                    reason: None,
+                    created_at,
+                    library_ids,
+                };
+                // A short approval seals, copies and audits in this transaction.
+                materialize_page(tx, run, &binding, &approval, 0, &owner, CopySchedule::for_request(now)).await
+            })
+        }).await
+    }
+
+    async fn copy_page(&self, owner: &str, id: &str, now: DateTime<Utc>) -> AppResult<Run> {
+        let (owner, id) = (owner.to_owned(), id.to_owned());
+        SqlRuntime::run_in_transaction(&self.datastore, "copy_intake_execution_page", move |tx| {
+            let (owner, id) = (owner.clone(), id.clone());
+            Box::pin(async move {
+                lock(tx).await?;
+                let row = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    &format!(
+                        "SELECT {RUN}, {COPY_ROW} {FROM_RUN}
+                              WHERE r.id = {{}} AND r.owner_id = {{}}"
+                    ),
+                    &[text(&id), text(&owner)],
+                )
+                .await?
+                .ok_or_else(|| refusal(refusal::EXEC_NOT_FOUND))?;
+                let run = run(&row)?;
+                if run.state != RunState::Copying {
+                    return Ok(run);
+                }
+                copy_checkpoint(tx, &row, run, CopySchedule::for_request(now)).await
+            })
+        })
+        .await
+    }
+
+    async fn get(&self, owner: &str, id: &str) -> AppResult<Run> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            &format!("SELECT {RUN} {FROM_RUN} WHERE r.id = {{}} AND r.owner_id = {{}}"),
+            &[text(id), text(owner)],
+        )
+        .await?
+        .ok_or_else(|| refusal(refusal::EXEC_NOT_FOUND))?;
+        run(&row)
+    }
+
+    async fn history(
+        &self,
+        owner: &str,
+        libraries: &[String],
+        after: Option<&str>,
+        limit: u32,
+    ) -> AppResult<Vec<Run>> {
+        let mut sql = format!("SELECT {RUN} {FROM_RUN} WHERE r.owner_id = {{}}");
+        let mut args = vec![text(owner)];
+        if let Some(id) = after {
+            let anchor = SqlRuntime::fetch_optional(
+                self.datastore.read_exec(),
+                "SELECT created_at FROM ps_intake_exec_runs WHERE id = {} AND owner_id = {}",
+                &[text(id), text(owner)],
+            )
+            .await?
+            .ok_or_else(|| refusal(refusal::CURSOR_INVALID))?;
+            sql.push_str(" AND (r.created_at, r.id) < ({}, {})");
+            args.extend([self.time(anchor.timestamp("created_at")?), text(id)]);
+        }
+        let (required, allowed) = match self.datastore {
+            StoreDatastore::Sqlite { .. } => ("json_each(r.library_ids)", "json_each({})"),
+            StoreDatastore::Postgres { .. } => (
+                "jsonb_array_elements_text(CAST(r.library_ids AS jsonb))",
+                "jsonb_array_elements_text(CAST({} AS jsonb))",
+            ),
+        };
+        sql.push_str(&format!(
+            " AND NOT EXISTS (SELECT 1 FROM {required} need
+            WHERE need.value NOT IN (SELECT value FROM {allowed}))
+            ORDER BY r.created_at DESC, r.id DESC LIMIT {{}}"
+        ));
+        args.extend([serialize(&libraries)?, SqlArg::I64(i64::from(limit))]);
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(run)
+            .collect()
+    }
+
+    async fn effects(
+        &self,
+        id: &str,
+        group: Option<&str>,
+        after: i64,
+        limit: u32,
+    ) -> AppResult<Vec<Effect>> {
+        let mut sql = String::from(
+            "SELECT sequence, group_id, state, intent, reason_code FROM ps_intake_exec_effects
+                                    WHERE run_id = {} AND sequence > {}",
+        );
+        let mut args = vec![text(id), SqlArg::I64(after)];
+        if let Some(group) = group {
+            sql.push_str(" AND group_id = {}");
+            args.push(text(group));
+        }
+        sql.push_str(" ORDER BY sequence LIMIT {}");
+        args.push(SqlArg::I64(i64::from(limit)));
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| {
+                Ok(Effect {
+                    sequence: row.i64("sequence")?,
+                    group_id: row.text("group_id")?,
+                    state: match row.text("state")?.as_str() {
+                        "PENDING" => EffectState::Pending,
+                        _ => {
+                            return Err(AppError::Repository("invalid intake effect state".into()));
+                        }
+                    },
+                    intent: deserialize(row, "intent")?,
+                    reason: row.opt_text("reason_code")?,
+                })
+            })
+            .collect()
+    }
+}

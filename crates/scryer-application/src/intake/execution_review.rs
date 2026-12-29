@@ -57,6 +57,7 @@ impl Action {
 pub enum State {
     Building,
     Ready,
+    Sealed,
     Stale,
     Failed,
 }
@@ -244,6 +245,9 @@ pub trait ReviewRepository: Send + Sync {
     async fn get(&self, owner: &str, id: &str, now: DateTime<Utc>) -> AppResult<Work>;
     async fn next(&self, now: DateTime<Utc>) -> AppResult<Option<Work>>;
     async fn binding_current(&self, context: &ReviewContext) -> AppResult<bool>;
+    /// Advances one due approval checkpoint on the same worker as review preparation.
+    async fn resume_approval(&self, now: DateTime<Utc>) -> AppResult<bool>;
+    /// The next time either a review or an approval can advance.
     async fn next_due(&self, now: DateTime<Utc>) -> AppResult<Option<DateTime<Utc>>>;
     async fn candidates(&self, work: &Work) -> AppResult<Vec<Candidate>>;
     async fn save(&self, work: Work, checkpoint: Checkpoint, now: DateTime<Utc>) -> AppResult<()>;
@@ -310,8 +314,12 @@ impl ExecutionReview {
                 drive.intake_now(),
             )
             .await?;
-        self.wake.notify_one();
+        self.wake();
         Ok(review)
+    }
+
+    pub(super) fn wake(&self) {
+        self.wake.notify_one();
     }
 
     pub async fn get(&self, app: &AppUseCase, actor: &User, id: &str) -> AppResult<Review> {
@@ -330,7 +338,7 @@ impl ExecutionReview {
 
     async fn ready(&self, app: &AppUseCase, actor: &User, id: &str) -> AppResult<()> {
         match self.get(app, actor, id).await?.state {
-            State::Ready => Ok(()),
+            State::Ready | State::Sealed => Ok(()),
             State::Stale => Err(refused(refusal::EXEC_REVIEW_STALE)),
             _ => Err(refused(refusal::EXEC_REVIEW_STATE)),
         }
@@ -417,8 +425,9 @@ impl ExecutionReview {
     }
 
     pub async fn step(&self, drive: &DriveConnections) -> AppResult<bool> {
+        let copied = self.store.resume_approval(drive.intake_now()).await?;
         let Some(work) = self.store.next(drive.intake_now()).await? else {
-            return Ok(false);
+            return Ok(copied);
         };
         let checkpoint = match self.prepare(drive, &work).await {
             Ok(checkpoint) => checkpoint,

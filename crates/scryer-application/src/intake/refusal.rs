@@ -117,7 +117,35 @@ pub const EXEC_REVIEW_FAILED: &str = "INTAKE_EXEC_REVIEW_FAILED";
 /// Preparation will retry after a temporary failure.
 pub const EXEC_REVIEW_RETRY: &str = "INTAKE_EXEC_REVIEW_RETRY";
 
+/// The review already has an execution under a different request ID.
+pub const EXEC_ALREADY_APPROVED: &str = "INTAKE_EXEC_ALREADY_APPROVED";
+/// The requested groups contain no eligible archival effect.
+pub const EXEC_EMPTY_SELECTION: &str = "INTAKE_EXEC_EMPTY_SELECTION";
+/// The caller owns no execution with that ID.
+pub const EXEC_NOT_FOUND: &str = "INTAKE_EXEC_NOT_FOUND";
+/// A possibly dispatched Drive effect has no conclusive proof.
+pub const EXEC_EFFECT_UNCERTAIN: &str = "INTAKE_EXEC_EFFECT_UNCERTAIN";
+/// The Drive file matches neither the expected before nor after state.
+pub const EXEC_EFFECT_DIVERGED: &str = "INTAKE_EXEC_EFFECT_DIVERGED";
+
 pub const ALL: &[(&str, &str)] = &[
+    (
+        EXEC_ALREADY_APPROVED,
+        "This review already has an approval.",
+    ),
+    (
+        EXEC_EMPTY_SELECTION,
+        "There are no eligible archival effects to approve.",
+    ),
+    (EXEC_NOT_FOUND, "The execution was not found."),
+    (
+        EXEC_EFFECT_UNCERTAIN,
+        "The Drive effect could not be confirmed.",
+    ),
+    (
+        EXEC_EFFECT_DIVERGED,
+        "The Drive file diverged from the approved intent.",
+    ),
     (
         EXEC_REVIEW_NOT_FOUND,
         "The execution review was not found or has expired.",
@@ -297,7 +325,6 @@ pub fn refused(
     rule: Option<usize>,
     bound: Option<(&'static str, usize)>,
 ) -> AppError {
-    let message = ALL.iter().find(|(name, _)| *name == code).unwrap().1;
     let mut facts = Vec::new();
     if let Some(index) = rule {
         facts.push(RefusalFact::new("ruleIndex", index.to_string()));
@@ -306,7 +333,19 @@ pub fn refused(
         facts.push(RefusalFact::new("limitKind", kind));
         facts.push(RefusalFact::new("limit", limit.to_string()));
     }
-    AppError::validation_refused_with_facts(code, message, facts)
+    AppError::validation_refused_with_facts(code, message(code), facts)
+}
+
+pub fn execution_already_approved(id: String) -> AppError {
+    AppError::validation_refused_with_facts(
+        EXEC_ALREADY_APPROVED,
+        message(EXEC_ALREADY_APPROVED),
+        vec![RefusalFact::new("executionId", id)],
+    )
+}
+
+fn message(code: &str) -> &'static str {
+    ALL.iter().find(|(name, _)| *name == code).unwrap().1
 }
 
 #[test]

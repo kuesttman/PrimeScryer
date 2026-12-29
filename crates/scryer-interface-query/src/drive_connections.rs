@@ -8,7 +8,8 @@ use scryer_interface_core::{app_from_ctx, require_app_permission, to_gql_error};
 use scryer_interface_media::types::{
     CurrentIntakeBatchPayload, DriveAccountPayload, DriveFolderPagePayload,
     DriveRootDiagnosticPayload, DriveRootPayload, DriveSharedDrivePagePayload, IntakeBatchPayload,
-    IntakeExecutionCountPayload, IntakeExecutionGroupsPayload, IntakeExecutionItemsPayload,
+    IntakeExecutionCountPayload, IntakeExecutionEffectsPayload, IntakeExecutionGroupsPayload,
+    IntakeExecutionHistoryPayload, IntakeExecutionItemsPayload, IntakeExecutionPayload,
     IntakeExecutionPreviewPayload, IntakeFilterRuleInput, IntakeFilterTarget,
     IntakeInventoryDecision, IntakeInventoryItemsPayload, IntakePlanCountPayload,
     IntakePlanGroupsPayload, IntakePlanItemsPayload, IntakePlanStatusPayload,
@@ -403,6 +404,73 @@ impl DriveConnectionQueries {
                 &group_id,
                 after.as_deref(),
                 u32::try_from(first.unwrap_or(50)).unwrap_or(0),
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Reads an approval owned by the caller.
+    async fn intake_execution(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The execution ID.")] id: ID,
+    ) -> GqlResult<IntakeExecutionPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        app.drive_connections()
+            .and_then(|drive| drive.intake_execution())
+            .map_err(to_gql_error)?
+            .get(&app, &actor, &id)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Lists approvals owned by the caller with current library access.
+    async fn intake_execution_history(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The cursor from the previous page.")] after: Option<String>,
+        #[graphql(desc = "Page size from 1 through 100.", default = 50)] first: i32,
+    ) -> GqlResult<IntakeExecutionHistoryPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        app.drive_connections()
+            .and_then(|drive| drive.intake_execution())
+            .map_err(to_gql_error)?
+            .history(
+                &app,
+                &actor,
+                after.as_deref(),
+                u32::try_from(first).unwrap_or(0),
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Lists complete journaled intents for an approved execution.
+    async fn intake_execution_effects(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The execution ID.")] execution_id: ID,
+        #[graphql(desc = "The review group ID, or omit to read all groups.")] group_id: Option<ID>,
+        #[graphql(desc = "The cursor from the previous page.")] after: Option<String>,
+        #[graphql(desc = "Page size from 1 through 100.", default = 50)] first: i32,
+    ) -> GqlResult<IntakeExecutionEffectsPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        app.drive_connections()
+            .and_then(|drive| drive.intake_execution())
+            .map_err(to_gql_error)?
+            .effects(
+                &app,
+                &actor,
+                &execution_id,
+                group_id.as_ref().map(|id| id.0.as_str()),
+                after.as_deref(),
+                u32::try_from(first).unwrap_or(0),
             )
             .await
             .map(Into::into)

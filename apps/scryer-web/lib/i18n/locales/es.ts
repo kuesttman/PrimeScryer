@@ -17838,6 +17838,14 @@ const es: LocaleDictionary = {
     "No se pudo preparar la revisión de ejecución.",
   "intake.refusal.execReviewRetry":
     "Se volverá a intentar la preparación tras un fallo temporal.",
+  "intake.refusal.execAlreadyApproved": "Esta revisión ya se aprobó.",
+  "intake.refusal.execEmptySelection":
+    "No se puede archivar nada de la selección.",
+  "intake.refusal.execNotFound": "No se encontró la ejecución.",
+  "intake.refusal.execEffectUncertain":
+    "Google Drive aún no ha confirmado este cambio.",
+  "intake.refusal.execEffectDiverged":
+    "El archivo de Google Drive cambió fuera de esta ejecución.",
   "intake.refusal.scanFailed": "El escaneo de entrada no pudo continuar.",
   "intake.refusal.globInvalid":
     "El patrón glob no es válido o usa una sintaxis incompatible.",

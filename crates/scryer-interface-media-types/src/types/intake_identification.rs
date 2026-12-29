@@ -356,13 +356,15 @@ pub enum IntakeExecutionAction {
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 #[graphql(remote = "State")]
 pub enum IntakeExecutionState {
-    /// The review is still being prepared.
+    /// Drive proofs are being collected.
     Building,
-    /// The review is complete and can be read in full.
+    /// Review is available for selection and approval.
     Ready,
-    /// The inventory or the plan changed after the review started.
+    /// Selection and proofs are frozen by an approval.
+    Sealed,
+    /// The review no longer matches the inventory or plan.
     Stale,
-    /// The review could not be completed.
+    /// Review preparation failed.
     Failed,
 }
 

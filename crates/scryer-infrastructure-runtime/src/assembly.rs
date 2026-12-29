@@ -1376,8 +1376,9 @@ impl DatastoreAssembly {
                 ),
             )
             .with_intake_execution_review(
-                scryer_application::intake::execution_review::ExecutionReview::new(store),
-            ),
+                scryer_application::intake::execution_review::ExecutionReview::new(store.clone()),
+            )
+            .with_intake_execution(scryer_application::intake::execution::Execution::new(store)),
         )
     }
 

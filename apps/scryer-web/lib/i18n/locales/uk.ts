@@ -17563,6 +17563,14 @@ const uk: LocaleDictionary = {
     "Не вдалося підготувати перевірку перед виконанням.",
   "intake.refusal.execReviewRetry":
     "Після тимчасового збою підготовку буде повторено.",
+  "intake.refusal.execAlreadyApproved": "Цю перевірку вже схвалено.",
+  "intake.refusal.execEmptySelection":
+    "У вибраному немає нічого, що можна архівувати.",
+  "intake.refusal.execNotFound": "Виконання не знайдено.",
+  "intake.refusal.execEffectUncertain":
+    "Google Диск ще не підтвердив цю зміну.",
+  "intake.refusal.execEffectDiverged":
+    "Файл на Google Диску змінився поза цим виконанням.",
   "intake.refusal.scanFailed":
     "Не вдалося продовжити сканування вхідної папки.",
   "intake.refusal.globInvalid":

@@ -17868,6 +17868,15 @@ const ro: LocaleDictionary = {
     "Pregătirea verificării înainte de executare a eșuat.",
   "intake.refusal.execReviewRetry":
     "Pregătirea va fi reîncercată după o eroare temporară.",
+  "intake.refusal.execAlreadyApproved":
+    "Această revizuire a fost deja aprobată.",
+  "intake.refusal.execEmptySelection":
+    "Nimic din selecție nu poate fi arhivat.",
+  "intake.refusal.execNotFound": "Execuția nu a fost găsită.",
+  "intake.refusal.execEffectUncertain":
+    "Google Drive nu a confirmat încă această modificare.",
+  "intake.refusal.execEffectDiverged":
+    "Fișierul din Google Drive s-a modificat în afara acestei execuții.",
   "intake.refusal.scanFailed":
     "Scanarea folderului de intrare nu a putut continua.",
   "intake.refusal.globInvalid":

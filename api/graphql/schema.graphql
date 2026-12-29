@@ -6848,6 +6848,10 @@ enum DomainEventTypeValue {
 	"""
 	CONFIGURATION_CHANGED
 	"""
+	An exact intake approval was recorded in the Drive journal.
+	"""
+	INTAKE_EXECUTION_APPROVED
+	"""
 	A discovery search completed.
 	"""
 	DISCOVERY_SEARCH_COMPLETED
@@ -13603,6 +13607,20 @@ enum IntakeExecutionAction {
 }
 
 """
+Which eligible groups in the exact review to approve.
+"""
+enum IntakeExecutionApprovalMode {
+	"""
+	Include all eligible groups regardless of their selection.
+	"""
+	ALL_ELIGIBLE
+	"""
+	Include only eligible groups selected in the specified version.
+	"""
+	SELECTED
+}
+
+"""
 Number of files per proposed action, including blocked files.
 """
 type IntakeExecutionCountPayload {
@@ -13614,6 +13632,90 @@ type IntakeExecutionCountPayload {
 	The number of files with this action.
 	"""
 	count: Long!
+}
+
+"""
+One archival effect in the durable approval journal.
+"""
+type IntakeExecutionEffectPayload {
+	"""
+	The stable sequence within this execution.
+	"""
+	sequence: Long!
+	"""
+	The group ID from the sealed review.
+	"""
+	groupId: ID!
+	"""
+	Current effect state.
+	"""
+	state: IntakeExecutionEffectState!
+	"""
+	The archived file's evidence before execution.
+	"""
+	before: IntakeExecutionEvidence!
+	"""
+	The retained equal file's evidence.
+	"""
+	survivor: IntakeExecutionEvidence
+	"""
+	The exact archive path shown at approval.
+	"""
+	destinationPath: String
+	"""
+	Stable reason code, if any.
+	"""
+	reason: String
+}
+
+"""
+The state of one journaled effect.
+"""
+enum IntakeExecutionEffectState {
+	"""
+	Intent is recorded and has not been dispatched.
+	"""
+	PENDING
+}
+
+"""
+One page of journaled effects.
+"""
+type IntakeExecutionEffectsPayload {
+	"""
+	Approved effects in their review order.
+	"""
+	items: [IntakeExecutionEffectPayload!]!
+	"""
+	Cursor for the next page, if any.
+	"""
+	nextCursor: String
+}
+
+"""
+Abbreviated file evidence recorded in the review.
+"""
+type IntakeExecutionEvidence {
+	"""
+	The stable Drive file ID.
+	"""
+	id: ID!
+	"""
+	The path shown in the execution review.
+	"""
+	path: String!
+	"""
+	The observed Drive version.
+	"""
+	version: String
+	"""
+	The observed file size in bytes.
+	"""
+	sizeBytes: Long
+	"""
+	The observed MD5 checksum.
+	"""
+	md5: String
 }
 
 """
@@ -13650,6 +13752,20 @@ type IntakeExecutionGroupsPayload {
 	Groups in review order.
 	"""
 	items: [IntakeExecutionGroupPayload!]!
+	"""
+	Cursor for the next page, if any.
+	"""
+	nextCursor: String
+}
+
+"""
+One page of intake execution approvals.
+"""
+type IntakeExecutionHistoryPayload {
+	"""
+	Approvals from newest to oldest.
+	"""
+	items: [IntakeExecutionPayload!]!
 	"""
 	Cursor for the next page, if any.
 	"""
@@ -13729,6 +13845,40 @@ type IntakeExecutionItemsPayload {
 }
 
 """
+Durable protocol for an intake execution approval.
+"""
+type IntakeExecutionPayload {
+	"""
+	The execution ID.
+	"""
+	id: ID!
+	"""
+	The batch that produced the review.
+	"""
+	batchId: ID!
+	"""
+	The sealed review, when this execution was based on a review.
+	"""
+	reviewId: ID
+	"""
+	Current approval state.
+	"""
+	state: IntakeExecutionRunState!
+	"""
+	Number of effects durably recorded so far.
+	"""
+	effectCount: Long!
+	"""
+	Stable reason code, if any.
+	"""
+	reason: String
+	"""
+	When the approval was first recorded, as an RFC 3339 instant.
+	"""
+	createdAt: String!
+}
+
+"""
 A review and its independent selection version.
 """
 type IntakeExecutionPreviewPayload {
@@ -13767,6 +13917,24 @@ type IntakeExecutionPreviewPayload {
 }
 
 """
+State of an intake execution approval.
+"""
+enum IntakeExecutionRunState {
+	"""
+	The approved intent is being copied into the journal.
+	"""
+	COPYING
+	"""
+	All approved effects are recorded and await explicit execution.
+	"""
+	APPROVED
+	"""
+	The source review is unavailable and copying cannot resume.
+	"""
+	INTERRUPTED
+}
+
+"""
 One folder in an archive path. An absent ID means it would be created.
 """
 type IntakeExecutionSegmentPayload {
@@ -13785,19 +13953,23 @@ State of the read-only execution review.
 """
 enum IntakeExecutionState {
 	"""
-	The review is still being prepared.
+	Drive proofs are being collected.
 	"""
 	BUILDING
 	"""
-	The review is complete and can be read in full.
+	Review is available for selection and approval.
 	"""
 	READY
 	"""
-	The inventory or the plan changed after the review started.
+	Selection and proofs are frozen by an approval.
+	"""
+	SEALED
+	"""
+	The review no longer matches the inventory or plan.
 	"""
 	STALE
 	"""
-	The review could not be completed.
+	Review preparation failed.
 	"""
 	FAILED
 }
@@ -30583,6 +30755,31 @@ type MutationRoot {
 		selected: Boolean!
 	): IntakeExecutionPreviewPayload!
 	"""
+	Seals the exact review and records its approved effects in the journal.
+	"""
+	approveIntakeExecution(
+		"""
+		The execution review ID.
+		"""
+		previewId: ID!,
+		"""
+		The plan version shown in the review.
+		"""
+		expectedPlanVersion: Long!,
+		"""
+		The selection version to seal.
+		"""
+		expectedSelectionVersion: Long!,
+		"""
+		Which eligible groups to approve.
+		"""
+		mode: IntakeExecutionApprovalMode!,
+		"""
+		The caller's idempotency key for this approval.
+		"""
+		requestId: String!
+	): IntakeExecutionPayload!
+	"""
 	Saves the source and rules of the caller's completed scan as a named profile.
 	"""
 	saveIntakeProfile(
@@ -37452,6 +37649,49 @@ type QueryRoot {
 		"""
 		first: Int
 	): IntakeExecutionItemsPayload!
+	"""
+	Reads an approval owned by the caller.
+	"""
+	intakeExecution(
+		"""
+		The execution ID.
+		"""
+		id: ID!
+	): IntakeExecutionPayload!
+	"""
+	Lists approvals owned by the caller with current library access.
+	"""
+	intakeExecutionHistory(
+		"""
+		The cursor from the previous page.
+		"""
+		after: String,
+		"""
+		Page size from 1 through 100.
+		"""
+		first: Int! = 50
+	): IntakeExecutionHistoryPayload!
+	"""
+	Lists complete journaled intents for an approved execution.
+	"""
+	intakeExecutionEffects(
+		"""
+		The execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The review group ID, or omit to read all groups.
+		"""
+		groupId: ID,
+		"""
+		The cursor from the previous page.
+		"""
+		after: String,
+		"""
+		Page size from 1 through 100.
+		"""
+		first: Int! = 50
+	): IntakeExecutionEffectsPayload!
 	"""
 	The caller's saved intake profiles. Defaults to 50 and allows at most 100.
 	"""
