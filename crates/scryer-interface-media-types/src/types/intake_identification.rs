@@ -344,8 +344,11 @@ use scryer_application::intake::execution_review::{Action, Group, Item, Review, 
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 #[graphql(remote = "Action")]
 pub enum IntakeExecutionAction {
+    /// Leave the file where it is, for the given reason.
     Keep,
+    /// Move the file to the archive because an identical file is retained.
     ArchiveIdentical,
+    /// Move the file into the library.
     Publish,
 }
 
@@ -368,13 +371,21 @@ pub enum IntakeExecutionState {
 /// A review and its independent selection version.
 #[derive(SimpleObject)]
 pub struct IntakeExecutionPreviewPayload {
+    /// The review ID.
     id: ID,
+    /// The intake batch under review.
     batch_id: ID,
+    /// The inventory revision the review reads.
     inventory_revision: Long,
+    /// The plan version the review reads.
     plan_version: Long,
+    /// The version to send with the next selection change.
     selection_version: Long,
+    /// Current state of the review.
     state: IntakeExecutionState,
+    /// Stable reason code, if any, including why a retry is pending.
     reason: Option<String>,
+    /// When the review expires, as an RFC 3339 instant.
     expires_at: String,
 }
 
@@ -396,7 +407,9 @@ impl From<Review> for IntakeExecutionPreviewPayload {
 /// Number of files per proposed action, including blocked files.
 #[derive(SimpleObject)]
 pub struct IntakeExecutionCountPayload {
+    /// The proposed action.
     action: IntakeExecutionAction,
+    /// The number of files with this action.
     count: Long,
 }
 
@@ -412,17 +425,24 @@ impl From<(Action, i64)> for IntakeExecutionCountPayload {
 /// The group is the unit of selection.
 #[derive(SimpleObject)]
 pub struct IntakeExecutionGroupPayload {
+    /// The title group ID.
     id: ID,
+    /// The group name shown to the operator.
     label: String,
+    /// The version of the plan group the review reads.
     source_version: Long,
+    /// Whether the group can be selected: it has an action and nothing in it is blocked.
     eligible: bool,
+    /// Whether the group is selected.
     selected: bool,
 }
 
 /// One page of execution groups.
 #[derive(SimpleObject)]
 pub struct IntakeExecutionGroupsPayload {
+    /// Groups in review order.
     items: Vec<IntakeExecutionGroupPayload>,
+    /// Cursor for the next page, if any.
     next_cursor: Option<String>,
 }
 
@@ -448,7 +468,9 @@ impl From<InventoryList<Group>> for IntakeExecutionGroupsPayload {
 /// One folder in an archive path. An absent ID means it would be created.
 #[derive(SimpleObject)]
 pub struct IntakeExecutionSegmentPayload {
+    /// The folder name.
     name: String,
+    /// The Drive folder ID, if the folder already exists.
     id: Option<ID>,
 }
 
@@ -464,25 +486,40 @@ impl From<Segment> for IntakeExecutionSegmentPayload {
 /// One reviewed file and its proposed effect.
 #[derive(SimpleObject)]
 pub struct IntakeExecutionItemPayload {
+    /// The Drive file ID.
     id: ID,
+    /// The current path of the file.
     source_path: String,
+    /// The Drive ID of the folder that holds the file.
     source_parent_id: Option<ID>,
+    /// The observed Drive version of the file.
     source_version: Option<String>,
+    /// The proposed action.
     action: IntakeExecutionAction,
+    /// The exact path after the move, when it is known.
     destination_path: Option<String>,
+    /// The library destination proposed by the plan.
     proposed_destination: Option<IntakePlanDestinationPayload>,
+    /// The Drive ID of the existing folder where the destination path starts.
     destination_anchor_id: Option<ID>,
+    /// Folders of the archive path below the anchor, from the outermost.
     folders: Vec<IntakeExecutionSegmentPayload>,
+    /// The Drive ID of the identical file that is retained.
     survivor_id: Option<ID>,
+    /// The path of the identical file that is retained.
     survivor_path: Option<String>,
+    /// The library file the plan paired with this one.
     proposed_survivor: Option<IntakePlanPairPayload>,
+    /// Stable reason code for the proposed action, if any.
     reason: Option<String>,
 }
 
 /// One page of reviewed files in a group.
 #[derive(SimpleObject)]
 pub struct IntakeExecutionItemsPayload {
+    /// Files in review order.
     items: Vec<IntakeExecutionItemPayload>,
+    /// Cursor for the next page, if any.
     next_cursor: Option<String>,
 }
 

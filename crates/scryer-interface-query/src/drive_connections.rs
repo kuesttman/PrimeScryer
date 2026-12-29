@@ -326,7 +326,7 @@ impl DriveConnectionQueries {
     async fn intake_execution_preview(
         &self,
         ctx: &Context<'_>,
-        id: ID,
+        #[graphql(desc = "The review ID.")] id: ID,
     ) -> GqlResult<IntakeExecutionPreviewPayload> {
         let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let app = app_from_ctx(ctx)?;
@@ -343,7 +343,7 @@ impl DriveConnectionQueries {
     async fn intake_execution_counts(
         &self,
         ctx: &Context<'_>,
-        preview_id: ID,
+        #[graphql(desc = "The review ID.")] preview_id: ID,
     ) -> GqlResult<Vec<IntakeExecutionCountPayload>> {
         let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let app = app_from_ctx(ctx)?;
@@ -360,9 +360,11 @@ impl DriveConnectionQueries {
     async fn intake_execution_groups(
         &self,
         ctx: &Context<'_>,
-        preview_id: ID,
-        after: Option<String>,
-        first: Option<i32>,
+        #[graphql(desc = "The review ID.")] preview_id: ID,
+        #[graphql(desc = "The cursor from the previous page of this review.")] after: Option<
+            String,
+        >,
+        #[graphql(desc = "The maximum number of groups to return.")] first: Option<i32>,
     ) -> GqlResult<IntakeExecutionGroupsPayload> {
         let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let app = app_from_ctx(ctx)?;
@@ -385,10 +387,10 @@ impl DriveConnectionQueries {
     async fn intake_execution_items(
         &self,
         ctx: &Context<'_>,
-        preview_id: ID,
-        group_id: ID,
-        after: Option<String>,
-        first: Option<i32>,
+        #[graphql(desc = "The review ID.")] preview_id: ID,
+        #[graphql(desc = "The title group ID.")] group_id: ID,
+        #[graphql(desc = "The cursor from the previous page of this group.")] after: Option<String>,
+        #[graphql(desc = "The maximum number of files to return.")] first: Option<i32>,
     ) -> GqlResult<IntakeExecutionItemsPayload> {
         let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let app = app_from_ctx(ctx)?;
