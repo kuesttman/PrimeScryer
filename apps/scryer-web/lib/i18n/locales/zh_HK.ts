@@ -696,7 +696,8 @@ const zh_HK: LocaleDictionary = {
     "檔案或資料夾歸屬已變更。套用前請重新整理預覽。",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "繼續前請確認列出的永久刪除項目。",
-  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE": "無法修改計算產生的檔案標籤及其定義。",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "無法修改計算產生的檔案標籤及其定義。",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "兩個內容相同的檔案有互相衝突的集數關聯或分段紀錄。兩個檔案均已保留。",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
