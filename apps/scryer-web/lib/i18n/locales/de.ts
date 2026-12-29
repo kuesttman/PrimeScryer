@@ -17660,6 +17660,28 @@ const de: LocaleDictionary = {
     "Die Angaben reichen nicht aus, um den Titel oder die Folge zu identifizieren.",
   "intake.refusal.evidenceMissing":
     "Im Inventar oder Katalog fehlen Angaben zur Datei.",
+  "intake.execution.review": "Ausführung prüfen",
+  "intake.execution.readOnly":
+    "Diese Prüfung zeigt nur die geplanten Änderungen. Es werden keine Dateien verschoben.",
+  "intake.execution.preparing": "Ausführungsprüfung wird vorbereitet…",
+  "intake.execution.stale":
+    "Diese Prüfung ist nicht mehr aktuell. Erstellen Sie sie erneut.",
+  "intake.execution.expired": "Diese Prüfung ist abgelaufen.",
+  "intake.execution.failed":
+    "Die Ausführungsprüfung konnte nicht vorbereitet werden.",
+  "intake.execution.rebuild": "Prüfung neu erstellen",
+  "intake.execution.empty": "Es gibt keine Gruppen zu prüfen.",
+  "intake.execution.archive": "Identische Kopie archivieren",
+  "intake.execution.publish": "Zur Bibliothek hinzufügen",
+  "intake.execution.keep": "Am aktuellen Ort belassen",
+  "intake.execution.survivor": "Kopie, die erhalten bleibt",
+  "intake.execution.createFolder": "Ordner wird erstellt",
+  "intake.execution.selectEligible": "Alle auswählbaren Gruppen wählen",
+  "intake.execution.clearSelection": "Auswahl aufheben",
+  "intake.execution.selectionReloaded":
+    "Die Auswahl wurde in einer anderen Sitzung geändert und neu geladen.",
+  "intake.execution.selectGroup": "{{group}} auswählen",
+  "intake.execution.unselectable": "Nicht auswählbar",
   "intake.plan.identify": "Identifizieren",
   "intake.plan.destinations": "Ziele",
   "intake.plan.cartoons": "Zeichentrick",

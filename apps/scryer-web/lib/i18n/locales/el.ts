@@ -17803,6 +17803,27 @@ const el: LocaleDictionary = {
     "Τα διαθέσιμα στοιχεία δεν επαρκούν για την ταυτοποίηση του τίτλου ή του επεισοδίου.",
   "intake.refusal.evidenceMissing":
     "Δεν υπάρχουν αρκετές πληροφορίες για το αρχείο στην απογραφή ή στον κατάλογο.",
+  "intake.execution.review": "Έλεγχος εκτέλεσης",
+  "intake.execution.readOnly":
+    "Ο έλεγχος δείχνει μόνο τις προτεινόμενες αλλαγές. Δεν μετακινείται κανένα αρχείο.",
+  "intake.execution.preparing": "Προετοιμασία ελέγχου εκτέλεσης…",
+  "intake.execution.stale":
+    "Ο έλεγχος δεν είναι πλέον ενημερωμένος. Δημιουργήστε τον ξανά.",
+  "intake.execution.expired": "Ο έλεγχος έχει λήξει.",
+  "intake.execution.failed": "Η προετοιμασία του ελέγχου απέτυχε.",
+  "intake.execution.rebuild": "Δημιουργία ελέγχου ξανά",
+  "intake.execution.empty": "Δεν υπάρχουν ομάδες για έλεγχο.",
+  "intake.execution.archive": "Αρχειοθέτηση πανομοιότυπου αντιγράφου",
+  "intake.execution.publish": "Προσθήκη στη βιβλιοθήκη",
+  "intake.execution.keep": "Παραμονή στη θέση του",
+  "intake.execution.survivor": "Αντίγραφο που παραμένει",
+  "intake.execution.createFolder": "Φάκελος που θα δημιουργηθεί",
+  "intake.execution.selectEligible": "Επιλογή όλων των επιλέξιμων ομάδων",
+  "intake.execution.clearSelection": "Εκκαθάριση επιλογής",
+  "intake.execution.selectionReloaded":
+    "Η επιλογή άλλαξε σε άλλη συνεδρία και ενημερώθηκε.",
+  "intake.execution.selectGroup": "Επιλογή της ομάδας {{group}}",
+  "intake.execution.unselectable": "Μη διαθέσιμη για επιλογή",
   "intake.plan.identify": "Ταυτοποίηση",
   "intake.plan.destinations": "Προορισμοί",
   "intake.plan.cartoons": "Κινούμενα σχέδια",

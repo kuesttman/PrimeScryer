@@ -17184,6 +17184,27 @@ const cs: LocaleDictionary = {
     "Pro identifikaci titulu nebo epizody není dostatek podkladů.",
   "intake.refusal.evidenceMissing":
     "V inventáři nebo katalogu není o souboru dost informací.",
+  "intake.execution.review": "Zkontrolovat provedení",
+  "intake.execution.readOnly":
+    "Kontrola pouze zobrazuje navrhované změny. Soubory se nepřesouvají.",
+  "intake.execution.preparing": "Připravuje se kontrola provedení…",
+  "intake.execution.stale":
+    "Tato kontrola už není aktuální. Vytvořte ji znovu.",
+  "intake.execution.expired": "Platnost kontroly vypršela.",
+  "intake.execution.failed": "Kontrolu provedení se nepodařilo připravit.",
+  "intake.execution.rebuild": "Vytvořit kontrolu znovu",
+  "intake.execution.empty": "Ke kontrole nejsou žádné skupiny.",
+  "intake.execution.archive": "Archivovat shodnou kopii",
+  "intake.execution.publish": "Přidat do knihovny",
+  "intake.execution.keep": "Ponechat na místě",
+  "intake.execution.survivor": "Kopie, která zůstane",
+  "intake.execution.createFolder": "Složka k vytvoření",
+  "intake.execution.selectEligible": "Vybrat všechny dostupné skupiny",
+  "intake.execution.clearSelection": "Zrušit výběr",
+  "intake.execution.selectionReloaded":
+    "Výběr se změnil v jiné relaci a byl načten znovu.",
+  "intake.execution.selectGroup": "Vybrat {{group}}",
+  "intake.execution.unselectable": "Nelze vybrat",
   "intake.plan.identify": "Identifikovat",
   "intake.plan.destinations": "Cílová umístění",
   "intake.plan.cartoons": "Kreslené pořady",

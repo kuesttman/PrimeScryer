@@ -17393,6 +17393,27 @@ const da: LocaleDictionary = {
     "Der er ikke tilstrækkelige oplysninger til at identificere titlen eller episoden.",
   "intake.refusal.evidenceMissing":
     "Inventaret eller kataloget indeholder ikke tilstrækkelige oplysninger om filen.",
+  "intake.execution.review": "Gennemgå udførelse",
+  "intake.execution.readOnly":
+    "Gennemgangen viser kun foreslåede ændringer. Ingen filer flyttes.",
+  "intake.execution.preparing": "Forbereder gennemgang af udførelsen…",
+  "intake.execution.stale":
+    "Gennemgangen er ikke længere aktuel. Opret den igen.",
+  "intake.execution.expired": "Gennemgangen er udløbet.",
+  "intake.execution.failed": "Gennemgangen kunne ikke forberedes.",
+  "intake.execution.rebuild": "Opret gennemgang igen",
+  "intake.execution.empty": "Der er ingen grupper at gennemgå.",
+  "intake.execution.archive": "Arkivér identisk kopi",
+  "intake.execution.publish": "Føj til biblioteket",
+  "intake.execution.keep": "Behold på samme sted",
+  "intake.execution.survivor": "Kopi, der bliver liggende",
+  "intake.execution.createFolder": "Mappe, der oprettes",
+  "intake.execution.selectEligible": "Vælg alle mulige grupper",
+  "intake.execution.clearSelection": "Ryd markering",
+  "intake.execution.selectionReloaded":
+    "Markeringen blev ændret i en anden session og er nu opdateret.",
+  "intake.execution.selectGroup": "Vælg {{group}}",
+  "intake.execution.unselectable": "Kan ikke vælges",
   "intake.plan.identify": "Identificér",
   "intake.plan.destinations": "Destinationer",
   "intake.plan.cartoons": "Tegnefilm",

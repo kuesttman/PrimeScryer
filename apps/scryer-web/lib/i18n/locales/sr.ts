@@ -17406,6 +17406,27 @@ const sr: LocaleDictionary = {
     "Nema dovoljno podataka za identifikaciju naslova ili epizode.",
   "intake.refusal.evidenceMissing":
     "U inventaru ili katalogu nema dovoljno podataka o datoteci.",
+  "intake.execution.review": "Proveri izvršavanje",
+  "intake.execution.readOnly":
+    "Ovaj pregled samo prikazuje predložene izmene. Nijedna datoteka se ne premešta.",
+  "intake.execution.preparing": "Priprema pregleda izvršavanja…",
+  "intake.execution.stale":
+    "Ovaj pregled više nije ažuran. Pripremite ga ponovo.",
+  "intake.execution.expired": "Ovaj pregled je istekao.",
+  "intake.execution.failed": "Priprema pregleda izvršavanja nije uspela.",
+  "intake.execution.rebuild": "Ponovo pripremi pregled",
+  "intake.execution.empty": "Nema grupa za pregled.",
+  "intake.execution.archive": "Arhiviraj istovetnu kopiju",
+  "intake.execution.publish": "Dodaj u biblioteku",
+  "intake.execution.keep": "Ostavi na mestu",
+  "intake.execution.survivor": "Kopija koja ostaje",
+  "intake.execution.createFolder": "Fascikla koja će biti napravljena",
+  "intake.execution.selectEligible": "Izaberi sve dostupne grupe",
+  "intake.execution.clearSelection": "Poništi izbor",
+  "intake.execution.selectionReloaded":
+    "Izbor je promenjen u drugoj sesiji i ažuriran je.",
+  "intake.execution.selectGroup": "Izaberi {{group}}",
+  "intake.execution.unselectable": "Nije dostupno za izbor",
   "intake.plan.identify": "Идентификуј",
   "intake.plan.destinations": "Одредишта",
   "intake.plan.cartoons": "Цртани филмови",

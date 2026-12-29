@@ -17736,6 +17736,27 @@ const ro: LocaleDictionary = {
     "Nu există suficiente indicii pentru a identifica titlul sau episodul.",
   "intake.refusal.evidenceMissing":
     "Inventarul sau catalogul nu conține suficiente informații despre fișier.",
+  "intake.execution.review": "Verifică executarea",
+  "intake.execution.readOnly":
+    "În această etapă sunt afișate doar modificările propuse. Niciun fișier nu este mutat.",
+  "intake.execution.preparing": "Se pregătește verificarea executării…",
+  "intake.execution.stale":
+    "Această verificare nu mai este actuală. Genereaz-o din nou.",
+  "intake.execution.expired": "Această verificare a expirat.",
+  "intake.execution.failed": "Verificarea executării nu a putut fi pregătită.",
+  "intake.execution.rebuild": "Generează din nou verificarea",
+  "intake.execution.empty": "Nu există grupuri de verificat.",
+  "intake.execution.archive": "Arhivează copia identică",
+  "intake.execution.publish": "Adaugă în bibliotecă",
+  "intake.execution.keep": "Păstrează pe loc",
+  "intake.execution.survivor": "Copia păstrată",
+  "intake.execution.createFolder": "Dosar care va fi creat",
+  "intake.execution.selectEligible": "Selectează toate grupurile eligibile",
+  "intake.execution.clearSelection": "Șterge selecția",
+  "intake.execution.selectionReloaded":
+    "Selecția s-a schimbat în altă sesiune și a fost actualizată.",
+  "intake.execution.selectGroup": "Selectează {{group}}",
+  "intake.execution.unselectable": "Nu poate fi selectat",
   "intake.plan.identify": "Identifică",
   "intake.plan.destinations": "Destinații",
   "intake.plan.cartoons": "Desene animate",

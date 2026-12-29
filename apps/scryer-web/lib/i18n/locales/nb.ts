@@ -17430,6 +17430,27 @@ const nb: LocaleDictionary = {
     "Det finnes ikke nok opplysninger til å identifisere tittelen eller episoden.",
   "intake.refusal.evidenceMissing":
     "Inventaret eller katalogen inneholder ikke nok opplysninger om filen.",
+  "intake.execution.review": "Gjennomgå utførelse",
+  "intake.execution.readOnly":
+    "Gjennomgangen viser bare foreslåtte endringer. Ingen filer flyttes.",
+  "intake.execution.preparing": "Forbereder gjennomgang av utførelsen…",
+  "intake.execution.stale":
+    "Gjennomgangen er ikke lenger oppdatert. Opprett den på nytt.",
+  "intake.execution.expired": "Gjennomgangen har utløpt.",
+  "intake.execution.failed": "Kunne ikke forberede gjennomgangen.",
+  "intake.execution.rebuild": "Opprett gjennomgangen på nytt",
+  "intake.execution.empty": "Det er ingen grupper å gjennomgå.",
+  "intake.execution.archive": "Arkiver identisk kopi",
+  "intake.execution.publish": "Legg til i biblioteket",
+  "intake.execution.keep": "Behold på samme sted",
+  "intake.execution.survivor": "Kopi som blir liggende",
+  "intake.execution.createFolder": "Mappe som opprettes",
+  "intake.execution.selectEligible": "Velg alle grupper som kan velges",
+  "intake.execution.clearSelection": "Fjern markering",
+  "intake.execution.selectionReloaded":
+    "Markeringen ble endret i en annen økt og er oppdatert.",
+  "intake.execution.selectGroup": "Velg {{group}}",
+  "intake.execution.unselectable": "Kan ikke velges",
   "intake.plan.identify": "Identifiser",
   "intake.plan.destinations": "Mål",
   "intake.plan.cartoons": "Tegnefilmer",

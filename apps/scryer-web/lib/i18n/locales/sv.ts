@@ -17449,6 +17449,27 @@ const sv: LocaleDictionary = {
     "Det finns inte tillräckliga uppgifter för att identifiera titeln eller avsnittet.",
   "intake.refusal.evidenceMissing":
     "Inventeringen eller katalogen innehåller för lite information om filen.",
+  "intake.execution.review": "Granska utförandet",
+  "intake.execution.readOnly":
+    "Granskningen visar bara föreslagna ändringar. Inga filer flyttas.",
+  "intake.execution.preparing": "Förbereder granskning av utförandet…",
+  "intake.execution.stale":
+    "Granskningen är inte längre aktuell. Skapa den på nytt.",
+  "intake.execution.expired": "Granskningen har löpt ut.",
+  "intake.execution.failed": "Det gick inte att förbereda granskningen.",
+  "intake.execution.rebuild": "Skapa granskningen på nytt",
+  "intake.execution.empty": "Det finns inga grupper att granska.",
+  "intake.execution.archive": "Arkivera identisk kopia",
+  "intake.execution.publish": "Lägg till i biblioteket",
+  "intake.execution.keep": "Behåll på plats",
+  "intake.execution.survivor": "Kopia som behålls",
+  "intake.execution.createFolder": "Mapp som kommer att skapas",
+  "intake.execution.selectEligible": "Välj alla valbara grupper",
+  "intake.execution.clearSelection": "Rensa markering",
+  "intake.execution.selectionReloaded":
+    "Markeringen ändrades i en annan session och har uppdaterats.",
+  "intake.execution.selectGroup": "Välj {{group}}",
+  "intake.execution.unselectable": "Kan inte väljas",
   "intake.plan.identify": "Identifiera",
   "intake.plan.destinations": "Mål",
   "intake.plan.cartoons": "Tecknat",

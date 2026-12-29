@@ -17585,6 +17585,27 @@ const pt_BR: LocaleDictionary = {
     "Não há evidências suficientes para identificar o título ou episódio.",
   "intake.refusal.evidenceMissing":
     "Não há dados suficientes sobre o arquivo no inventário ou no catálogo.",
+  "intake.execution.review": "Revisar execução",
+  "intake.execution.readOnly":
+    "Esta etapa só mostra as mudanças propostas. Nenhum arquivo é movido.",
+  "intake.execution.preparing": "Preparando a revisão da execução…",
+  "intake.execution.stale":
+    "Esta revisão está desatualizada. Refaça a revisão.",
+  "intake.execution.expired": "O prazo desta revisão expirou.",
+  "intake.execution.failed": "Não foi possível preparar a revisão da execução.",
+  "intake.execution.rebuild": "Refazer revisão",
+  "intake.execution.empty": "Não há grupos para revisar.",
+  "intake.execution.archive": "Arquivar cópia igual",
+  "intake.execution.publish": "Entra na biblioteca",
+  "intake.execution.keep": "Fica onde está",
+  "intake.execution.survivor": "Cópia que fica",
+  "intake.execution.createFolder": "Pasta que será criada",
+  "intake.execution.selectEligible": "Selecionar todos os elegíveis",
+  "intake.execution.clearSelection": "Limpar seleção",
+  "intake.execution.selectionReloaded":
+    "A seleção mudou em outra sessão e foi atualizada.",
+  "intake.execution.selectGroup": "Selecionar {{group}}",
+  "intake.execution.unselectable": "Indisponível para seleção",
   "intake.plan.identify": "Identificar",
   "intake.plan.destinations": "Destinos",
   "intake.plan.cartoons": "Desenhos",

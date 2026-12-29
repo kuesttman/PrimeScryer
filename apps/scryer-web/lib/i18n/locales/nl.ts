@@ -17492,6 +17492,28 @@ const nl: LocaleDictionary = {
     "Er is onvoldoende informatie om de titel of aflevering te identificeren.",
   "intake.refusal.evidenceMissing":
     "De inventaris of catalogus bevat onvoldoende gegevens over het bestand.",
+  "intake.execution.review": "Uitvoering beoordelen",
+  "intake.execution.readOnly":
+    "Deze beoordeling toont alleen de voorgestelde wijzigingen. Er worden geen bestanden verplaatst.",
+  "intake.execution.preparing": "Beoordeling van de uitvoering voorbereiden…",
+  "intake.execution.stale":
+    "Deze beoordeling is niet meer actueel. Maak deze opnieuw.",
+  "intake.execution.expired": "Deze beoordeling is verlopen.",
+  "intake.execution.failed":
+    "De beoordeling van de uitvoering kon niet worden voorbereid.",
+  "intake.execution.rebuild": "Beoordeling opnieuw maken",
+  "intake.execution.empty": "Er zijn geen groepen om te beoordelen.",
+  "intake.execution.archive": "Identieke kopie archiveren",
+  "intake.execution.publish": "Toevoegen aan bibliotheek",
+  "intake.execution.keep": "Op dezelfde plek laten",
+  "intake.execution.survivor": "Kopie die blijft",
+  "intake.execution.createFolder": "Map die wordt aangemaakt",
+  "intake.execution.selectEligible": "Alle beschikbare groepen selecteren",
+  "intake.execution.clearSelection": "Selectie wissen",
+  "intake.execution.selectionReloaded":
+    "De selectie is in een andere sessie gewijzigd en is opnieuw geladen.",
+  "intake.execution.selectGroup": "{{group}} selecteren",
+  "intake.execution.unselectable": "Niet selecteerbaar",
   "intake.plan.identify": "Identificeren",
   "intake.plan.destinations": "Bestemmingen",
   "intake.plan.cartoons": "Tekenfilms",

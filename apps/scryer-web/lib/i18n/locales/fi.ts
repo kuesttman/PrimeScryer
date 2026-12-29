@@ -17357,6 +17357,28 @@ const fi: LocaleDictionary = {
     "Tiedot eivät riitä nimikkeen tai jakson tunnistamiseen.",
   "intake.refusal.evidenceMissing":
     "Inventaario tai luettelo ei sisällä tarpeeksi tietoja tiedostosta.",
+  "intake.execution.review": "Tarkista suoritus",
+  "intake.execution.readOnly":
+    "Tarkistus näyttää vain ehdotetut muutokset. Tiedostoja ei siirretä.",
+  "intake.execution.preparing": "Valmistellaan suorituksen tarkistusta…",
+  "intake.execution.stale":
+    "Tämä tarkistus ei ole enää ajan tasalla. Luo se uudelleen.",
+  "intake.execution.expired": "Tämä tarkistus on vanhentunut.",
+  "intake.execution.failed": "Suorituksen tarkistusta ei voitu valmistella.",
+  "intake.execution.rebuild": "Luo tarkistus uudelleen",
+  "intake.execution.empty": "Tarkistettavia ryhmiä ei ole.",
+  "intake.execution.archive": "Arkistoi identtinen kopio",
+  "intake.execution.publish": "Lisää kirjastoon",
+  "intake.execution.keep": "Säilytä nykyisessä sijainnissa",
+  "intake.execution.survivor": "Säilytettävä kopio",
+  "intake.execution.createFolder": "Luotava kansio",
+  "intake.execution.selectEligible":
+    "Valitse kaikki valittavissa olevat ryhmät",
+  "intake.execution.clearSelection": "Tyhjennä valinta",
+  "intake.execution.selectionReloaded":
+    "Valinta muuttui toisessa istunnossa, ja se on päivitetty.",
+  "intake.execution.selectGroup": "Valitse {{group}}",
+  "intake.execution.unselectable": "Ei valittavissa",
   "intake.plan.identify": "Tunnista",
   "intake.plan.destinations": "Kohteet",
   "intake.plan.cartoons": "Piirretyt",

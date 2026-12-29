@@ -156,7 +156,7 @@ function PageActions({
   );
 }
 
-function FileLocationText({
+export function FileLocationText({
   location,
 }: {
   location: { name: string; folder: string };

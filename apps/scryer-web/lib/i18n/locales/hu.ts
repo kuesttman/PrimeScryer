@@ -17444,6 +17444,27 @@ const hu: LocaleDictionary = {
     "Nincs elég adat a cím vagy az epizód azonosításához.",
   "intake.refusal.evidenceMissing":
     "A leltárban vagy a katalógusban nincs elegendő információ a fájlról.",
+  "intake.execution.review": "Végrehajtás áttekintése",
+  "intake.execution.readOnly":
+    "Az áttekintés csak a javasolt módosításokat mutatja. Egyetlen fájl sem kerül át másik helyre.",
+  "intake.execution.preparing": "A végrehajtás áttekintésének előkészítése…",
+  "intake.execution.stale":
+    "Az áttekintés már nem naprakész. Készítse el újra.",
+  "intake.execution.expired": "Az áttekintés lejárt.",
+  "intake.execution.failed": "Nem sikerült előkészíteni az áttekintést.",
+  "intake.execution.rebuild": "Áttekintés újrakészítése",
+  "intake.execution.empty": "Nincs áttekinthető csoport.",
+  "intake.execution.archive": "Azonos másolat archiválása",
+  "intake.execution.publish": "Hozzáadás a könyvtárhoz",
+  "intake.execution.keep": "Marad a helyén",
+  "intake.execution.survivor": "Megmaradó másolat",
+  "intake.execution.createFolder": "Létrehozandó mappa",
+  "intake.execution.selectEligible": "Minden kijelölhető csoport kijelölése",
+  "intake.execution.clearSelection": "Kijelölés törlése",
+  "intake.execution.selectionReloaded":
+    "A kijelölés egy másik munkamenetben módosult, és az adatok frissültek.",
+  "intake.execution.selectGroup": "{{group}} kijelölése",
+  "intake.execution.unselectable": "Nem jelölhető ki",
   "intake.plan.identify": "Azonosítás",
   "intake.plan.destinations": "Célhelyek",
   "intake.plan.cartoons": "Rajzfilmek",

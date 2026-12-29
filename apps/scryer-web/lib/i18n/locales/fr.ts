@@ -17768,6 +17768,29 @@ const fr: LocaleDictionary = {
     "Les éléments disponibles ne suffisent pas à identifier le titre ou l’épisode.",
   "intake.refusal.evidenceMissing":
     "L’inventaire ou le catalogue ne fournit pas assez d’informations sur le fichier.",
+  "intake.execution.review": "Examiner l’exécution",
+  "intake.execution.readOnly":
+    "Cette étape affiche les changements proposés. Aucun fichier n’est déplacé.",
+  "intake.execution.preparing":
+    "Préparation de la vérification de l’exécution…",
+  "intake.execution.stale":
+    "Cette vérification n’est plus à jour. Relancez-la.",
+  "intake.execution.expired": "Cette vérification a expiré.",
+  "intake.execution.failed":
+    "Impossible de préparer la vérification de l’exécution.",
+  "intake.execution.rebuild": "Relancer la vérification",
+  "intake.execution.empty": "Aucun groupe à examiner.",
+  "intake.execution.archive": "Archiver la copie identique",
+  "intake.execution.publish": "Ajouter à la bibliothèque",
+  "intake.execution.keep": "Laisser en place",
+  "intake.execution.survivor": "Copie conservée",
+  "intake.execution.createFolder": "Dossier à créer",
+  "intake.execution.selectEligible": "Sélectionner tous les groupes éligibles",
+  "intake.execution.clearSelection": "Effacer la sélection",
+  "intake.execution.selectionReloaded":
+    "La sélection a changé dans une autre session et a été actualisée.",
+  "intake.execution.selectGroup": "Sélectionner {{group}}",
+  "intake.execution.unselectable": "Non sélectionnable",
   "intake.plan.identify": "Identifier",
   "intake.plan.destinations": "Destinations",
   "intake.plan.cartoons": "Dessins animés",
