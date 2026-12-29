@@ -37030,11 +37030,11 @@ type QueryRoot {
 		"""
 		Page size, clamped to 1 through 100.
 		"""
-		first: Int = 50,
+		first: Int! = 50,
 		"""
 		Number of sources to skip.
 		"""
-		offset: Int = 0
+		offset: Int! = 0
 	): AcquisitionSourcePagePayload!
 }
 
