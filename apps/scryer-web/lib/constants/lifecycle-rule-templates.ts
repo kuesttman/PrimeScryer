@@ -1,3 +1,8 @@
+import {
+  fileTagTemplateSource,
+  type FileTagTemplateParameters,
+} from "../utils/lifecycle-file-tag-templates.ts";
+
 /// Which kind of title a template was written for. The lifecycle editor scopes
 /// a rule by library rather than by facet, so this is descriptive metadata the
 /// gallery shows rather than a field the draft carries: it tells the operator
@@ -16,9 +21,7 @@ export type LifecycleTemplateFacet = "movie" | "show";
 /// profiles decide whether they exist.
 export type LifecycleRuleTemplate = {
   id: string;
-  /// Prefilled rule name. Deliberately not derived from the localized title:
-  /// the name is an operator-facing identifier that should not change shape
-  /// when the UI language does.
+  /// Default rule name for generic templates, or the code for file tag templates.
   name: string;
   titleKey: string;
   descriptionKey: string;
@@ -34,10 +37,44 @@ export type LifecycleRuleTemplate = {
   /// The most titles one run acts on. Set exactly on the destructive
   /// templates, since a rule that deletes cannot be saved without it.
   maxTitlesPerRun?: number;
+  fileTagTemplate?: FileTagTemplateParameters;
   regoSource: string;
 };
 
+function fileTagTemplate(
+  id: string,
+  titleKey: string,
+  parameters: FileTagTemplateParameters,
+): LifecycleRuleTemplate {
+  return {
+    id,
+    name: parameters.kind,
+    titleKey,
+    descriptionKey: `${titleKey}RuleDescription`,
+    graceDays: 0,
+    subjectFacets: ["movie", "show"],
+    fileTagTemplate: parameters,
+    regoSource: `package rules\nimport rego.v1\n\n${fileTagTemplateSource(parameters)}`,
+  };
+}
+
 export const LIFECYCLE_RULE_TEMPLATES: LifecycleRuleTemplate[] = [
+  fileTagTemplate("low-quality", "fileTags.lowQuality", {
+    kind: "LOW_QUALITY",
+    minResolution: "720",
+    minMbps: "",
+  }),
+  fileTagTemplate("nonstandard-codec", "fileTags.nonstandardCodec", {
+    kind: "NONSTANDARD_CODEC",
+    codecs: ["H.264", "H.265", "AV1"],
+  }),
+  fileTagTemplate("missing-medium", "fileTags.missingMedium", {
+    kind: "MISSING_MEDIUM",
+    minResolution: "1080",
+    maxResolution: "1080",
+    minMbps: "3",
+    maxMbps: "5",
+  }),
   {
     id: "dead-wanted-entries",
     name: "dead_wanted_entries",

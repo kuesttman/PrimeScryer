@@ -9646,6 +9646,26 @@ const sv: LocaleDictionary = {
   "fileTags.episodeSegments": "Icke sammanhängande avsnitt",
   "fileTags.episodeSegmentsDetail":
     "Det har bekräftats att filen innehåller avsnitt som inte följer på varandra.",
+  "fileTags.minimumResolution": "Minsta upplösning",
+  "fileTags.maximumResolution": "Högsta upplösning",
+  "fileTags.minimumVideoBitrate": "Lägsta videobithastighet (Mbps)",
+  "fileTags.maximumVideoBitrate": "Högsta videobithastighet (Mbps)",
+  "fileTags.allowedCodecs": "Tillåtna kodekar",
+  "fileTags.lowQualityTemplateHelp":
+    "Ange minsta upplösning, minsta bithastighet eller båda.",
+  "fileTags.mediumTemplateHelp":
+    "Lämna båda gränserna för bithastighet tomma för att bara kontrollera upplösningen.",
+  "fileTags.lowQualityRuleDescription":
+    "Märker filer vars upplösning eller videobithastighet understiger den angivna gränsen.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Märker filer som använder en videokodek utanför listan över tillåtna kodekar.",
+  "fileTags.missingMediumRuleDescription":
+    "Märker befintliga versioner när en film eller ett avsnitt saknar en version i det angivna intervallet.",
+  "fileTags.invalidTemplateParameters": "Kontrollera mallens parametrar.",
+  "fileTags.saveDraft": "Spara som utkast",
+  "fileTags.previewMarked": "Skulle märkas",
+  "fileTags.previewClear": "Utan etikett",
+  "fileTags.insufficientData": "Otillräckliga data",
   "fileTags.readOnly": "Skrivskyddad",
   "mediaFile.makePrimary": "Gör till primär",
   "mediaFile.audioCount": "{{count}} ljudspår",

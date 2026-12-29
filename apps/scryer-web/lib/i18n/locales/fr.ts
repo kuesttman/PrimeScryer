@@ -9753,6 +9753,26 @@ const fr: LocaleDictionary = {
   "fileTags.episodeSegments": "Épisodes non consécutifs",
   "fileTags.episodeSegmentsDetail":
     "Il a été confirmé que ce fichier contient des épisodes non consécutifs.",
+  "fileTags.minimumResolution": "Résolution minimale",
+  "fileTags.maximumResolution": "Résolution maximale",
+  "fileTags.minimumVideoBitrate": "Débit vidéo minimal (Mbps)",
+  "fileTags.maximumVideoBitrate": "Débit vidéo maximal (Mbps)",
+  "fileTags.allowedCodecs": "Codecs autorisés",
+  "fileTags.lowQualityTemplateHelp":
+    "Définissez une résolution minimale, un débit minimal ou les deux.",
+  "fileTags.mediumTemplateHelp":
+    "Laissez les deux limites de débit vides pour vérifier uniquement la résolution.",
+  "fileTags.lowQualityRuleDescription":
+    "Étiquette les fichiers dont la résolution ou le débit vidéo est inférieur au seuil défini.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Étiquette les fichiers dont le codec vidéo ne figure pas dans la liste autorisée.",
+  "fileTags.missingMediumRuleDescription":
+    "Étiquette les versions existantes si aucune version du film ou de l’épisode ne se trouve dans la plage définie.",
+  "fileTags.invalidTemplateParameters": "Vérifiez les paramètres du modèle.",
+  "fileTags.saveDraft": "Enregistrer comme brouillon",
+  "fileTags.previewMarked": "Serait étiqueté",
+  "fileTags.previewClear": "Sans étiquette",
+  "fileTags.insufficientData": "Données insuffisantes",
   "fileTags.readOnly": "Lecture seule",
   "mediaFile.makePrimary": "Définir comme principal",
   "mediaFile.audioCount": "{{count}} audio",

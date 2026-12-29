@@ -9840,6 +9840,26 @@ const el: LocaleDictionary = {
   "fileTags.episodeSegments": "Μη διαδοχικά επεισόδια",
   "fileTags.episodeSegmentsDetail":
     "Έχει επιβεβαιωθεί ότι αυτό το αρχείο περιέχει επεισόδια που δεν είναι διαδοχικά.",
+  "fileTags.minimumResolution": "Ελάχιστη ανάλυση",
+  "fileTags.maximumResolution": "Μέγιστη ανάλυση",
+  "fileTags.minimumVideoBitrate": "Ελάχιστος ρυθμός μετάδοσης βίντεο (Mbps)",
+  "fileTags.maximumVideoBitrate": "Μέγιστος ρυθμός μετάδοσης βίντεο (Mbps)",
+  "fileTags.allowedCodecs": "Επιτρεπόμενοι κωδικοποιητές",
+  "fileTags.lowQualityTemplateHelp":
+    "Ορίστε ελάχιστη ανάλυση, ελάχιστο ρυθμό μετάδοσης ή και τα δύο.",
+  "fileTags.mediumTemplateHelp":
+    "Αφήστε κενά και τα δύο όρια ρυθμού μετάδοσης για έλεγχο μόνο της ανάλυσης.",
+  "fileTags.lowQualityRuleDescription":
+    "Προσθέτει ετικέτα σε αρχεία με ανάλυση ή ρυθμό μετάδοσης βίντεο κάτω από το καθορισμένο όριο.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Προσθέτει ετικέτα σε αρχεία με κωδικοποιητή βίντεο εκτός της λίστας των επιτρεπόμενων.",
+  "fileTags.missingMediumRuleDescription":
+    "Προσθέτει ετικέτα στις υπάρχουσες εκδόσεις όταν καμία έκδοση ταινίας ή επεισοδίου δεν βρίσκεται στο καθορισμένο εύρος.",
+  "fileTags.invalidTemplateParameters": "Ελέγξτε τις παραμέτρους του προτύπου.",
+  "fileTags.saveDraft": "Αποθήκευση ως πρόχειρο",
+  "fileTags.previewMarked": "Θα προστεθεί ετικέτα",
+  "fileTags.previewClear": "Χωρίς ετικέτα",
+  "fileTags.insufficientData": "Ανεπαρκή δεδομένα",
   "fileTags.readOnly": "Μόνο για ανάγνωση",
   "mediaFile.makePrimary": "Ορισμός ως κύριο",
   "mediaFile.audioCount": "Ήχος: {{count}}",

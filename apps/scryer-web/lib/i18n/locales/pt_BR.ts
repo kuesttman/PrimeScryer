@@ -9670,7 +9670,7 @@ const pt_BR: LocaleDictionary = {
   "fileTags.lowQuality": "Baixa qualidade",
   "fileTags.lowQualityDetail":
     "Este arquivo está abaixo da qualidade esperada.",
-  "fileTags.nonstandardCodec": "Codec atípico",
+  "fileTags.nonstandardCodec": "Codec fora do padrão",
   "fileTags.nonstandardCodecDetail":
     "Este arquivo usa um codec fora do padrão esperado.",
   "fileTags.subtitledOnly": "Só legendado",
@@ -9682,6 +9682,26 @@ const pt_BR: LocaleDictionary = {
   "fileTags.episodeSegments": "Episódios não seguidos",
   "fileTags.episodeSegmentsDetail":
     "Foi confirmado que este arquivo contém episódios que não são seguidos.",
+  "fileTags.minimumResolution": "Resolução mínima",
+  "fileTags.maximumResolution": "Resolução máxima",
+  "fileTags.minimumVideoBitrate": "Taxa mínima de vídeo (Mbps)",
+  "fileTags.maximumVideoBitrate": "Taxa máxima de vídeo (Mbps)",
+  "fileTags.allowedCodecs": "Codecs permitidos",
+  "fileTags.lowQualityTemplateHelp":
+    "Defina uma resolução mínima, uma taxa de bits mínima ou ambas.",
+  "fileTags.mediumTemplateHelp":
+    "Deixe os dois limites de taxa de bits em branco para verificar só a resolução.",
+  "fileTags.lowQualityRuleDescription":
+    "Etiqueta arquivos abaixo da resolução ou da taxa de bits de vídeo configurada.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Etiqueta arquivos que usam um codec de vídeo fora da lista permitida.",
+  "fileTags.missingMediumRuleDescription":
+    "Etiqueta as versões existentes quando um filme ou episódio não tem nenhuma versão na faixa configurada.",
+  "fileTags.invalidTemplateParameters": "Confira os parâmetros do modelo.",
+  "fileTags.saveDraft": "Salvar como rascunho",
+  "fileTags.previewMarked": "Receberia a etiqueta",
+  "fileTags.previewClear": "Sem etiqueta",
+  "fileTags.insufficientData": "Dados insuficientes",
   "fileTags.readOnly": "Somente leitura",
   "mediaFile.makePrimary": "Tornar principal",
   "mediaFile.audioCount": "{{count}} Áudio",

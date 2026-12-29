@@ -9647,6 +9647,26 @@ const nb: LocaleDictionary = {
   "fileTags.episodeSegments": "Ikke-sammenhengende episoder",
   "fileTags.episodeSegmentsDetail":
     "Det er bekreftet at filen inneholder episoder som ikke følger etter hverandre.",
+  "fileTags.minimumResolution": "Minste oppløsning",
+  "fileTags.maximumResolution": "Største oppløsning",
+  "fileTags.minimumVideoBitrate": "Minste videobithastighet (Mbps)",
+  "fileTags.maximumVideoBitrate": "Største videobithastighet (Mbps)",
+  "fileTags.allowedCodecs": "Tillatte kodeker",
+  "fileTags.lowQualityTemplateHelp":
+    "Angi minste oppløsning, minste bithastighet eller begge deler.",
+  "fileTags.mediumTemplateHelp":
+    "La begge grensene for bithastighet stå tomme for bare å sjekke oppløsningen.",
+  "fileTags.lowQualityRuleDescription":
+    "Merker filer med lavere oppløsning eller videobithastighet enn den angitte grensen.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Merker filer med en videokodek utenfor listen over tillatte kodeker.",
+  "fileTags.missingMediumRuleDescription":
+    "Merker eksisterende versjoner når en film eller episode mangler en versjon i det angitte intervallet.",
+  "fileTags.invalidTemplateParameters": "Kontroller parameterne i malen.",
+  "fileTags.saveDraft": "Lagre som utkast",
+  "fileTags.previewMarked": "Ville blitt merket",
+  "fileTags.previewClear": "Uten etikett",
+  "fileTags.insufficientData": "For lite data",
   "fileTags.readOnly": "Skrivebeskyttet",
   "mediaFile.makePrimary": "Gjør til primær",
   "mediaFile.audioCount": "{{count}} lydspor",

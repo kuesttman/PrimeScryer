@@ -64,6 +64,62 @@ fn file_tag_heads_require_a_literal_definition_and_read_file_ids() {
     assert!(!validate(&body.replace("\"720\"", "\"zero\"")).valid);
 }
 
+#[test]
+fn file_tag_template_thresholds_validate_and_decode() {
+    use crate::lifecycle_actions::{FileTagThreshold, MediumVersionRange};
+    use scryer_release_parser::VideoCodec;
+
+    let body = |measure, threshold| {
+        format!(
+            r#"mark_file_tags contains {{
+                "file_id": file.id, "tag_code": "MISSING_MEDIUM",
+                "measure": "{measure}", "threshold": "{threshold}",
+            }} if {{ some file in input.facts.files }}"#
+        )
+    };
+    for (measure, threshold, expected) in [
+        (
+            "video_resolution",
+            "720",
+            FileTagThreshold::VideoResolution(720),
+        ),
+        (
+            "video_codec_allowlist",
+            "H.264,HEVC",
+            FileTagThreshold::VideoCodecAllowlist(vec![VideoCodec::H264, VideoCodec::H265]),
+        ),
+        (
+            "missing_medium",
+            "1080:1080,3000:5000",
+            FileTagThreshold::MissingMedium(MediumVersionRange {
+                resolution: (1080, 1080),
+                bitrate_kbps: Some((3000, 5000)),
+            }),
+        ),
+    ] {
+        let source = body(measure, threshold);
+        let validation = validate(&source);
+        assert!(validation.valid, "{:?}", validation.errors);
+        assert_eq!(
+            actions_of(&evaluate(&source)).mark_file_tags[0].threshold,
+            expected
+        );
+    }
+    for (measure, threshold) in [
+        ("video_resolution", "800"),
+        ("video_codec_allowlist", ""),
+        ("video_codec_allowlist", "AV1,unknown"),
+        ("missing_medium", "1080:720"),
+        ("missing_medium", "800:1080"),
+        ("missing_medium", "720:1000"),
+        ("missing_medium", "1080:1080,3000:"),
+        ("missing_medium", "720:1080,0:5000"),
+        ("missing_medium", "720:1080,3000:2147483648"),
+    ] {
+        assert!(!validate(&body(measure, threshold)).valid, "{threshold}");
+    }
+}
+
 /// A complete source with nothing rewritten, so line numbers in a test are the
 /// line numbers in the string.
 fn source(body: &str) -> String {

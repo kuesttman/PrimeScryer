@@ -9455,6 +9455,26 @@ const en: LocaleDictionary = {
   "fileTags.episodeSegments": "Non-consecutive episodes",
   "fileTags.episodeSegmentsDetail":
     "This file was confirmed to contain non-consecutive episodes.",
+  "fileTags.minimumResolution": "Minimum resolution",
+  "fileTags.maximumResolution": "Maximum resolution",
+  "fileTags.minimumVideoBitrate": "Minimum video bitrate (Mbps)",
+  "fileTags.maximumVideoBitrate": "Maximum video bitrate (Mbps)",
+  "fileTags.allowedCodecs": "Allowed codecs",
+  "fileTags.lowQualityTemplateHelp":
+    "Set a minimum resolution, a minimum bitrate, or both.",
+  "fileTags.mediumTemplateHelp":
+    "Leave both bitrate limits blank to check resolution alone.",
+  "fileTags.lowQualityRuleDescription":
+    "Tags files below the configured resolution or video bitrate.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Tags files that use a video codec outside the allowed list.",
+  "fileTags.missingMediumRuleDescription":
+    "Tags existing versions when a movie or episode has no version in the configured range.",
+  "fileTags.invalidTemplateParameters": "Check the template parameters.",
+  "fileTags.saveDraft": "Save as draft",
+  "fileTags.previewMarked": "Would tag",
+  "fileTags.previewClear": "Clear",
+  "fileTags.insufficientData": "Insufficient data",
   "fileTags.readOnly": "Read only",
   "mediaFile.makePrimary": "Make primary",
   "mediaFile.audioCount": "{{count}} Audio",

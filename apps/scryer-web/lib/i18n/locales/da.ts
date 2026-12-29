@@ -9633,6 +9633,26 @@ const da: LocaleDictionary = {
   "fileTags.episodeSegments": "Ikke-fortløbende afsnit",
   "fileTags.episodeSegmentsDetail":
     "Det er bekræftet, at filen indeholder afsnit, der ikke følger efter hinanden.",
+  "fileTags.minimumResolution": "Minimumopløsning",
+  "fileTags.maximumResolution": "Maksimumopløsning",
+  "fileTags.minimumVideoBitrate": "Mindste videobithastighed (Mbps)",
+  "fileTags.maximumVideoBitrate": "Største videobithastighed (Mbps)",
+  "fileTags.allowedCodecs": "Tilladte codecs",
+  "fileTags.lowQualityTemplateHelp":
+    "Angiv en minimumsopløsning, en minimumsbitrate eller begge dele.",
+  "fileTags.mediumTemplateHelp":
+    "Lad begge bitrategrænser stå tomme for kun at kontrollere opløsningen.",
+  "fileTags.lowQualityRuleDescription":
+    "Mærker filer under den valgte opløsning eller videobitrate.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Mærker filer med et video-codec uden for listen over tilladte codecs.",
+  "fileTags.missingMediumRuleDescription":
+    "Mærker eksisterende versioner, når en film eller episode mangler en version i det valgte interval.",
+  "fileTags.invalidTemplateParameters": "Kontrollér skabelonens parametre.",
+  "fileTags.saveDraft": "Gem som kladde",
+  "fileTags.previewMarked": "Ville få et mærke",
+  "fileTags.previewClear": "Intet mærke",
+  "fileTags.insufficientData": "Utilstrækkelige data",
   "fileTags.readOnly": "Skrivebeskyttet",
   "mediaFile.makePrimary": "Gør primær",
   "mediaFile.audioCount": "{{count}} lyd",

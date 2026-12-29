@@ -9810,6 +9810,26 @@ const ro: LocaleDictionary = {
   "fileTags.episodeSegments": "Episoade neconsecutive",
   "fileTags.episodeSegmentsDetail":
     "S-a confirmat că acest fișier conține episoade neconsecutive.",
+  "fileTags.minimumResolution": "Rezoluție minimă",
+  "fileTags.maximumResolution": "Rezoluție maximă",
+  "fileTags.minimumVideoBitrate": "Rată de biți video minimă (Mbps)",
+  "fileTags.maximumVideoBitrate": "Rată de biți video maximă (Mbps)",
+  "fileTags.allowedCodecs": "Codecuri permise",
+  "fileTags.lowQualityTemplateHelp":
+    "Setează o rezoluție minimă, o rată de biți minimă sau ambele.",
+  "fileTags.mediumTemplateHelp":
+    "Lasă ambele limite ale ratei de biți necompletate pentru a verifica doar rezoluția.",
+  "fileTags.lowQualityRuleDescription":
+    "Etichetează fișierele cu rezoluția sau rata de biți video sub limita configurată.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Etichetează fișierele care folosesc un codec video din afara listei de codecuri permise.",
+  "fileTags.missingMediumRuleDescription":
+    "Etichetează versiunile existente când filmul sau episodul nu are nicio versiune în intervalul configurat.",
+  "fileTags.invalidTemplateParameters": "Verifică parametrii șablonului.",
+  "fileTags.saveDraft": "Salvează ca schiță",
+  "fileTags.previewMarked": "Ar primi eticheta",
+  "fileTags.previewClear": "Fără etichetă",
+  "fileTags.insufficientData": "Date insuficiente",
   "fileTags.readOnly": "Doar în citire",
   "mediaFile.makePrimary": "Fă principal",
   "mediaFile.audioCount": "Audio: {{count}}",

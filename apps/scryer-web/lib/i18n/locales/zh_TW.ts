@@ -5997,6 +5997,25 @@ const zh_TW: LocaleDictionary = {
   "fileTags.unknownLanguageDetail": "尚未辨識此檔案的語言。",
   "fileTags.episodeSegments": "不連續集數",
   "fileTags.episodeSegmentsDetail": "已確認此檔案包含不連續的集數。",
+  "fileTags.minimumResolution": "最低解析度",
+  "fileTags.maximumResolution": "最高解析度",
+  "fileTags.minimumVideoBitrate": "最低視訊位元率（Mbps）",
+  "fileTags.maximumVideoBitrate": "最高視訊位元率（Mbps）",
+  "fileTags.allowedCodecs": "允許的編解碼器",
+  "fileTags.lowQualityTemplateHelp":
+    "設定最低解析度、最低位元率，或同時設定兩者。",
+  "fileTags.mediumTemplateHelp": "將兩個位元率限制留白即可只檢查解析度。",
+  "fileTags.lowQualityRuleDescription":
+    "為解析度或影片位元率低於設定值的檔案加上標籤。",
+  "fileTags.nonstandardCodecRuleDescription":
+    "為使用允許清單以外的影片編解碼器的檔案加上標籤。",
+  "fileTags.missingMediumRuleDescription":
+    "電影或影集單集沒有任何版本符合設定範圍時，為現有版本加上標籤。",
+  "fileTags.invalidTemplateParameters": "請檢查範本參數。",
+  "fileTags.saveDraft": "儲存為草稿",
+  "fileTags.previewMarked": "將加上標籤",
+  "fileTags.previewClear": "無標籤",
+  "fileTags.insufficientData": "資料不足",
   "fileTags.readOnly": "唯讀",
   "mediaFile.makePrimary": "設為主要",
   "mediaFile.audioCount": "{{count}} 個音訊",

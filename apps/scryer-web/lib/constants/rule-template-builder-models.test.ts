@@ -102,7 +102,10 @@ const FAMILIES: Family[] = [
   family({
     schema: LIFECYCLE_CONTRACT_SCHEMA,
     binding: lifecycleRuleBuilder,
-    templates: LIFECYCLE_RULE_TEMPLATES,
+    // File tag templates open with parameters and have their own round-trip tests.
+    templates: LIFECYCLE_RULE_TEMPLATES.filter(
+      (template) => !template.fileTagTemplate,
+    ),
     draft: (template) => ({
       ...initialLifecycleRuleDraft(),
       regoSource: template.regoSource,
