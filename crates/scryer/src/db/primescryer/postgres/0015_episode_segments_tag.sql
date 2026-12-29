@@ -5,6 +5,6 @@ UPDATE ps_file_tag_definitions
  WHERE code = 'EPISODE_SEGMENTS' AND id <> 'system:episode_segments';
 
 INSERT INTO ps_file_tag_definitions (id, code, color, symbol)
-VALUES ('system:episode_segments', 'EPISODE_SEGMENTS', 'purple', 'tag')
+VALUES ('system:episode_segments', 'EPISODE_SEGMENTS', 'green', 'tag')
 ON CONFLICT (id) DO UPDATE SET code = excluded.code, color = excluded.color,
     symbol = excluded.symbol, name = NULL, created_by = NULL;
