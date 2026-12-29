@@ -423,9 +423,13 @@ for (const [name, payload] of SERVED) {
       name === "lifecycle"
         ? LIFECYCLE_CONTRACT_SCHEMA
         : REQUEST_CONTRACT_SCHEMA;
+    // File tag checks are written as Rego until the form can edit them.
+    const editable = payload.outputs
+      .filter((output) => (output.valueKind as string) !== "FILE_TAG_CHECKS")
+      .map((output) => output.id);
     assert.deepEqual(
       schema.outputs.map((output) => output.id),
-      ids,
+      editable,
     );
   });
 }
