@@ -17493,6 +17493,13 @@ const fi: LocaleDictionary = {
     "Suorituksen tarkistuksen valmistelu epäonnistui.",
   "intake.refusal.execReviewRetry":
     "Valmistelua yritetään uudelleen tilapäisen virheen jälkeen.",
+  "intake.refusal.execAlreadyApproved": "Tämä tarkistus on jo hyväksytty.",
+  "intake.refusal.execEmptySelection": "Valinnasta ei voi arkistoida mitään.",
+  "intake.refusal.execNotFound": "Suoritusta ei löytynyt.",
+  "intake.refusal.execEffectUncertain":
+    "Google Drive ei ole vielä vahvistanut tätä muutosta.",
+  "intake.refusal.execEffectDiverged":
+    "Google Driven tiedosto muuttui tämän suorituksen ulkopuolella.",
   "intake.refusal.scanFailed":
     "Saapuvien tiedostojen tarkistus ei voinut jatkua.",
   "intake.refusal.globInvalid":

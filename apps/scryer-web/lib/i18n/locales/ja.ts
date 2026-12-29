@@ -17541,6 +17541,15 @@ const ja: LocaleDictionary = {
   "intake.refusal.execReviewFailed": "実行前レビューの準備に失敗しました。",
   "intake.refusal.execReviewRetry":
     "一時的な障害が発生したため、準備を再試行します。",
+  "intake.refusal.execAlreadyApproved":
+    "このレビューはすでに承認されています。",
+  "intake.refusal.execEmptySelection":
+    "選択した項目にアーカイブできるものがありません。",
+  "intake.refusal.execNotFound": "実行が見つかりません。",
+  "intake.refusal.execEffectUncertain":
+    "Google ドライブはこの変更をまだ確認していません。",
+  "intake.refusal.execEffectDiverged":
+    "Google ドライブ上のファイルがこの実行以外で変更されました。",
   "intake.refusal.scanFailed":
     "受け入れフォルダのスキャンを続行できませんでした。",
   "intake.refusal.globInvalid":

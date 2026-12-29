@@ -17567,6 +17567,14 @@ const nb: LocaleDictionary = {
     "Klargjøringen av gjennomgangen før kjøring mislyktes.",
   "intake.refusal.execReviewRetry":
     "Klargjøringen blir forsøkt på nytt etter en midlertidig feil.",
+  "intake.refusal.execAlreadyApproved":
+    "Denne gjennomgangen er allerede godkjent.",
+  "intake.refusal.execEmptySelection": "Ingenting i utvalget kan arkiveres.",
+  "intake.refusal.execNotFound": "Kjøringen ble ikke funnet.",
+  "intake.refusal.execEffectUncertain":
+    "Google Drive har ikke bekreftet endringen ennå.",
+  "intake.refusal.execEffectDiverged":
+    "Filen på Google Drive ble endret utenfor denne kjøringen.",
   "intake.refusal.scanFailed": "Skanningen av inngangen kunne ikke fortsette.",
   "intake.refusal.globInvalid":
     "Globmønsteret er ugyldig eller bruker syntaks som ikke støttes.",

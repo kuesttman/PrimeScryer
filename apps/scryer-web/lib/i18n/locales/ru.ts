@@ -17702,6 +17702,14 @@ const ru: LocaleDictionary = {
     "Не удалось подготовить проверку перед выполнением.",
   "intake.refusal.execReviewRetry":
     "После временного сбоя подготовка будет повторена.",
+  "intake.refusal.execAlreadyApproved": "Эта проверка уже одобрена.",
+  "intake.refusal.execEmptySelection":
+    "В выбранном нет ничего, что можно архивировать.",
+  "intake.refusal.execNotFound": "Выполнение не найдено.",
+  "intake.refusal.execEffectUncertain":
+    "Google Диск ещё не подтвердил это изменение.",
+  "intake.refusal.execEffectDiverged":
+    "Файл на Google Диске изменился вне этого выполнения.",
   "intake.refusal.scanFailed":
     "Не удалось продолжить сканирование входящей папки.",
   "intake.refusal.globInvalid":

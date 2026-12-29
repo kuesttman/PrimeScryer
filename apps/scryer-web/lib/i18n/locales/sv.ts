@@ -17588,6 +17588,14 @@ const sv: LocaleDictionary = {
     "Det gick inte att förbereda granskningen inför körningen.",
   "intake.refusal.execReviewRetry":
     "Förberedelsen görs om efter ett tillfälligt fel.",
+  "intake.refusal.execAlreadyApproved":
+    "Den här granskningen är redan godkänd.",
+  "intake.refusal.execEmptySelection": "Inget i urvalet kan arkiveras.",
+  "intake.refusal.execNotFound": "Körningen hittades inte.",
+  "intake.refusal.execEffectUncertain":
+    "Google Drive har inte bekräftat ändringen ännu.",
+  "intake.refusal.execEffectDiverged":
+    "Filen på Google Drive ändrades utanför den här körningen.",
   "intake.refusal.scanFailed":
     "Skanningen av inkommande filer kunde inte fortsätta.",
   "intake.refusal.globInvalid":

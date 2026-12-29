@@ -17581,6 +17581,14 @@ const hu: LocaleDictionary = {
     "A végrehajtás ellenőrzésének előkészítése sikertelen.",
   "intake.refusal.execReviewRetry":
     "Átmeneti hiba után a rendszer újra megpróbálja az előkészítést.",
+  "intake.refusal.execAlreadyApproved":
+    "Ezt a felülvizsgálatot már jóváhagyták.",
+  "intake.refusal.execEmptySelection": "A kijelölésből semmi sem archiválható.",
+  "intake.refusal.execNotFound": "A végrehajtás nem található.",
+  "intake.refusal.execEffectUncertain":
+    "A Google Drive még nem erősítette meg ezt a módosítást.",
+  "intake.refusal.execEffectDiverged":
+    "A Google Drive-on lévő fájl ezen a végrehajtáson kívül módosult.",
   "intake.refusal.scanFailed": "A beérkező fájlok beolvasása nem folytatható.",
   "intake.refusal.globInvalid":
     "A glob minta érvénytelen, vagy nem támogatott szintaxist használ.",
