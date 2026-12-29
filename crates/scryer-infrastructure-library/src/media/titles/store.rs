@@ -10745,6 +10745,8 @@ mod tests {
             "CREATE TABLE media_files (id TEXT PRIMARY KEY, title_id TEXT NOT NULL)",
             "CREATE TABLE ps_media_file_release (media_file_id TEXT PRIMARY KEY)",
             "CREATE TABLE ps_file_tag_assignments (file_id TEXT PRIMARY KEY)",
+            "CREATE TABLE ps_missing_priorities (scope_key TEXT PRIMARY KEY, title_id TEXT NOT NULL)",
+            "CREATE TABLE ps_missing_movie_file_reviews (file_id TEXT PRIMARY KEY, title_id TEXT NOT NULL)",
         ] {
             sqlx::query(table)
                 .execute(&pool)
