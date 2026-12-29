@@ -6,6 +6,7 @@ use scryer_application::intake::{
 
 use super::Long;
 
+/// What an intake filter rule does with the items it matches.
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 #[graphql(remote = "FilterAction")]
 pub enum IntakeFilterAction {
@@ -15,6 +16,7 @@ pub enum IntakeFilterAction {
     Exclude,
 }
 
+/// How an intake filter pattern is written.
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 #[graphql(remote = "FilterSyntax")]
 pub enum IntakeFilterSyntax {
@@ -24,6 +26,7 @@ pub enum IntakeFilterSyntax {
     Regex,
 }
 
+/// Kind of Drive item an intake filter rule applies to.
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 #[graphql(remote = "FilterTarget")]
 pub enum IntakeFilterTarget {
@@ -33,6 +36,7 @@ pub enum IntakeFilterTarget {
     Directory,
 }
 
+/// One ordered intake filter rule. The first applicable rule decides.
 #[derive(InputObject)]
 pub struct IntakeFilterRuleInput {
     /// Decision when this is the first applicable rule.
@@ -57,6 +61,7 @@ impl From<IntakeFilterRuleInput> for FilterRule {
     }
 }
 
+/// The folder and rules to scan.
 #[derive(InputObject)]
 pub struct StartIntakePreviewInput {
     /// The folder ID of a configured Drive root.
@@ -69,6 +74,7 @@ pub struct StartIntakePreviewInput {
     pub request_id: String,
 }
 
+/// State of an intake scan.
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 #[graphql(remote = "InventoryState")]
 pub enum IntakeInventoryState {
@@ -84,6 +90,7 @@ pub enum IntakeInventoryState {
     Cancelled,
 }
 
+/// What the scan decided about a Drive entry.
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 #[graphql(remote = "InventoryDecision")]
 pub enum IntakeInventoryDecision {
@@ -95,6 +102,7 @@ pub enum IntakeInventoryDecision {
     Unusable,
 }
 
+/// Progress and counts of one intake scan.
 #[derive(SimpleObject)]
 pub struct IntakeBatchPayload {
     /// The intake batch ID.
@@ -139,6 +147,7 @@ impl From<InventoryBatch> for IntakeBatchPayload {
     }
 }
 
+/// One Drive entry recorded by an intake scan.
 #[derive(SimpleObject)]
 pub struct IntakeInventoryItemPayload {
     /// The position assigned on first observation.
@@ -180,6 +189,7 @@ impl From<InventoryItem> for IntakeInventoryItemPayload {
     }
 }
 
+/// One page of entries recorded by an intake scan.
 #[derive(SimpleObject)]
 pub struct IntakeInventoryItemsPayload {
     /// The entries in this page.
@@ -197,6 +207,7 @@ impl From<InventoryList<InventoryItem>> for IntakeInventoryItemsPayload {
     }
 }
 
+/// One filter rule saved in a profile.
 #[derive(SimpleObject)]
 pub struct IntakeProfileRulePayload {
     /// What to do when this rule matches.
@@ -209,6 +220,7 @@ pub struct IntakeProfileRulePayload {
     pattern: String,
 }
 
+/// A saved source folder and its filter rules.
 #[derive(SimpleObject)]
 pub struct IntakeProfilePayload {
     /// The saved profile ID.
@@ -238,6 +250,7 @@ impl From<InventoryProfile> for IntakeProfilePayload {
     }
 }
 
+/// One page of saved intake profiles.
 #[derive(SimpleObject)]
 pub struct IntakeProfilesPayload {
     /// The profiles in this page.
@@ -266,6 +279,7 @@ impl From<FilterRule> for IntakeProfileRulePayload {
     }
 }
 
+/// The caller's latest intake scan with the folder and rules it used.
 #[derive(SimpleObject)]
 pub struct CurrentIntakeBatchPayload {
     /// The restored batch state and counts.

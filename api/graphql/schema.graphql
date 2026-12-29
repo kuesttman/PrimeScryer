@@ -4145,6 +4145,9 @@ input CreateUserInput {
 	libraryPermissions: [LibraryPermissionGrantInput!]!
 }
 
+"""
+The caller's latest intake scan with the folder and rules it used.
+"""
 type CurrentIntakeBatchPayload {
 	"""
 	The restored batch state and counts.
@@ -13179,6 +13182,9 @@ type IntConfigValuePayload {
 	value: Int!
 }
 
+"""
+Progress and counts of one intake scan.
+"""
 type IntakeBatchPayload {
 	"""
 	The intake batch ID.
@@ -13226,6 +13232,9 @@ type IntakeBatchPayload {
 	expiresAt: String!
 }
 
+"""
+What an intake filter rule does with the items it matches.
+"""
 enum IntakeFilterAction {
 	"""
 	Admit the file or directory.
@@ -13237,6 +13246,9 @@ enum IntakeFilterAction {
 	EXCLUDE
 }
 
+"""
+The folder, rules and page to test.
+"""
 input IntakeFilterPageInput {
 	"""
 	The folder ID of a configured Drive root.
@@ -13260,6 +13272,9 @@ input IntakeFilterPageInput {
 	after: String
 }
 
+"""
+What the intake filters admit on one page of a Drive folder.
+"""
 type IntakeFilterPagePayload {
 	"""
 	Admitted direct children. A pruned directory is omitted.
@@ -13291,6 +13306,9 @@ type IntakeFilterPagePayload {
 	nextCursor: String
 }
 
+"""
+One ordered intake filter rule. The first applicable rule decides.
+"""
 input IntakeFilterRuleInput {
 	"""
 	Decision when this is the first applicable rule.
@@ -13311,6 +13329,9 @@ input IntakeFilterRuleInput {
 	pattern: String!
 }
 
+"""
+How an intake filter pattern is written.
+"""
 enum IntakeFilterSyntax {
 	"""
 	A glob with *, ?, ** and character classes.
@@ -13322,6 +13343,9 @@ enum IntakeFilterSyntax {
 	REGEX
 }
 
+"""
+Kind of Drive item an intake filter rule applies to.
+"""
 enum IntakeFilterTarget {
 	"""
 	A file other than a shortcut.
@@ -13333,6 +13357,9 @@ enum IntakeFilterTarget {
 	DIRECTORY
 }
 
+"""
+What the scan decided about a Drive entry.
+"""
 enum IntakeInventoryDecision {
 	"""
 	The filters admitted the entry.
@@ -13348,6 +13375,9 @@ enum IntakeInventoryDecision {
 	UNUSABLE
 }
 
+"""
+One Drive entry recorded by an intake scan.
+"""
 type IntakeInventoryItemPayload {
 	"""
 	The position assigned on first observation.
@@ -13391,6 +13421,9 @@ type IntakeInventoryItemPayload {
 	sizeBytes: Long
 }
 
+"""
+One page of entries recorded by an intake scan.
+"""
 type IntakeInventoryItemsPayload {
 	"""
 	The entries in this page.
@@ -13402,6 +13435,9 @@ type IntakeInventoryItemsPayload {
 	nextCursor: String
 }
 
+"""
+State of an intake scan.
+"""
 enum IntakeInventoryState {
 	"""
 	The batch is scanning Drive.
@@ -13425,6 +13461,9 @@ enum IntakeInventoryState {
 	CANCELLED
 }
 
+"""
+A direct child of the tested folder that the filters admit.
+"""
 type IntakeItemPayload {
 	"""
 	Drive ID of the admitted item.
@@ -13444,6 +13483,9 @@ type IntakeItemPayload {
 	sizeBytes: Long
 }
 
+"""
+A saved source folder and its filter rules.
+"""
 type IntakeProfilePayload {
 	"""
 	The saved profile ID.
@@ -13471,6 +13513,9 @@ type IntakeProfilePayload {
 	rules: [IntakeProfileRulePayload!]!
 }
 
+"""
+One filter rule saved in a profile.
+"""
 type IntakeProfileRulePayload {
 	"""
 	What to do when this rule matches.
@@ -13490,6 +13535,9 @@ type IntakeProfileRulePayload {
 	pattern: String!
 }
 
+"""
+One page of saved intake profiles.
+"""
 type IntakeProfilesPayload {
 	"""
 	The profiles in this page.
@@ -13501,6 +13549,9 @@ type IntakeProfilesPayload {
 	nextCursor: String
 }
 
+"""
+A direct child of the tested folder that cannot be used.
+"""
 type IntakeUnusableItemPayload {
 	"""
 	Drive ID of the skipped item.
@@ -29084,27 +29135,65 @@ type MutationRoot {
 	"""
 	Starts a read-only recursive inventory of the selected Drive folder.
 	"""
-	startIntakePreview(input: StartIntakePreviewInput!): IntakeBatchPayload!
+	startIntakePreview(
+		"""
+		The folder and rules to scan.
+		"""
+		input: StartIntakePreviewInput!
+	): IntakeBatchPayload!
 	"""
 	Pauses the caller's intake scan at its last accepted page.
 	"""
-	pauseIntakeBatch(batchId: ID!): IntakeBatchPayload!
+	pauseIntakeBatch(
+		"""
+		The intake batch ID.
+		"""
+		batchId: ID!
+	): IntakeBatchPayload!
 	"""
 	Resumes the caller's paused intake scan from its saved cursor.
 	"""
-	resumeIntakeBatch(batchId: ID!): IntakeBatchPayload!
+	resumeIntakeBatch(
+		"""
+		The intake batch ID.
+		"""
+		batchId: ID!
+	): IntakeBatchPayload!
 	"""
 	Cancels the caller's intake scan.
 	"""
-	cancelIntakeBatch(batchId: ID!): IntakeBatchPayload!
+	cancelIntakeBatch(
+		"""
+		The intake batch ID.
+		"""
+		batchId: ID!
+	): IntakeBatchPayload!
 	"""
 	Saves the source and rules of the caller's completed scan as a named profile.
 	"""
-	saveIntakeProfile(batchId: ID!, expectedRevision: Long!, name: String!): IntakeProfilePayload!
+	saveIntakeProfile(
+		"""
+		The completed intake batch ID.
+		"""
+		batchId: ID!,
+		"""
+		The batch revision the caller last read.
+		"""
+		expectedRevision: Long!,
+		"""
+		Profile name, up to 128 bytes.
+		"""
+		name: String!
+	): IntakeProfilePayload!
 	"""
 	Deletes a saved profile belonging to the caller.
 	"""
-	deleteIntakeProfile(id: ID!): Boolean!
+	deleteIntakeProfile(
+		"""
+		The intake profile ID.
+		"""
+		id: ID!
+	): Boolean!
 	"""
 	Turn poster and episode overlays on or off for a library and choose
 	its template. Enabling starts a render pass; disabling serves
@@ -35667,7 +35756,12 @@ type QueryRoot {
 	Tests ordered intake filters on one page of a Drive folder. Requires system settings permission.
 	Paths are relative to the selected folder. Counts describe this page only.
 	"""
-	previewIntakeFilterPage(input: IntakeFilterPageInput!): IntakeFilterPagePayload!
+	previewIntakeFilterPage(
+		"""
+		The folder, rules and page to test.
+		"""
+		input: IntakeFilterPageInput!
+	): IntakeFilterPagePayload!
 	"""
 	The caller's intake scan and its current counts.
 	"""
@@ -40834,6 +40928,9 @@ type StartGrabPayload {
 	jobRun: JobRunPayload!
 }
 
+"""
+The folder and rules to scan.
+"""
 input StartIntakePreviewInput {
 	"""
 	The folder ID of a configured Drive root.

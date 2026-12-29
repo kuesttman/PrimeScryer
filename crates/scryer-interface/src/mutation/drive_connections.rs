@@ -220,7 +220,7 @@ impl DriveConnectionMutations {
     async fn start_intake_preview(
         &self,
         ctx: &Context<'_>,
-        input: StartIntakePreviewInput,
+        #[graphql(desc = "The folder and rules to scan.")] input: StartIntakePreviewInput,
     ) -> GqlResult<IntakeBatchPayload> {
         let (drive, actor) = intake(ctx).await?;
         drive
@@ -243,7 +243,7 @@ impl DriveConnectionMutations {
     async fn pause_intake_batch(
         &self,
         ctx: &Context<'_>,
-        batch_id: ID,
+        #[graphql(desc = "The intake batch ID.")] batch_id: ID,
     ) -> GqlResult<IntakeBatchPayload> {
         change_intake(ctx, batch_id, InventoryState::Paused).await
     }
@@ -252,7 +252,7 @@ impl DriveConnectionMutations {
     async fn resume_intake_batch(
         &self,
         ctx: &Context<'_>,
-        batch_id: ID,
+        #[graphql(desc = "The intake batch ID.")] batch_id: ID,
     ) -> GqlResult<IntakeBatchPayload> {
         change_intake(ctx, batch_id, InventoryState::Scanning).await
     }
@@ -261,7 +261,7 @@ impl DriveConnectionMutations {
     async fn cancel_intake_batch(
         &self,
         ctx: &Context<'_>,
-        batch_id: ID,
+        #[graphql(desc = "The intake batch ID.")] batch_id: ID,
     ) -> GqlResult<IntakeBatchPayload> {
         change_intake(ctx, batch_id, InventoryState::Cancelled).await
     }
@@ -270,9 +270,9 @@ impl DriveConnectionMutations {
     async fn save_intake_profile(
         &self,
         ctx: &Context<'_>,
-        batch_id: ID,
-        expected_revision: Long,
-        name: String,
+        #[graphql(desc = "The completed intake batch ID.")] batch_id: ID,
+        #[graphql(desc = "The batch revision the caller last read.")] expected_revision: Long,
+        #[graphql(desc = "Profile name, up to 128 bytes.")] name: String,
     ) -> GqlResult<IntakeProfilePayload> {
         let (drive, actor) = intake(ctx).await?;
         drive
@@ -285,7 +285,11 @@ impl DriveConnectionMutations {
     }
 
     /// Deletes a saved profile belonging to the caller.
-    async fn delete_intake_profile(&self, ctx: &Context<'_>, id: ID) -> GqlResult<bool> {
+    async fn delete_intake_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The intake profile ID.")] id: ID,
+    ) -> GqlResult<bool> {
         let (drive, actor) = intake(ctx).await?;
         drive
             .inventory()

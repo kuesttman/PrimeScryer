@@ -88,7 +88,7 @@ impl DriveConnectionQueries {
     async fn preview_intake_filter_page(
         &self,
         ctx: &Context<'_>,
-        input: IntakeFilterPageInput,
+        #[graphql(desc = "The folder, rules and page to test.")] input: IntakeFilterPageInput,
     ) -> GqlResult<IntakeFilterPagePayload> {
         require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let page = app_from_ctx(ctx)?
@@ -222,6 +222,7 @@ impl DriveConnectionQueries {
     }
 }
 
+/// The folder, rules and page to test.
 #[derive(InputObject)]
 struct IntakeFilterPageInput {
     /// The folder ID of a configured Drive root.
@@ -236,6 +237,7 @@ struct IntakeFilterPageInput {
     after: Option<String>,
 }
 
+/// What the intake filters admit on one page of a Drive folder.
 #[derive(SimpleObject)]
 struct IntakeFilterPagePayload {
     /// Admitted direct children. A pruned directory is omitted.
@@ -254,6 +256,7 @@ struct IntakeFilterPagePayload {
     next_cursor: Option<String>,
 }
 
+/// A direct child of the tested folder that the filters admit.
 #[derive(SimpleObject)]
 struct IntakeItemPayload {
     /// Drive ID of the admitted item.
@@ -266,6 +269,7 @@ struct IntakeItemPayload {
     size_bytes: Option<Long>,
 }
 
+/// A direct child of the tested folder that cannot be used.
 #[derive(SimpleObject)]
 struct IntakeUnusableItemPayload {
     /// Drive ID of the skipped item.
