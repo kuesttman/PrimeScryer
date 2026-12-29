@@ -1493,7 +1493,7 @@ async fn rule_file_tag_reconciliation(datastore: StoreDatastore) {
         title_id: case.name.clone(),
         library_id: format!("library-{}", case.name),
         facet: MediaFacet::Movie,
-        verdict: RuleFileTagVerdict {
+        verdict: Some(RuleFileTagVerdict {
             complete: true,
             tags: [(
                 "system:low_quality".into(),
@@ -1504,7 +1504,7 @@ async fn rule_file_tag_reconciliation(datastore: StoreDatastore) {
                 }),
             )]
             .into(),
-        },
+        }),
     };
     let marks = [mark(&case.old), mark(&case.replacement)];
     let store = &case.store;
@@ -1529,6 +1529,46 @@ async fn rule_file_tag_reconciliation(datastore: StoreDatastore) {
 
     // Repeating the same decisions with another timestamp must leave both
     // the assignments and the checkpoint untouched.
+    let assigned_at = || async {
+        SqlRuntime::fetch_all(
+            datastore.read_exec(),
+            "SELECT assigned_at FROM ps_file_tag_assignments WHERE rule_id = {} ORDER BY file_id",
+            &[text(&rule.id)],
+        )
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| row.timestamp_text("assigned_at").unwrap())
+        .collect::<Vec<_>>()
+    };
+    let timestamps = assigned_at().await;
+    let sqlite = matches!(&datastore, StoreDatastore::Sqlite { .. });
+    if sqlite {
+        run(
+            &datastore,
+            "CREATE TABLE tag_write_count (writes INTEGER NOT NULL)",
+            vec![],
+        )
+        .await;
+        run(&datastore, "INSERT INTO tag_write_count VALUES (0)", vec![]).await;
+        for event in ["INSERT", "UPDATE", "DELETE"] {
+            for table in [
+                "ps_file_tag_assignments",
+                "ps_file_tag_rule_work",
+                "ps_file_tag_rule_unreached",
+            ] {
+                run(
+                    &datastore,
+                    &format!(
+                        "CREATE TRIGGER count_{table}_{event} AFTER {event} ON {table}
+                     BEGIN UPDATE tag_write_count SET writes = writes + 1; END"
+                    ),
+                    vec![],
+                )
+                .await;
+            }
+        }
+    }
     assert!(
         store
             .reconcile_rule_file_tags(
@@ -1541,8 +1581,24 @@ async fn rule_file_tag_reconciliation(datastore: StoreDatastore) {
             .unwrap()
     );
     assert_eq!(store.rule_file_tag_cursor(&rule.id).await.unwrap(), None);
+    assert_eq!(assigned_at().await, timestamps);
+    if sqlite {
+        let row = SqlRuntime::fetch_optional(
+            datastore.read_exec(),
+            "SELECT writes FROM tag_write_count",
+            &[],
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(row.i64("writes").unwrap(), 0);
+    }
     let mut hold = marks[0].clone();
-    hold.verdict.tags.insert("system:low_quality".into(), None);
+    hold.verdict
+        .as_mut()
+        .unwrap()
+        .tags
+        .insert("system:low_quality".into(), None);
     store
         .reconcile_rule_file_tags(&rule, &[hold], None, now)
         .await
@@ -1576,7 +1632,7 @@ async fn rule_file_tag_reconciliation(datastore: StoreDatastore) {
     )
     .await;
     let mut clear = marks[0].clone();
-    clear.verdict.tags.clear();
+    clear.verdict.as_mut().unwrap().tags.clear();
     assert!(
         !store
             .reconcile_rule_file_tags(&rule, &[clear.clone()], None, now)
@@ -1620,26 +1676,30 @@ async fn rule_file_tag_reconciliation(datastore: StoreDatastore) {
     .await;
     assert!(
         store
-            .next_rule_file_tag_retirement(&[MediaFacet::Movie])
+            .list_rule_file_tag_retirements(&[MediaFacet::Movie], 1)
             .await
             .unwrap()
-            .is_none()
+            .is_empty()
     );
     let work = store
-        .next_rule_file_tag_retirement(&[])
+        .list_rule_file_tag_retirements(&[], 1)
         .await
         .unwrap()
+        .pop()
         .unwrap();
     let retain = ["LOW_QUALITY".into()];
     store
-        .retire_rule_file_tags(&work, Some(2), Some(&retain), 1)
+        .retire_rule_file_tags(&work, Some(&retain), 1)
         .await
         .unwrap();
 
     let reopened = MediaFileStore::new(datastore.clone());
     assert_eq!(
-        reopened.next_rule_file_tag_retirement(&[]).await.unwrap(),
-        Some(work.clone())
+        reopened
+            .list_rule_file_tag_retirements(&[], 1)
+            .await
+            .unwrap(),
+        vec![work.clone()]
     );
     let rows = SqlRuntime::fetch_all(datastore.read_exec(),
         "SELECT file_id FROM ps_file_tag_assignments WHERE rule_id = {} AND tag_id = 'system:low_quality'",
@@ -1650,19 +1710,19 @@ async fn rule_file_tag_reconciliation(datastore: StoreDatastore) {
         std::cmp::max(&case.old, &case.replacement)
     );
     reopened
-        .retire_rule_file_tags(&work, Some(2), Some(&retain), 1)
+        .retire_rule_file_tags(&work, Some(&retain), 1)
         .await
         .unwrap();
     reopened
-        .retire_rule_file_tags(&work, Some(2), Some(&retain), 1)
+        .retire_rule_file_tags(&work, Some(&retain), 1)
         .await
         .unwrap();
     assert!(
         reopened
-            .next_rule_file_tag_retirement(&[])
+            .list_rule_file_tag_retirements(&[], 1)
             .await
             .unwrap()
-            .is_none()
+            .is_empty()
     );
     let survivors = SqlRuntime::fetch_all(
         datastore.read_exec(),
@@ -1684,15 +1744,16 @@ async fn rule_file_tag_reconciliation(datastore: StoreDatastore) {
     );
 
     let ids = super::file_tags::json_values(matches!(&datastore, StoreDatastore::Postgres { .. }));
-    let filler: Vec<_> = (0..6000).map(|i| format!("unrelated-{i:04}")).collect();
+    let filler: Vec<_> = (0..6000).map(|i| format!("fixture-{i:04}")).collect();
     run(
         &datastore,
         &format!(
             "INSERT INTO ps_file_tag_assignments
-        (file_id, tag_id, rule_id, assigned_at)
-        SELECT value, 'system:low_quality', '', '2026-01-01T00:00:00.000Z' FROM ({ids}) AS ids"
+        (rule_id, file_id, tag_id, measure, assigned_at)
+        SELECT {{}}, value, 'system:low_quality', 'video_height', '2026-01-01T00:00:00.000Z'
+        FROM ({ids}) AS ids"
         ),
-        vec![SqlArg::Json(serde_json::json!(filler))],
+        vec![text(&rule.id), SqlArg::Json(serde_json::json!(filler))],
     )
     .await;
     run(&datastore, "ANALYZE ps_file_tag_assignments", vec![]).await;
@@ -1710,6 +1771,45 @@ async fn rule_file_tag_reconciliation(datastore: StoreDatastore) {
         !plan.contains("Sort") && !plan.contains("TEMP B-TREE"),
         "{plan}"
     );
+
+    let sql = super::file_tags::retirement_delete_sql(!sqlite, true, true);
+    let args = [
+        text(&rule.id),
+        text("system:episode_segments"),
+        SqlArg::Json(serde_json::json!(["fixture-0000", "fixture-0001"])),
+        SqlArg::Json(serde_json::json!(["fixture-0000"])),
+        SqlArg::Json(serde_json::json!(["NONSTANDARD_CODEC"])),
+    ];
+    if sqlite {
+        let plan = file_tag_query_plan(&datastore, &sql, &args).await;
+        assert!(!plan.contains("CORRELATED"), "{plan}");
+        assert!(
+            plan.contains("ps_idx_file_tag_assignments_rule_file_tag"),
+            "{plan}"
+        );
+    } else {
+        // ANALYZE runs the real DELETE against this disposable fixture. A
+        // correlated SubPlan would execute once per outer assignment.
+        let row = SqlRuntime::fetch_optional(
+            datastore.read_exec(),
+            &format!("EXPLAIN (ANALYZE, FORMAT JSON) {sql}"),
+            &args,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let plan = row.opt_json("QUERY PLAN").unwrap().unwrap();
+        assert_single_execution_subplans(&plan[0]["Plan"]);
+    }
+}
+
+fn assert_single_execution_subplans(plan: &serde_json::Value) {
+    if plan["Parent Relationship"].as_str() == Some("SubPlan") {
+        assert!(plan["Actual Loops"].as_u64().unwrap() <= 1, "{plan}");
+    }
+    for child in plan["Plans"].as_array().into_iter().flatten() {
+        assert_single_execution_subplans(child);
+    }
 }
 
 #[tokio::test]

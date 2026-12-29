@@ -601,6 +601,7 @@ impl AppUseCase {
             }
         }
 
+        self.wake_file_tag_retirement();
         rule_set.current_revision_number = revision_number;
         if let Some(max) = max_titles_per_run {
             rule_set.max_titles_per_run = max;
@@ -728,6 +729,7 @@ impl AppUseCase {
                 )
                 .await?;
         }
+        self.wake_file_tag_retirement();
         if let Some(max) = max_titles_per_run {
             rule_set.max_titles_per_run = max;
         }
@@ -850,6 +852,7 @@ impl AppUseCase {
             .lifecycle_rule_sets
             .delete_rule_set_if_unused(rule_set_id)
             .await?;
+        self.wake_file_tag_retirement();
         if rule_set.evaluates() {
             self.reload_lifecycle_rule_schedule().await;
         }

@@ -60,9 +60,11 @@ has an unknown value, and `CLEAR` if all checks are clear.
 An enabled rule applies its tags when it fires with reversible actions
 unpaused. Any matching episode keeps the tag on a shared file. An unknown
 or failed decision preserves the existing tag unless another decision
-marks it. Disabling or deleting the rule or reducing its library scope
-queues withdrawal of its own tags. An instance-disabled facet pauses
-application and withdrawal until it is enabled again.
+marks it. A full, successful pass also withdraws tags from files the rule no
+longer reaches, including operator exclusions. Disabling or deleting the
+rule, reducing its library scope, or editing out a tag queues withdrawal of
+the rule's own tags. An instance-disabled facet pauses application and
+withdrawal until it is enabled again.
 
 A transcode head always names its choice: a bare `transcode` head is refused
 (`RULE_TRANSCODE_CHOICE_REQUIRED`). A file the profile already made at its

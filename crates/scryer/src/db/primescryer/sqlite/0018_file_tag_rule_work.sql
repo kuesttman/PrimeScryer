@@ -9,3 +9,14 @@ CREATE TABLE ps_file_tag_rule_work (
     cursor TEXT NOT NULL,
     PRIMARY KEY (facet, rule_id)
 );
+
+-- Only existing marks without an eligible subject are staged. Completing
+-- the walk, replacing its checkpoint or editing the rule clears this set.
+CREATE TABLE ps_file_tag_rule_unreached (
+    rule_id TEXT NOT NULL,
+    file_id TEXT NOT NULL,
+    title_id TEXT NOT NULL,
+    facet TEXT NOT NULL DEFAULT 'evaluation' CHECK (facet = 'evaluation'),
+    PRIMARY KEY (rule_id, file_id),
+    FOREIGN KEY (facet, rule_id) REFERENCES ps_file_tag_rule_work (facet, rule_id) ON DELETE CASCADE
+);

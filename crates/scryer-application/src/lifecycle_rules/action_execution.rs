@@ -779,6 +779,7 @@ impl AppUseCase {
             ));
         }
         drop(mutation);
+        self.wake_file_tag_retirement();
 
         // A rule is scheduled while it is not disabled, so only crossing that
         // line changes what the scheduler holds.
@@ -2546,9 +2547,13 @@ impl AppUseCase {
             result.records.into_iter().next().map(|record| {
                 let mut decision = record.decision;
                 evaluation.retain_heads(&mut decision.actions);
+                let had_file_tags = !decision.actions.mark_file_tags.is_empty();
+                decision.actions.mark_file_tags.clear();
                 if decision.outcome == LifecycleOutcome::Match
-                    && evaluation.heads != super::profile_evaluations::LifecycleEvaluationHeads::All
                     && decision.actions.is_empty()
+                    && (had_file_tags
+                        || evaluation.heads
+                            != super::profile_evaluations::LifecycleEvaluationHeads::All)
                 {
                     decision.outcome = LifecycleOutcome::NoMatch;
                 }

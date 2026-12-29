@@ -1213,6 +1213,13 @@ pub(crate) enum LifecycleEvaluationScope<'a> {
     Titles(&'a [Title]),
 }
 
+/// What one reconciliation of a rule walks and whether it may write file tags.
+#[derive(Clone, Copy)]
+struct LifecycleRulePass<'a> {
+    scope: LifecycleEvaluationScope<'a>,
+    apply_file_tags: bool,
+}
+
 /// Activating a dormant claim can expose an already expired lease to a rule.
 fn scheduled_lease_recovery_due(last: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
     last.is_none_or(|previous| now.signed_duration_since(previous) >= chrono::Duration::hours(8))
@@ -1283,8 +1290,8 @@ impl AppUseCase {
         let state = &self.runtime.jobs.last_scheduled_dormant_lease_activation;
         let now = self.runtime.environment.now();
         let recover = scheduled_lease_recovery_due(*state.lock().await, now);
-        let tag_work = self.next_file_tag_retirement().await;
-        if !matches!(tag_work, Ok(None)) {
+        let tag_work = self.file_tag_retirement_has_work().await;
+        if !matches!(tag_work, Ok(false)) {
             return true;
         }
         let has_work = self
@@ -1560,8 +1567,10 @@ impl AppUseCase {
                 evaluation_time,
                 libraries,
                 batch_cache,
-                scope,
-                apply_file_tags,
+                LifecycleRulePass {
+                    scope,
+                    apply_file_tags,
+                },
                 &mut counts,
             )
             .await;
@@ -1619,10 +1628,13 @@ impl AppUseCase {
         evaluation_time: DateTime<Utc>,
         libraries: &HashMap<String, LifecycleLibraryRef>,
         batch_cache: &mut LifecycleEvaluationBatchCache,
-        scope: LifecycleEvaluationScope<'_>,
-        apply_file_tags: bool,
+        pass: LifecycleRulePass<'_>,
         counts: &mut RuleCounts,
     ) -> AppResult<()> {
+        let LifecycleRulePass {
+            scope,
+            apply_file_tags,
+        } = pass;
         let rule_set = &detail.rule_set;
         let engine = LifecycleRulesEngine::build(&[LifecyclePolicy {
             id: rule_set.id.clone(),
@@ -1729,10 +1741,14 @@ impl AppUseCase {
         };
         let checkpoint_tags =
             tag_repo.is_some() && matches!(scope, LifecycleEvaluationScope::Library);
-        // A thaw can expose titles before the old checkpoint. Restart the
-        // tag walk when the set of visible facets has changed.
+        // A thaw or an exclusion change can change which subjects the old
+        // pages would have reached. Invalidate their checkpoint and staged
+        // absences together.
+        let mut exclusion_ids: Vec<_> = excluded.iter().map(|entry| entry.id.as_str()).collect();
+        exclusion_ids.sort_unstable();
+        let exclusions_hash = blake3::hash(exclusion_ids.join(",").as_bytes());
         let checkpoint_prefix = format!(
-            "{}|",
+            "{}:{exclusions_hash}|",
             disabled_facets
                 .iter()
                 .map(|facet| facet.as_str())
@@ -1742,9 +1758,21 @@ impl AppUseCase {
                 .join(",")
         );
         let resume_tags_after = if let (true, Some(repo)) = (checkpoint_tags, tag_repo) {
-            repo.rule_file_tag_cursor(&rule_set.id)
-                .await?
-                .and_then(|cursor| cursor.strip_prefix(&checkpoint_prefix).map(str::to_owned))
+            match repo.rule_file_tag_cursor(&rule_set.id).await? {
+                Some(cursor) => match cursor.strip_prefix(&checkpoint_prefix) {
+                    Some(after) => Some(after.to_owned()),
+                    None => {
+                        if !repo
+                            .reconcile_rule_file_tags(rule_set, &[], Some(""), evaluation_time)
+                            .await?
+                        {
+                            return Ok(());
+                        }
+                        None
+                    }
+                },
+                None => None,
+            }
         } else {
             None
         };
@@ -1770,7 +1798,12 @@ impl AppUseCase {
                     .collect::<Vec<_>>(),
             ),
         };
+        let shutdown = &self.restore_coordinator().shutdown_workers;
+        let mut tag_walk_clean = true;
         loop {
+            if checkpoint_tags && shutdown.is_cancelled() {
+                return Ok(());
+            }
             let mut selected = match targeted.as_mut() {
                 Some(titles) => {
                     let take = titles.len().min(LIFECYCLE_EVALUATION_TITLE_CHUNK);
@@ -1818,6 +1851,7 @@ impl AppUseCase {
             let claims_by_title = match self.lifecycle_claims_for_titles(chunk).await {
                 Ok(claims) => Some(claims),
                 Err(error) => {
+                    tag_walk_clean = false;
                     warn!(
                         rule_set_id = rule_set.id.as_str(),
                         error = %error,
@@ -2180,6 +2214,7 @@ impl AppUseCase {
                                 }
                             }
                         };
+                        let excluded_subject = subject.excluded_by(&title.id, &excluded);
                         let mut file_tag_checks = None;
                         let result = self
                             .reconcile_lifecycle_title(
@@ -2202,7 +2237,7 @@ impl AppUseCase {
                                 &lists_by_title,
                                 series_movies,
                                 libraries,
-                                &excluded,
+                                excluded_subject,
                                 evaluation_time,
                                 &mut batch_cache.storage,
                                 &mut started_reads,
@@ -2217,6 +2252,7 @@ impl AppUseCase {
                         if let Some(definitions) = tag_definitions
                             && !observe
                             && kind != LifecyclePageEntryKind::QualityProfile
+                            && !excluded_subject
                             && detail.declared_actions.heads.iter().any(|head| {
                                 head.marks_file_tags() && level_scope(head.level()) == subject.kind
                             })
@@ -2283,8 +2319,9 @@ impl AppUseCase {
                         dropped: HashSet::new(),
                     });
                 }
-                if tag_repo.is_some() {
-                    tag_page.extend(tag_title.into_files(title));
+                if tag_repo.is_some() && tag_definitions.is_some() {
+                    let inventory = files_by_title.get(&title.id).map_or(&[][..], Vec::as_slice);
+                    tag_page.extend(tag_title.into_files(title, inventory, checkpoint_tags));
                 }
             }
             for (title_index, decision_index) in self
@@ -2352,9 +2389,10 @@ impl AppUseCase {
                     }
                 }
             }
+            tag_walk_clean &= counts.errors == 0;
             let checkpoint = after_id
                 .as_deref()
-                .filter(|_| checkpoint_tags)
+                .filter(|_| checkpoint_tags && tag_walk_clean)
                 .map(|id| format!("{checkpoint_prefix}{id}"));
             if let Some(repo) = tag_repo
                 && !repo
@@ -2384,7 +2422,23 @@ impl AppUseCase {
             .await?;
         }
 
-        if let (true, Some(repo)) = (checkpoint_tags, tag_repo) {
+        if let (true, Some(repo)) = (
+            checkpoint_tags && tag_walk_clean && counts.errors == 0,
+            tag_repo,
+        ) {
+            let mut after = String::new();
+            loop {
+                if shutdown.is_cancelled() {
+                    return Ok(());
+                }
+                let Some(cursor) = repo
+                    .sweep_unreached_rule_file_tags(rule_set, &disabled_facets, &after)
+                    .await?
+                else {
+                    break;
+                };
+                after = cursor;
+            }
             repo.reconcile_rule_file_tags(rule_set, &[], Some(""), evaluation_time)
                 .await?;
         }
@@ -2756,7 +2810,7 @@ impl AppUseCase {
         lists: &super::list_facts::LifecycleListFacts,
         series_movies: &[LifecycleSeriesMovieDoc],
         libraries: &HashMap<String, LifecycleLibraryRef>,
-        excluded: &[LifecycleRuleExclusion],
+        excluded: bool,
         evaluation_time: DateTime<Utc>,
         storage: &mut LifecyclePassStorage,
         started_reads: &mut super::action_execution::StartedDeleteReads,
@@ -2835,7 +2889,7 @@ impl AppUseCase {
         // Exclusions are honoured from the first evaluation:
         // an excluded subject is never evaluated, and an existing candidate for
         // it becomes terminal rather than lingering as live membership.
-        if subject.excluded_by(&title.id, excluded) {
+        if excluded {
             if let Some(candidate) = active {
                 if candidates
                     .transition_candidate_state(
