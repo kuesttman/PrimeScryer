@@ -17244,6 +17244,17 @@ const sv: LocaleDictionary = {
   "drive.picker.loadMore": "Läs in fler",
   "drive.picker.choose": "Använd ”{{folder}}”",
   "drive.picker.chooseNone": "Öppna en enhet först",
+  "intake.items": "Objekt i inventeringen",
+  "intake.included": "Inkluderade",
+  "intake.excluded": "Uteslutna",
+  "intake.unusable": "Obrukbara",
+  "intake.unusableNotice": "Obrukbara objekt ({{count}})",
+  "intake.refusal.profileLimit":
+    "Du kan spara upp till 100 inmatningsprofiler.",
+  "intake.refusal.anchorUnusable":
+    "Rotmappen eller inmatningsmappen i Drive går inte längre att komma åt.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google avvisade fortsättningen av listningen i Drive.",
   "intake.title": "Ordna inkommande filer",
   "intake.chooseDrive": "Välj en delad enhet",
   "intake.chooseFolder": "Välj inkommande mapp",

@@ -3,10 +3,11 @@ use std::collections::HashSet;
 use async_trait::async_trait;
 use chrono::{DateTime, SecondsFormat, Utc};
 use scryer_application::intake::{
-    FilterTarget, INVENTORY_LIMIT, INVENTORY_PAGE, InventoryBatch, InventoryDecision,
-    InventoryFolder, InventoryItem, InventoryList, InventoryPage, InventoryProfile,
-    InventoryRepository, InventorySnapshot, InventoryState, InventorySummary, InventoryWork,
-    PREVIEW_TTL, refusal,
+    CurrentInventoryBatch, FilterTarget, INVENTORY_LIMIT, INVENTORY_PAGE, InventoryBatch,
+    InventoryDecision, InventoryFolder, InventoryFolderRecovery, InventoryItem, InventoryList,
+    InventoryObservation, InventoryPage, InventoryProfile, InventoryRepository, InventorySnapshot,
+    InventoryState, InventorySummary, InventoryWork, MAX_FOLDER_RESTARTS, PREVIEW_TTL,
+    PROFILE_LIMIT, refusal,
 };
 use scryer_application::{AppError, AppResult};
 
@@ -166,13 +167,14 @@ impl InventoryRepository for IntakeStore {
                 };
                 let expires_at = now + PREVIEW_TTL;
                 let expires = tx_time(tx, expires_at);
+                let created = tx_time(tx, now);
                 let [owner, request] = args;
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "INSERT INTO ps_intake_batches
-                     (id, owner_id, request_id, snapshot, state, revision, summary, observed, expires_at)
-                     VALUES ({}, {}, {}, {}, 'SCANNING', 1, {}, 0, {})",
-                    &[text(&id), owner, request, serialize(&snapshot)?, serialize(&summary)?, expires],
+                     (id, owner_id, request_id, snapshot, state, revision, summary, observed, created_at, expires_at)
+                     VALUES ({}, {}, {}, {}, 'SCANNING', 1, {}, 0, {}, {})",
+                    &[text(&id), owner, request, serialize(&snapshot)?, serialize(&summary)?, created, expires],
                 ).await?;
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
@@ -190,6 +192,33 @@ impl InventoryRepository for IntakeStore {
 
     async fn batch(&self, owner: &str, id: &str, now: DateTime<Utc>) -> AppResult<InventoryBatch> {
         batch(&owned_batch(self.datastore.read_exec(), owner, id, self.time(now), BATCH).await?)
+    }
+
+    async fn current(
+        &self,
+        owner: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<Option<CurrentInventoryBatch>> {
+        let sql = format!(
+            "SELECT {BATCH}, snapshot FROM ps_intake_batches
+             WHERE owner_id = {{}} AND expires_at > {{}}
+             ORDER BY created_at DESC, id DESC LIMIT 1"
+        );
+        SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            &sql,
+            &[text(owner), self.time(now)],
+        )
+        .await?
+        .map(|row| {
+            let snapshot: InventorySnapshot = deserialize(&row, "snapshot")?;
+            Ok(CurrentInventoryBatch {
+                batch: batch(&row)?,
+                source: snapshot.source,
+                rules: snapshot.rules,
+            })
+        })
+        .transpose()
     }
 
     async fn change(
@@ -254,7 +283,7 @@ impl InventoryRepository for IntakeStore {
         now: DateTime<Utc>,
     ) -> AppResult<Option<InventoryFolder>> {
         let sql = format!(
-            "SELECT f.folder_id, f.path, f.token, b.observed
+            "SELECT f.folder_id, f.path, f.token, f.restarts, b.observed
              FROM ps_intake_batches b JOIN ps_intake_folders f ON f.batch_id = b.id
              WHERE b.id = {{}} AND {SCANNING} AND b.revision = {{}} AND b.expires_at > {{}}
              ORDER BY f.sequence LIMIT 1"
@@ -270,6 +299,7 @@ impl InventoryRepository for IntakeStore {
                     path: row.text("path")?,
                     token: row.opt_text("token")?,
                     page_size,
+                    restarts: row.i64("restarts")?,
                 })
             })
             .transpose()
@@ -291,6 +321,64 @@ impl InventoryRepository for IntakeStore {
             })
         })
         .await
+    }
+
+    async fn recover_folder(
+        &self,
+        work: &InventoryWork,
+        folder: &InventoryFolder,
+        recovery: InventoryFolderRecovery,
+        now: DateTime<Utc>,
+    ) -> AppResult<()> {
+        let (id, revision, folder) = (work.id.clone(), work.revision, folder.clone());
+        SqlRuntime::run_in_transaction(&self.datastore, "recover_intake_folder", move |tx| {
+            let (id, folder) = (id.clone(), folder.clone());
+            Box::pin(async move {
+                lock(tx).await?;
+                let Some(row) = accepting_folder(tx, &id, revision, &folder, now).await? else {
+                    return Ok(());
+                };
+                let args = [text(&id), text(&folder.id)];
+                match recovery {
+                    InventoryFolderRecovery::Restart => {
+                        if folder.restarts >= MAX_FOLDER_RESTARTS || folder.token.is_none() {
+                            return Ok(());
+                        }
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            "UPDATE ps_intake_folders SET token = NULL, restarts = restarts + 1
+                             WHERE batch_id = {} AND folder_id = {}",
+                            &args,
+                        ).await?;
+                    }
+                    InventoryFolderRecovery::Unusable(reason) => {
+                        let changed = SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            "UPDATE ps_intake_items SET decision = 'UNUSABLE', path = NULL, reason = {}
+                             WHERE batch_id = {} AND drive_file_id = {} AND decision = 'INCLUDED'",
+                            &[text(reason), args[0].clone(), args[1].clone()],
+                        ).await?;
+                        if changed != 1 {
+                            return Err(AppError::Repository("queued intake directory is missing its item".into()));
+                        }
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            "DELETE FROM ps_intake_folders WHERE batch_id = {} AND folder_id = {}",
+                            &args,
+                        ).await?;
+                        let mut summary: InventorySummary = deserialize(&row, "summary")?;
+                        summary.unusable += 1;
+                        let expires = tx_time(tx, now + PREVIEW_TTL);
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            "UPDATE ps_intake_batches SET summary = {}, expires_at = {} WHERE id = {}",
+                            &[serialize(&summary)?, expires, text(id)],
+                        ).await?;
+                    }
+                }
+                Ok(())
+            })
+        }).await
     }
 
     async fn finish(
@@ -340,12 +428,14 @@ impl InventoryRepository for IntakeStore {
         owned_batch(self.datastore.read_exec(), owner, id, self.time(now), "id").await?;
         let mut args = vec![text(id), SqlArg::I64(after)];
         let mut sql = String::from(
-            "SELECT sequence, decision, rule_index, path, target, size_bytes
+            "SELECT sequence, decision, rule_index, path, target, size_bytes, drive_file_id, name_json, parent_path, reason
              FROM ps_intake_items WHERE batch_id = {} AND sequence > {}",
         );
         if let Some(decision) = decision {
             sql.push_str(" AND decision = {}");
             args.push(text(decision.as_str()));
+        } else {
+            sql.push_str(" AND decision IS NOT NULL");
         }
         sql.push_str(" ORDER BY sequence LIMIT {}");
         args.push(SqlArg::I64(i64::from(first) + 1));
@@ -355,6 +445,17 @@ impl InventoryRepository for IntakeStore {
             .map(|row| {
                 Ok(InventoryItem {
                     sequence: row.i64("sequence")?,
+                    drive_file_id: row.text("drive_file_id")?,
+                    name: row
+                        .opt_text("name_json")?
+                        .map(|name| {
+                            serde_json::from_str(&name).map_err(|_| {
+                                AppError::Repository("invalid intake item name".into())
+                            })
+                        })
+                        .transpose()?,
+                    parent_path: row.opt_text("parent_path")?,
+                    reason: row.opt_text("reason")?,
                     decision: InventoryDecision::parse(&row.text("decision")?)?,
                     rule_index: row.opt_i64("rule_index")?,
                     path: row.opt_text("path")?,
@@ -404,6 +505,39 @@ impl InventoryRepository for IntakeStore {
                 }
                 if InventoryState::parse(&row.text("state")?)? != InventoryState::Ready {
                     return Err(refusal(refusal::BATCH_STATE));
+                }
+                // Serialize quota checks with saves, and lock the owner against
+                // deletion before writing a profile into their inventory.
+                let owner_sql = if matches!(tx, SqlTx::Postgres(_)) {
+                    "SELECT id FROM users WHERE id = {} FOR KEY SHARE"
+                } else {
+                    "SELECT id FROM users WHERE id = {}"
+                };
+                if SqlRuntime::fetch_optional(SqlExec::Tx(tx), owner_sql, &[text(&owner)])
+                    .await?
+                    .is_none()
+                {
+                    return Err(refusal(refusal::BATCH_NOT_FOUND));
+                }
+                let exists = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT id FROM ps_intake_profiles WHERE owner_id = {} AND id = {}",
+                    &[text(&owner), text(&id)],
+                )
+                .await?
+                .is_some();
+                if !exists {
+                    let at_limit = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        "SELECT id FROM ps_intake_profiles WHERE owner_id = {}
+                         ORDER BY updated_at DESC, id DESC LIMIT 1 OFFSET {}",
+                        &[text(&owner), SqlArg::I64(PROFILE_LIMIT - 1)],
+                    )
+                    .await?
+                    .is_some();
+                    if at_limit {
+                        return Err(refusal(refusal::PROFILE_LIMIT));
+                    }
                 }
                 let snapshot: InventorySnapshot = deserialize(&row, "snapshot")?;
                 SqlRuntime::execute(
@@ -522,6 +656,35 @@ impl InventoryRepository for IntakeStore {
     }
 }
 
+async fn accepting_folder(
+    tx: &mut SqlTx<'_>,
+    id: &str,
+    revision: i64,
+    folder: &InventoryFolder,
+    now: DateTime<Utc>,
+) -> AppResult<Option<SqlRow>> {
+    let sql = format!(
+        "SELECT b.observed, b.summary, f.token, f.restarts
+         FROM ps_intake_batches b JOIN ps_intake_folders f ON f.batch_id = b.id
+         WHERE b.id = {{}} AND {SCANNING} AND b.revision = {{}} AND b.expires_at > {{}}
+           AND f.folder_id = {{}}"
+    );
+    let at = tx_time(tx, now);
+    let row = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &sql,
+        &[text(id), SqlArg::I64(revision), at, text(&folder.id)],
+    )
+    .await?;
+    if let Some(row) = row
+        && row.opt_text("token")? == folder.token
+        && row.i64("restarts")? == folder.restarts
+    {
+        return Ok(Some(row));
+    }
+    Ok(None)
+}
+
 async fn accept(
     tx: &mut SqlTx<'_>,
     id: &str,
@@ -530,47 +693,21 @@ async fn accept(
     page: InventoryPage,
     now: DateTime<Utc>,
 ) -> AppResult<()> {
-    let sql = format!(
-        "SELECT observed, summary FROM ps_intake_batches
-         WHERE id = {{}} AND {SCANNING} AND revision = {{}} AND expires_at > {{}}"
-    );
-    let at = tx_time(tx, now);
-    let Some(row) = SqlRuntime::fetch_optional(
-        SqlExec::Tx(tx),
-        &sql,
-        &[text(id), SqlArg::I64(revision), at],
-    )
-    .await?
-    else {
+    let Some(row) = accepting_folder(tx, id, revision, folder, now).await? else {
         return Ok(());
     };
-    let current = SqlRuntime::fetch_optional(
-        SqlExec::Tx(tx),
-        "SELECT token FROM ps_intake_folders WHERE batch_id = {} AND folder_id = {}",
-        &[text(id), text(&folder.id)],
-    )
-    .await?;
-    let Some(current) = current else {
-        return Ok(());
-    };
-    if current.opt_text("token")? != folder.token {
-        return Ok(());
-    }
     let mut summary: InventorySummary = deserialize(&row, "summary")?;
-    let observed = row.i64("observed")?;
-    let next_observed = (observed + page.observed as i64).min(INVENTORY_LIMIT);
-    let capped = next_observed >= INVENTORY_LIMIT;
-    let candidate_count = page.items.len().min((next_observed - observed) as usize);
-    let mut known = HashSet::with_capacity(candidate_count);
-    if candidate_count > 0 {
-        let binds = vec!["{}"; candidate_count].join(", ");
+    let mut observed = row.i64("observed")?;
+    let mut known = HashSet::with_capacity(page.observed);
+    if page.observed > 0 {
+        let ids = page
+            .items
+            .iter()
+            .map(|item| &item.id)
+            .chain(&page.skipped_ids);
+        let binds = vec!["{}"; page.items.len() + page.skipped_ids.len()].join(", ");
         let mut args = vec![text(id)];
-        args.extend(
-            page.items
-                .iter()
-                .take(candidate_count)
-                .map(|item| text(&item.id)),
-        );
+        args.extend(ids.map(text));
         let rows = SqlRuntime::fetch_all(
             SqlExec::Tx(tx),
             &format!("SELECT drive_file_id FROM ps_intake_items WHERE batch_id = {{}} AND drive_file_id IN ({binds})"),
@@ -580,57 +717,61 @@ async fn accept(
             known.insert(row.text("drive_file_id")?);
         }
     }
-    let mut items = Vec::with_capacity(candidate_count);
+    let mut items = Vec::with_capacity(page.observed);
     let mut folders = Vec::new();
-    for (index, item) in page.items.into_iter().take(candidate_count).enumerate() {
-        if !known.insert(item.id.clone()) {
+    let mut overflow = false;
+    let entries = page
+        .items
+        .into_iter()
+        .map(|item| (item.id.clone(), Some(item)))
+        .chain(page.skipped_ids.into_iter().map(|id| (id, None)));
+    for (file_id, item) in entries {
+        if !known.insert(file_id.clone()) {
             continue;
         }
-        let sequence = observed + index as i64 + 1;
-        if let Some(rule) = item.rule_index {
-            summary.rule_matches[rule] += 1;
-        } else if item.decision == InventoryDecision::Included && item.target == FilterTarget::File
-        {
-            summary.default_matches += 1;
+        if observed == INVENTORY_LIMIT {
+            overflow = true;
+            break;
         }
-        if item.target == FilterTarget::Directory {
-            match item.decision {
-                InventoryDecision::Excluded => summary.pruned_directories += 1,
-                InventoryDecision::Included if !capped => folders.push(vec![
-                    text(id),
-                    text(&item.id),
-                    SqlArg::OptText(item.path.clone()),
-                    SqlArg::I64(sequence),
-                ]),
-                _ => {}
+        observed += 1;
+        if let Some(item) = &item {
+            if let Some(rule) = item.rule_index {
+                summary.rule_matches[rule] += 1;
+            } else if item.decision == InventoryDecision::Included
+                && item.target == FilterTarget::File
+            {
+                summary.default_matches += 1;
+            }
+            if item.decision == InventoryDecision::Unusable {
+                summary.unusable += 1;
+            }
+            if item.target == FilterTarget::Directory {
+                match item.decision {
+                    InventoryDecision::Excluded => summary.pruned_directories += 1,
+                    InventoryDecision::Included => folders.push(vec![
+                        text(id),
+                        text(&file_id),
+                        SqlArg::OptText(item.path.clone()),
+                        SqlArg::I64(observed),
+                    ]),
+                    InventoryDecision::Unusable => {}
+                }
+            }
+            if let Some(size) = item.size_bytes {
+                summary.admitted_bytes = summary
+                    .admitted_bytes
+                    .checked_add(size)
+                    .ok_or_else(|| refusal(refusal::SCAN_FAILED))?;
             }
         }
-        if let Some(size) = item.size_bytes {
-            summary.admitted_bytes = summary
-                .admitted_bytes
-                .checked_add(size)
-                .ok_or_else(|| refusal(refusal::SCAN_FAILED))?;
-        }
-        let target = item.path.as_ref().map(|_| match item.target {
-            FilterTarget::File => "FILE".to_owned(),
-            FilterTarget::Directory => "DIRECTORY".to_owned(),
-        });
-        items.push(vec![
-            text(id),
-            text(item.id),
-            SqlArg::I64(sequence),
-            text(item.decision.as_str()),
-            SqlArg::OptI64(item.rule_index.map(|index| index as i64)),
-            SqlArg::OptText(item.path),
-            SqlArg::OptText(target),
-            SqlArg::OptI64(item.size_bytes),
-        ]);
+        items.push(item_values(id, file_id, observed, item, &folder.path)?);
     }
     SqlRuntime::execute_batch_insert(
         tx,
         "INSERT INTO ps_intake_items
-             (batch_id, drive_file_id, sequence, decision, rule_index, path, target, size_bytes)",
-        8,
+             (batch_id, drive_file_id, sequence, decision, rule_index, path, target, size_bytes,
+              name_json, parent_path, reason)",
+        11,
         items,
         "",
     )
@@ -645,7 +786,7 @@ async fn accept(
     .await?;
 
     let folder_args = [text(id), text(&folder.id)];
-    if let Some(next) = page.next_token.filter(|_| !capped) {
+    if let Some(next) = page.next_token {
         SqlRuntime::execute(
             SqlExec::Tx(tx),
             "UPDATE ps_intake_folders SET token = {} WHERE batch_id = {} AND folder_id = {}",
@@ -660,6 +801,15 @@ async fn accept(
         )
         .await?;
     }
+    let capped = overflow
+        || (observed == INVENTORY_LIMIT
+            && SqlRuntime::fetch_optional(
+                SqlExec::Tx(tx),
+                "SELECT folder_id FROM ps_intake_folders WHERE batch_id = {} LIMIT 1",
+                &[text(id)],
+            )
+            .await?
+            .is_some());
     let state = if capped {
         InventoryState::Failed
     } else {
@@ -671,8 +821,52 @@ async fn accept(
         SqlExec::Tx(tx),
         "UPDATE ps_intake_batches SET observed = {}, summary = {}, state = {}, reason = {}, expires_at = {}
          WHERE id = {}",
-        &[SqlArg::I64(next_observed), serialize(&summary)?, text(state.as_str()),
+        &[SqlArg::I64(observed), serialize(&summary)?, text(state.as_str()),
           SqlArg::OptText(reason), expires, text(id)],
     ).await?;
     Ok(())
+}
+
+fn item_values(
+    batch_id: &str,
+    file_id: String,
+    sequence: i64,
+    item: Option<InventoryObservation>,
+    parent: &str,
+) -> AppResult<Vec<SqlArg>> {
+    let (decision, rule, path, target, size, name, parent_path, reason) =
+        match item {
+            Some(item) => (
+                Some(item.decision.as_str().to_owned()),
+                item.rule_index.map(|index| index as i64),
+                item.path,
+                Some(match item.target {
+                    FilterTarget::File => "FILE".to_owned(),
+                    FilterTarget::Directory => "DIRECTORY".to_owned(),
+                }),
+                item.size_bytes,
+                // Drive names can include characters the path validator refuses.
+                // JSON keeps a NUL in a name representable in PostgreSQL text.
+                Some(serde_json::to_string(&item.name).map_err(|_| {
+                    AppError::Repository("could not encode intake item name".into())
+                })?),
+                Some(parent.to_owned()),
+                item.reason.map(str::to_owned),
+            ),
+            // A shortcut counts as an observation but never appears in intakeItems.
+            None => (None, None, None, None, None, None, None, None),
+        };
+    Ok(vec![
+        text(batch_id),
+        text(file_id),
+        SqlArg::I64(sequence),
+        SqlArg::OptText(decision),
+        SqlArg::OptI64(rule),
+        SqlArg::OptText(path),
+        SqlArg::OptText(target),
+        SqlArg::OptI64(size),
+        SqlArg::OptText(name),
+        SqlArg::OptText(parent_path),
+        SqlArg::OptText(reason),
+    ])
 }

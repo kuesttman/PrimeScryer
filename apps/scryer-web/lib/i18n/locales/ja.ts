@@ -17199,6 +17199,17 @@ const ja: LocaleDictionary = {
   "drive.picker.loadMore": "さらに読み込む",
   "drive.picker.choose": "「{{folder}}」を使う",
   "drive.picker.chooseNone": "先にドライブを開いてください",
+  "intake.items": "インベントリの項目",
+  "intake.included": "含めた項目",
+  "intake.excluded": "除外した項目",
+  "intake.unusable": "使用不可",
+  "intake.unusableNotice": "使用できない項目（{{count}} 件）",
+  "intake.refusal.profileLimit":
+    "取り込みプロファイルは100件まで保存できます。",
+  "intake.refusal.anchorUnusable":
+    "Drive のルートフォルダまたは取り込みフォルダにアクセスできなくなりました。",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google が Drive 一覧の続きの取得を拒否しました。",
   "intake.title": "受け入れフォルダの整理",
   "intake.chooseDrive": "共有ドライブを選択",
   "intake.chooseFolder": "受け入れフォルダを選ぶ",

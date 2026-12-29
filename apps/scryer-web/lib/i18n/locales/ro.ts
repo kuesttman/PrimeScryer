@@ -17528,6 +17528,17 @@ const ro: LocaleDictionary = {
   "drive.picker.loadMore": "Încărcați mai multe",
   "drive.picker.choose": "Folosiți „{{folder}}”",
   "drive.picker.chooseNone": "Deschideți mai întâi o unitate",
+  "intake.items": "Elemente din inventar",
+  "intake.included": "Incluse",
+  "intake.excluded": "Excluse",
+  "intake.unusable": "Inutilizabile",
+  "intake.unusableNotice": "Elemente inutilizabile ({{count}})",
+  "intake.refusal.profileLimit":
+    "Poți salva cel mult 100 de profiluri de intrare.",
+  "intake.refusal.anchorUnusable":
+    "Dosarul rădăcină sau dosarul de intrare din Drive nu mai este accesibil.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google a refuzat continuarea listării din Drive.",
   "intake.title": "Organizează fișierele de intrare",
   "intake.chooseDrive": "Alege un drive partajat",
   "intake.chooseFolder": "Alege folderul de intrare",

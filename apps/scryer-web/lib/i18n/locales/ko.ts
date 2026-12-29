@@ -16784,6 +16784,17 @@ const ko: LocaleDictionary = {
   "drive.picker.loadMore": "더 불러오기",
   "drive.picker.choose": "“{{folder}}” 사용",
   "drive.picker.chooseNone": "먼저 드라이브를 여세요",
+  "intake.items": "인벤토리 항목",
+  "intake.included": "포함됨",
+  "intake.excluded": "제외됨",
+  "intake.unusable": "사용 불가",
+  "intake.unusableNotice": "사용할 수 없는 항목({{count}}개)",
+  "intake.refusal.profileLimit":
+    "가져오기 프로필은 최대 100개까지 저장할 수 있습니다.",
+  "intake.refusal.anchorUnusable":
+    "Drive 루트 폴더 또는 가져오기 폴더에 더 이상 접근할 수 없습니다.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google에서 Drive 목록의 다음 페이지 요청을 거부했습니다.",
   "intake.title": "수신 폴더 정리",
   "intake.chooseDrive": "공유 드라이브 선택",
   "intake.chooseFolder": "수신 폴더 선택",

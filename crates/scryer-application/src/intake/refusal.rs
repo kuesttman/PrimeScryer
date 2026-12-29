@@ -33,6 +33,10 @@ pub const BATCH_REVISION: &str = "INTAKE_BATCH_REVISION";
 pub const REQUEST_REUSED: &str = "INTAKE_REQUEST_REUSED";
 /// The profile name is empty or exceeds its limits.
 pub const PROFILE_NAME: &str = "INTAKE_PROFILE_NAME";
+/// The caller already has the maximum number of saved intake profiles.
+pub const PROFILE_LIMIT: &str = "INTAKE_PROFILE_LIMIT";
+/// The root or intake folder can no longer anchor the scan.
+pub const ANCHOR_UNUSABLE: &str = "INTAKE_ANCHOR_UNUSABLE";
 /// The caller has no profile with that ID.
 pub const PROFILE_NOT_FOUND: &str = "INTAKE_PROFILE_NOT_FOUND";
 /// An unexpected worker failure stopped the scan.
@@ -85,6 +89,11 @@ pub const ALL: &[(&str, &str)] = &[
     ),
     (PROFILE_NAME, "Enter a profile name of up to 128 bytes."),
     (PROFILE_NOT_FOUND, "The intake profile was not found."),
+    (PROFILE_LIMIT, "You can save up to 100 intake profiles."),
+    (
+        ANCHOR_UNUSABLE,
+        "The Drive root or intake folder is no longer accessible.",
+    ),
     (SCAN_FAILED, "The intake scan could not continue."),
 ];
 

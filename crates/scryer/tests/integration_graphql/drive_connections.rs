@@ -78,7 +78,7 @@ async fn intake_inventory_uses_the_preview_permission_and_stable_refusals() {
         { id }
     }"#;
     let read = r#"{ intakeBatch(id: "01234567-0000-0000-0000-000000000001") { id } }"#;
-    for operation in [start, read] {
+    for operation in [start, read, "{ currentIntakeBatch { batch { id } } }"] {
         let denied = harness
             .execute_as(viewer.clone(), operation, json!({}))
             .await;
@@ -390,4 +390,81 @@ async fn oauth_mutations_require_settings_permission_and_redact_sensitive_input(
         assert!(!harness.transcript.lock().unwrap().contains(secret));
         assert!(!logs.0.lock().unwrap().contains(secret));
     }
+}
+
+#[tokio::test]
+async fn current_intake_batch_is_owned_and_deleting_user_clears_only_their_profiles() {
+    use scryer_application::intake::{
+        InventoryRepository, InventorySnapshot, InventorySource, InventoryState,
+    };
+
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let harness = Harness::new().await;
+        let mut other = User::new_admin("other-operator");
+        other.authorization.app = AppPermissionMask::ALL;
+        other.authorization.loaded = true;
+        harness.ctx.users.create(other.clone()).await.unwrap();
+        let store = IntakeStore::new(harness.ctx.db.datastore());
+        let snapshot = InventorySnapshot {
+            source: InventorySource {
+                drive_id: "drive".into(),
+                root_id: "root".into(),
+                folder_id: "samples".into(),
+            },
+            account_id: "account".into(),
+            credential_revision: 1,
+            rules: vec![],
+        };
+        let now = chrono::Utc::now();
+        let mut ids = Vec::new();
+        for actor in [&harness.actor, &other] {
+            let batch = store
+                .start(&actor.id, "request", snapshot.clone(), now)
+                .await
+                .unwrap();
+            let work = store.work(now).await.unwrap().unwrap();
+            store
+                .finish(&work, InventoryState::Ready, None, now)
+                .await
+                .unwrap();
+            let ready = store.batch(&actor.id, &batch.id, now).await.unwrap();
+            store
+                .save_profile(&actor.id, &ready.id, ready.revision, "Sample", now)
+                .await
+                .unwrap();
+            ids.push(ready.id);
+        }
+        let query =
+            "{ currentIntakeBatch { batch { id unusable } rootId folderId rules { pattern } } }";
+        for (actor, id) in [(&harness.actor, &ids[0]), (&other, &ids[1])] {
+            let response = harness.execute_as(actor.clone(), query, json!({})).await;
+            assert_eq!(
+                response["data"]["currentIntakeBatch"],
+                json!({
+                    "batch": {"id": id, "unusable": 0},
+                    "rootId": "root", "folderId": "samples", "rules": [],
+                })
+            );
+        }
+        harness.ctx.users.delete(&other.id).await.unwrap();
+        assert!(
+            store
+                .profiles(&other.id, None, 10)
+                .await
+                .unwrap()
+                .items
+                .is_empty()
+        );
+        assert_eq!(
+            store
+                .profiles(&harness.actor.id, None, 10)
+                .await
+                .unwrap()
+                .items
+                .len(),
+            1
+        );
+    })
+    .await
+    .unwrap();
 }

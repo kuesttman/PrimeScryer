@@ -12,8 +12,10 @@ import {
 } from "@/lib/graphql/error-message";
 import {
   cancelIntakeBatchMutation,
+  currentIntakeBatchQuery,
   deleteIntakeProfileMutation,
   intakeBatchQuery,
+  intakeItemsQuery,
   intakeProfilesQuery,
   pauseIntakeBatchMutation,
   previewIntakeFilterPageQuery,
@@ -29,6 +31,7 @@ import {
   EXAMPLE_INTAKE_RULE,
   type IntakeDraft,
   type IntakeRule,
+  mergeIntakePage,
   sameIntakeDraft,
 } from "@/lib/utils/intake-draft";
 import { INTAKE_REFUSAL_KEYS } from "@/lib/utils/intake-refusal-keys";
@@ -54,14 +57,28 @@ type Batch = Counts & {
   state: "SCANNING" | "PAUSED" | "READY" | "FAILED" | "CANCELLED";
   revision: number;
   observed: number;
+  unusable: number;
   reason: string | null;
 };
 type Profile = IntakeDraft & { id: string; name: string };
 type ProfilePage = { items: Profile[]; nextCursor: string | null };
-type Tracked = { id: string; draft: IntakeDraft; folder: DrivePlace };
+type Tracked = { id: string; draft: IntakeDraft };
+type Current = IntakeDraft & { batch: Batch };
+type Decision = "INCLUDED" | "EXCLUDED" | "UNUSABLE";
+type Item = {
+  driveFileId: string;
+  name: string | null;
+  parentPath: string | null;
+  reason: string | null;
+};
+type ItemPage = { items: Item[]; nextCursor: string | null };
 type RuleRow = { key: string; rule: IntakeRule };
 
-const TRACKED_KEY = "scryer.intake.scan";
+const DECISION_LABELS = {
+  INCLUDED: "intake.included",
+  EXCLUDED: "intake.excluded",
+  UNUSABLE: "intake.unusable",
+} as const;
 const DELAYS_MS = [1_000, 2_000, 4_000, 8_000];
 const STATUS_LABEL = {
   SCANNING: "intake.scanning",
@@ -75,15 +92,6 @@ const STATE_COMMANDS = {
   resume: [resumeIntakeBatchMutation, "resumeIntakeBatch"],
   cancel: [cancelIntakeBatchMutation, "cancelIntakeBatch"],
 } as const;
-
-function readTracked(): Tracked | null {
-  try {
-    const raw = sessionStorage.getItem(TRACKED_KEY);
-    return raw ? (JSON.parse(raw) as Tracked) : null;
-  } catch {
-    return null;
-  }
-}
 
 function newKey(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
@@ -113,17 +121,135 @@ function Summary({ counts }: { counts: Counts }) {
   );
 }
 
+function InventoryItems({ batchId }: { batchId: string }) {
+  const client = useClient();
+  const t = useTranslate();
+  const decisionId = React.useId();
+  const [decision, setDecision] = React.useState<Decision>("INCLUDED");
+  const [page, setPage] = React.useState<ItemPage | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const readItems = async (selection: Decision, after?: string) => {
+    setLoading(true);
+    setError(null);
+    if (!after) setPage(null);
+    try {
+      const result = await client
+        .query<{ intakeItems: ItemPage }>(
+          intakeItemsQuery,
+          { batchId, after, decision: selection },
+          { requestPolicy: "network-only" },
+        )
+        .toPromise();
+      if (!result.data) throw result.error;
+      const next = result.data.intakeItems;
+      setPage((previous) =>
+        after && previous
+          ? {
+              items: [...previous.items, ...next.items],
+              nextCursor: next.nextCursor,
+            }
+          : next,
+      );
+    } catch (error) {
+      setError(
+        userFacingGraphQlErrorMessage(error, t("drive.actionFailed"), t),
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <details
+      className="space-y-2"
+      onToggle={(event) => {
+        if (event.currentTarget.open && !loading) void readItems(decision);
+      }}
+    >
+      <summary className="cursor-pointer font-medium">
+        {t("intake.items")}
+      </summary>
+      <SingleSelectField
+        id={decisionId}
+        label={t("label.filter")}
+        size="sm"
+        value={decision}
+        disabled={loading}
+        options={[
+          { value: "INCLUDED", label: t(DECISION_LABELS.INCLUDED) },
+          { value: "EXCLUDED", label: t(DECISION_LABELS.EXCLUDED) },
+          { value: "UNUSABLE", label: t(DECISION_LABELS.UNUSABLE) },
+        ]}
+        onValueChange={(value) => {
+          const selection = value as Decision;
+          setDecision(selection);
+          void readItems(selection);
+        }}
+      />
+      {loading ? <p role="status">{t("label.loading")}</p> : null}
+      {error ? (
+        <div>
+          <p role="alert">{error}</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={loading}
+            onClick={() =>
+              void readItems(decision, page?.nextCursor ?? undefined)
+            }
+          >
+            {t("label.retry")}
+          </Button>
+        </div>
+      ) : null}
+      {page?.items.length === 0 ? <p>{t("label.none")}</p> : null}
+      {page?.items.length ? (
+        <ul className="max-h-56 overflow-auto break-all">
+          {page.items.map((item) => (
+            <li key={item.driveFileId} className="py-1">
+              <div>
+                {item.parentPath}
+                {item.name ?? item.driveFileId}
+              </div>
+              {item.reason ? (
+                <p className={MUTED_TEXT_CLASS}>
+                  {t(
+                    INTAKE_REFUSAL_KEYS[item.reason] ??
+                      DRIVE_REFUSAL_KEYS[item.reason] ??
+                      "drive.actionFailed",
+                  )}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {page?.nextCursor && !error ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={loading}
+          onClick={() => void readItems(decision, page.nextCursor ?? undefined)}
+        >
+          {t("label.loadMore")}
+        </Button>
+      ) : null}
+    </details>
+  );
+}
+
 export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
   const client = useClient();
   const t = useTranslate();
-  const [tracked, setTracked] = React.useState(readTracked);
-  const [rootId, setRootId] = React.useState(tracked?.draft.rootId ?? "");
-  const [folder, setFolder] = React.useState<DrivePlace | null>(
-    tracked?.folder ?? null,
-  );
-  const [rows, setRows] = React.useState(() =>
-    makeRows(tracked?.draft.rules ?? []),
-  );
+  const [restoring, setRestoring] = React.useState(true);
+  const [tracked, setTracked] = React.useState<Tracked | null>(null);
+  const [rootId, setRootId] = React.useState("");
+  const [folder, setFolder] = React.useState<DrivePlace | null>(null);
+  const [rows, setRows] = React.useState<RuleRow[]>([]);
   const [picker, setPicker] = React.useState(false);
   const [preview, setPreview] = React.useState<Preview | null>(null);
   const [batch, setBatch] = React.useState<Batch | null>(null);
@@ -148,7 +274,7 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
   const active =
     tracked !== null &&
     (!batch || batch.state === "SCANNING" || batch.state === "PAUSED");
-  const blocked = busy || active;
+  const blocked = restoring || busy || active;
   const showError = React.useCallback(
     (error: unknown) => {
       setError(
@@ -202,13 +328,38 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
   }, [watching, poll]);
 
   React.useEffect(() => {
-    try {
-      if (tracked) sessionStorage.setItem(TRACKED_KEY, JSON.stringify(tracked));
-      else sessionStorage.removeItem(TRACKED_KEY);
-    } catch {
-      // The active view still works if session storage is unavailable.
-    }
-  }, [tracked]);
+    if (!restoring) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await client
+          .query<{ currentIntakeBatch: Current | null }>(
+            currentIntakeBatchQuery,
+            {},
+            { requestPolicy: "network-only" },
+          )
+          .toPromise();
+        if (cancelled) return;
+        if (!result.data) throw result.error;
+        const current = result.data.currentIntakeBatch;
+        if (current) {
+          const { batch, rootId, folderId, rules } = current;
+          setTracked({ id: batch.id, draft: { rootId, folderId, rules } });
+          setRootId(rootId);
+          setFolder({ id: folderId, name: folderId });
+          setRows(makeRows(rules));
+          setBatch(batch);
+        }
+      } catch (error) {
+        if (!cancelled) showError(error);
+      } finally {
+        if (!cancelled) setRestoring(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [client, restoring, showError]);
 
   const action = async (run: () => Promise<void>) => {
     setBusy(true);
@@ -253,7 +404,7 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
       const started = result.data.startIntakePreview;
       attempt.current = null;
       setBatch(started);
-      setTracked({ id: started.id, draft, folder });
+      setTracked({ id: started.id, draft });
     });
   };
 
@@ -278,7 +429,8 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
       )
       .toPromise();
     if (!result.data) throw result.error;
-    setProfiles(result.data.intakeProfiles);
+    const next = result.data.intakeProfiles;
+    setProfiles((previous) => mergeIntakePage(after ? previous : null, next));
   };
 
   const saveProfile = () => {
@@ -364,7 +516,9 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
           onClick={() => setPicker(true)}
         >
           <FolderOpen aria-hidden="true" />{" "}
-          {folder?.name ?? t("intake.chooseFolder")}
+          {folder?.id === root?.folderId && root
+            ? root.folderName
+            : (folder?.name ?? t("intake.chooseFolder"))}
         </Button>
       </div>
       {picker && root ? (
@@ -571,7 +725,7 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
         ) : null}
       </div>
 
-      {(busy || (active && batch === null)) && !error ? (
+      {(restoring || busy || (active && batch === null)) && !error ? (
         <p role="status" className={MUTED_TEXT_CLASS}>
           {t("label.loading")}
         </p>
@@ -622,6 +776,14 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
             </p>
           ) : null}
           <Summary counts={batch} />
+          {batch.unusable > 0 ? (
+            <p role="status" className={MUTED_TEXT_CLASS}>
+              {t("intake.unusableNotice", {
+                count: batch.unusable.toLocaleString(),
+              })}
+            </p>
+          ) : null}
+          <InventoryItems key={batch.id} batchId={batch.id} />
           {currentBatch?.state === "READY" ? (
             <form
               className="flex flex-wrap gap-2"

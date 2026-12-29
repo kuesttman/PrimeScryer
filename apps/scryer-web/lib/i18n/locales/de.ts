@@ -17442,6 +17442,17 @@ const de: LocaleDictionary = {
   "drive.picker.loadMore": "Mehr laden",
   "drive.picker.choose": "„{{folder}}“ verwenden",
   "drive.picker.chooseNone": "Zuerst eine Ablage öffnen",
+  "intake.items": "Inventareinträge",
+  "intake.included": "Einbezogen",
+  "intake.excluded": "Ausgeschlossen",
+  "intake.unusable": "Nicht nutzbar",
+  "intake.unusableNotice": "Nicht nutzbare Einträge ({{count}})",
+  "intake.refusal.profileLimit":
+    "Sie können bis zu 100 Eingangsprofile speichern.",
+  "intake.refusal.anchorUnusable":
+    "Der Stammordner oder der Eingangsordner in Google Drive ist nicht mehr zugänglich.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google hat die Fortsetzung der Drive-Auflistung abgelehnt.",
   "intake.title": "Eingang organisieren",
   "intake.chooseDrive": "Geteilte Ablage auswählen",
   "intake.chooseFolder": "Eingangsordner auswählen",

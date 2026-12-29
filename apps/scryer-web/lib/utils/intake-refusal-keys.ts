@@ -14,6 +14,8 @@ export const INTAKE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   INTAKE_BATCH_REVISION: "intake.refusal.batchRevision",
   INTAKE_REQUEST_REUSED: "intake.refusal.requestReused",
   INTAKE_PROFILE_NAME: "intake.refusal.profileName",
+  INTAKE_PROFILE_LIMIT: "intake.refusal.profileLimit",
+  INTAKE_ANCHOR_UNUSABLE: "intake.refusal.anchorUnusable",
   INTAKE_PROFILE_NOT_FOUND: "intake.refusal.profileNotFound",
   INTAKE_SCAN_FAILED: "intake.refusal.scanFailed",
 };

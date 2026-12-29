@@ -17235,6 +17235,16 @@ const hu: LocaleDictionary = {
   "drive.picker.loadMore": "Továbbiak betöltése",
   "drive.picker.choose": "„{{folder}}” használata",
   "drive.picker.chooseNone": "Előbb nyisson meg egy meghajtót",
+  "intake.items": "Leltárelemek",
+  "intake.included": "Bevett",
+  "intake.excluded": "Kizárt",
+  "intake.unusable": "Nem használható",
+  "intake.unusableNotice": "Nem használható elemek ({{count}})",
+  "intake.refusal.profileLimit": "Legfeljebb 100 beérkezési profilt menthet.",
+  "intake.refusal.anchorUnusable":
+    "A Drive gyökérmappája vagy beérkezési mappája már nem érhető el.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "A Google elutasította a Drive-listázás folytatását.",
   "intake.title": "Beérkező fájlok rendezése",
   "intake.chooseDrive": "Válasszon megosztott meghajtót",
   "intake.chooseFolder": "Beérkező mappa kiválasztása",

@@ -17206,6 +17206,16 @@ const sr: LocaleDictionary = {
   "drive.picker.loadMore": "Учитај још",
   "drive.picker.choose": "Користи „{{folder}}“",
   "drive.picker.chooseNone": "Прво отворите диск",
+  "intake.items": "Ставке инвентара",
+  "intake.included": "Укључене",
+  "intake.excluded": "Изузете",
+  "intake.unusable": "Неупотребљиве",
+  "intake.unusableNotice": "Неупотребљиве ставке ({{count}})",
+  "intake.refusal.profileLimit": "Можете да сачувате до 100 профила за пријем.",
+  "intake.refusal.anchorUnusable":
+    "Коренска или пријемна фасцикла на Диску више није доступна.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google је одбио наставак листања на Диску.",
   "intake.title": "Организуј улазне датотеке",
   "intake.chooseDrive": "Изаберите дељени диск",
   "intake.chooseFolder": "Изабери улазну фасциклу",

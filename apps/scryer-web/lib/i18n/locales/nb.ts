@@ -17224,6 +17224,16 @@ const nb: LocaleDictionary = {
   "drive.picker.loadMore": "Last inn flere",
   "drive.picker.choose": "Bruk «{{folder}}»",
   "drive.picker.chooseNone": "Åpne en disk først",
+  "intake.items": "Elementer i inventaret",
+  "intake.included": "Inkludert",
+  "intake.excluded": "Utelatt",
+  "intake.unusable": "Ubrukelige",
+  "intake.unusableNotice": "Ubrukelige elementer ({{count}})",
+  "intake.refusal.profileLimit": "Du kan lagre opptil 100 inntaksprofiler.",
+  "intake.refusal.anchorUnusable":
+    "Rotmappen eller inntaksmappen i Disk er ikke lenger tilgjengelig.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google avviste fortsettelsen av Disk-listen.",
   "intake.title": "Organiser innkommende filer",
   "intake.chooseDrive": "Velg en delt disk",
   "intake.chooseFolder": "Velg inngangsmappe",

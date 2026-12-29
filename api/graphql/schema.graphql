@@ -4145,6 +4145,25 @@ input CreateUserInput {
 	libraryPermissions: [LibraryPermissionGrantInput!]!
 }
 
+type CurrentIntakeBatchPayload {
+	"""
+	The restored batch state and counts.
+	"""
+	batch: IntakeBatchPayload!
+	"""
+	The configured root folder ID at the start of the scan.
+	"""
+	rootId: ID!
+	"""
+	The selected intake folder ID.
+	"""
+	folderId: ID!
+	"""
+	The rules used to start the scan, in evaluation order.
+	"""
+	rules: [IntakeProfileRulePayload!]!
+}
+
 """
 One cutoff-unmet target with its current and target quality tiers and convergence state.
 """
@@ -13161,11 +13180,20 @@ type IntConfigValuePayload {
 }
 
 type IntakeBatchPayload {
+	"""
+	The intake batch ID.
+	"""
 	id: ID!
+	"""
+	The current state of the scan.
+	"""
 	state: IntakeInventoryState!
+	"""
+	The control revision used to reject stale scan results and profile saves.
+	"""
 	revision: Long!
 	"""
-	Entries received from Drive, including repeated entries and shortcuts.
+	Distinct Drive entries observed so far, including shortcuts.
 	"""
 	observed: Long!
 	"""
@@ -13185,9 +13213,16 @@ type IntakeBatchPayload {
 	"""
 	admittedBytes: Long!
 	"""
+	Entries the scan could not use.
+	"""
+	unusable: Int!
+	"""
 	Stable reason for a failed or interrupted scan.
 	"""
 	reason: String
+	"""
+	The time when this inventory expires, in RFC 3339.
+	"""
 	expiresAt: String!
 }
 
@@ -13299,13 +13334,44 @@ enum IntakeFilterTarget {
 }
 
 enum IntakeInventoryDecision {
+	"""
+	The filters admitted the entry.
+	"""
 	INCLUDED
+	"""
+	The filters excluded the entry.
+	"""
 	EXCLUDED
+	"""
+	The scan could not use the entry.
+	"""
 	UNUSABLE
 }
 
 type IntakeInventoryItemPayload {
+	"""
+	The position assigned on first observation.
+	"""
 	sequence: Long!
+	"""
+	The entry ID in Google Drive.
+	"""
+	driveFileId: ID!
+	"""
+	The name observed in Drive.
+	"""
+	name: String
+	"""
+	The parent path relative to the intake folder, empty for direct children.
+	"""
+	parentPath: String
+	"""
+	The stable reason code for an unusable entry.
+	"""
+	reason: String
+	"""
+	The inventory decision for the entry.
+	"""
 	decision: IntakeInventoryDecision!
 	"""
 	Index of the first matching rule, starting at zero.
@@ -13315,20 +13381,47 @@ type IntakeInventoryItemPayload {
 	Path relative to the intake folder, only for admitted entries.
 	"""
 	path: String
+	"""
+	Whether the entry is a file or directory.
+	"""
 	target: IntakeFilterTarget
+	"""
+	Known size in bytes for an admitted file.
+	"""
 	sizeBytes: Long
 }
 
 type IntakeInventoryItemsPayload {
+	"""
+	The entries in this page.
+	"""
 	items: [IntakeInventoryItemPayload!]!
+	"""
+	The cursor for the next page, when one exists.
+	"""
 	nextCursor: String
 }
 
 enum IntakeInventoryState {
+	"""
+	The batch is scanning Drive.
+	"""
 	SCANNING
+	"""
+	The batch can be resumed.
+	"""
 	PAUSED
+	"""
+	The inventory is complete.
+	"""
 	READY
+	"""
+	The scan ended with a reason.
+	"""
 	FAILED
+	"""
+	The operator cancelled the scan.
+	"""
 	CANCELLED
 }
 
@@ -13352,23 +13445,59 @@ type IntakeItemPayload {
 }
 
 type IntakeProfilePayload {
+	"""
+	The saved profile ID.
+	"""
 	id: ID!
+	"""
+	The profile name chosen by the caller.
+	"""
 	name: String!
+	"""
+	The shared drive ID.
+	"""
 	driveId: ID!
+	"""
+	The configured root folder ID.
+	"""
 	rootId: ID!
+	"""
+	The selected intake folder ID.
+	"""
 	folderId: ID!
+	"""
+	The saved rules in evaluation order.
+	"""
 	rules: [IntakeProfileRulePayload!]!
 }
 
 type IntakeProfileRulePayload {
+	"""
+	What to do when this rule matches.
+	"""
 	action: IntakeFilterAction!
+	"""
+	The kind of entry this rule matches.
+	"""
 	target: IntakeFilterTarget!
+	"""
+	The pattern language used by the rule.
+	"""
 	syntax: IntakeFilterSyntax!
+	"""
+	The pattern applied to a relative intake path.
+	"""
 	pattern: String!
 }
 
 type IntakeProfilesPayload {
+	"""
+	The profiles in this page.
+	"""
 	items: [IntakeProfilePayload!]!
+	"""
+	The cursor for the next page, when one exists.
+	"""
 	nextCursor: String
 }
 
@@ -35542,15 +35671,50 @@ type QueryRoot {
 	"""
 	The caller's intake scan and its current counts.
 	"""
-	intakeBatch(id: ID!): IntakeBatchPayload!
+	intakeBatch(
+		"""
+		The intake batch ID.
+		"""
+		id: ID!
+	): IntakeBatchPayload!
+	"""
+	The caller's most recent unexpired intake batch and its original draft.
+	"""
+	currentIntakeBatch: CurrentIntakeBatchPayload
 	"""
 	Entries from the caller's scan, ordered by observation. Defaults to 50 and allows at most 100.
 	"""
-	intakeItems(batchId: ID!, after: String, first: Int, decision: IntakeInventoryDecision): IntakeInventoryItemsPayload!
+	intakeItems(
+		"""
+		The intake batch ID.
+		"""
+		batchId: ID!,
+		"""
+		The cursor returned for the same batch and decision.
+		"""
+		after: String,
+		"""
+		The maximum number of entries to return.
+		"""
+		first: Int,
+		"""
+		Restrict the page to this decision.
+		"""
+		decision: IntakeInventoryDecision
+	): IntakeInventoryItemsPayload!
 	"""
 	The caller's saved intake profiles. Defaults to 50 and allows at most 100.
 	"""
-	intakeProfiles(after: String, first: Int): IntakeProfilesPayload!
+	intakeProfiles(
+		"""
+		The cursor returned by the previous profile page.
+		"""
+		after: String,
+		"""
+		The maximum number of profiles to return.
+		"""
+		first: Int
+	): IntakeProfilesPayload!
 	"""
 	Overlay settings, libraries, templates and progress. Only the parts
 	selected are read. Requires catalog or library settings access.

@@ -11,6 +11,7 @@ const batch = `
   revision
   observed
   reason
+  unusable
   ${counts}
 `;
 
@@ -24,6 +25,22 @@ export const previewIntakeFilterPageQuery = `query PreviewIntakeFilterPage($inpu
 
 export const intakeBatchQuery = `query IntakeBatch($id: ID!) {
   intakeBatch(id: $id) { ${batch} }
+}`;
+
+export const currentIntakeBatchQuery = `query CurrentIntakeBatch {
+  currentIntakeBatch {
+    batch { ${batch} }
+    rootId
+    folderId
+    rules { action target syntax pattern }
+  }
+}`;
+
+export const intakeItemsQuery = `query IntakeItems($batchId: ID!, $after: String, $decision: IntakeInventoryDecision!) {
+  intakeItems(batchId: $batchId, after: $after, decision: $decision) {
+    items { driveFileId name parentPath reason }
+    nextCursor
+  }
 }`;
 
 export const startIntakePreviewMutation = `mutation StartIntakePreview($input: StartIntakePreviewInput!) {

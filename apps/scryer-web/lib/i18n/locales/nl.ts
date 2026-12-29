@@ -17282,6 +17282,17 @@ const nl: LocaleDictionary = {
   "drive.picker.loadMore": "Meer laden",
   "drive.picker.choose": "“{{folder}}” gebruiken",
   "drive.picker.chooseNone": "Open eerst een drive",
+  "intake.items": "Inventarisitems",
+  "intake.included": "Opgenomen",
+  "intake.excluded": "Uitgesloten",
+  "intake.unusable": "Onbruikbaar",
+  "intake.unusableNotice": "Onbruikbare items ({{count}})",
+  "intake.refusal.profileLimit":
+    "Je kunt maximaal 100 invoerprofielen opslaan.",
+  "intake.refusal.anchorUnusable":
+    "De hoofdmap of invoermap in Drive is niet meer toegankelijk.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google heeft het vervolg van de Drive-lijst geweigerd.",
   "intake.title": "Invoer ordenen",
   "intake.chooseDrive": "Kies een gedeelde Drive",
   "intake.chooseFolder": "Kies de invoermap",

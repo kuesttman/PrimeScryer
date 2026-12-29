@@ -37,3 +37,18 @@ export function sameIntakeDraft(
     })
   );
 }
+
+export function mergeIntakePage<T extends { id: string }>(
+  previous: { items: T[]; nextCursor: string | null } | null,
+  next: { items: T[]; nextCursor: string | null },
+) {
+  if (!previous) return next;
+  const known = new Set(previous.items.map((item) => item.id));
+  return {
+    items: [
+      ...previous.items,
+      ...next.items.filter((item) => !known.has(item.id)),
+    ],
+    nextCursor: next.nextCursor,
+  };
+}

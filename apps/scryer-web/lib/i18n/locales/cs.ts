@@ -16982,6 +16982,16 @@ const cs: LocaleDictionary = {
   "drive.picker.loadMore": "Načíst další",
   "drive.picker.choose": "Použít „{{folder}}“",
   "drive.picker.chooseNone": "Nejprve otevřete disk",
+  "intake.items": "Položky inventáře",
+  "intake.included": "Zahrnuté",
+  "intake.excluded": "Vyloučené",
+  "intake.unusable": "Nepoužitelné",
+  "intake.unusableNotice": "Nepoužitelné položky ({{count}})",
+  "intake.refusal.profileLimit": "Můžete uložit nejvýše 100 profilů příjmu.",
+  "intake.refusal.anchorUnusable":
+    "Kořenová nebo příjmová složka na Disku už není přístupná.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google odmítl pokračování výpisu z Disku.",
   "intake.title": "Uspořádat vstup",
   "intake.chooseDrive": "Vyberte sdílený disk",
   "intake.chooseFolder": "Vybrat vstupní složku",

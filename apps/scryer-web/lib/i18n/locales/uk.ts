@@ -17230,6 +17230,17 @@ const uk: LocaleDictionary = {
   "drive.picker.loadMore": "Завантажити ще",
   "drive.picker.choose": "Використати «{{folder}}»",
   "drive.picker.chooseNone": "Спочатку відкрийте диск",
+  "intake.items": "Елементи інвентаризації",
+  "intake.included": "Включені",
+  "intake.excluded": "Виключені",
+  "intake.unusable": "Непридатні",
+  "intake.unusableNotice": "Непридатні елементи ({{count}})",
+  "intake.refusal.profileLimit":
+    "Можна зберегти щонайбільше 100 профілів вхідної папки.",
+  "intake.refusal.anchorUnusable":
+    "Коренева або вхідна папка на Диску більше недоступна.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google відхилив запит на продовження списку з Диска.",
   "intake.title": "Упорядкувати вхідні файли",
   "intake.chooseDrive": "Виберіть спільний диск",
   "intake.chooseFolder": "Вибрати вхідну папку",

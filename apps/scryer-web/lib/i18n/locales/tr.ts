@@ -16926,6 +16926,17 @@ const tr: LocaleDictionary = {
   "drive.picker.loadMore": "Daha fazla yükle",
   "drive.picker.choose": "“{{folder}}” klasörünü kullan",
   "drive.picker.chooseNone": "Önce bir drive açın",
+  "intake.items": "Envanter öğeleri",
+  "intake.included": "Dahil edilenler",
+  "intake.excluded": "Hariç tutulanlar",
+  "intake.unusable": "Kullanılamayanlar",
+  "intake.unusableNotice": "Kullanılamayan öğeler ({{count}})",
+  "intake.refusal.profileLimit":
+    "En fazla 100 giriş profili kaydedebilirsiniz.",
+  "intake.refusal.anchorUnusable":
+    "Drive kök klasörüne veya giriş klasörüne artık erişilemiyor.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google, Drive listesini sürdürme isteğini reddetti.",
   "intake.title": "Gelen dosyaları düzenle",
   "intake.chooseDrive": "Paylaşılan sürücü seçin",
   "intake.chooseFolder": "Gelen dosya klasörünü seç",

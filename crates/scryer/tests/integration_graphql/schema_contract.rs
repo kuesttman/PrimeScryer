@@ -1024,9 +1024,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"intakeBatch"));
     assert!(query_field_names.contains(&"intakeItems"));
     assert!(query_field_names.contains(&"intakeProfiles"));
-    // The intake inventory adds three queries: 277->280.
+    assert!(query_field_names.contains(&"currentIntakeBatch"));
+    assert!(public_type_names.contains(&"CurrentIntakeBatchPayload"));
+    // The intake inventory adds four queries: 277->281.
     assert_eq!(
-        query_field_count, 280,
+        query_field_count, 281,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2342,8 +2344,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Episode file segments add four objects, two inputs and two enums: 1424->1432.
         // Segment records add two payloads and one enum: 1432->1435.
         // Intake filter preview adds three objects, two inputs and three enums: 1435->1443.
-        // The intake inventory adds six objects, one input and two enums: 1443->1452.
-        1452,
+        // The intake inventory adds seven objects, one input and two enums: 1443->1453.
+        1453,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2525,8 +2527,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Episode file segments add four payloads: 754->758.
     // Segment records add two payloads: 758->760.
     // Intake filter preview adds three payloads: 760->763.
-    // The intake inventory adds six payloads: 763->769.
-    assert_eq!(kind_count("OBJECT"), 769);
+    // The intake inventory adds seven payloads: 763->770.
+    assert_eq!(kind_count("OBJECT"), 770);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

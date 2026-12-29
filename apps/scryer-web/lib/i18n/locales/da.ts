@@ -17188,6 +17188,16 @@ const da: LocaleDictionary = {
   "drive.picker.loadMore": "Indlæs flere",
   "drive.picker.choose": "Brug “{{folder}}”",
   "drive.picker.chooseNone": "Åbn først et drev",
+  "intake.items": "Elementer i inventaret",
+  "intake.included": "Inkluderet",
+  "intake.excluded": "Udeladt",
+  "intake.unusable": "Ubrugelige",
+  "intake.unusableNotice": "Ubrugelige elementer ({{count}})",
+  "intake.refusal.profileLimit": "Du kan gemme op til 100 indlæsningsprofiler.",
+  "intake.refusal.anchorUnusable":
+    "Rodmappen eller indlæsningsmappen på Drev er ikke længere tilgængelig.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google afviste fortsættelsen af listen fra Drev.",
   "intake.title": "Organiser indgående filer",
   "intake.chooseDrive": "Vælg et fællesdrev",
   "intake.chooseFolder": "Vælg indgangsmappe",

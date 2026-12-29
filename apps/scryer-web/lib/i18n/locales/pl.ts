@@ -17338,6 +17338,17 @@ const pl: LocaleDictionary = {
   "drive.picker.loadMore": "Wczytaj więcej",
   "drive.picker.choose": "Użyj „{{folder}}”",
   "drive.picker.chooseNone": "Najpierw otwórz dysk",
+  "intake.items": "Pozycje inwentarza",
+  "intake.included": "Uwzględnione",
+  "intake.excluded": "Wykluczone",
+  "intake.unusable": "Nieużyteczne",
+  "intake.unusableNotice": "Nieużyteczne pozycje ({{count}})",
+  "intake.refusal.profileLimit":
+    "Możesz zapisać maksymalnie 100 profili wejściowych.",
+  "intake.refusal.anchorUnusable":
+    "Folder główny lub folder wejściowy na Dysku nie jest już dostępny.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google odrzucił kontynuację wyświetlania listy z Dysku.",
   "intake.title": "Porządkuj pliki przychodzące",
   "intake.chooseDrive": "Wybierz dysk współdzielony",
   "intake.chooseFolder": "Wybierz folder wejściowy",

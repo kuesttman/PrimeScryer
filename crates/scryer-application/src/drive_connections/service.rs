@@ -314,6 +314,7 @@ impl DriveConnections {
                 IntakeScope {
                     root: &root,
                     entry: None,
+                    ancestors: None,
                 },
                 folder_id,
                 first,
@@ -374,33 +375,65 @@ impl DriveConnections {
         &self,
         snapshot: &crate::intake::InventorySnapshot,
         folder: &crate::intake::InventoryFolder,
+        ancestors: &mut crate::intake::IntakeAncestorCache,
     ) -> AppResult<crate::intake::IntakeChildren> {
-        use crate::intake::{IntakePath, IntakeScope, PAGE_BUDGET, refusal as intake};
-        let root = self.intake_root(&snapshot.source.root_id).await?;
-        if root.drive_id != snapshot.source.drive_id {
-            return Err(intake::refused(intake::FOLDER_OUTSIDE_ROOT, None, None));
-        }
+        use crate::intake::{IntakePath, IntakeScope, PAGE_BUDGET};
+        let root = self.inventory_root(snapshot).await?;
         let credential = self.primary_credential().await?;
         if credential.account_id != snapshot.account_id
             || credential.revision != snapshot.credential_revision
         {
             return Err(refused(refusal::CREDENTIAL_CHANGED));
         }
-        self.read_intake_page(
-            &credential,
-            IntakeScope {
-                root: &root,
-                entry: Some(IntakePath {
-                    folder_id: &snapshot.source.folder_id,
-                    relative_path: &folder.path,
-                }),
-            },
-            &folder.id,
-            folder.page_size,
-            folder.token.as_deref(),
-            tokio::time::Instant::now() + PAGE_BUDGET,
-        )
-        .await
+        let result = self
+            .read_intake_page(
+                &credential,
+                IntakeScope {
+                    root: &root,
+                    entry: Some(IntakePath {
+                        folder_id: &snapshot.source.folder_id,
+                        relative_path: &folder.path,
+                    }),
+                    ancestors: Some((ancestors, self.intake_now())),
+                },
+                &folder.id,
+                folder.page_size,
+                folder.token.as_deref(),
+                tokio::time::Instant::now() + PAGE_BUDGET,
+            )
+            .await;
+        // Switching the primary account need not retire the previous client.
+        // Recheck bindings before using the answer, even on an item failure.
+        self.inventory_root(snapshot).await?;
+        let primary = self.store.primary_secret().await?;
+        if !primary.is_some_and(|(account, _)| {
+            account.id == snapshot.account_id
+                && account.credential_revision == snapshot.credential_revision
+        }) {
+            return Err(refused(refusal::CREDENTIAL_CHANGED));
+        }
+        result
+    }
+
+    async fn inventory_root(
+        &self,
+        snapshot: &crate::intake::InventorySnapshot,
+    ) -> AppResult<DriveRoot> {
+        use crate::intake::refusal as intake;
+        let root = self
+            .intake_root(&snapshot.source.root_id)
+            .await
+            .map_err(|error| {
+                if error.validation_reason() == Some(intake::FOLDER_OUTSIDE_ROOT) {
+                    intake::refused(intake::ANCHOR_UNUSABLE, None, None)
+                } else {
+                    error
+                }
+            })?;
+        if root.drive_id != snapshot.source.drive_id {
+            return Err(intake::refused(intake::ANCHOR_UNUSABLE, None, None));
+        }
+        Ok(root)
     }
 
     async fn read_intake_page(
@@ -427,8 +460,8 @@ impl DriveConnections {
                 None,
                 Some(("depth", MAX_DEPTH)),
             )),
-            Err(intake::FOLDER_OUTSIDE_ROOT) => {
-                Err(intake::refused(intake::FOLDER_OUTSIDE_ROOT, None, None))
+            Err(reason @ (intake::FOLDER_OUTSIDE_ROOT | intake::ANCHOR_UNUSABLE)) => {
+                Err(intake::refused(reason, None, None))
             }
             result => self.used(credential, result).await,
         }

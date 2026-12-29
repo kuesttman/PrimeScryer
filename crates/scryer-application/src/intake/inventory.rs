@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -16,6 +17,52 @@ use crate::{AppError, AppResult};
 
 pub const INVENTORY_LIMIT: i64 = 250_000;
 pub const INVENTORY_PAGE: u32 = 200;
+pub const PROFILE_LIMIT: i64 = 100;
+pub const MAX_FOLDER_RESTARTS: i64 = 2;
+const ANCESTOR_TTL: chrono::Duration = chrono::Duration::minutes(5);
+const ANCESTOR_LIMIT: usize = 256;
+
+/// A folder whose kind, drive, and parent cardinality have been checked.
+#[derive(Clone, Debug)]
+pub struct IntakeAncestor {
+    pub name: String,
+    pub parent: Option<String>,
+    pub can_list_children: bool,
+}
+
+/// Metadata belongs to one active worker revision. Entries never extend their
+/// lifetime on a cache hit.
+#[derive(Default)]
+pub struct IntakeAncestorCache {
+    entries: HashMap<String, (DateTime<Utc>, IntakeAncestor)>,
+}
+
+impl IntakeAncestorCache {
+    pub fn get(&self, id: &str, now: DateTime<Utc>) -> Option<IntakeAncestor> {
+        let (at, value) = self.entries.get(id)?;
+        (now >= *at && now - *at < ANCESTOR_TTL).then(|| value.clone())
+    }
+
+    pub fn insert(&mut self, id: String, value: IntakeAncestor, at: DateTime<Utc>) {
+        if self.entries.len() == ANCESTOR_LIMIT
+            && !self.entries.contains_key(&id)
+            && let Some(oldest) = self
+                .entries
+                .iter()
+                .min_by_key(|(_, (at, _))| *at)
+                .map(|(key, _)| key.clone())
+        {
+            self.entries.remove(&oldest);
+        }
+        self.entries.insert(id, (at, value));
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.entries.len()
+    }
+}
+
 pub const PREVIEW_TTL: chrono::Duration = chrono::Duration::hours(24);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -105,6 +152,8 @@ pub struct InventorySummary {
     pub default_matches: u32,
     pub pruned_directories: u32,
     pub admitted_bytes: i64,
+    #[serde(default)]
+    pub unusable: u32,
 }
 
 #[derive(Debug)]
@@ -116,6 +165,13 @@ pub struct InventoryBatch {
     pub summary: InventorySummary,
     pub reason: Option<String>,
     pub expires_at: DateTime<Utc>,
+}
+
+#[derive(Debug)]
+pub struct CurrentInventoryBatch {
+    pub batch: InventoryBatch,
+    pub source: InventorySource,
+    pub rules: Vec<FilterRule>,
 }
 
 #[derive(Clone, Debug)]
@@ -131,11 +187,14 @@ pub struct InventoryFolder {
     pub path: String,
     pub token: Option<String>,
     pub page_size: u32,
+    pub restarts: i64,
 }
 
 #[derive(Clone, Debug)]
 pub struct InventoryObservation {
     pub id: String,
+    pub name: String,
+    pub reason: Option<&'static str>,
     pub decision: InventoryDecision,
     pub rule_index: Option<usize>,
     pub path: Option<String>,
@@ -146,6 +205,7 @@ pub struct InventoryObservation {
 #[derive(Clone, Debug)]
 pub struct InventoryPage {
     pub observed: usize,
+    pub skipped_ids: Vec<String>,
     pub items: Vec<InventoryObservation>,
     pub next_token: Option<String>,
 }
@@ -153,6 +213,10 @@ pub struct InventoryPage {
 #[derive(Debug)]
 pub struct InventoryItem {
     pub sequence: i64,
+    pub drive_file_id: String,
+    pub name: Option<String>,
+    pub parent_path: Option<String>,
+    pub reason: Option<String>,
     pub decision: InventoryDecision,
     pub rule_index: Option<i64>,
     pub path: Option<String>,
@@ -184,6 +248,11 @@ pub trait InventoryRepository: Send + Sync {
         now: DateTime<Utc>,
     ) -> AppResult<InventoryBatch>;
     async fn batch(&self, owner: &str, id: &str, now: DateTime<Utc>) -> AppResult<InventoryBatch>;
+    async fn current(
+        &self,
+        owner: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<Option<CurrentInventoryBatch>>;
     async fn change(
         &self,
         owner: &str,
@@ -202,6 +271,13 @@ pub trait InventoryRepository: Send + Sync {
         work: &InventoryWork,
         folder: &InventoryFolder,
         page: InventoryPage,
+        now: DateTime<Utc>,
+    ) -> AppResult<()>;
+    async fn recover_folder(
+        &self,
+        work: &InventoryWork,
+        folder: &InventoryFolder,
+        recovery: InventoryFolderRecovery,
         now: DateTime<Utc>,
     ) -> AppResult<()>;
     async fn finish(
@@ -236,6 +312,12 @@ pub trait InventoryRepository: Send + Sync {
     ) -> AppResult<InventoryList<InventoryProfile>>;
     async fn delete_profile(&self, owner: &str, id: &str) -> AppResult<()>;
     async fn prune_chunk(&self, now: DateTime<Utc>) -> AppResult<bool>;
+}
+
+#[derive(Clone, Copy)]
+pub enum InventoryFolderRecovery {
+    Restart,
+    Unusable(&'static str),
 }
 
 pub struct Inventory {
@@ -298,6 +380,10 @@ impl Inventory {
     pub async fn batch(&self, owner: &str, id: &str) -> AppResult<InventoryBatch> {
         check_id(id, refusal::BATCH_NOT_FOUND)?;
         self.store.batch(owner, id, Utc::now()).await
+    }
+
+    pub async fn current(&self, owner: &str) -> AppResult<Option<CurrentInventoryBatch>> {
+        self.store.current(owner, Utc::now()).await
     }
 
     pub async fn change(
@@ -485,7 +571,7 @@ async fn compile(
 
 pub struct InventoryWorker<'a> {
     inventory: &'a Inventory,
-    active: Option<(InventoryWork, Arc<Filter>)>,
+    active: Option<(InventoryWork, Arc<Filter>, IntakeAncestorCache)>,
 }
 
 impl InventoryWorker<'_> {
@@ -496,19 +582,26 @@ impl InventoryWorker<'_> {
             let Some(work) = store.work(drive.intake_now()).await? else {
                 return Ok(false);
             };
-            let permit = SLOT
-                .clone()
-                .acquire_owned()
-                .await
-                .map_err(|_| AppError::Repository("intake filter worker unavailable".into()))?;
-            match compile(work.snapshot.rules.clone(), permit).await {
-                Ok((_, filter)) => self.active = Some((work, filter)),
+            let compiled =
+                match tokio::time::timeout(PAGE_BUDGET, SLOT.clone().acquire_owned()).await {
+                    Ok(Ok(permit)) => compile(work.snapshot.rules.clone(), permit).await,
+                    Ok(Err(_)) => {
+                        return Err(AppError::Repository(
+                            "intake filter worker unavailable".into(),
+                        ));
+                    }
+                    Err(_) => Err(refusal::refused(refusal::FILTER_BUSY, None, None)),
+                };
+            match compiled {
+                Ok((_, filter)) => {
+                    self.active = Some((work, filter, IntakeAncestorCache::default()));
+                }
                 Err(error) => {
                     let reason = error.validation_reason().unwrap_or(refusal::SCAN_FAILED);
                     store
                         .finish(
                             &work,
-                            InventoryState::Failed,
+                            inventory_failure_state(reason),
                             Some(reason),
                             drive.intake_now(),
                         )
@@ -517,7 +610,7 @@ impl InventoryWorker<'_> {
                 }
             }
         }
-        let (work, filter) = self.active.as_ref().expect("checked active inventory");
+        let (work, filter, ancestors) = self.active.as_mut().expect("checked active inventory");
         let Some(folder) = store.next_folder(work, drive.intake_now()).await? else {
             store
                 .finish(work, InventoryState::Ready, None, drive.intake_now())
@@ -525,28 +618,51 @@ impl InventoryWorker<'_> {
             self.active = None;
             return Ok(true);
         };
-        let result = match Self::read_page(drive, work, &folder, filter.clone()).await {
+        let result = match Self::read_page(drive, work, &folder, filter.clone(), ancestors).await {
             Ok(page) => store.accept(work, &folder, page, drive.intake_now()).await,
             Err(error) => Err(error),
         };
         if let Err(error) = result {
-            // Repository failures retain the exact cursor for a bounded
-            // backoff. Named Drive and filter failures are visible on the batch.
+            // Repository failures retain the exact cursor for the worker's backoff.
             let Some(reason) = error.validation_reason() else {
                 return Err(error);
             };
-            let state = if matches!(
-                reason,
-                drive_refusal::UNAVAILABLE | drive_refusal::RATE_LIMITED
-            ) {
-                InventoryState::Paused
+            let recovery = if reason == drive_refusal::PAGE_TOKEN_REJECTED
+                && folder.token.is_some()
+                && folder.restarts < MAX_FOLDER_RESTARTS
+            {
+                Some(InventoryFolderRecovery::Restart)
+            } else if folder.id != work.snapshot.source.folder_id
+                && folder.id != work.snapshot.source.root_id
+                && matches!(
+                    reason,
+                    drive_refusal::FOLDER_NOT_LISTABLE
+                        | drive_refusal::LISTING_INCOMPLETE
+                        | refusal::FOLDER_OUTSIDE_ROOT
+                        | drive_refusal::ITEM_NOT_FOUND
+                        | drive_refusal::PAGE_TOKEN_REJECTED
+                        | refusal::FILTER_LIMIT
+                )
+            {
+                Some(InventoryFolderRecovery::Unusable(reason))
             } else {
-                InventoryState::Failed
+                None
             };
-            store
-                .finish(work, state, Some(reason), drive.intake_now())
-                .await?;
-            self.active = None;
+            if let Some(recovery) = recovery {
+                store
+                    .recover_folder(work, &folder, recovery, drive.intake_now())
+                    .await?;
+            } else {
+                store
+                    .finish(
+                        work,
+                        inventory_failure_state(reason),
+                        Some(reason),
+                        drive.intake_now(),
+                    )
+                    .await?;
+                self.active = None;
+            }
         }
         Ok(true)
     }
@@ -556,10 +672,13 @@ impl InventoryWorker<'_> {
         work: &InventoryWork,
         folder: &InventoryFolder,
         filter: Arc<Filter>,
+        ancestors: &mut IntakeAncestorCache,
     ) -> AppResult<InventoryPage> {
-        let children = drive.inventory_page(&work.snapshot, folder).await?;
+        let children = drive
+            .inventory_page(&work.snapshot, folder, ancestors)
+            .await?;
         if children.observed > folder.page_size as usize
-            || children.items.len() > children.observed
+            || children.items.len() + children.skipped_ids.len() != children.observed
             || children.next_page_token.as_ref().is_some_and(|token| {
                 token.is_empty()
                     || token.len() > MAX_TOKEN_BYTES
@@ -581,6 +700,8 @@ impl InventoryWorker<'_> {
                 .map(|item| {
                     let mut result = InventoryObservation {
                         id: item.id,
+                        name: item.name,
+                        reason: None,
                         target: item.target,
                         decision: InventoryDecision::Unusable,
                         path: None,
@@ -588,30 +709,97 @@ impl InventoryWorker<'_> {
                         size_bytes: None,
                     };
                     let directory = item.target == FilterTarget::Directory;
-                    if let Ok(name) = preview_path(&item.name, directory)
-                        && parent.len() + name.len() <= MAX_PATH_BYTES
-                    {
-                        let path = format!("{parent}{name}");
-                        let matched = filter.evaluate(item.target, &path);
-                        result.rule_index = matched.rule_index;
-                        if matched.action == FilterAction::Include {
-                            result.decision = InventoryDecision::Included;
-                            result.path = Some(path);
-                            result.size_bytes = item.size_bytes.filter(|_| !directory);
-                        } else {
-                            result.decision = InventoryDecision::Excluded;
+                    let name = match preview_path(&result.name, directory) {
+                        Ok(name) if parent.len() + name.len() <= MAX_PATH_BYTES => name,
+                        invalid => {
+                            result.reason = Some(invalid.err().unwrap_or(refusal::FILTER_LIMIT));
+                            return result;
                         }
+                    };
+                    let path = format!("{parent}{name}");
+                    let matched = filter.evaluate(item.target, &path);
+                    result.rule_index = matched.rule_index;
+                    if matched.action == FilterAction::Exclude {
+                        result.decision = InventoryDecision::Excluded;
+                    } else if directory && !item.can_list_children {
+                        result.reason = Some(drive_refusal::FOLDER_NOT_LISTABLE);
+                    } else {
+                        result.decision = InventoryDecision::Included;
+                        result.path = Some(path);
+                        result.size_bytes = item.size_bytes.filter(|_| !directory);
                     }
                     result
                 })
                 .collect();
             Ok(InventoryPage {
                 observed: children.observed,
+                skipped_ids: children.skipped_ids,
                 items,
                 next_token: children.next_page_token,
             })
         })
         .await
         .map_err(worker_failed)?
+    }
+}
+
+fn inventory_failure_state(reason: &str) -> InventoryState {
+    if matches!(
+        reason,
+        drive_refusal::UNAVAILABLE
+            | drive_refusal::RATE_LIMITED
+            | drive_refusal::DAILY_LIMIT_EXCEEDED
+            | refusal::FILTER_BUSY
+    ) {
+        InventoryState::Paused
+    } else {
+        InventoryState::Failed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ancestor_cache_is_bounded_and_expires_from_observation() {
+        let now = DateTime::from_timestamp(1_800_000_000, 0).unwrap();
+        let mut cache = IntakeAncestorCache::default();
+        let ancestor = IntakeAncestor {
+            name: "Folder".into(),
+            parent: Some("root".into()),
+            can_list_children: true,
+        };
+        cache.insert("early".into(), ancestor.clone(), now);
+        assert!(
+            cache
+                .get("early", now + chrono::Duration::seconds(299))
+                .is_some()
+        );
+        assert!(
+            cache
+                .get("early", now + chrono::Duration::minutes(5))
+                .is_none()
+        );
+        for index in 0..257 {
+            cache.insert(index.to_string(), ancestor.clone(), now);
+        }
+        assert_eq!(cache.len(), 256);
+    }
+
+    #[test]
+    fn filter_slot_contention_and_temporary_drive_errors_pause() {
+        for reason in [
+            refusal::FILTER_BUSY,
+            drive_refusal::DAILY_LIMIT_EXCEEDED,
+            drive_refusal::UNAVAILABLE,
+            drive_refusal::RATE_LIMITED,
+        ] {
+            assert_eq!(inventory_failure_state(reason), InventoryState::Paused);
+        }
+        assert_eq!(
+            inventory_failure_state(drive_refusal::AUTH_FAILED),
+            InventoryState::Failed
+        );
     }
 }

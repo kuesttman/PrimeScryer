@@ -17375,6 +17375,16 @@ const pt_BR: LocaleDictionary = {
   "drive.picker.loadMore": "Carregar mais",
   "drive.picker.choose": "Usar “{{folder}}”",
   "drive.picker.chooseNone": "Abra um drive primeiro",
+  "intake.items": "Itens do inventário",
+  "intake.included": "Incluídos",
+  "intake.excluded": "Excluídos",
+  "intake.unusable": "Inutilizáveis",
+  "intake.unusableNotice": "Itens inutilizáveis ({{count}})",
+  "intake.refusal.profileLimit": "Você pode salvar até 100 perfis de entrada.",
+  "intake.refusal.anchorUnusable":
+    "A pasta raiz ou a pasta de entrada do Drive não está mais acessível.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "O Google recusou a continuação da listagem do Drive.",
   "intake.title": "Organizar entrada",
   "intake.chooseDrive": "Escolha um drive compartilhado",
   "intake.chooseFolder": "Escolher pasta de entrada",

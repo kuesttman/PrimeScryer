@@ -1,7 +1,7 @@
 use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use scryer_application::intake::{
-    FilterAction, FilterRule, FilterSyntax, FilterTarget, InventoryBatch, InventoryDecision,
-    InventoryItem, InventoryList, InventoryProfile, InventoryState,
+    CurrentInventoryBatch, FilterAction, FilterRule, FilterSyntax, FilterTarget, InventoryBatch,
+    InventoryDecision, InventoryItem, InventoryList, InventoryProfile, InventoryState,
 };
 
 use super::Long;
@@ -72,27 +72,38 @@ pub struct StartIntakePreviewInput {
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 #[graphql(remote = "InventoryState")]
 pub enum IntakeInventoryState {
+    /// The batch is scanning Drive.
     Scanning,
+    /// The batch can be resumed.
     Paused,
+    /// The inventory is complete.
     Ready,
+    /// The scan ended with a reason.
     Failed,
+    /// The operator cancelled the scan.
     Cancelled,
 }
 
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 #[graphql(remote = "InventoryDecision")]
 pub enum IntakeInventoryDecision {
+    /// The filters admitted the entry.
     Included,
+    /// The filters excluded the entry.
     Excluded,
+    /// The scan could not use the entry.
     Unusable,
 }
 
 #[derive(SimpleObject)]
 pub struct IntakeBatchPayload {
+    /// The intake batch ID.
     id: ID,
+    /// The current state of the scan.
     state: IntakeInventoryState,
+    /// The control revision used to reject stale scan results and profile saves.
     revision: Long,
-    /// Entries received from Drive, including repeated entries and shortcuts.
+    /// Distinct Drive entries observed so far, including shortcuts.
     observed: Long,
     /// Matches per rule in input order, indexed from zero.
     rule_matches: Vec<u32>,
@@ -102,8 +113,11 @@ pub struct IntakeBatchPayload {
     pruned_directories: u32,
     /// Total known bytes of admitted files.
     admitted_bytes: Long,
+    /// Entries the scan could not use.
+    unusable: u32,
     /// Stable reason for a failed or interrupted scan.
     reason: Option<String>,
+    /// The time when this inventory expires, in RFC 3339.
     expires_at: String,
 }
 
@@ -118,6 +132,7 @@ impl From<InventoryBatch> for IntakeBatchPayload {
             default_matches: batch.summary.default_matches,
             pruned_directories: batch.summary.pruned_directories,
             admitted_bytes: Long(batch.summary.admitted_bytes),
+            unusable: batch.summary.unusable,
             reason: batch.reason,
             expires_at: batch.expires_at.to_rfc3339(),
         }
@@ -126,13 +141,25 @@ impl From<InventoryBatch> for IntakeBatchPayload {
 
 #[derive(SimpleObject)]
 pub struct IntakeInventoryItemPayload {
+    /// The position assigned on first observation.
     sequence: Long,
+    /// The entry ID in Google Drive.
+    drive_file_id: ID,
+    /// The name observed in Drive.
+    name: Option<String>,
+    /// The parent path relative to the intake folder, empty for direct children.
+    parent_path: Option<String>,
+    /// The stable reason code for an unusable entry.
+    reason: Option<String>,
+    /// The inventory decision for the entry.
     decision: IntakeInventoryDecision,
     /// Index of the first matching rule, starting at zero.
     rule_index: Option<Long>,
     /// Path relative to the intake folder, only for admitted entries.
     path: Option<String>,
+    /// Whether the entry is a file or directory.
     target: Option<IntakeFilterTarget>,
+    /// Known size in bytes for an admitted file.
     size_bytes: Option<Long>,
 }
 
@@ -140,6 +167,10 @@ impl From<InventoryItem> for IntakeInventoryItemPayload {
     fn from(item: InventoryItem) -> Self {
         Self {
             sequence: Long(item.sequence),
+            drive_file_id: ID(item.drive_file_id),
+            name: item.name,
+            parent_path: item.parent_path,
+            reason: item.reason,
             decision: item.decision.into(),
             rule_index: item.rule_index.map(Long),
             path: item.path,
@@ -151,7 +182,9 @@ impl From<InventoryItem> for IntakeInventoryItemPayload {
 
 #[derive(SimpleObject)]
 pub struct IntakeInventoryItemsPayload {
+    /// The entries in this page.
     items: Vec<IntakeInventoryItemPayload>,
+    /// The cursor for the next page, when one exists.
     next_cursor: Option<String>,
 }
 
@@ -166,19 +199,29 @@ impl From<InventoryList<InventoryItem>> for IntakeInventoryItemsPayload {
 
 #[derive(SimpleObject)]
 pub struct IntakeProfileRulePayload {
+    /// What to do when this rule matches.
     action: IntakeFilterAction,
+    /// The kind of entry this rule matches.
     target: IntakeFilterTarget,
+    /// The pattern language used by the rule.
     syntax: IntakeFilterSyntax,
+    /// The pattern applied to a relative intake path.
     pattern: String,
 }
 
 #[derive(SimpleObject)]
 pub struct IntakeProfilePayload {
+    /// The saved profile ID.
     id: ID,
+    /// The profile name chosen by the caller.
     name: String,
+    /// The shared drive ID.
     drive_id: ID,
+    /// The configured root folder ID.
     root_id: ID,
+    /// The selected intake folder ID.
     folder_id: ID,
+    /// The saved rules in evaluation order.
     rules: Vec<IntakeProfileRulePayload>,
 }
 
@@ -190,23 +233,16 @@ impl From<InventoryProfile> for IntakeProfilePayload {
             drive_id: ID(profile.source.drive_id),
             root_id: ID(profile.source.root_id),
             folder_id: ID(profile.source.folder_id),
-            rules: profile
-                .rules
-                .into_iter()
-                .map(|rule| IntakeProfileRulePayload {
-                    action: rule.action.into(),
-                    target: rule.target.into(),
-                    syntax: rule.syntax.into(),
-                    pattern: rule.pattern,
-                })
-                .collect(),
+            rules: profile.rules.into_iter().map(Into::into).collect(),
         }
     }
 }
 
 #[derive(SimpleObject)]
 pub struct IntakeProfilesPayload {
+    /// The profiles in this page.
     items: Vec<IntakeProfilePayload>,
+    /// The cursor for the next page, when one exists.
     next_cursor: Option<String>,
 }
 
@@ -215,6 +251,40 @@ impl From<InventoryList<InventoryProfile>> for IntakeProfilesPayload {
         Self {
             items: page.items.into_iter().map(Into::into).collect(),
             next_cursor: page.next_cursor,
+        }
+    }
+}
+
+impl From<FilterRule> for IntakeProfileRulePayload {
+    fn from(rule: FilterRule) -> Self {
+        Self {
+            action: rule.action.into(),
+            target: rule.target.into(),
+            syntax: rule.syntax.into(),
+            pattern: rule.pattern,
+        }
+    }
+}
+
+#[derive(SimpleObject)]
+pub struct CurrentIntakeBatchPayload {
+    /// The restored batch state and counts.
+    batch: IntakeBatchPayload,
+    /// The configured root folder ID at the start of the scan.
+    root_id: ID,
+    /// The selected intake folder ID.
+    folder_id: ID,
+    /// The rules used to start the scan, in evaluation order.
+    rules: Vec<IntakeProfileRulePayload>,
+}
+
+impl From<CurrentInventoryBatch> for CurrentIntakeBatchPayload {
+    fn from(current: CurrentInventoryBatch) -> Self {
+        Self {
+            batch: current.batch.into(),
+            root_id: ID(current.source.root_id),
+            folder_id: ID(current.source.folder_id),
+            rules: current.rules.into_iter().map(Into::into).collect(),
         }
     }
 }

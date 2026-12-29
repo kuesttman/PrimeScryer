@@ -17362,6 +17362,17 @@ const ru: LocaleDictionary = {
   "drive.picker.loadMore": "Загрузить ещё",
   "drive.picker.choose": "Использовать «{{folder}}»",
   "drive.picker.chooseNone": "Сначала откройте диск",
+  "intake.items": "Позиции инвентаризации",
+  "intake.included": "Включённые",
+  "intake.excluded": "Исключённые",
+  "intake.unusable": "Недоступные для обработки",
+  "intake.unusableNotice": "Позиции, недоступные для обработки ({{count}})",
+  "intake.refusal.profileLimit":
+    "Можно сохранить не более 100 профилей входящей папки.",
+  "intake.refusal.anchorUnusable":
+    "Корневая или входящая папка на Диске больше недоступна.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google отклонил запрос на продолжение списка с Диска.",
   "intake.title": "Организовать входящие файлы",
   "intake.chooseDrive": "Выберите общий диск",
   "intake.chooseFolder": "Выбрать входящую папку",

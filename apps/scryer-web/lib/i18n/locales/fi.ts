@@ -17155,6 +17155,17 @@ const fi: LocaleDictionary = {
   "drive.picker.loadMore": "Lataa lisää",
   "drive.picker.choose": "Käytä kansiota ”{{folder}}”",
   "drive.picker.chooseNone": "Avaa ensin Drive",
+  "intake.items": "Inventaarion kohteet",
+  "intake.included": "Mukaan otetut",
+  "intake.excluded": "Poissuljetut",
+  "intake.unusable": "Käyttökelvottomat",
+  "intake.unusableNotice": "Käyttökelvottomat kohteet ({{count}})",
+  "intake.refusal.profileLimit":
+    "Voit tallentaa enintään 100 vastaanottoprofiilia.",
+  "intake.refusal.anchorUnusable":
+    "Driven juuri- tai vastaanottokansio ei ole enää käytettävissä.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google hylkäsi Drive-listauksen jatkamisen.",
   "intake.title": "Järjestä saapuvat tiedostot",
   "intake.chooseDrive": "Valitse jaettu Drive",
   "intake.chooseFolder": "Valitse saapuvien kansio",

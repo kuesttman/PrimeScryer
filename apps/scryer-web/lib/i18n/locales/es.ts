@@ -17493,6 +17493,17 @@ const es: LocaleDictionary = {
   "drive.picker.loadMore": "Cargar más",
   "drive.picker.choose": "Usar “{{folder}}”",
   "drive.picker.chooseNone": "Abre primero una unidad",
+  "intake.items": "Elementos del inventario",
+  "intake.included": "Incluidos",
+  "intake.excluded": "Excluidos",
+  "intake.unusable": "No utilizables",
+  "intake.unusableNotice": "Elementos no utilizables ({{count}})",
+  "intake.refusal.profileLimit":
+    "Puedes guardar hasta 100 perfiles de entrada.",
+  "intake.refusal.anchorUnusable":
+    "Ya no se puede acceder a la raíz o a la carpeta de entrada de Drive.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google rechazó la continuación del listado de Drive.",
   "intake.title": "Organizar entrada",
   "intake.chooseDrive": "Elige una unidad compartida",
   "intake.chooseFolder": "Elegir carpeta de entrada",

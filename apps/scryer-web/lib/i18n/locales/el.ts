@@ -17592,6 +17592,17 @@ const el: LocaleDictionary = {
   "drive.picker.loadMore": "Φόρτωση περισσότερων",
   "drive.picker.choose": "Χρήση του «{{folder}}»",
   "drive.picker.chooseNone": "Ανοίξτε πρώτα έναν δίσκο",
+  "intake.items": "Στοιχεία καταγραφής",
+  "intake.included": "Συμπεριλήφθηκαν",
+  "intake.excluded": "Εξαιρέθηκαν",
+  "intake.unusable": "Μη χρησιμοποιήσιμα",
+  "intake.unusableNotice": "Μη χρησιμοποιήσιμα στοιχεία ({{count}})",
+  "intake.refusal.profileLimit":
+    "Μπορείτε να αποθηκεύσετε έως 100 προφίλ εισόδου.",
+  "intake.refusal.anchorUnusable":
+    "Ο ριζικός φάκελος ή ο φάκελος εισόδου στο Drive δεν είναι πλέον προσβάσιμος.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Η Google απέρριψε τη συνέχιση της λίστας του Drive.",
   "intake.title": "Οργάνωση εισερχομένων",
   "intake.chooseDrive": "Επιλέξτε κοινόχρηστο Drive",
   "intake.chooseFolder": "Επιλογή φακέλου εισόδου",

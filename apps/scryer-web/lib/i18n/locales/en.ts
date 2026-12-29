@@ -16878,6 +16878,16 @@ const en: LocaleDictionary = {
   "drive.picker.loadMore": "Load more",
   "drive.picker.choose": "Use “{{folder}}”",
   "drive.picker.chooseNone": "Open a drive first",
+  "intake.items": "Inventory entries",
+  "intake.included": "Included",
+  "intake.excluded": "Excluded",
+  "intake.unusable": "Unusable",
+  "intake.unusableNotice": "Unusable entries ({{count}})",
+  "intake.refusal.profileLimit": "You can save up to 100 intake profiles.",
+  "intake.refusal.anchorUnusable":
+    "The Drive root or intake folder is no longer accessible.",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google refused the Drive listing continuation.",
   "intake.title": "Organize intake",
   "intake.chooseDrive": "Choose a shared drive",
   "intake.chooseFolder": "Choose intake folder",

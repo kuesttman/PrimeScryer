@@ -15480,6 +15480,16 @@ const zh_CN: LocaleDictionary = {
   "drive.picker.loadMore": "加载更多",
   "drive.picker.choose": "使用“{{folder}}”",
   "drive.picker.chooseNone": "请先打开一个云端硬盘",
+  "intake.items": "清单条目",
+  "intake.included": "已包含",
+  "intake.excluded": "已排除",
+  "intake.unusable": "不可用",
+  "intake.unusableNotice": "不可用条目（{{count}} 个）",
+  "intake.refusal.profileLimit": "最多可保存 100 个入库配置。",
+  "intake.refusal.anchorUnusable":
+    "Google 云端硬盘的根文件夹或入库文件夹已无法访问。",
+  "error.reason.DRIVE_PAGE_TOKEN_REJECTED":
+    "Google 拒绝了继续列出云端硬盘条目的请求。",
   "intake.title": "整理待入库文件",
   "intake.chooseDrive": "选择共享云端硬盘",
   "intake.chooseFolder": "选择待入库文件夹",

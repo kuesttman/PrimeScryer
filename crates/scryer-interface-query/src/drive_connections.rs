@@ -6,9 +6,9 @@ use async_graphql::{Context, ID, InputObject, Object, Result as GqlResult, Simpl
 use scryer_domain::AppPermission;
 use scryer_interface_core::{app_from_ctx, require_app_permission, to_gql_error};
 use scryer_interface_media::types::{
-    DriveAccountPayload, DriveFolderPagePayload, DriveRootPayload, DriveSharedDrivePagePayload,
-    IntakeBatchPayload, IntakeFilterRuleInput, IntakeFilterTarget, IntakeInventoryDecision,
-    IntakeInventoryItemsPayload, IntakeProfilesPayload, Long,
+    CurrentIntakeBatchPayload, DriveAccountPayload, DriveFolderPagePayload, DriveRootPayload,
+    DriveSharedDrivePagePayload, IntakeBatchPayload, IntakeFilterRuleInput, IntakeFilterTarget,
+    IntakeInventoryDecision, IntakeInventoryItemsPayload, IntakeProfilesPayload, Long,
 };
 
 /// Google Drive connections.
@@ -131,7 +131,11 @@ impl DriveConnectionQueries {
         })
     }
     /// The caller's intake scan and its current counts.
-    async fn intake_batch(&self, ctx: &Context<'_>, id: ID) -> GqlResult<IntakeBatchPayload> {
+    async fn intake_batch(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The intake batch ID.")] id: ID,
+    ) -> GqlResult<IntakeBatchPayload> {
         let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         app_from_ctx(ctx)?
             .drive_connections()
@@ -144,14 +148,35 @@ impl DriveConnectionQueries {
             .map_err(to_gql_error)
     }
 
+    /// The caller's most recent unexpired intake batch and its original draft.
+    async fn current_intake_batch(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<CurrentIntakeBatchPayload>> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        app_from_ctx(ctx)?
+            .drive_connections()
+            .map_err(to_gql_error)?
+            .inventory()
+            .map_err(to_gql_error)?
+            .current(&actor.id)
+            .await
+            .map(|batch| batch.map(Into::into))
+            .map_err(to_gql_error)
+    }
+
     /// Entries from the caller's scan, ordered by observation. Defaults to 50 and allows at most 100.
     async fn intake_items(
         &self,
         ctx: &Context<'_>,
-        batch_id: ID,
-        after: Option<String>,
-        first: Option<i32>,
-        decision: Option<IntakeInventoryDecision>,
+        #[graphql(desc = "The intake batch ID.")] batch_id: ID,
+        #[graphql(desc = "The cursor returned for the same batch and decision.")] after: Option<
+            String,
+        >,
+        #[graphql(desc = "The maximum number of entries to return.")] first: Option<i32>,
+        #[graphql(desc = "Restrict the page to this decision.")] decision: Option<
+            IntakeInventoryDecision,
+        >,
     ) -> GqlResult<IntakeInventoryItemsPayload> {
         let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         app_from_ctx(ctx)?
@@ -175,8 +200,10 @@ impl DriveConnectionQueries {
     async fn intake_profiles(
         &self,
         ctx: &Context<'_>,
-        after: Option<String>,
-        first: Option<i32>,
+        #[graphql(desc = "The cursor returned by the previous profile page.")] after: Option<
+            String,
+        >,
+        #[graphql(desc = "The maximum number of profiles to return.")] first: Option<i32>,
     ) -> GqlResult<IntakeProfilesPayload> {
         let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         app_from_ctx(ctx)?

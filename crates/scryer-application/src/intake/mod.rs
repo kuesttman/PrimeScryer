@@ -36,12 +36,14 @@ pub struct IntakeItem {
     pub name: String,
     pub target: FilterTarget,
     pub size_bytes: Option<i64>,
+    pub can_list_children: bool,
 }
 
 /// Where the gateway must prove a page belongs before listing it.
 pub struct IntakeScope<'a> {
     pub root: &'a drive_connections::DriveRoot,
     pub entry: Option<IntakePath<'a>>,
+    pub ancestors: Option<(&'a mut IntakeAncestorCache, chrono::DateTime<chrono::Utc>)>,
 }
 
 /// The previously observed relative path from the selected entry to the folder.
@@ -54,6 +56,7 @@ pub struct IntakePath<'a> {
 pub struct IntakeChildren {
     /// Includes skipped shortcuts.
     pub observed: usize,
+    pub skipped_ids: Vec<String>,
     pub items: Vec<IntakeItem>,
     pub next_page_token: Option<String>,
 }
@@ -290,6 +293,7 @@ mod tests {
             let cursor = || Cursor(blake3::hash(b"fixture scope"));
             let children = || IntakeChildren {
                 observed: 0,
+                skipped_ids: Vec::new(),
                 items: vec![],
                 next_page_token: None,
             };

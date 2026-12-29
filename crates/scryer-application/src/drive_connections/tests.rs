@@ -344,6 +344,7 @@ impl DriveGateway for Gateway {
                 calls.push(format!("list {folder_id}"));
                 Ok(IntakeChildren {
                     observed: 0,
+                    skipped_ids: vec![],
                     items: vec![],
                     next_page_token: Some("more".into()),
                 })
@@ -352,30 +353,35 @@ impl DriveGateway for Gateway {
                 calls.push(format!("list {folder_id} more"));
                 Ok(IntakeChildren {
                     observed: 4,
+                    skipped_ids: vec![],
                     items: vec![
                         IntakeItem {
                             id: "slash".into(),
                             name: "Fate/Zero".into(),
                             target: FilterTarget::Directory,
                             size_bytes: None,
+                            can_list_children: true,
                         },
                         IntakeItem {
                             id: "long".into(),
                             name: "x".repeat(4097),
                             target: FilterTarget::File,
                             size_bytes: Some(100),
+                            can_list_children: true,
                         },
                         IntakeItem {
                             id: "skip-id".into(),
                             name: "skip".into(),
                             target: FilterTarget::Directory,
                             size_bytes: None,
+                            can_list_children: true,
                         },
                         IntakeItem {
                             id: "movie".into(),
                             name: "movie.mkv".into(),
                             target: FilterTarget::File,
                             size_bytes: Some(42),
+                            can_list_children: true,
                         },
                     ],
                     next_page_token: Some("another".into()),
