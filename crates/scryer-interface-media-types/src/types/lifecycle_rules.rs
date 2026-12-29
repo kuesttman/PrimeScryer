@@ -913,15 +913,15 @@ pub struct ValidateLifecycleRuleInput {
 
 /// Runs one matcher against a bounded title selection without saving anything.
 ///
-/// Supply either `ruleSetId` to preview a stored rule set, or `regoSource` to
-/// preview an unsaved draft, never both. A draft's source declares its own
-/// actions. Select titles with either `titleIds` or
-/// `libraryId`, never both.
+/// Supply `ruleSetId` to preview a stored rule set or `regoSource` to preview
+/// a draft. Supply both to run the draft with the stored rule's exclusions.
+/// A draft's source declares its own actions. Select titles with exactly
+/// one of `titleIds` and `libraryId`.
 #[derive(InputObject)]
 pub struct PreviewLifecycleRuleInput {
     /// Selected libraries for an unsaved matcher; empty means all libraries.
     pub library_ids: Option<Vec<String>>,
-    /// Stored rule set to preview at its current revision.
+    /// Stored rule to preview, or whose exclusions apply to the supplied matcher.
     pub rule_set_id: Option<ID>,
     /// Unsaved matcher source to preview, as written in the editor.
     pub rego_source: Option<String>,

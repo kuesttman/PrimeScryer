@@ -18,7 +18,7 @@ const templateActionHeads = (source: string) =>
   templateRuleOutputs(source, DESCRIPTORS);
 
 test("the gallery ships every starter template exactly once", () => {
-  assert.equal(LIFECYCLE_RULE_TEMPLATES.length, 21);
+  assert.equal(LIFECYCLE_RULE_TEMPLATES.length, 24);
 
   const ids = LIFECYCLE_RULE_TEMPLATES.map((template) => template.id);
   assert.deepEqual([...new Set(ids)], ids);
@@ -60,6 +60,16 @@ test("every template carries a matcher the API can accept", () => {
       `${template.id} is indented with spaces rather than tabs`,
     );
   }
+});
+
+test("the medium version template defaults to 1080p and 3–5 Mbps", () => {
+  const template = LIFECYCLE_RULE_TEMPLATES.find(
+    (entry) => entry.id === "missing-medium",
+  );
+  assert.match(
+    template?.regoSource ?? "",
+    /"threshold": "1080:1080,3000:5000"/,
+  );
 });
 
 test("every template declares at least one served action and a non-negative grace period", () => {
@@ -112,6 +122,9 @@ test("each template keeps the action it was written for", () => {
     ]),
   );
   assert.deepEqual(headsById, {
+    "low-quality": ["MARK_FILE_TAGS", "MARK_FILE_TAGS_EPISODE"],
+    "nonstandard-codec": ["MARK_FILE_TAGS", "MARK_FILE_TAGS_EPISODE"],
+    "missing-medium": ["MARK_FILE_TAGS", "MARK_FILE_TAGS_EPISODE"],
     "dead-wanted-entries": ["UNMONITOR"],
     "library-aging": ["DELETE_TITLE"],
     "added-over-180-days-ago": ["UNMONITOR"],

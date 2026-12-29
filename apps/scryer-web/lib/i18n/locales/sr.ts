@@ -9632,6 +9632,26 @@ const sr: LocaleDictionary = {
   "fileTags.episodeSegments": "Epizode van niza",
   "fileTags.episodeSegmentsDetail":
     "Potvrđeno je da ova datoteka sadrži epizode koje ne idu jedna za drugom.",
+  "fileTags.minimumResolution": "Minimalna rezolucija",
+  "fileTags.maximumResolution": "Maksimalna rezolucija",
+  "fileTags.minimumVideoBitrate": "Minimalni protok videa (Mbps)",
+  "fileTags.maximumVideoBitrate": "Maksimalni protok videa (Mbps)",
+  "fileTags.allowedCodecs": "Dozvoljeni kodeci",
+  "fileTags.lowQualityTemplateHelp":
+    "Podesite minimalnu rezoluciju, minimalni protok videa ili oba.",
+  "fileTags.mediumTemplateHelp":
+    "Ostavite obe granice protoka prazne da biste proverili samo rezoluciju.",
+  "fileTags.lowQualityRuleDescription":
+    "Označava datoteke čija je rezolucija ili protok videa ispod podešene granice.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Označava datoteke koje koriste video kodek van liste dozvoljenih.",
+  "fileTags.missingMediumRuleDescription":
+    "Označava postojeće verzije kada film ili epizoda nema verziju u podešenom opsegu.",
+  "fileTags.invalidTemplateParameters": "Proverite parametre šablona.",
+  "fileTags.saveDraft": "Sačuvaj kao nacrt",
+  "fileTags.previewMarked": "Dobio bi oznaku",
+  "fileTags.previewClear": "Bez oznake",
+  "fileTags.insufficientData": "Nedovoljno podataka",
   "fileTags.readOnly": "Samo za čitanje",
   "mediaFile.makePrimary": "Постави као главну",
   "mediaFile.audioCount": "Аудио: {{count}}",

@@ -9679,6 +9679,26 @@ const hu: LocaleDictionary = {
   "fileTags.episodeSegments": "Nem egymást követő epizódok",
   "fileTags.episodeSegmentsDetail":
     "Megerősítették, hogy ez a fájl nem egymást követő epizódokat tartalmaz.",
+  "fileTags.minimumResolution": "Minimális felbontás",
+  "fileTags.maximumResolution": "Maximális felbontás",
+  "fileTags.minimumVideoBitrate": "Legkisebb videóbitráta (Mbps)",
+  "fileTags.maximumVideoBitrate": "Legnagyobb videóbitráta (Mbps)",
+  "fileTags.allowedCodecs": "Engedélyezett kodekek",
+  "fileTags.lowQualityTemplateHelp":
+    "Adj meg minimális felbontást, minimális bitrátát vagy mindkettőt.",
+  "fileTags.mediumTemplateHelp":
+    "Hagyd üresen mindkét bitrátahatárt, ha csak a felbontást szeretnéd ellenőrizni.",
+  "fileTags.lowQualityRuleDescription":
+    "Megjelöli azokat a fájlokat, amelyek felbontása vagy videóbitrátája a beállított határ alatt van.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Megjelöli azokat a fájlokat, amelyek videókodekje nem szerepel az engedélyezett listán.",
+  "fileTags.missingMediumRuleDescription":
+    "Megjelöli a meglévő verziókat, ha a filmnek vagy epizódnak nincs a beállított tartományba eső verziója.",
+  "fileTags.invalidTemplateParameters": "Ellenőrizze a sablon paramétereit.",
+  "fileTags.saveDraft": "Mentés piszkozatként",
+  "fileTags.previewMarked": "Címkét kapna",
+  "fileTags.previewClear": "Címke nélkül",
+  "fileTags.insufficientData": "Nincs elegendő adat",
   "fileTags.readOnly": "Csak olvasható",
   "mediaFile.makePrimary": "Elsődlegessé tétel",
   "mediaFile.audioCount": "{{count}} hangsáv",
