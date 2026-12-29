@@ -15,7 +15,7 @@ use scryer_application::drive_connections::ports::SystemDriveClock;
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_domain::{AppPermissionMask, User};
 use scryer_infrastructure_library::drive_connections::{
-    DriveConnectionStore, GoogleDriveGateway, KeyedDriveSecretCipher,
+    DriveConnectionStore, GoogleDriveGateway, IntakeStore, KeyedDriveSecretCipher,
 };
 use scryer_interface::context::{InteractiveSession, MfaVerification};
 use serde_json::{Value, json};
@@ -64,6 +64,39 @@ async fn intake_filter_page_checks_permission_and_exposes_rule_facts() {
     .expect("intake preview test completes");
 }
 
+#[tokio::test]
+async fn intake_inventory_uses_the_preview_permission_and_stable_refusals() {
+    let harness = Harness::new().await;
+    let mut viewer = User::new_admin("intake-reader");
+    viewer.authorization.app = AppPermissionMask::default();
+    viewer.authorization.loaded = true;
+    harness.ctx.users.create(viewer.clone()).await.unwrap();
+
+    let start = r#"mutation {
+        startIntakePreview(input: {rootId: "root", folderId: "entry", requestId: "test",
+            rules: [{action: INCLUDE, target: FILE, syntax: REGEX, pattern: "["}]})
+        { id }
+    }"#;
+    let read = r#"{ intakeBatch(id: "01234567-0000-0000-0000-000000000001") { id } }"#;
+    for operation in [start, read, "{ currentIntakeBatch { batch { id } } }"] {
+        let denied = harness
+            .execute_as(viewer.clone(), operation, json!({}))
+            .await;
+        assert_eq!(denied["errors"][0]["extensions"]["code"], "UNAUTHORIZED");
+    }
+
+    let invalid = harness.execute(start, json!({})).await;
+    assert_eq!(
+        invalid["errors"][0]["extensions"]["reason"],
+        "INTAKE_REGEX_INVALID"
+    );
+    let missing = harness.execute(read, json!({})).await;
+    assert_eq!(
+        missing["errors"][0]["extensions"]["reason"],
+        "INTAKE_BATCH_NOT_FOUND"
+    );
+}
+
 /// The PEM of a fresh key and its base64 body, which must appear nowhere.
 fn fresh_key() -> (String, String) {
     let pair = KeyPair::generate(KeySize::Rsa2048).expect("test key");
@@ -87,12 +120,17 @@ struct Harness {
 impl Harness {
     async fn new() -> Self {
         let ctx = TestContext::new().await;
-        let connections = Arc::new(DriveConnections::new(
-            Arc::new(DriveConnectionStore::new(ctx.db.datastore())),
-            Arc::new(KeyedDriveSecretCipher::new(ctx.db.encryption_key_state())),
-            Arc::new(GoogleDriveGateway::new()),
-            Arc::new(SystemDriveClock),
-        ));
+        let connections = Arc::new(
+            DriveConnections::new(
+                Arc::new(DriveConnectionStore::new(ctx.db.datastore())),
+                Arc::new(KeyedDriveSecretCipher::new(ctx.db.encryption_key_state())),
+                Arc::new(GoogleDriveGateway::new()),
+                Arc::new(SystemDriveClock),
+            )
+            .with_inventory(scryer_application::intake::Inventory::new(Arc::new(
+                IntakeStore::new(ctx.db.datastore()),
+            ))),
+        );
         let app = ctx
             .app
             .with_test_overrides(|builder| builder.with_drive_connections(connections.clone()));
@@ -352,4 +390,93 @@ async fn oauth_mutations_require_settings_permission_and_redact_sensitive_input(
         assert!(!harness.transcript.lock().unwrap().contains(secret));
         assert!(!logs.0.lock().unwrap().contains(secret));
     }
+}
+
+#[tokio::test]
+async fn current_intake_batch_is_owned_and_deleting_user_clears_only_their_profiles() {
+    use scryer_application::intake::{
+        InventoryRepository, InventorySnapshot, InventorySource, InventoryState,
+    };
+
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let harness = Harness::new().await;
+        let mut other = User::new_admin("other-operator");
+        other.authorization.app = AppPermissionMask::ALL;
+        other.authorization.loaded = true;
+        harness.ctx.users.create(other.clone()).await.unwrap();
+        let store = IntakeStore::new(harness.ctx.db.datastore());
+        let snapshot = InventorySnapshot {
+            source: InventorySource {
+                drive_id: "drive".into(),
+                root_id: "root".into(),
+                folder_id: "samples".into(),
+                folder_name: None,
+            },
+            account_id: "account".into(),
+            credential_revision: 1,
+            rules: vec![],
+        };
+        let now = chrono::Utc::now();
+        let mut ids = Vec::new();
+        for (actor, folder_name) in [(&harness.actor, Some("Samples")), (&other, None)] {
+            let mut snapshot = snapshot.clone();
+            snapshot.source.folder_name = folder_name.map(str::to_owned);
+            let batch = store
+                .start(&actor.id, "request", snapshot, now)
+                .await
+                .unwrap();
+            let work = store.work(now).await.unwrap().unwrap();
+            store
+                .finish(&work, InventoryState::Ready, None, now)
+                .await
+                .unwrap();
+            let ready = store.batch(&actor.id, &batch.id, now).await.unwrap();
+            store
+                .save_profile(&actor.id, &ready.id, ready.revision, "Sample", now)
+                .await
+                .unwrap();
+            ids.push(ready.id);
+        }
+        let query = "{
+            currentIntakeBatch { batch { id unusable } rootId folderId folderName rules { pattern } }
+            intakeProfiles { items { folderName } }
+        }";
+        for (actor, id, folder_name) in [
+            (&harness.actor, &ids[0], Some("Samples")),
+            (&other, &ids[1], None),
+        ] {
+            let response = harness.execute_as(actor.clone(), query, json!({})).await;
+            assert_eq!(
+                response["data"]["currentIntakeBatch"],
+                json!({
+                    "batch": {"id": id, "unusable": 0},
+                    "rootId": "root", "folderId": "samples", "folderName": folder_name, "rules": [],
+                })
+            );
+            assert_eq!(
+                response["data"]["intakeProfiles"]["items"],
+                json!([{ "folderName": folder_name }])
+            );
+        }
+        harness.ctx.users.delete(&other.id).await.unwrap();
+        assert!(
+            store
+                .profiles(&other.id, None, 10)
+                .await
+                .unwrap()
+                .items
+                .is_empty()
+        );
+        assert_eq!(
+            store
+                .profiles(&harness.actor.id, None, 10)
+                .await
+                .unwrap()
+                .items
+                .len(),
+            1
+        );
+    })
+    .await
+    .unwrap();
 }

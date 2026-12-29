@@ -13,6 +13,8 @@ pub mod codes {
     pub const DRIVE_ITEM_NOT_FOUND: &str = "DRIVE_ITEM_NOT_FOUND";
     /// The request, or a value given to the client, is not acceptable.
     pub const DRIVE_REQUEST_INVALID: &str = "DRIVE_REQUEST_INVALID";
+    /// Google rejected a file listing continuation.
+    pub const DRIVE_PAGE_TOKEN_REJECTED: &str = "DRIVE_PAGE_TOKEN_REJECTED";
     /// The short-term quota stayed exhausted through every attempt.
     pub const DRIVE_RATE_LIMITED: &str = "DRIVE_RATE_LIMITED";
     /// The daily quota is exhausted.
@@ -60,6 +62,7 @@ pub mod codes {
         DRIVE_PERMISSION_DENIED,
         DRIVE_ITEM_NOT_FOUND,
         DRIVE_REQUEST_INVALID,
+        DRIVE_PAGE_TOKEN_REJECTED,
         DRIVE_RATE_LIMITED,
         DRIVE_DAILY_LIMIT_EXCEEDED,
         DRIVE_UNAVAILABLE,
@@ -94,6 +97,8 @@ pub enum DriveError {
     ItemNotFound,
     #[error("the Drive request is not valid")]
     RequestInvalid,
+    #[error("Google rejected the file listing continuation")]
+    PageTokenRejected,
     #[error("the Drive quota stayed exhausted")]
     RateLimited { attempts: u32 },
     #[error("the daily Drive quota is exhausted")]
@@ -135,6 +140,7 @@ impl DriveError {
             Self::PermissionDenied => codes::DRIVE_PERMISSION_DENIED,
             Self::ItemNotFound => codes::DRIVE_ITEM_NOT_FOUND,
             Self::RequestInvalid => codes::DRIVE_REQUEST_INVALID,
+            Self::PageTokenRejected => codes::DRIVE_PAGE_TOKEN_REJECTED,
             Self::RateLimited { .. } => codes::DRIVE_RATE_LIMITED,
             Self::DailyLimitExceeded => codes::DRIVE_DAILY_LIMIT_EXCEEDED,
             Self::Unavailable { .. } => codes::DRIVE_UNAVAILABLE,
@@ -173,6 +179,7 @@ pub(crate) enum Source {
     Token,
     OAuthToken,
     Api,
+    ApiContinuation,
 }
 
 /// The only classification of a Google failure: status and `reason` code,
@@ -191,10 +198,36 @@ pub(crate) fn classify(source: Source, status: u16, reason: Option<&str>) -> Fai
         (400..=499, _) if matches!(source, Source::Token | Source::OAuthToken) => {
             Failure::Final(DriveError::AuthFailed)
         }
+        (400, Some("invalidPageToken" | "pageTokenExpired"))
+            if source == Source::ApiContinuation =>
+        {
+            Failure::Final(DriveError::PageTokenRejected)
+        }
         (401, _) => Failure::TokenRefused,
         (403, _) => Failure::Final(DriveError::PermissionDenied),
         (404, _) => Failure::Final(DriveError::ItemNotFound),
         (400, _) => Failure::Final(DriveError::RequestInvalid),
         _ => Failure::Final(DriveError::ResponseInvalid),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_page_token_reason_only_applies_to_file_continuations() {
+        assert_eq!(
+            classify(Source::ApiContinuation, 400, Some("invalidPageToken")),
+            Failure::Final(DriveError::PageTokenRejected)
+        );
+        assert_eq!(
+            classify(Source::Api, 400, Some("invalidPageToken")),
+            Failure::Final(DriveError::RequestInvalid)
+        );
+        assert_eq!(
+            classify(Source::ApiContinuation, 400, Some("invalid")),
+            Failure::Final(DriveError::RequestInvalid)
+        );
     }
 }

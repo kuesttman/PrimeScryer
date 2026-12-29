@@ -9,25 +9,25 @@ const MAX_PATTERN_BYTES: usize = 512;
 const PROGRAM_BYTES: usize = 128 * 1024;
 const NEST_LIMIT: u32 = 32;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FilterAction {
     Include,
     Exclude,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FilterTarget {
     File,
     Directory,
 }
 
-#[derive(Clone, Copy, Debug, serde::Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum FilterSyntax {
     Glob,
     Regex,
 }
 
-#[derive(Clone, Debug, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FilterRule {
     pub action: FilterAction,
     pub target: FilterTarget,

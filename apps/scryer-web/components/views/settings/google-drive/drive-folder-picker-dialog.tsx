@@ -25,9 +25,10 @@ export type DrivePlace = { id: string; name: string };
 type DriveFolderPickerDialogProps = {
   /** Where to start: empty for the list of shared drives. */
   initialPath: DrivePlace[];
+  scope?: { driveId: string; title: string; description: string };
   saving: boolean;
   error: string | null;
-  onChoose: (driveId: string, folderId: string) => void;
+  onChoose: (driveId: string, folderId: string, name: string) => void;
   onRevoked: () => void;
   onClose: () => void;
 };
@@ -164,6 +165,7 @@ function PlaceEntries({
 
 export function DriveFolderPickerDialog({
   initialPath,
+  scope,
   saving,
   error,
   onChoose,
@@ -197,8 +199,10 @@ export function DriveFolderPickerDialog({
         className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] overflow-y-auto p-4 text-sm sm:max-w-xl sm:p-6"
       >
         <DialogHeader>
-          <DialogTitle>{t("drive.picker.title")}</DialogTitle>
-          <DialogDescription>{t("drive.picker.help")}</DialogDescription>
+          <DialogTitle>{scope?.title ?? t("drive.picker.title")}</DialogTitle>
+          <DialogDescription>
+            {scope?.description ?? t("drive.picker.help")}
+          </DialogDescription>
         </DialogHeader>
         <nav aria-label={t("drive.picker.location")}>
           <ol
@@ -207,23 +211,30 @@ export function DriveFolderPickerDialog({
               MUTED_TEXT_CLASS,
             )}
           >
-            <li>
-              <button
-                type="button"
-                className={crumbClass}
-                aria-current={path.length === 0 ? "location" : undefined}
-                onClick={() => {
-                  // The crumb stays on screen, and the focus with it.
-                  setNavigated(false);
-                  setPath([]);
-                }}
-              >
-                {t("drive.picker.sharedDrives")}
-              </button>
-            </li>
+            {!scope ? (
+              <li>
+                <button
+                  type="button"
+                  className={crumbClass}
+                  aria-current={path.length === 0 ? "location" : undefined}
+                  onClick={() => {
+                    // The crumb stays on screen, and the focus with it.
+                    setNavigated(false);
+                    setPath([]);
+                  }}
+                >
+                  {t("drive.picker.sharedDrives")}
+                </button>
+              </li>
+            ) : null}
             {path.map((place, index) => (
               <li key={place.id} className="flex min-w-0 items-center gap-1">
-                <ChevronRight aria-hidden="true" className="h-3 w-3 shrink-0" />
+                {!scope || index > 0 ? (
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="h-3 w-3 shrink-0"
+                  />
+                ) : null}
                 <button
                   type="button"
                   className={crumbClass}
@@ -272,7 +283,10 @@ export function DriveFolderPickerDialog({
             type="button"
             className="h-auto max-w-full whitespace-normal"
             disabled={current === null || saving}
-            onClick={() => current && onChoose(path[0].id, current.id)}
+            onClick={() =>
+              current &&
+              onChoose(scope?.driveId ?? path[0].id, current.id, current.name)
+            }
           >
             {current
               ? t("drive.picker.choose", { folder: current.name })

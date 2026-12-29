@@ -566,6 +566,22 @@ impl UserRepository for UserStore {
                         format!("user {id}"),
                     ));
                 }
+                // Some identity stores use the upstream schema alone.
+                let intake_table = if matches!(tx, SqlTx::Postgres(_)) {
+                    "SELECT 1 WHERE to_regclass('ps_intake_profiles') IS NOT NULL"
+                } else {
+                    "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'ps_intake_profiles'"
+                };
+                if SqlRuntime::fetch_optional(SqlExec::Tx(tx), intake_table, &[])
+                    .await?
+                    .is_some()
+                {
+                    tx.execute(
+                        "DELETE FROM ps_intake_profiles WHERE owner_id = {}",
+                        &[SqlArg::Text(id)],
+                    )
+                    .await?;
+                }
                 Ok(())
             })
         })

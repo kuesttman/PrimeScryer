@@ -15,13 +15,15 @@ use scryer_application::drive_connections::{
     SecretText, SharedDriveSummary, SharedDrives, refusal,
 };
 use scryer_application::intake::{
-    FilterTarget, IntakeChildren, IntakeItem, MAX_DEPTH, refusal as intake,
+    FilterTarget, IntakeAncestor, IntakeChildren, IntakeItem, IntakePath, IntakeScope, MAX_DEPTH,
+    refusal as intake,
 };
 use scryer_google_drive::{
     DriveCapabilities, DriveClient, DriveClientConfig, DriveError, DriveItem, DriveItemKind,
     DriveScope, ItemCapabilities, OAuthAuthorization, OAuthClient, ServiceAccountCredential,
 };
 use tokio::time::Instant;
+use unicode_normalization::UnicodeNormalization;
 
 /// Shared drives per page: the most `drives.list` gives.
 const DRIVE_PAGE_SIZE: u32 = 100;
@@ -162,6 +164,159 @@ impl GoogleDriveGateway {
             clients.first_live.remove(&oldest);
         }
     }
+}
+
+async fn get_intake_folder(
+    client: &DriveClient,
+    id: &str,
+    deadline: Instant,
+) -> DriveResult<DriveItem> {
+    client
+        .get_item_within(id, deadline.saturating_duration_since(Instant::now()))
+        .await
+        .map_err(|error| failed(client, intake_folder_code(error)))
+}
+
+fn intake_folder_code(error: DriveError) -> &'static str {
+    match error {
+        DriveError::PermissionDenied => refusal::FOLDER_NOT_LISTABLE,
+        _ => code(error),
+    }
+}
+
+fn intake_ancestor(
+    item: DriveItem,
+    expected: &str,
+    root: &DriveRoot,
+) -> DriveResult<IntakeAncestor> {
+    if item.id != expected
+        || item.trashed
+        || item.kind() != DriveItemKind::Folder
+        || item.drive_id.as_deref() != Some(root.drive_id.as_str())
+    {
+        return Err(intake::FOLDER_OUTSIDE_ROOT);
+    }
+    let parent = match item.parents.as_slice() {
+        _ if expected == root.folder_id => None,
+        [parent] => Some(parent.clone()),
+        _ => return Err(intake::FOLDER_OUTSIDE_ROOT),
+    };
+    Ok(IntakeAncestor {
+        name: item.name,
+        parent,
+        can_list_children: item.capabilities.can_list_children,
+    })
+}
+
+fn intake_anchor_reason(reason: &'static str) -> &'static str {
+    match reason {
+        refusal::FOLDER_NOT_LISTABLE
+        | refusal::LISTING_INCOMPLETE
+        | intake::FOLDER_OUTSIDE_ROOT
+        | refusal::ITEM_NOT_FOUND
+        | intake::FILTER_LIMIT => intake::ANCHOR_UNUSABLE,
+        _ => reason,
+    }
+}
+
+async fn intake_folder_in_scope(
+    client: &DriveClient,
+    scope: IntakeScope<'_>,
+    folder_id: &str,
+    deadline: Instant,
+) -> DriveResult<DriveItem> {
+    let root = scope.root;
+    let entry_id = scope.entry.as_ref().map(|anchor| anchor.folder_id);
+    let mut entry = scope.entry;
+    let mut path = entry
+        .as_ref()
+        .map_or("", |anchor| anchor.relative_path)
+        .trim_end_matches('/');
+    let folder = get_intake_folder(client, folder_id, deadline).await?;
+    let mut expected = folder_id.to_owned();
+    let mut visited = HashSet::new();
+    let mut fresh = Vec::new();
+    for depth in 0..=MAX_DEPTH {
+        // Always refresh the target; only its ancestors can be cached.
+        let critical = expected == root.folder_id
+            || entry_id == Some(expected.as_str())
+            || (entry_id.is_some() && entry.is_none());
+        let in_scope = |reason| {
+            if critical && entry_id.is_some() {
+                intake_anchor_reason(reason)
+            } else {
+                reason
+            }
+        };
+        let cached = if depth > 0 {
+            scope
+                .ancestors
+                .as_ref()
+                .and_then(|(cache, now)| cache.get(&expected, *now))
+        } else {
+            None
+        };
+        let ancestor = match cached {
+            Some(ancestor) => ancestor,
+            None => {
+                let item = if depth == 0 {
+                    folder.clone()
+                } else {
+                    get_intake_folder(client, &expected, deadline)
+                        .await
+                        .map_err(in_scope)?
+                };
+                let ancestor = intake_ancestor(item, &expected, root).map_err(in_scope)?;
+                if depth > 0 && scope.ancestors.is_some() {
+                    fresh.push((expected.clone(), ancestor.clone()));
+                }
+                ancestor
+            }
+        };
+        if !visited.insert(expected.clone()) {
+            return Err(in_scope(intake::FOLDER_OUTSIDE_ROOT));
+        }
+        if critical && !ancestor.can_list_children && entry_id.is_some() {
+            return Err(in_scope(refusal::FOLDER_NOT_LISTABLE));
+        }
+        if expected == root.folder_id
+            && entry
+                .as_ref()
+                .is_some_and(|anchor| anchor.folder_id != expected)
+        {
+            return Err(intake::FOLDER_OUTSIDE_ROOT);
+        }
+        if let Some(anchor) = &entry {
+            if expected == anchor.folder_id {
+                if !path.is_empty() {
+                    return Err(intake::FOLDER_OUTSIDE_ROOT);
+                }
+                entry = None;
+            } else {
+                let (parent_path, name) = path.rsplit_once('/').unwrap_or(("", path));
+                if name.is_empty() || !ancestor.name.nfc().eq(name.chars()) {
+                    return Err(refusal::LISTING_INCOMPLETE);
+                }
+                path = parent_path;
+            }
+        }
+        if expected == root.folder_id {
+            break;
+        }
+        let Some(parent) = ancestor.parent else {
+            return Err(in_scope(intake::FOLDER_OUTSIDE_ROOT));
+        };
+        if depth == MAX_DEPTH {
+            return Err(in_scope(intake::FILTER_LIMIT));
+        }
+        expected = parent;
+    }
+    if let Some((ancestors, now)) = scope.ancestors {
+        for (id, ancestor) in fresh {
+            ancestors.insert(id, ancestor, now);
+        }
+    }
+    Ok(folder)
 }
 
 fn code(error: DriveError) -> &'static str {
@@ -419,63 +574,35 @@ impl DriveGateway for GoogleDriveGateway {
     async fn intake_page(
         &self,
         credential: &DriveCredential,
-        root: &DriveRoot,
+        scope: IntakeScope<'_>,
         folder_id: &str,
         first: u32,
         page_token: Option<&str>,
         deadline: Instant,
     ) -> DriveResult<IntakeChildren> {
         let client = self.client(credential)?;
-        let folder = client
-            .get_item_within(
-                folder_id,
-                deadline.saturating_duration_since(Instant::now()),
-            )
-            .await
-            .map_err(|error| failed(&client, code(error)))?;
-        let mut ancestor = folder.clone();
-        let mut expected = folder_id.to_owned();
-        let mut visited = HashSet::new();
-        for depth in 0..=MAX_DEPTH {
-            if ancestor.id != expected
-                || ancestor.trashed
-                || ancestor.kind() != DriveItemKind::Folder
-                || ancestor.drive_id.as_deref() != Some(root.drive_id.as_str())
-                || !visited.insert(ancestor.id)
-            {
-                return Err(intake::FOLDER_OUTSIDE_ROOT);
-            }
-            if expected == root.folder_id {
-                break;
-            }
-            let [parent] = ancestor.parents.as_slice() else {
-                return Err(intake::FOLDER_OUTSIDE_ROOT);
-            };
-            if depth == MAX_DEPTH {
-                return Err(intake::FILTER_LIMIT);
-            }
-            expected.clone_from(parent);
-            ancestor = client
-                .get_item_within(
-                    &expected,
-                    deadline.saturating_duration_since(Instant::now()),
-                )
-                .await
-                .map_err(|error| failed(&client, code(error)))?;
-        }
+        let folder = intake_folder_in_scope(&client, scope, folder_id, deadline).await?;
         let page = tokio::time::timeout_at(
             deadline,
             client.list_folder_page(&folder, page_token, first),
         )
         .await
         .map_err(|_| failed(&client, refusal::UNAVAILABLE))?
-        .map_err(|error| failed(&client, code(error)))?;
+        .map_err(|error| failed(&client, intake_folder_code(error)))?;
         if page.items.len() > first as usize {
             return Err(refusal::LISTING_INCOMPLETE);
         }
+        let observed = page.items.len();
         let mut items = Vec::new();
+        let mut skipped_ids = Vec::new();
         for item in page.items {
             if item.trashed
+                || item.id.is_empty()
+                || item.id.len() > 128
+                || !item
+                    .id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
                 || item.drive_id != folder.drive_id
                 || item.parents.len() != 1
                 || item.parents[0] != folder_id
@@ -485,7 +612,10 @@ impl DriveGateway for GoogleDriveGateway {
             let target = match item.kind() {
                 DriveItemKind::File => FilterTarget::File,
                 DriveItemKind::Folder => FilterTarget::Directory,
-                DriveItemKind::Shortcut => continue,
+                DriveItemKind::Shortcut => {
+                    skipped_ids.push(item.id);
+                    continue;
+                }
             };
             let size_bytes = item
                 .size
@@ -497,12 +627,41 @@ impl DriveGateway for GoogleDriveGateway {
                 name: item.name,
                 target,
                 size_bytes,
+                can_list_children: item.capabilities.can_list_children,
             });
         }
         Ok(IntakeChildren {
+            observed,
+            skipped_ids,
             items,
             next_page_token: page.next_page_token,
         })
+    }
+
+    async fn check_intake_anchor(
+        &self,
+        credential: &DriveCredential,
+        root: &DriveRoot,
+        entry_id: &str,
+        deadline: Instant,
+    ) -> DriveResult<()> {
+        let client = self.client(credential)?;
+        intake_folder_in_scope(
+            &client,
+            IntakeScope {
+                root,
+                entry: Some(IntakePath {
+                    folder_id: entry_id,
+                    relative_path: "",
+                }),
+                ancestors: None,
+            },
+            entry_id,
+            deadline,
+        )
+        .await
+        .map(|_| ())
+        .map_err(intake_anchor_reason)
     }
 
     async fn check_key(&self, key: &SecretText) -> DriveResult<()> {

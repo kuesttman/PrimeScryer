@@ -1361,7 +1361,10 @@ impl DatastoreAssembly {
                 Arc::new(infra::KeyedDriveSecretCipher::new(key)),
                 Arc::new(infra::GoogleDriveGateway::new()),
                 Arc::new(scryer_application::drive_connections::ports::SystemDriveClock),
-            ),
+            )
+            .with_inventory(scryer_application::intake::Inventory::new(Arc::new(
+                infra::IntakeStore::new(self.datastore()),
+            ))),
         )
     }
 

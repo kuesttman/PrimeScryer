@@ -2735,6 +2735,15 @@ async fn bootstrap_application(
         tracked_download_snapshot_ingest,
         bridged_client_types,
     ));
+    if let Ok(drive) = app_use_case.drive_connections() {
+        let drive = drive.clone();
+        let shutdown = restore_workers.shutdown_workers.child_token();
+        restore_workers.spawn_worker(async move {
+            if let Ok(inventory) = drive.inventory() {
+                inventory.run(&drive, shutdown).await;
+            }
+        });
+    }
     restore_workers.spawn_worker(start_background_acquisition_poller(
         app_use_case.clone(),
         restore_workers.shutdown_workers.child_token(),

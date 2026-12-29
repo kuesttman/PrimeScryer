@@ -2,13 +2,13 @@
 //! account and root lists read the database alone; the drive and folder pages
 //! call Google.
 
-use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
-use scryer_application::intake::{FilterAction, FilterRule, FilterSyntax, FilterTarget};
+use async_graphql::{Context, ID, InputObject, Object, Result as GqlResult, SimpleObject};
 use scryer_domain::AppPermission;
 use scryer_interface_core::{app_from_ctx, require_app_permission, to_gql_error};
 use scryer_interface_media::types::{
-    DriveAccountPayload, DriveFolderPagePayload, DriveRootPayload, DriveSharedDrivePagePayload,
-    Long,
+    CurrentIntakeBatchPayload, DriveAccountPayload, DriveFolderPagePayload, DriveRootPayload,
+    DriveSharedDrivePagePayload, IntakeBatchPayload, IntakeFilterRuleInput, IntakeFilterTarget,
+    IntakeInventoryDecision, IntakeInventoryItemsPayload, IntakeProfilesPayload, Long,
 };
 
 /// Google Drive connections.
@@ -97,16 +97,7 @@ impl DriveConnectionQueries {
             .preview_intake_filter_page(
                 &input.root_id,
                 &input.folder_id,
-                input
-                    .rules
-                    .into_iter()
-                    .map(|rule| FilterRule {
-                        action: rule.action.into(),
-                        target: rule.target.into(),
-                        syntax: rule.syntax.into(),
-                        pattern: rule.pattern,
-                    })
-                    .collect(),
+                input.rules.into_iter().map(Into::into).collect(),
                 u32::try_from(input.first.unwrap_or(50)).unwrap_or(0),
                 input.after,
             )
@@ -139,50 +130,96 @@ impl DriveConnectionQueries {
             next_cursor: page.next_cursor,
         })
     }
-}
+    /// The caller's intake scan and its current counts.
+    async fn intake_batch(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The intake batch ID.")] id: ID,
+    ) -> GqlResult<IntakeBatchPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        app_from_ctx(ctx)?
+            .drive_connections()
+            .map_err(to_gql_error)?
+            .inventory()
+            .map_err(to_gql_error)?
+            .batch(&actor.id, &id)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
 
-/// What an intake filter rule does with the items it matches.
-#[derive(Enum, Clone, Copy, Eq, PartialEq)]
-#[graphql(remote = "FilterAction")]
-enum IntakeFilterAction {
-    /// Admit the file or directory.
-    Include,
-    /// Exclude the file or prune the directory.
-    Exclude,
-}
+    /// The caller's most recent unexpired intake batch and its original draft.
+    async fn current_intake_batch(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<CurrentIntakeBatchPayload>> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        app_from_ctx(ctx)?
+            .drive_connections()
+            .map_err(to_gql_error)?
+            .inventory()
+            .map_err(to_gql_error)?
+            .current(&actor.id)
+            .await
+            .map(|batch| batch.map(Into::into))
+            .map_err(to_gql_error)
+    }
 
-/// How an intake filter pattern is written.
-#[derive(Enum, Clone, Copy, Eq, PartialEq)]
-#[graphql(remote = "FilterSyntax")]
-enum IntakeFilterSyntax {
-    /// A glob with *, ?, ** and character classes.
-    Glob,
-    /// A Rust regular expression with bounded compilation.
-    Regex,
-}
+    /// Entries from the caller's scan, ordered by observation. Defaults to 50 and allows at most 100.
+    async fn intake_items(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The intake batch ID.")] batch_id: ID,
+        #[graphql(desc = "The cursor returned for the same batch and decision.")] after: Option<
+            String,
+        >,
+        #[graphql(desc = "The maximum number of entries to return.")] first: Option<i32>,
+        #[graphql(desc = "Restrict the page to this decision.")] decision: Option<
+            IntakeInventoryDecision,
+        >,
+    ) -> GqlResult<IntakeInventoryItemsPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        app_from_ctx(ctx)?
+            .drive_connections()
+            .map_err(to_gql_error)?
+            .inventory()
+            .map_err(to_gql_error)?
+            .items(
+                &actor.id,
+                &batch_id,
+                after.as_deref(),
+                u32::try_from(first.unwrap_or(50)).unwrap_or(0),
+                decision.map(Into::into),
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
 
-/// Kind of Drive item an intake filter rule applies to.
-#[derive(Enum, Clone, Copy, Eq, PartialEq)]
-#[graphql(remote = "FilterTarget")]
-enum IntakeFilterTarget {
-    /// A file other than a shortcut.
-    File,
-    /// A real directory.
-    Directory,
-}
-
-/// One ordered intake filter rule. The first applicable rule decides.
-#[derive(InputObject)]
-struct IntakeFilterRuleInput {
-    /// Decision when this is the first applicable rule.
-    action: IntakeFilterAction,
-    /// Kind of item the rule applies to.
-    target: IntakeFilterTarget,
-    /// Pattern syntax.
-    syntax: IntakeFilterSyntax,
-    /// Pattern. A leading slash anchors it at the intake folder.
-    /// Directory patterns can match with or without a final slash. A match must consume part of the path before that slash.
-    pattern: String,
+    /// The caller's saved intake profiles. Defaults to 50 and allows at most 100.
+    async fn intake_profiles(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The cursor returned by the previous profile page.")] after: Option<
+            String,
+        >,
+        #[graphql(desc = "The maximum number of profiles to return.")] first: Option<i32>,
+    ) -> GqlResult<IntakeProfilesPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        app_from_ctx(ctx)?
+            .drive_connections()
+            .map_err(to_gql_error)?
+            .inventory()
+            .map_err(to_gql_error)?
+            .profiles(
+                &actor.id,
+                after.as_deref(),
+                u32::try_from(first.unwrap_or(50)).unwrap_or(0),
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
 }
 
 /// The folder, rules and page to test.

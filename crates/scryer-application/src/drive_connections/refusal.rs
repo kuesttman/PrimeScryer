@@ -15,6 +15,8 @@ pub const PERMISSION_DENIED: &str = "DRIVE_PERMISSION_DENIED";
 pub const ITEM_NOT_FOUND: &str = "DRIVE_ITEM_NOT_FOUND";
 /// The request is not acceptable to Drive.
 pub const REQUEST_INVALID: &str = "DRIVE_REQUEST_INVALID";
+/// A Drive file listing continuation was rejected.
+pub const PAGE_TOKEN_REJECTED: &str = "DRIVE_PAGE_TOKEN_REJECTED";
 /// The short-term quota stayed exhausted.
 pub const RATE_LIMITED: &str = "DRIVE_RATE_LIMITED";
 /// The daily quota is exhausted.
@@ -129,6 +131,10 @@ pub const ALL: &[(&str, &str)] = &[
         "the Drive item does not exist or is not visible to the account",
     ),
     (REQUEST_INVALID, "the Drive request is not valid"),
+    (
+        PAGE_TOKEN_REJECTED,
+        "Google rejected the file listing continuation",
+    ),
     (
         RATE_LIMITED,
         "Google Drive is limiting requests; try again later",

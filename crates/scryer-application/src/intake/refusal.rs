@@ -1,4 +1,4 @@
-//! Public reason codes for intake filter previews.
+//! Public reason codes for intake filters and inventory.
 
 use crate::{AppError, RefusalFact};
 
@@ -18,6 +18,29 @@ pub const CURSOR_INVALID: &str = "INTAKE_CURSOR_INVALID";
 pub const FOLDER_OUTSIDE_ROOT: &str = "INTAKE_FOLDER_OUTSIDE_ROOT";
 /// An observed name cannot be represented as a path segment.
 pub const PATH_INVALID: &str = "INTAKE_PATH_INVALID";
+
+/// A scan already holds the global inventory slot.
+pub const INVENTORY_BUSY: &str = "INTAKE_INVENTORY_BUSY";
+/// The observed-entry budget was reached.
+pub const ENTRY_LIMIT: &str = "INTAKE_ENTRY_LIMIT";
+/// The caller has no live batch with that ID.
+pub const BATCH_NOT_FOUND: &str = "INTAKE_BATCH_NOT_FOUND";
+/// The action is unavailable in this batch state.
+pub const BATCH_STATE: &str = "INTAKE_BATCH_STATE";
+/// The batch revision changed before saving.
+pub const BATCH_REVISION: &str = "INTAKE_BATCH_REVISION";
+/// The request ID was used for another configuration.
+pub const REQUEST_REUSED: &str = "INTAKE_REQUEST_REUSED";
+/// The profile name is empty or exceeds its limits.
+pub const PROFILE_NAME: &str = "INTAKE_PROFILE_NAME";
+/// The caller already has the maximum number of saved intake profiles.
+pub const PROFILE_LIMIT: &str = "INTAKE_PROFILE_LIMIT";
+/// The root or intake folder can no longer anchor the scan.
+pub const ANCHOR_UNUSABLE: &str = "INTAKE_ANCHOR_UNUSABLE";
+/// The caller has no profile with that ID.
+pub const PROFILE_NOT_FOUND: &str = "INTAKE_PROFILE_NOT_FOUND";
+/// An unexpected worker failure stopped the scan.
+pub const SCAN_FAILED: &str = "INTAKE_SCAN_FAILED";
 
 pub const ALL: &[(&str, &str)] = &[
     (
@@ -46,9 +69,35 @@ pub const ALL: &[(&str, &str)] = &[
         PATH_INVALID,
         "A Drive name cannot be represented in an intake path.",
     ),
+    (INVENTORY_BUSY, "Another intake scan is running."),
+    (ENTRY_LIMIT, "The intake scan reached its entry limit."),
+    (
+        BATCH_NOT_FOUND,
+        "The intake batch was not found or has expired.",
+    ),
+    (
+        BATCH_STATE,
+        "This action is unavailable for the current scan state.",
+    ),
+    (
+        BATCH_REVISION,
+        "The scan changed. Refresh before saving the filters.",
+    ),
+    (
+        REQUEST_REUSED,
+        "This request ID belongs to a different intake scan.",
+    ),
+    (PROFILE_NAME, "Enter a profile name of up to 128 bytes."),
+    (PROFILE_NOT_FOUND, "The intake profile was not found."),
+    (PROFILE_LIMIT, "You can save up to 100 intake profiles."),
+    (
+        ANCHOR_UNUSABLE,
+        "The Drive root or intake folder is no longer accessible.",
+    ),
+    (SCAN_FAILED, "The intake scan could not continue."),
 ];
 
-pub(crate) fn refused(
+pub fn refused(
     code: &'static str,
     rule: Option<usize>,
     bound: Option<(&'static str, usize)>,

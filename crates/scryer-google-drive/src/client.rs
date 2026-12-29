@@ -155,6 +155,7 @@ struct ErrorDetail {
 #[derive(Deserialize)]
 struct ErrorReason {
     reason: Option<String>,
+    location: Option<String>,
 }
 
 /// One failed attempt.
@@ -448,6 +449,13 @@ impl DriveClient {
         url: Url,
         deadline: Option<Instant>,
     ) -> Result<T, DriveError> {
+        let source = if url.path().ends_with("/files")
+            && url.query_pairs().any(|(key, _)| key == "pageToken")
+        {
+            Source::ApiContinuation
+        } else {
+            Source::Api
+        };
         let mut attempts = 0;
         // A rate limit Google answered with is not lost to a later silence.
         let mut limited = false;
@@ -473,7 +481,7 @@ impl DriveClient {
                 Ok(answer) => return Ok(answer),
                 Err(failed) => failed,
             };
-            match self.judge(Source::Api, failed) {
+            match self.judge(source, failed) {
                 Failure::TokenRefused if !renewed => {
                     renewed = true;
                     refused_generation = Some(generation);
@@ -736,7 +744,14 @@ impl Environment {
         let reason = serde_json::from_slice::<ErrorAnswer>(&body)
             .ok()
             .and_then(|answer| match answer.error {
-                GoogleError::Api(error) => error.errors.into_iter().find_map(|entry| entry.reason),
+                GoogleError::Api(error) => error.errors.into_iter().find_map(|entry| {
+                    match (entry.reason.as_deref(), entry.location.as_deref()) {
+                        (Some("invalid" | "invalidParameter"), Some("pageToken")) => {
+                            Some("invalidPageToken".to_owned())
+                        }
+                        _ => entry.reason,
+                    }
+                }),
                 GoogleError::OAuth(code) => Some(code),
             });
         Err(Attempt::Answered {

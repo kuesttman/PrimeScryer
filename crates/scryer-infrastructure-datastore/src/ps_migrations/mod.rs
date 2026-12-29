@@ -226,6 +226,14 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
         ),
     },
     EPISODE_SEGMENTS_TAG_MIGRATION,
+    PsMigration {
+        version: 16,
+        description: "intake_inventory",
+        sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0016_intake_inventory.sql"),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0016_intake_inventory.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.
