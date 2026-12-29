@@ -16948,8 +16948,28 @@ const en: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Candidates not offered here (hidden media type or title not available): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Read only",
+  "drive.write.enabled": "Can organize files",
+  "drive.write.enable": "Allow file organization",
+  "drive.write.disable": "Turn off file organization",
+  "drive.write.confirm":
+    "Allow {{email}} to create folders, copy, move and rename items in the configured root folders. Scryer will never delete items in Drive. A scan in progress for this account may be interrupted and will restart afterward.",
+  "drive.write.confirmDisableOAuth":
+    "The permission you granted in Google remains in effect and can be revoked in your Google Account.",
+  "drive.diagnostics.title": "Root folder diagnostics",
+  "drive.diagnostics.account": "Check the root folders for {{email}}",
+  "drive.diagnostics.addChildren": "Add files and folders",
+  "drive.diagnostics.moveWithin": "Move children within the shared drive",
+  "drive.diagnostics.moveOut": "Move children out of the shared drive",
+  "drive.diagnostics.rename": "Rename this folder",
+  "drive.diagnostics.copy": "Copy this folder",
+  "drive.diagnostics.delete": "Permanently delete",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Drive write access has changed. Refresh the account and try again.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Writing is disabled for this Drive credential.",
   "drive.intro":
-    "Connect Google accounts and choose the folders Scryer may work in. Scryer only reads from Drive.",
+    "Connect Google accounts, choose root folders and manage access for each account.",
   "drive.loadError": "Could not load the Google Drive connections.",
   "drive.actionFailed": "The action could not be completed.",
   "drive.denied":
@@ -17085,6 +17105,29 @@ const en: LocaleDictionary = {
     "There is insufficient evidence to identify the title or episode.",
   "intake.refusal.evidenceMissing":
     "There is insufficient information about the file in the inventory or catalog.",
+  "intake.execution.review": "Review execution",
+  "intake.execution.readOnly":
+    "This review only shows proposed changes. No files are moved.",
+  "intake.execution.preparing": "Preparing the execution review…",
+  "intake.execution.stale": "This review is out of date. Rebuild it.",
+  "intake.execution.expired": "This review has expired.",
+  "intake.execution.failed": "The execution review failed.",
+  "intake.execution.rebuild": "Rebuild review",
+  "intake.execution.empty": "There are no groups to review.",
+  "intake.execution.archive": "Archive identical copy",
+  "intake.execution.publish": "Would be added to the library",
+  "intake.execution.keep": "Keep in place",
+  "intake.execution.countsIncludeBlocked": "Totals include blocked items.",
+  "intake.execution.sourcePath": "In the intake folder",
+  "intake.execution.unverifiedSurvivor": "Proposed copy to keep (unverified)",
+  "intake.execution.survivor": "Copy that stays",
+  "intake.execution.createFolder": "Folder to be created",
+  "intake.execution.selectEligible": "Select all eligible",
+  "intake.execution.clearSelection": "Clear selection",
+  "intake.execution.selectionReloaded":
+    "The selection changed in another session and has been refreshed.",
+  "intake.execution.selectGroup": "Select {{group}}",
+  "intake.execution.unselectable": "Unavailable for selection",
   "intake.plan.identify": "Identify",
   "intake.plan.destinations": "Destinations",
   "intake.plan.cartoons": "Cartoons",
@@ -17146,6 +17189,27 @@ const en: LocaleDictionary = {
   "intake.refusal.planVersion": "The preview changed.",
   "intake.refusal.planKindRequired":
     "Choose a media category for the new title.",
+  "intake.refusal.execReviewNotFound": "Review missing or expired.",
+  "intake.refusal.execReviewStale": "Start a new execution review.",
+  "intake.refusal.execReviewState": "The review is still unavailable.",
+  "intake.refusal.execSelectionStale": "Refresh the current selection.",
+  "intake.refusal.execSelectionIneligible": "Some groups cannot be selected.",
+  "intake.refusal.execCrossDrive": "Destination on another Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verify the library root to publish.",
+  "intake.refusal.execDestinationMissing":
+    "Destination folder could not be resolved.",
+  "intake.refusal.execSurvivorUnsafe": "Surviving copy unverified.",
+  "intake.refusal.execAreaOverlap":
+    "Source or destination overlaps a protected area.",
+  "intake.refusal.execDriveRead": "Drive evidence could not be verified.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "The entry folder includes Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "The catalog copy has no verified Drive file ID.",
+  "intake.refusal.execReviewFailed": "Execution review preparation failed.",
+  "intake.refusal.execReviewRetry":
+    "Preparation will retry after a temporary failure.",
   "intake.refusal.scanFailed": "The intake scan could not continue.",
   "intake.refusal.globInvalid":
     "The glob pattern is invalid or uses unsupported syntax.",
@@ -17174,7 +17238,7 @@ const en: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "This authorization is invalid or expired. Start again.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google must grant exactly the read-only Drive permission.",
+    "Google did not grant the exact Drive access requested.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google did not complete authorization. Start again and grant consent.",
   "error.reason.DRIVE_OAUTH_REVOKED":

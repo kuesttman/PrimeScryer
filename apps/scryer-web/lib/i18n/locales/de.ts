@@ -17521,8 +17521,30 @@ const de: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Hier nicht angebotene Kandidaten (Medientyp ausgeblendet oder Titel nicht verfügbar): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Nur lesen",
+  "drive.write.enabled": "Kann Dateien organisieren",
+  "drive.write.enable": "Dateiorganisation erlauben",
+  "drive.write.disable": "Dateiorganisation ausschalten",
+  "drive.write.confirm":
+    "Erlaubt {{email}}, in den konfigurierten Stammordnern Ordner zu erstellen und Elemente zu kopieren, zu verschieben und umzubenennen. Scryer löscht niemals Elemente in Drive. Ein laufender Scan für dieses Konto kann unterbrochen werden und startet anschließend neu.",
+  "drive.write.confirmDisableOAuth":
+    "Die bei Google erteilte Berechtigung bleibt gültig und kann in Ihrem Google-Konto widerrufen werden.",
+  "drive.diagnostics.title": "Stammordner prüfen",
+  "drive.diagnostics.account": "Stammordner für {{email}} prüfen",
+  "drive.diagnostics.addChildren": "Dateien und Ordner hinzufügen",
+  "drive.diagnostics.moveWithin":
+    "Ordnerinhalt innerhalb der geteilten Ablage verschieben",
+  "drive.diagnostics.moveOut":
+    "Ordnerinhalt aus der geteilten Ablage verschieben",
+  "drive.diagnostics.rename": "Diesen Ordner umbenennen",
+  "drive.diagnostics.copy": "Diesen Ordner kopieren",
+  "drive.diagnostics.delete": "Endgültig löschen",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Der Schreibzugriff auf Drive wurde geändert. Aktualisiere das Konto und versuche es erneut.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Für diese Drive-Anmeldedaten ist der Schreibzugriff deaktiviert.",
   "drive.intro":
-    "Verbinden Sie Google-Konten und wählen Sie die Ordner, in denen Scryer arbeiten darf. Scryer liest Drive nur.",
+    "Verbinde Google-Konten, wähle Stammordner und verwalte den Zugriff für jedes Konto.",
   "drive.loadError":
     "Die Google-Drive-Verbindungen konnten nicht geladen werden.",
   "drive.actionFailed": "Die Aktion konnte nicht ausgeführt werden.",
@@ -17665,6 +17687,33 @@ const de: LocaleDictionary = {
     "Die Angaben reichen nicht aus, um den Titel oder die Folge zu identifizieren.",
   "intake.refusal.evidenceMissing":
     "Im Inventar oder Katalog fehlen Angaben zur Datei.",
+  "intake.execution.review": "Ausführung prüfen",
+  "intake.execution.readOnly":
+    "Diese Prüfung zeigt nur die geplanten Änderungen. Es werden keine Dateien verschoben.",
+  "intake.execution.preparing": "Ausführungsprüfung wird vorbereitet…",
+  "intake.execution.stale":
+    "Diese Prüfung ist nicht mehr aktuell. Erstellen Sie sie erneut.",
+  "intake.execution.expired": "Diese Prüfung ist abgelaufen.",
+  "intake.execution.failed":
+    "Die Ausführungsprüfung konnte nicht vorbereitet werden.",
+  "intake.execution.rebuild": "Prüfung neu erstellen",
+  "intake.execution.empty": "Es gibt keine Gruppen zu prüfen.",
+  "intake.execution.archive": "Identische Kopie archivieren",
+  "intake.execution.publish": "Würde zur Bibliothek hinzugefügt",
+  "intake.execution.keep": "Am aktuellen Ort belassen",
+  "intake.execution.countsIncludeBlocked":
+    "Die Gesamtzahlen enthalten auch blockierte Einträge.",
+  "intake.execution.sourcePath": "Im Eingangsordner",
+  "intake.execution.unverifiedSurvivor":
+    "Vorgeschlagene Kopie zum Behalten (nicht verifiziert)",
+  "intake.execution.survivor": "Kopie, die erhalten bleibt",
+  "intake.execution.createFolder": "Ordner wird erstellt",
+  "intake.execution.selectEligible": "Alle auswählbaren Gruppen wählen",
+  "intake.execution.clearSelection": "Auswahl aufheben",
+  "intake.execution.selectionReloaded":
+    "Die Auswahl wurde in einer anderen Sitzung geändert und neu geladen.",
+  "intake.execution.selectGroup": "{{group}} auswählen",
+  "intake.execution.unselectable": "Nicht auswählbar",
   "intake.plan.identify": "Identifizieren",
   "intake.plan.destinations": "Ziele",
   "intake.plan.cartoons": "Zeichentrick",
@@ -17730,6 +17779,31 @@ const de: LocaleDictionary = {
   "intake.refusal.planVersion": "Die Vorschau wurde geändert.",
   "intake.refusal.planKindRequired":
     "Wähle eine Medienkategorie für den neuen Titel.",
+  "intake.refusal.execReviewNotFound": "Prüfung fehlt oder ist abgelaufen.",
+  "intake.refusal.execReviewStale": "Starte eine neue Ausführungsprüfung.",
+  "intake.refusal.execReviewState": "Die Prüfung ist noch nicht verfügbar.",
+  "intake.refusal.execSelectionStale": "Aktualisiere die aktuelle Auswahl.",
+  "intake.refusal.execSelectionIneligible":
+    "Einige Gruppen können nicht ausgewählt werden.",
+  "intake.refusal.execCrossDrive": "Das Ziel liegt auf einem anderen Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Bestätige den Bibliotheksstammordner zur Veröffentlichung.",
+  "intake.refusal.execDestinationMissing":
+    "Der Zielordner konnte nicht ermittelt werden.",
+  "intake.refusal.execSurvivorUnsafe":
+    "Die verbleibende Kopie wurde nicht bestätigt.",
+  "intake.refusal.execAreaOverlap":
+    "Quelle oder Ziel überschneidet sich mit einem geschützten Bereich.",
+  "intake.refusal.execDriveRead":
+    "Die Daten aus Drive konnten nicht bestätigt werden.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Der Eingangsordner umfasst Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Für die Katalogkopie gibt es keine verifizierte Drive-Datei-ID.",
+  "intake.refusal.execReviewFailed":
+    "Die Ausführungsprüfung konnte nicht vorbereitet werden.",
+  "intake.refusal.execReviewRetry":
+    "Nach einem vorübergehenden Fehler wird die Vorbereitung erneut versucht.",
   "intake.refusal.scanFailed":
     "Der Eingangsscan konnte nicht fortgesetzt werden.",
   "intake.refusal.globInvalid":
@@ -17760,7 +17834,7 @@ const de: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Diese Autorisierung ist ungültig oder abgelaufen. Starte erneut.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google muss genau den Lesezugriff auf Drive gewähren.",
+    "Google hat nicht genau den angeforderten Drive-Zugriff gewährt.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google hat die Autorisierung nicht abgeschlossen. Starte erneut und erteile die Freigabe.",
   "error.reason.DRIVE_OAUTH_REVOKED":

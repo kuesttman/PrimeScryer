@@ -1,0 +1,669 @@
+use std::collections::{HashMap, HashSet};
+
+use scryer_application::drive_connections::refusal as drive_refusal;
+
+use scryer_application::intake::execution_review::*;
+use scryer_application::intake::identification::{PlanDecision, PlanGroup};
+
+use super::*;
+
+const REVIEW: &str = "r.id, r.batch_id, r.inventory_revision, r.plan_version,
+    r.selection_version, r.state, r.reason_code, r.expires_at, r.cursor, r.context, r.attempts,
+    r.available_at,
+    CASE WHEN b.revision = r.inventory_revision AND b.state = 'READY' AND b.expires_at > {}
+        AND p.version = r.plan_version AND p.state = 'READY' THEN CAST(1 AS BIGINT) ELSE CAST(0 AS BIGINT) END AS is_current";
+const SOURCES: &str = "FROM ps_intake_exec_reviews r
+    LEFT JOIN ps_intake_batches b ON b.id = r.batch_id
+    LEFT JOIN ps_intake_plans p ON p.batch_id = r.batch_id";
+const BLOCKED: &str = "blocked = 0 AND has_action = 1";
+
+fn work(row: &SqlRow) -> AppResult<Work> {
+    let context: Option<ReviewContext> = deserialize(row, "context")
+        .ok()
+        .filter(|context: &ReviewContext| context.format == 1);
+    let state = match row.text("state")?.as_str() {
+        _ if context.is_none() => State::Failed,
+        "BUILDING" if row.i64("is_current")? == 1 => State::Building,
+        "READY" if row.i64("is_current")? == 1 => State::Ready,
+        "BUILDING" | "READY" | "STALE" => State::Stale,
+        "FAILED" => State::Failed,
+        _ => return Err(refusal(refusal::EXEC_REVIEW_FAILED)),
+    };
+    Ok(Work {
+        review: Review {
+            id: row.text("id")?,
+            batch: row.text("batch_id")?,
+            inventory_revision: row.i64("inventory_revision")?,
+            plan_version: row.i64("plan_version")?,
+            state,
+            selection_version: row.i64("selection_version")?,
+            reason: if state == State::Stale {
+                Some(refusal::EXEC_REVIEW_STALE.into())
+            } else if context.is_none() {
+                Some(refusal::EXEC_REVIEW_FAILED.into())
+            } else {
+                row.opt_text("reason_code")?
+            },
+            expires_at: row.timestamp("expires_at")?,
+        },
+        cursor: row.i64("cursor")?,
+        context,
+        attempts: row.i64("attempts")?,
+        available_at: row.timestamp("available_at")?,
+    })
+}
+
+async fn binding_current(exec: SqlExec<'_, '_>, context: &ReviewContext) -> AppResult<bool> {
+    let snapshot = &context.inventory;
+    Ok(SqlRuntime::fetch_optional(
+        exec,
+        "SELECT a.id FROM ps_drive_accounts a JOIN ps_drive_roots d ON d.drive_id = {}
+         WHERE a.id = {} AND a.is_primary = 1 AND a.credential_revision = {}
+             AND (a.last_test_reason IS NULL OR a.last_test_reason <> {}) AND d.folder_id = {}",
+        &[
+            text(&snapshot.source.drive_id),
+            text(&snapshot.account_id),
+            SqlArg::I64(snapshot.credential_revision),
+            text(drive_refusal::OAUTH_REVOKED),
+            text(&snapshot.source.root_id),
+        ],
+    )
+    .await?
+    .is_some())
+}
+
+async fn check_binding(exec: SqlExec<'_, '_>, work: &mut Work) -> AppResult<()> {
+    if matches!(work.review.state, State::Building | State::Ready)
+        && let Some(context) = &work.context
+        && !binding_current(exec, context).await?
+    {
+        work.review.state = State::Stale;
+        work.review.reason = Some(refusal::EXEC_REVIEW_STALE.into());
+    }
+    Ok(())
+}
+
+async fn get_row(exec: SqlExec<'_, '_>, id: &str, owner: &str, at: SqlArg) -> AppResult<Work> {
+    let row = SqlRuntime::fetch_optional(exec,
+        &format!("SELECT {REVIEW} {SOURCES} WHERE r.id = {{}} AND r.owner_id = {{}} AND r.expires_at > {{}}"),
+        &[at.clone(), text(id), text(owner), at],
+    ).await?.ok_or_else(|| refusal(refusal::EXEC_REVIEW_NOT_FOUND))?;
+    work(&row)
+}
+
+fn placeholders(len: usize) -> String {
+    vec!["{}"; len].join(", ")
+}
+
+#[async_trait]
+impl ReviewRepository for IntakeStore {
+    async fn start(&self, request: Request, now: DateTime<Utc>) -> AppResult<Review> {
+        SqlRuntime::run_in_transaction(&self.datastore, "start_intake_execution_review", move |tx| {
+            let request = request.clone();
+            Box::pin(async move {
+                lock(tx).await?;
+                let at = tx_time(tx, now);
+                if let Some(row) = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
+                    &format!("SELECT {REVIEW} {SOURCES} WHERE r.owner_id = {{}} AND r.request_id = {{}}"),
+                    &[at.clone(), text(&request.owner), text(&request.request_id)],
+                ).await? {
+                    let mut work = work(&row)?;
+                    check_binding(SqlExec::Tx(tx), &mut work).await?;
+                    let review = work.review;
+                    if review.batch != request.batch || review.inventory_revision != request.inventory_revision
+                        || review.plan_version != request.plan_version {
+                        return Err(refusal(refusal::REQUEST_REUSED));
+                    }
+                    if review.expires_at <= now { return Err(refusal(refusal::EXEC_REVIEW_NOT_FOUND)); }
+                    return Ok(review);
+                }
+                let batch = owned_batch(SqlExec::Tx(tx), &request.owner, &request.batch, at.clone(),
+                    "snapshot, state, revision").await?;
+                if batch.i64("revision")? != request.inventory_revision {
+                    return Err(refusal(refusal::BATCH_REVISION));
+                }
+                if batch.text("state")? != "READY" { return Err(refusal(refusal::BATCH_STATE)); }
+                let plan = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
+                    "SELECT version, state, routes FROM ps_intake_plans WHERE batch_id = {}",
+                    &[text(&request.batch)],
+                ).await?.ok_or_else(|| refusal(refusal::PLAN_STATE))?;
+                if plan.i64("version")? != request.plan_version { return Err(refusal(refusal::PLAN_VERSION)); }
+                if plan.text("state")? != "READY" { return Err(refusal(refusal::PLAN_STATE)); }
+                let context = ReviewContext { format: 1, inventory: deserialize(&batch, "snapshot")?, routes: deserialize(&plan, "routes")? };
+                super::super::store::lock(tx).await?;
+                let current = binding_current(SqlExec::Tx(tx), &context).await?;
+                let id = uuid::Uuid::new_v4().to_string();
+                let expires_at = now + PREVIEW_TTL;
+                let expiry = tx_time(tx, expires_at);
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE ps_intake_exec_reviews SET state = 'STALE', expires_at = {}
+                     WHERE batch_id = {} AND owner_id = {} AND state IN ('BUILDING', 'READY')",
+                    &[at.clone(), text(&request.batch), text(&request.owner)],
+                ).await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE ps_intake_exec_reviews SET expires_at = {}
+                     WHERE batch_id = {} AND owner_id = {} AND expires_at > {}
+                       AND state IN ('STALE', 'FAILED')",
+                    &[at.clone(), text(&request.batch), text(&request.owner), at.clone()],
+                ).await?;
+                let (state, status, reason) = if current {
+                    (State::Building, "BUILDING", None)
+                } else {
+                    (State::Stale, "STALE", Some(refusal::EXEC_REVIEW_STALE.into()))
+                };
+                SqlRuntime::execute(SqlExec::Tx(tx),
+                    "INSERT INTO ps_intake_exec_reviews (id, batch_id, owner_id, request_id, account_id,
+                        inventory_revision, plan_version, state, context, created_at, expires_at, available_at)
+                     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
+                    &[text(&id), text(&request.batch), text(&request.owner), text(&request.request_id),
+                        text(&context.inventory.account_id), SqlArg::I64(request.inventory_revision),
+                        SqlArg::I64(request.plan_version), text(status), serialize(&context)?,
+                        at.clone(), expiry, at],
+                ).await?;
+                Ok(Review { id, batch: request.batch, inventory_revision: request.inventory_revision,
+                    plan_version: request.plan_version, state, selection_version: 1, reason, expires_at })
+            })
+        }).await
+    }
+
+    async fn get(&self, owner: &str, id: &str, now: DateTime<Utc>) -> AppResult<Work> {
+        let mut work = get_row(self.datastore.read_exec(), id, owner, self.time(now)).await?;
+        check_binding(self.datastore.read_exec(), &mut work).await?;
+        Ok(work)
+    }
+
+    async fn next(&self, now: DateTime<Utc>) -> AppResult<Option<Work>> {
+        let at = self.time(now);
+        let Some(row) = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT {REVIEW} {SOURCES}
+                WHERE r.state = 'BUILDING' AND r.available_at <= {{}} AND r.expires_at > {{}}
+                ORDER BY r.available_at, r.id LIMIT 1"
+            ),
+            &[at.clone(), at.clone(), at],
+        )
+        .await?
+        else {
+            return Ok(None);
+        };
+        Ok(Some(work(&row)?))
+    }
+
+    async fn binding_current(&self, context: &ReviewContext) -> AppResult<bool> {
+        binding_current(self.datastore.read_exec(), context).await
+    }
+
+    async fn next_due(&self, now: DateTime<Utc>) -> AppResult<Option<DateTime<Utc>>> {
+        SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT available_at FROM ps_intake_exec_reviews
+             WHERE state = 'BUILDING' AND expires_at > {} AND available_at < expires_at
+             ORDER BY available_at, id LIMIT 1",
+            &[self.time(now)],
+        )
+        .await?
+        .map(|row| row.timestamp("available_at"))
+        .transpose()
+    }
+
+    async fn candidates(&self, work: &Work) -> AppResult<Vec<Candidate>> {
+        let mut candidates = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT d.sequence, d.decision, d.reason, d.details, g.id AS group_id,
+                g.sequence AS group_sequence, g.version, g.label, g.title_id, i.drive_file_id,
+                i.name_json, i.path, i.drive_parent_id, i.drive_mime_type, i.drive_version,
+                i.md5, i.size_bytes
+             FROM ps_intake_plan_items d
+             JOIN ps_intake_groups g ON g.batch_id = d.batch_id AND g.id = d.group_id
+             JOIN ps_intake_items i ON i.batch_id = d.batch_id AND i.sequence = d.sequence
+             WHERE d.batch_id = {} AND d.sequence > {}
+             ORDER BY d.sequence LIMIT {}",
+            &[
+                text(&work.review.batch),
+                SqlArg::I64(work.cursor),
+                SqlArg::I64(INVENTORY_PAGE.into()),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            let proof = proof(row)?;
+            Ok(Candidate {
+                group: PlanGroup {
+                    id: row.text("group_id")?,
+                    sequence: row.i64("group_sequence")?,
+                    label: row.text("label")?,
+                    title_id: row.opt_text("title_id")?,
+                    version: row.i64("version")?,
+                },
+                sequence: row.i64("sequence")?,
+                decision: PlanDecision::parse(&row.text("decision")?)?,
+                reason: row.text("reason")?,
+                details: deserialize(row, "details")?,
+                retained: None,
+                before: proof,
+            })
+        })
+        .collect::<AppResult<Vec<_>>>()
+        .map_err(|_| refusal(refusal::EXEC_REVIEW_FAILED))?;
+
+        let survivor_id = |row: &Candidate| {
+            row.details
+                .pair
+                .as_ref()
+                .and_then(|pair| pair.drive_file_id.clone())
+        };
+        let ids: HashSet<_> = candidates
+            .iter()
+            .filter(|row| row.decision == PlanDecision::Identical)
+            .filter_map(survivor_id)
+            .collect();
+        if !ids.is_empty() {
+            let mut args = vec![text(&work.review.batch)];
+            args.extend(ids.iter().map(text));
+            // In 5A the publication actions cannot run. Every retained plan
+            // decision stays in place, including a proposed publication.
+            let retained = SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT i.drive_file_id, i.name_json, i.path, i.drive_parent_id,
+                            i.drive_mime_type, i.drive_version, i.md5, i.size_bytes
+                     FROM ps_intake_items i JOIN ps_intake_plan_items p
+                        ON p.batch_id = i.batch_id AND p.sequence = i.sequence
+                     WHERE i.batch_id = {{}} AND i.drive_file_id IN ({})
+                       AND p.decision IN ('KEEP', 'ALREADY_PRESENT', 'NEW_TITLE', 'NEW_SEASON',
+                                         'NEW_EPISODE', 'ADDITIONAL_VERSION')",
+                    placeholders(ids.len())
+                ),
+                &args,
+            )
+            .await?
+            .iter()
+            .map(|row| proof(row).map(|proof| (proof.id.clone(), proof)))
+            .collect::<AppResult<HashMap<_, _>>>()
+            .map_err(|_| refusal(refusal::EXEC_REVIEW_FAILED))?;
+            for candidate in &mut candidates {
+                candidate.retained =
+                    survivor_id(candidate).and_then(|id| retained.get(&id).cloned());
+            }
+        }
+        Ok(candidates)
+    }
+
+    async fn save(
+        &self,
+        pending: Work,
+        checkpoint: Checkpoint,
+        now: DateTime<Utc>,
+    ) -> AppResult<()> {
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "save_intake_execution_review_page",
+            move |tx| {
+                let (pending, checkpoint) = (pending.clone(), checkpoint.clone());
+                Box::pin(async move {
+                    lock(tx).await?;
+                    super::super::store::lock(tx).await?;
+                    let id = &pending.review.id;
+                    let at = tx_time(tx, now);
+                    let Some(row) = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        &format!("SELECT {REVIEW} {SOURCES}
+                            WHERE r.id = {{}} AND r.state = 'BUILDING' AND r.expires_at > {{}}"),
+                        &[at.clone(), text(id), at.clone()],
+                    )
+                    .await? else { return Ok(()); };
+                    let mut current = work(&row)?;
+                    if current.cursor != pending.cursor
+                        || current.attempts != pending.attempts
+                        || current.available_at != pending.available_at
+                    {
+                        return Ok(());
+                    }
+                    if matches!(
+                        &checkpoint,
+                        Checkpoint::Progress { .. } | Checkpoint::Failed(drive_refusal::AUTH_FAILED)
+                    ) {
+                        check_binding(SqlExec::Tx(tx), &mut current).await?;
+                    }
+                    let checkpoint = match current.review.state {
+                        State::Stale => Checkpoint::Stale,
+                        State::Failed => Checkpoint::Failed(refusal::EXEC_REVIEW_FAILED),
+                        _ => checkpoint,
+                    };
+                    match checkpoint {
+                        Checkpoint::Stale | Checkpoint::Failed(_) => {
+                            let (state, reason) = if let Checkpoint::Failed(reason) = checkpoint {
+                                ("FAILED", reason)
+                            } else {
+                                ("STALE", refusal::EXEC_REVIEW_STALE)
+                            };
+                            SqlRuntime::execute(
+                                SqlExec::Tx(tx),
+                                "UPDATE ps_intake_exec_reviews SET state = {}, reason_code = {} WHERE id = {}",
+                                &[text(state), text(reason), text(id)],
+                            ).await?;
+                        }
+                        Checkpoint::Progress { items, retry } => {
+                            let last = items.last().map(|(_, item, _)| item.sequence);
+                            let ready = last.is_none() && retry.is_none();
+                            let mut expires_at = current.review.expires_at;
+                            if ready || last.is_some() {
+                                let deadline = now + PREVIEW_TTL;
+                                expires_at = if ready {
+                                    deadline
+                                } else {
+                                    expires_at.max(deadline)
+                                };
+                                let expiry = tx_time(tx, expires_at);
+                                SqlRuntime::execute(
+                                    SqlExec::Tx(tx),
+                                    "UPDATE ps_intake_batches SET expires_at = {}
+                                     WHERE id = {} AND expires_at < {}",
+                                    &[expiry.clone(), text(&current.review.batch), expiry],
+                                ).await?;
+                            }
+                            if last.is_some() {
+                                save_items(tx, id, items).await?;
+                            }
+                            let expiry = tx_time(tx, expires_at);
+                            if ready {
+                                SqlRuntime::execute(
+                                    SqlExec::Tx(tx),
+                                    "UPDATE ps_intake_exec_reviews
+                                     SET state = 'READY', expires_at = {}, attempts = 0, reason_code = NULL WHERE id = {}",
+                                    &[expiry, text(id)],
+                                ).await?;
+                            } else {
+                                // Attempts belong to the first item after the cursor.
+                                let (attempts, available_at) = if let Some(retry) = retry {
+                                    let attempts = if last.is_some() { 0 } else { current.attempts };
+                                    let attempts =
+                                        attempts.saturating_add(i64::from(retry.item_attempt));
+                                    let delay = match retry.reason {
+                                        drive_refusal::DAILY_LIMIT_EXCEEDED => 300,
+                                        // Failed storage repeats the page's Drive reads.
+                                        refusal::EXEC_REVIEW_RETRY => 60,
+                                        _ => (5_i64 << (attempts.clamp(1, 7) - 1)).min(300),
+                                    };
+                                    (attempts, now + chrono::Duration::seconds(delay))
+                                } else {
+                                    (0, now)
+                                };
+                                let due = tx_time(tx, available_at);
+                                SqlRuntime::execute(
+                                    SqlExec::Tx(tx),
+                                    "UPDATE ps_intake_exec_reviews
+                                     SET cursor = {}, attempts = {}, available_at = {}, reason_code = {}, expires_at = {}
+                                     WHERE id = {}",
+                                    &[
+                                        SqlArg::I64(last.unwrap_or(current.cursor)),
+                                        SqlArg::I64(attempts),
+                                        due,
+                                        SqlArg::OptText(retry.map(|retry| retry.reason.into())),
+                                        expiry,
+                                        text(id),
+                                    ],
+                                ).await?;
+                            }
+                        }
+                    }
+                    Ok(())
+                })
+            },
+        ).await
+    }
+
+    async fn prune_chunk(&self, now: DateTime<Utc>) -> AppResult<bool> {
+        prune(self, now).await
+    }
+
+    async fn groups(&self, id: &str, after: i64, first: u32) -> AppResult<Vec<Group>> {
+        SqlRuntime::fetch_all(self.datastore.read_exec(),
+            "SELECT group_id, sequence, label, source_version, CAST(selected AS BIGINT) AS selected,
+                    CAST(has_action AS BIGINT) AS has_action, CAST(blocked AS BIGINT) AS blocked
+             FROM ps_intake_exec_groups WHERE review_id = {} AND sequence > {} ORDER BY sequence LIMIT {}",
+            &[text(id), SqlArg::I64(after), SqlArg::I64(first.into())],
+        ).await?.iter().map(|row| Ok(Group {
+            id: row.text("group_id")?, sequence: row.i64("sequence")?, label: row.text("label")?,
+            source_version: row.i64("source_version")?, selected: row.i64("selected")? == 1,
+            eligible: row.i64("has_action")? == 1 && row.i64("blocked")? == 0,
+        })).collect()
+    }
+
+    async fn items(&self, id: &str, group: &str, after: i64, first: u32) -> AppResult<Vec<Item>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT sequence, action, snapshot, reason_code FROM ps_intake_exec_items
+             WHERE review_id = {} AND group_id = {} AND sequence > {} ORDER BY sequence LIMIT {}",
+            &[
+                text(id),
+                text(group),
+                SqlArg::I64(after),
+                SqlArg::I64(first.into()),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(Item {
+                sequence: row.i64("sequence")?,
+                action: Action::parse(&row.text("action")?)?,
+                snapshot: deserialize(row, "snapshot")?,
+                reason: row.opt_text("reason_code")?,
+            })
+        })
+        .collect()
+    }
+
+    async fn counts(&self, id: &str) -> AppResult<Vec<(Action, i64)>> {
+        let row = SqlRuntime::fetch_optional(self.datastore.read_exec(),
+            "SELECT
+               (SELECT COUNT(*) FROM ps_intake_exec_items WHERE review_id = {} AND action = 'KEEP') AS keep_total,
+               (SELECT COUNT(*) FROM ps_intake_exec_items WHERE review_id = {} AND action = 'ARCHIVE_IDENTICAL') AS archive_total,
+               (SELECT COUNT(*) FROM ps_intake_exec_items WHERE review_id = {} AND action = 'PUBLISH') AS publish_total",
+            &[text(id), text(id), text(id)],
+        ).await?.ok_or_else(|| AppError::Repository("intake review counts returned no row".into()))?;
+        Ok(vec![
+            (Action::Keep, row.i64("keep_total")?),
+            (Action::ArchiveIdentical, row.i64("archive_total")?),
+            (Action::Publish, row.i64("publish_total")?),
+        ])
+    }
+
+    async fn select(
+        &self,
+        owner: &str,
+        id: &str,
+        version: i64,
+        selection: Selection,
+        selected: bool,
+        now: DateTime<Utc>,
+    ) -> AppResult<Review> {
+        let (owner, id) = (owner.to_owned(), id.to_owned());
+        SqlRuntime::run_in_transaction(&self.datastore, "select_intake_execution_groups", move |tx| {
+            let (owner, id, selection) = (owner.clone(), id.clone(), selection.clone());
+            Box::pin(async move {
+                lock(tx).await?;
+                let at = tx_time(tx, now);
+                super::super::store::lock(tx).await?;
+                let mut work = get_row(SqlExec::Tx(tx), &id, &owner, at).await?;
+                check_binding(SqlExec::Tx(tx), &mut work).await?;
+                let mut review = work.review;
+                match review.state {
+                    State::Ready => {}
+                    State::Stale => return Err(refusal(refusal::EXEC_REVIEW_STALE)),
+                    _ => return Err(refusal(refusal::EXEC_REVIEW_STATE)),
+                }
+                if review.selection_version != version { return Err(refusal(refusal::EXEC_SELECTION_STALE)); }
+                let mut args = vec![text(&id)];
+                let mut filter = format!("review_id = {{}} AND {BLOCKED}");
+                if let Selection::Groups(groups) = selection {
+                    let groups: HashSet<_> = groups.into_iter().collect();
+                    filter.push_str(&format!(" AND group_id IN ({})", placeholders(groups.len())));
+                    args.extend(groups.iter().map(text));
+                    let row = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
+                        &format!("SELECT COUNT(*) AS total FROM ps_intake_exec_groups WHERE {filter}"), &args,
+                    ).await?;
+                    if row.map(|row| row.i64("total")).transpose()? != Some(groups.len() as i64) {
+                        return Err(refusal(refusal::EXEC_SELECTION_INELIGIBLE));
+                    }
+                }
+                args.insert(0, SqlArg::I64(i64::from(selected)));
+                args.push(SqlArg::I64(i64::from(selected)));
+                SqlRuntime::execute(SqlExec::Tx(tx),
+                    &format!("UPDATE ps_intake_exec_groups SET selected = {{}} WHERE {filter} AND selected <> {{}}"), &args).await?;
+                review.selection_version += 1;
+                SqlRuntime::execute(SqlExec::Tx(tx),
+                    "UPDATE ps_intake_exec_reviews SET selection_version = {} WHERE id = {}",
+                    &[SqlArg::I64(review.selection_version), text(&id)],
+                ).await?;
+                Ok(review)
+            })
+        }).await
+    }
+}
+
+fn proof(row: &SqlRow) -> AppResult<Proof> {
+    Ok(Proof {
+        id: row.text("drive_file_id")?,
+        name: deserialize(row, "name_json")?,
+        path: row.text("path")?,
+        parent_id: row.opt_text("drive_parent_id")?,
+        mime_type: row.opt_text("drive_mime_type")?,
+        version: row.opt_text("drive_version")?,
+        md5: row.opt_text("md5")?.map(|md5| md5.to_ascii_lowercase()),
+        size: row.opt_i64("size_bytes")?,
+    })
+}
+
+async fn save_items(
+    tx: &mut SqlTx<'_>,
+    id: &str,
+    items: Vec<(PlanGroup, Item, Option<String>)>,
+) -> AppResult<()> {
+    let mut groups = std::collections::HashMap::new();
+    let mut values = Vec::with_capacity(items.len());
+    let mut keys = HashSet::new();
+    for (group, item, key) in items {
+        let required = item.action != Action::Keep
+            && !(item.action == Action::Publish
+                && matches!(
+                    item.reason.as_deref(),
+                    Some(refusal::EXEC_ROOT_BINDING_REQUIRED | refusal::EXEC_CROSS_DRIVE)
+                ));
+        let entry = groups
+            .entry(group.id.clone())
+            .or_insert((group, false, false));
+        entry.1 |= required && item.reason.is_none();
+        entry.2 |= required && item.reason.is_some();
+        keys.extend(key.iter().cloned());
+        values.push(vec![
+            text(id),
+            SqlArg::I64(item.sequence),
+            text(&entry.0.id),
+            text(item.action.as_str()),
+            serialize(&item.snapshot)?,
+            SqlArg::OptText(item.reason),
+            SqlArg::OptText(key),
+        ]);
+    }
+    let groups = groups
+        .into_values()
+        .map(|(group, action, blocked)| {
+            vec![
+                text(id),
+                text(group.id),
+                SqlArg::I64(group.sequence),
+                SqlArg::I64(group.version),
+                text(group.label),
+                SqlArg::I64(i64::from(action)),
+                SqlArg::I64(i64::from(blocked)),
+            ]
+        })
+        .collect();
+    SqlRuntime::execute_batch_insert(tx,
+        "INSERT INTO ps_intake_exec_groups (review_id, group_id, sequence, source_version, label, has_action, blocked)", 7, groups,
+        "ON CONFLICT (review_id, group_id) DO UPDATE SET
+            has_action = CASE WHEN excluded.has_action = 1 THEN 1 ELSE ps_intake_exec_groups.has_action END,
+            blocked = CASE WHEN excluded.blocked = 1 THEN 1 ELSE ps_intake_exec_groups.blocked END",
+    ).await?;
+    SqlRuntime::execute_batch_insert(tx,
+        "INSERT INTO ps_intake_exec_items (review_id, sequence, group_id, action, snapshot, reason_code, destination_key)", 7, values, "",
+    ).await?;
+    if !keys.is_empty() {
+        let conflict = format!("review_id = {{}} AND destination_key IN (
+                SELECT destination_key FROM ps_intake_exec_items WHERE review_id = {{}}
+                  AND destination_key IN ({}) AND destination_key IS NOT NULL GROUP BY destination_key HAVING COUNT(*) > 1
+            )", placeholders(keys.len()));
+        let mut args = vec![text(id), text(id), text(id)];
+        args.extend(keys.iter().map(text));
+        SqlRuntime::execute(SqlExec::Tx(tx), &format!("UPDATE ps_intake_exec_groups SET blocked = 1
+            WHERE review_id = {{}} AND group_id IN (SELECT group_id FROM ps_intake_exec_items WHERE {conflict})"), &args).await?;
+        args[0] = text(refusal::PLAN_DESTINATION_CONFLICT);
+        SqlRuntime::execute(
+            SqlExec::Tx(tx),
+            &format!("UPDATE ps_intake_exec_items SET reason_code = {{}} WHERE {conflict}"),
+            &args,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+async fn prune(store: &IntakeStore, now: DateTime<Utc>) -> AppResult<bool> {
+    let Some(row) = SqlRuntime::fetch_optional(store.datastore.read_exec(),
+        "SELECT id FROM ps_intake_exec_reviews WHERE expires_at <= {} ORDER BY expires_at, id LIMIT 1",
+        &[store.time(now)],
+    ).await? else { return Ok(false); };
+    let id = row.text("id")?;
+    SqlRuntime::run_in_transaction(
+        &store.datastore,
+        "prune_intake_execution_review",
+        move |tx| {
+            let id = id.clone();
+            Box::pin(async move {
+                lock(tx).await?;
+                let at = tx_time(tx, now);
+                if SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT id FROM ps_intake_exec_reviews WHERE id = {} AND expires_at <= {}",
+                    &[text(&id), at],
+                )
+                .await?
+                .is_none()
+                {
+                    return Ok(true);
+                }
+                for table in ["ps_intake_exec_items", "ps_intake_exec_groups"] {
+                    let sql = format!(
+                        "DELETE FROM {table} WHERE review_id = {{}} AND sequence IN (
+                    SELECT sequence FROM {table} WHERE review_id = {{}} ORDER BY sequence LIMIT {{}}
+                )"
+                    );
+                    if SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        &sql,
+                        &[text(&id), text(&id), SqlArg::I64(PRUNE_LIMIT)],
+                    )
+                    .await?
+                        > 0
+                    {
+                        return Ok(true);
+                    }
+                }
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM ps_intake_exec_reviews WHERE id = {}",
+                    &[text(&id)],
+                )
+                .await?;
+                Ok(true)
+            })
+        },
+    )
+    .await
+}

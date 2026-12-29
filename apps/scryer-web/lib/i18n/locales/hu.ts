@@ -17306,8 +17306,31 @@ const hu: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Itt nem választható jelöltek (rejtett médiatípus vagy nem elérhető cím): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Csak olvasás",
+  "drive.write.enabled": "Rendszerezhet fájlokat",
+  "drive.write.enable": "Fájlok rendszerezésének engedélyezése",
+  "drive.write.disable": "Fájlok rendszerezésének kikapcsolása",
+  "drive.write.confirm":
+    "A(z) {{email}} fiók mappákat hozhat létre, elemeket másolhat, áthelyezhet és átnevezhet a beállított gyökérmappákban. A Scryer soha nem töröl elemeket a Drive-ról. A fiók folyamatban lévő vizsgálata megszakadhat, és utána újraindul.",
+  "drive.write.confirmDisableOAuth":
+    "A Google-nál megadott engedély érvényben marad, és a Google-fiókjában vonhatja vissza.",
+  "drive.diagnostics.title": "Gyökérmappák diagnosztikája",
+  "drive.diagnostics.account":
+    "A(z) {{email}} fiók gyökérmappáinak ellenőrzése",
+  "drive.diagnostics.addChildren": "Fájlok és mappák hozzáadása",
+  "drive.diagnostics.moveWithin":
+    "Tartalom áthelyezése a megosztott meghajtón belül",
+  "drive.diagnostics.moveOut":
+    "Tartalom áthelyezése a megosztott meghajtón kívülre",
+  "drive.diagnostics.rename": "A mappa átnevezése",
+  "drive.diagnostics.copy": "A mappa másolása",
+  "drive.diagnostics.delete": "Végleges törlés",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "A Drive írási jogosultsága megváltozott. Frissítse a fiókot, majd próbálja újra.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Az írás ki van kapcsolva ezeknél a Drive-hitelesítő adatoknál.",
   "drive.intro":
-    "Csatlakoztasson Google-fiókokat, és válassza ki a mappákat, amelyekben a Scryer dolgozhat. A Scryer csak olvas a Drive-ból.",
+    "Csatlakoztasson Google-fiókokat, válasszon gyökérmappákat, és kezelje az egyes fiókok hozzáférését.",
   "drive.loadError": "Nem sikerült betölteni a Google Drive-kapcsolatokat.",
   "drive.actionFailed": "A műveletet nem sikerült végrehajtani.",
   "drive.denied": "Nincs jogosultsága a Google Drive-kapcsolatok kezeléséhez.",
@@ -17447,6 +17470,32 @@ const hu: LocaleDictionary = {
     "Nincs elég adat a cím vagy az epizód azonosításához.",
   "intake.refusal.evidenceMissing":
     "A leltárban vagy a katalógusban nincs elegendő információ a fájlról.",
+  "intake.execution.review": "Végrehajtás áttekintése",
+  "intake.execution.readOnly":
+    "Az áttekintés csak a javasolt módosításokat mutatja. Egyetlen fájl sem kerül át másik helyre.",
+  "intake.execution.preparing": "A végrehajtás áttekintésének előkészítése…",
+  "intake.execution.stale":
+    "Az áttekintés már nem naprakész. Készítse el újra.",
+  "intake.execution.expired": "Az áttekintés lejárt.",
+  "intake.execution.failed": "Nem sikerült előkészíteni az áttekintést.",
+  "intake.execution.rebuild": "Áttekintés újrakészítése",
+  "intake.execution.empty": "Nincs áttekinthető csoport.",
+  "intake.execution.archive": "Azonos másolat archiválása",
+  "intake.execution.publish": "Bekerülne a könyvtárba",
+  "intake.execution.keep": "Marad a helyén",
+  "intake.execution.countsIncludeBlocked":
+    "Az összesítések a blokkolt elemeket is tartalmazzák.",
+  "intake.execution.sourcePath": "A beérkező mappában",
+  "intake.execution.unverifiedSurvivor":
+    "Megtartásra javasolt másolat (nem ellenőrzött)",
+  "intake.execution.survivor": "Megmaradó másolat",
+  "intake.execution.createFolder": "Létrehozandó mappa",
+  "intake.execution.selectEligible": "Minden kijelölhető csoport kijelölése",
+  "intake.execution.clearSelection": "Kijelölés törlése",
+  "intake.execution.selectionReloaded":
+    "A kijelölés egy másik munkamenetben módosult, és az adatok frissültek.",
+  "intake.execution.selectGroup": "{{group}} kijelölése",
+  "intake.execution.unselectable": "Nem jelölhető ki",
   "intake.plan.identify": "Azonosítás",
   "intake.plan.destinations": "Célhelyek",
   "intake.plan.cartoons": "Rajzfilmek",
@@ -17509,6 +17558,29 @@ const hu: LocaleDictionary = {
     "A fájlról elérhető adatok ellentmondásosak.",
   "intake.refusal.planVersion": "Az előnézet megváltozott.",
   "intake.refusal.planKindRequired": "Válassz médiakategóriát az új címhez.",
+  "intake.refusal.execReviewNotFound": "A felülvizsgálat hiányzik vagy lejárt.",
+  "intake.refusal.execReviewStale":
+    "Indítson új végrehajtási felülvizsgálatot.",
+  "intake.refusal.execReviewState": "A felülvizsgálat még nem érhető el.",
+  "intake.refusal.execSelectionStale": "Frissítse az aktuális kijelölést.",
+  "intake.refusal.execSelectionIneligible":
+    "Egyes csoportok nem jelölhetők ki.",
+  "intake.refusal.execCrossDrive": "A cél egy másik Drive-on található.",
+  "intake.refusal.execRootBindingRequired":
+    "A közzétételhez ellenőrizze a könyvtár gyökérmappáját.",
+  "intake.refusal.execDestinationMissing": "A célmappa nem található.",
+  "intake.refusal.execSurvivorUnsafe": "A megmaradó másolat nincs ellenőrizve.",
+  "intake.refusal.execAreaOverlap":
+    "A forrás vagy a cél átfed egy védett területtel.",
+  "intake.refusal.execDriveRead": "A Drive adatait nem sikerült ellenőrizni.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "A bemeneti mappa magában foglalja a Downloads/Descartados mappát.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "A katalógusbeli másolatnak nincs ellenőrzött Drive-fájlazonosítója.",
+  "intake.refusal.execReviewFailed":
+    "A végrehajtás ellenőrzésének előkészítése sikertelen.",
+  "intake.refusal.execReviewRetry":
+    "Átmeneti hiba után a rendszer újra megpróbálja az előkészítést.",
   "intake.refusal.scanFailed": "A beérkező fájlok beolvasása nem folytatható.",
   "intake.refusal.globInvalid":
     "A glob minta érvénytelen, vagy nem támogatott szintaxist használ.",
@@ -17535,7 +17607,7 @@ const hu: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Az engedélyezés érvénytelen vagy lejárt. Kezdd újra.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "A Google-nak pontosan a Drive csak olvasási jogosultságát kell megadnia.",
+    "A Google nem pontosan a kért Drive-hozzáférést adta meg.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "A Google nem fejezte be az engedélyezést. Kezdd újra, és adj hozzájárulást.",
   "error.reason.DRIVE_OAUTH_REVOKED":

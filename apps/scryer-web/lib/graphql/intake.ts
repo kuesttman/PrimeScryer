@@ -135,3 +135,50 @@ export const intakeCorrectionTitlesQuery = `query IntakeCorrectionTitles(
     items { id name year }
   }
 }`;
+
+const executionPreviewFields = "id selectionVersion state reason expiresAt";
+
+export const startIntakeExecutionPreviewMutation = `mutation StartIntakeExecutionPreview(
+  $batchId: ID!, $expectedInventoryRevision: Long!, $expectedPlanVersion: Long!, $requestId: String!
+) {
+  preview: startIntakeExecutionPreview(
+    batchId: $batchId, expectedInventoryRevision: $expectedInventoryRevision,
+    expectedPlanVersion: $expectedPlanVersion, requestId: $requestId
+  ) { ${executionPreviewFields} }
+}`;
+
+export const intakeExecutionPreviewQuery = `query IntakeExecutionPreview($previewId: ID!) {
+  preview: intakeExecutionPreview(id: $previewId) { ${executionPreviewFields} }
+}`;
+
+export const intakeExecutionCountsQuery = `query IntakeExecutionCounts($previewId: ID!) {
+  counts: intakeExecutionCounts(previewId: $previewId) { action count }
+}`;
+
+export const intakeExecutionGroupsQuery = `query IntakeExecutionGroups($previewId: ID!, $after: String) {
+  page: intakeExecutionGroups(previewId: $previewId, after: $after, first: 25) {
+    items { id label eligible selected }
+    nextCursor
+  }
+}`;
+
+export const intakeExecutionItemsQuery = `query IntakeExecutionItems($previewId: ID!, $groupId: ID!, $after: String) {
+  page: intakeExecutionItems(previewId: $previewId, groupId: $groupId, after: $after, first: 25) {
+    items {
+      id sourcePath action destinationPath survivorPath reason
+      proposedDestination { driveFolderId }
+      proposedSurvivor { path }
+      folders { name id }
+    }
+    nextCursor
+  }
+}`;
+
+export const setIntakeExecutionSelectionMutation = `mutation SetIntakeExecutionSelection(
+  $previewId: ID!, $expectedSelectionVersion: Long!, $groupIds: [ID!], $allEligible: Boolean, $selected: Boolean!
+) {
+  preview: setIntakeExecutionSelection(
+    previewId: $previewId, expectedSelectionVersion: $expectedSelectionVersion,
+    groupIds: $groupIds, allEligible: $allEligible, selected: $selected
+  ) { ${executionPreviewFields} }
+}`;

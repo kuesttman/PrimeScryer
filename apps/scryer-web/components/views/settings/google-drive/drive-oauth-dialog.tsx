@@ -26,24 +26,27 @@ import {
   driveOAuthClientInput,
   settleDriveAction,
   type DriveAccount,
+  type DriveOAuthStart,
 } from "@/lib/utils/drive";
-
-type PendingAuthorization = { flowId: string; authorizationUrl: string };
 
 export function DriveOAuthDialog({
   account,
+  writeConsent,
+  onCloseAutoFocus,
   onClose,
   onConnected,
 }: {
   account?: DriveAccount;
+  writeConsent?: DriveOAuthStart;
+  onCloseAutoFocus?: (event: Event) => void;
   onClose: () => void;
   onConnected: () => void;
 }) {
   const t = useTranslate();
   const client = useClient();
   const [manual, setManual] = React.useState(false);
-  const [pending, setPending] = React.useState<PendingAuthorization | null>(
-    null,
+  const [pending, setPending] = React.useState<DriveOAuthStart | null>(
+    writeConsent ?? null,
   );
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -83,10 +86,10 @@ export function DriveOAuthDialog({
         return;
       }
     }
-    const result = await settleDriveAction<PendingAuthorization>(
+    const result = await settleDriveAction<DriveOAuthStart>(
       () =>
         client
-          .mutation<{ beginDriveOAuth?: PendingAuthorization }>(
+          .mutation<{ beginDriveOAuth?: DriveOAuthStart }>(
             beginDriveOAuthMutation,
             {
               accountId: account?.id ?? null,
@@ -132,19 +135,28 @@ export function DriveOAuthDialog({
         if (!open && !busy) onClose();
       }}
     >
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader>
           <DialogTitle>
             {t(
-              revoked
-                ? "drive.oauth.reconnect"
-                : account
-                  ? "drive.oauth.replace"
-                  : "drive.oauth.connect",
+              writeConsent
+                ? "drive.write.enable"
+                : revoked
+                  ? "drive.oauth.reconnect"
+                  : account
+                    ? "drive.oauth.replace"
+                    : "drive.oauth.connect",
             )}
           </DialogTitle>
           <DialogDescription>
-            {t(pending ? "drive.oauth.returnHelp" : "drive.oauth.clientHelp")}
+            {pending
+              ? t("drive.oauth.returnHelp")
+              : writeConsent && account
+                ? t("drive.write.confirm", { email: account.email })
+                : t("drive.oauth.clientHelp")}
           </DialogDescription>
         </DialogHeader>
         {error ? (
@@ -201,6 +213,12 @@ export function DriveOAuthDialog({
               </Button>
             </DialogFooter>
           </form>
+        ) : writeConsent ? (
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={onClose}>
+              {t("label.close")}
+            </Button>
+          </DialogFooter>
         ) : (
           <form
             key="client"

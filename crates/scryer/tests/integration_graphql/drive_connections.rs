@@ -299,6 +299,34 @@ async fn intake_identification_classifies_routes_and_refuses_a_disabled_facet() 
         harness.ctx.libraries
             .set_app_permission_mask_for_user(&actor.id, AppPermissionMask::ALL)
             .await.unwrap();
+        use scryer_application::drive_connections::ports::{DriveRepository, NewDriveAccount};
+        use scryer_application::drive_connections::{DriveAccount, DriveAccountKind, DriveRoot, SealedSecret};
+        let connections = DriveConnectionStore::new(harness.ctx.db.datastore());
+        connections.insert_accounts(vec![NewDriveAccount {
+            account: DriveAccount {
+                id: "synthetic-account".into(),
+                kind: DriveAccountKind::ServiceAccount,
+                email: "review@example.invalid".into(),
+                project_id: None,
+                key_id: "fixture".into(),
+                credential_revision: 1,
+                write_access: Default::default(),
+                is_primary: false,
+                last_tested_at: None,
+                last_test_reason: None,
+                created_at: now,
+                updated_at: now,
+            },
+            secret: SealedSecret::new("fixture"),
+            created_by_user_id: None,
+        }]).await.unwrap();
+        connections.save_root(DriveRoot {
+            drive_id: "drive".into(),
+            drive_name: "Fixture drive".into(),
+            folder_id: "root".into(),
+            folder_name: "Fixture root".into(),
+        }, ("synthetic-account", 1), now).await.unwrap();
+
         let inventory = InventoryRepository::start(
             &*store, &actor.id, "classify-fixture",
             InventorySnapshot {
@@ -329,6 +357,8 @@ async fn intake_identification_classifies_routes_and_refuses_a_disabled_facet() 
                 target: FilterTarget::File,
                 size_bytes: Some(10),
                 md5: Some("0123456789abcdef0123456789abcdef".into()),
+                mime_type: None,
+                version: None,
             }],
             next_token: None,
         }, now).await.unwrap();
@@ -354,6 +384,7 @@ async fn intake_identification_classifies_routes_and_refuses_a_disabled_facet() 
         };
 
         let mut version = None;
+        let mut partial_review = None;
         for (routes, expected) in [
             (vec![route(IntakeKind::Series), route(IntakeKind::Anime)], "INTAKE_PLAN_KIND_REQUIRED"),
             (vec![route(IntakeKind::Anime)], "INTAKE_PLAN_NEW_TITLE"),
@@ -397,6 +428,14 @@ async fn intake_identification_classifies_routes_and_refuses_a_disabled_facet() 
             };
             let ((), current) = tokio::join!(planner.run(&harness.ctx.app, stop.clone()), completed);
             version = Some(current);
+            if let Some(id) = partial_review.take() {
+                assert!(harness.drive.intake_execution_review().unwrap()
+                    .step(&harness.drive).await.unwrap());
+                let result = harness.data("query($id: ID!) {
+                    intakeExecutionPreview(id: $id) { state reason }
+                }", json!({"id": id})).await;
+                assert_eq!(result["intakeExecutionPreview"]["state"], "STALE");
+            }
             let group = store.groups(&inventory.id, 0, 1).await.unwrap().remove(0);
             let items = IdentificationRepository::items(&*store, &inventory.id, &group.id, 0, 1)
                 .await.unwrap();
@@ -405,6 +444,62 @@ async fn intake_identification_classifies_routes_and_refuses_a_disabled_facet() 
                 let destination = items[0].details.destination.as_ref().unwrap();
                 assert_eq!(destination.library_id, "anime_default_library");
                 assert!(!destination.relative_path.contains(".."));
+                let variables = json!({"batch": inventory.id, "inventory": inventory.revision,
+                    "plan": current});
+                let review = harness.data("mutation($batch: ID!, $inventory: Long!, $plan: Long!) {
+                    startIntakeExecutionPreview(batchId: $batch, expectedInventoryRevision: $inventory,
+                        expectedPlanVersion: $plan, requestId: \"classify-review\") { id }
+                }", variables.clone()).await;
+                let id = &review["startIntakeExecutionPreview"]["id"];
+                let retry = harness.data("mutation($batch: ID!, $inventory: Long!, $plan: Long!) {
+                    startIntakeExecutionPreview(batchId: $batch, expectedInventoryRevision: $inventory,
+                        expectedPlanVersion: $plan, requestId: \"classify-review\") { id }
+                }", variables).await;
+                assert_eq!(review, retry);
+                let row = loop {
+                    let row = harness.data("query($id: ID!) {
+                        intakeExecutionPreview(id: $id) { state }
+                    }", json!({"id": id})).await;
+                    if row["intakeExecutionPreview"]["state"] != "BUILDING" {
+                        break row;
+                    }
+                    assert!(harness.drive.intake_execution_review().unwrap()
+                        .step(&harness.drive).await.unwrap());
+                };
+                assert_eq!(row["intakeExecutionPreview"]["state"], "READY");
+                let result = harness.data("query($id: ID!, $group: ID!) {
+                    intakeExecutionGroups(previewId: $id) { items { eligible selected } }
+                    intakeExecutionItems(previewId: $id, groupId: $group) {
+                        items { action destinationPath reason }
+                    }
+                }", json!({"id": id, "group": group.id})).await;
+                assert_eq!(result["intakeExecutionGroups"]["items"][0]["eligible"], false);
+                let item = &result["intakeExecutionItems"]["items"][0];
+                assert_eq!(item["action"], "PUBLISH");
+                assert_eq!(item["reason"], "INTAKE_EXEC_ROOT_BINDING_REQUIRED");
+                assert_eq!(item["destinationPath"], format!("{}/{}", destination.relative_path, destination.name));
+                let cursor = harness.execute("query($id: ID!) {
+                    intakeExecutionGroups(previewId: $id, after: \"another-review:groups:1\") { nextCursor }
+                }", json!({"id": id})).await;
+                assert_eq!(cursor["errors"][0]["extensions"]["reason"], "INTAKE_CURSOR_INVALID");
+                let select = "mutation($id: ID!, $version: Long!) {
+                    setIntakeExecutionSelection(previewId: $id, expectedSelectionVersion: $version,
+                        allEligible: true, selected: true) { selectionVersion }
+                }";
+                harness.data(select, json!({"id": id, "version": 1})).await;
+                let stale = harness.execute(select, json!({"id": id, "version": 1})).await;
+                assert_eq!(stale["errors"][0]["extensions"]["reason"], "INTAKE_EXEC_SELECTION_STALE");
+                let groups = harness.data("query($id: ID!) {
+                    intakeExecutionGroups(previewId: $id) { items { selected } }
+                }", json!({"id": id})).await;
+                assert_eq!(groups["intakeExecutionGroups"]["items"][0]["selected"], false);
+                let partial = harness.data("mutation($batch: ID!, $inventory: Long!, $plan: Long!) {
+                    startIntakeExecutionPreview(batchId: $batch, expectedInventoryRevision: $inventory,
+                        expectedPlanVersion: $plan, requestId: \"partial-review\") { id }
+                }", json!({"batch": inventory.id, "inventory": inventory.revision, "plan": current})).await;
+                partial_review = Some(partial["startIntakeExecutionPreview"]["id"].clone());
+                assert!(harness.drive.intake_execution_review().unwrap()
+                    .step(&harness.drive).await.unwrap());
             } else {
                 assert!(items[0].details.destination.is_none());
             }
@@ -428,6 +523,7 @@ fn fresh_key() -> (String, String) {
 struct Harness {
     ctx: TestContext,
     schema: scryer_interface::ApiSchema,
+    drive: Arc<DriveConnections>,
     actor: User,
     transcript: Mutex<String>,
 }
@@ -445,9 +541,12 @@ impl Harness {
             )
             .with_inventory(scryer_application::intake::Inventory::new(intake_store.clone()))
             .with_intake_identification(scryer_application::intake::identification::Identification::new(
-                intake_store,
+                intake_store.clone(),
                 Arc::new(scryer_infrastructure_library::catalog_local_facts::CatalogLocalFactsStore::new(ctx.db.datastore())),
-            )),
+            ))
+            .with_intake_execution_review(
+                scryer_application::intake::execution_review::ExecutionReview::new(intake_store),
+            ),
         );
         let app = ctx
             .app
@@ -460,6 +559,7 @@ impl Harness {
         Self {
             ctx,
             schema,
+            drive: connections,
             actor,
             transcript: Mutex::new(String::new()),
         }
@@ -797,4 +897,93 @@ async fn current_intake_batch_is_owned_and_deleting_user_clears_only_their_profi
     })
     .await
     .unwrap();
+}
+
+#[tokio::test]
+async fn drive_write_access_requires_permission_and_a_current_revision() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let harness = Harness::new().await;
+        let mut viewer = User::new_admin("drive-viewer");
+        viewer.authorization.app = AppPermissionMask::default();
+        viewer.authorization.loaded = true;
+        harness.ctx.users.create(viewer.clone()).await.unwrap();
+
+        let change = "mutation($id: ID!, $revision: Long!, $enabled: Boolean!) {
+            setDriveAccountWriteAccess(accountId: $id, expectedRevision: $revision, enabled: $enabled)
+            { flowId }
+        }";
+        let diagnostic = "{ driveRootDiagnostics(accountId: \"account\") { driveId } }";
+        let denied = harness.execute_as(viewer.clone(), change, json!({
+            "id": "account", "revision": 0, "enabled": true,
+        })).await;
+        assert_eq!(denied["errors"][0]["extensions"]["code"], "UNAUTHORIZED");
+        let denied = harness.execute_as(viewer, diagnostic, json!({})).await;
+        assert_eq!(denied["errors"][0]["extensions"]["code"], "UNAUTHORIZED");
+
+        let accounts = DriveConnectionStore::new(harness.ctx.db.datastore());
+        use scryer_application::drive_connections::ports::DriveRepository;
+        let at = chrono::Utc::now();
+        use scryer_application::drive_connections::{DriveAccount, DriveAccountKind, SealedSecret};
+        use scryer_application::drive_connections::ports::NewDriveAccount;
+        accounts.insert_accounts(vec![NewDriveAccount {
+            account: DriveAccount {
+                id: "account".into(),
+                kind: DriveAccountKind::ServiceAccount,
+                email: "fixture@example.invalid".into(),
+                project_id: None,
+                key_id: "key".into(),
+                credential_revision: 1,
+                write_access: Default::default(),
+                is_primary: false,
+                last_tested_at: None,
+                last_test_reason: None,
+                created_at: at,
+                updated_at: at,
+            },
+            secret: SealedSecret::new("unused synthetic sealed value"),
+            created_by_user_id: None,
+        }]).await.unwrap();
+        let list = "{ driveAccounts { writeEnabled writeRevision writeEnabledBy writeEnabledAt } }";
+        let before = harness.execute(list, json!({})).await;
+        assert_eq!(before["data"]["driveAccounts"][0]["writeEnabled"], false);
+
+        accounts.save_root(
+            scryer_application::drive_connections::DriveRoot {
+                drive_id: "drive".into(),
+                drive_name: "Drive".into(),
+                folder_id: "folder".into(),
+                folder_name: "Folder".into(),
+            },
+            ("account", 1),
+            at,
+        ).await.unwrap();
+        // A names-only query must succeed without trying to open the synthetic key.
+        let roots_only = harness.execute(diagnostic, json!({})).await;
+        assert_eq!(
+            roots_only["data"]["driveRootDiagnostics"],
+            json!([{"driveId": "drive"}]),
+        );
+
+        let enable = harness.execute(change, json!({
+            "id": "account", "revision": 0, "enabled": true,
+        })).await;
+        assert!(enable.get("errors").is_none(), "{enable}");
+        let after = harness.execute(list, json!({})).await;
+        let account = &after["data"]["driveAccounts"][0];
+        assert_eq!(account["writeEnabled"], true);
+        assert_eq!(account["writeEnabledBy"], harness.actor.id);
+        assert!(account["writeEnabledAt"].is_string());
+        let conflict = harness.execute(change, json!({
+            "id": "account", "revision": 0, "enabled": false,
+        })).await;
+        assert_eq!(conflict["errors"][0]["extensions"]["reason"], "DRIVE_WRITE_REVISION_CONFLICT");
+        let disable = harness.execute(change, json!({
+            "id": "account", "revision": account["writeRevision"], "enabled": false,
+        })).await;
+        assert!(disable.get("errors").is_none(), "{disable}");
+        let after = harness.execute(list, json!({})).await;
+        assert_eq!(after["data"]["driveAccounts"][0]["writeEnabled"], false);
+    })
+    .await
+    .expect("Drive write authorization API test completes");
 }

@@ -28,6 +28,7 @@ import {
 } from "@/lib/utils/intake-identification";
 import { intakeReasonKey } from "@/lib/utils/intake-refusal-keys";
 
+import { IntakeExecutionReview } from "./intake-execution-review";
 import { IntakeGroupCorrectionDialog } from "./intake-group-correction";
 import { IntakePlanDestinations } from "./intake-plan-destinations";
 import { IntakePlanResults } from "./intake-plan-results";
@@ -125,11 +126,13 @@ export function IntakeIdentificationPanel({
   batchId,
   revision,
   sourceFolder,
+  sourceDrive,
   roots,
 }: {
   batchId: string;
   revision: number;
   sourceFolder: string;
+  sourceDrive?: string;
   roots: DriveRoot[];
 }) {
   const t = useTranslate();
@@ -351,6 +354,21 @@ export function IntakeIdentificationPanel({
             modalReturn.current = trigger;
             setActionError(null);
             setCorrection({ group, pages });
+          }}
+        />
+      ) : null}
+      {plan?.state === "READY" && !resolving && !blocked ? (
+        <IntakeExecutionReview
+          key={`${revision}:${plan.version}`}
+          batchId={batchId}
+          revision={revision}
+          planVersion={plan.version}
+          sourceFolder={sourceFolder}
+          sourceDrive={sourceDrive}
+          roots={roots}
+          onPlanRefresh={() => {
+            heading.current?.focus();
+            refresh();
           }}
         />
       ) : null}

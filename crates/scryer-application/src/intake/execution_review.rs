@@ -1,0 +1,1115 @@
+//! Materializes operator review pages. The Drive boundary only exposes reads.
+
+use std::collections::{HashMap, HashSet};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use scryer_domain::User;
+use scryer_google_drive::{DriveItem, DriveItemKind, FolderPage};
+use serde::{Deserialize, Serialize};
+use tokio::sync::Notify;
+use tokio_util::sync::CancellationToken;
+use unicode_normalization::UnicodeNormalization;
+
+use super::identification::{
+    ExistingPair, PlanDecision, PlanDestination, PlanDetails, PlanGroup, PlanRoute, check_group_id,
+    check_library_access, page, page_after, valid_md5,
+};
+use super::{INVENTORY_PAGE, InventoryList, InventorySnapshot, MAX_DEPTH, refusal};
+use crate::drive_connections::{DriveConnections, ports::DriveResult, refusal as drive_refusal};
+use crate::{AppError, AppResult, AppUseCase};
+
+pub const DOWNLOADS: &str = "Downloads";
+pub const DISCARDS: &str = "Descartados";
+const MAX_ITEM_ATTEMPTS: i64 = 3;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Action {
+    Keep,
+    ArchiveIdentical,
+    Publish,
+}
+
+impl Action {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Keep => "KEEP",
+            Self::ArchiveIdentical => "ARCHIVE_IDENTICAL",
+            Self::Publish => "PUBLISH",
+        }
+    }
+
+    pub fn parse(value: &str) -> AppResult<Self> {
+        match value {
+            "KEEP" => Ok(Self::Keep),
+            "ARCHIVE_IDENTICAL" => Ok(Self::ArchiveIdentical),
+            "PUBLISH" => Ok(Self::Publish),
+            _ => Err(AppError::Repository(
+                "invalid intake execution action".into(),
+            )),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum State {
+    Building,
+    Ready,
+    Stale,
+    Failed,
+}
+
+#[derive(Clone, Debug)]
+pub struct Request {
+    pub owner: String,
+    pub batch: String,
+    pub request_id: String,
+    pub inventory_revision: i64,
+    pub plan_version: i64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Review {
+    pub id: String,
+    pub batch: String,
+    pub inventory_revision: i64,
+    pub plan_version: i64,
+    pub state: State,
+    pub selection_version: i64,
+    pub reason: Option<String>,
+    pub expires_at: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct ReviewContext {
+    pub format: u32,
+    pub inventory: InventorySnapshot,
+    pub routes: Vec<PlanRoute>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Work {
+    pub review: Review,
+    pub cursor: i64,
+    pub context: Option<ReviewContext>,
+    /// Transient read failures for the first candidate after `cursor`.
+    pub attempts: i64,
+    pub available_at: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Group {
+    pub id: String,
+    pub sequence: i64,
+    pub label: String,
+    pub source_version: i64,
+    pub selected: bool,
+    pub eligible: bool,
+}
+
+pub struct Candidate {
+    pub group: PlanGroup,
+    pub sequence: i64,
+    pub decision: PlanDecision,
+    pub reason: String,
+    pub details: PlanDetails,
+    pub before: Proof,
+    pub retained: Option<Proof>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Proof {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    pub parent_id: Option<String>,
+    pub mime_type: Option<String>,
+    pub version: Option<String>,
+    pub md5: Option<String>,
+    pub size: Option<i64>,
+}
+
+impl Proof {
+    fn from_item(item: &DriveItem, path: String) -> Self {
+        Self {
+            id: item.id.clone(),
+            name: item.name.clone(),
+            path,
+            parent_id: single_parent(item).map(str::to_owned),
+            mime_type: Some(item.mime_type.clone()),
+            version: item.version.map(|v| v.to_string()),
+            md5: item.md5.as_ref().map(|md5| md5.to_ascii_lowercase()),
+            size: item.size.and_then(|size| i64::try_from(size).ok()),
+        }
+    }
+
+    fn fingerprint(&self) -> Option<(&str, i64)> {
+        Some((
+            self.md5.as_deref().filter(|md5| valid_md5(md5))?,
+            self.size.filter(|size| *size > 0)?,
+        ))
+    }
+
+    fn is_complete(&self) -> bool {
+        self.parent_id.is_some()
+            && self.mime_type.as_ref().is_some_and(|mime| !mime.is_empty())
+            && self
+                .version
+                .as_ref()
+                .and_then(|v| v.parse::<u64>().ok())
+                .is_some_and(|v| v > 0 && v < u64::MAX)
+            && self.fingerprint().is_some()
+    }
+
+    fn matches(&self, item: &DriveItem) -> bool {
+        let actual = Self::from_item(item, String::new());
+        self.id == actual.id
+            && self.name == actual.name
+            && self.parent_id == actual.parent_id
+            && self.mime_type == actual.mime_type
+            && self.version == actual.version
+            && self.is_complete()
+            && self.fingerprint() == actual.fingerprint()
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Segment {
+    pub name: String,
+    /// Absent when this segment would be created.
+    pub id: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Snapshot {
+    pub format: u32,
+    pub before: Proof,
+    pub destination_path: Option<String>,
+    pub proposed: Option<PlanDestination>,
+    pub destination_anchor_id: Option<String>,
+    pub folders: Vec<Segment>,
+    pub survivor: Option<Proof>,
+    pub proposed_survivor: Option<ExistingPair>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Item {
+    pub sequence: i64,
+    pub action: Action,
+    pub snapshot: Snapshot,
+    pub reason: Option<String>,
+}
+
+#[derive(Clone)]
+pub enum Selection {
+    Groups(Vec<String>),
+    AllEligible,
+}
+
+pub type ReviewPage = Vec<(PlanGroup, Item, Option<String>)>;
+
+#[derive(Clone)]
+pub enum Checkpoint {
+    Progress {
+        items: ReviewPage,
+        retry: Option<ReviewRetry>,
+    },
+    Stale,
+    Failed(&'static str),
+}
+
+#[derive(Clone, Copy)]
+pub struct ReviewRetry {
+    pub reason: &'static str,
+    pub item_attempt: bool,
+}
+
+impl Checkpoint {
+    fn defer(reason: &'static str) -> Self {
+        Self::Progress {
+            items: Vec::new(),
+            retry: Some(ReviewRetry {
+                reason,
+                item_attempt: false,
+            }),
+        }
+    }
+}
+
+#[async_trait]
+pub trait ReviewRepository: Send + Sync {
+    async fn start(&self, request: Request, now: DateTime<Utc>) -> AppResult<Review>;
+    async fn get(&self, owner: &str, id: &str, now: DateTime<Utc>) -> AppResult<Work>;
+    async fn next(&self, now: DateTime<Utc>) -> AppResult<Option<Work>>;
+    async fn binding_current(&self, context: &ReviewContext) -> AppResult<bool>;
+    async fn next_due(&self, now: DateTime<Utc>) -> AppResult<Option<DateTime<Utc>>>;
+    async fn candidates(&self, work: &Work) -> AppResult<Vec<Candidate>>;
+    async fn save(&self, work: Work, checkpoint: Checkpoint, now: DateTime<Utc>) -> AppResult<()>;
+    async fn groups(&self, id: &str, after: i64, first: u32) -> AppResult<Vec<Group>>;
+    async fn items(&self, id: &str, group: &str, after: i64, first: u32) -> AppResult<Vec<Item>>;
+    async fn prune_chunk(&self, now: DateTime<Utc>) -> AppResult<bool>;
+    async fn counts(&self, id: &str) -> AppResult<Vec<(Action, i64)>>;
+    async fn select(
+        &self,
+        owner: &str,
+        id: &str,
+        version: i64,
+        selection: Selection,
+        selected: bool,
+        now: DateTime<Utc>,
+    ) -> AppResult<Review>;
+}
+
+#[async_trait]
+pub(crate) trait ReviewDrive: Send + Sync {
+    async fn item(&self, id: &str) -> DriveResult<DriveItem>;
+    async fn children(&self, parent: &DriveItem, after: Option<&str>) -> DriveResult<FolderPage>;
+}
+
+pub struct ExecutionReview {
+    store: std::sync::Arc<dyn ReviewRepository>,
+    wake: Notify,
+}
+
+impl ExecutionReview {
+    pub fn new(store: std::sync::Arc<dyn ReviewRepository>) -> Self {
+        Self {
+            store,
+            wake: Notify::new(),
+        }
+    }
+
+    pub async fn start(
+        &self,
+        app: &AppUseCase,
+        actor: &User,
+        request: Request,
+    ) -> AppResult<Review> {
+        let drive = app.drive_connections()?;
+        super::inventory::check_id(&request.batch, refusal::BATCH_NOT_FOUND)?;
+        if request.request_id.is_empty()
+            || request.request_id.len() > 128
+            || request.request_id.chars().any(char::is_control)
+        {
+            return Err(drive_refusal::refused(drive_refusal::REQUEST_INVALID));
+        }
+        drive
+            .intake_identification()?
+            .status(app, actor, &request.batch)
+            .await?
+            .ok_or_else(|| refused(refusal::PLAN_STATE))?;
+        let review = self
+            .store
+            .start(
+                Request {
+                    owner: actor.id.clone(),
+                    ..request
+                },
+                drive.intake_now(),
+            )
+            .await?;
+        self.wake.notify_one();
+        Ok(review)
+    }
+
+    pub async fn get(&self, app: &AppUseCase, actor: &User, id: &str) -> AppResult<Review> {
+        super::inventory::check_id(id, refusal::EXEC_REVIEW_NOT_FOUND)?;
+        let work = self
+            .store
+            .get(&actor.id, id, app.drive_connections()?.intake_now())
+            .await?;
+        if let Some(context) = &work.context {
+            check_library_access(app, actor, &context.routes).await?;
+        }
+        // An unreadable context exposes only the owner's failure status.
+        debug_assert!(work.context.is_some() || work.review.state == State::Failed);
+        Ok(work.review)
+    }
+
+    async fn ready(&self, app: &AppUseCase, actor: &User, id: &str) -> AppResult<()> {
+        match self.get(app, actor, id).await?.state {
+            State::Ready => Ok(()),
+            State::Stale => Err(refused(refusal::EXEC_REVIEW_STALE)),
+            _ => Err(refused(refusal::EXEC_REVIEW_STATE)),
+        }
+    }
+
+    pub async fn groups(
+        &self,
+        app: &AppUseCase,
+        actor: &User,
+        id: &str,
+        after: Option<&str>,
+        first: u32,
+    ) -> AppResult<InventoryList<Group>> {
+        self.ready(app, actor, id).await?;
+        let scope = format!("{id}:groups:");
+        let rows = self
+            .store
+            .groups(id, page_after(&scope, after, first)?, first + 1)
+            .await?;
+        Ok(page(rows, first, &scope, |group| group.sequence))
+    }
+
+    pub async fn items(
+        &self,
+        app: &AppUseCase,
+        actor: &User,
+        id: &str,
+        group: &str,
+        after: Option<&str>,
+        first: u32,
+    ) -> AppResult<InventoryList<Item>> {
+        self.ready(app, actor, id).await?;
+        check_group_id(group)?;
+        let scope = format!("{id}:items:{group}:");
+        let rows = self
+            .store
+            .items(id, group, page_after(&scope, after, first)?, first + 1)
+            .await?;
+        Ok(page(rows, first, &scope, |item| item.sequence))
+    }
+
+    pub async fn counts(
+        &self,
+        app: &AppUseCase,
+        actor: &User,
+        id: &str,
+    ) -> AppResult<Vec<(Action, i64)>> {
+        self.ready(app, actor, id).await?;
+        self.store.counts(id).await
+    }
+
+    pub async fn select(
+        &self,
+        app: &AppUseCase,
+        actor: &User,
+        id: &str,
+        version: i64,
+        selection: Selection,
+        selected: bool,
+    ) -> AppResult<Review> {
+        self.ready(app, actor, id).await?;
+        if let Selection::Groups(ids) = &selection {
+            if ids.is_empty() || ids.len() > 100 {
+                return Err(refusal::refused(
+                    refusal::FILTER_LIMIT,
+                    None,
+                    Some(("groupIds", 100)),
+                ));
+            }
+            for id in ids {
+                check_group_id(id)?;
+            }
+        }
+        self.store
+            .select(
+                &actor.id,
+                id,
+                version,
+                selection,
+                selected,
+                app.drive_connections()?.intake_now(),
+            )
+            .await
+    }
+
+    pub async fn step(&self, drive: &DriveConnections) -> AppResult<bool> {
+        let Some(work) = self.store.next(drive.intake_now()).await? else {
+            return Ok(false);
+        };
+        let checkpoint = match self.prepare(drive, &work).await {
+            Ok(checkpoint) => checkpoint,
+            Err(error) => {
+                tracing::warn!(review_id = %work.review.id, "intake execution review page preparation failed");
+                match error.validation_reason() {
+                    Some(code) if binding_changed(code) => Checkpoint::Stale,
+                    Some(code) if retryable(code) => Checkpoint::defer(code),
+                    Some(drive_refusal::AUTH_FAILED) => {
+                        Checkpoint::Failed(drive_refusal::AUTH_FAILED)
+                    }
+                    Some(_) => Checkpoint::Failed(refusal::EXEC_REVIEW_FAILED),
+                    // Storage errors can be transient. Decode errors in a
+                    // stored candidate carry a permanent, review-specific code.
+                    None => Checkpoint::defer(refusal::EXEC_REVIEW_RETRY),
+                }
+            }
+        };
+        let now = drive.intake_now();
+        if let Err(error) = self.store.save(work.clone(), checkpoint, now).await {
+            tracing::warn!(review_id = %work.review.id, "intake execution review checkpoint deferred");
+            self.store
+                .save(work, Checkpoint::defer(refusal::EXEC_REVIEW_RETRY), now)
+                .await
+                .map_err(|_| error)?;
+        }
+        Ok(true)
+    }
+
+    async fn prepare(&self, drive: &DriveConnections, work: &Work) -> AppResult<Checkpoint> {
+        if work.review.state == State::Stale {
+            return Ok(Checkpoint::Stale);
+        }
+        let Some(context) = &work.context else {
+            return Ok(Checkpoint::Failed(refusal::EXEC_REVIEW_FAILED));
+        };
+        if !self.store.binding_current(context).await? {
+            return Ok(Checkpoint::Stale);
+        }
+        let candidates = self.store.candidates(work).await?;
+        let reader = if candidates.iter().any(needs_drive) {
+            Some(drive.review_reader(&context.inventory).await?)
+        } else {
+            None
+        };
+        let mut reads = reader.as_ref().map(|reader| Reads::new(reader, context));
+        let mut items = Vec::with_capacity(candidates.len());
+        let page_started = tokio::time::Instant::now();
+        for candidate in candidates {
+            if !items.is_empty() && page_started.elapsed() >= super::PAGE_BUDGET / 2 {
+                break;
+            }
+            // Once the first item is resolved, later items start with a fresh budget.
+            let attempts = if items.is_empty() { work.attempts } else { 0 };
+            let retry_unavailable = attempts < MAX_ITEM_ATTEMPTS - 1;
+            match materialize(context, reads.as_mut(), candidate, retry_unavailable).await {
+                Ok(item) => items.push(item),
+                Err(Block(code)) if binding_changed(code) => return Ok(Checkpoint::Stale),
+                Err(Block(drive_refusal::AUTH_FAILED)) => {
+                    return Ok(Checkpoint::Failed(drive_refusal::AUTH_FAILED));
+                }
+                Err(Block(reason)) => {
+                    // An outage is not the file's fault: spend one of its
+                    // attempts only while the drive root still answers.
+                    let item_attempt = match &reader {
+                        Some(reader) if reason == drive_refusal::UNAVAILABLE => {
+                            reader.item(&context.inventory.source.root_id).await.is_ok()
+                        }
+                        _ => false,
+                    };
+                    return Ok(Checkpoint::Progress {
+                        items,
+                        retry: Some(ReviewRetry {
+                            reason,
+                            item_attempt,
+                        }),
+                    });
+                }
+            }
+        }
+        Ok(Checkpoint::Progress { items, retry: None })
+    }
+
+    pub async fn prune(&self, stopped: impl Fn() -> bool) -> AppResult<()> {
+        let now = Utc::now();
+        // A review can have one group per item. This covers a full review
+        // (250,000 items plus 250,000 groups) in 200-row transactions.
+        for _ in 0..2_600 {
+            if stopped() || !self.store.prune_chunk(now).await? {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    async fn wait_for_work(&self, drive: &DriveConnections) -> AppResult<()> {
+        let now = drive.intake_now();
+        if let Some(due) = self.store.next_due(now).await? {
+            let delay = (due - now).to_std().unwrap_or_default();
+            tokio::select! {
+                _ = self.wake.notified() => {},
+                _ = tokio::time::sleep(delay) => {},
+            }
+        } else {
+            self.wake.notified().await;
+        }
+        Ok(())
+    }
+
+    pub async fn run(&self, drive: &DriveConnections, shutdown: CancellationToken) {
+        loop {
+            match tokio::select! {
+                _ = shutdown.cancelled() => return,
+                result = async {
+                    if !self.step(drive).await? {
+                        self.wait_for_work(drive).await?;
+                    }
+                    Ok::<(), AppError>(())
+                } => result,
+            } {
+                Ok(()) => {}
+                Err(error) => {
+                    tracing::warn!(%error, "intake execution review checkpoint failed");
+                    tokio::select! {
+                        _ = shutdown.cancelled() => return,
+                        _ = tokio::time::sleep(Duration::from_secs(5)) => {},
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn refused(code: &'static str) -> AppError {
+    refusal::refused(code, None, None)
+}
+
+fn binding_changed(code: &str) -> bool {
+    matches!(
+        code,
+        drive_refusal::CREDENTIAL_CHANGED
+            | drive_refusal::NO_PRIMARY_ACCOUNT
+            | drive_refusal::OAUTH_REVOKED
+            | refusal::ANCHOR_UNUSABLE
+    )
+}
+
+fn retryable(code: &str) -> bool {
+    matches!(
+        code,
+        drive_refusal::UNAVAILABLE
+            | drive_refusal::RATE_LIMITED
+            | drive_refusal::DAILY_LIMIT_EXCEEDED
+    )
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Block(&'static str);
+
+impl Block {
+    fn interrupts_page(code: &str) -> bool {
+        retryable(code) || binding_changed(code) || code == drive_refusal::AUTH_FAILED
+    }
+
+    fn drive(code: &'static str) -> Self {
+        if Self::interrupts_page(code) {
+            Self(code)
+        } else {
+            Self(refusal::EXEC_DRIVE_READ)
+        }
+    }
+
+    fn for_survivor(self) -> Self {
+        if Self::interrupts_page(self.0) {
+            self
+        } else {
+            Self(refusal::EXEC_SURVIVOR_UNSAFE)
+        }
+    }
+}
+
+// Page-local LRU. Protected entries are outside the eviction budget.
+struct Cache<T> {
+    entries: HashMap<String, (u64, T)>,
+    pinned: HashSet<String>,
+    clock: u64,
+    limit: usize,
+}
+
+impl<T> Cache<T> {
+    fn new(limit: usize, root: &str) -> Self {
+        Self {
+            entries: HashMap::new(),
+            pinned: HashSet::from([root.to_owned()]),
+            clock: 0,
+            limit,
+        }
+    }
+
+    fn get(&mut self, id: &str) -> Option<&T> {
+        let (used, value) = self.entries.get_mut(id)?;
+        self.clock += 1;
+        *used = self.clock;
+        Some(value)
+    }
+
+    fn insert(&mut self, id: String, value: T) {
+        if !self.pinned.contains(&id)
+            && !self.entries.contains_key(&id)
+            && self
+                .entries
+                .keys()
+                .filter(|key| !self.pinned.contains(*key))
+                .count()
+                >= self.limit
+        {
+            let oldest = self
+                .entries
+                .iter()
+                .filter(|(key, _)| !self.pinned.contains(*key))
+                .min_by_key(|(_, (used, _))| *used)
+                .map(|(key, _)| key.clone());
+            if let Some(oldest) = oldest {
+                self.entries.remove(&oldest);
+            }
+        }
+        self.clock += 1;
+        self.entries.insert(id, (self.clock, value));
+    }
+}
+
+type Listing = HashMap<String, Vec<DriveItem>>;
+
+struct Reads<'a> {
+    drive: &'a dyn ReviewDrive,
+    context: &'a ReviewContext,
+    folders: Cache<DriveItem>,
+    files: Cache<DriveItem>,
+    listings: Cache<Listing>,
+    // A definitive listing failure applies to the whole page, even if the
+    // corresponding successful listing would have fallen out of the LRU.
+    listing_failures: HashMap<String, Block>,
+}
+
+fn single_parent(item: &DriveItem) -> Option<&str> {
+    match item.parents.as_slice() {
+        [parent] => Some(parent),
+        _ => None,
+    }
+}
+
+impl<'a> Reads<'a> {
+    fn new(drive: &'a dyn ReviewDrive, context: &'a ReviewContext) -> Self {
+        Self {
+            drive,
+            context,
+            folders: Cache::new(256, &context.inventory.source.drive_id),
+            files: Cache::new(256, &context.inventory.source.drive_id),
+            listings: Cache::new(8, &context.inventory.source.drive_id),
+            listing_failures: HashMap::new(),
+        }
+    }
+
+    async fn get(&self, id: &str, kind: DriveItemKind) -> Result<DriveItem, Block> {
+        let item = self.drive.item(id).await.map_err(Block::drive)?;
+        let drive = &self.context.inventory.source.drive_id;
+        if item.id != id
+            || item.trashed
+            || item.kind() != kind
+            || (item.drive_id.as_ref() != Some(drive)
+                && !(id == drive.as_str() && item.drive_id.is_none()))
+        {
+            return Err(Block(refusal::EVIDENCE_MISSING));
+        }
+        Ok(item)
+    }
+
+    async fn folder(&mut self, id: &str) -> Result<DriveItem, Block> {
+        if let Some(folder) = self.folders.get(id) {
+            return Ok(folder.clone());
+        }
+        let folder = self.get(id, DriveItemKind::Folder).await?;
+        self.folders.insert(id.into(), folder.clone());
+        Ok(folder)
+    }
+
+    async fn file(&mut self, id: &str) -> Result<DriveItem, Block> {
+        if let Some(file) = self.files.get(id) {
+            return Ok(file.clone());
+        }
+        let file = self.get(id, DriveItemKind::File).await?;
+        self.files.insert(id.into(), file.clone());
+        Ok(file)
+    }
+
+    fn pin(&mut self, id: &str) {
+        self.folders.pinned.insert(id.to_owned());
+        self.listings.pinned.insert(id.to_owned());
+    }
+
+    async fn chain(&mut self, id: &str) -> Result<Vec<DriveItem>, Block> {
+        let mut folders = Vec::new();
+        let mut seen = HashSet::new();
+        let mut next = id.to_owned();
+        for _ in 0..=MAX_DEPTH {
+            if !seen.insert(next.clone()) {
+                break;
+            }
+            let folder = self.folder(&next).await?;
+            let root = folder.id == self.context.inventory.source.drive_id;
+            let parent = single_parent(&folder).map(str::to_owned);
+            folders.push(folder);
+            if root {
+                return Ok(folders);
+            }
+            next = parent.ok_or(Block(refusal::EVIDENCE_MISSING))?;
+        }
+        Err(Block(refusal::EVIDENCE_MISSING))
+    }
+
+    async fn list(&self, parent: &DriveItem) -> Result<Listing, Block> {
+        let mut names = Listing::new();
+        let mut seen = HashSet::new();
+        let mut after = None;
+        for _ in 0..10 {
+            let page = self
+                .drive
+                .children(parent, after.as_deref())
+                .await
+                .map_err(Block::drive)?;
+            if page.items.len() > INVENTORY_PAGE as usize {
+                break;
+            }
+            for item in page.items {
+                if item.trashed
+                    || item.drive_id.as_ref() != Some(&self.context.inventory.source.drive_id)
+                    || single_parent(&item) != Some(parent.id.as_str())
+                {
+                    return Err(Block(refusal::EXEC_DRIVE_READ));
+                }
+                let matches = names.entry(item.name.nfc().collect()).or_default();
+                if matches.len() < 2 && matches.iter().all(|other| other.id != item.id) {
+                    matches.push(item);
+                }
+            }
+            let Some(token) = page.next_page_token else {
+                return Ok(names);
+            };
+            if token.is_empty()
+                || token.len() > super::MAX_TOKEN_BYTES
+                || !seen.insert(token.clone())
+            {
+                break;
+            }
+            after = Some(token);
+        }
+        Err(Block(refusal::EXEC_DRIVE_READ))
+    }
+
+    async fn child(&mut self, parent: &DriveItem, name: &str) -> Result<Option<DriveItem>, Block> {
+        if let Some(block) = self.listing_failures.get(&parent.id) {
+            return Err(*block);
+        }
+        if !self.listings.entries.contains_key(&parent.id) {
+            match self.list(parent).await {
+                Ok(names) => self.listings.insert(parent.id.clone(), names),
+                Err(block) => {
+                    if !Block::interrupts_page(block.0) {
+                        self.listing_failures.insert(parent.id.clone(), block);
+                    }
+                    return Err(block);
+                }
+            }
+        }
+        let names = self
+            .listings
+            .get(&parent.id)
+            .ok_or(Block(refusal::EXEC_DRIVE_READ))?;
+        match names
+            .get(&name.nfc().collect::<String>())
+            .map(Vec::as_slice)
+        {
+            None => Ok(None),
+            Some([item]) => Ok(Some(item.clone())),
+            _ => Err(Block(refusal::PLAN_DESTINATION_CONFLICT)),
+        }
+    }
+}
+
+fn archive_segments(candidate: &Candidate) -> Option<[String; 4]> {
+    let title: String = candidate.details.title.as_ref()?.nfc().collect();
+    let valid =
+        |name: &str| !name.is_empty() && !matches!(name, "." | "..") && !name.contains(['/', '\0']);
+    if !valid(&title) || !valid(&candidate.before.name) {
+        return None;
+    }
+    let season = candidate
+        .details
+        .season
+        .map_or_else(|| "Filme".into(), |n| format!("Temporada {n}"));
+    Some([DOWNLOADS.into(), DISCARDS.into(), title, season])
+}
+
+impl Snapshot {
+    fn new(candidate: &Candidate) -> Self {
+        Self {
+            format: 1,
+            before: candidate.before.clone(),
+            folders: vec![],
+            survivor: None,
+            destination_path: candidate.details.destination.as_ref().map(|dest| {
+                if dest.relative_path.is_empty() {
+                    dest.name.clone()
+                } else {
+                    format!("{}/{}", dest.relative_path, dest.name)
+                }
+            }),
+            proposed: candidate.details.destination.clone(),
+            destination_anchor_id: None,
+            proposed_survivor: candidate.details.pair.clone(),
+        }
+    }
+}
+
+fn survivor_id(candidate: &Candidate) -> Result<&str, Block> {
+    let pair = candidate
+        .details
+        .pair
+        .as_ref()
+        .ok_or(Block(refusal::EXEC_SURVIVOR_UNSAFE))?;
+    let Some(id) = pair.drive_file_id.as_deref() else {
+        let reason = if pair.media_file_id.is_some() {
+            refusal::EXEC_CATALOG_SURVIVOR_UNPROVED
+        } else {
+            refusal::EXEC_SURVIVOR_UNSAFE
+        };
+        return Err(Block(reason));
+    };
+    if id == candidate.before.id {
+        return Err(Block(refusal::EXEC_SURVIVOR_UNSAFE));
+    }
+    match &candidate.retained {
+        Some(retained)
+            if retained.is_complete()
+                && retained.id == id
+                && retained.fingerprint() == candidate.before.fingerprint() => {}
+        None if pair.media_file_id.is_some() => {}
+        _ => return Err(Block(refusal::EXEC_SURVIVOR_UNSAFE)),
+    }
+    Ok(id)
+}
+
+fn downloads(folder: &DriveItem, drive: &str) -> bool {
+    folder.name == DOWNLOADS && single_parent(folder) == Some(drive)
+}
+
+fn discarded(chain: &[DriveItem], drive: &str) -> bool {
+    chain
+        .windows(2)
+        .any(|pair| pair[0].name == DISCARDS && downloads(&pair[1], drive))
+}
+
+fn published(context: &ReviewContext, folder: &DriveItem) -> bool {
+    context.routes.iter().any(|route| {
+        route.selection.drive_id == context.inventory.source.drive_id
+            && route.drive_folder_id == folder.id
+    })
+}
+
+fn archive_inputs(candidate: &Candidate) -> Result<([String; 4], &str), Block> {
+    let survivor = survivor_id(candidate)?;
+    let segments = archive_segments(candidate).ok_or(Block(refusal::EVIDENCE_MISSING))?;
+    if !candidate.before.is_complete() {
+        return Err(Block(refusal::EVIDENCE_MISSING));
+    }
+    Ok((segments, survivor))
+}
+
+fn needs_drive(candidate: &Candidate) -> bool {
+    candidate.decision == PlanDecision::Identical && archive_inputs(candidate).is_ok()
+}
+
+async fn inspect(
+    reads: &mut Reads<'_>,
+    candidate: &Candidate,
+    snapshot: &mut Snapshot,
+    segments: &[String],
+    survivor_id: &str,
+) -> Result<(), Block> {
+    let source = &reads.context.inventory.source;
+    if source.folder_id == source.drive_id {
+        return Err(Block(refusal::EXEC_ENTRY_ARCHIVE_ANCESTOR));
+    }
+    // Confirm the current metadata against the frozen inventory snapshot.
+    let live = reads.file(&candidate.before.id).await?;
+    if !candidate.before.matches(&live) {
+        return Err(Block(refusal::EVIDENCE_MISSING));
+    }
+    let source_chain = reads
+        .chain(single_parent(&live).ok_or(Block(refusal::EVIDENCE_MISSING))?)
+        .await?;
+    let entry = source_chain
+        .iter()
+        .position(|folder| folder.id == source.folder_id)
+        .ok_or(Block(refusal::EXEC_AREA_OVERLAP))?;
+    if downloads(&source_chain[entry], &source.drive_id) {
+        return Err(Block(refusal::EXEC_ENTRY_ARCHIVE_ANCESTOR));
+    }
+    let path = source_chain[..entry]
+        .iter()
+        .rev()
+        .map(|folder| folder.name.as_str())
+        .chain([live.name.as_str()])
+        .map(|name| name.nfc().collect::<String>())
+        .collect::<Vec<_>>()
+        .join("/");
+    if path != candidate.before.path
+        || !source_chain
+            .iter()
+            .any(|folder| folder.id == source.root_id)
+        || discarded(&source_chain, &source.drive_id)
+        || source_chain
+            .iter()
+            .any(|folder| published(reads.context, folder))
+    {
+        return Err(Block(refusal::EXEC_AREA_OVERLAP));
+    }
+    let survivor = reads.file(survivor_id).await.map_err(Block::for_survivor)?;
+    let survivor_chain = reads
+        .chain(single_parent(&survivor).ok_or(Block(refusal::EXEC_SURVIVOR_UNSAFE))?)
+        .await
+        .map_err(Block::for_survivor)?;
+    let survivor_path = survivor_chain
+        .iter()
+        .rev()
+        .skip(1)
+        .map(|folder| folder.name.as_str())
+        .chain([survivor.name.as_str()])
+        .collect::<Vec<_>>()
+        .join("/");
+    let proof = Proof::from_item(&survivor, survivor_path);
+    let located = match &candidate.retained {
+        Some(retained) => {
+            retained.matches(&survivor)
+                && survivor_chain
+                    .iter()
+                    .any(|folder| folder.id == source.folder_id)
+                && survivor_chain
+                    .iter()
+                    .any(|folder| folder.id == source.root_id)
+        }
+        None => survivor_chain
+            .iter()
+            .any(|folder| published(reads.context, folder)),
+    };
+    if !located
+        || discarded(&survivor_chain, &source.drive_id)
+        || !proof.is_complete()
+        || proof.fingerprint() != candidate.before.fingerprint()
+    {
+        return Err(Block(refusal::EXEC_SURVIVOR_UNSAFE));
+    }
+    snapshot.survivor = Some(proof);
+
+    let drive_root = reads.folder(&source.drive_id).await?;
+    snapshot.destination_anchor_id = Some(drive_root.id.clone());
+    let mut parent = Some(drive_root);
+    let mut inside_root = source.root_id == source.drive_id;
+    for (index, name) in segments.iter().enumerate() {
+        let child = if let Some(parent) = &parent {
+            reads.child(parent, name).await?
+        } else {
+            None
+        };
+        parent = if let Some(child) = child {
+            if child.kind() != DriveItemKind::Folder {
+                return Err(Block(refusal::PLAN_DESTINATION_CONFLICT));
+            }
+            let folder = reads.folder(&child.id).await?;
+            if folder.name != child.name || folder.parents != child.parents {
+                return Err(Block(refusal::PLAN_DESTINATION_CONFLICT));
+            }
+            inside_root |= folder.id == source.root_id;
+            if folder.id == source.folder_id
+                || (index >= 1 && source_chain.iter().any(|ancestor| ancestor.id == folder.id))
+                || published(reads.context, &folder)
+            {
+                return Err(Block(refusal::EXEC_AREA_OVERLAP));
+            }
+            if index <= 1 {
+                reads.pin(&folder.id);
+            }
+            Some(folder)
+        } else {
+            if !inside_root {
+                return Err(Block(refusal::EXEC_DESTINATION_MISSING));
+            }
+            None
+        };
+        snapshot.folders.push(Segment {
+            name: name.clone(),
+            id: parent.as_ref().map(|folder| folder.id.clone()),
+        });
+    }
+    if !inside_root {
+        return Err(Block(refusal::EXEC_DESTINATION_MISSING));
+    }
+    if let Some(parent) = parent
+        && reads
+            .child(&parent, &candidate.before.name)
+            .await?
+            .is_some()
+    {
+        return Err(Block(refusal::PLAN_DESTINATION_CONFLICT));
+    }
+    Ok(())
+}
+
+async fn materialize(
+    context: &ReviewContext,
+    reads: Option<&mut Reads<'_>>,
+    candidate: Candidate,
+    retry_unavailable: bool,
+) -> Result<(PlanGroup, Item, Option<String>), Block> {
+    let mut snapshot = Snapshot::new(&candidate);
+    let mut destination_key = None;
+    let (action, reason) = match candidate.decision {
+        PlanDecision::Keep | PlanDecision::AlreadyPresent => {
+            let catalog_unproved = candidate.reason == refusal::EVIDENCE_MISSING
+                && candidate.details.pair.as_ref().is_some_and(|pair| {
+                    pair.media_file_id.is_some() && pair.drive_file_id.is_none()
+                });
+            let reason = if catalog_unproved {
+                refusal::EXEC_CATALOG_SURVIVOR_UNPROVED.into()
+            } else {
+                candidate.reason
+            };
+            (Action::Keep, Some(reason))
+        }
+        PlanDecision::Identical => {
+            if let Some(segments) = archive_segments(&candidate) {
+                snapshot.destination_path =
+                    Some(format!("{}/{}", segments.join("/"), candidate.before.name));
+            }
+            let result = match archive_inputs(&candidate) {
+                Err(block) => Err(block),
+                Ok((segments, survivor)) => match reads {
+                    Some(reads) => {
+                        inspect(reads, &candidate, &mut snapshot, &segments, survivor).await
+                    }
+                    None => Err(Block(refusal::EXEC_DRIVE_READ)),
+                },
+            };
+            let reason = match result {
+                Ok(()) => {
+                    destination_key = snapshot
+                        .destination_path
+                        .as_ref()
+                        .map(|path| path.nfc().collect());
+                    None
+                }
+                Err(Block(drive_refusal::UNAVAILABLE)) if !retry_unavailable => {
+                    Some(refusal::EXEC_DRIVE_READ.into())
+                }
+                Err(block) if Block::interrupts_page(block.0) => return Err(block),
+                Err(Block(code)) => Some(code.into()),
+            };
+            (Action::ArchiveIdentical, reason)
+        }
+        _ => {
+            let reason = match &snapshot.proposed {
+                Some(dest) if dest.drive_id != context.inventory.source.drive_id => {
+                    refusal::EXEC_CROSS_DRIVE
+                }
+                Some(_) => refusal::EXEC_ROOT_BINDING_REQUIRED,
+                None => refusal::EXEC_DESTINATION_MISSING,
+            };
+            (Action::Publish, Some(reason.into()))
+        }
+    };
+    Ok((
+        candidate.group,
+        Item {
+            sequence: candidate.sequence,
+            action,
+            snapshot,
+            reason,
+        },
+        destination_key,
+    ))
+}
+
+#[cfg(test)]
+mod tests;

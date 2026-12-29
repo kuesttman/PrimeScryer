@@ -6,8 +6,10 @@ use async_graphql::{Context, ID, InputObject, Object, Result as GqlResult, Simpl
 use scryer_domain::AppPermission;
 use scryer_interface_core::{app_from_ctx, require_app_permission, to_gql_error};
 use scryer_interface_media::types::{
-    CurrentIntakeBatchPayload, DriveAccountPayload, DriveFolderPagePayload, DriveRootPayload,
-    DriveSharedDrivePagePayload, IntakeBatchPayload, IntakeFilterRuleInput, IntakeFilterTarget,
+    CurrentIntakeBatchPayload, DriveAccountPayload, DriveFolderPagePayload,
+    DriveRootDiagnosticPayload, DriveRootPayload, DriveSharedDrivePagePayload, IntakeBatchPayload,
+    IntakeExecutionCountPayload, IntakeExecutionGroupsPayload, IntakeExecutionItemsPayload,
+    IntakeExecutionPreviewPayload, IntakeFilterRuleInput, IntakeFilterTarget,
     IntakeInventoryDecision, IntakeInventoryItemsPayload, IntakePlanCountPayload,
     IntakePlanGroupsPayload, IntakePlanItemsPayload, IntakePlanStatusPayload,
     IntakeProfilesPayload, Long,
@@ -43,6 +45,37 @@ impl DriveConnectionQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(roots.into_iter().map(Into::into).collect())
+    }
+
+    /// Checks up to 50 configured roots with this account. Calls Google when
+    /// capabilities or refusal reasons are selected.
+    async fn drive_root_diagnostics(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected account to test.")] account_id: ID,
+    ) -> GqlResult<Vec<DriveRootDiagnosticPayload>> {
+        require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        let connections = app.drive_connections().map_err(to_gql_error)?;
+        let fields = ctx.look_ahead();
+        if !fields.field("capabilities").exists() && !fields.field("reason").exists() {
+            let roots = connections.roots().await.map_err(to_gql_error)?;
+            return Ok(roots
+                .into_iter()
+                .map(|root| DriveRootDiagnosticPayload {
+                    drive_id: ID(root.drive_id),
+                    drive_name: root.drive_name,
+                    folder_name: root.folder_name,
+                    capabilities: None,
+                    reason: None,
+                })
+                .collect());
+        }
+        let diagnostics = connections
+            .diagnose_roots(&account_id)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(diagnostics.into_iter().map(Into::into).collect())
     }
 
     /// One page of the shared drives of the main account. Calls Google.
@@ -279,6 +312,94 @@ impl DriveConnectionQueries {
                 &app,
                 &actor,
                 &batch_id,
+                &group_id,
+                after.as_deref(),
+                u32::try_from(first.unwrap_or(50)).unwrap_or(0),
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// State of the caller's execution review.
+    async fn intake_execution_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The review ID.")] id: ID,
+    ) -> GqlResult<IntakeExecutionPreviewPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        app.drive_connections()
+            .and_then(|drive| drive.intake_execution_review())
+            .map_err(to_gql_error)?
+            .get(&app, &actor, &id)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Counts reviewed files by action, including blocked files.
+    async fn intake_execution_counts(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The review ID.")] preview_id: ID,
+    ) -> GqlResult<Vec<IntakeExecutionCountPayload>> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        app.drive_connections()
+            .and_then(|drive| drive.intake_execution_review())
+            .map_err(to_gql_error)?
+            .counts(&app, &actor, &preview_id)
+            .await
+            .map(|counts| counts.into_iter().map(Into::into).collect())
+            .map_err(to_gql_error)
+    }
+
+    /// Groups in an execution review. Defaults to 50 and allows at most 100.
+    async fn intake_execution_groups(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The review ID.")] preview_id: ID,
+        #[graphql(desc = "The cursor from the previous page of this review.")] after: Option<
+            String,
+        >,
+        #[graphql(desc = "The maximum number of groups to return.")] first: Option<i32>,
+    ) -> GqlResult<IntakeExecutionGroupsPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        app.drive_connections()
+            .and_then(|drive| drive.intake_execution_review())
+            .map_err(to_gql_error)?
+            .groups(
+                &app,
+                &actor,
+                &preview_id,
+                after.as_deref(),
+                u32::try_from(first.unwrap_or(50)).unwrap_or(0),
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Files in one execution group. Defaults to 50 and allows at most 100.
+    async fn intake_execution_items(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The review ID.")] preview_id: ID,
+        #[graphql(desc = "The title group ID.")] group_id: ID,
+        #[graphql(desc = "The cursor from the previous page of this group.")] after: Option<String>,
+        #[graphql(desc = "The maximum number of files to return.")] first: Option<i32>,
+    ) -> GqlResult<IntakeExecutionItemsPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        app.drive_connections()
+            .and_then(|drive| drive.intake_execution_review())
+            .map_err(to_gql_error)?
+            .items(
+                &app,
+                &actor,
+                &preview_id,
                 &group_id,
                 after.as_deref(),
                 u32::try_from(first.unwrap_or(50)).unwrap_or(0),

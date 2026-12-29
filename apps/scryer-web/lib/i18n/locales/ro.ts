@@ -17600,8 +17600,28 @@ const ro: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Candidați neoferiți aici (tip media ascuns sau titlu indisponibil): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Doar citire",
+  "drive.write.enabled": "Poate organiza fișiere",
+  "drive.write.enable": "Permite organizarea fișierelor",
+  "drive.write.disable": "Dezactivează organizarea fișierelor",
+  "drive.write.confirm":
+    "Permite contului {{email}} să creeze dosare și să copieze, să mute sau să redenumească elemente în dosarele rădăcină configurate. Scryer nu șterge niciodată elemente din Drive. O scanare în curs pentru acest cont poate fi întreruptă și va reporni ulterior.",
+  "drive.write.confirmDisableOAuth":
+    "Permisiunea acordată în Google rămâne valabilă și o poți revoca din Contul Google.",
+  "drive.diagnostics.title": "Diagnosticarea dosarelor rădăcină",
+  "drive.diagnostics.account": "Verifică dosarele rădăcină pentru {{email}}",
+  "drive.diagnostics.addChildren": "Adaugă fișiere și dosare",
+  "drive.diagnostics.moveWithin": "Mută conținutul în cadrul drive-ului comun",
+  "drive.diagnostics.moveOut": "Mută conținutul în afara drive-ului comun",
+  "drive.diagnostics.rename": "Redenumește acest dosar",
+  "drive.diagnostics.copy": "Copiază acest dosar",
+  "drive.diagnostics.delete": "Șterge definitiv",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Accesul la scriere în Drive s-a schimbat. Reîncarcă datele contului și încearcă din nou.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Scrierea este dezactivată pentru aceste date de autentificare Drive.",
   "drive.intro":
-    "Conectați conturi Google și alegeți folderele în care Scryer poate lucra. Scryer doar citește din Drive.",
+    "Conectează conturi Google, alege dosarele rădăcină și gestionează accesul pentru fiecare cont.",
   "drive.loadError": "Conexiunile Google Drive nu au putut fi încărcate.",
   "drive.actionFailed": "Acțiunea nu a putut fi finalizată.",
   "drive.denied":
@@ -17743,6 +17763,32 @@ const ro: LocaleDictionary = {
     "Nu există suficiente indicii pentru a identifica titlul sau episodul.",
   "intake.refusal.evidenceMissing":
     "Inventarul sau catalogul nu conține suficiente informații despre fișier.",
+  "intake.execution.review": "Verifică executarea",
+  "intake.execution.readOnly":
+    "În această etapă sunt afișate doar modificările propuse. Niciun fișier nu este mutat.",
+  "intake.execution.preparing": "Se pregătește verificarea executării…",
+  "intake.execution.stale":
+    "Această verificare nu mai este actuală. Genereaz-o din nou.",
+  "intake.execution.expired": "Această verificare a expirat.",
+  "intake.execution.failed": "Verificarea executării nu a putut fi pregătită.",
+  "intake.execution.rebuild": "Generează din nou verificarea",
+  "intake.execution.empty": "Nu există grupuri de verificat.",
+  "intake.execution.archive": "Arhivează copia identică",
+  "intake.execution.publish": "Ar fi adăugat în bibliotecă",
+  "intake.execution.keep": "Păstrează pe loc",
+  "intake.execution.countsIncludeBlocked":
+    "Totalurile includ și elementele blocate.",
+  "intake.execution.sourcePath": "În folderul de intrare",
+  "intake.execution.unverifiedSurvivor":
+    "Copie propusă pentru păstrare (neverificată)",
+  "intake.execution.survivor": "Copia păstrată",
+  "intake.execution.createFolder": "Dosar care va fi creat",
+  "intake.execution.selectEligible": "Selectează toate grupurile eligibile",
+  "intake.execution.clearSelection": "Șterge selecția",
+  "intake.execution.selectionReloaded":
+    "Selecția s-a schimbat în altă sesiune și a fost actualizată.",
+  "intake.execution.selectGroup": "Selectează {{group}}",
+  "intake.execution.unselectable": "Nu poate fi selectat",
   "intake.plan.identify": "Identifică",
   "intake.plan.destinations": "Destinații",
   "intake.plan.cartoons": "Desene animate",
@@ -17806,6 +17852,29 @@ const ro: LocaleDictionary = {
   "intake.refusal.planVersion": "Previzualizarea s-a schimbat.",
   "intake.refusal.planKindRequired":
     "Alege o categorie media pentru noul titlu.",
+  "intake.refusal.execReviewNotFound": "Revizuirea lipsește sau a expirat.",
+  "intake.refusal.execReviewStale": "Pornește o nouă revizuire a execuției.",
+  "intake.refusal.execReviewState": "Revizuirea nu este încă disponibilă.",
+  "intake.refusal.execSelectionStale": "Actualizează selecția curentă.",
+  "intake.refusal.execSelectionIneligible":
+    "Unele grupuri nu pot fi selectate.",
+  "intake.refusal.execCrossDrive": "Destinația este pe alt Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verifică rădăcina bibliotecii pentru a publica.",
+  "intake.refusal.execDestinationMissing":
+    "Folderul de destinație nu a putut fi identificat.",
+  "intake.refusal.execSurvivorUnsafe": "Copia păstrată nu a fost verificată.",
+  "intake.refusal.execAreaOverlap":
+    "Sursa sau destinația se suprapune cu o zonă protejată.",
+  "intake.refusal.execDriveRead": "Datele din Drive nu au putut fi verificate.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Dosarul de intrare include Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Copia din catalog nu are un ID de fișier verificat în Drive.",
+  "intake.refusal.execReviewFailed":
+    "Pregătirea verificării înainte de executare a eșuat.",
+  "intake.refusal.execReviewRetry":
+    "Pregătirea va fi reîncercată după o eroare temporară.",
   "intake.refusal.scanFailed":
     "Scanarea folderului de intrare nu a putut continua.",
   "intake.refusal.globInvalid":
@@ -17835,7 +17904,7 @@ const ro: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Această autorizare este nevalidă sau a expirat. Reîncepe.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google trebuie să acorde exact permisiunea de citire din Drive.",
+    "Google nu a acordat exact accesul solicitat la Drive.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google nu a finalizat autorizarea. Reîncepe și acordă permisiunea.",
   "error.reason.DRIVE_OAUTH_REVOKED":

@@ -3,6 +3,9 @@
 //! Nothing here writes to Drive. Listing accounts and roots reads the
 //! database alone.
 
+use crate::intake::execution_review::{ExecutionReview, ReviewDrive};
+use scryer_google_drive::{DriveItem, FolderPage};
+
 use std::future::Future;
 use std::sync::Arc;
 
@@ -19,7 +22,9 @@ use super::ports::{
     KeyReplacement, NewDriveAccount,
 };
 use super::refusal::{self, refused};
+use super::write_access::WriteClients;
 use crate::{AppError, AppResult};
+use scryer_domain::DomainEvent;
 
 const MAX_ID_BYTES: usize = 128;
 
@@ -31,8 +36,10 @@ pub struct DriveConnections {
     pub(super) pending_oauth: PendingOAuthFlows,
     /// Writes that end the use of a key, kept apart from the request.
     writes: TaskTracker,
+    pub(super) write_clients: WriteClients,
     inventory: Option<crate::intake::Inventory>,
     identification: Option<crate::intake::identification::Identification>,
+    execution_review: Option<ExecutionReview>,
     intake_calls: tokio::sync::Semaphore,
 }
 
@@ -49,8 +56,10 @@ impl DriveConnections {
             gateway,
             clock,
             writes: TaskTracker::new(),
+            write_clients: WriteClients::default(),
             inventory: None,
             identification: None,
+            execution_review: None,
             intake_calls: tokio::sync::Semaphore::new(2),
             pending_oauth: PendingOAuthFlows::default(),
         }
@@ -97,6 +106,7 @@ impl DriveConnections {
                 project_id: key.project_id,
                 key_id: key.key_id,
                 credential_revision: 1,
+                write_access: Default::default(),
                 is_primary: false,
                 last_tested_at: None,
                 last_test_reason: None,
@@ -135,7 +145,9 @@ impl DriveConnections {
                 AccountWrite::Done
                 | AccountWrite::NotFound
                 | AccountWrite::InUse
-                | AccountWrite::Changed => {}
+                | AccountWrite::Changed
+                | AccountWrite::WriteRevisionChanged
+                | AccountWrite::WriteConsentRequired => {}
             }
         }
         Ok(outcomes)
@@ -145,7 +157,12 @@ impl DriveConnections {
     /// Google has issued a token to it: the email in a file proves nothing
     /// about its key. For the primary account the new key must also open
     /// every chosen folder.
-    pub async fn replace_key(&self, account_id: &str, key_file: SecretText) -> AppResult<()> {
+    pub async fn replace_key(
+        &self,
+        actor_id: &str,
+        account_id: &str,
+        key_file: SecretText,
+    ) -> AppResult<Option<DomainEvent>> {
         let (account, _) = self.stored(account_id).await?;
         if account.kind != DriveAccountKind::ServiceAccount {
             return Err(refused(refusal::KEY_ACCOUNT_MISMATCH));
@@ -155,14 +172,16 @@ impl DriveConnections {
             return Err(refused(refusal::KEY_ACCOUNT_MISMATCH));
         }
         self.gateway.check_key(&key.secret).await.map_err(refused)?;
-        self.replace_credential(account, key).await
+        self.replace_credential(actor_id, account, key, None).await
     }
 
     pub(super) async fn replace_credential(
         &self,
+        actor_id: &str,
         account: DriveAccount,
         key: ParsedKey,
-    ) -> AppResult<()> {
+        write_access: Option<super::ports::WriteAccessChange>,
+    ) -> AppResult<Option<DomainEvent>> {
         let checked_roots = if account.is_primary {
             self.roots_opened_by(account.kind, &key.secret).await?
         } else {
@@ -174,6 +193,7 @@ impl DriveConnections {
             .map_err(refused)?;
         let replacement = KeyReplacement {
             account_id: account.id,
+            actor_id: actor_id.to_owned(),
             expected_revision: account.credential_revision,
             email: key.email,
             key_id: key.key_id,
@@ -181,14 +201,22 @@ impl DriveConnections {
             secret,
             checked_roots,
             at: self.clock.now(),
+            write_access,
         };
         let (store, gateway) = (self.store.clone(), self.gateway.clone());
+        let write_clients = self.write_clients.clone();
         self.to_the_end(async move {
+            let mut clients = write_clients.lock().await;
             let id = replacement.account_id.clone();
             let revision = replacement.expected_revision;
-            written(store.replace_key(replacement).await?)?;
+            let result = store.replace_key(replacement).await;
+            if matches!(&result, Ok((AccountWrite::Done, _)) | Err(_)) {
+                clients.retire(&id);
+            }
+            let (outcome, event) = result?;
+            written(outcome)?;
             gateway.retire(&id, revision);
-            Ok(())
+            Ok(event)
         })
         .await
     }
@@ -222,14 +250,27 @@ impl DriveConnections {
     }
 
     /// Removes the stored credential. Nothing in Drive changes.
-    pub async fn remove_account(&self, account_id: &str) -> AppResult<()> {
+    pub async fn remove_account(
+        &self,
+        actor_id: &str,
+        account_id: &str,
+    ) -> AppResult<Option<DomainEvent>> {
         checked_id(account_id)?;
         let (store, gateway) = (self.store.clone(), self.gateway.clone());
         let id = account_id.to_owned();
+        let actor_id = actor_id.to_owned();
+        let now = self.clock.now();
+        let write_clients = self.write_clients.clone();
         self.to_the_end(async move {
-            written(store.remove_account(&id).await?)?;
+            let mut clients = write_clients.lock().await;
+            let result = store.remove_account(&id, &actor_id, now).await;
+            if matches!(&result, Ok((AccountWrite::Done, _)) | Err(_)) {
+                clients.retire(&id);
+            }
+            let (outcome, event) = result?;
+            written(outcome)?;
             gateway.retire(&id, i64::MAX);
-            Ok(())
+            Ok(event)
         })
         .await
     }
@@ -354,6 +395,36 @@ impl DriveConnections {
         })
     }
 
+    pub fn with_intake_execution_review(mut self, review: ExecutionReview) -> Self {
+        self.execution_review = Some(review);
+        self
+    }
+
+    pub fn intake_execution_review(&self) -> AppResult<&ExecutionReview> {
+        self.execution_review.as_ref().ok_or_else(|| {
+            crate::intake::refusal::refused(crate::intake::refusal::EXEC_REVIEW_STATE, None, None)
+        })
+    }
+
+    pub(crate) async fn review_reader<'a>(
+        &'a self,
+        inventory: &crate::intake::InventorySnapshot,
+    ) -> AppResult<ReviewReader<'a>> {
+        self.inventory_root(inventory).await?;
+        let credential = self.inventory_credential(inventory).await?;
+        let permit = self
+            .intake_calls
+            .try_acquire()
+            .map_err(|_| refused(refusal::UNAVAILABLE))?;
+        let deadline = tokio::time::Instant::now() + crate::intake::PAGE_BUDGET;
+        Ok(ReviewReader {
+            drive: self,
+            credential,
+            deadline,
+            _permit: permit,
+        })
+    }
+
     pub(crate) fn intake_now(&self) -> chrono::DateTime<chrono::Utc> {
         self.clock.now()
     }
@@ -459,7 +530,7 @@ impl DriveConnections {
         Ok(credential)
     }
 
-    async fn check_inventory_binding(
+    pub(crate) async fn check_inventory_binding(
         &self,
         snapshot: &crate::intake::InventorySnapshot,
     ) -> AppResult<()> {
@@ -556,18 +627,34 @@ impl DriveConnections {
             folder_id: folder.id,
             folder_name,
         };
-        let checked_with = (credential.account_id.as_str(), credential.revision);
-        written(
-            self.store
-                .save_root(root.clone(), checked_with, self.clock.now())
-                .await?,
-        )?;
-        Ok(root)
+        let write_clients = self.write_clients.clone();
+        let store = self.store.clone();
+        let now = self.clock.now();
+        self.to_the_end(async move {
+            let mut clients = write_clients.lock().await;
+            let checked_with = (credential.account_id.as_str(), credential.revision);
+            let result = store.save_root(root.clone(), checked_with, now).await;
+            if matches!(&result, Ok(AccountWrite::Done) | Err(_)) {
+                clients.retire_all();
+            }
+            written(result?)?;
+            Ok(root)
+        })
+        .await
     }
 
     pub async fn remove_root(&self, drive_id: &str) -> AppResult<()> {
         checked_id(drive_id)?;
-        self.store.remove_root(drive_id).await
+        let write_clients = self.write_clients.clone();
+        let store = self.store.clone();
+        let drive_id = drive_id.to_owned();
+        self.to_the_end(async move {
+            let mut clients = write_clients.lock().await;
+            let result = store.remove_root(&drive_id).await;
+            clients.retire_all();
+            result
+        })
+        .await
     }
 
     /// Waits for the writes still running, at shutdown.
@@ -581,10 +668,10 @@ impl DriveConnections {
 
     /// Runs a write and what must follow it in a task of its own: a request
     /// dropped after the commit still ends the use of the old key.
-    async fn to_the_end(
+    pub(super) async fn to_the_end<T: Send + 'static>(
         &self,
-        write: impl Future<Output = AppResult<()>> + Send + 'static,
-    ) -> AppResult<()> {
+        write: impl Future<Output = AppResult<T>> + Send + 'static,
+    ) -> AppResult<T> {
         self.writes
             .spawn(write)
             .await
@@ -606,7 +693,7 @@ impl DriveConnections {
             .ok_or_else(|| refused(refusal::ACCOUNT_NOT_FOUND))
     }
 
-    fn credential(
+    pub(super) fn credential(
         &self,
         account: &DriveAccount,
         sealed: &SealedSecret,
@@ -638,18 +725,22 @@ impl DriveConnections {
 
     async fn used<T>(&self, credential: &DriveCredential, result: DriveResult<T>) -> AppResult<T> {
         if matches!(&result, Err(refusal::OAUTH_REVOKED)) {
-            written(
-                self.store
-                    .record_test(
-                        &credential.account_id,
-                        credential.revision,
-                        self.clock.now(),
-                        Some(refusal::OAUTH_REVOKED),
-                    )
-                    .await?,
-            )?;
+            self.record_revoked(credential).await?;
         }
         result.map_err(refused)
+    }
+
+    pub(super) async fn record_revoked(&self, credential: &DriveCredential) -> AppResult<()> {
+        written(
+            self.store
+                .record_test(
+                    &credential.account_id,
+                    credential.revision,
+                    self.clock.now(),
+                    Some(refusal::OAUTH_REVOKED),
+                )
+                .await?,
+        )
     }
 
     /// The chosen folders, once the key is shown to open all of them.
@@ -669,7 +760,7 @@ impl DriveConnections {
     }
 }
 
-fn require_live(account: &DriveAccount) -> AppResult<()> {
+pub(super) fn require_live(account: &DriveAccount) -> AppResult<()> {
     if account.last_test_reason.as_deref() == Some(refusal::OAUTH_REVOKED) {
         return Err(refused(refusal::OAUTH_REVOKED));
     }
@@ -679,7 +770,7 @@ fn require_live(account: &DriveAccount) -> AppResult<()> {
 /// The shape of the ids of Drive and of this instance. Anything else is
 /// refused before a query: PostgreSQL rejects U+0000 where SQLite would only
 /// find nothing.
-fn checked_id(id: &str) -> AppResult<()> {
+pub(super) fn checked_id(id: &str) -> AppResult<()> {
     let valid = !id.is_empty()
         && id.len() <= MAX_ID_BYTES
         && id
@@ -699,6 +790,8 @@ pub(super) fn written(write: AccountWrite) -> AppResult<()> {
         AccountWrite::LimitReached => Err(refused(refusal::ROOT_LIMIT_REACHED)),
         AccountWrite::InUse => Err(refused(refusal::ACCOUNT_IN_USE)),
         AccountWrite::Changed => Err(refused(refusal::CREDENTIAL_CHANGED)),
+        AccountWrite::WriteRevisionChanged => Err(refused(refusal::WRITE_REVISION_CONFLICT)),
+        AccountWrite::WriteConsentRequired => Err(refused(refusal::OAUTH_SCOPE_MISMATCH)),
     }
 }
 
@@ -709,5 +802,45 @@ impl crate::AppUseCase {
             .drive_connections
             .as_ref()
             .ok_or_else(|| AppError::Repository("drive connections are not configured".to_owned()))
+    }
+}
+
+pub(crate) struct ReviewReader<'a> {
+    drive: &'a DriveConnections,
+    credential: DriveCredential,
+    deadline: tokio::time::Instant,
+    _permit: tokio::sync::SemaphorePermit<'a>,
+}
+
+#[async_trait::async_trait]
+impl ReviewDrive for ReviewReader<'_> {
+    async fn item(&self, id: &str) -> DriveResult<DriveItem> {
+        let result = self
+            .drive
+            .gateway
+            .review_item(&self.credential, id, self.deadline)
+            .await;
+        self.record_revocation(result).await
+    }
+
+    async fn children(&self, parent: &DriveItem, after: Option<&str>) -> DriveResult<FolderPage> {
+        let result = self
+            .drive
+            .gateway
+            .review_children(&self.credential, parent, after, self.deadline)
+            .await;
+        self.record_revocation(result).await
+    }
+}
+
+impl ReviewReader<'_> {
+    async fn record_revocation<T>(&self, result: DriveResult<T>) -> DriveResult<T> {
+        if matches!(&result, Err(refusal::OAUTH_REVOKED)) {
+            self.drive
+                .record_revoked(&self.credential)
+                .await
+                .map_err(|error| error.validation_reason().unwrap_or(refusal::UNAVAILABLE))?;
+        }
+        result
     }
 }

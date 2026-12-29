@@ -17052,8 +17052,28 @@ const cs: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Kandidáti, kteří zde nejsou nabízeni (skrytý typ média nebo nedostupný titul): {{count}}",
   "settings.googleDrive": "Disk Google",
+  "drive.write.readOnly": "Pouze čtení",
+  "drive.write.enabled": "Může organizovat soubory",
+  "drive.write.enable": "Povolit organizaci souborů",
+  "drive.write.disable": "Vypnout organizaci souborů",
+  "drive.write.confirm":
+    "Povolte účtu {{email}} vytvářet složky, kopírovat, přesouvat a přejmenovávat položky v nastavených kořenových složkách. Scryer nikdy nemaže položky na Disku. Probíhající skenování tohoto účtu může být přerušeno a poté se spustí znovu.",
+  "drive.write.confirmDisableOAuth":
+    "Oprávnění udělené v Googlu zůstává v platnosti a můžete ho odvolat ve svém účtu Google.",
+  "drive.diagnostics.title": "Diagnostika kořenových složek",
+  "drive.diagnostics.account": "Zkontrolovat kořenové složky pro {{email}}",
+  "drive.diagnostics.addChildren": "Přidávat soubory a složky",
+  "drive.diagnostics.moveWithin": "Přesouvat obsah v rámci sdíleného disku",
+  "drive.diagnostics.moveOut": "Přesouvat obsah mimo sdílený disk",
+  "drive.diagnostics.rename": "Přejmenovat tuto složku",
+  "drive.diagnostics.copy": "Kopírovat tuto složku",
+  "drive.diagnostics.delete": "Trvale smazat",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Oprávnění k zápisu na Disk se změnilo. Obnovte účet a zkuste to znovu.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Zápis je pro tyto přihlašovací údaje Disku vypnutý.",
   "drive.intro":
-    "Připojte účty Google a vyberte složky, ve kterých smí Scryer pracovat. Scryer z Disku jen čte.",
+    "Připojte účty Google, vyberte kořenové složky a spravujte přístup pro každý účet.",
   "drive.loadError": "Připojení k Disku Google se nepodařilo načíst.",
   "drive.actionFailed": "Akci se nepodařilo dokončit.",
   "drive.denied": "Nemáte oprávnění spravovat připojení k Disku Google.",
@@ -17191,6 +17211,32 @@ const cs: LocaleDictionary = {
     "Pro identifikaci titulu nebo epizody není dostatek podkladů.",
   "intake.refusal.evidenceMissing":
     "V inventáři nebo katalogu není o souboru dost informací.",
+  "intake.execution.review": "Zkontrolovat provedení",
+  "intake.execution.readOnly":
+    "Kontrola pouze zobrazuje navrhované změny. Soubory se nepřesouvají.",
+  "intake.execution.preparing": "Připravuje se kontrola provedení…",
+  "intake.execution.stale":
+    "Tato kontrola už není aktuální. Vytvořte ji znovu.",
+  "intake.execution.expired": "Platnost kontroly vypršela.",
+  "intake.execution.failed": "Kontrolu provedení se nepodařilo připravit.",
+  "intake.execution.rebuild": "Vytvořit kontrolu znovu",
+  "intake.execution.empty": "Ke kontrole nejsou žádné skupiny.",
+  "intake.execution.archive": "Archivovat shodnou kopii",
+  "intake.execution.publish": "Přidalo by se do knihovny",
+  "intake.execution.keep": "Ponechat na místě",
+  "intake.execution.countsIncludeBlocked":
+    "Součty zahrnují i zablokované položky.",
+  "intake.execution.sourcePath": "Ve vstupní složce",
+  "intake.execution.unverifiedSurvivor":
+    "Kopie navržená k ponechání (neověřená)",
+  "intake.execution.survivor": "Kopie, která zůstane",
+  "intake.execution.createFolder": "Složka k vytvoření",
+  "intake.execution.selectEligible": "Vybrat všechny dostupné skupiny",
+  "intake.execution.clearSelection": "Zrušit výběr",
+  "intake.execution.selectionReloaded":
+    "Výběr se změnil v jiné relaci a byl načten znovu.",
+  "intake.execution.selectGroup": "Vybrat {{group}}",
+  "intake.execution.unselectable": "Nelze vybrat",
   "intake.plan.identify": "Identifikovat",
   "intake.plan.destinations": "Cílová umístění",
   "intake.plan.cartoons": "Kreslené pořady",
@@ -17251,6 +17297,27 @@ const cs: LocaleDictionary = {
     "Dostupné údaje o souboru si odporují.",
   "intake.refusal.planVersion": "Náhled se změnil.",
   "intake.refusal.planKindRequired": "Vyberte kategorii médií pro nový titul.",
+  "intake.refusal.execReviewNotFound": "Kontrola chybí nebo vypršela.",
+  "intake.refusal.execReviewStale": "Spusťte novou kontrolu provedení.",
+  "intake.refusal.execReviewState": "Kontrola zatím není dostupná.",
+  "intake.refusal.execSelectionStale": "Obnovte aktuální výběr.",
+  "intake.refusal.execSelectionIneligible": "Některé skupiny nelze vybrat.",
+  "intake.refusal.execCrossDrive": "Cíl je na jiném disku Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Před zveřejněním ověřte kořen knihovny.",
+  "intake.refusal.execDestinationMissing":
+    "Cílovou složku se nepodařilo určit.",
+  "intake.refusal.execSurvivorUnsafe": "Zachovaná kopie nebyla ověřena.",
+  "intake.refusal.execAreaOverlap":
+    "Zdroj nebo cíl zasahuje do chráněné oblasti.",
+  "intake.refusal.execDriveRead": "Údaje z Disku Google se nepodařilo ověřit.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Vstupní složka zahrnuje Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Kopie v katalogu nemá ověřené ID souboru na Disku.",
+  "intake.refusal.execReviewFailed":
+    "Příprava kontroly provedení se nezdařila.",
+  "intake.refusal.execReviewRetry": "Po dočasné chybě se příprava zkusí znovu.",
   "intake.refusal.scanFailed": "Prohledávání vstupu nemohlo pokračovat.",
   "intake.refusal.globInvalid":
     "Vzor glob je neplatný nebo používá nepodporovanou syntaxi.",
@@ -17278,7 +17345,7 @@ const cs: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Tato autorizace je neplatná nebo vypršela. Začněte znovu.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google musí udělit přesně oprávnění k Disku pouze pro čtení.",
+    "Google neudělil přesně požadovaný přístup k Disku.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google autorizaci nedokončil. Začněte znovu a udělte souhlas.",
   "error.reason.DRIVE_OAUTH_REVOKED":

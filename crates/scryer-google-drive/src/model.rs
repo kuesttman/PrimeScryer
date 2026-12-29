@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-pub(crate) const ITEM_FIELDS: &str = "id,name,mimeType,size,md5Checksum,parents,trashed,driveId,\
+pub(crate) const ITEM_FIELDS: &str = "id,name,mimeType,size,md5Checksum,parents,trashed,driveId,version,\
 capabilities(canRename,canMoveItemWithinDrive,canTrash,canDelete,canAddChildren,canListChildren,canDeleteChildren)";
 pub(crate) const DRIVE_FIELDS: &str = "id,name,\
 capabilities(canListChildren,canAddChildren,canRename,canTrashChildren,canDeleteChildren)";
@@ -28,6 +28,8 @@ pub struct ItemCapabilities {
     pub can_trash: bool,
     pub can_delete: bool,
     pub can_add_children: bool,
+    pub can_move_children_within_drive: bool,
+    pub can_move_children_out_of_drive: bool,
     pub can_list_children: bool,
     pub can_delete_children: bool,
 }

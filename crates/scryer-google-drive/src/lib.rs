@@ -26,5 +26,6 @@ pub use model::{
 };
 pub use oauth::{
     Authorization as OAuthAuthorization, ConnectedAccount as OAuthConnectedAccount, OAuthClient,
+    OAuthScope,
 };
 pub use resolve::PathResolver;

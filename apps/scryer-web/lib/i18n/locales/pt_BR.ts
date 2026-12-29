@@ -17448,8 +17448,30 @@ const pt_BR: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Candidatos não oferecidos aqui (tipo de mídia oculto ou título indisponível): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Só leitura",
+  "drive.write.enabled": "Pode organizar arquivos",
+  "drive.write.enable": "Permitir organização de arquivos",
+  "drive.write.disable": "Desativar organização de arquivos",
+  "drive.write.confirm":
+    "Permitir que {{email}} crie pastas, copie, mova e renomeie itens nas pastas raiz configuradas. O Scryer nunca apaga itens no Drive. Uma varredura em curso nessa conta pode ser interrompida e recomeçará depois.",
+  "drive.write.confirmDisableOAuth":
+    "A permissão que você concedeu no Google continua valendo e pode ser revogada na sua Conta do Google.",
+  "drive.diagnostics.title": "Diagnóstico das pastas raiz",
+  "drive.diagnostics.account": "Verificar as pastas raiz para {{email}}",
+  "drive.diagnostics.addChildren": "Adicionar arquivos e pastas",
+  "drive.diagnostics.moveWithin":
+    "Mover itens de dentro da pasta no mesmo drive compartilhado",
+  "drive.diagnostics.moveOut":
+    "Mover itens de dentro da pasta para fora do drive compartilhado",
+  "drive.diagnostics.rename": "Renomear esta pasta",
+  "drive.diagnostics.copy": "Copiar esta pasta",
+  "drive.diagnostics.delete": "Apagar permanentemente",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "A autorização de escrita no Drive mudou. Atualize a conta e tente novamente.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "A escrita está desativada para esta credencial do Drive.",
   "drive.intro":
-    "Conecte contas do Google e escolha as pastas em que o Scryer pode trabalhar. O Scryer só lê o Drive.",
+    "Conecte contas Google, escolha pastas raiz e gerencie o acesso de cada conta.",
   "drive.loadError": "Não foi possível carregar as conexões do Google Drive.",
   "drive.actionFailed": "Não foi possível concluir a ação.",
   "drive.denied":
@@ -17589,6 +17611,32 @@ const pt_BR: LocaleDictionary = {
     "Não há evidências suficientes para identificar o título ou episódio.",
   "intake.refusal.evidenceMissing":
     "Não há dados suficientes sobre o arquivo no inventário ou no catálogo.",
+  "intake.execution.review": "Revisar execução",
+  "intake.execution.readOnly":
+    "Esta etapa só mostra as mudanças propostas. Nenhum arquivo é movido.",
+  "intake.execution.preparing": "Preparando a revisão da execução…",
+  "intake.execution.stale":
+    "Esta revisão está desatualizada. Refaça a revisão.",
+  "intake.execution.expired": "O prazo desta revisão expirou.",
+  "intake.execution.failed": "Não foi possível preparar a revisão da execução.",
+  "intake.execution.rebuild": "Refazer revisão",
+  "intake.execution.empty": "Não há grupos para revisar.",
+  "intake.execution.archive": "Arquivar cópia igual",
+  "intake.execution.publish": "Entraria na biblioteca",
+  "intake.execution.keep": "Fica onde está",
+  "intake.execution.countsIncludeBlocked":
+    "Os totais incluem itens bloqueados.",
+  "intake.execution.sourcePath": "Na pasta de entrada",
+  "intake.execution.unverifiedSurvivor":
+    "Cópia proposta para ficar (não comprovada)",
+  "intake.execution.survivor": "Cópia que fica",
+  "intake.execution.createFolder": "Pasta que será criada",
+  "intake.execution.selectEligible": "Selecionar todos os elegíveis",
+  "intake.execution.clearSelection": "Limpar seleção",
+  "intake.execution.selectionReloaded":
+    "A seleção mudou em outra sessão e foi atualizada.",
+  "intake.execution.selectGroup": "Selecionar {{group}}",
+  "intake.execution.unselectable": "Indisponível para seleção",
   "intake.plan.identify": "Identificar",
   "intake.plan.destinations": "Destinos",
   "intake.plan.cartoons": "Desenhos",
@@ -17651,6 +17699,29 @@ const pt_BR: LocaleDictionary = {
     "Os dados disponíveis sobre o arquivo são contraditórios.",
   "intake.refusal.planVersion": "A prévia mudou.",
   "intake.refusal.planKindRequired": "Escolha o tipo de mídia do novo título.",
+  "intake.refusal.execReviewNotFound": "Revisão ausente ou expirada.",
+  "intake.refusal.execReviewStale": "Inicie uma nova revisão de execução.",
+  "intake.refusal.execReviewState": "A revisão ainda está indisponível.",
+  "intake.refusal.execSelectionStale": "Atualize a seleção atual.",
+  "intake.refusal.execSelectionIneligible":
+    "Alguns grupos não podem ser selecionados.",
+  "intake.refusal.execCrossDrive": "Destino em outro Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verifique a raiz da biblioteca para publicar.",
+  "intake.refusal.execDestinationMissing":
+    "A pasta de destino não pôde ser localizada.",
+  "intake.refusal.execSurvivorUnsafe": "Cópia sobrevivente sem comprovação.",
+  "intake.refusal.execAreaOverlap":
+    "A origem ou o destino coincide com uma área protegida.",
+  "intake.refusal.execDriveRead":
+    "Não foi possível verificar os dados do Drive.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "A pasta de entrada abrange Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "A cópia do catálogo não tem um ID de arquivo comprovado no Drive.",
+  "intake.refusal.execReviewFailed": "Falha ao preparar a revisão executável.",
+  "intake.refusal.execReviewRetry":
+    "O preparo será retomado após uma falha temporária.",
   "intake.refusal.scanFailed": "A varredura da entrada não pôde continuar.",
   "intake.refusal.globInvalid":
     "O padrão glob é inválido ou usa sintaxe incompatível.",
@@ -17679,7 +17750,7 @@ const pt_BR: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Esta autorização é inválida ou expirou. Comece de novo.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "O Google deve conceder exatamente a permissão de leitura do Drive.",
+    "O Google não concedeu exatamente o acesso ao Drive solicitado.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "O Google não concluiu a autorização. Comece de novo e dê o consentimento.",
   "error.reason.DRIVE_OAUTH_REVOKED":

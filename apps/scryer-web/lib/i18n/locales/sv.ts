@@ -17315,8 +17315,28 @@ const sv: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Kandidater som inte erbjuds här (dold medietyp eller titel inte tillgänglig): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Skrivskyddad",
+  "drive.write.enabled": "Kan ordna filer",
+  "drive.write.enable": "Tillåt att filer ordnas",
+  "drive.write.disable": "Stäng av möjligheten att ordna filer",
+  "drive.write.confirm":
+    "Tillåt att {{email}} skapar mappar, kopierar, flyttar och byter namn på objekt i de valda rotmapparna. Scryer raderar aldrig objekt i Drive. En pågående genomsökning för det här kontot kan avbrytas och startar sedan om.",
+  "drive.write.confirmDisableOAuth":
+    "Behörigheten du gav hos Google fortsätter att gälla och kan återkallas i ditt Google-konto.",
+  "drive.diagnostics.title": "Diagnostik för rotmappar",
+  "drive.diagnostics.account": "Kontrollera rotmappar för {{email}}",
+  "drive.diagnostics.addChildren": "Lägg till filer och mappar",
+  "drive.diagnostics.moveWithin": "Flytta innehåll inom den delade enheten",
+  "drive.diagnostics.moveOut": "Flytta innehåll utanför den delade enheten",
+  "drive.diagnostics.rename": "Byt namn på den här mappen",
+  "drive.diagnostics.copy": "Kopiera den här mappen",
+  "drive.diagnostics.delete": "Radera permanent",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Skrivåtkomsten till Drive har ändrats. Uppdatera kontot och försök igen.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Skrivning är avstängd för de här Drive-inloggningsuppgifterna.",
   "drive.intro":
-    "Anslut Google-konton och välj de mappar som Scryer får arbeta i. Scryer läser bara från Drive.",
+    "Anslut Google-konton, välj rotmappar och hantera åtkomsten för varje konto.",
   "drive.loadError": "Det gick inte att läsa in Google Drive-anslutningarna.",
   "drive.actionFailed": "Åtgärden kunde inte slutföras.",
   "drive.denied":
@@ -17456,6 +17476,32 @@ const sv: LocaleDictionary = {
     "Det finns inte tillräckliga uppgifter för att identifiera titeln eller avsnittet.",
   "intake.refusal.evidenceMissing":
     "Inventeringen eller katalogen innehåller för lite information om filen.",
+  "intake.execution.review": "Granska utförandet",
+  "intake.execution.readOnly":
+    "Granskningen visar bara föreslagna ändringar. Inga filer flyttas.",
+  "intake.execution.preparing": "Förbereder granskning av utförandet…",
+  "intake.execution.stale":
+    "Granskningen är inte längre aktuell. Skapa den på nytt.",
+  "intake.execution.expired": "Granskningen har löpt ut.",
+  "intake.execution.failed": "Det gick inte att förbereda granskningen.",
+  "intake.execution.rebuild": "Skapa granskningen på nytt",
+  "intake.execution.empty": "Det finns inga grupper att granska.",
+  "intake.execution.archive": "Arkivera identisk kopia",
+  "intake.execution.publish": "Skulle läggas till i biblioteket",
+  "intake.execution.keep": "Behåll på plats",
+  "intake.execution.countsIncludeBlocked":
+    "Totalerna inkluderar även blockerade objekt.",
+  "intake.execution.sourcePath": "I den inkommande mappen",
+  "intake.execution.unverifiedSurvivor":
+    "Föreslagen kopia att behålla (inte verifierad)",
+  "intake.execution.survivor": "Kopia som behålls",
+  "intake.execution.createFolder": "Mapp som kommer att skapas",
+  "intake.execution.selectEligible": "Välj alla valbara grupper",
+  "intake.execution.clearSelection": "Rensa markering",
+  "intake.execution.selectionReloaded":
+    "Markeringen ändrades i en annan session och har uppdaterats.",
+  "intake.execution.selectGroup": "Välj {{group}}",
+  "intake.execution.unselectable": "Kan inte väljas",
   "intake.plan.identify": "Identifiera",
   "intake.plan.destinations": "Mål",
   "intake.plan.cartoons": "Tecknat",
@@ -17519,6 +17565,29 @@ const sv: LocaleDictionary = {
   "intake.refusal.planVersion": "Förhandsvisningen har ändrats.",
   "intake.refusal.planKindRequired":
     "Välj en mediekategori för den nya titeln.",
+  "intake.refusal.execReviewNotFound": "Granskningen saknas eller har löpt ut.",
+  "intake.refusal.execReviewStale": "Starta en ny granskning av körningen.",
+  "intake.refusal.execReviewState": "Granskningen är ännu inte tillgänglig.",
+  "intake.refusal.execSelectionStale": "Uppdatera det aktuella urvalet.",
+  "intake.refusal.execSelectionIneligible": "Vissa grupper kan inte väljas.",
+  "intake.refusal.execCrossDrive": "Målet finns på en annan Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verifiera bibliotekets rotmapp för att publicera.",
+  "intake.refusal.execDestinationMissing": "Målmappen kunde inte hittas.",
+  "intake.refusal.execSurvivorUnsafe":
+    "Kopian som ska bevaras är inte verifierad.",
+  "intake.refusal.execAreaOverlap":
+    "Källan eller målet överlappar ett skyddat område.",
+  "intake.refusal.execDriveRead":
+    "Uppgifterna från Drive kunde inte verifieras.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Inkommande mappen omfattar Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Katalogkopian saknar ett verifierat fil-ID i Drive.",
+  "intake.refusal.execReviewFailed":
+    "Det gick inte att förbereda granskningen inför körningen.",
+  "intake.refusal.execReviewRetry":
+    "Förberedelsen görs om efter ett tillfälligt fel.",
   "intake.refusal.scanFailed":
     "Skanningen av inkommande filer kunde inte fortsätta.",
   "intake.refusal.globInvalid":
@@ -17549,7 +17618,7 @@ const sv: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Auktoriseringen är ogiltig eller har gått ut. Börja om.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google måste ge exakt läsbehörighet till Drive.",
+    "Google gav inte exakt den begärda åtkomsten till Drive.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google slutförde inte auktoriseringen. Börja om och ge ditt samtycke.",
   "error.reason.DRIVE_OAUTH_REVOKED":

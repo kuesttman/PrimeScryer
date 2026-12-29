@@ -17665,8 +17665,30 @@ const el: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Υποψήφιοι που δεν προσφέρονται εδώ (κρυφός τύπος πολυμέσων ή μη διαθέσιμος τίτλος): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Μόνο ανάγνωση",
+  "drive.write.enabled": "Μπορεί να οργανώνει αρχεία",
+  "drive.write.enable": "Να επιτρέπεται η οργάνωση αρχείων",
+  "drive.write.disable": "Απενεργοποίηση οργάνωσης αρχείων",
+  "drive.write.confirm":
+    "Επιτρέψτε στο {{email}} να δημιουργεί φακέλους, να αντιγράφει, να μετακινεί και να μετονομάζει στοιχεία στους ρυθμισμένους ριζικούς φακέλους. Το Scryer δεν διαγράφει ποτέ στοιχεία στο Drive. Μια σάρωση που βρίσκεται σε εξέλιξη για αυτόν τον λογαριασμό ενδέχεται να διακοπεί και θα ξεκινήσει ξανά στη συνέχεια.",
+  "drive.write.confirmDisableOAuth":
+    "Η άδεια που δώσατε στο Google παραμένει σε ισχύ και μπορείτε να την ανακαλέσετε από τον Λογαριασμό σας Google.",
+  "drive.diagnostics.title": "Διαγνωστικός έλεγχος ριζικών φακέλων",
+  "drive.diagnostics.account": "Έλεγχος ριζικών φακέλων για {{email}}",
+  "drive.diagnostics.addChildren": "Προσθήκη αρχείων και φακέλων",
+  "drive.diagnostics.moveWithin":
+    "Μετακίνηση περιεχομένων εντός του κοινόχρηστου Drive",
+  "drive.diagnostics.moveOut":
+    "Μετακίνηση περιεχομένων εκτός του κοινόχρηστου Drive",
+  "drive.diagnostics.rename": "Μετονομασία αυτού του φακέλου",
+  "drive.diagnostics.copy": "Αντιγραφή αυτού του φακέλου",
+  "drive.diagnostics.delete": "Οριστική διαγραφή",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Η πρόσβαση εγγραφής στο Drive άλλαξε. Ανανεώστε τον λογαριασμό και δοκιμάστε ξανά.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Η εγγραφή είναι απενεργοποιημένη για αυτά τα διαπιστευτήρια Drive.",
   "drive.intro":
-    "Συνδέστε λογαριασμούς Google και επιλέξτε τους φακέλους στους οποίους μπορεί να εργάζεται το Scryer. Το Scryer μόνο διαβάζει από το Drive.",
+    "Συνδέστε λογαριασμούς Google, επιλέξτε ριζικούς φακέλους και διαχειριστείτε την πρόσβαση για κάθε λογαριασμό.",
   "drive.loadError": "Δεν ήταν δυνατή η φόρτωση των συνδέσεων Google Drive.",
   "drive.actionFailed": "Η ενέργεια δεν ήταν δυνατό να ολοκληρωθεί.",
   "drive.denied": "Δεν έχετε δικαίωμα διαχείρισης των συνδέσεων Google Drive.",
@@ -17807,6 +17829,32 @@ const el: LocaleDictionary = {
     "Τα διαθέσιμα στοιχεία δεν επαρκούν για την ταυτοποίηση του τίτλου ή του επεισοδίου.",
   "intake.refusal.evidenceMissing":
     "Δεν υπάρχουν αρκετές πληροφορίες για το αρχείο στην απογραφή ή στον κατάλογο.",
+  "intake.execution.review": "Έλεγχος εκτέλεσης",
+  "intake.execution.readOnly":
+    "Ο έλεγχος δείχνει μόνο τις προτεινόμενες αλλαγές. Δεν μετακινείται κανένα αρχείο.",
+  "intake.execution.preparing": "Προετοιμασία ελέγχου εκτέλεσης…",
+  "intake.execution.stale":
+    "Ο έλεγχος δεν είναι πλέον ενημερωμένος. Δημιουργήστε τον ξανά.",
+  "intake.execution.expired": "Ο έλεγχος έχει λήξει.",
+  "intake.execution.failed": "Η προετοιμασία του ελέγχου απέτυχε.",
+  "intake.execution.rebuild": "Δημιουργία ελέγχου ξανά",
+  "intake.execution.empty": "Δεν υπάρχουν ομάδες για έλεγχο.",
+  "intake.execution.archive": "Αρχειοθέτηση πανομοιότυπου αντιγράφου",
+  "intake.execution.publish": "Θα προστεθεί στη βιβλιοθήκη αν επιτραπεί",
+  "intake.execution.keep": "Παραμονή στη θέση του",
+  "intake.execution.countsIncludeBlocked":
+    "Τα σύνολα περιλαμβάνουν και αποκλεισμένα στοιχεία.",
+  "intake.execution.sourcePath": "Στον φάκελο εισόδου",
+  "intake.execution.unverifiedSurvivor":
+    "Προτεινόμενο αντίγραφο προς διατήρηση (μη επαληθευμένο)",
+  "intake.execution.survivor": "Αντίγραφο που παραμένει",
+  "intake.execution.createFolder": "Φάκελος που θα δημιουργηθεί",
+  "intake.execution.selectEligible": "Επιλογή όλων των επιλέξιμων ομάδων",
+  "intake.execution.clearSelection": "Εκκαθάριση επιλογής",
+  "intake.execution.selectionReloaded":
+    "Η επιλογή άλλαξε σε άλλη συνεδρία και ενημερώθηκε.",
+  "intake.execution.selectGroup": "Επιλογή της ομάδας {{group}}",
+  "intake.execution.unselectable": "Μη διαθέσιμη για επιλογή",
   "intake.plan.identify": "Ταυτοποίηση",
   "intake.plan.destinations": "Προορισμοί",
   "intake.plan.cartoons": "Κινούμενα σχέδια",
@@ -17869,6 +17917,31 @@ const el: LocaleDictionary = {
   "intake.refusal.planVersion": "Η προεπισκόπηση άλλαξε.",
   "intake.refusal.planKindRequired":
     "Επιλέξτε κατηγορία πολυμέσων για τον νέο τίτλο.",
+  "intake.refusal.execReviewNotFound": "Ο έλεγχος λείπει ή έχει λήξει.",
+  "intake.refusal.execReviewStale": "Ξεκινήστε νέο έλεγχο εκτέλεσης.",
+  "intake.refusal.execReviewState": "Ο έλεγχος δεν είναι ακόμη διαθέσιμος.",
+  "intake.refusal.execSelectionStale": "Ανανεώστε την τρέχουσα επιλογή.",
+  "intake.refusal.execSelectionIneligible":
+    "Ορισμένες ομάδες δεν μπορούν να επιλεγούν.",
+  "intake.refusal.execCrossDrive": "Ο προορισμός βρίσκεται σε άλλο Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Επαληθεύστε τη ρίζα της βιβλιοθήκης για δημοσίευση.",
+  "intake.refusal.execDestinationMissing":
+    "Δεν ήταν δυνατός ο εντοπισμός του φακέλου προορισμού.",
+  "intake.refusal.execSurvivorUnsafe":
+    "Το αντίγραφο που παραμένει δεν επαληθεύτηκε.",
+  "intake.refusal.execAreaOverlap":
+    "Η πηγή ή ο προορισμός επικαλύπτει προστατευμένη περιοχή.",
+  "intake.refusal.execDriveRead":
+    "Δεν ήταν δυνατή η επαλήθευση των δεδομένων του Drive.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Ο φάκελος εισόδου περιλαμβάνει το Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Το αντίγραφο στον κατάλογο δεν έχει επαληθευμένο αναγνωριστικό αρχείου στο Drive.",
+  "intake.refusal.execReviewFailed":
+    "Η προετοιμασία της ανασκόπησης εκτέλεσης απέτυχε.",
+  "intake.refusal.execReviewRetry":
+    "Η προετοιμασία θα επαναληφθεί μετά από προσωρινή αποτυχία.",
   "intake.refusal.scanFailed":
     "Η σάρωση εισερχομένων δεν μπόρεσε να συνεχιστεί.",
   "intake.refusal.globInvalid":
@@ -17899,7 +17972,7 @@ const el: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Η εξουσιοδότηση δεν είναι έγκυρη ή έχει λήξει. Ξεκινήστε ξανά.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Η Google πρέπει να εκχωρήσει ακριβώς το δικαίωμα μόνο ανάγνωσης στο Drive.",
+    "Η Google δεν παραχώρησε ακριβώς την πρόσβαση στο Drive που ζητήθηκε.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Η Google δεν ολοκλήρωσε την εξουσιοδότηση. Ξεκινήστε ξανά και δώστε τη συγκατάθεσή σας.",
   "error.reason.DRIVE_OAUTH_REVOKED":

@@ -2,11 +2,13 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_domain::{DomainEvent, NewDomainEvent};
+pub use scryer_google_drive::{DriveWriter, OAuthScope};
 use tokio::time::Instant;
 
 use super::domain::{
     DriveAccount, DriveAccountKind, DriveCredential, DriveFolder, DriveFolders, DriveRoot,
-    ParsedKey, SealedSecret, SecretText, SharedDrives,
+    DriveRootCapabilities, ParsedKey, SealedSecret, SecretText, SharedDrives,
 };
 use crate::AppResult;
 
@@ -32,12 +34,17 @@ pub enum AccountWrite {
     /// The primary account, a credential or the chosen folders are no longer
     /// what the caller checked.
     Changed,
+    /// The write approval was changed since the caller read it.
+    WriteRevisionChanged,
+    /// A connected Google user must grant write scope before approval.
+    WriteConsentRequired,
 }
 
 /// A new key for a stored account, and what it was checked against.
 #[derive(Clone, Debug)]
 pub struct KeyReplacement {
     pub account_id: String,
+    pub actor_id: String,
     /// The revision being replaced; the new one is the next.
     pub expected_revision: i64,
     pub email: String,
@@ -47,6 +54,16 @@ pub struct KeyReplacement {
     /// The folders the new key opened.
     pub checked_roots: Vec<DriveRoot>,
     pub at: DateTime<Utc>,
+    /// Present only when Google returned the exact scope requested to enable writes.
+    pub write_access: Option<WriteAccessChange>,
+}
+
+#[derive(Clone, Debug)]
+pub struct WriteAccessChange {
+    pub expected_revision: i64,
+    pub enabled: bool,
+    pub actor_id: String,
+    pub event: NewDomainEvent,
 }
 
 /// Every write is serialized against every other one, so limits, duplicates
@@ -63,8 +80,18 @@ pub trait DriveRepository: Send + Sync {
     async fn insert_accounts(&self, accounts: Vec<NewDriveAccount>)
     -> AppResult<Vec<AccountWrite>>;
     /// For the primary account, every chosen folder must be among the checked
-    /// ones.
-    async fn replace_key(&self, replacement: KeyReplacement) -> AppResult<AccountWrite>;
+    /// ones. Returns the stored audit event for a change in write access.
+    async fn replace_key(
+        &self,
+        replacement: KeyReplacement,
+    ) -> AppResult<(AccountWrite, Option<DomainEvent>)>;
+    /// Records the approval and audit event together. OAuth enable requests
+    /// require a credential replacement checked against the same approval revision.
+    async fn set_write_access(
+        &self,
+        id: &str,
+        change: WriteAccessChange,
+    ) -> AppResult<(AccountWrite, Option<DomainEvent>)>;
     /// When the mark moves, every chosen folder must be among the checked
     /// ones.
     async fn set_primary(
@@ -76,7 +103,13 @@ pub trait DriveRepository: Send + Sync {
     ) -> AppResult<AccountWrite>;
     /// Removes the stored credential. Removing the primary account promotes
     /// the first one left, and is refused while folders are chosen.
-    async fn remove_account(&self, id: &str) -> AppResult<AccountWrite>;
+    /// Returns the stored audit event if removal ends an active grant.
+    async fn remove_account(
+        &self,
+        id: &str,
+        actor_id: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<(AccountWrite, Option<DomainEvent>)>;
     /// Recorded only if `revision` is still the stored one.
     async fn record_test(
         &self,
@@ -121,7 +154,19 @@ pub struct PendingAuthorization {
     pub continuation: SecretText,
 }
 
-/// Google, read only.
+/// The credential and roots approved by the application's writer port.
+pub struct AuthorizedDriveWrite {
+    pub(super) credential: DriveCredential,
+    pub(super) roots: Vec<DriveRoot>,
+}
+
+impl AuthorizedDriveWrite {
+    pub fn into_parts(self) -> (DriveCredential, Vec<DriveRoot>) {
+        (self.credential, self.roots)
+    }
+}
+
+/// Google connections and construction of the restricted writer.
 #[async_trait]
 pub trait DriveGateway: Send + Sync {
     fn parse_key(&self, key_file: &str) -> DriveResult<ParsedKey>;
@@ -131,6 +176,7 @@ pub trait DriveGateway: Send + Sync {
         stored: Option<&SecretText>,
         state: &str,
         login_hint: Option<&str>,
+        scope: OAuthScope,
     ) -> DriveResult<PendingAuthorization>;
     async fn finish_oauth(
         &self,
@@ -138,6 +184,13 @@ pub trait DriveGateway: Send + Sync {
         state: &str,
         response: &SecretText,
     ) -> DriveResult<ParsedKey>;
+    fn build_writer(&self, approval: AuthorizedDriveWrite) -> DriveResult<DriveWriter>;
+    async fn diagnose_root(
+        &self,
+        credential: &DriveCredential,
+        root: &DriveRoot,
+        deadline: Instant,
+    ) -> DriveResult<DriveRootCapabilities>;
     /// The first page of shared drives, with a token asked for now: a held
     /// one would pass a key that was revoked since.
     async fn check_account(&self, credential: &DriveCredential) -> DriveResult<SharedDrives>;
@@ -167,6 +220,25 @@ pub trait DriveGateway: Send + Sync {
         page_token: Option<&str>,
         deadline: Instant,
     ) -> DriveResult<crate::intake::IntakeChildren>;
+    /// Reads exact Drive metadata for an execution review.
+    async fn review_item(
+        &self,
+        _credential: &DriveCredential,
+        _id: &str,
+        _deadline: Instant,
+    ) -> DriveResult<scryer_google_drive::DriveItem> {
+        Err(super::refusal::UNAVAILABLE)
+    }
+    /// Lists a page for collision detection in an execution review.
+    async fn review_children(
+        &self,
+        _credential: &DriveCredential,
+        _parent: &scryer_google_drive::DriveItem,
+        _after: Option<&str>,
+        _deadline: Instant,
+    ) -> DriveResult<scryer_google_drive::FolderPage> {
+        Err(super::refusal::UNAVAILABLE)
+    }
     /// Checks the intake folder and its configured root without a metadata cache.
     async fn check_intake_anchor(
         &self,

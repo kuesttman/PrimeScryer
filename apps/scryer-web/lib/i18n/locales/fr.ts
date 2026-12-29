@@ -17631,8 +17631,28 @@ const fr: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Candidats non proposés ici (type de média masqué ou titre indisponible) : {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Lecture seule",
+  "drive.write.enabled": "Peut organiser les fichiers",
+  "drive.write.enable": "Autoriser l’organisation des fichiers",
+  "drive.write.disable": "Désactiver l’organisation des fichiers",
+  "drive.write.confirm":
+    "Autorisez {{email}} à créer des dossiers, copier, déplacer et renommer des éléments dans les dossiers racines configurés. Scryer ne supprime jamais d’éléments dans Drive. Une analyse en cours pour ce compte peut être interrompue et reprendra ensuite depuis le début.",
+  "drive.write.confirmDisableOAuth":
+    "L’autorisation accordée dans Google reste valide et peut être révoquée dans votre compte Google.",
+  "drive.diagnostics.title": "Diagnostic des dossiers racines",
+  "drive.diagnostics.account": "Vérifier les dossiers racines pour {{email}}",
+  "drive.diagnostics.addChildren": "Ajouter des fichiers et dossiers",
+  "drive.diagnostics.moveWithin": "Déplacer le contenu dans le Drive partagé",
+  "drive.diagnostics.moveOut": "Déplacer le contenu hors du Drive partagé",
+  "drive.diagnostics.rename": "Renommer ce dossier",
+  "drive.diagnostics.copy": "Copier ce dossier",
+  "drive.diagnostics.delete": "Supprimer définitivement",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "L’accès en écriture à Drive a changé. Actualisez le compte et réessayez.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "L’écriture est désactivée pour ces identifiants Drive.",
   "drive.intro":
-    "Connectez des comptes Google et choisissez les dossiers dans lesquels Scryer peut travailler. Scryer lit seulement Drive.",
+    "Connectez des comptes Google, choisissez des dossiers racines et gérez l’accès de chaque compte.",
   "drive.loadError": "Impossible de charger les connexions Google Drive.",
   "drive.actionFailed": "L'action n'a pas pu être effectuée.",
   "drive.denied":
@@ -17774,6 +17794,34 @@ const fr: LocaleDictionary = {
     "Les éléments disponibles ne suffisent pas à identifier le titre ou l’épisode.",
   "intake.refusal.evidenceMissing":
     "L’inventaire ou le catalogue ne fournit pas assez d’informations sur le fichier.",
+  "intake.execution.review": "Examiner l’exécution",
+  "intake.execution.readOnly":
+    "Cette étape affiche les changements proposés. Aucun fichier n’est déplacé.",
+  "intake.execution.preparing":
+    "Préparation de la vérification de l’exécution…",
+  "intake.execution.stale":
+    "Cette vérification n’est plus à jour. Relancez-la.",
+  "intake.execution.expired": "Cette vérification a expiré.",
+  "intake.execution.failed":
+    "Impossible de préparer la vérification de l’exécution.",
+  "intake.execution.rebuild": "Relancer la vérification",
+  "intake.execution.empty": "Aucun groupe à examiner.",
+  "intake.execution.archive": "Archiver la copie identique",
+  "intake.execution.publish": "Serait ajouté à la bibliothèque",
+  "intake.execution.keep": "Laisser en place",
+  "intake.execution.countsIncludeBlocked":
+    "Les totaux incluent les éléments bloqués.",
+  "intake.execution.sourcePath": "Dans le dossier d’arrivée",
+  "intake.execution.unverifiedSurvivor":
+    "Copie proposée à conserver (non vérifiée)",
+  "intake.execution.survivor": "Copie conservée",
+  "intake.execution.createFolder": "Dossier à créer",
+  "intake.execution.selectEligible": "Sélectionner tous les groupes éligibles",
+  "intake.execution.clearSelection": "Effacer la sélection",
+  "intake.execution.selectionReloaded":
+    "La sélection a changé dans une autre session et a été actualisée.",
+  "intake.execution.selectGroup": "Sélectionner {{group}}",
+  "intake.execution.unselectable": "Non sélectionnable",
   "intake.plan.identify": "Identifier",
   "intake.plan.destinations": "Destinations",
   "intake.plan.cartoons": "Dessins animés",
@@ -17838,6 +17886,32 @@ const fr: LocaleDictionary = {
   "intake.refusal.planVersion": "L’aperçu a changé.",
   "intake.refusal.planKindRequired":
     "Choisissez une catégorie de média pour le nouveau titre.",
+  "intake.refusal.execReviewNotFound": "Révision introuvable ou expirée.",
+  "intake.refusal.execReviewStale": "Lancez une nouvelle révision d’exécution.",
+  "intake.refusal.execReviewState": "La révision est encore indisponible.",
+  "intake.refusal.execSelectionStale": "Actualisez la sélection actuelle.",
+  "intake.refusal.execSelectionIneligible":
+    "Certains groupes ne peuvent pas être sélectionnés.",
+  "intake.refusal.execCrossDrive":
+    "La destination se trouve sur un autre Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Vérifiez la racine de la bibliothèque pour publier.",
+  "intake.refusal.execDestinationMissing":
+    "Le dossier de destination est introuvable.",
+  "intake.refusal.execSurvivorUnsafe":
+    "La copie conservée n’a pas été vérifiée.",
+  "intake.refusal.execAreaOverlap":
+    "La source ou la destination chevauche une zone protégée.",
+  "intake.refusal.execDriveRead":
+    "Les données de Drive n’ont pas pu être vérifiées.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Le dossier d’entrée contient Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "La copie du catalogue n’a pas d’identifiant de fichier Drive vérifié.",
+  "intake.refusal.execReviewFailed":
+    "La préparation de la vérification avant exécution a échoué.",
+  "intake.refusal.execReviewRetry":
+    "La préparation reprendra après un échec temporaire.",
   "intake.refusal.scanFailed":
     "L’analyse des fichiers entrants a été interrompue.",
   "intake.refusal.globInvalid":
@@ -17868,7 +17942,7 @@ const fr: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Cette autorisation est invalide ou a expiré. Recommencez.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google doit accorder exactement l’autorisation de lecture seule de Drive.",
+    "Google n’a pas accordé exactement l’accès à Drive demandé.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google n’a pas terminé l’autorisation. Recommencez et donnez votre consentement.",
   "error.reason.DRIVE_OAUTH_REVOKED":

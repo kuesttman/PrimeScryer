@@ -14,6 +14,8 @@ import {
 import { driveReasonText } from "@/lib/utils/drive-error-message";
 import { cn } from "@/lib/utils";
 
+import { DriveRootDiagnostics } from "./drive-root-diagnostics";
+
 import {
   MUTED_TEXT_CLASS,
   PANEL_CLASS,
@@ -35,6 +37,7 @@ type DriveAccountsPanelProps = {
   onReplaceKey: (account: DriveAccount) => void;
   onGoogleConnect: (account: DriveAccount) => void;
   onRemove: (account: DriveAccount) => void;
+  onWriteAccess: (account: DriveAccount) => void;
 };
 
 function TestNotice({ test }: { test: DriveAccountTest }) {
@@ -88,6 +91,7 @@ export function DriveAccountsPanel({
   onReplaceKey,
   onGoogleConnect,
   onRemove,
+  onWriteAccess,
 }: DriveAccountsPanelProps) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -119,6 +123,9 @@ export function DriveAccountsPanel({
           const busy = busyId !== null;
           const id = (action: string) =>
             selectorId(`settings-drive-account-${action}`, account.id);
+          const writeLabel = t(
+            account.writeEnabled ? "drive.write.disable" : "drive.write.enable",
+          );
           const actionLabel = (label: string) => `${label}: ${account.email}`;
           return (
             <li key={account.id} id={id("row")} className="space-y-2 px-4 py-3">
@@ -232,6 +239,30 @@ export function DriveAccountsPanel({
                     {t("drive.accounts.remove")}
                   </Button>
                 </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  tone={account.writeEnabled ? "accent" : "neutral"}
+                  aria-live="polite"
+                >
+                  {t(
+                    account.writeEnabled
+                      ? "drive.write.enabled"
+                      : "drive.write.readOnly",
+                  )}
+                </Badge>
+                <Button
+                  id={id("write-access")}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  aria-label={actionLabel(writeLabel)}
+                  onClick={() => onWriteAccess(account)}
+                >
+                  {writeLabel}
+                </Button>
+                <DriveRootDiagnostics account={account} />
               </div>
               <div aria-live="polite" className="text-[12.5px]">
                 {notice?.kind === "error" ? (

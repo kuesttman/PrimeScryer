@@ -17407,8 +17407,30 @@ const pl: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Kandydaci niedostępni tutaj (ukryty typ multimediów lub niedostępny tytuł): {{count}}",
   "settings.googleDrive": "Dysk Google",
+  "drive.write.readOnly": "Tylko do odczytu",
+  "drive.write.enabled": "Może porządkować pliki",
+  "drive.write.enable": "Zezwól na porządkowanie plików",
+  "drive.write.disable": "Wyłącz porządkowanie plików",
+  "drive.write.confirm":
+    "Zezwól kontu {{email}} tworzyć foldery oraz kopiować, przenosić i zmieniać nazwy elementów w skonfigurowanych folderach głównych. Scryer nigdy nie usuwa elementów z Dysku. Trwające skanowanie tego konta może zostać przerwane i uruchomi się ponownie po zakończeniu operacji.",
+  "drive.write.confirmDisableOAuth":
+    "Uprawnienie przyznane w Google pozostaje ważne i możesz je cofnąć na swoim koncie Google.",
+  "drive.diagnostics.title": "Diagnostyka folderów głównych",
+  "drive.diagnostics.account": "Sprawdź foldery główne dla {{email}}",
+  "drive.diagnostics.addChildren": "Dodawanie plików i folderów",
+  "drive.diagnostics.moveWithin":
+    "Przenoszenie zawartości w obrębie dysku współdzielonego",
+  "drive.diagnostics.moveOut":
+    "Przenoszenie zawartości poza dysk współdzielony",
+  "drive.diagnostics.rename": "Zmiana nazwy tego folderu",
+  "drive.diagnostics.copy": "Kopiowanie tego folderu",
+  "drive.diagnostics.delete": "Trwałe usuwanie",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Uprawnienie do zapisu na Dysku uległo zmianie. Odśwież dane konta i spróbuj ponownie.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Zapis dla tych danych logowania do Dysku jest wyłączony.",
   "drive.intro":
-    "Połącz konta Google i wybierz foldery, w których Scryer może pracować. Scryer tylko odczytuje Dysk.",
+    "Połącz konta Google, wybierz foldery główne i zarządzaj dostępem każdego konta.",
   "drive.loadError": "Nie udało się wczytać połączeń z Dyskiem Google.",
   "drive.actionFailed": "Nie udało się wykonać działania.",
   "drive.denied":
@@ -17547,6 +17569,32 @@ const pl: LocaleDictionary = {
     "Brakuje danych pozwalających zidentyfikować tytuł lub odcinek.",
   "intake.refusal.evidenceMissing":
     "W inwentarzu lub katalogu brakuje informacji o pliku.",
+  "intake.execution.review": "Przejrzyj wykonanie",
+  "intake.execution.readOnly":
+    "Na tym etapie widać tylko proponowane zmiany. Pliki nie są przenoszone.",
+  "intake.execution.preparing": "Przygotowywanie przeglądu wykonania…",
+  "intake.execution.stale":
+    "Ten przegląd jest nieaktualny. Utwórz go ponownie.",
+  "intake.execution.expired": "Ważność tego przeglądu wygasła.",
+  "intake.execution.failed": "Nie udało się przygotować przeglądu wykonania.",
+  "intake.execution.rebuild": "Utwórz przegląd ponownie",
+  "intake.execution.empty": "Brak grup do przejrzenia.",
+  "intake.execution.archive": "Archiwizuj identyczną kopię",
+  "intake.execution.publish": "Trafiłoby do biblioteki",
+  "intake.execution.keep": "Pozostaw na miejscu",
+  "intake.execution.countsIncludeBlocked":
+    "Sumy uwzględniają również zablokowane pozycje.",
+  "intake.execution.sourcePath": "W folderze wejściowym",
+  "intake.execution.unverifiedSurvivor":
+    "Kopia proponowana do zachowania (niezweryfikowana)",
+  "intake.execution.survivor": "Kopia, która pozostanie",
+  "intake.execution.createFolder": "Folder do utworzenia",
+  "intake.execution.selectEligible": "Zaznacz wszystkie dostępne grupy",
+  "intake.execution.clearSelection": "Wyczyść zaznaczenie",
+  "intake.execution.selectionReloaded":
+    "Zaznaczenie zmieniło się w innej sesji i zostało odświeżone.",
+  "intake.execution.selectGroup": "Zaznacz {{group}}",
+  "intake.execution.unselectable": "Nie można zaznaczyć",
   "intake.plan.identify": "Zidentyfikuj",
   "intake.plan.destinations": "Miejsca docelowe",
   "intake.plan.cartoons": "Kreskówki",
@@ -17608,6 +17656,28 @@ const pl: LocaleDictionary = {
   "intake.refusal.planVersion": "Podgląd się zmienił.",
   "intake.refusal.planKindRequired":
     "Wybierz kategorię multimediów dla nowego tytułu.",
+  "intake.refusal.execReviewNotFound": "Przegląd nie istnieje lub wygasł.",
+  "intake.refusal.execReviewStale": "Rozpocznij nowy przegląd wykonania.",
+  "intake.refusal.execReviewState": "Przegląd nie jest jeszcze dostępny.",
+  "intake.refusal.execSelectionStale": "Odśwież bieżący wybór.",
+  "intake.refusal.execSelectionIneligible": "Niektórych grup nie można wybrać.",
+  "intake.refusal.execCrossDrive": "Miejsce docelowe jest na innym Dysku.",
+  "intake.refusal.execRootBindingRequired":
+    "Zweryfikuj folder główny biblioteki, aby opublikować.",
+  "intake.refusal.execDestinationMissing":
+    "Nie udało się ustalić folderu docelowego.",
+  "intake.refusal.execSurvivorUnsafe": "Nie zweryfikowano zachowywanej kopii.",
+  "intake.refusal.execAreaOverlap":
+    "Źródło lub cel pokrywa się z chronionym obszarem.",
+  "intake.refusal.execDriveRead": "Nie udało się zweryfikować danych z Dysku.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Folder wejściowy obejmuje Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Kopia w katalogu nie ma zweryfikowanego identyfikatora pliku na Dysku.",
+  "intake.refusal.execReviewFailed":
+    "Nie udało się przygotować przeglądu wykonania.",
+  "intake.refusal.execReviewRetry":
+    "Po tymczasowym błędzie przygotowanie zostanie ponowione.",
   "intake.refusal.scanFailed":
     "Nie udało się kontynuować skanowania folderu wejściowego.",
   "intake.refusal.globInvalid":
@@ -17638,7 +17708,7 @@ const pl: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Ta autoryzacja jest nieprawidłowa lub wygasła. Zacznij od nowa.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google musi przyznać dokładnie uprawnienie do odczytu Dysku.",
+    "Google nie udzielił dokładnie żądanego dostępu do Dysku.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google nie ukończył autoryzacji. Zacznij od nowa i wyraź zgodę.",
   "error.reason.DRIVE_OAUTH_REVOKED":

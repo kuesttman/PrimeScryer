@@ -16851,8 +16851,28 @@ const ko: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "여기서 제공되지 않는 후보(숨겨진 미디어 유형 또는 사용할 수 없는 타이틀): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "읽기 전용",
+  "drive.write.enabled": "파일 정리 가능",
+  "drive.write.enable": "파일 정리 허용",
+  "drive.write.disable": "파일 정리 끄기",
+  "drive.write.confirm":
+    "{{email}} 계정이 설정된 루트 폴더에서 폴더를 만들고 항목을 복사, 이동하거나 이름을 바꿀 수 있도록 허용합니다. Scryer는 Drive 항목을 삭제하지 않습니다. 이 계정에서 진행 중인 스캔이 중단될 수 있으며, 이후 다시 시작됩니다.",
+  "drive.write.confirmDisableOAuth":
+    "Google에서 부여한 권한은 계속 유효하며, Google 계정에서 취소할 수 있습니다.",
+  "drive.diagnostics.title": "루트 폴더 진단",
+  "drive.diagnostics.account": "{{email}} 계정의 루트 폴더 확인",
+  "drive.diagnostics.addChildren": "파일 및 폴더 추가",
+  "drive.diagnostics.moveWithin": "공유 드라이브 내에서 하위 항목 이동",
+  "drive.diagnostics.moveOut": "공유 드라이브 밖으로 하위 항목 이동",
+  "drive.diagnostics.rename": "이 폴더 이름 바꾸기",
+  "drive.diagnostics.copy": "이 폴더 복사",
+  "drive.diagnostics.delete": "영구 삭제",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Drive 쓰기 권한이 변경되었습니다. 계정 정보를 새로 고친 뒤 다시 시도하세요.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "이 Drive 사용자 인증 정보에 대한 쓰기가 꺼져 있습니다.",
   "drive.intro":
-    "Google 계정을 연결하고 Scryer가 작업할 수 있는 폴더를 선택하세요. Scryer는 Drive를 읽기만 합니다.",
+    "Google 계정을 연결하고 루트 폴더를 선택한 뒤 계정별 접근 권한을 관리하세요.",
   "drive.loadError": "Google Drive 연결을 불러오지 못했습니다.",
   "drive.actionFailed": "작업을 완료하지 못했습니다.",
   "drive.denied": "Google Drive 연결을 관리할 권한이 없습니다.",
@@ -16989,6 +17009,29 @@ const ko: LocaleDictionary = {
     "타이틀 또는 에피소드를 식별할 근거가 부족합니다.",
   "intake.refusal.evidenceMissing":
     "인벤토리 또는 카탈로그에 파일 정보가 부족합니다.",
+  "intake.execution.review": "실행 검토",
+  "intake.execution.readOnly":
+    "이 검토에서는 제안된 변경 사항만 표시합니다. 파일은 이동하지 않습니다.",
+  "intake.execution.preparing": "실행 검토 준비 중…",
+  "intake.execution.stale": "이 검토는 최신 상태가 아닙니다. 다시 생성하세요.",
+  "intake.execution.expired": "이 검토는 만료되었습니다.",
+  "intake.execution.failed": "실행 검토를 준비하지 못했습니다.",
+  "intake.execution.rebuild": "검토 다시 생성",
+  "intake.execution.empty": "검토할 그룹이 없습니다.",
+  "intake.execution.archive": "동일한 복사본 보관",
+  "intake.execution.publish": "라이브러리에 추가될 항목(조건 충족 시)",
+  "intake.execution.keep": "현재 위치에 유지",
+  "intake.execution.countsIncludeBlocked": "합계에는 차단된 항목도 포함됩니다.",
+  "intake.execution.sourcePath": "수신 폴더 안",
+  "intake.execution.unverifiedSurvivor": "남겨 둘 복사본 후보(미확인)",
+  "intake.execution.survivor": "남겨 둘 복사본",
+  "intake.execution.createFolder": "생성할 폴더",
+  "intake.execution.selectEligible": "선택 가능한 그룹 모두 선택",
+  "intake.execution.clearSelection": "선택 해제",
+  "intake.execution.selectionReloaded":
+    "다른 세션에서 선택이 변경되어 최신 선택을 불러왔습니다.",
+  "intake.execution.selectGroup": "{{group}} 선택",
+  "intake.execution.unselectable": "선택할 수 없음",
   "intake.plan.identify": "식별",
   "intake.plan.destinations": "대상 위치",
   "intake.plan.cartoons": "만화",
@@ -17049,6 +17092,25 @@ const ko: LocaleDictionary = {
     "파일에 관해 확인된 정보가 서로 일치하지 않습니다.",
   "intake.refusal.planVersion": "미리보기가 변경되었습니다.",
   "intake.refusal.planKindRequired": "새 제목의 미디어 카테고리를 선택하세요.",
+  "intake.refusal.execReviewNotFound": "검토를 찾을 수 없거나 만료되었습니다.",
+  "intake.refusal.execReviewStale": "새 실행 검토를 시작하세요.",
+  "intake.refusal.execReviewState": "검토를 아직 사용할 수 없습니다.",
+  "intake.refusal.execSelectionStale": "현재 선택을 새로 고치세요.",
+  "intake.refusal.execSelectionIneligible": "일부 그룹을 선택할 수 없습니다.",
+  "intake.refusal.execCrossDrive": "대상이 다른 드라이브에 있습니다.",
+  "intake.refusal.execRootBindingRequired":
+    "게시하려면 라이브러리 루트를 확인하세요.",
+  "intake.refusal.execDestinationMissing": "대상 폴더를 찾을 수 없습니다.",
+  "intake.refusal.execSurvivorUnsafe": "보존할 사본을 확인하지 못했습니다.",
+  "intake.refusal.execAreaOverlap": "원본 또는 대상이 보호 영역과 겹칩니다.",
+  "intake.refusal.execDriveRead": "드라이브 정보를 확인하지 못했습니다.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "입력 폴더에 Downloads/Descartados가 포함되어 있습니다.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "카탈로그의 사본에 확인된 Drive 파일 ID가 없습니다.",
+  "intake.refusal.execReviewFailed": "실행 검토를 준비하지 못했습니다.",
+  "intake.refusal.execReviewRetry":
+    "일시적인 오류가 발생하여 준비를 다시 시도합니다.",
   "intake.refusal.scanFailed": "수신 폴더 스캔을 계속할 수 없습니다.",
   "intake.refusal.globInvalid":
     "glob 패턴이 잘못되었거나 지원하지 않는 구문을 사용합니다.",
@@ -17075,7 +17137,7 @@ const ko: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "이 승인은 유효하지 않거나 만료되었습니다. 다시 시작하세요.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google에서 드라이브 읽기 전용 권한만 허용해야 합니다.",
+    "Google이 요청한 Drive 접근 권한을 정확히 부여하지 않았습니다.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google에서 승인을 완료하지 못했습니다. 다시 시작하여 동의하세요.",
   "error.reason.DRIVE_OAUTH_REVOKED":

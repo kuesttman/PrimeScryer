@@ -16995,8 +16995,28 @@ const tr: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Burada sunulmayan adaylar (gizli medya türü veya kullanılamayan başlık): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Salt okunur",
+  "drive.write.enabled": "Dosyaları düzenleyebilir",
+  "drive.write.enable": "Dosyaları düzenlemeye izin ver",
+  "drive.write.disable": "Dosya düzenlemeyi kapat",
+  "drive.write.confirm":
+    "{{email}} hesabının yapılandırılan kök klasörlerde klasör oluşturmasına, öğeleri kopyalamasına, taşımasına ve yeniden adlandırmasına izin ver. Scryer, Drive’daki öğeleri hiçbir zaman silmez. Bu hesapta devam eden bir tarama kesintiye uğrayabilir ve ardından yeniden başlar.",
+  "drive.write.confirmDisableOAuth":
+    "Google’da verdiğiniz izin geçerliliğini korur ve Google Hesabınızdan geri çekilebilir.",
+  "drive.diagnostics.title": "Kök klasör tanılaması",
+  "drive.diagnostics.account": "{{email}} hesabının kök klasörlerini denetle",
+  "drive.diagnostics.addChildren": "Dosya ve klasör ekle",
+  "drive.diagnostics.moveWithin": "Alt öğeleri ortak Drive içinde taşı",
+  "drive.diagnostics.moveOut": "Alt öğeleri ortak Drive dışına taşı",
+  "drive.diagnostics.rename": "Bu klasörü yeniden adlandır",
+  "drive.diagnostics.copy": "Bu klasörü kopyala",
+  "drive.diagnostics.delete": "Kalıcı olarak sil",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Drive yazma izni değişti. Hesap bilgilerini yenileyip tekrar deneyin.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Bu Drive kimlik bilgileri için yazma kapalı.",
   "drive.intro":
-    "Google hesaplarını bağlayın ve Scryer'ın çalışabileceği klasörleri seçin. Scryer Drive'ı yalnızca okur.",
+    "Google hesaplarını bağlayın, kök klasörleri seçin ve her hesabın erişimini yönetin.",
   "drive.loadError": "Google Drive bağlantıları yüklenemedi.",
   "drive.actionFailed": "İşlem tamamlanamadı.",
   "drive.denied": "Google Drive bağlantılarını yönetme izniniz yok.",
@@ -17132,6 +17152,31 @@ const tr: LocaleDictionary = {
     "Başlığı veya bölümü tanımlamak için yeterli kanıt yok.",
   "intake.refusal.evidenceMissing":
     "Envanterde veya katalogda dosya hakkında yeterli bilgi yok.",
+  "intake.execution.review": "Yürütmeyi incele",
+  "intake.execution.readOnly":
+    "Bu inceleme yalnızca önerilen değişiklikleri gösterir. Hiçbir dosya taşınmaz.",
+  "intake.execution.preparing": "Yürütme incelemesi hazırlanıyor…",
+  "intake.execution.stale": "Bu inceleme güncel değil. Yeniden oluşturun.",
+  "intake.execution.expired": "Bu incelemenin süresi doldu.",
+  "intake.execution.failed": "Yürütme incelemesi hazırlanamadı.",
+  "intake.execution.rebuild": "İncelemeyi yeniden oluştur",
+  "intake.execution.empty": "İncelenecek grup yok.",
+  "intake.execution.archive": "Birebir kopyayı arşivle",
+  "intake.execution.publish": "Kitaplığa eklenirdi",
+  "intake.execution.keep": "Yerinde bırak",
+  "intake.execution.countsIncludeBlocked":
+    "Toplamlara engellenen öğeler de dahildir.",
+  "intake.execution.sourcePath": "Gelen dosya klasöründe",
+  "intake.execution.unverifiedSurvivor":
+    "Saklanması önerilen kopya (doğrulanmadı)",
+  "intake.execution.survivor": "Yerinde kalacak kopya",
+  "intake.execution.createFolder": "Oluşturulacak klasör",
+  "intake.execution.selectEligible": "Uygun grupların tümünü seç",
+  "intake.execution.clearSelection": "Seçimi temizle",
+  "intake.execution.selectionReloaded":
+    "Seçim başka bir oturumda değişti ve güncellendi.",
+  "intake.execution.selectGroup": "{{group}} grubunu seç",
+  "intake.execution.unselectable": "Seçilemez",
   "intake.plan.identify": "Tanımla",
   "intake.plan.destinations": "Hedefler",
   "intake.plan.cartoons": "Çizgi filmler",
@@ -17194,6 +17239,26 @@ const tr: LocaleDictionary = {
   "intake.refusal.planVersion": "Önizleme değişti.",
   "intake.refusal.planKindRequired":
     "Yeni başlık için bir medya kategorisi seçin.",
+  "intake.refusal.execReviewNotFound": "İnceleme bulunamadı veya süresi doldu.",
+  "intake.refusal.execReviewStale": "Yeni bir yürütme incelemesi başlatın.",
+  "intake.refusal.execReviewState": "İnceleme henüz kullanılamıyor.",
+  "intake.refusal.execSelectionStale": "Geçerli seçimi yenileyin.",
+  "intake.refusal.execSelectionIneligible": "Bazı gruplar seçilemiyor.",
+  "intake.refusal.execCrossDrive": "Hedef başka bir Drive’da.",
+  "intake.refusal.execRootBindingRequired":
+    "Yayımlamak için kitaplığın kök klasörünü doğrulayın.",
+  "intake.refusal.execDestinationMissing": "Hedef klasör belirlenemedi.",
+  "intake.refusal.execSurvivorUnsafe": "Korunacak kopya doğrulanamadı.",
+  "intake.refusal.execAreaOverlap":
+    "Kaynak veya hedef, korunan bir alanla çakışıyor.",
+  "intake.refusal.execDriveRead": "Drive verileri doğrulanamadı.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Giriş klasörü Downloads/Descartados klasörünü kapsıyor.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Katalogdaki kopyanın doğrulanmış bir Drive dosya kimliği yok.",
+  "intake.refusal.execReviewFailed": "Yürütme incelemesi hazırlanamadı.",
+  "intake.refusal.execReviewRetry":
+    "Geçici hatanın ardından hazırlık yeniden denenecek.",
   "intake.refusal.scanFailed": "Gelen dosya taraması devam edemedi.",
   "intake.refusal.globInvalid":
     "Glob deseni geçersiz veya desteklenmeyen bir sözdizimi kullanıyor.",
@@ -17221,7 +17286,7 @@ const tr: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Bu yetkilendirme geçersiz veya süresi dolmuş. Baştan başlayın.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google yalnızca Drive okuma iznini vermelidir.",
+    "Google, istenen Drive erişimini tam olarak vermedi.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google yetkilendirmeyi tamamlamadı. Baştan başlayıp onay verin.",
   "error.reason.DRIVE_OAUTH_REVOKED":

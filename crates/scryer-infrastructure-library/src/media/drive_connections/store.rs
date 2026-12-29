@@ -10,18 +10,27 @@ use async_trait::async_trait;
 use chrono::{DateTime, SecondsFormat, Utc};
 use scryer_application::drive_connections::domain::{MAX_ACCOUNTS, MAX_ROOTS};
 use scryer_application::drive_connections::ports::{
-    AccountWrite, DriveRepository, KeyReplacement, NewDriveAccount,
+    AccountWrite, DriveRepository, KeyReplacement, NewDriveAccount, WriteAccessChange,
 };
 use scryer_application::drive_connections::{
-    DriveAccount, DriveAccountKind, DriveRoot, SealedSecret, refusal,
+    DriveAccount, DriveAccountKind, DriveRoot, DriveWriteAccess, DriveWriteGrant, SealedSecret,
+    refusal, write_access_event,
 };
 use scryer_application::{AppError, AppResult};
+use scryer_domain::DomainEvent;
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
+use crate::workflow::stores::append_domain_event_tx;
 
 /// Without the credential.
-const ACCOUNT_COLUMNS: &str = "id, kind, email, project_id, key_id, credential_revision,
-    is_primary, last_tested_at, last_test_reason, created_at, updated_at";
+const ACCOUNT_COLUMNS: &str =
+    "a.id, a.kind, a.email, a.project_id, a.key_id, a.credential_revision,
+    a.is_primary, a.last_tested_at, a.last_test_reason, a.created_at, a.updated_at,
+    COALESCE(w.revision, 0) AS write_revision, w.credential_revision AS grant_credential_revision,
+    w.enabled_by, w.enabled_at";
+
+const ACCOUNTS_WITH_WRITE_ACCESS: &str = "ps_drive_accounts AS a
+    LEFT JOIN ps_drive_write_access AS w ON w.account_id = a.id";
 
 /// Arbitrary key of the lock that serializes every Drive connection write.
 const DRIVE_LOCK_KEY: i64 = 0x6472_6976_6563_6f6e;
@@ -43,7 +52,7 @@ impl DriveConnectionStore {
         args: &[SqlArg],
     ) -> AppResult<Option<(DriveAccount, SealedSecret)>> {
         let sql = format!(
-            "SELECT {ACCOUNT_COLUMNS}, secret_encrypted FROM ps_drive_accounts {filter} LIMIT 1"
+            "SELECT {ACCOUNT_COLUMNS}, secret_encrypted FROM {ACCOUNTS_WITH_WRITE_ACCESS} {filter} LIMIT 1"
         );
         SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, args)
             .await?
@@ -71,6 +80,16 @@ fn is_postgres_tx(tx: &SqlTx<'_>) -> bool {
 fn account_from_row(row: &SqlRow) -> AppResult<DriveAccount> {
     let kind = DriveAccountKind::parse(&row.text("kind")?)
         .ok_or_else(|| AppError::Repository("drive connections: unknown kind".to_owned()))?;
+    let grant = row
+        .opt_i64("grant_credential_revision")?
+        .map(|credential_revision| -> AppResult<DriveWriteGrant> {
+            Ok(DriveWriteGrant {
+                credential_revision,
+                enabled_by: row.text("enabled_by")?,
+                enabled_at: row.timestamp("enabled_at")?,
+            })
+        })
+        .transpose()?;
     Ok(DriveAccount {
         id: row.text("id")?,
         kind,
@@ -78,6 +97,10 @@ fn account_from_row(row: &SqlRow) -> AppResult<DriveAccount> {
         project_id: row.opt_text("project_id")?,
         key_id: row.text("key_id")?,
         credential_revision: row.i64("credential_revision")?,
+        write_access: DriveWriteAccess {
+            revision: row.i64("write_revision")?,
+            grant,
+        },
         is_primary: row.i64("is_primary")? != 0,
         last_tested_at: row.opt_timestamp("last_tested_at")?,
         last_test_reason: row.opt_text("last_test_reason")?,
@@ -87,7 +110,7 @@ fn account_from_row(row: &SqlRow) -> AppResult<DriveAccount> {
 }
 
 /// Held until the transaction ends.
-async fn lock(tx: &mut SqlTx<'_>) -> AppResult<()> {
+pub(super) async fn lock(tx: &mut SqlTx<'_>) -> AppResult<()> {
     if is_postgres_tx(tx) {
         SqlRuntime::execute(
             SqlExec::Tx(tx),
@@ -141,6 +164,20 @@ async fn revision_of(tx: &mut SqlTx<'_>, id: &str) -> AppResult<Option<i64>> {
     .await?
     .map(|row| row.i64("credential_revision"))
     .transpose()
+}
+
+async fn has_current_write_grant(tx: &mut SqlTx<'_>, id: &str) -> AppResult<bool> {
+    let row = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT EXISTS(
+            SELECT 1 FROM ps_drive_write_access AS w
+             JOIN ps_drive_accounts AS a ON a.id = w.account_id
+             WHERE w.account_id = {} AND w.credential_revision = a.credential_revision
+         ) AS granted",
+        &[SqlArg::Text(id.to_owned())],
+    )
+    .await?;
+    row.map_or(Ok(false), |row| row.bool("granted"))
 }
 
 /// One insert of every account that is new and fits. Repeated keys are set
@@ -216,17 +253,38 @@ async fn insert_in_tx(
     Ok(outcomes)
 }
 
-async fn replace_in_tx(tx: &mut SqlTx<'_>, new: &KeyReplacement) -> AppResult<AccountWrite> {
+async fn invalidate_execution_reviews(tx: &mut SqlTx<'_>, account: &str) -> AppResult<()> {
+    tx.execute(
+        "UPDATE ps_intake_exec_reviews SET state = 'STALE', reason_code = {}
+         WHERE account_id = {} AND state IN ('BUILDING', 'READY')",
+        &[
+            SqlArg::Text(scryer_application::intake::refusal::EXEC_REVIEW_STALE.into()),
+            SqlArg::Text(account.into()),
+        ],
+    )
+    .await?;
+    Ok(())
+}
+
+async fn replace_in_tx(
+    tx: &mut SqlTx<'_>,
+    new: &KeyReplacement,
+) -> AppResult<(AccountWrite, Option<DomainEvent>)> {
     lock(tx).await?;
     let Some(revision) = revision_of(tx, &new.account_id).await? else {
-        return Ok(AccountWrite::NotFound);
+        return Ok((AccountWrite::NotFound, None));
     };
+    if let Some(change) = &new.write_access
+        && change.expected_revision != write_revision(tx, &new.account_id).await?
+    {
+        return Ok((AccountWrite::WriteRevisionChanged, None));
+    }
     let primary = primary_in_tx(tx).await?;
     let is_primary = primary.is_some_and(|(id, _)| id == new.account_id);
     if revision != new.expected_revision
         || (is_primary && !all_checked(tx, &new.checked_roots).await?)
     {
-        return Ok(AccountWrite::Changed);
+        return Ok((AccountWrite::Changed, None));
     }
     let held = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
@@ -242,8 +300,10 @@ async fn replace_in_tx(tx: &mut SqlTx<'_>, new: &KeyReplacement) -> AppResult<Ac
     )
     .await?;
     if held.is_some() {
-        return Ok(AccountWrite::Duplicate);
+        return Ok((AccountWrite::Duplicate, None));
     }
+    let disables_write =
+        new.write_access.is_none() && has_current_write_grant(tx, &new.account_id).await?;
     let at = time_arg(is_postgres_tx(tx), new.at);
     tx.execute(
         "UPDATE ps_drive_accounts SET email = {}, key_id = {}, project_id = {},
@@ -261,15 +321,103 @@ async fn replace_in_tx(tx: &mut SqlTx<'_>, new: &KeyReplacement) -> AppResult<Ac
         ],
     )
     .await?;
-    Ok(AccountWrite::Done)
+    invalidate_execution_reviews(tx, &new.account_id).await?;
+    let mut event =
+        save_write_access(tx, &new.account_id, revision + 1, new.write_access.as_ref()).await?;
+    if disables_write {
+        event = Some(
+            append_domain_event_tx(
+                tx,
+                write_access_event(&new.actor_id, &new.account_id, false, new.at),
+            )
+            .await?,
+        );
+    }
+    Ok((AccountWrite::Done, event))
+}
+
+async fn write_revision(tx: &mut SqlTx<'_>, id: &str) -> AppResult<i64> {
+    let row = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT revision FROM ps_drive_write_access WHERE account_id = {}",
+        &[SqlArg::Text(id.to_owned())],
+    )
+    .await?;
+    row.map_or(Ok(0), |row| row.i64("revision"))
+}
+
+/// A rotation increments the approval revision even if the account was
+/// already read-only. A request based on the old credential must conflict.
+async fn save_write_access(
+    tx: &mut SqlTx<'_>,
+    id: &str,
+    credential_revision: i64,
+    change: Option<&WriteAccessChange>,
+) -> AppResult<Option<DomainEvent>> {
+    let grant = change.filter(|change| change.enabled);
+    let enabled_at = match (is_postgres_tx(tx), grant) {
+        (true, grant) => SqlArg::OptTimestamp(grant.map(|change| change.event.occurred_at)),
+        (false, grant) => SqlArg::OptText(grant.map(|change| {
+            change
+                .event
+                .occurred_at
+                .to_rfc3339_opts(SecondsFormat::Millis, true)
+        })),
+    };
+    tx.execute(
+        "INSERT INTO ps_drive_write_access (account_id, revision, credential_revision, enabled_by, enabled_at)
+         VALUES ({}, 1, {}, {}, {})
+         ON CONFLICT (account_id) DO UPDATE SET revision = ps_drive_write_access.revision + 1,
+           credential_revision = excluded.credential_revision, enabled_by = excluded.enabled_by,
+           enabled_at = excluded.enabled_at",
+        &[
+            SqlArg::Text(id.to_owned()),
+            SqlArg::OptI64(grant.map(|_| credential_revision)),
+            SqlArg::OptText(grant.map(|change| change.actor_id.clone())),
+            enabled_at,
+        ],
+    )
+    .await?;
+    match change {
+        Some(change) => append_domain_event_tx(tx, change.event.clone())
+            .await
+            .map(Some),
+        None => Ok(None),
+    }
+}
+
+async fn set_write_access_in_tx(
+    tx: &mut SqlTx<'_>,
+    id: &str,
+    change: &WriteAccessChange,
+) -> AppResult<(AccountWrite, Option<DomainEvent>)> {
+    lock(tx).await?;
+    let account = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT kind, credential_revision FROM ps_drive_accounts WHERE id = {}",
+        &[SqlArg::Text(id.to_owned())],
+    )
+    .await?;
+    let Some(account) = account else {
+        return Ok((AccountWrite::NotFound, None));
+    };
+    if change.expected_revision != write_revision(tx, id).await? {
+        return Ok((AccountWrite::WriteRevisionChanged, None));
+    }
+    if change.enabled && account.text("kind")? == DriveAccountKind::OauthUser.as_str() {
+        return Ok((AccountWrite::WriteConsentRequired, None));
+    }
+    let event =
+        save_write_access(tx, id, account.i64("credential_revision")?, Some(change)).await?;
+    Ok((AccountWrite::Done, event))
 }
 
 #[async_trait]
 impl DriveRepository for DriveConnectionStore {
     async fn list_accounts(&self) -> AppResult<Vec<DriveAccount>> {
         let sql = format!(
-            "SELECT {ACCOUNT_COLUMNS} FROM ps_drive_accounts
-             ORDER BY sort_order, id LIMIT {MAX_ACCOUNTS}"
+            "SELECT {ACCOUNT_COLUMNS} FROM {ACCOUNTS_WITH_WRITE_ACCESS}
+             ORDER BY a.sort_order, a.id LIMIT {MAX_ACCOUNTS}"
         );
         SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &[])
             .await?
@@ -279,12 +427,13 @@ impl DriveRepository for DriveConnectionStore {
     }
 
     async fn account_secret(&self, id: &str) -> AppResult<Option<(DriveAccount, SealedSecret)>> {
-        self.account_with_secret("WHERE id = {}", &[SqlArg::Text(id.to_owned())])
+        self.account_with_secret("WHERE a.id = {}", &[SqlArg::Text(id.to_owned())])
             .await
     }
 
     async fn primary_secret(&self) -> AppResult<Option<(DriveAccount, SealedSecret)>> {
-        self.account_with_secret("WHERE is_primary = 1", &[]).await
+        self.account_with_secret("WHERE a.is_primary = 1", &[])
+            .await
     }
 
     async fn insert_accounts(
@@ -298,10 +447,27 @@ impl DriveRepository for DriveConnectionStore {
         .await
     }
 
-    async fn replace_key(&self, replacement: KeyReplacement) -> AppResult<AccountWrite> {
+    async fn replace_key(
+        &self,
+        replacement: KeyReplacement,
+    ) -> AppResult<(AccountWrite, Option<DomainEvent>)> {
         SqlRuntime::run_in_transaction(&self.datastore, "replace_drive_key", move |tx| {
             let replacement = replacement.clone();
             Box::pin(async move { replace_in_tx(tx, &replacement).await })
+        })
+        .await
+    }
+
+    async fn set_write_access(
+        &self,
+        id: &str,
+        change: WriteAccessChange,
+    ) -> AppResult<(AccountWrite, Option<DomainEvent>)> {
+        let id = id.to_owned();
+        SqlRuntime::run_in_transaction(&self.datastore, "set_drive_write_access", move |tx| {
+            let id = id.clone();
+            let change = change.clone();
+            Box::pin(async move { set_write_access_in_tx(tx, &id, &change).await })
         })
         .await
     }
@@ -321,11 +487,15 @@ impl DriveRepository for DriveConnectionStore {
                 let Some(revision) = revision_of(tx, &id).await? else {
                     return Ok(AccountWrite::NotFound);
                 };
-                if primary_in_tx(tx).await?.is_some_and(|(held, _)| held == id) {
+                let previous = primary_in_tx(tx).await?;
+                if previous.as_ref().is_some_and(|(held, _)| held == &id) {
                     return Ok(AccountWrite::Done);
                 }
                 if revision != expected_revision || !all_checked(tx, &checked_roots).await? {
                     return Ok(AccountWrite::Changed);
+                }
+                if let Some((previous, _)) = previous {
+                    invalidate_execution_reviews(tx, &previous).await?;
                 }
                 // Cleared first: only one row may hold the mark.
                 tx.execute(
@@ -351,26 +521,34 @@ impl DriveRepository for DriveConnectionStore {
         .await
     }
 
-    async fn remove_account(&self, id: &str) -> AppResult<AccountWrite> {
+    async fn remove_account(
+        &self,
+        id: &str,
+        actor_id: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<(AccountWrite, Option<DomainEvent>)> {
         let id = id.to_owned();
+        let actor_id = actor_id.to_owned();
         SqlRuntime::run_in_transaction(&self.datastore, "remove_drive_account", move |tx| {
-            let id = id.clone();
+            let (id, actor_id) = (id.clone(), actor_id.clone());
             Box::pin(async move {
                 lock(tx).await?;
                 if primary_in_tx(tx).await?.is_some_and(|(held, _)| held == id)
                     && !roots_in_tx(tx).await?.is_empty()
                 {
-                    return Ok(AccountWrite::InUse);
+                    return Ok((AccountWrite::InUse, None));
                 }
+                let disables_write = has_current_write_grant(tx, &id).await?;
                 let removed = tx
                     .execute(
                         "DELETE FROM ps_drive_accounts WHERE id = {}",
-                        &[SqlArg::Text(id)],
+                        &[SqlArg::Text(id.clone())],
                     )
                     .await?;
                 if removed == 0 {
-                    return Ok(AccountWrite::NotFound);
+                    return Ok((AccountWrite::NotFound, None));
                 }
+                invalidate_execution_reviews(tx, &id).await?;
                 tx.execute(
                     "UPDATE ps_drive_accounts SET is_primary = 1
                      WHERE id = (SELECT id FROM ps_drive_accounts ORDER BY sort_order, id LIMIT 1)
@@ -378,7 +556,15 @@ impl DriveRepository for DriveConnectionStore {
                     &[],
                 )
                 .await?;
-                Ok(AccountWrite::Done)
+                let event = if disables_write {
+                    Some(
+                        append_domain_event_tx(tx, write_access_event(&actor_id, &id, false, now))
+                            .await?,
+                    )
+                } else {
+                    None
+                };
+                Ok((AccountWrite::Done, event))
             })
         })
         .await
@@ -402,6 +588,9 @@ impl DriveRepository for DriveConnectionStore {
                 };
                 if held != revision {
                     return Ok(AccountWrite::Changed);
+                }
+                if reason.as_deref() == Some(refusal::OAUTH_REVOKED) {
+                    invalidate_execution_reviews(tx, &id).await?;
                 }
                 let at = time_arg(is_postgres_tx(tx), at);
                 tx.execute(

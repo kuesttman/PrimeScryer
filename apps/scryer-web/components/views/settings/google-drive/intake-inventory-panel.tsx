@@ -843,6 +843,7 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
                 batchId={currentBatch.id}
                 revision={currentBatch.revision}
                 sourceFolder={folder.name}
+                sourceDrive={root?.driveName}
                 roots={roots}
               />
             ) : null}

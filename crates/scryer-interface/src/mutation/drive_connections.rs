@@ -4,15 +4,21 @@
 
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 use scryer_application::drive_connections::{DriveConnections, SecretText};
-use scryer_application::intake::{InventoryState, identification::GroupResolution};
+use scryer_application::intake::{
+    InventoryState,
+    execution_review::{Request, Selection},
+    identification::GroupResolution,
+    refusal,
+};
 use scryer_domain::AppPermission;
 use scryer_interface_core::require_app_permission;
 
 use crate::context::{app_from_ctx, require_config_app_permission, to_gql_error};
 use crate::types::{
     DriveAccountTestPayload, DriveKeyFile, DriveKeyUploadPayload, DriveOAuthSecret,
-    DriveOAuthStartPayload, DriveRootPayload, IntakeBatchPayload, IntakeProfilePayload, Long,
-    ResolveIntakeGroupInput, StartIntakeIdentificationInput, StartIntakePreviewInput,
+    DriveOAuthStartPayload, DriveRootPayload, IntakeBatchPayload, IntakeExecutionPreviewPayload,
+    IntakeProfilePayload, Long, ResolveIntakeGroupInput, StartIntakeIdentificationInput,
+    StartIntakePreviewInput,
 };
 
 /// Google Drive connection changes.
@@ -81,7 +87,7 @@ impl DriveConnectionMutations {
     }
 
     /// Replaces the stored key of an account with another key of the same
-    /// account.
+    /// account and disables its write access.
     async fn replace_drive_account_key(
         &self,
         ctx: &Context<'_>,
@@ -89,12 +95,40 @@ impl DriveConnectionMutations {
         #[graphql(secret, desc = "The text of the new JSON key file. Never returned.")]
         key_file: DriveKeyFile,
     ) -> GqlResult<bool> {
-        let (connections, _) = connections(ctx).await?;
-        connections
-            .replace_key(&account_id, SecretText::new(key_file.into_text()))
+        let (connections, actor) = connections(ctx).await?;
+        if let Some(event) = connections
+            .replace_key(
+                &actor.id,
+                &account_id,
+                SecretText::new(key_file.into_text()),
+            )
+            .await
+            .map_err(to_gql_error)?
+        {
+            app_from_ctx(ctx)?.publish_stored_domain_event(&event).await;
+        }
+        Ok(true)
+    }
+
+    /// Changes restricted write access for one Drive account. Returns a Google
+    /// consent flow when enabling writes requires it, or null when applied.
+    async fn set_drive_account_write_access(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected account.")] account_id: ID,
+        #[graphql(desc = "The write access revision last read by the caller.")]
+        expected_revision: Long,
+        #[graphql(desc = "Whether to allow restricted writes.")] enabled: bool,
+    ) -> GqlResult<Option<DriveOAuthStartPayload>> {
+        let (connections, actor) = connections(ctx).await?;
+        let (consent, event) = connections
+            .set_write_access(&actor.id, &account_id, expected_revision.0, enabled)
             .await
             .map_err(to_gql_error)?;
-        Ok(true)
+        if let Some(event) = event {
+            app_from_ctx(ctx)?.publish_stored_domain_event(&event).await;
+        }
+        Ok(consent.map(Into::into))
     }
 
     /// Starts a read-only Google sign-in. The pending authorization expires
@@ -126,7 +160,8 @@ impl DriveConnectionMutations {
             .map_err(to_gql_error)
     }
 
-    /// Exchanges the Google return and seals the credentials.
+    /// Exchanges the Google return and seals the credentials. Applies write
+    /// access only for a completed write consent.
     #[graphql(name = "finishDriveOAuth")]
     async fn finish_drive_oauth(
         &self,
@@ -139,10 +174,13 @@ impl DriveConnectionMutations {
         response: DriveOAuthSecret,
     ) -> GqlResult<bool> {
         let (connections, actor) = connections(ctx).await?;
-        connections
+        if let Some(event) = connections
             .finish_oauth(&actor.id, &flow_id, SecretText::new(response.into_text()))
             .await
-            .map_err(to_gql_error)?;
+            .map_err(to_gql_error)?
+        {
+            app_from_ctx(ctx)?.publish_stored_domain_event(&event).await;
+        }
         Ok(true)
     }
 
@@ -166,11 +204,14 @@ impl DriveConnectionMutations {
         ctx: &Context<'_>,
         #[graphql(desc = "The connected account.")] account_id: ID,
     ) -> GqlResult<bool> {
-        let (connections, _) = connections(ctx).await?;
-        connections
-            .remove_account(&account_id)
+        let (connections, actor) = connections(ctx).await?;
+        if let Some(event) = connections
+            .remove_account(&actor.id, &account_id)
             .await
-            .map_err(to_gql_error)?;
+            .map_err(to_gql_error)?
+        {
+            app_from_ctx(ctx)?.publish_stored_domain_event(&event).await;
+        }
         Ok(true)
     }
 
@@ -350,6 +391,79 @@ impl DriveConnectionMutations {
             .await
             .map_err(to_gql_error)?;
         Ok(true)
+    }
+
+    /// Prepares a paginated execution review using only Drive reads.
+    async fn start_intake_execution_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The intake batch ID.")] batch_id: ID,
+        #[graphql(desc = "The inventory revision last read by the caller.")]
+        expected_inventory_revision: Long,
+        #[graphql(desc = "The plan version last read by the caller.")] expected_plan_version: Long,
+        #[graphql(
+            desc = "A caller-chosen ID that makes a repeated request return the same review."
+        )]
+        request_id: String,
+    ) -> GqlResult<IntakeExecutionPreviewPayload> {
+        let (drive, actor) = intake(ctx).await?;
+        drive
+            .intake_execution_review()
+            .map_err(to_gql_error)?
+            .start(
+                &app_from_ctx(ctx)?,
+                &actor,
+                Request {
+                    owner: actor.id.clone(),
+                    batch: batch_id.0,
+                    request_id,
+                    inventory_revision: expected_inventory_revision.0,
+                    plan_version: expected_plan_version.0,
+                },
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Changes the versioned selection. Supply group IDs or select all eligible groups.
+    async fn set_intake_execution_selection(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The review ID.")] preview_id: ID,
+        #[graphql(desc = "The selection version last read by the caller.")]
+        expected_selection_version: Long,
+        #[graphql(desc = "The groups to change. Omit when changing all eligible groups.")]
+        group_ids: Option<Vec<ID>>,
+        #[graphql(desc = "Whether to change every eligible group.")] all_eligible: Option<bool>,
+        #[graphql(desc = "Whether the groups become selected.")] selected: bool,
+    ) -> GqlResult<IntakeExecutionPreviewPayload> {
+        let (drive, actor) = intake(ctx).await?;
+        let selection = match (all_eligible.unwrap_or(false), group_ids) {
+            (true, None) => Selection::AllEligible,
+            (false, Some(ids)) => Selection::Groups(ids.into_iter().map(|id| id.0).collect()),
+            _ => {
+                return Err(to_gql_error(refusal::refused(
+                    refusal::EXEC_SELECTION_INELIGIBLE,
+                    None,
+                    None,
+                )));
+            }
+        };
+        drive
+            .intake_execution_review()
+            .map_err(to_gql_error)?
+            .select(
+                &app_from_ctx(ctx)?,
+                &actor,
+                &preview_id,
+                expected_selection_version.0,
+                selection,
+                selected,
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
     }
 
     /// Saves the source and rules of the caller's completed scan as a named profile.

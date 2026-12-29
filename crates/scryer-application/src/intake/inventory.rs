@@ -215,6 +215,8 @@ pub struct InventoryObservation {
     pub target: FilterTarget,
     pub size_bytes: Option<i64>,
     pub md5: Option<String>,
+    pub mime_type: Option<String>,
+    pub version: Option<u64>,
 }
 
 #[derive(Clone, Debug)]
@@ -740,6 +742,8 @@ impl InventoryWorker<'_> {
                         rule_index: None,
                         size_bytes: None,
                         md5: None,
+                        mime_type: item.mime_type,
+                        version: item.version,
                     };
                     let directory = item.target == FilterTarget::Directory;
                     let name = match preview_path(&result.name, directory) {

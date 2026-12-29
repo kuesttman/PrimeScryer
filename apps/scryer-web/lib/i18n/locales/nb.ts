@@ -17298,8 +17298,28 @@ const nb: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Kandidater som ikke tilbys her (skjult medietype eller tittel ikke tilgjengelig): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Skrivebeskyttet",
+  "drive.write.enabled": "Kan organisere filer",
+  "drive.write.enable": "Tillat organisering av filer",
+  "drive.write.disable": "Slå av organisering av filer",
+  "drive.write.confirm":
+    "Gi {{email}} tillatelse til å opprette mapper og kopiere, flytte og gi nytt navn til elementer i de valgte rotmappene. Scryer sletter aldri elementer i Disk. En pågående skanning for denne kontoen kan bli avbrutt og starter deretter på nytt.",
+  "drive.write.confirmDisableOAuth":
+    "Tillatelsen du ga hos Google, gjelder fortsatt og kan trekkes tilbake i Google-kontoen din.",
+  "drive.diagnostics.title": "Diagnostikk for rotmapper",
+  "drive.diagnostics.account": "Sjekk rotmappene for {{email}}",
+  "drive.diagnostics.addChildren": "Legg til filer og mapper",
+  "drive.diagnostics.moveWithin": "Flytt innhold innenfor den delte disken",
+  "drive.diagnostics.moveOut": "Flytt innhold ut av den delte disken",
+  "drive.diagnostics.rename": "Gi denne mappen nytt navn",
+  "drive.diagnostics.copy": "Kopier denne mappen",
+  "drive.diagnostics.delete": "Slett permanent",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Skrivetilgangen til Disk er endret. Oppdater kontoen og prøv på nytt.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Skriving er slått av for denne Disk-legitimasjonen.",
   "drive.intro":
-    "Koble til Google-kontoer og velg mappene Scryer kan arbeide i. Scryer bare leser fra Drive.",
+    "Koble til Google-kontoer, velg rotmapper og administrer tilgangen for hver konto.",
   "drive.loadError": "Kunne ikke laste inn Google Drive-tilkoblingene.",
   "drive.actionFailed": "Handlingen kunne ikke fullføres.",
   "drive.denied":
@@ -17437,6 +17457,32 @@ const nb: LocaleDictionary = {
     "Det finnes ikke nok opplysninger til å identifisere tittelen eller episoden.",
   "intake.refusal.evidenceMissing":
     "Inventaret eller katalogen inneholder ikke nok opplysninger om filen.",
+  "intake.execution.review": "Gjennomgå utførelse",
+  "intake.execution.readOnly":
+    "Gjennomgangen viser bare foreslåtte endringer. Ingen filer flyttes.",
+  "intake.execution.preparing": "Forbereder gjennomgang av utførelsen…",
+  "intake.execution.stale":
+    "Gjennomgangen er ikke lenger oppdatert. Opprett den på nytt.",
+  "intake.execution.expired": "Gjennomgangen har utløpt.",
+  "intake.execution.failed": "Kunne ikke forberede gjennomgangen.",
+  "intake.execution.rebuild": "Opprett gjennomgangen på nytt",
+  "intake.execution.empty": "Det er ingen grupper å gjennomgå.",
+  "intake.execution.archive": "Arkiver identisk kopi",
+  "intake.execution.publish": "Ville blitt lagt til i biblioteket",
+  "intake.execution.keep": "Behold på samme sted",
+  "intake.execution.countsIncludeBlocked":
+    "Totalene inkluderer også blokkerte elementer.",
+  "intake.execution.sourcePath": "I inngangsmappen",
+  "intake.execution.unverifiedSurvivor":
+    "Foreslått kopi som skal beholdes (ikke verifisert)",
+  "intake.execution.survivor": "Kopi som blir liggende",
+  "intake.execution.createFolder": "Mappe som opprettes",
+  "intake.execution.selectEligible": "Velg alle grupper som kan velges",
+  "intake.execution.clearSelection": "Fjern markering",
+  "intake.execution.selectionReloaded":
+    "Markeringen ble endret i en annen økt og er oppdatert.",
+  "intake.execution.selectGroup": "Velg {{group}}",
+  "intake.execution.unselectable": "Kan ikke velges",
   "intake.plan.identify": "Identifiser",
   "intake.plan.destinations": "Mål",
   "intake.plan.cartoons": "Tegnefilmer",
@@ -17499,6 +17545,28 @@ const nb: LocaleDictionary = {
   "intake.refusal.planVersion": "Forhåndsvisningen er endret.",
   "intake.refusal.planKindRequired":
     "Velg en mediekategori for den nye tittelen.",
+  "intake.refusal.execReviewNotFound": "Gjennomgangen mangler eller er utløpt.",
+  "intake.refusal.execReviewStale": "Start en ny gjennomgang av kjøringen.",
+  "intake.refusal.execReviewState": "Gjennomgangen er ennå ikke tilgjengelig.",
+  "intake.refusal.execSelectionStale": "Oppdater gjeldende valg.",
+  "intake.refusal.execSelectionIneligible": "Noen grupper kan ikke velges.",
+  "intake.refusal.execCrossDrive": "Målet ligger på en annen Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Bekreft bibliotekets rotmappe for å publisere.",
+  "intake.refusal.execDestinationMissing": "Målmappen ble ikke funnet.",
+  "intake.refusal.execSurvivorUnsafe": "Den bevarte kopien er ikke bekreftet.",
+  "intake.refusal.execAreaOverlap":
+    "Kilden eller målet overlapper et beskyttet område.",
+  "intake.refusal.execDriveRead":
+    "Opplysningene fra Drive kunne ikke bekreftes.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Inntaksmappen omfatter Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Katalogkopien har ingen bekreftet Drive-fil-ID.",
+  "intake.refusal.execReviewFailed":
+    "Klargjøringen av gjennomgangen før kjøring mislyktes.",
+  "intake.refusal.execReviewRetry":
+    "Klargjøringen blir forsøkt på nytt etter en midlertidig feil.",
   "intake.refusal.scanFailed": "Skanningen av inngangen kunne ikke fortsette.",
   "intake.refusal.globInvalid":
     "Globmønsteret er ugyldig eller bruker syntaks som ikke støttes.",
@@ -17528,7 +17596,7 @@ const nb: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Denne autorisasjonen er ugyldig eller utløpt. Start på nytt.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google må gi nøyaktig lesetilgang til Disk.",
+    "Google ga ikke nøyaktig den tilgangen til Disk som ble bedt om.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google fullførte ikke autorisasjonen. Start på nytt og gi samtykke.",
   "error.reason.DRIVE_OAUTH_REVOKED":

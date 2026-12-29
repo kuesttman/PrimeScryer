@@ -5965,6 +5965,7 @@ dependencies = [
  "rustls-pki-types",
  "scryer-disk",
  "scryer-domain",
+ "scryer-google-drive",
  "scryer-logging",
  "scryer-matroska-join",
  "scryer-media-types",

@@ -17260,8 +17260,28 @@ const da: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Kandidater, der ikke tilbydes her (skjult medietype eller titel ikke tilgængelig): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Kun læsning",
+  "drive.write.enabled": "Kan organisere filer",
+  "drive.write.enable": "Tillad organisering af filer",
+  "drive.write.disable": "Slå organisering af filer fra",
+  "drive.write.confirm":
+    "Giv {{email}} tilladelse til at oprette mapper, kopiere, flytte og omdøbe elementer i de valgte rodmapper. Scryer sletter aldrig elementer på Drev. En igangværende scanning for denne konto kan blive afbrudt og starter derefter forfra.",
+  "drive.write.confirmDisableOAuth":
+    "Den tilladelse, du gav hos Google, gælder stadig og kan tilbagekaldes på din Google-konto.",
+  "drive.diagnostics.title": "Diagnostik for rodmapper",
+  "drive.diagnostics.account": "Kontrollér rodmapperne for {{email}}",
+  "drive.diagnostics.addChildren": "Tilføj filer og mapper",
+  "drive.diagnostics.moveWithin": "Flyt indhold inden for fællesdrevet",
+  "drive.diagnostics.moveOut": "Flyt indhold ud af fællesdrevet",
+  "drive.diagnostics.rename": "Omdøb denne mappe",
+  "drive.diagnostics.copy": "Kopiér denne mappe",
+  "drive.diagnostics.delete": "Slet permanent",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Skriveadgangen til Drev er ændret. Opdater kontoen, og prøv igen.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Skrivning er slået fra for disse Drev-legitimationsoplysninger.",
   "drive.intro":
-    "Forbind Google-konti, og vælg de mapper, Scryer må arbejde i. Scryer læser kun fra Drive.",
+    "Tilslut Google-konti, vælg rodmapper, og administrer adgangen for hver konto.",
   "drive.loadError": "Google Drive-forbindelserne kunne ikke indlæses.",
   "drive.actionFailed": "Handlingen kunne ikke gennemføres.",
   "drive.denied":
@@ -17399,6 +17419,32 @@ const da: LocaleDictionary = {
     "Der er ikke tilstrækkelige oplysninger til at identificere titlen eller episoden.",
   "intake.refusal.evidenceMissing":
     "Inventaret eller kataloget indeholder ikke tilstrækkelige oplysninger om filen.",
+  "intake.execution.review": "Gennemgå udførelse",
+  "intake.execution.readOnly":
+    "Gennemgangen viser kun foreslåede ændringer. Ingen filer flyttes.",
+  "intake.execution.preparing": "Forbereder gennemgang af udførelsen…",
+  "intake.execution.stale":
+    "Gennemgangen er ikke længere aktuel. Opret den igen.",
+  "intake.execution.expired": "Gennemgangen er udløbet.",
+  "intake.execution.failed": "Gennemgangen kunne ikke forberedes.",
+  "intake.execution.rebuild": "Opret gennemgang igen",
+  "intake.execution.empty": "Der er ingen grupper at gennemgå.",
+  "intake.execution.archive": "Arkivér identisk kopi",
+  "intake.execution.publish": "Ville blive føjet til biblioteket",
+  "intake.execution.keep": "Behold på samme sted",
+  "intake.execution.countsIncludeBlocked":
+    "Totalerne omfatter også blokerede elementer.",
+  "intake.execution.sourcePath": "I indgangsmappen",
+  "intake.execution.unverifiedSurvivor":
+    "Foreslået kopi til bevaring (ikke verificeret)",
+  "intake.execution.survivor": "Kopi, der bliver liggende",
+  "intake.execution.createFolder": "Mappe, der oprettes",
+  "intake.execution.selectEligible": "Vælg alle mulige grupper",
+  "intake.execution.clearSelection": "Ryd markering",
+  "intake.execution.selectionReloaded":
+    "Markeringen blev ændret i en anden session og er nu opdateret.",
+  "intake.execution.selectGroup": "Vælg {{group}}",
+  "intake.execution.unselectable": "Kan ikke vælges",
   "intake.plan.identify": "Identificér",
   "intake.plan.destinations": "Destinationer",
   "intake.plan.cartoons": "Tegnefilm",
@@ -17460,6 +17506,29 @@ const da: LocaleDictionary = {
     "De tilgængelige oplysninger om filen er modstridende.",
   "intake.refusal.planVersion": "Forhåndsvisningen er ændret.",
   "intake.refusal.planKindRequired": "Vælg en mediekategori for den nye titel.",
+  "intake.refusal.execReviewNotFound": "Gennemgangen mangler eller er udløbet.",
+  "intake.refusal.execReviewStale": "Start en ny gennemgang af kørslen.",
+  "intake.refusal.execReviewState": "Gennemgangen er endnu ikke tilgængelig.",
+  "intake.refusal.execSelectionStale": "Opdater det aktuelle valg.",
+  "intake.refusal.execSelectionIneligible": "Nogle grupper kan ikke vælges.",
+  "intake.refusal.execCrossDrive": "Destinationen ligger på et andet Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Bekræft bibliotekets rodmappe for at udgive.",
+  "intake.refusal.execDestinationMissing":
+    "Destinationsmappen kunne ikke findes.",
+  "intake.refusal.execSurvivorUnsafe": "Den bevarede kopi er ikke bekræftet.",
+  "intake.refusal.execAreaOverlap":
+    "Kilden eller destinationen overlapper et beskyttet område.",
+  "intake.refusal.execDriveRead":
+    "Oplysningerne fra Drive kunne ikke bekræftes.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Indgangsmappen omfatter Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Katalogkopien har intet verificeret Drive-fil-id.",
+  "intake.refusal.execReviewFailed":
+    "Forberedelsen af gennemgangen til udførelse mislykkedes.",
+  "intake.refusal.execReviewRetry":
+    "Forberedelsen prøver igen efter en midlertidig fejl.",
   "intake.refusal.scanFailed": "Skanningen af indgangen kunne ikke fortsætte.",
   "intake.refusal.globInvalid":
     "Globmønstret er ugyldigt eller bruger syntaks, der ikke understøttes.",
@@ -17489,7 +17558,7 @@ const da: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Denne autorisation er ugyldig eller udløbet. Start forfra.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google skal give præcis læseadgang til Drev.",
+    "Google gav ikke præcis den ønskede adgang til Drev.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google fuldførte ikke autorisationen. Start forfra, og giv samtykke.",
   "error.reason.DRIVE_OAUTH_REVOKED":

@@ -17566,8 +17566,30 @@ const es: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Candidatos no ofrecidos aquí (tipo de medio oculto o título no disponible): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Solo lectura",
+  "drive.write.enabled": "Puede organizar archivos",
+  "drive.write.enable": "Permitir la organización de archivos",
+  "drive.write.disable": "Desactivar la organización de archivos",
+  "drive.write.confirm":
+    "Permite que {{email}} cree carpetas y copie, mueva y cambie el nombre de elementos en las carpetas raíz configuradas. Scryer nunca elimina elementos de Drive. Si hay un escaneo en curso para esta cuenta, puede interrumpirse y se reiniciará después.",
+  "drive.write.confirmDisableOAuth":
+    "El permiso que concediste en Google sigue vigente y puedes revocarlo en tu cuenta de Google.",
+  "drive.diagnostics.title": "Diagnóstico de carpetas raíz",
+  "drive.diagnostics.account": "Comprobar las carpetas raíz para {{email}}",
+  "drive.diagnostics.addChildren": "Añadir archivos y carpetas",
+  "drive.diagnostics.moveWithin":
+    "Mover el contenido dentro de la unidad compartida",
+  "drive.diagnostics.moveOut":
+    "Mover el contenido fuera de la unidad compartida",
+  "drive.diagnostics.rename": "Cambiar el nombre de esta carpeta",
+  "drive.diagnostics.copy": "Copiar esta carpeta",
+  "drive.diagnostics.delete": "Eliminar permanentemente",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "El acceso de escritura a Drive cambió. Actualiza la cuenta y vuelve a intentarlo.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "La escritura está desactivada para esta credencial de Drive.",
   "drive.intro":
-    "Conecta cuentas de Google y elige las carpetas en las que Scryer puede trabajar. Scryer solo lee Drive.",
+    "Conecta cuentas de Google, elige carpetas raíz y administra el acceso de cada cuenta.",
   "drive.loadError": "No se pudieron cargar las conexiones de Google Drive.",
   "drive.actionFailed": "No se pudo completar la acción.",
   "drive.denied":
@@ -17709,6 +17731,32 @@ const es: LocaleDictionary = {
     "No hay indicios suficientes para identificar el título o episodio.",
   "intake.refusal.evidenceMissing":
     "No hay datos suficientes sobre el archivo en el inventario o el catálogo.",
+  "intake.execution.review": "Revisar ejecución",
+  "intake.execution.readOnly":
+    "Esta revisión solo muestra los cambios propuestos. No se mueve ningún archivo.",
+  "intake.execution.preparing": "Preparando la revisión de la ejecución…",
+  "intake.execution.stale":
+    "Esta revisión ya no está actualizada. Vuelve a generarla.",
+  "intake.execution.expired": "Esta revisión ha caducado.",
+  "intake.execution.failed": "No se pudo preparar la revisión de la ejecución.",
+  "intake.execution.rebuild": "Volver a generar la revisión",
+  "intake.execution.empty": "No hay grupos que revisar.",
+  "intake.execution.archive": "Archivar copia idéntica",
+  "intake.execution.publish": "Entraría en la biblioteca",
+  "intake.execution.keep": "Dejar en su sitio",
+  "intake.execution.countsIncludeBlocked":
+    "Los totales incluyen los elementos bloqueados.",
+  "intake.execution.sourcePath": "En la carpeta de entrada",
+  "intake.execution.unverifiedSurvivor":
+    "Copia propuesta para conservar (sin verificar)",
+  "intake.execution.survivor": "Copia que se conserva",
+  "intake.execution.createFolder": "Carpeta que se creará",
+  "intake.execution.selectEligible": "Seleccionar todos los grupos elegibles",
+  "intake.execution.clearSelection": "Borrar selección",
+  "intake.execution.selectionReloaded":
+    "La selección cambió en otra sesión y se ha actualizado.",
+  "intake.execution.selectGroup": "Seleccionar {{group}}",
+  "intake.execution.unselectable": "No se puede seleccionar",
   "intake.plan.identify": "Identificar",
   "intake.plan.destinations": "Destinos",
   "intake.plan.cartoons": "Dibujos animados",
@@ -17772,6 +17820,31 @@ const es: LocaleDictionary = {
   "intake.refusal.planVersion": "La vista previa cambió.",
   "intake.refusal.planKindRequired":
     "Elige una categoría multimedia para el nuevo título.",
+  "intake.refusal.execReviewNotFound": "La revisión no existe o ha caducado.",
+  "intake.refusal.execReviewStale": "Inicia una nueva revisión de ejecución.",
+  "intake.refusal.execReviewState": "La revisión aún no está disponible.",
+  "intake.refusal.execSelectionStale": "Actualiza la selección actual.",
+  "intake.refusal.execSelectionIneligible":
+    "Hay grupos que no se pueden seleccionar.",
+  "intake.refusal.execCrossDrive": "El destino está en otra unidad de Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verifica la raíz de la biblioteca para publicar.",
+  "intake.refusal.execDestinationMissing":
+    "No se pudo localizar la carpeta de destino.",
+  "intake.refusal.execSurvivorUnsafe":
+    "La copia que se conserva no está verificada.",
+  "intake.refusal.execAreaOverlap":
+    "El origen o el destino se solapa con una zona protegida.",
+  "intake.refusal.execDriveRead":
+    "No se pudieron verificar los datos de Drive.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "La carpeta de entrada incluye Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "La copia del catálogo no tiene un ID de archivo verificado en Drive.",
+  "intake.refusal.execReviewFailed":
+    "No se pudo preparar la revisión de ejecución.",
+  "intake.refusal.execReviewRetry":
+    "Se volverá a intentar la preparación tras un fallo temporal.",
   "intake.refusal.scanFailed": "El escaneo de entrada no pudo continuar.",
   "intake.refusal.globInvalid":
     "El patrón glob no es válido o usa una sintaxis incompatible.",
@@ -17801,7 +17874,7 @@ const es: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Esta autorización no es válida o ha caducado. Empieza de nuevo.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google debe conceder exactamente el permiso de solo lectura de Drive.",
+    "Google no concedió el acceso exacto solicitado a Drive.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google no completó la autorización. Empieza de nuevo y concede el permiso.",
   "error.reason.DRIVE_OAUTH_REVOKED":
