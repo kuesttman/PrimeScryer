@@ -52,6 +52,8 @@ pub struct StartIntakeIdentificationInput {
     pub batch_id: ID,
     /// Completed inventory revision most recently read by the caller.
     pub expected_revision: Long,
+    /// Current plan version when rebuilding a preview. Omit for the first plan.
+    pub expected_plan_version: Option<Long>,
     /// One to four destination routes, with at most one per category.
     pub routes: Vec<IntakeRouteInput>,
 }
@@ -69,7 +71,9 @@ pub struct ResolveIntakeGroupInput {
     pub title_id: Option<ID>,
     /// Season to use for episodic files. Zero means specials.
     pub season: Option<i32>,
-    /// Leave this group in the intake folder. Exclusive with a title or season.
+    /// Destination category from the saved routes, used to resolve the media type.
+    pub kind: Option<IntakeRouteKind>,
+    /// Leave this group in the intake folder. Exclusive with the other corrections.
     pub keep: bool,
 }
 
@@ -77,11 +81,11 @@ pub struct ResolveIntakeGroupInput {
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 #[graphql(remote = "PlanState")]
 pub enum IntakePlanState {
-    /// The worker is identifying files or recalculating a corrected group.
+    /// The worker is preparing or recalculating the preview.
     Resolving,
     /// The groups and decisions are ready to read.
     Ready,
-    /// Identification stopped and can be requested again to resume.
+    /// A definitive refusal stopped identification. The preview can be rebuilt.
     Failed,
 }
 
@@ -125,6 +129,8 @@ pub struct IntakePlanRoutePayload {
 pub struct IntakePlanStatusPayload {
     /// Current worker state.
     state: IntakePlanState,
+    /// Current plan version for requesting a rebuild.
+    version: Long,
     /// Stable failure reason when the worker stopped.
     reason: Option<String>,
     /// Destination routes saved when identification was requested.
@@ -135,6 +141,7 @@ impl From<PlanStatus> for IntakePlanStatusPayload {
     fn from(status: PlanStatus) -> Self {
         Self {
             state: status.state.into(),
+            version: Long(status.version),
             reason: status.reason,
             routes: status
                 .routes

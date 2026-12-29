@@ -17644,6 +17644,10 @@ const fr: LocaleDictionary = {
   "intake.refusal.profileName":
     "Saisissez un nom de profil de 128 octets maximum.",
   "intake.refusal.profileNotFound": "Profil introuvable.",
+  "intake.refusal.planVersion":
+    "L’aperçu a changé. Actualisez la page avant de le relancer.",
+  "intake.refusal.planKindRequired":
+    "Choisissez une catégorie de média pour le nouveau titre.",
   "intake.refusal.scanFailed":
     "L’analyse des fichiers entrants a été interrompue.",
   "intake.refusal.globInvalid":

@@ -17676,6 +17676,10 @@ const el: LocaleDictionary = {
   "intake.refusal.requestReused": "Το αίτημα ανήκει σε άλλη σάρωση.",
   "intake.refusal.profileName": "Εισαγάγετε όνομα προφίλ έως 128 byte.",
   "intake.refusal.profileNotFound": "Το προφίλ δεν βρέθηκε.",
+  "intake.refusal.planVersion":
+    "Η προεπισκόπηση άλλαξε. Ανανεώστε τη σελίδα πριν ξεκινήσετε ξανά.",
+  "intake.refusal.planKindRequired":
+    "Επιλέξτε κατηγορία πολυμέσων για τον νέο τίτλο.",
   "intake.refusal.scanFailed":
     "Η σάρωση εισερχομένων δεν μπόρεσε να συνεχιστεί.",
   "intake.refusal.globInvalid":

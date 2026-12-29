@@ -17,5 +17,9 @@ export const INTAKE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   INTAKE_PROFILE_LIMIT: "intake.refusal.profileLimit",
   INTAKE_ANCHOR_UNUSABLE: "intake.refusal.anchorUnusable",
   INTAKE_PROFILE_NOT_FOUND: "intake.refusal.profileNotFound",
+  INTAKE_PLAN_VERSION: "intake.refusal.planVersion",
+  INTAKE_PLAN_KIND_REQUIRED: "intake.refusal.planKindRequired",
+  INTAKE_PLAN_FACET_DISABLED: "error.reason.SETTINGS_FACET_DISABLED",
+  SETTINGS_FACET_DISABLED: "error.reason.SETTINGS_FACET_DISABLED",
   INTAKE_SCAN_FAILED: "intake.refusal.scanFailed",
 };

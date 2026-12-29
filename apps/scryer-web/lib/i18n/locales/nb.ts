@@ -17308,6 +17308,10 @@ const nb: LocaleDictionary = {
   "intake.refusal.requestReused": "Forespørselen tilhører en annen skanning.",
   "intake.refusal.profileName": "Skriv inn et profilnavn på høyst 128 byte.",
   "intake.refusal.profileNotFound": "Profilen ble ikke funnet.",
+  "intake.refusal.planVersion":
+    "Forhåndsvisningen er endret. Oppdater siden før du starter på nytt.",
+  "intake.refusal.planKindRequired":
+    "Velg en mediekategori for den nye tittelen.",
   "intake.refusal.scanFailed": "Skanningen av inngangen kunne ikke fortsette.",
   "intake.refusal.globInvalid":
     "Globmønsteret er ugyldig eller bruker syntaks som ikke støttes.",

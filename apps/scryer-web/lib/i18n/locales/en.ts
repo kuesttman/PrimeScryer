@@ -16960,6 +16960,10 @@ const en: LocaleDictionary = {
   "intake.refusal.requestReused": "This request belongs to a different scan.",
   "intake.refusal.profileName": "Enter a profile name of up to 128 bytes.",
   "intake.refusal.profileNotFound": "The profile was not found.",
+  "intake.refusal.planVersion":
+    "The preview changed. Refresh before starting it again.",
+  "intake.refusal.planKindRequired":
+    "Choose a media category for the new title.",
   "intake.refusal.scanFailed": "The intake scan could not continue.",
   "intake.refusal.globInvalid":
     "The glob pattern is invalid or uses unsupported syntax.",

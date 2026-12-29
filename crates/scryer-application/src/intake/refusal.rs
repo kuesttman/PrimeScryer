@@ -46,7 +46,11 @@ pub const SCAN_FAILED: &str = "INTAKE_SCAN_FAILED";
 pub const PLAN_ROUTE: &str = "INTAKE_PLAN_ROUTE";
 /// The identification plan is not ready for this operation.
 pub const PLAN_STATE: &str = "INTAKE_PLAN_STATE";
-/// Identification stopped. Request identification again to resume it.
+/// The preview changed after the operator read it.
+pub const PLAN_VERSION: &str = "INTAKE_PLAN_VERSION";
+/// More than one route fits a title without a catalog match.
+pub const PLAN_KIND_REQUIRED: &str = "INTAKE_PLAN_KIND_REQUIRED";
+/// A definitive refusal stopped identification.
 pub const PLAN_FAILED: &str = "INTAKE_PLAN_FAILED";
 /// The requested group correction is invalid.
 pub const GROUP_RESOLUTION: &str = "INTAKE_GROUP_RESOLUTION";
@@ -96,8 +100,16 @@ pub const ALL: &[(&str, &str)] = &[
         "The identification plan is not ready for this operation.",
     ),
     (
+        PLAN_VERSION,
+        "The preview changed. Refresh before starting it again.",
+    ),
+    (
+        PLAN_KIND_REQUIRED,
+        "Choose a media category for the new title.",
+    ),
+    (
         PLAN_FAILED,
-        "Identification stopped. Request identification again to resume it.",
+        "Identification stopped. Refresh before starting a new preview.",
     ),
     (
         GROUP_RESOLUTION,

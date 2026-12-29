@@ -17614,6 +17614,10 @@ const ro: LocaleDictionary = {
   "intake.refusal.profileName":
     "Introdu un nume de profil de cel mult 128 de octeți.",
   "intake.refusal.profileNotFound": "Profilul nu a fost găsit.",
+  "intake.refusal.planVersion":
+    "Previzualizarea s-a schimbat. Reîmprospătează pagina înainte de a o porni din nou.",
+  "intake.refusal.planKindRequired":
+    "Alege o categorie media pentru noul titlu.",
   "intake.refusal.scanFailed":
     "Scanarea folderului de intrare nu a putut continua.",
   "intake.refusal.globInvalid":

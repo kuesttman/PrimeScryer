@@ -15592,6 +15592,8 @@ const zh_TW: LocaleDictionary = {
   "intake.refusal.requestReused": "此要求屬於另一項掃描。",
   "intake.refusal.profileName": "輸入不超過 128 位元組的設定檔名稱。",
   "intake.refusal.profileNotFound": "找不到設定檔。",
+  "intake.refusal.planVersion": "預覽已變更。請重新整理頁面後再重新開始。",
+  "intake.refusal.planKindRequired": "請為新標題選擇媒體類別。",
   "intake.refusal.scanFailed": "無法繼續掃描待入庫檔案。",
   "intake.refusal.globInvalid": "Glob 模式無效，或使用了不支援的語法。",
   "intake.refusal.regexInvalid": "正規表示式無效。",

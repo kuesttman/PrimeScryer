@@ -17318,6 +17318,9 @@ const hu: LocaleDictionary = {
   "intake.refusal.requestReused": "A kérelem egy másik beolvasáshoz tartozik.",
   "intake.refusal.profileName": "Adjon meg legfeljebb 128 bájtos profilnevet.",
   "intake.refusal.profileNotFound": "A profil nem található.",
+  "intake.refusal.planVersion":
+    "Az előnézet megváltozott. Az újraindítás előtt frissítsd az oldalt.",
+  "intake.refusal.planKindRequired": "Válassz médiakategóriát az új címhez.",
   "intake.refusal.scanFailed": "A beérkező fájlok beolvasása nem folytatható.",
   "intake.refusal.globInvalid":
     "A glob minta érvénytelen, vagy nem támogatott szintaxist használ.",

@@ -2,6 +2,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use scryer_application::intake::identification::*;
 use scryer_application::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
+use scryer_domain::MediaFacet;
 
 use super::*;
 
@@ -55,6 +56,7 @@ impl IdentificationRepository for IntakeStore {
         owner: &str,
         batch: &str,
         revision: i64,
+        expected_plan_version: Option<i64>,
         routes: Vec<PlanRoute>,
     ) -> AppResult<()> {
         let (owner, id) = (owner.to_owned(), batch.to_owned());
@@ -72,26 +74,24 @@ impl IdentificationRepository for IntakeStore {
                 }
                 let current = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
-                    "SELECT routes, state FROM ps_intake_plans WHERE batch_id = {}",
+                    "SELECT version FROM ps_intake_plans WHERE batch_id = {}",
                     &[text(&id)],
                 ).await?;
                 if let Some(current) = current {
-                    let previous: Vec<PlanRoute> = deserialize(&current, "routes")?;
-                    if routes.len() != previous.len() || !previous.iter().all(|prior| routes.iter().any(|route| {
-                        route.selection == prior.selection && route.root_path == prior.root_path
-                            && route.drive_folder_id == prior.drive_folder_id
-                    })) {
-                        return Err(refusal(refusal::PLAN_ROUTE));
-                    }
-                    if plan_state(&current.text("state")?)? != PlanState::Failed {
-                        return Ok(());
+                    if Some(current.i64("version")?) != expected_plan_version {
+                        return Err(refusal(refusal::PLAN_VERSION));
                     }
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
-                        "UPDATE ps_intake_plans SET state = 'RESOLVING', reason = NULL WHERE batch_id = {}",
-                        &[text(&id)],
+                        "UPDATE ps_intake_plans SET state = 'RESOLVING', phase = 'RESET',
+                         version = version + 1, cursor = 0, group_id = NULL, reason = NULL, routes = {}
+                         WHERE batch_id = {}",
+                        &[serialize(&routes)?, text(&id)],
                     ).await?;
                 } else {
+                    if expected_plan_version.is_some() {
+                        return Err(refusal(refusal::PLAN_VERSION));
+                    }
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
                         "INSERT INTO ps_intake_plans (batch_id, routes) VALUES ({}, {})",
@@ -109,7 +109,7 @@ impl IdentificationRepository for IntakeStore {
         owned_batch(self.datastore.read_exec(), owner, batch, now.clone(), "id").await?;
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            "SELECT p.state, p.routes, p.reason FROM ps_intake_plans p
+            "SELECT p.state, p.routes, p.reason, p.version FROM ps_intake_plans p
              JOIN ps_intake_batches b ON b.id = p.batch_id
              WHERE p.batch_id = {} AND b.owner_id = {} AND b.expires_at > {}",
             &[text(batch), text(owner), now],
@@ -120,6 +120,7 @@ impl IdentificationRepository for IntakeStore {
                 state: plan_state(&row.text("state")?)?,
                 routes: deserialize(&row, "routes")?,
                 reason: row.opt_text("reason")?,
+                version: row.i64("version")?,
             })
         })
         .transpose()
@@ -142,7 +143,7 @@ impl IdentificationRepository for IntakeStore {
                 owned_batch(SqlExec::Tx(tx), &owner, &batch, tx_time(tx, now), "id").await?;
                 let row = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
-                    "SELECT g.version, g.title_id, g.resolution, p.state FROM ps_intake_groups g JOIN ps_intake_plans p
+                    "SELECT g.version, g.title_id, g.resolution, p.state, p.version AS plan_version FROM ps_intake_groups g JOIN ps_intake_plans p
                        ON p.batch_id = g.batch_id WHERE g.batch_id = {} AND g.id = {}",
                     &[text(&batch), text(&group)],
                 ).await?.ok_or_else(|| refusal(refusal::GROUP_NOT_FOUND))?;
@@ -153,25 +154,25 @@ impl IdentificationRepository for IntakeStore {
                     return Err(refusal(refusal::PLAN_STATE));
                 }
                 if !resolution.keep {
-                    if resolution.title_id.is_none() {
-                        resolution.title_id = row.opt_text("title_id")?;
-                    }
-                    if resolution.season.is_none() && row.opt_text("resolution")?.is_some() {
-                        let previous: GroupResolution = deserialize(&row, "resolution")?;
-                        resolution.season = previous.season;
-                    }
+                    let previous = if row.opt_text("resolution")?.is_some() {
+                        deserialize(&row, "resolution")?
+                    } else {
+                        GroupResolution::default()
+                    };
+                    resolution = merge_resolution(resolution, previous, row.opt_text("title_id")?);
                 }
+                let next_version = row.i64("plan_version")? + 1;
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
-                    "UPDATE ps_intake_groups SET version = version + 1, resolution = {}
+                    "UPDATE ps_intake_groups SET version = {}, resolution = {}
                      WHERE batch_id = {} AND id = {}",
-                    &[serialize(&resolution)?, text(&batch), text(&group)],
+                    &[SqlArg::I64(next_version), serialize(&resolution)?, text(&batch), text(&group)],
                 ).await?;
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
-                    "UPDATE ps_intake_plans SET state = 'RESOLVING', cursor = 0, group_id = {}
-                     WHERE batch_id = {}",
-                    &[text(group), text(&batch)],
+                    "UPDATE ps_intake_plans SET state = 'RESOLVING', phase = 'CLASSIFY',
+                     version = {}, cursor = 0, group_id = {} WHERE batch_id = {}",
+                    &[SqlArg::I64(next_version), text(group), text(&batch)],
                 ).await?;
                 extend(tx, &batch, now).await?;
                 Ok(())
@@ -181,7 +182,7 @@ impl IdentificationRepository for IntakeStore {
 
     async fn work(&self) -> AppResult<Option<PlanWork>> {
         let sql = format!(
-            "SELECT p.batch_id, p.routes, p.cursor, b.owner_id, b.snapshot, {GROUP}, g.resolution
+            "SELECT p.batch_id, p.routes, p.cursor, p.version AS plan_version, p.phase, b.owner_id, b.snapshot, {GROUP}, g.resolution
              FROM ps_intake_plans p JOIN ps_intake_batches b ON b.id = p.batch_id
              LEFT JOIN ps_intake_groups g ON g.batch_id = p.batch_id AND g.id = p.group_id
              WHERE p.state = 'RESOLVING' AND b.expires_at > {{}} ORDER BY p.batch_id LIMIT 1"
@@ -194,6 +195,13 @@ impl IdentificationRepository for IntakeStore {
                     batch_id: row.text("batch_id")?,
                     owner_id: row.text("owner_id")?,
                     cursor: row.i64("cursor")?,
+                    version: row.i64("plan_version")?,
+                    phase: match row.text("phase")?.as_str() {
+                        "CLASSIFY" => PlanPhase::Classify,
+                        "RESET" => PlanPhase::Reset,
+                        "REPLAY" => PlanPhase::Replay,
+                        _ => return Err(AppError::Repository("invalid intake plan phase".into())),
+                    },
                     source: snapshot.source,
                     routes: deserialize(&row, "routes")?,
                     group: row
@@ -208,6 +216,102 @@ impl IdentificationRepository for IntakeStore {
                 })
             })
             .transpose()
+    }
+
+    async fn reset_page(&self, work: &PlanWork) -> AppResult<()> {
+        let work = work.clone();
+        SqlRuntime::run_in_transaction(&self.datastore, "reset_intake_plan_page", move |tx| {
+            let work = work.clone();
+            Box::pin(async move {
+                lock(tx).await?;
+                let now = Utc::now();
+                if !accepts_page(tx, &work, now).await? {
+                    return Ok(());
+                }
+                // Drain child rows before touching groups, bounding the cascade.
+                let items = SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM ps_intake_plan_items WHERE batch_id = {} AND sequence IN (
+                         SELECT sequence FROM ps_intake_plan_items WHERE batch_id = {}
+                         ORDER BY sequence LIMIT {})",
+                    &[
+                        text(&work.batch_id),
+                        text(&work.batch_id),
+                        SqlArg::I64(BLOCK),
+                    ],
+                )
+                .await?;
+                if items == 0 {
+                    let groups = SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "DELETE FROM ps_intake_groups WHERE batch_id = {} AND sequence IN (
+                             SELECT sequence FROM ps_intake_groups WHERE batch_id = {}
+                             ORDER BY sequence LIMIT {})",
+                        &[
+                            text(&work.batch_id),
+                            text(&work.batch_id),
+                            SqlArg::I64(BLOCK),
+                        ],
+                    )
+                    .await?;
+                    if groups == 0 {
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            "UPDATE ps_intake_plans SET phase = 'CLASSIFY' WHERE batch_id = {}",
+                            &[text(&work.batch_id)],
+                        )
+                        .await?;
+                    }
+                }
+                extend(tx, &work.batch_id, now).await
+            })
+        })
+        .await
+    }
+
+    async fn replay_page(&self, work: &PlanWork, disabled: &[MediaFacet]) -> AppResult<()> {
+        let work = work.clone();
+        let disabled = disabled.to_vec();
+        SqlRuntime::run_in_transaction(&self.datastore, "replay_intake_plan_page", move |tx| {
+            let (work, disabled) = (work.clone(), disabled.clone());
+            Box::pin(async move {
+                lock(tx).await?;
+                let now = Utc::now();
+                if !accepts_page(tx, &work, now).await? {
+                    return Ok(());
+                }
+                let (cursor, items) = affected_page(tx, &work).await?;
+                if let Some(cursor) = cursor {
+                    if !items.is_empty() {
+                        let items = items
+                            .into_iter()
+                            .map(|(position, item)| {
+                                let disabled_route = item
+                                    .details
+                                    .destination
+                                    .as_ref()
+                                    .and_then(|destination| route(&work, destination))
+                                    .is_some_and(|route| {
+                                        disabled.contains(&route.selection.kind.facet())
+                                    });
+                                let item = if disabled_route {
+                                    item.keep(refusal::PLAN_FACET_DISABLED)
+                                } else {
+                                    item
+                                };
+                                (position, item)
+                            })
+                            .collect();
+                        save_page(tx, &work, items).await?;
+                    }
+                    save_cursor(tx, &work.batch_id, cursor).await?;
+                } else {
+                    finish_plan(tx, &work.batch_id).await?;
+                }
+                extend(tx, &work.batch_id, now).await
+            })
+        })
+        .await
     }
 
     async fn observed(&self, work: &PlanWork) -> AppResult<Vec<ObservedFile>> {
@@ -294,23 +398,25 @@ impl IdentificationRepository for IntakeStore {
                 if !accepts_page(tx, &work, now).await? {
                     return Ok(());
                 }
-                let cursor = if let Some(last) = items.last() {
+                if let Some(last) = items.last() {
                     let cursor = last.file.sequence;
-                    save_page(tx, &work, items).await?;
-                    cursor
-                } else {
+                    if work.group.is_some() {
+                        stage_correction(tx, &work, items).await?;
+                    } else {
+                        save_page(tx, &work, items.into_iter()
+                            .map(|item| (position(&work, item.file.sequence), item))
+                            .collect()).await?;
+                    }
+                    save_cursor(tx, &work.batch_id, cursor).await?;
+                } else if work.group.is_some() {
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
-                        "UPDATE ps_intake_plans SET state = 'READY', group_id = NULL WHERE batch_id = {}",
+                        "UPDATE ps_intake_plans SET phase = 'REPLAY', cursor = 0 WHERE batch_id = {}",
                         &[text(&work.batch_id)],
                     ).await?;
-                    work.cursor
-                };
-                SqlRuntime::execute(
-                    SqlExec::Tx(tx),
-                    "UPDATE ps_intake_plans SET cursor = {} WHERE batch_id = {}",
-                    &[SqlArg::I64(cursor), text(&work.batch_id)],
-                ).await?;
+                } else {
+                    finish_plan(tx, &work.batch_id).await?;
+                }
                 extend(tx, &work.batch_id, now).await?;
                 Ok(())
             })
@@ -393,6 +499,42 @@ impl IdentificationRepository for IntakeStore {
     }
 }
 
+fn merge_resolution(
+    mut resolution: GroupResolution,
+    previous: GroupResolution,
+    observed_title: Option<String>,
+) -> GroupResolution {
+    if resolution.kind.is_none()
+        && (resolution.title_id.is_none() || resolution.title_id == previous.title_id)
+    {
+        resolution.kind = previous.kind;
+    }
+    resolution.title_id = resolution.title_id.or(previous.title_id).or(observed_title);
+    resolution.season = resolution.season.or(previous.season);
+    resolution
+}
+
+async fn save_cursor(tx: &mut SqlTx<'_>, batch: &str, cursor: i64) -> AppResult<()> {
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        "UPDATE ps_intake_plans SET cursor = {} WHERE batch_id = {}",
+        &[SqlArg::I64(cursor), text(batch)],
+    )
+    .await?;
+    Ok(())
+}
+
+async fn finish_plan(tx: &mut SqlTx<'_>, batch: &str) -> AppResult<()> {
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        "UPDATE ps_intake_plans SET state = 'READY', phase = 'CLASSIFY', group_id = NULL
+         WHERE batch_id = {}",
+        &[text(batch)],
+    )
+    .await?;
+    Ok(())
+}
+
 async fn extend(tx: &mut SqlTx<'_>, batch: &str, now: DateTime<Utc>) -> AppResult<()> {
     let expires = tx_time(tx, now + PREVIEW_TTL);
     SqlRuntime::execute(
@@ -408,16 +550,21 @@ async fn accepts_page(tx: &mut SqlTx<'_>, work: &PlanWork, now: DateTime<Utc>) -
     let at = tx_time(tx, now);
     let row = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        "SELECT p.group_id, g.version FROM ps_intake_plans p JOIN ps_intake_batches b ON b.id = p.batch_id
+        "SELECT p.group_id, g.version, p.phase FROM ps_intake_plans p JOIN ps_intake_batches b ON b.id = p.batch_id
          LEFT JOIN ps_intake_groups g ON g.batch_id = p.batch_id AND g.id = p.group_id
-         WHERE p.batch_id = {} AND p.state = 'RESOLVING' AND p.cursor = {} AND b.expires_at > {}",
-        &[text(&work.batch_id), SqlArg::I64(work.cursor), at],
+         WHERE p.batch_id = {} AND p.state = 'RESOLVING' AND p.version = {} AND p.cursor = {} AND b.expires_at > {}",
+        &[text(&work.batch_id), SqlArg::I64(work.version), SqlArg::I64(work.cursor), at],
     ).await?;
     let Some(row) = row else { return Ok(false) };
-    Ok(
-        row.opt_text("group_id")?.as_deref() == work.group.as_ref().map(|group| group.id.as_str())
-            && row.opt_i64("version")? == work.group.as_ref().map(|group| group.version),
-    )
+    let phase = match work.phase {
+        PlanPhase::Classify => "CLASSIFY",
+        PlanPhase::Reset => "RESET",
+        PlanPhase::Replay => "REPLAY",
+    };
+    Ok(row.text("phase")? == phase
+        && row.opt_text("group_id")?.as_deref()
+            == work.group.as_ref().map(|group| group.id.as_str())
+        && row.opt_i64("version")? == work.group.as_ref().map(|group| group.version))
 }
 
 fn catalog_sql(count: usize) -> String {
@@ -504,27 +651,208 @@ fn observed_catalog_path(work: &PlanWork, item: &PlannedItem) -> Option<String> 
     Some(path?.join("/"))
 }
 
-async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PlannedItem>) -> AppResult<()> {
-    let first_sequence = items[0].file.sequence;
+// The stable position puts each newly corrected group behind the existing
+// candidates. An earlier inventory sequence cannot displace an established pair.
+fn position(work: &PlanWork, sequence: i64) -> i64 {
+    work.version * (scryer_application::intake::INVENTORY_LIMIT + 1) + sequence
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+struct Candidate {
+    decision: PlanDecision,
+    reason: String,
+    details: PlanDetails,
+    coverage_key: Option<String>,
+    alternative: Option<PlanDestination>,
+    catalog_pair: Option<CatalogPair>,
+}
+
+impl Candidate {
+    fn from_item(item: &PlannedItem) -> Self {
+        Self {
+            decision: item.decision,
+            reason: item.reason.clone(),
+            details: item.details.clone(),
+            coverage_key: item.coverage_key.clone(),
+            alternative: item.alternative.clone(),
+            catalog_pair: item.catalog_pair.clone(),
+        }
+    }
+
+    fn into_item(self, file: ObservedFile, group: PlanGroup) -> PlannedItem {
+        PlannedItem {
+            file,
+            group,
+            decision: self.decision,
+            reason: self.reason,
+            details: self.details,
+            coverage_key: self.coverage_key,
+            alternative: self.alternative,
+            catalog_pair: self.catalog_pair,
+        }
+    }
+}
+
+const INSERT_ITEMS: &str = "INSERT INTO ps_intake_plan_items
+    (batch_id, sequence, group_id, decision, reason, details, coverage_key, content_md5,
+     destination_key, position, candidate, base_coverage, base_destination)";
+
+fn candidate_columns(position: i64, item: &PlannedItem) -> AppResult<[SqlArg; 4]> {
+    Ok([
+        SqlArg::I64(position),
+        serialize(&Candidate::from_item(item))?,
+        SqlArg::OptText(item.coverage_key.clone()),
+        SqlArg::OptText(item.details.destination.as_ref().map(destination_key)),
+    ])
+}
+
+async fn stage_correction(
+    tx: &mut SqlTx<'_>,
+    work: &PlanWork,
+    items: Vec<PlannedItem>,
+) -> AppResult<()> {
+    let mut rows = Vec::with_capacity(items.len());
+    if let (Some(group), Some(item)) = (
+        &work.group,
+        items.iter().find(|item| item.details.title_id.is_some()),
+    ) {
+        SqlRuntime::execute(
+            SqlExec::Tx(tx),
+            "UPDATE ps_intake_groups SET title_id = {}, label = {} WHERE batch_id = {} AND id = {}",
+            &[
+                SqlArg::OptText(item.details.title_id.clone()),
+                text(&item.group.label),
+                text(&work.batch_id),
+                text(&group.id),
+            ],
+        )
+        .await?;
+    }
+    for item in items {
+        let mut row = vec![
+            text(&work.batch_id),
+            SqlArg::I64(item.file.sequence),
+            text(&item.group.id),
+            text(item.decision.as_str()),
+            text(&item.reason),
+            serialize(&item.details)?,
+            SqlArg::OptText(None),
+            SqlArg::OptText(None),
+            SqlArg::OptText(None),
+        ];
+        row.extend(candidate_columns(
+            position(work, item.file.sequence),
+            &item,
+        )?);
+        rows.push(row);
+    }
+    SqlRuntime::execute_batch_insert(
+        tx, INSERT_ITEMS, 13, rows,
+        "ON CONFLICT (batch_id, sequence) DO UPDATE SET
+            previous_coverage = ps_intake_plan_items.base_coverage,
+            previous_destination = COALESCE(ps_intake_plan_items.destination_key, ps_intake_plan_items.base_destination),
+            coverage_key = NULL, content_md5 = NULL, destination_key = NULL,
+            position = excluded.position, candidate = excluded.candidate,
+            base_coverage = excluded.base_coverage, base_destination = excluded.base_destination",
+    ).await?;
+    Ok(())
+}
+
+// Applied to a bounded position window. The indexed probes only inspect keys
+// from the corrected group. Prior partners share its old coverage key even
+// when their final decision did not reserve coverage (for example IDENTICAL).
+const AFFECTED: &str = "(
+    d.group_id = p.group_id
+    OR EXISTS (SELECT 1 FROM ps_intake_plan_items c WHERE c.batch_id = d.batch_id
+       AND c.group_id = p.group_id AND c.base_coverage = d.base_coverage)
+    OR EXISTS (SELECT 1 FROM ps_intake_plan_items c WHERE c.batch_id = d.batch_id
+       AND c.group_id = p.group_id AND c.previous_coverage = d.base_coverage)
+    OR EXISTS (SELECT 1 FROM ps_intake_plan_items c WHERE c.batch_id = d.batch_id
+       AND c.group_id = p.group_id AND c.base_destination IN (d.base_destination, d.destination_key))
+    OR EXISTS (SELECT 1 FROM ps_intake_plan_items c WHERE c.batch_id = d.batch_id
+       AND c.group_id = p.group_id AND c.previous_destination IN (d.base_destination, d.destination_key))
+)";
+
+async fn affected_page(
+    tx: &mut SqlTx<'_>,
+    work: &PlanWork,
+) -> AppResult<(Option<i64>, Vec<(i64, PlannedItem)>)> {
+    let sql = format!(
+        "WITH block AS (
+            SELECT position, sequence FROM ps_intake_plan_items
+            WHERE batch_id = {{}} AND position > {{}} ORDER BY position LIMIT {{}}
+         )
+         SELECT block.position, block.sequence, CASE WHEN {AFFECTED} THEN 1 ELSE 0 END AS affected
+         FROM block JOIN ps_intake_plan_items d ON d.batch_id = {{}} AND d.sequence = block.sequence
+         JOIN ps_intake_plans p ON p.batch_id = d.batch_id ORDER BY block.position"
+    );
+    let rows = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        &sql,
+        &[
+            text(&work.batch_id),
+            SqlArg::I64(work.cursor),
+            SqlArg::I64(BLOCK),
+            text(&work.batch_id),
+        ],
+    )
+    .await?;
+    let cursor = rows.last().map(|row| row.i64("position")).transpose()?;
+    let mut args = vec![text(&work.batch_id)];
+    for row in &rows {
+        if row.i64("affected")? != 0 {
+            args.push(SqlArg::I64(row.i64("sequence")?));
+        }
+    }
+    if args.len() == 1 {
+        return Ok((cursor, Vec::new()));
+    }
+    let sql = format!(
+        "SELECT {FILE}, {GROUP}, d.position, d.candidate FROM ps_intake_plan_items d
+         JOIN ps_intake_items i ON i.batch_id = d.batch_id AND i.sequence = d.sequence
+         JOIN ps_intake_groups g ON g.batch_id = d.batch_id AND g.id = d.group_id
+         WHERE d.batch_id = {{}} AND d.sequence IN ({}) ORDER BY d.position",
+        filter_values(args.len() - 1)
+    );
+    let items = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
+        .await?
+        .iter()
+        .map(|row| {
+            let candidate: Candidate = deserialize(row, "candidate")?;
+            Ok((
+                row.i64("position")?,
+                candidate.into_item(observed_file(row)?, plan_group(row)?),
+            ))
+        })
+        .collect::<AppResult<_>>()?;
+    Ok((cursor, items))
+}
+
+async fn save_page(
+    tx: &mut SqlTx<'_>,
+    work: &PlanWork,
+    items: Vec<(i64, PlannedItem)>,
+) -> AppResult<()> {
+    let first_position = items[0].0;
     let destinations: Vec<_> = items
         .iter()
-        .flat_map(|item| {
+        .flat_map(|(_, item)| {
             item.details
                 .destination
                 .iter()
                 .chain(item.alternative.iter())
         })
         .collect();
-    let mut taken = occupied_destinations(tx, work, first_sequence, &destinations).await?;
-    let observations = catalog_observations(tx, work, &items).await?;
-    let mut earlier = earlier_coverage(tx, work, first_sequence, &items, false).await?;
-    let mut identical_hash = earlier_coverage(tx, work, first_sequence, &items, true).await?;
+    let mut taken = occupied_destinations(tx, work, first_position, &destinations).await?;
+    let observations = catalog_observations(tx, work, items.iter().map(|(_, item)| item)).await?;
+    let mut earlier = earlier_coverage(tx, work, first_position, &items, false).await?;
+    let mut identical_hash = earlier_coverage(tx, work, first_position, &items, true).await?;
 
     let mut groups = Vec::new();
     let mut visited = HashSet::new();
     let mut rows = Vec::with_capacity(items.len());
-    let mut corrected_title = None;
-    for mut item in items {
+    for (position, mut item) in items {
+        let base = candidate_columns(position, &item)?;
         if item.details.destination.is_some() {
             if let Some(pair) = &item.catalog_pair {
                 let proof =
@@ -586,23 +914,17 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PlannedItem>)
                     .or_insert_with(|| item.file.clone());
             }
         }
-        if visited.insert(item.group.id.clone()) && work.group.is_none() {
+        if visited.insert(item.group.id.clone()) && work.phase == PlanPhase::Classify {
             groups.push(vec![
                 text(&work.batch_id),
                 text(&item.group.id),
                 SqlArg::I64(item.group.sequence),
                 text(&item.group.label),
                 SqlArg::OptText(item.group.title_id.clone()),
+                SqlArg::I64(work.version),
             ]);
         }
-        if corrected_title.is_none() && work.group.is_some() {
-            corrected_title = item
-                .group
-                .title_id
-                .as_ref()
-                .map(|id| (id.clone(), item.group.label.clone()));
-        }
-        rows.push(vec![
+        let mut row = vec![
             text(&work.batch_id),
             SqlArg::I64(item.file.sequence),
             text(item.group.id),
@@ -612,34 +934,44 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PlannedItem>)
             SqlArg::OptText(item.coverage_key),
             SqlArg::OptText(md5),
             SqlArg::OptText(key),
-        ]);
+        ];
+        row.extend(base);
+        rows.push(row);
     }
-    if let (Some(group), Some((id, label))) = (&work.group, corrected_title) {
+    if work.phase == PlanPhase::Replay {
+        let mut args = vec![
+            SqlArg::I64(work.version),
+            text(&work.batch_id),
+            SqlArg::I64(work.version),
+        ];
+        let groups = filter_values(visited.len());
+        args.extend(visited.into_iter().map(text));
         SqlRuntime::execute(
             SqlExec::Tx(tx),
-            "UPDATE ps_intake_groups SET title_id = {}, label = {} WHERE batch_id = {} AND id = {}",
-            &[text(id), text(label), text(&work.batch_id), text(&group.id)],
-        )
-        .await?;
+            &format!("UPDATE ps_intake_groups SET version = {{}} WHERE batch_id = {{}} AND version < {{}}
+                      AND id IN ({groups})"),
+            &args,
+        ).await?;
     }
     SqlRuntime::execute_batch_insert(
         tx,
-        "INSERT INTO ps_intake_groups (batch_id, id, sequence, label, title_id)",
-        5,
+        "INSERT INTO ps_intake_groups (batch_id, id, sequence, label, title_id, version)",
+        6,
         groups,
         "ON CONFLICT (batch_id, id) DO NOTHING",
     )
     .await?;
     SqlRuntime::execute_batch_insert(
         tx,
-        "INSERT INTO ps_intake_plan_items
-            (batch_id, sequence, group_id, decision, reason, details, coverage_key, content_md5, destination_key)",
-        9, rows,
+        INSERT_ITEMS,
+        13,
+        rows,
         "ON CONFLICT (batch_id, sequence) DO UPDATE SET decision = excluded.decision,
             reason = excluded.reason, details = excluded.details,
             coverage_key = excluded.coverage_key, content_md5 = excluded.content_md5,
             destination_key = excluded.destination_key",
-    ).await?;
+    )
+    .await?;
     Ok(())
 }
 
@@ -668,7 +1000,7 @@ fn catalog_paths_sql(count: usize) -> String {
 async fn occupied_destinations(
     tx: &mut SqlTx<'_>,
     work: &PlanWork,
-    first_sequence: i64,
+    first_position: i64,
     destinations: &[&PlanDestination],
 ) -> AppResult<HashSet<String>> {
     if destinations.is_empty() {
@@ -685,14 +1017,13 @@ async fn occupied_destinations(
     let mut args = vec![text(&work.batch_id)];
     args.extend(keys.iter().map(text));
     let mut sql = format!(
-        "SELECT destination_key FROM ps_intake_plan_items WHERE batch_id = {{}} AND destination_key IN ({})",
+        "SELECT d.destination_key FROM ps_intake_plan_items d JOIN ps_intake_plans p ON p.batch_id = d.batch_id
+         WHERE d.batch_id = {{}} AND d.destination_key IN ({})",
         filter_values(keys.len())
     );
-    if let Some(group) = &work.group {
-        // Old results of the group being recomputed must not claim a path
-        // ahead of that group's new cursor.
-        sql.push_str(" AND (group_id <> {} OR sequence < {})");
-        args.extend([text(&group.id), SqlArg::I64(first_sequence)]);
+    if work.phase == PlanPhase::Replay {
+        sql.push_str(&format!(" AND (d.position < {{}} OR NOT {AFFECTED})"));
+        args.push(SqlArg::I64(first_position));
     }
     let mut taken: HashSet<_> = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
         .await?
@@ -720,13 +1051,13 @@ type Coverage = (String, Option<String>);
 async fn earlier_coverage(
     tx: &mut SqlTx<'_>,
     work: &PlanWork,
-    first_sequence: i64,
-    items: &[PlannedItem],
+    first_position: i64,
+    items: &[(i64, PlannedItem)],
     same_md5: bool,
 ) -> AppResult<HashMap<Coverage, ObservedFile>> {
     let keys: BTreeSet<Coverage> = items
         .iter()
-        .filter_map(|item| {
+        .filter_map(|(_, item)| {
             let key = item.coverage_key.clone()?;
             let md5 = if same_md5 {
                 Some(item.file.md5.clone()?)
@@ -750,8 +1081,8 @@ async fn earlier_coverage(
          SELECT {FILE}, w.key AS coverage_key, w.md5 AS wanted_md5 FROM wanted w JOIN ps_intake_items i
            ON i.batch_id = {{}} AND i.sequence = (
                SELECT d.sequence FROM ps_intake_plan_items d
-               WHERE d.batch_id = {{}} AND d.coverage_key = w.key {fingerprint} AND d.sequence < {{}}
-               ORDER BY d.sequence LIMIT 1
+               WHERE d.batch_id = {{}} AND d.coverage_key = w.key {fingerprint} AND d.position < {{}}
+               ORDER BY d.position LIMIT 1
            )"
     );
     let mut args: Vec<_> = keys
@@ -761,7 +1092,7 @@ async fn earlier_coverage(
     args.extend([
         text(&work.batch_id),
         text(&work.batch_id),
-        SqlArg::I64(first_sequence),
+        SqlArg::I64(first_position),
     ]);
     SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
         .await?
@@ -773,13 +1104,12 @@ async fn earlier_coverage(
         .collect()
 }
 
-async fn catalog_observations(
+async fn catalog_observations<'a>(
     tx: &mut SqlTx<'_>,
     work: &PlanWork,
-    items: &[PlannedItem],
+    items: impl Iterator<Item = &'a PlannedItem>,
 ) -> AppResult<HashMap<String, ObservedFile>> {
     let paths: BTreeSet<_> = items
-        .iter()
         .filter_map(|item| observed_catalog_path(work, item))
         .collect();
     if paths.is_empty() {

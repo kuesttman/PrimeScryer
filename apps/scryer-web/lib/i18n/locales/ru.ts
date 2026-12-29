@@ -17445,6 +17445,10 @@ const ru: LocaleDictionary = {
   "intake.refusal.requestReused": "Запрос относится к другому сканированию.",
   "intake.refusal.profileName": "Введите имя профиля длиной до 128 байт.",
   "intake.refusal.profileNotFound": "Профиль не найден.",
+  "intake.refusal.planVersion":
+    "Предпросмотр изменился. Обновите страницу перед повторным запуском.",
+  "intake.refusal.planKindRequired":
+    "Выберите категорию медиа для нового заголовка.",
   "intake.refusal.scanFailed":
     "Не удалось продолжить сканирование входящей папки.",
   "intake.refusal.globInvalid":

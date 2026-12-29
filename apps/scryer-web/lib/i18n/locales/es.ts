@@ -17577,6 +17577,10 @@ const es: LocaleDictionary = {
   "intake.refusal.profileName":
     "Introduce un nombre de perfil de hasta 128 bytes.",
   "intake.refusal.profileNotFound": "No se encontró el perfil.",
+  "intake.refusal.planVersion":
+    "La vista previa cambió. Actualiza la página antes de iniciarla de nuevo.",
+  "intake.refusal.planKindRequired":
+    "Elige una categoría multimedia para el nuevo título.",
   "intake.refusal.scanFailed": "El escaneo de entrada no pudo continuar.",
   "intake.refusal.globInvalid":
     "El patrón glob no es válido o usa una sintaxis incompatible.",

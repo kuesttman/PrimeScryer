@@ -17065,6 +17065,9 @@ const cs: LocaleDictionary = {
   "intake.refusal.profileName":
     "Zadejte název profilu o délce nejvýše 128 bajtů.",
   "intake.refusal.profileNotFound": "Profil nebyl nalezen.",
+  "intake.refusal.planVersion":
+    "Náhled se změnil. Před novým spuštěním obnovte stránku.",
+  "intake.refusal.planKindRequired": "Vyberte kategorii médií pro nový titul.",
   "intake.refusal.scanFailed": "Prohledávání vstupu nemohlo pokračovat.",
   "intake.refusal.globInvalid":
     "Vzor glob je neplatný nebo používá nepodporovanou syntaxi.",

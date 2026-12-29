@@ -16866,6 +16866,9 @@ const ko: LocaleDictionary = {
   "intake.refusal.requestReused": "이 요청은 다른 스캔에 속합니다.",
   "intake.refusal.profileName": "128바이트 이하의 프로필 이름을 입력하세요.",
   "intake.refusal.profileNotFound": "프로필을 찾을 수 없습니다.",
+  "intake.refusal.planVersion":
+    "미리보기가 변경되었습니다. 다시 시작하기 전에 페이지를 새로고침하세요.",
+  "intake.refusal.planKindRequired": "새 제목의 미디어 카테고리를 선택하세요.",
   "intake.refusal.scanFailed": "수신 폴더 스캔을 계속할 수 없습니다.",
   "intake.refusal.globInvalid":
     "glob 패턴이 잘못되었거나 지원하지 않는 구문을 사용합니다.",

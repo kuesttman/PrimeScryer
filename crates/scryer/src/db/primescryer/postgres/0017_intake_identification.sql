@@ -10,6 +10,8 @@ CREATE TABLE ps_intake_plans (
     cursor BIGINT NOT NULL DEFAULT 0,
     state TEXT NOT NULL DEFAULT 'RESOLVING' CHECK (state IN ('RESOLVING', 'READY', 'FAILED')),
     group_id TEXT,
+    version BIGINT NOT NULL DEFAULT 1,
+    phase TEXT NOT NULL DEFAULT 'CLASSIFY' CHECK (phase IN ('CLASSIFY', 'RESET', 'REPLAY')),
     reason TEXT
 );
 CREATE INDEX ps_intake_plans_pending ON ps_intake_plans (batch_id) WHERE state = 'RESOLVING';
@@ -38,16 +40,33 @@ CREATE TABLE ps_intake_plan_items (
     coverage_key TEXT,
     content_md5 TEXT,
     destination_key TEXT,
+    position BIGINT NOT NULL,
+    candidate TEXT NOT NULL,
+    base_coverage TEXT,
+    base_destination TEXT,
+    previous_coverage TEXT,
+    previous_destination TEXT,
     PRIMARY KEY (batch_id, sequence),
+    UNIQUE (batch_id, position),
     FOREIGN KEY (batch_id, sequence) REFERENCES ps_intake_items (batch_id, sequence) ON DELETE CASCADE,
     FOREIGN KEY (batch_id, group_id) REFERENCES ps_intake_groups (batch_id, id) ON DELETE CASCADE
 );
 CREATE INDEX ps_intake_plan_items_group ON ps_intake_plan_items (batch_id, group_id, sequence);
 CREATE INDEX ps_intake_plan_items_decision ON ps_intake_plan_items (batch_id, decision);
-CREATE INDEX ps_intake_plan_items_coverage ON ps_intake_plan_items (batch_id, coverage_key, sequence)
+CREATE INDEX ps_intake_plan_items_coverage ON ps_intake_plan_items (batch_id, coverage_key, position)
     WHERE coverage_key IS NOT NULL;
 CREATE INDEX ps_intake_plan_items_fingerprint
-    ON ps_intake_plan_items (batch_id, coverage_key, content_md5, sequence)
+    ON ps_intake_plan_items (batch_id, coverage_key, content_md5, position)
     WHERE content_md5 IS NOT NULL;
 CREATE INDEX ps_intake_plan_items_destination ON ps_intake_plan_items (batch_id, destination_key, sequence)
     WHERE destination_key IS NOT NULL;
+
+-- A group correction replays affected candidates using both its old and new keys.
+CREATE INDEX ps_intake_plan_items_base_coverage
+    ON ps_intake_plan_items (batch_id, group_id, base_coverage) WHERE base_coverage IS NOT NULL;
+CREATE INDEX ps_intake_plan_items_previous_coverage
+    ON ps_intake_plan_items (batch_id, group_id, previous_coverage) WHERE previous_coverage IS NOT NULL;
+CREATE INDEX ps_intake_plan_items_base_destination
+    ON ps_intake_plan_items (batch_id, group_id, base_destination) WHERE base_destination IS NOT NULL;
+CREATE INDEX ps_intake_plan_items_previous_destination
+    ON ps_intake_plan_items (batch_id, group_id, previous_destination) WHERE previous_destination IS NOT NULL;

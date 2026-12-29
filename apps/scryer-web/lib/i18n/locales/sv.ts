@@ -17329,6 +17329,10 @@ const sv: LocaleDictionary = {
   "intake.refusal.requestReused": "Den här begäran hör till en annan skanning.",
   "intake.refusal.profileName": "Ange ett profilnamn på högst 128 byte.",
   "intake.refusal.profileNotFound": "Profilen hittades inte.",
+  "intake.refusal.planVersion":
+    "Förhandsvisningen har ändrats. Uppdatera sidan innan du startar om.",
+  "intake.refusal.planKindRequired":
+    "Välj en mediekategori för den nya titeln.",
   "intake.refusal.scanFailed":
     "Skanningen av inkommande filer kunde inte fortsätta.",
   "intake.refusal.globInvalid":

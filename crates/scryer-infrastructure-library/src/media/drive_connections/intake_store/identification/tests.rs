@@ -52,6 +52,25 @@ fn candidate(file: ObservedFile, group: PlanGroup) -> PlannedItem {
     }
 }
 
+#[test]
+fn a_season_correction_preserves_the_previously_selected_title() {
+    let resolution = merge_resolution(
+        GroupResolution {
+            season: Some(2),
+            ..Default::default()
+        },
+        GroupResolution {
+            title_id: Some("manual-title".into()),
+            kind: Some(IntakeKind::Anime),
+            ..Default::default()
+        },
+        Some("automatic-title".into()),
+    );
+    assert_eq!(resolution.title_id.as_deref(), Some("manual-title"));
+    assert_eq!(resolution.kind, Some(IntakeKind::Anime));
+    assert_eq!(resolution.season, Some(2));
+}
+
 async fn durable_identification(harness: &Harness) {
     let datastore = &harness.datastore;
     let store = IntakeStore::new(datastore.clone());
@@ -76,6 +95,7 @@ async fn durable_identification(harness: &Harness) {
             "owner",
             &inventory.id,
             inventory.revision,
+            None,
             vec![route_fixture()]
         )
         .await
@@ -90,7 +110,12 @@ async fn durable_identification(harness: &Harness) {
     let folder = store.next_folder(&active, now).await.unwrap().unwrap();
     let files = (1..=6)
         .map(|n| {
-            let name = format!("Sample {n}.mkv");
+            let name = match n {
+                1 => "Show.S01E01.720p.mkv".into(),
+                3 => "Show.2020.S01E01.1080p.WEB-DL.mkv".into(),
+                4 => "Show.2020.S01E01.1080p.mkv".into(),
+                _ => format!("Sample {n}.mkv"),
+            };
             InventoryObservation {
                 id: format!("file-{n}"),
                 name: name.clone(),
@@ -134,6 +159,7 @@ async fn durable_identification(harness: &Harness) {
         "owner",
         id,
         inventory.revision,
+        None,
         vec![route_fixture()],
     )
     .await
@@ -278,6 +304,7 @@ async fn durable_identification(harness: &Harness) {
         .unwrap()
         .unwrap();
     restarted.save(&last, vec![]).await.unwrap();
+    finish_replay(&restarted).await;
     assert_eq!(restarted.groups(id, 0, 1).await.unwrap()[0].version, 2);
     assert_eq!(restarted.groups(id, 1, 1).await.unwrap()[0].version, 1);
     assert_eq!(
@@ -291,6 +318,189 @@ async fn durable_identification(harness: &Harness) {
         restarted.counts(id).await.unwrap(),
         [(PlanDecision::Keep, 5), (PlanDecision::NewEpisode, 1)]
     );
+
+    // The earlier inventory row is corrected onto the title already used by
+    // the later row. Its place in the listing must not determine the pair.
+    for (existing_index, expected) in [
+        (3, PlanDecision::Identical),
+        (2, PlanDecision::AdditionalVersion),
+    ] {
+        let status = restarted.status("owner", id).await.unwrap().unwrap();
+        let mut route = route_fixture();
+        route.drive_folder_id = "updated-destination".into();
+        assert_eq!(
+            IdentificationRepository::start(
+                &restarted,
+                "owner",
+                id,
+                inventory.revision,
+                Some(status.version - 1),
+                vec![route.clone()],
+            )
+            .await
+            .unwrap_err()
+            .validation_reason(),
+            Some(refusal::PLAN_VERSION)
+        );
+        IdentificationRepository::start(
+            &restarted,
+            "owner",
+            id,
+            inventory.revision,
+            Some(status.version),
+            vec![route],
+        )
+        .await
+        .unwrap();
+
+        let cleanup = IdentificationRepository::work(&restarted)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(cleanup.phase, PlanPhase::Reset);
+        restarted.reset_page(&cleanup).await.unwrap();
+        let resumed = IntakeStore::new(datastore.clone());
+        let fresh = loop {
+            let work = IdentificationRepository::work(&resumed)
+                .await
+                .unwrap()
+                .unwrap();
+            if work.phase != PlanPhase::Reset {
+                break work;
+            }
+            resumed.reset_page(&work).await.unwrap();
+        };
+        assert!(fresh.version > status.version);
+        resumed.save(&first, vec![]).await.unwrap();
+        let current = IdentificationRepository::work(&resumed)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (current.version, current.phase, current.cursor),
+            (fresh.version, PlanPhase::Classify, 0)
+        );
+        let observed = resumed.observed(&fresh).await.unwrap();
+        assert_eq!(observed.len(), 6);
+        let first = observed[0].clone();
+        let existing = observed[existing_index].clone();
+        let existing_drive_id = existing.drive_file_id.clone();
+        let mut existing_group = other.clone();
+        existing_group.sequence = existing.sequence;
+        let mut known = candidate(existing, existing_group);
+        known.coverage_key = Some("catalog-title/1/1".into());
+        known.details.destination.as_mut().unwrap().drive_folder_id = "updated-destination".into();
+        let mut unknown = candidate(first.clone(), show.clone());
+        unknown
+            .details
+            .destination
+            .as_mut()
+            .unwrap()
+            .drive_folder_id = "updated-destination".into();
+        resumed.save(&fresh, vec![unknown, known]).await.unwrap();
+        let last = IdentificationRepository::work(&resumed)
+            .await
+            .unwrap()
+            .unwrap();
+        resumed.save(&last, vec![]).await.unwrap();
+
+        let group = resumed.groups(id, 0, 1).await.unwrap().remove(0);
+        resumed
+            .resolve(
+                "owner",
+                id,
+                &show.id,
+                group.version,
+                GroupResolution {
+                    title_id: Some("catalog-title".into()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let job = IdentificationRepository::work(&resumed)
+            .await
+            .unwrap()
+            .unwrap();
+        let mut corrected = candidate(first, group);
+        corrected.coverage_key = Some("catalog-title/1/1".into());
+        corrected
+            .details
+            .destination
+            .as_mut()
+            .unwrap()
+            .drive_folder_id = "updated-destination".into();
+        corrected.alternative = corrected.details.destination.clone().map(|mut dest| {
+            dest.name = "Episode 01 [intake 1].mkv".into();
+            dest
+        });
+        resumed.save(&job, vec![corrected]).await.unwrap();
+        let last = IdentificationRepository::work(&resumed)
+            .await
+            .unwrap()
+            .unwrap();
+        resumed.save(&last, vec![]).await.unwrap();
+        finish_replay(&resumed).await;
+        let items = IdentificationRepository::items(&resumed, id, &show.id, 0, 1)
+            .await
+            .unwrap();
+        assert_eq!(items[0].decision, expected);
+        assert_eq!(
+            items[0]
+                .details
+                .pair
+                .as_ref()
+                .unwrap()
+                .drive_file_id
+                .as_deref(),
+            Some(existing_drive_id.as_str())
+        );
+
+        let known_group = resumed.groups(id, 1, 1).await.unwrap().remove(0);
+        resumed
+            .resolve(
+                "owner",
+                id,
+                &other.id,
+                known_group.version,
+                GroupResolution {
+                    keep: true,
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let job = IdentificationRepository::work(&resumed)
+            .await
+            .unwrap()
+            .unwrap();
+        let observed = resumed.observed(&job).await.unwrap();
+        let rows = observed
+            .into_iter()
+            .map(|file| candidate(file, known_group.clone()).keep(refusal::GROUP_KEPT))
+            .collect();
+        resumed.save(&job, rows).await.unwrap();
+        let last = IdentificationRepository::work(&resumed)
+            .await
+            .unwrap()
+            .unwrap();
+        resumed.save(&last, vec![]).await.unwrap();
+        finish_replay(&resumed).await;
+        assert_eq!(
+            IdentificationRepository::items(&resumed, id, &show.id, 0, 1)
+                .await
+                .unwrap()[0]
+                .decision,
+            PlanDecision::NewEpisode
+        );
+    }
+}
+
+async fn finish_replay(store: &IntakeStore) {
+    while let Some(work) = IdentificationRepository::work(store).await.unwrap() {
+        assert_eq!(work.phase, PlanPhase::Replay);
+        store.replay_page(&work, &[]).await.unwrap();
+    }
 }
 
 async fn explain_catalog(datastore: &StoreDatastore) {

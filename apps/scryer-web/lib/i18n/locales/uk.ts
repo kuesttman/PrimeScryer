@@ -17313,6 +17313,10 @@ const uk: LocaleDictionary = {
   "intake.refusal.profileName":
     "Введіть назву профілю завдовжки до 128 байтів.",
   "intake.refusal.profileNotFound": "Профіль не знайдено.",
+  "intake.refusal.planVersion":
+    "Попередній перегляд змінився. Оновіть сторінку перед повторним запуском.",
+  "intake.refusal.planKindRequired":
+    "Виберіть категорію медіа для нової назви.",
   "intake.refusal.scanFailed":
     "Не вдалося продовжити сканування вхідної папки.",
   "intake.refusal.globInvalid":

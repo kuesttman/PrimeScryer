@@ -17419,6 +17419,10 @@ const pl: LocaleDictionary = {
   "intake.refusal.requestReused": "To żądanie należy do innego skanu.",
   "intake.refusal.profileName": "Wpisz nazwę profilu o długości do 128 bajtów.",
   "intake.refusal.profileNotFound": "Nie znaleziono profilu.",
+  "intake.refusal.planVersion":
+    "Podgląd się zmienił. Odśwież stronę przed ponownym uruchomieniem.",
+  "intake.refusal.planKindRequired":
+    "Wybierz kategorię multimediów dla nowego tytułu.",
   "intake.refusal.scanFailed":
     "Nie udało się kontynuować skanowania folderu wejściowego.",
   "intake.refusal.globInvalid":

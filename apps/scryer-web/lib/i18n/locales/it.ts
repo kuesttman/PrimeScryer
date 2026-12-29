@@ -17525,6 +17525,10 @@ const it: LocaleDictionary = {
   "intake.refusal.profileName":
     "Inserisci un nome profilo di massimo 128 byte.",
   "intake.refusal.profileNotFound": "Profilo non trovato.",
+  "intake.refusal.planVersion":
+    "L’anteprima è cambiata. Aggiorna la pagina prima di riavviarla.",
+  "intake.refusal.planKindRequired":
+    "Scegli una categoria multimediale per il nuovo titolo.",
   "intake.refusal.scanFailed":
     "La scansione della cartella in arrivo non può proseguire.",
   "intake.refusal.globInvalid":

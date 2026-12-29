@@ -17007,6 +17007,10 @@ const tr: LocaleDictionary = {
   "intake.refusal.requestReused": "Bu istek başka bir taramaya ait.",
   "intake.refusal.profileName": "En fazla 128 baytlık bir profil adı girin.",
   "intake.refusal.profileNotFound": "Profil bulunamadı.",
+  "intake.refusal.planVersion":
+    "Önizleme değişti. Yeniden başlatmadan önce sayfayı yenileyin.",
+  "intake.refusal.planKindRequired":
+    "Yeni başlık için bir medya kategorisi seçin.",
   "intake.refusal.scanFailed": "Gelen dosya taraması devam edemedi.",
   "intake.refusal.globInvalid":
     "Glob deseni geçersiz veya desteklenmeyen bir sözdizimi kullanıyor.",

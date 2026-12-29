@@ -17287,6 +17287,10 @@ const sr: LocaleDictionary = {
   "intake.refusal.requestReused": "Захтев припада другом скенирању.",
   "intake.refusal.profileName": "Унесите назив профила до 128 бајтова.",
   "intake.refusal.profileNotFound": "Профил није пронађен.",
+  "intake.refusal.planVersion":
+    "Pregled je promenjen. Osvežite stranicu pre ponovnog pokretanja.",
+  "intake.refusal.planKindRequired":
+    "Izaberite kategoriju medija za novi naslov.",
   "intake.refusal.scanFailed":
     "Скенирање улазних датотека није могло да се настави.",
   "intake.refusal.globInvalid":

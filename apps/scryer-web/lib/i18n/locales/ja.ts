@@ -17284,6 +17284,10 @@ const ja: LocaleDictionary = {
   "intake.refusal.profileName":
     "プロファイル名を128バイト以内で入力してください。",
   "intake.refusal.profileNotFound": "プロファイルが見つかりません。",
+  "intake.refusal.planVersion":
+    "プレビューが変更されました。再開する前にページを更新してください。",
+  "intake.refusal.planKindRequired":
+    "新しいタイトルのメディアカテゴリを選択してください。",
   "intake.refusal.scanFailed":
     "受け入れフォルダのスキャンを続行できませんでした。",
   "intake.refusal.globInvalid":

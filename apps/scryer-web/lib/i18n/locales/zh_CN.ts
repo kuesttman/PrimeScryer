@@ -15552,6 +15552,8 @@ const zh_CN: LocaleDictionary = {
   "intake.refusal.requestReused": "此请求属于另一项扫描。",
   "intake.refusal.profileName": "请输入不超过 128 字节的配置名称。",
   "intake.refusal.profileNotFound": "未找到配置。",
+  "intake.refusal.planVersion": "预览已更改。请刷新页面后再重新开始。",
+  "intake.refusal.planKindRequired": "请为新标题选择媒体类别。",
   "intake.refusal.scanFailed": "无法继续扫描待入库文件。",
   "intake.refusal.globInvalid": "Glob 模式无效或使用了不受支持的语法。",
   "intake.refusal.regexInvalid": "正则表达式无效。",

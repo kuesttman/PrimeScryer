@@ -470,6 +470,15 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
           fileTagDefinition: __type(name: "FileTagDefinitionPayload") {
             fields { name type { kind ofType { name } } }
           }
+          startIntake: __type(name: "StartIntakeIdentificationInput") {
+            inputFields { name type { name } }
+          }
+          resolveIntake: __type(name: "ResolveIntakeGroupInput") {
+            inputFields { name type { name } }
+          }
+          intakeStatus: __type(name: "IntakePlanStatusPayload") {
+            fields { name type { kind ofType { name } } }
+          }
         }
         "#,
         json!({}),
@@ -1402,6 +1411,27 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
+    for (alias, name, kind) in [
+        ("startIntake", "expectedPlanVersion", "Long"),
+        ("resolveIntake", "kind", "IntakeRouteKind"),
+    ] {
+        assert!(
+            body["data"][alias]["inputFields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|field| field["name"] == name && field["type"]["name"] == kind)
+        );
+    }
+    assert!(
+        body["data"]["intakeStatus"]["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|field| field["name"] == "version"
+                && field["type"]["kind"] == "NON_NULL"
+                && field["type"]["ofType"]["name"] == "Long")
+    );
     // Intake inventory adds six mutations and identification adds two: 407->415.
     assert_eq!(
         mutation_field_count, 415,

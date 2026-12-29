@@ -10319,14 +10319,18 @@ impl IntakeNaming {
         let (mut tokens, _) = title_rename_tokens(title, None, parsed, extension);
         if let Some((season, episode)) = numbers {
             let season_name = episode_naming.and_then(|n| n.season_name.as_deref());
-            relative.push(render_episode_folder_name(
+            let season_folder = render_episode_folder_name(
                 title,
                 season,
                 season_name,
                 &self.season_template,
                 &self.specials_template,
                 self.colon_replacement,
-            ));
+            );
+            if !valid_intake_component(&season_folder) {
+                return None;
+            }
+            relative.push(season_folder);
             insert_series_rename_tokens(
                 &mut tokens,
                 SeriesRenameNumbering {
@@ -10352,16 +10356,27 @@ impl IntakeNaming {
             return None;
         }
         let name = template.render_filename(&tokens);
-        if name.is_empty() {
+        if !valid_intake_component(&name) {
             return None;
         }
         let directories: Option<Vec<_>> = relative
             .components()
             .map(|component| match component {
-                std::path::Component::Normal(name) => name.to_str(),
+                std::path::Component::Normal(name) => {
+                    name.to_str().filter(|name| valid_intake_component(name))
+                }
                 _ => None,
             })
             .collect();
         Some((directories?.join("/"), name))
     }
+}
+
+fn valid_intake_component(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !name
+            .chars()
+            .any(|ch| ch.is_control() || is_forbidden_filesystem_character(ch))
 }

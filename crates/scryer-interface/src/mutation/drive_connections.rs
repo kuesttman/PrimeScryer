@@ -267,11 +267,13 @@ impl DriveConnectionMutations {
         change_intake(ctx, batch_id, InventoryState::Cancelled).await
     }
 
-    /// Queues identification of a completed inventory or resumes its failed plan with the same routes.
+    /// Queues identification of a completed inventory or rebuilds a preview using its current version.
     async fn start_intake_identification(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "The completed inventory revision and destination routes.")]
+        #[graphql(
+            desc = "The inventory revision, expected plan version for a rebuild, and destination routes."
+        )]
         input: StartIntakeIdentificationInput,
     ) -> GqlResult<bool> {
         let (drive, actor) = intake(ctx).await?;
@@ -283,6 +285,7 @@ impl DriveConnectionMutations {
                 &actor,
                 &input.batch_id,
                 input.expected_revision.0,
+                input.expected_plan_version.map(|version| version.0),
                 input.routes.into_iter().map(Into::into).collect(),
             )
             .await
@@ -290,7 +293,7 @@ impl DriveConnectionMutations {
         Ok(true)
     }
 
-    /// Queues a correction for one title group using its current version.
+    /// Queues a versioned group correction and recalculates affected decisions.
     async fn resolve_intake_group(
         &self,
         ctx: &Context<'_>,
@@ -315,6 +318,7 @@ impl DriveConnectionMutations {
                     keep: input.keep,
                     title_id: input.title_id.map(|id| id.0),
                     season,
+                    kind: input.kind.map(Into::into),
                 },
             )
             .await

@@ -13726,7 +13726,7 @@ State of a persisted intake identification.
 """
 enum IntakePlanState {
 	"""
-	The worker is identifying files or recalculating a corrected group.
+	The worker is preparing or recalculating the preview.
 	"""
 	RESOLVING
 	"""
@@ -13734,7 +13734,7 @@ enum IntakePlanState {
 	"""
 	READY
 	"""
-	Identification stopped and can be requested again to resume.
+	A definitive refusal stopped identification. The preview can be rebuilt.
 	"""
 	FAILED
 }
@@ -13747,6 +13747,10 @@ type IntakePlanStatusPayload {
 	Current worker state.
 	"""
 	state: IntakePlanState!
+	"""
+	Current plan version for requesting a rebuild.
+	"""
+	version: Long!
 	"""
 	Stable failure reason when the worker stopped.
 	"""
@@ -29743,16 +29747,16 @@ type MutationRoot {
 		batchId: ID!
 	): IntakeBatchPayload!
 	"""
-	Queues identification of a completed inventory or resumes its failed plan with the same routes.
+	Queues identification of a completed inventory or rebuilds a preview using its current version.
 	"""
 	startIntakeIdentification(
 		"""
-		The completed inventory revision and destination routes.
+		The inventory revision, expected plan version for a rebuild, and destination routes.
 		"""
 		input: StartIntakeIdentificationInput!
 	): Boolean!
 	"""
-	Queues a correction for one title group using its current version.
+	Queues a versioned group correction and recalculates affected decisions.
 	"""
 	resolveIntakeGroup(
 		"""
@@ -38522,7 +38526,11 @@ input ResolveIntakeGroupInput {
 	"""
 	season: Int
 	"""
-	Leave this group in the intake folder. Exclusive with a title or season.
+	Destination category from the saved routes, used to resolve the media type.
+	"""
+	kind: IntakeRouteKind
+	"""
+	Leave this group in the intake folder. Exclusive with the other corrections.
 	"""
 	keep: Boolean!
 }
@@ -41683,6 +41691,10 @@ input StartIntakeIdentificationInput {
 	Completed inventory revision most recently read by the caller.
 	"""
 	expectedRevision: Long!
+	"""
+	Current plan version when rebuilding a preview. Omit for the first plan.
+	"""
+	expectedPlanVersion: Long
 	"""
 	One to four destination routes, with at most one per category.
 	"""

@@ -291,8 +291,8 @@ pub(super) async fn classify_page(
                     let Some(title) = titles.get(&hit.title_id) else {
                         return item.keep(refusal::IDENTITY_UNCERTAIN);
                     };
-                    if route_for(work, &name, Some(title), disabled).is_err() {
-                        return item.keep(refusal::PLAN_ROUTE);
+                    if let Err(reason) = route_for(work, &name, Some(title), disabled) {
+                        return item.keep(reason);
                     }
                     if hit.episodes.len() > 1
                         || hit.episodes.iter().any(|ep| ep.release_numbers.is_some())
@@ -338,7 +338,9 @@ pub(super) async fn classify_page(
             if name.season == Some(0) && item.details.episode_id.is_none() {
                 return item.keep(refusal::IDENTITY_UNCERTAIN);
             }
-            if !item.file.size.is_some_and(|size| size > 0) || item.file.md5.is_none() {
+            if !item.file.size.is_some_and(|size| size > 0)
+                || !item.file.md5.as_deref().is_some_and(valid_md5)
+            {
                 return item.keep(refusal::EVIDENCE_MISSING);
             }
             let (decision, reason) = if title.is_none() {
@@ -392,13 +394,13 @@ pub(super) async fn classify_page(
                 ..dest.clone()
             });
             item.details.destination = Some(dest);
-            item.coverage_key = Some(group_key((
-                &route.selection.library_id,
-                &item.group.id,
+            item.coverage_key = Some(coverage_key(
                 title.map(|title| title.id.as_str()),
+                &item.group.id,
+                route.selection.kind,
                 name.season,
                 name.episode,
-            )));
+            ));
             item.decision = decision;
             item.reason = reason.into();
             if let Some(target) = target {
@@ -530,36 +532,48 @@ fn route_for<'a>(
     title: Option<&Title>,
     disabled: &[MediaFacet],
 ) -> Result<&'a PlanRoute, &'static str> {
-    let kind = match title.map(|title| &title.facet) {
-        Some(MediaFacet::Anime) => IntakeKind::Anime,
-        Some(MediaFacet::Series) => IntakeKind::Series,
-        Some(MediaFacet::Movie) => IntakeKind::Movie,
-        None if name.episode.is_some() => IntakeKind::Series,
-        None => IntakeKind::Movie,
-    };
     let mut routes = work.routes.iter().filter(|route| {
         let selection = &route.selection;
-        (selection.kind == kind
-            || (kind == IntakeKind::Series && selection.kind == IntakeKind::Cartoon))
-            && title.is_none_or(|title| {
-                title.library_id == selection.library_id
-                    && title.root_folder_id == selection.root_id
-            })
+        work.resolution
+            .kind
+            .is_none_or(|kind| kind == selection.kind)
+            && match title {
+                Some(title) => {
+                    title.facet == selection.kind.facet()
+                        && title.library_id == selection.library_id
+                        && title.root_folder_id == selection.root_id
+                }
+                None => match selection.kind {
+                    IntakeKind::Anime => true,
+                    IntakeKind::Series | IntakeKind::Cartoon => name.episode.is_some(),
+                    IntakeKind::Movie => name.episode.is_none(),
+                },
+            }
     });
     let route = routes.next().ok_or(refusal::PLAN_ROUTE)?;
-    if disabled.contains(&kind.facet()) {
+    if title.is_none() && routes.next().is_some() {
+        return Err(refusal::PLAN_KIND_REQUIRED);
+    }
+    if disabled.contains(&route.selection.kind.facet()) {
         return Err(refusal::PLAN_FACET_DISABLED);
     }
-    // Cartoon and Series share a catalog facet. When the title does not select
-    // one route's library/root, asking for both is ambiguous.
-    if routes.any(|other| {
-        other.selection.library_id != route.selection.library_id
-            || other.selection.root_id != route.selection.root_id
-            || other.selection.drive_id != route.selection.drive_id
-    }) {
+    if routes.any(|other| other.selection.drive_id != route.selection.drive_id) {
         return Err(refusal::PLAN_ROUTE);
     }
     Ok(route)
+}
+
+fn coverage_key(
+    title_id: Option<&str>,
+    group_id: &str,
+    kind: IntakeKind,
+    season: Option<u32>,
+    episode: Option<u32>,
+) -> String {
+    match title_id {
+        Some(id) => group_key(("title", id, season, episode)),
+        None => group_key(("provisional", group_id, kind, season, episode)),
+    }
 }
 
 fn initial_item(work: &PlanWork, file: ObservedFile, name: Option<&NameFacts>) -> PlannedItem {
@@ -599,7 +613,7 @@ fn initial_item(work: &PlanWork, file: ObservedFile, name: Option<&NameFacts>) -
         sequence: file.sequence,
         label,
         title_id: None,
-        version: 1,
+        version: work.version,
     });
     PlannedItem {
         file,
@@ -692,6 +706,177 @@ fn provisional_title(name: &NameFacts, facet: MediaFacet) -> Title {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn route_fixture(kind: IntakeKind) -> PlanRoute {
+        PlanRoute {
+            selection: RouteSelection {
+                kind,
+                library_id: format!("{kind:?}"),
+                root_id: "root".into(),
+                drive_id: "drive".into(),
+            },
+            root_path: "/library".into(),
+            drive_folder_id: "destination".into(),
+            naming: serde_json::from_value(serde_json::json!({
+                "template": "{title} {episode_code}", "folder_template": "{title}",
+                "season_template": "Season {season}", "specials_template": "Specials",
+                "colon_replacement": "remove", "missing_metadata": "skip"
+            }))
+            .unwrap(),
+        }
+    }
+
+    fn work_fixture(routes: Vec<PlanRoute>) -> PlanWork {
+        PlanWork {
+            batch_id: "batch".into(),
+            owner_id: "operator".into(),
+            cursor: 0,
+            source: InventorySource {
+                drive_id: "drive".into(),
+                root_id: "drive-root".into(),
+                folder_id: "intake".into(),
+                folder_name: None,
+            },
+            routes,
+            group: None,
+            resolution: GroupResolution::default(),
+            version: 1,
+            phase: PlanPhase::Classify,
+        }
+    }
+
+    #[test]
+    fn intake_routes_cover_all_category_combinations() {
+        use IntakeKind::*;
+        let kinds = [Movie, Series, Anime, Cartoon];
+        for mask in 0..(1 << kinds.len()) {
+            let mut work = work_fixture(
+                kinds
+                    .into_iter()
+                    .enumerate()
+                    .filter(|(index, _)| (mask & (1 << index)) != 0)
+                    .map(|(_, kind)| route_fixture(kind))
+                    .collect(),
+            );
+            for (filename, compatible) in [
+                ("Sample.2020.S01E01.720p.mkv", &[Series, Anime, Cartoon][..]),
+                ("Sample.2020.720p.mkv", &[Movie, Anime][..]),
+            ] {
+                let name = parse_name(filename).unwrap();
+                let allowed: Vec<_> = work
+                    .routes
+                    .iter()
+                    .map(|r| r.selection.kind)
+                    .filter(|kind| compatible.contains(kind))
+                    .collect();
+                let expected = match allowed.as_slice() {
+                    [] => Err(refusal::PLAN_ROUTE),
+                    [kind] => Ok(*kind),
+                    _ => Err(refusal::PLAN_KIND_REQUIRED),
+                };
+                let route = |work: &PlanWork| {
+                    route_for(work, &name, None, &[]).map(|route| route.selection.kind)
+                };
+                assert_eq!(route(&work), expected, "{filename} mask {mask}");
+                for kind in kinds {
+                    work.resolution.kind = Some(kind);
+                    assert_eq!(
+                        route(&work),
+                        if allowed.contains(&kind) {
+                            Ok(kind)
+                        } else {
+                            Err(refusal::PLAN_ROUTE)
+                        }
+                    );
+                }
+                work.resolution.kind = None;
+            }
+        }
+    }
+
+    #[test]
+    fn intake_coverage_uses_the_catalog_title_across_groups() {
+        let episode = |title, group, number| {
+            coverage_key(title, group, IntakeKind::Series, Some(1), Some(number))
+        };
+        assert_eq!(
+            episode(Some("title"), "parsed", 1),
+            episode(Some("title"), "corrected", 1),
+        );
+        assert_ne!(
+            episode(Some("title"), "parsed", 1),
+            episode(Some("title"), "parsed", 2),
+        );
+        assert_ne!(
+            episode(Some("title"), "parsed", 1),
+            episode(Some("other"), "parsed", 1),
+        );
+        assert_ne!(episode(None, "parsed", 1), episode(None, "corrected", 1));
+    }
+
+    #[test]
+    fn intake_routes_preserve_the_disabled_facet_reason() {
+        let name = parse_name("Sample.2020.S01E01.720p.mkv").unwrap();
+        let work = work_fixture(vec![route_fixture(IntakeKind::Anime)]);
+        let mut title = provisional_title(&name, MediaFacet::Anime);
+        title.library_id = "Anime".into();
+        title.root_folder_id = "root".into();
+        for title in [Some(&title), None] {
+            assert_eq!(
+                route_for(&work, &name, title, &[MediaFacet::Anime]).unwrap_err(),
+                refusal::PLAN_FACET_DISABLED,
+            );
+        }
+    }
+
+    #[test]
+    fn intake_naming_rejects_unsafe_catalog_paths_and_sanitizes_generated_components() {
+        let route = route_fixture(IntakeKind::Series);
+        let name = parse_name("Sample.2020.S01E01.720p.mkv").unwrap();
+        let mut title = provisional_title(&name, MediaFacet::Series);
+        let render = |title: &Title| {
+            let naming = crate::library::naming_names::intake_naming_title(title, None);
+            route.naming.render(
+                &naming,
+                &route.root_path,
+                &name.parsed,
+                "mkv",
+                Some((1, 1)),
+                None,
+            )
+        };
+        for path in ["/other/Sample", "/library/../other", "/library/Show?"] {
+            title.folder_path = Some(path.into());
+            assert_eq!(render(&title), None, "{path}");
+        }
+        #[cfg(unix)]
+        {
+            title.folder_path = Some("/library/Show\\escape".into());
+            assert_eq!(render(&title), None);
+        }
+        title.folder_path = None;
+        title.name = "Sample/Show?*".into();
+        let (folder, filename) = render(&title).unwrap();
+        assert_eq!(folder, "Sample Show/Season 1");
+        assert!(!filename.contains(['/', '\\', '?', '*']));
+        assert!(filename.ends_with(".mkv"));
+
+        let mut configuration = serde_json::to_value(&route.naming).unwrap();
+        configuration["season_template"] = "Season {season}/unexpected".into();
+        let naming: IntakeNaming = serde_json::from_value(configuration).unwrap();
+        let title = crate::library::naming_names::intake_naming_title(&title, None);
+        assert_eq!(
+            naming.render(
+                &title,
+                &route.root_path,
+                &name.parsed,
+                "mkv",
+                Some((1, 1)),
+                None
+            ),
+            None,
+        );
+    }
 
     fn series(id: &str, year: i64) -> LocalTitle {
         LocalTitle {

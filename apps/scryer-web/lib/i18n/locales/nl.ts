@@ -17367,6 +17367,10 @@ const nl: LocaleDictionary = {
   "intake.refusal.profileName":
     "Voer een profielnaam van maximaal 128 bytes in.",
   "intake.refusal.profileNotFound": "Het profiel is niet gevonden.",
+  "intake.refusal.planVersion":
+    "Het voorbeeld is gewijzigd. Vernieuw de pagina voordat je opnieuw begint.",
+  "intake.refusal.planKindRequired":
+    "Kies een mediacategorie voor de nieuwe titel.",
   "intake.refusal.scanFailed": "De invoerscan kon niet doorgaan.",
   "intake.refusal.globInvalid":
     "Het globpatroon is ongeldig of gebruikt niet-ondersteunde syntaxis.",

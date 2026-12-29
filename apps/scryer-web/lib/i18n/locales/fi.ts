@@ -17240,6 +17240,9 @@ const fi: LocaleDictionary = {
   "intake.refusal.requestReused": "Pyyntö kuuluu toiseen tarkistukseen.",
   "intake.refusal.profileName": "Anna profiilille enintään 128 tavun nimi.",
   "intake.refusal.profileNotFound": "Profiilia ei löytynyt.",
+  "intake.refusal.planVersion":
+    "Esikatselu muuttui. Päivitä sivu ennen uutta käynnistystä.",
+  "intake.refusal.planKindRequired": "Valitse uudelle nimikkeelle medialuokka.",
   "intake.refusal.scanFailed":
     "Saapuvien tiedostojen tarkistus ei voinut jatkua.",
   "intake.refusal.globInvalid":

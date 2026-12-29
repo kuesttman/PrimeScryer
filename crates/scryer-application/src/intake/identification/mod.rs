@@ -111,6 +111,7 @@ pub struct PlanStatus {
     pub state: PlanState,
     pub routes: Vec<PlanRoute>,
     pub reason: Option<String>,
+    pub version: i64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -118,6 +119,7 @@ pub struct GroupResolution {
     pub title_id: Option<String>,
     pub season: Option<u32>,
     pub keep: bool,
+    pub kind: Option<IntakeKind>,
 }
 
 #[derive(Clone, Debug)]
@@ -129,11 +131,20 @@ pub struct PlanGroup {
     pub version: i64,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PlanPhase {
+    Classify,
+    Reset,
+    Replay,
+}
+
 #[derive(Clone, Debug)]
 pub struct PlanWork {
     pub batch_id: String,
     pub owner_id: String,
     pub cursor: i64,
+    pub version: i64,
+    pub phase: PlanPhase,
     pub source: InventorySource,
     pub routes: Vec<PlanRoute>,
     pub group: Option<PlanGroup>,
@@ -242,7 +253,7 @@ pub struct CatalogTarget {
     pub episode_id: Option<String>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct CatalogPair {
     pub id: String,
     pub path: String,
@@ -266,6 +277,7 @@ pub trait IdentificationRepository: Send + Sync {
         owner: &str,
         batch: &str,
         revision: i64,
+        expected_plan_version: Option<i64>,
         routes: Vec<PlanRoute>,
     ) -> AppResult<()>;
     async fn status(&self, owner: &str, batch: &str) -> AppResult<Option<PlanStatus>>;
@@ -278,6 +290,8 @@ pub trait IdentificationRepository: Send + Sync {
         resolution: GroupResolution,
     ) -> AppResult<()>;
     async fn work(&self) -> AppResult<Option<PlanWork>>;
+    async fn reset_page(&self, work: &PlanWork) -> AppResult<()>;
+    async fn replay_page(&self, work: &PlanWork, disabled: &[MediaFacet]) -> AppResult<()>;
     async fn observed(&self, work: &PlanWork) -> AppResult<Vec<ObservedFile>>;
     async fn catalog_targets(&self, targets: &[CatalogTarget]) -> AppResult<Vec<TargetFacts>>;
     async fn save(&self, work: &PlanWork, items: Vec<PlannedItem>) -> AppResult<()>;
@@ -317,6 +331,7 @@ impl Identification {
         actor: &User,
         batch: &str,
         revision: i64,
+        expected_plan_version: Option<i64>,
         selections: Vec<RouteSelection>,
     ) -> AppResult<()> {
         super::inventory::check_id(batch, refusal::BATCH_NOT_FOUND)?;
@@ -329,6 +344,10 @@ impl Identification {
             })
         {
             return Err(refused(refusal::PLAN_ROUTE));
+        }
+        for selection in &selections {
+            app.ensure_facet_enabled(&selection.kind.facet(), "Intake identification")
+                .await?;
         }
         let libraries = manageable_libraries(app, actor).await?;
         let drive_roots = app.drive_connections()?.roots().await?;
@@ -361,7 +380,9 @@ impl Identification {
                 naming: app.intake_naming(&facet).await?,
             });
         }
-        self.store.start(&actor.id, batch, revision, routes).await?;
+        self.store
+            .start(&actor.id, batch, revision, expected_plan_version, routes)
+            .await?;
         self.wake.notify_one();
         Ok(())
     }
@@ -389,9 +410,10 @@ impl Identification {
         version: i64,
         resolution: GroupResolution,
     ) -> AppResult<()> {
-        if (resolution.keep && (resolution.season.is_some() || resolution.title_id.is_some()))
-            || (!resolution.keep && resolution.season.is_none() && resolution.title_id.is_none())
-        {
+        let has_correction = resolution.season.is_some()
+            || resolution.title_id.is_some()
+            || resolution.kind.is_some();
+        if resolution.keep == has_correction {
             return Err(refused(refusal::GROUP_RESOLUTION));
         }
         check_group_id(group)?;
@@ -399,6 +421,17 @@ impl Identification {
             .status(app, actor, batch)
             .await?
             .ok_or_else(|| refused(refusal::PLAN_STATE))?;
+        if let Some(kind) = resolution.kind {
+            if !status
+                .routes
+                .iter()
+                .any(|route| route.selection.kind == kind)
+            {
+                return Err(refused(refusal::GROUP_RESOLUTION));
+            }
+            app.ensure_facet_enabled(&kind.facet(), "Intake identification")
+                .await?;
+        }
         if let Some(id) = &resolution.title_id {
             if id.len() > 255 || id.is_empty() {
                 return Err(refused(refusal::GROUP_RESOLUTION));
@@ -414,6 +447,9 @@ impl Identification {
                     title.library_id == route.selection.library_id
                         && title.root_folder_id == route.selection.root_id
                         && title.facet == route.selection.kind.facet()
+                        && resolution
+                            .kind
+                            .is_none_or(|kind| kind == route.selection.kind)
                 })
             }) {
                 return Err(refused(refusal::GROUP_RESOLUTION));
@@ -460,8 +496,8 @@ impl Identification {
         after: Option<&str>,
         first: u32,
     ) -> AppResult<InventoryList<PlanGroup>> {
-        self.ready(app, actor, batch).await?;
-        let scope = format!("{batch}:groups:");
+        let status = self.ready(app, actor, batch).await?;
+        let scope = format!("{batch}:{}:groups:", status.version);
         let sequence = page_after(&scope, after, first)?;
         let groups = self.store.groups(batch, sequence, first + 1).await?;
         Ok(page(groups, first, &scope, |group| group.sequence))
@@ -476,41 +512,26 @@ impl Identification {
         after: Option<&str>,
         first: u32,
     ) -> AppResult<InventoryList<PlannedItem>> {
-        self.ready(app, actor, batch).await?;
+        let status = self.ready(app, actor, batch).await?;
         check_group_id(group)?;
-        let scope = format!("{batch}:items:{group}:");
+        let scope = format!("{batch}:{}:items:{group}:", status.version);
         let sequence = page_after(&scope, after, first)?;
         let items = self.store.items(batch, group, sequence, first + 1).await?;
         Ok(page(items, first, &scope, |item| item.file.sequence))
     }
 
     pub async fn run(&self, app: &AppUseCase, shutdown: CancellationToken) {
-        loop {
-            let result = tokio::select! {
-                _ = shutdown.cancelled() => return,
-                result = self.step(app) => result,
-            };
-            let retry = result.is_err();
-            match result {
-                Ok(true) => continue,
-                Ok(false) => {}
-                Err(_) => tracing::warn!("intake identification could not advance"),
-            }
-            tokio::select! {
-                _ = shutdown.cancelled() => return,
-                _ = self.wake.notified() => {},
-                _ = tokio::time::sleep(Duration::from_secs(30)), if retry => {},
-            }
-        }
+        run_worker(&self.wake, shutdown, || self.step(app)).await;
     }
 
     async fn step(&self, app: &AppUseCase) -> AppResult<bool> {
         let Some(work) = self.store.work().await? else {
             return Ok(false);
         };
-        let result = self.process(app, &work).await;
-        if let Err(error) = result {
-            let reason = error.reason().unwrap_or(refusal::PLAN_FAILED);
+        if let Err(error) = self.process(app, &work).await {
+            let Some(reason) = definitive_refusal(&error) else {
+                return Err(error);
+            };
             tracing::warn!(reason, "intake identification stopped");
             self.store.fail(&work, reason).await?;
         }
@@ -532,10 +553,77 @@ impl Identification {
         app.require_app_permission(&actor, AppPermission::ManageSystemSettings)
             .await?;
         check_library_access(app, &actor, &work.routes).await?;
-        let disabled = app.disabled_facets().await?;
-        let files = self.store.observed(work).await?;
-        let plan = classify_page(app, self, work, &disabled, files).await?;
-        self.store.save(work, plan).await
+        match work.phase {
+            PlanPhase::Reset => self.store.reset_page(work).await,
+            PlanPhase::Replay => {
+                let disabled = app.disabled_facets().await?;
+                self.store.replay_page(work, &disabled).await
+            }
+            PlanPhase::Classify => {
+                let disabled = app.disabled_facets().await?;
+                let files = self.store.observed(work).await?;
+                let plan = classify_page(app, self, work, &disabled, files).await?;
+                self.store.save(work, plan).await
+            }
+        }
+    }
+}
+
+async fn run_worker<F: std::future::Future<Output = AppResult<bool>>>(
+    wake: &Notify,
+    shutdown: CancellationToken,
+    mut step: impl FnMut() -> F,
+) {
+    let mut retry = RetryDelay::default();
+    loop {
+        let result = tokio::select! {
+            _ = shutdown.cancelled() => return,
+            result = step() => result,
+        };
+        match result {
+            Ok(progress) => {
+                retry = RetryDelay::default();
+                if !progress {
+                    tokio::select! {
+                        _ = shutdown.cancelled() => return,
+                        _ = wake.notified() => {},
+                    }
+                }
+            }
+            Err(_) => {
+                let delay = retry.next();
+                tracing::warn!(
+                    ?delay,
+                    "intake identification will retry its current checkpoint"
+                );
+                tokio::select! {
+                    _ = shutdown.cancelled() => return,
+                    _ = tokio::time::sleep(delay) => {},
+                }
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct RetryDelay(Duration);
+
+impl RetryDelay {
+    fn next(&mut self) -> Duration {
+        self.0 = (self.0 * 2).clamp(Duration::from_secs(1), Duration::from_secs(30));
+        self.0
+    }
+}
+
+fn definitive_refusal(error: &AppError) -> Option<&'static str> {
+    match error {
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. } => {
+            Some(error.reason().unwrap_or(refusal::PLAN_ROUTE))
+        }
+        AppError::ValidationRefused { reason, .. } if *reason == refusal::PLAN_ROUTE => {
+            Some(refusal::PLAN_ROUTE)
+        }
+        _ => None,
     }
 }
 

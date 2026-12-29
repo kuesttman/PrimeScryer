@@ -17459,6 +17459,9 @@ const pt_BR: LocaleDictionary = {
     "Esta solicitação pertence a outra varredura.",
   "intake.refusal.profileName": "Informe um nome de perfil de até 128 bytes.",
   "intake.refusal.profileNotFound": "O perfil não foi encontrado.",
+  "intake.refusal.planVersion":
+    "A prévia mudou. Atualize a página antes de iniciá-la novamente.",
+  "intake.refusal.planKindRequired": "Escolha o tipo de mídia do novo título.",
   "intake.refusal.scanFailed": "A varredura da entrada não pôde continuar.",
   "intake.refusal.globInvalid":
     "O padrão glob é inválido ou usa sintaxe incompatível.",
