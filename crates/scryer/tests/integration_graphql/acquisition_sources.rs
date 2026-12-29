@@ -843,7 +843,7 @@ async fn acquisition_source_connection_tests_only_caps_and_redacts_the_result() 
         let actor = ctx.app.find_or_create_default_user().await.unwrap();
         let disabled = source_request(
             &schema,
-            "mutation { updateAcquisitionSettings(input: {enabled: false}) { enabled } }",
+            "mutation { updateAcquisitionSettings(input: {enabled: false, pollIntervalSeconds: 60, longTailBackfillMaxScopesPerCycle: 500, longTailReconvergeDays: 0}) { enabled } }",
             &actor,
         ).await;
         assert_no_errors(&disabled);
