@@ -236,8 +236,15 @@ impl AppUseCase {
         let source = store
             .attach(SourceAttachment::New(Box::new(indexer)), limits)
             .await?;
-        self.ensure_indexer_routing_entry_for_indexer(actor, &source.native_ref)
-            .await?;
+        // The source and its indexer are already committed and inert. Failing here
+        // would invite a retry that creates a second pair; startup backfills the
+        // missing routing entry.
+        if let Err(error) = self
+            .ensure_indexer_routing_entry_for_indexer(actor, &source.native_ref)
+            .await
+        {
+            tracing::warn!(indexer_id = %source.native_ref, %error, "failed to write routing for a new acquisition source");
+        }
         self.publish_indexers_changed();
         Ok(source)
     }
