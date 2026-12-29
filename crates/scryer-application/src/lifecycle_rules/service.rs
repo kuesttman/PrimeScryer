@@ -7,7 +7,7 @@
 //!
 //! [`preview_lifecycle_rule`]: AppUseCase::preview_lifecycle_rule
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use chrono::Utc;
 use scryer_domain::{
@@ -32,6 +32,10 @@ use crate::rules::builder_model::{BuilderFamily, BuilderModelChange, resolved_bu
 use crate::{AppError, AppResult, AppUseCase};
 use scryer_rules::lifecycle_actions::scan_lifecycle_action_heads;
 use scryer_rules::validation::ValidationDiagnostic;
+
+use super::file_tags::{
+    FileTagPreviewStatus, FileTagPreviews, merge_preview, preview_checks, preview_only,
+};
 
 /// Upper bound on how many titles one preview may evaluate. Preview is
 /// synchronous and builds a fact snapshot per title, so the cap is what keeps a
@@ -175,6 +179,9 @@ pub(crate) fn action_refusal_for(
     rule_set: &LifecycleRuleSet,
     declared: &LifecycleDeclaredActions,
 ) -> Option<&'static str> {
+    if declared.marks_file_tags() {
+        return Some(crate::error_reasons::lifecycle::FILE_TAG_PREVIEW_ONLY);
+    }
     (rule_set.state == LifecycleRuleState::Enabled
         && declared.destructive
         && rule_set.max_titles_per_run.is_none())
@@ -199,6 +206,8 @@ pub struct LifecyclePreviewResult {
     pub source_content_hash: String,
     pub evaluated_at: chrono::DateTime<Utc>,
     pub titles: Vec<LifecyclePreviewTitleResult>,
+    /// Checks grouped by stable file ID, with one result per tag definition.
+    pub file_tags: FileTagPreviews,
 }
 
 /// One title's outcome. `outcome` is `None` exactly when `error` is set: a rule
@@ -507,6 +516,12 @@ impl AppUseCase {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
 
+        let mutation = self
+            .services
+            .customization
+            .lifecycle_rule_mutation_lock
+            .lock()
+            .await;
         let mut rule_set = self.require_lifecycle_rule_set(rule_set_id).await?;
         refuse_system_rule_edit(&rule_set)?;
         let current_revision = self
@@ -544,6 +559,9 @@ impl AppUseCase {
             &rule_set.library_ids,
         )
         .await?;
+        if rule_set.evaluates() && prepared.declared.marks_file_tags() {
+            return Err(preview_only());
+        }
         self.require_person_fact_authority(actor, &prepared.rego_source, &rule_set.id)
             .await?;
 
@@ -602,6 +620,7 @@ impl AppUseCase {
             rule_set.disarm_after_edit();
         }
         rule_set.updated_at = now;
+        drop(mutation);
         // The new source may read watch progress, or stop reading it.
         self.runtime
             .integrations
@@ -1040,6 +1059,24 @@ impl AppUseCase {
 
         let mut titles = self.select_preview_titles(&request.selection).await?;
         titles.retain(|title| library_ids.is_empty() || library_ids.contains(&title.library_id));
+        let mut file_tags = FileTagPreviews::new();
+        let mut file_subjects: HashMap<String, BTreeSet<String>> = HashMap::new();
+        let previews_file_tags = declared.marks_file_tags();
+        let definitions = if previews_file_tags {
+            let disabled = self.disabled_facets().await?;
+            titles.retain(|title| !disabled.contains(&title.facet));
+            let scan =
+                scan_lifecycle_action_heads(&policy.rego_source, &policy.id).map_err(|e| {
+                    AppError::validation_refused(
+                        crate::error_reasons::lifecycle::RULE_VALIDATION_FAILED,
+                        e.to_string(),
+                    )
+                })?;
+            self.require_file_tag_check_definitions(&scan.file_tag_codes)
+                .await?
+        } else {
+            HashMap::new()
+        };
         let (result_limit, selected_subjects) = match &request.selection {
             LifecyclePreviewSelection::Library { limit, .. } => (
                 limit
@@ -1361,7 +1398,8 @@ impl AppUseCase {
                         decision
                     });
 
-                    let (outcome, reason_codes, error, actions) =
+                    let excluded = subject.excluded_by(&title.id, &exclusions);
+                    let (mut outcome, reason_codes, mut error, mut actions) =
                         match (decision, evaluated.errors.first()) {
                             (Some(decision), _) => (
                                 Some(decision.outcome),
@@ -1386,6 +1424,60 @@ impl AppUseCase {
                                 None,
                             ),
                         };
+                    if let Some(decided) = &mut actions
+                        && !decided.mark_file_tags.is_empty()
+                    {
+                        match preview_checks(
+                            &decided.mark_file_tags,
+                            &subject.files,
+                            &title.id,
+                            &definitions,
+                        ) {
+                            Ok(checks) => {
+                                let status = checks.iter().map(|check| check.status).max();
+                                if !excluded {
+                                    merge_preview(&mut file_tags, checks);
+                                }
+                                decided.mark_file_tags.clear();
+                                if decided.is_empty() {
+                                    outcome = Some(match status {
+                                        Some(FileTagPreviewStatus::Marked) => {
+                                            LifecycleOutcome::Match
+                                        }
+                                        Some(FileTagPreviewStatus::Indeterminate) => {
+                                            LifecycleOutcome::Unknown
+                                        }
+                                        _ => LifecycleOutcome::NoMatch,
+                                    });
+                                    actions = None;
+                                }
+                            }
+                            Err(refusal) => {
+                                error = Some((
+                                    refusal
+                                        .validation_reason()
+                                        .expect("file tag preview uses coded refusals"),
+                                    refusal.to_string(),
+                                ));
+                                outcome = None;
+                                actions = None;
+                            }
+                        }
+                    }
+                    // A shared file can belong to an evaluated episode even
+                    // when that episode emitted no check for it.
+                    if previews_file_tags && !excluded && outcome.is_some() {
+                        for file in subject
+                            .files
+                            .iter()
+                            .filter(|file| file.title_id == title.id)
+                        {
+                            file_subjects
+                                .entry(file.id.clone())
+                                .or_default()
+                                .insert(subject.id.clone());
+                        }
+                    }
                     let (error_code, error) = error.unzip();
 
                     let facts = if facts_visible {
@@ -1402,12 +1494,13 @@ impl AppUseCase {
                     } else {
                         None
                     };
-                    let excluded = subject.excluded_by(&title.id, &exclusions);
                     // A match is first given the estimate a new candidate would
                     // get; the open candidates are read once for the whole page
                     // below and replace it with their real due time.
-                    let due_at = (!excluded && outcome == Some(LifecycleOutcome::Match))
-                        .then(|| evaluated_at + chrono::Duration::days(grace_days));
+                    let due_at = (!excluded
+                        && !previews_file_tags
+                        && outcome == Some(LifecycleOutcome::Match))
+                    .then(|| evaluated_at + chrono::Duration::days(grace_days));
                     counted_subjects.insert(subject_key);
                     results.push(LifecyclePreviewTitleResult {
                         evaluation_key: evaluation.stored_key().to_string(),
@@ -1505,11 +1598,15 @@ impl AppUseCase {
                 "preview subject is missing, outside the rule libraries, or does not belong to the selected titles and scope",
             ));
         }
+        for (file_id, file) in &mut file_tags {
+            file.subject_ids = file_subjects.remove(file_id).unwrap_or_default();
+        }
         Ok(LifecyclePreviewResult {
             rule_set_id,
             source_content_hash,
             evaluated_at,
             titles: results,
+            file_tags,
         })
     }
 
@@ -1722,6 +1819,8 @@ impl AppUseCase {
         scan: &scryer_rules::lifecycle_actions::LifecycleActionScan,
         library_ids: &[String],
     ) -> AppResult<()> {
+        self.require_file_tag_check_definitions(&scan.file_tag_codes)
+            .await?;
         let labels: Vec<String> = declared
             .add_tags
             .iter()
@@ -1818,6 +1917,13 @@ impl AppUseCase {
         library_ids: &[String],
     ) -> AppResult<Vec<(&'static str, ValidationDiagnostic)>> {
         let mut diagnostics = Vec::new();
+        diagnostics.extend(
+            self.file_tag_check_definitions(&scan.file_tag_codes)
+                .await?
+                .1
+                .into_iter()
+                .map(|diagnostic| (diagnostic.code, diagnostic)),
+        );
         let tag_literals: Vec<_> = scan
             .add_tags
             .iter()
@@ -2215,9 +2321,10 @@ fn lifecycle_rule_detail(
 /// chosen by its reason code.
 pub(crate) fn stored_actions_refused(reason: &'static str) -> AppError {
     use crate::error_reasons::lifecycle::{
-        RULE_ACTIONS_UNREADABLE, RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN,
+        FILE_TAG_PREVIEW_ONLY, RULE_ACTIONS_UNREADABLE, RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN,
     };
     let message = match reason {
+        FILE_TAG_PREVIEW_ONLY => "File tag actions are only available in preview.",
         RULE_ACTIONS_UNREADABLE => {
             "this rule was saved before rules declared their own actions; save its source again to use it"
         }

@@ -3151,6 +3151,7 @@ const zh_CN: LocaleDictionary = {
     "文件或文件夹归属已变更。套用前请刷新预览。",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "继续前请确认列出的永久删除项目。",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "文件标签不存在。",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "无法修改计算生成的文件标签及其定义。",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -11861,6 +11862,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleFileQuality": "检测到的文件质量（例如 2160P、1080P）",
   "settings.refLifecycleFileVideoCodec":
     "文件的视频编解码器（例如 H.265、H.264）",
+  "settings.refLifecycleFileId": "媒体文件的固定 ID。",
   "settings.refLifecycleFileIs3d":
     "媒体中继数据宣告 3D 视频时为 true。False 表示未检测到，包含尚未分析的文件。",
   "settings.refLifecycleFileVideoWidth": "以像素为单位的视频宽度",
@@ -12737,6 +12739,10 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LIFECYCLE_MOVE_LIBRARY_NOT_FOUND": "此移动指定的媒体库不存在。",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "此移动指定的根文件夹不是已设置的媒体库根目录。",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "文件标签操作仅可在预览中使用。",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "此文件不在被评估项目的有效文件中。",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "规则对此对象既未给出决定，也未报告错误。",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -13502,6 +13508,8 @@ const zh_CN: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_season_keep": "转码整季并保留原始文件",
   "ruleOutput.lifecycle.transcode_season_replace": "转码整季并替换原始文件",
   "ruleOutput.lifecycle.transcode_episode_keep": "转码单集并保留原始文件",
+  "ruleOutput.lifecycle.mark_file_tags": "检查文件标签",
+  "ruleOutput.lifecycle.mark_file_tags_episode": "检查单集文件标签",
   "ruleOutput.lifecycle.transcode_episode_replace": "转码单集并替换原始文件",
   "ruleSubject.lifecycle.title": "作品",
   "ruleSubject.lifecycle.season": "季",

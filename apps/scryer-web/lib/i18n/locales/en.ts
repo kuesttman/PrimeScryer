@@ -51,6 +51,7 @@ const en: LocaleDictionary = {
     "Files or folder ownership changed. Refresh the preview before applying.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirm the listed permanent deletions before continuing.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "The file tag does not exist.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Computed file tags and their definitions cannot be changed.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -11629,6 +11630,7 @@ const en: LocaleDictionary = {
     "Detected quality of the file (for example 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Video codec of the file (for example H.265, H.264)",
+  "settings.refLifecycleFileId": "Stable ID of the media file.",
   "settings.refLifecycleFileIs3d":
     "True when media metadata declares 3D video. False means not detected, including files not yet analyzed.",
   "settings.refLifecycleFileVideoWidth": "Video width in pixels",
@@ -14281,6 +14283,10 @@ const en: LocaleDictionary = {
     "The library this move names does not exist.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "The root folder this move names is not a configured library root.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "File tag actions are only available in preview.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "The file is outside the live files of the evaluated subject.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "The rule gave this subject neither a decision nor an error.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15024,6 +15030,8 @@ const en: LocaleDictionary = {
     "Transcode season, replacing the original",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Transcode episode, keeping the original",
+  "ruleOutput.lifecycle.mark_file_tags": "File tag checks",
+  "ruleOutput.lifecycle.mark_file_tags_episode": "Episode file tag checks",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Transcode episode, replacing the original",
   "ruleSubject.lifecycle.title": "Title",

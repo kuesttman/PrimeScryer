@@ -52,6 +52,7 @@ const da: LocaleDictionary = {
     "Filer eller ejerskab af mapper er ændret. Opdater forhåndsvisningen, før du anvender.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bekræft de viste permanente sletninger, før du fortsætter.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "Filtagget findes ikke.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Beregnede filmærker og deres definitioner kan ikke ændres.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -11872,6 +11873,7 @@ const da: LocaleDictionary = {
     "Filens registrerede kvalitet (f.eks. 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Filens videocodec (f.eks. H.265, H.264)",
+  "settings.refLifecycleFileId": "Mediefilens stabile id.",
   "settings.refLifecycleFileIs3d":
     "true, når mediemetadata angiver 3D-video. false betyder ikke registreret, inklusive filer, der endnu ikke er analyseret.",
   "settings.refLifecycleFileVideoWidth": "Videobredde i pixels",
@@ -14567,6 +14569,10 @@ const da: LocaleDictionary = {
     "Det bibliotek, denne flytning angiver, findes ikke.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Den rodmappe, denne flytning angiver, er ikke en konfigureret biblioteksrod.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "Handlinger med filtags er kun tilgængelige i forhåndsvisningen.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "Filen er ikke blandt de aktuelle filer for det element, der evalueres.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "Reglen gav hverken en beslutning eller en fejl for dette emne.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15320,6 +15326,9 @@ const da: LocaleDictionary = {
     "Transkod sæson, erstat originalen",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Transkod afsnit, behold originalen",
+  "ruleOutput.lifecycle.mark_file_tags": "Kontrol af filtags",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Kontrol af afsnittets filtags",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Transkod afsnit, erstat originalen",
   "ruleSubject.lifecycle.title": "Titel",

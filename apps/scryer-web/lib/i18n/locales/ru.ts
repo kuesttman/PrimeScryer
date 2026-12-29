@@ -7521,6 +7521,10 @@ const ru: LocaleDictionary = {
     "Библиотека, указанная для перемещения, не существует.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Корневая папка, указанная для перемещения, не является настроенным корнем библиотеки.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "Действия с метками файлов доступны только в предварительном просмотре.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "Файл не входит в список активных файлов проверяемого элемента.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "Правило не дало этому объекту ни решения, ни ошибки.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -13517,6 +13521,7 @@ const ru: LocaleDictionary = {
     "Одно из значений manual, public_list или personal_list; отсутствует с причиной title_not_requested, если тайтл создан не по запросу",
   "settings.refLifecycleFactsRequestListNameValue":
     "Название этого общедоступного списка; отсутствует с причиной no_public_request_list для ручных запросов и запросов из личных списков, поскольку название личного списка никогда не раскрывается",
+  "settings.refLifecycleFileId": "Постоянный идентификатор медиафайла.",
   "settings.refLifecycleFileIs3d":
     "True, если метаданные медиафайла указывают на 3D-видео. False означает, что оно не обнаружено, в том числе для ещё не проанализированных файлов.",
   "settings.requestRulesDefault":
@@ -14770,6 +14775,7 @@ const ru: LocaleDictionary = {
     "Файлы или принадлежность папок изменились. Обновите предпросмотр перед применением.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Подтвердите перечисленные безвозвратные удаления, чтобы продолжить.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "Метка файла не существует.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Вычисляемые теги файлов и их определения нельзя изменять.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -15146,6 +15152,9 @@ const ru: LocaleDictionary = {
     "Перекодировать сезон с заменой исходного",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Перекодировать эпизод с сохранением исходного",
+  "ruleOutput.lifecycle.mark_file_tags": "Проверка меток файлов",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Проверка меток файлов эпизода",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Перекодировать эпизод с заменой исходного",
   "ruleSubject.lifecycle.title": "Тайтл",

@@ -3569,6 +3569,7 @@ const ja: LocaleDictionary = {
     "ファイルまたはフォルダーの所有権が変更されました。適用する前にプレビューを更新してください。",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "続行する前に、一覧にある完全削除を確認してください。",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "ファイルタグが存在しません。",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "算出されたファイルタグとその定義は変更できません。",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -13251,6 +13252,7 @@ const ja: LocaleDictionary = {
     "検出されたファイルの品質（例: 2160P、1080P）",
   "settings.refLifecycleFileVideoCodec":
     "ファイルの動画コーデック（例: H.265、H.264）",
+  "settings.refLifecycleFileId": "メディアファイルの固定 ID。",
   "settings.refLifecycleFileIs3d":
     "メディアのメタデータで 3D 映像と宣言されている場合に true。false は検出されなかったことを意味し、まだ解析されていないファイルも含みます。",
   "settings.refLifecycleFileVideoWidth": "映像の幅（ピクセル）",
@@ -14207,6 +14209,10 @@ const ja: LocaleDictionary = {
     "この移動が指定するライブラリは存在しません。",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "この移動が指定するルートフォルダーは、設定済みのライブラリのルートではありません。",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "ファイルタグのアクションはプレビューでのみ利用できます。",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "このファイルは評価対象の有効なファイルに含まれていません。",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "ルールはこの対象に判定もエラーも返しませんでした。",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15032,6 +15038,9 @@ const ja: LocaleDictionary = {
     "シーズンをトランスコードして元のファイルを置き換える",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "エピソードをトランスコードして元のファイルを残す",
+  "ruleOutput.lifecycle.mark_file_tags": "ファイルタグの確認",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "エピソードのファイルタグの確認",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "エピソードをトランスコードして元のファイルを置き換える",
   "ruleSubject.lifecycle.title": "タイトル",

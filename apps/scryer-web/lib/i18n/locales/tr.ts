@@ -52,6 +52,7 @@ const tr: LocaleDictionary = {
     "Dosyalar veya klasör sahipliği değişti. Uygulamadan önce önizlemeyi yenileyin.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Devam etmeden önce listelenen kalıcı silmeleri onaylayın.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "Dosya etiketi bulunamadı.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Hesaplanan dosya etiketleri ve tanımları değiştirilemez.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -11663,6 +11664,7 @@ const tr: LocaleDictionary = {
     "Dosyanın algılanan kalitesi (ör. 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Dosyanın video kodeki (ör. H.265, H.264)",
+  "settings.refLifecycleFileId": "Medya dosyasının sabit kimliği.",
   "settings.refLifecycleFileIs3d":
     "Medya üst verisi 3D video bildiriyorsa true. false, henüz analiz edilmemiş dosyalar dahil, algılanmadığı anlamına gelir.",
   "settings.refLifecycleFileVideoWidth": "Piksel cinsinden video genişliği",
@@ -14323,6 +14325,10 @@ const tr: LocaleDictionary = {
     "Bu taşımanın adlandırdığı kitaplık yok.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Bu taşımanın adlandırdığı kök klasör yapılandırılmış bir kitaplık kökü değil.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "Dosya etiketi işlemleri yalnızca önizlemede kullanılabilir.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "Dosya, değerlendirilen öğenin etkin dosyaları arasında değil.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "Kural bu öğe için ne bir karar ne de bir hata verdi.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15069,6 +15075,9 @@ const tr: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_season_replace":
     "Sezonu dönüştür, özgünün yerine koy",
   "ruleOutput.lifecycle.transcode_episode_keep": "Bölümü dönüştür, özgünü koru",
+  "ruleOutput.lifecycle.mark_file_tags": "Dosya etiketi denetimleri",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Bölüm dosyası etiketi denetimleri",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Bölümü dönüştür, özgünün yerine koy",
   "ruleSubject.lifecycle.title": "Yapım",

@@ -55,6 +55,8 @@ const el: LocaleDictionary = {
     "Τα αρχεία ή η κυριότητα των φακέλων άλλαξαν. Ανανεώστε την προεπισκόπηση πριν από την εφαρμογή.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Επιβεβαιώστε τις οριστικές διαγραφές της λίστας πριν συνεχίσετε.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND":
+    "Η ετικέτα αρχείου δεν υπάρχει.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Οι υπολογιζόμενες ετικέτες αρχείων και οι ορισμοί τους δεν μπορούν να τροποποιηθούν.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -12123,6 +12125,7 @@ const el: LocaleDictionary = {
     "Ανιχνευμένη ποιότητα του αρχείου (για παράδειγμα 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Codec βίντεο του αρχείου (για παράδειγμα H.265, H.264)",
+  "settings.refLifecycleFileId": "Σταθερό αναγνωριστικό του αρχείου πολυμέσων.",
   "settings.refLifecycleFileIs3d":
     "True όταν τα μεταδεδομένα πολυμέσων δηλώνουν βίντεο 3D. Το false σημαίνει ότι δεν ανιχνεύθηκε, μαζί με αρχεία που δεν έχουν αναλυθεί ακόμα.",
   "settings.refLifecycleFileVideoWidth": "Πλάτος βίντεο σε pixel",
@@ -14898,6 +14901,10 @@ const el: LocaleDictionary = {
     "Η βιβλιοθήκη που ορίζει αυτή η μετακίνηση δεν υπάρχει.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Ο ριζικός φάκελος που ορίζει αυτή η μετακίνηση δεν είναι ρυθμισμένος ριζικός φάκελος βιβλιοθήκης.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "Οι ενέργειες ετικετών αρχείων διατίθενται μόνο στην προεπισκόπηση.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "Το αρχείο δεν ανήκει στα τρέχοντα αρχεία του στοιχείου που αξιολογείται.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "Ο κανόνας δεν έδωσε σε αυτό το αντικείμενο ούτε απόφαση ούτε σφάλμα.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15663,6 +15670,9 @@ const el: LocaleDictionary = {
     "Διακωδικοποίηση σεζόν με αντικατάσταση του πρωτοτύπου",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Διακωδικοποίηση επεισοδίου με διατήρηση του πρωτοτύπου",
+  "ruleOutput.lifecycle.mark_file_tags": "Έλεγχοι ετικετών αρχείων",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Έλεγχοι ετικετών αρχείων του επεισοδίου",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Διακωδικοποίηση επεισοδίου με αντικατάσταση του πρωτοτύπου",
   "ruleSubject.lifecycle.title": "Τίτλος",

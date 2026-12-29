@@ -743,6 +743,8 @@ export function excludeLifecycleSubjectInput(options: {
 /// Codes the server reports when a stored rule cannot be loaded for
 /// evaluation. Any other code reads as the generic notice.
 const LIFECYCLE_LOAD_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  LIFECYCLE_FILE_TAG_PREVIEW_ONLY:
+    "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY",
   LIFECYCLE_RULE_ACTIONS_UNREADABLE:
     "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE",
   LIFECYCLE_RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN:
@@ -758,6 +760,9 @@ export function lifecycleLoadRefusalKey(code: string): string {
 /// Preview failures the web words itself. The evaluator's own failures carry
 /// the engine's detail, which only the server's text has.
 const LIFECYCLE_PREVIEW_ERROR_KEYS: Readonly<Record<string, string>> = {
+  FILE_TAG_DEFINITION_NOT_FOUND: "error.reason.FILE_TAG_DEFINITION_NOT_FOUND",
+  LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT:
+    "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT",
   LIFECYCLE_PREVIEW_NO_DECISION: "error.reason.LIFECYCLE_PREVIEW_NO_DECISION",
 };
 

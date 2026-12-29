@@ -1427,3 +1427,33 @@ async fn file_tags_postgres() {
     file_tags_have_independent_sources(database.services.datastore()).await;
     database.finish().await;
 }
+
+async fn file_tag_definitions_by_code(datastore: StoreDatastore) {
+    use scryer_application::file_tags::FileTagRepository;
+
+    let case = Case::new(&datastore, "file-tag-definitions", Serves::Film).await;
+    let requested = [
+        "LOW_QUALITY".into(),
+        "ABSENT_TAG".into(),
+        "LOW_QUALITY".into(),
+    ];
+    let tags = case.store.definitions_by_code(&requested).await.unwrap();
+    assert_eq!(tags.len(), 1);
+    assert_eq!(tags[0].code, "LOW_QUALITY");
+}
+
+#[tokio::test]
+async fn file_tag_definitions_by_code_sqlite() {
+    let services = SqliteServices::new(":memory:").await.unwrap();
+    file_tag_definitions_by_code(services.datastore()).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a PostgreSQL test database"]
+async fn file_tag_definitions_by_code_postgres() {
+    let database = PostgresDatabase::create()
+        .await
+        .expect("PostgreSQL test database");
+    file_tag_definitions_by_code(database.services.datastore()).await;
+    database.finish().await;
+}

@@ -1056,6 +1056,7 @@ const cs: LocaleDictionary = {
     "Soubory nebo vlastnictví složky se změnily. Před použitím obnovte náhled.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Před pokračováním potvrďte uvedená trvalá smazání.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "Štítek souboru neexistuje.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Odvozené štítky souborů ani jejich definice nelze měnit.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -8780,6 +8781,7 @@ const cs: LocaleDictionary = {
     "Zjištěná kvalita souboru (například 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Video kodek souboru (například H.265, H.264)",
+  "settings.refLifecycleFileId": "Stálý identifikátor souboru médií.",
   "settings.refLifecycleFileIs3d":
     "True, když mediální metadata deklarují video 3D. False znamená nezjištěno, včetně souborů dosud neanalyzovaných.",
   "settings.refLifecycleFileVideoWidth": "Šířka videa v pixelech",
@@ -14385,6 +14387,10 @@ const cs: LocaleDictionary = {
     "Knihovna, kterou tento přesun uvádí, neexistuje.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Kořenová složka, kterou tento přesun uvádí, není nastaveným kořenem knihovny.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "Akce se štítky souborů jsou dostupné pouze v náhledu.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "Soubor nepatří mezi aktuální soubory vyhodnocované položky.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "Pravidlo pro tento subjekt nevrátilo rozhodnutí ani chybu.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -14783,6 +14789,9 @@ const cs: LocaleDictionary = {
     "Překódovat řadu a nahradit původní",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Překódovat epizodu a ponechat původní",
+  "ruleOutput.lifecycle.mark_file_tags": "Kontroly štítků souborů",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Kontroly štítků souborů epizody",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Překódovat epizodu a nahradit původní",
   "ruleSubject.lifecycle.title": "Titul",

@@ -160,6 +160,10 @@ impl LifecycleDeclaredActions {
         self.heads.contains(&head)
     }
 
+    pub fn marks_file_tags(&self) -> bool {
+        self.heads.iter().any(|head| head.marks_file_tags())
+    }
+
     /// Whether the source defines the head that applies `base`'s action at
     /// `level`. Decided actions name title heads; the level they were decided
     /// at is the subject's.
@@ -226,6 +230,8 @@ pub const fn playback_hold_class(head: LifecycleActionHead) -> LifecyclePlayback
         | Head::UnmonitorEpisode
         | Head::AddTags
         | Head::RemoveTags
+        | Head::MarkFileTags
+        | Head::MarkFileTagsEpisode
         | Head::FetchSubtitles
         | Head::FetchSeasonSubtitles
         | Head::FetchEpisodeSubtitles
@@ -353,6 +359,8 @@ fn actions_in_execution_order(actions: &LifecycleActions) -> Vec<OrderedAction> 
             Head::DeleteTitle,
             Some(Step::DeleteTitleAndFiles),
         ),
+        // Preview-only: report the head without creating an execution step.
+        (!actions.mark_file_tags.is_empty(), Head::MarkFileTags, None),
         (actions.notify.is_some(), Head::Notify, None),
     ]
     .into_iter()
@@ -697,6 +705,7 @@ mod tests {
                 notify: (bits & 2048 != 0).then(|| "Fixture".to_string()),
                 transcode_keep: None,
                 transcode_replace: None,
+                ..LifecycleActions::default()
             };
             let Ok(sequence) =
                 build_declared_action_sequence(&actions, LifecycleSubjectKind::Show, Some("7"))
@@ -739,6 +748,7 @@ mod tests {
                 notify: (bits & 2048 != 0).then(|| "Fixture".to_string()),
                 transcode_keep: None,
                 transcode_replace: None,
+                ..LifecycleActions::default()
             };
             hasher.update(
                 format!(

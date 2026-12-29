@@ -53,6 +53,7 @@ const hu: LocaleDictionary = {
     "A fájlok vagy a mappák tulajdonviszonya megváltozott. Alkalmazás előtt frissítse az előnézetet.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "A folytatás előtt erősítse meg a felsorolt végleges törléseket.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "A fájlcímke nem létezik.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "A számított fájlcímkék és a definícióik nem módosíthatók.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -11875,6 +11876,7 @@ const hu: LocaleDictionary = {
     "A fájl észlelt minősége (például 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "A fájl videokodekje (például H.265, H.264)",
+  "settings.refLifecycleFileId": "A médiafájl állandó azonosítója.",
   "settings.refLifecycleFileIs3d":
     "Igaz, ha a médiametaadatok 3D-videót jeleznek. A hamis azt jelenti, hogy nem észlelhető, a még nem elemzett fájlokat is beleértve.",
   "settings.refLifecycleFileVideoWidth": "Videószélesség pixelben",
@@ -14577,6 +14579,10 @@ const hu: LocaleDictionary = {
     "Az áthelyezés által megnevezett könyvtár nem létezik.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Az áthelyezés által megnevezett gyökérmappa nem beállított könyvtárgyökér.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "A fájlcímkézési műveletek csak az előnézetben érhetők el.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "A fájl nem tartozik az értékelt elem aktuális fájljai közé.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "A szabály ehhez az elemhez sem döntést, sem hibát nem adott.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15336,6 +15342,9 @@ const hu: LocaleDictionary = {
     "Évad átkódolása, az eredeti cseréjével",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Epizód átkódolása, az eredeti megtartásával",
+  "ruleOutput.lifecycle.mark_file_tags": "Fájlcímkék ellenőrzése",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Az epizód fájlcímkéinek ellenőrzése",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Epizód átkódolása, az eredeti cseréjével",
   "ruleSubject.lifecycle.title": "Cím",

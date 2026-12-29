@@ -696,6 +696,7 @@ const zh_TW: LocaleDictionary = {
     "檔案或資料夾歸屬已變更。套用前請重新整理預覽。",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "繼續前請確認列出的永久刪除項目。",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "檔案標籤不存在。",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "無法修改計算產生的檔案標籤及其定義。",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -8154,6 +8155,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refLifecycleFileQuality": "偵測到的檔案品質（例如 2160P、1080P）",
   "settings.refLifecycleFileVideoCodec":
     "檔案的視訊編解碼器（例如 H.265、H.264）",
+  "settings.refLifecycleFileId": "媒體檔案的固定 ID。",
   "settings.refLifecycleFileIs3d":
     "媒體中繼資料宣告 3D 視訊時為 true。False 表示未偵測到，包含尚未分析的檔案。",
   "settings.refLifecycleFileVideoWidth": "以像素為單位的視訊寬度",
@@ -13106,6 +13108,10 @@ const zh_TW: LocaleDictionary = {
   "error.reason.LIFECYCLE_MOVE_LIBRARY_NOT_FOUND": "此移動指定的媒體庫不存在。",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "此移動指定的根資料夾不是已設定的媒體庫根目錄。",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "檔案標籤動作僅能在預覽中使用。",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "這個檔案不在受評估項目的有效檔案中。",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "規則對此對象既未給出決定，也未回報錯誤。",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -13480,6 +13486,8 @@ const zh_TW: LocaleDictionary = {
   "ruleOutput.lifecycle.transcode_season_keep": "轉碼整季並保留原始檔案",
   "ruleOutput.lifecycle.transcode_season_replace": "轉碼整季並取代原始檔案",
   "ruleOutput.lifecycle.transcode_episode_keep": "轉碼單集並保留原始檔案",
+  "ruleOutput.lifecycle.mark_file_tags": "檢查檔案標籤",
+  "ruleOutput.lifecycle.mark_file_tags_episode": "檢查單集檔案標籤",
   "ruleOutput.lifecycle.transcode_episode_replace": "轉碼單集並取代原始檔案",
   "ruleSubject.lifecycle.title": "作品",
   "ruleSubject.lifecycle.season": "季",

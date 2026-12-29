@@ -53,6 +53,7 @@ const nb: LocaleDictionary = {
     "Filer eller mappeeierskap er endret. Oppdater forhåndsvisningen før du bruker endringen.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bekreft de oppførte permanente slettingene før du fortsetter.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "Filtaggen finnes ikke.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Beregnede filmerker og definisjonene deres kan ikke endres.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -11879,6 +11880,7 @@ const nb: LocaleDictionary = {
     "Oppdaget kvalitet for filen (for eksempel 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Videokodeken til filen (for eksempel H.265, H.264)",
+  "settings.refLifecycleFileId": "Mediefilens stabile ID.",
   "settings.refLifecycleFileIs3d":
     "Sann når mediemetadataene oppgir 3D-video. False betyr ikke oppdaget, inkludert filer som ikke er analysert ennå.",
   "settings.refLifecycleFileVideoWidth": "Videobredde i piksler",
@@ -14592,6 +14594,10 @@ const nb: LocaleDictionary = {
     "Biblioteket denne flyttingen angir, finnes ikke.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Rotmappen denne flyttingen angir, er ikke en konfigurert bibliotekrot.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "Handlinger for filtagger er bare tilgjengelige i forhåndsvisningen.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "Filen er ikke blant de gjeldende filene for elementet som evalueres.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "Regelen ga dette objektet verken en beslutning eller en feil.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15351,6 +15357,9 @@ const nb: LocaleDictionary = {
     "Omkod sesong og erstatt originalen",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Omkod episode og behold originalen",
+  "ruleOutput.lifecycle.mark_file_tags": "Kontroll av filtagger",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Kontroll av filtagger for episoden",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Omkod episode og erstatt originalen",
   "ruleSubject.lifecycle.title": "Tittel",

@@ -53,6 +53,7 @@ const sv: LocaleDictionary = {
     "Filer eller mappars ägarskap har ändrats. Uppdatera förhandsgranskningen innan du verkställer.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bekräfta de listade permanenta raderingarna innan du fortsätter.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "Filens tagg finns inte.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Beräknade filtaggar och deras definitioner kan inte ändras.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -11896,6 +11897,7 @@ const sv: LocaleDictionary = {
     "Filens identifierade kvalitet (till exempel 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Filens videokodek (till exempel H.265, H.264)",
+  "settings.refLifecycleFileId": "Mediefilens stabila ID.",
   "settings.refLifecycleFileIs3d":
     "Sant när mediemetadata anger 3D-video. False betyder inte identifierat, även för filer som inte analyserats än.",
   "settings.refLifecycleFileVideoWidth": "Videobredd i pixlar",
@@ -14623,6 +14625,10 @@ const sv: LocaleDictionary = {
     "Biblioteket som flytten anger finns inte.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Rotmappen som flytten anger är ingen konfigurerad biblioteksrot.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "Åtgärder för filtaggar är bara tillgängliga i förhandsvisningen.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "Filen ingår inte bland de aktuella filerna för objektet som utvärderas.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "Regeln gav objektet varken ett beslut eller ett fel.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15375,6 +15381,9 @@ const sv: LocaleDictionary = {
     "Koda om säsongen och ersätt originalet",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Koda om avsnittet och behåll originalet",
+  "ruleOutput.lifecycle.mark_file_tags": "Kontrollera filtaggar",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Kontrollera avsnittets filtaggar",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Koda om avsnittet och ersätt originalet",
   "ruleSubject.lifecycle.title": "Titel",

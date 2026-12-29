@@ -51,6 +51,7 @@ const fi: LocaleDictionary = {
     "Tiedostot tai kansion omistajuus muuttuivat. Päivitä esikatselu ennen käyttöönottoa.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Vahvista luetellut pysyvät poistot ennen jatkamista.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "Tiedostotunnistetta ei ole.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Laskettuja tiedostotunnisteita tai niiden määritelmiä ei voi muuttaa.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -11814,6 +11815,7 @@ const fi: LocaleDictionary = {
     "Tiedoston tunnistettu laatu (esimerkiksi 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Tiedoston videokoodekki (esimerkiksi H.265, H.264)",
+  "settings.refLifecycleFileId": "Mediatiedoston pysyvä tunniste.",
   "settings.refLifecycleFileIs3d":
     "Tosi, kun median metatiedot ilmoittavat 3D-videon. Epätosi tarkoittaa, ettei sitä havaittu, mukaan lukien vielä analysoimattomat tiedostot.",
   "settings.refLifecycleFileVideoWidth": "Videon leveys pikseleinä",
@@ -14521,6 +14523,10 @@ const fi: LocaleDictionary = {
     "Tämän siirron nimeämää kirjastoa ei ole olemassa.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Tämän siirron nimeämä juurikansio ei ole määritetty kirjaston juuri.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "Tiedostotunnisteiden toiminnot ovat käytettävissä vain esikatselussa.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "Tiedosto ei kuulu arvioitavan kohteen nykyisiin tiedostoihin.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "Sääntö ei antanut tälle kohteelle päätöstä eikä virhettä.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15272,6 +15278,9 @@ const fi: LocaleDictionary = {
     "Transkoodaa kausi ja korvaa alkuperäinen",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Transkoodaa jakso ja säilytä alkuperäinen",
+  "ruleOutput.lifecycle.mark_file_tags": "Tiedostotunnisteiden tarkistukset",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Jakson tiedostotunnisteiden tarkistukset",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Transkoodaa jakso ja korvaa alkuperäinen",
   "ruleSubject.lifecycle.title": "Nimike",

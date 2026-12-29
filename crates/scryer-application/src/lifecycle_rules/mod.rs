@@ -24,6 +24,7 @@ pub(crate) mod cross_level;
 pub mod declared_actions;
 pub mod evaluation;
 pub mod facts;
+pub mod file_tags;
 pub(crate) mod list_facts;
 pub(crate) mod live_reach;
 pub mod maintainerr;

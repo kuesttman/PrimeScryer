@@ -227,6 +227,8 @@ fn decided_action_head_sql(json: &DecidedActionsJson, head: LifecycleActionHead)
         Head::TranscodeSeasonReplace => at_level("season", json.is_set("transcode_replace")),
         Head::TranscodeEpisodeKeep => at_level("episode", json.is_set("transcode_keep")),
         Head::TranscodeEpisodeReplace => at_level("episode", json.is_set("transcode_replace")),
+        Head::MarkFileTags => json.is_non_empty_list("mark_file_tags"),
+        Head::MarkFileTagsEpisode => at_level("episode", json.is_non_empty_list("mark_file_tags")),
     }
 }
 
