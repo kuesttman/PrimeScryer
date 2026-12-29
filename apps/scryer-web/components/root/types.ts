@@ -9,6 +9,7 @@ export type ViewId =
   | "activity"
   | "calendar"
   | "lists"
+  | "file-tags"
   | "wanted"
   | "settings"
   | "logs"
