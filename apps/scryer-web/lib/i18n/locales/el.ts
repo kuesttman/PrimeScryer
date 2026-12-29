@@ -14957,8 +14957,6 @@ const el: LocaleDictionary = {
     "Η βιβλιοθήκη που ορίζει αυτή η μετακίνηση δεν υπάρχει.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Ο ριζικός φάκελος που ορίζει αυτή η μετακίνηση δεν είναι ρυθμισμένος ριζικός φάκελος βιβλιοθήκης.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Οι ενέργειες ετικετών αρχείων διατίθενται μόνο στην προεπισκόπηση.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Το αρχείο δεν ανήκει στα τρέχοντα αρχεία του στοιχείου που αξιολογείται.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

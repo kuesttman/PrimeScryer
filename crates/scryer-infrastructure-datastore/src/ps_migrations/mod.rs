@@ -254,6 +254,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0018_acquisition_sources.sql"
         ),
     },
+    PsMigration {
+        version: 19,
+        description: "file_tag_rule_work",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0019_file_tag_rule_work.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0019_file_tag_rule_work.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

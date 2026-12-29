@@ -14643,8 +14643,6 @@ const sr: LocaleDictionary = {
     "Библиотека коју ово премештање наводи не постоји.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Коренска фасцикла коју ово премештање наводи није подешена коренска фасцикла библиотеке.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Радње са ознакама датотека доступне су само у прегледу.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Датотека није међу активним датотекама ставке која се оцењује.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

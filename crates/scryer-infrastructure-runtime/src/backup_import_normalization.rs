@@ -41,6 +41,21 @@ pub use scryer_application::{
     validate_restore_manifest_table_set, validate_restore_manifest_table_set_in,
 };
 
+/// Local assignments kept by a legacy restore may outlive the replaced rules.
+/// Queue the ordinary facet-aware retirement after importing the rule snapshot.
+pub(crate) const QUEUE_RESTORED_ORPHAN_FILE_TAGS: &str = "
+    INSERT INTO ps_file_tag_rule_work (rule_id, facet, cursor)
+    SELECT orphan.rule_id, facets.facet, ''
+    FROM (
+        SELECT DISTINCT a.rule_id
+        FROM ps_file_tag_assignments a
+        LEFT JOIN lifecycle_rule_sets r ON r.id = a.rule_id
+        WHERE a.rule_id > '' AND r.id IS NULL
+    ) orphan
+    CROSS JOIN (SELECT 'anime' AS facet UNION ALL SELECT 'movie' UNION ALL SELECT 'series') facets
+    WHERE TRUE
+    ON CONFLICT (facet, rule_id) DO UPDATE SET cursor = excluded.cursor";
+
 pub fn normalize_import_object_for_target(
     table: &str,
     object: &mut JsonMap<String, JsonValue>,

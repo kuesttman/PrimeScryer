@@ -14678,8 +14678,6 @@ const sv: LocaleDictionary = {
     "Biblioteket som flytten anger finns inte.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Rotmappen som flytten anger är ingen konfigurerad biblioteksrot.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Åtgärder för filtaggar är bara tillgängliga i förhandsvisningen.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Filen ingår inte bland de aktuella filerna för objektet som utvärderas.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

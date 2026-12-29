@@ -486,6 +486,14 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "ps_file_tag_rule_work",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_file_tag_rule_unreached",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "ps_catalog_numbering_changes",
         classification: BackupTableClassification::Export,
     },
@@ -1947,6 +1955,10 @@ fn validate_upstream_table_set(
         .difference(manifest_tables)
         .filter(|table| {
             !(preserved.contains(*table)
+                || matches!(
+                    table.as_str(),
+                    "ps_file_tag_rule_work" | "ps_file_tag_rule_unreached"
+                )
                 || table.as_str() == "ps_catalog_offer_downloads"
                     && manifest_tables.contains("ps_catalog_sources"))
         })
@@ -2046,6 +2058,9 @@ fn preserved_primescryer_tables(
     if manifest_tables.contains("media_files") {
         preserved.remove("ps_media_file_release");
     }
+    // Walk state belongs to the restored rule and catalog snapshot.
+    preserved.remove("ps_file_tag_rule_work");
+    preserved.remove("ps_file_tag_rule_unreached");
     // A pre-identification bundle keeps the local dossier headers and their
     // expirables. A bundle carrying the headers resets the expirables before
     // the headers are removed, without touching the local blob manifest.
@@ -2298,6 +2313,16 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_file_tag_assignments",
         references: &["ps_file_tag_definitions"],
         instants: &["assigned_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_file_tag_rule_work",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_file_tag_rule_unreached",
+        references: &["ps_file_tag_rule_work"],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_numbering_changes",
@@ -4888,6 +4913,18 @@ mod restore_gate_tests {
             assert!(table_set.preserves("ps_test_sources"));
             assert!(!table_set.preserves("titles"));
         }
+    }
+
+    #[test]
+    fn bundle_before_file_tag_work_clears_the_local_cursor() {
+        let export_tables = backup_export_table_names();
+        let mut row_counts = bundle_of(export_tables.clone());
+        row_counts.remove("ps_file_tag_rule_work");
+        row_counts.remove("ps_file_tag_rule_unreached");
+        let table_set = validate_restore_manifest_table_set(&row_counts, &export_tables, None)
+            .expect("a bundle before file tag work restores");
+        assert!(!table_set.preserves("ps_file_tag_rule_work"));
+        assert!(!table_set.preserves("ps_file_tag_rule_unreached"));
     }
 
     #[test]

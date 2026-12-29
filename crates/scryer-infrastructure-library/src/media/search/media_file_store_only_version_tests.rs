@@ -1457,3 +1457,379 @@ async fn file_tag_definitions_by_code_postgres() {
     file_tag_definitions_by_code(database.services.datastore()).await;
     database.finish().await;
 }
+
+async fn rule_file_tag_reconciliation(datastore: StoreDatastore) {
+    use scryer_application::file_tags::{
+        FileTagRepository, RuleFileTagEvidence, RuleFileTagFile, RuleFileTagVerdict,
+    };
+    use scryer_domain::{LifecycleRuleSet, LifecycleRuleState, MediaFacet};
+
+    let case = Case::new(&datastore, "rule-tags", Serves::Film).await;
+    let now = Utc::now();
+    let mut rule = LifecycleRuleSet {
+        id: "tag-rule".into(),
+        name: "Tag rule".into(),
+        description: String::new(),
+        state: LifecycleRuleState::Enabled,
+        edited_since_enabled: false,
+        destructive_confirmed_revision: None,
+        library_ids: vec![],
+        system_owned: false,
+        current_revision_number: 1,
+        schedule: scryer_domain::default_lifecycle_rule_schedule(),
+        max_titles_per_run: None,
+        created_at: now,
+        updated_at: now,
+    };
+    run(
+        &datastore,
+        "INSERT INTO lifecycle_rule_sets (id, name, state, created_at, updated_at)
+        VALUES ({}, 'Tag rule', 'enabled', '2026-01-01', '2026-01-01')",
+        vec![text(&rule.id)],
+    )
+    .await;
+    let mark = |id: &str| RuleFileTagFile {
+        file_id: id.into(),
+        title_id: case.name.clone(),
+        library_id: format!("library-{}", case.name),
+        facet: MediaFacet::Movie,
+        verdict: Some(RuleFileTagVerdict {
+            complete: true,
+            tags: [(
+                "system:low_quality".into(),
+                Some(RuleFileTagEvidence {
+                    measure: "video_height",
+                    measured_value: Some("719".into()),
+                    threshold: "720".into(),
+                }),
+            )]
+            .into(),
+        }),
+    };
+    let marks = [mark(&case.old), mark(&case.replacement)];
+    let store = &case.store;
+    assert!(
+        store
+            .reconcile_rule_file_tags(&rule, &marks, Some(&case.name), now)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        store
+            .rule_file_tag_cursor(&rule.id)
+            .await
+            .unwrap()
+            .as_deref(),
+        Some(case.name.as_str())
+    );
+    store
+        .reconcile_rule_file_tags(&rule, &[], Some(""), now)
+        .await
+        .unwrap();
+
+    // Repeating the same decisions with another timestamp and clearing an
+    // already empty checkpoint must leave the tables untouched.
+    let assigned_at = || async {
+        SqlRuntime::fetch_all(
+            datastore.read_exec(),
+            "SELECT assigned_at FROM ps_file_tag_assignments WHERE rule_id = {} ORDER BY file_id",
+            &[text(&rule.id)],
+        )
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| row.timestamp_text("assigned_at").unwrap())
+        .collect::<Vec<_>>()
+    };
+    let timestamps = assigned_at().await;
+    let sqlite = matches!(&datastore, StoreDatastore::Sqlite { .. });
+    if sqlite {
+        run(
+            &datastore,
+            "CREATE TABLE tag_write_count (writes INTEGER NOT NULL)",
+            vec![],
+        )
+        .await;
+        run(&datastore, "INSERT INTO tag_write_count VALUES (0)", vec![]).await;
+        for event in ["INSERT", "UPDATE", "DELETE"] {
+            for table in [
+                "ps_file_tag_assignments",
+                "ps_file_tag_rule_work",
+                "ps_file_tag_rule_unreached",
+            ] {
+                run(
+                    &datastore,
+                    &format!(
+                        "CREATE TRIGGER count_{table}_{event} AFTER {event} ON {table}
+                     BEGIN UPDATE tag_write_count SET writes = writes + 1; END"
+                    ),
+                    vec![],
+                )
+                .await;
+            }
+        }
+    }
+    assert!(
+        store
+            .reconcile_rule_file_tags(
+                &rule,
+                &marks,
+                Some(&case.name),
+                now + chrono::Duration::hours(1),
+            )
+            .await
+            .unwrap()
+    );
+    assert!(
+        store
+            .reconcile_rule_file_tags(&rule, &[], Some(""), now)
+            .await
+            .unwrap()
+    );
+    assert_eq!(store.rule_file_tag_cursor(&rule.id).await.unwrap(), None);
+    assert_eq!(assigned_at().await, timestamps);
+    if sqlite {
+        let row = SqlRuntime::fetch_optional(
+            datastore.read_exec(),
+            "SELECT writes FROM tag_write_count",
+            &[],
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(row.i64("writes").unwrap(), 0);
+    }
+    let mut hold = marks[0].clone();
+    hold.verdict
+        .as_mut()
+        .unwrap()
+        .tags
+        .insert("system:low_quality".into(), None);
+    store
+        .reconcile_rule_file_tags(&rule, &[hold], None, now)
+        .await
+        .unwrap();
+
+    for (rule_id, tag, measure) in [
+        ("", "system:low_quality", None),
+        ("other-rule", "system:low_quality", Some("video_height")),
+        ("tag-rule", "system:episode_segments", Some("computed")),
+    ] {
+        run(
+            &datastore,
+            "INSERT INTO ps_file_tag_assignments
+            (file_id, tag_id, rule_id, measure, assigned_at)
+            VALUES ({}, {}, {}, {}, '2026-01-01T00:00:00.000Z')",
+            vec![
+                text(&case.old),
+                text(tag),
+                text(rule_id),
+                SqlArg::OptText(measure.map(str::to_owned)),
+            ],
+        )
+        .await;
+    }
+
+    // A revision commits between collecting the decisions and their write.
+    run(
+        &datastore,
+        "UPDATE lifecycle_rule_sets SET current_revision_number = 2 WHERE id = {}",
+        vec![text(&rule.id)],
+    )
+    .await;
+    let mut clear = marks[0].clone();
+    clear.verdict.as_mut().unwrap().tags.clear();
+    assert!(
+        !store
+            .reconcile_rule_file_tags(&rule, &[clear.clone()], None, now)
+            .await
+            .unwrap()
+    );
+    rule.current_revision_number = 2;
+    run(
+        &datastore,
+        "UPDATE media_files SET file_path = '/synthetic/.scryer-recycle/old.mkv' WHERE id = {}",
+        vec![text(&case.old)],
+    )
+    .await;
+    assert!(
+        store
+            .reconcile_rule_file_tags(&rule, &[clear], None, now)
+            .await
+            .unwrap()
+    );
+    let rows = SqlRuntime::fetch_all(datastore.read_exec(),
+        "SELECT file_id FROM ps_file_tag_assignments WHERE rule_id = {} AND tag_id = 'system:low_quality' ORDER BY file_id",
+        &[text(&rule.id)]).await.unwrap();
+    assert_eq!(
+        rows.len(),
+        2,
+        "unknown, stale and recycled decisions all preserved the row"
+    );
+
+    run(
+        &datastore,
+        "INSERT INTO lifecycle_rule_set_libraries (rule_set_id, library_id, position)
+        VALUES ({}, 'series_default_library', 0)",
+        vec![text(&rule.id)],
+    )
+    .await;
+    run(
+        &datastore,
+        "INSERT INTO ps_file_tag_rule_work (rule_id, facet, cursor) VALUES ({}, 'movie', '')",
+        vec![text(&rule.id)],
+    )
+    .await;
+    assert!(
+        store
+            .list_rule_file_tag_retirements(&[MediaFacet::Movie], 1)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let work = store
+        .list_rule_file_tag_retirements(&[], 1)
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    let retain = ["LOW_QUALITY".into()];
+    store
+        .retire_rule_file_tags(&work, Some(&retain), 1)
+        .await
+        .unwrap();
+
+    let reopened = MediaFileStore::new(datastore.clone());
+    assert_eq!(
+        reopened
+            .list_rule_file_tag_retirements(&[], 1)
+            .await
+            .unwrap(),
+        vec![work.clone()]
+    );
+    let rows = SqlRuntime::fetch_all(datastore.read_exec(),
+        "SELECT file_id FROM ps_file_tag_assignments WHERE rule_id = {} AND tag_id = 'system:low_quality'",
+        &[text(&rule.id)]).await.unwrap();
+    assert_eq!(rows.len(), 1, "only the first file was retired");
+    assert_eq!(
+        &rows[0].text("file_id").unwrap(),
+        std::cmp::max(&case.old, &case.replacement)
+    );
+    reopened
+        .retire_rule_file_tags(&work, Some(&retain), 1)
+        .await
+        .unwrap();
+    reopened
+        .retire_rule_file_tags(&work, Some(&retain), 1)
+        .await
+        .unwrap();
+    assert!(
+        reopened
+            .list_rule_file_tag_retirements(&[], 1)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let survivors = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        "SELECT rule_id, tag_id FROM ps_file_tag_assignments WHERE file_id = {} ORDER BY rule_id",
+        &[text(&case.old)],
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        survivors
+            .iter()
+            .map(|row| (row.text("rule_id").unwrap(), row.text("tag_id").unwrap()))
+            .collect::<Vec<_>>(),
+        [
+            (String::new(), "system:low_quality".to_owned()),
+            ("other-rule".to_owned(), "system:low_quality".to_owned()),
+            ("tag-rule".to_owned(), "system:episode_segments".to_owned()),
+        ]
+    );
+
+    let ids = super::file_tags::json_values(matches!(&datastore, StoreDatastore::Postgres { .. }));
+    let filler: Vec<_> = (0..6000).map(|i| format!("fixture-{i:04}")).collect();
+    run(
+        &datastore,
+        &format!(
+            "INSERT INTO ps_file_tag_assignments
+        (rule_id, file_id, tag_id, measure, assigned_at)
+        SELECT {{}}, value, 'system:low_quality', 'video_height', '2026-01-01T00:00:00.000Z'
+        FROM ({ids}) AS ids"
+        ),
+        vec![text(&rule.id), SqlArg::Json(serde_json::json!(filler))],
+    )
+    .await;
+    run(&datastore, "ANALYZE ps_file_tag_assignments", vec![]).await;
+    let plan = file_tag_query_plan(
+        &datastore,
+        super::file_tags::TAG_RETIREMENT_PAGE,
+        &[text(&rule.id), text(""), SqlArg::I64(1000)],
+    )
+    .await;
+    assert!(
+        plan.contains("ps_idx_file_tag_assignments_rule_file_tag"),
+        "{plan}"
+    );
+    assert!(
+        !plan.contains("Sort") && !plan.contains("TEMP B-TREE"),
+        "{plan}"
+    );
+
+    let sql = super::file_tags::retirement_delete_sql(!sqlite, true, true);
+    let args = [
+        text(&rule.id),
+        text("system:episode_segments"),
+        SqlArg::Json(serde_json::json!(["fixture-0000", "fixture-0001"])),
+        SqlArg::Json(serde_json::json!(["fixture-0000"])),
+        SqlArg::Json(serde_json::json!(["NONSTANDARD_CODEC"])),
+    ];
+    if sqlite {
+        let plan = file_tag_query_plan(&datastore, &sql, &args).await;
+        assert!(!plan.contains("CORRELATED"), "{plan}");
+        assert!(
+            plan.contains("ps_idx_file_tag_assignments_rule_file_tag"),
+            "{plan}"
+        );
+    } else {
+        // ANALYZE runs the real DELETE against this disposable fixture. A
+        // correlated SubPlan would execute once per outer assignment.
+        let row = SqlRuntime::fetch_optional(
+            datastore.read_exec(),
+            &format!("EXPLAIN (ANALYZE, FORMAT JSON) {sql}"),
+            &args,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let plan = row.opt_json("QUERY PLAN").unwrap().unwrap();
+        assert_single_execution_subplans(&plan[0]["Plan"]);
+    }
+}
+
+fn assert_single_execution_subplans(plan: &serde_json::Value) {
+    if plan["Parent Relationship"].as_str() == Some("SubPlan") {
+        assert!(plan["Actual Loops"].as_u64().unwrap() <= 1, "{plan}");
+    }
+    for child in plan["Plans"].as_array().into_iter().flatten() {
+        assert_single_execution_subplans(child);
+    }
+}
+
+#[tokio::test]
+async fn rule_file_tag_reconciliation_sqlite() {
+    let services = SqliteServices::new(":memory:").await.unwrap();
+    rule_file_tag_reconciliation(services.datastore()).await;
+}
+
+#[tokio::test]
+#[ignore = "needs SCRYER_TEST_POSTGRES_URL"]
+async fn rule_file_tag_reconciliation_postgres() {
+    let database = PostgresDatabase::create()
+        .await
+        .expect("Postgres test database");
+    rule_file_tag_reconciliation(database.services.datastore()).await;
+    database.finish().await;
+}

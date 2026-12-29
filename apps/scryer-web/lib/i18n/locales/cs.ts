@@ -14440,8 +14440,6 @@ const cs: LocaleDictionary = {
     "Knihovna, kterou tento přesun uvádí, neexistuje.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Kořenová složka, kterou tento přesun uvádí, není nastaveným kořenem knihovny.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Akce se štítky souborů jsou dostupné pouze v náhledu.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Soubor nepatří mezi aktuální soubory vyhodnocované položky.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
