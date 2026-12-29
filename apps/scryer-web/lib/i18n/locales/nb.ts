@@ -9565,6 +9565,14 @@ const nb: LocaleDictionary = {
     "Kunne ikke oppdatere poengsummer. Sjekk utvalget og tillatelsene dine.",
   "mediaFile.primary": "Primær",
   "mediaFile.additional": "Tillegg",
+  "fileTags.title": "Filmerker",
+  "fileTags.allTags": "Alle merker",
+  "fileTags.noTaggedFiles": "Ingen merkede filer",
+  "fileTags.noMatchingFiles": "Ingen filer samsvarer med disse filtrene",
+  "fileTags.moreEpisodes": "Flere episoder på tittelsiden",
+  "fileTags.clearFilters": "Tøm filtre",
+  "fileTags.invalidCursor":
+    "Sidelenken er ugyldig for disse filtrene. Gå tilbake til første side.",
   "fileTags.missingMedium": "Mangler mellomversjon",
   "fileTags.missingMediumDetail":
     "Ingen versjon er tilgjengelig i det forventede mellomområdet for oppløsning.",

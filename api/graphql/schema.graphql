@@ -34712,6 +34712,23 @@ type QueryRoot {
 		limit: Int
 	): [ID!]!
 	"""
+	Lists live tagged media files in libraries the caller has privileged access to. The page size defaults to 50 and is capped at 200.
+	"""
+	taggedMediaFiles(
+		"""
+		Optional tag, library, and media facet filters.
+		"""
+		filter: TaggedMediaFileFilterInput,
+		"""
+		Maximum number of files to return.
+		"""
+		first: Int,
+		"""
+		Opaque end cursor from a previous page with the same filters.
+		"""
+		after: String
+	): TaggedMediaFilePagePayload!
+	"""
 	Returns media settings for the requested content scope.
 	"""
 	mediaSettings(
@@ -42200,6 +42217,162 @@ type SystemHealthPayload {
 	Query statistics for configured indexers.
 	"""
 	indexerStats: [IndexerQueryStatsPayload!]!
+}
+
+"""
+An episode covered by the tagged file.
+"""
+type TaggedMediaFileEpisodePayload {
+	"""
+	Catalog ID of the episode.
+	"""
+	id: ID!
+	"""
+	Season number as stored in the catalog, when available.
+	"""
+	seasonNumber: String
+	"""
+	Episode number as stored in the catalog, when available.
+	"""
+	episodeNumber: String
+	"""
+	Display label of the episode, when available.
+	"""
+	label: String
+}
+
+"""
+A short preview of the episodes covered by a tagged file.
+"""
+type TaggedMediaFileEpisodePreviewPayload {
+	"""
+	Up to three episodes, in ascending episode ID order.
+	"""
+	episodes: [TaggedMediaFileEpisodePayload!]!
+	"""
+	Whether the file covers more episodes than are shown here.
+	"""
+	hasMore: Boolean!
+}
+
+"""
+Optional filters for the tagged media file listing.
+"""
+input TaggedMediaFileFilterInput {
+	"""
+	Only files carrying this tag. Omit to include every tagged file.
+	"""
+	tagId: ID
+	"""
+	Only files in this library. The caller must have privileged access to it.
+	"""
+	libraryId: ID
+	"""
+	Only files belonging to titles in this media facet.
+	"""
+	facet: MediaFacetValue
+}
+
+"""
+The library identity used to navigate from a tagged file.
+"""
+type TaggedMediaFileLibraryPayload {
+	"""
+	Catalog ID of the library.
+	"""
+	id: ID!
+	"""
+	Route slug of the library, when one is available.
+	"""
+	slug: String
+}
+
+"""
+Pagination information for tagged media files.
+"""
+type TaggedMediaFilePageInfo {
+	"""
+	Opaque cursor for the final file, or null for an empty page.
+	"""
+	endCursor: String
+	"""
+	Whether another matching file follows this page.
+	"""
+	hasNextPage: Boolean!
+}
+
+"""
+A page of live tagged media files in libraries the caller may inspect.
+"""
+type TaggedMediaFilePagePayload {
+	"""
+	Matching files in ascending file ID order, with one entry per file.
+	"""
+	nodes: [TaggedMediaFilePayload!]!
+	"""
+	Cursor and continuation state for this page.
+	"""
+	pageInfo: TaggedMediaFilePageInfo!
+}
+
+"""
+A live media file carrying one or more tags.
+"""
+type TaggedMediaFilePayload {
+	"""
+	Catalog ID of the media file.
+	"""
+	fileId: ID!
+	"""
+	Title that owns the file.
+	"""
+	title: TaggedMediaFileTitlePayload!
+	"""
+	Library that owns the title.
+	"""
+	library: TaggedMediaFileLibraryPayload!
+	"""
+	Media facet of the title.
+	"""
+	facet: MediaFacetValue!
+	"""
+	Full catalog path of the file.
+	"""
+	filePath: String!
+	"""
+	Display resolution from the catalog, or null when unknown.
+	"""
+	resolution: String
+	"""
+	Video bitrate in kilobits per second, or null when unknown.
+	"""
+	videoBitrateKbps: Int
+	"""
+	Display video codec from the catalog, or null when unknown.
+	"""
+	videoCodec: String
+	"""
+	A bounded preview of the episodes mapped to this file. Empty for movies.
+	"""
+	episodePreview: TaggedMediaFileEpisodePreviewPayload!
+}
+
+"""
+The title identity used to navigate from a tagged file.
+"""
+type TaggedMediaFileTitlePayload {
+	"""
+	Catalog ID of the title.
+	"""
+	id: ID!
+	"""
+	Display name of the title.
+	"""
+	name: String!
+	"""
+	Route slug of the title, when one is available.
+	"""
+	slug: String
 }
 
 """

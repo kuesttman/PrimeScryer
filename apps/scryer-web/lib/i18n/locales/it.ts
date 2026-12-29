@@ -9609,6 +9609,14 @@ const it: LocaleDictionary = {
     "Impossibile aggiornare i punteggi. Controlla la selezione e i permessi.",
   "mediaFile.primary": "Principale",
   "mediaFile.additional": "Aggiuntivo",
+  "fileTags.title": "Etichette dei file",
+  "fileTags.allTags": "Tutte le etichette",
+  "fileTags.noTaggedFiles": "Nessun file con etichette",
+  "fileTags.noMatchingFiles": "Nessun file corrisponde a questi filtri",
+  "fileTags.moreEpisodes": "Altri episodi nella pagina del titolo",
+  "fileTags.clearFilters": "Cancella filtri",
+  "fileTags.invalidCursor":
+    "Il link alla pagina non è valido per questi filtri. Torna alla prima pagina.",
   "fileTags.missingMedium": "Manca versione media",
   "fileTags.missingMediumDetail":
     "Nessuna versione è disponibile nell’intervallo di risoluzione intermedio previsto.",

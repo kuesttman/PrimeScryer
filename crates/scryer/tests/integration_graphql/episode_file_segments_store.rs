@@ -125,6 +125,25 @@ async fn segment_tag_page(world: &World, actor: &User, after: Option<&str>) -> V
     body["data"].clone()
 }
 
+async fn tagged_files_page(world: &World, actor: &User, filter: Value, after: Value) -> Value {
+    let req = Request::new(
+        r#"query($filter: TaggedMediaFileFilterInput, $after: String) {
+            taggedMediaFiles(filter: $filter, first: 1, after: $after) {
+                nodes {
+                    fileId title { id } library { id } facet filePath
+                    episodePreview { episodes { id episodeNumber } hasMore }
+                }
+                pageInfo { endCursor hasNextPage }
+            }
+        }"#,
+    )
+    .variables(Variables::from_json(
+        json!({ "filter": filter, "after": after }),
+    ))
+    .data(actor.clone());
+    serde_json::to_value(world.schema.execute(req).await).unwrap()
+}
+
 async fn exercise_computed_file_tag(world: World) {
     let vocabulary = world
         .run(
@@ -169,6 +188,67 @@ async fn exercise_computed_file_tag(world: World) {
             json!({ "fileTagFileCount": 2, "taggedMediaFileIds": expected })
         );
     }
+    let filter = json!({
+        "tagId": SEGMENTS_TAG_ID,
+        "libraryId": world.title.library_id,
+        "facet": "SERIES"
+    });
+    let page = tagged_files_page(&world, &world.actor, filter.clone(), Value::Null).await;
+    assert_no_errors(&page);
+    let page = &page["data"]["taggedMediaFiles"];
+    let node = &page["nodes"][0];
+    assert_eq!(node["fileId"], ordered[0]);
+    assert_eq!(node["title"]["id"], json!(world.title.id));
+    assert_eq!(node["library"]["id"], json!(world.title.library_id));
+    assert_eq!(node["facet"], "SERIES");
+    assert!(
+        node["filePath"]
+            .as_str()
+            .unwrap()
+            .starts_with("/synthetic/")
+    );
+    assert_eq!(
+        node["episodePreview"]["episodes"].as_array().unwrap().len(),
+        2
+    );
+    assert_eq!(node["episodePreview"]["hasMore"], false);
+    assert_eq!(page["pageInfo"]["hasNextPage"], true);
+    let cursor = page["pageInfo"]["endCursor"].clone();
+    let second = tagged_files_page(&world, &world.actor, filter.clone(), cursor.clone()).await;
+    assert_no_errors(&second);
+    let second = &second["data"]["taggedMediaFiles"];
+    assert_eq!(second["nodes"][0]["fileId"], ordered[1]);
+    assert_eq!(second["pageInfo"]["hasNextPage"], false);
+    let end = tagged_files_page(
+        &world,
+        &world.actor,
+        filter.clone(),
+        second["pageInfo"]["endCursor"].clone(),
+    )
+    .await;
+    assert_no_errors(&end);
+    assert_eq!(end["data"]["taggedMediaFiles"]["nodes"], json!([]));
+    assert!(end["data"]["taggedMediaFiles"]["pageInfo"]["endCursor"].is_null());
+
+    for (requested, token) in [
+        (filter.clone(), json!("invalid!")),
+        (json!({ "tagId": SEGMENTS_TAG_ID }), cursor.clone()),
+    ] {
+        let refused = tagged_files_page(&world, &world.actor, requested, token).await;
+        assert_eq!(
+            refused["errors"][0]["extensions"]["reason"],
+            "FILE_TAG_INVALID_CURSOR"
+        );
+    }
+    let wrong_facet = tagged_files_page(
+        &world,
+        &world.actor,
+        json!({ "libraryId": world.title.library_id, "facet": "MOVIE" }),
+        Value::Null,
+    )
+    .await;
+    assert_no_errors(&wrong_facet);
+    assert_eq!(wrong_facet["data"]["taggedMediaFiles"]["nodes"], json!([]));
     let another_library = LibraryStore::new(segment_test_datastore(&world))
         .list(None)
         .await
@@ -179,7 +259,7 @@ async fn exercise_computed_file_tag(world: World) {
     let mut viewer = User::new_admin("segment-tag-viewer");
     viewer.authorization = UserAuthorization {
         libraries: HashMap::from([(
-            another_library.id,
+            another_library.id.clone(),
             LibraryPermissionMask::from_permission(LibraryPermission::View),
         )]),
         loaded: true,
@@ -214,6 +294,33 @@ async fn exercise_computed_file_tag(world: World) {
         json!({ "fileTagFileCount": 2, "taggedMediaFileIds": [ordered[0]] })
     );
 
+    let denied = tagged_files_page(&world, &viewer, filter.clone(), cursor.clone()).await;
+    assert_eq!(
+        denied["errors"][0]["extensions"]["reason"],
+        "AUTHORIZATION_LIBRARY_ACCESS_DENIED"
+    );
+    viewer.authorization.libraries.insert(
+        another_library.id.clone(),
+        LibraryPermissionMask::from_permission(LibraryPermission::ManageTitles),
+    );
+    viewer.authorization.libraries.insert(
+        world.title.library_id.clone(),
+        LibraryPermissionMask::from_permission(LibraryPermission::ManageTitles),
+    );
+    assert_no_errors(&tagged_files_page(&world, &viewer, filter.clone(), Value::Null).await);
+    viewer.authorization.libraries.insert(
+        world.title.library_id.clone(),
+        LibraryPermissionMask::from_permission(LibraryPermission::View),
+    );
+    let denied = tagged_files_page(&world, &viewer, filter.clone(), cursor).await;
+    assert_eq!(
+        denied["errors"][0]["extensions"]["reason"],
+        "AUTHORIZATION_LIBRARY_ACCESS_DENIED"
+    );
+    let mixed_access = tagged_files_page(&world, &viewer, Value::Null, Value::Null).await;
+    assert_no_errors(&mixed_access);
+    assert_eq!(mixed_access["data"]["taggedMediaFiles"]["nodes"], json!([]));
+
     let manual = format!(
         r#"mutation($input: ID!) {{ setManualFileTag(tagId: $input, fileIds: ["{file}"], apply: true) }}"#
     );
@@ -246,6 +353,31 @@ async fn exercise_computed_file_tag(world: World) {
               "ruleId": "bitrate-rule", "reason": { "measure": "bitrate_kbps" } }
         ])
     );
+    // The persisted and computed branches overlap, and the persisted branch
+    // also sees one row per assignment source. The page still contains each file once.
+    let all = tagged_files_page(&world, &world.actor, Value::Null, Value::Null).await;
+    assert_no_errors(&all);
+    assert_eq!(
+        all["data"]["taggedMediaFiles"]["nodes"][0]["fileId"],
+        ordered[0]
+    );
+    let all_next = tagged_files_page(
+        &world,
+        &world.actor,
+        Value::Null,
+        all["data"]["taggedMediaFiles"]["pageInfo"]["endCursor"].clone(),
+    )
+    .await;
+    assert_no_errors(&all_next);
+    assert_eq!(
+        all_next["data"]["taggedMediaFiles"]["nodes"][0]["fileId"],
+        ordered[1]
+    );
+    assert_eq!(
+        all_next["data"]["taggedMediaFiles"]["pageInfo"]["hasNextPage"],
+        false
+    );
+
     for mutation in [
         manual.clone(),
         manual.replace("apply: true", "apply: false"),
@@ -307,7 +439,7 @@ async fn exercise_computed_file_tag(world: World) {
     assert!(
         world
             .media_files
-            .list_assignments(&[file])
+            .list_assignments(std::slice::from_ref(&file))
             .await
             .unwrap()
             .is_empty()
@@ -336,6 +468,57 @@ async fn exercise_computed_file_tag(world: World) {
         .await;
     assert_eq!(file_tags(&world, &other).await, json!([]));
     assert_eq!(segment_tag_page(&world, &world.actor, None).await, empty);
+    let mismatched = tagged_files_page(&world, &world.actor, filter, Value::Null).await;
+    assert_no_errors(&mismatched);
+    assert_eq!(mismatched["data"]["taggedMediaFiles"]["nodes"], json!([]));
+
+    // Give the remaining file a persisted tag and more than three episode links.
+    let manual_other = manual.replace(file.as_str(), other.as_str());
+    assert_no_errors(&world.run(&manual_other, json!("system:low_quality")).await);
+    for number in 104..=106 {
+        let episode = world
+            .episode(
+                &season,
+                1,
+                number,
+                i64::from(number),
+                None,
+                i64::from(number),
+            )
+            .await;
+        world
+            .media_files
+            .link_file_to_episode(&other, &episode)
+            .await
+            .unwrap();
+    }
+    let preview = tagged_files_page(&world, &world.actor, Value::Null, Value::Null).await;
+    assert_no_errors(&preview);
+    let preview = &preview["data"]["taggedMediaFiles"]["nodes"][0]["episodePreview"];
+    assert_eq!(preview["episodes"].as_array().unwrap().len(), 3);
+    assert_eq!(preview["hasMore"], true);
+
+    // Make the preview's table unavailable in this isolated database. A
+    // projection that does not select the preview can still read the page.
+    world
+        .exec("ALTER TABLE file_episode_map RENAME TO hidden_file_episode_map".into())
+        .await;
+    let lean = world
+        .run("{ taggedMediaFiles { nodes { fileId } } }", Value::Null)
+        .await;
+    let requires_links = tagged_files_page(&world, &world.actor, Value::Null, Value::Null).await;
+    world
+        .exec("ALTER TABLE hidden_file_episode_map RENAME TO file_episode_map".into())
+        .await;
+    assert_no_errors(&lean);
+    assert_eq!(
+        lean["data"]["taggedMediaFiles"]["nodes"],
+        json!([{ "fileId": &other }])
+    );
+    assert_eq!(
+        requires_links["errors"][0]["extensions"]["code"],
+        "INTERNAL_ERROR"
+    );
     world.close().await;
 }
 

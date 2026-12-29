@@ -1,9 +1,13 @@
 use std::collections::HashMap;
 
 use async_trait::async_trait;
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, Utc};
 pub use scryer_domain::file_tags::{FileTagAssignment, FileTagDefinition, FileTagSource};
-use scryer_domain::{AppPermission, ConfigurationChangeAction, Id, LibraryPermission, User};
+use scryer_domain::{
+    AppPermission, ConfigurationChangeAction, Id, LibraryPermission, MediaFacet, User,
+};
+use serde::{Deserialize, Serialize};
 
 use crate::{AppError, AppResult, AppUseCase, authorization::effective_library_permission};
 
@@ -29,6 +33,9 @@ pub const BATCH_SIZE: &str = "FILE_TAG_BATCH_SIZE";
 /// A file is no longer in the live catalog.
 pub const FILE_NOT_FOUND: &str = "FILE_TAG_FILE_NOT_FOUND";
 
+/// A tagged file cursor is malformed or belongs to a different filter.
+pub const INVALID_CURSOR: &str = "FILE_TAG_INVALID_CURSOR";
+
 pub const ALL: &[&str] = &[
     INVALID_CODE,
     INVALID_NAME,
@@ -39,6 +46,7 @@ pub const ALL: &[&str] = &[
     COMPUTED_IMMUTABLE,
     BATCH_SIZE,
     FILE_NOT_FOUND,
+    INVALID_CURSOR,
 ];
 
 pub const MAX_FILE_TAG_BATCH: usize = 5000;
@@ -85,6 +93,91 @@ pub struct FileTagChange {
     pub allowed_libraries: Vec<String>,
 }
 
+#[derive(Default, Serialize)]
+pub struct TaggedMediaFileFilter {
+    pub tag_id: Option<String>,
+    pub library_id: Option<String>,
+    pub facet: Option<MediaFacet>,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct TaggedMediaFileSelection {
+    pub episode_preview: bool,
+    pub library_slug: bool,
+    pub video: bool,
+}
+
+pub struct TaggedMediaFile {
+    pub file_id: String,
+    pub title_id: String,
+    pub title_name: String,
+    pub title_slug: Option<String>,
+    pub library_id: String,
+    pub library_slug: Option<String>,
+    pub facet: MediaFacet,
+    pub file_path: String,
+    pub resolution: Option<String>,
+    pub video_bitrate_kbps: Option<i32>,
+    pub video_codec: Option<String>,
+    pub episode_preview: TaggedFileEpisodePreview,
+}
+
+pub struct TaggedFileEpisode {
+    pub id: String,
+    pub season_number: Option<String>,
+    pub episode_number: Option<String>,
+    pub label: Option<String>,
+}
+
+#[derive(Default)]
+pub struct TaggedFileEpisodePreview {
+    pub episodes: Vec<TaggedFileEpisode>,
+    pub has_more: bool,
+}
+
+pub struct TaggedMediaFilePage {
+    pub nodes: Vec<TaggedMediaFile>,
+    pub end_cursor: Option<String>,
+    pub has_next_page: bool,
+}
+
+const PAGE_CURSOR_VERSION: u8 = 1;
+
+#[derive(Serialize, Deserialize)]
+struct TaggedFileCursor {
+    version: u8,
+    filter: String,
+    file_id: String,
+}
+
+impl TaggedFileCursor {
+    fn decode(token: &str, filter: &str) -> AppResult<Self> {
+        let invalid = || AppError::validation_refused(INVALID_CURSOR, "Invalid tagged file cursor");
+        if token.len() > 4096 {
+            return Err(invalid());
+        }
+        let bytes = URL_SAFE_NO_PAD.decode(token).map_err(|_| invalid())?;
+        let cursor: Self = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
+        if cursor.version != PAGE_CURSOR_VERSION
+            || cursor.filter != filter
+            || cursor.file_id.is_empty()
+        {
+            return Err(invalid());
+        }
+        Ok(cursor)
+    }
+
+    fn encode(file_id: &str, filter: String) -> AppResult<String> {
+        let bytes = serde_json::to_vec(&Self {
+            version: PAGE_CURSOR_VERSION,
+            filter,
+            file_id: file_id.to_owned(),
+        })
+        .map_err(|error| AppError::Repository(error.to_string()))?;
+        Ok(URL_SAFE_NO_PAD.encode(bytes))
+    }
+}
+
 #[async_trait]
 pub trait FileTagRepository: Send + Sync {
     async fn list_definitions(&self, after: &str, limit: i64) -> AppResult<Vec<FileTagDefinition>>;
@@ -110,6 +203,18 @@ pub trait FileTagRepository: Send + Sync {
         after: &str,
         limit: i64,
     ) -> AppResult<Vec<String>>;
+    async fn tagged_media_files(
+        &self,
+        filter: &TaggedMediaFileFilter,
+        libraries: &[String],
+        after: &str,
+        limit: i64,
+        selection: TaggedMediaFileSelection,
+    ) -> AppResult<Vec<TaggedMediaFile>>;
+    async fn tagged_file_episode_previews(
+        &self,
+        files: &[(&str, &str)],
+    ) -> AppResult<HashMap<String, TaggedFileEpisodePreview>>;
 }
 
 fn validate_code(code: &str) -> AppResult<()> {
@@ -326,5 +431,72 @@ impl AppUseCase {
         self.file_tag_repository()?
             .tagged_file_ids(tag_id, &libraries, after, i64::from(limit.clamp(1, 200)))
             .await
+    }
+
+    pub async fn tagged_media_files(
+        &self,
+        actor: &User,
+        mut filter: TaggedMediaFileFilter,
+        first: Option<i32>,
+        after: Option<&str>,
+        selection: TaggedMediaFileSelection,
+    ) -> AppResult<TaggedMediaFilePage> {
+        // A missing filter and an input with all fields null share the same cursor scope.
+        filter.tag_id = filter.tag_id.map(|id| id.trim().to_owned());
+        filter.library_id = filter.library_id.map(|id| id.trim().to_owned());
+        let mut libraries = self.require_privileged_library_ids(actor, None).await?;
+        if let Some(library_id) = &filter.library_id {
+            libraries.retain(|id| id == library_id);
+            if libraries.is_empty() {
+                return Err(AppError::unauthorized_reason(
+                    crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                    "You do not have access to this library",
+                ));
+            }
+        }
+
+        let filter_bytes =
+            serde_json::to_vec(&filter).map_err(|error| AppError::Repository(error.to_string()))?;
+        let scope = blake3::hash(&filter_bytes).to_hex().to_string();
+        let cursor = after
+            .map(|token| TaggedFileCursor::decode(token, &scope))
+            .transpose()?;
+        let first = first.unwrap_or(50).clamp(1, 200);
+        let repo = self.file_tag_repository()?;
+        let mut nodes = repo
+            .tagged_media_files(
+                &filter,
+                &libraries,
+                cursor.as_ref().map_or("", |cursor| cursor.file_id.as_str()),
+                i64::from(first) + 1,
+                selection,
+            )
+            .await?;
+        let has_next_page = nodes.len() > first as usize;
+        nodes.truncate(first as usize);
+        let end_cursor = nodes
+            .last()
+            .map(|file| TaggedFileCursor::encode(&file.file_id, scope))
+            .transpose()?;
+
+        if selection.episode_preview {
+            let files: Vec<_> = nodes
+                .iter()
+                .filter(|file| file.facet != MediaFacet::Movie)
+                .map(|file| (file.file_id.as_str(), file.title_id.as_str()))
+                .collect();
+            if !files.is_empty() {
+                let mut previews = repo.tagged_file_episode_previews(&files).await?;
+                for file in &mut nodes {
+                    file.episode_preview = previews.remove(&file.file_id).unwrap_or_default();
+                }
+            }
+        }
+
+        Ok(TaggedMediaFilePage {
+            nodes,
+            end_cursor,
+            has_next_page,
+        })
     }
 }

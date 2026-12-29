@@ -9552,6 +9552,14 @@ const da: LocaleDictionary = {
     "Kunne ikke opdatere point. Kontrollér dit valg og dine tilladelser.",
   "mediaFile.primary": "Primær",
   "mediaFile.additional": "Ekstra",
+  "fileTags.title": "Filmærker",
+  "fileTags.allTags": "Alle mærker",
+  "fileTags.noTaggedFiles": "Ingen mærkede filer",
+  "fileTags.noMatchingFiles": "Ingen filer matcher disse filtre",
+  "fileTags.moreEpisodes": "Flere episoder på titelsiden",
+  "fileTags.clearFilters": "Ryd filtre",
+  "fileTags.invalidCursor":
+    "Sidelinket er ugyldigt for disse filtre. Gå tilbage til første side.",
   "fileTags.missingMedium": "Mangler mellemversion",
   "fileTags.missingMediumDetail":
     "Der er ingen version i det forventede mellemområde for opløsning.",

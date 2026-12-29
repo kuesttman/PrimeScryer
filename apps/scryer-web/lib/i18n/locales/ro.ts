@@ -9727,6 +9727,14 @@ const ro: LocaleDictionary = {
     "Punctajele nu au putut fi reîmprospătate. Verificați selecția și permisiunile.",
   "mediaFile.primary": "Principal",
   "mediaFile.additional": "Suplimentar",
+  "fileTags.title": "Etichete de fișier",
+  "fileTags.allTags": "Toate etichetele",
+  "fileTags.noTaggedFiles": "Nu există fișiere etichetate",
+  "fileTags.noMatchingFiles": "Niciun fișier nu corespunde acestor filtre",
+  "fileTags.moreEpisodes": "Mai multe episoade pe pagina titlului",
+  "fileTags.clearFilters": "Șterge filtrele",
+  "fileTags.invalidCursor":
+    "Linkul paginii nu este valid pentru aceste filtre. Revino la prima pagină.",
   "fileTags.missingMedium": "Lipsește versiunea medie",
   "fileTags.missingMediumDetail":
     "Nu există nicio versiune în intervalul mediu de rezoluție așteptat.",

@@ -9512,6 +9512,14 @@ const nl: LocaleDictionary = {
     "Kan scores niet vernieuwen. Controleer je selectie en rechten.",
   "mediaFile.primary": "Primair",
   "mediaFile.additional": "Extra",
+  "fileTags.title": "Bestandstags",
+  "fileTags.allTags": "Alle tags",
+  "fileTags.noTaggedFiles": "Geen bestanden met tags",
+  "fileTags.noMatchingFiles": "Geen bestanden komen overeen met deze filters",
+  "fileTags.moreEpisodes": "Meer afleveringen op de titelpagina",
+  "fileTags.clearFilters": "Filters wissen",
+  "fileTags.invalidCursor":
+    "Deze paginalink is ongeldig voor deze filters. Ga terug naar de eerste pagina.",
   "fileTags.missingMedium": "Middenversie ontbreekt",
   "fileTags.missingMediumDetail":
     "Er is geen versie binnen het verwachte middelste resolutiebereik beschikbaar.",

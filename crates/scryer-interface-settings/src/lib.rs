@@ -13,7 +13,9 @@ use scryer_interface_core::{
     AuthRuntimeStateSnapshot, actor_from_ctx, api_key_management_actor_from_ctx, app_from_ctx,
     auth_runtime_from_ctx, default_persist_session_from_ctx, to_gql_error,
 };
-use scryer_interface_media::file_tags::FileTagDefinitionPayload;
+use scryer_interface_media::file_tags::{
+    FileTagDefinitionPayload, TaggedMediaFileFilterInput, TaggedMediaFilePagePayload,
+};
 use scryer_interface_media::mappers::{
     from_download_client_config_with_fields, from_download_client_routing_entry,
     from_indexer_config_with_fields, from_indexer_routing_entry, from_jellyfin_server_user,
@@ -1648,6 +1650,40 @@ impl SettingsQueries {
         )
         .await
         .map(|ids| ids.into_iter().map(ID::from).collect())
+        .map_err(to_gql_error)
+    }
+
+    /// Lists live tagged media files in libraries the caller has privileged access to. The page size defaults to 50 and is capped at 200.
+    async fn tagged_media_files(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Optional tag, library, and media facet filters.")] filter: Option<
+            TaggedMediaFileFilterInput,
+        >,
+        #[graphql(desc = "Maximum number of files to return.")] first: Option<i32>,
+        #[graphql(desc = "Opaque end cursor from a previous page with the same filters.")]
+        after: Option<String>,
+    ) -> GqlResult<TaggedMediaFilePagePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let look_ahead = ctx.look_ahead();
+        let nodes = look_ahead.field("nodes");
+        let selection = scryer_application::file_tags::TaggedMediaFileSelection {
+            episode_preview: nodes.field("episodePreview").exists(),
+            library_slug: nodes.field("library").field("slug").exists(),
+            video: ["resolution", "videoBitrateKbps", "videoCodec"]
+                .into_iter()
+                .any(|field| nodes.field(field).exists()),
+        };
+        app.tagged_media_files(
+            &actor,
+            filter.map(Into::into).unwrap_or_default(),
+            first,
+            after.as_deref(),
+            selection,
+        )
+        .await
+        .map(Into::into)
         .map_err(to_gql_error)
     }
 

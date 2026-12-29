@@ -3593,6 +3593,14 @@ const ru: LocaleDictionary = {
   "mediaFile.scanFailed": "Ошибка сканирования",
   "mediaFile.primary": "Основной",
   "mediaFile.additional": "Дополнительный",
+  "fileTags.title": "Метки файлов",
+  "fileTags.allTags": "Все метки",
+  "fileTags.noTaggedFiles": "Нет файлов с метками",
+  "fileTags.noMatchingFiles": "Нет файлов, соответствующих этим фильтрам",
+  "fileTags.moreEpisodes": "Другие эпизоды на странице произведения",
+  "fileTags.clearFilters": "Сбросить фильтры",
+  "fileTags.invalidCursor":
+    "Ссылка на страницу недействительна для этих фильтров. Вернитесь на первую страницу.",
   "fileTags.missingMedium": "Нет средней версии",
   "fileTags.missingMediumDetail":
     "Нет версии в ожидаемом среднем диапазоне разрешений.",
