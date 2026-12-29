@@ -17,6 +17,7 @@ import {
   LayoutDashboard,
   ListChecks,
   ListPlus,
+  ListOrdered,
   Network,
   Puzzle,
   Server,
@@ -849,6 +850,19 @@ export function buildRouteCommands({
       : []),
     ...(canManageSystemSettings
       ? [
+          {
+            id: "settings-acquisition-sources",
+            label: `${settingsGroupLabel} / ${t("settings.sources")}`,
+            description: t("settings.sources"),
+            groupLabel: settingsGroupLabel,
+            keywords: ["settings", "sources", "torznab", "newznab", "indexers"],
+            icon: ListOrdered,
+            onSelect: buildNavigate(
+              onNavigate,
+              "settings",
+              "acquisitionSources",
+            ),
+          } satisfies RouteCommand,
           {
             id: "settings-download-clients",
             label: `${integrationsGroupLabel} / ${t("settings.downloadClients")}`,

@@ -1,6 +1,43 @@
 import type { LocaleDictionary } from "../types";
 
 const pt_BR: LocaleDictionary = {
+  "settings.sources": "Fontes",
+  "acquisitionSources.eligibility":
+    "Habilitar uma fonte permite seu uso futuro, sem iniciar buscas.",
+  "acquisitionSources.create": "Criar fonte",
+  "acquisitionSources.link": "Vincular indexador",
+  "acquisitionSources.empty": "Nenhuma fonte cadastrada.",
+  "acquisitionSources.noLinkable":
+    "Não há indexadores disponíveis para vincular.",
+  "acquisitionSources.loadError":
+    "Não foi possível carregar as configurações das fontes.",
+  "acquisitionSources.saveError": "Não foi possível salvar a alteração.",
+  "acquisitionSources.createPermission":
+    "Para criar fontes, você precisa gerenciar as configurações do catálogo.",
+  "acquisitionSources.limits": "Limites da fonte",
+  "acquisitionSources.requestLimit": "Limite de solicitações",
+  "acquisitionSources.window": "Janela (segundos)",
+  "acquisitionSources.maxInFlight": "Solicitações simultâneas",
+  "acquisitionSources.budget": "{{count}} a cada {{seconds}} s",
+  "acquisitionSources.concurrent": "{{count}} por vez",
+  "acquisitionSources.lastTest": "Último teste",
+  "acquisitionSources.untested": "Sem teste registrado",
+  "acquisitionSources.problem": "Problema",
+  "acquisitionSources.baseUrlStored": "URL base salva",
+  "acquisitionSources.serverChange":
+    "Trocar o servidor apaga a chave e os parâmetros extras salvos.",
+  "acquisitionSources.editConflict":
+    "Esta fonte mudou em outra sessão. Feche e reabra a edição para tentar novamente.",
+  "acquisitionSources.pagination": "Paginação da lista de fontes",
+  "acquisitionSources.saved": "Fonte salva.",
+  "acquisitionSources.linked": "Indexador vinculado.",
+  "acquisitionSources.unlinked": "Fonte desvinculada.",
+  "acquisitionSources.enabled": "Fonte {{name}} habilitada.",
+  "acquisitionSources.disabled": "Fonte {{name}} desabilitada.",
+  "acquisitionSources.conflict": "A ordem mudou em outra sessão.",
+  "acquisitionSources.unlink": "Desvincular",
+  "acquisitionSources.unlinkConfirm": "O indexador continua cadastrado.",
+  "acquisitionSources.moved": "{{name}} foi para a posição {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "A fonte de aquisição não foi encontrada.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
