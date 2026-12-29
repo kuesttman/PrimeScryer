@@ -552,6 +552,9 @@ fn the_shaping_and_declared_consumers_cover_every_valued_head() {
         };
         let sample = match spec.value_kind {
             RequestValueKind::Flag => None,
+            RequestValueKind::FileTagChecks => {
+                panic!("{} checks file tags in a request rule", spec.rule_name)
+            }
             RequestValueKind::Number => Some(RequestHeadValue::Number(
                 spec.sample[0].parse().expect("number sample"),
             )),

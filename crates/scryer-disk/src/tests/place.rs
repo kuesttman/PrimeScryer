@@ -1063,7 +1063,8 @@ async fn a_recorded_copys_staged_name_is_read_within_the_bound_before_its_turn()
         }),
         cancel: Cancel::never(),
     };
-    let staged = resumable_staging_path(&p(DEST));
+    let dest = p(DEST);
+    let staged = resumable_staging_path(&dest);
 
     let (disk, backend, _) = scripted();
     backend.stat_is(staged.to_str().unwrap(), Ok(file(1)));
@@ -1097,7 +1098,16 @@ async fn a_recorded_copys_staged_name_is_read_within_the_bound_before_its_turn()
     }
 
     let (disk, backend, _) = scripted();
-    disk.set_probe_timeout_for_test(std::time::Duration::from_millis(1));
+    // Make the staged name the only configured root in this fixture. The
+    // earlier reads of the source and destination folder have no probe bound.
+    disk.set_volumes([(staged.clone(), VolumeClass::LibraryRoot)]);
+    let short = std::time::Duration::from_millis(1);
+    disk.set_probe_timeout_for_test(short);
+    assert_ne!(disk.traits(&p(SOURCE)).probe_timeout, Some(short));
+    assert_ne!(
+        disk.traits(dest.parent().unwrap()).probe_timeout,
+        Some(short)
+    );
     let (open, gate) = mpsc::channel();
     *backend.gate.lock().unwrap() = Some(gate);
     *backend.gate_under.lock().unwrap() = Some(staged.clone());

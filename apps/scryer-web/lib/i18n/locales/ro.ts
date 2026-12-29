@@ -54,6 +54,7 @@ const ro: LocaleDictionary = {
     "Fișierele sau proprietatea folderelor s-au schimbat. Reîmprospătați previzualizarea înainte de aplicare.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirmați ștergerile definitive listate înainte de a continua.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "Eticheta de fișier nu există.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Etichetele calculate ale fișierelor și definițiile lor nu pot fi modificate.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -12081,6 +12082,7 @@ const ro: LocaleDictionary = {
     "Calitatea detectată a fișierului (de exemplu 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Codecul video al fișierului (de exemplu H.265, H.264)",
+  "settings.refLifecycleFileId": "ID-ul stabil al fișierului media.",
   "settings.refLifecycleFileIs3d":
     "true când metadatele media declară video 3D. false înseamnă nedetectat, inclusiv fișierele încă neanalizate.",
   "settings.refLifecycleFileVideoWidth": "Lățimea video în pixeli",
@@ -14854,6 +14856,10 @@ const ro: LocaleDictionary = {
     "Biblioteca numită de această mutare nu există.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Folderul rădăcină numit de această mutare nu este o rădăcină de bibliotecă configurată.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "Acțiunile pentru etichetele de fișiere sunt disponibile doar în previzualizare.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "Fișierul nu face parte dintre fișierele active ale elementului evaluat.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "Regula nu a dat acestui subiect nici o decizie, nici o eroare.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15619,6 +15625,9 @@ const ro: LocaleDictionary = {
     "Transcodează sezonul, înlocuind originalul",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Transcodează episodul, păstrând originalul",
+  "ruleOutput.lifecycle.mark_file_tags": "Verificarea etichetelor de fișiere",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Verificarea etichetelor de fișiere ale episodului",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Transcodează episodul, înlocuind originalul",
   "ruleSubject.lifecycle.title": "Titlu",

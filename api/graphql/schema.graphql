@@ -15944,6 +15944,14 @@ enum LifecycleActionHead {
 	`transcode_episode_replace`: encode one episode's files and replace the originals.
 	"""
 	TRANSCODE_EPISODE_REPLACE
+	"""
+	`mark_file_tags`: preview checks for files of a title.
+	"""
+	MARK_FILE_TAGS
+	"""
+	`mark_file_tags_episode`: preview checks for files of an episode.
+	"""
+	MARK_FILE_TAGS_EPISODE
 }
 
 """
@@ -16772,6 +16780,86 @@ enum LifecycleOutcome {
 }
 
 """
+Result and evidence from checking a file for one tag.
+"""
+type LifecyclePreviewFileTag {
+	"""
+	Definition of the file tag under consideration.
+	"""
+	definition: FileTagDefinitionPayload!
+	"""
+	Final result across checks: marked wins over indeterminate, then clear.
+	"""
+	status: LifecyclePreviewFileTagStatus!
+	"""
+	Distinct evidence from the checks for this tag and file.
+	"""
+	evidence: [LifecyclePreviewFileTagEvidence!]!
+}
+
+"""
+Evidence from one check for a file tag.
+"""
+type LifecyclePreviewFileTagEvidence {
+	"""
+	Measure used by the check.
+	"""
+	measure: String!
+	"""
+	Observed value, in the measure's format, or null when indeterminate.
+	"""
+	measuredValue: String
+	"""
+	Threshold used for the measure.
+	"""
+	threshold: String!
+}
+
+"""
+Whether preview evidence supports a file tag.
+"""
+enum LifecyclePreviewFileTagStatus {
+	"""
+	The observed value meets the rule's tagging condition.
+	"""
+	MARKED
+	"""
+	The observed value does not meet the rule's tagging condition.
+	"""
+	CLEAR
+	"""
+	The available facts do not establish the measured value.
+	"""
+	INDETERMINATE
+}
+
+"""
+File tag checks for one live file in the preview.
+"""
+type LifecyclePreviewFileTags {
+	"""
+	Stable ID of the media file evaluated by the rule.
+	"""
+	fileId: ID!
+	"""
+	ID of the title that owns the file.
+	"""
+	titleId: ID!
+	"""
+	Base name of the file.
+	"""
+	fileName: String!
+	"""
+	IDs of included subjects evaluated with this file, such as episode IDs.
+	"""
+	subjectIds: [ID!]!
+	"""
+	One result per tag definition.
+	"""
+	tags: [LifecyclePreviewFileTag!]!
+}
+
+"""
 Outcome of running one matcher against a bounded subject selection. Preview
 persists nothing.
 """
@@ -16793,6 +16881,10 @@ type LifecyclePreviewPayload {
 	One entry per evaluated subject, including its owning title.
 	"""
 	titles: [LifecyclePreviewTitle!]!
+	"""
+	File tag checks, grouped once per live file across the evaluated subjects.
+	"""
+	fileTags: [LifecyclePreviewFileTags!]!
 }
 
 """
@@ -39180,6 +39272,10 @@ enum RuleBuilderValueKind {
 	A list of whole numbers.
 	"""
 	NUMBER_LIST
+	"""
+	Structured file tag checks authored as Rego until the form supports them.
+	"""
+	FILE_TAG_CHECKS
 }
 
 """

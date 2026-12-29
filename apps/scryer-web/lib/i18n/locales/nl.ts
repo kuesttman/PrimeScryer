@@ -3532,6 +3532,7 @@ const nl: LocaleDictionary = {
     "Bestanden of het eigendom van mappen zijn gewijzigd. Vernieuw het voorbeeld voordat je het toepast.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bevestig de vermelde definitieve verwijderingen voordat je doorgaat.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "De bestandstag bestaat niet.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "Berekende bestandstags en hun definities kunnen niet worden gewijzigd.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -12131,6 +12132,7 @@ const nl: LocaleDictionary = {
     "Gedetecteerde kwaliteit van het bestand (bijvoorbeeld 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec":
     "Videocodec van het bestand (bijvoorbeeld H.265, H.264)",
+  "settings.refLifecycleFileId": "Stabiel ID van het mediabestand.",
   "settings.refLifecycleFileIs3d":
     "True wanneer de mediametadata 3D-video aangeven. False betekent niet gedetecteerd, inclusief bestanden die nog niet zijn geanalyseerd.",
   "settings.refLifecycleFileVideoWidth": "Videobreedte in pixels",
@@ -14219,6 +14221,10 @@ const nl: LocaleDictionary = {
     "De bibliotheek die deze verplaatsing noemt, bestaat niet.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "De hoofdmap die deze verplaatsing noemt, is geen ingestelde bibliotheekhoofdmap.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "Acties voor bestandstags zijn alleen beschikbaar in het voorbeeld.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "Het bestand hoort niet bij de actieve bestanden van het beoordeelde item.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "De regel gaf dit onderwerp geen beslissing en geen fout.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -15021,6 +15027,9 @@ const nl: LocaleDictionary = {
     "Seizoen transcoderen, origineel vervangen",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "Aflevering transcoderen, origineel behouden",
+  "ruleOutput.lifecycle.mark_file_tags": "Bestandstags controleren",
+  "ruleOutput.lifecycle.mark_file_tags_episode":
+    "Bestandstags van aflevering controleren",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "Aflevering transcoderen, origineel vervangen",
   "ruleSubject.lifecycle.title": "Titel",

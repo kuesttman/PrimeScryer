@@ -47,6 +47,23 @@ fn validate(body: &str) -> ValidationResult {
     validate_lifecycle_rule(&source, "fixture_rule").expect("validation should not fail outright")
 }
 
+#[test]
+fn file_tag_heads_require_a_literal_definition_and_read_file_ids() {
+    let body = r#"mark_file_tags contains {
+        "file_id": file.id, "tag_code": "LOW_QUALITY",
+        "measure": "video_height", "threshold": "720",
+    } if { some file in input.facts.files }"#;
+    let validation = validate(body);
+    assert!(validation.valid, "{:?}", validation.errors);
+    let result = evaluate(body);
+    assert_eq!(
+        actions_of(&result).mark_file_tags[0].file_id,
+        "fixture-file"
+    );
+    assert!(!validate(&body.replace("\"LOW_QUALITY\"", "file.quality")).valid);
+    assert!(!validate(&body.replace("\"720\"", "\"zero\"")).valid);
+}
+
 /// A complete source with nothing rewritten, so line numbers in a test are the
 /// line numbers in the string.
 fn source(body: &str) -> String {
@@ -105,6 +122,7 @@ fn every_action_head_decodes_to_its_declared_type() {
             notify: Some("Fixture archived".to_string()),
             transcode_keep: None,
             transcode_replace: None,
+            ..LifecycleActions::default()
         }
     );
     assert!(!actions.is_empty());
@@ -118,6 +136,7 @@ fn every_action_head_decodes_to_its_declared_type() {
             .filter(|head| {
                 head.level() == crate::lifecycle::LifecycleSubjectKind::Title
                     && !head.is_transcode()
+                    && !head.marks_file_tags()
             })
             .collect::<Vec<_>>()
     );
@@ -1440,13 +1459,16 @@ fn each_season_and_episode_head_decides_only_at_its_own_level() {
         .into_iter()
         .filter(|head| head.level() != Level::Title)
         .collect();
-    assert_eq!(narrow.len(), 14);
+    assert_eq!(narrow.len(), 15);
     for head in narrow {
         let section = match head.level() {
             Level::Season => "season",
             _ => "episode",
         };
-        let value = if head.carries_string() {
+        let value = if head.marks_file_tags() {
+            r#" contains {"file_id": "fixture-file", "tag_code": "LOW_QUALITY",
+                           "measure": "video_height", "threshold": "720"}"#
+        } else if head.carries_string() {
             " := \"Fixture note\""
         } else {
             ""
@@ -1681,6 +1703,11 @@ fn quality_profile_and_whole_title_actions_split_every_head_once() {
         notify: Some("moved".to_string()),
         transcode_keep: Some("Fixture Archive Encode".to_string()),
         transcode_replace: None,
+        mark_file_tags: vec![crate::lifecycle_actions::LifecycleFileTagCheck {
+            file_id: "fixture-file".to_string(),
+            tag_code: "LOW_QUALITY".to_string(),
+            threshold: crate::lifecycle_actions::FileTagThreshold::VideoHeight(720),
+        }],
     };
     let mut per_profile = all.clone();
     per_profile.retain_per_quality_profile();
