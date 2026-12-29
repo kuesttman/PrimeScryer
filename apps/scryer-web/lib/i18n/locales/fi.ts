@@ -9517,6 +9517,24 @@ const fi: LocaleDictionary = {
     "Pisteitä ei voitu päivittää. Tarkista valintasi ja oikeutesi.",
   "mediaFile.primary": "Ensisijainen",
   "mediaFile.additional": "Lisätiedosto",
+  "fileTags.missingMedium": "Keskitasoinen versio puuttuu",
+  "fileTags.missingMediumDetail":
+    "Odotetulla keskitasoisella tarkkuusalueella ei ole saatavilla versiota.",
+  "fileTags.lowQuality": "Heikko laatu",
+  "fileTags.lowQualityDetail": "Tämän tiedoston laatu alittaa odotetun tason.",
+  "fileTags.nonstandardCodec": "Poikkeava koodekki",
+  "fileTags.nonstandardCodecDetail":
+    "Tiedosto käyttää koodekkia, joka ei kuulu odotettuun joukkoon.",
+  "fileTags.subtitledOnly": "Vain tekstitettynä",
+  "fileTags.subtitledOnlyDetail":
+    "Tiedostossa on portugalinkielinen tekstitys mutta ei portugalinkielistä ääniraitaa.",
+  "fileTags.unknownLanguage": "Tuntematon kieli",
+  "fileTags.unknownLanguageDetail":
+    "Tämän tiedoston kieltä ei ole tunnistettu.",
+  "fileTags.episodeSegments": "Ei-peräkkäiset jaksot",
+  "fileTags.episodeSegmentsDetail":
+    "On vahvistettu, että tiedosto sisältää jaksoja, jotka eivät seuraa toisiaan.",
+  "fileTags.readOnly": "Vain luku",
   "mediaFile.makePrimary": "Tee ensisijaiseksi",
   "mediaFile.audioCount": "{{count}} ääniraitaa",
   "mediaFile.audioCount.one": "{{count}} ääniraita",
@@ -10332,6 +10350,17 @@ const fi: LocaleDictionary = {
   "wanted.decSize": "Koko",
   "wanted.decDate": "Päivämäärä",
   "wanted.scoreBreakdown": "Pisteiden erittely",
+  "missingInventory.title": "Puuttuva sisältö",
+  "missingInventory.anyGap": "Kaikki puutteet",
+  "missingInventory.wholeSeasons": "Kokonaisia kausia puuttuu",
+  "missingInventory.singleGap": "Täsmälleen yksi jakso puuttuu",
+  "missingInventory.empty": "Puuttuvaa sisältöä ei löytynyt.",
+  "missingInventory.firstPage": "Ensimmäinen sivu",
+  "missingInventory.titles": "Nimikkeet",
+  "missingInventory.arc": "Tarinakaari {{number}}",
+  "missingInventory.cursorInvalid":
+    "Sivu ei ole enää kelvollinen. Palaa ensimmäiselle sivulle.",
+  "missingInventory.scopeNotFound": "Nimikettä tai kokoelmaa ei löytynyt.",
   "wanted.tabWanted": "Halutut kohteet",
   "wanted.tabCutoff": "Raja-arvo saavuttamatta",
   "wanted.tabWaiting": "Odottaa",

@@ -9591,6 +9591,25 @@ const pt_BR: LocaleDictionary = {
     "Não foi possível atualizar as pontuações. Verifique sua seleção e suas permissões.",
   "mediaFile.primary": "Principal",
   "mediaFile.additional": "Adicional",
+  "fileTags.missingMedium": "Falta versão média",
+  "fileTags.missingMediumDetail":
+    "Nenhuma versão está na faixa de resolução intermediária esperada.",
+  "fileTags.lowQuality": "Baixa qualidade",
+  "fileTags.lowQualityDetail":
+    "Este arquivo está abaixo da qualidade esperada.",
+  "fileTags.nonstandardCodec": "Codec atípico",
+  "fileTags.nonstandardCodecDetail":
+    "Este arquivo usa um codec fora do padrão esperado.",
+  "fileTags.subtitledOnly": "Só legendado",
+  "fileTags.subtitledOnlyDetail":
+    "Este arquivo tem apenas legendas em português, sem áudio em português.",
+  "fileTags.unknownLanguage": "Idioma desconhecido",
+  "fileTags.unknownLanguageDetail":
+    "O idioma deste arquivo ainda não foi identificado.",
+  "fileTags.episodeSegments": "Episódios não seguidos",
+  "fileTags.episodeSegmentsDetail":
+    "Foi confirmado que este arquivo contém episódios que não são seguidos.",
+  "fileTags.readOnly": "Somente leitura",
   "mediaFile.makePrimary": "Tornar principal",
   "mediaFile.audioCount": "{{count}} Áudio",
   "mediaFile.commentary": "Comentários",
@@ -10338,6 +10357,17 @@ const pt_BR: LocaleDictionary = {
   "wanted.decSize": "Tamanho",
   "wanted.decDate": "Data",
   "wanted.scoreBreakdown": "Detalhamento da pontuação",
+  "missingInventory.title": "Faltantes",
+  "missingInventory.anyGap": "Qualquer falta",
+  "missingInventory.wholeSeasons": "Temporadas inteiras faltantes",
+  "missingInventory.singleGap": "Falta exatamente um episódio",
+  "missingInventory.empty": "Nenhum faltante encontrado.",
+  "missingInventory.firstPage": "Primeira página",
+  "missingInventory.titles": "Títulos",
+  "missingInventory.arc": "Arco {{number}}",
+  "missingInventory.cursorInvalid":
+    "A página perdeu a validade. Volte à primeira página.",
+  "missingInventory.scopeNotFound": "O título ou a coleção não foi encontrado.",
   "wanted.tabWanted": "Itens procurados",
   "wanted.tabCutoff": "Corte não atingido",
   "wanted.tabWaiting": "Aguardando disponibilidade",

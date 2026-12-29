@@ -2,7 +2,7 @@ import type { LibraryRecord } from "@/lib/types";
 
 export function normalizeLibraryFilterSelection(
   selectedLibraryIds: string[],
-  libraries: LibraryRecord[],
+  libraries: Pick<LibraryRecord, "id">[],
 ): string[] {
   if (libraries.length === 0) {
     return [];
@@ -29,7 +29,7 @@ export function normalizeLibraryFilterSelection(
  */
 export function checkedLibraryIds(
   selectedLibraryIds: string[],
-  libraries: LibraryRecord[],
+  libraries: Pick<LibraryRecord, "id">[],
   cleared: boolean,
 ): string[] {
   if (selectedLibraryIds.length > 0) {
@@ -50,7 +50,7 @@ export function checkedLibraryIds(
  */
 export function toggleAllLibraries(
   selectedLibraryIds: string[],
-  libraries: LibraryRecord[],
+  libraries: Pick<LibraryRecord, "id">[],
   cleared: boolean,
   allowUncheckAll = true,
 ): { selectedLibraryIds: string[]; cleared: boolean } {

@@ -1,6 +1,8 @@
 use async_graphql::{Enum, ID, SimpleObject};
 use chrono::{DateTime, Utc};
-use scryer_application::file_tags::{FileTagAssignment, FileTagDefinition, FileTagSource};
+use scryer_application::file_tags::{
+    FileTagAssignment, FileTagDefinition, FileTagSource, is_file_tag_read_only,
+};
 
 /// A label that can appear on media files.
 #[derive(SimpleObject, Clone)]
@@ -17,10 +19,13 @@ pub struct FileTagDefinitionPayload {
     pub symbol: String,
     /// Whether the tag is built into Scryer.
     pub system: bool,
+    /// Whether Scryer computes the tag and refuses changes to its definition and assignments.
+    pub read_only: bool,
 }
 
 impl From<FileTagDefinition> for FileTagDefinitionPayload {
     fn from(tag: FileTagDefinition) -> Self {
+        let read_only = is_file_tag_read_only(&tag.id);
         Self {
             id: ID::from(tag.id),
             code: tag.code,
@@ -28,6 +33,7 @@ impl From<FileTagDefinition> for FileTagDefinitionPayload {
             color: tag.color,
             symbol: tag.symbol,
             system: tag.created_by.is_none(),
+            read_only,
         }
     }
 }

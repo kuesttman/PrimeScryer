@@ -9559,6 +9559,24 @@ const sv: LocaleDictionary = {
     "Det gick inte att uppdatera poängen. Kontrollera ditt urval och dina behörigheter.",
   "mediaFile.primary": "Primär",
   "mediaFile.additional": "Ytterligare",
+  "fileTags.missingMedium": "Mellanversion saknas",
+  "fileTags.missingMediumDetail":
+    "Det finns ingen version inom det förväntade mellanintervallet för upplösning.",
+  "fileTags.lowQuality": "Låg kvalitet",
+  "fileTags.lowQualityDetail": "Den här filen har lägre kvalitet än förväntat.",
+  "fileTags.nonstandardCodec": "Ovanlig kodek",
+  "fileTags.nonstandardCodecDetail":
+    "Den här filen använder en kodek utanför det förväntade urvalet.",
+  "fileTags.subtitledOnly": "Endast med undertexter",
+  "fileTags.subtitledOnlyDetail":
+    "Filen har portugisisk textning men inget portugisiskt ljudspår.",
+  "fileTags.unknownLanguage": "Okänt språk",
+  "fileTags.unknownLanguageDetail":
+    "Språket i den här filen har inte identifierats.",
+  "fileTags.episodeSegments": "Icke sammanhängande avsnitt",
+  "fileTags.episodeSegmentsDetail":
+    "Det har bekräftats att filen innehåller avsnitt som inte följer på varandra.",
+  "fileTags.readOnly": "Skrivskyddad",
   "mediaFile.makePrimary": "Gör till primär",
   "mediaFile.audioCount": "{{count}} ljudspår",
   "mediaFile.commentary": "Kommentar",
@@ -10396,6 +10414,17 @@ const sv: LocaleDictionary = {
   "wanted.decSize": "Storlek",
   "wanted.decDate": "Datum",
   "wanted.scoreBreakdown": "Poängfördelning",
+  "missingInventory.title": "Saknat innehåll",
+  "missingInventory.anyGap": "Alla luckor",
+  "missingInventory.wholeSeasons": "Hela säsonger saknas",
+  "missingInventory.singleGap": "Exakt ett avsnitt saknas",
+  "missingInventory.empty": "Inget saknat innehåll hittades.",
+  "missingInventory.firstPage": "Första sidan",
+  "missingInventory.titles": "Titlar",
+  "missingInventory.arc": "Berättelsebåge {{number}}",
+  "missingInventory.cursorInvalid":
+    "Sidan är inte längre giltig. Gå tillbaka till första sidan.",
+  "missingInventory.scopeNotFound": "Titeln eller samlingen hittades inte.",
   "wanted.tabWanted": "Önskade objekt",
   "wanted.tabCutoff": "Gräns ej uppnådd",
   "wanted.tabWaiting": "Väntar",

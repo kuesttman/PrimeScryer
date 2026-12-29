@@ -9748,6 +9748,25 @@ const el: LocaleDictionary = {
     "Δεν ήταν δυνατή η ανανέωση των βαθμολογιών. Ελέγξτε την επιλογή και τα δικαιώματά σας.",
   "mediaFile.primary": "Κύριο",
   "mediaFile.additional": "Πρόσθετο",
+  "fileTags.missingMedium": "Λείπει μεσαία έκδοση",
+  "fileTags.missingMediumDetail":
+    "Δεν υπάρχει έκδοση στο αναμενόμενο μεσαίο εύρος ανάλυσης.",
+  "fileTags.lowQuality": "Χαμηλή ποιότητα",
+  "fileTags.lowQualityDetail":
+    "Η ποιότητα αυτού του αρχείου είναι χαμηλότερη από την αναμενόμενη.",
+  "fileTags.nonstandardCodec": "Μη τυπικός κωδικοποιητής",
+  "fileTags.nonstandardCodecDetail":
+    "Το αρχείο χρησιμοποιεί κωδικοποιητή εκτός του αναμενόμενου συνόλου.",
+  "fileTags.subtitledOnly": "Μόνο με υπότιτλους",
+  "fileTags.subtitledOnlyDetail":
+    "Αυτό το αρχείο έχει πορτογαλικούς υπότιτλους, αλλά όχι πορτογαλικό ήχο.",
+  "fileTags.unknownLanguage": "Άγνωστη γλώσσα",
+  "fileTags.unknownLanguageDetail":
+    "Η γλώσσα αυτού του αρχείου δεν έχει αναγνωριστεί.",
+  "fileTags.episodeSegments": "Μη διαδοχικά επεισόδια",
+  "fileTags.episodeSegmentsDetail":
+    "Έχει επιβεβαιωθεί ότι αυτό το αρχείο περιέχει επεισόδια που δεν είναι διαδοχικά.",
+  "fileTags.readOnly": "Μόνο για ανάγνωση",
   "mediaFile.makePrimary": "Ορισμός ως κύριο",
   "mediaFile.audioCount": "Ήχος: {{count}}",
   "mediaFile.commentary": "Σχολιασμός",
@@ -10585,6 +10604,17 @@ const el: LocaleDictionary = {
   "wanted.decSize": "Μέγεθος",
   "wanted.decDate": "Ημερομηνία",
   "wanted.scoreBreakdown": "Ανάλυση βαθμολογίας",
+  "missingInventory.title": "Περιεχόμενο που λείπει",
+  "missingInventory.anyGap": "Οποιαδήποτε έλλειψη",
+  "missingInventory.wholeSeasons": "Λείπουν ολόκληρες σεζόν",
+  "missingInventory.singleGap": "Λείπει ακριβώς ένα επεισόδιο",
+  "missingInventory.empty": "Δεν βρέθηκαν στοιχεία που να λείπουν.",
+  "missingInventory.firstPage": "Πρώτη σελίδα",
+  "missingInventory.titles": "Τίτλοι",
+  "missingInventory.arc": "Κύκλος ιστορίας {{number}}",
+  "missingInventory.cursorInvalid":
+    "Η σελίδα δεν ισχύει πλέον. Επιστρέψτε στην πρώτη σελίδα.",
+  "missingInventory.scopeNotFound": "Δεν βρέθηκε ο τίτλος ή η συλλογή.",
   "wanted.tabWanted": "Ζητούμενα στοιχεία",
   "wanted.tabCutoff": "Κάτω από το όριο αναβάθμισης",
   "wanted.tabWaiting": "Σε αναμονή",

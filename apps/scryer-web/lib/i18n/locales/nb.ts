@@ -9559,6 +9559,24 @@ const nb: LocaleDictionary = {
     "Kunne ikke oppdatere poengsummer. Sjekk utvalget og tillatelsene dine.",
   "mediaFile.primary": "Primær",
   "mediaFile.additional": "Tillegg",
+  "fileTags.missingMedium": "Mangler mellomversjon",
+  "fileTags.missingMediumDetail":
+    "Ingen versjon er tilgjengelig i det forventede mellomområdet for oppløsning.",
+  "fileTags.lowQuality": "Lav kvalitet",
+  "fileTags.lowQualityDetail": "Denne filen har lavere kvalitet enn forventet.",
+  "fileTags.nonstandardCodec": "Uvanlig kodek",
+  "fileTags.nonstandardCodecDetail":
+    "Denne filen bruker en kodek utenfor det forventede utvalget.",
+  "fileTags.subtitledOnly": "Kun med undertekster",
+  "fileTags.subtitledOnlyDetail":
+    "Filen har portugisiske undertekster, men ingen portugisisk lyd.",
+  "fileTags.unknownLanguage": "Ukjent språk",
+  "fileTags.unknownLanguageDetail":
+    "Språket i denne filen er ikke identifisert.",
+  "fileTags.episodeSegments": "Ikke-sammenhengende episoder",
+  "fileTags.episodeSegmentsDetail":
+    "Det er bekreftet at filen inneholder episoder som ikke følger etter hverandre.",
+  "fileTags.readOnly": "Skrivebeskyttet",
   "mediaFile.makePrimary": "Gjør til primær",
   "mediaFile.audioCount": "{{count}} lydspor",
   "mediaFile.commentary": "Kommentar",
@@ -10383,6 +10401,17 @@ const nb: LocaleDictionary = {
   "wanted.decSize": "Størrelse",
   "wanted.decDate": "Dato",
   "wanted.scoreBreakdown": "Poengfordeling",
+  "missingInventory.title": "Manglende innhold",
+  "missingInventory.anyGap": "Alle mangler",
+  "missingInventory.wholeSeasons": "Hele sesonger mangler",
+  "missingInventory.singleGap": "Nøyaktig én episode mangler",
+  "missingInventory.empty": "Fant ikke noe manglende innhold.",
+  "missingInventory.firstPage": "Første side",
+  "missingInventory.titles": "Titler",
+  "missingInventory.arc": "Historiebue {{number}}",
+  "missingInventory.cursorInvalid":
+    "Siden er ikke lenger gyldig. Gå tilbake til første side.",
+  "missingInventory.scopeNotFound": "Fant ikke tittelen eller samlingen.",
   "wanted.tabWanted": "Ønskede elementer",
   "wanted.tabCutoff": "Kvalitetsgrense ikke nådd",
   "wanted.tabWaiting": "Venter",

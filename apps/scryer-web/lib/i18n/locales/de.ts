@@ -9588,6 +9588,25 @@ const de: LocaleDictionary = {
     "Punktzahlen konnten nicht aktualisiert werden. Prüfe deine Auswahl und Berechtigungen.",
   "mediaFile.primary": "Primär",
   "mediaFile.additional": "Zusätzlich",
+  "fileTags.missingMedium": "Mittlere Version fehlt",
+  "fileTags.missingMediumDetail":
+    "Im erwarteten mittleren Auflösungsbereich ist keine Version verfügbar.",
+  "fileTags.lowQuality": "Geringe Qualität",
+  "fileTags.lowQualityDetail":
+    "Diese Datei liegt unter der erwarteten Qualität.",
+  "fileTags.nonstandardCodec": "Unüblicher Codec",
+  "fileTags.nonstandardCodecDetail":
+    "Diese Datei verwendet einen Codec außerhalb der erwarteten Auswahl.",
+  "fileTags.subtitledOnly": "Nur mit Untertiteln",
+  "fileTags.subtitledOnlyDetail":
+    "Diese Datei enthält portugiesische Untertitel, aber keine portugiesische Tonspur.",
+  "fileTags.unknownLanguage": "Unbekannte Sprache",
+  "fileTags.unknownLanguageDetail":
+    "Die Sprache dieser Datei wurde nicht erkannt.",
+  "fileTags.episodeSegments": "Nicht aufeinanderfolgende Folgen",
+  "fileTags.episodeSegmentsDetail":
+    "Es wurde bestätigt, dass diese Datei nicht aufeinanderfolgende Folgen enthält.",
+  "fileTags.readOnly": "Schreibgeschützt",
   "mediaFile.makePrimary": "Als primär festlegen",
   "mediaFile.audioCount": "{{count}} Audio",
   "mediaFile.commentary": "Kommentar",
@@ -10351,6 +10370,18 @@ const de: LocaleDictionary = {
   "wanted.decSize": "Größe",
   "wanted.decDate": "Datum",
   "wanted.scoreBreakdown": "Aufschlüsselung der Bewertung",
+  "missingInventory.title": "Fehlende Inhalte",
+  "missingInventory.anyGap": "Alle Lücken",
+  "missingInventory.wholeSeasons": "Ganze Staffeln fehlen",
+  "missingInventory.singleGap": "Genau eine Folge fehlt",
+  "missingInventory.empty": "Es wurden keine fehlenden Inhalte gefunden.",
+  "missingInventory.firstPage": "Erste Seite",
+  "missingInventory.titles": "Titel",
+  "missingInventory.arc": "Handlungsbogen {{number}}",
+  "missingInventory.cursorInvalid":
+    "Die Seite ist nicht mehr gültig. Kehre zur ersten Seite zurück.",
+  "missingInventory.scopeNotFound":
+    "Der Titel oder die Sammlung wurde nicht gefunden.",
   "wanted.tabWanted": "Gesuchte Elemente",
   "wanted.tabCutoff": "Schwelle nicht erreicht",
   "wanted.tabWaiting": "Wartet auf Verfügbarkeit",

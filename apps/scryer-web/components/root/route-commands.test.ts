@@ -20,6 +20,33 @@ function user(overrides: Partial<AuthUser> = {}): AuthUser {
 
 const t = (key: string) => key;
 
+test("missing inventory command opens Wanted for library managers", () => {
+  const calls: unknown[][] = [];
+  const commands = (actor: AuthUser) =>
+    buildRouteCommands({
+      t,
+      user: actor,
+      onNavigate: (...args) => calls.push(args),
+    });
+  const manager = user({
+    libraryPermissions: [
+      {
+        libraryId: "library-id",
+        permissions: [LIBRARY_PERMISSIONS.manageTitles],
+      },
+    ],
+  });
+  const command = commands(manager).find(({ id }) => id === "wanted-missing");
+  assert.ok(command);
+  command.onSelect();
+  assert.equal(calls[0]?.[0], "wanted");
+  assert.equal(calls[0]?.[4], "missing");
+  assert.equal(
+    commands(user()).some(({ id }) => id === "wanted-missing"),
+    false,
+  );
+});
+
 test("recycle-bin command is visible to either backend-authorized role", () => {
   const systemUser = user({
     appPermissions: [APP_PERMISSIONS.manageSystemSettings],

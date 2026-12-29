@@ -45,6 +45,11 @@ pub const MAX_FILE_TAG_BATCH: usize = 5000;
 /// Stable definition id for the tag derived from active episode segments.
 pub const EPISODE_SEGMENTS_TAG_ID: &str = "system:episode_segments";
 
+/// Whether a file tag's definition and assignments are managed by Scryer.
+pub fn is_file_tag_read_only(id: &str) -> bool {
+    id == EPISODE_SEGMENTS_TAG_ID
+}
+
 /// Refusal shared by definition and assignment writes for computed tags.
 pub fn computed_tag_immutable() -> AppError {
     AppError::validation_refused(
@@ -215,7 +220,7 @@ impl AppUseCase {
     ) -> AppResult<FileTagDefinition> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;
-        if id == EPISODE_SEGMENTS_TAG_ID {
+        if is_file_tag_read_only(id) {
             return Err(computed_tag_immutable());
         }
         validate_style(color, symbol)?;

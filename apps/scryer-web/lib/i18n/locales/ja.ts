@@ -9506,6 +9506,23 @@ const ja: LocaleDictionary = {
     "スコアを更新できませんでした。選択内容と権限を確認してください。",
   "mediaFile.primary": "プライマリ",
   "mediaFile.additional": "追加",
+  "fileTags.missingMedium": "中解像度版なし",
+  "fileTags.missingMediumDetail":
+    "想定される中解像度の範囲に該当するバージョンがありません。",
+  "fileTags.lowQuality": "低品質",
+  "fileTags.lowQualityDetail": "このファイルは想定される品質を下回っています。",
+  "fileTags.nonstandardCodec": "規格外コーデック",
+  "fileTags.nonstandardCodecDetail":
+    "このファイルは想定外のコーデックを使用しています。",
+  "fileTags.subtitledOnly": "字幕版のみ",
+  "fileTags.subtitledOnlyDetail":
+    "このファイルにはポルトガル語の字幕はありますが、ポルトガル語の音声はありません。",
+  "fileTags.unknownLanguage": "言語不明",
+  "fileTags.unknownLanguageDetail": "このファイルの言語は特定されていません。",
+  "fileTags.episodeSegments": "連続しないエピソード",
+  "fileTags.episodeSegmentsDetail":
+    "このファイルに連続しないエピソードが含まれていることが確認されました。",
+  "fileTags.readOnly": "読み取り専用",
   "mediaFile.makePrimary": "プライマリにする",
   "mediaFile.audioCount": "{{count}}音声",
   "mediaFile.commentary": "コメンタリー",
@@ -10264,6 +10281,18 @@ const ja: LocaleDictionary = {
   "wanted.decSize": "サイズ",
   "wanted.decDate": "日付",
   "wanted.scoreBreakdown": "スコアの内訳",
+  "missingInventory.title": "不足コンテンツ",
+  "missingInventory.anyGap": "すべての不足",
+  "missingInventory.wholeSeasons": "シーズン全体が不足",
+  "missingInventory.singleGap": "不足はちょうど1話",
+  "missingInventory.empty": "不足している項目はありません。",
+  "missingInventory.firstPage": "最初のページ",
+  "missingInventory.titles": "タイトル",
+  "missingInventory.arc": "第{{number}}編",
+  "missingInventory.cursorInvalid":
+    "このページは無効になりました。最初のページに戻ってください。",
+  "missingInventory.scopeNotFound":
+    "タイトルまたはコレクションが見つかりませんでした。",
   "wanted.tabWanted": "ウォンテッド項目",
   "wanted.tabCutoff": "カットオフ未達",
   "wanted.tabWaiting": "公開待ち",

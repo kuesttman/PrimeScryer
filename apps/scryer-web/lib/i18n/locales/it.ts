@@ -9603,6 +9603,25 @@ const it: LocaleDictionary = {
     "Impossibile aggiornare i punteggi. Controlla la selezione e i permessi.",
   "mediaFile.primary": "Principale",
   "mediaFile.additional": "Aggiuntivo",
+  "fileTags.missingMedium": "Manca versione media",
+  "fileTags.missingMediumDetail":
+    "Nessuna versione è disponibile nell’intervallo di risoluzione intermedio previsto.",
+  "fileTags.lowQuality": "Bassa qualità",
+  "fileTags.lowQualityDetail":
+    "La qualità di questo file è inferiore a quella prevista.",
+  "fileTags.nonstandardCodec": "Codec atipico",
+  "fileTags.nonstandardCodecDetail":
+    "Questo file usa un codec che non rientra tra quelli previsti.",
+  "fileTags.subtitledOnly": "Solo con sottotitoli",
+  "fileTags.subtitledOnlyDetail":
+    "Questo file contiene sottotitoli in portoghese, ma nessuna traccia audio in quella lingua.",
+  "fileTags.unknownLanguage": "Lingua sconosciuta",
+  "fileTags.unknownLanguageDetail":
+    "La lingua di questo file non è stata identificata.",
+  "fileTags.episodeSegments": "Episodi non consecutivi",
+  "fileTags.episodeSegmentsDetail":
+    "È stato confermato che questo file contiene episodi non consecutivi.",
+  "fileTags.readOnly": "Sola lettura",
   "mediaFile.makePrimary": "Rendi principale",
   "mediaFile.audioCount": "{{count}} audio",
   "mediaFile.commentary": "Commento",
@@ -10365,6 +10384,18 @@ const it: LocaleDictionary = {
   "wanted.decSize": "Dimensione",
   "wanted.decDate": "Data",
   "wanted.scoreBreakdown": "Dettaglio del punteggio",
+  "missingInventory.title": "Contenuti mancanti",
+  "missingInventory.anyGap": "Qualsiasi assenza",
+  "missingInventory.wholeSeasons": "Intere stagioni mancanti",
+  "missingInventory.singleGap": "Manca esattamente un episodio",
+  "missingInventory.empty": "Non è stato trovato alcun contenuto mancante.",
+  "missingInventory.firstPage": "Prima pagina",
+  "missingInventory.titles": "Titoli",
+  "missingInventory.arc": "Arco narrativo {{number}}",
+  "missingInventory.cursorInvalid":
+    "La pagina non è più valida. Torna alla prima pagina.",
+  "missingInventory.scopeNotFound":
+    "Il titolo o la raccolta non è stato trovato.",
   "wanted.tabWanted": "Elementi ricercati",
   "wanted.tabCutoff": "Soglia non raggiunta",
   "wanted.tabWaiting": "In attesa di disponibilità",

@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use scryer_application::file_tags::{
     CODE_TAKEN, DEFINITION_NOT_FOUND, EPISODE_SEGMENTS_TAG_ID, FILE_NOT_FOUND, FileTagAssignment,
     FileTagChange, FileTagDefinition, FileTagRepository, FileTagRow, FileTagSource,
-    SYSTEM_IMMUTABLE, computed_tag_immutable,
+    SYSTEM_IMMUTABLE, computed_tag_immutable, is_file_tag_read_only,
 };
 use scryer_application::{AppError, AppResult};
 
@@ -125,7 +125,7 @@ impl FileTagRepository for MediaFileStore {
         color: Option<&str>,
         symbol: Option<&str>,
     ) -> AppResult<FileTagDefinition> {
-        if id == EPISODE_SEGMENTS_TAG_ID {
+        if is_file_tag_read_only(id) {
             return Err(computed_tag_immutable());
         }
         let id = id.to_owned();
@@ -163,7 +163,7 @@ impl FileTagRepository for MediaFileStore {
     }
 
     async fn delete_definition(&self, id: &str) -> AppResult<i64> {
-        if id == EPISODE_SEGMENTS_TAG_ID {
+        if is_file_tag_read_only(id) {
             return Err(computed_tag_immutable());
         }
         let id = id.to_owned();
@@ -214,7 +214,7 @@ impl FileTagRepository for MediaFileStore {
     }
 
     async fn change_assignments(&self, change: &FileTagChange) -> AppResult<u64> {
-        if change.tag_id == EPISODE_SEGMENTS_TAG_ID {
+        if is_file_tag_read_only(&change.tag_id) {
             return Err(computed_tag_immutable());
         }
         let mut change = change.clone();

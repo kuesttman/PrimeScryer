@@ -467,12 +467,24 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             subscriptionType { fields { name } }
             types { name kind }
           }
+          fileTagDefinition: __type(name: "FileTagDefinitionPayload") {
+            fields { name type { kind ofType { name } } }
+          }
         }
         "#,
         json!({}),
     )
     .await;
     assert_no_errors(&body);
+    // This payload field does not change type or root field counts.
+    let file_tag_fields = body["data"]["fileTagDefinition"]["fields"]
+        .as_array()
+        .expect("file tag definition fields");
+    assert!(file_tag_fields.iter().any(|field| {
+        field["name"] == "readOnly"
+            && field["type"]["kind"] == "NON_NULL"
+            && field["type"]["ofType"]["name"] == "Boolean"
+    }));
 
     let query_field_count = body["data"]["__schema"]["queryType"]["fields"]
         .as_array()
@@ -1026,9 +1038,17 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"intakeProfiles"));
     assert!(query_field_names.contains(&"currentIntakeBatch"));
     assert!(public_type_names.contains(&"CurrentIntakeBatchPayload"));
-    // The intake inventory adds four queries: 277->281.
+    for name in [
+        "missingLibraryTitles",
+        "missingLibrarySeasons",
+        "missingLibraryEpisodes",
+    ] {
+        assert!(query_field_names.contains(&name), "missing query {name}");
+    }
+    // The missing library lists add three queries (277->280) and the intake
+    // inventory adds four: 280->284.
     assert_eq!(
-        query_field_count, 281,
+        query_field_count, 284,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2344,8 +2364,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Episode file segments add four objects, two inputs and two enums: 1424->1432.
         // Segment records add two payloads and one enum: 1432->1435.
         // Intake filter preview adds three objects, two inputs and three enums: 1435->1443.
-        // The intake inventory adds seven objects, one input and two enums: 1443->1453.
-        1453,
+        // Missing library inventory adds ten objects, one input and one enum: 1443->1455.
+        // The intake inventory adds seven objects, one input and two enums: 1455->1465.
+        1465,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2527,8 +2548,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Episode file segments add four payloads: 754->758.
     // Segment records add two payloads: 758->760.
     // Intake filter preview adds three payloads: 760->763.
-    // The intake inventory adds seven payloads: 763->770.
-    assert_eq!(kind_count("OBJECT"), 770);
+    // Missing library inventory adds ten payloads: 763->773.
+    // The intake inventory adds seven payloads: 773->780.
+    assert_eq!(kind_count("OBJECT"), 780);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2578,8 +2600,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The local rename journal adds one input: 317->318.
     // The episode merge adds its preview and apply inputs: 318->320.
     // UndoEpisodeMergeInput: 320->321.
-    // The intake inventory adds one input: 325->326.
-    assert_eq!(kind_count("INPUT_OBJECT"), 326);
+    // Missing library inventory adds its filter: 325->326.
+    // The intake inventory adds one input: 326->327.
+    assert_eq!(kind_count("INPUT_OBJECT"), 327);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2670,8 +2693,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // EpisodeMergeOrigin: 333->334.
     // Segment records add their status enum: 336->337.
     // Intake filter preview adds three enums: 337->340.
-    // The intake inventory adds two enums: 340->342.
-    assert_eq!(kind_count("ENUM"), 342);
+    // Missing library inventory adds its gap: 340->341.
+    // The intake inventory adds two enums: 341->343.
+    assert_eq!(kind_count("ENUM"), 343);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:
