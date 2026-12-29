@@ -2095,6 +2095,8 @@ mod tests {
              \t\"transcode_season_replace\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_season_replace\", null),\n\
              \t\"transcode_episode_keep\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_episode_keep\", null),\n\
              \t\"transcode_episode_replace\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_episode_replace\", null),\n\
+             \t\"mark_file_tags\": object.get(data.scryer.lifecycle.user.rule_1, \"mark_file_tags\", null),\n\
+             \t\"mark_file_tags_episode\": object.get(data.scryer.lifecycle.user.rule_1, \"mark_file_tags_episode\", null),\n\
              }\n"
         );
         assert_eq!(
