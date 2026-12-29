@@ -938,6 +938,29 @@ async fn preview_file_tags(ctx: &TestContext, input: Value) -> Value {
     body["data"]["previewLifecycleRule"].clone()
 }
 
+/// Rows in every table a rule run writes. A preview must leave them as they were;
+/// background work elsewhere in the database is not its doing.
+async fn persisted_rule_rows(ctx: &TestContext) -> Vec<(&'static str, i64)> {
+    let mut rows = Vec::new();
+    for table in [
+        "lifecycle_rule_sets",
+        "lifecycle_rule_revisions",
+        "lifecycle_evaluation_runs",
+        "lifecycle_candidates",
+        "lifecycle_action_runs",
+        "ps_file_tag_definitions",
+        "ps_file_tag_assignments",
+    ] {
+        let count =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+                .fetch_one(&ctx.db.pool)
+                .await
+                .unwrap();
+        rows.push((table, count));
+    }
+    rows
+}
+
 #[tokio::test]
 async fn lifecycle_file_tag_preview_keeps_all_evidence_and_refuses_non_live_or_foreign_files() {
     let directory = tempfile::tempdir().unwrap();
@@ -958,11 +981,7 @@ async fn lifecycle_file_tag_preview_keeps_all_evidence_and_refuses_non_live_or_f
     .execute(&ctx.db.pool)
     .await
     .unwrap();
-    let mut reader = ctx.db.pool.acquire().await.unwrap();
-    let version: i64 = sqlx::query_scalar("PRAGMA data_version")
-        .fetch_one(&mut *reader)
-        .await
-        .unwrap();
+    let before = persisted_rule_rows(&ctx).await;
     let bitrate_source = FILE_TAG_SOURCE
         .replace("video_height", "video_bitrate_kbps")
         .replace("720", "2500");
@@ -996,14 +1015,7 @@ async fn lifecycle_file_tag_preview_keeps_all_evidence_and_refuses_non_live_or_f
             })
         );
     }
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>("PRAGMA data_version")
-            .fetch_one(&mut *reader)
-            .await
-            .unwrap(),
-        version,
-    );
-    drop(reader);
+    assert_eq!(persisted_rule_rows(&ctx).await, before);
 
     for file in ["foreign", "recycled"] {
         let source = FILE_TAG_SOURCE.replace("file.id", &format!("\"{file}\""));
