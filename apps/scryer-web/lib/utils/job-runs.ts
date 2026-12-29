@@ -17,7 +17,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Facts carried by a job reason. Drop malformed entries from the response. */
-export function normalizeJobReasonFacts(value: unknown): TranscodeJobReasonFact[] {
+export function normalizeJobReasonFacts(
+  value: unknown,
+): TranscodeJobReasonFact[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry: unknown) => {
     if (!isRecord(entry) || typeof entry.key !== "string") return [];

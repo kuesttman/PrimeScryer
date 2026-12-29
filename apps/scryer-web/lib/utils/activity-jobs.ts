@@ -1,5 +1,10 @@
 import type { Translate } from "@/components/root/types";
-import type { JobKey, JobRun, JobRunStatus, JobTriggerSource } from "@/lib/types";
+import type {
+  JobKey,
+  JobRun,
+  JobRunStatus,
+  JobTriggerSource,
+} from "@/lib/types";
 import {
   graphQlErrorExtension,
   userFacingGraphQlErrorMessage,

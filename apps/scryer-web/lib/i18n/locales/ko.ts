@@ -1685,7 +1685,8 @@ const ko: LocaleDictionary = {
     "라이브러리 스캔 세션을 취소할 수 없습니다.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "이 폴더는 스캔할 수 있는 올바른 타이틀 경계가 아닙니다.",
-  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE": "라이브러리 루트 폴더를 사용할 수 없습니다",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "라이브러리 루트 폴더를 사용할 수 없습니다",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "라이브러리 스캔 세션을 찾을 수 없습니다.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":
