@@ -17557,6 +17557,21 @@ const fr: LocaleDictionary = {
   "drive.picker.loadMore": "Charger plus",
   "drive.picker.choose": "Utiliser « {{folder}} »",
   "drive.picker.chooseNone": "Ouvrez d'abord un Drive",
+  "intake.refusal.globInvalid":
+    "Le motif glob est invalide ou utilise une syntaxe non prise en charge.",
+  "intake.refusal.regexInvalid": "L’expression régulière est invalide.",
+  "intake.refusal.regexTooLarge":
+    "L’expression régulière compilée est trop volumineuse.",
+  "intake.refusal.limit":
+    "L’aperçu des filtres du dossier d’entrée dépasse une limite.",
+  "intake.refusal.busy":
+    "Un aperçu des filtres du dossier d’entrée est déjà en cours. Réessayez.",
+  "intake.refusal.cursorInvalid":
+    "Le curseur de page est invalide. Lancez un nouvel aperçu.",
+  "intake.refusal.outsideRoot":
+    "Choisissez un dossier dans la racine Drive configurée.",
+  "intake.refusal.pathInvalid":
+    "Un nom dans Drive ne peut pas être représenté dans un chemin d’entrée.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Ce fichier de clé est inutilisable. Envoyez la clé JSON d'un compte de service.",
   "error.reason.DRIVE_AUTH_FAILED":

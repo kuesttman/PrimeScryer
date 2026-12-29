@@ -17282,6 +17282,21 @@ const nl: LocaleDictionary = {
   "drive.picker.loadMore": "Meer laden",
   "drive.picker.choose": "“{{folder}}” gebruiken",
   "drive.picker.chooseNone": "Open eerst een drive",
+  "intake.refusal.globInvalid":
+    "Het globpatroon is ongeldig of gebruikt niet-ondersteunde syntaxis.",
+  "intake.refusal.regexInvalid": "De reguliere expressie is ongeldig.",
+  "intake.refusal.regexTooLarge":
+    "De gecompileerde reguliere expressie is te groot.",
+  "intake.refusal.limit":
+    "Het voorbeeld van de invoerfilters overschrijdt een limiet.",
+  "intake.refusal.busy":
+    "Er wordt al een voorbeeld van de invoerfilters gemaakt. Probeer het opnieuw.",
+  "intake.refusal.cursorInvalid":
+    "De paginacursor is ongeldig. Start een nieuw voorbeeld.",
+  "intake.refusal.outsideRoot":
+    "Kies een map binnen de ingestelde hoofdmap van Drive.",
+  "intake.refusal.pathInvalid":
+    "Een naam in Drive kan niet worden weergegeven in een invoerpad.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Dit sleutelbestand is niet bruikbaar. Verstuur de JSON-sleutel van een serviceaccount.",
   "error.reason.DRIVE_AUTH_FAILED":

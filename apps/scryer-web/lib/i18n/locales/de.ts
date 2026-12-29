@@ -17442,6 +17442,21 @@ const de: LocaleDictionary = {
   "drive.picker.loadMore": "Mehr laden",
   "drive.picker.choose": "„{{folder}}“ verwenden",
   "drive.picker.chooseNone": "Zuerst eine Ablage öffnen",
+  "intake.refusal.globInvalid":
+    "Das Glob-Muster ist ungültig oder verwendet nicht unterstützte Syntax.",
+  "intake.refusal.regexInvalid": "Der reguläre Ausdruck ist ungültig.",
+  "intake.refusal.regexTooLarge":
+    "Der kompilierte reguläre Ausdruck ist zu groß.",
+  "intake.refusal.limit":
+    "Die Vorschau der Eingangsfilter überschreitet einen Grenzwert.",
+  "intake.refusal.busy":
+    "Eine Vorschau der Eingangsfilter läuft bereits. Versuche es erneut.",
+  "intake.refusal.cursorInvalid":
+    "Der Seitencursor ist ungültig. Starte eine neue Vorschau.",
+  "intake.refusal.outsideRoot":
+    "Wähle einen Ordner im konfigurierten Drive-Stammordner.",
+  "intake.refusal.pathInvalid":
+    "Ein Name in Drive kann im Eingangspfad nicht dargestellt werden.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Diese Schlüsseldatei ist nicht verwendbar. Laden Sie den JSON-Schlüssel eines Dienstkontos hoch.",
   "error.reason.DRIVE_AUTH_FAILED":

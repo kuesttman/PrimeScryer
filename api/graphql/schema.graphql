@@ -13161,6 +13161,171 @@ type IntConfigValuePayload {
 }
 
 """
+What an intake filter rule does with the items it matches.
+"""
+enum IntakeFilterAction {
+	"""
+	Admit the file or directory.
+	"""
+	INCLUDE
+	"""
+	Exclude the file or prune the directory.
+	"""
+	EXCLUDE
+}
+
+"""
+The folder, rules and page to test.
+"""
+input IntakeFilterPageInput {
+	"""
+	The folder ID of a configured Drive root.
+	"""
+	rootId: ID!
+	"""
+	The intake folder ID, at or under the configured root.
+	"""
+	folderId: ID!
+	"""
+	Rules in evaluation order, up to 32.
+	"""
+	rules: [IntakeFilterRuleInput!]!
+	"""
+	Page size from 1 through 100. Defaults to 50.
+	"""
+	first: Int
+	"""
+	Opaque continuation from the previous page of this same query.
+	"""
+	after: String
+}
+
+"""
+What the intake filters admit on one page of a Drive folder.
+"""
+type IntakeFilterPagePayload {
+	"""
+	Admitted direct children. A pruned directory is omitted.
+	"""
+	items: [IntakeItemPayload!]!
+	"""
+	Children skipped because their paths are invalid or too long. They contribute to no counts or bytes.
+	"""
+	unusableItems: [IntakeUnusableItemPayload!]!
+	"""
+	Matches per rule in input order, indexed from zero.
+	"""
+	ruleMatches: [Int!]!
+	"""
+	Files admitted by default because no rule matched.
+	"""
+	defaultMatches: Int!
+	"""
+	Directories pruned by rules. Their descendants are not counted.
+	"""
+	prunedDirectories: Int!
+	"""
+	Total known bytes of admitted files in this page.
+	"""
+	admittedBytes: Long!
+	"""
+	Continue whenever this is present, even if this page has no items.
+	"""
+	nextCursor: String
+}
+
+"""
+One ordered intake filter rule. The first applicable rule decides.
+"""
+input IntakeFilterRuleInput {
+	"""
+	Decision when this is the first applicable rule.
+	"""
+	action: IntakeFilterAction!
+	"""
+	Kind of item the rule applies to.
+	"""
+	target: IntakeFilterTarget!
+	"""
+	Pattern syntax.
+	"""
+	syntax: IntakeFilterSyntax!
+	"""
+	Pattern. A leading slash anchors it at the intake folder.
+	Directory patterns can match with or without a final slash. A match must consume part of the path before that slash.
+	"""
+	pattern: String!
+}
+
+"""
+How an intake filter pattern is written.
+"""
+enum IntakeFilterSyntax {
+	"""
+	A glob with *, ?, ** and character classes.
+	"""
+	GLOB
+	"""
+	A Rust regular expression with bounded compilation.
+	"""
+	REGEX
+}
+
+"""
+Kind of Drive item an intake filter rule applies to.
+"""
+enum IntakeFilterTarget {
+	"""
+	A file other than a shortcut.
+	"""
+	FILE
+	"""
+	A real directory.
+	"""
+	DIRECTORY
+}
+
+"""
+A direct child of the tested folder that the filters admit.
+"""
+type IntakeItemPayload {
+	"""
+	Drive ID of the admitted item.
+	"""
+	id: ID!
+	"""
+	Name as returned by Drive.
+	"""
+	name: String!
+	"""
+	Kind of admitted item.
+	"""
+	target: IntakeFilterTarget!
+	"""
+	Size when Drive reports it.
+	"""
+	sizeBytes: Long
+}
+
+"""
+A direct child of the tested folder that cannot be used.
+"""
+type IntakeUnusableItemPayload {
+	"""
+	Drive ID of the skipped item.
+	"""
+	id: ID!
+	"""
+	Name as returned by Drive.
+	"""
+	name: String!
+	"""
+	Stable reason code for skipping this item.
+	"""
+	code: String!
+}
+
+"""
 Per-indexer progress and result count for an interactive release search.
 """
 type InteractiveReleaseSearchIndexerPayload {
@@ -35283,6 +35448,16 @@ type QueryRoot {
 		"""
 		pageToken: String
 	): DriveFolderPagePayload!
+	"""
+	Tests ordered intake filters on one page of a Drive folder. Requires system settings permission.
+	Paths are relative to the selected folder. Counts describe this page only.
+	"""
+	previewIntakeFilterPage(
+		"""
+		The folder, rules and page to test.
+		"""
+		input: IntakeFilterPageInput!
+	): IntakeFilterPagePayload!
 	"""
 	Overlay settings, libraries, templates and progress. Only the parts
 	selected are read. Requires catalog or library settings access.

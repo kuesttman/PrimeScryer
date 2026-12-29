@@ -17199,6 +17199,20 @@ const ja: LocaleDictionary = {
   "drive.picker.loadMore": "さらに読み込む",
   "drive.picker.choose": "「{{folder}}」を使う",
   "drive.picker.chooseNone": "先にドライブを開いてください",
+  "intake.refusal.globInvalid":
+    "glob パターンが無効か、サポートされていない構文が使われています。",
+  "intake.refusal.regexInvalid": "正規表現が無効です。",
+  "intake.refusal.regexTooLarge": "コンパイル済みの正規表現が大きすぎます。",
+  "intake.refusal.limit":
+    "取り込みフィルターのプレビューが上限を超えています。",
+  "intake.refusal.busy":
+    "取り込みフィルターのプレビューを実行中です。もう一度お試しください。",
+  "intake.refusal.cursorInvalid":
+    "ページカーソルが無効です。プレビューをやり直してください。",
+  "intake.refusal.outsideRoot":
+    "設定済みの Drive ルート内にあるフォルダーを選択してください。",
+  "intake.refusal.pathInvalid":
+    "Drive 上の名前を取り込みパスで表現できません。",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "このキーファイルは使えません。サービスアカウントの JSON キーを送信してください。",
   "error.reason.DRIVE_AUTH_FAILED":

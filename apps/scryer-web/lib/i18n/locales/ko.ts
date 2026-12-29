@@ -16784,6 +16784,18 @@ const ko: LocaleDictionary = {
   "drive.picker.loadMore": "더 불러오기",
   "drive.picker.choose": "“{{folder}}” 사용",
   "drive.picker.chooseNone": "먼저 드라이브를 여세요",
+  "intake.refusal.globInvalid":
+    "glob 패턴이 잘못되었거나 지원하지 않는 구문을 사용합니다.",
+  "intake.refusal.regexInvalid": "정규 표현식이 올바르지 않습니다.",
+  "intake.refusal.regexTooLarge": "컴파일된 정규 표현식이 너무 큽니다.",
+  "intake.refusal.limit": "입력 필터 미리보기가 제한을 초과했습니다.",
+  "intake.refusal.busy":
+    "입력 필터 미리보기가 이미 실행 중입니다. 다시 시도하세요.",
+  "intake.refusal.cursorInvalid":
+    "페이지 커서가 올바르지 않습니다. 새 미리보기를 시작하세요.",
+  "intake.refusal.outsideRoot": "설정된 Drive 루트 안의 폴더를 선택하세요.",
+  "intake.refusal.pathInvalid":
+    "Drive에 있는 이름을 입력 경로에 사용할 수 없습니다.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "이 키 파일은 사용할 수 없습니다. 서비스 계정의 JSON 키를 보내세요.",
   "error.reason.DRIVE_AUTH_FAILED":

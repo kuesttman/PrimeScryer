@@ -17206,6 +17206,20 @@ const sr: LocaleDictionary = {
   "drive.picker.loadMore": "Учитај још",
   "drive.picker.choose": "Користи „{{folder}}“",
   "drive.picker.chooseNone": "Прво отворите диск",
+  "intake.refusal.globInvalid":
+    "Glob obrazac je nevažeći ili koristi nepodržanu sintaksu.",
+  "intake.refusal.regexInvalid": "Regularni izraz je nevažeći.",
+  "intake.refusal.regexTooLarge": "Kompajlirani regularni izraz je prevelik.",
+  "intake.refusal.limit":
+    "Pregled filtera ulazne fascikle premašuje ograničenje.",
+  "intake.refusal.busy":
+    "Pregled filtera ulazne fascikle je već u toku. Pokušajte ponovo.",
+  "intake.refusal.cursorInvalid":
+    "Kursor stranice je nevažeći. Pokrenite novi pregled.",
+  "intake.refusal.outsideRoot":
+    "Izaberite fasciklu unutar podešenog korena na Disku.",
+  "intake.refusal.pathInvalid":
+    "Naziv na Disku ne može se predstaviti u ulaznoj putanji.",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "Ова датотека кључа не може да се користи. Пошаљите JSON кључ сервисног налога.",
   "error.reason.DRIVE_AUTH_FAILED":

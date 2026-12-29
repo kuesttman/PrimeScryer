@@ -15503,6 +15503,14 @@ const zh_HK: LocaleDictionary = {
   "drive.picker.loadMore": "載入更多",
   "drive.picker.choose": "使用「{{folder}}」",
   "drive.picker.chooseNone": "請先開啟一個雲端硬碟",
+  "intake.refusal.globInvalid": "Glob 模式無效或使用了不支援的語法。",
+  "intake.refusal.regexInvalid": "正則表達式無效。",
+  "intake.refusal.regexTooLarge": "編譯後的正則表達式過大。",
+  "intake.refusal.limit": "入口篩選規則的預覽超出限制。",
+  "intake.refusal.busy": "入口篩選規則的預覽正在進行，請重試。",
+  "intake.refusal.cursorInvalid": "分頁游標無效，請重新開始預覽。",
+  "intake.refusal.outsideRoot": "請在設定好的雲端硬碟根目錄內選擇資料夾。",
+  "intake.refusal.pathInvalid": "雲端硬碟中有名稱無法用於入口路徑。",
   "error.reason.DRIVE_CREDENTIAL_INVALID":
     "無法使用此金鑰檔案。請傳送服務帳戶的 JSON 金鑰。",
   "error.reason.DRIVE_AUTH_FAILED":
