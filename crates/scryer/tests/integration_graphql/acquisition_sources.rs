@@ -1,5 +1,8 @@
 use super::*;
-use scryer_application::acquisition_sources::{PreparedIndexerEdit, SourceChange, SourceLimits};
+use scryer_application::acquisition_sources::{
+    PreparedIndexerEdit, SourceChange, SourceLimits, SourceTestCapabilities, SourceTestProjection,
+    SourceTestResult, SourceTestStatus,
+};
 use scryer_application::{
     INDEXER_ROUTING_SETTINGS_KEY, IndexerClient, IndexerConfigRepository, IndexerConfigUpdate,
     IndexerManagementClient, IndexerPluginProvider, SETTINGS_SCOPE_SYSTEM,
@@ -267,7 +270,7 @@ async fn acquisition_sources_are_inert_and_keep_native_indexers() {
             .unwrap();
         // Reconstruct the configuration store as startup does.
         let restarted = IndexerConfigStore::new(ctx.db.datastore(), ctx.db.encryption_key_state());
-        let page = restarted.acquisition_sources().unwrap().page(2, 0).await.unwrap();
+        let page = restarted.acquisition_sources().unwrap().page(2, 0, SourceTestProjection::Omit).await.unwrap();
         assert_eq!(page[0].id, second["id"].as_str().unwrap());
         assert_eq!(page[1].id, linked_id);
         assert_eq!(page[1].reason, Some("ACQUISITION_SOURCE_INDEXER_MISSING"));
@@ -377,7 +380,227 @@ async fn acquisition_source_write_contract(
     assert!(changes.is_empty());
     source_write(datastore, "DROP INDEX ps_test_one_source", vec![]).await;
 
+    let test = format!(r#"mutation {{ testAcquisitionSource(id: "{id}") {{ status }} }}"#);
+    let denied = source_request(&schema, &test, &catalog_only).await;
+    assert_eq!(denied["errors"][0]["extensions"]["code"], "UNAUTHORIZED");
+
     let store = indexers.acquisition_sources().unwrap();
+    let tested_config = indexers.get_by_id(native_ref).await.unwrap().unwrap();
+    let mut test_result = SourceTestResult {
+        status: SourceTestStatus::Reachable,
+        duration_ms: 23,
+        tested_at: chrono::Utc::now(),
+        capabilities: SourceTestCapabilities {
+            category_ids: Some(vec![2000]),
+            search_types: None,
+        },
+    };
+    store
+        .record_test(id, &tested_config, None, &test_result)
+        .await
+        .unwrap();
+    test_result.duration_ms = 32;
+    store
+        .record_test(id, &tested_config, None, &test_result)
+        .await
+        .unwrap();
+    assert_eq!(
+        store
+            .source(id)
+            .await
+            .unwrap()
+            .last_test
+            .unwrap()
+            .duration_ms,
+        32
+    );
+    let enabled = indexers
+        .update(IndexerConfigUpdate {
+            id: native_ref.into(),
+            is_enabled: Some(true),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert!(enabled.is_enabled);
+    assert_eq!(
+        store
+            .source(id)
+            .await
+            .unwrap()
+            .last_test
+            .unwrap()
+            .duration_ms,
+        32
+    );
+    indexers
+        .update(IndexerConfigUpdate {
+            id: native_ref.into(),
+            is_enabled: Some(false),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let mut parent = enabled.clone();
+    parent.id = "source-test-prowlarr".into();
+    parent.provider_type = "prowlarr".into();
+    let mut parent = indexers.create(parent).await.unwrap();
+    let mut child = enabled;
+    child.id = "source-test-prowlarr-child".into();
+    child.managed_parent_config_id = Some(parent.id.clone());
+    child.managed_child_key = Some("7".into());
+    let mut child = indexers.create(child).await.unwrap();
+    let linked = source_request(
+        &schema,
+        &format!(
+            r#"mutation {{ linkAcquisitionSource(nativeRef: "{}") {{ id }} }}"#,
+            child.id
+        ),
+        &admin,
+    )
+    .await;
+    assert_no_errors(&linked);
+    let child_source = linked["data"]["linkAcquisitionSource"]["id"]
+        .as_str()
+        .unwrap();
+    store
+        .record_test(child_source, &child, Some(&parent), &test_result)
+        .await
+        .unwrap();
+
+    // The same fields are rewritten by the managed indexer sync.
+    let before_sync = child.clone();
+    child = indexers
+        .update_from_sync_snapshot(
+            IndexerConfigUpdate {
+                id: child.id.clone(),
+                name: Some("Synced child".into()),
+                provider_type: Some(child.provider_type.clone()),
+                derived_base_url: Some(child.base_url.clone()),
+                config_json: child.config_json.clone(),
+                managed_parent_config_id: Some(child.managed_parent_config_id.clone()),
+                managed_child_key: Some(child.managed_child_key.clone()),
+                ..Default::default()
+            },
+            &before_sync,
+        )
+        .await
+        .unwrap();
+    assert!(
+        store
+            .source(child_source)
+            .await
+            .unwrap()
+            .last_test
+            .is_some()
+    );
+    store
+        .record_test(child_source, &before_sync, Some(&parent), &test_result)
+        .await
+        .expect("an in-flight probe survives an equivalent sync");
+
+    parent = indexers
+        .update(IndexerConfigUpdate {
+            id: parent.id.clone(),
+            name: Some("Renamed Prowlarr".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert!(
+        store
+            .source(child_source)
+            .await
+            .unwrap()
+            .last_test
+            .is_some()
+    );
+
+    for patch in [
+        IndexerConfigUpdate {
+            derived_base_url: Some("https://other-parent.example.invalid".into()),
+            ..Default::default()
+        },
+        IndexerConfigUpdate {
+            config_json: Some(r#"{"api_key":"replacement-parent-key"}"#.into()),
+            ..Default::default()
+        },
+    ] {
+        store
+            .record_test(child_source, &child, Some(&parent), &test_result)
+            .await
+            .unwrap();
+        let before_edit = parent.clone();
+        parent = indexers
+            .update(IndexerConfigUpdate {
+                id: parent.id.clone(),
+                ..patch
+            })
+            .await
+            .unwrap();
+        assert!(
+            store
+                .source(child_source)
+                .await
+                .unwrap()
+                .last_test
+                .is_none()
+        );
+        let stale = store
+            .record_test(child_source, &child, Some(&before_edit), &test_result)
+            .await
+            .unwrap_err();
+        assert_eq!(stale.validation_reason(), Some("ACQUISITION_SOURCE_STALE"));
+    }
+    store.unlink(child_source).await.unwrap();
+
+    // A backoff earned by the old connection must not block the corrected one.
+    let backoff = scryer_application::IndexerSystemBackoff {
+        disabled_until: chrono::Utc::now() + chrono::TimeDelta::hours(1),
+        escalation_level: 1,
+    };
+    for patch in [
+        r#"apiKey: "new-synthetic-key""#,
+        r#"baseUrl: "https://other-indexer.example.invalid""#,
+    ] {
+        let tested_config = indexers.get_by_id(native_ref).await.unwrap().unwrap();
+        store
+            .record_test(id, &tested_config, None, &test_result)
+            .await
+            .unwrap();
+        indexers
+            .set_system_backoff(native_ref, backoff.clone())
+            .await
+            .unwrap();
+        let edit_connection = format!(
+            r#"mutation {{
+            updateAcquisitionSource(id: "{id}", input: {{{patch}}}) {{
+                lastTest {{ status }}
+            }}
+        }}"#
+        );
+        let changed = source_request(&schema, &edit_connection, &system_only).await;
+        assert_no_errors(&changed);
+        assert!(changed["data"]["updateAcquisitionSource"]["lastTest"].is_null());
+        changes.try_recv().expect("connection edit notification");
+        let stale = store
+            .record_test(id, &tested_config, None, &test_result)
+            .await
+            .unwrap_err();
+        assert_eq!(stale.validation_reason(), Some("ACQUISITION_SOURCE_STALE"));
+        assert!(store.source(id).await.unwrap().last_test.is_none());
+        assert!(
+            !indexers
+                .list_system_backoffs()
+                .await
+                .unwrap()
+                .contains_key(native_ref)
+        );
+    }
+    indexers
+        .set_system_backoff(native_ref, backoff)
+        .await
+        .unwrap();
     let edit = format!(
         r#"mutation {{
         updateAcquisitionSource(id: "{id}", input: {{name: "Edited", limits: {{maxInFlight: 2}}}}) {{
@@ -449,6 +672,14 @@ async fn acquisition_source_write_contract(
     assert_no_errors(&edited);
     assert_eq!(edited["data"]["updateAcquisitionSource"]["name"], "Edited");
     assert_eq!(edited["data"]["updateAcquisitionSource"]["maxInFlight"], 2);
+    assert!(
+        indexers
+            .list_system_backoffs()
+            .await
+            .unwrap()
+            .contains_key(native_ref),
+        "renaming keeps the provider's backoff"
+    );
     changes.try_recv().expect("edited indexer notification");
 
     let template = indexers.get_by_id(native_ref).await.unwrap().unwrap();
@@ -480,7 +711,7 @@ async fn acquisition_source_write_contract(
         refused["errors"][0]["extensions"]["reason"],
         "ACQUISITION_SOURCE_ALREADY_LINKED"
     );
-    let before_reorder = store.page(4, 0).await.unwrap();
+    let before_reorder = store.page(4, 0, SourceTestProjection::Omit).await.unwrap();
     assert_eq!(
         before_reorder
             .iter()
@@ -509,7 +740,7 @@ async fn acquisition_source_write_contract(
         refused["errors"][0]["extensions"]["reason"],
         "ACQUISITION_SOURCE_STALE"
     );
-    let reordered = store.page(4, 0).await.unwrap();
+    let reordered = store.page(4, 0, SourceTestProjection::Omit).await.unwrap();
     assert_eq!(
         reordered.iter().map(|row| row.position).collect::<Vec<_>>(),
         [0, 1, 2]
@@ -590,4 +821,354 @@ async fn postgres_acquisition_source_writes() {
     })
     .await
     .expect("PostgreSQL source fixture must finish");
+}
+
+#[tokio::test]
+async fn acquisition_source_connection_tests_only_caps_and_redacts_the_result() {
+    use wiremock::{
+        Mock, MockServer, ResponseTemplate,
+        matchers::{method, path, query_param},
+    };
+
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let ctx = TestContext::new().await;
+        seed_source_routing(&ctx).await;
+        seed_typed_settings_definitions(&ctx).await;
+        let app = ctx.app.with_test_overrides(|builder| {
+            builder.with_indexer_caps_refresher(Arc::new(
+                scryer_infrastructure_acquisition::indexers::caps::DirectNabCapsSnapshotRefresher::new(),
+            ))
+        });
+        let schema = scryer_interface::build_schema(app, ctx.auth_runtime.clone());
+        let indexers = IndexerConfigStore::new(ctx.db.datastore(), ctx.db.encryption_key_state());
+        let actor = ctx.app.find_or_create_default_user().await.unwrap();
+        let disabled = source_request(
+            &schema,
+            "mutation { updateAcquisitionSettings(input: {enabled: false, pollIntervalSeconds: 60, longTailBackfillMaxScopesPerCycle: 500, longTailReconvergeDays: 0}) { enabled } }",
+            &actor,
+        ).await;
+        assert_no_errors(&disabled);
+        assert_eq!(disabled["data"]["updateAcquisitionSettings"]["enabled"], false);
+
+        for (case, (kind, status, http, body)) in [
+            ("TORZNAB", "REACHABLE", 200, r#"<caps><server title="synthetic-key"/><searching><search available="yes"/><movie-search available="no"/></searching><categories><category id="2000" name="synthetic-key"/><category id="synthetic-key"/></categories></caps>"#),
+            ("NEWZNAB", "CREDENTIAL_REJECTED", 200, r#"<error code="100" description="synthetic-key"/>"#),
+            ("TORZNAB", "CREDENTIAL_REJECTED", 401, "synthetic-key"),
+            ("NEWZNAB", "INVALID_RESPONSE", 200, "<html>synthetic-key</html>"),
+            ("TORZNAB", "INVALID_RESPONSE", 302, "synthetic-key"),
+            ("TORZNAB", "RATE_LIMITED", 429, "synthetic-key"),
+            ("NEWZNAB", "RATE_LIMITED", 200, r#"<error code="500" description="synthetic-key"/>"#),
+            ("NEWZNAB", "UNREACHABLE", 503, "synthetic-key"),
+        ].into_iter().enumerate() {
+            let server = MockServer::start().await;
+            let mut response = ResponseTemplate::new(http).set_body_string(body);
+            if http == 302 {
+                response = response.insert_header("Location", "/api?t=search");
+            }
+            Mock::given(method("GET"))
+                .and(path("/api"))
+                .and(query_param("t", "caps"))
+                .and(query_param("apikey", "synthetic-key"))
+                .respond_with(response)
+                .expect(1)
+                .mount(&server).await;
+            let created = source_request(&schema, &format!(
+                r#"mutation {{ createAcquisitionSource(input: {{kind: {kind}, name: "Synthetic {case}", baseUrl: "{}", apiKey: "synthetic-key"}}) {{ id enabled nativeRef }} }}"#,
+                server.uri(),
+            ), &actor).await;
+            assert_no_errors(&created);
+            let source = &created["data"]["createAcquisitionSource"];
+            assert_eq!(source["enabled"], false);
+            let id = source["id"].as_str().unwrap();
+            let native_ref = source["nativeRef"].as_str().unwrap();
+            if status == "REACHABLE" {
+                indexers.update(IndexerConfigUpdate {
+                    id: native_ref.to_owned(),
+                    max_queries_per_minute: Some(Some(1)),
+                    ..Default::default()
+                }).await.unwrap();
+            }
+            let before = indexers.get_by_id(native_ref).await.unwrap().unwrap();
+            let fields = "status durationMs testedAt categoryIds searchTypes";
+            let body = source_request(&schema, &format!(
+                r#"mutation {{ testAcquisitionSource(id: "{id}") {{ {fields} }} }}"#
+            ), &actor).await;
+            assert_no_errors(&body);
+            assert!(!body.to_string().contains("synthetic-key"));
+            let result = &body["data"]["testAcquisitionSource"];
+            assert_eq!(result["status"], status);
+            assert!(result["testedAt"].is_string());
+            assert!(result["durationMs"].as_i64().is_some_and(|ms| ms >= 0));
+            let after = indexers.get_by_id(native_ref).await.unwrap().unwrap();
+            assert_eq!(after.updated_at, before.updated_at);
+            assert_eq!(after.config_json, before.config_json);
+            assert_eq!(after.caps_snapshot_json, before.caps_snapshot_json);
+            assert!(!after.is_enabled);
+            if status == "REACHABLE" {
+                assert_eq!(result["categoryIds"], serde_json::json!([2000]));
+                assert_eq!(result["searchTypes"], serde_json::json!(["GENERAL"]));
+            }
+            let requests = server.received_requests().await.unwrap();
+            assert_eq!(requests.len(), 1);
+            assert_eq!(requests[0].url.query_pairs().count(), 2);
+
+            let listed = source_request(&schema, &format!(
+                "{{ acquisitionSources {{ nodes {{ id lastTest {{ {fields} }} }} }} }}"
+            ), &actor).await;
+            assert_no_errors(&listed);
+            let listed = listed["data"]["acquisitionSources"]["nodes"].as_array().unwrap();
+            assert_eq!(listed.iter().find(|row| row["id"] == id).unwrap()["lastTest"], *result);
+
+            if status == "REACHABLE" {
+                let limited = source_request(&schema, &format!(
+                    r#"mutation {{ testAcquisitionSource(id: "{id}") {{ status }} }}"#
+                ), &actor).await;
+                assert_no_errors(&limited);
+                assert_eq!(limited["data"]["testAcquisitionSource"]["status"], "RATE_LIMITED");
+                assert_eq!(server.received_requests().await.unwrap().len(), 1);
+            }
+            indexers.delete(native_ref).await.unwrap();
+            let missing = source_request(&schema, &format!(
+                r#"mutation {{ testAcquisitionSource(id: "{id}") {{ status }} }}"#
+            ), &actor).await;
+            assert_eq!(missing["errors"][0]["extensions"]["reason"], "ACQUISITION_SOURCE_INDEXER_MISSING");
+            assert!(!missing.to_string().contains("synthetic-key"));
+        }
+    }).await.expect("source connection cases completed");
+}
+
+#[derive(Default)]
+struct SourceTestScheduler(Mutex<Vec<scryer_application::SchedulerFeedbackOutcome>>);
+
+#[async_trait::async_trait]
+impl scryer_application::UpstreamScheduler for SourceTestScheduler {
+    async fn admit_batch(
+        &self,
+        request: scryer_application::SchedulerBatchRequest,
+    ) -> AppResult<scryer_application::SchedulerBatchDecision> {
+        scryer_application::NullUpstreamScheduler
+            .admit_batch(request)
+            .await
+    }
+
+    async fn record_feedback(
+        &self,
+        feedback: scryer_application::SchedulerFeedback,
+    ) -> AppResult<()> {
+        self.0.lock().unwrap().push(feedback.outcome);
+        Ok(())
+    }
+
+    async fn snapshot(
+        &self,
+        filter: scryer_application::SchedulerSnapshotFilter,
+    ) -> AppResult<scryer_application::SchedulerSnapshot> {
+        scryer_application::NullUpstreamScheduler
+            .snapshot(filter)
+            .await
+    }
+}
+
+#[tokio::test]
+async fn explicit_prowlarr_source_test_honors_backoff_and_reports_only_sent_failures() {
+    use scryer_application::{IndexerSystemBackoff, SchedulerFeedbackOutcome};
+    use wiremock::{
+        Mock, MockServer, ResponseTemplate,
+        matchers::{method, path, query_param},
+    };
+
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let ctx = TestContext::new().await;
+        seed_source_routing(&ctx).await;
+        let indexers = IndexerConfigStore::new(ctx.db.datastore(), ctx.db.encryption_key_state());
+        let scheduler = Arc::new(SourceTestScheduler::default());
+        let app = ctx.app.with_test_overrides(|builder| {
+            builder.with_indexer_caps_refresher(Arc::new(
+                scryer_infrastructure_acquisition::indexers::caps::DirectNabCapsSnapshotRefresher::new()
+                    .with_upstream_scheduler(scheduler.clone()),
+            ))
+        });
+        let schema = scryer_interface::build_schema(app, ctx.auth_runtime.clone());
+        let actor = ctx.app.find_or_create_default_user().await.unwrap();
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/7/api"))
+            .and(query_param("t", "caps"))
+            .and(query_param("apikey", "parent-key"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("<caps/>"))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let created = source_request(&schema, &format!(
+            r#"mutation {{ createAcquisitionSource(input: {{kind: NEWZNAB, name: "Child", baseUrl: "{}"}}) {{ id nativeRef }} }}"#,
+            server.uri(),
+        ), &actor).await;
+        assert_no_errors(&created);
+        let source = &created["data"]["createAcquisitionSource"];
+        let child_id = source["nativeRef"].as_str().unwrap();
+        let source_id = source["id"].as_str().unwrap();
+        let mut parent = indexers.get_by_id(child_id).await.unwrap().unwrap();
+        parent.id = "explicit-test-parent".into();
+        parent.provider_type = "prowlarr".into();
+        parent.config_json = Some(serde_json::json!({
+            "base_url": server.uri(),
+            "api_key": "parent-key",
+        }).to_string());
+        indexers.create(parent.clone()).await.unwrap();
+        indexers.update(IndexerConfigUpdate {
+            id: child_id.into(),
+            managed_parent_config_id: Some(Some(parent.id.clone())),
+            managed_child_key: Some(Some("7".into())),
+            max_queries_per_minute: Some(Some(1)),
+            ..Default::default()
+        }).await.unwrap();
+
+        let test = format!(r#"mutation {{ testAcquisitionSource(id: "{source_id}") {{ status }} }}"#);
+        let until = chrono::Utc::now() + chrono::TimeDelta::hours(1);
+        for id in [child_id, parent.id.as_str()] {
+            indexers.set_system_backoff(id, IndexerSystemBackoff {
+                disabled_until: until,
+                escalation_level: 1,
+            }).await.unwrap();
+            let blocked = source_request(&schema, &test, &actor).await;
+            assert_no_errors(&blocked);
+            assert_eq!(blocked["data"]["testAcquisitionSource"]["status"], "RATE_LIMITED");
+            assert!(server.received_requests().await.unwrap().is_empty());
+            indexers.clear_system_backoff(id).await.unwrap();
+        }
+        assert!(scheduler.0.lock().unwrap().is_empty());
+
+        source_write(&ctx.db.datastore(), "UPDATE indexers SET disabled_until = {} WHERE id = {}",
+            vec![SqlArg::Timestamp(until), SqlArg::Text(parent.id.clone())]).await;
+        let blocked = source_request(&schema, &test, &actor).await;
+        assert_no_errors(&blocked);
+        assert_eq!(blocked["data"]["testAcquisitionSource"]["status"], "RATE_LIMITED");
+        assert!(server.received_requests().await.unwrap().is_empty());
+
+        indexers.record_last_error(&parent.id, Some("synthetic".into()),
+            Some("ACQUISITION_PROWLARR_AUTH_FAILED".into())).await.unwrap();
+        let sent = source_request(&schema, &test, &actor).await;
+        assert_no_errors(&sent);
+        assert_eq!(sent["data"]["testAcquisitionSource"]["status"], "REACHABLE");
+        let paced = source_request(&schema, &test, &actor).await;
+        assert_no_errors(&paced);
+        assert_eq!(paced["data"]["testAcquisitionSource"]["status"], "RATE_LIMITED");
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
+        assert_eq!(*scheduler.0.lock().unwrap(), [
+            SchedulerFeedbackOutcome::Success,
+            SchedulerFeedbackOutcome::Cancelled,
+        ]);
+
+        source_write(&ctx.db.datastore(), "UPDATE indexers SET config_json = {} WHERE id = {}",
+            vec![SqlArg::Text("enc:v1:invalid-fixture".into()), SqlArg::Text(parent.id)]).await;
+        let storage_error = source_request(&schema, &test, &actor).await;
+        assert_eq!(storage_error["errors"][0]["extensions"]["code"], "INTERNAL_ERROR");
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
+    }).await.expect("explicit managed probe cases completed");
+}
+
+#[derive(Default)]
+struct HeldSourceCaps {
+    requested: tokio::sync::Notify,
+    release: tokio::sync::Notify,
+}
+
+#[async_trait::async_trait]
+impl scryer_application::IndexerCapsSnapshotRefresher for HeldSourceCaps {
+    async fn fetch_for_config(
+        &self,
+        _: &IndexerConfig,
+        _: Option<&scryer_domain::ProxyConfig>,
+    ) -> AppResult<Option<scryer_domain::IndexerCapsSnapshot>> {
+        panic!("only the explicit source probe may run")
+    }
+
+    async fn test_saved_connection(
+        &self,
+        _: &IndexerConfig,
+        _: Option<&IndexerConfig>,
+        _: Option<&scryer_domain::ProxyConfig>,
+        _: Option<&scryer_application::IndexerAccountingContext>,
+    ) -> Result<
+        scryer_domain::IndexerCapsSnapshot,
+        scryer_application::acquisition_sources::SourceTestStatus,
+    > {
+        self.requested.notify_one();
+        self.release.notified().await;
+        Ok(scryer_domain::IndexerCapsSnapshot::default())
+    }
+}
+
+#[tokio::test]
+async fn acquisition_source_connection_rejects_overlap_and_times_out_without_holding_the_source() {
+    use std::time::Duration;
+
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let ctx = TestContext::new().await;
+        seed_source_routing(&ctx).await;
+        let held = Arc::new(HeldSourceCaps::default());
+        let app = ctx
+            .app
+            .with_test_overrides(|builder| builder.with_indexer_caps_refresher(held.clone()));
+        let schema = scryer_interface::build_schema(app, ctx.auth_runtime.clone());
+        let actor = ctx.app.find_or_create_default_user().await.unwrap();
+        let created = source_request(
+            &schema,
+            r#"mutation {
+            createAcquisitionSource(input: {kind: NEWZNAB, name: "Held probe",
+                baseUrl: "https://indexer.example.invalid", apiKey: "synthetic-key"}) { id }
+        }"#,
+            &actor,
+        )
+        .await;
+        assert_no_errors(&created);
+        let id = created["data"]["createAcquisitionSource"]["id"]
+            .as_str()
+            .unwrap();
+        let run =
+            format!(r#"mutation {{ testAcquisitionSource(id: "{id}") {{ status durationMs }} }}"#);
+        let launch = || {
+            let (schema, run, actor) = (schema.clone(), run.clone(), actor.clone());
+            tokio::spawn(async move { source_request(&schema, &run, &actor).await })
+        };
+
+        let first = launch();
+        held.requested.notified().await;
+        let overlap = source_request(&schema, &run, &actor).await;
+        assert_eq!(
+            overlap["errors"][0]["extensions"]["reason"],
+            "ACQUISITION_SOURCE_TEST_IN_PROGRESS"
+        );
+        assert!(!overlap.to_string().contains("synthetic-key"));
+
+        // The fake confirmed the native probe is pending. Advance the
+        // request budget directly, then let the database finish on real time.
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(10)).await;
+        tokio::time::resume();
+        let timed_out = first.await.unwrap();
+        assert_no_errors(&timed_out);
+        let timed_out = &timed_out["data"]["testAcquisitionSource"];
+        assert_eq!(timed_out["status"], "UNREACHABLE");
+        assert!(timed_out["durationMs"].as_i64().unwrap() >= 10_000);
+
+        let next = launch();
+        held.requested.notified().await;
+        let edited = source_request(&schema, &format!(
+            r#"mutation {{ updateAcquisitionSource(id: "{id}", input: {{apiKey: "replacement"}}) {{
+                lastTest {{ status }}
+            }} }}"#
+        ), &actor).await;
+        assert_no_errors(&edited);
+        assert!(edited["data"]["updateAcquisitionSource"]["lastTest"].is_null());
+        held.release.notify_one();
+        let stale = next.await.unwrap();
+        assert_eq!(
+            stale["errors"][0]["extensions"]["reason"],
+            "ACQUISITION_SOURCE_STALE"
+        );
+        assert!(!stale.to_string().contains("replacement"));
+    })
+    .await
+    .expect("source connection concurrency and deadline");
 }

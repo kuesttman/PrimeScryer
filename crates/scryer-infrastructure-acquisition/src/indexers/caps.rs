@@ -7,6 +7,7 @@ use async_trait::async_trait;
 use chrono::Utc;
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
+use scryer_application::acquisition_sources::SourceTestStatus;
 use scryer_application::{
     AppError, AppResult, CapturedIndexerHttpResponse, EstimatedCost, ExpectedValueHint,
     IndexerCapsSnapshotRefresher, IndexerRequestResult, NullUpstreamScheduler,
@@ -29,6 +30,13 @@ const DIRECT_NAB_CAPS_USER_AGENT: &str = "scryer-indexer-caps/0.1";
 /// Largest caps reply, success or error, read into memory. A caps document
 /// lists categories and search modes and runs to kilobytes.
 const MAX_CAPS_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
+const MAX_SOURCE_TEST_CAPS_BYTES: usize = 256 * 1024;
+
+#[derive(Clone, Copy)]
+enum CapsProbe<'a> {
+    Refresh,
+    ConnectionTest { parent: Option<&'a IndexerConfig> },
+}
 
 #[derive(Debug, Clone)]
 struct DirectNabConfig {
@@ -305,6 +313,7 @@ fn is_direct_nab_control_query_key(key: &str) -> bool {
 
 #[derive(Clone)]
 pub struct DirectNabCapsSnapshotRefresher {
+    pub(super) rate_limiter: super::search_client::IndexerRateLimiter,
     outbound_http: OutboundHttpClient,
     upstream_scheduler: Arc<dyn UpstreamScheduler>,
     indexer_stats: Arc<dyn scryer_application::IndexerStatsTracker>,
@@ -315,6 +324,7 @@ pub struct DirectNabCapsSnapshotRefresher {
 impl DirectNabCapsSnapshotRefresher {
     pub fn new() -> Self {
         Self {
+            rate_limiter: super::search_client::IndexerRateLimiter::new(),
             outbound_http: OutboundHttpClient::new(
                 indexer_reqwest_client(),
                 RateLimitRegistry::indexers(),
@@ -395,29 +405,69 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
         intent: SchedulerIntent,
         caps_ttl: chrono::Duration,
     ) -> AppResult<Option<IndexerCapsSnapshot>> {
+        self.fetch_caps(
+            config,
+            proxy,
+            accounting,
+            intent,
+            caps_ttl,
+            CapsProbe::Refresh,
+        )
+        .await
+    }
+
+    async fn test_saved_connection(
+        &self,
+        config: &IndexerConfig,
+        parent: Option<&IndexerConfig>,
+        proxy: Option<&ProxyConfig>,
+        accounting: Option<&scryer_application::IndexerAccountingContext>,
+    ) -> Result<IndexerCapsSnapshot, SourceTestStatus> {
+        self.fetch_caps(
+            config,
+            proxy,
+            accounting,
+            SchedulerIntent::Maintenance,
+            scryer_application::DEFAULT_INDEXER_CAPS_TTL,
+            CapsProbe::ConnectionTest { parent },
+        )
+        .await
+        .map_err(classify_caps_test_error)?
+        .ok_or(SourceTestStatus::Unreachable)
+    }
+}
+
+impl DirectNabCapsSnapshotRefresher {
+    async fn fetch_caps(
+        &self,
+        config: &IndexerConfig,
+        proxy: Option<&ProxyConfig>,
+        accounting: Option<&scryer_application::IndexerAccountingContext>,
+        intent: SchedulerIntent,
+        caps_ttl: chrono::Duration,
+        probe: CapsProbe<'_>,
+    ) -> AppResult<Option<IndexerCapsSnapshot>> {
+        let explicit_test = matches!(probe, CapsProbe::ConnectionTest { .. });
         if !config.is_direct_nab() && !config.is_prowlarr_nab_proxy() {
             return Ok(None);
         }
 
-        let parent = if config.is_prowlarr_nab_proxy() {
+        let loaded_parent = if let (CapsProbe::Refresh, Some(parent_id)) =
+            (probe, config.managed_parent_config_id.as_deref())
+        {
             let Some(configs) = self.indexer_configs.as_ref() else {
-                return Ok(None);
-            };
-            let Some(parent_id) = config.managed_parent_config_id.as_deref() else {
                 return Ok(None);
             };
             let Some(parent) = configs.get_by_id(parent_id).await? else {
                 return Ok(None);
             };
             let now = Utc::now();
-            if !parent.is_enabled
-                || parent.provider_type != "prowlarr"
+            if parent.provider_type != "prowlarr"
+                || !parent.is_enabled
                 || parent.disabled_until.is_some_and(|until| until > now)
                 || configs
-                    .list_system_backoffs()
+                    .has_active_system_backoff(parent_id, None, now)
                     .await?
-                    .get(parent_id)
-                    .is_some_and(|backoff| backoff.disabled_until > now)
             {
                 return Ok(None);
             }
@@ -425,17 +475,32 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
         } else {
             None
         };
+        let parent = match probe {
+            CapsProbe::Refresh => loaded_parent.as_ref(),
+            CapsProbe::ConnectionTest { parent } => parent.filter(|parent| {
+                parent.provider_type == "prowlarr"
+                    && config.managed_parent_config_id.as_deref() == Some(parent.id.as_str())
+            }),
+        };
+        if config.is_prowlarr_nab_proxy() && parent.is_none() {
+            return Ok(None);
+        }
 
         let direct_config = DirectNabConfig::from_indexer_config(config)?;
         // Settled before the scheduler is asked, so a caps fetch that cannot
         // take the indexer's route neither sends nor spends an admission.
-        let request_client = caps_request_client(config, proxy, self.outbound_http.client())?;
+        let request_client = caps_request_client(config, proxy, self.outbound_http.client())
+            .map_err(|error| {
+                if explicit_test {
+                    caps_unreachable()
+                } else {
+                    error
+                }
+            })?;
         let (host_key, destination_key) = scheduler_keys_for_caps(
-            parent
-                .as_ref()
-                .map_or(direct_config.base_url.as_str(), |parent| {
-                    parent.base_url.as_str()
-                }),
+            parent.map_or(direct_config.base_url.as_str(), |parent| {
+                parent.base_url.as_str()
+            }),
             config,
         );
         let candidate_id = SchedulerCandidateId::new();
@@ -448,7 +513,11 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
                     candidate_id: candidate_id.clone(),
                     plugin_config_id: Some(config.id.clone()),
                     plugin_kind: SchedulerPluginKind::Maintenance,
-                    operation: SchedulerOperation::CapsRefresh,
+                    operation: if explicit_test {
+                        SchedulerOperation::ConnectionCheck
+                    } else {
+                        SchedulerOperation::CapsRefresh
+                    },
                     intent,
                     host_key: host_key.clone(),
                     destination_key: destination_key.clone(),
@@ -465,6 +534,15 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
             .await?;
         let scheduler_lease = match scheduler_decision.decisions.into_iter().next() {
             Some(SchedulerAdmission::Admit { lease, .. }) => Some(lease),
+            Some(SchedulerAdmission::Skip {
+                reason: scryer_application::SkipReason::HostUnavailable,
+                ..
+            }) if explicit_test => return Err(caps_unreachable()),
+            Some(SchedulerAdmission::Skip { .. } | SchedulerAdmission::Defer { .. })
+                if explicit_test =>
+            {
+                return Err(caps_pacing_refused());
+            }
             Some(SchedulerAdmission::Defer {
                 reason,
                 retry_after,
@@ -488,9 +566,9 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
             }
             None => return Ok(None),
         };
-        if let Some(parent) = parent {
+        if let Some(parent) = parent.filter(|_| !explicit_test) {
             let response = super::providers::prowlarr::ProwlarrManagementClient::new_with_indexer_error_repository_and_stats(
-                &parent, self.indexer_errors.clone(), self.indexer_stats.clone(),
+                parent, self.indexer_errors.clone(), self.indexer_stats.clone(),
             ).refresh_configured_child_caps(config, request_client, accounting, caps_ttl).await;
             let (outcome, retry_after, cooldown_action) = match &response {
                 Ok(_) => (
@@ -528,7 +606,18 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
             .await;
             return response.map(Some);
         }
-        let url = direct_config.caps_url()?;
+        let url = match parent {
+            Some(parent) => {
+                super::providers::prowlarr::ProwlarrManagementClient::configured_child_caps_url(
+                    parent, config,
+                )?
+            }
+            None => direct_config.caps_url()?,
+        };
+        let endpoint = reqwest::Url::parse(&url).ok();
+        if explicit_test && !endpoint.as_ref().is_some_and(is_caps_only_url) {
+            return Err(caps_unreachable());
+        }
         let tally = scryer_application::IndexerRequestTally::new(
             accounting
                 .map(|value| value.indexer_id.clone())
@@ -536,34 +625,66 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
             accounting
                 .map(|value| value.indexer_name.clone())
                 .unwrap_or_else(|| config.name.clone()),
-            scryer_application::IndexerErrorOperation::CapsRefresh,
+            if explicit_test {
+                scryer_application::IndexerErrorOperation::ConnectionTest
+            } else {
+                scryer_application::IndexerErrorOperation::CapsRefresh
+            },
             self.indexer_stats.clone(),
         );
+        let scope = if explicit_test {
+            format!("direct_nab_caps:{}", config.rate_limit_domain_key())
+        } else {
+            format!("direct_nab_caps:{}", direct_config.base_url)
+        };
+        let label = format!(
+            "direct_nab_caps:{}",
+            config.provider_type.trim().to_ascii_lowercase()
+        );
+        let policy = if explicit_test {
+            // A redirect could change t=caps to another operation.
+            RequestPolicy::no_retry(scope, label)
+                .without_redirects()
+                .with_max_inline_cooldown_wait(Duration::ZERO)
+        } else {
+            RequestPolicy::safe_read(scope, label)
+                .with_backoff(Duration::from_secs(1), Duration::from_secs(15))
+        }
+        .with_destination_cooldown_key(destination_key.clone());
+        let pacing_refused = std::sync::atomic::AtomicBool::new(false);
         let response_result = self
             .outbound_http
             .send_with_rate_limit_and_async_dispatch_observer(
-                RequestPolicy::safe_read(
-                    format!("direct_nab_caps:{}", direct_config.base_url),
-                    format!(
-                        "direct_nab_caps:{}",
-                        config.provider_type.trim().to_ascii_lowercase()
-                    ),
-                )
-                .with_max_retries(2)
-                .with_backoff(Duration::from_secs(1), Duration::from_secs(15))
-                .with_destination_cooldown_key(destination_key.clone()),
+                policy,
                 || {
                     request_client
                         .get(url.clone())
                         .header("Accept", "application/xml, text/xml, application/rss+xml")
                         .header("User-Agent", DIRECT_NAB_CAPS_USER_AGENT)
                 },
-                |_| async {},
-                |actual_url| {
-                    let is_indexer_origin = reqwest::Url::parse(&url)
-                        .is_ok_and(|url| url.origin() == actual_url.origin());
+                |response| {
                     let tally = &tally;
                     async move {
+                        if explicit_test {
+                            tally.note_result(IndexerRequestResult::Classified(
+                                scryer_application::IndexerErrorClassification::HttpRateLimited
+                                    .as_str(),
+                            ));
+                        }
+                        drop(response);
+                    }
+                },
+                |actual_url| {
+                    let is_indexer_origin = endpoint
+                        .as_ref()
+                        .is_some_and(|url| url.origin() == actual_url.origin());
+                    let tally = &tally;
+                    let pacing_refused = &pacing_refused;
+                    async move {
+                        if explicit_test && !self.rate_limiter.admit_connection_test(config).await {
+                            pacing_refused.store(true, std::sync::atomic::Ordering::Relaxed);
+                            return Err(OutboundHttpError::DispatchRejected);
+                        }
                         let admitted = if is_indexer_origin {
                             tally.try_note_sent_async(actual_url.as_str()).await
                         } else {
@@ -582,11 +703,17 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
                 if let Some(quota_error) = tally.take_dispatch_error() {
                     return Err(quota_error);
                 }
+                let paced_locally = pacing_refused.load(std::sync::atomic::Ordering::Relaxed);
                 let (outcome, retry_after, cooldown_action) = match &error {
                     OutboundHttpError::RateLimited(rate_limited) => (
                         SchedulerFeedbackOutcome::RateLimited,
                         rate_limited.retry_after,
                         RateLimitCooldownAction::AlreadyRecorded,
+                    ),
+                    OutboundHttpError::DispatchRejected if paced_locally => (
+                        SchedulerFeedbackOutcome::Cancelled,
+                        None,
+                        RateLimitCooldownAction::None,
                     ),
                     OutboundHttpError::Transport { .. } | OutboundHttpError::DispatchRejected => (
                         SchedulerFeedbackOutcome::TransportFailure,
@@ -605,18 +732,36 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
                     cooldown_action,
                 )
                 .await;
+                if explicit_test {
+                    if paced_locally {
+                        return Err(caps_pacing_refused());
+                    }
+                    if matches!(
+                        error,
+                        OutboundHttpError::Transport { .. } | OutboundHttpError::DispatchRejected
+                    ) {
+                        return Err(caps_unreachable());
+                    }
+                }
                 return Err(map_caps_outbound_error(error));
             }
         };
 
         let status = response.status();
         // A reply past the cap is treated like one that could not be read.
-        let body = match scryer_outbound_http::read_body_bounded(response, MAX_CAPS_RESPONSE_BYTES)
-            .await
-        {
+        let max_bytes = if explicit_test {
+            MAX_SOURCE_TEST_CAPS_BYTES
+        } else {
+            MAX_CAPS_RESPONSE_BYTES
+        };
+        let body = match scryer_outbound_http::read_body_bounded(response, max_bytes).await {
             Ok(body) => body,
             Err(error) => {
                 tally.note_result(IndexerRequestResult::NoResponse);
+                if explicit_test && matches!(error, scryer_outbound_http::BoundedBodyError::Read(_))
+                {
+                    return Err(caps_unreachable());
+                }
                 return Err(AppError::Repository(format!(
                     "indexer caps response read failed: {error}"
                 )));
@@ -628,7 +773,6 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
             body: body.clone(),
         });
         if !status.is_success() {
-            let body_snippet = String::from_utf8_lossy(&body);
             record_caps_scheduler_feedback(
                 self.upstream_scheduler.as_ref(),
                 scheduler_lease,
@@ -640,14 +784,39 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
                 RateLimitCooldownAction::None,
             )
             .await;
+            if explicit_test {
+                return Err(match status.as_u16() {
+                    401 | 403 => caps_auth_rejected(),
+                    404 | 408 | 500..=599 => caps_unreachable(),
+                    _ => AppError::Repository("Invalid response to capabilities request".into()),
+                });
+            }
             return Err(AppError::Repository(format!(
                 "indexer caps request failed with status {}: {}",
                 status,
-                body_snippet.trim()
+                String::from_utf8_lossy(&body).trim()
             )));
         }
 
-        let snapshot = parse_caps_snapshot_xml(&body).map(Some);
+        let snapshot = parse_caps_xml(&body, explicit_test).map(|mut snapshot| {
+            if explicit_test {
+                // A provider can echo a numeric secret as a category ID.
+                if let Some(url) = endpoint.as_ref() {
+                    let numeric_connection_values: std::collections::HashSet<i32> = url
+                        .query_pairs()
+                        .filter(|(key, _)| key != "t")
+                        .filter_map(|(_, value)| value.parse().ok())
+                        .collect();
+                    snapshot.categories.categories.retain(|category| {
+                        category
+                            .value
+                            .parse::<i32>()
+                            .is_ok_and(|id| !numeric_connection_values.contains(&id))
+                    });
+                }
+            }
+            Some(snapshot)
+        });
         let rate_limit_signal = snapshot
             .as_ref()
             .err()
@@ -675,6 +844,59 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
         )
         .await;
         snapshot
+    }
+}
+
+fn is_caps_only_url(url: &reqwest::Url) -> bool {
+    let mut operations = url
+        .query_pairs()
+        .filter(|(key, _)| key.eq_ignore_ascii_case("t"));
+    operations.next().is_some_and(|(_, value)| value == "caps") && operations.next().is_none()
+}
+
+fn caps_auth_rejected() -> AppError {
+    AppError::validation_refused(
+        crate::error_reasons::ACQUISITION_INDEXER_CAPS_CREDENTIAL_REJECTED,
+        "Indexer rejected the caps request credential",
+    )
+}
+
+pub(super) fn caps_unreachable() -> AppError {
+    AppError::validation_refused(
+        crate::error_reasons::ACQUISITION_INDEXER_CAPS_UNREACHABLE,
+        "Indexer caps endpoint did not respond",
+    )
+}
+
+fn caps_pacing_refused() -> AppError {
+    AppError::rate_limited_temporary_unavailable(
+        "No indexer request slot is available",
+        None,
+        RateLimitCooldownAction::None,
+    )
+}
+
+fn classify_caps_test_error(error: AppError) -> SourceTestStatus {
+    use crate::error_reasons::*;
+    match error {
+        AppError::TemporaryUnavailable { .. } | AppError::NewznabQuotaExceeded { .. } => {
+            SourceTestStatus::RateLimited
+        }
+        _ => match error.reason() {
+            Some(
+                scryer_application::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED,
+            ) => SourceTestStatus::RateLimited,
+            Some(
+                ACQUISITION_INDEXER_CAPS_CREDENTIAL_REJECTED | ACQUISITION_PROWLARR_AUTH_FAILED,
+            ) => SourceTestStatus::CredentialRejected,
+            Some(
+                ACQUISITION_INDEXER_CAPS_UNREACHABLE
+                | ACQUISITION_INDEXER_CAPS_PROXY_REQUIRED
+                | ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID
+                | ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED,
+            ) => SourceTestStatus::Unreachable,
+            _ => SourceTestStatus::InvalidResponse,
+        },
     }
 }
 
@@ -736,6 +958,10 @@ async fn record_caps_scheduler_feedback(
 }
 
 pub fn parse_caps_snapshot_xml(body: &[u8]) -> AppResult<IndexerCapsSnapshot> {
+    parse_caps_xml(body, false)
+}
+
+fn parse_caps_xml(body: &[u8], explicit_test: bool) -> AppResult<IndexerCapsSnapshot> {
     let mut reader = Reader::from_reader(Cursor::new(body));
     reader.config_mut().trim_text(true);
     reader.config_mut().expand_empty_elements = true;
@@ -749,6 +975,7 @@ pub fn parse_caps_snapshot_xml(body: &[u8]) -> AppResult<IndexerCapsSnapshot> {
         ..Default::default()
     };
     let mut categories = BTreeMap::<String, IndexerCategoryDescriptor>::new();
+    let mut saw_categories = false;
 
     loop {
         match reader.read_event_into(&mut buf) {
@@ -770,7 +997,7 @@ pub fn parse_caps_snapshot_xml(body: &[u8]) -> AppResult<IndexerCapsSnapshot> {
                     })?;
                 }
                 match element.name().as_ref() {
-                    "error" => return Err(parse_caps_newznab_error(&element)?),
+                    "error" => return Err(parse_caps_newznab_error(&element, explicit_test)?),
                     "searching" => snapshot.searching_present = true,
                     "server" => {
                         snapshot.server_title = attr_value(&element, "title")?;
@@ -797,6 +1024,7 @@ pub fn parse_caps_snapshot_xml(body: &[u8]) -> AppResult<IndexerCapsSnapshot> {
                     "book-search" => {
                         snapshot.book_search = Some(parse_caps_node(&element)?);
                     }
+                    "categories" if depth == 2 => saw_categories = true,
                     "category" | "subcat" => {
                         if let Some(id) = attr_value(&element, "id")?
                             .map(|value| value.trim().to_string())
@@ -872,7 +1100,7 @@ pub fn parse_caps_snapshot_xml(body: &[u8]) -> AppResult<IndexerCapsSnapshot> {
         buf.clear();
     }
 
-    if !categories.is_empty() {
+    if (explicit_test && saw_categories) || !categories.is_empty() {
         snapshot.categories = IndexerCategoryModel {
             value_kinds: vec![IndexerCategoryValueKind::Numeric],
             separate_anime_categories: false,
@@ -884,7 +1112,7 @@ pub fn parse_caps_snapshot_xml(body: &[u8]) -> AppResult<IndexerCapsSnapshot> {
     Ok(snapshot)
 }
 
-fn parse_caps_newznab_error(element: &BytesStart<'_>) -> AppResult<AppError> {
+fn parse_caps_newznab_error(element: &BytesStart<'_>, explicit_test: bool) -> AppResult<AppError> {
     let code = attr_value(element, "code")?
         .ok_or_else(|| {
             AppError::Repository("indexer caps returned a Newznab error without a code".into())
@@ -896,9 +1124,16 @@ fn parse_caps_newznab_error(element: &BytesStart<'_>) -> AppResult<AppError> {
                 "indexer caps returned an invalid Newznab error code: {error}"
             ))
         })?;
-    let message = attr_value(element, "description")?
-        .or(attr_value(element, "message")?)
-        .unwrap_or_else(|| format!("Newznab error {code}"));
+    if explicit_test && matches!(code, 100..=102) {
+        return Ok(caps_auth_rejected());
+    }
+    let message = if explicit_test {
+        format!("Newznab error {code}")
+    } else {
+        attr_value(element, "description")?
+            .or(attr_value(element, "message")?)
+            .unwrap_or_else(|| format!("Newznab error {code}"))
+    };
 
     if matches!(code, 500 | 501) {
         return Ok(AppError::NewznabQuotaExceeded { code, message });

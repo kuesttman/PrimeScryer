@@ -18,6 +18,14 @@ const ja: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "同時リクエスト数",
   "acquisitionSources.budget": "{{seconds}} 秒あたり {{count}} 件",
   "acquisitionSources.concurrent": "同時に {{count}} 件",
+  "acquisitionSources.test": "テスト",
+  "acquisitionSources.testReachable": "接続成功",
+  "acquisitionSources.testCredentialRejected": "認証情報が拒否されました",
+  "acquisitionSources.testUnreachable": "応答なし",
+  "acquisitionSources.testInvalidResponse": "無効な応答",
+  "acquisitionSources.testRateLimited": "上限に達しました",
+  "acquisitionSources.testAnnouncement": "{{name}} の接続テスト。{{result}}",
+  "acquisitionSources.testError": "接続をテストできませんでした。",
   "acquisitionSources.lastTest": "前回のテスト",
   "acquisitionSources.untested": "テスト記録なし",
   "acquisitionSources.problem": "問題",
@@ -51,6 +59,10 @@ const ja: LocaleDictionary = {
     "正の値を使用し、リクエスト上限と対象期間を一緒に設定してください。",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "重複しない取得元を 2 件から 100 件まで指定してください。",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "このソースの接続テストはすでに実行中です。",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "接続テストが時間内に完了しませんでした。",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "インデクサーの名前、アドレス、認証情報、ダウンロードクライアントを確認してください。",
   "settings.defaultMonitorType": "新しいタイトルのデフォルトのモニタリング",

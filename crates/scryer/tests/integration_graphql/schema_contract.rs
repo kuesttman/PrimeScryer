@@ -1493,6 +1493,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "linkAcquisitionSource",
         "updateAcquisitionSource",
         "setAcquisitionSourceEnabled",
+        "testAcquisitionSource",
         "reorderAcquisitionSources",
         "unlinkAcquisitionSource",
     ] {
@@ -1501,9 +1502,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {field}"
         );
     }
-    // Missing inventory decisions add two and acquisition sources six: 416->424.
+    // Missing inventory decisions add two and acquisition sources seven: 416->425.
     assert_eq!(
-        mutation_field_count, 424,
+        mutation_field_count, 425,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2464,6 +2465,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
     for name in [
+        "AcquisitionSourceSearchType",
+        "AcquisitionSourceTestPayload",
+        "AcquisitionSourceTestStatus",
         "MissingInventoryPriority",
         "MissingInventoryPriorityTargetInput",
         "MissingMovieFileReview",
@@ -2493,7 +2497,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // File tag preview adds three objects and one enum: 1488->1492.
         // Editorial decisions add two objects, one input and two enums: 1492->1497.
         // Acquisition sources add two objects, four inputs, an enum and a scalar: 1497->1505.
-        1505,
+        // Connection tests add a payload and two enums: 1505->1508.
+        1508,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2681,7 +2686,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Intake identification: 787->796.
     // File tag preview adds three payloads: 796->799.
     // Editorial decisions and acquisition sources add two payloads each: 799->803.
-    assert_eq!(kind_count("OBJECT"), 803);
+    // The connection test payload adds one: 803->804.
+    assert_eq!(kind_count("OBJECT"), 804);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2830,7 +2836,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The intake inventory adds two enums: 341->343.
     // Intake identification: 343->346.
     // File tag preview adds one enum: 346->347.
-    assert_eq!(kind_count("ENUM"), 350);
+    // Editorial decisions and connection tests add two enums each: 348->352.
+    assert_eq!(kind_count("ENUM"), 352);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:
@@ -8342,4 +8349,41 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(general_input_names.contains(&"personalizedDiscoveryEnabled"));
     assert!(general_input_names.contains(&"srrdbFilenameRecoveryEnabled"));
     assert!(general_input_names.contains(&"thediscdbLookupEnabled"));
+}
+
+#[test]
+fn acquisition_source_connection_contract_describes_the_mutation_and_outcomes() {
+    let sdl = scryer_interface::export_schema_sdl();
+    for description in [
+        "Test the linked indexer with a capabilities request, even when acquisition is disabled.",
+        "ID of the source to test.",
+        "Redacted result of an explicit capabilities request.",
+        "Numeric category IDs when the provider advertises them.",
+        "Available search modes when the provider advertises them.",
+        "Last explicit connection test for the current native indexer settings.",
+    ] {
+        assert!(
+            sdl.contains(description),
+            "missing description {description}"
+        );
+    }
+    let status = sdl
+        .split_once("enum AcquisitionSourceTestStatus {")
+        .unwrap()
+        .1
+        .split_once('}')
+        .unwrap()
+        .0;
+    for value in [
+        "REACHABLE",
+        "CREDENTIAL_REJECTED",
+        "UNREACHABLE",
+        "INVALID_RESPONSE",
+        "RATE_LIMITED",
+    ] {
+        assert!(
+            status.lines().any(|line| line.trim() == value),
+            "missing status {value}"
+        );
+    }
 }

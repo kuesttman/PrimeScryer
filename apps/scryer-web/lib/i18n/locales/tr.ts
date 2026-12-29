@@ -18,6 +18,15 @@ const tr: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Eş zamanlı istekler",
   "acquisitionSources.budget": "{{seconds}} saniyede {{count}}",
   "acquisitionSources.concurrent": "Aynı anda {{count}}",
+  "acquisitionSources.test": "Test et",
+  "acquisitionSources.testReachable": "Bağlandı",
+  "acquisitionSources.testCredentialRejected": "Kimlik bilgisi reddedildi",
+  "acquisitionSources.testUnreachable": "Yanıt yok",
+  "acquisitionSources.testInvalidResponse": "Geçersiz yanıt",
+  "acquisitionSources.testRateLimited": "Sınıra ulaşıldı",
+  "acquisitionSources.testAnnouncement":
+    "{{name}} için bağlantı testi. {{result}}",
+  "acquisitionSources.testError": "Bağlantı test edilemedi.",
   "acquisitionSources.lastTest": "Son test",
   "acquisitionSources.untested": "Kayıtlı test yok",
   "acquisitionSources.problem": "Sorun",
@@ -51,6 +60,10 @@ const tr: LocaleDictionary = {
     "Pozitif sınırlar kullanın ve istek sınırı ile zaman aralığını birlikte ayarlayın.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Birbirinden farklı 2 ila 100 kaynak belirtin.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Bu kaynak için bir bağlantı testi zaten çalışıyor.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Bağlantı testi zamanında tamamlanamadı.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Dizin oluşturucunun adını, adresini, kimlik bilgilerini ve indirme istemcisini kontrol edin.",
   "settings.defaultMonitorType": "Yeni yapımlar için varsayılan takip",

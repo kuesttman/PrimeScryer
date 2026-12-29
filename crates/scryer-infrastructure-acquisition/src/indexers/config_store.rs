@@ -6,7 +6,8 @@ use std::sync::{Arc, RwLock};
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
-    AppError, AppResult, IndexerConfigRepository, IndexerConfigUpdate, IndexerSystemBackoff,
+    AppError, AppResult, IndexerConfigRepository, IndexerConfigUpdate, IndexerConnectionSettings,
+    IndexerSystemBackoff, connection_identity,
 };
 use scryer_domain::IndexerConfig;
 use serde_json::Value as JsonValue;
@@ -27,6 +28,9 @@ const INDEXER_COLUMNS: &str =
     caps_snapshot_json, last_health_status, last_error_message, last_error_code, last_error_at, config_json,
     created_at, updated_at, max_queries_per_minute, max_requests_per_month,
     max_grabs_per_month";
+
+const INDEXER_CONNECTION_COLUMNS: &str = "provider_type, base_url, config_json, api_key_encrypted,
+     proxy_config_id, managed_parent_config_id, managed_child_key";
 
 const INDEXER_INSERT_SQL: &str = "INSERT INTO indexers (
     id, name, provider_type, base_url, api_key_encrypted, rate_limit_seconds,
@@ -78,16 +82,16 @@ impl IndexerConfigStore {
 
     pub async fn migrate_legacy_indexer_config_sources(&self) -> AppResult<u64> {
         let encryption_key = self.encryption_key()?;
-        let configs = fetch_indexers(
+        let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             &format!("SELECT {INDEXER_COLUMNS} FROM indexers ORDER BY created_at DESC"),
             &[],
-            encryption_key.as_ref(),
         )
         .await?;
 
         let mut updates = Vec::new();
-        for config in configs {
+        for row in rows {
+            let mut config = row_to_indexer_config(&row, encryption_key.as_ref())?;
             if config.base_url.trim().is_empty() && config.api_key_encrypted.is_none() {
                 continue;
             }
@@ -131,20 +135,30 @@ impl IndexerConfigStore {
                 continue;
             }
 
+            let previous_identity = connection_identity(&config);
             let stored_config_json = if changed {
                 let normalized = JsonValue::Object(object).to_string();
-                maybe_encrypt_optional(encryption_key.as_ref(), Some(&normalized))?
+                let stored = maybe_encrypt_value(encryption_key.as_ref(), &normalized)?;
+                config.config_json = Some(normalized);
+                Some(stored)
             } else {
                 None
             };
-            updates.push((config.id, stored_config_json));
+            config.api_key_encrypted = None;
+            let connection_changed = previous_identity != connection_identity(&config);
+            let previous_version = indexer_version_arg(&row)?;
+            updates.push((
+                config.id,
+                previous_version,
+                stored_config_json,
+                connection_changed,
+            ));
         }
 
         if updates.is_empty() {
             return Ok(0);
         }
 
-        let update_count = updates.len() as u64;
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "migrate_legacy_indexer_config_sources",
@@ -152,29 +166,30 @@ impl IndexerConfigStore {
                 let updates = updates.clone();
                 Box::pin(async move {
                     let now = Utc::now();
-                    for (id, stored_config_json) in updates {
-                        if let Some(stored_config_json) = stored_config_json {
-                            SqlRuntime::execute(
-                                SqlExec::Tx(tx),
-                                "UPDATE indexers
-                                 SET config_json = {}, api_key_encrypted = NULL, updated_at = {}
-                                 WHERE id = {}",
-                                &[
-                                    SqlArg::Text(stored_config_json),
-                                    SqlArg::Timestamp(now),
-                                    SqlArg::Text(id),
-                                ],
+                    let mut update_count = 0;
+                    for (id, previous_version, stored_config_json, connection_changed) in updates {
+                        let changed = tx.execute(
+                            "UPDATE indexers
+                             SET config_json = COALESCE({}, config_json), api_key_encrypted = NULL, updated_at = {}
+                             WHERE id = {} AND updated_at = {}",
+                            &[
+                                SqlArg::OptText(stored_config_json),
+                                SqlArg::Timestamp(now),
+                                SqlArg::Text(id.clone()),
+                                previous_version.clone(),
+                            ],
+                        )
+                        .await?;
+                        if changed != 0 {
+                            acquisition_sources::reconcile_indexer_tests(
+                                tx,
+                                &id,
+                                previous_version,
+                                now,
+                                connection_changed,
                             )
                             .await?;
-                        } else {
-                            SqlRuntime::execute(
-                                SqlExec::Tx(tx),
-                                "UPDATE indexers
-                                 SET api_key_encrypted = NULL, updated_at = {}
-                                 WHERE id = {}",
-                                &[SqlArg::Timestamp(now), SqlArg::Text(id)],
-                            )
-                            .await?;
+                            update_count += changed;
                         }
                     }
                     Ok(update_count)
@@ -194,6 +209,7 @@ impl IndexerConfigStore {
         &self,
         update: IndexerConfigUpdate,
         expected_updated_at: Option<chrono::DateTime<Utc>>,
+        sync_snapshot: Option<&IndexerConfig>,
     ) -> AppResult<IndexerConfig> {
         let encryption_key = self.encryption_key()?;
         let mut assignments = vec!["updated_at = {}".to_string()];
@@ -292,20 +308,24 @@ impl IndexerConfigStore {
             "UPDATE indexers SET {} WHERE id = {{}}",
             assignments.join(", ")
         );
-        if let Some(expected) = expected_updated_at {
+        if let Some(previous) = sync_snapshot {
             sql.push_str(" AND updated_at = {}");
-            args.push(SqlArg::Timestamp(expected));
+            args.push(SqlArg::Timestamp(previous.updated_at));
         }
+        sql.push_str(&format!(" RETURNING {INDEXER_COLUMNS}"));
+        let sync_snapshot = sync_snapshot
+            .map(|previous| (previous.updated_at, Arc::new(connection_identity(previous))));
         let updated =
             SqlRuntime::run_in_transaction(&self.datastore, "update_indexer_config", move |tx| {
                 let sql = sql.clone();
                 let args = args.clone();
                 let id = id.clone();
                 let encryption_key = encryption_key.clone();
+                let sync_snapshot = sync_snapshot.clone();
                 Box::pin(async move {
-                    let rows = SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
-                    if rows == 0 {
-                        return Err(if expected_updated_at.is_some() {
+                    let optimistic = expected_updated_at.is_some() || sync_snapshot.is_some();
+                    let missing_or_stale = || {
+                        if optimistic {
                             AppError::validation_refused(
                                 crate::error_reasons::ACQUISITION_INDEXER_SETTINGS_STALE,
                                 "Indexer settings changed during validation; reload and try again",
@@ -315,21 +335,46 @@ impl IndexerConfigStore {
                                 crate::error_reasons::ACQUISITION_INDEXER_CONFIG_NOT_FOUND,
                                 format!("indexer config {id}"),
                             )
-                        });
-                    }
-                    fetch_optional_indexer(
-                        SqlExec::Tx(tx),
-                        &format!("SELECT {INDEXER_COLUMNS} FROM indexers WHERE id = {{}}"),
-                        &[SqlArg::Text(id.clone())],
-                        encryption_key.as_ref(),
-                    )
-                    .await?
-                    .ok_or_else(|| {
-                        AppError::not_found_reason(
-                            crate::error_reasons::ACQUISITION_INDEXER_CONFIG_NOT_FOUND,
-                            format!("indexer config {id}"),
+                        }
+                    };
+                    let (previous_identity, previous_version) = if let Some((version, identity)) = sync_snapshot {
+                        (identity, SqlArg::Timestamp(version))
+                    } else {
+                        let lock = if tx.postgres().is_some() {
+                            " FOR NO KEY UPDATE"
+                        } else {
+                            ""
+                        };
+                        let row = SqlRuntime::fetch_optional(
+                            SqlExec::Tx(tx),
+                            &format!("SELECT {INDEXER_CONNECTION_COLUMNS}, updated_at FROM indexers WHERE id = {{}}{lock}"),
+                            &[SqlArg::Text(id.clone())],
                         )
-                    })
+                        .await?
+                        .ok_or_else(&missing_or_stale)?;
+                        if let Some(expected) = expected_updated_at
+                            && row.timestamp("updated_at")? != expected
+                        {
+                            return Err(missing_or_stale());
+                        }
+                        let identity = row_to_connection_identity(&row, encryption_key.as_ref())?;
+                        (Arc::new(identity), indexer_version_arg(&row)?)
+                    };
+                    let updated =
+                        fetch_optional_indexer(SqlExec::Tx(tx), &sql, &args, encryption_key.as_ref())
+                            .await?
+                            .ok_or_else(missing_or_stale)?;
+                    // Sync uses its already-read snapshot and UPDATE RETURNING,
+                    // leaving one statement for diagnostics without a read per child.
+                    acquisition_sources::reconcile_indexer_tests(
+                        tx,
+                        &id,
+                        previous_version,
+                        updated.updated_at,
+                        *previous_identity != connection_identity(&updated),
+                    )
+                    .await?;
+                    Ok(updated)
                 })
             })
             .await?;
@@ -595,6 +640,29 @@ impl IndexerConfigRepository for IndexerConfigStore {
         .await
     }
 
+    async fn has_active_system_backoff(
+        &self,
+        id: &str,
+        parent_id: Option<&str>,
+        now: chrono::DateTime<Utc>,
+    ) -> AppResult<bool> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT disabled_until FROM indexer_system_backoffs WHERE indexer_id IN ({}, {})",
+            &[
+                SqlArg::Text(id.into()),
+                SqlArg::OptText(parent_id.map(str::to_owned)),
+            ],
+        )
+        .await?;
+        for row in rows {
+            if row.timestamp("disabled_until")? > now {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     async fn clear_system_backoff(&self, id: &str) -> AppResult<()> {
         let id = id.to_string();
         SqlRuntime::run_in_transaction(&self.datastore, "clear_indexer_system_backoff", move |tx| {
@@ -613,7 +681,28 @@ impl IndexerConfigRepository for IndexerConfigStore {
     }
 
     async fn update(&self, update: IndexerConfigUpdate) -> AppResult<IndexerConfig> {
-        self.update_versioned(update, None).await
+        self.update_versioned(update, None, None).await
+    }
+
+    async fn update_from_sync_snapshot(
+        &self,
+        update: IndexerConfigUpdate,
+        previous: &IndexerConfig,
+    ) -> AppResult<IndexerConfig> {
+        match self
+            .update_versioned(update.clone(), None, Some(previous))
+            .await
+        {
+            Err(error)
+                if error.validation_reason()
+                    == Some(crate::error_reasons::ACQUISITION_INDEXER_SETTINGS_STALE) =>
+            {
+                // A concurrent edit invalidated the sync snapshot. Apply the
+                // sync patch against the current settings as a regular update.
+                self.update(update).await
+            }
+            outcome => outcome,
+        }
     }
 
     async fn update_if_unchanged(
@@ -621,7 +710,7 @@ impl IndexerConfigRepository for IndexerConfigStore {
         update: IndexerConfigUpdate,
         expected_updated_at: chrono::DateTime<Utc>,
     ) -> AppResult<IndexerConfig> {
-        self.update_versioned(update, Some(expected_updated_at))
+        self.update_versioned(update, Some(expected_updated_at), None)
             .await
     }
 
@@ -803,6 +892,42 @@ fn row_to_indexer_config(
     })
 }
 
+fn row_to_connection_identity(
+    row: &SqlRow,
+    encryption_key: Option<&EncryptionKey>,
+) -> AppResult<JsonValue> {
+    let config_json = decrypt_optional_value(
+        encryption_key,
+        row.opt_text("config_json")?,
+        "config_json",
+        false,
+    )?;
+    let api_key = decrypt_optional_value(
+        encryption_key,
+        row.opt_text("api_key_encrypted")?,
+        "API key",
+        false,
+    )?;
+    Ok(IndexerConnectionSettings {
+        provider_type: &row.text("provider_type")?,
+        base_url: &row.text("base_url")?,
+        config_json: config_json.as_deref(),
+        api_key: api_key.as_deref(),
+        proxy_id: row.opt_text("proxy_config_id")?.as_deref(),
+        parent_id: row.opt_text("managed_parent_config_id")?.as_deref(),
+        child_key: row.opt_text("managed_child_key")?.as_deref(),
+    }
+    .identity())
+}
+
+fn indexer_version_arg(row: &SqlRow) -> AppResult<SqlArg> {
+    // SQLite equality preserves the spelling of legacy timestamps.
+    Ok(match row {
+        SqlRow::Sqlite(_) => SqlArg::Text(row.text("updated_at")?),
+        SqlRow::Postgres(_) => SqlArg::Timestamp(row.timestamp("updated_at")?),
+    })
+}
+
 fn legacy_indexer_connection_key(provider_type: &str) -> &'static str {
     if provider_type.eq_ignore_ascii_case("torrent_rss") {
         "feed_url"
@@ -863,6 +988,14 @@ mod tests {
         .execute(pool)
         .await
         .expect("indexers table should be created");
+        for sql in [
+            include_str!("../../../scryer/src/db/primescryer/sqlite/0018_acquisition_sources.sql"),
+            include_str!(
+                "../../../scryer/src/db/primescryer/sqlite/0021_acquisition_source_tests.sql"
+            ),
+        ] {
+            sqlx::raw_sql(sql).execute(pool).await.unwrap();
+        }
     }
 
     async fn create_test_indexer_system_backoffs_table(pool: &sqlx::SqlitePool) {
@@ -1153,10 +1286,20 @@ mod tests {
         .execute(&pool)
         .await
         .expect("legacy row should insert");
+        sqlx::raw_sql(
+            "INSERT INTO ps_acquisition_sources (id, kind, native_ref, position)
+             VALUES ('source', 'newznab', 'idx-1', 0);
+             INSERT INTO ps_acquisition_source_tests
+             SELECT 'source', updated_at, NULL, 'REACHABLE', updated_at, 0, '{}'
+             FROM indexers WHERE id = 'idx-1';",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
 
         let store = IndexerConfigStore::new(
             StoreDatastore::Sqlite {
-                pool,
+                pool: pool.clone(),
                 writer_gate: Arc::new(tokio::sync::Mutex::new(())),
             },
             Arc::new(RwLock::new(None)),
@@ -1166,6 +1309,11 @@ mod tests {
             .await
             .expect("migration should succeed");
         assert_eq!(migrated, 1);
+        let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ps_acquisition_source_tests")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(remaining, 0);
 
         let config = store
             .get_by_id("idx-1")

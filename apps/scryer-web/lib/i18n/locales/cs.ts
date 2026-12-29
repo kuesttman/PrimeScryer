@@ -18,6 +18,15 @@ const cs: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Souběžné požadavky",
   "acquisitionSources.budget": "{{count}} za {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} najednou",
+  "acquisitionSources.test": "Otestovat",
+  "acquisitionSources.testReachable": "Připojeno",
+  "acquisitionSources.testCredentialRejected": "Přihlašovací údaj odmítnut",
+  "acquisitionSources.testUnreachable": "Bez odpovědi",
+  "acquisitionSources.testInvalidResponse": "Neplatná odpověď",
+  "acquisitionSources.testRateLimited": "Dosažen limit",
+  "acquisitionSources.testAnnouncement":
+    "Test připojení pro {{name}}. {{result}}",
+  "acquisitionSources.testError": "Připojení se nepodařilo otestovat.",
   "acquisitionSources.lastTest": "Poslední test",
   "acquisitionSources.untested": "Bez záznamu o testu",
   "acquisitionSources.problem": "Problém",
@@ -52,6 +61,10 @@ const cs: LocaleDictionary = {
     "Použijte kladné limity a nastavte společně limit požadavků a časové okno.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Zadejte 2 až 100 různých zdrojů.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Pro tento zdroj již probíhá test připojení.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Test připojení se nepodařilo dokončit včas.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Zkontrolujte název, adresu, přihlašovací údaje a klienta stahování indexeru.",
   "settings.defaultMonitorType": "Výchozí sledování nových titulů",

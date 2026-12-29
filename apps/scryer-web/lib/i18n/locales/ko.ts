@@ -18,6 +18,14 @@ const ko: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "동시 요청 수",
   "acquisitionSources.budget": "{{seconds}}초당 {{count}}개",
   "acquisitionSources.concurrent": "한 번에 {{count}}개",
+  "acquisitionSources.test": "테스트",
+  "acquisitionSources.testReachable": "연결 성공",
+  "acquisitionSources.testCredentialRejected": "인증 정보 거부됨",
+  "acquisitionSources.testUnreachable": "응답 없음",
+  "acquisitionSources.testInvalidResponse": "잘못된 응답",
+  "acquisitionSources.testRateLimited": "한도에 도달함",
+  "acquisitionSources.testAnnouncement": "{{name}} 연결 테스트. {{result}}",
+  "acquisitionSources.testError": "연결을 테스트할 수 없습니다.",
   "acquisitionSources.lastTest": "마지막 테스트",
   "acquisitionSources.untested": "테스트 기록 없음",
   "acquisitionSources.problem": "문제",
@@ -50,6 +58,10 @@ const ko: LocaleDictionary = {
     "양수 값을 사용하고 요청 한도와 적용 시간을 함께 설정하세요.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "서로 다른 소스를 2개에서 100개까지 지정하세요.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "이 소스의 연결 테스트가 이미 진행 중입니다.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "연결 테스트가 제한 시간 안에 끝나지 않았습니다.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "인덱서 이름, 주소, 인증 정보 및 다운로드 클라이언트를 확인하세요.",
   "settings.defaultMonitorType": "새 타이틀의 기본 모니터링",

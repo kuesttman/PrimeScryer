@@ -274,6 +274,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0020_missing_inventory_editorial.sql"
         ),
     },
+    PsMigration {
+        version: 21,
+        description: "acquisition_source_tests",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0021_acquisition_source_tests.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0021_acquisition_source_tests.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

@@ -5,6 +5,44 @@ import {
   type ErrorTranslate,
 } from "../graphql/error-message.ts";
 
+import type { AcquisitionSourceTestStatus } from "../graphql/acquisition-sources.ts";
+import type { DecisionTagSymbol, DecisionTagTone } from "./decision-tags.ts";
+
+export const ACQUISITION_SOURCE_TEST_TAGS = {
+  REACHABLE: {
+    key: "acquisitionSources.testReachable",
+    tone: "positive",
+    symbol: "link",
+  },
+  CREDENTIAL_REJECTED: {
+    key: "acquisitionSources.testCredentialRejected",
+    tone: "negative",
+    symbol: "block",
+  },
+  UNREACHABLE: {
+    key: "acquisitionSources.testUnreachable",
+    tone: "warning",
+    symbol: "alert",
+  },
+  INVALID_RESPONSE: {
+    key: "acquisitionSources.testInvalidResponse",
+    tone: "warning",
+    symbol: "question",
+  },
+  RATE_LIMITED: {
+    key: "acquisitionSources.testRateLimited",
+    tone: "warning",
+    symbol: "dash",
+  },
+} as const satisfies Record<
+  AcquisitionSourceTestStatus,
+  {
+    key: string;
+    tone: DecisionTagTone;
+    symbol: DecisionTagSymbol;
+  }
+>;
+
 export const ACQUISITION_SOURCE_REFUSAL_KEYS: Readonly<Record<string, string>> =
   {
     ACQUISITION_SOURCE_NOT_FOUND: "error.reason.ACQUISITION_SOURCE_NOT_FOUND",
@@ -21,6 +59,10 @@ export const ACQUISITION_SOURCE_REFUSAL_KEYS: Readonly<Record<string, string>> =
       "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS",
     ACQUISITION_SOURCE_INVALID_ORDER:
       "error.reason.ACQUISITION_SOURCE_INVALID_ORDER",
+    ACQUISITION_SOURCE_TEST_IN_PROGRESS:
+      "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS",
+    ACQUISITION_SOURCE_TEST_DEADLINE:
+      "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE",
     ACQUISITION_SOURCE_INVALID_CONFIGURATION:
       "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION",
   };

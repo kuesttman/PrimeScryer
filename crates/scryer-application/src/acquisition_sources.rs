@@ -6,7 +6,13 @@ use scryer_domain::{AppPermission, IndexerConfig, NewIndexerConfig, User};
 
 use crate::{AppError, AppResult, AppUseCase};
 
+mod connection;
 pub mod refusal;
+
+pub use connection::{
+    SourceSearchType, SourceTestCapabilities, SourceTestProjection, SourceTestResult,
+    SourceTestStatus,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SourceKind {
@@ -72,7 +78,13 @@ pub struct AcquisitionSource {
     pub revision: i64,
     pub tested_at: Option<DateTime<Utc>>,
     pub test_reason: Option<String>,
+    pub last_test: Option<SourceTestResult>,
     pub reason: Option<&'static str>,
+}
+
+pub struct SourceTestTarget {
+    pub native_ref: String,
+    pub kind: SourceKind,
 }
 
 pub struct SourcePage {
@@ -106,8 +118,14 @@ pub enum SourceChange {
 
 #[async_trait]
 pub trait AcquisitionSourceRepository: Send + Sync {
-    async fn page(&self, limit: i64, offset: i64) -> AppResult<Vec<AcquisitionSource>>;
+    async fn page(
+        &self,
+        limit: i64,
+        offset: i64,
+        tests: SourceTestProjection,
+    ) -> AppResult<Vec<AcquisitionSource>>;
     async fn source(&self, id: &str) -> AppResult<AcquisitionSource>;
+    async fn test_target(&self, id: &str) -> AppResult<SourceTestTarget>;
     async fn attach(
         &self,
         attachment: SourceAttachment,
@@ -116,6 +134,13 @@ pub trait AcquisitionSourceRepository: Send + Sync {
     async fn change(&self, id: &str, change: SourceChange) -> AppResult<AcquisitionSource>;
     async fn reorder(&self, order: &[SourceRevision]) -> AppResult<()>;
     async fn unlink(&self, id: &str) -> AppResult<()>;
+    async fn record_test(
+        &self,
+        id: &str,
+        config: &IndexerConfig,
+        tested_parent: Option<&IndexerConfig>,
+        result: &SourceTestResult,
+    ) -> AppResult<()>;
 }
 
 /// Typed connection input. The native indexer remains the sole owner of credentials.
@@ -184,12 +209,13 @@ impl AppUseCase {
         actor: &User,
         first: i32,
         offset: i32,
+        tests: SourceTestProjection,
     ) -> AppResult<SourcePage> {
         self.require_indexer_config_read_permission(actor).await?;
         let size = first.clamp(1, 100) as usize;
         let mut nodes = self
             .source_repository()?
-            .page(size as i64 + 1, i64::from(offset.max(0)))
+            .page(size as i64 + 1, i64::from(offset.max(0)), tests)
             .await?;
         let has_more = nodes.len() > size;
         nodes.truncate(size);
@@ -291,9 +317,21 @@ impl AppUseCase {
             } else {
                 None
             };
+        let reconnected = indexer
+            .as_ref()
+            .filter(|edit| edit.connection_changed)
+            .map(|edit| edit.indexer.id.clone());
         let updated = store
             .change(id, SourceChange::Edit { limits, indexer })
             .await?;
+        if let Some(indexer_id) = reconnected {
+            // The saved backoff ended with the old connection; drop its mirror too.
+            self.services
+                .integrations
+                .indexer_client
+                .reset_indexer_backoff(&indexer_id)
+                .await;
+        }
         self.publish_indexers_changed();
         Ok(updated)
     }

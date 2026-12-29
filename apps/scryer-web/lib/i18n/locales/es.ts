@@ -20,6 +20,15 @@ const es: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Solicitudes simultáneas",
   "acquisitionSources.budget": "{{count}} cada {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} a la vez",
+  "acquisitionSources.test": "Probar",
+  "acquisitionSources.testReachable": "Conexión correcta",
+  "acquisitionSources.testCredentialRejected": "Credencial rechazada",
+  "acquisitionSources.testUnreachable": "Sin respuesta",
+  "acquisitionSources.testInvalidResponse": "Respuesta no válida",
+  "acquisitionSources.testRateLimited": "Límite alcanzado",
+  "acquisitionSources.testAnnouncement":
+    "Prueba de conexión de {{name}}. {{result}}",
+  "acquisitionSources.testError": "No se pudo probar la conexión.",
   "acquisitionSources.lastTest": "Última prueba",
   "acquisitionSources.untested": "No hay pruebas registradas",
   "acquisitionSources.problem": "Problema",
@@ -54,6 +63,10 @@ const es: LocaleDictionary = {
     "Usa límites positivos y define juntos el límite de solicitudes y el intervalo.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Indica entre 2 y 100 fuentes distintas.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Ya hay una prueba de conexión en curso para esta fuente.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "La prueba de conexión no terminó a tiempo.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Comprueba el nombre, la dirección, las credenciales y el cliente de descargas del indexador.",
   "settings.defaultMonitorType":

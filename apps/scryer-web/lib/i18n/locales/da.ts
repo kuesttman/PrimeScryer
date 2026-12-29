@@ -18,6 +18,16 @@ const da: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Samtidige forespørgsler",
   "acquisitionSources.budget": "{{count}} pr. {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} ad gangen",
+  "acquisitionSources.test": "Test",
+  "acquisitionSources.testReachable": "Forbundet",
+  "acquisitionSources.testCredentialRejected":
+    "Legitimationsoplysninger afvist",
+  "acquisitionSources.testUnreachable": "Intet svar",
+  "acquisitionSources.testInvalidResponse": "Ugyldigt svar",
+  "acquisitionSources.testRateLimited": "Grænsen er nået",
+  "acquisitionSources.testAnnouncement":
+    "Forbindelsestest for {{name}}. {{result}}",
+  "acquisitionSources.testError": "Forbindelsen kunne ikke testes.",
   "acquisitionSources.lastTest": "Seneste test",
   "acquisitionSources.untested": "Ingen test registreret",
   "acquisitionSources.problem": "Problem",
@@ -52,6 +62,10 @@ const da: LocaleDictionary = {
     "Brug positive grænser, og angiv anmodningsgrænsen og tidsvinduet sammen.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Angiv 2 til 100 forskellige kilder.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "En forbindelsestest er allerede i gang for denne kilde.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Forbindelsestesten blev ikke færdig i tide.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Kontrollér indekseringstjenestens navn, adresse, legitimationsoplysninger og downloadklient.",
   "settings.defaultMonitorType": "Standardovervågning for nye titler",

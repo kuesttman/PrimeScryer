@@ -4814,6 +4814,14 @@ pub mod release_search {
     }
 }
 
+pub mod indexer_connection {
+    /// The provider rejected authentication for the caps request.
+    pub const ACQUISITION_INDEXER_CAPS_CREDENTIAL_REJECTED: &str =
+        "ACQUISITION_INDEXER_CAPS_CREDENTIAL_REJECTED";
+    /// Prowlarr rejected the configured credentials.
+    pub const ACQUISITION_PROWLARR_AUTH_FAILED: &str = "ACQUISITION_PROWLARR_AUTH_FAILED";
+}
+
 pub mod integration {
     /// Indexer provider is unavailable.
     pub const INDEXER_PROVIDER_UNAVAILABLE: &str = "INTEGRATION_INDEXER_PROVIDER_UNAVAILABLE";

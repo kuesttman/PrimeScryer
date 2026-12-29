@@ -7,7 +7,10 @@ import { Button } from "@/components/ui/button";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { AcquisitionSourceRow } from "@/lib/graphql/acquisition-sources";
-import { acquisitionSourceReasonKey } from "@/lib/utils/acquisition-source-error-message";
+import {
+  ACQUISITION_SOURCE_TEST_TAGS,
+  acquisitionSourceReasonKey,
+} from "@/lib/utils/acquisition-source-error-message";
 import { sourceStateTag } from "@/lib/utils/acquisition-sources";
 
 import { formatUiDateTime } from "@/lib/utils/date-format";
@@ -31,6 +34,8 @@ export function AcquisitionSourcesList({
   pageSize,
   clients,
   busy,
+  testing,
+  onTest,
   onMove,
   onEdit,
   onToggle,
@@ -42,6 +47,8 @@ export function AcquisitionSourcesList({
   pageSize: number;
   clients: ReadonlyMap<string, string>;
   busy: boolean;
+  testing: ReadonlySet<string>;
+  onTest: (source: AcquisitionSourceRow) => void;
   onMove: (source: AcquisitionSourceRow, targetId: string) => void;
   onEdit: (source: AcquisitionSourceRow) => void;
   onToggle: (source: AcquisitionSourceRow) => void;
@@ -70,8 +77,13 @@ export function AcquisitionSourcesList({
         const toggleDisabled = busy || (!source.enabled && !!source.reason);
         const problemKey =
           source.reason && acquisitionSourceReasonKey(source.reason);
-        const testKey =
-          source.testReason && acquisitionSourceReasonKey(source.testReason);
+        const lastTest = source.lastTest;
+        const testTag =
+          lastTest && ACQUISITION_SOURCE_TEST_TAGS[lastTest.status];
+        const testingSource = testing.has(source.id);
+        const testLabel = t(
+          testingSource ? "setup.testing" : "acquisitionSources.test",
+        );
 
         return (
           <li
@@ -136,19 +148,24 @@ export function AcquisitionSourcesList({
                   : t("label.none")}
               </Detail>
               <Detail label={t("acquisitionSources.lastTest")}>
-                {source.testReason && (
-                  <div>{testKey ? t(testKey) : source.testReason}</div>
+                {lastTest && testTag ? (
+                  <>
+                    <DecisionTag
+                      label={t(testTag.key)}
+                      tone={testTag.tone}
+                      symbol={testTag.symbol}
+                    />
+                    <div>
+                      <time dateTime={lastTest.testedAt}>
+                        {formatUiDateTime(lastTest.testedAt, dateTimeFormat, {
+                          fallback: lastTest.testedAt,
+                        })}
+                      </time>
+                    </div>
+                  </>
+                ) : (
+                  t("acquisitionSources.untested")
                 )}
-                {source.testedAt && (
-                  <time dateTime={source.testedAt}>
-                    {formatUiDateTime(source.testedAt, dateTimeFormat, {
-                      fallback: source.testedAt,
-                    })}
-                  </time>
-                )}
-                {!source.testReason &&
-                  !source.testedAt &&
-                  t("acquisitionSources.untested")}
               </Detail>
               {source.reason && (
                 <div className="col-span-full min-w-0">
@@ -171,6 +188,20 @@ export function AcquisitionSourcesList({
               aria-label={`${name} · ${t("label.actions")}`}
               className="flex flex-wrap items-center gap-1"
             >
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={`${testLabel} · ${name}`}
+                aria-busy={testingSource || undefined}
+                aria-disabled={busy || testingSource}
+                className="aria-disabled:opacity-50"
+                onClick={() => {
+                  if (!busy && !testingSource) onTest(source);
+                }}
+              >
+                {testLabel}
+              </Button>
               <Button
                 variant="ghost"
                 size="icon"

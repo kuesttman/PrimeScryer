@@ -18,6 +18,15 @@ const ru: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Одновременные запросы",
   "acquisitionSources.budget": "{{count}} за {{seconds}} с",
   "acquisitionSources.concurrent": "{{count}} одновременно",
+  "acquisitionSources.test": "Проверить",
+  "acquisitionSources.testReachable": "Подключение установлено",
+  "acquisitionSources.testCredentialRejected": "Данные для входа отклонены",
+  "acquisitionSources.testUnreachable": "Нет ответа",
+  "acquisitionSources.testInvalidResponse": "Недопустимый ответ",
+  "acquisitionSources.testRateLimited": "Достигнут лимит",
+  "acquisitionSources.testAnnouncement":
+    "Проверка подключения к источнику {{name}}. {{result}}",
+  "acquisitionSources.testError": "Не удалось проверить подключение.",
   "acquisitionSources.lastTest": "Последняя проверка",
   "acquisitionSources.untested": "Нет записи о проверке",
   "acquisitionSources.problem": "Проблема",
@@ -52,6 +61,10 @@ const ru: LocaleDictionary = {
     "Используйте положительные значения и задавайте лимит запросов вместе с интервалом.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Укажите от 2 до 100 разных источников.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Для этого источника уже выполняется проверка подключения.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Проверка подключения не завершилась вовремя.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Проверьте имя, адрес, учётные данные и клиент загрузки индексатора.",
   "settings.defaultMonitorType": "Отслеживание новых тайтлов по умолчанию",

@@ -21,6 +21,16 @@ const de: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Gleichzeitige Anfragen",
   "acquisitionSources.budget": "{{count}} pro {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} gleichzeitig",
+  "acquisitionSources.test": "Testen",
+  "acquisitionSources.testReachable": "Verbunden",
+  "acquisitionSources.testCredentialRejected": "Zugangsdaten abgelehnt",
+  "acquisitionSources.testUnreachable": "Keine Antwort",
+  "acquisitionSources.testInvalidResponse": "Ungültige Antwort",
+  "acquisitionSources.testRateLimited": "Limit erreicht",
+  "acquisitionSources.testAnnouncement":
+    "Verbindungstest für {{name}}. {{result}}",
+  "acquisitionSources.testError":
+    "Die Verbindung konnte nicht getestet werden.",
   "acquisitionSources.lastTest": "Letzter Test",
   "acquisitionSources.untested": "Kein Test erfasst",
   "acquisitionSources.problem": "Problem",
@@ -57,6 +67,10 @@ const de: LocaleDictionary = {
     "Verwende positive Grenzwerte und gib das Anfragelimit und das Zeitfenster gemeinsam an.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Gib 2 bis 100 unterschiedliche Quellen an.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Für diese Quelle läuft bereits ein Verbindungstest.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Der Verbindungstest wurde nicht rechtzeitig abgeschlossen.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Prüfe Name, Adresse, Zugangsdaten und Download-Client des Indexers.",
   "settings.defaultMonitorType": "Standardüberwachung für neue Titel",

@@ -7062,6 +7062,19 @@ pub trait IndexerConfigRepository: Send + Sync {
     ) -> AppResult<std::collections::HashMap<String, IndexerSystemBackoff>> {
         Ok(std::collections::HashMap::new())
     }
+    async fn has_active_system_backoff(
+        &self,
+        id: &str,
+        parent_id: Option<&str>,
+        now: DateTime<Utc>,
+    ) -> AppResult<bool> {
+        let backoffs = self.list_system_backoffs().await?;
+        Ok([Some(id), parent_id].into_iter().flatten().any(|id| {
+            backoffs
+                .get(id)
+                .is_some_and(|backoff| backoff.disabled_until > now)
+        }))
+    }
     async fn set_system_backoff(&self, _id: &str, _backoff: IndexerSystemBackoff) -> AppResult<()> {
         Ok(())
     }
@@ -7069,6 +7082,14 @@ pub trait IndexerConfigRepository: Send + Sync {
         Ok(())
     }
     async fn update(&self, update: IndexerConfigUpdate) -> AppResult<IndexerConfig>;
+    /// Reuse the settings already read by managed sync when they are still current.
+    async fn update_from_sync_snapshot(
+        &self,
+        update: IndexerConfigUpdate,
+        _previous: &IndexerConfig,
+    ) -> AppResult<IndexerConfig> {
+        self.update(update).await
+    }
     /// Reject an edit based on an older configuration revision.
     async fn update_if_unchanged(
         &self,
@@ -7193,6 +7214,17 @@ pub trait ProxyConfigRepository: Send + Sync {
 /// one, so no implementation can silently ignore it.
 #[async_trait]
 pub trait IndexerCapsSnapshotRefresher: Send + Sync {
+    /// Explicit, uncached capabilities read using the saved child and parent snapshots.
+    async fn test_saved_connection(
+        &self,
+        _config: &IndexerConfig,
+        _parent: Option<&IndexerConfig>,
+        _proxy: Option<&scryer_domain::ProxyConfig>,
+        _accounting: Option<&IndexerAccountingContext>,
+    ) -> Result<IndexerCapsSnapshot, crate::acquisition_sources::SourceTestStatus> {
+        Err(crate::acquisition_sources::SourceTestStatus::Unreachable)
+    }
+
     async fn fetch_for_config(
         &self,
         config: &IndexerConfig,

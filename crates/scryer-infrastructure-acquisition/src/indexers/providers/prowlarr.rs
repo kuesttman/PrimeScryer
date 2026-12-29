@@ -121,7 +121,8 @@ impl ProwlarrApiGeneration {
                     "{}{}?t=caps&apikey={}",
                     self.child_base_url(&config.base_url, indexer_id),
                     self.child_api_path(),
-                    config.api_key
+                    url::form_urlencoded::byte_serialize(config.api_key.as_bytes())
+                        .collect::<String>()
                 ),
                 request_path: format!("/{indexer_id}{}?t=caps", self.child_api_path()),
                 accept: "application/xml, text/xml, application/rss+xml",
@@ -910,16 +911,20 @@ impl ProwlarrManagementClient {
         })
     }
 
-    /// Refresh exactly one existing managed child, using the same transport and
-    /// child quota identity as parent management. No discovery or sync occurs.
-    pub(crate) async fn refresh_configured_child_caps(
-        mut self,
+    pub(crate) fn configured_child_caps_url(
+        parent: &IndexerConfig,
         child: &IndexerConfig,
-        request_client: reqwest::Client,
-        accounting: Option<&scryer_application::IndexerAccountingContext>,
-        caps_ttl: chrono::Duration,
-    ) -> AppResult<DomainCapsSnapshot> {
-        let indexer_id = child
+    ) -> AppResult<String> {
+        let config = ProwlarrConfig::from_indexer_config(parent)
+            .map_err(|_| super::super::caps::caps_unreachable())?;
+        Ok(PROWLARR_SUPPORT_POLICY
+            .newest_generation
+            .child_caps_request(&config, Self::configured_child_id(child)?)
+            .url)
+    }
+
+    fn configured_child_id(child: &IndexerConfig) -> AppResult<i64> {
+        child
             .managed_child_key
             .as_deref()
             .and_then(|key| key.parse::<i64>().ok())
@@ -929,7 +934,19 @@ impl ProwlarrManagementClient {
                     crate::error_reasons::ACQUISITION_PROWLARR_CONFIG_INVALID,
                     "Managed indexer has no valid Prowlarr child id",
                 )
-            })?;
+            })
+    }
+
+    /// Refresh exactly one existing managed child, using the same transport and
+    /// child quota identity as parent management. No discovery or sync occurs.
+    pub(crate) async fn refresh_configured_child_caps(
+        mut self,
+        child: &IndexerConfig,
+        request_client: reqwest::Client,
+        accounting: Option<&scryer_application::IndexerAccountingContext>,
+        caps_ttl: chrono::Duration,
+    ) -> AppResult<DomainCapsSnapshot> {
+        let indexer_id = Self::configured_child_id(child)?;
         self.outbound_http = OutboundHttpClient::new(request_client, RateLimitRegistry::indexers());
         self.accounting = accounting.cloned();
         let snapshot = self

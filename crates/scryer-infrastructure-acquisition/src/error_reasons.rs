@@ -1,5 +1,9 @@
 //! Stable reasons for conditions raised at this infrastructure boundary.
 
+pub use scryer_application::error_reasons::indexer_connection::{
+    ACQUISITION_INDEXER_CAPS_CREDENTIAL_REJECTED, ACQUISITION_PROWLARR_AUTH_FAILED,
+};
+
 /// artifact download is not supported: no indexer artifact resolver is wired
 pub const ACQUISITION_ARTIFACT_RESOLVER_UNAVAILABLE: &str =
     "ACQUISITION_ARTIFACT_RESOLVER_UNAVAILABLE";
@@ -12,6 +16,8 @@ pub const ACQUISITION_HTTP_SETTING_OUT_OF_RANGE: &str = "ACQUISITION_HTTP_SETTIN
 
 /// caps refresh for indexer {} was not given its assigned proxy; refusing to send it directly
 pub const ACQUISITION_INDEXER_CAPS_PROXY_REQUIRED: &str = "ACQUISITION_INDEXER_CAPS_PROXY_REQUIRED";
+/// The caps endpoint could not be reached or its reply could not be read.
+pub const ACQUISITION_INDEXER_CAPS_UNREACHABLE: &str = "ACQUISITION_INDEXER_CAPS_UNREACHABLE";
 
 /// client id is required
 pub const ACQUISITION_CLIENT_ID_REQUIRED: &str = "ACQUISITION_CLIENT_ID_REQUIRED";
@@ -320,9 +326,6 @@ pub const ACQUISITION_TRANSPORT_PROXY_INVALID: &str = "ACQUISITION_TRANSPORT_PRO
 /// The Prowlarr configuration is invalid.
 pub const ACQUISITION_PROWLARR_CONFIG_INVALID: &str = "ACQUISITION_PROWLARR_CONFIG_INVALID";
 
-/// Prowlarr rejected the configured credentials.
-pub const ACQUISITION_PROWLARR_AUTH_FAILED: &str = "ACQUISITION_PROWLARR_AUTH_FAILED";
-
 /// The Prowlarr server is older than the oldest release Scryer supports.
 pub const ACQUISITION_PROWLARR_VERSION_UNSUPPORTED: &str =
     "ACQUISITION_PROWLARR_VERSION_UNSUPPORTED";
@@ -503,6 +506,8 @@ const ALL: &[&str] = &[
     ACQUISITION_BANDWIDTH_LIMIT_NEGATIVE,
     ACQUISITION_HTTP_SETTING_OUT_OF_RANGE,
     ACQUISITION_INDEXER_CAPS_PROXY_REQUIRED,
+    ACQUISITION_INDEXER_CAPS_CREDENTIAL_REJECTED,
+    ACQUISITION_INDEXER_CAPS_UNREACHABLE,
     ACQUISITION_CLIENT_ID_REQUIRED,
     ACQUISITION_HTTP_DOWNLOAD_ALREADY_SUBMITTED,
     ACQUISITION_ARTIFACT_REDIRECT_LIMIT_EXCEEDED,

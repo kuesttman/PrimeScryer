@@ -9,7 +9,7 @@ use scryer_domain::{DownloadClientConfig, DownloadClientStatus};
 
 use crate::config_store::{current_encryption_key, decrypt_value, maybe_encrypt_value};
 use crate::encryption::EncryptionKey;
-use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
 
 const DOWNLOAD_CLIENT_COLUMNS: &str = "id, name, client_type, config_json, is_enabled, status,
     client_priority, last_error, last_seen_at, proxy_config_id, created_at, updated_at";
@@ -20,6 +20,70 @@ const DOWNLOAD_CLIENT_INSERT_SQL: &str = "INSERT INTO download_clients (
 ) VALUES (
     {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
 )";
+
+async fn clear_indexer_mappings(tx: &mut SqlTx<'_>, client_id: &str) -> AppResult<u64> {
+    let client = SqlArg::Text(client_id.into());
+    let postgres = tx.postgres().is_some();
+    if postgres {
+        // Prevent new foreign-key references from appearing between advancing
+        // the diagnostic versions and clearing the mappings.
+        SqlRuntime::fetch_optional(
+            SqlExec::Tx(tx),
+            "SELECT id FROM download_clients WHERE id = {} FOR UPDATE",
+            std::slice::from_ref(&client),
+        )
+        .await?;
+    }
+    let lock = if postgres {
+        " ORDER BY managed_parent_config_id IS NOT NULL, id FOR NO KEY UPDATE"
+    } else {
+        ""
+    };
+    let mapped = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &format!(
+            "SELECT COUNT(*) AS mapped FROM (
+                SELECT id FROM indexers WHERE download_client_id = {{}}{lock}
+             ) mappings"
+        ),
+        std::slice::from_ref(&client),
+    )
+    .await?;
+    let mapped = mapped
+        .map(|row| row.i64("mapped"))
+        .transpose()?
+        .unwrap_or_default();
+    if mapped == 0 {
+        return Ok(0);
+    }
+
+    // Download routing is local metadata. Copy both versions before changing
+    // the mapped rows, with parent rows locked before their children.
+    let now = Utc::now();
+    let args = [SqlArg::Timestamp(now), client];
+    tx.execute(
+        "UPDATE ps_acquisition_source_tests AS t SET indexer_updated_at = {}
+         FROM indexers i
+         JOIN ps_acquisition_sources s ON s.kind = i.provider_type AND s.native_ref = i.id
+         WHERE i.download_client_id = {} AND t.source_id = s.id AND t.indexer_updated_at = i.updated_at",
+        &args,
+    )
+    .await?;
+    tx.execute(
+        "UPDATE ps_acquisition_source_tests AS t SET parent_updated_at = {}
+         FROM indexers parent
+         JOIN indexers i ON i.managed_parent_config_id = parent.id
+         JOIN ps_acquisition_sources s ON s.kind = i.provider_type AND s.native_ref = i.id
+         WHERE parent.download_client_id = {} AND t.source_id = s.id AND t.parent_updated_at = parent.updated_at",
+        &args,
+    )
+    .await?;
+    tx.execute(
+        "UPDATE indexers SET download_client_id = NULL, updated_at = {} WHERE download_client_id = {}",
+        &args,
+    )
+    .await
+}
 
 #[derive(Clone)]
 pub struct DownloadClientConfigStore {
@@ -209,15 +273,7 @@ impl DownloadClientConfigRepository for DownloadClientConfigStore {
             move |tx| {
                 let id = id.clone();
                 Box::pin(async move {
-                    let cleared = SqlRuntime::execute(
-                        SqlExec::Tx(tx),
-                        "UPDATE indexers
-                            SET download_client_id = NULL,
-                                updated_at = {}
-                          WHERE download_client_id = {}",
-                        &[SqlArg::Timestamp(Utc::now()), SqlArg::Text(id.clone())],
-                    )
-                    .await?;
+                    let cleared = clear_indexer_mappings(tx, &id).await?;
                     // A binding is a fact about a client job. Deleting the
                     // client deletes every job it could ever list, so the
                     // bindings end here, in the same transaction: a binding
@@ -413,6 +469,8 @@ mod tests {
         sqlx::query(
             "CREATE TABLE indexers (
                 id TEXT PRIMARY KEY,
+                provider_type TEXT NOT NULL DEFAULT 'newznab',
+                managed_parent_config_id TEXT,
                 download_client_id TEXT,
                 updated_at TEXT NOT NULL
             )",
@@ -476,6 +534,21 @@ mod tests {
         .execute(&pool)
         .await
         .expect("indexers should insert");
+        for sql in [
+            include_str!("../../../scryer/src/db/primescryer/sqlite/0018_acquisition_sources.sql"),
+            include_str!(
+                "../../../scryer/src/db/primescryer/sqlite/0021_acquisition_source_tests.sql"
+            ),
+            "UPDATE indexers SET provider_type = 'prowlarr' WHERE id = 'idx-1';
+             UPDATE indexers SET managed_parent_config_id = 'idx-1' WHERE id = 'idx-2';
+             INSERT INTO ps_acquisition_sources (id, kind, native_ref, position)
+             VALUES ('source', 'newznab', 'idx-2', 0);
+             INSERT INTO ps_acquisition_source_tests
+             VALUES ('source', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z',
+                     'REACHABLE', '2026-01-01T00:00:00Z', 0, '{}');",
+        ] {
+            sqlx::raw_sql(sql).execute(&pool).await.unwrap();
+        }
 
         let store = DownloadClientConfigStore::new(
             StoreDatastore::Sqlite {
@@ -502,6 +575,17 @@ mod tests {
             "2026-01-01T00:00:00Z"
         );
         assert_eq!(rows[1].get::<Option<String>, _>("download_client_id"), None);
+        let versions: (String, String) = sqlx::query_as(
+            "SELECT indexer_updated_at, parent_updated_at
+             FROM ps_acquisition_source_tests WHERE source_id = 'source'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            versions,
+            (rows[1].get("updated_at"), rows[0].get("updated_at")),
+        );
         assert_eq!(
             rows[2]
                 .get::<Option<String>, _>("download_client_id")
@@ -712,6 +796,8 @@ mod tests {
             "CREATE TABLE download_clients (id TEXT PRIMARY KEY)",
             "CREATE TABLE indexers (
                  id TEXT PRIMARY KEY,
+                 provider_type TEXT NOT NULL,
+                 managed_parent_config_id TEXT,
                  download_client_id TEXT,
                  updated_at TIMESTAMP WITH TIME ZONE NOT NULL
              )",
@@ -744,6 +830,27 @@ mod tests {
                 .await
                 .expect("schema and fixtures should be created");
         }
+        for sql in [
+            include_str!(
+                "../../../scryer/src/db/primescryer/postgres/0018_acquisition_sources.sql"
+            ),
+            include_str!(
+                "../../../scryer/src/db/primescryer/postgres/0021_acquisition_source_tests.sql"
+            ),
+            "INSERT INTO indexers VALUES
+                 ('parent', 'prowlarr', NULL, 'client-1', '2026-01-01T00:00:00Z'),
+                 ('child', 'newznab', 'parent', 'client-1', '2026-01-01T00:00:00Z');
+             INSERT INTO ps_acquisition_sources (id, kind, native_ref, position)
+             VALUES ('source', 'newznab', 'child', 0);
+             INSERT INTO ps_acquisition_source_tests
+             VALUES ('source', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z',
+                     'REACHABLE', '2026-01-01T00:00:00Z', 0, '{}');",
+        ] {
+            sqlx::raw_sql(sql)
+                .execute(&pool)
+                .await
+                .expect("source diagnostics should be created");
+        }
 
         let store = DownloadClientConfigStore::new(
             StoreDatastore::Postgres { pool: pool.clone() },
@@ -753,6 +860,22 @@ mod tests {
             .delete_with_cleared_indexer_mapping_count("client-1")
             .await
             .expect("client deletion should succeed");
+
+        let current: Vec<bool> = sqlx::query_scalar(
+            "SELECT i.updated_at > '2026-01-01T00:00:00Z' AND i.download_client_id IS NULL
+                 AND t.indexer_updated_at = i.updated_at AND t.parent_updated_at = p.updated_at
+             FROM ps_acquisition_source_tests t
+             JOIN indexers i ON i.id = 'child'
+             JOIN indexers p ON p.id = 'parent'",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("source diagnostics should load");
+        assert_eq!(
+            current,
+            [true],
+            "the diagnostic must follow the cleared mapping"
+        );
 
         let terminal: Vec<(String, Option<chrono::DateTime<Utc>>)> =
             sqlx::query_as("SELECT id, terminal_at FROM downloads ORDER BY id")

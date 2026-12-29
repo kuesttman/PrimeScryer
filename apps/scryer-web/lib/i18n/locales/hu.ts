@@ -19,6 +19,15 @@ const hu: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Egyidejű kérések",
   "acquisitionSources.budget": "{{count}} kérés {{seconds}} másodpercenként",
   "acquisitionSources.concurrent": "Egyszerre {{count}}",
+  "acquisitionSources.test": "Tesztelés",
+  "acquisitionSources.testReachable": "Kapcsolódott",
+  "acquisitionSources.testCredentialRejected": "Hitelesítő adat elutasítva",
+  "acquisitionSources.testUnreachable": "Nincs válasz",
+  "acquisitionSources.testInvalidResponse": "Érvénytelen válasz",
+  "acquisitionSources.testRateLimited": "Elérte a korlátot",
+  "acquisitionSources.testAnnouncement":
+    "A(z) {{name}} kapcsolatának tesztje. {{result}}",
+  "acquisitionSources.testError": "A kapcsolatot nem sikerült tesztelni.",
   "acquisitionSources.lastTest": "Utolsó teszt",
   "acquisitionSources.untested": "Nincs rögzített teszt",
   "acquisitionSources.problem": "Probléma",
@@ -54,6 +63,10 @@ const hu: LocaleDictionary = {
     "Használjon pozitív korlátokat, és együtt adja meg a kéréskorlátot és az időablakot.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Adjon meg 2–100 különböző forrást.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Ehhez a forráshoz már fut kapcsolatteszt.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "A kapcsolatteszt nem fejeződött be időben.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Ellenőrizze az indexelő nevét, címét, hitelesítő adatait és letöltőkliensét.",
   "settings.defaultMonitorType": "Alapértelmezett figyelés új címeknél",
