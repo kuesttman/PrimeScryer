@@ -14,8 +14,8 @@ export const missingInventorySeasonsQuery = `query MissingInventorySeasons($titl
     ${PAGE_INFO}
   }
 }`;
-export const missingInventoryEpisodesQuery = `query MissingInventoryEpisodes($titleId: ID!, $collectionId: ID!, $after: String) {
-  page: missingLibraryEpisodes(titleId: $titleId, collectionId: $collectionId, after: $after) {
+export const missingInventoryEpisodesQuery = `query MissingInventoryEpisodes($titleId: ID!, $collectionId: ID!, $facets: [MediaFacetValue!], $after: String) {
+  page: missingLibraryEpisodes(titleId: $titleId, collectionId: $collectionId, facets: $facets, after: $after) {
     items { id number absoluteNumber label name }
     ${PAGE_INFO}
   }

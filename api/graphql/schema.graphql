@@ -24304,9 +24304,9 @@ Filters for the missing library inventory.
 """
 input MissingLibraryFilter {
 	"""
-	Media facet to include.
+	Media facets to include. Empty or omitted includes all enabled facets.
 	"""
-	facet: MediaFacetValue
+	facets: [MediaFacetValue!]
 	"""
 	Library IDs to intersect with permitted libraries. Empty includes all permitted libraries.
 	"""
@@ -35446,6 +35446,7 @@ type QueryRoot {
 	): DurationSuspectPagePayload!
 	"""
 	List catalog titles with absent movies or aired episodes in catalog order.
+	Episodes without a collection are excluded.
 	"""
 	missingLibraryTitles(
 		filter: MissingLibraryFilter,
@@ -35475,10 +35476,15 @@ type QueryRoot {
 	): MissingLibrarySeasonPage!
 	"""
 	List aired episodes without a live file in an authorized title's collection.
+	Episodes without a collection are excluded.
 	"""
 	missingLibraryEpisodes(
 		titleId: ID!,
 		collectionId: ID!,
+		"""
+		Media facets to include. Empty or omitted includes all enabled facets.
+		"""
+		facets: [MediaFacetValue!],
 		"""
 		Page size; defaults to 50 and is clamped to 1 through 100.
 		"""

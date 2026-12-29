@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ClipboardList, RefreshCw } from "lucide-react";
 import { useQuery, type CombinedError } from "urql";
 
@@ -27,7 +27,7 @@ const GAP_OPTIONS = {
 } as const;
 
 type InventoryFilter = {
-  facet: Facet | null;
+  facets: Facet[];
   libraryIds: string[];
   gap: keyof typeof GAP_OPTIONS;
 };
@@ -77,10 +77,12 @@ function InventoryRows<T extends { id: string }>({
   query,
   variables,
   render,
+  onPageLoaded,
 }: {
   query: string;
   variables: Record<string, unknown>;
   render: (item: T) => ReactNode;
+  onPageLoaded?: (loaded: true) => void;
 }) {
   const t = useTranslate();
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
@@ -89,6 +91,12 @@ function InventoryRows<T extends { id: string }>({
     variables: { ...variables, after: cursors.at(-1) },
     requestPolicy: "network-only",
   });
+
+  const page = result.data?.page;
+  const loaded = !!page && !result.fetching && !result.error;
+  useEffect(() => {
+    if (loaded) onPageLoaded?.(true);
+  }, [loaded, onPageLoaded]);
 
   if (result.fetching) {
     return <p role="status">{t("label.loading")}</p>;
@@ -108,7 +116,6 @@ function InventoryRows<T extends { id: string }>({
       </div>
     );
   }
-  const page = result.data?.page;
   if (!page) return null;
   const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
   return (
@@ -177,6 +184,7 @@ function InventoryCounts({ counts }: { counts: Counts & { titles?: number } }) {
 }
 
 function InventoryTotals({ filter }: { filter: InventoryFilter }) {
+  const t = useTranslate();
   const [result] = useQuery<{
     missingLibraryTitles: { totals: Counts & { titles: number } };
   }>({
@@ -184,6 +192,9 @@ function InventoryTotals({ filter }: { filter: InventoryFilter }) {
     variables: { filter },
     requestPolicy: "network-only",
   });
+  if (result.fetching) {
+    return <p role="status">{t("label.loading")}</p>;
+  }
   if (
     result.error &&
     !hasGraphQlErrorReason(
@@ -221,9 +232,11 @@ function InventoryDisclosure({
 function SeasonItem({
   titleId,
   season,
+  facets,
 }: {
   titleId: string;
   season: InventorySeason;
+  facets: Facet[];
 }) {
   const t = useTranslate();
   const number = {
@@ -251,7 +264,7 @@ function SeasonItem({
     >
       <InventoryRows<InventoryEpisode>
         query={missingInventoryEpisodesQuery}
-        variables={{ titleId, collectionId: season.id }}
+        variables={{ titleId, collectionId: season.id, facets }}
         render={(episode) => {
           const number = episode.number ?? episode.absoluteNumber;
           const name = episode.name ?? episode.label;
@@ -297,7 +310,11 @@ function TitleItem({
             query={missingInventorySeasonsQuery}
             variables={{ titleId: item.id, filter }}
             render={(season) => (
-              <SeasonItem titleId={item.id} season={season} />
+              <SeasonItem
+                titleId={item.id}
+                season={season}
+                facets={filter.facets}
+              />
             )}
           />
         </InventoryDisclosure>
@@ -309,9 +326,36 @@ function TitleItem({
   );
 }
 
+function InventoryResults({
+  filter,
+  libraryNames,
+}: {
+  filter: InventoryFilter;
+  libraryNames: Map<string, string>;
+}) {
+  const [pageLoaded, setPageLoaded] = useState(false);
+  return (
+    <div className="space-y-3">
+      {pageLoaded && <InventoryTotals filter={filter} />}
+      <InventoryRows<InventoryTitle>
+        query={missingInventoryTitlesQuery}
+        variables={{ filter }}
+        onPageLoaded={setPageLoaded}
+        render={(item) => (
+          <TitleItem
+            item={item}
+            filter={filter}
+            libraryName={libraryNames.get(item.libraryId) ?? item.libraryId}
+          />
+        )}
+      />
+    </div>
+  );
+}
+
 export function MissingInventoryView() {
   const t = useTranslate();
-  const { facets, isVisible } = useFacets();
+  const { facets, ids, isVisible } = useFacets();
   const [facet, setFacet] = useState<Facet | null>(null);
   const [libraryIds, setLibraryIds] = useState<string[]>([]);
   const [gap, setGap] = useState<InventoryFilter["gap"]>("ANY_GAP");
@@ -326,7 +370,12 @@ export function MissingInventoryView() {
   const libraryNames = new Map(
     libraries.map((library) => [library.id, library.name]),
   );
-  const filter = { facet: isVisible(facet) ? facet : null, libraryIds, gap };
+  const selectedFacet = isVisible(facet) ? facet : null;
+  const filter = {
+    facets: selectedFacet ? [selectedFacet] : ids,
+    libraryIds,
+    gap,
+  };
   return (
     <WantedPage
       title={t("missingInventory.title")}
@@ -350,7 +399,7 @@ export function MissingInventoryView() {
           <select
             className="h-9 rounded-md border border-input bg-background px-3 text-sm"
             aria-label={t("label.type")}
-            value={filter.facet ?? ""}
+            value={selectedFacet ?? ""}
             onChange={(event) =>
               setFacet(
                 facets.find(({ id }) => id === event.target.value)?.id ?? null,
@@ -386,20 +435,11 @@ export function MissingInventoryView() {
           </select>
         </div>
         {libraryResult.error && <InventoryError error={libraryResult.error} />}
-        <div key={JSON.stringify([filter, revision])} className="space-y-3">
-          <InventoryTotals filter={filter} />
-          <InventoryRows<InventoryTitle>
-            query={missingInventoryTitlesQuery}
-            variables={{ filter }}
-            render={(item) => (
-              <TitleItem
-                item={item}
-                filter={filter}
-                libraryName={libraryNames.get(item.libraryId) ?? item.libraryId}
-              />
-            )}
-          />
-        </div>
+        <InventoryResults
+          key={JSON.stringify([filter, revision])}
+          filter={filter}
+          libraryNames={libraryNames}
+        />
       </section>
     </WantedPage>
   );

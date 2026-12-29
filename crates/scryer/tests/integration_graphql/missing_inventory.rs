@@ -1,4 +1,5 @@
 use super::*;
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use scryer_application::drive_connections::{
     DriveConnections,
     domain::{
@@ -18,6 +19,7 @@ use std::{
         atomic::{AtomicUsize, Ordering},
     },
     task::Poll,
+    time::Duration,
 };
 
 const SELECT: &str = "items { id libraryId counts { movies episodes wholeSeasons } }
@@ -48,7 +50,8 @@ const CATALOG: &str = "INSERT INTO titles (id, name, facet, library_id, monitore
             ('partial', 'show', 's2', 'standard', '3', '2020-03', FALSE, '2020-01-01'),
             ('ae1', 'anime', 'a1', 'standard', '1', '2020-01-01', FALSE, '2020-01-01'),
             ('ae2', 'anime', 'a1', 'standard', '2', '2020-01-02', FALSE, '2020-01-01'),
-            ('extra', 'anime', 'specials', 'special', '1', '2020-01-01', FALSE, '2020-01-01');
+            ('extra', 'anime', 'specials', 'special', '1', '2020-01-01', FALSE, '2020-01-01'),
+            ('orphan', 'show', NULL, 'standard', '9', '2020-01-01', FALSE, '2020-01-01');
          INSERT INTO media_files
             (id, title_id, file_path, size_bytes, role, scan_status, created_at) VALUES
             ('additional', 'present', '/synthetic/present.mkv', 1, 'additional', 'review_required', '2020-01-01'),
@@ -181,11 +184,19 @@ impl DriveGateway for UnexpectedIo {
     }
 }
 
-async fn inventory_query(ctx: &TestContext, actor: &User, query: &str, variables: Value) -> Value {
+async fn inventory_query(
+    schema: &scryer_interface::ApiSchema,
+    actor: &User,
+    query: &str,
+    variables: Value,
+) -> Value {
     let request = async_graphql::Request::new(query)
         .variables(async_graphql::Variables::from_json(variables))
         .data(actor.clone());
-    serde_json::to_value(ctx.schema.execute(request).await).unwrap()
+    let response = tokio::time::timeout(Duration::from_secs(120), schema.execute(request))
+        .await
+        .expect("inventory query should finish");
+    serde_json::to_value(response).unwrap()
 }
 
 #[tokio::test]
@@ -239,7 +250,7 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
     );
     let mut after = Value::Null;
     for expected in ["anime", "film", "show"] {
-        let body = inventory_query(&ctx, &admin, &query, json!({ "after": after })).await;
+        let body = inventory_query(&ctx.schema, &admin, &query, json!({ "after": after })).await;
         assert_no_errors(&body);
         let page = &body["data"]["missingLibraryTitles"];
         assert_eq!(page["items"][0]["id"], expected);
@@ -251,10 +262,10 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
         after = page["pageInfo"]["endCursor"].clone();
         if expected == "anime" {
             let invalid = inventory_query(
-                &ctx,
+                &ctx.schema,
                 &admin,
                 &query,
-                json!({"after": after, "filter": {"facet": "SERIES"}}),
+                json!({"after": after, "filter": {"facets": ["SERIES"]}}),
             )
             .await;
             assert_eq!(
@@ -265,7 +276,7 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
     }
 
     let body = inventory_query(
-        &ctx,
+        &ctx.schema,
         &admin,
         r#"{
             missingLibrarySeasons(titleId: "show", filter: { gap: EXACTLY_ONE_EPISODE_MISSING }) {
@@ -324,16 +335,29 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
         body["data"]["otherLibrary"],
         json!({"items": [], "totals": {"titles": 0}})
     );
-    let denied = schema_exec(
-        &ctx,
-        r#"{ missingLibrarySeasons(titleId: "show") { items { id } } }"#,
-        Some(restricted),
-    )
-    .await;
-    assert_eq!(
-        denied["errors"][0]["extensions"]["reason"],
-        "LIBRARY_ACCESS_DENIED"
-    );
+    let mut unprivileged = restricted.clone();
+    unprivileged.authorization.libraries.clear();
+    let details = [
+        "missingLibrarySeasons(titleId: $title) { items { id } }",
+        r#"missingLibraryEpisodes(titleId: $title, collectionId: "s1") { items { id } }"#,
+    ];
+    for (actor, expected) in [
+        (&restricted, "MISSING_INVENTORY_SCOPE_NOT_FOUND"),
+        (&unprivileged, "LIBRARY_ACCESS_DENIED"),
+    ] {
+        for title in ["show", "absent-title"] {
+            // Query each non-null root field independently to observe both errors.
+            for field in details {
+                let query = format!("query($title: ID!) {{ {field} }}");
+                let body =
+                    inventory_query(&ctx.schema, actor, &query, json!({"title": title})).await;
+                assert_eq!(
+                    body["errors"][0]["extensions"]["reason"], expected,
+                    "{body}"
+                );
+            }
+        }
+    }
     let wrong_collection = schema_exec(
         &ctx,
         r#"{ missingLibraryEpisodes(titleId: "show", collectionId: "a1") { items { id } } }"#,
@@ -349,7 +373,7 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
         .execute(db)
         .await
         .unwrap();
-    let updated = inventory_query(&ctx, &admin, &query, json!({})).await;
+    let updated = inventory_query(&ctx.schema, &admin, &query, json!({})).await;
     assert_no_errors(&updated);
     assert_eq!(
         updated["data"]["missingLibraryTitles"]["totals"]["episodes"],
@@ -370,6 +394,221 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
     for (server, before) in watched.into_iter().zip(requests_before) {
         assert_eq!(server.received_requests().await.unwrap().len(), before);
     }
+}
+
+// Equal names and years, a null year, reverse-ordered IDs, decimal and null
+// episode numbers. The same fixture and assertions run on both engines.
+const PAGINATION_CATALOG: &str = "
+    UPDATE titles SET year = 2000, catalog_sort_key = 'film', catalog_name_tie_key = 'Film'
+     WHERE id = 'film';
+    INSERT INTO titles
+        (id, name, facet, library_id, monitored, status, created_at, root_folder_id,
+         year, catalog_sort_key, catalog_name_tie_key)
+    VALUES
+        ('film-b', 'Film', 'movie', 'movie_default_library', FALSE, 'active', '2020-01-01',
+         'canonical_root_for_movie_default_library', 2000, 'film', 'Film'),
+        ('aaa-null-year', 'Film', 'movie', 'movie_default_library', FALSE, 'active', '2020-01-01',
+         'canonical_root_for_movie_default_library', NULL, 'film', 'Film');
+    INSERT INTO collections (id, title_id, collection_type, collection_index, monitored, created_at)
+    VALUES ('s0-ten', 'show', 'season', '10', FALSE, '2020-01-01');
+    INSERT INTO episodes
+        (id, title_id, collection_id, episode_type, episode_number, air_date, monitored, created_at)
+    VALUES
+        ('s2-a-ten', 'show', 's2', 'standard', '10', '2020-01-01', FALSE, '2020-01-01'),
+        ('s2-b-null', 'show', 's2', 'standard', NULL, '2020-01-01', FALSE, '2020-01-01'),
+        ('s2-c-two', 'show', 's2', 'standard', '2', '2020-01-01', FALSE, '2020-01-01'),
+        ('s2-d-decimal', 'show', 's2', 'standard', '2.5', '2020-01-01', FALSE, '2020-01-01'),
+        ('s10-one', 'show', 's0-ten', 'standard', '1', '2020-01-01', FALSE, '2020-01-01');
+    INSERT INTO media_files (id, title_id, file_path, size_bytes, role, scan_status, created_at)
+    VALUES ('copy', 'show', '/synthetic/copy.mkv', 1, 'additional', 'imported', '2020-01-01');
+    INSERT INTO file_episode_map (file_id, episode_id) VALUES ('copy', 'e1');";
+
+fn yesterday_cursor(cursor: &Value) -> (Value, Value) {
+    let bytes = URL_SAFE_NO_PAD.decode(cursor.as_str().unwrap()).unwrap();
+    let mut decoded: Value = serde_json::from_slice(&bytes).unwrap();
+    let day: chrono::NaiveDate = decoded["day"].as_str().unwrap().parse().unwrap();
+    let yesterday = json!(day.pred_opt().unwrap().to_string());
+    decoded["day"] = yesterday.clone();
+    let cursor = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&decoded).unwrap());
+    (json!(cursor), yesterday)
+}
+
+async fn assert_inventory_pagination(schema: &scryer_interface::ApiSchema, actor: &User) {
+    let query = format!(
+        "query($after: String, $filter: MissingLibraryFilter) {{
+            missingLibraryTitles(first: 1, after: $after, filter: $filter) {{ {SELECT} }}
+        }}"
+    );
+    for (gap, expected_ids, expected_totals) in [
+        (
+            "ANY_GAP",
+            &["anime", "film", "film-b", "aaa-null-year", "show"][..],
+            [5, 3, 10, 3],
+        ),
+        ("WHOLE_SEASON_MISSING", &["anime", "show"][..], [2, 0, 8, 3]),
+        (
+            "EXACTLY_ONE_EPISODE_MISSING",
+            &["anime", "show"][..],
+            [2, 0, 3, 1],
+        ),
+    ] {
+        let mut after = Value::Null;
+        let mut yesterday = Value::Null;
+        let mut seen = [0_i64; 4];
+        for (index, id) in expected_ids.iter().enumerate() {
+            let body = inventory_query(
+                schema,
+                actor,
+                &query,
+                json!({"after": after, "filter": {"gap": gap, "facets": []}}),
+            )
+            .await;
+            assert_no_errors(&body);
+            let page = &body["data"]["missingLibraryTitles"];
+            assert_eq!(page["items"].as_array().unwrap().len(), 1);
+            assert_eq!(page["items"][0]["id"].as_str(), Some(*id));
+            assert_eq!(
+                page["pageInfo"]["hasNextPage"],
+                index + 1 < expected_ids.len()
+            );
+            let totals = &page["totals"];
+            seen[0] += 1;
+            for (offset, key) in ["movies", "episodes", "wholeSeasons"].iter().enumerate() {
+                seen[offset + 1] += page["items"][0]["counts"][*key].as_i64().unwrap();
+            }
+            for (key, expected) in ["titles", "movies", "episodes", "wholeSeasons"]
+                .into_iter()
+                .zip(expected_totals)
+            {
+                assert_eq!(totals[key], expected, "{gap} {key}");
+            }
+            after = page["pageInfo"]["endCursor"].clone();
+            if index == 0 {
+                (after, yesterday) = yesterday_cursor(&after);
+            } else {
+                let bytes = URL_SAFE_NO_PAD.decode(after.as_str().unwrap()).unwrap();
+                assert_eq!(
+                    serde_json::from_slice::<Value>(&bytes).unwrap()["day"],
+                    yesterday
+                );
+            }
+        }
+        assert_eq!(seen, expected_totals, "{gap}");
+    }
+
+    for (selection, ids) in [
+        (
+            r#"missingLibrarySeasons(titleId: "show", first: 1, after: $after)"#,
+            &["s1", "s2", "s0-ten"][..],
+        ),
+        (
+            r#"missingLibrarySeasons(titleId: "anime", first: 1, after: $after)"#,
+            &["a1", "specials"][..],
+        ),
+        (
+            r#"missingLibraryEpisodes(titleId: "show", collectionId: "s2", first: 1, after: $after)"#,
+            &["e4", "s2-c-two", "s2-d-decimal", "s2-a-ten", "s2-b-null"][..],
+        ),
+    ] {
+        let query = format!(
+            "query($after: String) {{
+                page: {selection} {{ items {{ id }} pageInfo {{ endCursor hasNextPage }} }}
+            }}"
+        );
+        let mut after = Value::Null;
+        for (index, id) in ids.iter().enumerate() {
+            let body = inventory_query(schema, actor, &query, json!({"after": after})).await;
+            assert_no_errors(&body);
+            let page = &body["data"]["page"];
+            assert_eq!(page["items"], json!([{"id": id}]));
+            assert_eq!(page["pageInfo"]["hasNextPage"], index + 1 < ids.len());
+            after = page["pageInfo"]["endCursor"].clone();
+        }
+    }
+
+    let body = inventory_query(
+        schema,
+        actor,
+        r#"{
+            missingLibraryTitles(filter: { facets: [SERIES, MOVIE] }) {
+                items { id } totals { titles episodes }
+            }
+            missingLibrarySeasons(titleId: "anime", filter: { facets: [SERIES, MOVIE] }) {
+                items { id }
+            }
+            missingLibraryEpisodes(titleId: "anime", collectionId: "a1", facets: [SERIES, MOVIE]) {
+                items { id }
+            }
+        }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["missingLibraryTitles"],
+        json!({
+            "items": [{"id":"film"}, {"id":"film-b"}, {"id":"aaa-null-year"}, {"id":"show"}],
+            "totals": {"titles":4, "episodes":7}
+        })
+    );
+    assert_eq!(body["data"]["missingLibrarySeasons"]["items"], json!([]));
+    assert_eq!(body["data"]["missingLibraryEpisodes"]["items"], json!([]));
+}
+
+#[tokio::test]
+async fn missing_inventory_sqlite_paginates_catalog() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    sqlx::raw_sql(CATALOG).execute(ctx.db.pool()).await.unwrap();
+    sqlx::raw_sql(PAGINATION_CATALOG)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+    assert_inventory_pagination(&ctx.schema, &actor).await;
+
+    let body = inventory_query(
+        &ctx.schema,
+        &actor,
+        r#"mutation {
+            updateGeneralSettings(input: { disabledFacets: [ANIME] }) { disabledFacets }
+        }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["updateGeneralSettings"]["disabledFacets"],
+        json!(["ANIME"])
+    );
+    let body = inventory_query(
+        &ctx.schema,
+        &actor,
+        r#"{
+            missingLibraryTitles { items { id } totals { titles episodes } }
+            disabledOnly: missingLibraryTitles(filter: { facets: [ANIME] }) {
+                items { id } totals { titles }
+            }
+            missingLibrarySeasons(titleId: "anime") { items { id } }
+            missingLibraryEpisodes(titleId: "anime", collectionId: "a1") { items { id } }
+        }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["missingLibraryTitles"],
+        json!({
+            "items": [{"id":"film"}, {"id":"film-b"}, {"id":"aaa-null-year"}, {"id":"show"}],
+            "totals": {"titles":4, "episodes":7}
+        })
+    );
+    assert_eq!(
+        body["data"]["disabledOnly"],
+        json!({"items": [], "totals": {"titles": 0}})
+    );
+    assert_eq!(body["data"]["missingLibrarySeasons"]["items"], json!([]));
+    assert_eq!(body["data"]["missingLibraryEpisodes"]["items"], json!([]));
 }
 
 #[tokio::test]
@@ -418,8 +657,13 @@ async fn missing_inventory_postgres_matches_catalog_semantics() {
         }}"#
     );
     let response = schema
-        .execute(async_graphql::Request::new(query).data(actor))
+        .execute(async_graphql::Request::new(query).data(actor.clone()))
         .await;
+    sqlx::raw_sql(PAGINATION_CATALOG)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_inventory_pagination(&schema, &actor).await;
 
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(

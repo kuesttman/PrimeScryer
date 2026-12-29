@@ -1,7 +1,8 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::missing_inventory::{
-    DetailQuery, MissingEpisode, MissingSeason, MissingTitle, SeasonKey, TitleQuery, Totals,
+    DetailQuery, EpisodeKey, MissingEpisode, MissingSeason, MissingTitle, SeasonKey, TitleQuery,
+    Totals,
 };
 use scryer_application::{AppError, AppResult, LibraryRepository, LibraryRootDraft};
 use scryer_domain::{
@@ -135,7 +136,7 @@ impl LibraryRepository for LibraryStore {
 
     async fn missing_inventory_episodes(
         &self,
-        query: &DetailQuery<'_, String>,
+        query: &DetailQuery<'_, EpisodeKey>,
         collection_id: &str,
     ) -> AppResult<Option<Vec<MissingEpisode>>> {
         crate::media::search::missing_inventory::episodes(&self.datastore, query, collection_id)

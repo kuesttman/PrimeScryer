@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{NaiveDate, Utc};
-use scryer_domain::{CollectionType, EpisodeType, MediaFacet, User};
+use scryer_domain::{CollectionType, EpisodeType, Library, MediaFacet, User};
 use serde::{Deserialize, Serialize};
 
 use crate::authorization::privileged_library_access;
@@ -40,7 +40,7 @@ pub enum Gap {
 
 #[derive(Default, Serialize)]
 pub struct Filter {
-    pub facet: Option<MediaFacet>,
+    pub facets: Vec<MediaFacet>,
     pub library_ids: Vec<String>,
     pub gap: Gap,
 }
@@ -70,6 +70,13 @@ pub struct TitleKey {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct SeasonKey {
     pub collection_type: String,
+    pub number: Option<f64>,
+    pub id: String,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct EpisodeKey {
+    pub number: Option<f64>,
     pub id: String,
 }
 
@@ -102,7 +109,7 @@ pub struct MissingSeason {
 }
 
 pub struct MissingEpisode {
-    pub id: String,
+    pub key: EpisodeKey,
     pub number: Option<String>,
     pub absolute_number: Option<String>,
     pub label: Option<String>,
@@ -163,7 +170,8 @@ fn serialization_error(error: serde_json::Error) -> AppError {
 }
 
 impl<K: Serialize + for<'de> Deserialize<'de>> Window<K> {
-    fn new(scope: impl Serialize, paging: Paging) -> AppResult<Self> {
+    /// Build a page window bound to the normalized query scope.
+    pub fn new(scope: impl Serialize, paging: Paging) -> AppResult<Self> {
         let encoded_scope = serde_json::to_vec(&scope).map_err(serialization_error)?;
         let scope = blake3::hash(&encoded_scope).to_hex().to_string();
         let today = Utc::now().date_naive();
@@ -226,7 +234,13 @@ fn scope_not_found() -> AppError {
 }
 
 impl Filter {
-    fn normalize(&mut self) {
+    fn normalize(&mut self, disabled: &[MediaFacet]) {
+        if self.facets.is_empty() {
+            self.facets = vec![MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+        }
+        self.facets.retain(|facet| !disabled.contains(facet));
+        self.facets.sort_unstable_by_key(MediaFacet::as_str);
+        self.facets.dedup();
         self.library_ids.sort_unstable();
         self.library_ids.dedup();
     }
@@ -240,22 +254,10 @@ impl AppUseCase {
         paging: Paging,
         selection: TitleSelection,
     ) -> AppResult<TitlePage> {
-        filter.normalize();
+        let allowed = self.missing_inventory_libraries(actor).await?;
+        let disabled = self.disabled_facets().await?;
+        filter.normalize(&disabled);
         let requested: HashSet<&str> = filter.library_ids.iter().map(String::as_str).collect();
-        let repository = &self.services.catalog.libraries;
-        let authorization = self.authorization_for_actor(actor).await?;
-        let allowed: Vec<_> = repository
-            .list(None)
-            .await?
-            .into_iter()
-            .filter(|library| privileged_library_access(&authorization, &library.id))
-            .collect();
-        if allowed.is_empty() {
-            return Err(AppError::unauthorized_reason(
-                LIBRARY_ACCESS_DENIED,
-                "You do not have access to this library".to_string(),
-            ));
-        }
         let mut library_ids: Vec<String> = allowed
             .iter()
             .filter(|library| requested.is_empty() || requested.contains(library.id.as_str()))
@@ -263,12 +265,13 @@ impl AppUseCase {
             .collect();
         library_ids.sort_unstable();
         let window = Window::new(
-            ("missing-inventory-v1-titles", &filter, &library_ids),
+            ("missing-inventory-v2-titles", &filter, &library_ids),
             paging,
         )?;
         let libraries = if selection.libraries {
             allowed
                 .into_iter()
+                .filter(|library| !disabled.contains(&library.facet))
                 .map(|library| MissingLibrary {
                     id: library.id,
                     name: library.name,
@@ -279,7 +282,9 @@ impl AppUseCase {
             Vec::new()
         };
         let (items, totals) = if selection.page || selection.totals {
-            repository
+            self.services
+                .catalog
+                .libraries
                 .missing_inventory_titles(&TitleQuery {
                     library_ids: &library_ids,
                     filter: &filter,
@@ -297,17 +302,35 @@ impl AppUseCase {
         })
     }
 
-    async fn missing_inventory_library(&self, actor: &User, title_id: &str) -> AppResult<String> {
-        let library_id = self
+    async fn missing_inventory_libraries(&self, actor: &User) -> AppResult<Vec<Library>> {
+        let authorization = self.authorization_for_actor(actor).await?;
+        let allowed: Vec<_> = self
             .services
+            .catalog
+            .libraries
+            .list(None)
+            .await?
+            .into_iter()
+            .filter(|library| privileged_library_access(&authorization, &library.id))
+            .collect();
+        if allowed.is_empty() {
+            return Err(AppError::unauthorized_reason(
+                LIBRARY_ACCESS_DENIED,
+                "You do not have access to this library".to_string(),
+            ));
+        }
+        Ok(allowed)
+    }
+
+    async fn missing_inventory_library(&self, actor: &User, title_id: &str) -> AppResult<String> {
+        let allowed = self.missing_inventory_libraries(actor).await?;
+        self.services
             .catalog
             .libraries
             .title_library_id(title_id)
             .await?
-            .ok_or_else(scope_not_found)?;
-        self.require_privileged_library_access(actor, &library_id)
-            .await?;
-        Ok(library_id)
+            .filter(|id| allowed.iter().any(|library| library.id == *id))
+            .ok_or_else(scope_not_found)
     }
 
     pub async fn missing_library_seasons(
@@ -317,11 +340,11 @@ impl AppUseCase {
         mut filter: Filter,
         paging: Paging,
     ) -> AppResult<Page<MissingSeason>> {
-        filter.normalize();
         let library_id = self.missing_inventory_library(actor, title_id).await?;
+        filter.normalize(&self.disabled_facets().await?);
         let window = Window::new(
             (
-                "missing-inventory-v1-seasons",
+                "missing-inventory-v2-seasons",
                 &library_id,
                 title_id,
                 &filter,
@@ -348,19 +371,25 @@ impl AppUseCase {
         actor: &User,
         title_id: &str,
         collection_id: &str,
+        facets: Vec<MediaFacet>,
         paging: Paging,
     ) -> AppResult<Page<MissingEpisode>> {
         let library_id = self.missing_inventory_library(actor, title_id).await?;
+        let mut filter = Filter {
+            facets,
+            ..Filter::default()
+        };
+        filter.normalize(&self.disabled_facets().await?);
         let window = Window::new(
             (
-                "missing-inventory-v1-episodes",
+                "missing-inventory-v2-episodes",
                 &library_id,
                 title_id,
                 collection_id,
+                &filter,
             ),
             paging,
         )?;
-        let filter = Filter::default();
         let query = DetailQuery {
             library_id: &library_id,
             title_id,
@@ -374,6 +403,6 @@ impl AppUseCase {
             .missing_inventory_episodes(&query, collection_id)
             .await?
             .ok_or_else(scope_not_found)?;
-        window.page(items, |item| item.id.clone())
+        window.page(items, |item| item.key.clone())
     }
 }

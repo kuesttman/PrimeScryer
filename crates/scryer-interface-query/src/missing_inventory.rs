@@ -22,8 +22,8 @@ enum MissingLibraryGap {
 /// Filters for the missing library inventory.
 #[derive(Default, InputObject)]
 struct MissingLibraryFilter {
-    /// Media facet to include.
-    facet: Option<MediaFacetValue>,
+    /// Media facets to include. Empty or omitted includes all enabled facets.
+    facets: Option<Vec<MediaFacetValue>>,
     /// Library IDs to intersect with permitted libraries. Empty includes all permitted libraries.
     library_ids: Option<Vec<ID>>,
     /// Gap to include.
@@ -34,7 +34,12 @@ struct MissingLibraryFilter {
 impl From<MissingLibraryFilter> for Filter {
     fn from(filter: MissingLibraryFilter) -> Self {
         Self {
-            facet: filter.facet.map(MediaFacetValue::into_domain),
+            facets: filter
+                .facets
+                .unwrap_or_default()
+                .into_iter()
+                .map(MediaFacetValue::into_domain)
+                .collect(),
             library_ids: filter
                 .library_ids
                 .unwrap_or_default()
@@ -157,7 +162,7 @@ struct MissingLibraryEpisode {
 impl From<MissingEpisode> for MissingLibraryEpisode {
     fn from(item: MissingEpisode) -> Self {
         Self {
-            id: item.id.into(),
+            id: item.key.id.into(),
             number: item.number,
             absolute_number: item.absolute_number,
             label: item.label,
@@ -222,6 +227,7 @@ pub(crate) struct MissingInventoryQueries;
 #[Object]
 impl MissingInventoryQueries {
     /// List catalog titles with absent movies or aired episodes in catalog order.
+    /// Episodes without a collection are excluded.
     async fn missing_library_titles(
         &self,
         ctx: &Context<'_>,
@@ -287,11 +293,14 @@ impl MissingInventoryQueries {
     }
 
     /// List aired episodes without a live file in an authorized title's collection.
+    /// Episodes without a collection are excluded.
     async fn missing_library_episodes(
         &self,
         ctx: &Context<'_>,
         title_id: ID,
         collection_id: ID,
+        #[graphql(desc = "Media facets to include. Empty or omitted includes all enabled facets.")]
+        facets: Option<Vec<MediaFacetValue>>,
         #[graphql(
             desc = "Page size; defaults to 50 and is clamped to 1 through 100.",
             default_with = "Some(50)"
@@ -304,6 +313,11 @@ impl MissingInventoryQueries {
                 &actor_from_ctx(ctx)?,
                 &title_id.0,
                 &collection_id.0,
+                facets
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(MediaFacetValue::into_domain)
+                    .collect(),
                 Paging { first, after },
             )
             .await

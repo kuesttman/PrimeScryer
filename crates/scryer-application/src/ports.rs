@@ -4065,7 +4065,7 @@ pub trait LibraryRepository: Send + Sync {
 
     async fn missing_inventory_episodes(
         &self,
-        _query: &crate::missing_inventory::DetailQuery<'_, String>,
+        _query: &crate::missing_inventory::DetailQuery<'_, crate::missing_inventory::EpisodeKey>,
         _collection_id: &str,
     ) -> AppResult<Option<Vec<crate::missing_inventory::MissingEpisode>>> {
         Err(AppError::Repository(
