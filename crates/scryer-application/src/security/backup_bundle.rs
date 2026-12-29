@@ -2496,7 +2496,7 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
     PrimeScryerBackupTable {
         table: "ps_intake_exec_reviews",
         references: &[],
-        instants: &["created_at", "expires_at"],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_intake_exec_groups",
